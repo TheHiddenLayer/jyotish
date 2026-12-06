@@ -1,0 +1,837 @@
+/**
+ * Swiss Ephemeris wrapper (spec astro-core §1–3, §5–7). The ONLY engine module that calls sweph.
+ *
+ * Contracts:
+ * - `initEphemeris(path)` must be called once before anything else (idempotent for the same path).
+ * - Every function is a pure function of (jdUt, geo, settings): the SE sidereal mode (and topocentric position) is
+ *   set at the start of every call, never relied upon from earlier calls (astro-core §1.1).
+ * - SE state is process-global; all calls here are synchronous, so they are serialised by the single JS thread.
+ *   Callers must not interleave calls from worker threads.
+ * - Moshier fallback is NEVER accepted: a returned flag lacking SEFLG_SWIEPH, or an SE error text mentioning a
+ *   missing file / Moshier, raises EphemerisError (astro-core §1.3).
+ * - Every SE call asserts JD_UT_MIN ≤ jdUt ≤ JD_UT_MAX (astro-core §1.3).
+ * - SE_SIDBIT_PREC_ORIG (8192) is never used (astro-core §1.1).
+ */
+import {
+  calc_ut,
+  close as sweClose,
+  constants as C,
+  deltat,
+  fixstar2_ut,
+  get_ayanamsa_ex,
+  get_ayanamsa_ex_ut,
+  houses_ex2,
+  julday,
+  pheno_ut,
+  rise_trans,
+  set_ephe_path,
+  set_sid_mode,
+  set_topo,
+  sidtime,
+  utc_to_jd,
+  version as sweVersion,
+} from 'sweph'
+import type {
+  BhavaHouses,
+  BhavaSystem,
+  BodyPosition,
+  CalcSettings,
+  ChartWarning,
+  CombustionInfo,
+  GeoPosition,
+  HouseNumber,
+  HousesResult,
+  LagnaPosition,
+  PlanetId,
+  PointId,
+  SunriseDefinition,
+  SunTimes,
+} from '@shared/types'
+import { AYANAMSA_SE_ID, JD_UT_MAX, JD_UT_MIN, MEAN_DAILY_MOTION } from '@shared/constants'
+import { arc, findRootsInRange, nakshatraOf, norm, signedDiff, splitLongitude, weekdayAt } from './math'
+import { effectiveChalitSystem } from './settings'
+
+// ---------------------------------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------------------------------
+
+export type EphemerisErrorCode = 'EPHEMERIS_FILE' | 'EPHEMERIS_ERROR' | 'DATE_OUT_OF_RANGE' | 'INTERNAL'
+
+export class EphemerisError extends Error {
+  readonly code: EphemerisErrorCode
+  constructor(code: EphemerisErrorCode, message: string) {
+    super(message)
+    this.name = 'EphemerisError'
+    this.code = code
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Initialisation and guards (astro-core §1.1, §1.3)
+// ---------------------------------------------------------------------------------------------------
+
+/** spec astro-core §1.3: the forbidden sticky bit. */
+const SIDBIT_PREC_ORIG = 8192
+
+let ephePath: string | null = null
+
+/**
+ * astro-core §1.1: set the ephemeris path (directory with sepl_18.se1, semo_18.se1, seas_18.se1). Idempotent for the
+ * same path; a different path closes SE first so no cached file handle survives.
+ */
+export function initEphemeris(path: string): void {
+  if (ephePath === path) return
+  sweClose() // drop any file handle / state from an earlier path (sid mode is re-set before every computation)
+  set_ephe_path(path)
+  ephePath = path
+  // Self-test (astro-core §1.3): the Sun at J2000 must come from the SE files, not Moshier.
+  const r = calc_ut(2451545.0, C.SE_SUN, C.SEFLG_SWIEPH)
+  if (r.flag < 0 || (r.flag & C.SEFLG_SWIEPH) === 0) {
+    ephePath = null
+    throw new EphemerisError('EPHEMERIS_FILE', `Swiss Ephemeris files not usable at ${path}: ${r.error}`)
+  }
+}
+
+export function isEphemerisInitialised(): boolean {
+  return ephePath !== null
+}
+
+/** Swiss Ephemeris library version (e.g. "2.10.04"). */
+export function swissEphemerisVersion(): string {
+  return sweVersion()
+}
+
+function requireInit(): void {
+  if (ephePath === null) throw new EphemerisError('EPHEMERIS_FILE', 'initEphemeris(path) has not been called')
+}
+
+/** astro-core §1.3: every internal SE call asserts 2378496.548 ≤ jdUt ≤ 2597641.493. */
+export function assertJdUtInRange(jdUt: number, what = 'instant'): void {
+  if (!Number.isFinite(jdUt) || jdUt < JD_UT_MIN || jdUt > JD_UT_MAX) {
+    throw new EphemerisError(
+      'DATE_OUT_OF_RANGE',
+      `${what} JD_UT ${jdUt} is outside the ephemeris range ${JD_UT_MIN}..${JD_UT_MAX} (1800-01-01 .. 2399-12-31)`,
+    )
+  }
+}
+
+/** astro-core §1.3: flag < 0 → error; flag without SEFLG_SWIEPH → Moshier fallback → error. */
+function checkEphemerisFlag(flag: number, error: string, what: string): void {
+  if (flag < 0) throw new EphemerisError('EPHEMERIS_ERROR', `${what}: ${error || 'Swiss Ephemeris error'}`)
+  if ((flag & C.SEFLG_SWIEPH) === 0) {
+    throw new EphemerisError('EPHEMERIS_FILE', `${what}: Swiss Ephemeris file not used: ${error}`)
+  }
+}
+
+/** astro-core §1.3: for SE functions whose flag carries no ephemeris bits, a "not found"/"Moshier" text is fatal. */
+function checkErrorText(error: string, what: string): void {
+  if (error && (/not found/i.test(error) || /moshier/i.test(error))) {
+    throw new EphemerisError('EPHEMERIS_FILE', `${what}: ${error}`)
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Sidereal mode (astro-core §1.1, §2.3–2.4)
+// ---------------------------------------------------------------------------------------------------
+
+/** astro-core §1.1: set the sidereal mode at the start of every computation (global SE state). */
+export function applySiderealMode(settings: CalcSettings): number {
+  requireInit()
+  const a = settings.core.ayanamsa
+  const id = AYANAMSA_SE_ID[a.mode]
+  if ((id & SIDBIT_PREC_ORIG) !== 0) throw new EphemerisError('INTERNAL', 'SE_SIDBIT_PREC_ORIG must never be used')
+  // SE-PRG 11.1: t0/ayan_t0 are used only for SE_SIDM_USER.
+  if (a.mode === 'USER') set_sid_mode(id, a.userT0JdTt, a.userAyanT0Deg)
+  else set_sid_mode(id, 0, 0)
+  return id
+}
+
+/** astro-core §2.1: topocentric positions only when the setting is on; returns the extra calc flag. */
+function applyTopo(settings: CalcSettings, geo: GeoPosition | null): number {
+  if (!settings.core.positions.topocentric) return 0
+  if (geo === null) throw new EphemerisError('INTERNAL', 'topocentric positions need a geographic position')
+  set_topo(geo.lon, geo.lat, geo.elevation)
+  return C.SEFLG_TOPOCTR
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Bodies (astro-core §2, §3, §7.1, §7.3)
+// ---------------------------------------------------------------------------------------------------
+
+/** SE body ids. Ketu has none: it is derived from Rahu (astro-core §3.1). */
+const SE_BODY: Readonly<Record<Exclude<PlanetId, 'Ke'>, number>> = {
+  Su: C.SE_SUN,
+  Mo: C.SE_MOON,
+  Ma: C.SE_MARS,
+  Me: C.SE_MERCURY,
+  Ju: C.SE_JUPITER,
+  Ve: C.SE_VENUS,
+  Sa: C.SE_SATURN,
+  Ra: C.SE_MEAN_NODE, // replaced by SE_TRUE_NODE when nodes.type = true
+}
+
+function seBodyId(body: Exclude<PlanetId, 'Ke'>, settings: CalcSettings): number {
+  if (body === 'Ra') return settings.core.nodes.type === 'true' ? C.SE_TRUE_NODE : C.SE_MEAN_NODE // astro-core §3.2
+  return SE_BODY[body]
+}
+
+/** spec astro-core §1.2: sidereal ecliptic longitude/latitude/speed flags. */
+export const FLAGS_SIDEREAL = C.SEFLG_SWIEPH | C.SEFLG_SPEED | C.SEFLG_SIDEREAL
+/** spec astro-core §1.2: declination / RA (true equator of date), WITHOUT SEFLG_SIDEREAL. */
+export const FLAGS_EQUATORIAL = C.SEFLG_SWIEPH | C.SEFLG_SPEED | C.SEFLG_EQUATORIAL
+
+export interface RawEcliptic {
+  lon: number
+  lat: number
+  distanceAu: number
+  speedLon: number
+  speedLat: number
+  /** Flag returned by SE (contains SEFLG_SWIEPH). */
+  flag: number
+}
+
+function calcChecked(jdUt: number, ipl: number, flags: number, what: string): { data: number[]; flag: number } {
+  assertJdUtInRange(jdUt, what)
+  const r = calc_ut(jdUt, ipl, flags)
+  checkEphemerisFlag(r.flag, r.error, what)
+  return { data: r.data as number[], flag: r.flag }
+}
+
+function at(arr: readonly number[], i: number): number {
+  const v = arr[i]
+  if (v === undefined || !Number.isFinite(v)) throw new EphemerisError('INTERNAL', `SE returned no value at index ${i}`)
+  return v
+}
+
+/**
+ * Sidereal ecliptic position of one body (astro-core §1.2, §2.2). Ketu = Rahu + 180°, latitude 0, same speed
+ * (astro-core §3.1). Sets the sidereal mode itself.
+ */
+export function siderealPosition(
+  jdUt: number,
+  body: PlanetId,
+  settings: CalcSettings,
+  geo: GeoPosition | null = null,
+): RawEcliptic {
+  applySiderealMode(settings)
+  const topo = applyTopo(settings, geo)
+  return siderealPositionNoSetup(jdUt, body, settings, topo)
+}
+
+function siderealPositionNoSetup(jdUt: number, body: PlanetId, settings: CalcSettings, topoFlag: number): RawEcliptic {
+  if (body === 'Ke') {
+    const ra = siderealPositionNoSetup(jdUt, 'Ra', settings, topoFlag)
+    // spec astro-core §3.1: λ_Ketu = norm(λ_Rahu + 180), latitude 0, speed = Rahu's (same sign).
+    return { lon: norm(ra.lon + 180), lat: 0, distanceAu: ra.distanceAu, speedLon: ra.speedLon, speedLat: 0, flag: ra.flag }
+  }
+  const { data, flag } = calcChecked(jdUt, seBodyId(body, settings), FLAGS_SIDEREAL | topoFlag, `calc_ut(${body})`)
+  return {
+    lon: norm(at(data, 0)),
+    lat: at(data, 1),
+    distanceAu: at(data, 2),
+    speedLon: at(data, 3),
+    speedLat: at(data, 4),
+    flag,
+  }
+}
+
+/** Sidereal longitude only (fast path for root finders in panchanga etc.). Sets the sidereal mode itself. */
+export function siderealLongitude(jdUt: number, body: PlanetId, settings: CalcSettings): number {
+  return siderealPosition(jdUt, body, settings, null).lon
+}
+
+/** True obliquity of the ecliptic (deg) from SE_ECL_NUT (data[0]). */
+export function trueObliquity(jdUt: number): number {
+  requireInit()
+  const { data } = calcChecked(jdUt, C.SE_ECL_NUT, C.SEFLG_SWIEPH, 'calc_ut(ECL_NUT)')
+  return at(data, 0)
+}
+
+export interface Equatorial {
+  /** Right ascension, degrees [0, 360). */
+  ra: number
+  /** Declination, degrees. */
+  dec: number
+}
+
+/**
+ * Right ascension and declination, true equator and equinox of date (astro-core §1.2, §7.3), WITHOUT the sidereal
+ * flag. `declination.mode = eclipticPoint` replaces δ by asin(sin ε · sin λ_trop) (latitude ignored).
+ * Ketu: RA + 180°, δ negated (it is the antipodal ecliptic point of Rahu; nodes have latitude 0).
+ */
+export function equatorialPosition(
+  jdUt: number,
+  body: PlanetId,
+  settings: CalcSettings,
+  geo: GeoPosition | null = null,
+): Equatorial {
+  requireInit()
+  const topo = applyTopo(settings, geo)
+  const self: Exclude<PlanetId, 'Ke'> = body === 'Ke' ? 'Ra' : body
+  const { data } = calcChecked(jdUt, seBodyId(self, settings), FLAGS_EQUATORIAL | topo, `calc_ut(${body}, EQUATORIAL)`)
+  let ra = norm(at(data, 0))
+  let dec = at(data, 1)
+  if (settings.core.declination.mode === 'eclipticPoint') {
+    // spec astro-core §7.3: δ = asin(sin ε · sin λ_trop)
+    const trop = calcChecked(jdUt, seBodyId(self, settings), C.SEFLG_SWIEPH | C.SEFLG_SPEED | topo, `calc_ut(${body}, tropical)`)
+    const eps = trueObliquity(jdUt) * DEG
+    dec = Math.asin(Math.sin(eps) * Math.sin(at(trop.data, 0) * DEG)) / DEG
+  }
+  if (body === 'Ke') {
+    ra = norm(ra + 180)
+    dec = -dec
+  }
+  return { ra, dec }
+}
+
+const DEG = Math.PI / 180
+
+/**
+ * Full BodyPosition for all nine grahas (astro-core §2, §3, §7.1, §7.3).
+ * Asserts the Sun and Moon are direct (astro-core §7.1).
+ */
+export function bodyPositions(jdUt: number, geo: GeoPosition, settings: CalcSettings): Record<PlanetId, BodyPosition> {
+  applySiderealMode(settings)
+  const topo = applyTopo(settings, geo)
+  const out = {} as Record<PlanetId, BodyPosition>
+  const ids: PlanetId[] = ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'Ra', 'Ke']
+  for (const id of ids) {
+    const p = siderealPositionNoSetup(jdUt, id, settings, topo)
+    const eq = equatorialPosition(jdUt, id, settings, geo)
+    // tropical longitude for internal/debug use: sidereal + true ayanamsa (astro-core §2.2, algebraic identity)
+    const tropicalLon = norm(p.lon + trueAyanamsaUt(jdUt, settings))
+    const { sign, deg } = splitLongitude(p.lon)
+    const motion = motionState(id, p.speedLon, settings)
+    out[id] = {
+      id,
+      lon: p.lon,
+      sign,
+      degInSign: deg,
+      nakshatra: nakshatraOf(p.lon),
+      lat: p.lat,
+      distanceAu: p.distanceAu,
+      speedLon: p.speedLon,
+      speedLat: p.speedLat,
+      retrograde: motion.retrograde,
+      stationary: motion.stationary,
+      declination: eq.dec,
+      rightAscension: eq.ra,
+      tropicalLon,
+    }
+  }
+  return out
+}
+
+/**
+ * astro-core §7.1 (retrograde, stationary) and §3.2 (nodes). Sun/Moon must have positive speed (asserted).
+ */
+export function motionState(body: PlanetId, speed: number, settings: CalcSettings): { retrograde: boolean; stationary: boolean } {
+  if (body === 'Su' || body === 'Mo') {
+    if (!(speed > 0)) throw new EphemerisError('INTERNAL', `${body} speed ${speed} is not positive (astro-core §7.1)`)
+    return { retrograde: false, stationary: false }
+  }
+  if (body === 'Ra' || body === 'Ke') {
+    // spec astro-core §3.2: nodes.alwaysRetrograde (default true) reports Rahu/Ketu vakri regardless of speed sign.
+    return { retrograde: settings.core.nodes.alwaysRetrograde ? true : speed < 0, stationary: false }
+  }
+  // spec astro-core §7.1: retrograde = speed < 0; stationary = |speed| < fraction × meanSpeed.
+  const mean = MEAN_DAILY_MOTION[body]
+  return { retrograde: speed < 0, stationary: Math.abs(speed) < settings.core.motion.stationaryFraction * mean }
+}
+
+/**
+ * Apparent visual magnitude of a star-planet (SE pheno_ut attr[4]); input for the graha yuddha `brightness` rule
+ * (jaimini-misc §12, BS 17.10). Geocentric, SEFLG_SWIEPH; a returned flag without SEFLG_SWIEPH is fatal (astro-core §1.3).
+ */
+export function apparentMagnitude(jdUt: number, body: 'Ma' | 'Me' | 'Ju' | 'Ve' | 'Sa'): number {
+  requireInit()
+  assertJdUtInRange(jdUt, `pheno_ut(${body})`)
+  const r = pheno_ut(jdUt, SE_BODY[body], C.SEFLG_SWIEPH)
+  checkEphemerisFlag(r.flag, r.error, `pheno_ut(${body})`)
+  return at(r.data as number[], 4)
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Ayanamsa (astro-core §1.2, §2.2, §2.5–2.6)
+// ---------------------------------------------------------------------------------------------------
+
+/** True ayanamsa (with nutation): get_ayanamsa_ex_ut(jdUt, SEFLG_SWIEPH) (astro-core §1.2). */
+export function trueAyanamsaUt(jdUt: number, settings: CalcSettings): number {
+  applySiderealMode(settings)
+  assertJdUtInRange(jdUt, 'ayanamsa')
+  const r = get_ayanamsa_ex_ut(jdUt, C.SEFLG_SWIEPH)
+  checkEphemerisFlag(r.flag, r.error, 'get_ayanamsa_ex_ut')
+  return r.data
+}
+
+/** Mean ayanamsa (no nutation): get_ayanamsa_ex_ut(jdUt, SEFLG_SWIEPH | SEFLG_NONUT) (astro-core §2.5). */
+export function meanAyanamsaUt(jdUt: number, settings: CalcSettings): number {
+  applySiderealMode(settings)
+  assertJdUtInRange(jdUt, 'ayanamsa')
+  const r = get_ayanamsa_ex_ut(jdUt, C.SEFLG_SWIEPH | C.SEFLG_NONUT)
+  checkEphemerisFlag(r.flag, r.error, 'get_ayanamsa_ex_ut(NONUT)')
+  return r.data
+}
+
+/** Ayanamsa at a TT instant (astro-core §2.6 IAE comparisons; §8 oracle export). */
+export function ayanamsaTt(jdTt: number, settings: CalcSettings, kind: 'true' | 'mean'): number {
+  applySiderealMode(settings)
+  assertJdUtInRange(jdTt, 'ayanamsa (TT)')
+  const r = get_ayanamsa_ex(jdTt, C.SEFLG_SWIEPH | (kind === 'mean' ? C.SEFLG_NONUT : 0))
+  checkEphemerisFlag(r.flag, r.error, 'get_ayanamsa_ex')
+  return r.data
+}
+
+/** AyanamsaValue for the chart (astro-core §2.2: display choice never affects positions). */
+export function ayanamsaValue(jdUt: number, settings: CalcSettings): {
+  mode: CalcSettings['core']['ayanamsa']['mode']
+  seId: number
+  trueDeg: number
+  meanDeg: number
+  displayDeg: number
+} {
+  const trueDeg = trueAyanamsaUt(jdUt, settings)
+  const meanDeg = meanAyanamsaUt(jdUt, settings)
+  const mode = settings.core.ayanamsa.mode
+  return {
+    mode,
+    seId: AYANAMSA_SE_ID[mode],
+    trueDeg,
+    meanDeg,
+    displayDeg: settings.core.ayanamsa.display === 'true' ? trueDeg : meanDeg,
+  }
+}
+
+/** Sidereal longitude of a fixed star (astro-core §2.5 Spica table): fixstar2_ut(name, jd, SWIEPH|SIDEREAL). */
+export function fixedStarSiderealLongitude(name: string, jdUt: number, settings: CalcSettings): number {
+  applySiderealMode(settings)
+  assertJdUtInRange(jdUt, `fixstar ${name}`)
+  const r = fixstar2_ut(name, jdUt, C.SEFLG_SWIEPH | C.SEFLG_SIDEREAL)
+  checkEphemerisFlag(r.flag, r.error, `fixstar2_ut(${name})`)
+  return norm(at(r.data as number[], 0))
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Lagna and houses (astro-core §5)
+// ---------------------------------------------------------------------------------------------------
+
+interface RawHouses {
+  flag: number
+  error: string
+  cusps: number[]
+  asc: number
+  mc: number
+  armc: number
+}
+
+/** spec astro-core §1.2: houses_ex2(jdUt, SEFLG_SIDEREAL, lat, lon, hsys). Returns flag/error untouched. */
+function housesRaw(jdUt: number, geo: GeoPosition, settings: CalcSettings, hsys: string): RawHouses {
+  applySiderealMode(settings)
+  assertJdUtInRange(jdUt, 'houses')
+  const r = houses_ex2(jdUt, C.SEFLG_SIDEREAL, geo.lat, geo.lon, hsys)
+  // houses_ex2 never reports SEFLG_SWIEPH in its flag (it returns 0 or −1), so only the error text can reveal a
+  // missing ephemeris file (astro-core §1.3 "any SE function whose flag does not carry ephemeris bits").
+  checkErrorText(r.error, `houses_ex2(${hsys})`)
+  const cusps = (r.data.houses as number[]).slice(0, 12).map((x) => norm(x))
+  const pts = r.data.points as number[]
+  return { flag: r.flag, error: r.error, cusps, asc: norm(at(pts, 0)), mc: norm(at(pts, 1)), armc: norm(at(pts, 2)) }
+}
+
+/** astro-core §5.1: Lagna and MC from houses_ex2(..., 'W') points[0], points[1]. */
+export function lagnaAndMc(jdUt: number, geo: GeoPosition, settings: CalcSettings): { lagna: number; mc: number; armc: number } {
+  const r = housesRaw(jdUt, geo, settings, 'W')
+  if (r.flag < 0) throw new EphemerisError('EPHEMERIS_ERROR', `houses_ex2(W): ${r.error}`)
+  return { lagna: r.asc, mc: r.mc, armc: r.armc }
+}
+
+/** LagnaPosition record (astro-core §5.1). */
+export function lagnaPosition(jdUt: number, geo: GeoPosition, settings: CalcSettings): LagnaPosition {
+  const { lagna, mc, armc } = lagnaAndMc(jdUt, geo, settings)
+  const { sign, deg } = splitLongitude(lagna)
+  return { id: 'As', lon: lagna, sign, degInSign: deg, nakshatra: nakshatraOf(lagna), mc, armc }
+}
+
+/**
+ * Sripati madhyas and sandhis, computed directly (astro-core §5.3 normative algorithm).
+ * Index 0..11 = bhava 1..12.
+ */
+export function sripatiBhavas(lagna: number, mc: number): { madhyas: number[]; sandhis: number[] } {
+  const A = lagna
+  const M = mc
+  const I = norm(M + 180)
+  const D = norm(A + 180)
+  const m = new Array<number>(13).fill(0) // 1-based madhya[1..12]
+  const d1 = arc(M, A)
+  m[10] = M
+  m[11] = norm(M + d1 / 3)
+  m[12] = norm(M + (2 * d1) / 3)
+  const d2 = arc(A, I)
+  m[1] = A
+  m[2] = norm(A + d2 / 3)
+  m[3] = norm(A + (2 * d2) / 3)
+  m[4] = I
+  m[5] = norm((m[11] ?? 0) + 180)
+  m[6] = norm((m[12] ?? 0) + 180)
+  m[7] = D
+  m[8] = norm((m[2] ?? 0) + 180)
+  m[9] = norm((m[3] ?? 0) + 180)
+  const madhyas: number[] = []
+  const sandhis: number[] = []
+  for (let k = 1; k <= 12; k++) {
+    const cur = m[k] ?? 0
+    const prev = m[k === 1 ? 12 : k - 1] ?? 0
+    madhyas.push(cur)
+    // spec astro-core §5.3: sandhi[k] = norm(madhya[k−1] + arc(madhya[k−1] → madhya[k]) / 2)
+    sandhis.push(norm(prev + arc(prev, cur) / 2))
+  }
+  return { madhyas, sandhis }
+}
+
+/** astro-core §5.3 equalMadhya: madhya_k = norm(lagna + 30(k−1)); sandhi_k = norm(madhya_k − 15). */
+export function equalMadhyaBhavas(lagna: number): { madhyas: number[]; sandhis: number[] } {
+  const madhyas: number[] = []
+  const sandhis: number[] = []
+  for (let k = 1; k <= 12; k++) {
+    const md = norm(lagna + 30 * (k - 1))
+    madhyas.push(md)
+    sandhis.push(norm(md - 15))
+  }
+  return { madhyas, sandhis }
+}
+
+/** Tolerance for the Sripati self-check against SE 'S' (astro-core §5.3: "assert equality ... to 1e-9°"). */
+const SRIPATI_TOL = 1e-9
+
+/** Bhava cusps for a system (astro-core §5.3–5.4). */
+export function bhavaHouses(jdUt: number, geo: GeoPosition, settings: CalcSettings, system: BhavaSystem): BhavaHouses {
+  if (system === 'sripati') {
+    const { lagna, mc } = lagnaAndMc(jdUt, geo, settings)
+    const own = sripatiBhavas(lagna, mc)
+    const se = housesRaw(jdUt, geo, settings, 'S')
+    if (se.flag >= 0) {
+      se.cusps.forEach((c, i) => {
+        const mine = own.sandhis[i] ?? NaN
+        if (!(Math.abs(signedDiff(mine, c)) <= SRIPATI_TOL)) {
+          throw new EphemerisError('INTERNAL', `Sripati sandhi ${i + 1} mismatch: engine ${mine} vs SE ${c} (astro-core §5.3)`)
+        }
+      })
+    }
+    return { system, sandhis: own.sandhis, madhyas: own.madhyas, fallbackToPorphyry: false, warning: null }
+  }
+  if (system === 'equalMadhya') {
+    const { lagna } = lagnaAndMc(jdUt, geo, settings)
+    const own = equalMadhyaBhavas(lagna)
+    return { system, sandhis: own.sandhis, madhyas: own.madhyas, fallbackToPorphyry: false, warning: null }
+  }
+  const r = housesRaw(jdUt, geo, settings, system === 'placidus' ? 'P' : 'O')
+  if (r.flag < 0) {
+    // spec astro-core §5.4: SE switched to Porphyry beyond the polar circle; keep its cusps, raise the warning.
+    return { system, sandhis: r.cusps, madhyas: null, fallbackToPorphyry: true, warning: r.error || 'house system error' }
+  }
+  return { system, sandhis: r.cusps, madhyas: null, fallbackToPorphyry: false, warning: null }
+}
+
+/**
+ * astro-core §5.3 bhavaOf: k such that arc(sandhi[k] → lon) < arc(sandhi[k] → sandhi[k+1]) (start inclusive).
+ * Returns 1..12.
+ */
+export function bhavaOf(lon: number, sandhis: readonly number[]): HouseNumber {
+  for (let k = 0; k < 12; k++) {
+    const s = sandhis[k]
+    const next = sandhis[(k + 1) % 12]
+    if (s === undefined || next === undefined) throw new EphemerisError('INTERNAL', 'bhavaOf needs 12 sandhis')
+    if (arc(s, lon) < arc(s, next)) return k + 1
+  }
+  throw new EphemerisError('INTERNAL', `bhavaOf: no bhava contains ${lon}`)
+}
+
+/** astro-core §5.2: whole-sign house = ((sign(body) − sign(lagna) + 12) mod 12) + 1. */
+export function wholeSignHouse(lon: number, lagna: number): HouseNumber {
+  return ((splitLongitude(lon).sign - splitLongitude(lagna).sign + 12) % 12) + 1
+}
+
+/** HousesResult (astro-core §5.2–5.4) for the given point longitudes. Adds polar-fallback warnings to `warnings`. */
+export function computeHouses(
+  jdUt: number,
+  geo: GeoPosition,
+  settings: CalcSettings,
+  points: Record<PointId, number>,
+  warnings: ChartWarning[],
+): HousesResult {
+  const lagna = points.As
+  const lagnaSign = splitLongitude(lagna).sign
+  const cuspSigns = Array.from({ length: 12 }, (_, h) => (lagnaSign + h) % 12)
+  const houseOf = {} as Record<PointId, HouseNumber>
+  for (const [id, lon] of Object.entries(points) as [PointId, number][]) houseOf[id] = wholeSignHouse(lon, lagna)
+
+  const bhava = bhavaHouses(jdUt, geo, settings, settings.core.houses.bhavaSystem)
+  const chalitSystem = effectiveChalitSystem(settings)
+  const chalitHouses = chalitSystem === bhava.system ? bhava : bhavaHouses(jdUt, geo, settings, chalitSystem)
+  for (const h of chalitHouses === bhava ? [bhava] : [bhava, chalitHouses]) {
+    if (h.fallbackToPorphyry) {
+      warnings.push({
+        code: 'HOUSES_POLAR_FALLBACK',
+        severity: 'warning',
+        message: `${h.system === 'placidus' ? 'Placidus' : h.system} undefined at this latitude — Porphyry shown`,
+        source: 'astro-core §5.4',
+        data: { seError: h.warning },
+      })
+    }
+  }
+  const bhavaOfPoint = {} as Record<PointId, HouseNumber>
+  for (const [id, lon] of Object.entries(points) as [PointId, number][]) bhavaOfPoint[id] = bhavaOf(lon, chalitHouses.sandhis)
+  return {
+    wholeSign: { lagnaSign, cuspSigns },
+    houseOf,
+    bhava,
+    chalit: { system: chalitSystem, bhavaOf: bhavaOfPoint },
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Sunrise / sunset (astro-core §6)
+// ---------------------------------------------------------------------------------------------------
+
+/** astro-core §6.2 riseFlags. */
+function riseBits(def: SunriseDefinition): number {
+  switch (def) {
+    case 'hinduGeometric':
+      return C.SE_BIT_HINDU_RISING
+    case 'discCentreRefracted':
+      return C.SE_BIT_DISC_CENTER
+    case 'upperLimbRefracted':
+      return 0
+  }
+}
+
+/**
+ * astro-core §6.2 nextRise/nextSet: the first Sun rise (or set) after jdStartUt, or null when circumpolar (flag −2).
+ */
+export function nextSunEvent(jdStartUt: number, geo: GeoPosition, settings: CalcSettings, event: 'rise' | 'set'): number | null {
+  requireInit()
+  assertJdUtInRange(jdStartUt, `sun ${event} search start`)
+  const sr = settings.core.sunrise
+  const rsmi = (event === 'rise' ? C.SE_CALC_RISE : C.SE_CALC_SET) | riseBits(sr.definition)
+  const alt = sr.useElevation ? geo.elevation : 0
+  const r = rise_trans(jdStartUt, C.SE_SUN, null, C.SEFLG_SWIEPH, rsmi, [geo.lon, geo.lat, alt], sr.pressureHPa, sr.temperatureC)
+  if (r.flag === -2) return null // circumpolar: polar day/night (astro-core §6.2)
+  if (r.flag < 0) throw new EphemerisError('EPHEMERIS_ERROR', `rise_trans: ${r.error || 'error'}`)
+  checkErrorText(r.error, 'rise_trans') // flag 0 + "not found"/"Moshier" = silent Moshier (astro-core §1.3)
+  assertJdUtInRange(r.data, `sun ${event} result`)
+  return r.data
+}
+
+/** astro-core §6.2: sunriseOnCivilDate: jd0 = julday(Y,M,D,0) − lon/360; nextRise(jd0). */
+export function sunriseOnCivilDate(year: number, month: number, day: number, geo: GeoPosition, settings: CalcSettings): number | null {
+  const jd0 = julday(year, month, day, 0, C.SE_GREG_CAL) - geo.lon / 360
+  return nextSunEvent(jd0, geo, settings, 'rise')
+}
+
+/** astro-core §6.2 sunriseBefore: the sunrise that starts the Hindu day containing jdUt (null if polar). */
+export function sunriseBefore(jdUt: number, geo: GeoPosition, settings: CalcSettings): number | null {
+  let r = nextSunEvent(jdUt - 1.0, geo, settings, 'rise')
+  if (r === null) return null
+  if (r > jdUt) {
+    r = nextSunEvent(jdUt - 2.0, geo, settings, 'rise')
+    if (r === null) return null
+  }
+  for (;;) {
+    const n = nextSunEvent(r + 1e-4, geo, settings, 'rise')
+    if (n === null || n > jdUt) break
+    r = n
+  }
+  return r
+}
+
+/** Sunrise, sunset after it and the next sunrise for a sunrise instant (null fields when polar). */
+export function sunTimesFromSunrise(sunrise: number | null, geo: GeoPosition, settings: CalcSettings): SunTimes {
+  const definition = settings.core.sunrise.definition
+  if (sunrise === null) return { sunrise: null, sunset: null, nextSunrise: null, definition }
+  const sunset = nextSunEvent(sunrise, geo, settings, 'set')
+  const nextSunrise = nextSunEvent(sunrise + 1e-4, geo, settings, 'rise')
+  return { sunrise, sunset, nextSunrise, definition }
+}
+
+/** SunTimes for a civil date at a place (astro-core §6.2 sunriseOnCivilDate). */
+export function sunTimesOnCivilDate(year: number, month: number, day: number, geo: GeoPosition, settings: CalcSettings): SunTimes {
+  return sunTimesFromSunrise(sunriseOnCivilDate(year, month, day, geo, settings), geo, settings)
+}
+
+/** The Hindu day containing jdUt: its sunrise, sunset, next sunrise and vara (astro-core §6.2). null vara if polar. */
+export function hinduDayAt(jdUt: number, geo: GeoPosition, settings: CalcSettings): SunTimes & { vara: number | null } {
+  const sunrise = sunriseBefore(jdUt, geo, settings)
+  const t = sunTimesFromSunrise(sunrise, geo, settings)
+  return { ...t, vara: sunrise === null ? null : weekdayAt(sunrise, geo.lon) }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Combustion (astro-core §7.2)
+// ---------------------------------------------------------------------------------------------------
+
+/** Local apparent sidereal time in degrees: sidtime(jdUt)·15 + lon. */
+function localSiderealDeg(jdUt: number, lon: number): number {
+  return norm(sidtime(jdUt) * 15 + lon)
+}
+
+/** Ascensional difference asin(tan φ tan δ) in degrees, or null when |tan φ tan δ| > 1 (astro-core §7.2). */
+function ascensionalDifference(latDeg: number, decDeg: number): number | null {
+  const x = Math.tan(latDeg * DEG) * Math.tan(decDeg * DEG)
+  if (!(Math.abs(x) <= 1)) return null
+  return Math.asin(x) / DEG
+}
+
+/**
+ * Combustion of every graha (astro-core §7.2). `d = |signedDiff(λ_planet, λ_Sun)|`, combust = d < orb (strict).
+ * Sun, Rahu, Ketu are never combust. `kalamsha` uses oblique ascension (descension when both bodies are on the
+ * western side [IMPL]); when undefined it falls back to longitude and appends a warning.
+ */
+export function combustion(
+  jdUt: number,
+  geo: GeoPosition,
+  bodies: Record<PlanetId, Pick<BodyPosition, 'lon' | 'retrograde'>>,
+  settings: CalcSettings,
+  warnings: ChartWarning[],
+): Record<PlanetId, CombustionInfo> {
+  const cs = settings.core.combustion
+  const out = {} as Record<PlanetId, CombustionInfo>
+  const sun = bodies.Su
+  let sunEq: Equatorial | null = null
+  let lst = 0
+  if (cs.measure === 'kalamsha') {
+    sunEq = equatorialPosition(jdUt, 'Su', settings, geo)
+    lst = localSiderealDeg(jdUt, geo.lon)
+  }
+  for (const id of ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'Ra', 'Ke'] as PlanetId[]) {
+    const b = bodies[id]
+    if (id === 'Su' || id === 'Ra' || id === 'Ke') {
+      out[id] = { combust: false, distanceDeg: Math.abs(signedDiff(b.lon, sun.lon)), orbDeg: null, measure: cs.measure, fellBackToLongitude: false }
+      continue
+    }
+    let orb: number
+    if (id === 'Sa') orb = cs.saturnOrb // spec astro-core §7.2: Saturn 15 (SS 9.6) or 16
+    else {
+      const o = cs.orbs[id]
+      orb = cs.useRetrogradeOrbs && b.retrograde ? o.retrograde : o.direct
+    }
+    let d = Math.abs(signedDiff(b.lon, sun.lon))
+    let measure: 'longitude' | 'kalamsha' = 'longitude'
+    let fellBack = false
+    if (cs.measure === 'kalamsha' && sunEq !== null) {
+      const pEq = equatorialPosition(jdUt, id, settings, geo)
+      const adP = ascensionalDifference(geo.lat, pEq.dec)
+      const adS = ascensionalDifference(geo.lat, sunEq.dec)
+      if (adP === null || adS === null) {
+        fellBack = true
+        warnings.push({
+          code: 'COMBUSTION_KALAMSHA_FALLBACK',
+          severity: 'info',
+          message: `Kalamsha distance undefined for ${id} at this latitude; ecliptic longitude used`,
+          source: 'astro-core §7.2',
+          data: { body: id },
+        })
+      } else {
+        // western side: hour angle in (0°, 180°)
+        const westP = norm(lst - pEq.ra) > 0 && norm(lst - pEq.ra) < 180
+        const westS = norm(lst - sunEq.ra) > 0 && norm(lst - sunEq.ra) < 180
+        const both = westP && westS
+        const oaP = both ? pEq.ra + adP : pEq.ra - adP
+        const oaS = both ? sunEq.ra + adS : sunEq.ra - adS
+        d = Math.abs(signedDiff(oaP, oaS))
+        measure = 'kalamsha'
+      }
+    }
+    out[id] = { combust: d < orb, distanceDeg: d, orbDeg: orb, measure, fellBackToLongitude: fellBack }
+  }
+  return out
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Event finders (astro-core §7.1 stations, §7.4 conjunctions)
+// ---------------------------------------------------------------------------------------------------
+
+/** Instants in [t0, t1] where the body's sidereal speed changes sign (stations, astro-core §7.1; tolerance ≤ 1 s). */
+export function findStations(body: PlanetId, t0: number, t1: number, settings: CalcSettings, stepDays = 1): number[] {
+  return findRootsInRange((t) => siderealPosition(t, body, settings).speedLon, t0, t1, stepDays, 0.5 / 86400)
+}
+
+/** Instants in [t0, t1] where two bodies have equal sidereal longitude (astro-core §7.4). */
+export function findConjunctions(a: PlanetId, b: PlanetId, t0: number, t1: number, settings: CalcSettings, stepDays = 0.5): number[] {
+  const g = (t: number): number => signedDiff(siderealLongitude(t, a, settings), siderealLongitude(t, b, settings))
+  // Discard the ±180° wrap discontinuity: a true root has |g| small on both sides.
+  return findRootsInRange(g, t0, t1, stepDays, 0.5 / 86400).filter((t) => Math.abs(g(t)) < 1e-3)
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Boundary-proximity warnings (astro-core §1.4)
+// ---------------------------------------------------------------------------------------------------
+
+/**
+ * astro-core §1.4: warn when the Lagna or Moon is within `boundaryWarningArcmin` of a sign or nakshatra boundary
+ * (app convention).
+ */
+export function boundaryWarnings(points: Partial<Record<'As' | 'Mo', number>>, settings: CalcSettings): ChartWarning[] {
+  const lim = settings.core.boundaryWarningArcmin / 60
+  const out: ChartWarning[] = []
+  if (lim <= 0) return out
+  for (const [id, lon] of Object.entries(points) as ['As' | 'Mo', number][]) {
+    const name = id === 'As' ? 'Lagna' : 'Moon'
+    const x = norm(lon)
+    const toSign = Math.min(x - Math.floor(x / 30) * 30, Math.ceil(x / 30) * 30 - x)
+    if (toSign < lim) {
+      out.push({
+        code: 'BOUNDARY_SIGN',
+        severity: 'warning',
+        message: `${name} is within ${(toSign * 60).toFixed(2)}′ of a sign boundary`,
+        source: 'astro-core §1.4',
+        data: { body: id, arcmin: toSign * 60 },
+      })
+    }
+    const nakSpan = 40 / 3
+    const q = (x * 27) / 360
+    const toNak = Math.min(q - Math.floor(q), Math.ceil(q) - q) * nakSpan
+    if (toNak < lim) {
+      out.push({
+        code: 'BOUNDARY_NAKSHATRA',
+        severity: 'warning',
+        message: `${name} is within ${(toNak * 60).toFixed(2)}′ of a nakshatra boundary`,
+        source: 'astro-core §1.4',
+        data: { body: id, arcmin: toNak * 60 },
+      })
+    }
+  }
+  return out
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Time conversions used by time.ts (astro-core §4.1)
+// ---------------------------------------------------------------------------------------------------
+
+/**
+ * astro-core §4.1 step 3: [jdTt, jdUt1] = utc_to_jd(y, m, d, h, mi, sec, SE_GREG_CAL); flag must be 0 (OK).
+ */
+export function sweUtcToJd(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  second: number,
+): { jdTt: number; jdUt: number } {
+  requireInit()
+  const r = utc_to_jd(year, month, day, hour, minute, second, C.SE_GREG_CAL)
+  if (r.flag !== C.OK) throw new EphemerisError('EPHEMERIS_ERROR', `utc_to_jd: ${r.error || 'error'}`)
+  const [jdTt, jdUt] = r.data
+  assertJdUtInRange(jdUt, 'utc_to_jd result')
+  return { jdTt, jdUt }
+}
+
+/** swe_julday (Gregorian) — legacy conversion for `time.jdConversion = julday` (astro-core §4.1). */
+export function sweJulday(year: number, month: number, day: number, hourDecimal: number): number {
+  return julday(year, month, day, hourDecimal, C.SE_GREG_CAL)
+}
+
+/** ΔT in seconds from SE's internal model: deltat(jdUt)·86400 (astro-core §4.6 table). */
+export function sweDeltaTSeconds(jdUt: number): number {
+  requireInit()
+  return deltat(jdUt) * 86400
+}

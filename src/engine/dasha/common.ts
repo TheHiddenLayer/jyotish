@@ -1,0 +1,328 @@
+/**
+ * Common dasha machinery (docs/spec/dashas.md §0.2, §1). Pure: no Swiss Ephemeris import. Ephemeris-dependent
+ * options (`dasha.balanceMethod = "time"`, `dasha.yearLength = "trueSolarSidereal"`) receive their Moon/Sun
+ * functions through the injected `DashaEphemeris` interface (see ./ephemerisProvider.ts for the SE-backed one).
+ */
+import type { CalcSettings, DashaKey, DashaPeriod, DashaSystem, JdUt } from '@shared/types'
+import { dashaYearDays } from '@engine/settings'
+import { norm, signedDiff } from '@engine/math'
+
+// ---------------------------------------------------------------------------------------------------
+// Errors, injected ephemeris
+// ---------------------------------------------------------------------------------------------------
+
+export class DashaError extends Error {
+  constructor(
+    readonly code: 'INVALID_INPUT' | 'INTERNAL',
+    message: string,
+  ) {
+    super(message)
+    this.name = 'DashaError'
+  }
+}
+
+/** Sidereal longitude (deg) and longitude speed (deg/day) of a body at an instant. */
+export interface LonSpeed {
+  lon: number
+  speed: number
+}
+
+/**
+ * Moon/Sun sidereal positions as functions of time (geocentric, apparent, `SEFLG_SIDEREAL`, ayanamsa per settings;
+ * dashas preamble). Needed only for `balanceMethod = "time"` (Moon) and `yearLength = "trueSolarSidereal"` (Sun).
+ */
+export interface DashaEphemeris {
+  moon(jdUt: JdUt): LonSpeed
+  sun(jdUt: JdUt): LonSpeed
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Nakshatra index and elapsed fraction (spec dashas §0.2, exact-first form, no epsilon)
+// ---------------------------------------------------------------------------------------------------
+
+export interface NakFraction {
+  /** 0 = Ashwini … 26 = Revati */
+  nak: number
+  /** elapsed fraction of the nakshatra, [0, 1) */
+  frac: number
+}
+
+/**
+ * spec dashas §0.2: q = norm(λ)·27/360 (multiply FIRST), nak = floor(q), clamp 26, frac = q − nak.
+ * A longitude exactly on a nakshatra start belongs to the later nakshatra with frac = 0.
+ */
+export function nakshatraFraction(lon: number): NakFraction {
+  const q = (norm(lon) * 27) / 360 // spec dashas §0.2: multiply first; never λ / (360/27)
+  let nak = Math.floor(q)
+  if (nak > 26) nak = 26 // spec dashas §0.2: defensive, cannot occur after norm()
+  const frac = q - nak
+  return { nak, frac }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Year length and the boundary-instant model (spec dashas §1.2)
+// ---------------------------------------------------------------------------------------------------
+
+/** Mean sidereal year used to seed the true-solar-return Newton iteration (spec dashas §1.2). */
+export const SIDEREAL_YEAR_DAYS = 365.256363004
+
+export interface DashaContext {
+  system: DashaSystem
+  jdBirthUt: JdUt
+  settings: CalcSettings
+  /** Days per year (spec dashas §1.2; the sidereal mean for trueSolarSidereal). */
+  yearDays: number
+  /**
+   * `trueSolarSidereal` only: maps an offset of Y years from birth to the instant at which the sidereal Sun has
+   * advanced 360·Y degrees since birth (spec dashas §1.2). `null` for the linear year models.
+   */
+  instant: ((yearsFromBirth: number) => JdUt) | null
+  /** Configured maximum levels for this system. */
+  maxLevels: number
+}
+
+/**
+ * spec dashas §1.2 `trueSolarSidereal`: instant(Y) = the t with A(t) = 360·Y, A = unwrapped sidereal Sun advance
+ * since birth. Newton t ← t − (A(t) − 360Y)/λ̇_SU(t), start t0 = jdBirthUt + Y·365.256363004, stop |Δt| < 1e-7 d.
+ * The start guess is within about ±4 d (< 4° of solar motion) of the root, so the unwrapped advance equals
+ * 360·Y + signedDiff(λ_SU(t), λ_SU(birth) + 360·Y) near the root (the Sun never retrogrades).
+ */
+export function makeTrueSolarInstant(jdBirthUt: JdUt, eph: DashaEphemeris): (y: number) => JdUt {
+  const lon0 = eph.sun(jdBirthUt).lon
+  const cache = new Map<number, JdUt>()
+  return (y: number): JdUt => {
+    if (y === 0) return jdBirthUt
+    const hit = cache.get(y)
+    if (hit !== undefined) return hit
+    // Target longitude: add only the fractional part of Y to keep precision (360·integer is a no-op mod 360).
+    const target = norm(lon0 + 360 * (y - Math.floor(y)))
+    let t = jdBirthUt + y * SIDEREAL_YEAR_DAYS
+    let converged = false
+    for (let i = 0; i < 50; i++) {
+      const p = eph.sun(t)
+      if (!(p.speed > 0)) throw new DashaError('INTERNAL', `trueSolarSidereal: Sun speed ${p.speed} <= 0 at JD ${t}`)
+      const dt = -signedDiff(p.lon, target) / p.speed
+      t += dt
+      if (Math.abs(dt) < 1e-7) {
+        converged = true
+        break
+      }
+    }
+    if (!converged) throw new DashaError('INTERNAL', `trueSolarSidereal: Newton did not converge for Y = ${y}`)
+    cache.set(y, t)
+    return t
+  }
+}
+
+/** Builds the per-system context (year length, boundary model, level limit). */
+export function makeContext(
+  system: DashaSystem,
+  jdBirthUt: JdUt,
+  settings: CalcSettings,
+  eph: DashaEphemeris | undefined,
+): DashaContext {
+  if (!Number.isFinite(jdBirthUt)) throw new DashaError('INVALID_INPUT', `jdBirthUt must be finite, got ${jdBirthUt}`)
+  const yearDays = dashaYearDays(settings) // spec dashas §1.2
+  if (!(yearDays > 0) || !Number.isFinite(yearDays)) throw new DashaError('INVALID_INPUT', `invalid dasha year length ${yearDays}`)
+  let instant: DashaContext['instant'] = null
+  if (settings.dasha.dasha.yearLength === 'trueSolarSidereal') {
+    if (eph === undefined) {
+      throw new DashaError('INVALID_INPUT', 'dasha.yearLength = trueSolarSidereal needs the Sun ephemeris (DashaEphemeris)')
+    }
+    instant = makeTrueSolarInstant(jdBirthUt, eph)
+  }
+  return { system, jdBirthUt, settings, yearDays, instant, maxLevels: maxLevelsOf(system, settings) }
+}
+
+/** Configured maximum levels per system (spec dashas §0.3). */
+export function maxLevelsOf(system: DashaSystem, s: CalcSettings): number {
+  switch (system) {
+    case 'vimshottari':
+      return s.dasha.vimshottari.levels
+    case 'yogini':
+      return s.dasha.yogini.levels
+    case 'ashtottari':
+      return s.dasha.ashtottari.levels
+    case 'chara':
+      return s.dasha.chara.levels
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Mahadasha sequence (spec dashas §1.4, §1.5, §2.2)
+// ---------------------------------------------------------------------------------------------------
+
+export interface MdSpec {
+  key: DashaKey
+  years: number
+  cycle: number
+  /** Yogini only. */
+  planet?: DashaPeriod['planet']
+}
+
+/**
+ * Lays out consecutive mahadashas starting `startYears` (≤ 0) years from birth.
+ * - Linear year models (spec dashas §2.2): t = jdBirthUt − (elapsed × years) × yd, then `end = t + years × yd`
+ *   (running float sum, V-23(e)); the caller passes `startJd` evaluated left to right.
+ * - trueSolarSidereal (spec dashas §1.2): each boundary is instant(Y_b), Y_b = the linear offset in years.
+ * `next(i)` yields the i-th MD; generation stops after the first MD whose end offset ≥ maxAgeYears (spec dashas
+ * §1.5). [IMPL] The stop test is made on the year offsets (exact integer sums when elapsed = 0, so exactly 9
+ * Vimshottari MDs result, as §1.5 requires) rather than on float JD sums that can miss the limit by an ulp.
+ */
+export function layoutMahadashas(
+  ctx: DashaContext,
+  startYears: number,
+  startJd: JdUt,
+  next: (i: number) => MdSpec | null,
+  stop: (endYears: number, i: number) => boolean,
+): DashaPeriod[] {
+  const out: DashaPeriod[] = []
+  let y = startYears
+  let t = ctx.instant === null ? startJd : ctx.instant(startYears)
+  for (let i = 0; i < 100000; i++) {
+    const md = next(i)
+    if (md === null) break
+    const endY = y + md.years
+    const end = ctx.instant === null ? t + md.years * ctx.yearDays : md.years === 0 ? t : ctx.instant(endY)
+    out.push(makePeriod(ctx, 1, md.key, [md.key], t, end, y, endY, md.cycle, md.years === 0, md.planet))
+    y = endY
+    t = end
+    if (stop(endY, i)) return out
+  }
+  return out
+}
+
+export function makePeriod(
+  ctx: DashaContext,
+  level: number,
+  key: DashaKey,
+  path: DashaKey[],
+  start: JdUt,
+  end: JdUt,
+  startY: number,
+  endY: number,
+  cycle: number | undefined,
+  zeroLength: boolean,
+  planet: DashaPeriod['planet'],
+): DashaPeriod {
+  const p: DashaPeriod = {
+    system: ctx.system,
+    level,
+    key,
+    path,
+    startJdUt: start,
+    endJdUt: end,
+    beforeBirth: end <= ctx.jdBirthUt, // spec dashas §1.4, §0.5
+    startYearsFromBirth: startY,
+    endYearsFromBirth: endY,
+  }
+  if (cycle !== undefined) p.cycle = cycle
+  if (zeroLength) p.zeroLength = true
+  if (planet !== undefined) p.planet = planet
+  return p
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Subdivision (spec dashas §1.1)
+// ---------------------------------------------------------------------------------------------------
+
+export interface ChildSpec {
+  key: DashaKey
+  /** weight: years of the ruler (proportional) or 1 (equal split) */
+  weight: number
+  planet?: DashaPeriod['planet']
+}
+
+/**
+ * spec dashas §1.1 subdivide: child boundary i = parentStart + D × cum_i / total, cum_i = integer cumulative weight,
+ * evaluated `(D * cum) / total`; the first child starts at parentStart and the last ends exactly at parentEnd.
+ * D is the parent duration in days, never recomputed from years. For trueSolarSidereal the same formula is applied
+ * to the year offsets and each interior boundary is mapped through instant() (spec dashas §1.2).
+ * Equal splits (Yogini `equal`, Chara ADs/PDs: boundaries parentStart + D·i/n) are the special case weight = 1.
+ */
+export function subdivide(ctx: DashaContext, parent: DashaPeriod, children: readonly ChildSpec[], total: number): DashaPeriod[] {
+  const n = children.length
+  const D = parent.endJdUt - parent.startJdUt
+  const DY = parent.endYearsFromBirth - parent.startYearsFromBirth
+  const bJd: number[] = [parent.startJdUt]
+  const bY: number[] = [parent.startYearsFromBirth]
+  let cum = 0
+  for (let i = 0; i < n; i++) {
+    const c = children[i]
+    if (c === undefined) throw new DashaError('INTERNAL', 'subdivide: missing child')
+    cum += c.weight
+    if (i === n - 1) {
+      if (cum !== total) throw new DashaError('INTERNAL', `subdivide: weights sum ${cum} != total ${total}`)
+      bJd.push(parent.endJdUt)
+      bY.push(parent.endYearsFromBirth)
+    } else {
+      const y = parent.startYearsFromBirth + (DY * cum) / total
+      bY.push(y)
+      bJd.push(ctx.instant === null ? parent.startJdUt + (D * cum) / total : ctx.instant(y))
+    }
+  }
+  const out: DashaPeriod[] = []
+  for (let i = 0; i < n; i++) {
+    const c = children[i] as ChildSpec
+    const s = bJd[i] as number
+    const e = bJd[i + 1] as number
+    out.push(
+      makePeriod(ctx, parent.level + 1, c.key, [...parent.path, c.key], s, e, bY[i] as number, bY[i + 1] as number, parent.cycle, false, c.planet),
+    )
+  }
+  return out
+}
+
+/** Rotate a cyclic list so that it starts at index k0 (spec dashas §1.1 `order[(k0 + i) mod len]`). */
+export function rotate<T>(order: readonly T[], k0: number): T[] {
+  const n = order.length
+  const out: T[] = []
+  for (let i = 0; i < n; i++) {
+    const v = order[(((k0 + i) % n) + n) % n]
+    if (v === undefined) throw new DashaError('INTERNAL', 'rotate: index out of range')
+    out.push(v)
+  }
+  return out
+}
+
+export function indexOrThrow<T>(order: readonly T[], v: T, what: string): number {
+  const k = order.indexOf(v)
+  if (k < 0) throw new DashaError('INVALID_INPUT', `${what}: unknown key ${String(v)}`)
+  return k
+}
+
+/** Recursively expand `parents` by `depth` levels with the system-specific `childrenOf` rule. */
+export function expandRecursive(
+  ctx: DashaContext,
+  parents: DashaPeriod[],
+  depth: number,
+  childrenOf: (parent: DashaPeriod) => { children: ChildSpec[]; total: number } | null,
+): void {
+  if (depth <= 0) return
+  for (const p of parents) {
+    if (p.level >= ctx.maxLevels) continue
+    const spec = childrenOf(p)
+    if (spec === null) {
+      p.children = []
+      continue
+    }
+    const kids = subdivide(ctx, p, spec.children, spec.total)
+    p.children = kids
+    expandRecursive(ctx, kids, depth - 1, childrenOf)
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Duration display helper (spec dashas §1.7)
+// ---------------------------------------------------------------------------------------------------
+
+/**
+ * spec dashas §1.7 [IMPL]: Y = floor(B); r = (B − Y) × 12; M = floor(r); D = (r − M) × (yearDays / 12) (fractional
+ * days). With savana (360) this is the classical 12 × 30-day convention.
+ */
+export function yearsToYmd(years: number, yearDays: number): { years: number; months: number; days: number } {
+  const Y = Math.floor(years)
+  const r = (years - Y) * 12
+  const M = Math.floor(r)
+  return { years: Y, months: M, days: (r - M) * (yearDays / 12) }
+}

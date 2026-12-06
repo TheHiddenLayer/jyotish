@@ -20,8 +20,12 @@ const out = []
 for (const line of readFileSync(resolve(dir, 'cities15000.txt'), 'utf8').split('\n')) {
   if (!line) continue
   const f = line.split('\t')
-  const [, name, ascii, , lat, lon, , , cc, , a1, , , , pop, elev, dem, tz] = f
+  const [id, name, ascii, , lat, lon, , , cc, , a1, , , , pop, elev, dem, tz] = f
+  // GeoNames: `elevation` is often empty; `dem` is -9999 where the DEM has no data -> unknown -> 0 m.
+  const el = elev !== '' ? Number(elev) : Number(dem)
   out.push({
+    i: Number(id),
+    cc,
     n: name,
     a: ascii,
     r: admin1.get(`${cc}.${a1}`) ?? '',
@@ -30,9 +34,9 @@ for (const line of readFileSync(resolve(dir, 'cities15000.txt'), 'utf8').split('
     lon: Number(lon),
     tz,
     p: Number(pop),
-    e: Number(elev || dem || 0),
+    e: Number.isFinite(el) && el > -1000 ? el : 0,
   })
 }
-out.sort((x, y) => y.p - x.p)
+out.sort((x, y) => y.p - x.p || x.i - y.i)
 writeFileSync(resolve(dir, 'places.json'), JSON.stringify(out))
 console.log(`wrote ${out.length} places`)

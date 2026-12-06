@@ -4,3 +4,5 @@ dist/
 oracle/de440s.bsp
 oracle/.venv/
 *.log
+__pycache__/
+.pytest_cache/
