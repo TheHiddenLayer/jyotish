@@ -1,0 +1,42 @@
+# macOS packaging (electron-builder). Build: npm run dist:mac -> dist/mac-arm64/Jyotish.app, .zip, and .dmg (scripts/make-dmg.sh)
+appId: app.jyotish.desktop
+productName: Jyotish
+copyright: Calculation engine uses the Swiss Ephemeris (Astrodienst AG, AGPL-3.0); place data GeoNames (CC BY 4.0)
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  - "!**/*.map"
+  # Build-time only: C sources, headers and non-macOS binaries of the native module.
+  - "!node_modules/sweph/{src,swisseph}/**"
+  - "!node_modules/sweph/prebuilds/{linux-*,win32-*}/**"
+  - "!node_modules/node-addon-api/**"
+# sweph is a native N-API module; it must live outside the asar archive to be loadable.
+asarUnpack:
+  - node_modules/sweph/**
+# Data files are opened by native code (Swiss Ephemeris) and by fs; ship them outside asar.
+# src/main/resources.ts looks in <Contents/Resources>/resources.
+extraResources:
+  - from: resources/ephe
+    to: resources/ephe
+    filter: ["*.se1"]
+  - from: resources/geo/places.json
+    to: resources/geo/places.json
+npmRebuild: false
+mac:
+  category: public.app-category.lifestyle
+  icon: build/icon.png
+  # Only darwin-arm64 prebuilds ship with sweph 2.10.4.
+  target:
+    - target: zip
+      arch: [arm64]
+  # No Developer ID certificate on this machine: ad-hoc signature (runs locally; Gatekeeper on other Macs will
+  # require right-click > Open, or notarization with a Developer ID).
+  identity: "-"
+  hardenedRuntime: false
+  darkModeSupport: true
+  artifactName: Jyotish-${version}-${arch}-mac.${ext}
+  extendInfo:
+    NSHumanReadableCopyright: "Jyotish — Vedic astrology. Swiss Ephemeris © Astrodienst AG (AGPL-3.0); GeoNames CC BY 4.0."

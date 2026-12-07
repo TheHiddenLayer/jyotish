@@ -23,7 +23,10 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const SHOTS = join(ROOT, 'docs', 'screenshots')
+// JYOTISH_APP=<path to Jyotish.app/Contents/MacOS/Jyotish> runs the same checks against a packaged build;
+// its screenshots go to a scratch dir so the committed docs/screenshots stay from the source build.
+const PACKAGED = process.env['JYOTISH_APP']
+const SHOTS = PACKAGED ? realpathSync(mkdtempSync(join(tmpdir(), 'jyotish-e2e-shots-'))) : join(ROOT, 'docs', 'screenshots')
 const MAIN = join(ROOT, 'out', 'main', 'index.js')
 if (!existsSync(MAIN)) {
   console.error(`E2E: ${MAIN} not found. Run "npm run build" first (or "npm run e2e").`)
@@ -113,8 +116,10 @@ const POINTS = ['As', 'Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'Ra', 'Ke']
 
 // ------------------------------------------------------------------------------------------------ app
 const app = await electron.launch({
-  // Launch the app directory (package.json "main" = out/main/index.js) so app.getAppPath() is the project root.
-  args: [ROOT, `--user-data-dir=${userData}`],
+  // Source build: launch the app directory (package.json "main" = out/main/index.js) so app.getAppPath() is the project
+  // root. Packaged build: launch the bundle's executable.
+  ...(PACKAGED ? { executablePath: PACKAGED } : {}),
+  args: PACKAGED ? [`--user-data-dir=${userData}`] : [ROOT, `--user-data-dir=${userData}`],
   cwd: ROOT,
   env: { ...process.env, ELECTRON_ENABLE_LOGGING: '1', NODE_ENV: 'production' },
   timeout: 60_000,

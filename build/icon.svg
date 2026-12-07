@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbf4e4"/>
+      <stop offset="1" stop-color="#efe1c2"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffd27a"/>
+      <stop offset="0.6" stop-color="#e8962e"/>
+      <stop offset="1" stop-color="#c2641c"/>
+    </radialGradient>
+  </defs>
+  <!-- macOS icon grid: 824px rounded square centred in 1024 -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)" stroke="#7a2e1a" stroke-width="10"/>
+  <g fill="none" stroke="#7a2e1a" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="232" y="232" width="560" height="560"/>
+    <line x1="232" y1="232" x2="792" y2="792"/>
+    <line x1="792" y1="232" x2="232" y2="792"/>
+    <polygon points="512,232 792,512 512,792 232,512"/>
+  </g>
+  <circle cx="512" cy="372" r="58" fill="url(#sun)" stroke="#7a2e1a" stroke-width="6"/>
+  <g stroke="#c2641c" stroke-width="8" stroke-linecap="round">
+    <line x1="512" y1="290" x2="512" y2="300"/>
+    <line x1="430" y1="372" x2="440" y2="372"/>
+    <line x1="584" y1="372" x2="594" y2="372"/>
+  </g>
+</svg>

@@ -50,6 +50,37 @@ The latest results are in [`docs/VERIFICATION.md`](docs/VERIFICATION.md):
 - Planets agree with JPL to ≤ 0.014″ and the Moon to ≤ 0.008″.
 - All tests and the E2E run are green.
 
+## Packaging for macOS
+
+```bash
+npm run dist:mac
+```
+
+Produces, in `dist/`:
+- `mac-arm64/Jyotish.app`: the application bundle (Apple Silicon)
+- `Jyotish-<version>-arm64.dmg`: drag-to-Applications disk image (built by `scripts/make-dmg.sh` with `hdiutil`)
+- `Jyotish-<version>-arm64-mac.zip`
+
+How the bundle is laid out (`electron-builder.yml`):
+- Swiss Ephemeris files and `places.json` are in `Contents/Resources/resources/`, outside the asar archive,
+  because native code opens them.
+- The `sweph` native module is unpacked from asar. Only its `darwin-arm64` prebuild ships.
+
+Run the end-to-end suite against the packaged app with `npm run e2e:packaged`.
+
+Notes:
+- **Apple Silicon only.** sweph 2.10.4 ships no `darwin-x64` prebuild. An Intel or universal build would need sweph
+  compiled from source for x64.
+- **Ad-hoc signed, not notarized.** No Developer ID certificate was available. On the Mac that built it, the app
+  opens normally. On another Mac, Gatekeeper blocks the first launch: right-click the app, choose Open, then
+  confirm. To distribute properly, set `mac.identity` to a Developer ID Application certificate, turn on
+  `hardenedRuntime`, and add notarization credentials.
+- **First launch is slower.** macOS verifies a newly signed binary once. Later launches are fast.
+- **Shared data folder.** The dev build and the packaged app both use `~/Library/Application Support/Jyotish`, so
+  saved charts and settings are shared between them.
+- **Licence.** The Swiss Ephemeris is AGPL-3.0. Distributing this app means providing its source under the AGPL,
+  or buying the Swiss Ephemeris Professional License.
+
 ## Features
 
 **Charts**

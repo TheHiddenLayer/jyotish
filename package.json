@@ -13,7 +13,9 @@
     "lint": "eslint .",
     "test": "vitest run",
     "geo:build": "node scripts/build-geo.mjs",
-    "e2e": "npm run build && node test/e2e/e2e.mjs"
+    "e2e": "npm run build && node test/e2e/e2e.mjs",
+    "dist:mac": "npm run build && electron-builder --mac && bash scripts/make-dmg.sh",
+    "e2e:packaged": "JYOTISH_APP=\"dist/mac-arm64/Jyotish.app/Contents/MacOS/Jyotish\" node test/e2e/e2e.mjs"
   },
   "dependencies": {
     "luxon": "3.7.2",
@@ -30,6 +32,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "electron": "45.6.1",
+    "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "eslint": "10.16.0",
     "eslint-plugin-react-hooks": "7.1.1",
@@ -41,5 +44,6 @@
     "typescript-eslint": "8.74.0",
     "vite": "8.4.1",
     "vitest": "4.1.12"
-  }
+  },
+  "author": "Jyotish"
 }

@@ -1,8 +1,8 @@
-node_modules/
-out/
-dist/
-oracle/de440s.bsp
-oracle/.venv/
-*.log
 __pycache__/
 .pytest_cache/
+*.log
+dist/
+node_modules/
+oracle/.venv/
+oracle/de440s.bsp
+out/
