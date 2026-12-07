@@ -13,6 +13,24 @@ makes no network calls while running.
 
 ![Overview](docs/screenshots/05-overview-north-en-light.png)
 
+## Download
+
+**[Download the latest release](https://github.com/TheHiddenLayer/jyotish/releases/latest)** (macOS, Apple Silicon):
+
+1. Download `Jyotish-<version>-arm64.dmg` from the release page.
+2. Open it and drag **Jyotish** onto **Applications**.
+3. The first time, **right-click Jyotish in Applications and choose Open**, then click **Open** again. The app is not
+   notarized by Apple, so a plain double-click is blocked once. After that it opens normally.
+   If macOS says the app is "damaged", run `xattr -dr com.apple.quarantine /Applications/Jyotish.app` in Terminal
+   and open it again.
+
+There is also a `.zip` with the same app. Intel Macs, Windows and Linux are not packaged yet; you can run from source
+(below).
+
+| South Indian, Devanāgarī | Vimśottarī daśā | Pañcāṅga |
+|---|---|---|
+| ![South Indian chart](docs/screenshots/14-overview-south-devanagari-D1-closeup.png) | ![Dashas](docs/screenshots/23-dashas-vimshottari-level5.png) | ![Panchanga](docs/screenshots/27-panchanga.png) |
+
 ## Running it
 
 You need Node.js (v25 was used in testing) and npm. Electron is installed as a dev dependency.
