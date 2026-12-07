@@ -1090,7 +1090,7 @@ Hand spot-checks of the bulk tables against the rules (done by me, line by line)
 
 ## Appendix A: reference script (Python, written from this spec)
 Files: `vargas.py` (rules), `check_published.py` (§11.1–11.2), `invariants.py` (§11.4), `gen_tables.py` (§11.5), `vim.py` (§11.3).
-They were run with `/private/tmp/claude-502/s/678853720157/scratchpad/venv/bin/python -I` (Python 3.14, pyswisseph 2.10.03 for §11.2 only). The scratchpad may be cleared, so the core rules file is reproduced here (condensed; semantically identical to the file that generated the tables):
+They were run with `$PY -I` (Python 3.14, pyswisseph 2.10.03 for §11.2 only). The scratchpad may be cleared, so the core rules file is reproduced here (condensed; semantically identical to the file that generated the tables):
 
 ```python
 import math
@@ -1162,7 +1162,7 @@ The adversarial review was done on 2026-12-06. Everything below was re-derived i
 ### What was checked
 
 **Independent re-implementation**
-- I wrote `/private/tmp/claude-502/s/678853720157/scratchpad/research/rev/mine.py` directly from the classical wording, using "k-th sign" counting:
+- I wrote `$SCRATCH/research/rev/mine.py` directly from the classical wording, using "k-th sign" counting:
   - D9 as "from the 9th / 5th" by modality
   - D11 as the "same count anti-zodiacally from Ar" rule
   - D81, D108 and D144 by composing D9/D12 on the sign, not by the spec's closed forms

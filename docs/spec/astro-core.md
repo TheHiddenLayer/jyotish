@@ -1023,7 +1023,7 @@ Moon 0.0074", Mercury 0.0019", Venus 0.0018", Mars 0.0017", Jupiter 0.0018", Sat
 
 ---
 
-## 9. Experiment scripts (throwaway, under `/private/tmp/claude-502/s/678853720157/scratchpad/research/`)
+## 9. Experiment scripts (throwaway, under `$SCRATCH/research/`)
 
 Python run as `venv/bin/python -I <script>`; Node scripts require `jyotish/node_modules/sweph` and `luxon`
 by absolute path. All set `set_ephe_path(jyotish/resources/ephe)`.
@@ -1104,7 +1104,7 @@ press, temp) → {flag, error, data: jd}`; `utc_to_jd(y,m,d,h,mi,s,greg) → {fl
 ## Review log
 
 Adversarial review, 2026-12-06. Re-derivation scripts are in
-`/private/tmp/claude-502/s/678853720157/scratchpad/research/rev_core/`:
+`$SCRATCH/research/rev_core/`:
 `v1.py`–`v9.py` (pyswisseph 2.10.03 + skyfield/DE440s) and `t1.cjs`–`t5.cjs` (sweph 2.10.04 + luxon 3.7.2, Node ICU tz 2026a).
 
 ### Re-verified with no change needed (independent recomputation)
@@ -1211,7 +1211,7 @@ Adversarial review, 2026-12-06. Re-derivation scripts are in
        the vara, hora and ghati quantities undefined.
    - Implementations: `src/engine/ephemeris.ts` (`canonicalSunrise`, `sunriseBefore`, `sunriseOnCivilDate`,
      `nextSunriseAfter`) and `oracle/py/sunwin.py`. Measurement scripts: `rt1.cjs`–`rt5.cjs` and `rt3.py` in
-     `/private/tmp/claude-502/s/678853720157/scratchpad/verify/`.
+     `$SCRATCH/verify/`.
 
 8. **§4.4 `isLmtEra` needs an LMT line (implementation review, 2026-12-06).** The bare test
    `z.offset(t) == z.offset(1600)` is also true for zones that never had an LMT line and never changed offset

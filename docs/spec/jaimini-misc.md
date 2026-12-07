@@ -19,7 +19,7 @@ These inputs come from other specs (ephemeris/ayanamsa, ascendant, sunrise). Thi
 | SS | *Surya Siddhanta*, ch. 7 (Grahayuti) | Not read directly. Known only through BS ch. 17 footnote 7. Every SS claim is UNVERIFIED. |
 | JS | Jaimini *Upadesa Sutras* 1.1.x | Not read directly. Every JS sutra-number claim is UNVERIFIED. |
 | JHora | Jagannatha Hora software defaults | **Not inspectable here.** If a claim says "JHora default", it is inferred from PVR and marked UNVERIFIED unless PVR states it. Note: jagannathhora.com is *not* PVR's site (his site is vedicastrologer.org). Treat it only as a secondary web source. |
-| SCRIPT | Values computed by this spec's author | Reference scripts `jm_ref.py` (pure rules from this spec) and `jm_charts.py` (pyswisseph 2.10.03, SE data files `resources/ephe`, `SIDM_LAHIRI`, `FLG_SWIEPH|FLG_SIDEREAL`). Located under `/private/tmp/claude-502/s/678853720157/scratchpad/research/`. These are throwaway files and must be re-derived. |
+| SCRIPT | Values computed by this spec's author | Reference scripts `jm_ref.py` (pure rules from this spec) and `jm_charts.py` (pyswisseph 2.10.03, SE data files `resources/ephe`, `SIDM_LAHIRI`, `FLG_SWIEPH|FLG_SIDEREAL`). Located under `$SCRATCH/research/`. These are throwaway files and must be re-derived. |
 
 Labels: **[VERIFIED]** means the text was read in the source named. **UNVERIFIED** means it was not confirmed in a primary source. **[IMPL]** means an implementation convention chosen by this spec where sources are silent (for example boundary inclusivity).
 
@@ -1097,7 +1097,7 @@ Vector count summary: dignity 27, relationships 42 + 10, graha drishti 14, sputa
 
 ## Review log
 
-Adversarial review, 2026-12-06. The reviewer re-derived the tables and formulas from the BPHS Sharma text (archive.org djvu txt), the PVR textbook PDF, enjoylearningsanskrit.com (BPHS 5.12-5.14), wisdomlib Brihat Samhita ch. 17, and PyJHora source (secondary). Vectors were recomputed with independent throwaway scripts under `/private/tmp/claude-502/s/678853720157/scratchpad/research/rev/`: `chk.py` (charts), `rules.py` (dignity/karaka/arudha), `gy.py` (yuddha), `vl.py` (varnada), `fl.py` and `fl2.py` (float boundaries).
+Adversarial review, 2026-12-06. The reviewer re-derived the tables and formulas from the BPHS Sharma text (archive.org djvu txt), the PVR textbook PDF, enjoylearningsanskrit.com (BPHS 5.12-5.14), wisdomlib Brihat Samhita ch. 17, and PyJHora source (secondary). Vectors were recomputed with independent throwaway scripts under `$SCRATCH/research/rev/`: `chk.py` (charts), `rules.py` (dignity/karaka/arudha), `gy.py` (yuddha), `vl.py` (varnada), `fl.py` and `fl2.py` (float boundaries).
 
 ### Changes
 

@@ -1198,7 +1198,7 @@ spec alone.
 ## Review log
 
 Adversarial review on 2026-12-06. The reviewer used independent throwaway scripts under
-`/private/tmp/claude-502/s/678853720157/scratchpad/research/pr/` (`v1.py`–`v7.py`), written without reusing the
+`$SCRATCH/research/pr/` (`v1.py`–`v7.py`), written without reusing the
 author's `research/panchanga/*.py`. They ran on pyswisseph with SE files in `resources/ephe`, `LAHIRI`.
 
 ### Re-verified, no change needed

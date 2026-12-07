@@ -4,7 +4,7 @@ Date: 2026-12-06. Machine: macOS (Darwin 25.6.0), Node v25.8.1, Electron 45.6.1,
 oracle Python 3.14 venv (pyswisseph 2.10.03, skyfield 1.55, JPL `oracle/de440s.bsp`).
 
 The final goal-check pass ran every check below again from scratch. It did not reuse earlier reports. Scratch outputs
-(logs, case files and dumps) are in `/private/tmp/claude-502/s/678853720157/scratchpad/verify/`. That folder can be
+(logs, case files and dumps) are in `$SCRATCH/verify/`. That folder can be
 cleared, so every number needed is copied into this file.
 
 **Verdict: every DONE WHEN layer passes.** The goal check found no failures, so this pass changed no source code.
@@ -71,7 +71,7 @@ All 10 files reported 0 failed.
 ### Correctness: cross-check against the independent Python oracle: PASS (0 mismatches)
 
 ```
-P=/private/tmp/claude-502/s/678853720157/scratchpad/venv/bin/python
+P=$PY
 $P -I oracle/gen_cases.py 500 cases4242.json --seed 4242          # 400 random + 100 boundary-edge cases
 #   + dump_settings.ashtottari_force=true on every 5th case (100 cases), to also exercise forced Ashtottari
 node scripts/dump-ts.mjs cases4242f.json ts.json                  # exit 0 (11.9 s)

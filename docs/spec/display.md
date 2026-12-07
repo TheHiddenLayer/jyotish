@@ -30,7 +30,7 @@ Implement them as documented defaults behind a setting, and never present them a
 | APG | W3C WAI-ARIA Authoring Practices, keyboard interface / roving tabindex, https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/ | Composite-widget keyboard model | Not re-fetched in this session: UNVERIFIED wording, standard practice |
 | FONTS | `@fontsource/noto-sans` 5.3.1, `@fontsource/noto-serif` 5.3.1, `@fontsource/noto-serif-devanagari` 5.3.1 (already in `package.json`), all SIL OFL 1.1 | Glyph coverage | Parsed the WOFF `cmap` tables of the installed files (§11.5) |
 
-Research scripts (throwaway, reproducible) live in `/private/tmp/claude-502/s/678853720157/scratchpad/research/display/`:
+Research scripts (throwaway, reproducible) live in `$SCRATCH/research/display/`:
 `geom.py` (North polygons, areas, centroids), `layout.py` + `layout2.py` (label layout, §7), `east.py` (East geometry),
 `fmt2.py` (split_deg port and cross-check), `chart.py` (example charts via pyswisseph), `contrast.py` (WCAG ratios),
 `woffcmap.py` + `devcov.py` (font coverage), `nav.py` (rejected spatial-navigation experiment, see §9.7).
@@ -1279,7 +1279,7 @@ h10 [Ve], h11 [Me], h12 [Su, Ju]. (Saturn is in its own sign, Capricorn. The own
 
 ## Review log
 
-Adversarial review, 2026-12-06. Reviewer scripts are in `/private/tmp/claude-502/s/678853720157/scratchpad/research/rev_display/`:
+Adversarial review, 2026-12-06. Reviewer scripts are in `$SCRATCH/research/rev_display/`:
 `charts.py`, `fmt.py`, `edge.py`, `lay.py`, `con.py`, `cov2.py`.
 
 **Re-verified with no change needed**

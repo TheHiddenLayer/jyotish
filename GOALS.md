@@ -10,7 +10,7 @@ CONTEXT:
 - Ephemeris: Swiss Ephemeris via npm `sweph@2.10.4` (N-API prebuilt, works in Node 25 and Electron without rebuild).
   Data files present: `resources/ephe/sepl_18.se1, semo_18.se1, seas_18.se1` (1800–2400 CE).
 - Places: `resources/geo/cities15000.txt` (GeoNames, CC-BY 4.0) incl. IANA timezone column.
-- Independent oracle env (Python 3.14 venv): `/private/tmp/claude-502/s/678853720157/scratchpad/venv/bin/python`
+- Independent oracle env (Python 3.14 venv): `$PY`
   with `skyfield` + `pyswisseph`; JPL `oracle/de440s.bsp` for an ephemeris independent of Swiss Ephemeris.
 - Specs (research output, authoritative for implementation): `docs/spec/*.md`.
 

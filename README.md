@@ -33,8 +33,10 @@ npm test           # vitest: about 2,400 unit, rule-table, regression and integr
 npm run e2e        # builds, then drives the real app with Playwright and writes docs/screenshots/*.png
 ```
 
-The independent cross-check needs a Python 3 venv with `pyswisseph` and `skyfield`. Steps are in
-`docs/ARCHITECTURE.md`.
+The independent cross-check needs a Python 3 venv (`pip install -r oracle/requirements.txt`) and, for the JPL check,
+`oracle/de440s.bsp` (32 MB, not committed) from https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440s.bsp. Steps are in
+`docs/ARCHITECTURE.md`. In the docs, `$PY` means that venv's `python` and `$SCRATCH` means a throwaway working folder
+used during research (its scripts are not part of the repository).
 
 ```sh
 python -I oracle/gen_cases.py 500 cases.json --seed 4242

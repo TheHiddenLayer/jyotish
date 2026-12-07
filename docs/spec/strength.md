@@ -1723,7 +1723,7 @@ Reading the comparison:
 
 ## D. How the COMPUTED vectors were produced (reproducibility)
 
-Scripts live in `/private/tmp/claude-502/s/678853720157/scratchpad/research/strength/`. They are throwaway and not part of the engine. They were run with the oracle venv (`python -I`), pyswisseph against SE 2.10 data in `jyotish/resources/ephe`.
+Scripts live in `$SCRATCH/research/strength/`. They are throwaway and not part of the engine. They were run with the oracle venv (`python -I`), pyswisseph against SE 2.10 data in `jyotish/resources/ephe`.
 
 | Script | What it does |
 |---|---|
@@ -1755,7 +1755,7 @@ These are consistent with the equation of centre plus the Jupiter–Saturn great
 
 ## Review log
 
-Adversarial review, 2026-12-06. Scripts are in `/private/tmp/claude-502/s/678853720157/scratchpad/research/rev_strength/`: `av.py`, `chk6.py`, `chk7.py`, `chkspec.py`, `vm.py`, `inputs.py`, `sb.py`, `bb.py`, `units.py`, `ml.py`, `abda.py` and `extra.py`. They were written independently from the researcher's scripts and run with the oracle venv (`python -I`).
+Adversarial review, 2026-12-06. Scripts are in `$SCRATCH/research/rev_strength/`: `av.py`, `chk6.py`, `chk7.py`, `chkspec.py`, `vm.py`, `inputs.py`, `sb.py`, `bb.py`, `units.py`, `ml.py`, `abda.py` and `extra.py`. They were written independently from the researcher's scripts and run with the oracle venv (`python -I`).
 
 The primary texts were read directly:
 - BPHS-S1, Santhanam vol. 1, ch. 26–28: `research/dl/s1.txt`.

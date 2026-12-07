@@ -28,7 +28,7 @@ Out of scope: interpretation, conditional-dasha selection advice, and the rarer 
 | KNR | K.N. Rao, *Predicting Through Jaimini's Chara Dasha* | **Not read.** Every "K.N. Rao" claim rests on AIFAS. Any claim that AIFAS equals K.N. Rao's own text is UNVERIFIED. |
 | PYJH | PyJHora (Python port that claims to match JHora), source files `const.py`, `vimsottari.py`, `ashtottari.py`, `yogini.py`, `chara.py`, read from GitHub mirror `alyssNitin/PyJHora` (main branch, fetched 2026-12-06) | Secondary evidence for JHora behaviour only. Never authoritative. |
 | JHora | Jagannatha Hora software defaults | **Not inspectable here.** A "JHora default" claim is UNVERIFIED unless PVR states it. |
-| SCRIPT | Values computed by this spec's author | pyswisseph 2.10.03 (same SE 2.10 algorithms as npm `sweph` 2.10.4), SE files `resources/ephe`, `SIDM_LAHIRI`, `FLG_SWIEPH|FLG_SIDEREAL`, mean node. Scripts are in `/private/tmp/claude-502/s/678853720157/scratchpad/research/dasha/`: `vim.py`, `vim2.py`, `run5.py` (Vimshottari), `ay.py`, `tl.py` (Ashtottari, Yogini, timelines), `chara.py`, `chara_test.py` (Chara), `tables.py` (tables in this file). These are throwaway files. The independent N-version implementation must re-derive them from this spec. |
+| SCRIPT | Values computed by this spec's author | pyswisseph 2.10.03 (same SE 2.10 algorithms as npm `sweph` 2.10.4), SE files `resources/ephe`, `SIDM_LAHIRI`, `FLG_SWIEPH|FLG_SIDEREAL`, mean node. Scripts are in `$SCRATCH/research/dasha/`: `vim.py`, `vim2.py`, `run5.py` (Vimshottari), `ay.py`, `tl.py` (Ashtottari, Yogini, timelines), `chara.py`, `chara_test.py` (Chara), `tables.py` (tables in this file). These are throwaway files. The independent N-version implementation must re-derive them from this spec. |
 
 Labels:
 
@@ -783,7 +783,7 @@ A complete spec would need PVR ch. 24 (pp. 289-312, "Kalachakra Dasa", full tabl
 
 ## Review log
 
-Adversarial review, 2026-12-06. Reviewer scripts are in `/private/tmp/claude-502/s/678853720157/scratchpad/research/dashrev/` (`v.py`…`v5.py`, `f.py`, `lata.py`; throwaway). They use pyswisseph, `resources/ephe`, Lahiri and the mean node, and were written independently of the researcher's scripts.
+Adversarial review, 2026-12-06. Reviewer scripts are in `$SCRATCH/research/dashrev/` (`v.py`…`v5.py`, `f.py`, `lata.py`; throwaway). They use pyswisseph, `resources/ephe`, Lahiri and the mean node, and were written independently of the researcher's scripts.
 
 **Independently re-confirmed, no change:** V-01..V-07, V-09..V-14, V-16..V-21 (all MD/AD dates to 0.01 s, all 5-level running paths for sid/savana/julian/gregorian); Y-03..Y-10 including every Yogini MD/AD date; A-01..A-13 including every Ashtottari MD/AD date; AP-01..AP-12; C-01, C-03, C-04, C-09, CE-01..CE-14; the Chara gregorian/sid dates in C-02; the Amitabh chart positions (Lagna Aq 1.95°; at 14:00 IST the Lagna is Cp 14.03°). The Vimshottari, Yogini and Ashtottari lord/years tables were checked against the BPHS Sharma text (archive.org `ParasharaHoraSastra`, ch. 46 v. 12-22, 195-199; ch. 51 v. 1-6), and the Ashtottari 40° Saturn arc against PVR Table 39. PD XIX.4 and PVR §16.2 quotes were checked against the researcher's downloaded texts. PYJH constants (`sidereal_year = 365.256364  # From JHora`, `tropical_year = 365.242190`, `ashtottari_bhukthi_starts_from_dhasa_lord = True`) were confirmed from `alyssNitin/PyJHora` `const.py`.
 
