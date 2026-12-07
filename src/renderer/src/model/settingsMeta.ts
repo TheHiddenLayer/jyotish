@@ -95,7 +95,7 @@ export const CALC_SETTING_GROUPS: readonly SettingGroup[] = [
       en('core.sunrise.definition', 'Sunrise definition', 'astro-core §6.1', 'Used by panchanga, vāra, upagrahas, special lagnas and shadbala.', [['hinduGeometric', 'Hindu (disc centre, no refraction)'], ['discCentreRefracted', 'Disc centre, refracted'], ['upperLimbRefracted', 'Upper limb, refracted']]),
       nm('core.sunrise.pressureHPa', 'Air pressure (hPa)', 'astro-core §6.1', 'Refracted sunrise variants only.', 0, 1100, 0.25),
       nm('core.sunrise.temperatureC', 'Temperature (°C)', 'astro-core §6.1', 'Refracted sunrise variants only.', -100, 100, 1),
-      bo('core.sunrise.useElevation', 'Use place elevation', 'astro-core §6.1', 'Default: geopos altitude 0.'),
+      bo('core.sunrise.useElevation', 'Use place elevation', 'astro-core §6.1', 'Refracted sunrise definitions only: the horizon is lowered by the dip for the place elevation (earlier sunrise, later sunset). No effect with the Hindu geometric (geocentric) sunrise. Default: off.'),
       fx('core.sunrise.polarFallback', 'Polar day/night', 'astro-core §6.2', 'Fixed: sunrise-dependent values are UNDEFINED in the polar case, never extrapolated.'),
       nm('core.motion.stationaryFraction', 'Stationary threshold', 'astro-core §7.1', 'A graha is "stationary" when |speed| < fraction × mean speed (app convention).', 0, 1, 0.01),
       en('core.combustion.measure', 'Combustion measure', 'astro-core §7.2', 'Longitude difference or kālāṃśa.', [['longitude', 'Longitude'], ['kalamsha', 'Kālāṃśa']]),

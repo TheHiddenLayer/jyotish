@@ -109,7 +109,9 @@ describe('§6.4 C-01 … C-04 Amitabh chart (AIFAS Example 3)', () => {
     const vi = c2[7] as DashaPeriod
     expect(vi.zeroLength).toBe(true)
     expect(vi.endJdUt).toBe(vi.startJdUt)
-    expect(vi.children).toEqual([])
+    // dashas §5.4/§5.6 (Review log "Zero-length Chara MD children"): still 12 ADs, all zero-length and flagged
+    expect(vi.children?.map((c) => c.key)).toEqual(charaAdOrder(Vi))
+    expect(vi.children?.every((c) => c.startJdUt === vi.startJdUt && c.endJdUt === vi.startJdUt && c.zeroLength === true)).toBe(true)
     expect((t.periods.at(-1) as DashaPeriod).endYearsFromBirth).toBe(144)
     expect(t.warnings.map((w) => w.code)).toContain('DASHA_ZERO_LENGTH')
     // default maxAge 120: cycle 2 stops once age 120 is reached (97 + 3+4+7+8 = 119, + Ge 9 = 128)

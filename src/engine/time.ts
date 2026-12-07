@@ -20,6 +20,7 @@ import type {
   HistoricalOffsetAlternative,
   LocalDateTime,
   OffsetSource,
+  Place,
   TimeCandidate,
   TimeGapInfo,
   TimeResolution,
@@ -105,20 +106,79 @@ export function wallMs(dt: LocalDateTime): number {
  * spec astro-core §4.2 resolveOffsets: self-consistent offsets (minutes east of UTC) for a wall time, sorted
  * descending (earlier UTC interpretation first). 0 → nonexistent, ≥2 → ambiguous.
  */
-export function resolveOffsets(zone: IANAZone, wall: number): number[] {
+export function resolveOffsets(zone: IANAZone | OffsetFn, wall: number): number[] {
+  const f = offsetFnOf(zone)
   const cands = new Set<number>()
-  for (let k = -36; k <= 36; k++) cands.add(zone.offset(wall + k * HOUR_MS))
-  const sols = [...cands].filter((o) => zone.offset(wall - o * MIN_MS) === o)
+  for (let k = -36; k <= 36; k++) cands.add(f(wall + k * HOUR_MS))
+  const sols = [...cands].filter((o) => f(wall - o * MIN_MS) === o)
   return sols.sort((a, b) => b - a)
 }
 
-/** spec astro-core §4.4: isLmtEra(z, utcMs) = (z.offset(utcMs) == z.offset(Date.UTC(1600,0,1))). */
+/** UTC offset in minutes east as a function of the UTC instant (ms). */
+export type OffsetFn = (utcMs: number) => number
+
+function offsetFnOf(zone: IANAZone | OffsetFn): OffsetFn {
+  return typeof zone === 'function' ? zone : (u: number) => zone.offset(u)
+}
+
+const LMT_LINE_CACHE = new Map<string, boolean>()
+
+/**
+ * astro-core §4.4 (Review log 8): true iff the zone's history starts with an LMT line, i.e. its offset differs from
+ * the 1600 offset at some later instant (sampled on Jan 1 and Jul 1 of every year 1600–2400, memoised per zone).
+ * Fixed-offset zones (UTC, Etc/UTC, Etc/GMT±n) have none.
+ */
+export function hasLmtLine(zone: IANAZone): boolean {
+  const hit = LMT_LINE_CACHE.get(zone.name)
+  if (hit !== undefined) return hit
+  const o1600 = zone.offset(Date.UTC(1600, 0, 1))
+  let found = false
+  for (let y = 1600; y <= 2400 && !found; y++) {
+    found = zone.offset(Date.UTC(y, 0, 1)) !== o1600 || zone.offset(Date.UTC(y, 6, 1)) !== o1600
+  }
+  LMT_LINE_CACHE.set(zone.name, found)
+  return found
+}
+
+/**
+ * spec astro-core §4.4 (Review log 8): isLmtEra(z, utcMs) = hasLmtLine(z) ∧ (z.offset(utcMs) == z.offset(1600-01-01)).
+ */
 export function isLmtEra(zone: IANAZone, utcMs: number): boolean {
-  return zone.offset(utcMs) === zone.offset(Date.UTC(1600, 0, 1))
+  return hasLmtLine(zone) && zone.offset(utcMs) === zone.offset(Date.UTC(1600, 0, 1))
+}
+
+/**
+ * spec astro-core §4.4 (Review log 9): the offset the wall clock showed at a UTC instant under `time.lmtPolicy`.
+ * `birthplaceLongitude`: lon × 4 min while the zone is in its LMT era, else the zone offset (so gaps and overlaps at
+ * the LMT → standard transition are those of the birthplace clock). `zoneLmt`: the zone offset.
+ */
+export function effectiveOffsetFn(zone: IANAZone, lon: number, policy: CalcSettings['core']['time']['lmtPolicy']): OffsetFn {
+  if (policy !== 'birthplaceLongitude' || !hasLmtLine(zone)) return (u) => zone.offset(u)
+  const lmt = lon * 4
+  return (u) => (isLmtEra(zone, u) ? lmt : zone.offset(u))
+}
+
+/**
+ * Wall-clock UTC offset (minutes east) at 12:00 of a civil date in the place's zone, under `time.lmtPolicy`
+ * (astro-core §4.4). Used for the date-line shift of a day panchanga (astro-core §6.2 Review log 10); a noon inside a
+ * gap or overlap takes the offset in force just after it.
+ */
+export function civilNoonOffset(
+  place: Place,
+  date: { year: number; month: number; day: number },
+  settings: CalcSettings,
+): { minutes: number; birthplaceLmt: boolean } {
+  const zone = ianaZone(place.tz)
+  const policy = settings.core.time.lmtPolicy
+  const f = effectiveOffsetFn(zone, place.lon, policy)
+  const wall = Date.UTC(date.year, date.month - 1, date.day, 12)
+  const utc = wall - f(wall) * MIN_MS
+  return { minutes: f(utc), birthplaceLmt: policy === 'birthplaceLongitude' && isLmtEra(zone, utc) }
 }
 
 /** Gap description (astro-core §4.3): offset before/after and the clock jump A → B nearest the wall time. */
-function gapInfo(zone: IANAZone, wall: number): TimeGapInfo | null {
+function gapInfo(zoneOrFn: IANAZone | OffsetFn, wall: number): TimeGapInfo | null {
+  const zone = { offset: offsetFnOf(zoneOrFn) }
   // Scan hourly around the wall time for the offset change nearest to it, then bisect to 1 ms.
   let best: { lo: number; hi: number } | null = null
   for (let k = -36; k < 36; k++) {
@@ -303,24 +363,22 @@ export function resolveTime(input: ChartInput, settings: CalcSettings): TimeReso
       source: 'astro-core §4.5',
     })
   }
-  const sols = resolveOffsets(zone, wall)
-
-  if (sols.length === 1) {
-    const o = sols[0] as number
-    const lmtEra = isLmtEra(zone, wall - o * MIN_MS)
-    const cands = [candidate(wall, o, conv)]
-    if (lmtEra) {
-      if (settings.core.time.lmtPolicy === 'birthplaceLongitude') {
-        const lmt = place.lon * 4 // spec astro-core §4.4: replace by lon × 4 min
-        warnings.push({
-          code: 'TIME_LMT_BIRTHPLACE',
-          severity: 'info',
-          message: `Local Mean Time of birthplace used (${fmtOffset(lmt)}) instead of the zone's LMT (${fmtOffset(o)})`,
-          source: 'astro-core §4.4',
-          data: { offsetMinutes: lmt, zoneLmtMinutes: o },
-        })
-        return resolved(lmt, 'birthplaceLmt', place.tz, true, cands, null)
-      }
+  // spec astro-core §4.4 (Review log 9): the wall clock's offset function under lmtPolicy. Under the DEFAULT
+  // birthplaceLongitude it is lon × 4 min during the zone's LMT era, so the single/gap/overlap analysis below is
+  // that of the birthplace clock (never the zone city's LMT followed by a substitution).
+  const policy = settings.core.time.lmtPolicy
+  const offsetAt = effectiveOffsetFn(zone, place.lon, policy)
+  const lmtNote = (o: number): void => {
+    const zoneLmt = zone.offset(Date.UTC(1600, 0, 1))
+    if (policy === 'birthplaceLongitude') {
+      warnings.push({
+        code: 'TIME_LMT_BIRTHPLACE',
+        severity: 'info',
+        message: `Local Mean Time of birthplace used (${fmtOffset(o)}) instead of the zone's LMT (${fmtOffset(zoneLmt)})`,
+        source: 'astro-core §4.4',
+        data: { offsetMinutes: o, zoneLmtMinutes: zoneLmt },
+      })
+    } else {
       warnings.push({
         code: 'TIME_LMT_ZONE',
         severity: 'info',
@@ -328,13 +386,23 @@ export function resolveTime(input: ChartInput, settings: CalcSettings): TimeReso
         source: 'astro-core §4.4',
         data: { offsetMinutes: o },
       })
-      return resolved(o, 'iana-zoneLmt', place.tz, true, cands, null)
+    }
+  }
+  const sols = resolveOffsets(offsetAt, wall)
+
+  if (sols.length === 1) {
+    const o = sols[0] as number
+    const lmtEra = isLmtEra(zone, wall - o * MIN_MS)
+    const cands = [candidate(wall, o, conv)]
+    if (lmtEra) {
+      lmtNote(o)
+      return resolved(o, policy === 'birthplaceLongitude' ? 'birthplaceLmt' : 'iana-zoneLmt', place.tz, true, cands, null)
     }
     return resolved(o, 'iana', place.tz, false, cands, null)
   }
 
   // Gap or overlap (astro-core §4.3): never resolved silently.
-  const gap = sols.length === 0 ? gapInfo(zone, wall) : null
+  const gap = sols.length === 0 ? gapInfo(offsetAt, wall) : null
   let offsets: number[]
   if (sols.length === 0) {
     if (gap === null) throw new TimeError('INTERNAL', `no offset found for ${place.tz} and no transition nearby`)
@@ -373,7 +441,14 @@ export function resolveTime(input: ChartInput, settings: CalcSettings): TimeReso
     chosen = offsets[offsets.length - 1] ?? null
   }
 
-  if (chosen !== null) return resolved(chosen, 'iana-choice', place.tz, false, candidates, gap)
+  if (chosen !== null) {
+    // A chosen candidate in the zone's LMT era is reported like a single solution (astro-core §4.4, Review log 9);
+    // a substituted birthplace LMT is never labelled as an IANA offset.
+    const lmtEra = isLmtEra(zone, wall - chosen * MIN_MS)
+    if (lmtEra) lmtNote(chosen)
+    const source: OffsetSource = lmtEra && policy === 'birthplaceLongitude' ? 'birthplaceLmt' : 'iana-choice'
+    return resolved(chosen, source, place.tz, lmtEra, candidates, gap)
+  }
   return {
     status,
     jdUt: null,

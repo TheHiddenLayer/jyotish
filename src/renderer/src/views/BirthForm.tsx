@@ -268,6 +268,22 @@ export function BirthForm(props: {
   )
 }
 
+/**
+ * Label one gap/overlap candidate. Labels are derived from the candidate itself, not its list index: the engine orders
+ * candidates by UTC instant (earliest first), which for a spring-forward gap puts the NEW offset first.
+ */
+function candidateNote(res: TimeResolution, c: TimeResolution['candidates'][number]): string {
+  if (res.status === 'ambiguous') {
+    const earliest = res.candidates.reduce((m, x) => (x.jdUt < m ? x.jdUt : m), c.jdUt)
+    return c.jdUt === earliest ? '(earlier instant, before the change)' : '(later instant, after the change)'
+  }
+  if (res.gap) {
+    if (c.offsetMinutes === res.gap.offsetBefore) return '(old offset, before the jump)'
+    if (c.offsetMinutes === res.gap.offsetAfter) return '(new offset, after the jump)'
+  }
+  return ''
+}
+
 function ResolutionDialog(props: {
   res: TimeResolution
   input: ChartInput
@@ -293,7 +309,8 @@ function ResolutionDialog(props: {
             {res.gap ? (
               <>
                 {' '}
-                from {res.gap.wallBefore} to {res.gap.wallAfter}
+                from <span className="nowrap">{res.gap.wallBefore.replace('T', ' ')}</span> to{' '}
+                <span className="nowrap">{res.gap.wallAfter.replace('T', ' ')}</span>
               </>
             ) : null}
             , so <strong>{wall}</strong> was never shown on a clock. Choose the offset the recorded time was read in.
@@ -309,7 +326,7 @@ function ResolutionDialog(props: {
               <span className="muted small num"> = {c.utcIso.replace('T', ' ').replace(/\.\d+Z$/, 'Z')}</span>
               <span className="small">
                 {' '}
-                {ambiguous ? (i === 0 ? '(earlier instant, before the change)' : '(later instant, after the change)') : i === 0 ? '(old offset)' : '(new offset)'}
+                {candidateNote(res, c)}
               </span>
             </button>
           </li>

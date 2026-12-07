@@ -31,10 +31,10 @@ import type {
   TimeSpan,
   YearInfo,
 } from '@shared/types'
-import { VARA_LORDS, VIMSHOTTARI_ORDER } from '@shared/constants'
-import { gregorianToJd, jdToGregorian, mod, norm, transitionAfter, transitionBefore, weekdayAt, wrap180 } from './math'
-import { nextSunEvent, siderealLongitude, sunriseOnCivilDate, trueAyanamsaUt } from './ephemeris'
-import { assertCivilDateInRange, TimeError } from './time'
+import { JD_UT_MIN, VARA_LORDS, VIMSHOTTARI_ORDER } from '@shared/constants'
+import { dateLineShift, gregorianToJd, jdToGregorian, mod, norm, transitionAfter, transitionBefore, varaOfSunrise, weekdayAt, wrap180 } from './math'
+import { EphemerisError, siderealLongitude, sunriseBefore, sunriseOnCivilDate, sunTimesFromSunrise, trueAyanamsaUt } from './ephemeris'
+import { assertCivilDateInRange, civilNoonOffset, TimeError } from './time'
 
 // ---------------------------------------------------------------------------------------------------
 // Element definitions (spec panchanga §2.2, §9.1 step table)
@@ -168,29 +168,18 @@ export function elementIndexAt(el: PanchangaElement, jdUt: number, settings: Cal
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Sunrise helpers (astro-core §6.2 algorithms, made robust to an SE search-start quirk)
+// Sunrise helpers (astro-core §6.2 algorithms with the canonical search start, Review log 7)
 // ---------------------------------------------------------------------------------------------------
+//
+// EXPERIMENT (test/panchanga, sweph 2.10.4): with `hinduGeometric` (SE_BIT_HINDU_RISING), `rise_trans` started less
+// than ~0.005 d (7 min) after a sunrise returns a wrong "next" sunrise on most days at |φ| ≳ 40° (±2 s at 40°, ±37 s
+// at 55.75°N, ±18 min at Trondheim 63.4°N; e.g. 2025-06-22 Trondheim: 03:38:04 instead of the §17.4 vector
+// 03:20:03 CEST). The canonical rule of astro-core §6.2 Review log 7 (implemented in ./ephemeris) starts every
+// sunrise search at 18:00 local mean time before the day, ≥ 5.7 h from any sunrise, which avoids the quirk and
+// makes every sunrise independent of the instant the search was made for. These wrappers keep the panchanga-facing
+// names.
 
-/**
- * Search offset (days) used before re-asking SE for a sunrise.
- *
- * EXPERIMENT (test/panchanga, sweph 2.10.4): with `hinduGeometric` (SE_BIT_HINDU_RISING), `rise_trans` started
- * less than ~0.005 d (7 min) after a sunrise returns a wrong "next" sunrise on most days at |φ| ≳ 40° (errors of both
- * signs: ±2 s at 40°, ±37 s at 55.75°N, ±18 min at Trondheim 63.4°N; e.g. 2025-06-22 Trondheim: 03:38:04 instead of
- * the §17.4 vector 03:20:03 CEST). Starts ≥ 0.01 d after a sunrise were always correct, as were the refracted
- * definitions. Two genuine sunrises are never 6 h apart, so every sunrise below is (re)located by a search that
- * starts 6 h before it, or 6 h after the previous one. The result is the same astro-core §6.2 sunrise.
- */
-const RISE_SEARCH_OFFSET = 0.25
-
-/** Re-locate a sunrise candidate with a search starting 6 h earlier (see RISE_SEARCH_OFFSET). */
-function relocateRise(r: number | null, geo: GeoPosition, settings: CalcSettings): number | null {
-  if (r === null) return null
-  const again = nextSunEvent(r - RISE_SEARCH_OFFSET, geo, settings, 'rise')
-  return again ?? r
-}
-
-/** astro-core §6.2 sunriseOnCivilDate (local mean midnight search), robust to the SE quirk. */
+/** astro-core §6.2 sunriseOnCivilDate (local mean midnight), canonical search (Review log 7). */
 export function panchangaSunriseOnCivilDate(
   year: number,
   month: number,
@@ -198,39 +187,20 @@ export function panchangaSunriseOnCivilDate(
   geo: GeoPosition,
   settings: CalcSettings,
 ): number | null {
-  return relocateRise(sunriseOnCivilDate(year, month, day, geo, settings), geo, settings)
+  return sunriseOnCivilDate(year, month, day, geo, settings)
 }
 
-/**
- * astro-core §6.2 sunriseBefore(jdUt): the sunrise that starts the Hindu day containing jdUt (null if polar), with
- * every SE search started at a safe distance from a previous sunrise.
- */
+/** astro-core §6.2 sunriseBefore(jdUt): the sunrise that starts the Hindu day containing jdUt (null if polar). */
 export function panchangaSunriseBefore(jdUt: number, geo: GeoPosition, settings: CalcSettings): number | null {
-  let r = relocateRise(nextSunEvent(jdUt - 1.0, geo, settings, 'rise'), geo, settings)
-  if (r === null) return null
-  if (r > jdUt) {
-    // birth before today's sunrise -> previous day's sunrise
-    r = relocateRise(nextSunEvent(jdUt - 2.0, geo, settings, 'rise'), geo, settings)
-    if (r === null) return null
-  }
-  for (let guard = 0; guard < 10; guard++) {
-    const n = nextSunEvent(r + RISE_SEARCH_OFFSET, geo, settings, 'rise')
-    if (n === null || n > jdUt) break
-    r = n
-  }
-  return r
+  return sunriseBefore(jdUt, geo, settings)
 }
 
 /**
- * spec panchanga §7: from sr0, ss0 = first sunset after sr0 and sr1 = the next sunrise after sr0 (same definition).
- * Null fields when circumpolar (astro-core §6.2 flag −2).
+ * spec panchanga §7: from sr0, ss0 = first sunset after sr0 and sr1 = the next sunrise after sr0 (same definition,
+ * canonical search). Null fields when circumpolar (astro-core §6.2 flag −2).
  */
 export function panchangaSunTimes(sr0: number | null, geo: GeoPosition, settings: CalcSettings): SunTimes {
-  const definition = settings.core.sunrise.definition
-  if (sr0 === null) return { sunrise: null, sunset: null, nextSunrise: null, definition }
-  const sunset = nextSunEvent(sr0, geo, settings, 'set')
-  const nextSunrise = nextSunEvent(sr0 + RISE_SEARCH_OFFSET, geo, settings, 'rise')
-  return { sunrise: sr0, sunset, nextSunrise, definition }
+  return sunTimesFromSunrise(sr0, geo, settings)
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -554,7 +524,10 @@ export function purnimantaMonth(jdUt: number, settings: CalcSettings, amanta?: A
  */
 export function chaitraStarts(gregorianYear: number, settings: CalcSettings): number[] {
   const s = geocentricSettings(settings)
-  const tMeena = angleCrossingAfter('sunRashi', 330, gregorianToJd(gregorianYear, 1, 1), s) // Meena sankranti
+  // The search starts at Jan 1 0h UT, but never before the usable ephemeris start (astro-core §1.3): 1800-01-01 0h UT
+  // is JD 2378496.5 < JD_UT_MIN. The Meena sankranti is in March, so the 1 h 8 min later start finds the same one.
+  const from = Math.max(gregorianToJd(gregorianYear, 1, 1), JD_UT_MIN + 1e-3)
+  const tMeena = angleCrossingAfter('sunRashi', 330, from, s) // Meena sankranti
   let nm = newMoonAtOrBefore(tMeena, s)
   const found: number[] = []
   for (let k = 0; k < 5; k++) {
@@ -612,9 +585,36 @@ export function meshaSankranti(gregorianYear: number, settings: CalcSettings): n
   return angleCrossingAfter('sunRashi', 0, gregorianToJd(gregorianYear, 3, 1), geocentricSettings(settings))
 }
 
+/**
+ * spec panchanga §13.4 VS year name jovianIdx(MeshaSankranti(G)). When March 1 of G precedes the usable ephemeris
+ * (only G = 1799, for instants 1800-02-01 .. the 1800 year start), MeshaSankranti(G) cannot be evaluated. It is then
+ * bracketed from MeshaSankranti(G + 1) (Review log R2): the sidereal Sun moves 0.952–1.020 °/day, so the previous
+ * 0° crossing lies in [MS(G+1) − 379, MS(G+1) − 351] d; if that bracket reaches before March 1 of G, MS(G) can also be
+ * MS(G+1) itself. The name is returned only when it is the same for every possible instant.
+ */
+export function jovianAtMeshaSankranti(gregorianYear: number, settings: CalcSettings): number {
+  const march1 = gregorianToJd(gregorianYear, 3, 1)
+  if (march1 >= JD_UT_MIN) return jovianIndex(meshaSankranti(gregorianYear, settings))
+  const next = meshaSankranti(gregorianYear + 1, settings)
+  const lo = next - 379
+  const hi = next - 351
+  const candidates = new Set<number>()
+  if (hi >= march1) {
+    candidates.add(jovianIndex(Math.max(lo, march1)))
+    candidates.add(jovianIndex(hi))
+  }
+  if (lo < march1) candidates.add(jovianIndex(next))
+  const [only] = candidates
+  if (candidates.size !== 1 || only === undefined) {
+    throw new EphemerisError(
+      'DATE_OUT_OF_RANGE',
+      `North samvatsara of ${gregorianYear}: Mesha sankranti is before the ephemeris range and its Jovian year is ambiguous`,
+    )
+  }
+  return only
+}
+
 export interface YearDetail extends YearInfo {
-  /** Start of the current Chaitradi year (§13.1). */
-  yearStart: number
   /** Gregorian year in which the current VS/Shaka year began. */
   startGregorianYear: number
 }
@@ -629,9 +629,8 @@ export interface YearDetail extends YearInfo {
  */
 export function yearInfoAt(jdUt: number, settings: CalcSettings, amanta?: AmantaMonth): YearDetail {
   const G = jdToGregorian(jdUt).year // year starts fall in March/April, so the UT calendar year is unambiguous
-  const ysG = yearStart(G, settings)
-  const startG = jdUt >= ysG ? G : G - 1
-  const ys = startG === G ? ysG : yearStart(startG, settings)
+  // The previous year's start itself is never needed (and for G = 1800 lies outside the ephemeris, astro-core §1.3).
+  const startG = jdUt >= yearStart(G, settings) ? G : G - 1
   const shaka = startG - 78
   const vsChaitradi = shaka + 135
   const kali = shaka + 3179
@@ -644,7 +643,7 @@ export function yearInfoAt(jdUt: number, settings: CalcSettings, amanta?: Amanta
   const north =
     settings.panchanga.samvatsara.north === 'fixedOffset'
       ? mod(vsChaitradi + 9, 60)
-      : jovianIndex(meshaSankranti(startG, settings))
+      : jovianAtMeshaSankranti(startG, settings)
   return {
     shaka,
     vsChaitradi,
@@ -654,7 +653,6 @@ export function yearInfoAt(jdUt: number, settings: CalcSettings, amanta?: Amanta
     samvatsaraNorth: north,
     samvatsaraKartikadi: mod(vsKartikadi + 8, 60),
     jovianRunning: jovianIndex(jdUt),
-    yearStart: ys,
     startGregorianYear: startG,
   }
 }
@@ -912,7 +910,7 @@ export function birthPanchanga(
   if (sr === null) {
     warnings.push(polarWarning('birth day'))
   } else {
-    const idx = weekdayAt(sr, geo.lon) // spec panchanga §7: vara = weekday(sunriseBefore(jdUt), lon)
+    const idx = varaOfSunrise(sr, geo.lon, geo.dateLineShift) // spec panchanga §7 / astro-core §6.2 Review log 10
     vara = { index: idx, lord: varaLord(idx), civilWeekday: cw, differsFromCivil: idx !== cw }
     // Day birth: sunrise ≤ t < sunset of the same Hindu day (astro-core §6.2 day = sunrise to sunrise).
     if (sun.sunset !== null) dayNight = jdUt < sun.sunset ? 'day' : 'night'
@@ -988,10 +986,19 @@ export function parseCivilDate(date: string): { year: number; month: number; day
  * - Masa/paksha/year/ayana/ritu are evaluated at sr0 (§12.4, §13.1, §14.2).
  * - Polar (no sunrise/sunset, §7): element lists cover the local-mean civil day [jd0, jd0 + 1) (astro-core §6.2
  *   jd0 = julday(Y,M,D,0) − lon/360) and every sunrise-dependent value is null.
+ * - `date` is a civil date of the clock in use at the place. By default that is the place's zone at local noon
+ *   (time.lmtPolicy applied, astro-core §4.4); a caller whose clock is a fixed UTC offset (a fixed-offset chart, a
+ *   cross-check case) passes it as `fixedOffsetMinutes`. The offset gives the date-line shift (astro-core §6.2
+ *   Review log 10).
  */
-export function dayPanchanga(date: string, place: Place, settings: CalcSettings): DayPanchanga {
+export function dayPanchanga(date: string, place: Place, settings: CalcSettings, fixedOffsetMinutes?: number): DayPanchanga {
   const { year, month, day } = parseCivilDate(date)
-  const geo: GeoPosition = { lat: place.lat, lon: place.lon, elevation: place.elevation }
+  const civilOffset =
+    fixedOffsetMinutes === undefined
+      ? civilNoonOffset(place, { year, month, day }, settings)
+      : { minutes: fixedOffsetMinutes, birthplaceLmt: false }
+  const shift = dateLineShift(civilOffset.minutes, place.lon)
+  const geo: GeoPosition = { lat: place.lat, lon: place.lon, elevation: place.elevation, dateLineShift: shift }
   const sr0 = panchangaSunriseOnCivilDate(year, month, day, geo, settings)
   const sun = panchangaSunTimes(sr0, geo, settings)
   const warnings: ChartWarning[] = []
@@ -1004,7 +1011,7 @@ export function dayPanchanga(date: string, place: Place, settings: CalcSettings)
   let w1: number
   if (polar || sr0 === null || sr1 === null || ss0 === null) {
     warnings.push(polarWarning(date))
-    w0 = gregorianToJd(year, month, day) - place.lon / 360
+    w0 = gregorianToJd(year, month, day) - shift - place.lon / 360
     w1 = w0 + 1
   } else {
     w0 = sr0
@@ -1040,6 +1047,7 @@ export function dayPanchanga(date: string, place: Place, settings: CalcSettings)
     return {
       date,
       place,
+      civilOffset,
       sunriseDefinition: settings.core.sunrise.definition,
       ayanamsaMode: settings.core.ayanamsa.mode,
       sun,
@@ -1089,7 +1097,7 @@ export function dayPanchanga(date: string, place: Place, settings: CalcSettings)
   checkNear('moonRashi', moonRashiList)
   checkNear('sunRashi', sunRashiList)
 
-  const varaIdx = weekdayAt(sr0, place.lon) // spec panchanga §7: vara = weekday(sr0, lon)
+  const varaIdx = varaOfSunrise(sr0, place.lon, shift) // spec panchanga §7 / astro-core §6.2 Review log 10
   const amanta = amantaMonth(sr0, settings) // spec panchanga §12.4: day-level masa at sr0
   if (amanta.nearBoundary) {
     nearBoundary.push('masa')
@@ -1113,6 +1121,7 @@ export function dayPanchanga(date: string, place: Place, settings: CalcSettings)
   return {
     date,
     place,
+    civilOffset,
     sunriseDefinition: settings.core.sunrise.definition,
     ayanamsaMode: settings.core.ayanamsa.mode,
     sun,

@@ -1,0 +1,63 @@
+{
+  "ok": true,
+  "checks": 53,
+  "failures": [],
+  "screenshots": [
+    "docs/screenshots/01-first-run-chart-style.png",
+    "docs/screenshots/02-boot-sample-chart.png",
+    "docs/screenshots/03-place-search-chennai.png",
+    "docs/screenshots/04-birth-form-filled.png",
+    "docs/screenshots/05-overview-north-en-light.png",
+    "docs/screenshots/06-overview-north-D1-closeup.png",
+    "docs/screenshots/07-overview-south-en-light.png",
+    "docs/screenshots/08-overview-south-D1-closeup.png",
+    "docs/screenshots/09-overview-east-en-light.png",
+    "docs/screenshots/10-overview-east-D1-closeup.png",
+    "docs/screenshots/11-overview-north-iast.png",
+    "docs/screenshots/12-overview-north-devanagari.png",
+    "docs/screenshots/13-overview-north-devanagari-D1-closeup.png",
+    "docs/screenshots/14-overview-south-devanagari-D1-closeup.png",
+    "docs/screenshots/15-overview-east-devanagari-D1-closeup.png",
+    "docs/screenshots/16-overview-north-dark.png",
+    "docs/screenshots/17-vargas-north.png",
+    "docs/screenshots/18-vargas-south.png",
+    "docs/screenshots/19-vargas-east.png",
+    "docs/screenshots/20-vargas-enlarged-D9.png",
+    "docs/screenshots/21-vargas-vimshopaka.png",
+    "docs/screenshots/22-dashas-vimshottari.png",
+    "docs/screenshots/23-dashas-vimshottari-level5.png",
+    "docs/screenshots/24-dashas-yogini.png",
+    "docs/screenshots/25-dashas-astottari.png",
+    "docs/screenshots/26-dashas-carajaimini.png",
+    "docs/screenshots/27-panchanga.png",
+    "docs/screenshots/28-panchanga-bottom.png",
+    "docs/screenshots/29-ashtakavarga.png",
+    "docs/screenshots/30-ashtakavarga-bottom.png",
+    "docs/screenshots/31-strength.png",
+    "docs/screenshots/32-strength-bottom.png",
+    "docs/screenshots/33-jaimini.png",
+    "docs/screenshots/34-jaimini-bottom.png",
+    "docs/screenshots/35-transits.png",
+    "docs/screenshots/36-transits-bottom.png",
+    "docs/screenshots/37-settings.png",
+    "docs/screenshots/38-settings-bottom.png",
+    "docs/screenshots/39-settings-display.png",
+    "docs/screenshots/40-reloaded-from-sidebar.png",
+    "docs/screenshots/41-dst-ambiguous-prompt.png",
+    "docs/screenshots/42-dst-resolved-chart.png",
+    "docs/screenshots/43-dst-gap-prompt.png"
+  ],
+  "console": {
+    "total": 0,
+    "errors": 0,
+    "warnings": []
+  },
+  "pageErrors": 0,
+  "main": {
+    "stdout": [],
+    "stderr": [
+      "Debugger ending on ws://127.0.0.1:61835/bcc2f354-39cc-4f91-9ff8-a6ee97942986",
+      "For help, see: https://nodejs.org/learn/getting-started/debugging"
+    ]
+  }
+}

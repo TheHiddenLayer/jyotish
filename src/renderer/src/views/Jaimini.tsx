@@ -11,6 +11,7 @@ import { Graha, Nm, Panel } from '../components/ui'
 import { karakaLabel, signName } from '../model/names'
 import { displayZone, fmtDateTime } from '../model/time'
 import { useApp } from '../state'
+import { formatTruncated } from '@shared/format'
 
 export function Jaimini({ chart }: { chart: ChartResult }): React.JSX.Element {
   const { mode } = useApp()
@@ -74,7 +75,7 @@ export function Jaimini({ chart }: { chart: ChartResult }): React.JSX.Element {
           <thead>
             <tr>
               <th scope="col">Graha</th>
-              <th scope="col">Count</th>
+              <th scope="col" className="num">Count</th>
               <th scope="col">Tārā</th>
             </tr>
           </thead>
@@ -107,7 +108,7 @@ function Karakas({ chart }: { chart: ChartResult }): React.JSX.Element {
           <tr>
             <th scope="col">Kāraka</th>
             <th scope="col">Graha</th>
-            <th scope="col">Degrees advanced</th>
+            <th scope="col" className="num">Degrees advanced</th>
           </tr>
         </thead>
         <tbody>
@@ -117,7 +118,7 @@ function Karakas({ chart }: { chart: ChartResult }): React.JSX.Element {
                 <abbr title={karakaLabel(a.karaka, 'iast')}>{a.karaka}</abbr> <Nm className="muted">{karakaLabel(a.karaka, mode)}</Nm>
               </th>
               <td>{a.planet ? <Graha code={a.planet} /> : '—'}</td>
-              <td className="num">{a.advancement === null ? '—' : a.advancement.toFixed(4)}</td>
+              <td className="num">{a.advancement === null ? '—' : formatTruncated(a.advancement, 4)}</td>
             </tr>
           ))}
         </tbody>
@@ -192,7 +193,7 @@ function SpecialLagnas({ chart }: { chart: ChartResult }): React.JSX.Element {
         <thead>
           <tr>
             <th scope="col">Point</th>
-            <th scope="col">Longitude</th>
+            <th scope="col" className="num">Longitude</th>
           </tr>
         </thead>
         <tbody>
@@ -243,8 +244,8 @@ function Upagrahas({ chart }: { chart: ChartResult }): React.JSX.Element {
       <thead>
         <tr>
           <th scope="col">Point</th>
-          <th scope="col">Longitude</th>
-          <th scope="col">Rising instant</th>
+          <th scope="col" className="num">Longitude</th>
+          <th scope="col" className="num">Rising instant</th>
         </tr>
       </thead>
       <tbody>

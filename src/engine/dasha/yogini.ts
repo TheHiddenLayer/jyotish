@@ -104,7 +104,7 @@ export function yogini(input: YoginiInput, settings: CalcSettings, eph?: DashaEp
     (endY) => endY >= maxAge, // spec dashas §1.5
   )
   expandRecursive(ctx, periods, Math.min(eagerLevels, ctx.maxLevels) - 1, yoginiChildrenFor(settings))
-  addTrueSolarWarning(settings, warnings)
+  addTrueSolarWarning(settings, warnings, ctx)
   return {
     system: 'yogini',
     yearDays: yd,

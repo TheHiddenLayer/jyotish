@@ -411,5 +411,14 @@ export function computeAshtakavarga(signs: AshtakavargaSigns, settings: CalcSett
     })
   }
 
-  return { bav, sav, prastara: prast, trikona: trik, ekadhipatya: ekad, pinda, invariantsOk: problems.length === 0 }
+  return {
+    bav,
+    sav,
+    prastara: prast,
+    trikona: trik,
+    ekadhipatya: ekad,
+    pinda,
+    invariantsOk: problems.length === 0,
+    expectedTotals: { bav: expected, sav: expectedSav },
+  }
 }

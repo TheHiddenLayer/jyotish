@@ -12,6 +12,7 @@ import {
   bhavaOf,
   bodyPositions,
   boundaryWarnings,
+  canonicalSunrise,
   combustion,
   computeHouses,
   EphemerisError,
@@ -24,12 +25,16 @@ import {
   lagnaAndMc,
   meanAyanamsaUt,
   nextSunEvent,
+  nextSunriseAfter,
   siderealPosition,
   sripatiBhavas,
   sunriseBefore,
   sunriseOnCivilDate,
+  sunriseSearchStart,
+  sunriseWindowOf,
   sunTimesOnCivilDate,
   sweDeltaTSeconds,
+  withUserDeltaT,
   sweJulday,
   swissEphemerisVersion,
   trueAyanamsaUt,
@@ -448,13 +453,76 @@ describe('astro-core §6.3 sunrise', () => {
     // after sunrise the same civil day is Wednesday
     expect(hinduDayAt(jd(2025, 1, 1, 6, 0), places.NewDelhi, S).vara).toBe(3)
   })
-  it('sunriseBefore just after a sunrise returns that sunrise', () => {
-    // rise_trans results depend on the search start by ~0.1 s (observed 0.124 s here), so the same sunrise found
-    // from different starts is not bit-identical; compare to 0.5 s and probe 1 s after the event.
+  it('sunriseBefore just after a sunrise returns that sunrise (bit-identical: canonical search, §6.2 RL7)', () => {
     const sr = sunriseOnCivilDate(2025, 1, 1, places.Ujjain, S) as number
-    const r = sunriseBefore(sr + 1 / 86400, places.Ujjain, S) as number
-    expect(Math.abs(r - sr) * 86400).toBeLessThan(0.5)
+    expect(sunriseBefore(sr + 1 / 86400, places.Ujjain, S)).toBe(sr)
+    expect(sunriseBefore(sr, places.Ujjain, S)).toBe(sr)
+    expect(sunriseBefore(sr - 1 / 86400, places.Ujjain, S)).toBeLessThan(sr - 0.9)
     expect(hinduDayAt(sr + 1 / 86400, places.Ujjain, S).vara).toBe(3)
+  })
+})
+
+describe('canonical sunrise search (astro-core §6.2 Review log 7)', () => {
+  const places = {
+    Ujjain: geo(23.1765, 75.7683),
+    London: geo(51.5072, -0.1276),
+    Sydney: geo(-33.8688, 151.2093),
+  }
+  it('search start A(n) = (n − 0.75) − lon/360 is 18:00 LMT before day n; w(t) = floor(t + 0.75 + lon/360)', () => {
+    const lon = 75.7683
+    const n = 2460677 // LMT civil date 2025-01-01
+    const a = sunriseSearchStart(n, lon)
+    expect(a).toBe(n - 0.75 - lon / 360)
+    expect(secOfDay(a, lon / 15)).toBeCloseTo(18 * 3600, 3) // 18:00 LMT on 2024-12-31
+    expect(sunriseWindowOf(a, lon)).toBe(n)
+    expect(sunriseWindowOf(a - 1e-6, lon)).toBe(n - 1)
+  })
+  it('raw rise_trans is start-dependent; the canonical sunrise is not', () => {
+    const g = places.Sydney
+    const sr = canonicalSunrise(2460677, g, S) as number
+    const raw = new Set<number>()
+    for (let k = 0; k < 200; k++) raw.add(nextSunEvent(sr - 0.05 - k * 0.004, g, S, 'rise') as number)
+    expect(raw.size).toBeGreaterThan(1) // SE's own start dependence (why the rule exists)
+    for (const r of raw) expect(Math.abs(r - sr) * 86400).toBeLessThan(0.2)
+  })
+  // (place, date) pairs including high latitudes where the SE post-sunrise quirk bites (Trondheim 63.4°N).
+  const days: [GeoPosition, number, number, number][] = [
+    [places.Ujjain, 2025, 1, 1],
+    [places.London, 2025, 6, 21],
+    [places.Sydney, 2025, 6, 21],
+    [geo(63.4305, 10.3951), 2025, 6, 21],
+    [geo(-55.75, -67.6), 1987, 12, 3],
+    [geo(65.9, -150.1), 2040, 5, 10],
+  ]
+  it.each(days)('every instant of the Hindu day gives bit-identical sun times: %j %d-%d-%d', (g, y, m, d) => {
+    for (const s of [S, mergeCalcSettings({ core: { sunrise: { definition: 'upperLimbRefracted' } } })]) {
+      const sr = sunriseOnCivilDate(y, m, d, g, s) as number
+      const day0 = hinduDayAt(sr, g, s)
+      expect(day0.sunrise).toBe(sr)
+      expect(day0.nextSunrise).toBe(nextSunriseAfter(sr, g, s))
+      const nsr = day0.nextSunrise as number
+      expect(nsr - sr).toBeGreaterThan(0.9)
+      expect(nsr - sr).toBeLessThan(1.1)
+      for (let f = 0.001; f < 1; f += 0.0617) {
+        const t = sr + f * (nsr - sr)
+        const day = hinduDayAt(t, g, s)
+        expect(day.sunrise).toBe(sr)
+        expect(day.sunset).toBe(day0.sunset)
+        expect(day.nextSunrise).toBe(nsr)
+      }
+      // the next Hindu day starts exactly at nextSunrise
+      expect(sunriseBefore(nsr, g, s)).toBe(nsr)
+      expect(sunriseBefore(nsr - 1e-7, g, s)).toBe(sr)
+    }
+  })
+  it('a fixed ΔT (cross-check harness) is scoped: the SE ΔT model is restored, even after a throw', () => {
+    const t = 2451545.0
+    const auto = sweDeltaTSeconds(t)
+    expect(withUserDeltaT(0.001, () => sweDeltaTSeconds(t))).toBeCloseTo(86.4, 9)
+    expect(sweDeltaTSeconds(t)).toBe(auto)
+    expect(() => withUserDeltaT(0.001, () => { throw new Error('boom') })).toThrow('boom')
+    expect(sweDeltaTSeconds(t)).toBe(auto)
+    expect(() => withUserDeltaT(Number.NaN, () => 0)).toThrow(EphemerisError)
   })
 })
 

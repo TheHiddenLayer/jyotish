@@ -495,7 +495,7 @@ export function mockDayPanchanga(date: string, place: ChartInput['place'], tzOff
   const warnings: ChartWarning[] = [{ code: 'UNVERIFIED_RULE', severity: 'info', message: 'Mock pañcāṅga (renderer preview data, not engine output).', source: 'renderer mock' }]
   if (st.rise === null || st.set === null || nx.rise === null) {
     return {
-      date, place, sunriseDefinition: s.core.sunrise.definition, ayanamsaMode: s.core.ayanamsa.mode,
+      date, place, civilOffset: { minutes: tzOffsetMin, birthplaceLmt: false }, sunriseDefinition: s.core.sunrise.definition, ayanamsaMode: s.core.ayanamsa.mode,
       sun: { sunrise: null, sunset: null, nextSunrise: null, definition: s.core.sunrise.definition },
       moonSignAtSunrise: null, sunSignAtSunrise: null, vara: null, tithi: [], udayaTithi: null, tithiVriddhi: false, nakshatra: [], udayaNakshatra: null,
       nakshatraVriddhi: false, yoga: [], udayaYoga: null, karana: [], moonRashi: [], sunRashi: { index: 0, sankrantiToday: null }, masa: null, paksha: null,
@@ -534,7 +534,7 @@ export function mockDayPanchanga(date: string, place: ChartInput['place'], tzOff
   const tithiAt = (tithi[0]?.index ?? 0) + 1
   const civilYear = Y
   return {
-    date, place, sunriseDefinition: s.core.sunrise.definition, ayanamsaMode: s.core.ayanamsa.mode,
+    date, place, civilOffset: { minutes: tzOffsetMin, birthplaceLmt: false }, sunriseDefinition: s.core.sunrise.definition, ayanamsaMode: s.core.ayanamsa.mode,
     sun: { sunrise: sr0, sunset: ss0, nextSunrise: sr1, definition: s.core.sunrise.definition },
     moonSignAtSunrise: signOf(moonAt), sunSignAtSunrise: signOf(sunAt),
     vara: { index: vara, lord: WEEKDAY_LORD[vara] as SevenPlanetId },
@@ -624,7 +624,7 @@ function ashtakavarga(signs: Record<AvContributor, number>, s: CalcSettings): As
     const graha = SEVEN_PLANET_IDS.reduce((a, q) => a + (row[signs[q]] ?? 0) * GRAHA_M[q], 0)
     pinda[p] = { rasi, graha, shodhya: rasi + graha }
   }
-  return { bav, sav, prastara, trikona, ekadhipatya, pinda, invariantsOk: true }
+  return { bav, sav, prastara, trikona, ekadhipatya, pinda, invariantsOk: true, expectedTotals: { bav: { Su: 48, Mo: 49, Ma: 39, Me: 54, Ju: 56, Ve: 52, Sa: 39 }, sav: 337 } }
 }
 
 // ---------------------------------------------------------------------------------------------------

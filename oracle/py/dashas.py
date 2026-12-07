@@ -183,10 +183,12 @@ def _mahadashas(jd_birth, first, elapsed, order, years, yd, max_age_years):
     """dashas.md §1.4 + §1.5 + §2.2: MD list from the nominal start of the first MD.
 
     t = jdBirth - (elapsed * years) * yd   (V-23(e): evaluate left to right)
-    Generate until a period's end >= jdBirth + maxAge * yd.
+    Generate until a period's end offset in years from birth >= maxAge (§1.5, Review log C1: the stop test
+    is on the running years sum start_y + sum(years), start_y = -(elapsed * years[first]), never on the
+    float JD sum).
     """
     t = jd_birth - elapsed * years[first] * yd
-    limit = jd_birth + max_age_years * yd
+    ty = -(elapsed * years[first])
     k0 = order.index(first)
     mds = []
     i = 0
@@ -195,8 +197,9 @@ def _mahadashas(jd_birth, first, elapsed, order, years, yd, max_age_years):
         end = t + years[lord] * yd
         mds.append((lord, t, end))
         t = end
+        ty = ty + years[lord]
         i += 1
-        if end >= limit:
+        if ty >= max_age_years:
             break
     return mds
 

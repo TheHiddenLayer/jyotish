@@ -19,6 +19,8 @@ import os
 
 import swisseph as swe
 
+import sunwin
+
 # ---------------------------------------------------------------------------
 # Constants and conventions
 # ---------------------------------------------------------------------------
@@ -439,18 +441,9 @@ def _rise_set(jd_start, lat, lon, event, settings):
 
 
 def sunrise_before(jd, lat, lon, settings):
-    """astro-core.md 6.2 sunriseBefore: the sunrise that starts the Hindu day containing jd."""
-    r = _rise_set(jd - 1.0, lat, lon, swe.CALC_RISE, settings)
-    if r is None:
-        return None
-    if r > jd:
-        r = _rise_set(jd - 2.0, lat, lon, swe.CALC_RISE, settings)
-    while True:
-        n = _rise_set(r + 1e-4, lat, lon, swe.CALC_RISE, settings)
-        if n is None or n > jd:
-            break
-        r = n
-    return r
+    """astro-core.md 6.2 sunriseBefore: the sunrise that starts the Hindu day containing jd
+    (canonical search, astro-core 6.2 Review log 7 -> sunwin.py)."""
+    return sunwin.sunrise_before(jd, lon, lambda t: _rise_set(t, lat, lon, swe.CALC_RISE, settings))
 
 
 def chart_inputs(case, settings=None):
@@ -478,11 +471,12 @@ def chart_inputs(case, settings=None):
     if sr is None:
         raise RuntimeError("no sunrise (polar); vara/hora/tribhaga undefined (astro-core 6.2)")
     ss = _rise_set(sr, lat, lon, swe.CALC_SET, s)
-    nsr = _rise_set(ss, lat, lon, swe.CALC_RISE, s)
+    nsr = sunwin.next_sunrise_after(sr, lon, lambda t: _rise_set(t, lat, lon, swe.CALC_RISE, s))
     return {"jd_ut": jd, "jd_tt": jd + swe.deltat(jd), "lat": lat, "lon": lon,
             "sid": sid, "trop": trop, "latb": lat_b, "speed": speed,
             "asc": asc, "mc": mc, "hour_angle": hour_angle,
-            "sunrise": sr, "sunset": ss, "next_sunrise": nsr}
+            "sunrise": sr, "sunset": ss, "next_sunrise": nsr,
+            "shift": date_line_shift(case.get("tz_offset_hours"), lon)}
 
 
 # ---------------------------------------------------------------------------
@@ -646,21 +640,30 @@ N_KALI = 714402296627
 JDN_KALI = 588466
 
 
-def ahargana(jd_ut, lon):
-    jdn_local = int(math.floor(jd_ut + 0.5 + lon / 360.0))
+def date_line_shift(tz_offset_hours, lon):
+    """astro-core §6.2 Review log 10: days the civil calendar is ahead of local mean time, round((off - 4 lon)/1440)."""
+    if tz_offset_hours is None:
+        return 0
+    return int(math.floor((tz_offset_hours * 60.0 - 4.0 * lon) / 1440.0 + 0.5))
+
+
+def ahargana(jd_ut, lon, shift=0):
+    # civil date at the place = LMT date + date-line shift (strength B3.4, astro-core §6.2 Review log 10)
+    jdn_local = int(math.floor(jd_ut + 0.5 + lon / 360.0)) + shift
     return N_KALI + (jdn_local - JDN_KALI)
 
 
-def abda_masa_lords(jd_ut, lon):
-    a = ahargana(jd_ut, lon)
+def abda_masa_lords(jd_ut, lon, shift=0):
+    a = ahargana(jd_ut, lon, shift)
     abda = WEEKDAY_LORD[((a - a % 360) % 7)]
     masa = WEEKDAY_LORD[((a - a % 30) % 7)]
     return abda, masa
 
 
-# B3.4 Vara (weekday of the sunrise starting the Vedic day; astro-core 6.2 weekday formula)
-def vara_lord(sunrise_jd, lon):
-    return WEEKDAY_LORD[(int(math.floor(sunrise_jd + 0.5 + lon / 360.0)) + 1) % 7]
+# B3.4 Vara (weekday of the sunrise starting the Vedic day; astro-core 6.2 weekday formula, Review log 10:
+# weekday of the canonical sunrise window, date-line shift 0 for every generated case)
+def vara_lord(sunrise_jd, lon, shift=0):
+    return WEEKDAY_LORD[(int(math.floor(sunrise_jd + 0.75 + lon / 360.0)) + 1 + shift) % 7]
 
 
 # B3.4 Hora (DEFAULT mode = equal 1-hour horas from sunrise)
@@ -746,8 +749,9 @@ def shadbala_from_inputs(inp, settings=None):
     raman_sm = s["strength.shadbala.sunMoonCheshta"] == "raman"
     tri_period, tri_k, tri_lord = tribhaga_part(inp["jd_ut"], inp["sunrise"], inp["sunset"],
                                                 inp["next_sunrise"])
-    abda, masa = abda_masa_lords(inp["jd_ut"], inp["lon"])
-    vara = vara_lord(inp["sunrise"], inp["lon"])
+    shift = inp.get("shift", 0)
+    abda, masa = abda_masa_lords(inp["jd_ut"], inp["lon"], shift)
+    vara = vara_lord(inp["sunrise"], inp["lon"], shift)
     hora, hora_k = hora_lord(inp["jd_ut"], inp["sunrise"], vara)
 
     out = {}

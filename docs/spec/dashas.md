@@ -203,6 +203,8 @@ The first MD is generated at full length from `mdNominalStart`. Sub-periods that
 
 The timeline is generated until `endJdUt ≥ jdBirthUt + dasha.maxAgeYears × yearDays` (default 120). Cycles repeat as needed. **[IMPL]** BPHS 46.14 ties the 120-year total to the Kali-yuga lifespan, so 120 is the natural default.
 
+**Evaluating the stop test (Review log, cross-check clarification C1).** The test is evaluated on the period's end offset in years from birth, not on the float JD sum: stop after the first MD with `endYears ≥ dasha.maxAgeYears`, where `endYears = startYears + Σ years` is a running sum in years. `startYears = −(elapsed × years[first])` for the nakshatra dashas (§1.4, §2.2) and `0` for Chara (§5.2). For Chara (integer years from birth) and for nakshatra dashas with `elapsed == 0` this sum is exact. A period whose exact end is age `maxAgeYears` therefore stops the list. No further period is emitted that would start at exactly age `maxAgeYears`, i.e. outside the half-open window `[birth, birth + maxAgeYears)`. The float JD running sum `start + years × yd` misses `jdBirthUt + maxAgeYears × yd` by a few ulp in either direction (for Chara it lands below in about 99.5% of charts), so a JD comparison would add a spurious period depending on the chart. JD boundaries are still computed as the running float sum. Only the stop decision uses years. The same rule applies to the Chara cycle-2 gate in §5.5: cycle 2 is generated iff `Σ years₁ < maxAgeYears`.
+
 | System | Periods generated with defaults |
 |---|---|
 | Vimshottari | 10 MDs: the 9 lords from `mdNominalStart`, then the first lord again, because its pre-birth `elapsed` part is needed to reach age 120 (exactly 9 MDs when `elapsed == 0`, since the 9th then ends exactly at the limit) |
@@ -569,7 +571,7 @@ This interpretation is UNVERIFIED against any worked BPHS example. The co-lord r
 
 ### 5.4 Years: notes and edge cases
 
-- `knrao` years are always in 1..12. `bphs` years can be 0 (count 2 with debilitated lord). [VERIFIED PVR Example 66 for Narayana dasa: "We get 2−1=1. However, Jupiter is debilitated and we have to subtract one year. So Sg dasa is of zero years. However, Sg dasa of 12 years will come in the second cycle."] A 0-year MD is emitted with zero duration and flagged `zeroLength`, and the UI hides it [IMPL]. `bphs` years can reach 12 by exaltation: count 12 (lord in 12th) → 11 + 1.
+- `knrao` years are always in 1..12. `bphs` years can be 0 (count 2 with debilitated lord). [VERIFIED PVR Example 66 for Narayana dasa: "We get 2−1=1. However, Jupiter is debilitated and we have to subtract one year. So Sg dasa is of zero years. However, Sg dasa of 12 years will come in the second cycle."] A 0-year MD is emitted with zero duration and flagged `zeroLength`, and the UI hides it [IMPL]. Hiding is a display rule only: in the data model the MD still has its 12 ADs per §5.6 (D = 0, so every AD is zero-length, starts and ends at the MD's instant, and is flagged `zeroLength` too), and so on at deeper levels (Review log, cross-check clarification "zero-length Chara MD children"). `bphs` years can reach 12 by exaltation: count 12 (lord in 12th) → 11 + 1.
 - Lord in own sign and exalted (ME in Vi) → 12 in both variants. No +1 [IMPL]: the "12" rule is not a count. PVR §18.2.2 lists the exceptions without ordering them, so this is UNVERIFIED.
 
 ### 5.5 Second cycle (`chara.secondCycle`)
@@ -804,3 +806,37 @@ Adversarial review, 2026-12-06. Reviewer scripts are in `/private/tmp/claude-502
 15. **Added C-12**, a second PUBLISHED Chara vector (AIFAS Lata Mangeshkar example). The `knrao` algorithm reproduces all 11 printed MD years and the printed indirect order. Vector count updated to 85.
 
 **Not changed, still open:** the AIFAS Example 3 MD order conflict (§5.9), the K.N. Rao primary text (KNR not read; PVR's 2005 post and AIFAS both indicate no exaltation adjustment), and JHora defaults.
+
+**Cross-check clarifications (N-version round 1, 2026-12-06):**
+
+- **C1. §1.5 stop test: years, not float JD** (group `dashas-ext.chara.<len>`, 93 of 500 cases). The §1.5 sentence `endJdUt ≥ jdBirthUt + maxAgeYears × yearDays` was ambiguous at float precision. The Python oracle evaluated it on the float JD running sum. The TS engine evaluated it on the year offset from birth. In Chara the years from birth are integers, so cycle 2 often ends at exactly age 120. The float sum `start + years × yd` then lands 1-5 ulp below the limit, by 4.7e-10 to 2.3e-9 d. The JD test therefore emitted one extra cycle-2 MD starting at exactly age 120, or two when that MD had 0 years. Example: R0009, jd_ut 2443992.816252517, MD Pi cycle 2 (4 y) ends at 2487823.5798129947 < limit 2487823.579812997, and the oracle added Ar cycle 2 (1 y). On random integer sequences summing to 120, the float sum lands below the limit in 99.5% of draws (reviewer probe, 20,000 draws). Resolved in favour of the year test, which is now stated in §1.5. The reasons: (a) §1.5's own Vimshottari row and change 14 above require exactly 9 MDs when the 9th "ends exactly at the limit", which is a statement about exact years, not float sums. (b) Periods are half-open (§0.2), so an MD starting at exactly birth + 120 y lies wholly outside the 120-year window. (c) The year test is deterministic, while the JD test depends on the chart through rounding. Both implementations now use it: `src/engine/dasha/common.ts` `layoutMahadashas` already did, and `oracle/py/chara.py` and `oracle/py/dashas.py` were changed to match. The contract in `docs/ARCHITECTURE.md` was updated.
+- **Zero-length Chara MD children** (group `dashas-ext.chara[*].sub.<len>`, 213 MDs in 169 of 500 cases). Every affected MD was a cycle-2 MD with 0 years (`twelveMinusFirst`: 12 − 12 = 0). The Python oracle gave it 12 zero-length ADs; the TS engine gave it none (`charaChildren` returned no children for a zero-length parent, citing the §5.4 "UI hides it" sentence). Example: R0000, jd_ut 2485883.4447737844, chara[14] = Pi cycle 2, 0 y, start = end = 2518391.261081139; oracle sub = 12 ADs Ar..Pi all at 2518391.261081139, TS sub = []. Resolved in favour of 12 zero-length ADs, now stated in §5.4: (a) §5.6 defines the ADs of every MD as `adOrder(P)` with boundaries `start + D·i/12`, with no exception for D = 0; (b) §5.4 says only that the UI hides the MD, which is a presentation rule, not a data-model rule; (c) `docs/ARCHITECTURE.md` ("Extension: dashas-ext", chara) already required "still has 12 (zero-length) ADs". The TS engine was changed (`src/engine/dasha/chara.ts` `charaChildren`; `src/engine/dasha/common.ts` `subdivide` sets every boundary of a zero-length parent to its start and flags the children `zeroLength`), and `src/engine/dump.ts` no longer special-cases zero-length MDs. The oracle already followed this reading.
+
+**Implementation review (2026-12-06):**
+
+- **R1. §1.2 `trueSolarSidereal` near the ends of the supported range.**
+  - **Problem.** In this mode every boundary is an instant of the Sun ephemeris. The first MD starts up to about
+    21 years before birth (Vimshottari, Venus), and the list runs `maxAgeYears` past birth. For births near either
+    end of 1800-02-01..2399-11-30, some boundaries need the Sun outside the usable range (astro-core §1.3), and the
+    whole chart failed with `DATE_OUT_OF_RANGE`.
+  - **Rule.**
+    - `instant(Y)` is undefined (null) when `t0 = jdBirthUt + Y × 365.256363004` is within 10 days of the
+      usable range ends (`t0 − 10 < JD_UT_MIN` or `t0 + 10 > JD_UT_MAX`). The Newton root and iterates stay
+      well inside ±10 d of `t0`. No substitute value is ever used.
+    - A mahadasha with an undefined start or end is omitted, and the count of omitted MDs before and after the
+      range is kept.
+    - The tree carries a `DASHA_RANGE_LIMITED` warning, which names those counts and suggests another year
+      length. The chart and every in-range period are unaffected.
+    - An interior boundary of a kept MD is always in range. If one is undefined, that is an internal error.
+    - The same applies to the lazy `expandDasha` path.
+  - **Scope.** The other year lengths are linear and do not depend on the ephemeris.
+  - **Implementation.** `makeTrueSolarInstant`, `layoutMahadashas` and `rangeLimitedWarning` in
+    `src/engine/dasha/common.ts`, and `addTrueSolarWarning` in `vimshottari.ts`. Test:
+    `test/regression/true-solar-dasha-range.test.ts`.
+- **R2. Topocentric lazy expansion.** With `core.positions.topocentric = true`, the Sun used by
+  `trueSolarSidereal` boundaries is topocentric. The lazy `expandDasha` request had no observer position, so the
+  handler threw INTERNAL and no period below the eager levels could be opened. A geocentric fallback would not
+  nest inside the eager periods either. `ExpandDashaRequest` now carries the chart's `geo`, and the lazy
+  boundaries are bit-identical to an eager computation. It is required when topocentric is on, and the main process validates it. Implementation:
+  `src/main/validate.ts`, `src/main/handlers.ts` and `src/renderer/src/components/Dasha.tsx`. Test:
+  `test/regression/expand-dasha-topocentric.test.ts`.

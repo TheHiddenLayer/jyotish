@@ -1264,6 +1264,43 @@ author's `research/panchanga/*.py`. They ran on pyswisseph with SE files in `res
    while §9.1 says display floors. Added a note that tests compare raw instants at ±1 s and never apply the
    display floor first.
 
+### Implementation review (2026-12-06)
+These entries override the sections they name.
+
+- **R1. §7/§16 vara and the civil date of a day panchanga.** This follows astro-core §6.2 Review log 10.
+  - The vara is `(w(sr0) + 1 + k) mod 7`, where `w` is the canonical sunrise window and `k` is the date-line
+    shift. `sunriseOnCivilDate(D)` searches LMT date `D − k`.
+  - For `dayPanchanga(D, place)`, `k` comes from the clock in use at the place at local noon of D. That is the
+    zone's offset, or `lon × 4 min` in the LMT era under `lmtPolicy = birthplaceLongitude` (astro-core
+    §4.4). `DayPanchanga.civilOffset = {minutes, birthplaceLmt}` reports that offset, and the UI shows the
+    day's times on that clock.
+  - A caller whose clock is a fixed UTC offset passes it explicitly as `dayPanchanga(D, place, settings,
+    fixedOffsetMinutes)`. Examples are a fixed-offset chart and a cross-check case, whose synthetic place is
+    in UTC.
+  - Before the fix, Pacific/Kiritimati, Apia and Tongatapu got the vara and sunrise of the neighbouring
+    civil day.
+  - Implementation: `dayPanchanga` and `birthPanchanga` in `src/engine/panchanga.ts`, and
+    `oracle/py/panchanga.py` / `panchanga_ext.py`. Tests: `test/regression/vara-civil-day.test.ts`.
+- **R2. §13.1/§13.4 at the start of the supported range.** Every chart and day panchanga from 1800-02-01 to the
+  1800 Chaitra start threw `DATE_OUT_OF_RANGE`. There were two causes:
+  - `chaitraStarts(1800)` began its Meena-sankranti search at 1800-01-01 0h UT, which is before JD_UT_MIN
+    (astro-core §1.3).
+  - The year detail also evaluated the previous year's start and `MeshaSankranti(1799)`, which are outside
+    the ephemeris.
+
+  Rules:
+  - The year-start search begins at `max(julday(G,1,1), JD_UT_MIN + 0.001)`. The Meena sankranti is in
+    March, so the result is unchanged.
+  - Only the year start of G is needed to decide between G and G − 1, so the previous year's start is not
+    computed.
+  - North samvatsara (`jovianAtMeshaSankranti`): if March 1 of G is before JD_UT_MIN, `MeshaSankranti(G)` is
+    not computed. It lies in `[MS(G+1) − 379 d, MS(G+1) − 351 d]`: one sidereal year, 365.26 d, ± 14 d covers
+    the true Sun's variation with margin. The name is used only if `jovianIdx` is the same over the whole
+    bracket, clipped at March 1. If the bracket reaches before March 1, `jovianIdx(MS(G+1))` is also a
+    candidate. Otherwise the result is `DATE_OUT_OF_RANGE`. For 1800 the bracket gives one name.
+  - Implementation: `chaitraStarts`, `jovianAtMeshaSankranti` and `yearInfoAt` in `src/engine/panchanga.ts`.
+    Test: `test/regression/year-info-range-start.test.ts`.
+
 ### Not changed, still open
 - Drik-derived values (Rahu, Abhijit, hora, choghadiya, samvatsara names, Adhika Chaitra year start) could not be
   re-fetched; they are accepted as the author's PUBLISHED transcriptions.

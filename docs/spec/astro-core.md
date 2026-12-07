@@ -486,6 +486,9 @@ city LMT. Default reason: before standard time, clocks showed local mean (or app
 the zone's LMT belongs to another meridian. (Whether historical Indian records used mean or apparent solar time is
 UNVERIFIED; the app offers `fixedOffset` for user correction.)
 
+> **Superseded in part:** Review log changes 8 and 9 add a `hasLmtLine` condition to `isLmtEra` and define how gaps,
+> overlaps and the panchanga's civil-day offset use the birthplace LMT.
+
 ### 4.5 India-specific history (Asia/Kolkata coverage)
 
 IANA `Zone Asia/Kolkata` (verbatim, IANA):
@@ -717,6 +720,8 @@ DRIK-SR). The CRC report discusses sunrise vs refraction only historically (CRC 
 "about 4½ minutes before the centre of the sun is due on the horizon" at latitude 32°); the definition used by
 Rashtriya Panchang tables is UNVERIFIED.
 
+> **Addition:** Review log change 11 defines what `sunrise.useElevation = true` does (horizon dip).
+
 ### 6.2 Algorithm
 
 ```
@@ -739,6 +744,9 @@ sunriseBefore(jdUt):                               // the sunrise that starts th
    return r
 ```
 
+> **Search starts superseded:** Review log change 7 replaces the search starts above (`jd0`, `jdUt − 1`,
+> `jdUt − 2`, `r + 1e-4`) with one canonical start per local-mean day. The events selected are the same.
+
 Vara (weekday) of an instant = weekday of the civil date (local mean time) of `sunriseBefore(jdUt)`:
 
 ```
@@ -749,6 +757,9 @@ weekday(jdUtSunrise, lon) = (floor(jdUtSunrise + 0.5 + lon/360) + 1) mod 7      
 do not mix conventions.) Sources: the day runs sunrise to sunrise (SS 1.36; BPHS-G Ch. 27 Hora Bala: "Each day
 from sunrise to sunrise is divided into 24 ... Horas ... The first Hora of the day is ruled by the Lord of the week
 day"). Consequently a birth between local midnight and sunrise belongs to the previous vara.
+
+> **Superseded:** Review log change 10 replaces this formula with the window-based vara plus the date-line shift
+> (also used by `sunriseOnCivilDate`).
 
 Polar case: if `sunriseBefore` is NONE, vara/hora/ghati-based quantities are UNDEFINED; the UI must say so and the
 dependent modules must not fall back silently. Setting `sunrise.polarFallback = "none"` (default; alternatives are
@@ -1154,6 +1165,120 @@ Adversarial review, 2026-12-06. Re-derivation scripts are in
 6. **§7.2 combustion.** Noted that the R orbs for Mars, Jupiter and Saturn can never apply, so the uncertain
    Mars-R OCR reading has no computational effect. Recorded the reviewer's reading of the OCR: Mars row
    "17° \ 8°", Saturn row "16 c 16°". The Saturn orb stays a setting, and the default of 15 follows SS 9.6.
+7. **§6.2 canonical sunrise search (addition, 2026-12-06; overrides the search starts in the §6.2 pseudo-code).**
+   This is a clarification of how the sunrise is searched for. It does not change which event is the sunrise.
+   - **Problem (measured with sweph 2.10.04 and pyswisseph 2.10.03).**
+     - `rise_trans` depends on where the search starts. The same sunrise searched from different starts differs
+       by up to 0.17 s (|φ| ≤ 70°, all three §6.1 definitions). A start change of only 1e-9 d can change the
+       result by 0.014 s.
+     - With `SE_BIT_HINDU_RISING`, a search that starts less than about 10 min after a sunrise can return a wrong
+       "next" sunrise: seconds off at 40°, ±37 s at 55.75°N, and 18 min at Trondheim 63.4°N.
+     - The §6.2 starts (`jdUt − 1`, `jdUt − 2`, `r + 1e-4`) depend on the query instant. So the "same" sunrise
+       changed with the birth time, and `nextRise(r + 1e-4)` hit the quirk.
+     - Gulika/Mandi and the special lagnas move about 360°/day with the sunrise instant, so 0.01 s of sunrise
+       noise is about 4e-5°.
+   - **Rule.** Every sunrise comes from one search per local-mean day, and the start depends only on that day and
+     the longitude (λ east positive, degrees):
+     ```
+     window index    w(t)       = floor(t + 0.75 + λ/360)
+     search start    A(n)       = (n − 0.75) − λ/360        // 18:00 local mean time on the civil day before LMT day n
+     sunrise(n)      r          = nextRise(A(n));  NONE if r is NONE or r ≥ A(n) + 1
+     sunriseOnCivilDate(Y,M,D)  = the first of sunrise(n), sunrise(n+1) that is ≥ jd0,
+                                  where jd0 = julday(Y,M,D,0) − λ/360 and n = julday(Y,M,D,0) + 0.5
+     sunriseBefore(t)           = the latest sunrise(k) ≤ t for k = w(t), w(t)−1, w(t)−2, if it is > t − 2; else NONE
+     nextSunriseAfter(r)        = the first sunrise(k) > r for k = w(r)+1, w(r)+2; else NONE
+     sunset of the day          = nextSet(sunrise)          // searched from the canonical sunrise itself
+     ```
+     Evaluate `A(n)` and `w(t)` in exactly this order of operations. They are IEEE doubles that both
+     implementations must reproduce bit for bit.
+   - **Why it is safe.**
+     - A sunrise happens at local apparent time 0–12 h, which is local mean time −16.5 min to 12 h 16.5 min
+       (|equation of time| < 16.5 min). So `A(n)` is at least 5.7 h from every sunrise. It is never inside the
+       quirk window, and a window can hold at most one sunrise.
+     - Measured over 48 000 windows (|φ| ≤ 70°, 1900–2100, all three definitions): the smallest distance from a
+       sunrise to its window edge was 5.98 h. Starts at r − 0.2, r − 0.3 and r − 0.45 agreed with the canonical
+       start to within 0.05 s, except for up to 0.17 s at |φ| ≈ 64–65° with the refracted definitions. That is
+       plain start noise, not the quirk.
+     - Sunset searches started at the sunrise showed no quirk: 52 000 checks, max 0.06 s against later starts.
+     - The look-back (2 days) and look-ahead (2 windows) keep the §6.2 search range, so the §1.3 civil-range
+       margins still hold.
+   - **Consequences.**
+     - Every instant of a Hindu day gives the same `sunrise`, `sunset` and `nextSunrise`, bit for bit.
+     - With the same ΔT, sweph 2.10.04 and pyswisseph 2.10.03 return bit-identical `rise_trans` results for
+       identical arguments (300 random instants × 4 event types). So the TypeScript engine and the Python oracle
+       agree exactly on every sunrise.
+     - Polar behaviour is unchanged in kind: a window without a rise gives NONE, and a NONE `sunriseBefore` makes
+       the vara, hora and ghati quantities undefined.
+   - Implementations: `src/engine/ephemeris.ts` (`canonicalSunrise`, `sunriseBefore`, `sunriseOnCivilDate`,
+     `nextSunriseAfter`) and `oracle/py/sunwin.py`. Measurement scripts: `rt1.cjs`–`rt5.cjs` and `rt3.py` in
+     `/private/tmp/claude-502/s/678853720157/scratchpad/verify/`.
+
+8. **§4.4 `isLmtEra` needs an LMT line (implementation review, 2026-12-06).** The bare test
+   `z.offset(t) == z.offset(1600)` is also true for zones that never had an LMT line and never changed offset
+   (`UTC`, `Etc/GMT-5`, fixed-offset zones). Under the default policy those charts were silently moved to
+   `lon × 4 min`. Rule:
+   ```
+   hasLmtLine(z) = z's offset is not the same at every Jan 1 and Jul 1 00:00 UTC of 1600..2400
+   isLmtEra(z, utcMs) = hasLmtLine(z) ∧ z.offset(utcMs) == z.offset(Date.UTC(1600,0,1))
+   ```
+   The scan is memoised per zone. Asia/Kolkata 1850 stays true; `UTC` and `Etc/GMT-5` are false for every date.
+   Implementation: `src/engine/time.ts` (`hasLmtLine`, `isLmtEra`). Test: `test/regression/lmt-era-detection.test.ts`.
+9. **§4.3/§4.4 effective offset function (implementation review).** Under `lmtPolicy = "birthplaceLongitude"`, the
+   gap/overlap analysis of §4.3 used the IANA zone's offsets, so the gap or overlap was that of the zone city's
+   clock, not of the birthplace clock the policy says was in use. Rule: all wall-time resolution uses
+   ```
+   offsetAt(u) = lon × 4 min   if policy = birthplaceLongitude and isLmtEra(z, u)
+               = z.offset(u)   otherwise
+   ```
+   for the single-solution test, the gap test and the overlap candidates. At the end of the LMT era the jump is
+   from the birthplace's `lon × 4` to the zone's next offset. Example: Dallas (−96.80°, LMT −6:27:12) on
+   America/Chicago's 1883-11-18 12:09:24 change to CST: with the birthplace clock the local times 11:32:48–12:00
+   did not occur (they used to resolve with the zone's Chicago LMT). A chosen candidate inside the LMT era reports
+   `offsetSource = "birthplaceLmt"`. The same function gives the civil offset at local noon that `dayPanchanga`
+   uses for change 10 (`civilNoonOffset`, also returned as `DayPanchanga.civilOffset` so the UI labels the
+   times with the clock actually used). Implementation: `effectiveOffsetFn`, `civilNoonOffset` and `resolveTime`
+   in `src/engine/time.ts`. Test: `test/regression/lmt-era-detection.test.ts`.
+10. **§6.2 vara and civil date (implementation review; replaces the `weekday` formula in §6.2).**
+    - **Problem.** `weekday(sunrise, lon)` names the LMT date of the sunrise. Where the civil calendar is a day
+      ahead of or behind local mean time (date-line zones such as Pacific/Kiritimati UTC+14 at −157°,
+      Pacific/Apia after 2011), the vara disagreed with the civil date of the same sunrise.
+      `sunriseOnCivilDate(D)` searched LMT day D, so the panchanga for civil date D showed the sunrise of
+      civil date D ± 1. It also used `floor(t + 0.5 …)` while the windows use `+ 0.75`, so the two could
+      disagree for a sunrise close to a window edge.
+    - **Rule.**
+      ```
+      k  = dateLineShift(offsetMinutes, λ) = round((offsetMinutes − 4λ) / 1440)   // days civil is ahead of LMT; 0 nearly everywhere
+      vara(r)                   = (w(r) + 1 + k) mod 7, with w(r) = floor(r + 0.75 + λ/360)   // 0 = Sunday
+      sunriseOnCivilDate(Y,M,D) = the §6.2 rule (change 7) applied to LMT date julday(Y,M,D) − k
+      ```
+      For a chart, `offsetMinutes` is the resolved birth offset. For `dayPanchanga(date)`, it is the effective
+      offset (change 9) at local noon of that date. If the offset is unknown, k = 0. The polar fallback start is
+      also moved by k.
+    - **Consequences.** Consecutive windows give consecutive varas. Every instant of one Hindu day gives the
+      same vara, and the vara of a day panchanga is the weekday of its civil date. For |offset − 4λ| < 12 h,
+      which covers every Indian chart, k = 0. The vara then differs from the old formula only for a sunrise in
+      the last 16.5 min before LMT midnight. That happens only near the polar circles, where a sunrise occurs just
+      after local apparent midnight. Example: at 67°S, 0° the sunrises fall at 2025-12-10 00:13 LMT and
+      23:56 LMT, and the old formula gave both days Wednesday. The Shadbala ahargana (strength B3.4) adds the
+      same k to its local date.
+    - Implementation: `dateLineShift` and `varaOfSunrise` in `src/engine/math.ts`, and `sunriseOnCivilDate` in
+      `ephemeris.ts`. Oracle: `oracle/py/astro.py`, `panchanga.py` and `strength.py`. Test:
+      `test/regression/vara-civil-day.test.ts`.
+11. **§6.1 `sunrise.useElevation` (implementation review).** Passing the elevation only as `geopos[2]` changes a
+    `rise_trans` result by about 0.3 ms at 2500 m, because SE applies no dip of the horizon for it. Rule: when
+    `useElevation = true`, the elevation is > 0 and the definition is refracted (`discCentreRefracted`,
+    `upperLimbRefracted`), use `swe_rise_trans_true_hor` with `horhgt = −100`. That is SE's documented request
+    for the horizon dip computed from the elevation, pressure and temperature (`calc_dip`, after Thom 1973). At
+    2500 m this moves sunrise 5–10 min earlier and sunset as much later at Delhi's latitude. `hinduGeometric`
+    is geocentric by definition (`SE_BIT_HINDU_RISING`), so `useElevation` has no effect on it, and the
+    settings help says so. Implementation: `nextSunEvent` in `src/engine/ephemeris.ts`. Test:
+    `test/regression/sunrise-elevation.test.ts`.
+12. **§5.3 KP preset is applied (implementation review).** `applyKpPreset` (KRISHNAMURTI ayanamsa + Placidus) was
+    never called, so turning on `core.kp.enabled` changed nothing in the chart. Rule: the settings store applies
+    the preset in the save that turns `kp.enabled` from false to true. Values given explicitly in the same patch
+    win, and later individual changes stand: the preset is not re-applied while KP stays on, and the engine
+    never applies it. Implementation: `SettingsStore.save` in `src/main/storage.ts`. Test:
+    `test/regression/settings-store.test.ts`.
 
 ### Not changed, still open (see §11)
 

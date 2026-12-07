@@ -20,6 +20,8 @@ import os
 
 import swisseph as swe
 
+import sunwin
+
 # ---------------------------------------------------------------------------
 # Ephemeris access (astro-core §1.1-§1.3, panchanga.md Conventions)
 # ---------------------------------------------------------------------------
@@ -247,7 +249,11 @@ _QUIRK_WINDOW = 10.0 / 1440  # days
 
 
 def next_rise(jd_start, lat, lon, definition=DEFAULT_SUNRISE):
-    """astro-core §6.2 nextRise: first sunrise after jd_start (robust against the SE quirk above)."""
+    """astro-core §6.2 nextRise: first sunrise after jd_start (robust against the SE quirk above).
+
+    Not used for the day's sun times any more: those follow the canonical search of astro-core §6.2 Review log 7
+    (sunrise_before / sunrise_on_civil_date / day_bounds below), which never starts inside the quirk window.
+    """
     # Probe from 10 min earlier.  If that finds no sunrise in (start-10min, start], then no sunrise
     # lies within the quirk window before jd_start and the plain search from jd_start is safe.
     # (If the probe itself was hit by the quirk, a sunrise lay 10-18 min before jd_start, which
@@ -265,32 +271,36 @@ def next_set(jd_start, lat, lon, definition=DEFAULT_SUNRISE):
     return _rise_set(jd_start, lat, lon, swe.CALC_SET, definition)
 
 
+def _raw_rise(lat, lon, definition):
+    return lambda t: _rise_set(t, lat, lon, swe.CALC_RISE, definition)
+
+
 def sunrise_before(jd_ut, lat, lon, definition=DEFAULT_SUNRISE):
-    """astro-core §6.2 sunriseBefore: the sunrise that starts the Hindu day containing jd_ut."""
-    r = next_rise(jd_ut - 1.0, lat, lon, definition)
-    if r is None:
-        return None
-    if r > jd_ut:
-        r = next_rise(jd_ut - 2.0, lat, lon, definition)
-        if r is None:
-            return None
-    while True:
-        n = next_rise(r + 1e-4, lat, lon, definition)
-        if n is None or n > jd_ut:
-            break
-        r = n
-    return r
+    """astro-core §6.2 sunriseBefore: the sunrise that starts the Hindu day containing jd_ut.
+
+    Canonical search (astro-core §6.2 Review log 7, sunwin.py): every search starts at 18:00 LMT, so it is never
+    inside the SE quirk window above and the result does not depend on jd_ut.
+    """
+    return sunwin.sunrise_before(jd_ut, lon, _raw_rise(lat, lon, definition))
 
 
-def sunrise_on_civil_date(year, month, day, lat, lon, definition=DEFAULT_SUNRISE):
-    """astro-core §6.2 sunriseOnCivilDate: search from local mean midnight."""
-    jd0 = swe.julday(year, month, day, 0.0, swe.GREG_CAL) - lon / 360
-    return next_rise(jd0, lat, lon, definition)
+def sunrise_on_civil_date(year, month, day, lat, lon, definition=DEFAULT_SUNRISE, shift=0):
+    """astro-core §6.2 sunriseOnCivilDate: first sunrise from local mean midnight (canonical search, RL7) of the LMT
+    date D - k (Review log 10, k = date-line shift)."""
+    return sunwin.sunrise_on_civil_date(swe.julday(year, month, day, 0.0, swe.GREG_CAL) - shift, lon,
+                                        _raw_rise(lat, lon, definition))
 
 
-def weekday(jd_sunrise, lon):
-    """astro-core §6.2: (floor(jd + 0.5 + lon/360) + 1) mod 7, 0 = Sunday."""
-    return (int(math.floor(jd_sunrise + 0.5 + lon / 360)) + 1) % 7
+def weekday(jd_sunrise, lon, shift=0):
+    """astro-core §6.2 Review log 10: (floor(jd + 0.75 + lon/360) + 1 + k) mod 7, 0 = Sunday (weekday of the
+    canonical sunrise window; k = date-line shift)."""
+    return (int(math.floor(jd_sunrise + 0.75 + lon / 360)) + 1 + shift) % 7
+
+
+def date_line_shift(tz_offset_hours, lon):
+    """astro-core §6.2 Review log 10: k = round((offsetMinutes - 4 lon) / 1440)."""
+    k = (tz_offset_hours * 60.0 - 4.0 * lon) / 1440.0
+    return int(math.floor(k + 0.5))
 
 
 def day_bounds(sr0, lat, lon, definition=DEFAULT_SUNRISE):
@@ -298,9 +308,8 @@ def day_bounds(sr0, lat, lon, definition=DEFAULT_SUNRISE):
     if sr0 is None:
         return None, None
     ss0 = next_set(sr0, lat, lon, definition)
-    # "next sunrise after sr0": searched from the sunset (or sr0 + 1e-4 d as in astro-core §6.2 when
-    # there is no sunset); next_rise() is in any case robust against the SE quirk documented above.
-    sr1 = next_rise(ss0 if ss0 is not None else sr0 + 1e-4, lat, lon, definition)
+    # "next sunrise after sr0": the next canonical sunrise (astro-core §6.2 Review log 7).
+    sr1 = sunwin.next_sunrise_after(sr0, lon, _raw_rise(lat, lon, definition))
     return ss0, sr1
 
 
@@ -308,7 +317,7 @@ def day_bounds(sr0, lat, lon, definition=DEFAULT_SUNRISE):
 # Panchanga at an instant (panchanga.md §8) -> ARCHITECTURE dump object
 # ---------------------------------------------------------------------------
 
-def panchanga_at(jd_ut, lat, lon, definition=DEFAULT_SUNRISE):
+def panchanga_at(jd_ut, lat, lon, definition=DEFAULT_SUNRISE, shift=0):
     """panchanga.md §8 plus §9.1 end instants and astro-core §6.2 day boundaries."""
     lam_s, lam_m = sun_moon(jd_ut)
     ix = indices(lam_s, lam_m)
@@ -316,7 +325,7 @@ def panchanga_at(jd_ut, lat, lon, definition=DEFAULT_SUNRISE):
 
     sr0 = sunrise_before(jd_ut, lat, lon, definition)
     ss0, sr1 = day_bounds(sr0, lat, lon, definition)
-    vara = None if sr0 is None else weekday(sr0, lon)  # panchanga.md §7 polar: UNDEFINED
+    vara = None if sr0 is None else weekday(sr0, lon, shift)  # panchanga.md §7 polar: UNDEFINED; shift: AC §6.2 RL 10
 
     return {
         "sunrise_jd": sr0,
@@ -336,7 +345,8 @@ def panchanga_at(jd_ut, lat, lon, definition=DEFAULT_SUNRISE):
 
 def panchanga(case, definition=DEFAULT_SUNRISE):
     """ARCHITECTURE dump entry point. case = {id, jd_ut, lat, lon, alt, tz_offset_hours}."""
-    return panchanga_at(case["jd_ut"], case["lat"], case["lon"], definition)
+    return panchanga_at(case["jd_ut"], case["lat"], case["lon"], definition,
+                        date_line_shift(case.get("tz_offset_hours", 0.0), case["lon"]))
 
 
 # ---------------------------------------------------------------------------

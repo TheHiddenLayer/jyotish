@@ -221,7 +221,7 @@ export function ashtottari(input: AshtottariInput, settings: CalcSettings, eph?:
   )
   expandRecursive(ctx, periods, Math.min(eagerLevels, ctx.maxLevels) - 1, ashtottariChildrenFor(settings))
   const app = ashtottariApplicability(input, settings, warnings)
-  addTrueSolarWarning(settings, warnings)
+  addTrueSolarWarning(settings, warnings, ctx)
   if (settings.dasha.ashtottari.applicability === 'pakshaDayNight') {
     warnings.push({
       code: 'UNVERIFIED_RULE',

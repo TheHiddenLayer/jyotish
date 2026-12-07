@@ -6,6 +6,7 @@ import { VIMSHOTTARI_ORDER, VIMSHOTTARI_TOTAL_YEARS, VIMSHOTTARI_YEARS } from '@
 import { norm } from '@engine/math'
 import {
   type ChildSpec,
+  type DashaContext,
   type DashaEphemeris,
   DashaError,
   expandRecursive,
@@ -13,6 +14,7 @@ import {
   layoutMahadashas,
   makeContext,
   nakshatraFraction,
+  rangeLimitedWarning,
   rotate,
 } from './common'
 import { nakshatraTimeFraction } from './balance'
@@ -92,7 +94,7 @@ export function vimshottari(input: VimshottariInput, settings: CalcSettings, eph
     (endY) => endY >= maxAge, // spec dashas §1.5
   )
   expandRecursive(ctx, periods, Math.min(eagerLevels, ctx.maxLevels) - 1, vimshottariChildren)
-  addTrueSolarWarning(settings, warnings)
+  addTrueSolarWarning(settings, warnings, ctx)
   return {
     system: 'vimshottari',
     yearDays: yd,
@@ -110,7 +112,9 @@ export function vimshottari(input: VimshottariInput, settings: CalcSettings, eph
 }
 
 /** spec dashas §1.2 / §8 item 3: the subdivision rule inside a true solar year is [IMPL], UNVERIFIED. */
-export function addTrueSolarWarning(settings: CalcSettings, warnings: ChartWarning[]): void {
+export function addTrueSolarWarning(settings: CalcSettings, warnings: ChartWarning[], ctx?: DashaContext): void {
+  const limited = ctx === undefined ? null : rangeLimitedWarning(ctx)
+  if (limited !== null) warnings.push(limited)
   if (settings.dasha.dasha.yearLength === 'trueSolarSidereal') {
     warnings.push({
       code: 'UNVERIFIED_RULE',

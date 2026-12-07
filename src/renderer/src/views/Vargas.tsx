@@ -11,6 +11,17 @@ import { signName } from '../model/names'
 import { VARGA_NAMES, VARGA_ORDER, vargaTitle } from '../model/vargaNames'
 import { useApp } from '../state'
 
+/**
+ * Display words for the engine's `bphs4` grade keys (vargas §7.3, BPHS ch. 7 vv. 26–27 wording). The `santhanam8` grades
+ * are already the BPHS 7.30–32 names and are shown as they come.
+ */
+const GRADE_LABEL: Readonly<Record<string, string>> = {
+  notAuspicious: 'not auspicious',
+  someGood: 'some good effects',
+  mediocre: 'mediocre',
+  whollyFavourable: 'wholly favourable',
+}
+
 const SCHEMES: readonly { value: VimshopakaScheme; label: string }[] = [
   { value: 'shadvarga', label: 'Ṣaḍvarga' },
   { value: 'saptavarga', label: 'Saptavarga' },
@@ -89,7 +100,7 @@ function VimshopakaPanel({ chart }: { chart: ChartResult }): React.JSX.Element {
           <thead>
             <tr>
               <th scope="col">Graha</th>
-              <th scope="col">Score</th>
+              <th scope="col" className="num">Score</th>
               <th scope="col" className="bar-col">
                 <span className="visually-hidden">Bar</span>
               </th>
@@ -117,7 +128,7 @@ function VimshopakaPanel({ chart }: { chart: ChartResult }): React.JSX.Element {
                       <rect x="0" y="0" width={Math.max(0, Math.min(100, (v.score / 20) * 100))} height="8" className="bar-fg" />
                     </svg>
                   </td>
-                  <td>{v.grade}</td>
+                  <td>{GRADE_LABEL[v.grade] ?? v.grade}</td>
                   <td>{g ? `${g.goodCount}${g.name ? ` ${g.name}` : ''}` : '—'}</td>
                   <td>
                     <button type="button" className="linklike small" aria-expanded={open === p} onClick={() => setOpen(open === p ? null : p)}>
@@ -138,11 +149,11 @@ function VimshopakaPanel({ chart }: { chart: ChartResult }): React.JSX.Element {
           <thead>
             <tr>
               <th scope="col">Varga</th>
-              <th scope="col">Weight</th>
+              <th scope="col" className="num">Weight</th>
               <th scope="col">Sign</th>
               <th scope="col">Lord</th>
-              <th scope="col">Viśva</th>
-              <th scope="col">Points</th>
+              <th scope="col" className="num">Viśva</th>
+              <th scope="col" className="num">Points</th>
             </tr>
           </thead>
           <tbody>

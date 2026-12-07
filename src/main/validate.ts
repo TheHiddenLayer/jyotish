@@ -20,6 +20,7 @@ import type {
   DeepPartial,
   DisplaySettings,
   ExpandDashaRequest,
+  GeoPosition,
   JdConversion,
   LocalDateTime,
   OffsetSource,
@@ -218,14 +219,29 @@ export function dashaPeriod(v: unknown, path = 'parent'): DashaPeriod {
   return out
 }
 
+/** Observer position (same bounds as `place`). */
+export function geoPosition(v: unknown, path = 'geo'): GeoPosition {
+  const r = record(v, path)
+  return {
+    lat: num(r['lat'], `${path}.lat`, -90, 90),
+    lon: num(r['lon'], `${path}.lon`, -180, 180),
+    elevation: num(r['elevation'], `${path}.elevation`, -1000, 9000),
+  }
+}
+
 export function expandDashaRequest(v: unknown): ExpandDashaRequest {
   const r = record(v, 'request')
-  return {
+  const out: ExpandDashaRequest = {
     parent: dashaPeriod(r['parent']),
     depth: int(r['depth'], 'request.depth', 1, 5),
     jdBirthUt: num(r['jdBirthUt'], 'request.jdBirthUt', 0, 1e8),
     settings: calcSettings(r['settings']),
   }
+  const geo = optional(r['geo'], (x) => geoPosition(x, 'request.geo'))
+  if (geo !== undefined) out.geo = geo
+  // astro-core §2.1: topocentric dasha boundaries need the chart's observer position (dashas §1.2, §1.3).
+  if (out.settings.core.positions.topocentric && geo === undefined) fail('request.geo', 'required when core.positions.topocentric is on')
+  return out
 }
 
 /** Chart ids are UUID v4 (crypto.randomUUID); the pattern also rules out path traversal in file names. */

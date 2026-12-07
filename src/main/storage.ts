@@ -4,23 +4,28 @@
  * - Charts: `<dir>/<uuid>.json`, one `SavedChartFile` (schemaVersion 1) each. Results are never stored; they are
  *   recomputed on load. Writes are atomic (temp file + rename). Deletion goes through an injected `remove` function
  *   (the main process passes shell.trashItem, so a deleted chart lands in the OS trash).
- * - Settings: `<userData>/settings.json` = { schemaVersion: 1, calc, display }. Every load and save goes through the
- *   engine's validating merge; a file that fails validation is moved aside (settings.invalid-<time>.json) with a
- *   warning and the defaults are used. It is never patched silently.
+ * - Settings: `<userData>/settings.json` = { schemaVersion: 1, calc, display }. Saves go through the engine's
+ *   validating merge and are serialized (each save merges onto the result of the previous one). Loading is tolerant
+ *   of other app versions: known valid keys are kept, missing / unknown / invalid keys fall back to the defaults with a
+ *   warning per key, and the original file is copied to settings.pre-upgrade-<time>.json first. A file that is not a
+ *   settings object at all is moved aside (settings.invalid-<time>.json) and the defaults are used.
+ * - Chart files are migrated to CHART_SCHEMA_VERSION (`migrateChartFile`); their settings snapshot is loaded with the
+ *   same tolerant merge, so a chart saved by another app version is never hidden from the library.
  * Pure Node (no Electron imports); unit-tested in test/integration/main-storage.test.ts.
  */
 import { randomUUID } from 'node:crypto'
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { SaveChartRequest } from '@shared/api'
 import type { AppSettings, ChartSummary, SavedChartFile } from '@shared/types'
 import {
+  applyKpPreset,
   defaultCalcSettings,
   defaultDisplaySettings,
   mergeCalcSettings,
   mergeDisplaySettings,
-  validateCalcSettings,
-  validateDisplaySettings,
+  upgradeCalcSettings,
+  upgradeDisplaySettings,
 } from '@engine/settings'
 import * as V from './validate'
 
@@ -46,10 +51,36 @@ function isNotFound(e: unknown): boolean {
 
 const pad2 = (n: number): string => String(n).padStart(2, '0')
 
-/** Validate a parsed chart file (schemaVersion 1). Throws ValidationError / SettingsError. */
-export function parseSavedChart(raw: unknown, expectedId?: string): SavedChartFile {
-  const r = V.record(raw, 'chart file')
-  if (r['schemaVersion'] !== 1) throw new V.ValidationError(`chart file: unsupported schemaVersion ${JSON.stringify(r['schemaVersion'])}`)
+/** Current chart-file format (GOALS "Boundary"). */
+export const CHART_SCHEMA_VERSION = 1
+
+/**
+ * Chart-file migrations: CHART_MIGRATIONS[v] turns a parsed schemaVersion-v file into a schemaVersion-(v+1) file.
+ * Empty while version 1 is the only format; every future format change adds its step here.
+ */
+export const CHART_MIGRATIONS: Readonly<Record<number, (raw: Record<string, unknown>) => Record<string, unknown>>> = {}
+
+/** Brings a parsed chart file up to CHART_SCHEMA_VERSION; a file from a newer app version is refused. */
+export function migrateChartFile(raw: unknown): Record<string, unknown> {
+  let r = V.record(raw, 'chart file')
+  let v = r['schemaVersion']
+  while (typeof v === 'number' && Number.isInteger(v) && v < CHART_SCHEMA_VERSION) {
+    const step = CHART_MIGRATIONS[v]
+    if (step === undefined) break
+    r = step(r)
+    v = r['schemaVersion']
+  }
+  if (v !== CHART_SCHEMA_VERSION) throw new V.ValidationError(`chart file: unsupported schemaVersion ${JSON.stringify(r['schemaVersion'])}`)
+  return r
+}
+
+/**
+ * Validate a parsed chart file (migrated to CHART_SCHEMA_VERSION). Throws ValidationError. The settings snapshot is
+ * loaded tolerantly (upgradeCalcSettings): keys added or removed by another app version are reported through
+ * `onSettingsIssues`, never a reason to reject the chart.
+ */
+export function parseSavedChart(raw: unknown, expectedId?: string, onSettingsIssues?: (issues: string[]) => void): SavedChartFile {
+  const r = migrateChartFile(raw)
   const id = V.chartId(r['id'], 'chart file.id')
   if (expectedId !== undefined && id !== expectedId) throw new V.ValidationError(`chart file: id ${id} does not match its file name`)
   const app = V.record(r['app'], 'chart file.app')
@@ -62,8 +93,15 @@ export function parseSavedChart(raw: unknown, expectedId?: string): SavedChartFi
     app: { name: 'jyotish', version: V.str(app['version'], 'chart file.app.version', 40) },
     input: V.chartInput(r['input'], 'chart file.input'),
     resolved: V.savedResolution(r['resolved'], 'chart file.resolved'),
-    settings: V.calcSettings(r['settings']),
+    settings: chartSettingsSnapshot(r['settings'], onSettingsIssues),
   }
+}
+
+function chartSettingsSnapshot(raw: unknown, onIssues?: (issues: string[]) => void): SavedChartFile['settings'] {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new V.ValidationError('chart file.settings: expected an object')
+  const { settings, issues } = upgradeCalcSettings(raw)
+  if (issues.length > 0) onIssues?.(issues)
+  return settings
 }
 
 export function summaryOf(f: SavedChartFile): ChartSummary {
@@ -111,7 +149,9 @@ export class ChartStore {
     } catch (e) {
       throw new StorageError('IO_ERROR', `Chart ${id} is not valid JSON: ${(e as Error).message}`)
     }
-    return parseSavedChart(raw, id)
+    return parseSavedChart(raw, id, (issues) =>
+      this.opts.warn?.(`chart ${id}: settings snapshot from another app version; defaults used for: ${issues.join('; ')}`),
+    )
   }
 
   async list(): Promise<ChartSummary[]> {
@@ -190,6 +230,8 @@ export function defaultAppSettings(): AppSettings {
 
 export class SettingsStore {
   private cache: AppSettings | null = null
+  /** Tail of the save queue: saves run one at a time, each merging onto the previous result. */
+  private queue: Promise<unknown> = Promise.resolve()
 
   constructor(
     readonly file: string,
@@ -209,28 +251,52 @@ export class SettingsStore {
       if (isNotFound(e)) return defaultAppSettings()
       throw new StorageError('IO_ERROR', `Cannot read settings: ${(e as Error).message}`)
     }
+    const stamp = (): string => (this.opts.now?.() ?? new Date()).toISOString().replace(/[:.]/g, '-')
+    let raw: Record<string, unknown>
     try {
-      const raw = V.record(JSON.parse(text), 'settings file')
+      raw = V.record(JSON.parse(text), 'settings file')
       if (raw['schemaVersion'] !== 1) throw new V.ValidationError(`unsupported schemaVersion ${JSON.stringify(raw['schemaVersion'])}`)
-      const issues = [...validateCalcSettings(raw['calc']).map((i) => `calc.${i}`), ...validateDisplaySettings(raw['display']).map((i) => `display.${i}`)]
-      if (issues.length > 0) throw new V.ValidationError(issues.join('; '))
-      return { calc: mergeCalcSettings(raw['calc'] as AppSettings['calc']), display: mergeDisplaySettings(raw['display'] as AppSettings['display']) }
     } catch (e) {
-      const stamp = (this.opts.now?.() ?? new Date()).toISOString().replace(/[:.]/g, '-')
-      const aside = this.file.replace(/\.json$/, '') + `.invalid-${stamp}.json`
+      const aside = this.file.replace(/\.json$/, '') + `.invalid-${stamp()}.json`
       await rename(this.file, aside).catch(() => undefined)
       this.opts.warn?.(`settings file rejected (${(e as Error).message}); moved to ${aside}; defaults in use`)
       return defaultAppSettings()
     }
+    // Written by another app version: keep every known valid key; report the rest (never silently).
+    const calc = upgradeCalcSettings(raw['calc'])
+    const display = upgradeDisplaySettings(raw['display'])
+    const issues = [...calc.issues.map((i) => `calc.${i}`), ...display.issues.map((i) => `display.${i}`)]
+    for (const k of Object.keys(raw)) if (k !== 'schemaVersion' && k !== 'calc' && k !== 'display') issues.push(`${k}: unknown key (dropped)`)
+    if (issues.length > 0) {
+      const backup = this.file.replace(/\.json$/, '') + `.pre-upgrade-${stamp()}.json`
+      await copyFile(this.file, backup).catch(() => undefined)
+      this.opts.warn?.(`settings file upgraded (original copied to ${backup}): ${issues.join('; ')}`)
+    }
+    return { calc: calc.settings, display: display.settings }
   }
 
-  /** Validating merge of a patch (SettingsError lists every invalid / unknown key); persisted atomically. */
-  async save(patch: V.SettingsPatch): Promise<AppSettings> {
+  /**
+   * Validating merge of a patch (SettingsError lists every invalid / unknown key); persisted atomically. Saves are
+   * serialized: overlapping calls each merge onto the result of the previous one, so no patch is lost.
+   */
+  save(patch: V.SettingsPatch): Promise<AppSettings> {
+    const run = this.queue.then(() => this.saveNow(patch))
+    this.queue = run.catch(() => undefined)
+    return run
+  }
+
+  private async saveNow(patch: V.SettingsPatch): Promise<AppSettings> {
     const cur = await this.get()
-    const next: AppSettings = {
-      calc: mergeCalcSettings(patch.calc, cur.calc),
-      display: mergeDisplaySettings(patch.display, cur.display),
+    let calc = mergeCalcSettings(patch.calc, cur.calc)
+    // astro-core §5.3: turning KP mode on applies the KP preset (KRISHNAMURTI + Placidus). Values set in the same
+    // patch, and any later individual change, override it; the preset is never re-applied while KP stays on.
+    if (!cur.calc.core.kp.enabled && calc.core.kp.enabled) {
+      const preset = applyKpPreset(calc)
+      if (patch.calc?.core?.ayanamsa?.mode !== undefined) preset.core.ayanamsa.mode = calc.core.ayanamsa.mode
+      if (patch.calc?.core?.houses?.bhavaSystem !== undefined) preset.core.houses.bhavaSystem = calc.core.houses.bhavaSystem
+      calc = preset
     }
+    const next: AppSettings = { calc, display: mergeDisplaySettings(patch.display, cur.display) }
     try {
       await mkdir(dirname(this.file), { recursive: true })
       await writeAtomic(this.file, `${JSON.stringify({ schemaVersion: 1, ...next }, null, 2)}\n`)

@@ -59,7 +59,7 @@ export function Strength({ chart }: { chart: ChartResult }): React.JSX.Element {
                   <tr>
                     <th scope="col">Component</th>
                     {SEVEN_PLANET_IDS.map((p) => (
-                      <th scope="col" key={p}>
+                      <th scope="col" key={p} className="num">
                         <Graha code={p} full={false} />
                       </th>
                     ))}
@@ -154,8 +154,8 @@ function IshtaKashta({ sb }: { sb: Record<SevenPlanetId, ShadbalaPlanet> }): Rea
       <thead>
         <tr>
           <th scope="col">Graha</th>
-          <th scope="col">Iṣṭa</th>
-          <th scope="col">Kaṣṭa</th>
+          <th scope="col" className="num">Iṣṭa</th>
+          <th scope="col" className="num">Kaṣṭa</th>
           <th scope="col" className="bar-col">
             <span className="visually-hidden">Balance</span>
           </th>
@@ -205,13 +205,13 @@ function BhavaBala({ chart }: { chart: ChartResult }): React.JSX.Element {
             <tr>
               <th scope="col">Bhāva</th>
               <th scope="col">Sign</th>
-              <th scope="col">Adhipati</th>
-              <th scope="col">Dig</th>
-              <th scope="col">Dṛṣṭi</th>
-              <th scope="col">Occupation</th>
-              <th scope="col">Day/night</th>
-              <th scope="col">Total</th>
-              <th scope="col">Rūpa</th>
+              <th scope="col" className="num">Adhipati</th>
+              <th scope="col" className="num">Dig</th>
+              <th scope="col" className="num">Dṛṣṭi</th>
+              <th scope="col" className="num">Occupation</th>
+              <th scope="col" className="num">Day/night</th>
+              <th scope="col" className="num">Total</th>
+              <th scope="col" className="num">Rūpa</th>
               <th scope="col" className="bar-col">
                 <span className="visually-hidden">Bar</span>
               </th>

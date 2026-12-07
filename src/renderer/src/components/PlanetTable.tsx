@@ -2,7 +2,7 @@
  * Planetary positions ("Graha" table, display §8.1). Every value is the engine's; angles via @shared/format.
  */
 import { useMemo, useState } from 'react'
-import { formatDecimal6, formatLongitude } from '@shared/format'
+import { formatDecimal6, formatLongitude, formatTruncated } from '@shared/format'
 import { NAKSHATRA_NAMES } from '@shared/constants'
 import type { ChartResult, PointId } from '@shared/types'
 import { POINT_IDS } from '@shared/types'
@@ -65,7 +65,12 @@ export function PlanetTable({ chart }: { chart: ChartResult }): React.JSX.Elemen
   const nodeDignityOff = !display.markers.nodesDignity
 
   const header = (key: SortKey, label: React.ReactNode, title?: string): React.JSX.Element => (
-    <th scope="col" aria-sort={sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'} title={title}>
+    <th
+      scope="col"
+      className={key === 'lon' || key === 'speed' ? 'num' : undefined}
+      aria-sort={sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}
+      title={title}
+    >
       <button type="button" className="th-sort" onClick={() => setSort((s) => ({ key, dir: s.key === key ? ((-s.dir) as 1 | -1) : 1 }))}>
         {label}
         {sort.key === key && <Chevron dir={sort.dir === 1 ? 'up' : 'down'} size={8} />}
@@ -88,9 +93,9 @@ export function PlanetTable({ chart }: { chart: ChartResult }): React.JSX.Elemen
         <thead>
           <tr>
             {header('canonical', 'Graha')}
-            {header('sign', <Nm>Rāśi</Nm>)}
+            {header('sign', <Nm mode="iast">Rāśi</Nm>)}
             {header('lon', 'Longitude', 'Sidereal longitude, truncated (display §4.1)')}
-            {header('nak', <Nm>Nakṣatra-pada</Nm>)}
+            {header('nak', <Nm mode="iast">Nakṣatra-pada</Nm>)}
             <th scope="col" title="Vimśottarī lord of the nakṣatra">Lord</th>
             {display.table.showKpSubLord && (
               <th scope="col" title="KP sub-lord (dasha spec); not supplied by the engine yet">
@@ -99,10 +104,10 @@ export function PlanetTable({ chart }: { chart: ChartResult }): React.JSX.Elemen
             )}
             {header('dignity', 'Dignity')}
             <th scope="col">
-              <Nm>Kāraka</Nm>
+              <Nm mode="iast">Kāraka</Nm>
             </th>
             <th scope="col">
-              <Nm>Avasthā</Nm>
+              <Nm mode="iast">Avasthā</Nm>
             </th>
             <th scope="col">Flags</th>
             {showSpeed && header('speed', '°/day')}
@@ -169,7 +174,7 @@ export function PlanetTable({ chart }: { chart: ChartResult }): React.JSX.Elemen
                     </Chip>
                   )}
                   {combust && (
-                    <Chip tone="combust" title={`Combust (asta): ${chart.dignity.combustion[p as Exclude<PointId, 'As'>].distanceDeg.toFixed(2)}° from the Sun`}>
+                    <Chip tone="combust" title={`Combust (asta): ${formatTruncated(chart.dignity.combustion[p as Exclude<PointId, 'As'>].distanceDeg, 2)}° from the Sun`}>
                       C
                     </Chip>
                   )}

@@ -5,7 +5,7 @@
 import type { AshtakavargaResult, AvContributor, SevenPlanetId } from '@shared/types'
 import { SEVEN_PLANET_IDS } from '@shared/types'
 
-/** display §8.4(a): expected BAV row totals and SAV total. */
+/** display §8.4(a): BPHS BAV row totals and SAV total (default table; the chart's own are in av.expectedTotals). */
 export const BAV_TOTALS: Readonly<Record<SevenPlanetId, number>> = { Su: 48, Mo: 49, Ma: 39, Me: 54, Ju: 56, Ve: 52, Sa: 39 }
 export const SAV_TOTAL = 337
 
@@ -37,7 +37,8 @@ export function avInvariantViolations(av: AshtakavargaResult): string[] {
     const row = av.bav[p]
     const t = sum(row)
     if (row.length !== 12) out.push(`BAV ${p} has ${row.length} columns (expected 12)`)
-    if (t !== BAV_TOTALS[p]) out.push(`BAV ${p} total ${t} (expected ${BAV_TOTALS[p]})`)
+    const want = av.expectedTotals.bav[p] // strength §A2.2: depends on the BAV table variant in force
+    if (t !== want) out.push(`BAV ${p} total ${t} (expected ${want})`)
     const pr = av.prastara[p]
     for (let s = 0; s < 12; s++) {
       const col = AV_CONTRIBUTORS.reduce((a, c) => a + (pr[c][s] ?? 0), 0)
@@ -45,7 +46,8 @@ export function avInvariantViolations(av: AshtakavargaResult): string[] {
     }
   }
   const savTotal = sum(av.sav)
-  if (savTotal !== SAV_TOTAL) out.push(`SAV total ${savTotal} (expected ${SAV_TOTAL})`)
+  if (savTotal !== av.expectedTotals.sav) out.push(`SAV total ${savTotal} (expected ${av.expectedTotals.sav})`)
+  if (sum(SEVEN_PLANET_IDS.map((p) => av.expectedTotals.bav[p])) !== av.expectedTotals.sav) out.push('Expected BAV totals do not add up to the expected SAV total')
   for (let s = 0; s < 12; s++) {
     const col = SEVEN_PLANET_IDS.reduce((a, p) => a + (av.bav[p][s] ?? 0), 0)
     if (col !== av.sav[s]) out.push(`SAV column ${s + 1} is ${av.sav[s] ?? '?'}, BAV columns sum to ${col}`)

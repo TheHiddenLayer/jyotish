@@ -24,6 +24,8 @@ import {
   julday,
   pheno_ut,
   rise_trans,
+  rise_trans_true_hor,
+  set_delta_t_userdef,
   set_ephe_path,
   set_sid_mode,
   set_topo,
@@ -48,7 +50,7 @@ import type {
   SunTimes,
 } from '@shared/types'
 import { AYANAMSA_SE_ID, JD_UT_MAX, JD_UT_MIN, MEAN_DAILY_MOTION } from '@shared/constants'
-import { arc, findRootsInRange, nakshatraOf, norm, signedDiff, splitLongitude, weekdayAt } from './math'
+import { arc, findRootsInRange, nakshatraOf, norm, signedDiff, splitLongitude, varaOfSunrise } from './math'
 import { effectiveChalitSystem } from './settings'
 
 // ---------------------------------------------------------------------------------------------------
@@ -604,6 +606,9 @@ function riseBits(def: SunriseDefinition): number {
   }
 }
 
+/** swe_rise_trans_true_hor horhgt sentinel: "use the dip of the horizon for geopos[2]" (SE swecl.c). */
+const SE_HORIZON_DIP = -100
+
 /**
  * astro-core §6.2 nextRise/nextSet: the first Sun rise (or set) after jdStartUt, or null when circumpolar (flag −2).
  */
@@ -613,7 +618,14 @@ export function nextSunEvent(jdStartUt: number, geo: GeoPosition, settings: Calc
   const sr = settings.core.sunrise
   const rsmi = (event === 'rise' ? C.SE_CALC_RISE : C.SE_CALC_SET) | riseBits(sr.definition)
   const alt = sr.useElevation ? geo.elevation : 0
-  const r = rise_trans(jdStartUt, C.SE_SUN, null, C.SEFLG_SWIEPH, rsmi, [geo.lon, geo.lat, alt], sr.pressureHPa, sr.temperatureC)
+  // astro-core §6.1 Review log 11: with sunrise.useElevation, the refracted (apparent, topocentric) definitions use a
+  // horizon lowered by SE's dip of the horizon for the elevation: swe_rise_trans_true_hor with horhgt = −100 (SE
+  // swecl.c calc_dip, after Thom 1973). hinduGeometric is geocentric by definition and is never changed.
+  const dip = sr.useElevation && sr.definition !== 'hinduGeometric' && geo.elevation > 0
+  const pos: [number, number, number] = [geo.lon, geo.lat, alt]
+  const r = dip
+    ? rise_trans_true_hor(jdStartUt, C.SE_SUN, null, C.SEFLG_SWIEPH, rsmi, pos, sr.pressureHPa, sr.temperatureC, SE_HORIZON_DIP)
+    : rise_trans(jdStartUt, C.SE_SUN, null, C.SEFLG_SWIEPH, rsmi, pos, sr.pressureHPa, sr.temperatureC)
   if (r.flag === -2) return null // circumpolar: polar day/night (astro-core §6.2)
   if (r.flag < 0) throw new EphemerisError('EPHEMERIS_ERROR', `rise_trans: ${r.error || 'error'}`)
   checkErrorText(r.error, 'rise_trans') // flag 0 + "not found"/"Moshier" = silent Moshier (astro-core §1.3)
@@ -621,34 +633,88 @@ export function nextSunEvent(jdStartUt: number, geo: GeoPosition, settings: Calc
   return r.data
 }
 
-/** astro-core §6.2: sunriseOnCivilDate: jd0 = julday(Y,M,D,0) − lon/360; nextRise(jd0). */
+// Canonical sunrise search (astro-core §6.2 + Review log, change 7).
+//
+// SE `rise_trans` is not start-independent: the same sunrise found from two different search starts differs by up
+// to ~0.17 s (even a 1e-9 d change of the start can change the result), and with SE_BIT_HINDU_RISING a search that
+// starts < ~10 min after a sunrise can return a wrong "next" sunrise (minutes off at high latitude). Every sunrise
+// the engine uses is therefore the result of ONE canonical search per local-mean day:
+//
+//   window index   w(t) = floor(t + 0.75 + lon/360)          (instants from 18:00 LMT of day w−1 to 18:00 LMT of day w)
+//   search start   A(n) = (n − 0.75) − lon/360               (18:00 local mean time of the civil day before LMT day n)
+//   sunrise(n)     r = nextRise(A(n)); NONE if r is NONE or r ≥ A(n) + 1
+//
+// A sunrise is at local apparent time 0h..12h, i.e. LMT −16.5 min .. 12h16.5 min (|equation of time| < 16.5 min),
+// so A(n) is ≥ 5.7 h from every sunrise: never in the post-sunrise quirk window, and each window holds at most one
+// sunrise. The search start depends only on (n, lon), so every caller (and the Python oracle, which applies the
+// same rule) gets bit-identical sunrises for the same day, whatever instant it starts from.
+
+/** astro-core §6.2 (Review log 7): canonical sunrise window index of an instant, floor(t + 0.75 + lon/360). */
+export function sunriseWindowOf(jdUt: number, lon: number): number {
+  return Math.floor(jdUt + 0.75 + lon / 360)
+}
+
+/** astro-core §6.2 (Review log 7): canonical search start A(n) = (n − 0.75) − lon/360 (18:00 LMT before day n). */
+export function sunriseSearchStart(n: number, lon: number): number {
+  return n - 0.75 - lon / 360
+}
+
+/** astro-core §6.2 (Review log 7): the sunrise of window n, or null when the window has none (polar). */
+export function canonicalSunrise(n: number, geo: GeoPosition, settings: CalcSettings): number | null {
+  const a = sunriseSearchStart(n, geo.lon)
+  const r = nextSunEvent(a, geo, settings, 'rise')
+  return r !== null && r < a + 1 ? r : null
+}
+
+/**
+ * astro-core §6.2 sunriseOnCivilDate: the first sunrise at or after jd0 = julday(Y,M,D,0) − lon/360 (local mean
+ * midnight), taken from the canonical windows n and n+1 where n = julday(Y,M,D,0) + 0.5 (Review log 7). The civil date
+ * D is first moved back by the date-line shift k (Review log 10): the sunrise of civil date D is the sunrise of LMT
+ * date D − k.
+ */
 export function sunriseOnCivilDate(year: number, month: number, day: number, geo: GeoPosition, settings: CalcSettings): number | null {
-  const jd0 = julday(year, month, day, 0, C.SE_GREG_CAL) - geo.lon / 360
-  return nextSunEvent(jd0, geo, settings, 'rise')
+  const jdMidnight = julday(year, month, day, 0, C.SE_GREG_CAL) - (geo.dateLineShift ?? 0)
+  const jd0 = jdMidnight - geo.lon / 360
+  const n = Math.round(jdMidnight + 0.5)
+  for (const k of [n, n + 1]) {
+    const r = canonicalSunrise(k, geo, settings)
+    if (r !== null && r >= jd0) return r
+  }
+  return null
 }
 
-/** astro-core §6.2 sunriseBefore: the sunrise that starts the Hindu day containing jdUt (null if polar). */
+/**
+ * astro-core §6.2 sunriseBefore: the sunrise that starts the Hindu day containing jdUt — the latest canonical sunrise
+ * r with jdUt − 2 < r ≤ jdUt (the §6.2 two-day look-back), or null (polar). Review log 7.
+ */
 export function sunriseBefore(jdUt: number, geo: GeoPosition, settings: CalcSettings): number | null {
-  let r = nextSunEvent(jdUt - 1.0, geo, settings, 'rise')
-  if (r === null) return null
-  if (r > jdUt) {
-    r = nextSunEvent(jdUt - 2.0, geo, settings, 'rise')
-    if (r === null) return null
+  const w = sunriseWindowOf(jdUt, geo.lon)
+  for (const k of [w, w - 1, w - 2]) {
+    const r = canonicalSunrise(k, geo, settings)
+    if (r !== null && r <= jdUt) return r > jdUt - 2 ? r : null
   }
-  for (;;) {
-    const n = nextSunEvent(r + 1e-4, geo, settings, 'rise')
-    if (n === null || n > jdUt) break
-    r = n
-  }
-  return r
+  return null
 }
 
-/** Sunrise, sunset after it and the next sunrise for a sunrise instant (null fields when polar). */
+/** The first canonical sunrise after `sunrise` (windows w+1, w+2; null if neither has one). Review log 7. */
+export function nextSunriseAfter(sunrise: number, geo: GeoPosition, settings: CalcSettings): number | null {
+  const w = sunriseWindowOf(sunrise, geo.lon)
+  for (const k of [w + 1, w + 2]) {
+    const r = canonicalSunrise(k, geo, settings)
+    if (r !== null && r > sunrise) return r
+  }
+  return null
+}
+
+/**
+ * Sunrise, the first sunset after it (searched from the sunrise itself, so it is as deterministic as the sunrise) and
+ * the next canonical sunrise (null fields when polar).
+ */
 export function sunTimesFromSunrise(sunrise: number | null, geo: GeoPosition, settings: CalcSettings): SunTimes {
   const definition = settings.core.sunrise.definition
   if (sunrise === null) return { sunrise: null, sunset: null, nextSunrise: null, definition }
   const sunset = nextSunEvent(sunrise, geo, settings, 'set')
-  const nextSunrise = nextSunEvent(sunrise + 1e-4, geo, settings, 'rise')
+  const nextSunrise = nextSunriseAfter(sunrise, geo, settings)
   return { sunrise, sunset, nextSunrise, definition }
 }
 
@@ -661,7 +727,7 @@ export function sunTimesOnCivilDate(year: number, month: number, day: number, ge
 export function hinduDayAt(jdUt: number, geo: GeoPosition, settings: CalcSettings): SunTimes & { vara: number | null } {
   const sunrise = sunriseBefore(jdUt, geo, settings)
   const t = sunTimesFromSunrise(sunrise, geo, settings)
-  return { ...t, vara: sunrise === null ? null : weekdayAt(sunrise, geo.lon) }
+  return { ...t, vara: sunrise === null ? null : varaOfSunrise(sunrise, geo.lon, geo.dateLineShift) }
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -834,4 +900,25 @@ export function sweJulday(year: number, month: number, day: number, hourDecimal:
 export function sweDeltaTSeconds(jdUt: number): number {
   requireInit()
   return deltat(jdUt) * 86400
+}
+
+/**
+ * CROSS-CHECK HARNESS ONLY (docs/ARCHITECTURE.md "Cross-check canonical dump"; never called on the app path).
+ *
+ * Runs `fn` with SE's ΔT fixed to `deltaTDays` (swe_set_delta_t_userdef), then restores SE's own model
+ * (SE_DELTAT_AUTOMATIC) even if `fn` throws. The case file carries ΔT (sweph 2.10.04 model at the case instant) and
+ * the Python oracle (pyswisseph 2.10.03, whose ΔT table differs) fixes the same value, so that both implementations
+ * see identical TT for every SE call (positions, ayanamsa, rise_trans, root finders) and only rule logic can differ.
+ */
+export function withUserDeltaT<T>(deltaTDays: number, fn: () => T): T {
+  requireInit()
+  if (!Number.isFinite(deltaTDays) || Math.abs(deltaTDays) > 1) {
+    throw new EphemerisError('INTERNAL', `withUserDeltaT: implausible ΔT ${deltaTDays} days`)
+  }
+  set_delta_t_userdef(deltaTDays)
+  try {
+    return fn()
+  } finally {
+    set_delta_t_userdef(C.SE_DELTAT_AUTOMATIC)
+  }
 }

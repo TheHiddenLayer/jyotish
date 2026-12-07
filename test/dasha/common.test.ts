@@ -89,7 +89,12 @@ describe('§1.2 trueSolarSidereal', () => {
     expect(md.children?.at(-1)?.endJdUt).toBe(md.endJdUt)
   })
   it('offsets from the mean year: whole-year anniversaries within minutes, sub-year boundaries within ±3.9 d', () => {
-    const inst = makeTrueSolarInstant(AMI_JD, eph)
+    const instOrNull = makeTrueSolarInstant(AMI_JD, eph)
+    const inst = (y: number): number => {
+      const t = instOrNull(y)
+      if (t === null) throw new Error(`instant(${y}) outside the ephemeris range`)
+      return t
+    }
     expect(inst(0)).toBe(AMI_JD)
     for (const y of [1, 10, 50, 100]) expect(Math.abs(inst(y) - (AMI_JD + y * 365.256363004)) * 1440).toBeLessThan(60)
     let maxDev = 0

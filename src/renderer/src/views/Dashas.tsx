@@ -7,9 +7,10 @@ import type { ChartResult, DashaSystem, DashaTree } from '@shared/types'
 import { CurrentDasha, DashaTimeline, DashaTreeGrid, dashaZone } from '../components/Dasha'
 import { Badge, Graha, Nm, Panel, TabPanel, Tabs } from '../components/ui'
 import { nakshatraName, signName } from '../model/names'
-import { fmtDateTime } from '../model/time'
+import { fmtBirth } from '../model/time'
 import { useApp } from '../state'
 import { Warnings } from './Overview'
+import { formatTruncated } from '@shared/format'
 
 const SYSTEMS: readonly { id: DashaSystem; label: string; cite: string }[] = [
   { id: 'vimshottari', label: 'Vimśottarī', cite: 'dashas §2' },
@@ -55,17 +56,17 @@ function DashaSystemView({ chart, tree, system }: { chart: ChartResult; tree: Da
         <Panel title={`About this daśā (${cite ?? ''})`}>
           <dl className="kv">
             <dt>Birth</dt>
-            <dd className="num">{fmtDateTime(tree.jdBirthUt, zone, display, true)}</dd>
+            <dd className="num">{fmtBirth(chart.input, chart.time, zone, display)}</dd>
             {tree.seedNakshatra !== undefined && (
               <>
                 <dt>Seed nakṣatra</dt>
                 <dd>
-                  <Nm>{nakshatraName(tree.seedNakshatra, display)}</Nm> <span className="muted small">({(tree.elapsedAtBirth * 100).toFixed(2)}% elapsed)</span>
+                  <Nm>{nakshatraName(tree.seedNakshatra, display)}</Nm> <span className="muted small">({formatTruncated(tree.elapsedAtBirth * 100, 2)}% elapsed)</span>
                 </dd>
               </>
             )}
             <dt>Balance at birth</dt>
-            <dd className="num">{tree.balanceYears.toFixed(4)} years</dd>
+            <dd className="num">{formatTruncated(tree.balanceYears, 4)} years</dd>
             <dt>Year</dt>
             <dd>
               {tree.yearLength} = <span className="num">{tree.yearDays.toFixed(6)}</span> days
@@ -101,8 +102,8 @@ function DashaSystemView({ chart, tree, system }: { chart: ChartResult; tree: Da
               <tr>
                 <th scope="col">Sign</th>
                 <th scope="col">Lord used</th>
-                <th scope="col">Cycle 1</th>
-                <th scope="col">Cycle 2</th>
+                <th scope="col" className="num">Cycle 1</th>
+                <th scope="col" className="num">Cycle 2</th>
               </tr>
             </thead>
             <tbody>

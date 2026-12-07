@@ -157,7 +157,9 @@ export function AppProvider(props: {
     async (patch: DeepPartial<CalcSettings>) => {
       try {
         const merged = unwrap(await api.saveSettings({ calc: patch }))
-        setSettings(merged)
+        // Only the calc part comes from the server (it may add the KP preset, astro-core §5.3); display changes are
+        // applied optimistically by setDisplay and must not be reverted by a calc save that overlapped them.
+        setSettings((s) => ({ ...s, calc: merged.calc }))
       } catch (e) {
         notify(`Setting rejected: ${errorText(e)}`, 'error')
       }

@@ -109,14 +109,25 @@ describe('SettingsStore', () => {
     expect(await code(s.save({ calc: { nope: 1 } as never }))).toBe('INVALID_SETTINGS')
     expect(readdirSync(dir)).toEqual([])
   })
-  it('a corrupt / invalid settings file is moved aside with a warning, never patched silently', async () => {
+  it('a settings file from another version is upgraded with a warning and a backup copy, never patched silently', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'jy-set-'))
     const file = join(dir, 'settings.json')
     writeFileSync(file, JSON.stringify({ schemaVersion: 1, calc: { ...DEFAULT_CALC_SETTINGS, bogus: 1 }, display: DEFAULT_DISPLAY_SETTINGS }))
     const warnings: string[] = []
     const s = new SettingsStore(file, { warn: (m) => warnings.push(m), now: () => new Date(Date.UTC(2026, 0, 1)) })
     expect((await s.get()).calc).toEqual(DEFAULT_CALC_SETTINGS)
-    expect(warnings[0]).toMatch(/bogus/)
+    expect(warnings[0]).toMatch(/calc\.bogus: unknown key \(dropped\)/)
+    expect(readdirSync(dir).sort()).toEqual(['settings.json', 'settings.pre-upgrade-2026-01-01T00-00-00-000Z.json'])
+  })
+
+  it('a corrupt settings file is moved aside with a warning and the defaults are used', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'jy-set-'))
+    const file = join(dir, 'settings.json')
+    writeFileSync(file, '{ not json')
+    const warnings: string[] = []
+    const s = new SettingsStore(file, { warn: (m) => warnings.push(m), now: () => new Date(Date.UTC(2026, 0, 1)) })
+    expect((await s.get()).calc).toEqual(DEFAULT_CALC_SETTINGS)
+    expect(warnings[0]).toMatch(/rejected/)
     expect(readdirSync(dir)).toEqual(['settings.invalid-2026-01-01T00-00-00-000Z.json'])
   })
 })

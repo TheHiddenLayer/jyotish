@@ -10,7 +10,7 @@ import { panchangaTimeFormatter } from '../components/PanchangaBlock'
 import { PlaceSearch, placeLabel } from '../components/PlaceSearch'
 import { Chevron, Graha, Nm, Panel } from '../components/ui'
 import { karanaLabel, masaLabel, nakshatraName, SAMVATSARA_NAMES, signName, tithiLabel, varaLabel, yogaLabel } from '../model/names'
-import { civilDate, type ZoneSpec } from '../model/time'
+import { civilDate, dayPanchangaZone, shiftCivilDate, type ZoneSpec } from '../model/time'
 import { useApp, useNow } from '../state'
 import { Warnings } from './Overview'
 
@@ -54,9 +54,8 @@ export function PanchangaView({ chart }: { chart: ChartResult | null }): React.J
   }, [api, calc, date, place, key, notify])
 
   const shiftDay = (n: number): void => {
-    const [y, m, d] = date.split('-').map(Number) as [number, number, number]
-    const t = new Date(Date.UTC(y, m - 1, d + n))
-    setDate(t.toISOString().slice(0, 10))
+    const next = shiftCivilDate(date, n) // null while the field holds an incomplete / invalid date
+    if (next !== null) setDate(next)
   }
 
   const p = data && data.key === key ? data.value : null
@@ -94,9 +93,13 @@ export function PanchangaView({ chart }: { chart: ChartResult | null }): React.J
           {error}
         </p>
       )}
-      {p && zone && <DayPanchangaBody p={p} zone={zone} />}
+      {p && <DayPanchangaBody p={p} zone={dayPanchangaZone(p)} />}
       {place && !p && !error && <p className="muted">Computing…</p>}
-      {p && <p className="muted small">{placeLabel(p.place)} · times in {p.place.tz} · sunrise: {p.sunriseDefinition} · {p.ayanamsaMode}</p>}
+      {p && (
+        <p className="muted small">
+          {placeLabel(p.place)} · times in {dayPanchangaZone(p).label} · sunrise: {p.sunriseDefinition} · {p.ayanamsaMode}
+        </p>
+      )}
     </div>
   )
 }
@@ -266,9 +269,9 @@ function DayPanchangaBody({ p, zone }: { p: DayPanchanga; zone: ZoneSpec }): Rea
             <table className="data-table compact">
               <thead>
                 <tr>
-                  <th scope="col">#</th>
+                  <th scope="col" className="num">#</th>
                   <th scope="col">Lord</th>
-                  <th scope="col">From–to</th>
+                  <th scope="col" className="num">From–to</th>
                 </tr>
               </thead>
               <tbody>
@@ -291,9 +294,9 @@ function DayPanchangaBody({ p, zone }: { p: DayPanchanga; zone: ZoneSpec }): Rea
               <thead>
                 <tr>
                   <th scope="col">Day</th>
-                  <th scope="col">From–to</th>
+                  <th scope="col" className="num">From–to</th>
                   <th scope="col">Night</th>
-                  <th scope="col">From–to</th>
+                  <th scope="col" className="num">From–to</th>
                 </tr>
               </thead>
               <tbody>

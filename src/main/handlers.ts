@@ -67,9 +67,10 @@ export function createHandlers(deps: HandlerDeps): Record<IpcChannel, Handler> {
     },
     [IPC.expandDasha]: (arg) => {
       const req = V.expandDashaRequest(arg)
-      // dashas §1.2/§1.3: an ephemeris is needed only for trueSolarSidereal / time balance; geocentric here
-      // (topocentric charts would need the place, which ExpandDashaRequest does not carry).
-      return expandDasha(req, seDashaEphemeris(req.settings, null))
+      // dashas §1.2/§1.3: an ephemeris is needed only for trueSolarSidereal / time balance. It is built exactly as
+      // computeChart builds it (chart.ts), with the chart's observer position, so lazily expanded boundaries are
+      // bit-identical to eager ones; seDashaEphemeris ignores geo unless core.positions.topocentric is on.
+      return expandDasha(req, seDashaEphemeris(req.settings, req.geo ?? null))
     },
     [IPC.listCharts]: (arg) => {
       V.noArgs(arg)

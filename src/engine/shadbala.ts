@@ -25,7 +25,7 @@ import type {
 } from '@shared/types'
 import { SEVEN_PLANET_IDS, STAR_PLANET_IDS } from '@shared/types'
 import { EXALTATION, MOOLATRIKONA, SIGN_LORD, VARA_LORDS } from '@shared/constants'
-import { countSigns, mod, norm, partIndex, signedDiff, splitLongitude, weekdayAt, wrap180 } from './math'
+import { countSigns, mod, norm, partIndex, signedDiff, splitLongitude, varaOfSunrise, wrap180 } from './math'
 import { compoundRelation, naturalRelation, temporalRelation } from './dignity'
 import { vargaSign } from './vargas'
 import { DEFAULT_CALC_SETTINGS } from './settings'
@@ -373,8 +373,10 @@ export function aharganaLords(
   jdUt: number,
   lonEast: number,
   count: SB['abdaMasa']['aharganaCount'],
+  dateLineShift = 0,
 ): { ahargana: number; weekday: number; abda: SevenPlanetId; masa: SevenPlanetId } {
-  const jdnLocal = Math.floor(jdUt + 0.5 + lonEast / 360)
+  // Civil date at the place = LMT date + the date-line shift (astro-core §6.2 Review log 10; 0 almost everywhere).
+  const jdnLocal = Math.floor(jdUt + 0.5 + lonEast / 360) + dateLineShift
   const A = N_KALI + (jdnLocal - JDN_KALI)
   const weekday = mod(A, 7) // 0 = Sunday
   if (count === 'elapsed') {
@@ -636,7 +638,8 @@ export interface StrengthInput {
   jdUt: number
   /** Terrestrial Time (for the Meeus mean longitudes of Cheshta bala). */
   jdTt: number
-  geo: { lat: number; lon: number }
+  /** `dateLineShift`: astro-core §6.2 Review log 10 (civil date = LMT date + k); absent = 0. */
+  geo: { lat: number; lon: number; dateLineShift?: number }
   /** Su..Sa, Ra, Ke. Nodes are needed only for Mercury's nature and ashtakavarga occupancy. */
   planets: Record<PlanetId, StrengthPlanetInput>
   /** Sidereal ascendant and MC (deg). */
@@ -713,15 +716,18 @@ export function computeStrengthFromInput(input: StrengthInput, settings: CalcSet
 
   const nature = planetNatures(lonsAll, S.common)
 
-  // Bhavas (B9.1) — used by Bhava bala and by Kendradi under houseBasis = bhava.
+  // Bhavas (B9.1) for Bhava bala, per `bhavaBala.bhavaSystem`.
   const bh = bhavaMadhyas(asc, mc, S.bhavaBala.bhavaSystem)
+  // Kendradi under houseBasis = bhava always uses the Sripati bhava (strength §B1.4), whatever the Bhava-bala system.
+  const kendradiSandhis = sb.kendradi.houseBasis === 'bhava' ? bhavaMadhyas(asc, mc, 'sripati').sandhis : null
   const ascSign = splitLongitude(asc).sign
 
   // Kala context
   const H = sb.natonnata.timeBasis === 'apparent' ? input.sunHourAngle : localMeanHourAngle(jdUt, geo.lon)
   const tp = tribhagaPart(jdUt, sr, ss, nsr)
-  const lords = aharganaLords(jdUt, geo.lon, sb.abdaMasa.aharganaCount)
-  const varaLord = at(VARA_LORDS, weekdayAt(sr, geo.lon)) // Vedic day begins at local sunrise (strength §B3.4)
+  const lords = aharganaLords(jdUt, geo.lon, sb.abdaMasa.aharganaCount, geo.dateLineShift ?? 0)
+  // Vedic day begins at local sunrise (strength §B3.4); vara of the canonical sunrise (astro-core §6.2 Review log 10)
+  const varaLord = at(VARA_LORDS, varaOfSunrise(sr, geo.lon, geo.dateLineShift))
   const hora = horaLordAt(jdUt, sr, ss, nsr, varaLord, sb.hora.mode)
   const raman = sb.sunMoonCheshta === 'raman'
 
@@ -737,9 +743,8 @@ export function computeStrengthFromInput(input: StrengthInput, settings: CalcSet
     const uchcha = uchchaBala(p, lon)
     const sv = saptavargaja(p, lons, sb.saptavargaja)
     const ojayugma = ojayugmaBala(p, lon)
-    // spec strength §B1.4: rasi = whole-sign count from the Lagna sign; bhava = the planet's bhava per §B9.1
-    // (`bhavaBala.bhavaSystem`, DEFAULT Sripati spans)
-    const house = sb.kendradi.houseBasis === 'rasi' ? countSigns(ascSign, splitLongitude(lon).sign) : bhavaOf(lon, bh.sandhis)
+    // spec strength §B1.4: rasi = whole-sign count from the Lagna sign; bhava = the planet's Sripati bhava (B9.1)
+    const house = kendradiSandhis === null ? countSigns(ascSign, splitLongitude(lon).sign) : bhavaOf(lon, kendradiSandhis)
     const kendradi = kendradiBala(house)
     const drekkana = drekkanaBala(p, lon, sb.drekkanaOrder)
     const sthana = uchcha + sv.total + ojayugma + kendradi + drekkana
@@ -936,7 +941,7 @@ export function strengthInputFromEphemeris(
   return {
     jdUt,
     jdTt: opts.jdTt ?? jdUt + sweDeltaTSeconds(jdUt) / 86400,
-    geo: { lat: geo.lat, lon: geo.lon },
+    geo: { lat: geo.lat, lon: geo.lon, dateLineShift: geo.dateLineShift ?? 0 },
     planets,
     asc: lagna,
     mc,

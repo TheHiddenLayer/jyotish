@@ -2,10 +2,15 @@
 
 Usage: python -I oracle/dump.py cases.json out.json
 
-cases.json: JSON array of { id, jd_ut, lat, lon, alt, tz_offset_hours } (jd_ut = UT1 JD).
+cases.json: JSON array of { id, jd_ut, lat, lon, alt, tz_offset_hours, delta_t [, dump_settings] } (jd_ut = UT1 JD; delta_t = ΔT in
+            days from the app's SE build, written by gen_cases.py). For the whole case SE's ΔT is fixed to delta_t
+            with swe.set_delta_t_userdef (the TypeScript runner does the same), so pyswisseph 2.10.03's ΔT table
+            cannot cause diffs; SE's own model is restored after each case. A case without delta_t is an error.
+            Optional dump_settings = { ashtottari_force: bool } (default false) only affects "dashas-ext"
+            (ARCHITECTURE "Extension: dashas-ext").
 out.json:   JSON array of canonical dump objects (default settings), one per case, each with
             "id" plus the contract keys. Sections owned by other oracle modules (vimshottari,
-            panchanga, ashtakavarga, shadbala) are imported defensively: if the module or
+            panchanga, panchanga-ext, ashtakavarga, shadbala, dashas-ext, strength-ext) are imported defensively: if the module or
             function is missing, or it raises, the key is null and a note goes to stderr.
 """
 
@@ -14,6 +19,8 @@ import json
 import os
 import sys
 import traceback
+
+import swisseph as swe
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "py"))
@@ -26,8 +33,11 @@ import dignity_jaimini as dj  # noqa: E402
 EXTERNAL = {
     "vimshottari": [("dashas", "vimshottari"), ("dasha", "vimshottari")],
     "panchanga": [("panchanga", "panchanga")],
+    "panchanga-ext": [("panchanga_ext", "panchanga_ext")],  # ARCHITECTURE "Extension: panchanga-ext"
     "ashtakavarga": [("strength", "ashtakavarga"), ("ashtakavarga", "ashtakavarga")],
     "shadbala": [("strength", "shadbala"), ("shadbala", "shadbala")],
+    "dashas-ext": [("dashas_ext", "dashas_ext")],  # ARCHITECTURE "Extension: dashas-ext"
+    "strength-ext": [("strength_ext", "strength_ext")],  # ARCHITECTURE "Extension: strength-ext"
 }
 
 
@@ -60,7 +70,8 @@ def core_dump(case):
     points = dict(lons)
     points["As"] = bodies["As"]["lon"]
 
-    day = astro.hindu_day(jd, lat, lon)  # AC §6.2 default hinduGeometric sunrise
+    shift = astro.date_line_shift(case.get("tz_offset_hours"), lon)  # AC §6.2 Review log 10
+    day = astro.hindu_day(jd, lat, lon, shift=shift)  # AC §6.2 default hinduGeometric sunrise
 
     return {
         "ayanamsa": aya,
@@ -75,6 +86,18 @@ def core_dump(case):
 
 
 def dump_case(case, externals):
+    """Dump one case with SE's ΔT fixed to case["delta_t"] (ARCHITECTURE contract), restored afterwards."""
+    dt = case.get("delta_t")
+    if not isinstance(dt, float) or not abs(dt) < 1.0:
+        return {"id": case.get("id"), "error": "case has no valid delta_t (days): %r" % (dt,)}
+    swe.set_delta_t_userdef(dt)
+    try:
+        return _dump_case(case, externals)
+    finally:
+        swe.set_delta_t_userdef(swe.DELTAT_AUTOMATIC)
+
+
+def _dump_case(case, externals):
     out = {"id": case.get("id")}
     try:
         out.update(core_dump(case))
@@ -82,7 +105,7 @@ def dump_case(case, externals):
         _warn("core failed for case %r: %r" % (case.get("id"), e))
         traceback.print_exc(file=sys.stderr)
         out["error"] = repr(e)
-    for key in ("vimshottari", "panchanga", "ashtakavarga", "shadbala"):
+    for key in ("vimshottari", "panchanga", "panchanga-ext", "ashtakavarga", "shadbala", "dashas-ext", "strength-ext"):
         fn = externals.get(key)
         val = None
         if fn is not None:
@@ -95,9 +118,9 @@ def dump_case(case, externals):
                 astro.init()  # restore global SE state for the next section
         out[key] = val
     # canonical key order
-    order = ["id", "ayanamsa", "bodies", "vargas", "nakshatra", "vimshottari", "panchanga",
-             "ashtakavarga", "shadbala", "karakas", "arudhas", "special_lagnas", "upagrahas",
-             "error"]
+    order = ["id", "ayanamsa", "bodies", "vargas", "nakshatra", "vimshottari", "panchanga", "panchanga-ext",
+             "ashtakavarga", "shadbala", "strength-ext", "karakas", "arudhas", "special_lagnas", "upagrahas",
+             "dashas-ext", "error"]
     return {k: out[k] for k in order if k in out}
 
 

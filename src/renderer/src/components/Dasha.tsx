@@ -7,7 +7,7 @@ import { formatDurationYmd, timelineX } from '@shared/format'
 import type { ChartResult, DashaKey, DashaPeriod, DashaSystem, DashaTree } from '@shared/types'
 import { unwrap, errorText } from '../api'
 import { currentPath, dashaRuler, isCurrentPeriod, periodId, treeSpan } from '../model/dasha'
-import { LEVEL_NAMES, YOGINI_PLANET, pointAbbr, signName, yoginiLabel } from '../model/names'
+import { LEVEL_NAMES, YOGINI_PLANET, pointAbbr, signAbbr, signName, yoginiLabel } from '../model/names'
 import { UTC_ZONE, chartZone, fmtDate, fmtDateTime, systemZone, type ZoneSpec } from '../model/time'
 import { useApp, useNow } from '../state'
 import { Chevron, Chip, Graha, Nm } from './ui'
@@ -31,11 +31,16 @@ export function RulerLabel({ system, k, full = true }: { system: DashaSystem; k:
   )
 }
 
-function rulerShort(system: DashaSystem, k: DashaKey, display: ReturnType<typeof useApp>['display']): string {
+/**
+ * Short ruler label. Signs use the display §2.2 abbreviations (Ar Ta … Cn … Cp …), which are unique; plain prefixes are
+ * not ("Ca" would be both Cancer and Capricorn). `tiny`: at most 2 characters and still unique, for narrow timeline
+ * bars (a yoginī is then shown by its planet, because Bhrāmarī and Bhadrikā share their first letters).
+ */
+function rulerShort(system: DashaSystem, k: DashaKey, display: ReturnType<typeof useApp>['display'], tiny = false): string {
   const r = dashaRuler(system, k)
   if (r.kind === 'planet') return pointAbbr(r.id, display)
-  if (r.kind === 'sign') return signName(r.sign0, 'en').slice(0, 3)
-  return r.name.slice(0, 4)
+  if (r.kind === 'sign') return signAbbr(r.sign0, 'en')
+  return tiny ? pointAbbr(YOGINI_PLANET[r.name], display) : r.name.slice(0, 4)
 }
 
 /**
@@ -92,7 +97,9 @@ export function useDashaChildren(chart: ChartResult): {
       if (pend.has(id)) return undefined
       pend.add(id)
       try {
-        const kids = unwrap(await api.expandDasha({ parent: p, depth, jdBirthUt: chart.time.jdUt, settings: chart.settings }))
+        const { lat, lon, elevation } = chart.input.place
+        const geo = { lat, lon, elevation } // the chart's observer (topocentric dasha boundaries, astro-core §2.1)
+        const kids = unwrap(await api.expandDasha({ parent: p, depth, jdBirthUt: chart.time.jdUt, settings: chart.settings, geo }))
         const put = (parent: DashaPeriod, list: DashaPeriod[]): void => {
           cache.set(periodId(parent), list)
           for (const k of list) if (k.children) put(k, k.children)
@@ -229,9 +236,9 @@ export function DashaTreeGrid({ chart, tree }: { chart: ChartResult; tree: Dasha
         <thead>
           <tr>
             <th scope="col">Lord</th>
-            <th scope="col">Start</th>
-            <th scope="col">End</th>
-            <th scope="col">Duration</th>
+            <th scope="col" className="num">Start</th>
+            <th scope="col" className="num">End</th>
+            <th scope="col" className="num">Duration</th>
           </tr>
         </thead>
         <tbody>
@@ -355,8 +362,21 @@ export function DashaTimeline({ chart, tree, compact }: { chart: ChartResult; tr
   const { childrenOf, load } = useDashaChildren(chart)
   const span = treeSpan(tree.periods) ?? { jd0: chart.time.jdUt, jd1: chart.time.jdUt + 365.25 * 120 }
   const [win, setWin] = useState<{ jd0: number; jd1: number; zoom: Zoom }>({ jd0: span.jd0, jd1: span.jd1, zoom: 'all' })
-  const W = 1000
-  const tracks = compact ? 2 : 3
+  // The SVG is drawn in CSS pixels (viewBox = measured size), so text and bars are never stretched non-uniformly.
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const [W, setW] = useState(1000)
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    const update = (): void => setW(Math.max(200, Math.round(el.clientWidth)))
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  /** Left gutter for the level names (MD / AD / PD), so they never overlap the bars. */
+  const G = 34
+  const tracks = Math.min(compact ? 2 : 3, tree.maxLevels)
   const trackH = 26
   const top = 22
   const H = top + tracks * (trackH + 6) + 8
@@ -398,17 +418,18 @@ export function DashaTimeline({ chart, tree, compact }: { chart: ChartResult; tr
       return
     }
     const rect = e.currentTarget.getBoundingClientRect()
-    const frac = (e.clientX - rect.left) / rect.width
+    const frac = Math.min(1, Math.max(0, (e.clientX - rect.left - G) / (rect.width - G)))
     zoomBy(e.deltaY > 0 ? 1.25 : 0.8, win.jd0 + frac * (win.jd1 - win.jd0))
   }
 
-  const x = (jd: number): number => timelineX(jd, 0, W, win.jd0, win.jd1)
+  const x = (jd: number): number => timelineX(jd, G, W - G, win.jd0, win.jd1)
   const levelRows: DashaPeriod[][] = [tree.periods.filter((p) => !p.zeroLength)]
-  const visible = (p: DashaPeriod): boolean => p.endJdUt > win.jd0 && p.startJdUt < win.jd1
+  // Zero-length periods (chara 0-year MD and its zero-length ADs, dashas §5.4) are hidden on every track.
+  const visible = (p: DashaPeriod): boolean => !p.zeroLength && p.endJdUt > win.jd0 && p.startJdUt < win.jd1
   if (tracks >= 2) levelRows.push(tree.periods.filter(visible).flatMap((p) => childrenOf(p) ?? []))
   if (tracks >= 3) levelRows.push((levelRows[1] ?? []).filter(visible).flatMap((p) => childrenOf(p) ?? []))
   const nowX = x(now)
-  const nowIn = nowX >= 0 && nowX <= W
+  const nowIn = nowX >= G && nowX <= W
 
   return (
     <div className="timeline" tabIndex={0} role="group" aria-label={`${tree.system} daśā timeline. Plus and minus zoom, arrows pan, Home centres on now.`} onKeyDown={onKey}>
@@ -430,49 +451,51 @@ export function DashaTimeline({ chart, tree, compact }: { chart: ChartResult; tr
           {fmtDate(win.jd0, zone, display)} – {fmtDate(win.jd1, zone, display)}
         </span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="timeline-svg" preserveAspectRatio="none" onWheel={onWheel} aria-hidden="true">
-        {levelRows.map((list, li) => (
-          <g key={li} transform={`translate(0 ${top + li * (trackH + 6)})`}>
-            <text x={4} y={-3} className="tl-level">
-              {LEVEL_NAMES[li]?.short}
-            </text>
-            {list.filter(visible).map((p) => {
-              const x0 = Math.max(0, x(p.startJdUt))
-              const x1 = Math.min(W, x(p.endJdUt))
-              const w = x1 - x0
-              const cur = isCurrentPeriod(p, now)
-              const label = rulerShort(p.system, p.key, display)
-              return (
-                <g key={periodId(p)} className={`tl-bar${cur ? ' current' : ''}${p.beforeBirth ? ' before-birth' : ''}`}>
-                  <title>{`${p.path.map((k) => rulerShort(p.system, k, display)).join('/')}: ${fmtDateTime(p.startJdUt, zone, display)} – ${fmtDateTime(p.endJdUt, zone, display)} (${formatDurationYmd(p.endJdUt - p.startJdUt, tree.yearDays)})`}</title>
-                  <rect x={x0} y={0} width={Math.max(0.5, w)} height={trackH} className={`tl-rect key-${String(p.key)}`} />
-                  {w > 18 && (
-                    <text x={x0 + w / 2} y={trackH / 2} textAnchor="middle" dominantBaseline="central" className="tl-text">
-                      {w >= 60 ? label : label.slice(0, 2)}
-                    </text>
-                  )}
-                </g>
-              )
-            })}
-          </g>
-        ))}
-        {nowIn ? (
-          <g className="tl-now">
-            <line x1={nowX} x2={nowX} y1={12} y2={H - 4} />
-            <rect x={Math.min(W - 128, nowX + 3)} y={0} width={124} height={16} rx={3} className="tl-now-chip" />
-            <text x={Math.min(W - 128, nowX + 3) + 62} y={8} textAnchor="middle" dominantBaseline="central" className="tl-now-text">
-              now {fmtDate(now, zone, display)}
-            </text>
-          </g>
-        ) : (
-          <g className="tl-now" transform={`translate(${nowX < 0 ? 6 : W - 60} 2)`}>
-            <path d={nowX < 0 ? 'M8 2 L2 8 L8 14' : 'M44 2 L50 8 L44 14'} className="tl-chev" />
-            <text x={nowX < 0 ? 14 : 2} y={8} dominantBaseline="central" className="tl-now-edge">
-              now
-            </text>
-          </g>
-        )}
-      </svg>
+      <div ref={wrapRef} className="timeline-svg-wrap">
+        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="timeline-svg" onWheel={onWheel} aria-hidden="true">
+          {levelRows.map((list, li) => (
+            <g key={li} transform={`translate(0 ${top + li * (trackH + 6)})`}>
+              <text x={2} y={trackH / 2} dominantBaseline="central" className="tl-level">
+                {LEVEL_NAMES[li]?.short}
+              </text>
+              {list.filter(visible).map((p) => {
+                const x0 = Math.max(G, x(p.startJdUt))
+                const x1 = Math.min(W, x(p.endJdUt))
+                const w = x1 - x0
+                const cur = isCurrentPeriod(p, now)
+                const label = rulerShort(p.system, p.key, display, w < 60)
+                return (
+                  <g key={periodId(p)} className={`tl-bar${cur ? ' current' : ''}${p.beforeBirth ? ' before-birth' : ''}`}>
+                    <title>{`${p.path.map((k) => rulerShort(p.system, k, display)).join('/')}: ${fmtDateTime(p.startJdUt, zone, display)} – ${fmtDateTime(p.endJdUt, zone, display)} (${formatDurationYmd(p.endJdUt - p.startJdUt, tree.yearDays)})`}</title>
+                    <rect x={x0} y={0} width={Math.max(0.5, w)} height={trackH} className={`tl-rect key-${String(p.key)}`} />
+                    {w > 18 && (
+                      <text x={x0 + w / 2} y={trackH / 2} textAnchor="middle" dominantBaseline="central" className="tl-text">
+                        {label}
+                      </text>
+                    )}
+                  </g>
+                )
+              })}
+            </g>
+          ))}
+          {nowIn ? (
+            <g className="tl-now">
+              <line x1={nowX} x2={nowX} y1={12} y2={H - 4} />
+              <rect x={Math.min(W - 128, nowX + 3)} y={0} width={124} height={16} rx={3} className="tl-now-chip" />
+              <text x={Math.min(W - 128, nowX + 3) + 62} y={8.5} textAnchor="middle" dominantBaseline="central" className="tl-now-text">
+                now {fmtDate(now, zone, display)}
+              </text>
+            </g>
+          ) : (
+            <g className="tl-now" transform={`translate(${nowX < G ? G + 6 : W - 60} 2)`}>
+              <path d={nowX < G ? 'M8 2 L2 8 L8 14' : 'M44 2 L50 8 L44 14'} className="tl-chev" />
+              <text x={nowX < G ? 14 : 2} y={8} dominantBaseline="central" className="tl-now-edge">
+                now
+              </text>
+            </g>
+          )}
+        </svg>
+      </div>
     </div>
   )
 }

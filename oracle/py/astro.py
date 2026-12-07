@@ -12,6 +12,8 @@ import os
 
 import swisseph as swe
 
+import sunwin
+
 # ---------------------------------------------------------------------------------------------
 # Ephemeris configuration — AC §1.1, §1.2, §1.3
 # ---------------------------------------------------------------------------------------------
@@ -247,28 +249,31 @@ def next_set(jd_start, lat, lon, opts=None):
 
 
 def sunrise_before(jd_ut, lat, lon, opts=None):
-    """AC §6.2 sunriseBefore(jdUt): the sunrise starting the Hindu day containing jd_ut."""
-    r = next_rise(jd_ut - 1.0, lat, lon, opts)
-    if r is None:
-        return None
-    if r > jd_ut:
-        r = next_rise(jd_ut - 2.0, lat, lon, opts)
-        if r is None:
-            return None
-    while True:
-        n = next_rise(r + 1e-4, lat, lon, opts)
-        if n is None or n > jd_ut:
-            break
-        r = n
-    return r
+    """AC §6.2 sunriseBefore(jdUt): the sunrise starting the Hindu day containing jd_ut (canonical search,
+    AC §6.2 Review log 7 -> sunwin.py)."""
+    return sunwin.sunrise_before(jd_ut, lon, lambda t: next_rise(t, lat, lon, opts))
 
 
-def weekday(jd_ut_sunrise, lon):
-    """AC §6.2: (floor(jdUtSunrise + 0.5 + lon/360) + 1) mod 7, 0 = Sunday."""
-    return int((math.floor(jd_ut_sunrise + 0.5 + lon / 360.0) + 1) % 7)
+def sunrise_on_civil_date(year, month, day, lat, lon, opts=None):
+    """AC §6.2 sunriseOnCivilDate (canonical search, Review log 7)."""
+    return sunwin.sunrise_on_civil_date(swe.julday(year, month, day, 0.0, swe.GREG_CAL), lon,
+                                        lambda t: next_rise(t, lat, lon, opts))
 
 
-def hindu_day(jd_ut, lat, lon, opts=None):
+def weekday(jd_ut_sunrise, lon, shift=0):
+    """AC §6.2 Review log 10: vara of a canonical sunrise = (floor(jd + 0.75 + lon/360) + 1 + k) mod 7, 0 = Sunday
+    (weekday of the sunrise's window; k = date-line shift, 0 for almost every place)."""
+    return int((math.floor(jd_ut_sunrise + 0.75 + lon / 360.0) + 1 + shift) % 7)
+
+
+def date_line_shift(tz_offset_hours, lon):
+    """AC §6.2 Review log 10: k = round((offsetMinutes - 4 lon) / 1440), days the civil calendar is ahead of LMT."""
+    if tz_offset_hours is None:
+        return 0
+    return int(math.floor((tz_offset_hours * 60.0 - 4.0 * lon) / 1440.0 + 0.5))
+
+
+def hindu_day(jd_ut, lat, lon, opts=None, shift=0):
     """Sunrise, sunset and next sunrise bracketing jd_ut (AC §6.2; JM §9.2 inputs).
 
     Returns dict {sunrise, sunset, next_sunrise, vara} or None in the polar case (AC §6.2:
@@ -277,15 +282,14 @@ def hindu_day(jd_ut, lat, lon, opts=None):
     sr = sunrise_before(jd_ut, lat, lon, opts)
     if sr is None:
         return None
-    ss = next_set(sr, lat, lon, opts)
-    # "next sunrise after sr" (panchanga §7). The search starts at the sunset, NOT at sr + 1e-4:
-    # measured with pyswisseph 2.10.03 + BIT_HINDU_RISING, rise_trans started within ~7 min
-    # after a sunrise returns the following sunrise off by up to ~170 s; started >= ~10 min
-    # after, results agree to < 0.001 s. (Spec ambiguity recorded in the oracle report.)
-    nsr = next_rise(ss, lat, lon, opts) if ss is not None else None
+    ss = next_set(sr, lat, lon, opts)  # first sunset after sr, searched from sr
+    # "next sunrise after sr" (panchanga §7): the next canonical sunrise (AC §6.2 Review log 7). Its search starts
+    # at 18:00 LMT, never within the SE post-sunrise quirk window (a start < ~10 min after a sunrise returns a
+    # wrong next sunrise with BIT_HINDU_RISING).
+    nsr = sunwin.next_sunrise_after(sr, lon, lambda t: next_rise(t, lat, lon, opts))
     if ss is None or nsr is None:
         return None
-    return {"sunrise": sr, "sunset": ss, "next_sunrise": nsr, "vara": weekday(sr, lon)}
+    return {"sunrise": sr, "sunset": ss, "next_sunrise": nsr, "vara": weekday(sr, lon, shift)}
 
 
 # ---------------------------------------------------------------------------------------------

@@ -495,6 +495,58 @@ function mergeNode(node: SchemaNode, base: unknown, patch: unknown, path: string
   return out
 }
 
+/**
+ * Tolerant counterpart of mergeNode for PERSISTED data written by another app version: a missing key keeps the base
+ * (default) value, an unknown key is dropped and an invalid leaf keeps the base value. Every such case is reported in
+ * `issues`; nothing is dropped or defaulted without a line there.
+ */
+function upgradeNode(node: SchemaNode, base: unknown, raw: unknown, path: string, issues: string[]): unknown {
+  if (node.kind !== 'group') {
+    const leafIssues: string[] = []
+    checkLeaf(node, raw, path, leafIssues)
+    if (leafIssues.length > 0) {
+      issues.push(...leafIssues.map((i) => `${i} (default kept)`))
+      return structuredClone(base)
+    }
+    return Array.isArray(raw) ? [...raw] : raw
+  }
+  const baseRec = isRecord(base) ? base : {}
+  if (!isRecord(raw)) {
+    issues.push(`${path || '(root)'}: expected an object (defaults kept)`)
+    return structuredClone(base)
+  }
+  const out: Record<string, unknown> = {}
+  for (const [k, child] of Object.entries(node.children)) {
+    const p = path ? `${path}.${k}` : k
+    if (!(k in raw)) {
+      issues.push(`${p}: missing (default used)`)
+      out[k] = structuredClone(baseRec[k])
+    } else out[k] = upgradeNode(child, baseRec[k], raw[k], p, issues)
+  }
+  for (const k of Object.keys(raw)) {
+    if (!(k in node.children)) issues.push(`${path ? `${path}.` : ''}${k}: unknown key (dropped)`)
+  }
+  return out
+}
+
+/**
+ * Load persisted calculation settings that may predate or postdate this version's schema (settings file, chart-file
+ * snapshot): known valid keys are kept, everything else comes from `base` (default: the defaults) and is listed in
+ * `issues`. Use mergeCalcSettings for user input, which rejects instead.
+ */
+export function upgradeCalcSettings(raw: unknown, base: CalcSettings = DEFAULT_CALC_SETTINGS): { settings: CalcSettings; issues: string[] } {
+  const issues: string[] = []
+  const settings = upgradeNode(CALC_SETTINGS_SCHEMA, base, raw, '', issues) as CalcSettings
+  return { settings, issues }
+}
+
+/** Display-settings counterpart of upgradeCalcSettings. */
+export function upgradeDisplaySettings(raw: unknown, base: DisplaySettings = DEFAULT_DISPLAY_SETTINGS): { settings: DisplaySettings; issues: string[] } {
+  const issues: string[] = []
+  const settings = upgradeNode(DISPLAY_SETTINGS_SCHEMA, base, raw, '', issues) as DisplaySettings
+  return { settings, issues }
+}
+
 /** Issues for a complete CalcSettings object (empty array = valid). */
 export function validateCalcSettings(s: unknown): string[] {
   const issues: string[] = []

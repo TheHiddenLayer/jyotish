@@ -211,6 +211,26 @@ export function weekdayAt(jdUt: number, lonDeg: number): number {
   return mod(Math.floor(jdUt + 0.5 + lonDeg / 360) + 1, 7)
 }
 
+/**
+ * astro-core §6.2 Review log 10: whole days by which the place's civil (zone) date is ahead of its local-mean-time
+ * date, k = round((offsetMinutes − 4·lon) / 1440). Non-zero only where the zone is on the other side of the date line
+ * from the longitude (Samoa since 2011-12-30, Kiribati Line Islands, Tonga, Chukotka east of 180°: k = +1).
+ */
+export function dateLineShift(offsetMinutes: number, lonDeg: number): number {
+  const k = Math.round((offsetMinutes - 4 * lonDeg) / 1440)
+  return k === 0 ? 0 : k // never −0
+}
+
+/**
+ * astro-core §6.2 Review log 10: vara of a canonical sunrise = weekday of its sunrise window
+ * w = floor(jd + 0.75 + lon/360) (the LMT day the window ends in), shifted by the date-line shift k:
+ * vara = (w + 1 + k) mod 7, 0 = Sunday. Consecutive windows give consecutive varas, also when a polar sunrise is
+ * near local midnight. Equal to weekdayAt(jd, lon) for every sunrise between 00:00 and 18:00 LMT when k = 0.
+ */
+export function varaOfSunrise(jdSunrise: number, lonDeg: number, shift = 0): number {
+  return mod(Math.floor(jdSunrise + 0.75 + lonDeg / 360) + 1 + shift, 7)
+}
+
 // ---------------------------------------------------------------------------------------------------
 // Root finding (panchanga §9.1; astro-core §7.1 stations)
 // ---------------------------------------------------------------------------------------------------

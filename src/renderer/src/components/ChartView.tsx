@@ -334,6 +334,8 @@ export function ChartView(props: ChartViewProps): React.JSX.Element {
         tabIndex={hasFocus && focusSign === b.sign ? 0 : -1}
         aria-label={b.accessibleName}
         aria-pressed={isSel}
+        data-point={b.point ?? b.key}
+        data-kind={kind}
         className={`lbl lbl-${b.group}${isSel ? ' sel' : ''}${isHover ? ' hov' : ''}`}
         onClick={(e) => {
           e.stopPropagation()
@@ -388,7 +390,7 @@ export function ChartView(props: ChartViewProps): React.JSX.Element {
   const popB = popRegion ? polyBounds(popRegion.region.outline) : null
 
   return (
-    <figure className={`chart chart-${style}${compact ? ' compact' : ''} ${props.className ?? ''}`} ref={wrapRef}>
+    <figure className={`chart chart-${style}${compact ? ' compact' : ''} ${props.className ?? ''}`} ref={wrapRef} data-varga={varga} data-chart-id={chartId}>
       <div className="chart-svg-wrap">
         <svg
           viewBox="0 0 400 400"
@@ -616,29 +618,32 @@ function HiddenDataTable(props: {
       <button type="button" className="linklike small" aria-expanded={shown} onClick={() => setShown(!shown)}>
         {shown ? 'Hide table' : 'Show as table'}
       </button>
-      <table className={shown ? 'data-table compact' : 'visually-hidden'}>
-        <caption className={shown ? 'muted small' : undefined}>{props.title}</caption>
-        <thead>
-          <tr>
-            <th scope="col">House</th>
-            <th scope="col">Sign</th>
-            <th scope="col">{props.numbers ? 'Points' : 'Bodies'}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.s}>
-              <th scope="row">{r.h}</th>
-              <td>{signEnglish(r.s - 1)}</td>
-              <td>
-                {props.numbers
-                  ? (props.numbers[r.s - 1] ?? 0)
-                  : [...(props.bySign.get(r.s) ?? []), ...(props.transitBySign.get(r.s) ?? [])].map((b) => b.accessibleName).join('; ') || '—'}
-              </td>
+      {/* The hiding wrapper is a div: a table ignores `width: 1px` and would widen the figure's scrollable overflow. */}
+      <div className={shown ? 'chart-table' : 'visually-hidden'}>
+        <table className="data-table compact">
+          <caption className={shown ? 'muted small' : undefined}>{props.title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">House</th>
+              <th scope="col">Sign</th>
+              <th scope="col">{props.numbers ? 'Points' : 'Bodies'}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.s}>
+                <th scope="row">{r.h}</th>
+                <td>{signEnglish(r.s - 1)}</td>
+                <td>
+                  {props.numbers
+                    ? (props.numbers[r.s - 1] ?? 0)
+                    : [...(props.bySign.get(r.s) ?? []), ...(props.transitBySign.get(r.s) ?? [])].map((b) => b.accessibleName).join('; ') || '—'}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

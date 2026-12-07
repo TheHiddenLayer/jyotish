@@ -9,7 +9,7 @@ import { CurrentDasha } from '../components/Dasha'
 import { PanchangaBlock } from '../components/PanchangaBlock'
 import { PlanetTable } from '../components/PlanetTable'
 import { Panel } from '../components/ui'
-import { chartZone, displayZone, fmtDateTime, formatOffset } from '../model/time'
+import { chartZone, displayZone, fmtBirth, formatOffset } from '../model/time'
 import { vargaTitle } from '../model/vargaNames'
 import { useApp } from '../state'
 
@@ -23,7 +23,7 @@ export function ChartHeader({ chart }: { chart: ChartResult }): React.JSX.Elemen
     <div className="chart-header">
       <h1 className="chart-name">{chart.input.name}</h1>
       <p className="chart-meta">
-        <span className="num">{fmtDateTime(chart.time.jdUt, zone, display, true)}</span> <span className="muted">({zone.label}{chart.time.offsetMinutes !== null && zone.kind === 'iana' ? `, ${formatOffset(chart.time.offsetMinutes)}` : ''})</span>
+        <span className="num">{fmtBirth(chart.input, chart.time, zone, display)}</span> <span className="muted">({zone.label}{chart.time.offsetMinutes !== null && zone.kind === 'iana' ? `, ${formatOffset(chart.time.offsetMinutes)}` : ''})</span>
         {' · '}
         {place.name} <span className="muted num">{lat} {lon}</span>
         {' · '}

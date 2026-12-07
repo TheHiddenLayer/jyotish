@@ -3,8 +3,9 @@
  * options (`dasha.balanceMethod = "time"`, `dasha.yearLength = "trueSolarSidereal"`) receive their Moon/Sun
  * functions through the injected `DashaEphemeris` interface (see ./ephemerisProvider.ts for the SE-backed one).
  */
-import type { CalcSettings, DashaKey, DashaPeriod, DashaSystem, JdUt } from '@shared/types'
+import type { CalcSettings, ChartWarning, DashaKey, DashaPeriod, DashaSystem, JdUt } from '@shared/types'
 import { dashaYearDays } from '@engine/settings'
+import { JD_UT_MAX, JD_UT_MIN } from '@shared/constants'
 import { norm, signedDiff } from '@engine/math'
 
 // ---------------------------------------------------------------------------------------------------
@@ -74,9 +75,12 @@ export interface DashaContext {
   yearDays: number
   /**
    * `trueSolarSidereal` only: maps an offset of Y years from birth to the instant at which the sidereal Sun has
-   * advanced 360·Y degrees since birth (spec dashas §1.2). `null` for the linear year models.
+   * advanced 360·Y degrees since birth (spec dashas §1.2); `null` result = the instant lies outside the usable
+   * ephemeris range (dashas §1.2 Review log R1). `null` for the linear year models.
    */
-  instant: ((yearsFromBirth: number) => JdUt) | null
+  instant: ((yearsFromBirth: number) => JdUt | null) | null
+  /** MDs omitted by layoutMahadashas because a boundary is outside the ephemeris range (before / after birth). */
+  omitted: { before: number; after: number }
   /** Configured maximum levels for this system. */
   maxLevels: number
 }
@@ -87,16 +91,20 @@ export interface DashaContext {
  * The start guess is within about ±4 d (< 4° of solar motion) of the root, so the unwrapped advance equals
  * 360·Y + signedDiff(λ_SU(t), λ_SU(birth) + 360·Y) near the root (the Sun never retrogrades).
  */
-export function makeTrueSolarInstant(jdBirthUt: JdUt, eph: DashaEphemeris): (y: number) => JdUt {
+export function makeTrueSolarInstant(jdBirthUt: JdUt, eph: DashaEphemeris): (y: number) => JdUt | null {
   const lon0 = eph.sun(jdBirthUt).lon
   const cache = new Map<number, JdUt>()
-  return (y: number): JdUt => {
+  return (y: number): JdUt | null => {
     if (y === 0) return jdBirthUt
     const hit = cache.get(y)
     if (hit !== undefined) return hit
     // Target longitude: add only the fractional part of Y to keep precision (360·integer is a no-op mod 360).
     const target = norm(lon0 + 360 * (y - Math.floor(y)))
     let t = jdBirthUt + y * SIDEREAL_YEAR_DAYS
+    // dashas §1.2 Review log R1: the root and every Newton iterate lie within TRUE_SOLAR_MARGIN_DAYS of t0. If that
+    // span leaves the usable ephemeris range (astro-core §1.3), the boundary cannot be computed: null, never a
+    // substitute value.
+    if (t - TRUE_SOLAR_MARGIN_DAYS < JD_UT_MIN || t + TRUE_SOLAR_MARGIN_DAYS > JD_UT_MAX) return null
     let converged = false
     for (let i = 0; i < 50; i++) {
       const p = eph.sun(t)
@@ -113,6 +121,9 @@ export function makeTrueSolarInstant(jdBirthUt: JdUt, eph: DashaEphemeris): (y: 
     return t
   }
 }
+
+/** Half-width of the span around jdBirthUt + Y·365.256363004 that the true-solar Newton iteration may evaluate. */
+export const TRUE_SOLAR_MARGIN_DAYS = 10
 
 /** Builds the per-system context (year length, boundary model, level limit). */
 export function makeContext(
@@ -131,7 +142,7 @@ export function makeContext(
     }
     instant = makeTrueSolarInstant(jdBirthUt, eph)
   }
-  return { system, jdBirthUt, settings, yearDays, instant, maxLevels: maxLevelsOf(system, settings) }
+  return { system, jdBirthUt, settings, yearDays, instant, maxLevels: maxLevelsOf(system, settings), omitted: { before: 0, after: 0 } }
 }
 
 /** Configured maximum levels per system (spec dashas §0.3). */
@@ -178,18 +189,43 @@ export function layoutMahadashas(
 ): DashaPeriod[] {
   const out: DashaPeriod[] = []
   let y = startYears
-  let t = ctx.instant === null ? startJd : ctx.instant(startYears)
+  let t: JdUt | null = ctx.instant === null ? startJd : ctx.instant(startYears)
   for (let i = 0; i < 100000; i++) {
     const md = next(i)
     if (md === null) break
     const endY = y + md.years
-    const end = ctx.instant === null ? t + md.years * ctx.yearDays : md.years === 0 ? t : ctx.instant(endY)
-    out.push(makePeriod(ctx, 1, md.key, [md.key], t, end, y, endY, md.cycle, md.years === 0, md.planet))
+    let end: JdUt | null
+    if (ctx.instant === null) {
+      if (t === null) throw new DashaError('INTERNAL', 'layoutMahadashas: linear boundary is null')
+      end = t + md.years * ctx.yearDays
+    } else {
+      end = md.years === 0 ? t : ctx.instant(endY)
+    }
+    // dashas §1.2 Review log R1 (trueSolarSidereal only): an MD with a boundary outside the ephemeris range is
+    // omitted (counted for the DASHA_RANGE_LIMITED warning); the kept MDs are unchanged and stay contiguous.
+    if (t !== null && end !== null) out.push(makePeriod(ctx, 1, md.key, [md.key], t, end, y, endY, md.cycle, md.years === 0, md.planet))
+    else if (y < 0) ctx.omitted.before++
+    else ctx.omitted.after++
     y = endY
     t = end
     if (stop(endY, i)) return out
   }
   return out
+}
+
+/** dashas §1.2 Review log R1: warning for MDs omitted because a true-solar boundary is outside 1800–2399. */
+export function rangeLimitedWarning(ctx: DashaContext): ChartWarning | null {
+  const { before, after } = ctx.omitted
+  if (before === 0 && after === 0) return null
+  const parts: string[] = []
+  if (before > 0) parts.push(`${before} before 1800-01-01`)
+  if (after > 0) parts.push(`${after} after 2399-12-31`)
+  return {
+    code: 'DASHA_RANGE_LIMITED',
+    severity: 'warning',
+    message: `True solar (sidereal) dasha years need the Sun ephemeris at every boundary; ${parts.join(' and ')} mahadasha(s) fall outside the ephemeris range and are not shown. Choose another dasha year length for the full timeline.`,
+    source: 'dashas §1.2; astro-core §1.3',
+  }
 }
 
 export function makePeriod(
@@ -246,6 +282,7 @@ export function subdivide(ctx: DashaContext, parent: DashaPeriod, children: read
   const DY = parent.endYearsFromBirth - parent.startYearsFromBirth
   const bJd: number[] = [parent.startJdUt]
   const bY: number[] = [parent.startYearsFromBirth]
+  const zero = parent.zeroLength === true
   let cum = 0
   for (let i = 0; i < n; i++) {
     const c = children[i]
@@ -258,7 +295,12 @@ export function subdivide(ctx: DashaContext, parent: DashaPeriod, children: read
     } else {
       const y = parent.startYearsFromBirth + (DY * cum) / total
       bY.push(y)
-      bJd.push(ctx.instant === null ? parent.startJdUt + (D * cum) / total : ctx.instant(y))
+      // A zero-length parent (chara 0-year MD, dashas §5.4) has zero-length children: every boundary is its start,
+      // as layoutMahadashas does for a 0-year MD (no instant() call that could drift by an ulp).
+      let b: JdUt | null = zero ? parent.startJdUt : ctx.instant === null ? parent.startJdUt + (D * cum) / total : ctx.instant(y)
+      // A kept parent lies inside the ephemeris range, so its interior boundaries do too (dashas §1.2 Review log R1).
+      if (b === null) b = outOfRangeChild(parent)
+      bJd.push(b)
     }
   }
   const out: DashaPeriod[] = []
@@ -267,10 +309,14 @@ export function subdivide(ctx: DashaContext, parent: DashaPeriod, children: read
     const s = bJd[i] as number
     const e = bJd[i + 1] as number
     out.push(
-      makePeriod(ctx, parent.level + 1, c.key, [...parent.path, c.key], s, e, bY[i] as number, bY[i + 1] as number, parent.cycle, false, c.planet),
+      makePeriod(ctx, parent.level + 1, c.key, [...parent.path, c.key], s, e, bY[i] as number, bY[i + 1] as number, parent.cycle, zero, c.planet),
     )
   }
   return out
+}
+
+function outOfRangeChild(parent: DashaPeriod): never {
+  throw new DashaError('INTERNAL', `subdivide: a boundary inside ${parent.path.join('/')} is outside the ephemeris range`)
 }
 
 /** Rotate a cyclic list so that it starts at index k0 (spec dashas §1.1 `order[(k0 + i) mod len]`). */

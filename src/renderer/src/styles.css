@@ -255,6 +255,9 @@ svg [lang='hi'] {
 .workspace {
   grid-area: main;
   overflow: auto;
+  /* Containing block for absolutely positioned descendants (e.g. .visually-hidden spans in table headers):
+     without it they escape to the initial containing block and give the whole window a second scrollbar. */
+  position: relative;
   padding: var(--s4);
   outline: none;
 }
@@ -742,6 +745,11 @@ kbd {
   grid-column: 1 / -1;
 }
 
+/* A segmented control keeps its natural width inside a stretched flex column. */
+.field > .segmented {
+  align-self: flex-start;
+}
+
 .field.grow {
   flex: 1;
   min-width: 260px;
@@ -751,6 +759,16 @@ kbd {
 .field .label {
   font-weight: 600;
   font-size: 12px;
+}
+
+/* ...but the options of a segmented control are not field captions: only the selected one is bold. */
+.field .segmented label {
+  font-weight: 400;
+  font-size: inherit;
+}
+
+.field .segmented label.on {
+  font-weight: 600;
 }
 
 .form-actions {
@@ -1311,7 +1329,11 @@ kbd {
 
 .chart-table-wrap table {
   text-align: left;
-  margin-top: var(--s2);
+  margin: var(--s2) auto 0;
+}
+
+.chart-table-wrap .chart-table {
+  overflow-x: auto;
 }
 
 .chart-missing-box {
@@ -1444,9 +1466,12 @@ kbd {
   margin-bottom: var(--s2);
 }
 
-.timeline-svg {
+.timeline-svg-wrap {
   width: 100%;
-  height: 120px;
+  overflow: hidden;
+}
+
+.timeline-svg {
   display: block;
   font-family: var(--font-ui);
 }
@@ -1476,7 +1501,8 @@ kbd {
 
 .tl-level {
   fill: var(--c-ink-muted);
-  font-size: 9px;
+  font-size: 10px;
+  font-weight: 600;
 }
 
 .tl-now line {
@@ -1726,4 +1752,9 @@ html[data-reduced-motion='true'] * {
 .data-table.av-grid tbody th,
 .data-table.prastara tbody th {
   text-align: left;
+}
+
+/* Keep a date-time reading on one line inside running text (e.g. the DST gap dialog). */
+.nowrap {
+  white-space: nowrap;
 }

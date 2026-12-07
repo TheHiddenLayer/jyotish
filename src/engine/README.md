@@ -13,7 +13,7 @@ cites its spec section.
 - Use `math.ts` for all indexing. Do not write your own floor/modulo:
   - `norm`, `signIndex`, `degInSign`, `splitLongitude`, `arc`, `signedDiff`, `wrap180`, `partIndex(d, N)`
     (multiply first: `floor((d*N)/30)`), `nakshatraOf(lon)` (multiply first: `floor(λ·108/360)`), `countSigns`,
-    `kthSign`, `weekdayAt`.
+    `kthSign`, `weekdayAt`, `dateLineShift(offsetMinutes, lon)`, `varaOfSunrise(sr, lon, shift)`.
   - Root finders: `transitionAfter` / `transitionBefore` (panchanga §9.1, tolerance 0.01 s, returns the first
     instant of the new element), `findRoot`, `findRootsInRange`.
 - Instants are Julian Days in **UT1** (`jdUt`). TT is used only where a name says `jdTt`.
@@ -29,7 +29,11 @@ cites its spec section.
 - `mergeCalcSettings(patch, base?)` validates every leaf. It throws `SettingsError` (`code: 'INVALID_SETTINGS'`) that
   lists every invalid or unknown key. `validateCalcSettings(obj)` returns the list of issues.
 - `effectiveChalitSystem(s)` resolves `'sameAsBhavaSystem'`. `dashaYearDays(s)` gives days per year for dashas §1.2.
-  `applyKpPreset(s)` is a UI-time preset (astro-core §5.3); the engine never re-applies it.
+  `applyKpPreset(s)` is the KP preset (astro-core §5.3, Review log 12). The main-process `SettingsStore` applies it
+  in the save that turns `core.kp.enabled` on, and values in the same patch win. The engine never applies it.
+- `upgradeCalcSettings(raw, base)` and `upgradeDisplaySettings(raw, base)` are the tolerant loaders for persisted
+  data. They keep every valid leaf, fill missing or invalid leaves from `base`, drop unknown keys and return the
+  issues. Use `mergeCalcSettings` for strict validation of a patch.
 - Display settings (`DEFAULT_DISPLAY_SETTINGS`) live in `@shared/constants` so that the renderer can import them.
 
 ## Time (`time.ts`)
@@ -43,6 +47,10 @@ cites its spec section.
   (outside 1800-02-01 .. 2399-11-30) throw `TimeError('DATE_OUT_OF_RANGE')`.
 - LMT-era IANA times use the birthplace longitude by default (astro-core §4.4). Indian zones before 1956 return
   `historicalAlternatives` and a warning.
+  - `isLmtEra` requires `hasLmtLine(zone)`, so `UTC` and `Etc/*` are never treated as LMT (Review log 8).
+  - Gaps, overlaps and single solutions are all tested with `effectiveOffsetFn(zone, lon, policy)`, which is the
+    birthplace clock during the LMT era (Review log 9). `civilNoonOffset(place, date, s)` is that clock's offset
+    at local noon, and `dayPanchanga` uses it.
 
 ## Ephemeris (`ephemeris.ts`) — the only module that may import `sweph`
 
@@ -75,7 +83,20 @@ cites its spec section.
   - `sunriseOnCivilDate`, `sunriseBefore` (the sunrise that starts the Hindu day containing `jdUt`),
     `sunTimesOnCivilDate`, `hinduDayAt(jdUt)` (includes the vara).
   - The definition comes from `core.sunrise.definition`, default `hinduGeometric`.
-  - SE rise times vary by about 0.1 s with the search start. Never compare sunrise instants for exact equality.
+  - Raw SE rise times vary by up to ~0.17 s with the search start, and a Hindu-rising search started < ~10 min
+    after a sunrise can return a wrong next sunrise. So every sunrise comes from the **canonical search**
+    (astro-core §6.2 Review log 7): one `nextSunEvent` per local-mean day from `A(n) = (n − 0.75) − lon/360`
+    (18:00 LMT before day n), via `canonicalSunrise(n)`, `sunriseWindowOf(t)`, `nextSunriseAfter(sr)`. The sunset
+    is `nextSunEvent(sunrise, 'set')`. The same day's sun times are then bit-identical from any instant, and
+    identical to the Python oracle's. Do not call `nextSunEvent` for a sunrise from any other start.
+  - Vara = `varaOfSunrise(sr, lon, k)` = `(floor(sr + 0.75 + lon/360) + 1 + k) mod 7`, where `k = dateLineShift`
+    is 0 except where the civil date is a whole day from local mean time, as at Kiritimati and Apia.
+    `sunriseOnCivilDate` searches LMT date D − k. `GeoPosition.dateLineShift` carries k, and `computeChart` sets
+    it from the resolved offset (astro-core §6.2 Review log 10).
+  - `useElevation` with a refracted definition and elevation > 0 lowers the horizon by SE's dip
+    (`rise_trans_true_hor`, horhgt −100). It never applies to `hinduGeometric` (Review log 11).
+- Cross-check only: `withUserDeltaT(days, fn)` fixes SE's ΔT for the duration of `fn`
+  (`swe_set_delta_t_userdef`, restored afterwards). The app path never uses it (docs/ARCHITECTURE.md contract).
 - Combustion (astro-core §7.2): `combustion(jdUt, geo, bodies, s, warnings)`. The comparison is strict `<`. Sun and
   nodes are never combust. Kalamsha is used when selected; if it is undefined, the result falls back to longitude
   with a warning. Dignity code can consume this result directly.
@@ -88,7 +109,9 @@ cites its spec section.
 
 - Pure and DOM-safe.
 - `formatLongitude(lon, {style, rounding, secondsDecimals, script, numerals})` truncates by default and is
-  bit-identical to `swe_split_deg`. `formatDecimal6` provides the decimal style.
+  bit-identical to `swe_split_deg`. `formatDecimal6` provides the decimal style. `formatTruncated(x, decimals)` is
+  for other decimal quantities, such as distances, balances and percentages. Never use `toFixed` for displayed
+  quantities: it rounds.
 - Time helpers: `formatClock`, `formatPanchangaTime`, `formatDurationYmd(days, yearDays)`, `formatGhati`,
   `timelineX`, `jdUtToWallParts(jdUt, zone)`.
 - Never derive a sign or nakshatra from a formatted string.
@@ -98,3 +121,7 @@ cites its spec section.
 `window.jyotish: JyotishApi`. Channel names are in `IPC`. Every method returns `Result<T>`, which is either
 `{ok: true, value}` or `{ok: false, error: {code, message}}` with an `EngineErrorCode`. The main process maps
 `TimeError`, `EphemerisError` and `SettingsError` by their `.code`.
+- `expandDasha` carries the chart's `geo`, which is required when `core.positions.topocentric` is on, so that
+  lazily expanded `trueSolarSidereal` boundaries match the eager ones (dashas Review log R2).
+- With `trueSolarSidereal`, mahadashas whose boundaries need the Sun outside the ephemeris range are omitted, and
+  the tree carries `DASHA_RANGE_LIMITED`. The chart itself never fails for this reason (dashas Review log R1).

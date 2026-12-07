@@ -1333,3 +1333,22 @@ Adversarial review, 2026-12-06. Reviewer scripts are in `/private/tmp/claude-502
 - Deeptadi name order differs between translations. The archive.org edition order is kept and the labels are keyed by value
   (Santhanam's print was not checked).
 - Inner vs outer North sign-number position, East lagna marking, and the Odia layout remain UNVERIFIED settings, as §14 says.
+
+**Implementation review (2026-12-06)**
+11. §4.1 truncation also covers decimal numbers outside the angle formatter. The combustion distance, the Jaimini
+    in-sign advancement, the dasha balance and the elapsed % used `toFixed`, which rounds: 29.99996° became
+    "30.0000" and 9.996° became "10.00". They now use `formatTruncated` (`src/shared/format.ts`).
+12. Chart time zone. Instants of a chart are shown in the IANA zone only when the resolved offset came from that
+    zone's rules (`offsetSource` `iana`, `iana-choice` or `iana-zoneLmt`). For `birthplaceLmt` (the default for
+    pre-standard-time births, astro-core §4.4) and `fixedOffset`, they are shown at the resolved fixed offset,
+    labelled with the offset ("LMT +05:08:50" for LMT). Before this change, Delhi 1850-03-10 06:00 was displayed as 06:44:32. The
+    day panchanga uses `DayPanchanga.civilOffset` in the same way (panchanga Review log R1).
+13. Reopening a saved chart. The input is recomputed with the current settings. If the settings differ from the
+    saved snapshot, `SAVED_SETTINGS_DIFFER` lists the differing leaf paths. If the time resolution differs from
+    `SavedChartFile.resolved` (instant, offset or offset source), `SAVED_RESOLUTION_DIFFERS` is shown. Neither
+    difference is replaced silently.
+14. Render errors. Each view renders inside an error boundary. A throw shows an error banner with "Try again" in
+    place of that view, and switching tab or chart resets it. A second boundary around the app keeps a failure
+    from blanking the window. Day navigation uses validated civil-date arithmetic (`shiftCivilDate`) and refuses a
+    malformed or impossible date.
+

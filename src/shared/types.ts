@@ -211,6 +211,9 @@ export type WarningCode =
   | 'PANCHANGA_NEAR_BOUNDARY' //      element transition within nearBoundarySeconds of sunrise (panchanga §9.4)
   | 'MASA_NEAR_BOUNDARY' //           sankranti within 60 s of new moon (panchanga §12.2)
   | 'DASHA_ZERO_LENGTH' //            chara bphs 0-year MD (dashas §5.4)
+  | 'DASHA_RANGE_LIMITED' //          trueSolarSidereal MDs omitted: a boundary is outside the ephemeris (dashas §1.2 R1)
+  | 'SAVED_SETTINGS_DIFFER' //        an opened saved chart is shown with settings other than its saved snapshot
+  | 'SAVED_RESOLUTION_DIFFERS' //     re-resolving a saved chart's time gave another offset / instant (astro-core §4.1)
   | 'INVARIANT_VIOLATION' //          e.g. ashtakavarga totals (strength §A3); never silently ignored
   | 'UNVERIFIED_RULE' //              a non-default, UNVERIFIED setting is active
   | 'EXPERIMENTAL' //                 experimental varga/method shown (vargas §3.2, §4)
@@ -761,6 +764,11 @@ export interface GeoPosition {
   lon: number
   /** metres */
   elevation: number
+  /**
+   * Date-line shift k (astro-core §6.2 Review log 10): whole days by which the civil date at the place is ahead of
+   * its local-mean-time date. Used only for vara / civil-date sunrise selection; absent = 0 (almost every place).
+   */
+  dateLineShift?: number
 }
 
 /** Nakshatra/pada of a longitude, computed multiply-first (jaimini-misc §0.2, §10.1; dashas §0.2). */
@@ -1192,7 +1200,7 @@ export interface DashaPeriod {
   beforeBirth: boolean
   /** Chara cycle (1 or 2) / repeated nakshatra-dasha cycle number. */
   cycle?: number
-  /** Chara bphs 0-year MD (dashas §5.4); the UI hides it. */
+  /** Chara 0-year MD (bphs cycle 1, or cycle 2 of 12 − 12) and its zero-length descendants (dashas §5.4); the UI hides them. */
   zeroLength?: boolean
   /** Yogini dasha only: the graha born from this yogini (BPHS 46.195-199, dashas §3). */
   planet?: PlanetId
@@ -1262,6 +1270,11 @@ export interface ExpandDashaRequest {
   depth: number
   jdBirthUt: JdUt
   settings: CalcSettings
+  /**
+   * The chart's observer position. Required when `core.positions.topocentric` is on, so that true-solar / time-balance
+   * boundaries use the same (topocentric) Sun and Moon as the eager levels (astro-core §2.1, dashas §1.2).
+   */
+  geo?: GeoPosition
 }
 
 export interface DashasResult {
@@ -1388,6 +1401,11 @@ export interface DayPanchanga {
   /** Civil date "YYYY-MM-DD" at the place. */
   date: string
   place: Place
+  /**
+   * Wall-clock UTC offset at local noon of `date` under `time.lmtPolicy` (astro-core §4.4) and whether it is the
+   * birthplace LMT (lon × 4 min) rather than an offset of the IANA zone. Times are displayed with this clock.
+   */
+  civilOffset: { minutes: number; birthplaceLmt: boolean }
   sunriseDefinition: SunriseDefinition
   ayanamsaMode: AyanamsaMode
   sun: SunTimes
@@ -1446,6 +1464,11 @@ export interface AshtakavargaResult {
   pinda: Record<SevenPlanetId, { rasi: number; graha: number; shodhya: number }>
   /** Invariant check results (strength §A3); false raises an INVARIANT_VIOLATION warning. */
   invariantsOk: boolean
+  /**
+   * Row totals the BAV table in force must give (strength §A2.2): BPHS 48/49/39/54/56/52/39 = SAV 337, or Ju 54 =
+   * SAV 335 under `bavVariant = bphsLiteralText`. The display asserts against these (display §8.4a).
+   */
+  expectedTotals: { bav: Record<SevenPlanetId, number>; sav: number }
 }
 
 /** Shadbala components in virupas (strength §B1–B7). */

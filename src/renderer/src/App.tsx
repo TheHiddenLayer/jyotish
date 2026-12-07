@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useId, useState } from 'react'
 import type { AppInfo } from '@shared/api'
-import type { AppSettings, CalcSettings, ChartResult, ChartSummary, DisplaySettings } from '@shared/types'
+import type { AppSettings, CalcSettings, ChartResult, ChartSummary, DisplaySettings, SavedChartFile } from '@shared/types'
 import { BridgeError, errorText, loadApi, unwrap, type ApiHandle } from './api'
 import { Badge, Dialog, Empty, Segmented, TabPanel, Tabs } from './components/ui'
 import { labelModePatch, type LabelMode } from './model/names'
@@ -14,6 +14,8 @@ import { AppProvider, NowProvider, SelectionProvider, useApp, type Toast } from 
 import { useTheme } from './theme'
 import { Ashtakavarga } from './views/Ashtakavarga'
 import { BirthForm, type ComputedChart } from './views/BirthForm'
+import { withSavedWarnings } from './model/saved'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { Dashas } from './views/Dashas'
 import { Jaimini } from './views/Jaimini'
 import { ChartHeader, Overview } from './views/Overview'
@@ -94,12 +96,32 @@ const TABS: readonly { id: TabId; label: string; needsChart: boolean }[] = [
 ]
 
 const LAST_KEY = 'jyotish.ui.lastChartId.v1'
+/** display §3 `display.chartStyle`: "A first-run dialog MUST ask the user to choose." Set once the user has answered. */
+const STYLE_ASKED_KEY = 'jyotish.ui.chartStyleAsked.v1'
+
+function readStyleAsked(): boolean {
+  try {
+    return localStorage.getItem(STYLE_ASKED_KEY) === '1'
+  } catch {
+    return true // storage unavailable: do not nag on every start
+  }
+}
+
+function writeStyleAsked(): void {
+  try {
+    localStorage.setItem(STYLE_ASKED_KEY, '1')
+  } catch {
+    // storage unavailable
+  }
+}
 
 interface Current {
   chart: ChartResult
   id: string | null
   /** The settings object the chart was computed with (recompute when the app settings change). */
   calc: CalcSettings
+  /** Snapshot and resolution of the opened saved file, compared on every (re)computation (model/saved.ts). */
+  saved: Pick<SavedChartFile, 'settings' | 'resolved'> | null
 }
 
 function readLast(): string | null {
@@ -131,6 +153,7 @@ function Shell(): React.JSX.Element {
   const [help, setHelp] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState<ChartSummary | null>(null)
   const [info, setInfo] = useState<AppInfo | null>(null)
+  const [askStyle, setAskStyle] = useState(() => !readStyleAsked())
   const tabPrefix = useId()
 
   // Saved-chart library.
@@ -166,7 +189,9 @@ function Shell(): React.JSX.Element {
     async (id: string, settings: CalcSettings): Promise<Current | null> => {
       const file = unwrap(await api.loadChart(id))
       const chart = unwrap(await api.computeChart({ input: file.input, settings }))
-      return { chart, id: file.id, calc: settings }
+      // The chart is shown with the current settings; a different saved snapshot or time resolution is surfaced.
+      const saved = { settings: file.settings, resolved: file.resolved }
+      return { chart: withSavedWarnings(chart, saved, settings), id: file.id, calc: settings, saved }
     },
     [api],
   )
@@ -188,7 +213,7 @@ function Shell(): React.JSX.Element {
       }
       try {
         const chart = unwrap(await api.computeChart({ input: SAMPLE_INPUT, settings: bootCalc }))
-        if (alive) setCurrent({ chart, id: null, calc: bootCalc })
+        if (alive) setCurrent({ chart, id: null, calc: bootCalc, saved: null })
       } catch (e) {
         if (alive) {
           notify(`Sample chart could not be computed: ${errorText(e)}`, 'error')
@@ -209,7 +234,7 @@ function Shell(): React.JSX.Element {
     api.computeChart({ input: current.chart.input, settings: calc }).then(
       (r) => {
         if (!alive) return
-        if (r.ok) setCurrent({ chart: r.value, id: current.id, calc })
+        if (r.ok) setCurrent({ chart: withSavedWarnings(r.value, current.saved, calc), id: current.id, calc, saved: current.saved })
         else {
           notify(`Recalculation failed: ${r.error.message}`, 'error')
           setCurrent({ ...current, calc })
@@ -225,7 +250,8 @@ function Shell(): React.JSX.Element {
   }, [api, calc, current, notify])
 
   const onComputed = (c: ComputedChart): void => {
-    setCurrent({ chart: c.chart, id: c.id, calc })
+    // Just computed (and saved, if c.id) with the current settings: nothing to compare.
+    setCurrent({ chart: c.chart, id: c.id, calc, saved: null })
     writeLast(c.id)
     setForm(null)
     setTab('overview')
@@ -400,7 +426,9 @@ function Shell(): React.JSX.Element {
                   )}
                 </Empty>
               ) : (
-                <TabContent tab={tab} chart={chart} />
+                <ErrorBoundary resetKey={`${tab}|${chart?.time.jdUt ?? ''}|${chart?.input.place.name ?? ''}`} label={tab}>
+                  <TabContent tab={tab} chart={chart} />
+                </ErrorBoundary>
               )}
             </TabPanel>
           </>
@@ -418,6 +446,16 @@ function Shell(): React.JSX.Element {
         {info && <span className="muted small">v{info.appVersion} · SE {info.sweVersion} · tzdata {info.tzdataVersion}</span>}
       </footer>
 
+      {askStyle && (
+        <ChartStyleDialog
+          current={display.chartStyle}
+          onChoose={(v) => {
+            setDisplay({ chartStyle: v })
+            writeStyleAsked()
+            setAskStyle(false)
+          }}
+        />
+      )}
       {help && <ShortcutsDialog onClose={() => setHelp(false)} />}
       {confirmDelete && (
         <Dialog
@@ -465,6 +503,32 @@ function TabContent({ tab, chart }: { tab: TabId; chart: ChartResult | null }): 
     default:
       return null
   }
+}
+
+const STYLE_CHOICES: readonly { value: DisplaySettings['chartStyle']; name: string; text: string }[] = [
+  { value: 'north', name: 'North Indian', text: 'House-fixed diamond: the lagna is always the top-centre house; numbers give the sign in each house.' },
+  { value: 'south', name: 'South Indian', text: 'Sign-fixed 4 × 4 grid: Pisces top-left, signs clockwise; the lagna cell carries a slash.' },
+  { value: 'east', name: 'East Indian (Bengal)', text: 'Sign-fixed 3 × 3 grid: Aries top-centre, signs anticlockwise; corner cells split diagonally.' },
+]
+
+/** First-run choice of chart style (display §3); can be changed any time in the header. */
+function ChartStyleDialog({ current, onChoose }: { current: DisplaySettings['chartStyle']; onChoose: (v: DisplaySettings['chartStyle']) => void }): React.JSX.Element {
+  return (
+    <Dialog title="Choose your chart style" onClose={() => onChoose(current)}>
+      <p>Charts can be drawn in the three traditional regional forms. You can switch at any time with the Chart style control in the header.</p>
+      <ul className="choice-list">
+        {STYLE_CHOICES.map((c) => (
+          <li key={c.value}>
+            <button type="button" className="btn choice" onClick={() => onChoose(c.value)} autoFocus={c.value === current}>
+              <strong>{c.name}</strong>
+              {c.value === current && <span className="muted small"> (default)</span>}
+              <span className="small"> {c.text}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Dialog>
+  )
 }
 
 function ShortcutsDialog({ onClose }: { onClose: () => void }): React.JSX.Element {

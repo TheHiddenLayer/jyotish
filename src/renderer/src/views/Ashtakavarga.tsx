@@ -9,7 +9,7 @@ import { SEVEN_PLANET_IDS } from '@shared/types'
 import { toNumerals } from '@shared/format'
 import { ChartView } from '../components/ChartView'
 import { Graha, Nm, Panel, Segmented } from '../components/ui'
-import { AV_CONTRIBUTORS, BAV_TOTALS, SAV_BAND_LEGEND, SAV_TOTAL, avInvariantViolations, columnSigns, sum, type SavBand } from '../model/ashtakavarga'
+import { AV_CONTRIBUTORS, SAV_BAND_LEGEND, avInvariantViolations, columnSigns, sum, type SavBand } from '../model/ashtakavarga'
 import { signAbbr, signName } from '../model/names'
 import { useApp } from '../state'
 
@@ -104,7 +104,7 @@ export function Ashtakavarga({ chart }: { chart: ChartResult }): React.JSX.Eleme
               {SEVEN_PLANET_IDS.map((p) => {
                 const row = rowsOf(p)
                 const t = sum(row)
-                const bad = reduction === 'raw' && t !== BAV_TOTALS[p]
+                const bad = reduction === 'raw' && t !== av.expectedTotals.bav[p]
                 return (
                   <tr key={p}>
                     <th scope="row">
@@ -127,7 +127,7 @@ export function Ashtakavarga({ chart }: { chart: ChartResult }): React.JSX.Eleme
                       {n(av.sav[s])}
                     </td>
                   ))}
-                  <td className={`num total${sum(av.sav) !== SAV_TOTAL ? ' bad' : ''}`}>{n(sum(av.sav))}</td>
+                  <td className={`num total${sum(av.sav) !== av.expectedTotals.sav ? ' bad' : ''}`}>{n(sum(av.sav))}</td>
                 </tr>
               )}
             </tbody>
@@ -193,9 +193,9 @@ export function Ashtakavarga({ chart }: { chart: ChartResult }): React.JSX.Eleme
           <thead>
             <tr>
               <th scope="col">Graha</th>
-              <th scope="col">Rāśi piṇḍa</th>
-              <th scope="col">Graha piṇḍa</th>
-              <th scope="col">Śodhya piṇḍa</th>
+              <th scope="col" className="num">Rāśi piṇḍa</th>
+              <th scope="col" className="num">Graha piṇḍa</th>
+              <th scope="col" className="num">Śodhya piṇḍa</th>
             </tr>
           </thead>
           <tbody>

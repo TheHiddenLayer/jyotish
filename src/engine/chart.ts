@@ -53,6 +53,7 @@ import {
   taras,
   vedicDayAt,
 } from './jaimini'
+import { dateLineShift } from './math'
 import { birthPanchanga } from './panchanga'
 import { assertCalcSettings } from './settings'
 import { computeStrength } from './shadbala'
@@ -108,7 +109,14 @@ export function computeChartAt(input: ChartInput, time: ResolvedTime, settings: 
   const jdUt: JdUt = time.jdUt
   const jdTt: JdTt = time.jdTt
   if (!Number.isFinite(jdUt) || !Number.isFinite(jdTt)) throw invalid('resolved time has no finite JD')
-  const geo: GeoPosition = { lat: input.place.lat, lon: input.place.lon, elevation: input.place.elevation }
+  // astro-core §6.2 Review log 10: the birth's civil date is the wall date at the resolved offset; its date-line shift
+  // labels the vara and the civil-date sunrise (0 almost everywhere; +1 for Samoa, Kiribati Line Is., Tonga).
+  const geo: GeoPosition = {
+    lat: input.place.lat,
+    lon: input.place.lon,
+    elevation: input.place.elevation,
+    dateLineShift: time.offsetMinutes === null ? 0 : dateLineShift(time.offsetMinutes, input.place.lon),
+  }
   // Chart-level warnings: the time-resolution warnings first (astro-core §4), then each module's in pipeline order.
   const warnings: ChartWarning[] = [...time.warnings]
 

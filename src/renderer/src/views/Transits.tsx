@@ -129,10 +129,10 @@ export function Transits({ chart }: { chart: ChartResult }): React.JSX.Element {
             <thead>
               <tr>
                 <th scope="col">Graha</th>
-                <th scope="col">Longitude</th>
+                <th scope="col" className="num">Longitude</th>
                 <th scope="col">Nakṣatra</th>
-                <th scope="col" title="House counted from the natal lagna sign (whole sign)">From lagna</th>
-                <th scope="col" title="House counted from the natal Moon sign (gochara)">From Moon</th>
+                <th scope="col" className="num" title="House counted from the natal lagna sign (whole sign)">From lagna</th>
+                <th scope="col" className="num" title="House counted from the natal Moon sign (gochara)">From Moon</th>
                 <th scope="col">Flags</th>
               </tr>
             </thead>

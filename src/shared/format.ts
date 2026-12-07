@@ -127,6 +127,22 @@ export function formatDecimal6(lonIn: number): string {
   return `${intPart}.${String(fracPart).padStart(6, '0')}`
 }
 
+/**
+ * A decimal number truncated (toward zero) to `decimals` places, never rounded (astro-core §1.4, display §4.1): a
+ * combustion distance of 9.996° shows as "9.99", never "10.00"; an in-sign advancement of 29.99996° as "29.9999".
+ */
+export function formatTruncated(x: number, decimals: number): string {
+  if (!Number.isFinite(x)) return String(x)
+  const scale = 10 ** decimals
+  const a = Math.abs(x)
+  let n = Math.floor(a * scale)
+  if (n / scale > a) n = n - 1 // guard against a product rounded up across an integer (as formatDecimal6)
+  const intPart = Math.floor(n / scale)
+  const fracPart = n - intPart * scale
+  const sign = x < 0 && n > 0 ? '-' : ''
+  return decimals > 0 ? `${sign}${intPart}.${String(fracPart).padStart(decimals, '0')}` : `${sign}${intPart}`
+}
+
 function secondsText(sp: SplitAngle, decimals: 0 | 1 | 2, rounding: boolean): string {
   const s = pad2(sp.sec)
   if (rounding || decimals === 0) return s

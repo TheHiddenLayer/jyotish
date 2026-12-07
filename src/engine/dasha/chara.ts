@@ -177,9 +177,12 @@ export function charaDetails(chart: CharaChart, settings: CalcSettings): CharaDe
   return { variant: cs.variant, forward, sequence: charaSequence(asc, forward), years1, years2, lordUsed }
 }
 
-/** spec dashas §5.6: 12 equal children in adOrder(parent sign); zero-length parents get no children. */
-export function charaChildren(parent: DashaPeriod): { children: ChildSpec[]; total: number } | null {
-  if (parent.zeroLength === true || parent.endJdUt === parent.startJdUt) return null
+/**
+ * spec dashas §5.6: 12 equal children in adOrder(parent sign). A zero-length parent (§5.4/§5.5 0-year MD) still
+ * gets its 12 children, each zero-length (D/12 = 0) and flagged by subdivide; hiding them is a UI matter (§5.4,
+ * dashas Review log, ARCHITECTURE "Extension: dashas-ext" chara).
+ */
+export function charaChildren(parent: DashaPeriod): { children: ChildSpec[]; total: number } {
   const children = charaAdOrder(parent.key as SignIndex).map((s) => ({ key: s, weight: 1 }))
   return { children, total: 12 }
 }
@@ -237,7 +240,7 @@ export function chara(input: CharaInput, settings: CalcSettings, eph?: DashaEphe
   if (cs.secondCycle === 'repeatSame') {
     warnings.push(unverified('Chara dasha: second cycle repeating the first-cycle years has no source (UNVERIFIED).', 'dashas §5.5'))
   }
-  addTrueSolarWarning(settings, warnings)
+  addTrueSolarWarning(settings, warnings, ctx)
   const first = periods[0]
   return {
     system: 'chara',

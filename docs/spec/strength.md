@@ -699,6 +699,8 @@ h = house of the planet counted from the Lagna. Kendra (1, 4, 7, 10) → 60. Pan
 Setting `strength.shadbala.kendradi.houseBasis`:
 - DEFAULT `"rasi"`: whole-sign count from the Lagna sign. PYJ uses this, and the Raman-example transcription matches it [V].
 - Alternative `"bhava"`: the planet's Sripati bhava (B9.1). Raman is often said to use the bhava chart (UNVERIFIED).
+  This is always Sripati. It does not follow `strength.bhavaBala.bhavaSystem`, whose alternatives apply to Bhava
+  bala only (Review log, implementation review I1).
 
 ### B1.5 Drekkana bala (BPHS 27 v. 6)
 
@@ -1799,6 +1801,13 @@ The primary texts were read directly:
 | 6 | §0 PVR row, A2.1, A4, A5, A6, A8.2, A8.4, A8.4b, C.3 | PVR provenance upgraded from "PyJHora transcription only" to "checked against book text", with page numbers. Example numbering fixed: the pinda example is **Example 43**, and Example 42 is the set of hypothetical ekadhipatya cases (the spec had "Graha pinda (Ex. 41)", "Shodhya pinda (Ex. 42)"). Added the published Chart 7 SoAV rows and the Example 42(a)–(e) vectors. The `makeEqual` default is now cited to PVR's printed rule 3(b). Recorded that PVR's printed Table 28 has Virgo = 6 while his own answers need 5. | PVR book pp. 157–165 |
 | 7 | A4, B11 | Added the trikona variant "two zeros → third zero" (PVR fn. 44, "some authors") as setting `strength.ashtakavarga.trikona.twoZerosRule`, DEFAULT `noChange`, with a vector. | PVR p. 157 fn. 44 |
 | 8 | B3.4 hora | Added BPHS-G translator-note support for equal 1-hour horas from sunrise. | BPHS-G ch. 27 v. 13 note |
+
+### Implementation review (2026-12-06)
+| # | Section | Change |
+|---|---|---|
+| I1 | B1.4 | Kendradi bala with `houseBasis = "bhava"` used the Bhava-bala house system (`strength.bhavaBala.bhavaSystem`). Changing that system therefore changed Kendradi, Sthana and total Shadbala. It now always uses the Sripati bhavas, as B1.4 says. Test: `test/regression/kendradi-sripati.test.ts`. |
+| I2 | B3.4 | The civil date at the place used for the ahargana is `floor(JD_UT + 0.5 + λ/360) + k`, where k is the date-line shift of astro-core §6.2 Review log 10. k is 0 except where the zone is a whole day away from local mean time, as at Kiritimati and Apia. The vara lord is the vara of the canonical sunrise from the same Review log entry. Implementation: `aharganaLords` in `src/engine/shadbala.ts`, and `oracle/py/strength.py`. |
+| I3 | A2, display | The expected BAV totals and the SAV total depend on `bavVariant`. For example, `bphsLiteralText` gives Ju 54 and SAV 335. The engine returns the totals of the table in force as `AshtakavargaResult.expectedTotals`, and the display checks its invariants against them, not against the constants 56 and 337. Test: `test/regression/av-expected-totals.test.ts`. |
 
 ### Not changed, noted for implementers
 - Drik `jupiterMercuryFull = true` (DEFAULT) follows the verse literally. PYJ and the Raman transcription use all ¼. JHora's choice is still UNVERIFIED.
