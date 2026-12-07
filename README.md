@@ -168,6 +168,17 @@ silently. Specs are cited as `<spec> §<section>`. The full rule text and citati
 | `vargas.vimshopaka.saptavargaWeights` | `santhanamTable` | `chapter6Order` |
 | `jaimini.varnada.finalCountBy` | `lagnaParity` | `resultParity` |
 
+## License
+
+Copyright (C) 2026 TheHiddenLayer
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General
+Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any
+later version. It is distributed WITHOUT ANY WARRANTY; see [`LICENSE`](LICENSE) for the full text.
+
+AGPL-3.0 is required here because the app links the Swiss Ephemeris under its AGPL option (see below). Bundled
+third-party data and fonts keep their own licences.
+
 ## Data and licenses
 
 - **Swiss Ephemeris** (Astrodienst AG), used through the `sweph` npm binding, together with the `.se1` data files in

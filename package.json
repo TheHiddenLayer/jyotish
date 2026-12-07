@@ -2,6 +2,7 @@
   "name": "jyotish",
   "version": "0.1.0",
   "description": "Vedic astrology (Jyotish) desktop application",
+  "license": "AGPL-3.0-or-later",
   "private": true,
   "main": "out/main/index.js",
   "type": "commonjs",
@@ -45,5 +46,5 @@
     "vite": "8.4.1",
     "vitest": "4.1.12"
   },
-  "author": "Jyotish"
+  "author": "TheHiddenLayer"
 }
