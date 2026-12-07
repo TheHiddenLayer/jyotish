@@ -11,6 +11,10 @@
  *   settings object at all is moved aside (settings.invalid-<time>.json) and the defaults are used.
  * - Chart files are migrated to CHART_SCHEMA_VERSION (`migrateChartFile`); their settings snapshot is loaded with the
  *   same tolerant merge, so a chart saved by another app version is never hidden from the library.
+ * - Encryption at rest: with a `cipher` (the main process passes Electron safeStorage, whose key lives in the macOS
+ *   Keychain), chart files are written as an envelope { jyotishEncrypted: 1, alg, data: base64 } holding the encrypted
+ *   SavedChartFile JSON. Plaintext chart files from earlier versions are still readable and are re-written encrypted
+ *   (atomic replace) the first time the library is listed. Settings contain no personal data and stay plaintext.
  * Pure Node (no Electron imports); unit-tested in test/integration/main-storage.test.ts.
  */
 import { randomUUID } from 'node:crypto'
@@ -115,7 +119,23 @@ export function summaryOf(f: SavedChartFile): ChartSummary {
   }
 }
 
+/** Symmetric encryption for chart files (Electron safeStorage in the app; a fake in tests). */
+export interface ChartCipher {
+  /** Algorithm label written into the envelope. */
+  readonly alg: string
+  encrypt(plain: string): Promise<Buffer>
+  decrypt(data: Buffer): Promise<string>
+}
+
+const ENVELOPE_KEY = 'jyotishEncrypted'
+
+function isEnvelope(raw: unknown): raw is { jyotishEncrypted: 1; alg: string; data: string } {
+  return typeof raw === 'object' && raw !== null && !Array.isArray(raw) && (raw as Record<string, unknown>)[ENVELOPE_KEY] === 1
+}
+
 export interface ChartStoreOptions {
+  /** When set, charts are encrypted at rest and plaintext files are migrated (see header). */
+  cipher?: ChartCipher
   appVersion: string
   /** Removes a chart file (default: OS trash via the caller). */
   remove: (path: string) => Promise<void>
@@ -136,6 +156,10 @@ export class ChartStore {
   }
 
   private async read(id: string): Promise<SavedChartFile> {
+    return (await this.readWithFormat(id)).file
+  }
+
+  private async readWithFormat(id: string): Promise<{ file: SavedChartFile; encrypted: boolean }> {
     let text: string
     try {
       text = await readFile(this.pathOf(id), 'utf8')
@@ -149,9 +173,31 @@ export class ChartStore {
     } catch (e) {
       throw new StorageError('IO_ERROR', `Chart ${id} is not valid JSON: ${(e as Error).message}`)
     }
-    return parseSavedChart(raw, id, (issues) =>
+    const envelope = isEnvelope(raw) ? raw : null
+    const encrypted = envelope !== null
+    if (envelope !== null) {
+      const cipher = this.opts.cipher
+      if (cipher === undefined) throw new StorageError('IO_ERROR', `Chart ${id} is encrypted but no decryption key is available`)
+      if (typeof envelope.data !== 'string') throw new StorageError('IO_ERROR', `Chart ${id}: malformed encrypted file`)
+      try {
+        raw = JSON.parse(await cipher.decrypt(Buffer.from(envelope.data, 'base64')))
+      } catch (e) {
+        throw new StorageError('IO_ERROR', `Chart ${id} cannot be decrypted (Keychain key missing or changed?): ${(e as Error).message}`)
+      }
+    }
+    const file = parseSavedChart(raw, id, (issues) =>
       this.opts.warn?.(`chart ${id}: settings snapshot from another app version; defaults used for: ${issues.join('; ')}`),
     )
+    return { file, encrypted }
+  }
+
+  /** Serialized file contents: an encrypted envelope when a cipher is configured, else plain JSON. */
+  private async serialize(file: SavedChartFile): Promise<string> {
+    const json = JSON.stringify(file, null, 2)
+    const cipher = this.opts.cipher
+    if (cipher === undefined) return `${json}\n`
+    const env = { [ENVELOPE_KEY]: 1, alg: cipher.alg, data: (await cipher.encrypt(json)).toString('base64') }
+    return `${JSON.stringify(env)}\n`
   }
 
   async list(): Promise<ChartSummary[]> {
@@ -167,7 +213,16 @@ export class ChartStore {
       const m = /^(.+)\.json$/.exec(name)
       if (!m || m[1] === undefined) continue
       try {
-        out.push(summaryOf(await this.read(m[1])))
+        const { file, encrypted } = await this.readWithFormat(m[1])
+        if (!encrypted && this.opts.cipher !== undefined) {
+          // Migrate a plaintext chart from an earlier version: atomic replace, so no plaintext copy is left behind.
+          try {
+            await writeAtomic(this.pathOf(file.id), await this.serialize(file))
+          } catch (e) {
+            this.opts.warn?.(`chart ${name}: could not encrypt existing plaintext file: ${(e as Error).message}`)
+          }
+        }
+        out.push(summaryOf(file))
       } catch (e) {
         this.opts.warn?.(`skipping chart file ${name}: ${(e as Error).message}`)
       }
@@ -203,7 +258,7 @@ export class ChartStore {
     }
     try {
       await mkdir(this.dir, { recursive: true })
-      await writeAtomic(this.pathOf(id), `${JSON.stringify(file, null, 2)}\n`)
+      await writeAtomic(this.pathOf(id), await this.serialize(file))
     } catch (e) {
       throw new StorageError('IO_ERROR', `Cannot write chart ${id}: ${(e as Error).message}`)
     }

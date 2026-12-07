@@ -11,7 +11,7 @@
  * console warnings/errors, optionally saves a screenshot (JYOTISH_SMOKE_SHOT=<png path>), prints one
  * `[smoke] {...}` JSON line and exits 0 (all good) or 1.
  */
-import { app, BrowserWindow, dialog, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, safeStorage, session, shell } from 'electron'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -23,7 +23,7 @@ import { createHandlers } from './handlers'
 import { registerIpc } from './ipc'
 import { PlaceIndex } from './places'
 import { findResourcesDir, resourceCandidates } from './resources'
-import { ChartStore, SettingsStore } from './storage'
+import { ChartStore, SettingsStore, type ChartCipher } from './storage'
 
 const SMOKE = process.env['JYOTISH_SMOKE'] === '1'
 if (SMOKE) app.setPath('userData', mkdtempSync(join(tmpdir(), 'jyotish-smoke-')))
@@ -194,8 +194,19 @@ async function main(): Promise<void> {
     ephePath: join(resources, 'ephe'),
   })
   const warn = (m: string): void => console.warn(`[storage] ${m}`)
+  // Chart files hold names, birth data and places: encrypt them at rest with a key kept in the macOS Keychain
+  // (Electron safeStorage). If the OS store is unavailable, files stay plaintext and this is logged.
+  const cipher: ChartCipher | undefined = (await safeStorage.isAsyncEncryptionAvailable())
+    ? {
+        alg: 'electron-safeStorage',
+        encrypt: (s) => safeStorage.encryptStringAsync(s),
+        decrypt: async (b) => (await safeStorage.decryptStringAsync(b)).result,
+      }
+    : undefined
+  if (cipher === undefined) warn('OS encryption (Keychain) unavailable: saved charts will be stored unencrypted')
   const charts = new ChartStore(join(userData, 'charts'), {
     appVersion,
+    ...(cipher ? { cipher } : {}),
     // Deleted charts go to the OS trash (recoverable); smoke runs use a temp dir and remove directly.
     remove: SMOKE ? (p) => rm(p) : (p) => shell.trashItem(p),
     warn,

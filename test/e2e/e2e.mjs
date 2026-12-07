@@ -17,7 +17,7 @@
  * Exit code 0 only if every step passed and there were no console errors, page errors or main-process error logs.
  */
 import { _electron as electron } from 'playwright'
-import { existsSync, mkdtempSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -606,6 +606,12 @@ await step('save + reload from sidebar', async () => {
   await openTab('Overview')
   const item = page.locator('.chart-list .chart-item', { hasText: INPUT.name })
   check((await item.count()) === 1, 'computed chart was saved to the library')
+  // Encryption at rest (src/main/storage.ts): the file on disk is a Keychain-encrypted envelope, no clear-text data.
+  const chartDir = join(userData, 'charts')
+  const files = existsSync(chartDir) ? readdirSync(chartDir).filter((f) => f.endsWith('.json')) : []
+  const texts = files.map((f) => readFileSync(join(chartDir, f), 'utf8'))
+  check(texts.length > 0 && texts.every((t) => JSON.parse(t).jyotishEncrypted === 1), `saved chart files are encrypted envelopes (${texts.length} file(s))`)
+  check(texts.every((t) => !t.includes(INPUT.name) && !t.includes('Chennai')), 'saved chart files contain no clear-text name or place')
   // Open the sample chart first (new chart, unsaved), then reopen the saved one from the sidebar.
   await page.getByRole('button', { name: 'New chart' }).click()
   await page.getByRole('button', { name: 'Cancel' }).click()

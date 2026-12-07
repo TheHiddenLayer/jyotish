@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "checks": 58,
+  "checks": 60,
   "failures": [],
   "screenshots": [
     "docs/screenshots/01-first-run-chart-style.png",
@@ -56,7 +56,7 @@
   "main": {
     "stdout": [],
     "stderr": [
-      "Debugger ending on ws://127.0.0.1:62753/58975a4d-9ebc-4e82-bcd1-b6c536861863",
+      "Debugger ending on ws://127.0.0.1:53606/3d7e7072-c6b9-4b80-8175-2c2cdff04f21",
       "For help, see: https://nodejs.org/learn/getting-started/debugging"
     ]
   }
