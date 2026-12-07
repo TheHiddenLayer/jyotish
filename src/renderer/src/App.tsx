@@ -1,7 +1,7 @@
 /**
- * Application root: loads the API (real bridge, or the mock only when `window.jyotish` is undefined), the settings,
- * and renders the shell: header (chart style, label mode, theme), sidebar (saved charts, new chart), workspace tabs,
- * status bar, toasts and keyboard shortcuts.
+ * Application root: loads the API (real bridge, or, in dev builds only, the mock when `window.jyotish` is undefined),
+ * the settings, and renders the shell: header (chart style, label mode, theme), sidebar (saved charts, new chart),
+ * workspace tabs, status bar, toasts, and the help dialog (keyboard shortcuts and credits).
  */
 import { useCallback, useEffect, useId, useState } from 'react'
 import type { AppInfo } from '@shared/api'
@@ -53,7 +53,7 @@ export function App(): React.JSX.Element {
       <div className="boot error" role="alert">
         <h1>Jyotish could not start</h1>
         <p>{boot.message}</p>
-        {boot.bridge && <p className="muted">The preload bridge does not expose the full API yet. Open the renderer in a plain browser to use the mock engine.</p>}
+        {boot.bridge && <p className="muted">The preload bridge does not expose the full API. The mock engine is available only in development (`npm run dev`, renderer opened in a plain browser).</p>}
       </div>
     )
   }
@@ -356,7 +356,7 @@ function Shell(): React.JSX.Element {
               <option value="hc-dark">High contrast dark</option>
             </select>
           </label>
-          <button type="button" className="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" onClick={() => setHelp(true)}>
+          <button type="button" className="icon-btn" aria-label="Help: keyboard shortcuts and credits" title="Help: keyboard shortcuts and credits (?)" onClick={() => setHelp(true)}>
             ?
           </button>
         </div>
@@ -456,7 +456,7 @@ function Shell(): React.JSX.Element {
           }}
         />
       )}
-      {help && <ShortcutsDialog onClose={() => setHelp(false)} />}
+      {help && <HelpDialog onClose={() => setHelp(false)} />}
       {confirmDelete && (
         <Dialog
           title="Delete saved chart?"
@@ -531,11 +531,15 @@ function ChartStyleDialog({ current, onChoose }: { current: DisplaySettings['cha
   )
 }
 
-function ShortcutsDialog({ onClose }: { onClose: () => void }): React.JSX.Element {
+/**
+ * Help ("?"): keyboard shortcuts, then credits. GeoNames data is CC BY 4.0 and must be attributed in the UI. Links use
+ * target="_blank": the main process denies the new window and opens only https:// URLs via shell.openExternal.
+ */
+function HelpDialog({ onClose }: { onClose: () => void }): React.JSX.Element {
   const rows: [string, string][] = [
     ['Ctrl/Cmd + 1 … 9', 'Switch workspace tab'],
     ['Ctrl/Cmd + N', 'New chart'],
-    ['?', 'This list'],
+    ['?', 'This help'],
     ['Esc', 'Close dialog or popover; clear chart selection'],
     ['Tab', 'Enter a chart (one stop per chart)'],
     ['Arrow keys', 'Move between chart cells (display §9.7)'],
@@ -545,7 +549,8 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }): React.JSX.Elemen
     ['+ / − on timeline', 'Zoom the daśā timeline; arrows pan, Home centres on now'],
   ]
   return (
-    <Dialog title="Keyboard shortcuts" onClose={onClose}>
+    <Dialog title="Help" onClose={onClose}>
+      <h3 className="h-small">Keyboard shortcuts</h3>
       <table className="data-table compact">
         <tbody>
           {rows.map(([k, v]) => (
@@ -558,6 +563,28 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }): React.JSX.Elemen
           ))}
         </tbody>
       </table>
+      <h3 className="h-small">Credits</h3>
+      <ul className="small">
+        <li>
+          Places:{' '}
+          <a className="linklike" href="https://www.geonames.org/" target="_blank" rel="noreferrer">
+            GeoNames
+          </a>{' '}
+          (place data, licensed under{' '}
+          <a className="linklike" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+            CC BY 4.0
+          </a>
+          ).
+        </li>
+        <li>
+          Ephemeris:{' '}
+          <a className="linklike" href="https://www.astro.com/swisseph/" target="_blank" rel="noreferrer">
+            Swiss Ephemeris
+          </a>{' '}
+          by Astrodienst AG, dual-licensed under the GNU AGPL v3 or the Swiss Ephemeris Professional License.
+        </li>
+        <li>Calculation rules: every rule is cited to its source in the specifications in docs/spec.</li>
+      </ul>
     </Dialog>
   )
 }

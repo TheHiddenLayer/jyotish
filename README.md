@@ -147,8 +147,8 @@ silently. Specs are cited as `<spec> §<section>`. The full rule text and citati
     closed-source or proprietary build, you must buy a Swiss Ephemeris professional licence from Astrodienst.
 - **GeoNames** place data (`resources/geo/cities15000.txt`, `admin1CodesASCII.txt` and `countryInfo.txt`, and the
   derived `places.json`), licensed under **Creative Commons Attribution 4.0 (CC BY 4.0)**. Place data © GeoNames
-  (https://www.geonames.org/). Any redistribution must keep this attribution. The app does not yet show it in its own
-  UI (see Limitations).
+  (https://www.geonames.org/). Any redistribution must keep this attribution. The app shows it in the Credits section
+  of the "?" help dialog.
 - **JPL DE440** (`oracle/de440s.bsp`) is a US-government work and is public domain. It is used **only in tests** and
   in the verification oracle. It is not bundled into the app and the app never reads it.
 - **IANA time zone database** (public domain), through luxon and the ICU data in Electron.
@@ -166,11 +166,10 @@ silently. Specs are cited as `<spec> §<section>`. The full rule text and citati
   could not be confirmed. The spec registers mark these UNVERIFIED or DISPUTED.
   - Jagannātha Hora's defaults were never observed directly, so the app does not claim JHora parity.
   - Indian civil time before 1955 is uncertain.
-  - The sources of some vargas are uncertain: D81, D108, D144, D150 and Somanātha D3.
+  - The sources of some vargas are uncertain: D150 and Somanātha D3 (EXPERIMENTAL), and D5, D6, D8, D11, D81, D108
+    and D144 (secondary sources only; shown with an UNVERIFIED badge).
   - The northern samvatsara rule is fitted to 2024–2030 Drik Panchang values.
 - **Historical birth times.** For old records, check whether the time was standard time, local mean time or a
   railway or city time. Then enter a fixed offset or LMT if needed.
-- **GeoNames attribution.** It is not yet shown in the app's UI. It must be added (for example in the help dialog)
-  before you distribute builds.
 - **Kālacakra daśā** is not implemented.
 - **Western/tropical features** are deliberately absent.

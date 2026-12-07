@@ -8,7 +8,8 @@
  * integer part index, never by re-splitting a float varga longitude (vargas §4 "Composite formulas").
  *
  * UNVERIFIED items (vargas §12) are labelled at the point of use and surfaced as `UNVERIFIED_RULE` / `EXPERIMENTAL`
- * warnings when a non-default UNVERIFIED setting is active.
+ * warnings when a non-default UNVERIFIED setting is active. The secondary-source-only extras (D5, D6, D8, D11, D81,
+ * D108, D144; vargas §12 items 4–5) are always charted with `unverified: true` and one info-level `UNVERIFIED_RULE`.
  */
 import type {
   AmsaGroupPlanet,
@@ -29,7 +30,7 @@ import type {
   VimshopakaPlanet,
   VimshopakaScheme,
 } from '@shared/types'
-import { EXTRA_VARGA_KEYS, SEVEN_PLANET_IDS, SHODASHAVARGA_KEYS } from '@shared/types'
+import { EXTRA_VARGA_KEYS, SECONDARY_SOURCE_VARGA_KEYS, SEVEN_PLANET_IDS, SHODASHAVARGA_KEYS } from '@shared/types'
 import { EXALTATION, MOOLATRIKONA, OWN_SIGNS, SIGN_LORD } from '@shared/constants'
 import { mod, partIndex, signIndex, splitLongitude } from './math'
 import { compoundRelationsFromSigns, nodeDignitySigns } from './dignity'
@@ -746,6 +747,7 @@ export function computeVargas(input: VargasInput): VargasResult {
   const pointIds = Object.keys(points) as VargaPointId[]
   const charts: Partial<Record<VargaKey, VargaChart>> = {}
   const boundaryHits: string[] = []
+  const secondaryOnly: VargaKey[] = []
   for (const key of ALL_VARGA_KEYS) {
     if (key === 'D150' && !vs.experimental) continue // spec vargas §4: D150 only behind the experimental flag
     const mi = vargaMethod(key, vs)
@@ -764,7 +766,18 @@ export function computeVargas(input: VargasInput): VargasResult {
       positions[id] = vargaPosition(lon, key, settings)
       if (vargaBoundaryDistance(lon, key, settings) < VARGA_BOUNDARY_EPS) boundaryHits.push(`${id}:${key}`)
     }
-    charts[key] = { key, method: mi.method, experimental: mi.experimental, positions, lagnaSign: vargaSign(asLon, key, settings) }
+    const unverified = SECONDARY_SOURCE_VARGA_KEYS.includes(key)
+    if (unverified) secondaryOnly.push(key)
+    charts[key] = { key, method: mi.method, experimental: mi.experimental, unverified, positions, lagnaSign: vargaSign(asLon, key, settings) }
+  }
+  if (secondaryOnly.length > 0) {
+    // spec vargas §4, §12 items 4–5: no primary text was read for these rules
+    warnings.push({
+      code: 'UNVERIFIED_RULE',
+      severity: 'info',
+      message: `${secondaryOnly.join(', ')}: rules from secondary sources only (no primary text)`,
+      source: 'vargas §4, §12',
+    })
   }
   if (boundaryHits.length > 0) {
     warnings.push({

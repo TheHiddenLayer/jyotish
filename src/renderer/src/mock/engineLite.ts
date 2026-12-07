@@ -51,7 +51,7 @@ import type {
   VimshopakaScheme,
   YoginiName,
 } from '@shared/types'
-import { PLANET_IDS, SEVEN_PLANET_IDS } from '@shared/types'
+import { PLANET_IDS, SECONDARY_SOURCE_VARGA_KEYS, SEVEN_PLANET_IDS } from '@shared/types'
 
 const J2000 = 2451545.0
 const D2R = Math.PI / 180
@@ -768,7 +768,7 @@ export function buildMockChart(input: ChartInput, settings: CalcSettings, time: 
     if (v === 'D150' && !settings.vargas.experimental) continue
     const positions: Partial<Record<VargaPointId, VargaPosition>> = {}
     for (const pt of points) positions[pt.id] = vargaPos(v, pt.lon)
-    charts[v] = { key: v, method: positions.As?.method ?? 'parashara', experimental: v === 'D150', positions, lagnaSign: positions.As?.sign ?? 0 }
+    charts[v] = { key: v, method: positions.As?.method ?? 'parashara', experimental: v === 'D150', unverified: SECONDARY_SOURCE_VARGA_KEYS.includes(v), positions, lagnaSign: positions.As?.sign ?? 0 }
   }
   const vargottamaD9: Partial<Record<PointId, boolean>> = {}
   for (const p of ['As', ...PLANET_IDS] as PointId[]) {

@@ -240,13 +240,21 @@ describe('computeVargas composition', () => {
       expect(Object.keys(r.amsaGroups[scheme])).toHaveLength(7)
     }
     expect(warnings.filter((w) => w.code === 'EXPERIMENTAL')).toHaveLength(0)
-    expect(warnings.filter((w) => w.code === 'UNVERIFIED_RULE')).toHaveLength(0)
+    // vargas §4, §12 items 4–5: the secondary-source-only extras are flagged once, at info level
+    const unverified = warnings.filter((w) => w.code === 'UNVERIFIED_RULE')
+    expect(unverified).toHaveLength(1)
+    expect(unverified[0]).toMatchObject({ severity: 'info', source: 'vargas §4, §12' })
+    expect(unverified[0]?.message).toMatch(/^D5, D6, D8, D11, D81, D108, D144: /)
+    const flagged = Object.values(r.charts).filter((c) => c.unverified).map((c) => c.key)
+    expect(flagged).toEqual(['D5', 'D6', 'D8', 'D11', 'D81', 'D108', 'D144'])
+    expect(Object.values(r.charts).every((c) => !c.experimental)).toBe(true)
   })
   it('experimental: D150 included with an EXPERIMENTAL warning; somanatha D3 flagged', () => {
     const warnings: ChartWarning[] = []
     const st = withV({ experimental: true, d3: { method: 'somanatha' } })
     const r = computeVargas({ points, settings: st, warnings })
     expect(r.charts.D150?.experimental).toBe(true)
+    expect(r.charts.D150?.unverified).toBe(false) // flagged EXPERIMENTAL, not double-flagged
     expect(r.charts.D3?.experimental).toBe(true)
     expect(r.charts.D3?.method).toBe('somanatha')
     expect(warnings.filter((w) => w.code === 'EXPERIMENTAL')).toHaveLength(2)
@@ -255,7 +263,7 @@ describe('computeVargas composition', () => {
     const warnings: ChartWarning[] = []
     const st = withV({ parivrittiOverride: ['D7'], vimshopaka: { includeNodes: true }, vargottama: { charts: ['D9', 'D12'] } })
     const r = computeVargas({ points, settings: st, warnings })
-    expect(warnings.filter((w) => w.code === 'UNVERIFIED_RULE').length).toBe(3)
+    expect(warnings.filter((w) => w.code === 'UNVERIFIED_RULE').length).toBe(4) // 3 settings + secondary-source extras
     expect(r.charts.D7?.method).toBe('parivritti')
     expect(Object.keys(r.vimshopaka.shadvarga)).toContain('Ra')
     // Rahu Ta (bphs47 own Aq): D1 Ta → not own → sama 10

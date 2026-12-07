@@ -1,6 +1,7 @@
 /**
  * Vargas: grid of every divisional chart the engine returned (vargas §2, §4), click or Enter to enlarge, and the
- * Viṃśopaka table (vargas §5) per scheme with per-varga contributions. Experimental vargas are labelled.
+ * Viṃśopaka table (vargas §5) per scheme with per-varga contributions. Experimental vargas and the extras with
+ * secondary sources only (vargas §4, §12) are labelled.
  */
 import { useState } from 'react'
 import type { ChartResult, PlanetId, VargaKey, VimshopakaScheme } from '@shared/types'
@@ -52,6 +53,11 @@ export function Vargas({ chart }: { chart: ChartResult }): React.JSX.Element {
                       {vargaTitle(k)}
                     </button>
                     {vc?.experimental && <Badge kind="experimental" />}
+                    {vc?.unverified && (
+                      <span title="Secondary sources only; no primary text (vargas §4, §12)">
+                        <Badge kind="unverified" />
+                      </span>
+                    )}
                     <span className="muted small"> {vc?.method}</span>
                   </div>
                 }
@@ -69,6 +75,7 @@ export function Vargas({ chart }: { chart: ChartResult }): React.JSX.Element {
           <p className="muted small">
             Method: {chart.vargas.charts[enlarged]?.method}
             {chart.vargas.charts[enlarged]?.experimental ? ' · experimental (vargas §3.2, §4)' : ''}
+            {chart.vargas.charts[enlarged]?.unverified ? ' · UNVERIFIED: secondary sources only (vargas §4, §12)' : ''}
           </p>
         </Dialog>
       )}

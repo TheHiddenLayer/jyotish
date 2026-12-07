@@ -496,6 +496,9 @@ await step('dark theme', async () => {
 await step('Vargas', async () => {
   await openTab('Vargas')
   await page.waitForSelector('.varga-grid figure.chart')
+  // vargas §4, §12: the seven secondary-source-only extras carry the UNVERIFIED badge, and only they do
+  const unverifiedTiles = await page.locator('.varga-tile:has(.badge-unverified) figure.chart').evaluateAll((fs) => fs.map((f) => f.getAttribute('data-varga')))
+  check(unverifiedTiles.join(',') === 'D5,D6,D8,D11,D81,D108,D144', `UNVERIFIED badge on D5 D6 D8 D11 D81 D108 D144 (got ${unverifiedTiles.join(' ')})`)
   await shot('vargas-north')
   await verifyCharts('vargas north')
   await setStyle('South')
@@ -578,6 +581,20 @@ for (const [label, slug, sel] of [
 await step('Settings: Display section', async () => {
   await page.getByRole('tablist', { name: 'Settings section' }).getByRole('tab', { name: 'Display' }).click()
   await shot('settings-display')
+})
+
+await step('help dialog credits (GeoNames CC BY 4.0, Swiss Ephemeris)', async () => {
+  await page.getByRole('button', { name: /^Help/ }).click()
+  const dlg = page.getByRole('dialog', { name: 'Help' })
+  await dlg.waitFor()
+  const links = await dlg.locator('a').evaluateAll((as) => as.map((a) => ({ text: a.textContent, href: a.getAttribute('href'), target: a.getAttribute('target') })))
+  const geo = links.find((l) => l.text === 'GeoNames')
+  check(geo?.href === 'https://www.geonames.org/', 'help dialog credits GeoNames with an https link')
+  check(/CC BY 4\.0/.test((await dlg.textContent()) ?? ''), 'help dialog names the CC BY 4.0 licence')
+  check(links.some((l) => l.text === 'Swiss Ephemeris'), 'help dialog credits the Swiss Ephemeris')
+  check(links.every((l) => l.href?.startsWith('https://') && l.target === '_blank'), 'credit links are https and open in a new window (main process opens externally)')
+  await page.keyboard.press('Escape')
+  await dlg.waitFor({ state: 'detached' })
 })
 
 await step('save + reload from sidebar', async () => {

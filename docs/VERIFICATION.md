@@ -176,7 +176,7 @@ All are in `npm test` (above):
 
 ### E2E: PASS
 
-`npm run e2e` (`npm run build && node test/e2e/e2e.mjs`): exit 0. Result: **"E2E PASSED: 53 checks, 0 failures,
+`npm run e2e` (`npm run build && node test/e2e/e2e.mjs`): exit 0. Result: **"E2E PASSED: 58 checks, 0 failures,
 43 screenshots"**.
 
 The run drives the built app through Playwright `_electron`, with a temporary `--user-data-dir`:
@@ -189,6 +189,8 @@ The run drives the built app through Playwright `_electron`, with a temporary `-
 - North, South and East styles; English, IAST and Devanagari labels; light and dark themes.
 - Geometry checks: every planet label sits in the sign cell the engine computed, in all 3 styles. SAV numbers are in
   the correct cells in all 3 styles (total 337). There is no overflow and no font tofu.
+- Vargas: the UNVERIFIED badge is on exactly D5, D6, D8, D11, D81, D108 and D144.
+- Help dialog: GeoNames (CC BY 4.0) and Swiss Ephemeris credits, with https links that open in a new window.
 - Save, reload, reopen from the sidebar, then re-check placements and the planet table.
 - DST overlap (New York 2021-11-07 01:30): both offsets are offered, the later one is chosen, and the header reads
   UTC−05:00.
@@ -343,9 +345,10 @@ impact first.
     and D11 (PVR only).
     - D150 is computed only when `vargas.experimental` is on.
     - Somanatha D3 and D150 carry an `EXPERIMENTAL` warning, which shows as a badge in the UI.
-    - D5, D6, D8, D11, D81, D108 and D144 are shown with no flag, although their sources are secondary only.
-    *Recommendation:* add an info-level `UNVERIFIED_RULE` note, or the same badge, for D81, D108 and D144. These
-    have no primary source at all.
+    - **RESOLVED.** D5, D6, D8, D11, D81, D108 and D144 (`SECONDARY_SOURCE_VARGA_KEYS` in `src/shared/types.ts`)
+      are charted with `unverified: true` and one info-level `UNVERIFIED_RULE` warning (source "vargas §4, §12").
+      The Vargas tab shows an UNVERIFIED badge on these tiles and a note in the enlarged view. Covered by
+      `test/vargas/vimshopaka.test.ts` and an E2E check.
 12. **Display conventions** (display §14): the East Indian lagna marking, the regional South "mirrored" layout, and
     the Hindi markers व/अ. These are UI conventions only, and settings exist.
     *Recommendation:* no action.
@@ -356,15 +359,17 @@ impact first.
 
 ### Minor observations (not failures)
 
-- **GeoNames attribution.** CC-BY 4.0 requires it. It is in `README.md` and in code comments, but the UI does not
-  show it. *Recommendation:* add a one-line "Places: GeoNames (CC-BY 4.0)" credit to the "?" help dialog or the
-  status bar before distributing builds. This was not changed in this pass because it is a UI change outside the
-  failing-check scope.
+- **GeoNames attribution. RESOLVED.** The "?" help dialog now has a Credits section: GeoNames (CC BY 4.0, with
+  links to https://www.geonames.org/ and the licence), the Swiss Ephemeris (Astrodienst AG, AGPL v3 or Swiss
+  Ephemeris Professional License), and a note that calculation rules are cited in `docs/spec`. The links use
+  `target="_blank"`, so the main process denies the window and opens only `https://` URLs via `shell.openExternal`.
+  E2E checks the credits.
 - **CSP allows `style-src 'unsafe-inline'`.** React inline styles need it, and scripts stay `'self'` only.
   *Recommendation:* acceptable. Revisit if a nonce-based setup is adopted.
-- **The production renderer bundle includes the mock API chunk** (`mockApi-*.js`, 62 kB). It is only used when the
-  preload bridge is absent, and the E2E check confirms there is no MOCK badge with the real bridge.
-  *Recommendation:* consider excluding it from production builds.
+- **The production renderer bundle included the mock API chunk** (`mockApi-*.js`, 62 kB). **RESOLVED.** The dynamic
+  import in `src/renderer/src/api.ts` is now behind `import.meta.env.DEV`, so production builds do not emit it.
+  Without the bridge, a production build shows the bridge error instead. After `npm run build`, `out/renderer`
+  contains only `index-*.js`, and grepping it for `jyotish.mock`, `createMockApi` or `mockApi` finds nothing.
 - **Cross-check ΔT.** Both cross-check runners pin ΔT to the app's value (contract). App-path differences that come
   only from ΔT are covered by the JPL check, which uses SE's own ΔT and stays ≤ 0.008″.
 

@@ -1,6 +1,7 @@
 /**
- * Access to the IPC API. The real bridge is `window.jyotish` (src/preload). The mock in ./mock is loaded ONLY when
- * `window.jyotish` is undefined (plain-browser development), and is code-split so it never ships in the real path.
+ * Access to the IPC API. The real bridge is `window.jyotish` (src/preload). The mock in ./mock is loaded ONLY in a
+ * Vite dev build (`import.meta.env.DEV`) when `window.jyotish` is undefined (plain-browser development). In production
+ * builds the branch is statically false, so the mock chunk is not emitted at all.
  */
 import type { JyotishApi, Result } from '@shared/api'
 
@@ -18,8 +19,11 @@ export class BridgeError extends Error {}
 
 export async function loadApi(): Promise<ApiHandle> {
   if (typeof window.jyotish === 'undefined') {
-    const { createMockApi } = await import('./mock/mockApi')
-    return { api: createMockApi(), mock: true }
+    if (import.meta.env.DEV) {
+      const { createMockApi } = await import('./mock/mockApi')
+      return { api: createMockApi(), mock: true }
+    }
+    throw new BridgeError('The preload bridge (window.jyotish) is not available.')
   }
   const bridge = window.jyotish as Partial<JyotishApi>
   const missing = REQUIRED.filter((k) => typeof bridge[k] !== 'function')

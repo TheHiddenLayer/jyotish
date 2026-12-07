@@ -215,7 +215,7 @@ export type WarningCode =
   | 'SAVED_SETTINGS_DIFFER' //        an opened saved chart is shown with settings other than its saved snapshot
   | 'SAVED_RESOLUTION_DIFFERS' //     re-resolving a saved chart's time gave another offset / instant (astro-core §4.1)
   | 'INVARIANT_VIOLATION' //          e.g. ashtakavarga totals (strength §A3); never silently ignored
-  | 'UNVERIFIED_RULE' //              a non-default, UNVERIFIED setting is active
+  | 'UNVERIFIED_RULE' //              a non-default, UNVERIFIED setting is active, or a secondary-source-only varga is charted
   | 'EXPERIMENTAL' //                 experimental varga/method shown (vargas §3.2, §4)
 
 export type WarningSeverity = 'info' | 'warning' | 'error'
@@ -407,6 +407,11 @@ export const SHODASHAVARGA_KEYS: readonly VargaKey[] = [
 ]
 /** Optional extras, not in BPHS ch. 6 (vargas §4). D150 is experimental. */
 export const EXTRA_VARGA_KEYS: readonly VargaKey[] = ['D5', 'D6', 'D8', 'D11', 'D81', 'D108', 'D144', 'D150']
+/**
+ * Extras whose rules rest on secondary sources only (vargas §4, §12 items 4–5): PVR-VA for D5/D6/D8/D11, PyJHora or a
+ * secondary citation for D81/D108/D144. Charted by default, but flagged UNVERIFIED (D150 is flagged EXPERIMENTAL instead).
+ */
+export const SECONDARY_SOURCE_VARGA_KEYS: readonly VargaKey[] = ['D5', 'D6', 'D8', 'D11', 'D81', 'D108', 'D144']
 
 export type D2Method = 'parashara' | 'parivritti' | 'pvrEvenReverse' | 'kashinatha' | 'suprajarama'
 export type D3Method = 'parashara' | 'jagannatha' | 'parivritti' | 'somanatha'
@@ -909,6 +914,8 @@ export interface VargaChart {
   method: string
   /** True for UNVERIFIED experimental vargas/methods (vargas §3.2, §4). */
   experimental: boolean
+  /** True for extras with secondary sources only (`SECONDARY_SOURCE_VARGA_KEYS`, vargas §4, §12). */
+  unverified: boolean
   positions: Partial<Record<VargaPointId, VargaPosition>>
   /** Lagna sign of this varga (= positions.As.sign). */
   lagnaSign: SignIndex
