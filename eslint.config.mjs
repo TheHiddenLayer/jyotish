@@ -4,7 +4,8 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 
 export default tseslint.config(
-  { ignores: ['out/**', 'dist/**', 'node_modules/**', 'oracle/**', 'resources/**'] },
+  // docs/plan/design/prototype is the design reference (vanilla JS prototype + its Node tools), not app source.
+  { ignores: ['out/**', 'dist/**', 'dist-e2e/**', 'node_modules/**', 'oracle/**', 'resources/**', 'docs/plan/design/prototype/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

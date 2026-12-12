@@ -4,19 +4,25 @@ Tables V1, V2, V4, V5, V6, V7 are parsed directly from the spec markdown so that
 checked without hand transcription. Variant-method table V3 is not tested (non-default methods
 are not implemented in the oracle).
 
-Run: python -I oracle/tests/test_vargas.py
+Run: python -I -m pytest oracle/tests/test_vargas.py
 """
 
-import os
-import sys
+# Run as a script (python -I oracle/tests/test_<unit>.py [more test files, pytest options]): the same run under pytest,
+# whose conftest.py puts the oracle's modules on sys.path before the imports below. The further arguments are passed
+# on, so the glob form python -I oracle/tests/test_*.py runs every file it names, not the first alone.
+if __name__ == "__main__":
+    import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import _vec  # noqa: E402
-from _vec import Checker, SIGNS  # noqa: E402
+    import pytest
 
-import swisseph as swe  # noqa: E402
-import astro  # noqa: E402
-import vargas  # noqa: E402
+    raise SystemExit(pytest.main(["-q", "-p", "no:cacheprovider", __file__, *sys.argv[1:]]))
+
+import _vec
+from _vec import Checker, SIGNS
+
+import swisseph as swe
+import astro
+import vargas
 
 SPEC = _vec.read_spec("vargas.md")
 S = SIGNS.index
@@ -169,7 +175,3 @@ def test_nakshatra_navamsa_cross():
             bad.append(lon)
     c.eq("20000 random longitudes: mismatches", bad, [])  # counted as one invariant check
     c.done()
-
-
-if __name__ == "__main__":
-    _vec.run_module(globals())

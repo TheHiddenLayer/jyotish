@@ -1,12 +1,11 @@
 /**
  * Vimshottari dasha (spec dashas §2; BPHS 46.12-16, 51.1-2, 61.1, 62.1, 63.1; PVR §16).
  */
-import type { CalcSettings, ChartWarning, DashaPeriod, DashaTree, JdUt, PlanetId } from '@shared/types'
+import type { CalcSettings, ChartWarning, DashaCalendarZone, DashaPeriod, DashaTree, JdUt, PlanetId } from '@shared/types'
 import { VIMSHOTTARI_ORDER, VIMSHOTTARI_TOTAL_YEARS, VIMSHOTTARI_YEARS } from '@shared/constants'
 import { norm } from '@engine/math'
 import {
   type ChildSpec,
-  type DashaContext,
   type DashaEphemeris,
   DashaError,
   expandRecursive,
@@ -14,10 +13,11 @@ import {
   layoutMahadashas,
   makeContext,
   nakshatraFraction,
-  rangeLimitedWarning,
   rotate,
+  yearModelWarnings,
 } from './common'
 import { nakshatraTimeFraction } from './balance'
+import { lagnaSpeedDegPerDay, type SeedSpan, seedSensitivity } from './sensitivity'
 
 /** spec dashas §2.1: VIM_ORDER = [KE, VE, SU, MO, MA, RA, JU, SA, ME] (rotation of BPHS 46.12-14 from Ashwini). */
 export const VIM_ORDER: readonly PlanetId[] = VIMSHOTTARI_ORDER
@@ -48,29 +48,37 @@ export interface VimshottariInput {
   moonLon: number
   /** Sidereal Lagna longitude (needed only for vimshottari.seed = "lagna"). */
   lagnaLon: number
+  /** The chart's calendar zone; required when `dasha.yearLength = "calendarYear"` (dashas §1.2.2). */
+  calendarZone?: DashaCalendarZone
 }
+
+/** One nakṣatra, 13°20′ (dashas §1.8 basis 'nakshatra'). */
+export const NAKSHATRA_SPAN_DEG = 40 / 3
 
 /** spec dashas §2.2 algorithm. Eagerly computes `min(2, levels)` levels; deeper ones via expandDasha. */
 export function vimshottari(input: VimshottariInput, settings: CalcSettings, eph?: DashaEphemeris, eagerLevels = 2): DashaTree {
-  const ctx = makeContext('vimshottari', input.jdBirthUt, settings, eph)
+  const ctx = makeContext('vimshottari', input.jdBirthUt, settings, eph, input.calendarZone)
   const warnings: ChartWarning[] = []
   const vs = settings.dasha.vimshottari
   // spec dashas §2.6 vimshottari.seed: Moon (DEFAULT) or Lagna longitude for both nakshatra and fraction.
   const seedLon = vs.seed === 'lagna' ? input.lagnaLon : input.moonLon
   const { nak, frac } = nakshatraFraction(seedLon) // spec dashas §0.2
   let elapsed = frac // spec dashas §1.3 longitude (DEFAULT)
+  let span: SeedSpan = { basis: 'nakshatra', method: 'longitude', seed: vs.seed, spanDeg: NAKSHATRA_SPAN_DEG, spanDays: null }
   if (settings.dasha.dasha.balanceMethod === 'time') {
     if (vs.seed === 'lagna') {
       // spec dashas §2.6: time method is not defined for the lagna seed; ignored, longitude used.
       warnings.push({
         code: 'UNVERIFIED_RULE',
         severity: 'info',
-        message: 'Vimshottari from Lagna: the time-based balance is not defined; the longitude fraction is used.',
+        message: 'Viṃśottarī from Lagna: the time-based balance is not defined; the longitude fraction is used.',
         source: 'dashas §2.6',
       })
     } else {
       if (eph === undefined) throw new DashaError('INVALID_INPUT', 'dasha.balanceMethod = time needs the Moon ephemeris')
-      elapsed = nakshatraTimeFraction(eph, input.jdBirthUt, nak).elapsed // spec dashas §1.3 time, BPHS 46.16
+      const tf = nakshatraTimeFraction(eph, input.jdBirthUt, nak) // spec dashas §1.3 time, BPHS 46.16
+      elapsed = tf.elapsed
+      span = { basis: 'nakshatra', method: 'time', seed: 'moon', spanDeg: null, spanDays: tf.bhabhog } // §1.8
     }
   }
   // spec dashas §2.6 startStar (PVR §16.4.1): lord of the 1st/4th/5th/8th star from the seed; balance fraction unchanged.
@@ -94,11 +102,14 @@ export function vimshottari(input: VimshottariInput, settings: CalcSettings, eph
     (endY) => endY >= maxAge, // spec dashas §1.5
   )
   expandRecursive(ctx, periods, Math.min(eagerLevels, ctx.maxLevels) - 1, vimshottariChildren)
-  addTrueSolarWarning(settings, warnings, ctx)
+  yearModelWarnings(ctx, warnings)
+  // spec dashas §1.8: Moon speed from the same SE call configuration as λ_MO; Lagna speed by central difference.
+  const seedSpeed = vs.seed === 'lagna' ? lagnaSpeedDegPerDay(eph, input.jdBirthUt) : (eph?.moon(input.jdBirthUt).speed ?? null)
   return {
     system: 'vimshottari',
     yearDays: yd,
-    yearLength: settings.dasha.dasha.yearLength,
+    yearLength: ctx.yearLength,
+    ...(ctx.calendar === null ? {} : { calendarZone: { ...ctx.calendar.zone } }),
     levelsComputed: Math.min(eagerLevels, ctx.maxLevels),
     maxLevels: ctx.maxLevels,
     seedLon: norm(seedLon),
@@ -108,20 +119,7 @@ export function vimshottari(input: VimshottariInput, settings: CalcSettings, eph
     periods,
     jdBirthUt: input.jdBirthUt,
     warnings,
-  }
-}
-
-/** spec dashas §1.2 / §8 item 3: the subdivision rule inside a true solar year is [IMPL], UNVERIFIED. */
-export function addTrueSolarWarning(settings: CalcSettings, warnings: ChartWarning[], ctx?: DashaContext): void {
-  const limited = ctx === undefined ? null : rangeLimitedWarning(ctx)
-  if (limited !== null) warnings.push(limited)
-  if (settings.dasha.dasha.yearLength === 'trueSolarSidereal') {
-    warnings.push({
-      code: 'UNVERIFIED_RULE',
-      severity: 'info',
-      message: 'True solar (sidereal) dasha years: sub-period boundaries use Sun-longitude proportional subdivision (UNVERIFIED).',
-      source: 'dashas §1.2',
-    })
+    seedSensitivity: seedSensitivity(ctx, eph, periods, span, years0, seedSpeed),
   }
 }
 

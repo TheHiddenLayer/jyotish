@@ -1,0 +1,27 @@
+/* =============================================================================================
+   Stylesheet entry (imported once by main.tsx). The order is fixed: tokens, then base, then the shared layers, then
+   the chart, then the per-view sheets (each scoped under its .view-* root, so their order does not matter).
+   Ownership: tokens/base/shell/controls/tables belong to U1 (frozen after U1b, then INT); chart.css to U2;
+   instruments.css (the instrument kit's `.inst-*` classes) to IK; each view sheet to its view's package (plan-final §8,
+   INSTRUMENTS-PORT §3.3).
+   ============================================================================================= */
+@import './tokens.css';
+@import './base.css';
+@import './shell.css';
+@import './controls.css';
+@import './tables.css';
+@import './chart.css';
+@import './instruments.css';
+@import './views/overview.css';
+@import './views/vargas.css';
+@import './views/dashas.css';
+@import './views/panchanga.css';
+@import './views/transits.css';
+@import './views/ashtakavarga.css';
+@import './views/strength.css';
+@import './views/jaimini.css';
+@import './views/yogas.css';
+@import './views/birthform.css';
+@import './views/library.css';
+@import './views/settings.css';
+@import './views/compare.css';

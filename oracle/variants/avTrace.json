@@ -1,0 +1,17 @@
+{
+ "$comment": "IR-AV variant sweep of av-trace-ext (docs/spec/redesign/IR-AV.md §9). Rules: AV §4 (strength.ashtakavarga.bavVariant: the offsets table, the prastāra and so the AV1 instants), AV §3.2 (strength.ashtakavarga.trikona.twoZerosRule), AV §3.3 (strength.ashtakavarga.ekadhipatya.emptyGreaterRule and equalOneOccupied), AV §3.4 (strength.ashtakavarga.ekadhipatya.occupants: the nodes column appears only under planetsLagnaNodes and planetsNodes), core.nodes.type (the nodes' signs, so the occupants and the nodes column), core.positions.topocentric (AV §2.2: AV1's longitudes are topocentric, its retrograde test geocentric; the natal signs move too) and core.ayanamsa.mode RAMAN (AV §9: every sidereal longitude is 1.446° greater than under LAHIRI, so AV1's crossings move, and so do the natal signs and Lagna near a sign boundary, with the prastāra and the trace). VARIANTS['av-trace-ext'] in oracle/py/strength.py declares exactly these leaves; any other leaf nulls the section. Run: python -I oracle/variants/run.py oracle/variants/avTrace.json. Measured 2026-12-11, after the wobble sub-grid of AV §2.4.1 landed on both sides, at the default (100 cases, seed 4242, 1100 dumped cases), with the oracle dump split over 6 processes (each case is independent; the joined output is the single-process dump's): 0 mismatches in all 11 patches, no section null and no case in error on either side, the nodes column present in 330-430 rows per patch except under planetsLagna and planetsOnly (0, as AV §3.4 says), every next_bindu entry non-null. Under core.positions.topocentric (#p9), 107 of the 500 Ma-Sa searches split a wobble interval before their answer, and none of the 500 answers differs from a search without the sub-grid: a slot entered only inside the parallax wobble is rare, so this sweep does not exercise it. oracle/tests/test_av_trace.py test_av_trace_ext_graze_cross_check compares both engines on three charts at the AV1-VE-TOPO-GRAZE station, where the sub-grid decides Venus's answer. Under RAMAN a natal sign moved in 42 of the 100 cases (the Lagna's in 4), each of the 700 next_bindu entries differs from the same case's under patch #p8 (whose next_bindu is the default's: the node type moves no prastāra), and 172 of them name a different slot. The TypeScript dump was 1092 MB and the oracle dump 161 MB; on a machine shared with other gates the TypeScript dump took 4-7 min and the oracle dump 10-11 min. A second run the same day, after the TypeScript side's last change, gave byte-identical dumps on both sides.",
+ "sections": ["av-trace-ext"],
+ "patches": [
+  {"strength": {"ashtakavarga": {"bavVariant": "varahamihira"}}},
+  {"strength": {"ashtakavarga": {"bavVariant": "bphsLiteralText"}}},
+  {"strength": {"ashtakavarga": {"trikona": {"twoZerosRule": "zeroThird"}}}},
+  {"strength": {"ashtakavarga": {"ekadhipatya": {"emptyGreaterRule": "subtractOccupied"}}}},
+  {"strength": {"ashtakavarga": {"ekadhipatya": {"equalOneOccupied": "noChange"}}}},
+  {"strength": {"ashtakavarga": {"ekadhipatya": {"occupants": "planetsLagna"}}}},
+  {"strength": {"ashtakavarga": {"ekadhipatya": {"occupants": "planetsNodes"}}}},
+  {"strength": {"ashtakavarga": {"ekadhipatya": {"occupants": "planetsOnly"}}}},
+  {"core": {"nodes": {"type": "true"}}},
+  {"core": {"positions": {"topocentric": true}}},
+  {"core": {"ayanamsa": {"mode": "RAMAN"}}}
+ ]
+}

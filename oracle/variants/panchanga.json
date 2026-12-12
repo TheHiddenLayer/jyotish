@@ -1,0 +1,14 @@
+{
+ "$comment": "E6a variant sweep (plan-final §5 E6a acceptance: calendarAyanamsa x 4, 0 diffs). Rules: docs/spec/panchanga.md §2.5 (calendar ayanamsa), §8 (birth yoga on the calendar basis, nakshatra on the chart basis), §8.2 (the panchanga stays geocentric with topocentric on), §14.3 (ayana/ritu on the calendar basis). The chart ayanamsa stays LAHIRI: core.ayanamsa.mode is not a declared oracle variant while oracle/tests/test_dump_registry.py uses it as its 'unimplemented leaf' example. USER patches give t0, V and kind explicitly (astro-core §2.4.1). The panchanga-ext solar_month is a calendar quantity read through the generic Sun-rashi element function, so src/engine/dump.ts passes calendarSettings(settings) to elementSpanAt (panchanga §2.5.3). panchanga-birth-ext (§8.4) carries the birth-instant limbs on the calendar and chart bases, so every patch here exercises it too.",
+ "sections": ["panchanga", "panchanga-ext", "panchanga-birth-ext"],
+ "patches": [
+  {"panchanga": {"calendarAyanamsa": "chart"}},
+  {"panchanga": {"calendarAyanamsa": "RAMAN"}},
+  {"panchanga": {"calendarAyanamsa": "KRISHNAMURTI"}},
+  {"panchanga": {"calendarAyanamsa": "SURYASIDDHANTA"}},
+  {"panchanga": {"calendarAyanamsa": "USER"},
+   "core": {"ayanamsa": {"userT0JdTt": 2435553.5, "userAyanT0Deg": 23.5, "userAyanT0Kind": "mean"}}},
+  {"panchanga": {"calendarAyanamsa": "RAMAN"}, "core": {"positions": {"topocentric": true}}},
+  {"panchanga": {"calendarAyanamsa": "TRUE_CITRA", "ayana": {"system": "sidereal"}, "ritu": {"system": "solarSidereal"}}}
+ ]
+}

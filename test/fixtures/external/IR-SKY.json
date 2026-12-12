@@ -1,0 +1,1439 @@
+{
+ "package": "IR-SKY",
+ "spec": "docs/spec/redesign/IR-SKY.md §6 (GO4 + SU2 transitSeries, PA1 sunMoonSeries, GO6 houseFrom, DA4 lordRelation)",
+ "collected": "2026-12-10",
+ "policy": [
+  "Published vectors transcribe the source's printed values as IR-SKY §6 cites them; the PAC-NL26 rows were checked against the parsed rows of the PDFs E13a downloaded (SHA-256 in test/fixtures/external/E13a.json). No published or derived-from-published expected value was produced by this repository's code.",
+  "Provenance classes (IR-SKY, the labels at its head): 'published' (the source prints the value tested); 'derived from published' (arithmetic on printed inputs, its working stated); 'derived' (worked from a rule, its working stated; COMPUTED inputs named); 'independent ephemeris' (V-GO4-18: computed in this repository by oracle/jpl_check.py with skyfield from JPL DE440, not a printed value).",
+  "COMPUTED values (SE through pyswisseph 2.10.03 in the session scratchpad, IR-SKY §12) are named in the vector's 'computed' field. They test the rule and its agreement with SE, not agreement with an external source. V-GO4-18's 'figures' are the engine's own measurements against DE440, which the test reproduces.",
+  "'H' is the kit's Hermite interpolant (IR-SKY §2.4) of a series the engine returns for the stated window and settings; tolerances are IR-SKY §6's.",
+  "Times: 'tt' Terrestrial Time (to UT with the engine's ΔT, iterated, as E13A-X does), 'ut' Universal Time, 'ist' UT+5:30."
+ ],
+ "schema": {
+  "dms": "A printed longitude as [degrees, minutes, seconds].",
+  "provenance": "One of IR-SKY's provenance classes: 'published', 'derived from published', 'derived', 'independent ephemeris'.",
+  "computed": "The vector's COMPUTED values: 'fields' (paths in the vector) and 'by' (what computed them; IR-SKY §12 names the script). They test the rule and its agreement with SE, not agreement with an external source.",
+  "toleranceExtraDeg": "Added to the series' declared maxErrorDeg (GO4: M_B; SU2: M_B + M_Su).",
+  "series": "The request the vector reads: settings patch (dotted keys), window [startJdUt, endJdUt) or its rule.",
+  "toleranceSeconds": "Allowed |H crossing − published instant| in seconds of time."
+ },
+ "sources": {
+  "PAC-NL26": {
+   "citation": "Positional Astronomy Centre, India Meteorological Department (Kolkata): Sidereal (Nirayana) Longitude of Sun, Moon and all planets, daily at 0h TT, 2025-12-29 … 2027-01-11, to 0.0001″",
+   "see": "test/fixtures/external/E13a.json sources.PAC-NL26 (URL and SHA-256 of the PDFs)"
+  },
+  "E13A-X": {
+   "citation": "test/fixtures/external/E13a.json vector PAC-SU-2026: the PAC-NL26 Sun sign crossing 8 → 9 (root of the 8-point Lagrange interpolant of the printed daily values)"
+  },
+  "USNO-PHASES": {
+   "citation": "U.S. Naval Observatory API v4.0.1, primary Moon phases (UT, to the minute)",
+   "url": "https://aa.usno.navy.mil/api/moon/phases/date?date=2024-12-01&nump=12",
+   "see": "test/fixtures/external/E5.json sources.USNO-PHASES (retrieved 2026-12-07)"
+  },
+  "JPL-HZ": {
+   "citation": "NASA/JPL Horizons (DE441) observer tables",
+   "see": "test/fixtures/external/E5.json vectors E5-PH-01, E5-PH-05"
+  },
+  "MEEUS": {
+   "citation": "J. Meeus, Astronomical Algorithms, 2nd ed. (1998), Example 48.a: 1992 April 12, 0h TD, k = 0.6786",
+   "see": "test/fixtures/external/E5.json vector E5-PH-01"
+  },
+  "DE440": {
+   "citation": "JPL DE440 (oracle/de440s.bsp) apparent geocentric ecliptic-of-date longitudes",
+   "computed": "in this repository by oracle/jpl_check.py (skyfield 1.55): an independent computation from a published ephemeris, not a printed value",
+   "see": "test/fixtures/jpl-de440.json (generator oracle/jpl_check.py, skyfield 1.55)"
+  },
+  "VAYA": {
+   "citation": "vaya.so transit archive, 2025 Rahu (\"North Node\") and Ketu: sidereal positions, to the minute",
+   "url": "https://vaya.so/astrology/transits/2025/rahu",
+   "read": "2026-12-11",
+   "names": "no node type, no ayanāṃśa and no time zone: times are shown in the reader's local time zone (E13a.json: \"ayanamsa not named\"). The mean node and UTC are identified by fit (V-GO4-16 'fit'); the tested values assume Lahiri.",
+   "see": "test/fixtures/external/E13a.json vectors VAYA-RA-2025, VAYA-KE-2025"
+  },
+  "PAC-PH": {
+   "citation": "Positional Astronomy Centre: Phases of the Moon, IST to the minute",
+   "see": "docs/spec/panchanga.md §17.3"
+  },
+  "DRIK-DP": {
+   "citation": "Drik Panchang day pages, New Delhi, IST to the minute",
+   "see": "docs/spec/panchanga.md §17.2 (2026-06-15 Delhi) and §2.5.9 CAL-05 / BIRTH-01 (2025-01-13 and 2025-01-14)"
+  },
+  "PD": {
+   "citation": "Mantreswara, Phaladeepika 26.2 (tri-daśa-ṣaṭ-saptādya-gaś candramāḥ), as quoted in docs/spec/transits.md §5.2"
+  },
+  "AS-SS": {
+   "citation": "AstroSage Sade Sati table for Pisces, rows 8–10 (Aquarius Rising, Pisces Peak, Aries Setting)",
+   "see": "test/fixtures/external/E13a.json vector SADE-PI-AS"
+  },
+  "PYD": {
+   "citation": "Muhūrta Cintāmaṇi 6.31 with the Pīyūṣadhārā commentary (MC-KDJ pp. 340–342), [VERIFIED] in docs/spec/compatibility.md §2.7"
+  },
+  "MC": {
+   "citation": "Muhūrta Cintāmaṇi 6.31: the doṣa pairs 6/8, 9/5, 2/12, [VERIFIED] in docs/spec/compatibility.md §2.7"
+  },
+  "TIWARI": {
+   "citation": "Tiwari's ready-reckoner p. 158: the pairs 1/1, 3/11, 4/10, 7/7, [VERIFIED] in docs/spec/compatibility.md §2.7"
+  },
+  "DSP": {
+   "citation": "docs/spec/display.md §5.2, the 1-based houseOfSign vectors"
+  }
+ },
+ "vectors": [
+  {
+   "id": "V-GO4-01",
+   "rule": "IR-SKY §3.2",
+   "source": "PAC-NL26",
+   "provenance": "published",
+   "body": "Su",
+   "tt": "2026-01-01T00:00:00",
+   "dms": [
+    256,
+    20,
+    45.4864
+   ],
+   "series": {
+    "settings": {},
+    "startJdUt": 2461038.0,
+    "endJdUt": 2461416.0,
+    "note": "geocentric, Lahiri, mean nodes; 2025-12-28T12:00Z … 2027-01-10T12:00Z, h = 1 d"
+   },
+   "toleranceExtraDeg": 0.001
+  },
+  {
+   "id": "V-GO4-02",
+   "rule": "IR-SKY §3.2",
+   "source": "PAC-NL26",
+   "provenance": "published",
+   "body": "Mo",
+   "tt": "2025-12-29T00:00:00",
+   "dms": [
+    358,
+    42,
+    17.0338
+   ],
+   "series": {
+    "settings": {},
+    "startJdUt": 2461038.0,
+    "endJdUt": 2461416.0,
+    "note": "geocentric, Lahiri, mean nodes; 2025-12-28T12:00Z … 2027-01-10T12:00Z, h = 1 d"
+   },
+   "toleranceExtraDeg": 0.001
+  },
+  {
+   "id": "V-GO4-03",
+   "rule": "IR-SKY §3.2",
+   "source": "PAC-NL26",
+   "provenance": "published",
+   "body": "Mo",
+   "tt": "2025-12-30T00:00:00",
+   "dms": [
+    12,
+    58,
+    29.4486
+   ],
+   "series": {
+    "settings": {},
+    "startJdUt": 2461038.0,
+    "endJdUt": 2461416.0,
+    "note": "geocentric, Lahiri, mean nodes; 2025-12-28T12:00Z … 2027-01-10T12:00Z, h = 1 d"
+   },
+   "toleranceExtraDeg": 0.001,
+   "note": "crossed 0° since V-GO4-02"
+  },
+  {
+   "id": "V-GO4-04",
+   "rule": "IR-SKY §3.2",
+   "source": "PAC-NL26",
+   "provenance": "published",
+   "body": "Ve",
+   "tt": "2026-01-06T00:00:00",
+   "dms": [
+    261,
+    16,
+    26.9642
+   ],
+   "series": {
+    "settings": {},
+    "startJdUt": 2461038.0,
+    "endJdUt": 2461416.0,
+    "note": "geocentric, Lahiri, mean nodes; 2025-12-28T12:00Z … 2027-01-10T12:00Z, h = 1 d"
+   },
+   "toleranceExtraDeg": 0.001,
+   "note": "superior conjunction"
+  },
+  {
+   "id": "V-GO4-05",
+   "rule": "IR-SKY §3.2",
+   "source": "PAC-NL26",
+   "provenance": "published",
+   "body": "Ma",
+   "tt": "2026-01-09T00:00:00",
+   "dms": [
+    264,
+    37,
+    0.846
+   ],
+   "series": {
+    "settings": {},
+    "startJdUt": 2461038.0,
+    "endJdUt": 2461416.0,
+    "note": "geocentric, Lahiri, mean nodes; 2025-12-28T12:00Z … 2027-01-10T12:00Z, h = 1 d"
+   },
+   "toleranceExtraDeg": 0.001,
+   "note": "conjunction"
+  },
+  {
+   "id": "V-GO4-06",
+   "rule": "IR-SKY §3.2",
+   "source": "PAC-NL26",
+   "provenance": "published",
+   "body": "Me",
+   "tt": "2026-01-21T00:00:00",
+   "dms": [
+    276,
+    17,
+    7.1806
+   ],
+   "series": {
+    "settings": {},
+    "startJdUt": 2461038.0,
+    "endJdUt": 2461416.0,
+    "note": "geocentric, Lahiri, mean nodes; 2025-12-28T12:00Z … 2027-01-10T12:00Z, h = 1 d"
+   },
+   "toleranceExtraDeg": 0.001,
+   "note": "superior conjunction"
+  },
+  {
+   "id": "V-GO4-07",
+   "rule": "IR-SKY §3.2",
+   "source": "PAC-NL26",
+   "provenance": "published",
+   "body": "Sa",
+   "tt": "2026-03-25T00:00:00",
+   "dms": [
+    340,
+    26,
+    57.8029
+   ],
+   "series": {
+    "settings": {},
+    "startJdUt": 2461038.0,
+    "endJdUt": 2461416.0,
+    "note": "geocentric, Lahiri, mean nodes; 2025-12-28T12:00Z … 2027-01-10T12:00Z, h = 1 d"
+   },
+   "toleranceExtraDeg": 0.001,
+   "note": "conjunction"
+  },
+  {
+   "id": "V-GO4-08",
+   "rule": "IR-SKY §3.2",
+   "source": "PAC-NL26",
+   "provenance": "published",
+   "body": "Ju",
+   "tt": "2026-07-29T00:00:00",
+   "dms": [
+    102,
+    3,
+    59.296
+   ],
+   "series": {
+    "settings": {},
+    "startJdUt": 2461038.0,
+    "endJdUt": 2461416.0,
+    "note": "geocentric, Lahiri, mean nodes; 2025-12-28T12:00Z … 2027-01-10T12:00Z, h = 1 d"
+   },
+   "toleranceExtraDeg": 0.001,
+   "note": "conjunction; deflection visible"
+  },
+  {
+   "id": "V-GO4-09",
+   "rule": "IR-SKY §3.2",
+   "source": "PAC-NL26",
+   "provenance": "published",
+   "body": "Sa",
+   "tt": "2026-07-26T00:00:00",
+   "dms": [
+    350,
+    31,
+    7.2818
+   ],
+   "series": {
+    "settings": {},
+    "startJdUt": 2461038.0,
+    "endJdUt": 2461416.0,
+    "note": "geocentric, Lahiri, mean nodes; 2025-12-28T12:00Z … 2027-01-10T12:00Z, h = 1 d"
+   },
+   "toleranceExtraDeg": 0.001,
+   "note": "retrograde station day"
+  },
+  {
+   "id": "V-GO4-10",
+   "rule": "IR-SKY §3.2",
+   "source": "PAC-NL26",
+   "provenance": "published",
+   "body": "Me",
+   "tt": "2026-06-29T00:00:00",
+   "dms": [
+    92,
+    0,
+    25.9596
+   ],
+   "series": {
+    "settings": {},
+    "startJdUt": 2461038.0,
+    "endJdUt": 2461416.0,
+    "note": "geocentric, Lahiri, mean nodes; 2025-12-28T12:00Z … 2027-01-10T12:00Z, h = 1 d"
+   },
+   "toleranceExtraDeg": 0.001,
+   "note": "retrograde station day"
+  },
+  {
+   "id": "V-GO4-11a",
+   "rule": "IR-SKY §3.5",
+   "source": "PAC-NL26",
+   "provenance": "derived from published",
+   "body": "Sa",
+   "tt": "2026-03-25T00:00:00",
+   "rows": {
+    "lon": [
+     340,
+     26,
+     57.8029
+    ],
+    "sun": [
+     340,
+     7,
+     35.9229
+    ]
+   },
+   "working": "e = signedDiff(printed B, printed Su) of the day's two rows",
+   "expectedDeg": 0.3227444,
+   "series": {
+    "settings": {},
+    "startJdUt": 2461038.0,
+    "endJdUt": 2461416.0,
+    "note": "geocentric, Lahiri, mean nodes; 2025-12-28T12:00Z … 2027-01-10T12:00Z, h = 1 d",
+    "elongation": true
+   },
+   "toleranceExtraDeg": 0.002
+  },
+  {
+   "id": "V-GO4-11b",
+   "rule": "IR-SKY §3.5",
+   "source": "PAC-NL26",
+   "provenance": "derived from published",
+   "body": "Ju",
+   "tt": "2026-07-29T00:00:00",
+   "rows": {
+    "lon": [
+     102,
+     3,
+     59.296
+    ],
+    "sun": [
+     101,
+     41,
+     22.267
+    ]
+   },
+   "working": "e = signedDiff(printed B, printed Su) of the day's two rows",
+   "expectedDeg": 0.3769525,
+   "series": {
+    "settings": {},
+    "startJdUt": 2461038.0,
+    "endJdUt": 2461416.0,
+    "note": "geocentric, Lahiri, mean nodes; 2025-12-28T12:00Z … 2027-01-10T12:00Z, h = 1 d",
+    "elongation": true
+   },
+   "toleranceExtraDeg": 0.002
+  },
+  {
+   "id": "V-GO4-11c",
+   "rule": "IR-SKY §3.5",
+   "source": "PAC-NL26",
+   "provenance": "derived from published",
+   "body": "Ve",
+   "tt": "2026-01-06T00:00:00",
+   "rows": {
+    "lon": [
+     261,
+     16,
+     26.9642
+    ],
+    "sun": [
+     261,
+     26,
+     23.2422
+    ]
+   },
+   "working": "e = signedDiff(printed B, printed Su) of the day's two rows",
+   "expectedDeg": -0.1656328,
+   "series": {
+    "settings": {},
+    "startJdUt": 2461038.0,
+    "endJdUt": 2461416.0,
+    "note": "geocentric, Lahiri, mean nodes; 2025-12-28T12:00Z … 2027-01-10T12:00Z, h = 1 d",
+    "elongation": true
+   },
+   "toleranceExtraDeg": 0.002
+  },
+  {
+   "id": "V-GO4-11d",
+   "rule": "IR-SKY §3.5",
+   "source": "PAC-NL26",
+   "provenance": "derived from published",
+   "body": "Ma",
+   "tt": "2026-01-09T00:00:00",
+   "rows": {
+    "lon": [
+     264,
+     37,
+     0.846
+    ],
+    "sun": [
+     264,
+     29,
+     46.709
+    ]
+   },
+   "working": "e = signedDiff(printed B, printed Su) of the day's two rows",
+   "expectedDeg": 0.1205936,
+   "series": {
+    "settings": {},
+    "startJdUt": 2461038.0,
+    "endJdUt": 2461416.0,
+    "note": "geocentric, Lahiri, mean nodes; 2025-12-28T12:00Z … 2027-01-10T12:00Z, h = 1 d",
+    "elongation": true
+   },
+   "toleranceExtraDeg": 0.002
+  },
+  {
+   "id": "V-GO4-11e",
+   "rule": "IR-SKY §3.5",
+   "source": "PAC-NL26",
+   "provenance": "derived from published",
+   "body": "Me",
+   "tt": "2026-01-21T00:00:00",
+   "rows": {
+    "lon": [
+     276,
+     17,
+     7.1806
+    ],
+    "sun": [
+     276,
+     43,
+     12.3996
+    ]
+   },
+   "working": "e = signedDiff(printed B, printed Su) of the day's two rows",
+   "expectedDeg": -0.4347831,
+   "series": {
+    "settings": {},
+    "startJdUt": 2461038.0,
+    "endJdUt": 2461416.0,
+    "note": "geocentric, Lahiri, mean nodes; 2025-12-28T12:00Z … 2027-01-10T12:00Z, h = 1 d",
+    "elongation": true
+   },
+   "toleranceExtraDeg": 0.002
+  },
+  {
+   "id": "V-GO4-12",
+   "rule": "IR-SKY §3.5",
+   "source": "USNO-PHASES",
+   "provenance": "published",
+   "body": "Mo",
+   "phase": "Full Moon",
+   "ut": "2024-12-15T09:02Z",
+   "expectedDeg": 180,
+   "series": {
+    "settings": {},
+    "start": "2024-12-05T00:00Z",
+    "days": 30,
+    "elongation": true,
+    "note": "window [0h UT ten days before, + 30 d)"
+   },
+   "toleranceDeg": "elongRateDegPerDay × 30 s (the minute printed) + M_Mo + M_Su (IR-SKY §6.1)",
+   "elongRateDegPerDay": 13.265,
+   "elongRateNote": "the Moon's elongation rate over the printed minute ± 30 s, SE geocentric Lahiri, rounded up to 0.001 °/d (COMPUTED, IR-SKY §12 usno_rate.py); the test checks it bounds the engine's rate there",
+   "computed": {
+    "fields": [
+     "elongRateDegPerDay"
+    ],
+    "by": "pyswisseph 2.10.03, IR-SKY §12 usno_rate.py"
+   }
+  },
+  {
+   "id": "V-GO4-13",
+   "rule": "IR-SKY §3.5",
+   "source": "USNO-PHASES",
+   "provenance": "published",
+   "body": "Mo",
+   "phase": "First quarter",
+   "ut": "2025-01-06T23:56Z",
+   "expectedDeg": 90,
+   "series": {
+    "settings": {},
+    "start": "2024-12-27T00:00Z",
+    "days": 30,
+    "elongation": true,
+    "note": "window [0h UT ten days before, + 30 d)"
+   },
+   "toleranceDeg": "elongRateDegPerDay × 30 s (the minute printed) + M_Mo + M_Su (IR-SKY §6.1)",
+   "check": "JPL-HZ elongation 89.9973325 (E5-PH-05)",
+   "elongRateDegPerDay": 13.06,
+   "elongRateNote": "the Moon's elongation rate over the printed minute ± 30 s, SE geocentric Lahiri, rounded up to 0.001 °/d (COMPUTED, IR-SKY §12 usno_rate.py); the test checks it bounds the engine's rate there",
+   "computed": {
+    "fields": [
+     "elongRateDegPerDay"
+    ],
+    "by": "pyswisseph 2.10.03, IR-SKY §12 usno_rate.py"
+   }
+  },
+  {
+   "id": "V-GO4-14",
+   "rule": "IR-SKY §3.5",
+   "source": "USNO-PHASES",
+   "provenance": "published",
+   "body": "Mo",
+   "phase": "Last quarter",
+   "ut": "2025-01-21T20:31Z",
+   "expectedDeg": -90,
+   "series": {
+    "settings": {},
+    "start": "2025-01-11T00:00Z",
+    "days": 30,
+    "elongation": true,
+    "note": "window [0h UT ten days before, + 30 d)"
+   },
+   "toleranceDeg": "elongRateDegPerDay × 30 s (the minute printed) + M_Mo + M_Su (IR-SKY §6.1)",
+   "elongRateDegPerDay": 10.807,
+   "elongRateNote": "the Moon's elongation rate over the printed minute ± 30 s, SE geocentric Lahiri, rounded up to 0.001 °/d (COMPUTED, IR-SKY §12 usno_rate.py); the test checks it bounds the engine's rate there",
+   "computed": {
+    "fields": [
+     "elongRateDegPerDay"
+    ],
+    "by": "pyswisseph 2.10.03, IR-SKY §12 usno_rate.py"
+   }
+  },
+  {
+   "id": "V-GO4-15",
+   "rule": "IR-SKY §3.5",
+   "source": "USNO-PHASES",
+   "provenance": "published",
+   "body": "Mo",
+   "phase": "New Moon",
+   "ut": "2025-01-29T12:36Z",
+   "expectedDeg": 0,
+   "series": {
+    "settings": {},
+    "start": "2025-01-19T00:00Z",
+    "days": 30,
+    "elongation": true,
+    "note": "window [0h UT ten days before, + 30 d)"
+   },
+   "toleranceDeg": "elongRateDegPerDay × 30 s (the minute printed) + M_Mo + M_Su (IR-SKY §6.1)",
+   "elongRateDegPerDay": 12.935,
+   "elongRateNote": "the Moon's elongation rate over the printed minute ± 30 s, SE geocentric Lahiri, rounded up to 0.001 °/d (COMPUTED, IR-SKY §12 usno_rate.py); the test checks it bounds the engine's rate there",
+   "computed": {
+    "fields": [
+     "elongRateDegPerDay"
+    ],
+    "by": "pyswisseph 2.10.03, IR-SKY §12 usno_rate.py"
+   }
+  },
+  {
+   "id": "V-GO4-16",
+   "rule": "IR-SKY §3.2",
+   "source": "VAYA",
+   "provenance": "published",
+   "body": "Ra",
+   "printed": "VAYA-RA-2025: Rāhu enters Aquarius (11 → 10), May 18, 2:04 PM (the reader's local time)",
+   "ut": "2025-05-18T14:04Z",
+   "fit": {
+    "why": "The page names no node type, ayanāṃśa or time zone. The expected value reads the minute as UTC and the node as the mean node, which the fit identifies, under Lahiri, which the page does not name.",
+    "meanNode330Ut": "2025-05-18T14:04:34Z",
+    "trueNode330Ut": "2025-05-29T18:47:37Z",
+    "istReadingUt": "2025-05-18T08:34Z",
+    "istReading": "2:04 PM read as IST leaves the mean node 0.012° from 330°, outside the tolerance"
+   },
+   "expectedDeg": 330,
+   "series": {
+    "settings": {
+     "core.nodes.type": "mean"
+    },
+    "startJdUt": 2460810.5,
+    "endJdUt": 2460820.5,
+    "patches": [
+     [
+      2460810.0,
+      1,
+      12
+     ]
+    ]
+   },
+   "toleranceDeg": "3 min × 0.053 °/d (the minute printed, at the node's speed) + M_Ra",
+   "computed": {
+    "fields": [
+     "fit.meanNode330Ut",
+     "fit.trueNode330Ut"
+    ],
+    "by": "pyswisseph 2.10.03, IR-SKY §12 vaya.py"
+   }
+  },
+  {
+   "id": "V-GO4-17",
+   "rule": "IR-SKY §3.2",
+   "source": "VAYA",
+   "provenance": "published",
+   "body": "Ke",
+   "printed": "VAYA-KE-2025: Ketu 5 → 4 at the same minute",
+   "ut": "2025-05-18T14:04Z",
+   "fit": "as V-GO4-16: UTC and the mean node by fit, under Lahiri",
+   "expectedDeg": 150,
+   "series": {
+    "settings": {
+     "core.nodes.type": "mean"
+    },
+    "startJdUt": 2460810.5,
+    "endJdUt": 2460820.5,
+    "patches": [
+     [
+      2460810.0,
+      1,
+      12
+     ]
+    ]
+   },
+   "toleranceDeg": "3 min × 0.053 °/d (the minute printed, at the node's speed) + M_Ra"
+  },
+  {
+   "id": "V-GO4-18",
+   "rule": "IR-SKY §3.2, §7.1 item 4",
+   "source": "DE440",
+   "provenance": "independent ephemeris",
+   "cases": "every case of test/fixtures/jpl-de440.json (28 instants 1900–2100; ref-2000, ref-2025 and r050 among them)",
+   "bodies": [
+    "Su",
+    "Mo",
+    "Ma",
+    "Me",
+    "Ju",
+    "Ve",
+    "Sa"
+   ],
+   "compare": "H + trueAyanamsaUt(t) − DE440 (true ecliptic of date), window [t − 1, t + 1], geocentric Lahiri true nodes",
+   "toleranceDeg": "M_B + the fixture's planets_and_moon tolerance (0.05″); the true node against Ra_osc: M_Ra + the fixture's true_node tolerance (0.5″)",
+   "figures": {
+    "note": "The engine (SE 2.10.04): |H + trueAyanamsaUt − DE440| in arcseconds, printed to 3 decimals (IR-SKY §6.1, §12 de440.probe.ts)",
+    "largest": {
+     "arcsec": 0.538,
+     "case": "r000",
+     "body": "Ju"
+    },
+    "moon": {
+     "arcsec": 0.423,
+     "case": "r180"
+    },
+    "trueNode": {
+     "arcsec": 0.09,
+     "case": "ref-1950"
+    },
+    "chartVsDe440MaxArcsec": 0.014,
+    "namedCases": {
+     "cases": [
+      "ref-2000",
+      "ref-2025",
+      "r050"
+     ],
+     "bodies": [
+      "Su",
+      "Mo",
+      "Ju",
+      "Sa"
+     ],
+     "arcsec": 0.063,
+     "case": "ref-2000",
+     "body": "Mo"
+    }
+   }
+  },
+  {
+   "id": "V-GO4-19",
+   "rule": "IR-SKY §3.2 (true node speed by central difference), §10 F1",
+   "provenance": "derived",
+   "jdUt": 2462308.5,
+   "ut": "2029-06-21T00:00Z",
+   "settings": {
+    "core.nodes.type": "true"
+   },
+   "inputs": {
+    "lonMinus": 250.4435288118,
+    "lonPlus": 250.4421388573,
+    "halfDays": 0.125
+   },
+   "working": "speed = (lonPlus − lonMinus) / 0.25",
+   "expectedSpeed": -0.0055598,
+   "outlier": {
+    "seSpeedLon": 0.128223,
+    "neighbours": [
+     -0.005545,
+     -0.00584
+    ],
+    "note": "SE speedLon at the instant and at ±0.001 d (COMPUTED, §10 F1): why the central difference"
+   },
+   "series": {
+    "note": "topocentric (h = 1/4 d), so that a sample falls on the instant"
+   },
+   "computed": {
+    "fields": [
+     "inputs.lonMinus",
+     "inputs.lonPlus",
+     "outlier.seSpeedLon",
+     "outlier.neighbours"
+    ],
+    "by": "pyswisseph 2.10.03, IR-SKY §12 vec2.py"
+   }
+  },
+  {
+   "id": "V-GO4-20",
+   "rule": "IR-SKY §2.1",
+   "provenance": "derived",
+   "working": "the §2.1 rule; jdUtMin = 2378496.548, jdUtMax = 2597641.493",
+   "windows": [
+    {
+     "S": 2460676.5,
+     "E": "S + 8.3",
+     "h": 1,
+     "patches": [
+      [
+       2460676.0,
+       1,
+       10
+      ]
+     ]
+    },
+    {
+     "S": 2460676.5,
+     "E": "S + 8.3",
+     "h": 0.25,
+     "patches": [
+      [
+       2460676.5,
+       0.25,
+       35
+      ]
+     ]
+    },
+    {
+     "S": 2460676.5,
+     "E": "S + 8.3",
+     "h": 0.0625,
+     "patches": [
+      [
+       2460676.5,
+       0.0625,
+       134
+      ]
+     ]
+    },
+    {
+     "S": 2378496.548,
+     "E": "S + 2",
+     "h": 1,
+     "patches": [
+      [
+       2378496.548,
+       0.4520000000484288,
+       2
+      ],
+      [
+       2378497.0,
+       1,
+       3
+      ]
+     ]
+    },
+    {
+     "S": "E − 2",
+     "E": 2597641.493,
+     "h": 1,
+     "patches": [
+      [
+       2597639.0,
+       1,
+       3
+      ],
+      [
+       2597641.0,
+       0.49299999978393316,
+       2
+      ]
+     ]
+    },
+    {
+     "S": 2460676.6,
+     "E": 2460676.7,
+     "h": 1,
+     "patches": [
+      [
+       2460676.0,
+       1,
+       2
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "V-GO4-21a",
+   "rule": "IR-SKY §3.9 (the day range of e under an unknown birth time)",
+   "provenance": "derived",
+   "window": {
+    "U0": 2460689.2708333335,
+    "U1": 2460690.2708333335,
+    "civil": "2025-01-14 00:00 … 2025-01-15 00:00 IST (BIRTH-01's day, New Delhi, UT + 5:30)"
+   },
+   "series": {
+    "settings": {},
+    "bodies": "all nine",
+    "elongation": true,
+    "window": "[U0, U1]",
+    "note": "geocentric, Lahiri, mean nodes, h = 1 d"
+   },
+   "working": "U0 = JD of 2025-01-13T18:30Z, U1 = U0 + 1; the true range: SE geocentric Lahiri e = signedDiff(λ_B, λ_Su) at every minute of the day (1 441 instants), unwrapped from e(U0), least and greatest (COMPUTED with pyswisseph 2.10.03, IR-SKY §12 dayrange.py); samples: the grid's integer JDs, 2460689 … 2460691",
+   "trueRange": {
+    "Me": [
+     -16.0792,
+     -15.611
+    ],
+    "Ve": [
+     47.095,
+     47.1237
+    ],
+    "Mo": [
+     177.9479,
+     190.2955
+    ]
+   },
+   "samplesInside": {
+    "Me": [
+     -15.7388
+    ],
+    "Ve": [
+     47.1036
+    ],
+    "Mo": [
+     -173.0183
+    ]
+   },
+   "replySamples": {
+    "Me": [
+     -16.2043,
+     -15.7388,
+     -15.2634
+    ],
+    "Ve": [
+     47.1302,
+     47.1036,
+     47.0691
+    ],
+    "Mo": [
+     174.553,
+     -173.0183,
+     -160.9008
+    ]
+   },
+   "shows": "one sample inside the day: the samples alone give one value (Me misses 0.34° of the day); the reply's samples overstate it by more than M; the Moon's range crosses ±180 and is unwrapped",
+   "toleranceDeg": "the day range [lo, hi] contains the engine's e at every minute; [lo + M, hi − M] lies within the minute range ± M; trueRange agrees with the engine's minute range within 1e-4° (printed to 4 decimals)",
+   "computed": {
+    "fields": [
+     "trueRange",
+     "samplesInside",
+     "replySamples"
+    ],
+    "by": "SE geocentric Lahiri e through pyswisseph 2.10.03, IR-SKY §12 dayrange.py"
+   }
+  },
+  {
+   "id": "V-GO4-21b",
+   "rule": "IR-SKY §3.9 (an interior extremum of a cubic piece)",
+   "provenance": "derived",
+   "window": {
+    "U0": 2460742.2708333335,
+    "U1": 2460743.2708333335,
+    "civil": "2025-03-08 00:00 … 2025-03-09 00:00 IST (New Delhi, UT + 5:30)"
+   },
+   "series": {
+    "settings": {},
+    "bodies": "all nine",
+    "elongation": true,
+    "window": "[U0, U1]",
+    "note": "geocentric, Lahiri, mean nodes, h = 1 d"
+   },
+   "working": "Mercury's elongation turns (eRate = speed_Me − speed_Su = 0, bisection on SE's speeds) at JD 2460742.570408 (2025-03-08 01:41 UT), between the samples at 2460742 and 2460743; e there 18.156418; the true range as V-GO4-21a (COMPUTED, IR-SKY §12 dayrange.py)",
+   "extremum": {
+    "body": "Me",
+    "jdUt": 2460742.570408,
+    "eDeg": 18.156418
+   },
+   "trueRange": {
+    "Me": [
+     18.1262,
+     18.1564
+    ]
+   },
+   "endValues": {
+    "Me": {
+     "U0": 18.151,
+     "U1": 18.1262
+    }
+   },
+   "samplesInside": {
+    "Me": [
+     18.1451
+    ]
+   },
+   "shows": "without the extremum the candidates (e(U0) = 18.1510, the sample 18.1451, e(U1) = 18.1262) miss the greatest e by 0.0054°, more than M = 0.003001",
+   "toleranceDeg": "as V-GO4-21a",
+   "computed": {
+    "fields": [
+     "trueRange",
+     "endValues",
+     "samplesInside",
+     "extremum"
+    ],
+    "by": "SE geocentric Lahiri e and rates through pyswisseph 2.10.03, IR-SKY §12 dayrange.py"
+   }
+  },
+  {
+   "id": "V-PA1-01",
+   "rule": "IR-SKY §4.3",
+   "source": "PAC-PH",
+   "provenance": "published",
+   "channel": "elong",
+   "targetDeg": 0,
+   "ist": "2026-12-09T06:22",
+   "printed": "new moon",
+   "settings": {},
+   "toleranceSeconds": 60,
+   "toleranceWhy": "the minute printed plus PAC/DRIK − SE offsets up to 0.57 min (panchanga §17.3)"
+  },
+  {
+   "id": "V-PA1-02",
+   "rule": "IR-SKY §4.3",
+   "source": "PAC-PH",
+   "provenance": "published",
+   "channel": "elong",
+   "targetDeg": 90,
+   "ist": "2026-01-26T10:17",
+   "printed": "first quarter",
+   "settings": {},
+   "toleranceSeconds": 60,
+   "toleranceWhy": "the minute printed plus PAC/DRIK − SE offsets up to 0.57 min (panchanga §17.3)"
+  },
+  {
+   "id": "V-PA1-03",
+   "rule": "IR-SKY §4.3",
+   "source": "DRIK-DP",
+   "provenance": "published",
+   "channel": "yogaSum",
+   "targetDeg": 0,
+   "ist": "2025-01-14T04:39",
+   "printed": "BIRTH-01: \"Vaidhriti upto 04:39 AM, Jan 14\" (yogaSum 360 → 0)",
+   "settings": {
+    "core.ayanamsa.mode": "RAMAN",
+    "panchanga.calendarAyanamsa": "LAHIRI"
+   },
+   "toleranceSeconds": 60,
+   "toleranceWhy": "the minute printed plus PAC/DRIK − SE offsets up to 0.57 min (panchanga §17.3)",
+   "contrast": {
+    "settings": {
+     "core.ayanamsa.mode": "RAMAN",
+     "panchanga.calendarAyanamsa": "chart"
+    },
+    "note": "on the chart basis (RAMAN) the Vaidhṛti end falls the evening before (2025-01-13 23:51:47 IST, panchanga §2.5.9 CAL-05, COMPUTED): more than 4 h earlier"
+   },
+   "computed": {
+    "fields": [
+     "contrast.note"
+    ],
+    "by": "SE, as recorded COMPUTED in docs/spec/panchanga.md §2.5.9 CAL-05"
+   }
+  },
+  {
+   "id": "V-PA1-04",
+   "rule": "IR-SKY §4.3",
+   "source": "DRIK-DP",
+   "provenance": "published",
+   "channel": "moonLon",
+   "targetDeg": 90,
+   "ist": "2025-01-14T04:19",
+   "printed": "BIRTH-01: \"Moon enters Karka 04:19\"",
+   "settings": {
+    "core.ayanamsa.mode": "RAMAN",
+    "panchanga.calendarAyanamsa": "LAHIRI"
+   },
+   "toleranceSeconds": 60,
+   "toleranceWhy": "the minute printed plus PAC/DRIK − SE offsets up to 0.57 min (panchanga §17.3)"
+  },
+  {
+   "id": "V-PA1-05",
+   "rule": "IR-SKY §4.3",
+   "source": "DRIK-DP",
+   "provenance": "published",
+   "channel": "yogaSum",
+   "targetDeg": 120,
+   "ist": "2026-06-15T08:56",
+   "printed": "2026-06-15 New Delhi: Śūla (yoga 9) ends",
+   "settings": {},
+   "toleranceSeconds": 60,
+   "toleranceWhy": "the minute printed plus PAC/DRIK − SE offsets up to 0.57 min (panchanga §17.3)"
+  },
+  {
+   "id": "V-PA1-06",
+   "rule": "IR-SKY §4.3",
+   "source": "DRIK-DP",
+   "provenance": "published",
+   "channel": "moonLon",
+   "targetDeg": 66.66666666666667,
+   "ist": "2026-06-15T19:08",
+   "printed": "2026-06-15 New Delhi: Mṛgaśirā ends (66°40′)",
+   "settings": {},
+   "toleranceSeconds": 60,
+   "toleranceWhy": "the minute printed plus PAC/DRIK − SE offsets up to 0.57 min (panchanga §17.3)"
+  },
+  {
+   "id": "V-PA1-07",
+   "rule": "IR-SKY §4.3",
+   "source": "E13A-X",
+   "provenance": "derived from published",
+   "channel": "sunLon",
+   "targetDeg": 270,
+   "tt": "2026-01-14T09:38:28.8",
+   "printed": "PAC-NL26 Sun 8 → 9, E13A-X PAC-SU-2026",
+   "working": "E13A-X's PAC-SU-2026: the root of the 8-point Lagrange interpolant of the printed daily Sun longitudes (test/fixtures/external/E13a.json), converted from TT to UT with the engine's ΔT",
+   "settings": {},
+   "toleranceSeconds": 10,
+   "toleranceWhy": "E13A-X's tolerance for the Sun's crossings (PAC-SU-2026)"
+  },
+  {
+   "id": "V-PA1-08",
+   "rule": "IR-SKY §4.3 (phaseK = AC §2.8 illuminated fraction)",
+   "source": [
+    "MEEUS",
+    "JPL-HZ"
+   ],
+   "provenance": "published",
+   "channel": "phaseK",
+   "tt": "1992-04-12T00:00:00",
+   "expected": {
+    "MEEUS": 0.6786,
+    "JPL-HZ": 0.6785466
+   },
+   "tolerance": {
+    "MEEUS": 5e-05,
+    "JPL-HZ": 3e-05
+   }
+  },
+  {
+   "id": "V-PA1-09",
+   "rule": "IR-SKY §4.3",
+   "source": "JPL-HZ",
+   "provenance": "published",
+   "channel": "phaseK",
+   "ut": "2025-01-06T23:56Z",
+   "expected": {
+    "JPL-HZ": 0.5012358
+   },
+   "tolerance": {
+    "JPL-HZ": 3e-05
+   },
+   "see": "E5-PH-05"
+  },
+  {
+   "id": "V-PA1-10",
+   "rule": "IR-SKY §4.4",
+   "provenance": "derived",
+   "channel": "phaseKRate",
+   "jdUt": 2460682.4972222,
+   "working": "IR-SKY §6.2 V-PA1-10: k̇ = [R²(Dc − R)ċ + R²(1 − c²)Ḋ − RD(1 − c²)Ṙ] / (2ρ³) with SE's geocentric Lahiri positions and rates at the instant; a central difference of k over ±0.001 d agrees to 1.2e-8",
+   "expected": 0.1139302,
+   "tolerance": 1e-06,
+   "computed": {
+    "fields": [
+     "expected"
+    ],
+    "by": "the §4.4 formula on SE's geocentric Lahiri positions and rates at the instant, pyswisseph 2.10.03, IR-SKY §12 vec3.py"
+   }
+  },
+  {
+   "id": "V-GO6-01",
+   "rule": "IR-SKY §5.1",
+   "source": "PD",
+   "provenance": "published",
+   "printed": "the Moon in the 1st (ādya) from the natal Moon",
+   "calls": [
+    [
+     "houseFrom",
+     0,
+     0,
+     1
+    ],
+    [
+     "houseFrom",
+     1,
+     1,
+     1
+    ],
+    [
+     "houseFrom",
+     2,
+     2,
+     1
+    ],
+    [
+     "houseFrom",
+     3,
+     3,
+     1
+    ],
+    [
+     "houseFrom",
+     4,
+     4,
+     1
+    ],
+    [
+     "houseFrom",
+     5,
+     5,
+     1
+    ],
+    [
+     "houseFrom",
+     6,
+     6,
+     1
+    ],
+    [
+     "houseFrom",
+     7,
+     7,
+     1
+    ],
+    [
+     "houseFrom",
+     8,
+     8,
+     1
+    ],
+    [
+     "houseFrom",
+     9,
+     9,
+     1
+    ],
+    [
+     "houseFrom",
+     10,
+     10,
+     1
+    ],
+    [
+     "houseFrom",
+     11,
+     11,
+     1
+    ]
+   ],
+   "callForm": "[fn, arg1, arg2, result]; lordRelation's result is [bFromA, aFromB]"
+  },
+  {
+   "id": "V-GO6-02",
+   "rule": "IR-SKY §5.1",
+   "source": "AS-SS",
+   "provenance": "published",
+   "printed": "Pisces, row 8: Saturn in Aquarius, Rising (12th)",
+   "calls": [
+    [
+     "houseFrom",
+     10,
+     11,
+     12
+    ]
+   ],
+   "callForm": "[fn, arg1, arg2, result]; lordRelation's result is [bFromA, aFromB]"
+  },
+  {
+   "id": "V-GO6-03",
+   "rule": "IR-SKY §5.1",
+   "source": "AS-SS",
+   "provenance": "published",
+   "printed": "Pisces, row 9: Saturn in Pisces, Peak (1st)",
+   "calls": [
+    [
+     "houseFrom",
+     11,
+     11,
+     1
+    ]
+   ],
+   "callForm": "[fn, arg1, arg2, result]; lordRelation's result is [bFromA, aFromB]"
+  },
+  {
+   "id": "V-GO6-04",
+   "rule": "IR-SKY §5.1",
+   "source": "AS-SS",
+   "provenance": "published",
+   "printed": "Pisces, row 10: Saturn in Aries, Setting (2nd)",
+   "calls": [
+    [
+     "houseFrom",
+     0,
+     11,
+     2
+    ]
+   ],
+   "callForm": "[fn, arg1, arg2, result]; lordRelation's result is [bFromA, aFromB]"
+  },
+  {
+   "id": "V-GO6-05",
+   "rule": "IR-SKY §5.1",
+   "source": "DSP",
+   "provenance": "derived",
+   "printed": "display §5.2 1-based (s, L) → h: (1,3)→11, (3,3)→1, (2,3)→12, (12,1)→12, (1,12)→2, (7,7)→1; 0-based by subtracting 1",
+   "working": "display §5.2's 1-based (s, L) → h, each sign made 0-based by subtracting 1",
+   "calls": [
+    [
+     "houseFrom",
+     0,
+     2,
+     11
+    ],
+    [
+     "houseFrom",
+     2,
+     2,
+     1
+    ],
+    [
+     "houseFrom",
+     1,
+     2,
+     12
+    ],
+    [
+     "houseFrom",
+     11,
+     0,
+     12
+    ],
+    [
+     "houseFrom",
+     0,
+     11,
+     2
+    ],
+    [
+     "houseFrom",
+     6,
+     6,
+     1
+    ]
+   ],
+   "callForm": "[fn, arg1, arg2, result]; lordRelation's result is [bFromA, aFromB]"
+  },
+  {
+   "id": "V-DA4-01",
+   "rule": "IR-SKY §5.1",
+   "source": "PYD",
+   "provenance": "published",
+   "printed": "p. 342: Ar–Sc in 6/8",
+   "calls": [
+    [
+     "lordRelation",
+     0,
+     7,
+     [
+      8,
+      6
+     ]
+    ]
+   ],
+   "callForm": "[fn, arg1, arg2, result]; lordRelation's result is [bFromA, aFromB]"
+  },
+  {
+   "id": "V-DA4-02",
+   "rule": "IR-SKY §5.1",
+   "source": "PYD",
+   "provenance": "published",
+   "printed": "p. 342: Ta–Li in 6/8",
+   "calls": [
+    [
+     "lordRelation",
+     1,
+     6,
+     [
+      6,
+      8
+     ]
+    ]
+   ],
+   "callForm": "[fn, arg1, arg2, result]; lordRelation's result is [bFromA, aFromB]"
+  },
+  {
+   "id": "V-DA4-03",
+   "rule": "IR-SKY §5.1",
+   "source": "PYD",
+   "provenance": "published",
+   "printed": "p. 342: Cp–Aq in 2/12",
+   "calls": [
+    [
+     "lordRelation",
+     9,
+     10,
+     [
+      2,
+      12
+     ]
+    ]
+   ],
+   "callForm": "[fn, arg1, arg2, result]; lordRelation's result is [bFromA, aFromB]"
+  },
+  {
+   "id": "V-DA4-04",
+   "rule": "IR-SKY §5.1",
+   "source": "PYD",
+   "provenance": "published",
+   "printed": "p. 342: Pi–Le (6/8), Ar–Sg (5/9), Pi–Ar (2/12)",
+   "calls": [
+    [
+     "lordRelation",
+     11,
+     4,
+     [
+      6,
+      8
+     ]
+    ],
+    [
+     "lordRelation",
+     0,
+     8,
+     [
+      9,
+      5
+     ]
+    ],
+    [
+     "lordRelation",
+     11,
+     0,
+     [
+      2,
+      12
+     ]
+    ]
+   ],
+   "callForm": "[fn, arg1, arg2, result]; lordRelation's result is [bFromA, aFromB]"
+  },
+  {
+   "id": "V-DA4-06",
+   "rule": "IR-SKY §5.1",
+   "source": "TIWARI",
+   "provenance": "published",
+   "printed": "p. 158: 1/1, 3/11, 4/10, 7/7",
+   "calls": [
+    [
+     "lordRelation",
+     3,
+     3,
+     [
+      1,
+      1
+     ]
+    ],
+    [
+     "lordRelation",
+     0,
+     2,
+     [
+      3,
+      11
+     ]
+    ],
+    [
+     "lordRelation",
+     0,
+     3,
+     [
+      4,
+      10
+     ]
+    ],
+    [
+     "lordRelation",
+     0,
+     6,
+     [
+      7,
+      7
+     ]
+    ]
+   ],
+   "callForm": "[fn, arg1, arg2, result]; lordRelation's result is [bFromA, aFromB]"
+  },
+  {
+   "id": "V-DA4-05",
+   "rule": "IR-SKY §5.1",
+   "source": "MC",
+   "provenance": "derived from published",
+   "printed": "MC 6.31 names only the three doṣa pairs 6/8, 9/5, 2/12; each pair is (count of B from A, count of A from B)",
+   "working": "houseFrom(b, a) + houseFrom(a, b) = ((b − a) mod 12) + ((a − b) mod 12) + 2 = 12 + 2 = 14 when a ≠ b",
+   "expected": "the three printed pairs occur, and every distinct pair of signs gives bFromA + aFromB = 14 (all 132)"
+  },
+  {
+   "id": "V-GO6-06",
+   "rule": "IR-SKY §5.1 (domain)",
+   "working": "the IR-SKY §5.1 domain: each argument a number that is an integer 0 … 11 (−0 counts as 0), else a RangeError naming it, the first argument checked first",
+   "provenance": "derived",
+   "throws": [
+    [
+     "sign",
+     -1,
+     0
+    ],
+    [
+     "sign",
+     12,
+     0
+    ],
+    [
+     "sign",
+     1.5,
+     0
+    ],
+    [
+     "sign",
+     "NaN",
+     0
+    ],
+    [
+     "refSign",
+     0,
+     "3"
+    ]
+   ],
+   "accepts": [
+    [
+     "houseFrom",
+     "-0",
+     0,
+     1
+    ]
+   ],
+   "message": "<name> must be a sign index 0..11 (RangeError)"
+  }
+ ]
+}

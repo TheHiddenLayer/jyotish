@@ -3,38 +3,48 @@
  *
  * Two layers:
  * - a pure formula layer (`computeStrengthFromInput` and the per-component functions) that takes a `StrengthInput`
- *   record (sidereal/tropical longitudes, latitudes, Asc, MC, Sun hour angle, sunrise/sunset, JD) and never touches
- *   the ephemeris — this is what the spec's §B12 input tables exercise;
- * - an ephemeris adapter (`strengthInputFromEphemeris`, `computeStrength`) that builds the input from Swiss Ephemeris.
+ *   record (sidereal/tropical longitudes, latitudes, Asc, MC, Sun hour angle, JD, the Vedic day of §B3.0 and the
+ *   chart's planetary wars of §B3.6) and never touches the ephemeris — this is what the spec's §B12 input tables
+ *   exercise;
+ * - an ephemeris adapter (`strengthInputFromEphemeris`, `computeStrength`) that builds the input from Swiss Ephemeris,
+ *   `vedicDayAt` and the dignity unit's `yuddha` (or takes the chart's own Vedic day and wars).
  *
  * Units: virupas (1 rupa = 60 virupas). IEEE doubles, no intermediate rounding (strength §0).
  * Every DISPUTED / alternative rule is selected by its `settings.strength.*` key (strength §B11).
  */
 import type {
   BhavaBalaRow,
+  BodyPosition,
   CalcSettings,
   ChartWarning,
   GeoPosition,
   PlanetId,
   SevenPlanetId,
   ShadbalaPlanet,
+  ShadbalaYuddha,
   StarPlanetId,
   StrengthResult,
   StrengthSettings,
   VargaKey,
+  VedicDay,
+  VedicDayEvent,
+  YuddhaPair,
 } from '@shared/types'
 import { SEVEN_PLANET_IDS, STAR_PLANET_IDS } from '@shared/types'
 import { EXALTATION, MOOLATRIKONA, SIGN_LORD, VARA_LORDS } from '@shared/constants'
-import { countSigns, mod, norm, partIndex, signedDiff, splitLongitude, varaOfSunrise, wrap180 } from './math'
-import { compoundRelation, naturalRelation, temporalRelation } from './dignity'
+import { countSigns, mod, norm, partIndex, splitLongitude, wrap180 } from './math'
+import { compoundRelation, computeDignity, naturalRelation, temporalRelation } from './dignity'
 import { vargaSign } from './vargas'
+import { isMoonWaxing, type Nature, planetNatures } from './natures'
 import { DEFAULT_CALC_SETTINGS } from './settings'
+import { vedicDayAt } from './vedicDay'
 import {
+  apparentMagnitude,
   bhavaOf,
   bodyPositions,
+  combustion,
   equalMadhyaBhavas,
   equatorialPosition,
-  hinduDayAt,
   lagnaAndMc,
   sripatiBhavas,
   sweDeltaTSeconds,
@@ -42,7 +52,6 @@ import {
 } from './ephemeris'
 
 type SB = StrengthSettings['shadbala']
-type Nature = 1 | -1
 
 const DEG = Math.PI / 180
 
@@ -69,56 +78,10 @@ export function norm180(x: number): number {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// §B0.3 Benefic / malefic nature
+// §B0.3 Benefic / malefic nature: natures.ts (moved unchanged, plan C2); re-exported for existing importers.
 // ---------------------------------------------------------------------------------------------------
 
-/** spec strength §B0.3: waxing iff 0 ≤ norm360(λMo − λSu) < 180 (exactly 180 = waning). */
-export function isMoonWaxing(lonSu: number, lonMo: number): boolean {
-  return norm(lonMo - lonSu) < 180
-}
-
-/**
- * spec strength §B0.3 nature of each of the seven grahas: Ju, Ve benefic; Su, Ma, Sa malefic; Moon by paksha;
- * Mercury by `common.mercuryRule` (DEFAULT majority of co-tenants in Mercury's D1 sign, PVR via PYJ; tie →
- * `mercuryTieRule`; `anyMalefic` = Santhanam's literal "conjunct a malefic").
- */
-export function planetNatures(lons: Record<PlanetId, number>, common: StrengthSettings['common']): Record<SevenPlanetId, Nature> {
-  const moon: Nature = isMoonWaxing(lons.Su, lons.Mo) ? 1 : -1
-  const fixed: Record<Exclude<SevenPlanetId, 'Me'>, Nature> = { Su: -1, Mo: moon, Ma: -1, Ju: 1, Ve: 1, Sa: -1 }
-  const meSign = splitLongitude(lons.Me).sign
-  const candidates: { id: PlanetId; nature: Nature }[] = (['Su', 'Mo', 'Ma', 'Ju', 'Ve', 'Sa'] as const).map((id) => ({ id, nature: fixed[id] }))
-  if (common.nodesCountForMercury) candidates.push({ id: 'Ra', nature: -1 }, { id: 'Ke', nature: -1 })
-  const co = candidates.filter((c) => splitLongitude(lons[c.id]).sign === meSign)
-  const benefics = co.filter((c) => c.nature === 1).length
-  const malefics = co.length - benefics
-  let me: Nature
-  if (common.mercuryRule === 'anyMalefic') {
-    me = malefics > 0 ? -1 : 1 // Santhanam's note to BPHS 27.10–11: malefic "when conjunct a malefic"
-  } else if (malefics > benefics) {
-    me = -1
-  } else if (benefics > malefics || co.length === 0) {
-    me = 1
-  } else {
-    // tie with both counts > 0
-    if (common.mercuryTieRule === 'benefic') me = 1
-    else if (common.mercuryTieRule === 'malefic') me = -1
-    else {
-      // 'nearest' (V.P. Jain as cited in PYJ; UNVERIFIED primary): nature of the co-tenant nearest in longitude
-      let best = Infinity
-      let natures = new Set<Nature>()
-      for (const c of co) {
-        const d = Math.abs(signedDiff(lons[c.id], lons.Me))
-        if (d < best) {
-          best = d
-          natures = new Set([c.nature])
-        } else if (d === best) natures.add(c.nature)
-      }
-      if (natures.size !== 1) throw new Error('Mercury nature: nearest co-tenants are equidistant with opposite natures (strength §B0.3)')
-      me = [...natures][0] ?? 1
-    }
-  }
-  return { ...fixed, Me: me }
-}
+export { isMoonWaxing, planetNatures } from './natures'
 
 // ---------------------------------------------------------------------------------------------------
 // §B0.4 Drishti (aspect value) in virupas
@@ -327,26 +290,49 @@ export function localMeanHourAngle(jdUt: number, lonEast: number): number {
 }
 
 /**
- * spec strength §B3.2 Paksha (BPHS 27.10–11): x = fold(λMo − λSu)/3; benefic x, malefic 60 − x. The Moon follows
- * `paksha.moonMode` (DISPUTED; DEFAULT byNature). Doubling of the Moon's value (`sunMoonCheshta = raman`) is applied
- * by the caller.
+ * spec strength §B3.2 (DISPUTED `paksha.moonMode`): whether the Moon takes the benefic value x for its **own** Paksha
+ * bala, with e = norm360(λMo − λSu) at the birth instant.
+ * - `alwaysBenefic` (DEFAULT, plan D1′): always, so her Paksha bala is her phase value x (Raman, Graha and Bhava Balas,
+ *   ch. XI Summary p. 106, which contradicts his §53; also inferred from BPHS 27.18 with 28.3–4; it gives the AIFAS
+ *   Text Book on Shadbala's waning-Moon value).
+ * - `ramanAshtami`: 84 ≤ e < 264, Śukla Aṣṭamī (tithi 8 begins at e = 84°) up to Kṛṣṇa Aṣṭamī (tithi 23 begins at
+ *   e = 264°), half-open (Raman, Graha and Bhava Balas §53, §55; AIFAS Text Book on Shadbala pp. 18–19).
+ * - `byNature`: the B0.3 waxing test e < 180 (Santhanam's note to BPHS 27.10–11; PyJHora).
+ * The Moon's nature as an aspecting planet or as Mercury's co-tenant is not this: it stays the B0.3 waxing test
+ * (DISPUTED there).
+ */
+export function moonPakshaBenefic(lonSu: number, lonMo: number, moonMode: SB['paksha']['moonMode']): boolean {
+  if (moonMode === 'alwaysBenefic') return true
+  if (moonMode === 'byNature') return isMoonWaxing(lonSu, lonMo)
+  const e = norm(lonMo - lonSu)
+  return e >= 84 && e < 264
+}
+
+/**
+ * spec strength §B3.2 Paksha (BPHS 27.10–11): x = fold(λMo − λSu)/3; benefic x, malefic 60 − x. `nature` (B0.3) decides
+ * for every planet but the Moon, whose own value follows `moonMode` (`moonPakshaBenefic`; `nature` is not read for it).
+ * Doubling of the Moon's value (`sunMoonCheshta = raman`) is applied by the caller.
  */
 export function pakshaBala(p: SevenPlanetId, lonSu: number, lonMo: number, nature: Nature, moonMode: SB['paksha']['moonMode']): number {
   const x = fold(lonMo - lonSu) / 3
-  if (p === 'Mo' && moonMode === 'alwaysBenefic') return x
-  return nature === 1 ? x : 60 - x
+  const benefic = p === 'Mo' ? moonPakshaBenefic(lonSu, lonMo, moonMode) : nature === 1
+  return benefic ? x : 60 - x
 }
 
-/** spec strength §B3.3 tribhaga period/part (BPHS 27.12): day sr..ss, night ss..next sr, each split in three. */
-export function tribhagaPart(t: number, sunrise: number, sunset: number, nextSunrise: number): { period: 'day' | 'night'; part: number } {
-  if (!(sunrise <= t && t < nextSunrise && sunrise < sunset && sunset < nextSunrise)) {
-    throw new RangeError('tribhaga: the instant must lie in [sunrise, nextSunrise) of its Vedic day')
+/**
+ * spec strength §B3.3 tribhaga period/part (BPHS 27.12), sr, ss, nsr from the Vedic day (§B3.0). Day [sr, ss) and night
+ * [ss, nsr) are each split into three half-open parts: part = min(2, floor(3·(t − start)/(end − start))). A birth exactly
+ * at sunset is night part 0. A day birth needs no next sunrise (`nextSunrise` may be null). Throws RangeError when the
+ * instant does not satisfy the §B3.0 context (a programming error: the caller checks it first).
+ */
+export function tribhagaPart(t: number, sunrise: number, sunset: number, nextSunrise: number | null): { period: 'day' | 'night'; part: number } {
+  if (sunrise <= t && sunrise < sunset) {
+    if (t < sunset) return { period: 'day', part: Math.min(2, Math.floor((3 * (t - sunrise)) / (sunset - sunrise))) }
+    if (nextSunrise !== null && sunset < nextSunrise && t < nextSunrise) {
+      return { period: 'night', part: Math.min(2, Math.floor((3 * (t - sunset)) / (nextSunrise - sunset))) }
+    }
   }
-  const day = t < sunset // a birth exactly at sunset is night part 0
-  const start = day ? sunrise : sunset
-  const len = day ? sunset - sunrise : nextSunrise - sunset
-  const part = Math.min(2, Math.floor((t - start) / (len / 3)))
-  return { period: day ? 'day' : 'night', part }
+  throw new RangeError('tribhaga: the instant must lie in [sunrise, sunset) or [sunset, nextSunrise) of its Vedic day')
 }
 
 const TRIBHAGA_LORDS: Readonly<Record<'day' | 'night', readonly SevenPlanetId[]>> = {
@@ -396,21 +382,27 @@ export function aharganaLords(
 export const CHALDEAN: readonly SevenPlanetId[] = ['Sa', 'Ju', 'Ma', 'Su', 'Ve', 'Me', 'Mo']
 
 /**
- * spec strength §B3.4 hora index and lord: the first hora after sunrise belongs to the vara lord.
- * `equal` (DEFAULT): k = floor((t − sunrise)·24). `unequal`: 12 day horas of (ss − sr)/12, 12 night horas.
+ * spec strength §B3.4 hora index k (0-based) and lord: the first hora after sunrise belongs to the vara lord, then the
+ * Chaldean order (Raman, Graha and Bhava Balas §69 and the table pp. 51–52). sr, ss, nsr come from the Vedic day (§B3.0).
+ * - `equal` (DEFAULT): k = min(23, floor((t − sr)·24)). One-hour horas from sunrise; the 24th runs to the next sunrise,
+ *   so a Vedic day longer than 24 h never reaches the next day's first hora (Raman §69: the last hora is the hour
+ *   before the next sunrise). Needs no next sunrise.
+ * - `unequal`: day k = min(11, floor(12·(t − sr)/(ss − sr))); night k = 12 + min(11, floor(12·(t − ss)/(nsr − ss))).
+ *   A night birth needs the next sunrise (RangeError without it; the caller checks §B3.0 first).
  */
 export function horaLordAt(
   t: number,
   sunrise: number,
   sunset: number,
-  nextSunrise: number,
+  nextSunrise: number | null,
   varaLord: SevenPlanetId,
   mode: SB['hora']['mode'],
 ): { index: number; lord: SevenPlanetId } {
   let k: number
-  if (mode === 'equal') k = Math.floor((t - sunrise) * 24)
-  else if (t < sunset) k = Math.min(11, Math.floor((t - sunrise) / ((sunset - sunrise) / 12)))
-  else k = 12 + Math.min(11, Math.floor((t - sunset) / ((nextSunrise - sunset) / 12)))
+  if (mode === 'equal') k = Math.min(23, Math.floor((t - sunrise) * 24))
+  else if (t < sunset) k = Math.min(11, Math.floor((12 * (t - sunrise)) / (sunset - sunrise)))
+  else if (nextSunrise !== null) k = 12 + Math.min(11, Math.floor((12 * (t - sunset)) / (nextSunrise - sunset)))
+  else throw new RangeError('hora (unequal): a night birth needs the next sunrise')
   return { index: k, lord: at(CHALDEAN, mod(CHALDEAN.indexOf(varaLord) + k, 7)) }
 }
 
@@ -557,19 +549,27 @@ export const COMPONENT_MINIMUMS: Readonly<Record<SevenPlanetId, { sthana: number
 }
 
 /**
- * spec strength §B8: `geometric` (DEFAULT) Ishta = √(U·C), Kashta = √((60−U)(60−C)); `bphsRashmi` Ishta = (U+C)/2,
- * Kashta = 60 − Ishta. A negative radicand (possible only when C leaves 0..60 under `ayana.method = trueDeclination`)
- * gives 0 and is reported through `onNegative`.
+ * spec strength §B8: `geometric` (DEFAULT) Ishta = √(U·C), Kashta = √((60 − U)(60 − C)) (Raman, Graha and Bhava Balas
+ * §138–139); `bphsRashmi` Ishta = (U + C)/2, Kashta = 60 − Ishta. U = Uchcha bala, C = `ishtaKashtaCheshta`; both lie in
+ * [0, 60], so no clamp is applied.
  */
-export function ishtaKashta(U: number, C: number, method: StrengthSettings['ishtaKashta']['method'], onNegative?: () => void): { ishta: number; kashta: number } {
+export function ishtaKashta(U: number, C: number, method: StrengthSettings['ishtaKashta']['method']): { ishta: number; kashta: number } {
   if (method === 'bphsRashmi') {
     const ishta = (U + C) / 2
     return { ishta, kashta: 60 - ishta }
   }
-  const a = U * C
-  const b = (60 - U) * (60 - C)
-  if ((a < 0 || b < 0) && onNegative) onNegative()
-  return { ishta: Math.sqrt(Math.max(0, a)), kashta: Math.sqrt(Math.max(0, b)) }
+  return { ishta: Math.sqrt(U * C), kashta: Math.sqrt((60 - U) * (60 - C)) }
+}
+
+/**
+ * spec strength §B8 C, the cheṣṭā value of Ishta/Kashta (both methods): Ma..Sa their Cheshta bala CK/3 (§B4);
+ * the Sun fold(sāyana Sun + 90°)/3 and the Moon fold(λMo − λSu)/3 (BPHS 28.3–4; Raman §136–137, Ex. 60–61). The Sun's
+ * and Moon's C ignore `moonMode`, `sunMoonCheshta` and `ayana.method`.
+ */
+export function ishtaKashtaCheshta(p: SevenPlanetId, sunTropicalLon: number, lonSu: number, lonMo: number, cheshtaBala: number): number {
+  if (p === 'Su') return fold(sunTropicalLon + 90) / 3
+  if (p === 'Mo') return fold(lonMo - lonSu) / 3
+  return cheshtaBala
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -627,13 +627,13 @@ export function bhavaMadhyas(asc: number, mc: number, system: StrengthSettings['
 export interface StrengthPlanetInput {
   /** Sidereal longitude (deg). */
   lon: number
-  /** Geocentric ecliptic latitude (deg); used by yuddha and `ayana.method = trueDeclination`. */
+  /** Geocentric ecliptic latitude (deg); used by `ayana.method = trueDeclination`. */
   lat: number
-  /** Tropical (sayana) longitude (deg); used by Ayana, Cheshta and the ch. 28 Sun cheshta. */
+  /** Tropical (sayana) longitude (deg); used by Ayana, Cheshta and the Ishta/Kashta Sun cheshta (§B8). */
   tropicalLon: number
 }
 
-/** Everything the strength formulas need (strength §B12 "Inputs" table). */
+/** Everything the strength formulas need (strength §B12 "Inputs" table, §B3.0 Vedic day, §B3.6 wars). */
 export interface StrengthInput {
   jdUt: number
   /** Terrestrial Time (for the Meeus mean longitudes of Cheshta bala). */
@@ -649,10 +649,13 @@ export interface StrengthInput {
   sunHourAngle: number
   /** True obliquity of date (deg); used only by `ayana.method = trueDeclination`. */
   obliquity: number
-  /** Sunrise starting the Vedic day containing jdUt, the sunset after it and the next sunrise; null if polar. */
-  sunrise: number | null
-  sunset: number | null
-  nextSunrise: number | null
+  /**
+   * The Vedic day containing jdUt (`vedicDayAt`, astro-core §6.2): the only source of sunrise, sunset, next sunrise
+   * and the vara lord for Tribhaga, Vara, Hora and the Bhava-bala birth-time class (strength §B3.0).
+   */
+  day: VedicDay
+  /** The chart's planetary wars, `DignityResult.yuddha` (astro-core §7.4): pairs and winners (strength §B3.6). */
+  yuddha: readonly YuddhaPair[]
 }
 
 function reservedProblem(s: StrengthSettings): string | null {
@@ -666,45 +669,84 @@ function unverifiedWarnings(s: StrengthSettings, warnings: ChartWarning[]): void
     warnings.push({ code: 'UNVERIFIED_RULE', severity: 'info', message, source })
   }
   if (s.shadbala.saptavargaja.points === 'raman') add('Saptavargaja: Raman points (UNVERIFIED against the book)', 'strength §B1.2')
-  if (s.shadbala.drekkanaOrder === 'raman') add('Drekkana bala: Raman gender order (attribution UNVERIFIED)', 'strength §B1.5')
-  if (s.shadbala.kendradi.houseBasis === 'bhava') add('Kendradi bala by bhava (Raman attribution UNVERIFIED)', 'strength §B1.4')
-  if (s.shadbala.yuddha.method === 'ramanDiameter') add('Yuddha bala: diameter method (attribution UNVERIFIED, not recommended)', 'strength §B3.6')
-  if (s.shadbala.yuddha.victor === 'higherLongitude') add('Yuddha victor by higher longitude (primary source UNVERIFIED)', 'strength §B3.6')
-  if (s.drishti.specialModel === 'pvrOverride') add('Drishti model pvrOverride (source UNVERIFIED)', 'strength §B0.4')
-  if (s.ishtaKashta.method === 'bphsRashmi') add('Ishta/Kashta: rasmi average (interpretation, UNVERIFIED)', 'strength §B8')
-  if (s.bhavaBala.bhavaSystem === 'wholeSign') add('Bhava bala on whole-sign bhavas: madhya = lagna degree in each sign (not defined in the spec)', 'strength §B9.1')
+  if (s.shadbala.drekkanaOrder === 'raman') add('Drekkāṇa bala: Raman gender order (attribution UNVERIFIED)', 'strength §B1.5')
+  if (s.shadbala.kendradi.houseBasis === 'bhava') add('Kendrādi bala by bhāva (Raman attribution UNVERIFIED)', 'strength §B1.4')
+  if (s.drishti.specialModel === 'pvrOverride') add('Dṛṣṭi model pvrOverride (source UNVERIFIED)', 'strength §B0.4')
+  if (s.ishtaKashta.method === 'bphsRashmi') add('Iṣṭa/Kaṣṭa: raśmi average (interpretation, UNVERIFIED)', 'strength §B8')
+  if (s.bhavaBala.bhavaSystem === 'wholeSign') add('Bhāva bala on whole-sign bhāvas: madhya = Lagna degree in each sign (not defined in the spec)', 'strength §B9.1')
 }
 
-/** Birth-time class for Bhava bala (strength §B9.2, §B9.4): twilight = within `twilightMinutes` of sunrise or sunset. */
-export function birthTimeClass(t: number, sunrise: number, sunset: number, nextSunrise: number, twilightMinutes: number): 'day' | 'night' | 'twilight' {
+/**
+ * Birth-time class for Bhava bala (strength §B9.2, §B9.4), sr, ss, nsr from the Vedic day (§B3.0): twilight iff the
+ * birth is strictly within `twilightMinutes` of sunrise, sunset or the next sunrise (checked first; the next-sunrise
+ * term is skipped when there is none, which changes no class); else day iff t < ss; else night.
+ */
+export function birthTimeClass(t: number, sunrise: number, sunset: number, nextSunrise: number | null, twilightMinutes: number): 'day' | 'night' | 'twilight' {
   const w = twilightMinutes / 1440
-  // [IMPL] "within" = strictly less than the window
-  if (Math.abs(t - sunrise) < w || Math.abs(t - sunset) < w || Math.abs(t - nextSunrise) < w) return 'twilight'
-  return sunrise <= t && t < sunset ? 'day' : 'night'
+  if (Math.abs(t - sunrise) < w || Math.abs(t - sunset) < w || (nextSunrise !== null && Math.abs(t - nextSunrise) < w)) return 'twilight'
+  return t < sunset ? 'day' : 'night'
 }
+
+const POLAR_EVENTS: readonly VedicDayEvent[] = ['sunrise', 'sunset', 'nextSunrise']
+const POLAR_EVENT_TEXT: Readonly<Record<VedicDayEvent, string>> = { sunrise: 'sunrise', sunset: 'sunset', nextSunrise: 'next sunrise' }
+
+/**
+ * strength §B3.0 `<needs>`: what needs the missing event, by the first matching row. Vāra and an equal horā read only
+ * the sunrise; Tribhāga needs the sunset (day thirds) and the next sunrise (night thirds), and so does an unequal horā.
+ */
+function polarNeeds(missing: readonly VedicDayEvent[], horaMode: SB['hora']['mode']): string {
+  if (missing.length === 0 || missing.includes('sunrise')) return 'Tribhāga, Vāra and Horā bala need it'
+  if (missing.includes('sunset')) return horaMode === 'equal' ? 'Tribhāga bala needs it' : 'Tribhāga and Horā bala need it'
+  return horaMode === 'equal' ? 'the night thirds of Tribhāga bala need it' : 'the night thirds of Tribhāga bala and the night horās need it'
+}
+
+/**
+ * strength §B3.0: the single `SUNRISE_POLAR` warning of a birth whose Vedic-day context is not defined. `data.missing`
+ * joins `day.missing` with ',' (order sunrise, sunset, nextSunrise); `data.period` is 'night' for a birth at or after a
+ * sunset of a day with day parts, else null. The message names the missing events ("a", "a or b", "a, b or c") and,
+ * under `hora.mode`, what needs them.
+ */
+export function strengthPolarWarning(day: VedicDay, t: number, horaMode: SB['hora']['mode']): ChartWarning {
+  const missing = POLAR_EVENTS.filter((e) => day.missing.includes(e))
+  const names = missing.map((e) => POLAR_EVENT_TEXT[e])
+  const last = names[names.length - 1]
+  const list = last === undefined ? 'usable sunrise and sunset' : names.length === 1 ? last : `${names.slice(0, -1).join(', ')} or ${last}`
+  const night = day.flags.dayParts && day.sunset !== null && t >= day.sunset
+  return {
+    code: 'SUNRISE_POLAR',
+    severity: 'warning',
+    message: `Ṣaḍbala and Bhāva bala are not computed: this Vedic day has no ${list} at this place (${polarNeeds(missing, horaMode)}).`,
+    source: 'strength §B3.0',
+    data: { missing: missing.join(','), period: night ? 'night' : null },
+  }
+}
+
+/**
+ * Raman's Bimba parimāṇa, the disc diameters of the star-planets in arc-seconds (Graha and Bhava Balas §77, p. 61);
+ * only differences enter, and all five differ (strength §B3.6).
+ */
+export const BIMBA_DIAMETER: Readonly<Record<StarPlanetId, number>> = { Ma: 9.4, Me: 6.6, Ju: 190.4, Ve: 16.6, Sa: 158.0 }
 
 /** Shadbala + Ishta/Kashta + Bhava bala from a prepared input (strength Part B). */
 export function computeStrengthFromInput(input: StrengthInput, settings: CalcSettings, warnings: ChartWarning[] = []): StrengthResult {
   const S = settings.strength
   const sb = S.shadbala
-  const { jdUt, jdTt, geo, planets, asc, mc } = input
+  const { jdUt: t, jdTt, geo, planets, asc, mc, day } = input
 
-  if (input.sunrise === null || input.sunset === null || input.nextSunrise === null) {
-    warnings.push({
-      code: 'SUNRISE_POLAR',
-      severity: 'warning',
-      message: 'Shadbala and Bhava bala are undefined: no sunrise/sunset at this place and date (Tribhaga, Vara, Hora need them)',
-      source: 'strength §B3.3–B3.4',
-    })
+  // §B3.0: defined iff the day has its parts (sunrise < sunset, vara) and the birth is by day, or by night with a next
+  // sunrise. A day birth needs no next sunrise. Otherwise everything is null with exactly one SUNRISE_POLAR.
+  const sr = day.sunrise
+  const ss = day.sunset
+  const nsr = day.nextSunrise
+  const vara = day.vara
+  if (!day.flags.dayParts || sr === null || ss === null || vara === null || (t >= ss && (!day.flags.night || nsr === null))) {
+    warnings.push(strengthPolarWarning(day, t, sb.hora.mode))
     return { shadbala: null, bhavaBala: null, context: null }
   }
-  const sr = input.sunrise
-  const ss = input.sunset
-  const nsr = input.nextSunrise
 
   const reserved = reservedProblem(S)
   if (reserved !== null) {
-    warnings.push({ code: 'UNVERIFIED_RULE', severity: 'error', message: `Shadbala not computed: ${reserved}`, source: 'strength §B4, §B11' })
+    warnings.push({ code: 'UNVERIFIED_RULE', severity: 'error', message: `Ṣaḍbala not computed: ${reserved}`, source: 'strength §B4, §B11' })
     return { shadbala: null, bhavaBala: null, context: null }
   }
   unverifiedWarnings(S, warnings)
@@ -722,19 +764,17 @@ export function computeStrengthFromInput(input: StrengthInput, settings: CalcSet
   const kendradiSandhis = sb.kendradi.houseBasis === 'bhava' ? bhavaMadhyas(asc, mc, 'sripati').sandhis : null
   const ascSign = splitLongitude(asc).sign
 
-  // Kala context
-  const H = sb.natonnata.timeBasis === 'apparent' ? input.sunHourAngle : localMeanHourAngle(jdUt, geo.lon)
-  const tp = tribhagaPart(jdUt, sr, ss, nsr)
-  const lords = aharganaLords(jdUt, geo.lon, sb.abdaMasa.aharganaCount, geo.dateLineShift ?? 0)
-  // Vedic day begins at local sunrise (strength §B3.4); vara of the canonical sunrise (astro-core §6.2 Review log 10)
-  const varaLord = at(VARA_LORDS, varaOfSunrise(sr, geo.lon, geo.dateLineShift))
-  const hora = horaLordAt(jdUt, sr, ss, nsr, varaLord, sb.hora.mode)
+  // Kala context (§B3.0: sr, ss, nsr and the vara lord come from the Vedic day only)
+  const H = sb.natonnata.timeBasis === 'apparent' ? input.sunHourAngle : localMeanHourAngle(t, geo.lon)
+  const tp = tribhagaPart(t, sr, ss, nsr)
+  const lords = aharganaLords(t, geo.lon, sb.abdaMasa.aharganaCount, geo.dateLineShift ?? 0)
+  const varaLord = vara.lord
+  const hora = horaLordAt(t, sr, ss, nsr, varaLord, sb.hora.mode)
   const raman = sb.sunMoonCheshta === 'raman'
+  const moonBenefic = moonPakshaBenefic(lons.Su, lons.Mo, sb.paksha.moonMode)
 
   type PartialBala = Omit<ShadbalaPlanet, 'yuddha' | 'kala' | 'total' | 'rupas' | 'required' | 'ratio' | 'ishta' | 'kashta'>
   const part = {} as Record<SevenPlanetId, PartialBala>
-  const singleAyana = {} as Record<SevenPlanetId, number>
-  const singlePaksha = {} as Record<SevenPlanetId, number>
 
   for (const p of SEVEN_PLANET_IDS) {
     const lon = lons[p]
@@ -753,15 +793,13 @@ export function computeStrengthFromInput(input: StrengthInput, settings: CalcSet
     // §B3 Kala (without yuddha)
     const natonnata = natonnataBala(p, H)
     const pk = pakshaBala(p, lons.Su, lons.Mo, nature[p], sb.paksha.moonMode)
-    singlePaksha[p] = pk
     const paksha = p === 'Mo' && raman ? 2 * pk : pk // Santhanam: Moon's Paksha doubled (sunMoonCheshta = raman)
     const tribhaga = tribhagaBala(p, tp)
     const abda = lords.abda === p ? 15 : 0 // BPHS 27.13
     const masa = lords.masa === p ? 30 : 0
-    const vara = varaLord === p ? 45 : 0
+    const varaB = varaLord === p ? 45 : 0
     const horaB = hora.lord === p ? 60 : 0
     const ay = ayanaBala(p, pin.tropicalLon, sb.ayana.method, pin.lat, input.obliquity)
-    singleAyana[p] = ay
     const ayana = p === 'Su' && raman ? 2 * ay : ay // Santhanam: Sun's Ayana doubled (sunMoonCheshta = raman)
     // §B4 Cheshta (BPHS 27.18: Sun = Ayana, Moon = Paksha; raman: both 0 since doubled inside Kala)
     let cheshta: number
@@ -788,7 +826,7 @@ export function computeStrengthFromInput(input: StrengthInput, settings: CalcSet
       tribhaga,
       abda,
       masa,
-      vara,
+      vara: varaB,
       hora: horaB,
       ayana,
       cheshta,
@@ -798,40 +836,26 @@ export function computeStrengthFromInput(input: StrengthInput, settings: CalcSet
     }
   }
 
-  // §B3.6 Yuddha: wars among Ma, Me, Ju, Ve, Sa with |Δλ| < 1° (SS 7.19–20), from pre-yuddha totals.
+  // §B3.6 Yuddha: the wars and their victors are the chart's DignityResult.yuddha (astro-core §7.4); only the amount is
+  // decided here, from pre-yuddha values, independently per pair, then summed per planet.
   const kalaPre = (q: PartialBala): number => q.natonnata + q.paksha + q.tribhaga + q.abda + q.masa + q.vara + q.hora + q.ayana
   const preTotal = (q: PartialBala): number => q.sthana + q.dig + kalaPre(q) + q.cheshta + q.naisargika + q.drik
+  // Raman §76: Sthana + Dik + the Kala bala "up to Horabala" (Natonnata .. Hora; not Ayana)
+  const ramanP = (q: PartialBala): number => q.sthana + q.dig + q.natonnata + q.paksha + q.tribhaga + q.abda + q.masa + q.vara + q.hora
   const yuddha: Record<SevenPlanetId, number> = { Su: 0, Mo: 0, Ma: 0, Me: 0, Ju: 0, Ve: 0, Sa: 0 }
-  const wars: { victor: SevenPlanetId; loser: SevenPlanetId; amount: number }[] = []
-  const DIAMETER: Record<StarPlanetId, number> = { Ma: 9.4, Me: 6.6, Ju: 190.4, Ve: 16.6, Sa: 158.0 } // PYJ (UNVERIFIED)
-  for (let i = 0; i < STAR_PLANET_IDS.length; i++) {
-    for (let k = i + 1; k < STAR_PLANET_IDS.length; k++) {
-      const a = at(STAR_PLANET_IDS, i)
-      const b = at(STAR_PLANET_IDS, k)
-      const sep = signedDiff(lons[a], lons[b])
-      if (!(Math.abs(sep) < 1)) continue
-      let victor: StarPlanetId
-      if (sb.yuddha.venusAlwaysWins && (a === 'Ve' || b === 'Ve')) victor = 'Ve' // Burgess note to SS 7.23
-      else if (sb.yuddha.victor === 'northernLatitude') {
-        // SS 7.21: the planet situated to the north is victor
-        if (planets[a].lat === planets[b].lat) throw new Error(`graha yuddha ${a}/${b}: equal latitudes, no victor (strength §B3.6)`)
-        victor = planets[a].lat > planets[b].lat ? a : b
-      } else {
-        if (sep === 0) throw new Error(`graha yuddha ${a}/${b}: equal longitudes, no victor (strength §B3.6)`)
-        victor = sep > 0 ? a : b // higher longitude
-      }
-      const loser = victor === a ? b : a
-      let amount: number
-      if (sb.yuddha.method === 'bphs') {
-        amount = Math.abs(preTotal(part[a]) - preTotal(part[b])) // BPHS 27.20
-      } else {
-        const partial = (q: PartialBala): number => q.sthana + q.dig + q.natonnata + q.paksha + q.tribhaga + q.hora
-        amount = Math.abs(partial(part[a]) - partial(part[b])) / Math.abs(DIAMETER[a] - DIAMETER[b])
-      }
-      yuddha[victor] += amount
-      yuddha[loser] -= amount
-      wars.push({ victor, loser, amount })
+  const wars: ShadbalaYuddha[] = []
+  for (const pair of input.yuddha) {
+    const { winner: victor, loser } = pair
+    if (!((victor === pair.a && loser === pair.b) || (victor === pair.b && loser === pair.a))) {
+      throw new Error(`graha yuddha ${pair.a}/${pair.b}: winner ${victor} and loser ${loser} are not the pair (YuddhaPair contract)`)
     }
+    const amount =
+      sb.yuddha.method === 'bphs'
+        ? Math.abs(preTotal(part[pair.a]) - preTotal(part[pair.b])) // BPHS 27.20
+        : Math.abs(ramanP(part[pair.a]) - ramanP(part[pair.b])) / Math.abs(BIMBA_DIAMETER[pair.a] - BIMBA_DIAMETER[pair.b]) // Raman §76–77
+    yuddha[victor] += amount
+    yuddha[loser] -= amount
+    wars.push({ victor, loser, amount, rule: pair.rule })
   }
 
   // §B7 totals, required; §B8 ishta/kashta
@@ -841,21 +865,7 @@ export function computeStrengthFromInput(input: StrengthInput, settings: CalcSet
     const kala = kalaPre(q) + yuddha[p]
     const total = q.sthana + q.dig + kala + q.cheshta + q.naisargika + q.drik
     const required = requiredShadbala(p, sb.required)
-    let C: number
-    if (S.ishtaKashta.method === 'geometric') {
-      C = p === 'Su' ? singleAyana.Su : p === 'Mo' ? singlePaksha.Mo : q.cheshta // BPHS 27.18 single values
-    } else {
-      // BPHS 28.3–4: Sun's cheshta kendra = sayana Sun + 3 signs; Moon's = Moon − Sun; folded, /3
-      C = p === 'Su' ? fold(planets.Su.tropicalLon + 90) / 3 : p === 'Mo' ? fold(lons.Mo - lons.Su) / 3 : q.cheshta
-    }
-    const ik = ishtaKashta(q.uchcha, C, S.ishtaKashta.method, () => {
-      warnings.push({
-        code: 'UNVERIFIED_RULE',
-        severity: 'warning',
-        message: `Ishta/Kashta of ${p}: cheshta value ${C.toFixed(4)} outside 0..60; negative product taken as 0`,
-        source: 'strength §B8, §B3.5',
-      })
-    })
+    const ik = ishtaKashta(q.uchcha, ishtaKashtaCheshta(p, planets.Su.tropicalLon, lons.Su, lons.Mo, q.cheshta), S.ishtaKashta.method)
     shadbala[p] = {
       ...q,
       yuddha: yuddha[p],
@@ -870,7 +880,7 @@ export function computeStrengthFromInput(input: StrengthInput, settings: CalcSet
   }
 
   // §B9 Bhava bala
-  const cls = birthTimeClass(jdUt, sr, ss, nsr, S.bhavaBala.twilightMinutes)
+  const cls = birthTimeClass(t, sr, ss, nsr, S.bhavaBala.twilightMinutes)
   const bhavaBala: BhavaBalaRow[] = []
   for (let h = 1; h <= 12; h++) {
     const m = at(bh.madhyas, h - 1)
@@ -913,6 +923,8 @@ export function computeStrengthFromInput(input: StrengthInput, settings: CalcSet
       tribhaga: tp,
       horaIndex: hora.index,
       yuddha: wars,
+      moonPakshaMode: sb.paksha.moonMode,
+      moonPakshaBenefic: moonBenefic,
     },
   }
 }
@@ -921,23 +933,44 @@ export function computeStrengthFromInput(input: StrengthInput, settings: CalcSet
 // Ephemeris adapter
 // ---------------------------------------------------------------------------------------------------
 
+/** The chart bodies the adapter reads (a `bodyPositions` record satisfies it). */
+export type StrengthBodies = Record<PlanetId, Pick<BodyPosition, 'lon' | 'lat' | 'tropicalLon' | 'retrograde'>>
+
+/** What a caller that already has the chart's pieces passes in, so nothing is computed twice (chart.ts). */
+export interface StrengthEphemerisOptions {
+  jdTt?: number
+  /** The chart's bodies (`bodyPositions`); computed when absent. */
+  bodies?: StrengthBodies
+  /** The chart's Vedic day (`ChartContext.day`); `vedicDayAt` when absent. */
+  day?: VedicDay
+  /** The chart's `DignityResult.yuddha`; `chartYuddhaPairs` when absent. */
+  yuddha?: readonly YuddhaPair[]
+}
+
+/**
+ * The chart's graha-yuddha pairs when the caller has no DignityResult: `computeDignity(...).yuddha` with the inputs
+ * chart.ts gives it (the bodies, `combustion` of the same instant and the apparent magnitudes of the five
+ * star-planets), so the pairs and winners are the ones the chart reports (strength §B3.6; astro-core §7.4). The
+ * dignity unit's warnings are not repeated here.
+ */
+export function chartYuddhaPairs(jdUt: number, geo: GeoPosition, settings: CalcSettings, bodies: StrengthBodies): YuddhaPair[] {
+  const magnitudes = {} as Record<StarPlanetId, number>
+  for (const p of STAR_PLANET_IDS) magnitudes[p] = apparentMagnitude(jdUt, p)
+  const scratch: ChartWarning[] = []
+  return computeDignity({ bodies, combustion: combustion(jdUt, geo, bodies, settings, scratch), magnitudes, settings, warnings: scratch }).yuddha
+}
+
 /**
  * Build a StrengthInput from Swiss Ephemeris (strength §D: apparent geocentric positions, sidereal per the ayanamsa
- * setting; Asc/MC from houses; H = ARMC − RA_Sun (ARMC = GAST·15 + east longitude); sunrise of the Vedic day per
- * `core.sunrise.definition`). `bodies` may be passed in to avoid recomputation.
+ * setting; Asc/MC from houses; H = ARMC − RA_Sun (ARMC = GAST·15 + east longitude)); the Vedic day from `vedicDayAt`
+ * (§B3.0) and the wars from the dignity unit (§B3.6). `opts` passes in what the chart already has.
  */
-export function strengthInputFromEphemeris(
-  jdUt: number,
-  geo: GeoPosition,
-  settings: CalcSettings,
-  opts: { jdTt?: number; bodies?: Record<PlanetId, { lon: number; lat: number; tropicalLon: number }> } = {},
-): StrengthInput {
+export function strengthInputFromEphemeris(jdUt: number, geo: GeoPosition, settings: CalcSettings, opts: StrengthEphemerisOptions = {}): StrengthInput {
   const bodies = opts.bodies ?? bodyPositions(jdUt, geo, settings)
   const planets = {} as Record<PlanetId, StrengthPlanetInput>
   for (const p of Object.keys(bodies) as PlanetId[]) planets[p] = { lon: bodies[p].lon, lat: bodies[p].lat, tropicalLon: bodies[p].tropicalLon }
   const { lagna, mc, armc } = lagnaAndMc(jdUt, geo, settings)
   const raSun = equatorialPosition(jdUt, 'Su', settings, geo).ra
-  const day = hinduDayAt(jdUt, geo, settings)
   return {
     jdUt,
     jdTt: opts.jdTt ?? jdUt + sweDeltaTSeconds(jdUt) / 86400,
@@ -947,9 +980,8 @@ export function strengthInputFromEphemeris(
     mc,
     sunHourAngle: norm180(armc - raSun),
     obliquity: trueObliquity(jdUt),
-    sunrise: day.sunrise,
-    sunset: day.sunset,
-    nextSunrise: day.nextSunrise,
+    day: opts.day ?? vedicDayAt(jdUt, geo, settings),
+    yuddha: opts.yuddha ?? chartYuddhaPairs(jdUt, geo, settings, bodies),
   }
 }
 
@@ -959,7 +991,7 @@ export function computeStrength(
   geo: GeoPosition,
   settings: CalcSettings,
   warnings: ChartWarning[] = [],
-  opts: { jdTt?: number; bodies?: Record<PlanetId, { lon: number; lat: number; tropicalLon: number }> } = {},
+  opts: StrengthEphemerisOptions = {},
 ): StrengthResult {
   return computeStrengthFromInput(strengthInputFromEphemeris(jdUt, geo, settings, opts), settings, warnings)
 }

@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jyotish · instruments · 06 Sandhi Ladder</title>
+<!-- T1-06 Sandhi Ladder (INSTRUMENTS.md): an Overview state. The three slots stay on top (D1, D9 and the varga whose
+     Lagna flip is nearest t0, drawn at the trial time while the probe is off t0); the planet-table area becomes the
+     ladder card. Query: ?chart=ref|c2|polar|unknown (the kit's states) · ?labels=hi · ?scheme= · ?w=5|15|30|60|120
+     · ?probe=<ms> · ?expand=1 · ?focus=<row key> · ?pins=<ms,ms> · ?to=<W> with ?frame=f (the SHIFT w → to frozen at
+     f) · ?fault=tile (the fail-closed path). -->
+<script>window.__errors=[];addEventListener('error',function(e){__errors.push(e.message)});(function(){var s=new URLSearchParams(location.search).get('scheme');if(s!=='light'&&s!=='dark')s=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=s;})();</script>
+<link rel="stylesheet" href="../jyotish.css">
+<link rel="stylesheet" href="instruments.css">
+<style>
+  /* ------------------------------------------------------------------------------------------------
+     Page layout. The canvas keeps the Overview's slots at their designed size (measured charts, 389 px at 1440, 335 at
+     1280) and gives the rest to the ladder card (the planet-table area); while it is open the slots' legend is the
+     inspector's Chart key. With all 16 Lagnas the
+     card takes the whole canvas (a compact chart at the trial time opens the inspector). Collapsed, the card is its
+     title row in the view bar and the canvas is the Overview's: slots, legend, planet table.
+     ------------------------------------------------------------------------------------------------ */
+  /* the traditional view (the slots at their designed width, I1) first, then the legend row (collapsed only), then the card; the unknown
+     birth time's companions (the Candra lagna chart and the graha table) are an .irow with the card */
+  .canvas > .sl-trad, .irow.sl-row > .sl-trad { flex: none; display: flex; flex-direction: column; gap: 6px; }
+  .canvas > .icard.sl-card, .irow.sl-row > .icard.sl-card { flex: 1 1 0; min-height: 0; }
+  .irow.sl-row { display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; min-height: 0; }
+  .irow.sl-row .panel.slot { padding-top: 8px; }               /* the Overview's slot, not a companion beside a card */
+  html[data-bare='1'] .canvas > .sl-trad, html[data-bare='1'] .canvas > .sl-ptab { visibility: hidden; } /* a blind read: the instrument alone (T-COMP) */
+  /* the slots' legend row (J.legend, the Overview's, a canvas row as there): it gives up its spare 4 px first, as the
+     Overview's does (18 → 14 at 1440 × 900 with the planet table) */
+  .canvas > .legend.sl-lg { flex: 0 1000 auto; padding: 0 17px; }
+  .canvas > .legend.sl-lg[hidden] { display: none; }
+  /* the Overview's planet table, back when the card is collapsed: the Overview's lower panel at its content height
+     (268 at 1440 × 900) and growing as there (318 at 1280 × 900); where the canvas is shorter it scrolls, never squeezes */
+  .canvas > .sl-ptab { flex: 1 1 auto; min-height: 0; overflow: auto; }
+  .canvas > .sl-ptab[hidden] { display: none; }
+  /* collapsed, the card is its title row in full (expand, “Sandhi Ladder सन्धि”, Copy as text; never a short form, I9):
+     a view-bar control where it fits with 24 px clear of the section tabs (it takes no canvas height), first by the
+     compact tier's own rule, the section keycaps going (the digit stays in each tab's title and aria-keyshortcuts);
+     where even that does not fit (1280), the canvas's title row under the planet table (layout) */
+  .viewbar > .sl-vb { display: flex; align-items: center; }
+  .viewbar > .sl-vb:not(:has(.icard)) { display: none; }
+  .viewbar > .sl-vb::before { content: ''; width: 1px; height: 18px; background: var(--line); margin: 0 8px; } /* the Overview's .vdiv */
+  .viewbar.sl-nokc .sec { padding: 0 9px; }                    /* as jyotish.css's compact tier (max-width: 1439px) */
+  .viewbar.sl-nokc .sec kbd { display: none; }
+  .sl-vb > .icard.sl-card.ic-collapsed { width: auto !important; min-width: 0; height: 28px; padding: 0 2px 0 8px; background: transparent; box-shadow: inset 0 0 0 1px var(--line); border-radius: 6px; }
+  .sl-vb > .icard.sl-card.ic-collapsed .ic-h { flex-direction: row; height: 28px; gap: 6px; }
+  .sl-vb > .icard.sl-card.ic-collapsed .ic-t { writing-mode: horizontal-tb; }
+  .sl-vb > .icard.sl-card.ic-collapsed .ic-t .deva { margin: 0 0 0 7px; }
+  .canvas > .icard.sl-card.ic-collapsed { width: auto !important; min-width: 0; flex: none !important; padding: 4px var(--inset); }
+  .canvas > .icard.sl-card.ic-collapsed .ic-h { flex-direction: row; height: 28px; gap: 8px; }
+  .canvas > .icard.sl-card.ic-collapsed .ic-h .grow { display: block; flex: 1 1 auto; }
+  .canvas > .icard.sl-card.ic-collapsed .ic-t { writing-mode: horizontal-tb; }
+  .canvas > .icard.sl-card.ic-collapsed .ic-t .deva { margin: 0 0 0 7px; }
+  /* the unknown birth time: collapsed, the card keeps its place below the companions as its title row */
+  .irow.sl-row.ic-has-collapsed { flex-direction: column !important; }
+  .irow.sl-row > .icard.sl-card.ic-collapsed { width: auto !important; min-width: 0; flex: none !important; }
+  .irow.sl-row > .icard.sl-card.ic-collapsed .ic-h { flex-direction: row; height: 28px; gap: 8px; }
+  .irow.sl-row > .icard.sl-card.ic-collapsed .ic-h .grow { display: block; flex: 1 1 auto; }
+  .irow.sl-row > .icard.sl-card.ic-collapsed .ic-t { writing-mode: horizontal-tb; }
+  .irow.sl-row > .icard.sl-card.ic-collapsed .ic-t .deva { margin: 0 0 0 7px; }
+  /* a body shorter than the ladder's stack (a short window, all 16 Lagnas at 1280 × 720) scrolls; the drawing is never
+     squeezed and the slots above it never scroll. The gutter is reserved the moment the body becomes a scroller, so the
+     width the first render reads is the width every later render reads (a classic scrollbar appears only once the
+     drawing overflows); the scrollbar comes out of the 40 px right margin, never out of P (geometry) */
+  .ic-b.sl-scroll { overflow-y: auto; scrollbar-gutter: stable; scroll-snap-type: y proximity; }
+  .ic-b.sl-scroll .sl-ov, .ic-b.sl-scroll .sl-ov .sl-opt { scroll-snap-align: start; } /* the stack's top and each lane's top (its option box): the body's rest stops (restStops, keepInView) */
+  .ic-b.sl-scroll > .sl-usnap > i { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; scroll-snap-align: start; } /* unknown birth time: the stack's top and each row's top */
+  .inst .sl-browbg { fill: var(--bg-surface); }               /* the pinned footer's backing: the card's own surface */
+  .inst .sl-brow.sl-mask > :not(.sl-browbg) { visibility: hidden; } /* no whole lane above a footer: only the cut lane is hidden */
+  /* unknown birth time: the Candra lagna chart and the graha table side by side above the day ladder */
+  .irow.sl-row > .sl-trad.sl-utrad { flex-direction: row; gap: 10px; align-items: flex-start; } /* each panel at its own content height: the graha table ends at its last row */
+  .panel.slot.sl-nodeva .vname .deva { display: none; }      /* slot 3's fit ladder: the Devanagari name goes before “nearest” */
+  .sl-trad.sl-utrad > .panel.slot { flex: none; }
+  .sl-trad.sl-utrad > .panel.sl-gt { flex: 1 1 0; min-width: 0; }
+  /* the Overview's planet-table panel insets its content by --inset (17 px, section.panel.lower), so the ladder's body
+     is that panel's content box (1066 at 1440, 906 at 1280) and P = body − 240 is the spec's 826 / 666 */
+  .icard.sl-card { padding-left: var(--inset); padding-right: var(--inset); }
+  .canvas.sl-expanded .sl-trad { display: none; }
+  /* ladder → slots REVEAL: a Moon row (or a Lagna row / bar cell, in its own varga's slot) hovered dims every other
+     token (opacity only) */
+  .slots svg.chart .tk, .slots svg.chart .mk, .slots svg.chart .arw, .slots svg.chart .dg, .slots svg.chart .ll, .sl-ichart svg.chart .tk, .sl-ichart svg.chart .mk, .sl-ichart svg.chart .arw, .sl-ichart svg.chart .dg, .sl-ichart svg.chart .ll { transition: opacity var(--dur-quick) var(--ease-exit); }
+  svg.chart.sl-rv :is(.tk, .mk, .arw, .dg, .ll):not(.sl-rv-on) { opacity: .38; transition: opacity var(--dur-fast) var(--ease-enter); }
+  .ic-h .h-note.trial { color: var(--caution); }
+  .ic-h .h-note.trial b { color: var(--caution); font-weight: 600; }
+  .slot-h .r2 b.sl-tr { color: var(--caution); font-weight: 600; }  /* the trial chart's caption: its Lagna line kept, marked Trial */
+  .ic-h .chip.sl-dasha span { font-weight: 400; font-size: var(--fs-xs); line-height: 1; font-family: var(--font-ui); color: var(--text-3); }
+  .ic-h .chip.sl-dasha b { font-weight: 600; font-size: var(--fs-xs); line-height: 1; font-family: var(--font-ui); }
+  .ic-h .chip.sl-dasha .sl-mp { font-family: 'Lucida Grande', var(--font-ui); } /* ∓: no loaded face has it; the system's own fallback face, named (dashaChip) */
+  .ic-h .ctl.sl-expand { height: 24px; padding: 0 7px; font-size: var(--fs-xs); }
+  .ic-h .ctl.sl-expand[aria-pressed='true'] { background: var(--bg-active); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .sl-card .ic-h .seg button { height: 24px; }                  /* I6: 24 px targets (the kit's are 20 px) */
+  /* the Flip stepper with no listed flip at this birthplace (polar): aria-disabled, its title says why */
+  /* the arrow dims, not the button: its focus ring keeps full contrast (an opacity on the button halved it in light) */
+  .ic-step button[aria-disabled='true'] { color: var(--text-4, var(--text-3)); cursor: default; }
+  .ic-step button[aria-disabled='true'] > svg { opacity: .5; }
+  .ic-step button[aria-disabled='true']:hover { background: none; color: var(--text-4, var(--text-3)); }
+  /* the header's fit ladder (fitCaption): the Daśā chip's short form, then no key hints (the inspector lists them) */
+  .sl-card.sl-short .chip.sl-dasha .f { display: none; }
+  .sl-card.sl-nokbd .ic-h .ic-ctl kbd, .sl-card.sl-nokbd .ic-h .ic-ctl .kbds { display: none; }
+  .st.sl-trial, .st.sl-trial b { color: var(--caution); }
+  /* inspector: the birth-time hero (the graha hero's type), the per-fact spans, the compact trial chart */
+  .hero .pos .sl-z { font-weight: 500; font-size: var(--fs-md); line-height: 1; font-family: var(--font-ui); color: var(--text-3); margin-left: 6px; }
+  .hero .pos-sub.trial, .hero .pos-sub.trial b { color: var(--caution); }
+  .hero .pos-sub b { font-weight: 600; }
+  /* the hero's own time actions: pin the trial time, back to t₀ (the card's Flip stepper is the one event stepper) */
+  .hero .sl-hb { display: flex; gap: 6px; margin: 8px 0 0 -8px; }     /* the buttons' labels on the hero's text column */
+  .hero .sl-hb .btn { height: 24px; padding: 0 8px; font-size: var(--fs-xs); }
+  .hero .sl-hb .btn[aria-disabled='true'] { color: var(--text-4, var(--text-3)); cursor: default; }
+  .hero .sl-hb .btn[aria-disabled='true']:hover { background: none; }
+  .hero .sl-hb .btn[aria-disabled='true'] kbd { opacity: .55; }
+  .btn.sl-clear { height: 24px; padding: 0 6px; font-size: var(--fs-xs); }
+  .kv.sl-kv { grid-template-columns: 100px 1fr; }
+  .kv.sl-kv dd .sp { color: var(--text-3); margin-left: 6px; }
+  .kv.sl-kv dd .sp.ln { display: block; margin-left: 0; }
+  /* each ladder row as a 24 px button in the facts list (WCAG 2.5.8 equivalent of the 18 px rows); the list keeps its rhythm */
+  .kv.sl-kv dt .sl-fb { display: inline-flex; align-items: center; min-width: 24px; height: 24px; margin: -4px 0 -4px -6px; padding: 0 6px; border-radius: var(--r-xs); font: inherit; color: inherit; text-align: left; white-space: nowrap; }
+  .kv.sl-kv dt .sl-fb:hover { background: var(--bg-hover); color: var(--text-1); }
+  .kv.sl-kv dt .sl-fb[aria-pressed='true'] { color: var(--accent); font-weight: 500; }
+  /* the chart legend in the inspector while the ladder is open (layout) */
+  .inspector .legend.sl-ilg { height: auto; padding: 0; flex-wrap: wrap; column-gap: 14px; row-gap: 7px; white-space: normal; }
+  .inspector .legend.sl-ilg .lk { white-space: nowrap; }
+  .sl-list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: auto auto 1fr; column-gap: 10px; row-gap: 3px; font-weight: 400; font-size: var(--fs-sm); line-height: 16px; font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
+  .sl-list li { display: contents; }
+  .sl-list li > span:nth-child(1) { color: var(--text-1); }
+  .sl-list li > span:nth-child(2), .sl-list li > span:nth-child(3) { color: var(--text-3); }
+  .sl-list li > span:nth-child(3) { text-align: right; }
+  .sl-list li.rec > span:nth-child(1) { font-weight: 600; }
+  .sl-list li.at > span { color: var(--accent); }
+  .ins-sec .callout { margin-top: 0; }
+  .ins-sec .callout + .callout { margin-top: 6px; }
+  .callout.sl-rec b { font-weight: 600; }
+  .ins-sec .h-note .sl-tn { color: var(--caution); }
+  .sl-ichart { display: flex; justify-content: center; }
+  .sl-inote { margin: 8px 0 0; font-weight: 400; font-size: var(--fs-xs); line-height: 15px; font-family: var(--font-ui); color: var(--text-3); }
+  .sl-keys { display: grid; grid-template-columns: 76px 1fr; row-gap: 5px; column-gap: 10px; margin: 0; font-weight: 400; font-size: var(--fs-xs); line-height: 17px; font-family: var(--font-ui); color: var(--text-3); }
+  .sl-keys dt { display: flex; align-items: center; } .sl-keys dd { margin: 0; color: var(--text-2); }
+  /* a day offset on a span's clock (the flip falls on the next or previous civil day) */
+  .sl-day { position: relative; top: -0.35em; font-weight: 500; font-size: 10px; line-height: 0; font-family: var(--font-ui); font-variant-numeric: tabular-nums; color: var(--text-3); white-space: nowrap; }
+  /* the slots' cross-fade: the outgoing drawing stays opaque underneath; only the incoming one fades in on top */
+  .chartwrap.sl-cw { display: grid; justify-content: center; }
+  .chartwrap.sl-cw > * { grid-area: 1 / 1; }
+  .chartwrap.sl-cw > .sl-old { pointer-events: none; }
+
+  /* ------------------------------------------------------------------------------------------------
+     The persistent overlay over the ladder's SVG: the probe slider (the tab stop), the facts listbox over the row keys,
+     the bar toolbar over the cells. Transparent; pointer hits resolve by geometry on the card body. Focus is --accent.
+     ------------------------------------------------------------------------------------------------ */
+  .sl-ov { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
+  .sl-ov > svg.sl-mk { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; }
+  /* the probe's knock-out mask: each crossed label's glyphs with a 1.5 px halo cut the probe (black = hidden) */
+  .sl-pkg text { fill: #000; stroke: #000; stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
+  .sl-pkg rect { fill: #000; }                                    /* a lane message: its whole box */
+  .sl-ov .sl-slider, .sl-ov .sl-opt, .sl-ov .sl-cb { position: absolute; display: block; background: transparent; }
+  /* the probe slider: a 24 px column about the probe (I6), its focus ring the column's outline */
+  .sl-ov .sl-slider { width: 24px; border-radius: var(--r-xs); }
+  .sl-ov .sl-opt { border-radius: var(--r-xs); }               /* over the row key (x 38–194): its ring clears the group caption at 0 */
+  /* the slider's and the options' rings: jyotish.css's 2 px --accent focus ring, drawn inside the box (as an outline at
+     −2 px) by a pseudo-element, so that in a scrolling body it ends at the pinned footer's top (--sl-cut, ringBoxes)
+     while the box keeps its 24 px (I6); a ring whose lane is under the footer is hidden with its lane (sl-hid) until a
+     key brings it back (keepInView) */
+  .sl-ov .sl-slider:focus-visible, .sl-ov .sl-opt:focus-visible { outline: none; }
+  .sl-ov .sl-slider:focus-visible::after, .sl-ov .sl-opt:focus-visible::after { content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: var(--sl-cut, 0px); box-sizing: border-box; border: 2px solid var(--accent); border-radius: var(--r-xs); pointer-events: none; }
+  .sl-ov .sl-hid:focus-visible::after { display: none; }
+  .sl-ov .sl-cb:focus-visible { outline-offset: 1px; }
+  .ic-b[data-cur='probe'], .ic-b[data-cur='plot'] { cursor: ew-resize; }
+  .ic-b[data-cur='seg'], .ic-b[data-cur='row'], .ic-b[data-cur='cell'] { cursor: pointer; }
+
+  /* ------------------------------------------------------------------------------------------------
+     Ladder SVG (inside svg.inst). One meaning per token (INSTRUMENTS §1.5): --chart-frame = a flip (a fact);
+     --chart-line / --line-faint = furniture; --text-1 = t₀ (the recorded instant) and the stability bracket;
+     --caution = birth-time uncertainty (the ±U band in --caution-wash, the bar's own below-resolution wash, from the
+     tick row through the last lane, in two steps: the recorded value stronger, any other value plain; its edges, caps on the axis only; the bar's
+     unstable and below-resolution cells); --text-2 = a stable
+     cell (solid: the fact holds); --accent = the probe, its readout, selection and focus; --lagna = a Lagna's own
+     recorded sign; --text-3 = a junction (rows flipping together, the sandhi's signature) and the facts that set the
+     bracket's ends.
+     ------------------------------------------------------------------------------------------------ */
+  .inst .sl-seg.pa { fill: var(--seg-a); } .inst .sl-seg.pb { fill: var(--seg-b); }
+  .inst .sl-band, .inst .sl-bandl.pb { fill: var(--caution-wash); }
+  .inst .sl-bandl.pa { fill: color-mix(in oklab, var(--caution-wash), var(--caution) 9%); } /* the band's second step: the recorded value inside ±U */
+  .inst .sl-ub { stroke: var(--caution); stroke-width: 2; }      /* the band's edges: caps on the axis */
+  .inst .sl-e { stroke: var(--chart-frame); stroke-width: 1; }
+  .inst .sl-jn { stroke: var(--text-3); stroke-width: 1; }
+  .inst .sl-rugh { fill: transparent; }
+  .inst .sl-t0 { stroke: var(--text-1); stroke-width: 1; }
+  .inst .sl-tick { stroke: var(--chart-line); stroke-width: 1; }
+  .inst .sl-pin { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 2 2; }
+  .inst .sl-br { stroke: var(--text-1); stroke-width: 2; }
+  .inst .sl-bra { fill: none; stroke: var(--text-1); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .inst .sl-mid { stroke: var(--chart-line); stroke-width: 1; }
+  .inst .sl-lane { fill: none; stroke: var(--line-strong); stroke-width: 1; }
+  @media (prefers-contrast: more) { .inst .sl-lane { stroke: var(--chart-frame); } }
+  .inst .sl-probe { fill: var(--accent); }
+  .inst .sl-sel { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+  .inst .sl-selb { fill: var(--accent-wash); }
+  .inst .sl-selr { fill: var(--accent); }
+  .inst .sl-rel { fill: var(--accent-wash-2); }
+  .inst .sl-rvo, .inst .sl-rvk { opacity: 0; transition: opacity var(--dur-quick) var(--ease-exit); pointer-events: none; }
+  .inst .sl-rvo { fill: var(--text-3); } .inst .sl-rvk { fill: var(--bg-hover); }
+  .inst .sl-rvo.on, .inst .sl-rvk.on { opacity: 1; transition: opacity var(--dur-fast) var(--ease-enter); }
+  .inst .sl-rvo.now, .inst .sl-rvk.now { transition: none; }
+  .inst .sl-cs { fill: var(--text-2); }
+  .inst .sl-cw { fill: var(--caution-wash); }
+  .inst .sl-co { fill: none; stroke: var(--caution); stroke-width: 1; }
+  .inst .sl-cd { fill: none; stroke: var(--caution); stroke-width: 1; stroke-dasharray: 0.001 3; stroke-linecap: round; }
+  .inst .sl-csel { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+  .inst .sl-c { fill: var(--text-1); font-weight: 600; font-size: 10px; line-height: normal; }
+  .inst .sl-c.st { fill: var(--bg-surface); }
+  .inst .sl-c .ct { font-weight: 400; fill: var(--caution); }
+  .inst .sl-lgd { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .sl-v { fill: var(--text-2); font-weight: 400; font-size: 10.5px; line-height: normal; }
+  .inst .sl-v.rec { fill: var(--text-1); font-weight: 600; }
+  .inst .sl-v.rec.w4 { font-weight: 400; }
+  .inst .sl-v.rec.lg { fill: var(--lagna); }
+  .inst .sl-v .q { fill: var(--text-3); }
+  .inst .sl-g { fill: var(--text-3); font-weight: 600; font-size: 10px; line-height: normal; }
+  .inst .sl-k { fill: var(--text-1); font-weight: 600; font-size: 10.5px; line-height: normal; }
+  .inst .sl-k .nm { fill: var(--text-2); font-weight: 400; }
+  .inst .sl-n { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .sl-n.cau { fill: var(--caution); }
+  .inst .sl-ax { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .sl-ax.t0 { fill: var(--text-1); font-weight: 600; }
+  .inst .sl-ro { fill: var(--accent); font-weight: 600; font-size: 10px; line-height: normal; }
+  .inst .sl-pt { fill: var(--text-2); font-weight: 500; font-size: 10px; line-height: normal; }
+  .inst .sl-say { fill: var(--text-2); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .sl-say .b { fill: var(--text-1); font-weight: 600; }
+  .inst .sl-say .q, .inst .sl-say .w { fill: var(--text-3); }
+  .inst .sl-msg { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .sl-fold { fill: var(--text-2); font-weight: 500; font-size: 10px; line-height: normal; } /* the fold cue: “↓ 3 more rows” in a scrolling body's footer */
+  .sl-card .inst text { pointer-events: none; }
+  .sl-card .inst text.sl-fold { pointer-events: auto; }        /* its title names the rows under the fold */
+  .inst:focus { outline: none; }
+</style>
+</head>
+<body data-screen="inst-06-sandhi-ladder">
+<div id="root"></div>
+<script src="../data.js"></script>
+<script src="../fixtures.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/icons.js"></script>
+<script src="../js/chart.js"></script>
+<script src="../js/components.js"></script>
+<script src="data/meta.js"></script>
+<script src="data/sens.js"></script>
+<script>/* the selected state's own ladder data (tools/gen_06-sandhi-ladder.py writes one file per state; the kit reads
+   it through K.state.page('sandhi') and traps any other state's) */
+(function () { var q = new URLSearchParams(location.search).get('chart'); var f = { c2: '-c2', polar: '-polar', unknown: '-unknown' }[q] || '';
+  document.write('<script src="data/06-sandhi-ladder' + f + '.js"><\/script>'); })();</script>
+<script src="js/kit.js"></script>
+<script src="js/06-sandhi-ladder.js"></script>
+</body>
+</html>

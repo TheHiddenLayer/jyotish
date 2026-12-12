@@ -1,0 +1,1297 @@
+/* =============================================================================================
+   View: ashtakavarga (owner U6; plan-redesign §3.6, NORTH-STAR §6.11.3, display §8.4).
+   Every selector is scoped under .view-ashtakavarga (test/ui/css-scope.test.ts).
+
+   Grid values sit on the data-ink ramp, steps 1–5 (plan-final D27), each with its own text token --ink-on-N so a
+   figure keeps ≥ 4.5:1 in both themes; the Lagna's column has a 2 px --lagna bar on its head; the accent marks only
+   the pressed graha row and keyboard focus. Bands in the chart form are chart.css's (ink, hatch, dots).
+   ============================================================================================= */
+
+/* ------------------------------------------------------------------ layout */
+
+.view-ashtakavarga.av-root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--font-ui);
+  container: av / inline-size;
+}
+
+/* One card inset at every width, the Daśā lanes card's 10 px over 14 px, as on Strength and Jaimini (strength.css):
+   the lead title stands where the Daśā and Ṣaḍbala leads stand, in both tiers (cohesion QA). */
+.view-ashtakavarga .panel {
+  margin: 0;
+  padding: 10px 14px 12px;
+  min-width: 0;
+}
+
+/* One grid of cards (IN-kakshya §1, INSTRUMENTS T1-05 R-O): the Kakṣyā Field card at row 1, column 1, the Chart form
+   card under it; the tables column (the Aṣṭakavarga grid, the Prastāra, the Piṇḍa, at their shipped widths: the
+   column is max-content) at column 2 over both rows. The field card takes what the tables leave: 1100 − 8 − 576 = 516
+   px at 1440 and 940 − 8 − 516 = 416 at 1280. Every card is its own content's height (`align-items: start`), so none is
+   stretched into an empty band; the field card is as tall as its field needs (Kakshya.tsx sets `--kx-h`: the body
+   to the rim's foot and the card's chrome, IN-kakshya §1). Where Field does not hold in place
+   (Kakshya.tsx), the opened card spans row 1 and the tables column and the Chart form follow in row 2, the tables
+   keeping their track. Row 2 is the flexible one: where the tables column is taller than the field card and the Chart
+   form together, its excess goes to row 2 alone. With two auto rows the grid split it between them, so row 1 grew past
+   the field card by half the excess and the Chart form stood on a half pixel (533.5 at 1280 under an unknown time,
+   fix round 1). e2e: every card on whole pixels; no card ends in an empty band inside its own box, at 1440 and 1280,
+   in both modes. */
+.view-ashtakavarga .av-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  grid-template-rows: auto 1fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.view-ashtakavarga .kx-host {
+  grid-row: 1;
+  grid-column: 1;
+  min-width: 0;
+}
+
+.view-ashtakavarga .kx-host.kx-open {
+  grid-column: 1 / -1;
+}
+
+.view-ashtakavarga .kx-host > .inst-card {
+  height: var(--kx-h);
+}
+
+.view-ashtakavarga .kx-host > .inst-card.inst-collapsed {
+  height: auto;
+}
+
+.view-ashtakavarga .av-side {
+  display: flex;
+  flex-direction: column;
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The Piṇḍa takes the column's width and gives it none: its table's percentage columns make its max-content enormous
+   (the engine sizes a table to honour its percentages, a million px here), which would take the whole row from the
+   field card. The grid and the prastāra set the column's width. */
+.view-ashtakavarga .av-side > .av-pinda {
+  contain: inline-size;
+}
+
+.view-ashtakavarga .av-cols:has(> .kx-open) > .av-side {
+  grid-row: 2;
+}
+
+.view-ashtakavarga .av-form {
+  grid-row: 2;
+  grid-column: 1;
+}
+
+/* Too narrow for the field and the tables side by side (zoomed in, U1.md §10): one column, nothing squeezed, the field
+   card first, then the tables, then the Chart form. */
+@container av (max-width: 880px) {
+  .view-ashtakavarga .av-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .view-ashtakavarga .kx-host,
+  .view-ashtakavarga .av-cols > .av-side,
+  .view-ashtakavarga .av-form {
+    grid-row: auto;
+    grid-column: 1;
+  }
+}
+
+.view-ashtakavarga .av-banner {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--negative);
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text-1);
+}
+
+.view-ashtakavarga .av-banner > .ico {
+  margin-top: 2px;
+  color: var(--negative);
+}
+
+.view-ashtakavarga .av-banner ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--text-2);
+}
+
+/* ------------------------------------------------------------------ heads */
+
+/* The grid and the prastāra set their panels' widths (the left grid column is max-content): heads, controls and notes
+   take the width they are given (`contain: inline-size`) and wrap within it. */
+.view-ashtakavarga .av-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin: 0 0 8px;
+  min-width: 0;
+  contain: inline-size;
+}
+
+.view-ashtakavarga .av-main .av-ctl,
+.view-ashtakavarga .av-main .av-foot,
+.view-ashtakavarga .av-pr .av-sub {
+  contain: inline-size;
+}
+
+.view-ashtakavarga .av-pr .av-sub {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+/* The view's lead title is the one lead-title treatment of the Daśā lanes and Ṣaḍbala titles (cohesion QA): the
+   prototype's `.dx-head h2` as it renders, 500 19/24, −0.012em, the IAST name in the UI face (its `.sa`), the
+   Devanagari gloss 13 px, the name's baseline 19 px below the box's top. The box is the UI face too: the prototype's
+   display-face box sets no glyph of an IAST title, and as the line's strut it puts the name 0.5 px higher (18.5) once
+   the runs take a line-height of 1 (measured in Electron with the bundled fonts). 19/24 is the reference's own lead
+   size (jyotish.css `.dx-head h2`); the card titles beside and under it are 15/20. Relative, so the visually hidden
+   space between the name and its gloss stays inside the title. The e2e compares the three leads. */
+.view-ashtakavarga .av-head h2.lead {
+  position: relative;
+  margin: 0;
+  flex: none;
+  font-weight: 500;
+  font-size: 19px;
+  line-height: 24px;
+  font-family: var(--font-ui);
+  letter-spacing: -0.012em;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.view-ashtakavarga .deva-gloss {
+  font-size: 13px;
+}
+
+/* A card title's line box is its own font's (its strut): the runs inside it (the IAST name in the UI face, the
+   Devanagari gloss, the prastāra's graha) take line-height 1, so none of them stretches the line. The gloss's 1.6 line
+   in Noto Sans Devanagari made the 24 px title 24.8 px, set every card below it on a fractional y, and moved the titles
+   off the baseline of the card beside them. The gloss's marks still draw (nothing clips a title). */
+.view-ashtakavarga .av-head h2 > *,
+.view-ashtakavarga .av-sub h3 > *,
+.view-ashtakavarga .av-sub h3 .who > * {
+  line-height: 1;
+}
+
+.view-ashtakavarga .av-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-height: 24px;
+  margin: 0 0 8px;
+  min-width: 0;
+}
+
+/* One rule for every panel title on every screen (cross-screen cohesion; the Pañcāṅga, Transit, inspector and Home
+   section heads): the UI face, 500 15/20, whether the title is an IAST name ("Prastāra") or English words ("Chart
+   form"). The display face is for identity only (chart names, the Library, sheet titles, dates, the prep brief). */
+.view-ashtakavarga .av-sub h3 {
+  position: relative;
+  margin: 0;
+  flex: none;
+  display: block;
+  font-weight: 500;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  font-family: var(--font-ui);
+  letter-spacing: -0.005em;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+/* The chart form's head is built as the Aṣṭakavarga head: one 24 px row, its title's baseline where the lead title's
+   is in its own head (19 px below the head's top). "Chart form" is a card title, 500 15/20 in the UI face as Prastāra
+   and Piṇḍa (cohesion QA: the h3 was 19/24 with a 15 px run inside it, and read as a second lead); an empty inline box
+   in the lead title's face and size (the UI face at 19/24) gives its line the lead's strut, so the two heads set their
+   titles alike by construction, with no offset measured from either font. An empty box has no text and no width, so
+   the title's text, accessible name and x are unchanged. */
+.view-ashtakavarga .av-form > .av-sub h3::before {
+  content: '';
+  font-size: 19px;
+  line-height: 24px;
+  font-family: var(--font-ui);
+  letter-spacing: 0;
+}
+
+.view-ashtakavarga .av-sub h3 .who {
+  margin-left: 12px;
+  font-weight: 400;
+  font-size: var(--fs-md);
+  font-family: var(--font-ui);
+  letter-spacing: 0;
+  color: var(--text-2);
+}
+
+.view-ashtakavarga .av-sub h3 .who .who-ab,
+.view-ashtakavarga .av-sub h3 .who .solo {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-ashtakavarga .av-pr .av-sub > .h-note,
+.view-ashtakavarga .av-pinda .av-sub > .h-note {
+  margin-left: auto;
+}
+
+/* The Bands switch stands on the head's baseline, as the title and the note do (centred, its label sat 3 px above the
+   title's baseline): its own baseline is its label's (below). 5 px of negative margin above and below keep its 28 px
+   target inside the head's 24 px row whatever the label's descent, so the head stays 24 px. */
+.view-ashtakavarga .av-sub > .av-toggle {
+  margin-top: -5px;
+  margin-bottom: -5px;
+  margin-left: auto;
+}
+
+.view-ashtakavarga .tag {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-weight: 500;
+  font-size: 10.5px;
+  line-height: 1;
+  font-family: var(--font-ui);
+  letter-spacing: 0.01em;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+/* Unknown birth time (`av-ut`): every card head is two lines, by design and at every width (U6.md §3). The first line
+   is the title, the "varies with birth time" tag right after it (as in every view) and the head's switch; the second
+   holds the head's facts or note, from the title's x. Set on one line, the tag wrapped the Aṣṭakavarga head alone
+   (40 px against the Chart form's 24): the grid's controls stood 16 px below the chart form's, the Piṇḍa took the
+   difference as an empty band, and at 1280 the Piṇḍa head wrapped too (under the tag) by width alone. Built alike, the
+   heads of one tier are one height by construction: the two lead heads (the grid's and the Chart form's) 24 + 4 +
+   12 px, their second lines at one depth (the Chart form's note takes the fact line's 12 px strut, below), the
+   Prastāra's and the Piṇḍa's 20 + 2 + 14 px. `order` puts the Chart form's note after the Bands switch, which stays at
+   the end of the first line; nothing focusable moves. The `.av-cols` outranks the lower cards' right-aligned note
+   (`margin-left: auto`). */
+.view-ashtakavarga.av-ut .av-cols .av-head > .factline,
+.view-ashtakavarga.av-ut .av-cols .av-sub > .h-note {
+  flex-basis: 100%;
+  order: 1;
+  margin-left: 0;
+}
+
+.view-ashtakavarga.av-ut .av-form > .av-sub {
+  row-gap: 4px;
+}
+
+/* The note's line is the grid head's fact line's: an empty run in the fact line's size on a line-height of 1 (Inter 12/12)
+   is its strut, and the note's own 11 px text on a line-height of 1 sits inside it, so the line is 12 px and its
+   baseline the fact line's, with no offset measured from the font. The box is held to that 12 px: a Devanagari graha
+   name (1.1em, Noto's deeper descent) hangs 0.1 px below the strut and made the head 40.1 px (probed, U6 f4); its
+   baseline was already the strut's. */
+.view-ashtakavarga.av-ut .av-form > .av-sub > .h-note {
+  height: 12px;
+  line-height: 1;
+}
+
+.view-ashtakavarga.av-ut .av-form > .av-sub > .h-note::before {
+  content: '';
+  font-size: var(--fs-sm);
+  line-height: 1;
+}
+
+/* A Devanagari name in a head's note (the chart form's "मङ्गल bhinnāṣṭakavarga") keeps the note's own line, as every
+   part of a head does: on base.css's 1.5 line it made the note 18 px tall, and on an unknown-time chart, where the note
+   is the head's second line, the Chart form head 46 px against the Aṣṭakavarga head's 40 (probed, U6 f4). */
+.view-ashtakavarga .av-sub > .h-note :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 1;
+}
+
+.view-ashtakavarga .h-note {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-ashtakavarga .factline {
+  display: flex;
+  margin: 0;
+  min-width: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-ashtakavarga .factline .f + .f {
+  margin-left: 14px;
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+}
+
+.view-ashtakavarga .factline b {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+.view-ashtakavarga .av-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  min-width: 0;
+}
+
+.view-ashtakavarga .av-ctl .lbl {
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  color: var(--text-3);
+}
+
+.view-ashtakavarga .av-ctl .lbl.gap {
+  margin-left: 10px;
+}
+
+/* One line in every state (U6.md §3); where a window is narrower still, no single word is left on a line of its own. */
+.view-ashtakavarga .av-foot {
+  margin: 8px 0 0;
+  text-wrap: pretty;
+}
+
+/* A two-state switch: a box and its label, one 28 px target (DESIGN §6), at the end of the chart form's head. The label
+   is the switch's baseline: it alone aligns on its baseline, on a 28 px line (so it sits where centring put it), and the
+   box is centred apart from it; an inline-flex box otherwise takes its baseline from its first item, the empty box. */
+.view-ashtakavarga .av-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 28px;
+  margin: -4px -9px -4px 0;
+  padding: 0 9px 0 7px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-2);
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: 28px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.view-ashtakavarga .av-toggle:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.view-ashtakavarga .av-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.view-ashtakavarga .av-toggle .box {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-xs);
+  box-shadow: inset 0 0 0 1px var(--line-control);
+}
+
+.view-ashtakavarga .av-toggle[aria-pressed='true'] {
+  color: var(--text-1);
+}
+
+.view-ashtakavarga .av-toggle[aria-pressed='true'] .box {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--accent-ink);
+}
+
+/* ------------------------------------------------------------------ the BAV / SAV grid (AvGrid) */
+
+/* The last row (SAV, the prastāra's sums) is drawn 6 px below its slot (see below): 6 px of bottom padding take them
+   back inside the table's box (a margin would collapse into the next block's), so whatever follows keeps its
+   distance. */
+.view-ashtakavarga .avg,
+.view-ashtakavarga .pr {
+  --av-dots-x: 2px;
+  --av-dots-y: 2px;
+  --av-pt: 2px;
+  border-collapse: separate;
+  border-spacing: 2px;
+  margin: -2px;
+  padding: 0 0 6px;
+  table-layout: fixed;
+  font-family: var(--font-ui);
+}
+
+.view-ashtakavarga .avg thead th,
+.view-ashtakavarga .pr thead th {
+  position: relative;
+  width: 34px;
+  height: 30px;
+  padding: 0 0 4px;
+  vertical-align: bottom;
+  text-align: center;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 13px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-ashtakavarga .avg thead th .h1,
+.view-ashtakavarga .pr thead th .h1 {
+  display: block;
+}
+
+.view-ashtakavarga .avg thead th .h2,
+.view-ashtakavarga .pr thead th .h2 {
+  display: block;
+  font-size: var(--fs-2xs);
+  line-height: 12px;
+  font-weight: 400;
+}
+
+/* The sign under the house number in Devanagari is a label beside 10 px Latin ones, so it takes the label size, 1.1 ×
+   (I8), 11 px: at 10 px its conjuncts (वृश्चिक, कुंभ) and matras closed up below legibility (I4 asks ≥ 10 for the
+   Latin face; Devanagari of the same x-height needs the step up). Every full name, at the Lagna head's 600 too, still
+   fits the 30 px compact cell (e2e `checkSignHeads` measures them in this face). */
+.view-ashtakavarga :is(.avg, .pr) thead th .h2:is([lang='hi'], [lang='sa-Deva']) {
+  font-size: 11px;
+}
+
+/* Devanagari abbreviations keep the base 1.1em label size (I8) on a line-height of 1, so their line ends where the
+   Latin heads' does and they share the heads' baseline ("मे" sat 1 px above "Total" on a 15 px line). Their marks draw
+   above the line box: the Lagna bar stands clear of them (below). Devanagari is tagged sa-Deva (DESIGN I8; names.ts
+   `langOf`), `hi` kept for any Hindi label. */
+.view-ashtakavarga .avg thead th :is([lang='hi'], [lang='sa-Deva']),
+.view-ashtakavarga .pr thead th :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 1;
+}
+
+/* So too in the rows (the prastāra's contributors, the piṇḍa's grahas): on a 1.5 line the 1.1em Devanagari name grew
+   its row from 24 to 24.8 px and set it 0.6 px below the row's figures. */
+.view-ashtakavarga tbody th :is([lang='hi'], [lang='sa-Deva']),
+.view-ashtakavarga td :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 1;
+}
+
+.view-ashtakavarga .avg thead th.lg,
+.view-ashtakavarga .pr thead th.lg {
+  color: var(--lagna);
+  font-weight: 600;
+}
+
+/* The head's label box (sign, or house over sign; at least 14 px): the Lagna's 2 px bar sits on top of it, as wide as
+   the label and ending where its line box starts, about 2.5 px over the glyphs, so it reads as the label's own mark,
+   never as a tab indicator for the segmented control above or as an underline of the card title. */
+.view-ashtakavarga .avg thead th .hl,
+.view-ashtakavarga .pr thead th .hl {
+  position: relative;
+  display: inline-block;
+  min-width: 14px;
+  text-align: center;
+}
+
+.view-ashtakavarga .avg thead th .hl:has(> .deva:first-child),
+.view-ashtakavarga .pr thead th .hl:has(> .deva:first-child) {
+  /* A Devanagari sign's matras (ि, ी, ं) rise above the Latin cap height: the label box starts 3.5 px higher, so the
+     Lagna bar keeps its 2.5 px over them too (2.2 px at 3 px). */
+  padding-top: 3.5px;
+}
+
+.view-ashtakavarga .avg thead th.lg .hl::before,
+.view-ashtakavarga .pr thead th.lg .hl::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -2px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--lagna);
+}
+
+/* An unknown birth time leaves the Lagna open (W8): the bar is dotted, the chart form's mark for that Lagna beside it
+   (chart.css `.lagna-mark.vy`: 2 px dashes, 2 px apart, in --lagna), never the solid bar of a settled Lagna; same ink,
+   height and top. Whole 2 px dashes from the label's left edge to its right: the tile is a dash and its 2 px gap,
+   `space` shares what is left between the tiles, and the box runs 2 px past the label so the last tile's gap falls
+   outside it. Square dashes, as the chart's butt-capped ones. */
+.view-ashtakavarga .avg thead th.lg.vy .hl::before,
+.view-ashtakavarga .pr thead th.lg.vy .hl::before {
+  right: -2px;
+  border-radius: 0;
+  background: linear-gradient(to right, var(--lagna) 2px, transparent 2px) 0 0 / 4px 2px space no-repeat;
+}
+
+.view-ashtakavarga .avg thead th.avg-corner,
+.view-ashtakavarga .pr thead th:first-child {
+  width: 52px;
+}
+
+.view-ashtakavarga .avg thead th.avg-total,
+.view-ashtakavarga .pr thead th.tot {
+  width: 62px;
+  padding-right: 6px;
+  text-align: right;
+}
+
+/* One baseline per row (CSS table baseline alignment): the 12 px row head and the 13 px figures and totals are aligned
+   by the table, not each centred on its own line box (that set the heads 0.5 px above the figures, and the prastāra's
+   13 px totals 0.5 px below its 12 px marks). --av-pt sets the row's text where centring had it: the row head's 24 px
+   button centred in the 28 px row (2 px; 1 in the 26 px compact row), the prastāra's 12 px text centred in its 24 px
+   rows (5 px) and its 28 px sum row (7 px). */
+.view-ashtakavarga .avg tbody th,
+.view-ashtakavarga .pr tbody th {
+  height: 28px;
+  padding: var(--av-pt) 0 0;
+  vertical-align: baseline;
+  text-align: left;
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  color: var(--text-1);
+}
+
+.view-ashtakavarga .avg-row {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  min-width: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--text-1);
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.view-ashtakavarga span.avg-row {
+  cursor: default;
+}
+
+/* A pressed row is washed in the accent: hovering it keeps the wash (a grey box inside the band read as a second
+   fill). */
+.view-ashtakavarga button.avg-row:not([aria-pressed='true']):hover {
+  background: var(--bg-hover);
+}
+
+/* Current: the prastāra shows this row (neutral). Pressed: the graha is the selection, in the accent. */
+.view-ashtakavarga .avg-row[aria-current='true'] {
+  background: var(--bg-sunken);
+  box-shadow: inset 2px 0 0 var(--line-strong);
+}
+
+.view-ashtakavarga .avg-row[aria-pressed='true'] {
+  background: var(--accent-wash);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.view-ashtakavarga .avg-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.view-ashtakavarga .avg td {
+  width: 34px;
+  height: 28px;
+  padding: var(--av-pt) 0 0;
+  vertical-align: baseline;
+  border-radius: var(--r-xs);
+  text-align: center;
+  font-weight: 500;
+  font-size: var(--fs-md);
+  line-height: 1;
+  color: var(--text-3);
+}
+
+.view-ashtakavarga .avg td.k0 {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.view-ashtakavarga .avg td.k1 {
+  background: var(--ink-1);
+  color: var(--ink-on-1);
+}
+
+.view-ashtakavarga .avg td.k2 {
+  background: var(--ink-2);
+  color: var(--ink-on-2);
+}
+
+.view-ashtakavarga .avg td.k3 {
+  background: var(--ink-3);
+  color: var(--ink-on-3);
+}
+
+.view-ashtakavarga .avg td.k4 {
+  background: var(--ink-4);
+  color: var(--ink-on-4);
+}
+
+.view-ashtakavarga .avg td.k5 {
+  background: var(--ink-5);
+  color: var(--ink-on-5);
+}
+
+/* The SAV row: plain figures while the SAV bands are off (they are interpretive, display §8.4c) ... */
+.view-ashtakavarga .avg td.pl {
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-1);
+}
+
+/* ... and with them on, the chart form's own band treatment (chart.css .fill-band-*, its hatch and dot patterns), so a
+   value reads the same band in the grid and in the chart: A ink 2; B ink 1 under the 5 px hatch; C no fill, the 6 px
+   dots on the surface. The dot tiles start --av-dots-x across and --av-dots-y down (2 and 2 px in the 34 × 28 cell; 0
+   and 1 in the 30 × 26 compact one: half of what the cell leaves round 5 × 4 tiles), so every dot is whole and its
+   centre 3–5 px in from the cell's edge: 5 × 4 dots, centred, in either size (test/ui/avgrid.test.ts). Longhands
+   only. */
+.view-ashtakavarga .avg td.bA {
+  background-color: var(--ink-2);
+  color: var(--ink-on-2);
+}
+
+.view-ashtakavarga .avg td.bB {
+  background-color: var(--ink-1);
+  background-image: repeating-linear-gradient(135deg, var(--hatch) 0 1px, transparent 1px 5px);
+  color: var(--ink-on-1);
+}
+
+.view-ashtakavarga .avg td.bC {
+  background-image: radial-gradient(circle at 3px 3px, var(--text-3) 0 1px, transparent 1.25px);
+  background-size: 6px 6px;
+  background-position: var(--av-dots-x) var(--av-dots-y);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-1);
+}
+
+/* The figure on a knockout of its cell's fill, as the chart knocks its pattern out around a number. A (no pattern):
+   18 × 12, centred. B and C: a band 12 px high across the cell, centred, so no dot or hatch line meets the figure (an 18 px
+   knockout left a column of dots either side of it, and "24" read ":24:"); the dots keep the top and bottom rows of the
+   cell, 2 px clear of the band (rows at 5 and 23 px in the 28 px cell, 4 and 22 in the 26 px one). */
+.view-ashtakavarga .avg td.bA,
+.view-ashtakavarga .avg td.bB,
+.view-ashtakavarga .avg td.bC {
+  position: relative;
+}
+
+.view-ashtakavarga .avg td .kv {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 12px;
+  margin: -6px 0 0 -9px;
+  border-radius: 2px;
+  line-height: 12px;
+}
+
+.view-ashtakavarga .avg td.bC .kv {
+  left: 1px;
+  right: 1px;
+  width: auto;
+  margin-left: 0;
+  border-radius: 0;
+  background-color: var(--bg-surface);
+}
+
+/* B likewise: a band the cell's whole width (the cell has no outline to keep), so the hatch stops on one line above and
+   below the figure and clears it as the C cells' dots do; an 18 × 12 knockout cut it within 0.7 px of a two-figure
+   value's sides. */
+.view-ashtakavarga .avg td.bB .kv {
+  left: 0;
+  right: 0;
+  width: auto;
+  margin-left: 0;
+  border-radius: 0;
+  background-color: var(--ink-1);
+}
+
+/* Under the grid the legend reads from the grid's left edge, as the foot line it replaces. */
+.view-ashtakavarga .av-main > .av-legend {
+  justify-content: flex-start;
+}
+
+.view-ashtakavarga .avg td.avg-total,
+.view-ashtakavarga .pr td.tot {
+  width: 62px;
+  padding: var(--av-pt) 6px 0 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: right;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: var(--fs-md);
+  color: var(--text-1);
+}
+
+/* Every total cell keeps a 12 px symbol slot (empty in the prastāra's rows and in a reduced table), so the figures'
+   right edges line up down the column. */
+.view-ashtakavarga .avg-total .ck,
+.view-ashtakavarga .pr .tot .ck {
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+  margin-left: 4px;
+  color: var(--text-3);
+}
+
+.view-ashtakavarga .avg td.bad,
+.view-ashtakavarga .avg td.bad .ko,
+.view-ashtakavarga .pr td.bad,
+.view-ashtakavarga .pr td.bad .ko {
+  color: var(--negative);
+}
+
+/* The SAV row (and the prastāra's sums) under a 2 px rule: the row is drawn 6 px below its slot (a relative offset, not
+   a top border, so each cell keeps its own box and all four corners round alike), and the rule sits in the band. */
+.view-ashtakavarga .avg tr.sav > *,
+.view-ashtakavarga .pr tr.sum > * {
+  position: relative;
+  top: 6px;
+}
+
+.view-ashtakavarga .pr tr.sum > * {
+  --av-pt: 7px;
+  height: 28px;
+}
+
+/* A reduced table's SAV slot (AvGrid `savSlot`): one cell across the row, the SAV row's height in either tier (the
+   `.avg td` heights), its offset and its rule (above), so the grid card is one height in every Śodhana state and the
+   Prastāra under it never moves (it took the missing row as an empty band, 40 px against the Piṇḍa's 12). The note
+   is set as the foot line under it (11/14, --text-3) and starts on the foot line's x, the card's text edge (at the row
+   heads' 8 px inset the two notes stood 8 px apart), centred in the row. */
+.view-ashtakavarga .avg td.avg-slot {
+  width: auto;
+  padding: 0;
+  vertical-align: middle;
+  border-radius: 0;
+  text-align: left;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-ashtakavarga .avg tr.sav > *::before,
+.view-ashtakavarga .pr tr.sum > *::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: -4px;
+  height: 2px;
+  background: var(--line-strong);
+}
+
+/* ------------------------------------------------------------------ prastāra */
+
+.view-ashtakavarga .pr {
+  --av-pt: 5px;
+}
+
+.view-ashtakavarga .pr tbody th {
+  height: 24px;
+  padding-left: 8px;
+  font-weight: 600;
+}
+
+.view-ashtakavarga .pr td {
+  width: 34px;
+  height: 24px;
+  padding: var(--av-pt) 0 0;
+  border-radius: var(--r-xs);
+  text-align: center;
+  vertical-align: baseline;
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  color: var(--text-3);
+}
+
+.view-ashtakavarga .pr-digit td.on {
+  background: var(--ink-2);
+  color: var(--ink-on-2);
+}
+
+.view-ashtakavarga .pr-digit td.off,
+.view-ashtakavarga .pr-rekha-bindu td.on,
+.view-ashtakavarga .pr-rekha-bindu td.off {
+  box-shadow: inset 0 0 0 1px var(--line-faint);
+}
+
+.view-ashtakavarga .pr td svg {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* The rekhā and bindu marks are drawn, not set: each is centred in its cell; the row's text (head, total) keeps its
+   baseline. */
+.view-ashtakavarga .pr-rekha-bindu td:not(.tot) {
+  padding-top: 0;
+  vertical-align: middle;
+}
+
+.view-ashtakavarga .pr .rekha,
+.view-ashtakavarga .pkey .rekha {
+  stroke: var(--text-1);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.view-ashtakavarga .pr .bindu,
+.view-ashtakavarga .pkey .bindu {
+  fill: var(--line-control);
+}
+
+/* The Prastāra note's key to those marks: the cells' own marks, one unbreakable item, inside the note's 11/14 line (its
+   text runs 11 px above the baseline and 3 below): the 12 px stroke stands 2 px below the baseline, so it spans 10 above
+   to 2 below; the 5 px dot 1 px above it, centred near the x-height's middle. Neither grows the line, so the head keeps
+   its height (24 px, or 20 + 2 + 14 on an unknown-time chart). */
+.view-ashtakavarga .pkey {
+  white-space: nowrap;
+}
+
+.view-ashtakavarga .pkey .pmark {
+  display: inline-block;
+  vertical-align: -2px;
+}
+
+.view-ashtakavarga .pkey .pmark:has(.bindu) {
+  vertical-align: 1px;
+}
+
+.view-ashtakavarga .pr tr.sum th,
+.view-ashtakavarga .pr tr.sum td {
+  font-weight: 600;
+  color: var(--text-1);
+  box-shadow: none;
+}
+
+/* ------------------------------------------------------------------ chart form, legend, piṇḍa */
+
+.view-ashtakavarga .av-form {
+  display: flex;
+  flex-direction: column;
+  container: avform / inline-size;
+}
+
+.view-ashtakavarga .av-chart {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* The figure takes the panel's width, so the chart measures it and never draws wider than its card. */
+.view-ashtakavarga .av-chart > figure.chart {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* One line of the foot's own height (11/14, the .h-note it replaces; the 12 px swatches fit), so turning the bands on
+   or off moves nothing below it (a 16 px line moved the prastāra and the piṇḍas 2 px down). */
+.view-ashtakavarga .av-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--text-3);
+}
+
+.view-ashtakavarga .av-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* The legend takes one line, the height of the foot line it replaces (the cards keep their heights). With BPHS's
+   words it needs ≈ 440 px; a narrower chart form (e.g. at a 1280 px window) shows the ranges, the words in the tooltip. */
+@container avform (max-width: 448px) {
+  .view-ashtakavarga .av-legend .lg-w {
+    display: none;
+  }
+}
+
+.view-ashtakavarga .av-legend .sw-ring {
+  fill: none;
+  stroke: var(--line-control);
+}
+
+.view-ashtakavarga .av-form > .av-foot {
+  text-align: center;
+}
+
+.view-ashtakavarga .ptable {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+}
+
+.view-ashtakavarga .ptable thead th {
+  height: 28px;
+  padding: 0 6px 6px;
+  vertical-align: bottom;
+  text-align: left;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  color: var(--text-3);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+
+.view-ashtakavarga .ptable tbody th,
+.view-ashtakavarga .ptable td {
+  height: 24px;
+  padding: 0 6px;
+  text-align: left;
+  font-weight: 400;
+  color: var(--text-2);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line-faint);
+}
+
+.view-ashtakavarga .ptable tr > :first-child {
+  padding-left: 8px;
+}
+
+.view-ashtakavarga .ptable tr > :last-child {
+  padding-right: 8px;
+}
+
+.view-ashtakavarga .ptable tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.view-ashtakavarga .ptable .r {
+  text-align: right;
+}
+
+.view-ashtakavarga .ptable td b {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.view-ashtakavarga .ptable tr.sel > * {
+  background: var(--accent-wash);
+  color: var(--text-1);
+}
+
+.view-ashtakavarga .ptable tr.sel > :first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* The graha column takes a third; the three piṇḍas share the rest, each wide enough for "Śodhya piṇḍa" at 1280. */
+.view-ashtakavarga .av-pinda col.c-g {
+  width: 34%;
+}
+
+/* The piṇḍa table never squeezes below its figures (they would print over the names). */
+.view-ashtakavarga .av-pinda .ptable {
+  min-width: 300px;
+}
+
+.view-ashtakavarga .gab {
+  display: inline-block;
+  min-width: 26px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-ashtakavarga .gname {
+  color: var(--text-2);
+}
+
+/* In Devanagari a graha is its name alone (model/nameForms.ts `namesOnly`: "मङ्गल", never "मं मङ्गल"), in the ink and
+   weight its abbreviation had: the row's head (as on Strength and Jaimini). */
+.view-ashtakavarga .gname.solo {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* ------------------------------------------------------------------ the Kakṣyā Field (S10, T1-05; IN-kakshya)
+
+   The card is 683 px tall, its body 607 (card − 76: instruments.css); the body's pointer layer fills it. Inside the
+   drawing, one meaning per token (INSTRUMENTS §1.5): facts in --text-1 (a point's stroke, the numerals, the readout),
+   the SAV bar in the frame ink, furniture in the line inks (lanes, ticks, ring edges, the mean and band circles), the
+   Lagna in --lagna, an open slot in --caution (dotted), a value the birth time leaves undetermined the Varies grey over
+   a dotted rule. The accent marks only interaction: the loupe's sign (its wash), the Śodhana stepper while stepped and
+   keyboard focus. Text sizes and weights are the scene's longhands; these rules set ink only. */
+.view-ashtakavarga .kx-body {
+  position: absolute;
+  inset: 0;
+}
+
+/* The Śodhana stepper: the app's small button (controls.css `.btn.small`, pressed `.btn.on`) after the Graha | Field
+   switch, so it reads as a control of its own, not as the switch's label (the grid's `Śodhana` label is a span). One
+   width in every step: its label is the word alone (IN-kakshya §5). It keeps to the title row's 24 px height. */
+.view-ashtakavarga .btn.small.kx-shod {
+  flex: none;
+  white-space: nowrap;
+}
+
+.view-ashtakavarga .inst-svg .kx-num,
+.view-ashtakavarga .inst-svg .kx-ro {
+  fill: var(--text-1);
+}
+
+.view-ashtakavarga .inst-svg .kx-sgn,
+.view-ashtakavarga .inst-svg .kx-lord,
+.view-ashtakavarga .inst-svg .kx-ro.kx-ro-w {
+  fill: var(--text-2);
+}
+
+.view-ashtakavarga .inst-svg .kx-num.kx-same,
+.view-ashtakavarga .inst-svg .kx-cap,
+.view-ashtakavarga .inst-svg .kx-ro-x {
+  fill: var(--text-3);
+}
+
+.view-ashtakavarga .inst-svg .kx-cap.kx-cap-k {
+  fill: var(--text-1);
+}
+
+.view-ashtakavarga .inst-svg .kx-sgn.kx-lg,
+.view-ashtakavarga .inst-svg .kx-lord.kx-lg,
+.view-ashtakavarga .inst-svg .kx-ro.kx-lg {
+  fill: var(--lagna);
+}
+
+/* Each sign's SAV lane (0–56, or 0–8 while Śodhana steps): the bar's track, outlined so a bar reads as a share of it
+   (the prototype's I05 r1: the bars read as blocks without it). */
+.view-ashtakavarga .inst-svg .kx-lane {
+  fill: var(--bg-active);
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.view-ashtakavarga .inst-svg .kx-bar {
+  fill: var(--chart-frame);
+}
+
+.view-ashtakavarga .inst-svg .kx-mean {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+/* The slot ticks and the SAV band circles: --line-strong, not the spec's --line-faint, which is about 1.1:1 on the
+   band fills and does not show (the prototype's own finding, IN-kakshya §2). */
+.view-ashtakavarga .inst-svg :is(.kx-tk, .kx-band) {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.view-ashtakavarga .inst-svg :is(.kx-rk, .kx-rk-o) {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: butt;
+}
+
+.view-ashtakavarga .inst-svg :is(.kx-rk, .kx-rk-o).kx-g {
+  stroke-width: 2;
+}
+
+.view-ashtakavarga .inst-svg .kx-rk {
+  stroke: var(--text-1);
+}
+
+/* An open slot (unknown birth time: it may hold a point): dotted, in --caution, never a solid stroke. */
+.view-ashtakavarga .inst-svg .kx-rk-o {
+  stroke: var(--caution);
+  stroke-dasharray: 1.5 2;
+}
+
+.view-ashtakavarga .inst-svg .kx-dot {
+  fill: var(--text-3);
+}
+
+.view-ashtakavarga .inst-svg .kx-lg-l {
+  stroke: var(--lagna);
+  stroke-width: 1.5;
+}
+
+/* The working Lagna's sign under an unknown birth time, as AvGrid's `lagnaVaries` head marks it (`th.lg.vy .hl::before`
+   above): its label in --lagna 600 (`.kx-lg`) under a 2 px bar of whole 2 px dashes 2 px apart (the chart form's
+   open-Lagna mark), 2.5 px over the label's em box, apart from the numeral's Varies rule below. */
+.view-ashtakavarga .inst-svg .kx-lgv {
+  stroke: var(--lagna);
+  stroke-width: 2;
+  stroke-dasharray: 2 2;
+}
+
+/* A value the birth time leaves undetermined: the Varies rule (the Strata's `.st-ul`), in place of the figure. */
+.view-ashtakavarga .inst-svg .kx-vy {
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 1 1.5;
+}
+
+.view-ashtakavarga .inst-svg .kx-on {
+  fill: var(--bg-active);
+}
+
+.view-ashtakavarga .inst-svg .kx-lpw {
+  fill: var(--accent-wash-2);
+}
+
+.view-ashtakavarga .inst-svg .kx-lp-bg {
+  fill: var(--chart-fill);
+}
+
+/* The companion link (T-LINK, IN-kakshya §10): what the field's hover names, marked in the tables by shape as well as
+   ink (an outline on a cell, the row head's wash, the column head's ink), the prototype's `.hc` / `.rv`. Nothing is
+   marked while nothing is linked. */
+.view-ashtakavarga :is(.avg, .pr) td.lk {
+  outline: 1px solid var(--text-3);
+  outline-offset: -1px;
+}
+
+.view-ashtakavarga :is(.avg, .pr) thead th.lk:not(.lg) {
+  color: var(--text-1);
+}
+
+.view-ashtakavarga .avg tbody th.lk .avg-row:not([aria-pressed='true']) {
+  background: var(--bg-hover);
+}
+
+/* ------------------------------------------------------------------ compact tier (DESIGN §4: below 1440) */
+
+@media (max-width: 1439px) {
+  .view-ashtakavarga .avg thead th,
+  .view-ashtakavarga .pr thead th,
+  .view-ashtakavarga .avg td,
+  .view-ashtakavarga .pr td {
+    width: 30px;
+  }
+
+  /* Only the cell steps down (30 × 26); the values stay 13/500 (U6.md §3). The rows are 26 px, not PR §3.6's 24: the
+     eight 24 px rows took 32 px out of the left column against the chart form's 13, and the Prastāra stood on a 20 px
+     empty band at 1280 (U6 QA). At 26 the grid steps down 16 px and the chart form by the same 16 (model/ashtakavarga.ts
+     `avFormEdge`, from these heights); the chart keeps its size class M in both tiers. */
+  .view-ashtakavarga .avg td,
+  .view-ashtakavarga .avg tbody th {
+    height: 26px;
+  }
+
+  .view-ashtakavarga .avg {
+    --av-dots-x: 0px;
+    --av-dots-y: 1px;
+    --av-pt: 1px;
+  }
+
+  .view-ashtakavarga .avg thead th.avg-total,
+  .view-ashtakavarga .pr thead th.tot,
+  .view-ashtakavarga .avg td.avg-total,
+  .view-ashtakavarga .pr td.tot {
+    width: 56px;
+  }
+
+  .view-ashtakavarga .avg thead th.avg-corner,
+  .view-ashtakavarga .pr thead th:first-child {
+    width: 46px;
+  }
+
+  .view-ashtakavarga .av-ctl .lbl.gap {
+    margin-left: 4px;
+  }
+
+  /* The head stays one 24 px row at 1280 (it needed 489 px of the card's 488 and wrapped the fact line under the title,
+     dropping the controls and the grid 15 px below the chart form's): 4 px less between the title and the facts and
+     8 px less around each fact's rule. */
+  .view-ashtakavarga .av-head {
+    column-gap: 12px;
+  }
+
+  .view-ashtakavarga .factline .f + .f {
+    margin-left: 10px;
+    padding-left: 10px;
+  }
+}
+
+/* ------------------------------------------------------------------ unknown birth time: the marks (W14) */
+
+/* A value the unknown birth time moves, by its own engine key (model/ashtakavarga `avMarks`), and, where the engine
+   judges the aṣṭakavarga only as a whole, the head of what may change (a row's head, a piṇḍa's, the reduced tables'
+   Total, the chart form's note): the shared varies mark, the Vargas and Overview grammar, text-3 with the dotted 1 px
+   rule that is the cue other than colour, at the shared depth (`--vy-offset`, W18: base.css deepens it beside a
+   Devanagari mark). A raw total is the table's own and never carries it. A figure on the data-ink ramp keeps its step's
+   own ink (`--ink-on-N`, ≥ 4.5:1 on its fill), so there the rule alone marks it. */
+.view-ashtakavarga .avg-row .vy,
+.view-ashtakavarga .avg thead th .vy,
+.view-ashtakavarga .pr thead th .vy,
+.view-ashtakavarga .pr tbody th .vy,
+.view-ashtakavarga .av-pinda thead th .vy,
+.view-ashtakavarga .av-sub > .h-note .vy,
+.view-ashtakavarga .avg td.pl.vy,
+.view-ashtakavarga .avg .t.vy,
+.view-ashtakavarga .pr tr.sum td.vy,
+.view-ashtakavarga .av-pinda td.vy {
+  color: var(--text-3);
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+.view-ashtakavarga .avg td.vy:is(.k0, .k1, .k2, .k3, .k4, .k5),
+.view-ashtakavarga .avg td.vy:is(.bA, .bB, .bC) .kv {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+/* Inside a mark a name or a bold figure takes the mark's grey (a graha's short form, the chart form's graha name, a
+   śodhya piṇḍa's weight stays). */
+.view-ashtakavarga span.vy :is(b, [lang]),
+.view-ashtakavarga td.vy b {
+  color: inherit;
+}

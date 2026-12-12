@@ -1,0 +1,22 @@
+{
+ "$comment": "E7a variant sweep (vargas §1.5.1–§1.5.2): every jaimini.dignity.nodeScheme × relationshipMode × exaltationScope, compared on graha-ext (the varga dignity record of every graha in the 16 Shodashavarga charts).",
+ "sections": ["graha-ext"],
+ "patches": [
+  {"jaimini": {"dignity": {"nodeScheme": "bphs47", "relationshipMode": "panchadha", "exaltationScope": "bphsSplit"}}},
+  {"jaimini": {"dignity": {"nodeScheme": "bphs47", "relationshipMode": "panchadha", "exaltationScope": "wholeSign"}}},
+  {"jaimini": {"dignity": {"nodeScheme": "bphs47", "relationshipMode": "naisargika", "exaltationScope": "bphsSplit"}}},
+  {"jaimini": {"dignity": {"nodeScheme": "bphs47", "relationshipMode": "naisargika", "exaltationScope": "wholeSign"}}},
+  {"jaimini": {"dignity": {"nodeScheme": "bphs47AltOwn", "relationshipMode": "panchadha", "exaltationScope": "bphsSplit"}}},
+  {"jaimini": {"dignity": {"nodeScheme": "bphs47AltOwn", "relationshipMode": "panchadha", "exaltationScope": "wholeSign"}}},
+  {"jaimini": {"dignity": {"nodeScheme": "bphs47AltOwn", "relationshipMode": "naisargika", "exaltationScope": "bphsSplit"}}},
+  {"jaimini": {"dignity": {"nodeScheme": "bphs47AltOwn", "relationshipMode": "naisargika", "exaltationScope": "wholeSign"}}},
+  {"jaimini": {"dignity": {"nodeScheme": "pvr", "relationshipMode": "panchadha", "exaltationScope": "bphsSplit"}}},
+  {"jaimini": {"dignity": {"nodeScheme": "pvr", "relationshipMode": "panchadha", "exaltationScope": "wholeSign"}}},
+  {"jaimini": {"dignity": {"nodeScheme": "pvr", "relationshipMode": "naisargika", "exaltationScope": "bphsSplit"}}},
+  {"jaimini": {"dignity": {"nodeScheme": "pvr", "relationshipMode": "naisargika", "exaltationScope": "wholeSign"}}},
+  {"jaimini": {"dignity": {"nodeScheme": "none", "relationshipMode": "panchadha", "exaltationScope": "bphsSplit"}}},
+  {"jaimini": {"dignity": {"nodeScheme": "none", "relationshipMode": "panchadha", "exaltationScope": "wholeSign"}}},
+  {"jaimini": {"dignity": {"nodeScheme": "none", "relationshipMode": "naisargika", "exaltationScope": "bphsSplit"}}},
+  {"jaimini": {"dignity": {"nodeScheme": "none", "relationshipMode": "naisargika", "exaltationScope": "wholeSign"}}}
+ ]
+}

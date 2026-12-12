@@ -1,0 +1,2720 @@
+{
+ "package": "IR-AV",
+ "spec": "docs/spec/redesign/IR-AV.md §10 (AV1 nextKakshyaBindu, AV2 shodhanaTrace, AV3 bavOffsets, AV4 kakshyaSource, AV6 ashtakavarga.prastara.<C>)",
+ "collected": "2026-12-11",
+ "policy": [
+  "A transcription of IR-AV §10. No expected value was produced by this repository's code. PAC-NL26 is read through the retrieval E13a made (test/fixtures/external/E13a.json); nothing was downloaded again.",
+  "Provenance (IR-AV's labels): 'published' (a printed table, worked example or almanac value); 'text' (a stated rule applied to stated inputs); 'derived' (worked by IR-AV §10.0 from published inputs or with pyswisseph 2.10.03, the working stated in 'obtained').",
+  "AV1 instants under PAC-NL26 are TT and are converted to UT with the engine's ΔT, as E13A-X does; 'check' fields only size tolerances.",
+  "Indices: sign 0 = Meṣa … 11 = Mīna; slot 0 … 7 in kakṣyā order Sa Ju Ma Su Ve Me Mo As; houses 1 … 12 counted inclusively."
+ ],
+ "sources": {
+  "PAC-NL26": {
+   "citation": "Positional Astronomy Centre, India Meteorological Department (Kolkata): Sidereal (Nirayana) Longitude of Sun, Moon and all planets, daily at 0h TT, 2026",
+   "see": "test/fixtures/external/E13a.json sources.PAC-NL26 (URL and SHA-256 of the PDFs)"
+  },
+  "E13A-X": {
+   "citation": "test/fixtures/external/E13a.json vectors PAC-SU-2026, PAC-ME-LOOP-90, PAC-VE-LOOP-180, PAC-SA-2026"
+  },
+  "PVR-C6": {
+   "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach, ch. 12, Chart 6 (signs Su Ge, Mo Pi, Ma Ge, Me Ge, Ju Le, Ve Ar, Sa Le, Lagna Vi; printed BAV, Sun's and Mercury's prastāra)",
+   "see": "docs/spec/strength.md §A8.1"
+  },
+  "PVR": {
+   "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach, ch. 12: Chart 6, Chart 7 (SoAV and pindas p. 165), Examples 40–42 (pp. 157–159)",
+   "see": "docs/spec/strength.md §A8.1, §A8.2, §A8.4, §A8.4b"
+  },
+  "BPHS-S2": {
+   "citation": "R. Santhanam (tr.), Bṛhat Parāśara Horā Śāstra vol. 2, ch. 66–67",
+   "see": "docs/spec/strength.md §A1, §A4"
+  },
+  "BJ": {
+   "citation": "Varāhamihira, Bṛhat Jātaka ch. 9 (Neely)",
+   "see": "docs/spec/strength.md §A2.1"
+  },
+  "S-A2.2": {
+   "citation": "docs/spec/strength.md §A2.2 (the literal BPHS readings)"
+  },
+  "S-A4": {
+   "citation": "docs/spec/strength.md §A4"
+  },
+  "S-A8.6": {
+   "citation": "docs/spec/strength.md §A8.6"
+  },
+  "S-A8.7": {
+   "citation": "docs/spec/strength.md §A8.7 (AV-V1, AV-V2, COMPUTED rows)"
+  },
+  "UT-7.2": {
+   "citation": "docs/spec/unknown-time.md §7.2 (the Chennai 1980-03-15 and 1980-03-16 vectors)"
+  },
+  "DRIK-DP": {
+   "citation": "Drik Panchang day panchang, New Delhi, 04/06/2024",
+   "see": "test/fixtures/external/E12.json E12-X-M09"
+  },
+  "PD": {
+   "citation": "Mantreśvara, Phaladīpikā ch. 23 ślokas 16–19, tr. V. Subrahmanya Sastri (1950), wisdomlib pp. 300–301"
+  },
+  "SS": {
+   "citation": "Sūrya Siddhānta 12.31, tr. E. Burgess (1860)"
+  },
+  "SWE": {
+   "citation": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric, mean node (IR-AV §10.0)"
+  },
+  "IR-AV": {
+   "citation": "docs/spec/redesign/IR-AV.md"
+  },
+  "E15-V28": {
+   "citation": "test/fixtures/external/E15.json vector E15-V28: Pacific/Guam 1844-12-31 at 144.74° E, the window 14:21:00.400Z … 14:21:02.400Z (TZDB clock arithmetic)"
+  }
+ },
+ "vectors": [
+  {
+   "id": "AV1-ME-LOOP",
+   "rule": "IR-AV §2.2, §2.5: a retrograde re-entry into the bindu slot the body stood in at t₀ (the current slot answers only after leaving it)",
+   "provenance": "derived",
+   "source": [
+    "PAC-NL26",
+    "PVR-C6",
+    "E13A-X"
+   ],
+   "request": {
+    "entry": "nextKakshyaBinduFor",
+    "body": "Me",
+    "t0Utc": "2026-06-20T00:00:00Z",
+    "settings": {},
+    "prastara": "PVR-C6"
+   },
+   "initial": {
+    "sign": 2,
+    "slot": 7,
+    "lord": "As",
+    "bindu": 1,
+    "lonPacTt": 88.486
+   },
+   "expected": {
+    "sign": 2,
+    "slot": 7,
+    "lord": "As",
+    "motion": "retrograde",
+    "jdTt": 2461228.720483,
+    "tt": "2026-07-07T05:17:29.7"
+   },
+   "path": [
+    "direct into Cn slot 0 (Sa, no bindu) at 2026-06-22T10:01:49.7 TT (PAC 06-22 89°45′59.185″, 06-23 90°18′18.3327″)",
+    "station retrograde at 2026-06-29T17:35:38.7 TT at 92.0279°, inside Cn slot 0 (90°–93.75°)"
+   ],
+   "tolerance": {
+    "seconds": 10,
+    "timeScale": "TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes (as retrieved for E13a; no new download): the kakṣyā class of the 8-point Lagrange interpolant of the unwrapped series, scanned from t₀ (UT converted to TT with SWE ΔT) in 0.01-d steps (Moon 0.002 d); each change bisected 60 times; stopped at the first change into a slot whose prastāra cell is 1 (IR-AV §10.0)",
+   "pacRows": {
+    "07-07": "90°6′39.1588″",
+    "07-08": "89°35′20.8033″"
+   },
+   "check": {
+    "what": "informational: the same crossing found with swe.calc (TT, Lahiri) minus the PAC instant, seconds",
+    "sweMinusPacSeconds": 1.0
+   },
+   "e13aEvents": [
+    "PAC-ME-LOOP-90: sign 2 → 3 (2026-06-22T10:01:49.7 TT), sign 3 → 2 (2026-07-07T05:17:29.7 TT)"
+   ]
+  },
+  {
+   "id": "AV1-ME-RETRO",
+   "rule": "IR-AV §2.2: a retrograde entry into the neighbouring bindu slot",
+   "provenance": "derived",
+   "source": [
+    "PAC-NL26",
+    "PVR-C6"
+   ],
+   "request": {
+    "entry": "nextKakshyaBinduFor",
+    "body": "Me",
+    "t0Utc": "2026-07-08T00:00:00Z",
+    "settings": {},
+    "prastara": "PVR-C6"
+   },
+   "initial": {
+    "sign": 2,
+    "slot": 7,
+    "lord": "As",
+    "bindu": 1,
+    "lonPacTt": 89.589
+   },
+   "expected": {
+    "sign": 2,
+    "slot": 6,
+    "lord": "Mo",
+    "motion": "retrograde",
+    "jdTt": 2461234.90645,
+    "tt": "2026-07-13T09:45:17.3"
+   },
+   "path": [
+    "retrograde across 86.25° (the Mo slot of Ge begins there)"
+   ],
+   "tolerance": {
+    "seconds": 10,
+    "timeScale": "TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes (as retrieved for E13a; no new download): the kakṣyā class of the 8-point Lagrange interpolant of the unwrapped series, scanned from t₀ (UT converted to TT with SWE ΔT) in 0.01-d steps (Moon 0.002 d); each change bisected 60 times; stopped at the first change into a slot whose prastāra cell is 1 (IR-AV §10.0)",
+   "pacRows": {
+    "07-13": "86°30′39.6233″",
+    "07-14": "85°52′20.6568″"
+   },
+   "check": {
+    "what": "informational: the same crossing found with swe.calc (TT, Lahiri) minus the PAC instant, seconds",
+    "sweMinusPacSeconds": 0.8
+   }
+  },
+  {
+   "id": "AV1-SU-SANKRANTI",
+   "rule": "IR-AV §2.2, §2.5: a sign boundary is one kakṣyā boundary (the Meṣa saṃkrānti enters slot 0 of Ar)",
+   "provenance": "derived",
+   "source": [
+    "PAC-NL26",
+    "PVR-C6",
+    "E13A-X"
+   ],
+   "request": {
+    "entry": "nextKakshyaBinduFor",
+    "body": "Su",
+    "t0Utc": "2026-04-13T00:00:00Z",
+    "settings": {},
+    "prastara": "PVR-C6"
+   },
+   "initial": {
+    "sign": 11,
+    "slot": 7,
+    "lord": "As",
+    "bindu": 0,
+    "lonPacTt": 358.854
+   },
+   "expected": {
+    "sign": 0,
+    "slot": 0,
+    "lord": "Sa",
+    "motion": "direct",
+    "jdTt": 2461144.669311,
+    "tt": "2026-04-14T04:03:48.5"
+   },
+   "path": [
+    "direct across 0° (Mī slot 7 → Ar slot 0)"
+   ],
+   "tolerance": {
+    "seconds": 10,
+    "timeScale": "TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes (as retrieved for E13a; no new download): the kakṣyā class of the 8-point Lagrange interpolant of the unwrapped series, scanned from t₀ (UT converted to TT with SWE ΔT) in 0.01-d steps (Moon 0.002 d); each change bisected 60 times; stopped at the first change into a slot whose prastāra cell is 1 (IR-AV §10.0)",
+   "pacRows": {
+    "04-13": "358°51′12.968″",
+    "04-14": "359°50′2.5711″",
+    "04-15": "0°48′50.4128″"
+   },
+   "check": {
+    "what": "informational: the same crossing found with swe.calc (TT, Lahiri) minus the PAC instant, seconds",
+    "sweMinusPacSeconds": -0.6
+   },
+   "e13aEvents": [
+    "PAC-SU-2026: sign 11 → 0 (2026-04-14T04:03:48.5 TT)"
+   ]
+  },
+  {
+   "id": "AV1-SU-SKIP",
+   "rule": "IR-AV §2.5: entries into slots without a bindu do not answer",
+   "provenance": "derived",
+   "source": [
+    "PAC-NL26",
+    "PVR-C6"
+   ],
+   "request": {
+    "entry": "nextKakshyaBinduFor",
+    "body": "Su",
+    "t0Utc": "2026-05-05T00:00:00Z",
+    "settings": {},
+    "prastara": "PVR-C6"
+   },
+   "initial": {
+    "sign": 0,
+    "slot": 5,
+    "lord": "Me",
+    "bindu": 1,
+    "lonPacTt": 20.297
+   },
+   "expected": {
+    "sign": 1,
+    "slot": 0,
+    "lord": "Sa",
+    "motion": "direct",
+    "jdTt": 2461175.536939,
+    "tt": "2026-05-15T00:53:11.5"
+   },
+   "path": [
+    "into Ar slot 6 (Mo, no bindu) at 2026-05-07T06:37:53.7 TT (PAC 05-07 22°13′57.1787″)",
+    "into Ar slot 7 (As, no bindu) at 2026-05-11T03:41:28.2 TT (PAC 05-11 26°6′4.9104″)"
+   ],
+   "tolerance": {
+    "seconds": 10,
+    "timeScale": "TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes (as retrieved for E13a; no new download): the kakṣyā class of the 8-point Lagrange interpolant of the unwrapped series, scanned from t₀ (UT converted to TT with SWE ΔT) in 0.01-d steps (Moon 0.002 d); each change bisected 60 times; stopped at the first change into a slot whose prastāra cell is 1 (IR-AV §10.0)",
+   "pacRows": {
+    "05-05": "20°17′44.8575″",
+    "05-15": "29°57′51.673″",
+    "05-16": "30°55′45.0704″"
+   },
+   "check": {
+    "what": "informational: the same crossing found with swe.calc (TT, Lahiri) minus the PAC instant, seconds",
+    "sweMinusPacSeconds": -0.4
+   }
+  },
+  {
+   "id": "AV1-SA-STATION",
+   "rule": "IR-AV §2.5: a station inside the current slot; the slot is not re-entered; the answer is the neighbour beyond the turn (a slow bracket)",
+   "provenance": "derived",
+   "source": [
+    "PAC-NL26",
+    "PVR-C6",
+    "E13A-X"
+   ],
+   "request": {
+    "entry": "nextKakshyaBinduFor",
+    "body": "Sa",
+    "t0Utc": "2026-07-01T00:00:00Z",
+    "settings": {},
+    "prastara": "PVR-C6"
+   },
+   "initial": {
+    "sign": 11,
+    "slot": 5,
+    "lord": "Me",
+    "bindu": 1,
+    "lonPacTt": 349.957
+   },
+   "expected": {
+    "sign": 11,
+    "slot": 4,
+    "lord": "Ve",
+    "motion": "retrograde",
+    "jdTt": 2461295.654171,
+    "tt": "2026-09-12T03:42:00.4"
+   },
+   "path": [
+    "station retrograde at 2026-07-26T18:59:11.2 TT at 350.5192°, inside Mī slot 5 (348.75°–352.5°) (PAC 07-26 350°31′7.2818″, 07-27 350°31′9.0681″)",
+    "retrograde across 348.75°"
+   ],
+   "tolerance": {
+    "seconds": 180,
+    "timeScale": "TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes (as retrieved for E13a; no new download): the kakṣyā class of the 8-point Lagrange interpolant of the unwrapped series, scanned from t₀ (UT converted to TT with SWE ΔT) in 0.01-d steps (Moon 0.002 d); each change bisected 60 times; stopped at the first change into a slot whose prastāra cell is 1 (IR-AV §10.0)",
+   "pacRows": {
+    "07-01": "349°57′26.0451″",
+    "09-12": "348°45′37.8993″",
+    "09-13": "348°41′30.7189″"
+   },
+   "check": {
+    "what": "informational: the same crossing found with swe.calc (TT, Lahiri) minus the PAC instant, seconds",
+    "sweMinusPacSeconds": -78.9
+   },
+   "e13aEvents": [
+    "PAC-SA-2026: station retrograde (2026-07-26T18:59:11.2 TT, 350.519223°)"
+   ]
+  },
+  {
+   "id": "AV1-MO-SKIP",
+   "rule": "IR-AV §2.4, §2.5: the Moon on its 0.125-d grid; three slots without a bindu skipped",
+   "provenance": "derived",
+   "source": [
+    "PAC-NL26",
+    "PVR-C6"
+   ],
+   "request": {
+    "entry": "nextKakshyaBinduFor",
+    "body": "Mo",
+    "t0Utc": "2026-01-09T00:00:00Z",
+    "settings": {},
+    "prastara": "PVR-C6"
+   },
+   "initial": {
+    "sign": 5,
+    "slot": 1,
+    "lord": "Ju",
+    "bindu": 1
+   },
+   "expected": {
+    "sign": 5,
+    "slot": 5,
+    "lord": "Me",
+    "motion": "direct",
+    "jdTt": 2461050.549243,
+    "tt": "2026-01-10T01:10:54.6"
+   },
+   "path": [
+    "into Vi slot 2 (Ma, no bindu) at 2026-01-09T03:24:17.2 TT",
+    "into Vi slot 3 (Su, no bindu) at 2026-01-09T10:36:32.4 TT",
+    "into Vi slot 4 (Ve, no bindu) at 2026-01-09T17:52:08.8 TT"
+   ],
+   "tolerance": {
+    "seconds": 10,
+    "timeScale": "TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes (as retrieved for E13a; no new download): the kakṣyā class of the 8-point Lagrange interpolant of the unwrapped series, scanned from t₀ (UT converted to TT with SWE ΔT) in 0.01-d steps (Moon 0.002 d); each change bisected 60 times; stopped at the first change into a slot whose prastāra cell is 1 (IR-AV §10.0)",
+   "pacRows": {
+    "01-09": "155°43′1.5442″",
+    "01-10": "168°8′44.5126″"
+   },
+   "check": {
+    "what": "informational: the same crossing found with swe.calc (TT, Lahiri) minus the PAC instant, seconds",
+    "sweMinusPacSeconds": 0.4
+   }
+  },
+  {
+   "id": "AV1-VE-SIGN-RETRO",
+   "rule": "IR-AV §2.5: a retrograde sign boundary is one entry, into slot 7 of the previous sign",
+   "provenance": "derived",
+   "source": [
+    "PAC-NL26",
+    "PVR-C6",
+    "E13A-X"
+   ],
+   "request": {
+    "entry": "nextKakshyaBinduFor",
+    "body": "Ve",
+    "t0Utc": "2026-11-01T00:00:00Z",
+    "settings": {},
+    "prastara": "PVR-C6"
+   },
+   "initial": {
+    "sign": 6,
+    "slot": 0,
+    "lord": "Sa",
+    "bindu": 1,
+    "lonPacTt": 182.013
+   },
+   "expected": {
+    "sign": 5,
+    "slot": 7,
+    "lord": "As",
+    "motion": "retrograde",
+    "jdTt": 2461350.316309,
+    "tt": "2026-11-05T19:35:29.1"
+   },
+   "path": [
+    "retrograde across 180° (Tu slot 0 → Ka slot 7)"
+   ],
+   "tolerance": {
+    "seconds": 10,
+    "timeScale": "TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes (as retrieved for E13a; no new download): the kakṣyā class of the 8-point Lagrange interpolant of the unwrapped series, scanned from t₀ (UT converted to TT with SWE ΔT) in 0.01-d steps (Moon 0.002 d); each change bisected 60 times; stopped at the first change into a slot whose prastāra cell is 1 (IR-AV §10.0)",
+   "pacRows": {
+    "11-05": "180°17′0.9631″",
+    "11-06": "179°56′22.8377″"
+   },
+   "check": {
+    "what": "informational: the same crossing found with swe.calc (TT, Lahiri) minus the PAC instant, seconds",
+    "sweMinusPacSeconds": 0.9
+   },
+   "e13aEvents": [
+    "PAC-VE-LOOP-180: sign 6 → 5 (2026-11-05T19:35:29.1 TT)"
+   ]
+  },
+  {
+   "id": "AV1-VE-RETRO-SKIP",
+   "rule": "IR-AV §2.2, §2.5: retrograde entries count; one without a bindu is skipped",
+   "provenance": "derived",
+   "source": [
+    "PAC-NL26",
+    "PVR-C6"
+   ],
+   "request": {
+    "entry": "nextKakshyaBinduFor",
+    "body": "Ve",
+    "t0Utc": "2026-10-20T00:00:00Z",
+    "settings": {},
+    "prastara": "PVR-C6"
+   },
+   "initial": {
+    "sign": 6,
+    "slot": 2,
+    "lord": "Ma",
+    "bindu": 0,
+    "lonPacTt": 189.006
+   },
+   "expected": {
+    "sign": 6,
+    "slot": 0,
+    "lord": "Sa",
+    "motion": "retrograde",
+    "jdTt": 2461342.268019,
+    "tt": "2026-10-28T18:25:56.8"
+   },
+   "path": [
+    "retrograde into Tu slot 1 (Ju, no bindu) across 187.5° at 2026-10-22T13:05:05.5 TT (PAC 10-22 187°49′44.4042″, 10-23 187°13′25.598″)",
+    "retrograde across 183.75°"
+   ],
+   "tolerance": {
+    "seconds": 10,
+    "timeScale": "TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes (as retrieved for E13a; no new download): the kakṣyā class of the 8-point Lagrange interpolant of the unwrapped series, scanned from t₀ (UT converted to TT with SWE ΔT) in 0.01-d steps (Moon 0.002 d); each change bisected 60 times; stopped at the first change into a slot whose prastāra cell is 1 (IR-AV §10.0)",
+   "pacRows": {
+    "10-20": "189°0′20.959″",
+    "10-28": "184°11′41.237″",
+    "10-29": "183°37′3.5689″"
+   },
+   "check": {
+    "what": "informational: the same crossing found with swe.calc (TT, Lahiri) minus the PAC instant, seconds",
+    "sweMinusPacSeconds": 0.3
+   }
+  },
+  {
+   "id": "AV1-BENCH-SA",
+   "rule": "IR-AV §2, §13: the bench request (Saturn at the bench chart's instant); a station inside the current slot, three slots without a bindu, then the answer",
+   "provenance": "derived",
+   "source": [
+    "SWE"
+   ],
+   "request": {
+    "entry": "nextKakshyaBindu",
+    "body": "Sa",
+    "chart": {
+     "name": "Chennai bench",
+     "dateTime": {
+      "year": 1980,
+      "month": 3,
+      "day": 15,
+      "hour": 6,
+      "minute": 45,
+      "second": 0
+     },
+     "place": {
+      "name": "Chennai",
+      "lat": 13.08784,
+      "lon": 80.27847,
+      "elevation": 14,
+      "tz": "Asia/Kolkata"
+     },
+     "timeMode": "zone"
+    },
+    "settings": {},
+    "jdUt": "the chart's time.jdUt"
+   },
+   "derived": {
+    "jdUt": 2444313.552089,
+    "signs": {
+     "Su": 11,
+     "Mo": 10,
+     "Ma": 4,
+     "Me": 10,
+     "Ju": 4,
+     "Ve": 0,
+     "Sa": 4,
+     "As": 11
+    },
+    "saturnLon": 149.99464,
+    "saturnSpeed": -0.0792,
+    "leColumn": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   },
+   "initial": {
+    "sign": 4,
+    "slot": 7,
+    "lord": "As",
+    "bindu": 1
+   },
+   "expected": {
+    "sign": 5,
+    "slot": 3,
+    "lord": "Su",
+    "motion": "direct",
+    "jdUt": 2444544.335979,
+    "utc": "1980-10-31T20:03:48.5Z",
+    "searchEndDays": 11200
+   },
+   "path": [
+    "station direct at 1980-05-22T12:09:06Z at 146.6134°, still in Le slot 7",
+    "into Vi slot 0 (Sa, no bindu) at 1980-07-27T03:59:22Z",
+    "into Vi slot 1 (Ju, no bindu) at 1980-08-30T16:03:01Z",
+    "into Vi slot 2 (Ma, no bindu) at 1980-09-30T04:46:17Z"
+   ],
+   "tolerance": {
+    "seconds": 5,
+    "timeScale": "UT (SWE against SE, each with its own tabulated ΔT for 1980)"
+   },
+   "obtained": "IR-AV §2.4 run in Python on swe.calc_ut (geocentric, FLG_SIDEREAL | FLG_SPEED, Lahiri), the chart's signs from swe.calc_ut and swe.houses_ex(…)[1][0] (IR-AV §10.0); re-run independently in this step: 2444544.335978567"
+  },
+  {
+   "id": "AV1-CLIP",
+   "rule": "IR-AV §2.2, §2.3: the search ends at the ephemeris end; at jdUtMax nothing is searched",
+   "provenance": "text",
+   "source": [
+    "IR-AV"
+   ],
+   "request": {
+    "entry": "nextKakshyaBinduFor",
+    "cases": [
+     {
+      "body": "each of SEVEN",
+      "jdUt": "jdUtMax"
+     },
+     {
+      "body": "Sa",
+      "jdUt": "jdUtMax − 1"
+     }
+    ],
+    "prastara": "PVR-C6"
+   },
+   "expected": {
+    "searchEnd": "jdUtMax",
+    "next": "null at jdUtMax, with no ephemeris call; at jdUtMax − 1 null unless Saturn enters a bindu slot in that day"
+   }
+  },
+  {
+   "id": "AV1-C6-COLUMNS",
+   "rule": "IR-AV §10.1: the prastāra columns the AV1 vectors read (kakṣyā order Sa Ju Ma Su Ve Me Mo As)",
+   "provenance": "published",
+   "source": [
+    "PVR-C6"
+   ],
+   "request": {
+    "contributorSigns": {
+     "Su": 2,
+     "Mo": 11,
+     "Ma": 2,
+     "Me": 2,
+     "Ju": 4,
+     "Ve": 0,
+     "Sa": 4,
+     "As": 5
+    }
+   },
+   "expected": {
+    "published": {
+     "Me": {
+      "2": [
+       1,
+       1,
+       1,
+       0,
+       1,
+       1,
+       1,
+       1
+      ],
+      "3": [
+       0,
+       1,
+       1,
+       0,
+       1,
+       0,
+       0,
+       1
+      ]
+     },
+     "Su": {
+      "11": [
+       1,
+       0,
+       1,
+       1,
+       1,
+       1,
+       0,
+       0
+      ],
+      "0": [
+       1,
+       1,
+       1,
+       1,
+       0,
+       1,
+       0,
+       0
+      ],
+      "1": [
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       1,
+       0
+      ]
+     }
+    },
+    "derived": {
+     "Sa": {
+      "11": [
+       0,
+       0,
+       1,
+       1,
+       1,
+       1,
+       0,
+       0
+      ]
+     },
+     "Mo": {
+      "5": [
+       0,
+       1,
+       0,
+       0,
+       0,
+       1,
+       1,
+       0
+      ]
+     },
+     "Ve": {
+      "5": [
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       1
+      ],
+      "6": [
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   },
+   "obtained": "PVR Chart 6's printed Sun's and Mercury's prastāra (strength §A8.1), re-read in kakṣyā order; the Saturn, Moon and Venus columns from the published signs by strength §A3 ('derived')"
+  },
+  {
+   "id": "AV1-VE-TOPO-GRAZE",
+   "rule": "IR-AV §2.4, §2.4.1, §2.5: under topocentric positions a slot entered only inside the parallax wobble at a station (entered and left twice, once on each side of the geocentric station) is the next entry",
+   "provenance": "derived",
+   "source": [
+    "SWE"
+   ],
+   "request": {
+    "entry": "nextKakshyaBinduFor",
+    "body": "Ve",
+    "t0JdUt": 2449047.8939846614,
+    "t0Utc": "1993-03-01T09:27:20.3Z",
+    "settings": {
+     "core.positions.topocentric": true
+    },
+    "observer": {
+     "lat": 0,
+     "lon": 160,
+     "elevation": 0
+    },
+    "prastara": "every cell 0 but the Lagna contributor in Mīna: the only bindu slot is Pi slot 7 (As), 356°15′ … 360°"
+   },
+   "station": {
+    "jdUt": 2449057.8939846614,
+    "utc": "1993-03-11T09:27:20.3Z",
+    "motion": "retrograde",
+    "lonGeocentric": 356.25625407118685,
+    "arcsecBeyond356_25": 22.515,
+    "arcsecTopocentricAtStation": -1.616
+   },
+   "initial": {
+    "sign": 11,
+    "slot": 6,
+    "lord": "Mo",
+    "bindu": 0
+   },
+   "expected": {
+    "sign": 11,
+    "slot": 7,
+    "lord": "As",
+    "motion": "direct",
+    "jdUt": 2449057.221648348,
+    "utc": "1993-03-10T17:19:10.4Z"
+   },
+   "path": [
+    "into Pi slot 7 (from slot 6) at 1993-03-10T17:19:10.4Z",
+    "out of Pi slot 7 (back to slot 6) at 1993-03-11T08:03:02.6Z",
+    "into Pi slot 7 (from slot 6) at 1993-03-11T11:06:49.5Z",
+    "out of Pi slot 7 (back to slot 6) at 1993-03-12T01:42:31.3Z"
+   ],
+   "geocentric": {
+    "what": "informational: the same request under geocentric positions (one entry, before the station)",
+    "jdUt": 2449057.3381036483,
+    "utc": "1993-03-10T20:06:52.2Z"
+   },
+   "tolerance": {
+    "seconds": 5,
+    "timeScale": "UT (SWE's ΔT against SE's, 59.29 s in 1993)"
+   },
+   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri (IR-AV §10.0): the geocentric station found by a 1-d scan of the sign of the geocentric sidereal speed and 45 bisections; swe.set_topo(160, 0, 0) and swe.calc_ut(…, FLG_SIDEREAL | FLG_TOPOCTR) scanned at 30-s steps from t0 = station − 10 d to station + 4 d, each class change bisected to 1 ms; the first change into class 95 (Pi slot 7) is the entry. The four topocentric changes are listed in path; the geocentric scan of the same span gives the single entry in geocentric.",
+   "secondEntry": {
+    "what": "IR-AV §2.2 (motion): the search from the geocentric station instant; the slot is entered from below (direct) while Venus is geocentrically retrograde (retro_B true)",
+    "t0JdUt": 2449057.8939846614,
+    "jdUt": 2449057.9630724955,
+    "utc": "1993-03-11T11:06:49.5Z",
+    "from": 94,
+    "to": 95,
+    "motion": "direct",
+    "geocentricMotion": "retrograde"
+   }
+  },
+  {
+   "id": "AV1-TOPO-STATIONS",
+   "rule": "IR-AV §2.6 item 5: the inputs of the topocentric no-skip property, the geocentric stations of 1800-2399 whose longitude lies within the parallax amplitude of a kakṣyā boundary (beyond it, or short of it)",
+   "provenance": "derived",
+   "source": [
+    "SWE"
+   ],
+   "amplitudeArcsec": {
+    "Ma": 24,
+    "Me": 16.5,
+    "Ve": 34,
+    "Ju": 2.3,
+    "Sa": 1.2
+   },
+   "stations": [
+    {
+     "body": "Me",
+     "stationJdUt": 2380128.3209602493,
+     "station": "direct",
+     "lon": 52.50372626992974,
+     "side": "short",
+     "arcsec": 13.415,
+     "boundary": 52.5,
+     "utc": "1804-06-20T19:42Z"
+    },
+    {
+     "body": "Me",
+     "stationJdUt": 2399336.9256476564,
+     "station": "retrograde",
+     "lon": 296.24605529454254,
+     "side": "short",
+     "arcsec": 14.201,
+     "boundary": 296.25,
+     "utc": "1857-01-22T10:12Z"
+    },
+    {
+     "body": "Me",
+     "stationJdUt": 2420104.184723083,
+     "station": "direct",
+     "lon": 209.9991312325764,
+     "side": "beyond",
+     "arcsec": 3.128,
+     "boundary": 210.0,
+     "utc": "1913-12-02T16:26Z"
+    },
+    {
+     "body": "Me",
+     "stationJdUt": 2473149.1219752477,
+     "station": "retrograde",
+     "lon": 326.24615819756195,
+     "side": "short",
+     "arcsec": 13.83,
+     "boundary": 326.25,
+     "utc": "2059-02-24T14:55Z"
+    },
+    {
+     "body": "Me",
+     "stationJdUt": 2481059.1412813365,
+     "station": "direct",
+     "lon": 168.7533413208617,
+     "side": "short",
+     "arcsec": 12.029,
+     "boundary": 168.75,
+     "utc": "2080-10-21T15:23Z"
+    },
+    {
+     "body": "Me",
+     "stationJdUt": 2544322.6936018635,
+     "station": "direct",
+     "lon": 239.9977912138463,
+     "side": "beyond",
+     "arcsec": 7.952,
+     "boundary": 240.0,
+     "utc": "2254-01-07T04:38Z"
+    },
+    {
+     "body": "Me",
+     "stationJdUt": 2554958.976702566,
+     "station": "retrograde",
+     "lon": 318.7485445686005,
+     "side": "short",
+     "arcsec": 5.24,
+     "boundary": 318.75,
+     "utc": "2283-02-20T11:26Z"
+    },
+    {
+     "body": "Me",
+     "stationJdUt": 2595755.544268501,
+     "station": "retrograde",
+     "lon": 210.00034771998028,
+     "side": "beyond",
+     "arcsec": 1.252,
+     "boundary": 210.0,
+     "utc": "2394-11-02T01:03Z"
+    },
+    {
+     "body": "Ve",
+     "stationJdUt": 2390120.0414983556,
+     "station": "direct",
+     "lon": 164.9953642099639,
+     "side": "beyond",
+     "arcsec": 16.689,
+     "boundary": 165.0,
+     "utc": "1831-10-29T12:59Z"
+    },
+    {
+     "body": "Ve",
+     "stationJdUt": 2409976.972544246,
+     "station": "direct",
+     "lon": 300.0038780485683,
+     "side": "short",
+     "arcsec": 13.961,
+     "boundary": 300.0,
+     "utc": "1886-03-11T11:20Z"
+    },
+    {
+     "body": "Ve",
+     "stationJdUt": 2427494.2389289625,
+     "station": "direct",
+     "lon": 284.9967355005558,
+     "side": "beyond",
+     "arcsec": 11.752,
+     "boundary": 285.0,
+     "utc": "1934-02-25T17:44Z"
+    },
+    {
+     "body": "Ve",
+     "stationJdUt": 2429829.052001268,
+     "station": "direct",
+     "lon": 63.757013124814364,
+     "side": "short",
+     "arcsec": 25.247,
+     "boundary": 63.75,
+     "utc": "1940-07-18T13:14Z"
+    },
+    {
+     "body": "Ve",
+     "stationJdUt": 2449057.8939846614,
+     "station": "retrograde",
+     "lon": 356.25625407118685,
+     "side": "beyond",
+     "arcsec": 22.515,
+     "boundary": 356.25,
+     "utc": "1993-03-11T09:27Z"
+    },
+    {
+     "body": "Ve",
+     "stationJdUt": 2565881.9251243435,
+     "station": "direct",
+     "lon": 240.00373741532607,
+     "side": "short",
+     "arcsec": 13.455,
+     "boundary": 240.0,
+     "utc": "2313-01-17T10:12Z"
+    },
+    {
+     "body": "Ve",
+     "stationJdUt": 2579898.1736074667,
+     "station": "direct",
+     "lon": 15.00592063316569,
+     "side": "short",
+     "arcsec": 21.314,
+     "boundary": 15.0,
+     "utc": "2351-06-03T16:09Z"
+    },
+    {
+     "body": "Ju",
+     "stationJdUt": 2453130.64577514,
+     "station": "direct",
+     "lon": 135.00041055092856,
+     "side": "short",
+     "arcsec": 1.478,
+     "boundary": 135.0,
+     "utc": "2004-05-05T03:29Z"
+    },
+    {
+     "body": "Ju",
+     "stationJdUt": 2453526.82595714,
+     "station": "direct",
+     "lon": 164.99956078451027,
+     "side": "beyond",
+     "arcsec": 1.581,
+     "boundary": 165.0,
+     "utc": "2005-06-05T07:49Z"
+    }
+   ],
+   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri: every geocentric station of Ma, Me, Ve, Ju and Sa over JD 2378497 … 2597640 (a 1-d scan of the sign of the geocentric sidereal speed, each change bisected 45 times; lon is the geocentric longitude at the station). Kept when the station lies less than the body's amplitude from a multiple of 3°45′: beyond it (the geocentric body crossed it and turns back) or short of it (it turns before reaching it). The amplitude is at least the largest |λtopo − λgeo| measured at the closest approaches (Ma 23.7″, Me 16.0″, Ve 33.3″, Ju 2.24″, Sa 1.14″; IR-AV §2.4.1). The expected answers are the property's scan, not stored here."
+  },
+  {
+   "id": "AV1-TOPO-USER",
+   "rule": "IR-AV §2.4.1, §2.6 item 5: Mars and Saturn stations with a kakṣyā boundary moved into the parallax wobble by a USER ayanāṃśa (no Lahiri station of either qualifies, AV1-TOPO-STATIONS); the topocentric search lists an entry no later than the first one that stays at least 1/64 d, including entries the 1-d grid cannot see",
+   "provenance": "derived",
+   "source": [
+    "SWE"
+   ],
+   "observers": [
+    {
+     "lat": 0,
+     "lon": 0,
+     "elevation": 0
+    },
+    {
+     "lat": 0,
+     "lon": 90,
+     "elevation": 0
+    },
+    {
+     "lat": 0,
+     "lon": 180,
+     "elevation": 0
+    },
+    {
+     "lat": 0,
+     "lon": -90,
+     "elevation": 0
+    },
+    {
+     "lat": -45,
+     "lon": -70,
+     "elevation": 0
+    }
+   ],
+   "fraction": 0.4,
+   "stations": [
+    {
+     "body": "Ma",
+     "stationJdUt": 2452849.8127806014,
+     "utc": "2003-07-29T07:30:24.2Z",
+     "station": "retrograde",
+     "side": "short",
+     "boundary": 315.0,
+     "arcsec": 7.71,
+     "parallaxMaxArcsec": 19.285,
+     "lonGeocentric": 314.9978583333552,
+     "settings": {
+      "core.positions.topocentric": true,
+      "core.ayanamsa.mode": "USER",
+      "core.ayanamsa.userT0JdTt": 2452849.8135280935,
+      "core.ayanamsa.userAyanT0Deg": 25.139514361614033,
+      "core.ayanamsa.userAyanT0Kind": "mean"
+     },
+     "lahiri": {
+      "stationJdUt": 2452849.81278116,
+      "lon": 316.23037776597374
+     },
+     "observers": [
+      {
+       "lat": 0.0,
+       "lon": 0.0,
+       "firstLongEntry": {
+        "jdUt": 2452849.2440412403,
+        "utc": "2003-07-28T17:51:25.2Z",
+        "stayMinutes": 375.0
+       },
+       "gridMisses": true
+      },
+      {
+       "lat": 0.0,
+       "lon": 90.0,
+       "firstLongEntry": {
+        "jdUt": 2452849.908882447,
+        "utc": "2003-07-29T09:48:47.4Z",
+        "stayMinutes": 467.0
+       },
+       "gridMisses": true
+      },
+      {
+       "lat": 0.0,
+       "lon": 180.0,
+       "firstLongEntry": {
+        "jdUt": 2452849.6626566453,
+        "utc": "2003-07-29T03:54:13.5Z",
+        "stayMinutes": 508.5
+       },
+       "gridMisses": false
+      },
+      {
+       "lat": 0.0,
+       "lon": -90.0,
+       "firstLongEntry": {
+        "jdUt": 2452849.4405039134,
+        "utc": "2003-07-28T22:34:19.5Z",
+        "stayMinutes": 481.9
+       },
+       "gridMisses": true
+      },
+      {
+       "lat": -45.0,
+       "lon": -70.0,
+       "firstLongEntry": {
+        "jdUt": 2452849.3729573134,
+        "utc": "2003-07-28T20:57:03.5Z",
+        "stayMinutes": 554.7
+       },
+       "gridMisses": true
+      }
+     ]
+    },
+    {
+     "body": "Ma",
+     "stationJdUt": 2452909.8279275764,
+     "utc": "2003-09-27T07:52:12.9Z",
+     "station": "direct",
+     "side": "beyond",
+     "boundary": 307.5,
+     "arcsec": 7.64,
+     "parallaxMaxArcsec": 19.105,
+     "lonGeocentric": 307.4978777777774,
+     "settings": {
+      "core.positions.topocentric": true,
+      "core.ayanamsa.mode": "USER",
+      "core.ayanamsa.userT0JdTt": 2452909.8286746945,
+      "core.ayanamsa.userAyanT0Deg": 22.62456442435888,
+      "core.ayanamsa.userAyanT0Kind": "mean"
+     },
+     "lahiri": {
+      "stationJdUt": 2452909.827927586,
+      "lon": 306.2131519745595
+     },
+     "observers": [
+      {
+       "lat": 0.0,
+       "lon": 0.0,
+       "firstLongEntry": {
+        "jdUt": 2452909.376473615,
+        "utc": "2003-09-26T21:02:07.3Z",
+        "stayMinutes": 839.7
+       },
+       "gridMisses": false
+      },
+      {
+       "lat": 0.0,
+       "lon": 90.0,
+       "firstLongEntry": {
+        "jdUt": 2452909.173030024,
+        "utc": "2003-09-26T16:09:09.8Z",
+        "stayMinutes": 774.6
+       },
+       "gridMisses": true
+      },
+      {
+       "lat": 0.0,
+       "lon": 180.0,
+       "firstLongEntry": {
+        "jdUt": 2452908.984665921,
+        "utc": "2003-09-26T11:37:55.1Z",
+        "stayMinutes": 642.3
+       },
+       "gridMisses": true
+      },
+      {
+       "lat": 0.0,
+       "lon": -90.0,
+       "firstLongEntry": {
+        "jdUt": 2452908.823584946,
+        "utc": "2003-09-26T07:45:57.7Z",
+        "stayMinutes": 408.5
+       },
+       "gridMisses": false
+      },
+      {
+       "lat": -45.0,
+       "lon": -70.0,
+       "firstLongEntry": {
+        "jdUt": 2452909.5784143945,
+        "utc": "2003-09-27T01:52:55.0Z",
+        "stayMinutes": 754.4
+       },
+       "gridMisses": false
+      }
+     ]
+    },
+    {
+     "body": "Sa",
+     "stationJdUt": 2452938.4723159154,
+     "utc": "2003-10-25T23:20:08.1Z",
+     "station": "retrograde",
+     "side": "beyond",
+     "boundary": 78.75,
+     "arcsec": 0.42,
+     "parallaxMaxArcsec": 1.062,
+     "lonGeocentric": 78.75011666667172,
+     "settings": {
+      "core.positions.topocentric": true,
+      "core.ayanamsa.mode": "USER",
+      "core.ayanamsa.userT0JdTt": 2452938.473064543,
+      "core.ayanamsa.userAyanT0Deg": 24.493971284890904,
+      "core.ayanamsa.userAyanT0Kind": "mean"
+     },
+     "lahiri": {
+      "stationJdUt": 2452938.4723173534,
+      "lon": 79.33370220948393
+     },
+     "observers": [
+      {
+       "lat": 0.0,
+       "lon": 0.0,
+       "firstLongEntry": {
+        "jdUt": 2452938.210570176,
+        "utc": "2003-10-25T17:03:13.3Z",
+        "stayMinutes": 789.4
+       },
+       "gridMisses": false
+      },
+      {
+       "lat": 0.0,
+       "lon": 90.0,
+       "firstLongEntry": {
+        "jdUt": 2452938.0274751238,
+        "utc": "2003-10-25T12:39:33.9Z",
+        "stayMinutes": 751.7
+       },
+       "gridMisses": false
+      },
+      {
+       "lat": 0.0,
+       "lon": 180.0,
+       "firstLongEntry": {
+        "jdUt": 2452937.874343437,
+        "utc": "2003-10-25T08:59:03.3Z",
+        "stayMinutes": 590.5
+       },
+       "gridMisses": true
+      },
+      {
+       "lat": 0.0,
+       "lon": -90.0,
+       "firstLongEntry": {
+        "jdUt": 2452938.424734858,
+        "utc": "2003-10-25T22:11:37.1Z",
+        "stayMinutes": 739.9
+       },
+       "gridMisses": false
+      },
+      {
+       "lat": -45.0,
+       "lon": -70.0,
+       "firstLongEntry": {
+        "jdUt": 2452938.3639914617,
+        "utc": "2003-10-25T20:44:08.9Z",
+        "stayMinutes": 749.0
+       },
+       "gridMisses": false
+      }
+     ]
+    },
+    {
+     "body": "Sa",
+     "stationJdUt": 2453072.200773248,
+     "utc": "2004-03-07T16:49:06.8Z",
+     "station": "direct",
+     "side": "short",
+     "boundary": 71.25,
+     "arcsec": 0.43,
+     "parallaxMaxArcsec": 1.064,
+     "lonGeocentric": 71.25011944444252,
+     "settings": {
+      "core.positions.topocentric": true,
+      "core.ayanamsa.mode": "USER",
+      "core.ayanamsa.userT0JdTt": 2453072.2015214027,
+      "core.ayanamsa.userAyanT0Deg": 25.039019900910034,
+      "core.ayanamsa.userAyanT0Kind": "mean"
+     },
+     "lahiri": {
+      "stationJdUt": 2453072.200773803,
+      "lon": 72.37363910766662
+     },
+     "observers": [
+      {
+       "lat": 0.0,
+       "lon": 0.0,
+       "firstLongEntry": {
+        "jdUt": 2453072.4590910366,
+        "utc": "2004-03-07T23:01:05.5Z",
+        "stayMinutes": 245.6
+       },
+       "gridMisses": true
+      },
+      {
+       "lat": 0.0,
+       "lon": 90.0,
+       "firstLongEntry": {
+        "jdUt": 2453072.1710952213,
+        "utc": "2004-03-07T16:06:22.6Z",
+        "stayMinutes": 456.0
+       },
+       "gridMisses": false
+      },
+      {
+       "lat": 0.0,
+       "lon": 180.0,
+       "firstLongEntry": {
+        "jdUt": 2453071.956026722,
+        "utc": "2004-03-07T10:56:40.7Z",
+        "stayMinutes": 472.2
+       },
+       "gridMisses": false
+      },
+      {
+       "lat": 0.0,
+       "lon": -90.0,
+       "firstLongEntry": {
+        "jdUt": 2453071.7939676587,
+        "utc": "2004-03-07T07:03:18.8Z",
+        "stayMinutes": 325.5
+       },
+       "gridMisses": true
+      },
+      {
+       "lat": -45.0,
+       "lon": -70.0,
+       "firstLongEntry": null,
+       "gridMisses": null
+      }
+     ]
+    }
+   ],
+   "tolerance": {
+    "seconds": 5,
+    "timeScale": "UT (SWE's ΔT against SE's, about 64 s in 2003-2004)"
+   },
+   "obtained": "pyswisseph 2.10.03 with resources/ephe (IR-AV §10.1 AV1-TOPO-USER): (1) the geocentric station under Lahiri, a 1-d scan of the sign of the geocentric sidereal speed and 45 bisections; (2) P = the largest |λtopo − λgeo| at the five observers over s ± 1 d at 10-min steps, and d = 0.4·P rounded to 0.01″; (3) B = the multiple of 3°45′ nearest the Lahiri longitude; swe.set_sid_mode(SIDM_USER, t0, A) with t0 = the station JD TT (UT + swe.deltat) and A iterated four times as A += λ(s) − (B ± d), so that the station lies d beyond or short of B; (4) the station found again under that mode (it moves by at most 0.13 s) and its longitude; (5) at each observer (swe.set_topo(lon, lat, 0), FLG_SIDEREAL | FLG_TOPOCTR), the class scanned at 30-s steps over [s − 6 d, s + 6 d], each change bisected to 1 ms; firstLongEntry is the first entry into the slot beyond B (above B at a retrograde station, below it at a direct one) whose stay lasts at least 1/64 d, and gridMisses says whether the topocentric classes at t0 + k and t0 + k + 1 (t0 = s − 6 d, k = floor(entry − t0)) both lie outside that slot. userAyanT0Kind is mean, so the engine passes A to SE unchanged."
+  },
+  {
+   "id": "AV2-P40/41",
+   "rule": "IR-AV §3.2, §3.3: trikoṇa subtractSmallest and allEqual; every pair holds a zero",
+   "provenance": "published",
+   "source": [
+    "PVR"
+   ],
+   "request": {
+    "chart": "PVR-C6",
+    "target": "Me"
+   },
+   "expected": {
+    "bav": [
+     7,
+     4,
+     7,
+     4,
+     4,
+     3,
+     4,
+     4,
+     4,
+     3,
+     6,
+     4
+    ],
+    "trines": [
+     {
+      "signs": [
+       0,
+       4,
+       8
+      ],
+      "before": [
+       7,
+       4,
+       4
+      ],
+      "after": [
+       3,
+       0,
+       0
+      ],
+      "branch": "subtractSmallest"
+     },
+     {
+      "signs": [
+       1,
+       5,
+       9
+      ],
+      "before": [
+       4,
+       3,
+       3
+      ],
+      "after": [
+       1,
+       0,
+       0
+      ],
+      "branch": "subtractSmallest"
+     },
+     {
+      "signs": [
+       2,
+       6,
+       10
+      ],
+      "before": [
+       7,
+       4,
+       6
+      ],
+      "after": [
+       3,
+       0,
+       2
+      ],
+      "branch": "subtractSmallest"
+     },
+     {
+      "signs": [
+       3,
+       7,
+       11
+      ],
+      "before": [
+       4,
+       4,
+       4
+      ],
+      "after": [
+       0,
+       0,
+       0
+      ],
+      "branch": "allEqual"
+     }
+    ],
+    "afterTrikona": [
+     3,
+     1,
+     3,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     2,
+     0
+    ],
+    "ekadhipatya": {
+     "pairs": "zero",
+     "Cn": "oneLord",
+     "Le": "oneLord",
+     "after": [
+      3,
+      1,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0
+     ]
+    }
+   },
+   "obtained": "PVR Examples 40 and 41, pp. 157–158 (strength §A8.4)"
+  },
+  {
+   "id": "AV2-P42",
+   "rule": "IR-AV §3.3: the ekādhipatya branches of the pair (Ta, Li) under each occupancy",
+   "provenance": "published",
+   "source": [
+    "PVR"
+   ],
+   "request": {
+    "pair": [
+     1,
+     6
+    ]
+   },
+   "cases": [
+    {
+     "case": "a",
+     "values": [
+      4,
+      2
+     ],
+     "occupied": [
+      true,
+      true
+     ],
+     "expected": [
+      4,
+      2
+     ],
+     "branches": [
+      "bothOccupied",
+      "bothOccupied"
+     ]
+    },
+    {
+     "case": "b",
+     "values": [
+      4,
+      2
+     ],
+     "occupied": [
+      true,
+      false
+     ],
+     "expected": [
+      4,
+      0
+     ],
+     "branches": [
+      "occupiedKept",
+      "emptySmaller"
+     ]
+    },
+    {
+     "case": "c",
+     "values": [
+      4,
+      2
+     ],
+     "occupied": [
+      false,
+      true
+     ],
+     "expected": [
+      2,
+      2
+     ],
+     "branches": [
+      "emptyGreaterMadeEqual",
+      "occupiedKept"
+     ],
+     "subtractOccupied": {
+      "expected": [
+       2,
+       2
+      ],
+      "branches": [
+       "emptyGreaterReduced",
+       "occupiedKept"
+      ]
+     }
+    },
+    {
+     "case": "d",
+     "values": [
+      4,
+      2
+     ],
+     "occupied": [
+      false,
+      false
+     ],
+     "expected": [
+      2,
+      2
+     ],
+     "branches": [
+      "bothEmptyUnequal",
+      "bothEmptyUnequal"
+     ]
+    },
+    {
+     "case": "e",
+     "values": [
+      2,
+      2
+     ],
+     "occupied": [
+      false,
+      false
+     ],
+     "expected": [
+      0,
+      0
+     ],
+     "branches": [
+      "bothEmptyEqual",
+      "bothEmptyEqual"
+     ]
+    }
+   ],
+   "obtained": "PVR Example 42, pp. 158–159 (strength §A8.4b): Ta 4 (Ma), Li 2 (Ju, Sa) after trikoṇa"
+  },
+  {
+   "id": "AV2-S67",
+   "rule": "IR-AV §3.2: subtractSmallest on the trine (Ta, Vi, Cp)",
+   "provenance": "published",
+   "source": [
+    "BPHS-S2"
+   ],
+   "request": {
+    "trine": [
+     1,
+     5,
+     9
+    ],
+    "before": [
+     3,
+     2,
+     5
+    ]
+   },
+   "expected": {
+    "after": [
+     1,
+     0,
+     3
+    ],
+    "branch": "subtractSmallest"
+   },
+   "obtained": "Santhanam's example in BPHS 67: Cp 5, Ta 3, Vi 2 → 3, 1, 0 (strength §A4)"
+  },
+  {
+   "id": "AV2-C7",
+   "rule": "IR-AV §3.2–§3.4 on PVR Chart 7 (Exercise 22): the branches, and the convention branch the printed answer needs",
+   "provenance": "derived",
+   "source": [
+    "PVR"
+   ],
+   "request": {
+    "chart": "PVR-C7"
+   },
+   "expected": {
+    "trikona": "subtractSmallest everywhere (the BAV has no zero)",
+    "ekadhipatya": {
+     "Su": {
+      "[0,7]": "bothOccupied",
+      "[9,10]": "bothOccupied",
+      "other": "zero"
+     },
+     "Sa": {
+      "[0,7]": "bothOccupied",
+      "[9,10]": "bothOccupied",
+      "other": "zero"
+     },
+     "Mo": {
+      "[0,7]": {
+       "branch": "bothOccupied",
+       "before": [
+        3,
+        1
+       ],
+       "after": [
+        3,
+        1
+       ]
+      },
+      "[2,5]": {
+       "branch": "bothEmptyUnequal",
+       "before": [
+        1,
+        2
+       ],
+       "after": [
+        1,
+        1
+       ]
+      },
+      "other": "zero"
+     },
+     "Ju": {
+      "[8,11]": {
+       "branches": [
+        "occupiedKept",
+        "emptyEqualToZero"
+       ],
+       "before": [
+        2,
+        2
+       ],
+       "after": [
+        2,
+        0
+       ]
+      },
+      "other": "zero"
+     },
+     "Ma": "zero",
+     "Me": "zero",
+     "Ve": "zero"
+    },
+    "afterRows": "the printed SoAV, p. 165 (strength §A8.2)",
+    "noChange": {
+     "Pi": {
+      "branch": "emptyEqualKept",
+      "after": 2
+     },
+     "JuRasiPinda": 92,
+     "printedJuRasiPinda": 68
+    },
+    "nodes": "absent everywhere",
+    "afterTrikona": {
+     "Mo": [
+      3,
+      0,
+      1,
+      1,
+      2,
+      2,
+      2,
+      1,
+      0,
+      1,
+      0,
+      0
+     ],
+     "Ju": [
+      0,
+      0,
+      0,
+      1,
+      2,
+      1,
+      3,
+      0,
+      2,
+      0,
+      0,
+      2
+     ]
+    }
+   },
+   "obtained": "after-values published (PVR Chart 7, SoAV p. 165, rasi pinda 68); branches derived by IR-AV §3 from the published BAV and occupants (strength §A8.2), by hand: Mo 6 3 5 3 5 5 6 3 3 4 4 2 → trikoṇa 3 0 1 1 2 2 2 1 0 1 0 0, then (Ar, Sc) 3 1 both occupied, (Ge, Vi) 1 2 both empty → 1 1, (Ta, Li), (Sg, Pi) and (Cp, Aq) hold a zero; Ju 4 4 3 5 6 5 6 4 6 4 3 6 → trikoṇa 0 0 0 1 2 1 3 0 2 0 0 2, then (Sg, Pi) 2 2 with Sg occupied → Pi 0, every other pair holds a zero. Both results equal the printed SoAV rows."
+  },
+  {
+   "id": "AV2-C6",
+   "rule": "IR-AV §3.2–§3.4 on PVR Chart 6",
+   "provenance": "derived",
+   "source": [
+    "PVR"
+   ],
+   "request": {
+    "chart": "PVR-C6"
+   },
+   "expected": {
+    "trikonaOther": {
+     "Ma": {
+      "[1,5,9]": {
+       "branch": "allEqual",
+       "before": [
+        3,
+        3,
+        3
+       ]
+      }
+     },
+     "Me": {
+      "[3,7,11]": {
+       "branch": "allEqual"
+      }
+     },
+     "Ve": {
+      "[2,6,10]": {
+       "branch": "allEqual",
+       "before": [
+        4,
+        4,
+        4
+       ]
+      }
+     }
+    },
+    "ekadhipatyaNonZero": {
+     "Su": [
+      {
+       "pair": [
+        2,
+        5
+       ],
+       "branches": [
+        "bothOccupied",
+        "bothOccupied"
+       ],
+       "after": [
+        3,
+        1
+       ]
+      },
+      {
+       "pair": [
+        8,
+        11
+       ],
+       "branches": [
+        "emptySmaller",
+        "occupiedKept"
+       ],
+       "before": [
+        1,
+        2
+       ],
+       "after": [
+        0,
+        2
+       ]
+      },
+      {
+       "pair": [
+        9,
+        10
+       ],
+       "branches": [
+        "bothEmptyUnequal",
+        "bothEmptyUnequal"
+       ],
+       "before": [
+        1,
+        3
+       ],
+       "after": [
+        1,
+        1
+       ]
+      }
+     ],
+     "Mo": [
+      {
+       "pair": [
+        2,
+        5
+       ],
+       "branches": [
+        "bothOccupied",
+        "bothOccupied"
+       ],
+       "after": [
+        2,
+        1
+       ]
+      },
+      {
+       "pair": [
+        8,
+        11
+       ],
+       "branches": [
+        "emptyEqualToZero",
+        "occupiedKept"
+       ],
+       "before": [
+        2,
+        2
+       ],
+       "after": [
+        0,
+        2
+       ]
+      }
+     ],
+     "Ma": [
+      {
+       "pair": [
+        0,
+        7
+       ],
+       "branches": [
+        "occupiedKept",
+        "emptySmaller"
+       ],
+       "before": [
+        3,
+        2
+       ],
+       "after": [
+        3,
+        0
+       ]
+      }
+     ],
+     "Me": [],
+     "Ju": [
+      {
+       "pair": [
+        2,
+        5
+       ],
+       "branches": [
+        "bothOccupied",
+        "bothOccupied"
+       ],
+       "after": [
+        1,
+        4
+       ]
+      },
+      {
+       "pair": [
+        8,
+        11
+       ],
+       "branches": [
+        "emptyEqualToZero",
+        "occupiedKept"
+       ],
+       "before": [
+        2,
+        2
+       ],
+       "after": [
+        0,
+        2
+       ]
+      },
+      {
+       "pair": [
+        9,
+        10
+       ],
+       "branches": [
+        "bothEmptyUnequal",
+        "bothEmptyUnequal"
+       ],
+       "before": [
+        3,
+        1
+       ],
+       "after": [
+        1,
+        1
+       ]
+      }
+     ],
+     "Ve": [
+      {
+       "pair": [
+        0,
+        7
+       ],
+       "branches": [
+        "occupiedKept",
+        "emptySmaller"
+       ],
+       "before": [
+        5,
+        3
+       ],
+       "after": [
+        5,
+        0
+       ]
+      }
+     ],
+     "Sa": [
+      {
+       "pair": [
+        8,
+        11
+       ],
+       "branches": [
+        "emptyGreaterMadeEqual",
+        "occupiedKept"
+       ],
+       "before": [
+        2,
+        1
+       ],
+       "after": [
+        1,
+        1
+       ]
+      },
+      {
+       "pair": [
+        9,
+        10
+       ],
+       "branches": [
+        "bothEmptyUnequal",
+        "bothEmptyUnequal"
+       ],
+       "before": [
+        2,
+        1
+       ],
+       "after": [
+        1,
+        1
+       ]
+      }
+     ]
+    },
+    "afterTrikona": {
+     "Su": [
+      1,
+      0,
+      3,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      1,
+      3,
+      2
+     ],
+     "Mo": [
+      0,
+      0,
+      2,
+      0,
+      3,
+      1,
+      1,
+      2,
+      2,
+      3,
+      0,
+      2
+     ],
+     "Ma": [
+      3,
+      0,
+      2,
+      0,
+      3,
+      0,
+      0,
+      2,
+      0,
+      0,
+      1,
+      1
+     ],
+     "Ju": [
+      1,
+      0,
+      1,
+      3,
+      0,
+      4,
+      0,
+      0,
+      2,
+      3,
+      1,
+      2
+     ],
+     "Ve": [
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      1,
+      2,
+      0,
+      0
+     ],
+     "Sa": [
+      1,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      2,
+      1,
+      1
+     ]
+    },
+    "nodes": "absent everywhere (Rāhu alone in Li, but (Ta, Li) holds a zero in every row)"
+   },
+   "obtained": "derived by IR-AV §3 from the published BAV and occupants of PVR Chart 6 (strength §A8.1)"
+  },
+  {
+   "id": "AV2-NODES",
+   "rule": "IR-AV §3.4: a node alone in a sign of a pair; the pair recomputed without the nodes as occupants",
+   "provenance": "derived",
+   "source": [
+    "S-A8.7"
+   ],
+   "cases": [
+    {
+     "chart": "AV-V1",
+     "signs": {
+      "Su": 3,
+      "Mo": 3,
+      "Ma": 2,
+      "Me": 3,
+      "Ju": 6,
+      "Ve": 3,
+      "Sa": 3,
+      "Ra": 1,
+      "Ke": 7,
+      "As": 1
+     },
+     "records": [
+      {
+       "target": "Mo",
+       "sign": 0,
+       "before": 4,
+       "branch": "emptyGreaterMadeEqual",
+       "after": 1,
+       "nodes": {
+        "counted": [
+         "Ke"
+        ],
+        "branch": "bothEmptyUnequal",
+        "after": 1
+       }
+      },
+      {
+       "target": "Mo",
+       "sign": 7,
+       "before": 1,
+       "branch": "occupiedKept",
+       "after": 1,
+       "nodes": {
+        "counted": [
+         "Ke"
+        ],
+        "branch": "bothEmptyUnequal",
+        "after": 1
+       }
+      },
+      {
+       "target": "Ve",
+       "sign": 0,
+       "before": 1,
+       "branch": "emptyEqualToZero",
+       "after": 0,
+       "nodes": {
+        "counted": [
+         "Ke"
+        ],
+        "branch": "bothEmptyEqual",
+        "after": 0
+       }
+      },
+      {
+       "target": "Ve",
+       "sign": 7,
+       "before": 1,
+       "branch": "occupiedKept",
+       "after": 1,
+       "nodes": {
+        "counted": [
+         "Ke"
+        ],
+        "branch": "bothEmptyEqual",
+        "after": 0
+       }
+      }
+     ]
+    },
+    {
+     "chart": "AV-V2",
+     "signs": {
+      "Su": 8,
+      "Mo": 6,
+      "Ma": 10,
+      "Me": 8,
+      "Ju": 0,
+      "Ve": 7,
+      "Sa": 0,
+      "Ra": 3,
+      "Ke": 9,
+      "As": 2
+     },
+     "records": [
+      {
+       "target": "Ve",
+       "sign": 9,
+       "before": 3,
+       "branch": "bothOccupied",
+       "after": 3,
+       "nodes": {
+        "counted": [
+         "Ke"
+        ],
+        "branch": "emptyGreaterMadeEqual",
+        "after": 2
+       }
+      },
+      {
+       "target": "Ve",
+       "sign": 10,
+       "before": 2,
+       "branch": "bothOccupied",
+       "after": 2,
+       "nodes": {
+        "counted": [
+         "Ke"
+        ],
+        "branch": "occupiedKept",
+        "after": 2
+       }
+      }
+     ]
+    }
+   ],
+   "expected": {
+    "otherRecords": "no other record of either chart carries the member"
+   },
+   "obtained": "derived by IR-AV §3.4 from the COMPUTED rows of strength §A8.7 (default settings); the after-values in force equal §A8.7 (Mo Ar 1, Ve Sc 1)"
+  },
+  {
+   "id": "AV2-TEXT",
+   "rule": "IR-AV §3.2, §3.3: each setting value on stated inputs",
+   "provenance": "text",
+   "source": [
+    "S-A4",
+    "S-A8.6"
+   ],
+   "trines": [
+    {
+     "before": [
+      0,
+      0,
+      5
+     ],
+     "twoZerosRule": "noChange",
+     "branch": "twoZerosKept",
+     "after": [
+      0,
+      0,
+      5
+     ]
+    },
+    {
+     "before": [
+      0,
+      0,
+      5
+     ],
+     "twoZerosRule": "zeroThird",
+     "branch": "twoZerosToZero",
+     "after": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "before": [
+      0,
+      0,
+      0
+     ],
+     "twoZerosRule": "noChange",
+     "branch": "zero",
+     "after": [
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "pairs": [
+    {
+     "values": [
+      2,
+      5
+     ],
+     "occupied": [
+      true,
+      false
+     ],
+     "rules": {
+      "emptyGreaterRule": "makeEqual",
+      "equalOneOccupied": "emptyToZero"
+     },
+     "branches": [
+      "occupiedKept",
+      "emptyGreaterMadeEqual"
+     ],
+     "after": [
+      2,
+      2
+     ]
+    },
+    {
+     "values": [
+      2,
+      5
+     ],
+     "occupied": [
+      true,
+      false
+     ],
+     "rules": {
+      "emptyGreaterRule": "subtractOccupied",
+      "equalOneOccupied": "emptyToZero"
+     },
+     "branches": [
+      "occupiedKept",
+      "emptyGreaterReduced"
+     ],
+     "after": [
+      2,
+      3
+     ]
+    },
+    {
+     "values": [
+      3,
+      3
+     ],
+     "occupied": [
+      true,
+      false
+     ],
+     "rules": {
+      "emptyGreaterRule": "makeEqual",
+      "equalOneOccupied": "emptyToZero"
+     },
+     "branches": [
+      "occupiedKept",
+      "emptyEqualToZero"
+     ],
+     "after": [
+      3,
+      0
+     ]
+    },
+    {
+     "values": [
+      3,
+      3
+     ],
+     "occupied": [
+      true,
+      false
+     ],
+     "rules": {
+      "emptyGreaterRule": "makeEqual",
+      "equalOneOccupied": "noChange"
+     },
+     "branches": [
+      "occupiedKept",
+      "emptyEqualKept"
+     ],
+     "after": [
+      3,
+      3
+     ]
+    }
+   ],
+   "oneLord": {
+    "Cn": 4,
+    "Le": 2,
+    "expected": "oneLord, unchanged, with nothing occupied"
+   },
+   "obtained": "the rules of strength §A4 and §A5 applied to the stated inputs (pairs written as (Ar, Sc) with Ar occupied)"
+  },
+  {
+   "id": "AV3-BPHS",
+   "rule": "IR-AV §4 under bphs",
+   "provenance": "published",
+   "source": [
+    "BPHS-S2"
+   ],
+   "expected": {
+    "cells": {
+     "Su.Su": [
+      1,
+      2,
+      4,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "Me.Su": [
+      5,
+      6,
+      9,
+      11,
+      12
+     ],
+     "Ju.Ju": [
+      1,
+      2,
+      3,
+      4,
+      7,
+      8,
+      10,
+      11
+     ],
+     "Mo.Mo": [
+      1,
+      3,
+      6,
+      7,
+      9,
+      10,
+      11
+     ],
+     "Ve.Ma": [
+      3,
+      4,
+      6,
+      9,
+      11,
+      12
+     ]
+    },
+    "counts": {
+     "Su": 48,
+     "Mo": 49,
+     "Ma": 39,
+     "Me": 54,
+     "Ju": 56,
+     "Ve": 52,
+     "Sa": 39
+    }
+   },
+   "obtained": "BPHS ch. 66 via strength §A1"
+  },
+  {
+   "id": "AV3-BJ",
+   "rule": "IR-AV §4 under varahamihira: four cells differ, every count kept",
+   "provenance": "published",
+   "source": [
+    "BJ"
+   ],
+   "expected": {
+    "cells": {
+     "Mo.Mo": [
+      1,
+      3,
+      6,
+      7,
+      10,
+      11
+     ],
+     "Mo.Ma": [
+      2,
+      3,
+      5,
+      6,
+      9,
+      10,
+      11
+     ],
+     "Mo.Ju": [
+      1,
+      4,
+      7,
+      8,
+      10,
+      11,
+      12
+     ],
+     "Ve.Ma": [
+      3,
+      5,
+      6,
+      9,
+      11,
+      12
+     ]
+    },
+    "otherCells": "as bphs"
+   },
+   "obtained": "Bṛhat Jātaka 9.2 and 9.6 via strength §A2.1"
+  },
+  {
+   "id": "AV3-LIT",
+   "rule": "IR-AV §4 under bphsLiteralText: three cells, Jupiter 54",
+   "provenance": "text",
+   "source": [
+    "S-A2.2"
+   ],
+   "expected": {
+    "cells": {
+     "Me.Su": [
+      6,
+      9,
+      11,
+      12
+     ],
+     "Me.Sa": [
+      1,
+      2,
+      4,
+      5,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "Ju.Ju": [
+      2,
+      3,
+      7,
+      8,
+      10,
+      11
+     ]
+    },
+    "counts": {
+     "Me": 54,
+     "Ju": 54
+    }
+   },
+   "obtained": "the literal readings of strength §A2.2"
+  },
+  {
+   "id": "AV3-IDENT",
+   "rule": "IR-AV §4 identity: the offsets rotated by each contributor's sign are the prastāra",
+   "provenance": "published",
+   "source": [
+    "PVR-C6",
+    "BPHS-S2"
+   ],
+   "request": {
+    "contributorSigns": {
+     "Su": 2,
+     "Mo": 11,
+     "Ma": 2,
+     "Me": 2,
+     "Ju": 4,
+     "Ve": 0,
+     "Sa": 4,
+     "As": 5
+    }
+   },
+   "expected": {
+    "Su.Su": [
+     1,
+     0,
+     1,
+     1,
+     0,
+     1,
+     0,
+     0,
+     1,
+     1,
+     1,
+     1
+    ],
+    "Me.As": [
+     1,
+     0,
+     1,
+     1,
+     0,
+     1,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0
+    ],
+    "tables": "PVR Chart 6's printed Sun's and Mercury's prastāra (strength §A8.1)"
+   },
+   "obtained": "the BPHS offsets rotated by Chart 6's published signs (strength §0 inclusive count); PVR prints the same rows"
+  },
+  {
+   "id": "AV4-SRC",
+   "rule": "IR-AV §5",
+   "provenance": "text",
+   "source": [
+    "PD",
+    "SS"
+   ],
+   "expected": {
+    "kakshyaSource": "Phaladīpikā 23.16–19; Sūrya Siddhānta 12.31",
+    "equals": "RULE_SOURCE of src/renderer/src/instruments/kakshya/Kakshya.tsx at IR-AV's landing, which S10 replaces with this field (IR-AV §5, §14 item 8(d)); the tests do not read the renderer source"
+   },
+   "obtained": "Phaladīpikā 23.16–19 (Sastri, wisdomlib pp. 300–301) and Sūrya Siddhānta 12.31 (Burgess), read for transits §0.2"
+  },
+  {
+   "id": "AV6-REF",
+   "rule": "IR-AV §6.3: no graha changes sign; As only",
+   "provenance": "derived",
+   "source": [
+    "SWE"
+   ],
+   "input": {
+    "place": {
+     "lat": 13.0878,
+     "lon": 80.2785,
+     "elevation": 14,
+     "tz": "Asia/Kolkata"
+    },
+    "date": "1987-08-23"
+   },
+   "expected": {
+    "listed": [
+     "As"
+    ],
+    "graha": "none (Su Le, Mo Cn, Ma Le, Me Le, Ju Ar, Ve Le, Sa Sc all day); Λ = all 12 signs"
+   },
+   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 1987-08-23 00:00 … 1987-08-24 00:00 IST at Chennai (JD UT 2447030.270828 … 2447031.270828, 86400 s; swe.utc_to_jd); 2881 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Le Mo Cn Ma Le Me Le Ju Ar Ve Le Sa Sc; sign changes, each bisected 40 times (IST): none. The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Ar Ta Ge Cn Le Vi Li Sc Sg Cp Aq Pi (all 12). A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2)."
+  },
+  {
+   "id": "AV6-CHN15",
+   "rule": "IR-AV §6.3",
+   "provenance": "derived",
+   "source": [
+    "SWE",
+    "UT-7.2"
+   ],
+   "input": {
+    "place": {
+     "lat": 13.0878,
+     "lon": 80.2785,
+     "elevation": 14,
+     "tz": "Asia/Kolkata"
+    },
+    "date": "1980-03-15"
+   },
+   "expected": {
+    "listed": [
+     "As",
+     "Sa"
+    ],
+    "graha": "Saturn Vi → Le at 05:07:39.8 IST"
+   },
+   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 1980-03-15 00:00 … 1980-03-16 00:00 IST at Chennai (JD UT 2444313.270839 … 2444314.270839, 86400 s; swe.utc_to_jd); 2881 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Pi Mo Aq Ma Le Me Aq Ju Le Ve Ar Sa Vi; sign changes, each bisected 40 times (IST): Sa Vi → Le at 1980-03-15 05:07:39.8. The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Ar Ta Ge Cn Le Vi Li Sc Sg Cp Aq Pi (all 12). A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2)."
+  },
+  {
+   "id": "AV6-CHN16",
+   "rule": "IR-AV §6.3",
+   "provenance": "derived",
+   "source": [
+    "SWE",
+    "UT-7.2"
+   ],
+   "input": {
+    "place": {
+     "lat": 13.0878,
+     "lon": 80.2785,
+     "elevation": 14,
+     "tz": "Asia/Kolkata"
+    },
+    "date": "1980-03-16"
+   },
+   "expected": {
+    "listed": [
+     "As",
+     "Mo"
+    ],
+    "graha": "Moon Aq → Pi at 20:04:49.1 IST"
+   },
+   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 1980-03-16 00:00 … 1980-03-17 00:00 IST at Chennai (JD UT 2444314.270839 … 2444315.270839, 86400 s; swe.utc_to_jd); 2881 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Pi Mo Aq Ma Le Me Aq Ju Le Ve Ar Sa Le; sign changes, each bisected 40 times (IST): Mo Aq → Pi at 1980-03-16 20:04:49.1. The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Ar Ta Ge Cn Le Vi Li Sc Sg Cp Aq Pi (all 12). A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2)."
+  },
+  {
+   "id": "AV6-DEL",
+   "rule": "IR-AV §6.3",
+   "provenance": "derived",
+   "source": [
+    "SWE",
+    "DRIK-DP"
+   ],
+   "input": {
+    "place": {
+     "lat": 28.6139,
+     "lon": 77.209,
+     "elevation": 216,
+     "tz": "Asia/Kolkata"
+    },
+    "date": "2024-06-05"
+   },
+   "expected": {
+    "listed": [
+     "As",
+     "Mo"
+    ],
+    "graha": "Moon Ar → Ta at 04:13:54.2 IST (Drik Panchang: Meṣa until 04:14 on 5 June); no other change"
+   },
+   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 2024-06-05 00:00 … 2024-06-06 00:00 IST at New Delhi (JD UT 2460466.270835 … 2460467.270835, 86400 s; swe.utc_to_jd); 2882 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Ta Mo Ar Ma Ar Me Ta Ju Ta Ve Ta Sa Aq; sign changes, each bisected 40 times (IST): Mo Ar → Ta at 2024-06-05 04:13:54.2. The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Ar Ta Ge Cn Le Vi Li Sc Sg Cp Aq Pi (all 12). A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2)."
+  },
+  {
+   "id": "AV6-TRO",
+   "rule": "IR-AV §6.3, §6.4: polar day; Λ misses Ge and Sg",
+   "provenance": "derived",
+   "source": [
+    "SWE"
+   ],
+   "input": {
+    "place": {
+     "lat": 69.6492,
+     "lon": 18.9553,
+     "elevation": 10,
+     "tz": "Europe/Oslo"
+    },
+    "date": "2026-07-21"
+   },
+   "expected": {
+    "listed": [
+     "As",
+     "Mo"
+    ],
+    "graha": "Moon Vi → Li at 04:24:43.3 CEST",
+    "lagnaSigns": [
+     0,
+     1,
+     3,
+     4,
+     5,
+     6,
+     7,
+     9,
+     10,
+     11
+    ]
+   },
+   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 2026-07-21 00:00 … 2026-07-22 00:00 CEST at Tromsø (JD UT 2461242.416671 … 2461243.416671, 86400 s; swe.utc_to_jd); 2882 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Cn Mo Vi Ma Ta Me Ge Ju Cn Ve Le Sa Pi; sign changes, each bisected 40 times (CEST): Mo Vi → Li at 2026-07-21 04:24:43.3. The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Ar Ta Cn Le Vi Li Sc Cp Aq Pi. A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2)."
+  },
+  {
+   "id": "AV6-GUAM",
+   "rule": "IR-AV §6.3 item 2, §6.4: a date-line sliver window (UT-4.1) in which the Lagna keeps one sign and no graha changes sign: no prastāra key is listed, and so no ashtakavarga key",
+   "provenance": "derived",
+   "source": [
+    "SWE",
+    "E15-V28"
+   ],
+   "input": {
+    "place": {
+     "lat": 13.47567,
+     "lon": 144.74,
+     "elevation": 0,
+     "tz": "Pacific/Guam"
+    },
+    "date": "1844-12-31"
+   },
+   "expected": {
+    "listed": [],
+    "lagnaSigns": [
+     5
+    ],
+    "windowSeconds": 2,
+    "graha": "none (Su Sg, Mo Vi, Ma Li, Me Cp, Ju Pi, Ve Sc, Sa Cp over the window); Λ = Vi only"
+   },
+   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 1844-12-31 23:59:58 … 1845-01-01 00:00:00 by the birthplace clock (UTC+9:38:57.6; E15-V28) (JD UT 2394932.097921 … 2394932.097944, 2 s; swe.utc_to_jd); 2 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Sg Mo Vi Ma Li Me Cp Ju Pi Ve Sc Sa Cp; sign changes, each bisected 40 times (the same clock): none. The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Vi. A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2)."
+  }
+ ]
+}

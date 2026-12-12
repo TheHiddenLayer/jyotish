@@ -1,0 +1,672 @@
+/* =============================================================================================
+   Controls: buttons, inputs, segmented controls, tabs, panels, chips and badges, banners, dialogs, form fields,
+   the place combobox. (Moved from styles.css; colours, type and radii now come from tokens.css. Geometry is
+   unchanged; U1b brings the DESIGN.md §5 components.)
+
+   One accent (DESIGN.md I3): the accent marks interaction, selection and "now" only.
+   ============================================================================================= */
+
+.btn {
+  font: inherit;
+  font-weight: 500;
+  color: var(--text-1);
+  background: var(--bg-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  padding: 5px var(--sp-5);
+  min-height: 28px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.btn:hover {
+  background: linear-gradient(var(--bg-hover), var(--bg-hover)), var(--bg-raised);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn.primary:hover {
+  background: var(--accent-hi);
+  border-color: var(--accent-hi);
+}
+
+.btn.danger {
+  background: var(--negative);
+  border-color: var(--negative);
+  color: var(--bg-surface);
+}
+
+.btn.small {
+  padding: 2px var(--sp-4);
+  min-height: 24px;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+
+.btn.on {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+}
+
+.btn.block {
+  width: 100%;
+  justify-content: center;
+}
+
+/* A choice in a dialog's list (`.choice-list`): one full-width button per option. Its parts are a run of text
+   (the DST dialogs' offset, instant and note), which wraps as whole parts. */
+.btn.choice {
+  width: 100%;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  text-align: left;
+}
+
+/* A choice with a leading icon (the first-run chart style): the icon and the text block beside it never wrap apart;
+   the block wraps its own lines and the icon sits on the first line. Order-independent (more specific than
+   `.btn.choice`). */
+.btn.choice.with-ico {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.btn.choice.with-ico > .ico {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-3);
+}
+
+.icon-btn {
+  background: none;
+  border: 1px solid transparent;
+  color: inherit;
+  border-radius: var(--r-sm);
+  min-width: 28px;
+  min-height: 28px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.icon-btn:hover {
+  border-color: var(--line-strong);
+  background: var(--bg-hover);
+}
+
+.linklike {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.linklike:disabled {
+  color: var(--text-3);
+  text-decoration: none;
+  cursor: default;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: var(--text-1);
+  background: var(--bg-surface);
+  border: 1px solid var(--line-control);
+  border-radius: var(--r-sm);
+  padding: 4px 6px;
+  min-height: 28px;
+}
+
+/* A select is as wide as its widest option; in a narrow column it shrinks to the column and the closed control
+   ellipsizes the chosen option (the open list still shows every option in full). */
+select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+/* The closed select is the app's own field, not the platform's pop-up button (whose gradient and double arrow ignore
+   the theme): an 8 × 4 px chevron, 8 px in from the right edge, in --text-2 (--text-3 when disabled); 24 px of padding
+   keep the chosen option clear of it. The chevron is two token-coloured strokes, 1.5 px with soft edges, drawn as
+   gradients: an SVG image cannot take a theme token, and every colour here is one (stylesheet lint). */
+select {
+  --sel-chev: var(--text-2);
+  appearance: none;
+  padding-right: 24px;
+  background-image:
+    linear-gradient(to top right, transparent calc(50% - 1.1px), var(--sel-chev) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 1.1px)),
+    linear-gradient(to bottom right, transparent calc(50% - 1.1px), var(--sel-chev) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 1.1px));
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+  background-position:
+    right 12px center,
+    right 8px center;
+}
+
+select:disabled {
+  --sel-chev: var(--text-3);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  min-height: auto;
+  accent-color: var(--accent);
+}
+
+/* Number inputs size to their value, so a precision value (ayanāṃśa degrees, a year length in days) is never cut off.
+   Chromium otherwise derives the width from min/max/step, which ignores the digits actually entered and the width of
+   Inter's tabular figures. The e2e (verifyNoClipping) fails any input or select whose content overflows its box. */
+input[type='number'] {
+  field-sizing: content;
+  min-inline-size: 10ch;
+  max-inline-size: 100%;
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--negative);
+  border-width: 2px;
+}
+
+/* Segmented control (radiogroup): a sunken track; the checked option is a raised pill (DESIGN.md §5 `.seg`).
+   Every option has the same weight, so choosing one never shifts its neighbours. */
+.segmented {
+  display: inline-flex;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.segmented label {
+  position: relative;
+  padding: 3px 9px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.segmented label:hover {
+  color: var(--text-1);
+}
+
+.segmented label.on {
+  background: var(--bg-raised);
+  color: var(--text-1);
+  box-shadow: var(--e2);
+}
+
+:root[data-theme='light'] .segmented label.on {
+  background: var(--bg-surface);
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* Keyboard focus only (DESIGN.md §6): a mouse click selects an option without drawing the focus ring. */
+.segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The prototype's `.seg button` (DESIGN §5 Segmented control): 24 high, padding 0 9, 500 12 on a line of 1. The 24 is
+   the min-height (the e2e hit-target probe seeds a 20 px regression through it). */
+.segmented.small label {
+  gap: 5px;
+  min-height: 24px;
+  padding: 0 9px;
+  font-size: var(--fs-sm);
+  line-height: 1;
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: var(--sp-6);
+  flex-wrap: wrap;
+}
+
+.tab {
+  font: inherit;
+  font-weight: 500;
+  background: none;
+  color: var(--text-2);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 6px var(--sp-5);
+  cursor: pointer;
+  min-height: 32px;
+}
+
+.tab:hover {
+  color: var(--text-1);
+}
+
+.tab[aria-selected='true'] {
+  color: var(--text-1);
+  border-bottom-color: var(--accent);
+}
+
+.panel {
+  background: var(--bg-surface);
+  border-radius: var(--r-md);
+  box-shadow: var(--e1), 0 0 0 1px var(--line);
+  padding: var(--sp-6);
+  margin-bottom: var(--sp-6);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  margin-bottom: var(--sp-5);
+  flex-wrap: wrap;
+}
+
+.panel-head h2 {
+  margin: 0;
+}
+
+.panel-actions {
+  margin-left: auto;
+  display: flex;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: var(--sp-6);
+  align-items: start;
+}
+
+/* A view's own control row (not the window toolbar). */
+.toolbar {
+  display: flex;
+  gap: var(--sp-6);
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-6);
+}
+
+.toolbar .tabs {
+  margin-bottom: 0;
+}
+
+/* State chip (R, C, …): a letter in a hairline box; the colour repeats what the letter already says (I4). */
+.chip {
+  display: inline-block;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-weight: 600;
+  padding: 0 5px;
+  border-radius: var(--r-xs);
+  border: 1px solid currentcolor;
+  margin-right: 2px;
+}
+
+.chip-retro {
+  color: var(--text-2);
+}
+
+.chip-combust {
+  color: var(--caution);
+}
+
+.chip-accent {
+  color: var(--accent);
+}
+
+/* In the planet table the accent chip marks Vargottama, which is a property, not state: never the accent (I3). U3
+   switches the chip's tone and deletes this rule; the Daśā "now" chip keeps the accent. */
+.data-table.planets .chip-accent {
+  color: var(--text-2);
+}
+
+.chip-exalt {
+  color: var(--positive);
+}
+
+.chip-debil {
+  color: var(--negative);
+}
+
+.chip-muted {
+  color: var(--text-2);
+}
+
+.chip-transit {
+  color: var(--text-2);
+}
+
+.chip-warn {
+  color: var(--caution);
+}
+
+/* The DESIGN tag (§5 Chips, tags and kbd): 17 high, r 3, sunken, a 1 px line-strong ring, 600 10.5, in muted text.
+   One look in every view (Settings' meta chip, Strength's conventions, the Vargas cells, Pañcāṅga, Transits); a view
+   sets only its margins. Disputed is muted like the rest: a disputed convention is a fact about the sources, not an
+   error, so never --negative. Unverified and Mock are --caution (they ask for a check); the word says which. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  margin: 0 var(--sp-2);
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  vertical-align: middle;
+  font-weight: 600;
+  font-size: 10.5px;
+  line-height: 1;
+  font-family: var(--font-ui);
+  letter-spacing: 0.01em;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.badge-disputed {
+  color: var(--text-2);
+}
+
+.badge-unverified {
+  color: var(--caution);
+}
+
+.badge-mock {
+  color: var(--caution);
+}
+
+.badge-experimental {
+  color: var(--text-2);
+}
+
+.banner {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  padding: var(--sp-5);
+  margin-bottom: var(--sp-6);
+  background: var(--bg-surface);
+}
+
+.banner.error {
+  border-color: var(--negative);
+  color: var(--text-1);
+}
+
+.empty {
+  color: var(--text-2);
+  padding: var(--sp-8);
+  text-align: center;
+}
+
+.warnings {
+  margin-top: var(--sp-5);
+}
+
+.warnings ul {
+  padding-left: var(--sp-6);
+}
+
+.warn-code {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--text-2);
+}
+
+.warn-warning .warn-code {
+  color: var(--caution);
+}
+
+.warn-error .warn-code {
+  color: var(--negative);
+}
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: var(--r-xs);
+  font-weight: 500;
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+kbd + kbd {
+  margin-left: 2px;
+}
+
+/* ------------------------------------------------------------------ dialog */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  /* No backdrop blur (P11): the same plain scrim as the command palette's. */
+  background: var(--scrim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--z-scrim);
+}
+
+.dialog {
+  background: var(--bg-overlay);
+  color: var(--text-1);
+  border-radius: var(--r-xl);
+  width: min(560px, 94vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--e4);
+}
+
+.dialog.wide {
+  width: min(900px, 96vw);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--sp-6);
+  border-bottom: 1px solid var(--line);
+}
+
+/* The close button is pushed right by the title's margin, not by a stretched title. */
+.dialog-head h2 {
+  min-width: 0;
+  margin: 0 auto 0 0;
+  font-size: var(--fs-xl);
+  line-height: var(--lh-xl);
+}
+
+/* A title that takes focus when its dialog opens (initialFocus 'title', tabindex −1, never a Tab stop) is where a
+   screen reader starts, not a control: it draws no ring, the rule the chart header's name follows (shell.css
+   `.chart-name`). DESIGN §6's ring marks where keyboard input goes; the first Tab moves it to a real control. */
+.dialog-head h2[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
+.dialog-body {
+  padding: var(--sp-6);
+  overflow: auto;
+}
+
+/* The body's padding is its inset: a first paragraph's top margin or a last one's bottom margin would add to it. */
+.dialog-body > :first-child {
+  margin-top: 0;
+}
+
+.dialog-body > :last-child {
+  margin-bottom: 0;
+}
+
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--sp-6);
+  border-top: 1px solid var(--line);
+}
+
+/* The one definition (the chart-style and DST dialogs): a 12 px step from what precedes it (a paragraph's own margin
+   is larger and wins), 6 px between choices, and nothing below, so the dialog body's padding is the last space. */
+.choice-list {
+  list-style: none;
+  padding: 0;
+  margin: var(--sp-5) 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* ------------------------------------------------------------------ form fields */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.field.wide {
+  grid-column: 1 / -1;
+}
+
+/* A segmented control keeps its natural width inside a stretched flex column. */
+.field > .segmented {
+  align-self: flex-start;
+}
+
+.field.grow {
+  flex: 1;
+  min-width: 260px;
+}
+
+.field label,
+.field .label {
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--text-2);
+}
+
+/* ...but the options of a segmented control are not field captions. */
+.field .segmented label {
+  font-weight: 500;
+  font-size: inherit;
+  line-height: inherit;
+  color: var(--text-2);
+}
+
+.field .segmented label.on {
+  color: var(--text-1);
+}
+
+/* ------------------------------------------------------------------ place combobox (birth form, pañcāṅga place) */
+
+.combo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.combo label {
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--text-2);
+}
+
+/* The list opens joined to its field, whatever the combo's layout (a label above it, or beside it in Pañcāṅga and
+   Transits): anchored to the input, exactly as wide, its top border laid on the field's bottom border (one line, the
+   faint divider), the field's bottom corners squared while it is open. The focus ring runs round both as one: the
+   field's ring is cut at its bottom edge and the list's at its top, so their sides meet with no seam and no notch.
+   The list's clip cuts its top edge only: its shadow (--e3, whose `0 12px 32px` layer reaches 44 px below the list and
+   32 px beside it) ends in its own blur, 48 px out (at 24 px the clip drew a hard line across the panel under it). */
+.combo {
+  anchor-scope: --combo-field;
+}
+
+.combo > input {
+  anchor-name: --combo-field;
+}
+
+.combo > input[aria-expanded='true'] {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  clip-path: inset(-6px -6px 0 -6px);
+}
+
+.combo-list {
+  position: absolute;
+  position-anchor: --combo-field;
+  top: anchor(bottom);
+  left: anchor(left);
+  width: anchor-size(width);
+  z-index: 30;
+  list-style: none;
+  margin: -1px 0 0;
+  padding: var(--sp-2) 0;
+  background: var(--bg-overlay);
+  border: 1px solid var(--line-control);
+  border-top-color: var(--line);
+  border-radius: 0 0 var(--r-sm) var(--r-sm);
+  max-height: 280px;
+  overflow: auto;
+  box-shadow: var(--e3);
+  clip-path: inset(0 -48px -48px -48px);
+}
+
+.combo > input:focus-visible[aria-expanded='true'] ~ .combo-list {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.combo-list li {
+  padding: 6px var(--sp-4);
+  cursor: pointer;
+  min-height: 28px;
+}
+
+.combo-list li.active {
+  background: var(--accent-wash);
+  box-shadow: inset 2px 0 0 var(--accent);
+}

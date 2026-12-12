@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jyotish · instruments · 04 Varga Strata</title>
+<!-- T1-04 Varga Strata (INSTRUMENTS.md). ?view=grid|matrix|strata (default grid, the traditional view; strata under ?bare=1)
+     · ?vim=shadvarga|saptavarga|dasavarga|shodasavarga (default shodasavarga) · ?frame=f [&to=<scheme>] freezes the scheme
+     MORPH at f · ?fault=weights|points|area (fail closed) · ?chart=c2|polar|unknown the gate states (data per state:
+     tools/gen_04-varga-strata.py) · ?labels=hi · ?bare=1 -->
+<script>window.__errors=[];addEventListener('error',function(e){__errors.push(e.message)});(function(){var s=new URLSearchParams(location.search).get('scheme');if(s!=='light'&&s!=='dark')s=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=s;})();</script>
+<link rel="stylesheet" href="../jyotish.css">
+<link rel="stylesheet" href="instruments.css">
+<style>
+  /* Page layout only. The Vargas view keeps Grid · Matrix · Strata (Grid the default: I1). Strata: the instrument
+     card and, beside it, the traditional Viṃśopaka table (the side card, 310 px, in the docked inspector's place); a
+     row (.irow, I1 / T-TRAD) only while it is shown. Matrix: the matrix card and the docked inspector. Grid: the
+     prototype's Vargas grid (no inspector). */
+  .canvas { position: relative; }
+  /* A view not shown is not laid out (display none: .off), with one exception: beside the Grid the Strata view keeps
+     its exact layout box, unseen (the Grid and the Strata share the canvas geometry: no inspector), so its drawing is
+     ready when shown. The Matrix docks the inspector and narrows the canvas: there the others are not laid out. */
+  .vview[hidden] { position: absolute; inset: 10px; visibility: hidden; pointer-events: none; }   /* display stays the view's own (author rules beat [hidden]) */
+  .vview.off { display: none !important; }
+  .vview.srow { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 10px; min-height: 0; flex: 1 1 auto; }
+  .vview.mrow { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; flex: 1 1 auto; }
+  .vview.srow > *, .vview.mrow > * { min-width: 0; min-height: 0; }
+  /* the Grid: every chart at its designed size; a shorter view (the polar and unknown states' banners) scrolls */
+  .vview[data-view='grid'] { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; }
+  .vview[data-view='grid'].gscroll { scrollbar-gutter: stable; }   /* reserved only while the Grid scrolls (gridScroll) */
+  .vview[data-view='grid'] > .vgrid { flex: none; }
+  /* a short window: the strata keep their scale and the card body scrolls (the gutter is reserved while it does) */
+  .ic-b.vscroll { overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
+  /* the scroll gutter (a classic scrollbar takes 15 px) would leave a 1280 cell 201 px and a chart 199, where the D7's
+     five grahas in one bhāva no longer pack (jyotish.css's floor note): while the Grid scrolls the gap closes 8 → 6 to
+     keep s = 200; a Grid that fits keeps the prototype's 8 and no gutter */
+  @media (max-width: 1439px) { .vview[data-view='grid'].gscroll > .vgrid { column-gap: 6px; } }
+  /* the Matrix card and the side card: the instrument card's chrome (§1.3) around a table body */
+  .mcard, .vside { display: flex; flex-direction: column; padding: 12px 16px; background: var(--bg-surface); border-radius: var(--r-md); box-shadow: var(--e1), 0 0 0 1px var(--line); min-width: 0; min-height: 0; }
+  .mcard > .ic-h { flex: none; }
+  .vside { overflow-y: auto; overflow-x: hidden; }   /* a short window: the table scrolls, never cut */
+  /* the instrument collapsed to its rail (I1): the kit's collapsed row stretches the side card over the canvas and the
+     card takes its wide form (.wide, below) */
+
+  /* ---- the instrument (svg.inst.strata). One meaning per token (§1.5): --strata-fill + --chart-frame = the fact
+     (the points), --text-1 = the score's level, --chart-line / --line = furniture, --accent = selection, hover,
+     keyboard cell, --caution = what the birth time decides (unknown time). No dignity hue. The washes and the cursor
+     sit above the fill (layer l-top), so they tint the data. */
+  /* the stroke widths the drawing's geometry reads (the near-level rule, the clearance audits): the step edge and the level line */
+  [data-mount="strata"] { --st-e-w: 1.5px; --st-l-w: 1px; }
+  .inst.strata .st-f { fill: var(--strata-fill); }
+  .inst.strata .st-e { fill: none; stroke: var(--chart-frame); stroke-width: var(--st-e-w); stroke-linejoin: miter; }
+  .inst.strata .st-top { stroke: var(--chart-line); stroke-width: 1; stroke-dasharray: 2 2; }
+  .inst.strata .st-side { stroke: var(--chart-line); stroke-width: 1; }             /* the band's side edges: the axis the grade ticks stand on */
+  .inst.strata .st-base { stroke: var(--chart-line); stroke-width: 1; }
+  .inst.strata .st-div { stroke: var(--line); stroke-width: 1; }
+  .inst.strata .st-lvl { stroke: var(--text-1); stroke-width: var(--st-l-w); }
+  /* dark: a 1 px --text-1 line is 2.3× the 1.5 px step edge's contrast on --bg-surface (15.4 : 6.6) and outranks the
+     data; --text-2 (8.9 : 6.6) keeps it above the edge as in light (17.8 : 9.7), not over it. Spec amendment filed. */
+  [data-theme='dark'] .inst.strata .st-lvl { stroke: var(--text-2); }
+  .inst.strata .st-tick { stroke: var(--chart-line); stroke-width: 1; }             /* outside the right side edge, at the grade-band edges (app convention) */
+  .inst.strata .st-fan { fill: none; stroke: var(--chart-line); stroke-width: 1; }  /* a key moved off its column: an elbow back to it */
+  .inst.strata .st-arw { fill: none; stroke: var(--text-1); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .inst.strata .st-same { fill: none; stroke: var(--text-1); stroke-width: 1; }      /* same sign as D1, as the Matrix outlines it */
+  /* unknown birth time (R19): the day's band above the floor, its dotted outline, the dotted underline of an open sign */
+  .inst.strata .st-u { fill: var(--caution-wash); }
+  .inst.strata .st-ud { fill: none; stroke: var(--caution); stroke-width: 1.25; stroke-dasharray: 0.001 3; stroke-linecap: round; }
+  .inst.strata .st-uu { stroke: var(--caution); stroke-width: 1.25; stroke-dasharray: 0.001 2.5; stroke-linecap: round; }
+  .inst.strata .st-cur { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+  .inst.strata .st-wash { fill: var(--accent-wash-2); }
+  .inst.strata .cw { fill: var(--accent-wash-2); opacity: 0; transition: opacity var(--dur-quick) var(--ease-exit); }
+  .inst.strata .cw.on { opacity: 1; transition: opacity var(--dur-fast) var(--ease-enter); }
+  .inst.strata .st-key { fill: var(--text-2); font-weight: 600; font-size: 10px; line-height: normal; }
+  .inst.strata .st-key.on { fill: var(--accent); }
+  .inst.strata .st-sg { fill: var(--text-2); font-weight: 500; font-size: 10px; line-height: normal; }
+  .inst.strata .st-sg.sm { fill: var(--text-1); }                                  /* an outlined sign: the outline and its label one ink */
+  .inst.strata .st-lord { fill: var(--text-3); font-weight: 600; font-size: 10px; line-height: normal; }
+  .inst.strata .st-g { fill: var(--text-1); font-weight: 600; font-size: 12px; line-height: normal; }
+  .inst.strata .st-g.on { fill: var(--accent); }
+  .inst.strata .st-gn { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst.strata .st-ax { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst.strata .st-sc { fill: var(--text-1); font-weight: 600; font-size: 12px; line-height: normal; }
+  .inst.strata .st-gr { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst.strata .st-w { fill: var(--text-2); font-weight: 500; font-size: 10px; line-height: normal; }
+  .inst.strata .st-wk { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst.strata .st-hd { fill: var(--text-3); font-weight: 500; font-size: 10px; line-height: normal; }
+  .inst.strata .st-lg { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst.strata .st-ns { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }        /* a node row's score column: not scored */
+  /* keyboard focus: the drawing's one Tab stop is the cursor's cell (an invisible target); its ring is the cursor
+     itself, thickened from 1.5 to 3 px (whole device pixels at 2x), drawn above the fill */
+  .inst.strata .hit:focus { outline: none; }
+  .inst.strata .hit:focus-visible { stroke: none; }
+  .inst.strata:has(.hit:focus-visible) .st-cur[data-main] { stroke-width: 3; }
+  /* the default focus and column at load are not a finding: no cursor outline and no accent key until the user selects
+     a cell or the drawing has keyboard focus (the row wash and the row key mark the focus graha all along) */
+  .inst.strata:not(.usel):not(:has(.hit:focus-visible)) .st-cur { visibility: hidden; }
+  .inst.strata:not(.usel):not(:has(.hit:focus-visible)) .st-key.on { fill: var(--text-2); }
+  /* the Matrix's one Tab stop (the grid table): its ring on the table's own box, 2 px out, drawn by its wrapper (the
+     table's sticky cells would paint over an outline of its own; the wrapper's outline is outside its scroll clip) */
+  table.mtx:focus-visible { outline: none; }
+  .mtx-b:has(> table.mtx:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+  /* the varga-set radiogroup's visible name (the toolbar's Scheme is the varga calculation scheme) */
+  .ic-h .seg-l { font-weight: 400; font-size: var(--fs-xs); line-height: 24px; font-family: var(--font-ui); color: var(--text-3); white-space: nowrap; margin-right: -2px; }
+
+  /* ---- what the birth time decides, in HTML (the app's precedent: greyed, dotted underline, "varies with birth time") */
+  .vg { color: var(--text-2); text-decoration: underline dotted var(--caution); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+
+  /* ---- the side card (Strata view): every graha's score and grade, then the focus graha's Viṃśopaka table (R9) */
+  .vs-h, .vs-sub { flex: none; display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
+  .vs-h { align-items: center; height: 28px; margin-bottom: 4px; }
+  .vs-t { display: inline-flex; align-items: baseline; font-weight: 600; font-size: 13px; line-height: 18px; font-family: var(--font-ui); color: var(--text-1); }
+  .vs-t .deva { font-weight: 400; font-size: 12px; line-height: 18px; color: var(--text-3); margin-left: 7px; }
+  .vs-sub { margin: 12px 0 2px; height: 16px; font-weight: 400; font-size: var(--fs-xs); line-height: 16px; font-family: var(--font-ui); color: var(--text-3); }
+  .vs-sub b { color: var(--text-1); font-weight: 600; font-size: var(--fs-sm); }
+  .vside .ptable { flex: none; }
+  .vside .ptable td { height: 20px; } .vside .ptable th { height: 22px; }
+  .vside.compact .ptable td { height: 18px; } .vside.compact .ptable th { height: 20px; } .vside.compact .vs-sub { margin-top: 8px; }
+  .vst .gab { font-weight: 600; color: var(--text-1); display: inline-block; width: 22px; }
+  .vst .gname { color: var(--text-2); }
+  .vside.narrow .vst .gname, .vst.nn .gname { display: none; } .vside.narrow .vst col:first-child { width: 44px !important; }   /* the names in the rows' titles */
+  .vst td.grd { color: var(--text-3); font-size: var(--fs-xs); }
+  .vst tr.sel td { background: var(--accent-wash-2); } .vst tr.sel .gab { color: var(--accent); }
+  .vst tr.dim td { color: var(--text-3); } .vst tr.divider td { border-top: 1px solid var(--line-strong); }
+  .vst col, .vtab col { width: var(--w); }
+  /* the focus table under an unknown time (vimCols): the kit's 11 px, headers 10 px, 4 px of padding inside, 8 at the edges */
+  .vtab.unk { font-size: var(--fs-xs); } .vtab.unk th { font-size: 10px; }
+  .vtab.unk th, .vtab.unk td { padding-left: 4px; padding-right: 4px; }
+  .vtab.unk th:first-child, .vtab.unk td:first-child { padding-left: 8px; } .vtab.unk th:last-child, .vtab.unk td:last-child { padding-right: 8px; }
+  .vtab td.k b { color: var(--text-1); font-weight: 600; }
+  .vtab tr.sel td { background: var(--accent-wash-2); }
+  .vtab tr.rv td { background: var(--bg-hover); }
+  .vtab tr.sel.rv td { background: var(--accent-wash); }
+  .vtab tr.tot td { border-top: 1px solid var(--line-strong); color: var(--text-1); font-weight: 500; }
+  .vgrade { flex: none; display: flex; align-items: baseline; gap: 6px; margin-top: 8px; font-weight: 400; font-size: var(--fs-xs); line-height: 15px; font-family: var(--font-ui); color: var(--text-3); white-space: nowrap; }
+  .vgrade b { color: var(--text-1); font-weight: 500; }
+  .ins-sec .vns { margin: 0; font-weight: 400; font-size: var(--fs-sm); line-height: 16px; font-family: var(--font-ui); color: var(--text-2); }   /* an unscored node's note (the kit's .why-step .q type) */
+  /* the wide form (the instrument collapsed, I1): every graha's viśva in every varga beside the focus graha's table
+     (under it, .stack, where the two do not fit side by side); the narrow every-graha table steps aside */
+  .vside .vwide { display: none; }
+  .vside.wide .vst { display: none; }
+  .vside.wide .vwide { display: block; }
+  .vside.wide .vs-body { display: grid; grid-template-columns: minmax(0, 1fr) 278px; column-gap: 32px; align-items: start; }
+  /* stacked (the full table and the focus table do not fit side by side): the full table at its natural width
+     (wideNat: equal columns, each as wide as its widest text), then its footnote and, beside it under the table's
+     right end, the focus table, 12 px below the full table */
+  .vside.wide.stack .vs-a, .vside.wide.stack .vwide { display: contents; }
+  .vside.wide.stack .vs-body { grid-template-columns: minmax(0, calc(var(--natw) - 16px - 278px - 32px)) 278px; column-gap: 32px; row-gap: 0; }
+  .vside.wide.stack .vwt { grid-column: 1 / -1; width: var(--natw); }
+  .vside.wide.stack .vw-foot { grid-column: 1; align-self: start; margin-top: 12px; white-space: normal; }
+  .vside.wide.stack .vs-b { grid-column: 2; width: 278px; margin-top: 12px; }
+  .vside.wide .vs-b > .vs-sub:first-child { margin-top: 0; }
+  .vwt { table-layout: fixed; }
+  .vwt col.g { width: 112px; } .vwt col.gr { width: 156px; }
+  .vside.wide .vwt thead th { height: 36px; vertical-align: bottom; padding-bottom: 4px; color: var(--text-2); font-weight: 600; }
+  .vside.wide .vwt th .wt { display: block; font-weight: 400; font-size: 10px; line-height: 13px; color: var(--text-3); }
+  .vside.wide .vwt thead th.cur { color: var(--accent); }
+  .vside.wide .vwt td, .vside.wide .vwt tbody th { height: 24px; }
+  .vwt td.num { padding: 0 4px; }
+  .vwt tbody th { padding: 0 6px 0 8px; text-align: left; font-weight: 400; border-bottom-color: var(--line-faint); }   /* a row header rules like its row */
+  .vwt tbody tr:last-child th { border-bottom: 0; }
+  .vwt tr.sel td, .vwt tr.sel th { background: var(--accent-wash-2); } .vwt tr.sel .gab { color: var(--accent); }
+  .vwt tr.dim th .gab, .vwt tr.dim th .gname { color: var(--text-3); }
+  .vwt tr.divider td, .vwt tr.divider th { border-top: 1px solid var(--line-strong); }
+  .vwt td.grd { color: var(--text-3); font-size: var(--fs-xs); }
+  .vwt .wg { display: inline-flex; align-items: center; justify-content: flex-start; text-align: left; height: 24px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: var(--r-xs); }
+  .vwt .wg:focus { outline: none; } .vwt .wg:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+  .vw-foot { margin: 8px 0 0; font-weight: 400; font-size: 10px; line-height: 14px; font-family: var(--font-ui); color: var(--text-3); white-space: nowrap; }
+
+  /* ---- the Matrix (DESIGN §5 Vargas "Matrix view"): engine signs, dignity arrows, outline = same sign as D1 */
+  .mtx-b { position: relative; flex: 0 1 auto; min-height: 0; overflow: auto; }   /* the table's height (scrolls if the card is shorter); the footer follows it */
+  .mtx { width: 100%; border-collapse: collapse; table-layout: fixed; font-weight: 400; font-size: var(--fs-sm); line-height: 16px; font-family: var(--font-ui); }
+  .mtx col.g { width: 72px; } .mtx col.vs { width: 106px; }
+  .mtx th { position: sticky; top: 0; z-index: 1; height: 40px; padding: 0; background: var(--bg-surface); border-bottom: 1px solid var(--line); font-weight: 600; font-size: var(--fs-xs); line-height: 14px; color: var(--text-2); text-align: center; vertical-align: middle; white-space: nowrap; }
+  .mtx th .wt { display: block; font-weight: 400; font-size: 10px; line-height: 13px; color: var(--text-3); }
+  .mtx th:first-child, .mtx td:first-child { position: sticky; left: 0; z-index: 2; background: var(--bg-surface); text-align: left; padding-left: 8px; }
+  .mtx th.vs, .mtx td.vs { text-align: right; padding-right: 6px; }   /* 100 px for "17.70 band 4 of 4" (rankBeside, MTX_VS) */
+  .mtx td { height: 40px; padding: 0; text-align: center; vertical-align: middle; border-bottom: 1px solid var(--line-faint); color: var(--text-1); white-space: nowrap; }
+  .mtx td .cell { display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 5px; border-radius: var(--r-xs); font-weight: 500; }
+  .mtx td .cell.same { box-shadow: inset 0 0 0 1px var(--text-1); }
+  .mtx td .cell svg { color: var(--text-1); }
+  .mtx td.out, .mtx th.out { color: var(--text-3); }
+  .mtx td.out .cell svg { color: var(--text-3); }
+  .mtx td.colh, .mtx th.colh { background: var(--bg-hover); }
+  .mtx tr.sel td { background: var(--accent-wash-2); }
+  .mtx tr.sel td.colh { background: var(--accent-wash); }
+  /* the current cell's outline once the user has selected (as the strata's .st-cur) or while the grid has the keyboard */
+  .mtx.usel td.cur .cell, .mtx:focus-visible td.cur .cell { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .mtx td .gab { font-weight: 600; color: var(--text-1); }
+  .mtx tr.lagna .gab { color: var(--lagna); }
+  .mtx tr.sel .gab { color: var(--accent); }
+  .mtx tr.divider td { border-top: 1px solid var(--line-strong); }
+  .mtx td.vs .grd { display: block; font-weight: 400; font-size: 10px; line-height: 13px; color: var(--text-3); }
+  /* a single grade's band "band 3 of 4" (R9) beside its numeral where it fits (rankBeside, as the strata), its word under it; a day's range: the word, then the band (gradeLines; three lines in the 40 px row) */
+  .mtx td.vs .rk { margin-left: 3px; font-weight: 400; font-size: 10px; color: var(--text-3); }
+  .mtx td.vs.l3 { line-height: 13px; }
+  .mtx td.indet-c { color: var(--text-3); }
+  .mtx tr.indet td:first-child { box-shadow: inset 2px 0 0 var(--caution); }
+  .mtx td.vary .cell { font-size: var(--fs-xs); }
+  .mtx-foot { flex: none; display: flex; align-items: center; gap: 6px; height: 18px; margin-top: 12px; font-weight: 400; font-size: 10px; line-height: 18px; font-family: var(--font-ui); color: var(--text-3); white-space: nowrap; }
+  .mtx-foot b { color: var(--text-2); font-weight: 500; }
+  .mtx-foot .ico { color: var(--text-2); }
+
+  /* ---- the Grid's cards with an unknown time: a range numeral, the day's possible band, hollow (varies) marks */
+  .vcell-h .fr { color: var(--text-2); }
+  .vcell-h .vgn { color: var(--text-2); text-decoration: underline dotted var(--caution); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+  .xcard.rng .vb { grid-template-columns: 20px minmax(0, 1fr) var(--nw); }   /* one numeral column for every row: the bars share a length */
+  /* the Grid's one note under an unknown time (the North frame, no Lagna), stated once instead of in every cell */
+  .vgnote { flex: none; margin: 0 0 8px; font-weight: 400; font-size: var(--fs-xs); line-height: 16px; font-family: var(--font-ui); color: var(--text-2); }
+  .xcard .vb .r, .xcard .sd .r { white-space: nowrap; }
+  .xcard.rng .sd { grid-template-columns: 22px 1fr 30px; }
+  .vb .bar u { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--caution-wash); box-shadow: inset 0 0 0 1px var(--caution); }
+  .sd .dots i.vary { background: transparent; box-shadow: inset 0 0 0 1px var(--caution); }
+  .sd .dots.und { display: block; color: var(--text-3); }
+
+  .xcard.short .sd { height: 15px; }
+  /* a varga the cell cannot draw whole: its signs and grahas, and the chart enlarged (R13) */
+  .vfit { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; box-sizing: border-box; border-radius: var(--r-md); background: var(--bg-surface); box-shadow: 0 0 0 1px var(--line); font-weight: 400; font-size: var(--fs-xs); line-height: 15px; font-family: var(--font-ui); color: var(--text-2); }
+  .vfit p { margin: 0; color: var(--text-3); }
+  .vfit ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 8px; row-gap: 2px; }
+  .vfit li { display: contents; }
+  .vfit li b { color: var(--text-1); font-weight: 600; white-space: nowrap; }
+  .vfit li .gs { color: var(--text-1); } .vfit li .gs span { white-space: nowrap; } .vfit li .lg { color: var(--lagna); }
+  /* the dialog's list (a North varga the day frames by no sign): the chart's box (420 px and chart.js's 1 px pad a
+     side), so the dialog never changes height as the vargas step, read at the dialog's size */
+  .vfit.dl { gap: 10px; padding: 14px 18px; font-size: 13px; line-height: 20px; }
+  .vfit.dl ul { column-gap: 16px; row-gap: 4px; }
+  .vfit:focus { outline: none; } .vfit:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+  .vfit .btn { margin-top: auto; align-self: flex-start; height: 24px; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
+
+  /* ---- Increase Contrast (I6): every stroke reaches 3:1 on --chart-fill and the data still leads. jyotish.css lifts
+     --chart-line to the frame ink, which would give the furniture (dividers, band top, base and sides, grade ticks, key
+     leaders) the step edge's own ink: they take --line-control instead (the app's 3:1 control-border ink, 3.4 : 1 dark,
+     3.6 : 1 light), and the step edge, the fact, thickens 1.5 → 2 px in --chart-frame (6.8 : 1, 9.6 : 1). The page's
+     hierarchy audit holds the edge's contrast ≥ 1.75 × every furniture stroke's, and its width above theirs. */
+  @media (prefers-contrast: more) {
+    [data-mount="strata"] { --st-e-w: 2px; }
+    .inst.strata .st-div, .inst.strata .st-top, .inst.strata .st-base, .inst.strata .st-side, .inst.strata .st-tick, .inst.strata .st-fan { stroke: var(--line-control); }
+  }
+
+  /* ---- R13: a varga chart enlarged (Enter on a cell), as the app's Grid header opens one */
+  .vdlg { padding: 14px 18px 16px; border: none; border-radius: var(--r-lg); background: var(--bg-surface); color: var(--text-1); box-shadow: var(--e3, var(--e2)), 0 0 0 1px var(--line); }
+  .vdlg::backdrop { background: rgb(0 0 0 / .36); }
+  .vd-h { display: flex; align-items: center; gap: 10px; height: 28px; margin-bottom: 10px; white-space: nowrap; }
+  .vd-h h2 { margin: 0; display: inline-flex; align-items: baseline; gap: 6px; font-weight: 600; font-size: var(--fs-lg); line-height: 20px; font-family: var(--font-ui); color: var(--text-1); }
+  .vd-h h2:focus { outline: none; }
+  .vd-h .deva { font-weight: 400; font-size: 13px; color: var(--text-3); }
+  .vd-chart { display: flex; justify-content: center; }
+  .vd-note { width: 422px; max-width: 100%; margin: 8px auto 0; font-weight: 400; font-size: var(--fs-xs); line-height: 16px; font-family: var(--font-ui); color: var(--text-2); }
+  .vd-note b { color: var(--text-1); font-weight: 600; }
+  .vd-f { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .vd-f .btn { height: 28px; justify-content: center; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line-strong); }   /* min-width: the widest label's (dlgProbe), so a step never moves a button's edge */
+  .vd-f .btn:hover { background: var(--bg-hover); color: var(--text-1); }
+</style>
+</head>
+<body data-screen="inst-04-varga-strata">
+<div id="root"></div>
+<!-- the prototype (read-only), the generated data (tools/gen.py), the kit, the page -->
+<script src="../data.js"></script>
+<script src="../fixtures.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/icons.js"></script>
+<script src="../js/chart.js"></script>
+<script src="../js/components.js"></script>
+<script src="data/meta.js"></script>
+<!-- this page's generated data for the state the query asks (tools/gen_04-varga-strata.py): the reference, -c2, -polar, -unknown -->
+<script>(function(){var q=new URLSearchParams(location.search).get('chart');var k={c2:'-c2',polar:'-polar',unknown:'-unknown'}[q];if(q===null||q==='ref'||q==='c1')k='';if(k!==undefined)document.write('<script src="data/04-varga-strata'+k+'.js"><\/script>');})();</script>
+<script src="js/kit.js"></script>
+<script src="js/04-varga-strata.js"></script>
+</body>
+</html>

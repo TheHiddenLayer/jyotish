@@ -1,14 +1,17 @@
 /**
  * Jaimini and miscellaneous point calculations (spec jaimini-misc §5–§10):
  * - §5  Jaimini rasi drishti (sign aspects)
- * - §6  Chara karakas (8 / 7 schemes, tie rules)
- * - §7  Arudha padas A1..A12 with the BPHS 29.4-5 exceptions, co-lord resolution for Sc/Aq, Upapada
- * - §8  Special lagnas: Bhava, Hora, Ghati, Varnada, Sree, Pranapada
- * - §9  Upagrahas: Sun-based (aprakasha) and time-based (Gulika, Mandi, Kaala, Mrityu, Ardhaprahara, Yamaghantaka)
+ * - §6  Chara karakas (8 / 7 schemes, tie rules, `KARAKA_TIE`) and the kārakāṃśa (§6.2)
+ * - §7  Arudha padas A1..A12 with the BPHS 29.4-5 exceptions, co-lord resolution for Sc/Aq, Upapada, and the
+ *       ārūḍhas of every charted varga (§7.4)
+ * - §8  Special lagnas: Bhava, Hora, Ghati, Varnada, Sree, Pranapada; availability from the Vedic day (§8.7)
+ * - §9  Upagrahas: Sun-based (aprakasha) and time-based (Gulika, Mandi, Kaala, Mrityu, Ardhaprahara, Yamaghantaka),
+ *       Gulika/Māndi conventions (§9.3) and availability from the Vedic day (§9.4)
  * - §10 Nakshatra / pada / navamsa and Tara bala
  *
  * Every function in the "pure" sections is a deterministic function of its arguments (no Swiss Ephemeris).
- * The `compute*` wrappers at the end fetch sunrise / ascendant instants from `./ephemeris`.
+ * The `compute*` wrappers at the end read the Vedic day (`vedicDayAt`, astro-core §6.4, the single polar predicate) and
+ * the ascendant and Sun from `./ephemeris`; this module derives no sunrise, sunset or weekday of its own.
  *
  * UNVERIFIED items (jaimini-misc §15) are flagged in comments with "UNVERIFIED" and, when a non-default
  * UNVERIFIED/DISPUTED setting is active, by `jaiminiSettingWarnings`.
@@ -16,6 +19,7 @@
 import type {
   ArudhaPada,
   ArudhasResult,
+  ArudhaSet,
   CalcSettings,
   ChartWarning,
   CoLordResolution,
@@ -23,6 +27,7 @@ import type {
   JaiminiSettings,
   KarakaAssignment,
   KarakaCode,
+  KarakamshaInfo,
   KarakasResult,
   PlanetId,
   SevenPlanetId,
@@ -32,12 +37,21 @@ import type {
   TaraName,
   TimeUpagraha,
   UpagrahasResult,
+  VargaChart,
+  VargaKey,
+  VargasResult,
+  VedicDay,
+  VedicDayEvent,
 } from '@shared/types'
 import { PLANET_IDS } from '@shared/types'
 import { SIGN_LORD, VARA_LORDS } from '@shared/constants'
-import { degInSign, isOddSignIndex, kthSign, mod, nakshatraOf, norm, signedDiff, signIndex } from './math'
+import { SCHEMA as JAIMINI_SCHEMA, upagrahaPresetOf } from '@shared/settings/jaimini'
+import { schemaAt } from '@shared/settings/schema'
+import { degInSign, isOddSignIndex, kthSign, mod, nakshatraOf, norm, signedDiff, signIndex, splitLongitude } from './math'
 import { exaltationSign } from './dignity'
-import { hinduDayAt, lagnaAndMc, siderealPosition } from './ephemeris'
+import { lagnaAndMc, siderealPosition } from './ephemeris'
+import { vargaSign } from './vargas'
+import { vedicDayAt } from './vedicDay'
 
 // ---------------------------------------------------------------------------------------------------
 // Errors
@@ -181,18 +195,135 @@ export function karakasFromAdvancement(
 }
 
 /**
- * Chara karakas from sidereal longitudes (jaimini-misc §6.1). Rahu's longitude must already follow
- * `core.nodes.type` (mean/true) — the node type can change the AK (test C-C).
+ * Chara karakas from sidereal longitudes (jaimini-misc §6.1), with the kārakāṃśa (§6.2). Rahu's longitude must already
+ * follow `core.nodes.type` (mean/true) — the node type can change the AK (test C-C).
  */
 export function charaKarakas(lons: Partial<Record<PlanetId, number>>, settings: CalcSettings): KarakasResult {
   const { scheme, tiePrecision } = settings.jaimini.karaka
+  const r = karakasFromAdvancement(participantAdvancements(lons, scheme), scheme, tiePrecision)
+  return { ...r, karakamsha: karakamshaOf(r, lons, settings) }
+}
+
+/** The advancement of each participant of `scheme` (jaimini-misc §6.1), from its sidereal longitude. */
+function participantAdvancements(lons: Partial<Record<PlanetId, number>>, scheme: KarakaScheme): Partial<Record<PlanetId, number>> {
   const adv: Partial<Record<PlanetId, number>> = {}
   for (const p of karakaParticipants(scheme)) {
     const l = lons[p]
     if (l === undefined) throw new RangeError(`karakas: missing longitude for ${p}`)
     adv[p] = karakaAdvancement(p, l)
   }
-  return karakasFromAdvancement(adv, scheme, tiePrecision)
+  return adv
+}
+
+type KarakaScheme = JaiminiSettings['karaka']['scheme']
+
+function isKarakaScheme(v: unknown): v is KarakaScheme {
+  return v === 'eight' || v === 'sevenNoPitri' || v === 'sevenMatruPutraSame'
+}
+
+/** The kāraka schemes in the settings enum's order (`jaimini.karaka.scheme`, src/shared/settings/jaimini.ts). */
+const KARAKA_SCHEMES: readonly KarakaScheme[] = (() => {
+  const node = schemaAt(JAIMINI_SCHEMA, 'jaimini.karaka.scheme')
+  if (node?.kind !== 'enum') throw new JaiminiError('the settings schema gives jaimini.karaka.scheme no values')
+  return node.values.map((v) => {
+    if (!isKarakaScheme(v)) throw new JaiminiError(`the settings schema offers an unknown kāraka scheme ${String(v)}`)
+    return v
+  })
+})()
+
+/**
+ * JA3 (IR-JA §4.1): the assignments under each other kāraka scheme, in the settings enum's order without the configured
+ * one, from the same longitudes and `tiePrecision`, exactly as `charaKarakas` assigns them under that scheme. No
+ * warning and no kārakāṃśa: the configured scheme's are the chart's.
+ */
+export function karakaAlternates(lons: Partial<Record<PlanetId, number>>, settings: CalcSettings): NonNullable<KarakasResult['alternates']> {
+  const { scheme, tiePrecision } = settings.jaimini.karaka
+  return KARAKA_SCHEMES.filter((s) => s !== scheme).map((s) => ({
+    scheme: s,
+    assignments: karakasFromAdvancement(participantAdvancements(lons, s), s, tiePrecision).assignments,
+  }))
+}
+
+/** Planets of one karaka group in the fixed order Su Mo Ma Me Ju Ve Sa Ra (jaimini-misc §6.1, §6.2). */
+function karakaGroup(k: KarakasResult, karaka: KarakaCode): PlanetId[] {
+  const inGroup = new Set(k.assignments.filter((a) => a.karaka === karaka && a.planet !== null).map((a) => a.planet))
+  return PLANET_IDS.filter((p) => inGroup.has(p))
+}
+
+/** Rule id of the kārakāṃśa definition (jaimini-misc §6.2: PVR §7.3.6, following Sanjay Rath; no setting). */
+export const KARAKAMSHA_RULE_ID = 'jaimini.karakamsha.rath-pvr'
+
+/**
+ * Kārakāṃśa (jaimini-misc §6.2; PVR §7.3.6, BPHS 33.1): the navāṃśa sign of every graha of the AK group, from its
+ * actual longitude (Rahu included: his `30 − d` only ranks the karakas, PVR Chart 29) through the vargas module's own
+ * `vargaSign(·, 'D9', ·)`, so it always agrees with the D9 chart shown. Slot 0 is always filled.
+ */
+export function karakamshaOf(k: KarakasResult, lons: Partial<Record<PlanetId, number>>, settings: CalcSettings): KarakamshaInfo {
+  const ak = karakaNames(k.scheme)[0]
+  if (ak === undefined) throw new JaiminiError('kārakāṃśa: no karaka names')
+  const group = karakaGroup(k, ak)
+  if (group.length === 0) throw new JaiminiError('kārakāṃśa: the AK slot is empty') // spec §6.2: never empty
+  const candidates = group.map((planet) => {
+    const l = lons[planet]
+    if (l === undefined) throw new RangeError(`kārakāṃśa: missing longitude for ${planet}`)
+    return { planet, d9Sign: vargaSign(l, 'D9', settings) }
+  })
+  return { candidates, ambiguous: candidates.length > 1, ruleId: KARAKAMSHA_RULE_ID }
+}
+
+/** Graha names used in warning messages: English, the nodes in IAST (jaimini-misc §6.1). */
+const GRAHA_NAME: Readonly<Record<PlanetId, string>> = {
+  Su: 'Sun',
+  Mo: 'Moon',
+  Ma: 'Mars',
+  Me: 'Mercury',
+  Ju: 'Jupiter',
+  Ve: 'Venus',
+  Sa: 'Saturn',
+  Ra: 'Rāhu',
+  Ke: 'Ketu',
+}
+
+/** "A", "A and B", "A, B and C". */
+function joinAnd(xs: readonly string[]): string {
+  if (xs.length <= 1) return xs[0] ?? ''
+  return `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1] ?? ''}`
+}
+
+/** An advancement truncated to whole arcseconds, written D°MM′SS″ (jaimini-misc §6.1 `KARAKA_TIE` message). */
+function truncDms(deg: number): string {
+  const total = Math.floor(deg * 3600)
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  return `${Math.floor(total / 3600)}°${pad(Math.floor((total % 3600) / 60))}′${pad(total % 60)}″`
+}
+
+/**
+ * One `KARAKA_TIE` warning per karaka group of two or more grahas, in group order, the AK group first (jaimini-misc
+ * §6.1). Severity `warning` for the AK group (the kārakāṃśa is then ambiguous, §6.2), `info` otherwise.
+ */
+export function karakaTieWarnings(k: KarakasResult, tiePrecision: JaiminiSettings['karaka']['tiePrecision']): ChartWarning[] {
+  const names = karakaNames(k.scheme)
+  const out: ChartWarning[] = []
+  names.forEach((karaka, slot) => {
+    const planets = karakaGroup(k, karaka)
+    if (planets.length < 2) return
+    // spec §6.1: the next |G|−1 names are vacant; participants always number len(names), so they exist
+    const vacant = names.slice(slot + 1, slot + planets.length)
+    if (vacant.length !== planets.length - 1) throw new JaiminiError(`karaka tie at ${karaka}: vacant names run past the scheme`)
+    const adv = k.assignments.find((a) => a.karaka === karaka && a.planet !== null)?.advancement
+    if (adv === undefined || adv === null) throw new JaiminiError(`karaka tie at ${karaka}: no advancement`)
+    out.push({
+      code: 'KARAKA_TIE',
+      severity: slot === 0 ? 'warning' : 'info',
+      message:
+        `${joinAnd(planets.map((p) => GRAHA_NAME[p]))} have the same advancement (${truncDms(adv)}): ` +
+        `${planets.length === 2 ? 'both' : 'all'} are ${karaka}; ${joinAnd(vacant)} ${vacant.length === 1 ? 'has' : 'have'} no graha ` +
+        '(use the sthira kāraka).',
+      source: 'jaimini-misc §6.1',
+      data: { karaka, planets: planets.join(','), vacant: vacant.join(','), tiePrecision },
+    })
+  })
+  return out
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -231,21 +362,46 @@ function conjoinedOrAspects(a: SignIndex, b: SignIndex): boolean {
 }
 
 /**
- * Resolve the lord of Scorpio (7) / Aquarius (10) for arudhas (jaimini-misc §7.3).
+ * Where a graha stands in the chart used for arudhas: its sign and its degrees in that sign, [0, 30). In D1 these come
+ * from the longitude (`splitLongitude`); in a varga they are the varga sign and `vargaDeg` (jaimini-misc §7.4).
+ */
+export interface ArudhaPlace {
+  sign: SignIndex
+  deg: number
+}
+
+/** D1 places of the nine grahas from their sidereal longitudes. */
+function d1Places(lons: Record<PlanetId, number>): Record<PlanetId, ArudhaPlace> {
+  const out = {} as Record<PlanetId, ArudhaPlace>
+  for (const p of PLANET_IDS) {
+    const l = lons[p]
+    if (l === undefined) throw new RangeError(`arudhas: missing longitude for ${p}`)
+    const { sign, deg } = splitLongitude(l)
+    out[p] = { sign, deg }
+  }
+  return out
+}
+
+/**
+ * Resolve the lord of Scorpio (7) / Aquarius (10) for arudhas (jaimini-misc §7.3), from D1 longitudes.
  * `parashariSingle`: Ma / Sa. `pvrStrength` (default; BPHS 29.6-7 "consider the stronger", procedure PVR §15.5.1):
  * rules 0..5 in order, first decisive wins; final fallback the Parashari single lord ([IMPL]).
  */
-export function resolveCoLord(
-  sign: 7 | 10,
-  lons: Record<PlanetId, number>,
-  settings: CalcSettings,
-): CoLordResolution {
+export function resolveCoLord(sign: 7 | 10, lons: Record<PlanetId, number>, settings: CalcSettings): CoLordResolution {
+  return coLordFromPlaces(sign, d1Places(lons), settings)
+}
+
+/**
+ * jaimini-misc §7.3 on places (D1 or a varga, §7.4): rules 0–4 read only the signs; rule 5 reads the degrees in sign
+ * (Rahu and Ketu measured from the end of the sign).
+ */
+export function coLordFromPlaces(sign: 7 | 10, places: Record<PlanetId, ArudhaPlace>, settings: CalcSettings): CoLordResolution {
   const single: PlanetId = sign === 7 ? 'Ma' : 'Sa' // spec §7.3 parashariSingle; §1 single Parashari lord
   const co: PlanetId = sign === 7 ? 'Ke' : 'Ra' // spec §1 co-lords (PVR §9.2 step 2; BPHS 47.34-39½)
   if (settings.jaimini.arudha.coLord === 'parashariSingle') {
     return { sign, lord: single, candidates: [single, co], rule: 'parashariSingle' }
   }
-  const sgn = (p: PlanetId): SignIndex => signIndex(lons[p])
+  const sgn = (p: PlanetId): SignIndex => places[p].sign
   const cand: [PlanetId, PlanetId] = [single, co]
   const result = (lord: PlanetId, rule: CoLordResolution['rule']): CoLordResolution => ({
     sign,
@@ -262,14 +418,15 @@ export function resolveCoLord(
   if (inA !== inB) return result(inA ? co : single, 0)
 
   // Rule 1: conjoined with more planets (other grahas Su..Ke in the same sign, excluding itself).
-  // Counting the nodes as "planets" is [IMPL], UNVERIFIED (jaimini-misc §15 item 10).
+  // Counting the nodes as "planets" is [IMPL], UNVERIFIED (jaimini-misc §15 item 10); PVR Chart 15's JHora D-24 AL
+  // is reproduced only when they count (§7.3).
   const conj = (p: PlanetId): number => PLANET_IDS.filter((q) => q !== p && sgn(q) === sgn(p)).length
   let w = decide(conj(single), conj(co))
   if (w !== null) return result(w, 1)
 
-  // Rule 2: conjoined with / rasi-aspected by more of {Ju, Me, own dispositor}; each item counts at most once.
-  // Dispositor = single Parashari lord of the candidate's sign ([IMPL]); self-dispositor counts as satisfied
-  // ([IMPL], UNVERIFIED §15 item 10).
+  // Rule 2: conjoined with / rasi-aspected by more of {Ju, Me, own dispositor}; each item counts once, and one graha
+  // may fill two items (PVR Example 73: "Mercury again"). Dispositor = single Parashari lord of the candidate's sign
+  // ([IMPL]); self-dispositor counts as satisfied ([IMPL], UNVERIFIED §15 item 10).
   const r2 = (p: PlanetId): number => {
     const ps = sgn(p)
     const disp = SIGN_LORD[ps]
@@ -294,8 +451,9 @@ export function resolveCoLord(
   if (w !== null) return result(w, 4)
 
   // Rule 5 (arudhas): greater advancement in its sign; Rahu/Ketu measured from the end of the sign (30 − d).
+  // In a varga, d = vargaDeg (§7.4 [IMPL], UNVERIFIED, §15 item 14).
   const adv = (p: PlanetId): number => {
-    const d = degInSign(lons[p])
+    const d = places[p].deg
     return p === 'Ra' || p === 'Ke' ? 30 - d : d
   }
   w = decide(adv(single), adv(co))
@@ -306,15 +464,26 @@ export function resolveCoLord(
 }
 
 /**
- * Arudha padas A1..A12 and Upapada for the whole-sign chart with lagna sign `lagnaSign`
- * (jaimini-misc §7.1; BPHS 29.1-5; PVR §9.2). `lons` are the longitudes of the chart being used (D1 by default;
- * for a varga pass sign·30 + in-varga degrees). Sc/Aq lords per `arudha.coLord` (§7.3).
+ * Arudha padas A1..A12 and Upapada for the whole-sign D1 chart with lagna sign `lagnaSign`
+ * (jaimini-misc §7.1; BPHS 29.1-5; PVR §9.2). Sc/Aq lords per `arudha.coLord` (§7.3).
  */
 export function arudhaPadas(lagnaSign: SignIndex, lons: Record<PlanetId, number>, settings: CalcSettings): ArudhasResult {
+  return arudhaSetFromPlaces(lagnaSign, d1Places(lons), settings)
+}
+
+/**
+ * The §7.1 algorithm on places: whole-sign houses from `lagnaSign`, each house lord's sign from `places`, co-lords by
+ * §7.3 on the same places. Used for D1 and, with varga places, for every varga (§7.4).
+ */
+export function arudhaSetFromPlaces(lagnaSign: SignIndex, places: Record<PlanetId, ArudhaPlace>, settings: CalcSettings): ArudhaSet {
   assertSign(lagnaSign, 'arudhaPadas lagna')
+  for (const p of PLANET_IDS) {
+    assertSign(places[p].sign, `arudha place of ${p}`)
+    if (!(places[p].deg >= 0 && places[p].deg < 30)) throw new RangeError(`arudha place of ${p}: degrees ${places[p].deg} not in [0, 30)`)
+  }
   const ex = settings.jaimini.arudha.exceptions
-  const sc = resolveCoLord(7, lons, settings)
-  const aq = resolveCoLord(10, lons, settings)
+  const sc = coLordFromPlaces(7, places, settings)
+  const aq = coLordFromPlaces(10, places, settings)
   const lordFor = (h: SignIndex): PlanetId => {
     if (h === 7) return sc.lord // spec §7.3
     if (h === 10) return aq.lord
@@ -326,7 +495,7 @@ export function arudhaPadas(lagnaSign: SignIndex, lons: Record<PlanetId, number>
   for (let n = 1; n <= 12; n++) {
     const H = kthSign(lagnaSign, n) // spec §7.1 houseSign(n) = (sign(Asc) + n − 1) mod 12
     const lord = lordFor(H)
-    const { sign, exceptionApplied } = arudhaFromLordSign(H, signIndex(lons[lord]), ex)
+    const { sign, exceptionApplied } = arudhaFromLordSign(H, places[lord].sign, ex)
     padas.push({ house: n, sign, lordUsed: lord, exceptionApplied })
   }
   const pad = (n: number): SignIndex => {
@@ -335,10 +504,44 @@ export function arudhaPadas(lagnaSign: SignIndex, lons: Record<PlanetId, number>
     return p.sign
   }
   // spec §7 arudha.upapadaHouse: twelfth (default; BPHS 30 note, PVR §9.2) | byLagnaParity (A2 for an even
-  // lagna — BPHS 30.1-6 translator's note, UNVERIFIED primary). The 29.4-5 exceptions apply under both.
+  // lagna — BPHS 30.1-6 translator's note, UNVERIFIED primary). The 29.4-5 exceptions apply under both. In a varga the
+  // parity is that varga's lagna's (§7.4).
   const ulHouse: 2 | 12 =
     settings.jaimini.arudha.upapadaHouse === 'byLagnaParity' && !isOddSignIndex(lagnaSign) ? 2 : 12
   return { padas, al: pad(1), ul: pad(ulHouse), ulHouse, coLords: { scorpio: sc, aquarius: aq } }
+}
+
+/**
+ * The ārūḍhas of one varga chart (jaimini-misc §7.4): its lagna sign, the varga signs of Su..Ke and their `vargaDeg`
+ * (read only by co-lord rule 5). A graha without a varga position or `vargaDeg` is an engine invariant violation.
+ */
+export function vargaArudhaSet(chart: VargaChart, settings: CalcSettings): ArudhaSet {
+  const places = {} as Record<PlanetId, ArudhaPlace>
+  for (const p of PLANET_IDS) {
+    const pos = chart.positions[p]
+    if (pos === undefined || pos.vargaDeg === undefined) {
+      throw new JaiminiError(`varga arudhas: ${chart.key} has no ${pos === undefined ? 'position' : 'vargaDeg'} for ${p}`)
+    }
+    places[p] = { sign: pos.sign, deg: pos.vargaDeg }
+  }
+  return arudhaSetFromPlaces(chart.lagnaSign, places, settings)
+}
+
+/**
+ * `ArudhasResult.byVarga` (jaimini-misc §7.4): one set per key of `vargas.charts`, D1 included. `byVarga.D1` is the D1
+ * set itself (same values, not recomputed); every other varga uses `vargaArudhaSet`.
+ */
+export function computeVargaArudhas(d1: ArudhaSet, vargas: VargasResult, settings: CalcSettings): Partial<Record<VargaKey, ArudhaSet>> {
+  const out: Partial<Record<VargaKey, ArudhaSet>> = {}
+  for (const key of Object.keys(vargas.charts) as VargaKey[]) {
+    const chart = vargas.charts[key]
+    if (chart === undefined) continue
+    out[key] =
+      key === 'D1'
+        ? { padas: d1.padas, al: d1.al, ul: d1.ul, ulHouse: d1.ulHouse, coLords: d1.coLords }
+        : vargaArudhaSet(chart, settings)
+  }
+  return out
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -423,14 +626,15 @@ export function pranapada(sunLon: number, ghatis: number): number {
   return norm(sunLon + adv + extra)
 }
 
-/** Inputs for special lagnas (time inputs given directly; jaimini-misc §8 common inputs). */
+/** Inputs for special lagnas (jaimini-misc §8 common inputs, §8.7). */
 export interface SpecialLagnaInputs {
   jdBirth: number
-  /** t_sr: the most recent sunrise ≤ t_birth (null = polar). */
-  sunrise: number | null
-  /** Next sunrise after t_sr (needed only for ghatiUnit vedicDay). */
-  nextSunrise: number | null
-  /** S0: sidereal Sun at t_sr (null when sunrise is null). */
+  /**
+   * The Vedic day of the birth (`vedicDayAt`, astro-core §6.4.3): t_sr = `day.sunrise`, t_nsr = `day.nextSunrise`, and
+   * `day.flags` decide which values exist (§8.7).
+   */
+  day: VedicDay
+  /** S0: sidereal Sun at `day.sunrise` (null when there is no sunrise). */
   sunAtSunrise: number | null
   /** Sidereal Sun at birth. */
   sunAtBirth: number
@@ -439,18 +643,31 @@ export interface SpecialLagnaInputs {
 }
 
 /**
- * All special lagnas from given inputs (jaimini-misc §8). Sunrise-dependent values are null (with a
- * SUNRISE_POLAR warning) when sunrise is undefined; Sree lagna never depends on sunrise.
+ * All special lagnas from given inputs (jaimini-misc §8, availability §8.7):
+ * - `ishta = day.flags.ishta` gives `sunriseJdUt` and `elapsedMinutes`;
+ * - `unitOK = ghatiUnit == civil24min || day.flags.night` (vedicDay ghaṭīs need the next sunrise);
+ * - the ghaṭīs, Bhava/Hora/Ghaṭī lagnas, Varṇada and Prāṇapada need `ishta && unitOK`; otherwise they are null and one
+ *   `SUNRISE_POLAR` warning (scope `specialLagnas`) is appended;
+ * - Sree lagna never depends on sunrise.
  */
 export function specialLagnasFromInputs(
   inp: SpecialLagnaInputs,
   settings: CalcSettings,
   warnings: ChartWarning[] = [],
 ): SpecialLagnasResult {
+  const { day } = inp
+  const unit = settings.jaimini.specialLagna.ghatiUnit
   const sree = sreeLagna(inp.moonLon, inp.ascLon)
+  const ishta = day.flags.ishta // spec §8.7
+  const tSr = day.sunrise
+  if (ishta && tSr === null) throw new JaiminiError('special lagnas: the Vedic day is ishta but has no sunrise')
+  const sunriseJdUt = ishta ? tSr : null
+  if (sunriseJdUt !== null && inp.jdBirth < sunriseJdUt) throw new RangeError('special lagnas: birth precedes the given sunrise')
+  const elapsedMinutes = sunriseJdUt === null ? null : (inp.jdBirth - sunriseJdUt) * 1440 // spec §8 Δmin
+  const unitOK = unit === 'civil24min' || day.flags.night // spec §8.7: vedicDay needs t_nsr
   const empty: SpecialLagnasResult = {
-    sunriseJdUt: inp.sunrise,
-    elapsedMinutes: null,
+    sunriseJdUt,
+    elapsedMinutes,
     ghatis: null,
     bhava: null,
     hora: null,
@@ -459,23 +676,19 @@ export function specialLagnasFromInputs(
     sree,
     pranapada: null,
   }
-  if (inp.sunrise === null || inp.sunAtSunrise === null) {
-    warnings.push(polarWarning('special lagnas (BL, HL, GL, Varnada, Pranapada)', 'jaimini-misc §8'))
+  if (sunriseJdUt === null || !unitOK) {
+    warnings.push(specialLagnasPolarWarning(day, unit))
     return empty
   }
-  if (inp.jdBirth < inp.sunrise) throw new RangeError('special lagnas: birth precedes the given sunrise')
-  const elapsedMinutes = (inp.jdBirth - inp.sunrise) * 1440 // spec §8 Δmin
-  const G = ghatisSince(inp.jdBirth, inp.sunrise, inp.nextSunrise, settings.jaimini.specialLagna.ghatiUnit)
-  if (G === null) {
-    warnings.push(polarWarning('special lagnas (vedicDay ghati: next sunrise undefined)', 'jaimini-misc §8'))
-    return { ...empty, elapsedMinutes }
-  }
   const S0 = inp.sunAtSunrise
+  if (S0 === null) throw new RangeError('special lagnas: the Sun at sunrise is required when the day has a sunrise')
+  const G = ghatisSince(inp.jdBirth, sunriseJdUt, day.nextSunrise, unit)
+  if (G === null) throw new JaiminiError('special lagnas: vedicDay ghatis with flags.night but no next sunrise')
   const hora = horaLagna(S0, G)
   // spec §8.6 pranapada.sunAt: birth (default) | sunrise (UNVERIFIED)
   const ppSun = settings.jaimini.pranapada.sunAt === 'birth' ? inp.sunAtBirth : S0
   return {
-    sunriseJdUt: inp.sunrise,
+    sunriseJdUt,
     elapsedMinutes,
     ghatis: G,
     bhava: bhavaLagna(S0, G),
@@ -538,19 +751,22 @@ export function portionLords(
   return [...seq.slice(0, k + 1), null, ...seq.slice(k + 1)]
 }
 
-/** Inputs for the time-based upagrahas (jaimini-misc §9.2). */
+/** Inputs for the time-based upagrahas (jaimini-misc §9.2, §9.4). */
 export interface UpagrahaDay {
   /** Sunrise starting the Vedic day containing t_birth. */
   sunrise: number
   /** Sunset of that day. */
   sunset: number
-  /** Next sunrise. */
-  nextSunrise: number
-  /** Weekday of the Vedic day (Sun = 0), i.e. of the civil date of the local sunrise (astro-core §6.2). */
+  /** Next sunrise; needed only for a night birth (§9.4: a day birth needs no next sunrise). */
+  nextSunrise: number | null
+  /** Weekday of the Vedic day (Sun = 0), i.e. `VedicDay.vara.index` (astro-core §6.4.3). */
   weekday: number
 }
 
 export type TimeUpagrahaKey = 'gulika' | 'mandi' | 'kaala' | 'mrityu' | 'ardhaprahara' | 'yamaghantaka'
+
+/** The six time-based upagrahas in output order (jaimini-misc §9.3). */
+export const TIME_UPAGRAHA_KEYS: readonly TimeUpagrahaKey[] = ['gulika', 'mandi', 'kaala', 'mrityu', 'ardhaprahara', 'yamaghantaka']
 
 /** Portion lord of each time-based upagraha (jaimini-misc §9.2-9.3, BPHS 3.66-69). */
 export const TIME_UPAGRAHA_LORD: Readonly<Record<TimeUpagrahaKey, SevenPlanetId>> = {
@@ -562,7 +778,21 @@ export const TIME_UPAGRAHA_LORD: Readonly<Record<TimeUpagrahaKey, SevenPlanetId>
   yamaghantaka: 'Ju',
 }
 
-/** Rising instant of an upagraha (jaimini-misc §9.2-9.3); `end` is start + part exactly. */
+/**
+ * Kerala ghaṭikā table for Māndi, by weekday Sun..Sat (jaimini-misc §9.3.1; Phaladīpikā 25.2, p. 278; Praśna Mārga
+ * ch. V, pp. 77–78): whole ghaṭikās after sunrise for a day of 30 ghaṭikās, scaled to the actual day.
+ */
+export const KERALA_GHATI_DAY: readonly number[] = [26, 22, 18, 14, 10, 6, 2]
+
+/** The night row: ghaṭikās after sunset for a night of 30 (= KERALA_GHATI_DAY[(w + 4) mod 7], the 5th weekday lord). */
+export const KERALA_GHATI_NIGHT: readonly number[] = [10, 6, 2, 26, 22, 18, 14]
+
+/**
+ * Rising instant of an upagraha (jaimini-misc §9.2–§9.3.1), evaluated exactly in the spec's order (float64 JD UT):
+ * `ps = start + k·part`; start → ps, middle → ps + part/2, end → ps + part (exactly; also where the next part starts),
+ * keralaGhatiTable (Māndi only) → start + T·(end − start)/30, which always lies inside Saturn's part, so `portion` is
+ * Saturn's. Day birth: sunrise ≤ t < sunset; night birth: sunset ≤ t < next sunrise.
+ */
 export function upagrahaInstant(
   jdBirth: number,
   day: UpagrahaDay,
@@ -570,20 +800,27 @@ export function upagrahaInstant(
   settings: CalcSettings,
 ): { instantJdUt: number; portion: number; night: boolean } {
   const u = settings.jaimini.upagraha
-  if (!(day.sunrise <= jdBirth && jdBirth < day.nextSunrise)) {
-    throw new RangeError('upagrahas: birth is outside the given Vedic day [sunrise, nextSunrise)')
+  if (!(day.sunrise < day.sunset)) throw new RangeError('upagrahas: the sunset must follow the sunrise')
+  if (jdBirth < day.sunrise) throw new RangeError('upagrahas: birth precedes the sunrise of the given Vedic day')
+  const night = jdBirth >= day.sunset // spec §9.2 night = t_birth ≥ t_ss (half-open day [t_sr, t_ss))
+  const nsr = day.nextSunrise
+  if (night && (nsr === null || !(day.sunset < nsr && jdBirth < nsr))) {
+    throw new RangeError('upagrahas: a night birth needs a next sunrise after it (§9.4)')
   }
-  if (!(day.sunrise < day.sunset && day.sunset < day.nextSunrise)) {
-    throw new RangeError('upagrahas: inconsistent sunrise/sunset/next sunrise')
-  }
-  const night = jdBirth >= day.sunset // spec §9.2 night = t_birth ≥ t_ss
-  const [start, end] = night ? [day.sunset, day.nextSunrise] : [day.sunrise, day.sunset]
-  const part = (end - start) / 8
+  const [start, end] = night ? [day.sunset, nsr ?? NaN] : [day.sunrise, day.sunset]
   const lords = portionLords(day.weekday, night, u.portionLordless)
   const k = lords.indexOf(TIME_UPAGRAHA_LORD[key])
   if (k < 0) throw new JaiminiError(`no portion for ${key}`)
-  // spec §9.3 points: Gulika (BPHS 3.70 start), Mandi (PVR §4.3 start), others kalaVelaPoint (PVR §4.3 middle)
+  // spec §9.3.2: Gulika gulikaPoint (BPHS 3.70 start), Māndi mandiPoint (Jagannātha Horā middle), the others
+  // kalaVelaPoint (PVR §4.3 middle)
   const point = key === 'gulika' ? u.gulikaPoint : key === 'mandi' ? u.mandiPoint : u.kalaVelaPoint
+  if (point === 'keralaGhatiTable') {
+    // spec §9.3.1: T whole ghaṭikās after sunrise (day) or sunset (night) for a 30-ghaṭikā day or night, scaled
+    const T = (night ? KERALA_GHATI_NIGHT : KERALA_GHATI_DAY)[day.weekday]
+    if (T === undefined) throw new JaiminiError(`no Kerala ghaṭikā entry for weekday ${day.weekday}`)
+    return { instantJdUt: start + (T * (end - start)) / 30, portion: k + 1, night }
+  }
+  const part = (end - start) / 8
   const ps = start + k * part
   const t = point === 'start' ? ps : point === 'middle' ? ps + part / 2 : ps + part
   return { instantJdUt: t, portion: k + 1, night }
@@ -599,9 +836,8 @@ export function timeUpagrahas(
   ascendantAt: (jdUt: number) => number,
   settings: CalcSettings,
 ): Record<TimeUpagrahaKey, TimeUpagraha> {
-  const keys: TimeUpagrahaKey[] = ['gulika', 'mandi', 'kaala', 'mrityu', 'ardhaprahara', 'yamaghantaka']
   const out = {} as Record<TimeUpagrahaKey, TimeUpagraha>
-  for (const key of keys) {
+  for (const key of TIME_UPAGRAHA_KEYS) {
     const { instantJdUt, portion, night } = upagrahaInstant(jdBirth, day, key, settings)
     out[key] = { lon: norm(ascendantAt(instantJdUt)), instantJdUt, portion, night }
   }
@@ -664,12 +900,72 @@ export function taras(lons: Record<PlanetId, number>): Record<PlanetId, TaraInfo
 // Warnings
 // ---------------------------------------------------------------------------------------------------
 
-function polarWarning(what: string, source: string): ChartWarning {
+/** The Vedic-day events in `SUNRISE_POLAR` order, and how messages name them (jaimini-misc §8.7). */
+const POLAR_EVENTS: readonly VedicDayEvent[] = ['sunrise', 'sunset', 'nextSunrise']
+const POLAR_EVENT_TEXT: Readonly<Record<VedicDayEvent, string>> = { sunrise: 'sunrise', sunset: 'sunset', nextSunrise: 'next sunrise' }
+
+/** `day.missing` in the order sunrise, sunset, nextSunrise (the encoding of strength §B3.0). */
+function missingEvents(day: VedicDay): VedicDayEvent[] {
+  return POLAR_EVENTS.filter((e) => day.missing.includes(e))
+}
+
+/** `<list>` of the §8.7 / §9.4 messages: the missing events joined with " or " ("usable sunrise" if none). */
+function missingText(missing: readonly VedicDayEvent[]): string {
+  return missing.length === 0 ? 'usable sunrise' : missing.map((e) => POLAR_EVENT_TEXT[e]).join(' or ')
+}
+
+/** jaimini-misc §8.7: the one `SUNRISE_POLAR` of the special lagnas. */
+function specialLagnasPolarWarning(day: VedicDay, ghatiUnit: JaiminiSettings['specialLagna']['ghatiUnit']): ChartWarning {
+  const missing = missingEvents(day)
   return {
     code: 'SUNRISE_POLAR',
     severity: 'warning',
-    message: `No sunrise/sunset at this place and date: ${what} are undefined (not extrapolated).`,
-    source,
+    message: `Bhāva, Horā and Ghaṭī Lagnas, Varṇada and Prāṇapada are not computed: this Vedic day has no ${missingText(missing)} at this place.`,
+    source: 'jaimini-misc §8.7',
+    data: { scope: 'specialLagnas', missing: missing.join(','), ghatiUnit },
+  }
+}
+
+/** jaimini-misc §9.4: the one `SUNRISE_POLAR` of the time-based upagrahas. */
+function upagrahasPolarWarning(day: VedicDay, jdBirth: number): ChartWarning {
+  const missing = missingEvents(day)
+  const night = day.flags.dayParts && day.sunset !== null && jdBirth >= day.sunset
+  return {
+    code: 'SUNRISE_POLAR',
+    severity: 'warning',
+    message: `Gulika, Māndi, Kāla, Mṛtyu, Ardhaprahara and Yamaghaṇṭaka are not computed: this Vedic day has no ${missingText(missing)} at this place.`,
+    source: 'jaimini-misc §9.4',
+    data: { scope: 'upagrahas', missing: missing.join(','), period: night ? 'night' : null },
+  }
+}
+
+/** `<G>` of the `UPAGRAHA_CONVENTION` message (jaimini-misc §9.3.3). */
+const GULIKA_POINT_TEXT: Readonly<Record<JaiminiSettings['upagraha']['gulikaPoint'], string>> = {
+  start: "rising degree at the start of Saturn's part (BPHS 3.70)",
+  middle: "rising degree at the middle of Saturn's part (PVR §4.3)",
+  end: "rising degree at the end of Saturn's part (Praśna Mārga, Raman's notes)",
+}
+
+/** `<M>` of the `UPAGRAHA_CONVENTION` message (jaimini-misc §9.3.3). */
+const MANDI_POINT_TEXT: Readonly<Record<JaiminiSettings['upagraha']['mandiPoint'], string>> = {
+  start: "rising degree at the start of Saturn's part (PVR §4.3)",
+  middle: "rising degree at the middle of Saturn's part (Jagannātha Horā convention, per secondary sources)", // §15 item 1
+  end: "rising degree at the end of Saturn's part (no source located)",
+  keralaGhatiTable: 'rising degree at the Kerala ghaṭikā-table time (Phaladīpikā 25.2; Praśna Mārga)',
+}
+
+/**
+ * jaimini-misc §9.3.3 `UPAGRAHA_CONVENTION` (info): which points Gulika and Māndi are, emitted by the upagraha
+ * computation when the two points differ and the time-based upagrahas are defined.
+ */
+export function upagrahaConventionWarning(settings: CalcSettings): ChartWarning {
+  const { gulikaPoint, mandiPoint } = settings.jaimini.upagraha
+  return {
+    code: 'UPAGRAHA_CONVENTION',
+    severity: 'info',
+    message: `Gulika: ${GULIKA_POINT_TEXT[gulikaPoint]}. Māndi: ${MANDI_POINT_TEXT[mandiPoint]}.`,
+    source: 'jaimini-misc §9.3',
+    data: { gulikaPoint, mandiPoint, preset: upagrahaPresetOf(settings) },
   }
 }
 
@@ -683,37 +979,114 @@ export function jaiminiSettingWarnings(settings: CalcSettings): ChartWarning[] {
   const add = (message: string, source: string): void => {
     w.push({ code: 'UNVERIFIED_RULE', severity: 'info', message, source })
   }
-  if (j.karaka.scheme === 'sevenNoPitri') add('Chara karaka scheme sevenNoPitri (B.V. Raman attribution) is UNVERIFIED.', 'jaimini-misc §6.1, §15.4')
-  if (j.karaka.scheme === 'sevenMatruPutraSame') add('Chara karaka scheme sevenMatruPutraSame is an UNVERIFIED interpretation of BPHS 32.13-17.', 'jaimini-misc §6.1')
-  if (j.arudha.exceptions === 'none') add('Arudha exceptions disabled (pure counting): attribution UNVERIFIED.', 'jaimini-misc §7.1')
-  if (j.arudha.upapadaHouse === 'byLagnaParity') add('Upapada by lagna parity is known only through the BPHS 30 translator note (UNVERIFIED).', 'jaimini-misc §7, §15.12')
-  if (j.specialLagna.ghatiUnit === 'vedicDay') add('Ghati unit vedicDay is UNVERIFIED as any software option.', 'jaimini-misc §8')
-  if (j.varnada.finalCountBy === 'resultParity') add('Varnada final count by result parity (literal reading, DISPUTED) always yields an odd sign.', 'jaimini-misc §8.4, §15.5')
-  if (j.varnada.addSubBy === 'countParity') add('Varnada add/subtract by count parity always adds (DISPUTED reading).', 'jaimini-misc §8.4, §15.5')
-  if (j.pranapada.sunAt === 'sunrise') add('Pranapada with the Sun at sunrise is UNVERIFIED.', 'jaimini-misc §8.6, §15.7')
-  if (j.upagraha.mandiPoint !== 'start') add(`Mandi at ${j.upagraha.mandiPoint} of Saturn's part is UNVERIFIED.`, 'jaimini-misc §9.3, §15.8')
+  if (j.karaka.scheme === 'sevenNoPitri') add('Cara kāraka scheme sevenNoPitri (B.V. Raman attribution) is UNVERIFIED.', 'jaimini-misc §6.1, §15.4')
+  if (j.karaka.scheme === 'sevenMatruPutraSame') add('Cara kāraka scheme sevenMatruPutraSame is an UNVERIFIED interpretation of BPHS 32.13-17.', 'jaimini-misc §6.1')
+  if (j.arudha.exceptions === 'none') add('Ārūḍha exceptions disabled (pure counting): attribution UNVERIFIED.', 'jaimini-misc §7.1')
+  if (j.arudha.upapadaHouse === 'byLagnaParity') add('Upapada by Lagna parity is known only through the BPHS 30 translator note (UNVERIFIED).', 'jaimini-misc §7, §15.12')
+  if (j.specialLagna.ghatiUnit === 'vedicDay') add('Ghaṭī unit vedicDay is UNVERIFIED as any software option.', 'jaimini-misc §8')
+  if (j.varnada.finalCountBy === 'resultParity') add('Varṇada final count by result parity (literal reading, DISPUTED) always yields an odd sign.', 'jaimini-misc §8.4, §15.5')
+  if (j.varnada.addSubBy === 'countParity') add('Varṇada add/subtract by count parity always adds (DISPUTED reading).', 'jaimini-misc §8.4, §15.5')
+  if (j.pranapada.sunAt === 'sunrise') add('Prāṇapada with the Sun at sunrise is UNVERIFIED.', 'jaimini-misc §8.6, §15.7')
+  // spec §9.3.3: 'middle' and 'keralaGhatiTable' are sourced (§9.3.2); only 'end' has no located source
+  if (j.upagraha.mandiPoint === 'end') add("Māndi at the end of Saturn's part has no located source (UNVERIFIED).", 'jaimini-misc §9.3, §15.8')
+  // spec §9.3.3: kalaVelaPoint 'middle' (PVR §4.3) and 'start' (PVR fn. 9) are sourced; 'end' is not (§15 item 16)
+  if (j.upagraha.kalaVelaPoint === 'end') {
+    add("Kāla, Mṛtyu, Ardhaprahara and Yamaghaṇṭaka at the end of their lord's part have no located source (UNVERIFIED).", 'jaimini-misc §9.3, §15.16')
+  }
+  // spec §9.3.3 list, §11.3.9 Q6: the Phaladīpikā scheme's varga test is this spec's construction (§15 item 19)
+  if (j.avastha.deeptadiScheme === 'phaladeepika3') {
+    add('Dīptādi Phaladīpikā ch. 3: the varga test of Śānta and Khala (a weighted ṣaḍvarga in a neutral’s sign) is held by no source (UNVERIFIED).', 'jaimini-misc §11.3.9 Q6, §15 item 19')
+  }
   return w
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Chart-level wrappers (use ./ephemeris for sunrise, Sun at sunrise and the ascendant)
+// Upagrahas from the Vedic day (jaimini-misc §9.4)
 // ---------------------------------------------------------------------------------------------------
 
-/** Sunrise/sunset/next sunrise and vara of the Vedic day containing an instant (astro-core §6.2). */
-export interface VedicDay {
+/**
+ * All upagrahas of a birth from its Vedic day (jaimini-misc §9.1–§9.4), pure apart from `ascendantAt`:
+ * - the five Sun-based ones always;
+ * - the six time-based ones when the birth is a day birth (`flags.dayParts`, t < sunset; no next sunrise needed) or a
+ *   night birth (`flags.dayParts`, t ≥ sunset, `flags.night`); otherwise null with one `SUNRISE_POLAR` (scope
+ *   `upagrahas`);
+ * - `gulikaEqualsMandi = gulikaPoint === mandiPoint`, always;
+ * - `UPAGRAHA_CONVENTION` (info) when the two points differ and the time-based ones are defined.
+ */
+export function upagrahasFromDay(
+  jdBirth: number,
+  day: VedicDay,
+  ascendantAt: (jdUt: number) => number,
+  sunLon: number,
+  settings: CalcSettings,
+  warnings: ChartWarning[] = [],
+): UpagrahasResult {
+  const sun = sunUpagrahas(sunLon)
+  const u = settings.jaimini.upagraha
+  const gulikaEqualsMandi = u.gulikaPoint === u.mandiPoint // spec §9.3.3: a settings-level fact
+  const ss = day.sunset
+  const dayBirth = day.flags.dayParts && ss !== null && jdBirth < ss // spec §9.4
+  const nightBirth = day.flags.dayParts && ss !== null && jdBirth >= ss && day.flags.night
+  if (!dayBirth && !nightBirth) {
+    warnings.push(upagrahasPolarWarning(day, jdBirth))
+    return { ...sun, gulika: null, mandi: null, kaala: null, mrityu: null, ardhaprahara: null, yamaghantaka: null, gulikaEqualsMandi }
+  }
+  if (day.sunrise === null || ss === null || day.vara === null) {
+    throw new JaiminiError('upagrahas: a Vedic day with day parts has no sunrise, sunset or vara')
+  }
+  if (nightBirth && day.nextSunrise === null) throw new JaiminiError('upagrahas: flags.night without a next sunrise')
+  const t = timeUpagrahas(
+    jdBirth,
+    // spec §9.2: w = day.vara.index; a day birth never reads the next sunrise
+    { sunrise: day.sunrise, sunset: ss, nextSunrise: day.nextSunrise, weekday: day.vara.index },
+    ascendantAt,
+    settings,
+  )
+  if (!gulikaEqualsMandi) warnings.push(upagrahaConventionWarning(settings))
+  return { ...sun, ...t, gulikaEqualsMandi }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Chart-level wrappers (the Vedic day from ./vedicDay; the Sun at sunrise and the ascendant from ./ephemeris)
+// ---------------------------------------------------------------------------------------------------
+
+/**
+ * The Vedic-day record chart.ts built before it passed `ChartContext.day` (vara as a bare weekday number). It carries
+ * no flags, so it cannot be used as the day; the wrappers read `vedicDayAt` and require the record to equal it
+ * (`seamDay`). chart.ts now passes the seam's `VedicDay`; the last caller of this record is E5's
+ * test/core/vedic-day-seam.test.ts (its behaviour-neutrality check). Remove this type, the union below and the check
+ * once that test passes `day` (E8 Request).
+ */
+export interface PreSeamVedicDay {
   sunrise: number | null
   sunset: number | null
   nextSunrise: number | null
   vara: number | null
 }
 
-/** Vedic day containing jdUt via `hinduDayAt` (sunrise per `core.sunrise.definition`). */
-export function vedicDayAt(jdUt: number, geo: GeoPosition, settings: CalcSettings): VedicDay {
-  const d = hinduDayAt(jdUt, geo, settings)
-  return { sunrise: d.sunrise, sunset: d.sunset, nextSunrise: d.nextSunrise, vara: d.vara }
+/**
+ * The seam's Vedic day: the one passed, or `vedicDayAt` when none was passed. A pre-seam record (no flags) is never
+ * dropped silently: it must equal `vedicDayAt` member for member (sunrise, sunset, next sunrise, the vara's index),
+ * else this throws, so a caller cannot pass one day and get the results of another.
+ */
+function seamDay(jdUt: number, geo: GeoPosition, settings: CalcSettings, day: VedicDay | PreSeamVedicDay | undefined): VedicDay {
+  if (day !== undefined && 'flags' in day) return day
+  const own = vedicDayAt(jdUt, geo, settings)
+  if (day === undefined) return own
+  const ownView: PreSeamVedicDay = { sunrise: own.sunrise, sunset: own.sunset, nextSunrise: own.nextSunrise, vara: own.vara?.index ?? null }
+  const differs = (['sunrise', 'sunset', 'nextSunrise', 'vara'] as const).filter((k) => !Object.is(day[k], ownView[k]))
+  if (differs.length > 0) {
+    throw new JaiminiError(
+      `pre-seam Vedic-day record differs from vedicDayAt in ${differs.join(', ')} (${differs.map((k) => `${String(day[k])} ≠ ${String(ownView[k])}`).join('; ')}); pass the chart's VedicDay`,
+    )
+  }
+  return own
 }
 
-/** Special lagnas for a chart (jaimini-misc §8); S0 is the sidereal Sun at the Vedic-day sunrise. */
+/**
+ * Special lagnas for a chart (jaimini-misc §8, §8.7). `day` is the chart's Vedic day (`ChartContext.day`); S0 is the
+ * sidereal Sun at its sunrise, in the same frame as the chart's Sun.
+ */
 export function computeSpecialLagnas(
   jdUt: number,
   geo: GeoPosition,
@@ -721,54 +1094,45 @@ export function computeSpecialLagnas(
   lons: Record<PlanetId, number>,
   ascLon: number,
   warnings: ChartWarning[],
-  day: VedicDay = vedicDayAt(jdUt, geo, settings),
+  day?: VedicDay | PreSeamVedicDay,
 ): SpecialLagnasResult {
+  const d = seamDay(jdUt, geo, settings, day)
   // S0 in the same frame as the chart's Sun (geo is used only when core.positions.topocentric is on, astro-core §2.1)
-  const sunAtSunrise = day.sunrise === null ? null : siderealPosition(day.sunrise, 'Su', settings, geo).lon
+  const sunAtSunrise = d.flags.ishta && d.sunrise !== null ? siderealPosition(d.sunrise, 'Su', settings, geo).lon : null
   return specialLagnasFromInputs(
-    {
-      jdBirth: jdUt,
-      sunrise: day.sunrise,
-      nextSunrise: day.nextSunrise,
-      sunAtSunrise,
-      sunAtBirth: lons.Su,
-      ascLon,
-      moonLon: lons.Mo,
-    },
+    { jdBirth: jdUt, day: d, sunAtSunrise, sunAtBirth: lons.Su, ascLon, moonLon: lons.Mo },
     settings,
     warnings,
   )
 }
 
-/** Upagrahas for a chart (jaimini-misc §9). Time-based ones are null (with a warning) when polar. */
+/**
+ * Upagrahas for a chart (jaimini-misc §9, availability §9.4). `day` is the chart's Vedic day (`ChartContext.day`); the
+ * ascendant function and place are the natal lagna's (§9.3).
+ */
 export function computeUpagrahas(
   jdUt: number,
   geo: GeoPosition,
   settings: CalcSettings,
   sunLon: number,
   warnings: ChartWarning[],
-  day: VedicDay = vedicDayAt(jdUt, geo, settings),
+  day?: VedicDay | PreSeamVedicDay,
 ): UpagrahasResult {
-  const sun = sunUpagrahas(sunLon)
-  if (day.sunrise === null || day.sunset === null || day.nextSunrise === null || day.vara === null) {
-    warnings.push(polarWarning('time-based upagrahas (Gulika, Mandi, Kaala, Mrityu, Ardhaprahara, Yamaghantaka)', 'jaimini-misc §9.3'))
-    return { ...sun, gulika: null, mandi: null, kaala: null, mrityu: null, ardhaprahara: null, yamaghantaka: null }
-  }
-  const t = timeUpagrahas(
-    jdUt,
-    { sunrise: day.sunrise, sunset: day.sunset, nextSunrise: day.nextSunrise, weekday: day.vara },
-    (jd) => lagnaAndMc(jd, geo, settings).lagna, // spec §9.3: same ascendant function and place as the lagna
-    settings,
-  )
-  return { ...sun, ...t }
+  const d = seamDay(jdUt, geo, settings, day)
+  return upagrahasFromDay(jdUt, d, (jd) => lagnaAndMc(jd, geo, settings).lagna, sunLon, settings, warnings)
 }
 
-/** Karakas for a chart (jaimini-misc §6). */
-export function computeKarakas(lons: Record<PlanetId, number>, settings: CalcSettings): KarakasResult {
-  return charaKarakas(lons, settings)
+/**
+ * Karakas for a chart (jaimini-misc §6), with the kārakāṃśa (§6.2); one `KARAKA_TIE` per tied group is appended to
+ * `warnings` (§6.1).
+ */
+export function computeKarakas(lons: Record<PlanetId, number>, settings: CalcSettings, warnings: ChartWarning[] = []): KarakasResult {
+  const r = charaKarakas(lons, settings)
+  warnings.push(...karakaTieWarnings(r, settings.jaimini.karaka.tiePrecision))
+  return r
 }
 
-/** Arudhas for the D1 chart (jaimini-misc §7). */
+/** Arudhas for the D1 chart (jaimini-misc §7); `byVarga` is added once the vargas exist (`computeVargaArudhas`, §7.4). */
 export function computeArudhas(ascLon: number, lons: Record<PlanetId, number>, settings: CalcSettings): ArudhasResult {
   return arudhaPadas(signIndex(ascLon), lons, settings)
 }

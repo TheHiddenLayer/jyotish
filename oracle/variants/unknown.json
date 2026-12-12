@@ -1,0 +1,155 @@
+{
+  "$comment": "E15 variant sweep of unknown-ext (docs/spec/unknown-time.md §12 acceptance: 0 diffs over the standard sweep and over a sweep with core.time.unknownAnchor 'sunrise'). Rules: UT-4.1 sunrise anchor and its fallbacks (core.sunrise.* set the sunrise; elevation only with useElevation), UT-5 chart Moon (topocentric, node type), UT-6 seeds and first-MD bounds (vimshottari.seed lagna -> unavailable; startStar; ashtottari scheme; linear and calendar year lengths), UT-7.2 dump families (motion: nodes.type, alwaysRetrograde, stationaryFraction, fix round 2: 0.75 for the Ma/Me/Ve guard, and the true node under alwaysRetrograde, never flagged; run.py's default --cases 100 works as written: scripts/dump-ts.mjs writes the TypeScript dump entry by entry, outside the test runner, so the 1 200-case batch neither overflows one JSON string nor meets a test timeout (until INT's change it was run with --cases 50: RangeError in test/integration/dump-runner.ts); panchanga.yoga on the calendar basis). trueSolarSidereal is left out as in dashas.json (dashas §1.2.1 excludes it from the zero-mismatch gate). UT-6.3 with balanceMethod time (on the geocentric chart Moon: the oracle nulls the section for time together with topocentric, so the two are never patched together here). core.ayanamsa.mode and the varga method keys are not declared oracle variants (oracle/py/unknown_time.py VARIANTS). gen_cases draws latitudes up to 66 deg, so these patches never reach the polar edges of the UT-7.1(c) day walk: the fixed batch test/unknown-time/polar-cases.json (200 cases: 50 polar-edge place-dates x 4 sunrise patches) covers them and is run by hand (dump-ts.mjs, dump.py, compare.py on unknown-ext; spec §12), since run.py takes generated cases only. UT-7.2 dignity.combustion.<P>.orb (Wave 2A close) reads the per-graha orbs from the settings: the last two patches set unequal orbs where the defaults are equal (Mars, Jupiter), equal ones where they differ (Mercury, Venus), and turn useRetrogradeOrbs off.",
+  "sections": [
+    "unknown-ext"
+  ],
+  "patches": [
+    {
+      "core": {
+        "time": {
+          "unknownAnchor": "sunrise"
+        }
+      }
+    },
+    {
+      "core": {
+        "time": {
+          "unknownAnchor": "sunrise"
+        },
+        "sunrise": {
+          "definition": "upperLimbRefracted"
+        }
+      }
+    },
+    {
+      "core": {
+        "time": {
+          "unknownAnchor": "sunrise"
+        },
+        "sunrise": {
+          "definition": "discCentreRefracted",
+          "pressureHPa": 900,
+          "temperatureC": -10
+        }
+      }
+    },
+    {
+      "core": {
+        "positions": {
+          "topocentric": true
+        }
+      }
+    },
+    {
+      "core": {
+        "nodes": {
+          "type": "true",
+          "alwaysRetrograde": false
+        },
+        "motion": {
+          "stationaryFraction": 0.2
+        }
+      }
+    },
+    {
+      "core": {
+        "motion": {
+          "stationaryFraction": 0.75
+        }
+      }
+    },
+    {
+      "core": {
+        "nodes": {
+          "type": "true"
+        }
+      }
+    },
+    {
+      "panchanga": {
+        "calendarAyanamsa": "RAMAN"
+      }
+    },
+    {
+      "dasha": {
+        "vimshottari": {
+          "seed": "lagna"
+        }
+      }
+    },
+    {
+      "dasha": {
+        "vimshottari": {
+          "startStar": 4
+        },
+        "ashtottari": {
+          "nakshatraScheme": "bphs28Abhijit"
+        }
+      }
+    },
+    {
+      "dasha": {
+        "dasha": {
+          "yearLength": "calendarYear"
+        }
+      }
+    },
+    {
+      "dasha": {
+        "dasha": {
+          "yearLength": "custom",
+          "customYearDays": 365.0
+        }
+      }
+    },
+    {
+      "dasha": {
+        "dasha": {
+          "balanceMethod": "time"
+        }
+      }
+    },
+    {
+      "dasha": {
+        "dasha": {
+          "balanceMethod": "time",
+          "yearLength": "calendarYear"
+        },
+        "ashtottari": {
+          "nakshatraScheme": "bphs28Abhijit"
+        }
+      }
+    },
+    {
+      "core": {
+        "combustion": {
+          "orbs": {
+            "Ma": {
+              "direct": 17,
+              "retrograde": 15
+            },
+            "Me": {
+              "direct": 14,
+              "retrograde": 14
+            },
+            "Ju": {
+              "direct": 11,
+              "retrograde": 9
+            },
+            "Ve": {
+              "direct": 10,
+              "retrograde": 10
+            }
+          }
+        }
+      }
+    },
+    {
+      "core": {
+        "combustion": {
+          "useRetrogradeOrbs": false
+        }
+      }
+    }
+  ]
+}

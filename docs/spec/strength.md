@@ -36,10 +36,13 @@ Primary sources consulted (URLs as accessed 2026-12-06):
 | BPHS-G | archive.org e-text `ParasharaHoraSastra` (*BrihatParasharaHoraSastraVedicAstrologyEbook*). The translator is not named on the page. The transliteration style ("Surya, Candr, Rekhaprad") is that of the G.C. Sharma edition. That attribution is **UNVERIFIED**. — https://archive.org/stream/ParasharaHoraSastra/BrihatParasharaHoraSastraVedicAstrologyEbook_djvu.txt | second rendering of ch. 66–69 |
 | BPHS-JV | "Chapter 27. Evaluation of Strengths" and "Chapter 28", jyotishvidya.com, translator not named — https://jyotishvidya.com/ch27.htm, https://jyotishvidya.com/ch28.htm | verse-numbered ch. 27/28 text |
 | BJ | Varahamihira, *Brihat Jataka* ch. 9 (Ashtakavarga), tr. M. D. Neely (2007), wisdomlib: 9.2 https://www.wisdomlib.org/hinduism/book/brihat-jataka-by-varahamihira-sanskrit-english/d/doc1501711.html, 9.4 …/doc1501713.html, 9.5 …/doc1501714.html, 9.6 …/doc1501715.html, 9.7 …/doc1501716.html | independent second bindu table |
-| SS | *Surya Siddhanta*, tr. E. Burgess (1860), swaveda.com ch. 1 https://www.swaveda.com/texts/surya-siddhanta/1/ and ch. 7 https://www.swaveda.com/texts/surya-siddhanta/7/ | ahargana and year/month lords (1.51–52), planetary war (7.18–23) |
+| SS | *Sūrya Siddhānta*, tr. E. Burgess (1860), swaveda.com ch. 1 https://www.swaveda.com/texts/surya-siddhanta/1/ and ch. 7 https://www.swaveda.com/texts/surya-siddhanta/7/ | ahargana and year/month lords (1.51–52), planetary war (7.18–23) |
 | PVR | P.V.R. Narasimha Rao, *Vedic Astrology: An Integrated Approach*, ch. 12 (Ashtakavarga), Exercises 18–22, Examples 40–43, Charts 6, 7, 11, 12. The researcher accessed it only through the PyJHora transcription. **Review (2026-12-06): checked against a text extraction of a PDF of the book** (edition whose preface opens "In the last ten years since writing this book…"; extraction at `research/dl/pvr2.txt`). Pages: §12.7 Sodhya Pindas pp. 157–160, §12.8 Controversies pp. 160–162, Exercise answers pp. 164–165. All BAV/SAV/PAV/SoAV/pinda vectors in A8.1–A8.4 equal the printed book values. | published Ashtakavarga vectors |
 | PYJ | PyJHora 5.0.6 (PyPI wheel `pyjhora-5.0.6-py3-none-any.whl`, AGPL), `jhora/const.py`, `jhora/horoscope/chart/ashtakavarga.py`, `jhora/horoscope/chart/strength.py`, `jhora/tests/pvr_tests.py`. An open-source Python program that tries to reproduce Jagannatha Hora (JHora). It is **not** JHora itself. | secondary transcriptions; variant flags |
-| RAMAN | B.V. Raman, *Graha and Bhava Balas*. **Not accessed.** Every statement attributed to Raman is UNVERIFIED unless a transcription in PYJ corroborates it, and that is said explicitly. | divergences |
+| RAMAN | B.V. Raman, *Graha and Bhava Balas*, 13th edition (UBS Publishers' Distributors, New Delhi; preface dated 1 February 1992), archive.org item `1050-jyotish-books-with-siderial-zodiac`, file "Bhava and Graha Balas_B.V.Raman 1996.pdf". **E7b (2026-12-07): the PDF's text layer was read** for §46–55 (Kala bala, Paksha bala, pp. 34–39), §68–77 (hora and the hora table, Ayana bala, Yuddha bala, pp. 49–62), §117–122 (Drik bala with Ex. 54–55, required strength, pp. 86–90), §132 with Ex. 59 (Bhava drishti bala, pp. 96–99; read by fix round 3) and ch. X §135–140 (Ishta/Kashta, pp. 101–104), plus the Uchcha table (p. 13), Ex. 13 and Ex. 15 (Sthana and Dig bala, pp. 28–33) where B12.4 cites them. E7b fix round 2 added §36–39 with Ex. 12 (Drekkana bala, pp. 27–28) and the ch. XI Summary (pp. 105–109), a compressed restatement of the chapters that contradicts them in two places used here (B1.5, B3.2). The text layer is OCR of a scan: numbers quoted here were checked for arithmetic consistency, and printed values that fail that check are flagged where they are cited. Before E7b the book was not accessed; statements in this spec that still say "Raman … UNVERIFIED" were not re-checked unless a section says so. Raman's preface: fractions under 30″ of arc or time were rejected in his worked examples. | divergences; Drekkana order and value (§36–39, Ex. 12); Moon Paksha nature (§53, and the ch. XI Summary p. 106, which contradicts it); hora (§69–70); Yuddha bala (§76–77); Drik weights (§120 for planets, §132 for bhāvas); Ishta/Kashta (§136–139) |
+| AIFAS-SB | Er. Anil Kumar Jain and B. R. Tamar, *A Text Book on Shadbala*, 2nd edition 2008, All India Federation of Astrologers' Societies, New Delhi. archive.org item `AIFASBooks`, file "Shadbala Eng AIFAS.pdf" (https://archive.org/details/AIFASBooks). Text layer read (E7b). Example horoscope: born 16:40 IST, 22 January 2000, New Delhi (p. 2). | the only printed worked example found with a **waning** Moon (Paksha bala, pp. 18–19; Table XV p. 25); hora example (p. 20) |
+| VPJ | V. P. Jain, *Shadbala and Bhavabala* (Sagar Publications). **Not accessed.** Known only through PYJ `tests/pvr_tests.py::shadbala_VPJainBook_tests` (chart 1981-09-13 01:30 IST, 28°39′ N 77°13′ E). Whether those expected values are printed book values or PyJHora output is not established (corroborating only). | Mercury tie rule `nearest` |
+| TAD | timeanddate.com sunrise/sunset tables (upper limb, standard refraction), accessed 2026-12-07: London October 2024 (https://www.timeanddate.com/sun/uk/london?month=10&year=2024), Tromsø November 2025 (https://www.timeanddate.com/sun/norway/tromso?month=11&year=2025). | inputs of the hora-clamp and polar vectors |
 | MEEUS | J. Meeus, *Astronomical Algorithms* (2nd ed.), Table 31.A, mean planetary longitudes referred to the mean equinox of date. The coefficients were quoted from memory and then **empirically validated** in §D.3. The citation of the table number is UNVERIFIED. | mean longitudes for Cheshta bala |
 
 ---
@@ -279,7 +282,7 @@ Variant evidence:
   - DEFAULT 5. Setting `strength.ashtakavarga.rasiMultiplier.virgo ∈ {5, 6}`.
 - **Capricorn.** BPHS-S2's verse text says 6, but its chart and worked example use 5. BPHS-G is likewise inconsistent.
   - DEFAULT 5, as in the worked example. Setting `…rasiMultiplier.capricorn ∈ {5, 6}`.
-- **Graha multipliers.** The verse text in both translations reads 6 for Su/Mo/Me/Sa, while both chakras (tables) and Santhanam's worked examples use 5. Mars appears as "3" in BPHS-G's verse text, an OCR garble; it is 8 in the tables.
+- **Graha multipliers.** The verse text in both translations reads 6 for Su/Mo/Me/Sa, while both cakras (tables) and Santhanam's worked examples use 5. Mars appears as "3" in BPHS-G's verse text, an OCR garble; it is 8 in the tables.
   - DEFAULT is the table values above.
   - Setting `…grahaMultiplierSet ∈ {"table", "verseText"}`. "verseText" means Su = Mo = Me = Sa = 6, Ma = 8, Ju = 10, Ve = 7.
   - The PVR graha pindas (A8.2) all match the table values [V].
@@ -558,13 +561,36 @@ Sign lords (0-based sign → lord): Ar Ma, Ta Ve, Ge Me, Cn Mo, Le Su, Vi Me, Li
 |---|---|
 | Ju, Ve | Benefic |
 | Su, Ma, Sa | Malefic |
-| Mo | Benefic iff waxing. Let e = norm360(λMo − λSu). Waxing iff 0 ≤ e < 180. At e = 180 exactly the Moon is waning. Santhanam's note on ch. 27 vv. 10–11 says "the Moon in the dark half is a malefic" [V BPHS-S1 notes]. |
-| Me | Santhanam's note says Mercury is malefic "when conjunct a malefic" [V BPHS-S1 notes]. DEFAULT is PVR's refinement, quoted in PYJ `benefics_and_malefics` docstring [V source read]: count, in Mercury's D1 sign, natural benefics (Ju, Ve, waxing Mo) and natural malefics (Su, Ma, Sa, waning Mo, Rahu, Ketu). If malefics > benefics, Mercury is malefic. If benefics > malefics or none are present, Mercury is benefic. On a tie with both counts > 0, Mercury takes the nature of the co-tenant nearest in longitude (V.P. Jain, as cited in PYJ; UNVERIFIED primary). |
+| Mo | Benefic iff waxing. Let e = norm360(λMo − λSu). Waxing iff 0 ≤ e < 180. At e = 180 exactly the Moon is waning. Santhanam's note on ch. 27 vv. 10–11 says "the Moon in the dark half is a malefic" [V BPHS-S1 notes]. **Scope (E7b):** this row is the Moon's nature as an *aspecting* graha in Drik bala and bhava drishti (B6, B9) and as a co-tenant in Mercury's test below. It is the rule of functional §1.2, which the whole chart uses (one implementation, `natures.ts`). The Moon's **own** Paksha bala uses `strength.shadbala.paksha.moonMode` instead (B3.2). **DISPUTED** (see below the table). |
+| Me | Santhanam's note says Mercury is malefic "when conjunct a malefic" [V BPHS-S1 notes]. DEFAULT is PVR's refinement, quoted in PYJ `benefics_and_malefics` docstring [V source read]: count, in Mercury's D1 sign, natural benefics (Ju, Ve, waxing Mo) and natural malefics (Su, Ma, Sa, waning Mo, Rahu, Ketu). If malefics > benefics, Mercury is malefic. If benefics > malefics or none are present, Mercury is benefic. On a tie with both counts > 0, Mercury takes the nature of the co-tenant nearest in longitude (V.P. Jain, as cited in PYJ; UNVERIFIED primary), with the distance of functional §1.3 step 4. |
+
+**DISPUTED: the Moon's nature for aspects and for Mercury (E7b fix round 1).** The sources split on where the benefic Moon ends:
+- Raman is ambiguous [V RAMAN]. §52 (p. 37): "It is Sukla Paksha (bright half of the lunar month) when the Moon is increasing and Krishna Paksha (dark half) when the Moon is decreasing". §53 (pp. 37–38): "The increasing Moon is a benefic and the decreasing Moon is a malefic, i.e., he is a benefic from the 8th day of the bright half of the lunar month to the 8th day of the dark half". §117–118 (p. 86) list "Ksheena Chandra (wanning Moon)" among the Papas and "Vriddhi Chandra (waxing Moon)" among the Subhas without defining either. Read with §52, the benefic Moon is the Śukla-pakṣa Moon (this row). Read with §53's "i.e.", it is the Moon from Śukla Aṣṭamī to Kṛṣṇa Aṣṭamī (84 ≤ e < 264). His ch. XI Summary (p. 106) lists the Moon with Jupiter, Venus and Mercury, with no phase condition, as the planets strong in Śukla pakṣa; that is in its Pakṣa-bala item only (B3.2), and it says nothing of her aspects. Raman's only chart (e = 130°23′) is benefic under both readings.
+- AIFAS-SB states the Aṣṭamī rule as the Moon's nature (p. 18: "As far as Moon is concerned it is benefic from 8th day of bright half to 8th day of dark half") and applies it to Drik bala as well as Paksha bala [V AIFAS-SB]. p. 38: "In the example horoscope Moon is benefic while Mercury is malefic. The Drishti Pinda will be calculated as under", for a waning Moon (e = 197°26′). Its Table XXXI follows B0.4 with every aspect weighted ¼ (B6 with `jupiterMercuryFull = false`), with that benefic Moon. Mars and Mercury, the cells the Moon's aspect decides, come out at 17.18 and 7.79 exactly when Table XXIX's own three angle slips are used (Ve→Ma 76°6′, Me→Ma 37°13′ and Sa→Me 265°16′, where its printed longitudes give 77°6′, 38°13′ and 265°36′). With the Moon malefic, as in this row, they would be −6.43 and −9.00. Vector: E7b.json `E7b-DR-01` (kind `contrast`).
+- Santhanam's note (above) and PYJ use the waxing test.
+
+Decision: this row keeps the waxing test. It is also functional §1.2's rule for the chart's natural natures (yogas, argalā, avasthās and the unknown-time analysis read them). The strength unit cannot change that rule on its own (one implementation, plan D24). The Aṣṭamī reading is recorded as the contrast vector and left to the orchestrator (C.7a).
+
+Consequences:
+- Under `moonMode = ramanAshtami` (B3.2), the Moon's own Paksha bala follows the Aṣṭamī rule while her aspects and her vote in Mercury's test follow this row. AIFAS-SB does not use that mix: it applies the Aṣṭamī rule to both.
+- Under the DEFAULT `alwaysBenefic`, the Moon's own Paksha bala is her phase value (B3.2), not a nature judgement, so nothing in a table disagrees with this row.
 
 Mercury settings:
 - `strength.common.mercuryTieRule ∈ {"nearest", "benefic", "malefic"}`.
 - `strength.common.nodesCountForMercury`, default true.
-- `strength.common.mercuryRule ∈ {"majority" (default), "anyMalefic"}`. "anyMalefic" is Santhanam's literal reading.
+- `strength.common.mercuryRule ∈ {"majority" (default), "anyMalefic"}`. "anyMalefic" is Santhanam's literal reading. **DISPUTED**: each rule has its own source (table below; the B11.1 help names both), and no worked example found separates them (paragraph after the table). Marked DISPUTED in B11 and C.7a by E7b fix round 4; B11.1 already gave its DISPUTED sources.
+
+Sources per Mercury option (E7b; the settings help text in B11.1 is written from this table):
+
+| Option | Rule | Source | Status |
+|---|---|---|---|
+| `mercuryRule = majority` (DEFAULT) | count benefic and malefic co-tenants in Mercury's D1 sign; more malefics → malefic; more benefics or none → benefic; equal (both > 0) → `mercuryTieRule` | P.V.R. Narasimha Rao, *Vedic Astrology: An Integrated Approach* ("benefic when alone or with more natural benefics … malefic when joined by more natural malefics"), quoted in the PYJ `benefics_and_malefics` docstring | wording [V PYJ source read]; book page not located (UNVERIFIED) |
+| `mercuryRule = anyMalefic` | malefic if any malefic co-tenant, else benefic | BPHS 3.11, *krūraḥ krūrayuto budhaḥ* ("Mercury joined with a malefic is malefic"; the printed Sanskrit as jaimini-misc §11.3 transcribes it, BPHS-Skt ch. 3; added by the strength+settings round at E7c's request); Santhanam's note to BPHS 27.10–11 [V BPHS-S1]; Brihat Jataka ch. 2 lists Mercury "in conjunction with" the malefics among the malefics (verse number UNVERIFIED); Raman §53 and §117 speak of "afflicted" / "badly associated" Budha without a counting rule [V RAMAN pp. 37–38, 86] | rule [V]; the BJ verse number UNVERIFIED |
+| `mercuryTieRule = nearest` (DEFAULT) | on a tie, the nature of the co-tenant nearest in longitude. The distance is functional §1.3 step 4's d(g) = abs(λg − λMe): one subtraction of the chart's longitudes (each in [0, 360), both in Mercury's sign, so no wrap) and an absolute value. This exact expression is normative, because `signedDiff` / `norm180` forms can differ from it in the last bit and so disagree on an exact tie (corrected by E7b fix round 1; the earlier text said `\|signedDiff(λ, λMe)\|`). If the nearest co-tenants are exactly equidistant with opposite natures, Mercury is benefic | V. P. Jain, *Shadbala and Bhavabala*, cited in the PYJ docstring; VPJ chart (E7b.json `E7b-ME-03`) corroborates | primary not accessed (UNVERIFIED); the equidistant fallback is this spec's (the engine must not throw) |
+| `mercuryTieRule = benefic` / `malefic` | fixed result on a tie | none (named variants) | — |
+| `nodesCountForMercury = true` (DEFAULT) | Rahu and Ketu count as malefic co-tenants | PVR/PYJ list "Rahu, Ketu" among natural malefics [V PYJ source read] | — |
+
+Raman's own examples do not discriminate between the two Mercury rules: in his Standard Horoscope Mercury shares Libra only with the Sun and is Papa (Ex. 18 p. 39; Ex. 55 note p. 88: malefic "as he is very closely associated with Sun or cumbusted"); in AIFAS-SB Mercury shares Capricorn with the Sun and Ketu and is malefic (p. 19). Both rules give malefic in both charts.
 
 ### B0.4 Aspect value (drishti) in virupas (BPHS ch. 26 vv. 6–8 base rules; special aspects from Santhanam's notes, **not** the verses — see "DISPUTED" below) [V BPHS-S1]
 
@@ -714,7 +740,12 @@ k = floor(d/10), giving 0, 1, 2.
 
 BPHS-S1 v. 6 reads "male in the 1st, female in the 2nd, eunuch in the 3rd"; its note classes Venus and Moon female and Saturn and Mercury eunuch [V]. BPHS-JV agrees. saravali.github.io (secondary) also says Moon/Venus get 15 in 10–20°.
 
-The Raman order is coded in PYJ (`dreshkon_bala_list = [(Su,Ma,Ju),(Me,Sa),(Mo,Ve)]`) and matches the Raman-example transcription: Venus at Vi 21° gets 15 and Moon at Aq 11° gets 0 [V]. Attribution to Raman's book is UNVERIFIED.
+The Raman order is coded in PYJ (`dreshkon_bala_list = [(Su,Ma,Ju),(Me,Sa),(Mo,Ve)]`) and matches the Raman-example transcription: Venus at Vi 21° gets 15 and Moon at Aq 11° gets 0 [V].
+
+Raman's book (read by E7b fix round 2) [V RAMAN]:
+- §36–39 (p. 27): a male planet in the first drekkana, a hermaphrodite in the middle one and a female in the last each get 15 shashtiamsas. The male planets are Ravi, Guru and Kuja; the hermaphrodites Sani and Budha; the females Chandra and Sukra. This is the `raman` column.
+- Ex. 12 (p. 28): Ravi (first) 15 and Sukra (third) 15; Chandra and Kuja (second), Budha and Sani (first) and Guru (third) 0. The transcription agrees (B12.4).
+- The ch. XI Summary (p. 105) gives the same order but says these planets "get full strength of 60 shashtiamsas". That contradicts §36 and Ex. 12, so the value stays 15. (The same Summary also contradicts §53 on the Moon's Pakṣa nature, B3.2.)
 
 ## B2. Dig bala (BPHS 27 vv. 7–7½) [V BPHS-JV]
 
@@ -736,6 +767,47 @@ Setting `strength.shadbala.dig.reference`:
 PYJ divergence (do not copy): `_dig_bala` computes `abs(zero − λ)/3` **without folding**. That yields values above 60, for example Mars 64.30 in the Raman example (§B12.4). This is a defect.
 
 ## B3. Kala bala = Natonnata + Paksha + Tribhaga + Abda + Masa + Vara + Hora + Ayana + Yuddha
+
+### B3.0 Sunrise context: the Vedic day and the polar case (E7b)
+
+Every sunrise-anchored quantity of Part B reads one record: Tribhaga (B3.3), Vara and Hora (B3.4), and the Bhava-bala birth-time class (B9.2, B9.4). That record is `day = vedicDayAt(jdUt, geo, settings)` (astro-core §6.2, the single polar predicate; `core.sunrise.definition` and its refraction settings apply). The strength unit derives no sunrise, sunset or weekday of its own.
+
+Notation: t = JD_UT of the chart; sr = `day.sunrise`, ss = `day.sunset`, nsr = `day.nextSunrise` (JD_UT or null). By construction of `vedicDayAt`, sr ≤ t when sr exists, and t < nsr when nsr exists. Periods are half-open: day = [sr, ss), night = [ss, nsr). A birth exactly at sunset is a night birth.
+
+```
+dayBirth   = day.flags.dayParts && t <  ss                        // needs sr, ss (sr < ss); day.vara exists with sr
+nightBirth = day.flags.dayParts && t >= ss && day.flags.night     // also needs nsr
+defined    = dayBirth || nightBirth                               // = (day.dayNight ≠ null), astro-core §6.4.3
+period     = dayBirth ? 'day' : 'night'                           // = day.dayNight
+varaLord   = day.vara.lord                                        // astro-core §6.2 (canonical sunrise, date-line shift)
+```
+
+When `defined`:
+- Shadbala, Ishta/Kashta and Bhava bala are computed in full.
+- A day birth needs no next sunrise. Nothing it uses reads nsr: the day thirds (B3.3), Vara, Hora in either mode (day horas only, B3.4), and the day/twilight class. The `|t − nsr|` term of the twilight test (B9.2) is skipped when nsr is null.
+- **Behaviour change (E7b).** Before E7b, any missing event made Shadbala null. Day births on the last day before a polar night now get Shadbala; nothing else changes.
+
+When not `defined`:
+- `shadbala`, `bhavaBala` and `context` are null. No partial totals are produced: a total without Tribhaga, Vara or Hora would still be read against the required minimum as if it were complete.
+- Ishta and Kashta (B8) are fields of the Shadbala record, so they are null too, although U and C need no sunrise. The cross-check's `strength-ext.ishta_kashta` follows: null exactly when `shadbala` is.
+- Exactly one warning is emitted:
+  - `code: 'SUNRISE_POLAR'`, `severity: 'warning'`, `source: 'strength §B3.0'`.
+  - `data.missing`: the entries of `day.missing` joined with `,` in the order sunrise, sunset, nextSunrise, e.g. `'nextSunrise'`. Under astro-core §6.4.3 that is `'sunrise'` when t lies in no Vedic day, else the missing members of sunset and nextSunrise (`'sunset'`, `'nextSunrise'` or `'sunset,nextSunrise'`). The string encoding is the one the other `SUNRISE_POLAR` raisers use (jaimini-misc §8.7, §9.4); `ChartWarning.data` holds no arrays.
+  - `data.period`: `'night'` when `day.flags.dayParts && t ≥ ss`, else `null`.
+  - `message`: `Ṣaḍbala and Bhāva bala are not computed: this Vedic day has no <list> at this place (<needs>).` The terms are
+    IAST, as the screens write them (strings pass, 2026-12-08: the message began `Shadbala and Bhava bala`).
+    - `<list>` renders the missing events, in `day.missing` order, as `sunrise`, `sunset` and `next sunrise`. One event is shown alone, two as `a or b` (e.g. `no sunset or next sunrise`), three as `a, b or c` (e.g. `no sunrise, sunset or next sunrise`). Three events and an empty `day.missing` are not reachable under astro-core §6.4.3; for an empty list `<list>` is `usable sunrise and sunset`.
+    - `<needs>` names what needs the missing event, by the first matching row (revised by E7b fix round 1: it used to name Tribhāga, Vāra and Horā bala whatever was missing, although Vāra and equal Horā read only the sunrise):
+
+      | `day.missing` | `hora.mode = equal` | `hora.mode = unequal` |
+      |---|---|---|
+      | contains `sunrise`, or is empty | `Tribhāga, Vāra and Horā bala need it` | `Tribhāga, Vāra and Horā bala need it` |
+      | contains `sunset` | `Tribhāga bala needs it` | `Tribhāga and Horā bala need it` |
+      | `nextSunrise` alone (a night birth) | `the night thirds of Tribhāga bala need it` | `the night thirds of Tribhāga bala and the night horās need it` |
+
+      Why: Vāra needs only the sunrise (`day.vara` exists whenever the sunrise does, astro-core §6.2), and so does an equal horā (B3.4). Tribhāga needs the sunset for the day thirds and the next sunrise for the night thirds (B3.3), and an unequal horā needs the same events (B3.4).
+
+Vectors: E7b.json `E7b-PO-01` … `E7b-PO-03` (Tromsø, the last sunrise before the 2025–26 polar night).
 
 ### B3.1 Natonnata (Divaratri) bala (BPHS 27 vv. 8–9) [V BPHS-JV, BPHS-S1]
 
@@ -775,18 +847,76 @@ Setting `strength.shadbala.sunMoonCheshta`:
 - Alternative `"raman"`: Kala uses Paksha(Moon) × 2 and Ayana(Sun) × 2, and Cheshta(Sun) = Cheshta(Moon) = 0. This is how the Raman-example transcription presents it (Moon Paksha 86.92, Sun Cheshta 0) [V].
 - **Invariant**: totals are identical under both. This is tested (§B12.3).
 
-Setting `strength.shadbala.paksha.moonMode`:
-- DEFAULT `"byNature"`: a waning Moon is malefic and gets 60 − x, per Santhanam's note. Its Paksha bala is therefore 60 at both New and Full Moon, and 30 at the quarters.
-- Alternative `"alwaysBenefic"`: the Moon gets x. Raman's practice is reportedly this (UNVERIFIED).
-- **DISPUTED (review).**
-  - For "byNature":
-    - Santhanam's note to vv. 10–11 says "The Moon in dark half is a malefic … Whether the Moon is in a group of benefics or otherwise, her Paksha bala is always doubled" [V BPHS-S1]. This implies the Moon can take the malefic value.
-    - PYJ `_paksha_bala` also classes a waning Moon as malefic [V source read].
-  - For "alwaysBenefic":
-    - BPHS ch. 27 v. 18 makes the Moon's Cheshta bala equal her Paksha bala.
-    - BPHS ch. 28 vv. 3–4 defines the Moon's *Cheshta kendra* as "The sidereal longitude of the Sun should be deducted from the Moon", folded to ≤ 6 signs [V BPHS-S1, BPHS-G]. That is the benefic value x, not 60 − x.
-    - Consequence under "byNature": a Moon 24° before New Moon (V1) gets Paksha 52, and 104 when doubled. Under ch. 28 its cheshta measure is 8.
-  - The DEFAULT is kept, because it matches the only explicit translator rule. Implementers must expose the setting.
+Setting `strength.shadbala.paksha.moonMode` (revised by E7b and its fix round 1). It decides only which value the Moon's **own** Paksha bala takes. Every other planet's Paksha bala, and the Moon's nature as an aspecting planet or as Mercury's co-tenant, follow B0.3 (DISPUTED there).
+
+Let e = norm360(λMo − λSu), from the same sidereal longitudes as x (so x = fold(e)/3). The Moon's single Paksha bala is x when the rule below calls it benefic, else 60 − x.
+
+| `moonMode` | Moon takes x for its own Paksha bala iff | Basis |
+|---|---|---|
+| `"alwaysBenefic"` (DEFAULT for new settings; existing settings keep their stored value until the user adopts it, D21) | always: her Paksha bala is her phase value x, greatest at Full Moon and least at New Moon | Raman's ch. XI Summary, p. 106, Pakṣa-bala item [V RAMAN] (corrected by E7b fix round 2; this cell used to say that no source states the rule). The distance from the Sun to the Moon when she waxes, and from the Moon to the Sun when she wanes (i.e. folded), divided by 3, "is the Pakshabala". The Moon, Jupiter, Venus and Mercury are then "strong in Sukla Paksha" and the others in Kṛṣṇa pakṣa. The Moon is listed with no phase condition, so she takes x in every phase. His §53 gives the Aṣṭamī rule instead (next row), so the book is internally inconsistent. The Summary is compressed. In the same sentence it lists Mercury without §53's condition ("well-associated Budha"). It omits §55(c)'s doubling. And its Drekkana item (p. 105) says 60 where §36 and Ex. 12 say 15 (B1.5). It may therefore abbreviate §53 rather than state a second rule; read as written, it is this rule. Vector E7b-PK-05 (rule text). The rule is also an **inference** from BPHS: 27.18 makes the Moon's Cheshta bala her Paksha bala, and BPHS 28.3–4 and Raman §137 define the Moon's cheshta kendra *for Ishta/Kashta* as Mo − Su folded, i.e. x (B8). It gives the value AIFAS-SB prints for its waning Moon (E7b-PK-02). North Star §2.19 states the same rule ("Moon: e/3, then ×2"). |
+| `"ramanAshtami"` | 84 ≤ e < 264 | Raman §53 (p. 38) [V RAMAN]. He calls the increasing Moon a benefic and the decreasing Moon a malefic, "i.e." a benefic from the 8th day of the bright half to the 8th day of the dark half, and a malefic on the other days. §55 rules (a)–(c) (p. 39) then give Subhas x, Papas 60 − x, and double the Moon's value [V RAMAN]. AIFAS-SB pp. 18–19 states the same Moon rule and applies it to a **waning** Moon: e = 197°26′, Moon benefic, 54.2 × 2 = 108.4 (Table XV p. 25: 108.4) [V AIFAS-SB]. Raman's *Hindu Predictive Astrology*, as quoted in the PYJ `benefics_and_malefics` docstring, makes the Moon strong from Śukla Aṣṭamī and weak from Kṛṣṇa Aṣṭamī, which gives the same boundaries. Both books also use this rule for the Moon's aspects; B0.3 does not (DISPUTED there). Raman's own ch. XI Summary (p. 106) states `alwaysBenefic` instead (previous row). Vector E7b-PK-03 (rule text). |
+| `"byNature"` | e < 180 (the B0.3 waxing test) | Santhanam's note to vv. 10–11: "The Moon in dark half is a malefic … Whether the Moon is in a group of benefics or otherwise, her Paksha bala is always doubled" [V BPHS-S1]. PYJ `_paksha_bala` (tithi > 15 ⇒ malefic) [V source read]. |
+
+Boundaries (`ramanAshtami`):
+- The rule uses the tithi in force **at the birth instant**: tithi = floor(e/12) + 1. Śukla Aṣṭamī is tithi 8, which begins at e = 84°. Kṛṣṇa Aṣṭamī is tithi 23, which begins at e = 264°.
+- The interval is half-open. e = 84 exactly is benefic; e = 264 exactly is malefic.
+- The udaya-tithi reading (the tithi at the sunrise of the Vedic day) is not offered.
+- The elongation is the chart's own (geocentric, or topocentric when `core.positions.topocentric`), like every other input of B3.2.
+
+Shape of the Moon's single value. The Shadbala total counts it twice under either `sunMoonCheshta` bookkeeping, so each step below is doubled in the total.
+
+| e | `ramanAshtami` | `byNature` | `alwaysBenefic` |
+|---|---|---|---|
+| 0 (New Moon) | 60 (malefic, 60 − 0) | 0 (waxing, x = 0) | 0 |
+| 0 < e < 84 | 60 − e/3, falling to 32 | e/3 | e/3 |
+| 84 | **28** (step −4 from 32) | 28 | 28 |
+| 90 (first quarter) | 30 | 30 | 30 |
+| 180⁻ / 180 (Full Moon) | 60 / 60 (continuous) | 60 / **0** (step −60) | 60 / 60 |
+| 264⁻ / 264 | 32 / **28** (step −4) | 28 / 28 | 32 / 32 |
+| 270 (last quarter) | 30 | 30 | 30 |
+| 360⁻ | → 60 | → 60, then **0** at e = 0 (step −60) | → 0 |
+
+Range: `ramanAshtami` [28, 60]; `byNature` and `alwaysBenefic` [0, 60].
+
+Correction (E7b). The previous revision said that under `byNature` the Moon's Paksha bala "is therefore 60 at both New and Full Moon". That is false. Under `byNature` the value is 60 just before each syzygy and 0 just after it, a drop of 60 (120 in the total) at every New and Full Moon. The sentence describes `ramanAshtami`.
+
+**DISPUTED.** Pairwise, the modes give different Moon values on these elongations (apart from the isolated points e = 90° and 270°, where x = 60 − x = 30):
+- `byNature` vs `ramanAshtami`: e ∈ [0, 84) ∪ [180, 264), i.e. 46.7%.
+- `ramanAshtami` vs `alwaysBenefic`: e ∈ [264, 360) ∪ [0, 84), i.e. 50%.
+- `byNature` vs `alwaysBenefic`: e ∈ [180, 360), i.e. 50%.
+
+Why `alwaysBenefic` is the default (plan D1′; E7b fix round 1):
+1. Plan D1′ flips the default from `byNature` to `alwaysBenefic` only if a printed waning-Moon worked example, or JHora output for a waning Moon, gives the benefic value. AIFAS-SB's example does (e = 197°26′; Moon 54.2, doubled 108.4; E7b-PK-02), and it refutes `byNature` in that chart. It is the only printed waning-Moon example found.
+2. Raman's book has no waning-Moon example: all its examples use one chart, with e = 130°23′.
+3. `ramanAshtami` matches the AIFAS example too. It is the rule of Raman §53 and of AIFAS-SB p. 18. `alwaysBenefic` is the rule of Raman's ch. XI Summary (p. 106), so Raman's book states both (the basis column above says how far each statement can be trusted). `ramanAshtami` is offered but is not the default, for two reasons. Plan D1′ names `alwaysBenefic`. And where the two modes differ (e ∈ [264, 360) ∪ [0, 84), half of all births) there is no worked example, only rule text on each side (E7b-PK-03, PK-05). In that range `ramanAshtami` gives the Moon near New Moon the malefic value 60 − x. An Amāvāsyā Moon then takes the maximum, 60 (120 in the total), the same as a Pūrṇimā Moon. Under `alwaysBenefic` the Moon at New Moon takes 0.
+4. `alwaysBenefic` and `ramanAshtami` are both continuous at the syzygies. `byNature` falls by 60 (120 in the total) at every Full and every New Moon. `ramanAshtami` steps by 4 (8 in the total) at each Aṣṭamī.
+5. JHora's output for a waning Moon was **not** obtained (C.7a).
+6. E7b first made `ramanAshtami` the default. The fix round 1 review held that this is not an outcome D1′ allows, so the default is now D1′'s. The choice between `alwaysBenefic` and `ramanAshtami` is flagged for the orchestrator with the evidence above (Review log, fix round 1; the evidence was revised by fix round 2).
+
+Default change (D21; declared in `src/shared/settings/strength.ts` `DEFAULT_CHANGES`):
+
+| key | from | to | epoch |
+|---|---|---|---|
+| `strength.shadbala.paksha.moonMode` | `byNature` | `alwaysBenefic` | 1 (`CURRENT_DEFAULTS_EPOCH`) |
+
+- `rationale` (user-facing): "The Moon's Pakṣa bala now follows her phase through the whole month: (Moon − Sun, folded to 180°) ÷ 3, greatest at Full Moon and least at New Moon. The previous default counted a waning Moon as a malefic and gave her 60 minus that value, so her Ṣaḍbala fell by 120 virūpas at every Full Moon and at every New Moon. Charts with a waning Moon (about half) change: just after Full Moon the Moon gains up to 120 virūpas, and just before New Moon she loses up to 120. The Bhāva bala of any house whose middle lies in Cancer, her sign, changes by the same amount. Her nature for aspects and for Mercury is unchanged: a waning Moon is still a malefic there."
+  - The Bhāva-bala sentence was added by E7b fix round 3. Bhāvādhipati bala is the lord's Ṣaḍbala (B9.2), so the change reaches every house whose madhya lies in Cancer: from none to four houses under Śrīpati (corrected in the strength+settings round; this note used to say "0, 1 or 2 houses", which is false at high latitudes).
+    - Why at most four. The Śrīpati madhyas are the Porphyry cusps (B9.1): each quadrant is trisected, and opposite quadrants are equal, so of the two adjacent quadrants one spans s ≤ 90° and the other 180° − s ≥ 90°. Madhyas in the longer quadrant are at least 30° apart, so two madhyas share a sign only inside the shorter one, which holds four madhyas (both its ends included) s/3 apart. Three can share a sign only when s < 45°, four only when s < 30°, and no sign can hold five.
+    - Examples: one house in B12.2 V1 (bhava 4) and V2 (bhava 2) and in E7b-PK-02 (bhava 2 of the AIFAS chart). E7b-BB-01: bhavas 2–4 at Oslo (59.91 N, 10.75 E, JD 2460696.0403, s = 41.70°) and bhavas 1–4 at 66.3 N, 25.7 E (JD 2460695.9993, s = 28.08°); both Moons wane, and each of those houses moves by the Moon's own change (4x − 120: 18.91 and 19.50 virūpas).
+- `source`: "strength §B3.2; B. V. Raman, Graha and Bhava Balas, ch. XI Summary, p. 106 (its section 53, p. 38, gives the Aṣṭamī rule); Bṛhat Parāśara Horā Śāstra 27.18 with 28.3–4 (inference); Anil Kumar Jain and B. R. Tamar, A Text Book on Shadbala (AIFAS), Table XV, p. 25, for the value it gives a waning Moon (its stated rule, pp. 18–19, is Aṣṭamī to Aṣṭamī)".
+  - Each `;` part names what the source supports (E7b fix round 3). Raman's Summary (added by fix round 2) is the one published text found that states this rule; his §53 states the Aṣṭamī rule. The BPHS verses imply it and do not state it (the basis column above). AIFAS-SB states the Aṣṭamī rule (pp. 18–19) and supports this change only through the value it prints for a waning Moon (E7b-PK-02), which refutes `byNature`.
+  - The BPHS part is written out in full because the notice's Technical details expand only a part that is exactly `BPHS <verse>`, and they must not show a bare citation key.
+- An epoch-0 `settings.json` (which stores `byNature`) upgrades with no issue and no value change until the user adopts.
+- A stored `ramanAshtami` or `alwaysBenefic` is never offered the change (D21 offers it only to a stored `from`).
+
+Doubling and echoes:
+- The doubling (Santhanam's note; Raman §55(c)) applies to whatever single value `moonMode` gives. Under the DEFAULT `sunMoonCheshta = "bphs"` the Paksha row shows the single value, and the second copy is the Moon's Cheshta bala.
+- Ishta/Kashta's C(Moon) ignores `moonMode` (B8). It equals the Moon's single Paksha bala exactly when the Moon takes x, i.e. always under `alwaysBenefic`.
+- `StrengthResult.context.moonPakshaMode` echoes the mode used, and `context.moonPakshaBenefic` (boolean) says whether the Moon took x. It is true for every chart under `alwaysBenefic`.
+
+Warnings: none, for every `moonMode` (revised by E7b fix round 1). `alwaysBenefic` used to add an `UNVERIFIED_RULE` info. As the DEFAULT, that info would have sat on every chart. The disagreement is shown by the UI's DISPUTED chip, which reads `context.moonPakshaMode` and names the sources of all three modes (B11.1), Raman's two contradictory statements included.
+
+Vectors: E7b.json `E7b-PK-01` … `E7b-PK-05` (PK-02 is the waning-Moon vector; PK-03 and PK-05 are Raman's two rule statements, §53 and the ch. XI Summary); `E7b-DR-01` (the same AIFAS chart's Drik bala, a contrast for B0.3); `E7b-BB-01` (the Bhāva-bala reach of the D21 change at high latitudes: three and four houses in Cancer).
 
 PYJ divergence (do not copy): `_paksha_bala` computes `abs(sun_long − moon_long)/3` **without folding** to ≤ 180°, so values above 60 (and negative 60 − x) occur when Mo − Su exceeds 180° [V source read].
 
@@ -801,13 +931,24 @@ The day runs from sunrise to sunset and the night from sunset to the next sunris
 
 The lord of the current part gets 60. **Jupiter always gets 60.** All others get 0.
 
-Boundary rules: part index = floor(elapsed / (length/3)), clamped to 2. A birth exactly at sunset is night part 0.
+Boundary rules (sr, ss, nsr and the day/night split from B3.0):
 
-Sunrise and sunset come from `docs/spec/panchanga.md` (`panchanga.sunriseDefinition`). The vectors here use the Swiss Ephemeris default: upper limb, standard refraction, `swe_rise_trans`.
+```
+day birth   (t < ss):  part = min(2, floor( 3·(t − sr)  / (ss − sr)  ))
+night birth (t ≥ ss):  part = min(2, floor( 3·(t − ss)  / (nsr − ss) ))
+```
+
+- Each third is half-open. A birth exactly at sunset is night part 0.
+- The `min(2, …)` clamp only guards floating-point rounding, because t < ss and t < nsr by B3.0.
+- A day birth needs no nsr.
+
+Sunrise, sunset and next sunrise come only from the Vedic day (B3.0), under `core.sunrise.definition` (DEFAULT `hinduGeometric`, astro-core §6.1). (Corrected by E7b: an earlier revision named a `panchanga.sunriseDefinition` key that does not exist.)
+
+The §B12.2 vectors list their own sunrise instants. Those were computed with `swe_rise_trans` defaults (upper limb, standard refraction), i.e. `core.sunrise.definition = 'upperLimbRefracted'`. Tests that reuse those inputs must pass that setting or the listed instants.
 
 ### B3.4 Abda, Masa, Vara, Hora bala (BPHS 27 v. 13; lords via SS 1.51–52)
 
-Values: year lord 15, month lord 30, day lord 45, hora lord 60 [V BPHS-JV]. BPHS does not say how to find the lords [V BPHS-JV]. They are defined by Surya Siddhanta 1.51–52 [V SS]: "divide the ahargana by 7 → lord of day (counted from Sunday); quotient of ahargana ÷ 30, ×2 + 1, mod 7 → lord of month; quotient of ahargana ÷ 360, ×3 + 1, mod 7 → lord of year". Here "+1" makes the count 1-based from Sunday.
+Values: year lord 15, month lord 30, day lord 45, hora lord 60 [V BPHS-JV]. BPHS does not say how to find the lords [V BPHS-JV]. They are defined by Sūrya Siddhānta 1.51–52 [V SS]: "divide the ahargana by 7 → lord of day (counted from Sunday); quotient of ahargana ÷ 30, ×2 + 1, mod 7 → lord of month; quotient of ahargana ÷ 360, ×3 + 1, mod 7 → lord of year". Here "+1" makes the count 1-based from Sunday.
 
 The ahargana A counts civil days from creation (the start of planetary motion):
 - N_KALI = **714 402 296 627**. Derived from SS: 1,955,880,000 sidereal years from creation to the Kali epoch (SS 1.24, 1.46: 47,400 divine years subtracted) × 1,577,917,828 civil days per Mahayuga ÷ 4,320,000 (SS 1.34–1.39).
@@ -850,18 +991,49 @@ Evidence for each convention:
 
 Setting `strength.shadbala.abdaMasa.aharganaCount ∈ {"elapsed" (DEFAULT), "inclusive"}`. Vectors for both are in §B12.1. Charts V1–V5 are not near a boundary (A mod 30 ∈ {13, 6, 17, 16, 6}), so their values are the same under both.
 
-Vara (day lord): the weekday of the **Vedic day**, which begins at local sunrise. Births before sunrise use the previous civil date's weekday [B3.3 sunrise]. Abda and masa use the civil date (midnight-based) as in SS. PYJ adjusts only vara for pre-sunrise births; the same applies here.
+Vara (day lord): the weekday of the **Vedic day**, which begins at local sunrise. Births before sunrise use the previous civil date's weekday.
+- **E7b:** varaLord = `day.vara.lord` (B3.0, astro-core §6.2). The strength unit computes no weekday of its own.
+- Abda and masa use the civil date (midnight-based) as in SS.
+- PYJ adjusts only vara for pre-sunrise births; the same applies here.
 
-Hora lord: the first hora after sunrise belongs to the vara lord. Successive horas follow the Chaldean order Sa → Ju → Ma → Su → Ve → Me → Mo, cyclically.
+Hora lord: the first hora after sunrise belongs to the vara lord. Successive horas follow the Chaldean order Sa → Ju → Ma → Su → Ve → Me → Mo, cyclically. Raman §69 (p. 50) [V RAMAN]: Sunday's 1st hora is the Sun's, then Venus, Mercury, Moon, Saturn, Jupiter, Mars, the Sun again. The 24th belongs to Budha, and the 25th, which is the first hora of Monday, to Chandra. The table on pp. 51–52 gives all 7 × 24 lords.
 
 ```
-k = floor( (t − sunrise_of_vedic_day) × 24 )         // DEFAULT horaMode = "equal" (1-hour horas from sunrise)
-horaLord = CHALDEAN[(indexOf(varaLord) + k) mod 7]
+CHALDEAN = [Sa, Ju, Ma, Su, Ve, Me, Mo]
+// DEFAULT hora.mode = "equal": 1-hour horas from the Vedic-day sunrise; the 24th runs to the next sunrise (E7b clamp)
+k = min( 23, floor( (t − sr) × 24 ) )          // t, sr in JD_UT days; (t − sr) ≥ 0 by B3.0
+// hora.mode = "unequal":
+//   day birth:   k =      min(11, floor( 12·(t − sr) / (ss − sr)  ))
+//   night birth: k = 12 + min(11, floor( 12·(t − ss) / (nsr − ss) ))
+horaLord = CHALDEAN[ (indexOf(CHALDEAN, varaLord) + k) mod 7 ]
 ```
+
+Boundaries and the clamp (E7b, plan-fixes E7 item 4):
+- Each hora is half-open, [sr + k h, sr + (k+1) h).
+- The 24th hora (k = 23) is [sr + 23 h, nsr). It is longer than an hour when the Vedic day lasts more than 24 h, and shorter when it lasts less.
+- Raman §69 (p. 49) [V RAMAN]: "the last hora, the hour before sunrise the next day". Only 24 horas belong to a Vedic day, and the 25th is "the first hora on the next day".
+- Without the clamp, a birth in [sr + 24 h, nsr) would get k = 24 and the lord of the next day's first hora. For a Sunday that is the Moon where Raman's table has Mercury.
+- Day lengths above 24 h are common. Under `hinduGeometric` (pyswisseph 2.10), 2024-10-06 London lasts 24 h 01 m 40 s, and 2024-10-01 at 51.5° N 18° E lasts 24 h 01 m 39 s. Even New Delhi's 2024-10-01 lasts 24 h 00 m 32 s.
+- k is computed in double precision from JD_UT differences, with no rounding to seconds.
+- A Vedic day shorter than 23 h (possible only at high latitude near the polar seasons) never reaches k = 23. The clamp then never fires, and the last hora before nsr is shorter than an hour.
+
+Rule of thumb, Raman §70 Rule 1 (p. 53) [V RAMAN]: LMT of birth − LMT of sunrise = the number of horas from sunrise. Ex. 31 (p. 53) is a Wednesday birth 20 gh 16 vig = 8 h 06 m after sunrise, so k = 8, the 9th hora, which belongs to Chandra.
 
 Setting `strength.shadbala.hora.mode`:
-- DEFAULT `"equal"` (PYJ). The Raman-example transcription (Moon hora at 14:22 on a Wednesday) is consistent with it [V], though the case does not discriminate. The BPHS-G translator's note to ch. 27 v. 13 also says "Each day from sunrise to sunrise is divided into 24 equal parts of one hour … The first Hora of the day is ruled by the Lord of the week day" [V BPHS-G]. That is a translator note, not a verse.
-- Alternative `"unequal"`: day horas = (sunset − sunrise)/12, night horas = (next sunrise − sunset)/12.
+- DEFAULT `"equal"`: clock hours counted from sunrise, the 24th clamped to the next sunrise. This is a **convention**, plan D18 ("Clamp the index to 23 and keep clock-hour horas"). Its 24 parts are equal only in a Vedic day of exactly 24 h. (Revised by E7b fix round 1: the text used to say that the BPHS-G note "agrees".)
+  - Raman counts clock hours in his rule and example: §70 Rule 1 and Ex. 31 (p. 53) [V RAMAN]. His definition is less exact. §69 (p. 49) says both "A hora is equal to 1/24th part of a day … The Hindu day begins with sunrise and continues till next sunrise" and "The first hora on any day will be the first hour after sunrise and the last hora, the hour before sunrise the next day" [V RAMAN].
+  - The BPHS-G translator's note to ch. 27 v. 13 reads "Each day from sunrise to sunrise is divided into 24 equal parts of one hour … The first Hora of the day is ruled by the Lord of the week day" [V BPHS-G]. Read literally, "24 equal parts" of the day from sunrise to sunrise is ahoratra/24, and "of one hour" is the clock hour. The two agree only in a 24-h day. That is a translator note, not a verse.
+  - PYJ `_hora_bala` uses `int(tobh − srise)` hours with no clamp [V source read]. That is the divergence the clamp fixes.
+- Alternative `"unequal"`: day horas = (ss − sr)/12, night horas = (nsr − ss)/12. Index as in the block above.
+- Not offered: a hora of (nsr − sr)/24 (ahoratra/24, the North Star R8 reading of Raman's "1/24th part of a day"; plan D18 leaves it out because it moves every hora boundary). Against the `equal` mode it moves the boundary after hora k by |L − 24 h|·(k + 1)/24, where L is the length of the Vedic day. The largest move is the boundary before the 24th hora, 23/24 · |L − 24 h|. Within about 45° of the equator that is under 2 min: in 2025 at 0° E the largest |L − 24 h| is 1.88 min at 45° N (a move of 1.80 min), against 2.18 min at 50° N and 3.03 min at 60° N (§D.5; figures added by E7b fix round 4). Near the polar circles it is much more. Under `hinduGeometric` (pyswisseph 2.10.03; E7b fix round 1, coordinates added by fix round 3; Longyearbyen, the moves, the figures nearer the edge and the last bullet added by fix round 4), the first Vedic days after the midnight sun are, for example:
+  - Tromsø (69.6492 N, 18.9553 E): from the sunrise at 2025-07-21 23:12 UT (07-22 on the local clock), 24 h 18.7 min.
+  - Murmansk (68.97 N, 33.08 E): from the sunrise at 2025-07-17 21:57 UT (00:57 on 07-18, Moscow time), 24 h 28.6 min (vector E7b-HR-06).
+  - Longyearbyen (78.22 N, 15.65 E): from the sunrise at 2025-08-21 23:08 UT (01:08 on 08-22, Norwegian summer time), 24 h 48.9 min (vector E7b-HR-07).
+  - On those days the clamped 24th hora lasts 1 h 19 min, 1 h 29 min and 1 h 49 min, and ahoratra/24 would move the boundary before it by 17.9, 27.4 and 46.9 min.
+  - Near the end of the midnight sun the length is ill-conditioned in latitude: it changes by minutes per 0.01°. At 33.08 E, 68.96 N gives 24 h 24.4 min, and at 68.98 N the Sun does not rise that night at all (its first sunrise is a day later). Closer to that edge the day is longer: 24 h 31.2 min at 68.97149 N (a move of 29.9 min), while from 68.971493 N northwards there is no sunrise that night. Longyearbyen is as sensitive: 78.21 N gives 24 h 44.9 min, and at 78.23 N the first sunrise is a day later and its day lasts 24 h 23.3 min. A day length quoted for such a place is reproducible only with its coordinates.
+  - None of these is a bound. The excess grows toward the poles, though not steadily, since it depends on how near a place lies to the edge above: on a 0.02° grid at 15.65 E in 2025 the first day after the midnight sun is 60.5 min over 24 h at 81.72 N (a move of 57.9 min) and 119.8 min over at 88.80 N (a move of 114.8 min) (§D.5).
+
+Vectors: E7b.json `E7b-HR-01` … `E7b-HR-07`.
 
 ### B3.5 Ayana bala (BPHS 27 vv. 15–17) [V BPHS-JV, BPHS-S1]
 
@@ -885,20 +1057,51 @@ Here δ = asin(sin 24° · sin λ_tropical), i.e. ε fixed at 24°. Range 0..60.
 
 The Sun's doubling (Santhanam's note) is handled by `sunMoonCheshta` (B3.2). Do not double it a second time.
 
-### B3.6 Yuddha bala (BPHS 27 v. 20; war rules SS 7.18–23)
+### B3.6 Yuddha bala (BPHS 27 v. 20; Raman §76–77; war rules astro-core §7.4)
 
-War condition: two of {Ma, Me, Ju, Ve, Sa} with |norm180(λa − λb)| < 1° (sidereal longitude). SS 7.19–20 [V]: "less than a degree apart". Sun and Moon never take part.
+**Revised by E7b (plan D20, plan-fixes E7 item 2): which planets are at war, and who wins, is not decided here.**
+- The strength unit performs **no** war detection. It reads `DignityResult.yuddha: YuddhaPair[]`, the single implementation of astro-core §7.4 under `core.grahaYuddha`:
+  - participants Ma, Me, Ju, Ve, Sa;
+  - separation strictly below `maxSeparationDeg`;
+  - `victorRule`, the `venusAlwaysWins` modifier, and `excludeCombust`.
+- It uses the pairs computed for the same chart instant and the same settings. For each pair, victor = `winner` and loser = the other of {`a`, `b`}.
+- It never throws on a pair that `DignityResult.yuddha` can contain. Equal latitude or equal longitude is resolved by astro-core §7.4, and the pair's `rule` names the rule that decided. (A pair whose `winner` is neither `a` nor `b` breaks the `YuddhaPair` contract; the engine rejects it as a programming error rather than guessing a victor.)
+- Input seam (E7b): `StrengthInput.yuddha` carries the pairs. `computeStrength` takes them from its caller (`opts.yuddha`, i.e. the chart's `dignity.yuddha`) or, when none are passed, computes `computeDignity(...).yuddha` from the same bodies, combustion and apparent magnitudes the chart uses. Either way the pairs are the chart's.
+- Consequence: the planet table's "Yd won/lost" chip and Shadbala always name the same wars and the same winners (plan-fixes E7 yuddha-equality test).
+- Settings: `strength.shadbala.yuddha.victor` and `strength.shadbala.yuddha.venusAlwaysWins` are **removed**. E7a declares them `REMOVED` with `mapTo` onto `core.grahaYuddha` in `src/shared/settings/yuddha.ts` (D37, silent). `strength.shadbala.yuddha.method` is the only key left in the group.
 
-Victor:
-- DEFAULT `"northernLatitude"`: the planet with the larger geocentric ecliptic latitude wins. SS 7.21: "a planet situated to the north … is victor" [V].
-- Alternatives:
-  - `"higherLongitude"`: saravali.github.io (secondary) says "planet with higher longitude is the winner". UNVERIFIED primary.
-  - `"venusAlwaysWins"` modifier: Burgess's note to SS 7.23 says Venus is "generally victor" [V, translator note only].
+Amount Δ (virupas, ≥ 0, unrounded double). The victor's Yuddha bala gets +Δ and the loser's −Δ. Yuddha bala is a Kala component (B3), so Raman's "add to the Kalabala" and BPHS's "add to the Shadbala" give the same total.
 
-Amount:
-- DEFAULT `yuddha.method = "bphs"`: Δ = |S_a − S_b|, where S = Sthana + Dig + Kala(without yuddha) + Cheshta + Naisargika + Drik. Add Δ to the victor's Yuddha bala and subtract it from the loser's (BPHS v. 20: "difference between the Shadbalas of the two should be added to the victor's … deducted from … the vanquished") [V BPHS-JV].
-- Multiple simultaneous wars: compute each pair independently from the **pre-yuddha** totals and sum the ±Δ per planet.
-- Alternative `"ramanDiameter"`: Δ = (difference of partial totals) / (difference of disc diameters). PYJ uses diameters Ma 9.4, Me 6.6, Ju 190.4, Ve 16.6, Sa 158.0 and sums Sthana + Dig + Natonnata + Paksha + Tribhaga + Hora. Attribution to Raman is UNVERIFIED. PYJ's pair detection is also defective (it flagged Me–Ju 97° apart in the Raman example). Not recommended.
+| `strength.shadbala.yuddha.method` | Δ for a pair (a, b) | Basis |
+|---|---|---|
+| `"bphs"` (DEFAULT) | \|T_a − T_b\|, T = Sthana + Dig + Kala(without Yuddha) + Cheshta + Naisargika + Drik | BPHS 27.20: "difference between the Shadbalas of the two should be added to the victor's … deducted from … the vanquished" [V BPHS-JV] |
+| `"ramanDiameter"` | \|P_a − P_b\| / \|D_a − D_b\|, P = Sthana + Dig + Natonnata + Paksha + Tribhaga + Abda + Masa + Vara + Hora | Raman §76 (pp. 60–61) [V RAMAN], quoted below; diameters §77 (p. 61) [V RAMAN] |
+
+- Raman §76 (pp. 60–61) sums the Sthana bala, the Dik bala and "the Kalabala (up to Horabala) described hitherto". He takes the difference of the two sums, "the less must be subtracted from the greater". That difference is divided "by the difference between the diameters of the discs".
+- In Raman's order (§47–70), "up to Horabala" means Natonnata, Paksha, Tribhaga, Abda, Masa, Vara and Hora. It excludes Ayana (§71–75) and Yuddha itself.
+- **Corrected (E7b).** The previous text, following PYJ, summed only Sthana + Dig + Natonnata + Paksha + Tribhaga + Hora and left out Abda, Masa and Vara. When only a vara lord differs between Me and Ju, the omission changes Δ by 45/183.8 = 0.2448 virupa.
+- D, the Bimba parimāṇa of Raman §77 (arc-seconds; only differences enter): Ma 9.4, Me 6.6, Ju 190.4, Ve 16.6, Sa 158.0. All five differ, so the divisor is never 0. This passes North Star VER-004 (diameter table read from the book).
+- Raman's victor is "the one whose longitude is less" (§76). That rule is `core.grahaYuddha.victorRule = 'lesserLongitude'` (astro-core §7.4). `method` never changes the victor, so reproducing Raman needs both settings.
+- The default victor rule (`northernLatitude`) and `venusAlwaysWins` are DISPUTED (astro-core §7.4.11 items 7–8). Latitude first and brightness first name different victors in about half of real wars (astro-core §7.4.4), Δ does not depend on who wins, so swapping the victor changes each planet's Kala bala by 2Δ, in opposite directions.
+- Multiple simultaneous wars: compute each pair independently from the **pre-yuddha** values (T or P) and sum the ±Δ per planet.
+- The Sun and the Moon never take part. Their Yuddha bala is 0.
+
+Output: `StrengthResult.context.yuddha` holds one `{ victor, loser, amount, rule }` per pair.
+- Order: the order of `DignityResult.yuddha`.
+- `amount` = Δ.
+- `rule` echoes `YuddhaPair.rule`.
+- An empty array means no war.
+
+Warnings: none. E7b drops the former `UNVERIFIED_RULE` notes for `ramanDiameter` (now read from Raman) and `higherLongitude` (key removed).
+
+PYJ divergence (do not copy):
+- PYJ's pair detection is defective. In the Raman example it flags Me–Ju, 97° apart, and the transcription prints Me −0.80 / Ju +0.80.
+- Raman's own Ex. 34 (p. 62) says: "No two planets are in the same longitude. Therefore there is no Yuddhabala" [V RAMAN].
+- PYJ's P omits Abda, Masa and Vara (see the correction above).
+
+Not offered: North Star §2.19's "pre-yuddha totals divided by the difference of disc diameters". It mixes the two sources, and neither states it.
+
+Vectors: E7b.json `E7b-YD-01` … `E7b-YD-03`.
 
 ## B4. Cheshta bala (BPHS 27 vv. 18, 21–25) [V BPHS-JV, BPHS-S1]
 
@@ -911,7 +1114,7 @@ Amount:
 | Ma, Ju, Sa (superior) | mean heliocentric longitude of the planet | mean Sun | true geocentric longitude |
 | Me, Ve (inferior) | mean Sun | mean heliocentric longitude of the planet | true geocentric longitude |
 
-This assignment follows the Surya Siddhanta model as coded in PYJ `_cheshta_bala` [V source].
+This assignment follows the Sūrya Siddhānta model as coded in PYJ `_cheshta_bala` [V source].
 
 ```
 T = (JD_TT − 2451545.0)/36525
@@ -939,7 +1142,7 @@ Physical sanity vectors [V computed, §B12.1]:
 - At conjunction, CK ≈ 0.
 - At Venus's inferior conjunction, CK ≈ 180; at superior conjunction, CK ≈ 0.
 
-Divergence: Raman and PYJ use Surya-Siddhanta mean planets with Raman's epoch tables. Their Mercury and Venus values differ from the modern mean elements by several virupas (Raman example: Me 2.30 vs ours 6.60). The setting key `strength.shadbala.cheshta.meanModel ∈ {"meeus" (DEFAULT), "suryaSiddhanta"}` is reserved. The SS model is **not specified here** (UNVERIFIED tables).
+Divergence: Raman and PYJ use Sūrya Siddhānta mean planets with Raman's epoch tables. Their Mercury and Venus values differ from the modern mean elements by several virupas (Raman example: Me 2.30 vs ours 6.60). The setting key `strength.shadbala.cheshta.meanModel ∈ {"meeus" (DEFAULT), "suryaSiddhanta"}` is reserved. The SS model is **not specified here** (UNVERIFIED tables).
 
 BPHS vv. 21–23 also list 8 motion states: Vakra 60, Anuvakra 30, Vikala 15, Manda 30, Mandatara 15, Sama 7.5, Chara 45, Atichara 30 [V BPHS-S1, BPHS-JV]. The classification criteria are not defined in the text read, so this is **not implemented**. Reserved key: `cheshta.method = "motionState"`.
 
@@ -962,9 +1165,13 @@ drik(P) = Σ_{Y ∈ Su..Sa, Y ≠ P} nature(Y) × w(Y) × D( norm360(λP − λY
 w(Y) = 1 if (S.drik.jupiterMercuryFull && Y ∈ {Ju, Me}) else 1/4        // nature(Y) = +1 benefic, −1 malefic (B0.3)
 ```
 
-Setting `strength.shadbala.drik.jupiterMercuryFull`:
+Setting `strength.shadbala.drik.jupiterMercuryFull` (**DISPUTED**; sources recorded by E7b fix round 3):
 - DEFAULT `true` (BPHS text). Mercury's full aspect carries Mercury's sign: if Mercury is malefic, its full aspect is subtracted. That case is an interpretation; it is **UNVERIFIED**.
-- Alternative `false` ("quarter everything"): this is PYJ's code, and the Raman-example transcription's Drik values are reproduced exactly with it (§B12.4).
+- Alternative `false` ("quarter everything"). Its printed sources:
+  - Raman §120 (p. 88) [V RAMAN]: "The Drik Bala of a Graha is one-fourth of the Drishti Pinda on it". His Drishti Pinda (§119, Ex. 54, pp. 86–88) sums every aspect in full, Jupiter's included, so every aspect counts at ¼. Ex. 55 (p. 88) prints Ravi +15.86 for a pinda of +63.45, of which Guru's aspect is 41.50; with Jupiter in full Ravi would get 46.99 (vector E7b-DK-01). The Raman-example transcription's Drik values (§B12.4) are Ex. 55's, and this setting reproduces them to 0.02.
+  - AIFAS-SB p. 41 [V AIFAS-SB]: "Drik bala of any planet is 1/4th of Drishti Pinda on it". Table XXXI is every pinda of Table XXX divided by 4, Jupiter's aspects included (E7b-DR-01 uses this setting).
+  - PYJ's code.
+- Bhāva drishti bala (B9.2) uses the same weights. There Raman §132 (pp. 96–97) [V RAMAN] takes Guru's and Budha's aspects on a bhāva madhya in full and the others at ¼, as BPHS does. So `false` follows Raman for planets (§120, Ex. 55) and `true` follows him for houses (§132). For houses he also counts Mercury as a full benefic (the note to Ex. 59, pp. 98–99), which B0.3 does not. One setting cannot follow him in both places; splitting it is noted for implementers (Review log).
 
 The literal combination of "¼ of benefic" with "Jupiter/Mercury in full" is ambiguous about whether Jupiter is counted at ¼ + 1. The DEFAULT counts each aspect exactly once, with weight 1 for Ju/Me.
 
@@ -985,7 +1192,7 @@ Required Shadbala pinda (BPHS 27 vv. 32–33) [V BPHS-JV]:
 | BPHS, rupas | 6.5 | 6 | 5 | 7 | 6.5 | 5.5 | 5 |
 | PYJ `shad_bala_factors`, rupas | **5** | 6 | 5 | 7 | 6.5 | 5.5 | 5 |
 
-PYJ's Sun = 5 is commonly attributed to Raman (UNVERIFIED). Setting `strength.shadbala.required ∈ {"bphs", "sun5"}`.
+The Sun = 5 rupas row is Raman's [V RAMAN §122 (p. 90), checked by E7b]: Ravi is powerful at a Shadbala Pinda of "5 or more rupas". Ex. 57 (same page) tabulates the requirements Ravi 5, Chandra 6, Kuja 5, Budha 7.0, Guru 6.5, Sukra 5.5, Sani 5.0. Setting `strength.shadbala.required ∈ {"bphs" (DEFAULT), "sun5"}`; `"sun5"` = Raman. Applying the setting is unchanged: `required` and `ratio` use the row in force, with no rounding.
 
 Component minimums (BPHS 27 vv. 34–36) [V BPHS-JV; re-verified in review against BPHS-S1 verse and Santhanam's tabulated note (p. 287–288), and BPHS-G]. The order in the text is Sthana, Dig, Kala, Cheshta, Ayana:
 
@@ -1003,17 +1210,37 @@ Display the minimums. Do not feed them into any computation.
 
 | Setting `strength.ishtaKashta.method` | Ishta | Kashta | Basis |
 |---|---|---|---|
-| `"geometric"` (DEFAULT) | √(U·C) | √((60 − U)(60 − C)) | Widespread secondary usage (panchangbodh, astrosight). Attributed to Raman. UNVERIFIED primary. |
+| `"geometric"` (DEFAULT) | √(U·C) | √((60 − U)(60 − C)) | Raman §138–139 (pp. 102–103) [V RAMAN, checked by E7b]: Ishta is the square root of Ochcha bala × Chesta bala, and Kashta the square root of (60 − Ochcha bala) × (60 − Chesta bala). Also panchangbodh and astrosight (secondary). |
 | `"bphsRashmi"` | (U + C)/2 | 60 − Ishta | BPHS ch. 28 vv. 2–6 [V BPHS-JV]: "reduce 1 from each of Cheshta rasmi and Uchcha rasmi, multiply by 10, add; half is Ishta; Kashta = 60 − Ishta". The rasmi scale is not unambiguous in the rendering read. The reduction to (U + C)/2 assumes rasmi = 1 + arc/30 and is an **interpretation** (UNVERIFIED). |
 
-In both rows, U = Uchcha bala. C for Mars–Saturn = Cheshta bala (B4). C for the Sun and Moon depends on the method (**corrected in review**):
+In both rows, U = Uchcha bala (B1.1). C for Mars–Saturn = Cheshta bala (B4) = CK/3. For the Sun and the Moon, C is the same under **both** methods (**revised by E7b**, plan D1′ and plan-fixes E7 item 3; the VER gate on Raman Ex. 60/62 passed):
 
-| Method | C(Sun) | C(Moon) | Basis |
-|---|---|---|---|
-| `"geometric"` | single Ayana bala (B3.5) | single Paksha bala (B3.2), i.e. the value of `sunMoonCheshta = "bphs"` regardless of the display setting | follows BPHS ch. 27 v. 18; attribution UNVERIFIED |
-| `"bphsRashmi"` | fold(λ_Sun,tropical + 90°)/3 | fold(λ_Moon − λ_Sun)/3 (= x of B3.2, the benefic value even when the Moon is waning) | BPHS ch. 28 vv. 3–4: "Add 3 Rasis to Sayana Sun … Cheshta Kendra for the Sun. The sidereal longitude of the Sun should be deducted from the Moon to get the Moon's Cheshta Kendra. If … in excess of 6 signs, deduct it from 12 signs" [V BPHS-S1 p. 289, BPHS-G] |
+```
+C(Sun)  = fold( λSun,tropical + 90 ) / 3       // λSun,tropical = the chart's apparent tropical longitude (= sidereal + the chart's ayanamsa)
+C(Moon) = fold( λMo − λSu ) / 3                // sidereal (any common frame); = x of B3.2, whatever moonMode says
+fold(a) = let b = norm360(a) in (b > 180 ? 360 − b : b)
+```
 
-The ch. 28 Sun value is linear in sayana longitude: 0 at sayana 270°, 60 at sayana 90°. It is **not** the declination-based Ayana bala. The researcher's version applied Ayana/Paksha to "bphsRashmi"; that contradicted the chapter it cites.
+| Value | Basis |
+|---|---|
+| C(Sun) | BPHS ch. 28 vv. 3–4: "Add 3 Rasis to Sayana Sun … Cheshta Kendra for the Sun" [V BPHS-S1 p. 289, BPHS-G]. Raman §136 (p. 102), Ex. 60: Sayana Sun 202°10′ + 90° = 292°10′ > 180°, so 360° − 292°10′ = 67°50′, ÷ 3, printed "22.66" [V RAMAN]. The exact quotient is 22.6111 (a print slip in Raman). Ex. 62–63 then use that C, not his Ayana bala (19.06 single, Ex. 33). |
+| C(Moon) | BPHS ch. 28 vv. 3–4: "The sidereal longitude of the Sun should be deducted from the Moon to get the Moon's Cheshta Kendra. If … in excess of 6 signs, deduct it from 12 signs" [V BPHS-S1 p. 289, BPHS-G]. Raman §137 (p. 102), Ex. 61: 311°17′ − 180°54′ = 130°23′, ÷ 3 = 43.46 [V RAMAN]. |
+
+Consequences:
+- C ignores `moonMode`, `sunMoonCheshta` and `ayana.method`.
+- The Sun's C is linear in sayana longitude: 0 at sayana 270°, 60 at sayana 90°. It is **not** the declination-based Ayana bala.
+- **Behaviour change (E7b), `geometric` only.**
+  - C(Sun) was the single Ayana bala. It now differs for every chart.
+  - C(Moon) was the Moon's single Paksha bala. It now differs whenever `moonMode` gives the Moon 60 − x.
+  - `bphsRashmi` already used these values and is unchanged.
+- Range and warnings:
+  - U, C ∈ [0, 60], so Ishta, Kashta ∈ [0, 60] under both methods.
+  - No clamp is applied.
+  - The former `UNVERIFIED_RULE` warning ("cheshta value outside 0..60; negative product taken as 0") is removed. It can no longer be reached, because `ayana.method = "trueDeclination"` no longer feeds C.
+- Precision: unrounded doubles. The UI shows 2 decimals.
+- Existence: with Shadbala (B3.0). In a chart where B3.0 is undefined, Ishta and Kashta are null.
+
+Vectors: E7b.json `E7b-IK-01` … `E7b-IK-04`. These are Raman Ex. 60–63, with the printed U and C as inputs. They test the formulas and the choice of C, not the ephemeris. The C(Sun) and C(Moon) columns of the table below are also the `geometric` C values of V1–V3.
 
 Vectors for `"bphsRashmi"` (COMPUTED in review, `research/rev_strength/extra.py`; inputs from §B12.2; order Su Mo Ma Me Ju Ve Sa):
 
@@ -1041,7 +1268,7 @@ Alternatives: `"equalFromLagna"` (madhya_h = Asc + 30(h−1), sandhis ±15°) an
 | Bhava dig bala | Uses the sign of the madhya m (B9.3) to pick a reference point; bala = fold(m − ref)/3. |
 | Bhava drishti bala | drik_on_point(m) = Σ_{Y∈Su..Sa} nature(Y)·w(Y)·D(norm360(m − λY), Y), with the same weights as B6. The text says "increased by a fourth … benefic aspect … malefic … one fourth reduction … If Jupiter or Mercury aspect a bhava, add the planet's aspectual strength". |
 | Occupation (vv. 30–31) | +60 for each of Ju, Me in the bhava. −60 for each of Sa, Ma, Su in the bhava. Occupancy is by bhava span (B9.1). |
-| Day/night (vv. 30–31) | +15 if: birth by day and madhya sign Sirshodaya; birth at night and madhya sign Prishtodaya; birth in twilight and madhya sign dual. |
+| Day/night (vv. 30–31) | +15 if: birth by day and madhya sign Sirshodaya; birth at night and madhya sign Prishtodaya; birth in twilight and madhya sign dual. The birth-time class is defined in B9.4. |
 
 Total = sum of the five rows.
 
@@ -1070,27 +1297,46 @@ The translation says twilight adds to "dual (or common) rasis". DEFAULT `bhavaBa
 
 Twilight = birth within 1 ghati (24 min) of sunrise or sunset. This window is a convention (UNVERIFIED); setting `bhavaBala.twilightMinutes = 24`.
 
+Birth-time class (E7b: sr, ss, nsr come from the Vedic day, B3.0; the class exists only when B3.0's `defined` holds):
+
+```
+w = twilightMinutes / 1440                                   // days
+twilight iff |t − sr| < w  or  |t − ss| < w  or  (nsr ≠ null and |t − nsr| < w)     // strict <, checked first
+else day   iff t < ss                                         // sr ≤ t always (B3.0)
+else night
+```
+
+The `nsr` term matters only for night births. For a day birth, t < ss < nsr, so |t − nsr| < w already implies |t − ss| < w. Skipping the term when nsr is null (a day birth on the last day before a polar night, B3.0) therefore changes no class. `context.birthTimeClass` echoes the class.
+
 Raman's tabular bhava-digbala (decrements of 10 per house) is reported in secondary literature and is UNVERIFIED. It is not implemented.
 
 ---
 
 ## B10. Known divergences (summary)
 
-| Item | BPHS (default here) | Raman (UNVERIFIED unless noted) | PyJHora 5.0.6 code [V source read] |
-|---|---|---|---|
-| Saptavargaja points | 45/30/20/15/10/4/2 | 45/30/22.5/15/7.5/3.75/1.875 (corroborated via transcription) | Raman points |
-| Drekkana genders | male 1st, female 2nd, neuter 3rd | male 1st, neuter 2nd, female 3rd (corroborated) | Raman order |
-| Sun/Moon Cheshta | = Ayana / = Paksha (v. 18) | doubled inside Kala, Cheshta 0 (corroborated) | doubled Paksha; Sun Ayana ×2 |
-| Ayana | khanda 45/33/12 | kranti table ε = 24° | Raman table |
-| Drik | Ju/Me full, others ¼ | ? | all ¼ |
-| Special aspects (B0.4) | verses: replacement curves (`bphsVerse`); Santhanam's notes: +15/+30/+45 (DEFAULT) | +15/+30/+45 (via transcription) | +15/+30/+45 default; `pvrOverride` variant differs from the verses |
-| Paksha fold | fold to ≤ 180° | fold | **no fold (bug)** |
-| Dig | fold to ≤180 | fold | **no fold (bug)** |
-| Required, Sun | 390 | 300 | 300 |
-| Natonnata midnight | apparent | apparent? | midpoint of sunset and sunrise |
-| Abda/masa | SS 1.51–52 creation ahargana, "elapsed" count | Table I = "inclusive" count (one day earlier at every 30/360-day boundary; DISPUTED, §B3.4) | Table I encoding ("inclusive") |
-| Mean planets (Cheshta) | — | SS + Raman tables | SS epoch table |
-| Ishta | rasmi average (interpretation) | √(U·C) | — |
+Revised by E7b. Raman column: [V] = read in *Graha and Bhava Balas* (RAMAN); otherwise known only through the PYJ transcription. The DEFAULT column names whose rule the DEFAULT follows.
+
+| Item | BPHS | Raman | PyJHora 5.0.6 code [V source read] | DEFAULT here |
+|---|---|---|---|---|
+| Saptavargaja points | 45/30/20/15/10/4/2 | 45/30/22.5/15/7.5/3.75/1.875 (corroborated via transcription) | Raman points | BPHS |
+| Drekkana genders | male 1st, female 2nd, neuter 3rd | male 1st, neuter 2nd, female 3rd, 15 each [V §36–39, Ex. 12]; the ch. XI Summary (p. 105) says 60 (B1.5) | Raman order | BPHS |
+| Sun/Moon Cheshta | = Ayana / = Paksha (v. 18) | doubled inside Kala, Cheshta 0 (corroborated) | doubled Paksha; Sun Ayana ×2 | BPHS bookkeeping (totals identical, B12.3) |
+| Moon's own Paksha nature (B3.2) | waning Moon malefic (Santhanam's note); vv. 18 with 28.3–4 suggest the phase value x (an inference) | §53: benefic from Śukla Aṣṭamī (e = 84°) to Kṛṣṇa Aṣṭamī (e = 264°) [V]; ch. XI Summary p. 106: the Moon listed with the benefics, i.e. the phase value x [V]; the book is internally inconsistent. AIFAS-SB: the Aṣṭamī rule, with a waning-Moon example [V] | waning Moon malefic (tithi > 15) | the phase value (`alwaysBenefic`; Raman's Summary p. 106) for new settings; existing settings keep `byNature` until the user adopts (D21) |
+| Moon's nature for aspects and for Mercury (B0.3) | waning Moon malefic (Santhanam's note) | ambiguous: §52 vs §53, §117–118 [V]; AIFAS-SB applies the Aṣṭamī rule to Drik bala [V p. 38, Table XXXI] | waning Moon malefic | waning Moon malefic (DISPUTED, B0.3) |
+| Ayana | khanda 45/33/12 | kranti table ε = 24° [V §72–75, Ex. 33] | Raman table | Raman table |
+| Drik | Ju/Me full, others ¼ | all ¼ for planets [V §119–120, Ex. 54–55]; Ju/Me full for bhāvas [V §132]. AIFAS-SB: all ¼ for planets [V p. 41, Table XXXI] | all ¼ | BPHS (DISPUTED, B6) |
+| Special aspects (B0.4) | verses: replacement curves (`bphsVerse`); Santhanam's notes: +15/+30/+45 (DEFAULT) | +15/+30/+45 (via transcription) | +15/+30/+45 default; `pvrOverride` variant differs from the verses | Santhanam's notes |
+| Paksha fold | fold to ≤ 180° | fold [V §55] | **no fold (bug)** | fold |
+| Dig | fold to ≤180 | fold | **no fold (bug)** | fold |
+| Required, Sun | 390 | 300 [V §122, Ex. 57] | 300 | BPHS (390) |
+| Natonnata midnight | apparent | apparent? | midpoint of sunset and sunrise | apparent |
+| Abda/masa | SS 1.51–52 creation ahargana, "elapsed" count | Table I = "inclusive" count (one day earlier at every 30/360-day boundary; DISPUTED, §B3.4) | Table I encoding ("inclusive") | "elapsed" |
+| Hora | 1-hour horas from sunrise (BPHS-G translator's note only) | 1-hour horas from sunrise; the 24th ends at the next sunrise [V §69–70, Ex. 31] | whole hours since sunrise, **no clamp** (k = 24 possible) | Raman (`equal`, clamped, B3.4) |
+| Yuddha victor | — (SS 7.21: the northern, brilliant, large planet, "and even in the south if powerful"; BS 17.10: the bright planet, even if southern) | lesser longitude [V §76] | not checked | `core.grahaYuddha.victorRule` (DEFAULT northern latitude, DISPUTED against brightness first: astro-core §7.4.11 item 7) |
+| Yuddha amount | \|T_a − T_b\| of Shadbala totals | \|P_a − P_b\| / \|D_a − D_b\|, P = Sthana + Dig + Kala up to Hora [V §76–77] | Raman's formula with P lacking Abda/Masa/Vara; **defective pair detection** | BPHS |
+| Mean planets (Cheshta) | — | SS + Raman tables | SS epoch table | modern mean elements (Meeus) |
+| Ishta/Kashta | rasmi average (interpretation) | √(U·C), √((60 − U)(60 − C)); C(Sun) = fold(sayana Sun + 90°)/3, C(Moon) = fold(Mo − Su)/3 [V §136–139, Ex. 60–63]. AIFAS-SB: the same √ formulas with C = the Cheṣṭā bala of Table XXXII (Sun 8.36, its Ayana bala; Moon 108.40, her doubled Pakṣa bala) and \|60 − C\| in Kashta [V pp. 44–45, Table XXXIII] | — | Raman (`geometric`) |
+| No next sunrise (polar) | — | — | — | day births computed, otherwise null with `SUNRISE_POLAR` (B3.0) |
 
 JHora's own choices for each row are **UNVERIFIED**: the program was not available to this research.
 
@@ -1108,10 +1354,10 @@ JHora's own choices for each row are **UNVERIFIED**: the program was not availab
 | `strength.ashtakavarga.grahaMultiplierSet` | `table` \| `verseText` |
 | `strength.ashtakavarga.trikona.twoZerosRule` | `noChange` \| `zeroThird` |
 | `strength.common.moolatrikonaRanges` | `bphsDefault` (B0.1 table) |
-| `strength.common.mercuryRule` | `majority` \| `anyMalefic` |
+| `strength.common.mercuryRule` | `majority` \| `anyMalefic` (DISPUTED, B0.3) |
 | `strength.common.mercuryTieRule` | `nearest` \| `benefic` \| `malefic` |
 | `strength.common.nodesCountForMercury` | `true` \| `false` |
-| `strength.drishti.specialModel` | `bphsAdditive` \| `bphsVerse` \| `pvrOverride` |
+| `strength.drishti.specialModel` | `bphsAdditive` \| `bphsVerse` \| `pvrOverride` (DISPUTED, B0.4) |
 | `strength.shadbala.saptavargaja.points` | `bphs` \| `raman` |
 | `strength.shadbala.saptavargaja.moolatrikonaScope` | `d1Degrees` \| `d1Sign` \| `allVargasSign` |
 | `strength.shadbala.saptavargaja.temporalBasis` | `d1` \| `eachVarga` |
@@ -1120,25 +1366,96 @@ JHora's own choices for each row are **UNVERIFIED**: the program was not availab
 | `strength.shadbala.dig.reference` | `cusps` \| `equalHouse` |
 | `strength.shadbala.natonnata.timeBasis` | `apparent` \| `localMean` |
 | `strength.shadbala.sunMoonCheshta` | `bphs` \| `raman` |
-| `strength.shadbala.paksha.moonMode` | `byNature` \| `alwaysBenefic` |
+| `strength.shadbala.paksha.moonMode` | `alwaysBenefic` \| `ramanAshtami` \| `byNature` (DISPUTED; `alwaysBenefic` made DEFAULT and `ramanAshtami` added by E7b at epoch 1, D21 entry from `byNature`, B3.2) |
 | `strength.shadbala.abdaMasa.aharganaCount` | `elapsed` \| `inclusive` (DISPUTED) |
-| `strength.shadbala.hora.mode` | `equal` \| `unequal` |
+| `strength.shadbala.hora.mode` | `equal` (24th hora clamped to the next sunrise, B3.4) \| `unequal` |
 | `strength.shadbala.ayana.method` | `ramanTable24` \| `bphsKhanda` \| `trueDeclination` |
-| `strength.shadbala.yuddha.victor` | `northernLatitude` \| `higherLongitude` (+ `venusAlwaysWins` modifier) |
-| `strength.shadbala.yuddha.method` | `bphs` \| `ramanDiameter` |
+| ~~`strength.shadbala.yuddha.victor`~~, ~~`strength.shadbala.yuddha.venusAlwaysWins`~~ | **Removed at epoch 1** (D20, D37): the victor comes from `core.grahaYuddha` (astro-core §7.4). E7a declares the `REMOVED` entries with `mapTo` in `src/shared/settings/yuddha.ts` (B3.6). |
+| `strength.shadbala.yuddha.method` | `bphs` \| `ramanDiameter` (Raman §76–77, B3.6; defaults and schema live in the `yuddha` settings unit) |
 | `strength.shadbala.cheshta.meanModel` | `meeus` \| `suryaSiddhanta` (reserved) |
 | `strength.shadbala.cheshta.method` | `kendra` \| `motionState` (reserved) |
-| `strength.shadbala.drik.jupiterMercuryFull` | `true` \| `false` |
-| `strength.shadbala.required` | `bphs` \| `sun5` |
-| `strength.ishtaKashta.method` | `geometric` \| `bphsRashmi` |
+| `strength.shadbala.drik.jupiterMercuryFull` | `true` \| `false` (DISPUTED, B6) |
+| `strength.shadbala.required` | `bphs` \| `sun5` (Raman §122) |
+| `strength.ishtaKashta.method` | `geometric` (Raman §138–139) \| `bphsRashmi` |
 | `strength.bhavaBala.bhavaSystem` | `sripati` \| `equalFromLagna` \| `wholeSign` |
 | `strength.bhavaBala.twilightSigns` | `dual` \| `ubhayodaya` |
-| `strength.bhavaBala.twilightMinutes` | `24` (number) |
+| `strength.bhavaBala.twilightMinutes` | `24` (number, 0–120) |
 
-Shared with other specs:
-- `panchanga.sunriseDefinition` (B3.3).
-- Ayanamsa (`ayanamsa.mode`, Lahiri default per `docs/spec/` positions spec).
+Shared with other specs (read, never redefined here):
+- `core.sunrise.*` (definition, pressure, temperature, elevation, polar fallback), through `vedicDayAt` (B3.0; astro-core §6). Revised by E7b: the former reference to `panchanga.sunriseDefinition` named a key that does not exist.
+- `core.grahaYuddha.*` (maxSeparationDeg, victorRule, venusAlwaysWins, excludeCombust), through `DignityResult.yuddha` (B3.6; astro-core §7.4).
+- `core.ayanamsa.mode` (DEFAULT `LAHIRI`) and `core.positions.topocentric` (astro-core §2).
 - Varga definitions (`vargas.md`).
+
+### B11.1 Settings help text (normative for `settingsMeta/strength.ts`; E7b, plan-fixes E7 item 8)
+
+The strings below are user-facing. They are to be used verbatim: label, help, option label, option note, and DISPUTED sources. Options are listed DEFAULT first. They contain no plan or process references. One paragraph, marked **advisory**, is for a key whose meta lives in another unit's file; it binds nothing in `settingsMeta/strength.ts`. `test/strength/settings-meta.test.ts` checks every other paragraph against the file.
+
+**`strength.shadbala.paksha.moonMode`**: label "Pakṣa bala: Moon"; cite `strength §B3.2`.
+- Help: "Whether the Moon’s own Pakṣa bala takes the benefic value, (Moon − Sun, folded to 180°) ÷ 3, or the malefic value, 60 minus that. Her value counts twice in the total: as Pakṣa bala and as Ceṣṭā bala (both inside Pakṣa bala when “Sun/Moon ceṣṭā” follows B. V. Raman). Her nature for aspects and for Mercury does not change: a waning Moon stays a malefic there."
+- Options:
+  - `alwaysBenefic`: "Always benefic", with note "Follows the phase: highest at Full Moon, lowest at New Moon".
+  - `ramanAshtami`: "Aṣṭamī to Aṣṭamī", with note "Benefic from Śukla Aṣṭamī to Kṛṣṇa Aṣṭamī".
+  - `byNature`: "Waxing only", with note "Benefic in Śukla pakṣa".
+- DISPUTED sources:
+  1. "Always benefic: B. V. Raman, Graha and Bhava Balas, ch. XI Summary (p. 106), lists the Moon with the benefics for Pakṣa bala (his section 53 gives the Aṣṭamī rule instead). It is also inferred from BPHS 27.18 (the Moon’s ceṣṭā bala is her Pakṣa bala) with 28.3–4 (her ceṣṭā kendra is Moon − Sun), and it gives the value the AIFAS Text Book on Shadbala prints for a waning Moon"
+  2. "Aṣṭamī to Aṣṭamī: B. V. Raman, Graha and Bhava Balas, sections 53 and 55; the AIFAS Text Book on Shadbala applies it to a waning Moon, in Pakṣa and in Dṛk bala"
+  3. "Waxing only: R. Santhanam’s note to BPHS 27.10–11; also PyJHora"
+
+**`strength.shadbala.sunMoonCheshta`**: label "Sun/Moon ceṣṭā"; cite `strength §B3.2`.
+- Help: "Where the second copy of the Sun’s Ayana bala and of the Moon’s Pakṣa bala is shown; the totals are the same either way."
+- Options:
+  - `bphs`: "BPHS", with note "As their Ceṣṭā bala (BPHS 27.18)".
+  - `raman`: "Raman", with note "Doubled inside Kāla bala; Ceṣṭā bala 0".
+
+**`strength.common.mercuryRule`**: label "Mercury: benefic or malefic"; cite `strength §B0.3`.
+- Help: "How Mercury’s natural nature is judged from the planets in its sign. It is used wherever that nature matters: Pakṣa, Dṛk and Bhāva bala, yogas, argalā, the Dīptādi avasthās and the chart’s list of natures."
+- Options:
+  - `majority`: "Majority of co-tenants", with note "P. V. R. Narasimha Rao".
+  - `anyMalefic`: "Any malefic co-tenant", with note "BPHS 3.11; R. Santhanam’s note to BPHS 27.10–11".
+- DISPUTED sources:
+  1. "Majority: P. V. R. Narasimha Rao, Vedic Astrology: An Integrated Approach (as quoted in PyJHora)"
+  2. "Any malefic: BPHS 3.11, krūraḥ krūrayuto budhaḥ (Mercury joined with a malefic is malefic); R. Santhanam’s note to BPHS 27.10–11; Bṛhat Jātaka ch. 2 (verse not located)"
+
+**`strength.common.mercuryTieRule`**: label "Mercury: equal count"; cite `strength §B0.3`; `unverified: true`.
+- Help: "When Mercury’s sign holds as many benefics as malefics. “Nearest” gives Mercury the nature of the co-tenant closest in longitude; if the two closest are exactly as far, Mercury is benefic."
+- Options:
+  - `nearest`: "Nearest co-tenant", with note "V. P. Jain, as cited in PyJHora; not confirmed in the book".
+  - `benefic`: "Benefic".
+  - `malefic`: "Malefic".
+
+**`strength.common.nodesCountForMercury`**: label "Rāhu and Ketu count for Mercury"; cite `strength §B0.3`.
+- Help: "When on, Rāhu and Ketu in Mercury’s sign count as malefics."
+
+**`strength.shadbala.hora.mode`**: label "Horā bala horās"; cite `strength §B3.4`.
+- Help: "Equal: one-hour horās from sunrise, the 24th lasting until the next sunrise (a convention; the horās are equal only in a 24-hour day). Unequal: the day and the night are each divided into 12."
+- Options:
+  - `equal`: "Equal (one hour)", with note "B. V. Raman, Graha and Bhava Balas, sections 69–70".
+  - `unequal`: "Unequal (day ÷ 12, night ÷ 12)".
+
+**`strength.shadbala.drik.jupiterMercuryFull`**: label "Dṛk bala: Jupiter and Mercury in full"; cite `strength §B6`. (Help and DISPUTED sources added by E7b fix round 3.)
+- Help: "When on, Jupiter’s and Mercury’s aspects count in full and every other aspect at a quarter; when off, every aspect counts at a quarter. The same weights apply to the aspects on each house in Bhāva bala."
+- DISPUTED sources:
+  1. "Jupiter and Mercury in full: BPHS 27.19 (for houses, BPHS ch. 27 on Bhāva bala and B. V. Raman, Graha and Bhava Balas, section 132 say the same)"
+  2. "Every aspect at a quarter: B. V. Raman, Graha and Bhava Balas, section 120 and Ex. 55 (for planets; for houses he takes Jupiter and Mercury in full); the AIFAS Text Book on Shadbala, p. 41 and Table XXXI; also PyJHora"
+
+**`strength.shadbala.required`**: label "Required Ṣaḍbala"; cite `strength §B7`. (Help added 2026-12-09, with the uniform citation form: every B. V. Raman source is "Graha and Bhava Balas, section N" or "sections N–M", as `settingsMeta/yuddha.ts` writes it; every translator in full, "R. Santhanam’s". Label recased 2026-12-09, Wave 2A close: Ṣaḍbala is the name of the system and is capitalised mid-label as the help text writes it, "The total Ṣaḍbala"; test/ui/settings.test.ts pins one form on every shown item.)
+- Help: "The total Ṣaḍbala a graha needs, in rūpas, which its strength is measured against: BPHS 27.32–33 gives the Sun 6.5, the Moon 6, Mars 5, Mercury 7, Jupiter 6.5, Venus 5.5 and Saturn 5; B. V. Raman gives the Sun 5 and the others the same."
+- Options:
+  - `bphs`: "BPHS (Sun 6.5 rūpas)", with note "BPHS 27.32–33".
+  - `sun5`: "Raman (Sun 5 rūpas)", with note "B. V. Raman, Graha and Bhava Balas, section 122".
+
+**`strength.ishtaKashta.method`**: label "Iṣṭa and kaṣṭa"; cite `strength §B8`.
+- Help: "The Sun’s ceṣṭā here is its sāyana longitude plus 90°, and the Moon’s is Moon − Sun, each folded to 180° and divided by 3 (BPHS ch. 28)."
+- Options:
+  - `geometric`: "Geometric mean", with note "B. V. Raman, Graha and Bhava Balas, sections 138–139".
+  - `bphsRashmi`: "BPHS raśmi average", with note "An interpretation of BPHS 28.2–6".
+
+**`strength.shadbala.yuddha.method`** (**advisory**). This key lives in `settingsMeta/yuddha.ts`, owned by E7a in Wave 1 and by S8 in Wave 2A, and that file is authoritative for its strings. The text below is proposed to that owner; it is not normative here. (Marked advisory by E7b fix round 3: the shipped meta reads "Yuddha bala method", another help text, and the options "BPHS" and "Raman (diameter)" without notes; the proposal was sent to E7a/S8.) Label "Yuddha bala amount"; cite `strength §B3.6`.
+- Help: "Who is at war and who wins follows the Planetary war settings. This sets only how much strength passes from the loser to the winner."
+- Options:
+  - `bphs`: "Difference of Ṣaḍbala totals", with note "BPHS 27.20".
+  - `ramanDiameter`: "Raman: divided by disc diameters", with note "B. V. Raman, Graha and Bhava Balas, sections 76–77".
 
 ---
 
@@ -1322,6 +1639,76 @@ Natonnata at Ujjain (23.1765 N, 75.7885 E) on 2000-03-20 (B3.1, apparent):
 ### B12.2 Full-chart vectors — COMPUTED, DEFAULT settings
 
 Planet inputs are listed so the formula layer can be tested without an ephemeris. Bhava bala is given for V1 and V2. V3 is a pre-sunrise birth: vara = previous civil day. V4 and V5 contain planetary wars.
+
+**Stale cells after E7b.** The tables below predate E7b. E7b changed two things that reach them: the B8 C(Sun) and C(Moon) correction, and the DEFAULT `moonMode`, now `alwaysBenefic` (B3.2).
+
+How the changed cells were found (E7b fix round 1):
+- The oracle (`oracle/py/strength.py`, `strength_ext.py`) regenerated every cell of V1–V5 from the inputs printed in each table, under the DEFAULT settings after E7b: each component row, and the Bhava-bala adhipati, dig, drishti and total columns. The recipe (entry points, settings, diff rule) is §D.4, and the oracle tests listed there assert its result.
+- The regeneration was diffed against the print. It differs by more than the print's rounding (0.005) in exactly the cells of the two tables below. Every other cell agrees, including every yuddha amount and every other Bhava-bala row.
+- Hand checks used Python arithmetic only, with no repository code:
+  - The C(Sun) and C(Moon) cells were derived by hand from the printed inputs and the formulas of B1.1 and B8 (`e7b/py/b12delta.py`, `e7b-ts/stale.py`).
+  - The Moon cells of V1 and V2 were derived from the printed cells and the B3.2 rule (`e7b-fix1/hand_moon.py`).
+  - Both agree with the regeneration within the print's rounding.
+- The TypeScript engine reproduces every regenerated cell within 0.01 (`test/strength/integration.test.ts`).
+
+| Chart | e = norm360(Mo − Su) | C(Sun) | C(Moon) |
+|---|---|---|---|
+| V1 | 335.9946 | 42.9631 | 8.0018 |
+| V2 | 302.9548 | 3.4563 | 19.0151 |
+| V3 | 163.9962 | 1.3420 | 54.6654 |
+| V4 | 87.6005 | 0.1197 | 29.2002 |
+| V5 | 46.0367 | 35.1459 | 15.3456 |
+
+Changed cells (DEFAULT settings after E7b; the tests read this table and replace exactly these cells):
+
+| Chart | Row | Planet | Printed (before E7b) | After E7b |
+|---|---|---|---|---|
+| V1 | paksha | Mo | 52.00 | 8.00 |
+| V1 | kala | Mo | 113.31 | 69.32 |
+| V1 | cheshta | Mo | 52.00 | 8.00 |
+| V1 | total | Mo | 514.53 | 426.54 |
+| V1 | rupas | Mo | 8.58 | 7.11 |
+| V1 | ratio | Mo | 1.43 | 1.18 |
+| V1 | ishta | Su | 34.12 | 32.11 |
+| V1 | ishta | Mo | 45.42 | 17.82 |
+| V1 | kashta | Su | 20.35 | 24.76 |
+| V1 | kashta | Mo | 12.75 | 32.51 |
+| V2 | paksha | Mo | 40.98 | 19.02 |
+| V2 | kala | Mo | 116.23 | 94.26 |
+| V2 | cheshta | Mo | 40.98 | 19.02 |
+| V2 | total | Mo | 440.10 | 396.16 |
+| V2 | rupas | Mo | 7.33 | 6.60 |
+| V2 | ratio | Mo | 1.22 | 1.10 |
+| V2 | ishta | Su | 3.40 | 8.75 |
+| V2 | ishta | Mo | 13.60 | 9.26 |
+| V2 | kashta | Su | 47.43 | 46.25 |
+| V2 | kashta | Mo | 32.48 | 47.69 |
+| V3 | ishta | Su | 1.26 | 5.20 |
+| V3 | kashta | Su | 48.88 | 48.36 |
+| V4 | ishta | Su | 0.11 | 1.50 |
+| V4 | kashta | Su | 49.76 | 49.71 |
+| V5 | ishta | Su | 45.06 | 43.47 |
+| V5 | kashta | Su | 11.78 | 12.46 |
+
+Changed Bhava-bala cells (DEFAULT settings after E7b; read and replaced by the tests in the same way):
+
+| Chart | Bhava | Column | Printed (before E7b) | After E7b |
+|---|---|---|---|---|
+| V1 | 4 | adhipati | 514.53 | 426.54 |
+| V1 | 4 | total | 539.57 | 451.58 |
+| V2 | 2 | adhipati | 440.10 | 396.16 |
+| V2 | 2 | total | 412.67 | 368.73 |
+
+Notes:
+- V1 and V2 have a waning Moon (e ≥ 180). The old default made her a malefic (60 − x); `alwaysBenefic` gives her x.
+  - V1: 51.9982 → 8.0018, −43.9964 single and −87.9927 in the total.
+  - V2: 40.9849 → 19.0151, −21.9698 single and −43.9397 in the total.
+  - Kala and Cheshta (`bphs` bookkeeping) follow the single value. Rupas and ratio (Required 360) follow the total.
+  - The Moon rules the bhava whose madhya lies in Cancer (V1 bhava 4, V2 bhava 2). That bhava's adhipati and total change by the Moon's change in total.
+  - Their Moon Ishta and Kashta change through C(Moon), which was the old malefic Paksha value.
+- V3, V4 and V5 have a waxing Moon (e < 180), benefic under the old and the new default. Only the Sun's Ishta and Kashta change, through C(Sun). The Moon's do not change, because C(Moon) = x was already her Paksha value.
+- In a chart test pinned to the pre-E7b default (`moonMode = byNature`), only the 14 Ishta and Kashta rows change. The Paksha, Kala, Cheshta, total, rupas and ratio rows, and the Bhava-bala cells, keep their printed values.
+- Under `ramanAshtami` (not the default), V1 and V2 keep their printed Moon rows (e ≥ 264, malefic), and so do V3 and V4 (84 ≤ e < 180, benefic). The V5 Moon (e = 46.0367 < 84) is malefic and takes 60 − 15.3456 = 44.6544. Oracle regeneration: paksha and cheshta 44.65, kala 78.76, total 512.18 (exact 512.18392), rupas 8.54, ratio 1.42. (Corrected by E7b fix round 1: the earlier table printed the total as 512.19, which is the delta added to the rounded 453.57.)
 
 #### V1 — 1947-08-14 18:30 UT (= 15 Aug 1947 00:00 IST), New Delhi; lat 28.6139, lon 77.2090 (east +)
 
@@ -1633,7 +2020,21 @@ For V1–V5, Total(`sunMoonCheshta = "raman"`) − Total(`"bphs"`) = 0 for every
 
 ### B12.4 B.V. Raman's worked example (*Graha and Bhava Balas*) — secondary transcription cross-check
 
-The book itself was **not located** in an accessible copy, so no page references can be given (UNVERIFIED).
+**Revised by E7b.** The book was read (source RAMAN, §46–55, §68–77, §117–122, §135–140; fix round 2 added §36–39 with Ex. 12 and the ch. XI Summary). The facts below are [V RAMAN]; everything else in this section is still only the transcription.
+
+| Item | Book | Transcription | Verdict |
+|---|---|---|---|
+| Drekkana (Ex. 12, p. 28) | Ravi (first) 15, Sukra (third) 15; Chandra and Kuja (second), Budha and Sani (first), Guru (third) 0 | Su 15, Ve 15, others 0 | agrees (`drekkanaOrder = raman`, B1.5) |
+| Paksha (Ex. 18, p. 39) | Subhas 43.46, Papas 16.54, Chandra 43.46 × 2 = 86.92; Ravi, Kuja, Budha, Sani Papa; Guru, Sukra Subha | same | agrees |
+| Vara, Hora (Ex. 30–31, pp. 48–53) | Budha (Wednesday); 20 gh 16 vig after sunrise = 8 h 06 m, 9th hora = Chandra | Me 45, Mo 60 | agrees |
+| Ayana (Ex. 33, p. 60) | Ravi 19.06 × 2 = 38.12, Chandra 43.44, Kuja 1.84, Budha 41.25, Guru 59.4, Sukra 23.75, Sani 13.75 | same | agrees |
+| Dig, Kuja (Ex. 15, p. 33) | 167°5′ ÷ 3 = 55.70 | 64.30 | **transcription wrong** (PYJ output, unfolded) |
+| Uchcha, Sani (p. 13 table vs Ex. 62) | the p. 13 table prints 34.08 for 104°22′41″ ÷ 3 = 34.79; Ex. 62 uses 34.80 | 34.08 | **book misprint copied** (ours 34.79) |
+| Yuddha (Ex. 34, p. 62) | "No two planets are in the same longitude", so there is no Yuddha bala | Me −0.80, Ju +0.80 | **transcription wrong** (PYJ pair detection) |
+| Required (Ex. 57, p. 90) | Ravi 5, Chandra 6, Kuja 5, Budha 7, Guru 6.5, Sukra 5.5, Sani 5 rupas | Sun 5 | agrees (`required = sun5`) |
+| Ishta/Kashta (Ex. 60–63, pp. 102–103) | C(Sun) = fold(202°10′ + 90°)/3 (printed 22.66; exact 22.6111); C(Moon) 43.46; Ishta Su 8.25, Mo 37.73, Ma 28.70, Me 11.20, Ju 44.57; Kashta Su 46.13, Mo 21.23, Ma 29.44 | not transcribed | E7b.json `E7b-IK-*` |
+
+Under `sunMoonCheshta = raman` the Moon's 86.92 is 2 × 43.46. All three `moonMode` values give that here, because e = 130°23′ lies inside every benefic span. So this chart cannot discriminate between them (B3.2).
 
 PYJ `tests/pvr_tests.py::shadbala_BVRamanBook_tests` transcribes the following:
 - Chart: 1918-10-16, 14:22:16 IST (UTC+5:30), lat 13°00′ N, long 77°35′ E, Raman ayanamsa.
@@ -1703,23 +2104,53 @@ Reading the comparison:
 | Within 0.11 | Sthana totals; Uchcha except Saturn (the transcription's Saturn Uchcha 34.08 is inconsistent with its own Sthana total, which matches ours) |
 | Small, expected differences | Dig and Natonnata (different Asc/MC and midnight conventions); Ayana (ayanamsa and ephemeris differences, ≤ 0.53); Cheshta for Me and Ve (SS vs modern mean planets, B4) |
 
+
+### B12.5 External vectors (E7b) — `test/fixtures/external/E7b.json`
+
+The vectors are EXTERNAL: printed values, or the arithmetic of a printed rule on printed or almanac inputs. None was produced by this repository's code. Each entry carries the input, the expected values, a tolerance with its reason, how it was obtained, what it discriminates, and the full citation.
+
+| IDs | Rule | Source | Discriminates |
+|---|---|---|---|
+| E7b-PK-01 | B3.2 x, 60 − x, Moon doubled | RAMAN Ex. 18 (p. 39) | formula only (waxing Moon) |
+| E7b-PK-02 | B3.2 `moonMode`; B9.2 with the D21 rationale | AIFAS-SB pp. 18–19, Table XV p. 25; Tables XXXII (p. 42), XXXIV (p. 46) and XXXVI (p. 50) for bhava II | **waning Moon (e = 197°26′) benefic**: refutes `byNature`; the plan D1′ external vector (consistent with `alwaysBenefic` and `ramanAshtami`). Bhava II (madhya in Cancer, lord the Moon) carries the Moon's total as its adhipati bala (printed values added by fix round 4) |
+| E7b-DR-01 | B0.3 Moon's nature for aspects, B0.4, B6 | AIFAS-SB p. 38, Tables XXIX–XXXI pp. 39–41 | **contrast**: AIFAS treats the same waning Moon as benefic in Drik bala; B0.3 (waxing test) does not. Mars and Mercury match the print exactly with the Moon benefic and AIFAS's own angle slips |
+| E7b-DK-01 | B6 `drik.jupiterMercuryFull` (DISPUTED) | RAMAN §119–120, Ex. 54–55 (pp. 86–88) | `false` (all ¼) reproduces Ravi 15.86 and Budha 15.64; `true` would give 46.99 and 46.58 (added by fix round 3) |
+| E7b-PK-03 | B3.2 `ramanAshtami` boundaries | RAMAN §53, §55 (rule) | all three modes; the −4 steps at 84° and 264° (rule text only: no worked example has e ∈ [264, 360) ∪ [0, 84), where `ramanAshtami` and `alwaysBenefic` differ) |
+| E7b-PK-04 | B3.2 structure | VPJ via PYJ (corroborating) | none (waxing Moon) |
+| E7b-PK-05 | B3.2 `alwaysBenefic` | RAMAN ch. XI Summary p. 106 (rule) | `alwaysBenefic` vs `ramanAshtami` as rule text only: the same book's §53 (PK-03, and the contrast row here) gives the other value on e ∈ [264, 360) ∪ [0, 84) |
+| E7b-BB-01 | B3.2 D21 rationale with B9.1–B9.2 | Swiss Ephemeris (pyswisseph `houses_ex` 'O' sidereal, `calc_ut`; Lahiri) | the count of Cancer houses the `moonMode` change reaches: three at Oslo (bhavas 2–4) and four at 66.3 N (bhavas 1–4), each moving by the waning Moon's 4x − 120, no other house moving (added by the strength+settings round) |
+| E7b-IK-01 … IK-04 | B8 C(Sun), C(Moon), √(U·C), √((60 − U)(60 − C)) | RAMAN Ex. 60–63 (pp. 102–103) | C(Sun) ≠ Ayana bala (22.61 vs 19.06) |
+| E7b-HR-01, HR-02 | B3.4 sequence and index | RAMAN Ex. 31 (p. 53); AIFAS-SB p. 20 | Chaldean order, k origin |
+| E7b-HR-03 … HR-07 | B3.4 clamp | RAMAN §69 and table row 24 (pp. 49–52); TAD; Swiss Ephemeris sunrise instants | clamp vs PYJ's unclamped k = 24; HR-06 (Murmansk, added by fix round 3): a polar-circle day 28.6 min over 24 h, and its latitude sensitivity (§D.5); HR-07 (Longyearbyen, added by fix round 4): a day 48.9 min over 24 h, where ahoratra/24 would move the 24th hora by 46.9 min, so C.14's polar figures are examples, not a bound |
+| E7b-PO-01 … PO-03 | B3.0 polar context | TAD Tromsø Nov 2025; Swiss Ephemeris | the E7b day-birth change; both `SUNRISE_POLAR` branches; the `<needs>` text for a night birth (PO-02) |
+| E7b-YD-01 … YD-03 | B3.6 pairs and the `ramanDiameter` amount | RAMAN Ex. 34 (p. 62), §76–77 (pp. 60–61); AIFAS-SB p. 24 | refutes the PYJ transcription's Me/Ju war; Abda/Masa/Vara in P |
+| E7b-ME-01 … ME-03 | B0.3 Mercury | RAMAN Ex. 18 and 55; AIFAS-SB p. 19; VPJ via PYJ | the tie rule (`nearest` vs `malefic`), `majority` vs `anyMalefic` |
+
+Not obtained: JHora output for a waning-Moon chart. No JHora screenshot or export was found online, so the plan D1′ JHora route stays open (C.7a).
+
 ---
 
 ## C. UNVERIFIED items (consolidated)
 
 1. JHora's actual defaults for every setting. JHora was not available. PyJHora is a re-implementation, not JHora.
-2. B.V. Raman, *Graha and Bhava Balas*: the book was not accessed. Every "Raman" attribution, page reference and the worked-example values themselves are unverified (B12.4).
+2. B.V. Raman, *Graha and Bhava Balas*: **read by E7b** (source RAMAN) for §36–39 with Ex. 12, §46–55, §68–77, §117–122 (with Ex. 54–55), §132 with Ex. 59 (Bhava drishti, pp. 96–99; fix round 3), §135–140 and the ch. XI Summary (pp. 105–109). The Summary is a compressed restatement of the chapters. It contradicts them on two rules used here: the Drekkana value (60 against §36's 15, B1.5) and the Moon's Pakṣa nature (unconditionally benefic against §53's Aṣṭamī rule, B3.2). It also shortens §76's "Kalabala (up to Horabala)" to "Kalabala" in its Yuddha item. Every other "Raman" attribution in this spec still rests on the PYJ transcription and is unverified: Saptavargaja points (B1.2), Kendradi by bhava (B1.4), Bhava bala apart from its drishti (B9). Drik weighting (B6) was read by fix round 3: all ¼ for planets (§120, Ex. 55), Jupiter and Mercury in full for bhāvas (§132). The book's printed slips found so far are listed in B12.4 and E7b.json.
 3. ~~PVR book page numbers~~: resolved in review. The vectors were checked against a text extraction of the book (pp. 157–165). The edition and printing are still unconfirmed.
 4. Moolatrikona degree ranges (B0.1); BPHS ch. 3 and ch. 4 verse numbers; the Kakshya order (A3).
 5. The Ekadhipatya `emptyGreaterRule` default (makeEqual vs Santhanam's literal subtraction) and node occupancy (A5).
 6. Graha/rasi multiplier text-vs-table conflicts (A6). Defaults follow the worked examples.
 7. ~~Component-minimum column order Kala/Cheshta (B7)~~: resolved in review (three translations agree).
-7a. DISPUTED: the ahargana count for abda/masa, "elapsed" vs "inclusive" (B3.4); the special-aspect model, Santhanam's notes vs the BPHS verses (B0.4); the Moon's Paksha nature (B3.2).
-8. Ishta/Kashta formula attribution (B8). The BPHS rasmi scale interpretation.
-9. Bhava bala: the twilight window, "dual" vs Ubhayodaya signs, Mercury's full aspect when malefic, and Raman's tabular bhava digbala (B9).
+7a. DISPUTED: the ahargana count for abda/masa, "elapsed" vs "inclusive" (B3.4); the special-aspect model, Santhanam's notes vs the BPHS verses (B0.4); the Moon's own Paksha nature (B3.2); the Moon's nature for aspects and for Mercury (B0.3); Mercury's own nature, `majority` vs `anyMalefic` (B0.3); the Drik weights, Jupiter's and Mercury's aspects in full (BPHS 27.19) vs every aspect at ¼ (Raman §120, AIFAS-SB p. 41) (B6). (The last two added by E7b fix round 4.) Each of these that is a setting (all but the Moon's nature for aspects and for Mercury, which is functional §1.2's rule) is marked DISPUTED in B11 and `// DISPUTED` in the DEFAULTS of `src/shared/settings/strength.ts`, and its settings meta names the sources; `test/strength/settings-meta.test.ts` checks that the lists agree.
+   - Paksha: the DEFAULT for new settings is `alwaysBenefic` (plan D1′; AIFAS-SB's waning-Moon example gives its value; Raman's ch. XI Summary p. 106 states it). `ramanAshtami` is the rule Raman §53 and AIFAS-SB p. 18 state. Raman's book therefore states both (E7b-PK-05, PK-03). No worked example separates the two (e ∈ [264, 360) ∪ [0, 84)). Open for the orchestrator: which of the two is the default (evidence: Review log, the fix round 1 flag as revised by fix round 2).
+   - Aspects and Mercury: B0.3 keeps the waxing test (functional §1.2, one rule for the chart). Raman is ambiguous (§52 vs §53; §117–118 do not define Ksheena or Vriddhi). AIFAS-SB applies the Aṣṭamī rule to Drik bala (p. 38, Table XXXI; vector E7b-DR-01, contrast). Open for the orchestrator: whether `ramanAshtami` should also set the Moon's nature for aspects and for Mercury. That needs a Moon-nature input to functional §1.2–1.3 (`natures.ts`).
+   - Status of a Moon-nature setting (the strength + settings round 2, at E7c's request; functional Q1, jaimini-misc §11.3.9 Q11): none ships in this pass. No plan item asks for one: plan-fixes D1 and plan-final D1′ give `byNature`, `alwaysBenefic` and `ramanAshtami` to the Moon's own Pakṣa bala only, and plan-fixes E10 item 1 (plan-final E10a) keeps the default nature rule unchanged (D13). The orchestrator has deferred it (docs/plan/SCOPE.md, "Orchestrator rulings after the Wave 1 engine integration" (2026-12-08), ruling 6), so B0.3's pakṣa split stays the one rule for the Moon's nature. If it is taken up later, these change together: a delta here (B0.3) and in functional §1.2–1.3, a key in `src/shared/settings/strength.ts` with its D21 handling, `natures.ts` and every oracle nature rule (`oracle/py/strength.py`, `functional.py`, `avastha.py`), the settings meta, and an external vector (Raman §53, AIFAS-SB p. 18 and p. 38 with Table XXXI, as E7b-DR-01 already records).
+   - JHora's choice for either is unknown: no JHora output for a waning Moon was obtained.
+8. ~~Ishta/Kashta formula attribution (B8)~~: resolved by E7b. The `geometric` formula and the Sun/Moon C are Raman §136–139. Still open: the BPHS rasmi scale interpretation (`bphsRashmi`).
+9. Bhava bala: the twilight window, "dual" vs Ubhayodaya signs, Mercury's full aspect when malefic, and Raman's tabular bhava digbala (B9). (Fix round 3: Raman's note to Ex. 59, pp. 98–99, counts Mercury as a full benefic for Bhava drishti whatever his nature; B6, implementer notes.)
 10. The Meeus Table 31.A citation. The coefficients themselves were empirically validated.
-11. Yuddha victor criteria beyond SS 7.21; the Raman diameter method (B3.6).
-12. The Surya-Siddhanta/Raman mean-planet model for Cheshta (reserved, not specified).
+11. ~~Yuddha victor criteria; the Raman diameter method (B3.6)~~: the victor belongs to astro-core §7.4. The diameter method and table were read in Raman §76–77 (E7b). Still open: the measurement plane of the latitude rule (astro-core §7.4).
+12. The Sūrya Siddhānta / Raman mean-planet model for Cheshta (reserved, not specified).
+13. Mercury: the `nearest` tie rule (V. P. Jain, not accessed), the Brihat Jataka ch. 2 verse number for `anyMalefic`, and the PVR book page for `majority` (B0.3). The equidistant fallback (benefic) is this spec's own rule.
+14. Hora: North Star R8 reads Raman's "1/24th part of a day" as (next sunrise − sunrise)/24. This spec follows Raman's Rule 1 and Ex. 31 (clock hours) with the 24th hora clamped to the next sunrise, a convention (plan D18, B3.4). The two put the boundary before the 24th hora 23/24 · |L − 24 h| apart, L being the length of the Vedic day. That is under 2 min within about 45° of the equator (1.80 min at 45° N, 0° E, in 2025). Near the polar circles it is much more, and the figures that follow are examples, not a bound (B3.4; revised by E7b fix round 4, which removed an "up to"): about 27 min at Murmansk (68.97 N, 33.08 E), whose Vedic day from the sunrise of 2025-07-17 21:57 UT exceeds 24 h by 28.6 min; 30 min just south of 68.9715 N on the same meridian, where that night's sunrise disappears (29.9 min at 68.97149 N); 47 min at Longyearbyen (78.22 N, 15.65 E), whose day from the sunrise of 2025-08-21 23:08 UT exceeds 24 h by 48.9 min. Near the end of the midnight sun the excess changes by minutes per 0.01° of latitude, and it grows toward the poles (at 88.80 N, 15.65 E a day 119.8 min over 24 h, a move of 114.8 min; §D.5).
 
 ## D. How the COMPUTED vectors were produced (reproducibility)
 
@@ -1750,6 +2181,33 @@ Scripts live in `$SCRATCH/research/strength/`. They are throwaway and not part o
 | Sa | −7.14 | +7.13 | 0.14 |
 
 These are consistent with the equation of centre plus the Jupiter–Saturn great inequality.
+
+- **D.4** B12.2 changed cells (E7b fix round 1; recipe written out by fix round 3). The regeneration uses only in-repo code, so anyone can repeat it. Run with the oracle venv (`python -I`), from `oracle/tests` with `oracle/py` on the path.
+  - Inputs: `test_strength.parse_full_chart(tag)` for V1–V5. It reads the printed inputs of each B12.2 table, takes JD_UT from the heading's "YYYY-MM-DD HH:MM UT" (`swe.julday`) and checks it against the printed JD_UT within 1e-6.
+  - Chart: `strength.chart_inputs(case, VECTOR_SETTINGS)`, where `test_strength.VECTOR_SETTINGS` = `{nodes.type: true, sunrise.definition: upperLimbRefracted, sunrise.pressureHPa: 0, sunrise.temperatureC: 0}`. These are the settings the tables were generated with (true node, SE default upper-limb sunrise with `rise_trans` atpress = attemp = 0).
+  - Shadbala: `strength.shadbala_from_inputs(inp, None)`. `None` means the DEFAULT strength settings, so `moonMode = alwaysBenefic` and the corrected B8 C(Sun) and C(Moon). Rows are the keys of `test_strength.ROW_KEY`; ratio is total ÷ Required (`test_strength.REQUIRED`).
+  - Bhava bala (V1, V2): `strength_ext.porphyry_madhyas(jd, lat, lon)`, `strength_ext.birth_period(jd, sunrise, sunset, next_sunrise)` and `strength_ext.bhava_bala_from(madhyas, sid, asc, mc, totals, strength.natures(sid), period)`, with `totals` from the Shadbala step. Columns: `test_strength.BHAVA_COLUMN`.
+  - Diff: a cell is changed when |regenerated − printed| > 0.005, the print's rounding. Its "After E7b" value is the regenerated value formatted with `"%.2f"`. The "cheshta kendra (deg)" row is not part of the diff.
+  - Result: exactly the 26 cells of "Changed cells" and the 4 of "Changed Bhava-bala cells", with the same "After E7b" strings. Repeated by fix round 3 (`$SCRATCH/e7b-fix3/recipe_b12_2.py`, the steps above and nothing else).
+  - Tests that assert the result, so that it cannot go stale silently: `oracle/tests/test_strength.py` `test_B12_2_V1` … `test_B12_2_V5` (every row within 0.01, rupas and ratio 0.006), `test_B12_2_pinned_pre_e7b_moon_mode` and `test_B12_2_moon_mode_deltas`; `oracle/tests/test_strength_ext.py` `test_B12_2_bhava_bala_V1_V2`; `test/strength/integration.test.ts` on the TypeScript side (it reads the same tables through `test/strength/vectors.ts`). The hand checks of the C(Sun), C(Moon) and V1/V2 Moon cells used Python arithmetic only (B12.2).
+- **D.5** Polar-circle day lengths (B3.4, C.14, E7b-HR-06). pyswisseph 2.10.03 only, with no repository code. SE files from `resources/ephe`.
+  - Sunrise: `swe.rise_trans(jd0, swe.SUN, swe.CALC_RISE | swe.BIT_HINDU_RISING, (lon, lat, 0), 1013.25, 15, swe.FLG_SWIEPH)`, which is the `hinduGeometric` sunrise (astro-core §6). Next sunrise: the same call from sunrise + 1e-4 d. L = next sunrise − sunrise.
+  - First sunrise after the midnight sun: the search from sunrise − 1 d finds the same sunrise (within 0.01 s), and searches from 2, 3, 5 and 10 days earlier return −2 (the Sun does not set).
+  - Tromsø, 69.6492 N 18.9553 E, jd0 = 2025-07-21 00:00 UT: sunrise 23:12:06 UT, next 2025-07-22 23:30:50 UT, L − 24 h = 18.7266 min.
+  - Murmansk, 68.97 N 33.08 E, jd0 = 2025-07-17 12:00 UT: sunrise 21:57:07 UT, next 2025-07-18 22:25:44 UT, L − 24 h = 28.6152 min.
+  - 68.96 N 33.08 E, same jd0: 24.3978 min. 68.98 N 33.08 E: −2 (no sunrise) from that jd0; the search from a day later gives 2025-07-18 22:24:51 UT.
+  - The clamped 24th horā lasts 60 min + (L − 24 h): 78.7 and 88.6 min. Repeated by fix round 3: `$SCRATCH/e7b-fix3/recipe_polar.py`. The Murmansk instants are those of E7b-HR-06, which both test suites check against their own sunrise code within 0.5 s.
+  - Added by fix round 4 (`$SCRATCH/e7b-fix4/polar.py`, `thresh.py`, `lyr.py`, `canon.py`, `envelope.py`, `midlat.py`; the same call throughout):
+    - Edge of the 2025-07-17 sunrise at 33.08 E, same jd0, latitude stepped by 1e-5° and then 1e-6°: 68.97149 N gives sunrise 21:54:22.40 UT and L − 24 h = 31.2260 min (move 29.92 min); 68.971492 N gives 31.2890 min; 68.971493 N to 68.9715 N return −2.
+    - Longyearbyen, 78.22 N 15.65 E, jd0 = 2025-08-21 00:00 UT: sunrise 23:08:29.06 UT, next 2025-08-22 23:57:24.11 UT, L − 24 h = 48.9175 min (move 46.88 min; 24th horā 108.9 min). Searches from 2, 3, 5 and 10 days before that sunrise return −2. 78.21 N: 44.8656 min. 78.23 N: −2 from that jd0; from a day later, sunrise 2025-08-22 23:56:35.79 UT and L − 24 h = 23.2914 min. These are the instants of E7b-HR-07.
+    - Toward the pole: latitudes 67.00 … 89.00 N in steps of 0.02° at 15.65 E, the first sunrise after the 2025 midnight sun (searched from 2025-06-25 00:00 UT) and its day. The largest L − 24 h in some whole-degree bands: 45.52 min (77.88 N), 52.05 (78.90 N), 60.47 (81.72 N), 87.95 (85.82 N), 119.75 (88.80 N, sunrise 2025-09-20 00:41:15.91 UT).
+    - Mid-latitudes: 0° E, searches from 2024-12-31 18:00 UT and then each day for 366 days, L being the difference of consecutive sunrises; the largest |L − 24 h| in 2025 is 0.499 min at 0°, 1.622 at 40° N, 1.876 at 45° N (2025-03-23), 1.906 at 45° S, 2.178 at 50° N and 3.028 at 60° N.
+    - The polar instants above agree within 0.02 s with searches started at 18:00 local mean time of the evening before (the engine's canonical window start, astro-core §6.2), and the window before each first sunrise has none (−2).
+- **D.6** Cancer houses at high latitudes (B3.2 D21 notes, E7b-BB-01; strength+settings round, `$SCRATCH/g-strength-settings/cancer_bhavas.py`). pyswisseph 2.10.03 only, with no repository code; SE files from `resources/ephe`, `swe.set_sid_mode(swe.SIDM_LAHIRI)`.
+  - Madhyas: `swe.houses_ex(jd, lat, lon, b'O', swe.FLG_SIDEREAL)`, cusps 1–12 normalised to [0, 360); the sign of each is floor(madhya / 30). The quadrant s is norm360(madhya 4 − madhya 1).
+  - Sun and Moon: `swe.calc_ut(jd, body, swe.FLG_SWIEPH | swe.FLG_SIDEREAL | swe.FLG_SPEED)`; e = norm360(λMo − λSu), x = fold(e) / 3, Moon change = 4x − 120 (a waning Moon, e ≥ 180).
+  - Oslo, 59.91 N 10.75 E, JD 2460696.0402777777 (2025-01-20 12:58 UT): madhyas 77.17, 91.07, 104.96, 118.86, …, s = 41.6973°, bhavas 2–4 in Cancer; e = 255.8197, x = 34.7268, change 18.9071. 66.3 N 25.7 E, JD 2460695.9993055556 (11:59 UT): madhyas 90.95, 100.31, 109.67, 119.03, …, s = 28.0773°, bhavas 1–4 in Cancer; e = 255.3773, x = 34.8742, change 19.4970. Every madhya is at least 0.95° from a sign edge.
+  - Helsinki (60.17 N 24.94 E, JD 2460677.0524, s = 41.17°) and Fairbanks (64.84 N 147.72 W, JD 2460676.5231, s = 29.68°) also have bhavas 2–4 in Cancer, but their Moon waxes (e = 19.99 and 13.39), so `moonMode` changes nothing there. Fairbanks shows that s < 30° allows four, not that it gives four: its madhya 1 (85.21) is in Gemini.
 
 ---
 
@@ -1809,7 +2267,141 @@ The primary texts were read directly:
 | I2 | B3.4 | The civil date at the place used for the ahargana is `floor(JD_UT + 0.5 + λ/360) + k`, where k is the date-line shift of astro-core §6.2 Review log 10. k is 0 except where the zone is a whole day away from local mean time, as at Kiritimati and Apia. The vara lord is the vara of the canonical sunrise from the same Review log entry. Implementation: `aharganaLords` in `src/engine/shadbala.ts`, and `oracle/py/strength.py`. |
 | I3 | A2, display | The expected BAV totals and the SAV total depend on `bavVariant`. For example, `bphsLiteralText` gives Ju 54 and SAV 335. The engine returns the totals of the table in force as `AshtakavargaResult.expectedTotals`, and the display checks its invariants against them, not against the constants 56 and 337. Test: `test/regression/av-expected-totals.test.ts`. |
 
+### E7b spec delta (2026-12-07)
+
+Primary texts read: RAMAN (sections listed in §0) and AIFAS-SB (pp. 2, 13–25). External vectors: `test/fixtures/external/E7b.json` (22 vectors, B12.5). Arithmetic and sunrise checks used scratch scripts with pyswisseph 2.10.03 only, never the repo's code.
+
+| # | Section | Change | Source |
+|---|---|---|---|
+| E1 | B3.0 (new) | One sunrise context: `vedicDayAt`. Shadbala and Bhava bala are defined iff `dayParts && (t < sunset \|\| night)`. A day birth with no next sunrise is now computed. Otherwise all three results are null and exactly one `SUNRISE_POLAR` is emitted (`data.missing`, `data.period`). | astro-core §6.2; TAD; E7b-PO-* |
+| E2 | B3.2 | Added `moonMode = ramanAshtami` (benefic iff 84 ≤ e < 264). It is the DEFAULT for new settings through a D21 `DEFAULT_CHANGES` entry from `byNature` at epoch 1. Corrected the false sentence about `byNature` (60 at both syzygies). Documented the shape and steps of each mode. Added the `context.moonPakshaBenefic` echo. `UNVERIFIED_RULE` is emitted for `alwaysBenefic` only. (Superseded by F1 and F2: the DEFAULT is `alwaysBenefic`, the D21 entry goes `byNature` → `alwaysBenefic`, and no `moonMode` emits a warning.) | Raman §53, §55; AIFAS-SB pp. 18–19, Table XV; E7b-PK-* |
+| E3 | B3.3, B11 | Sunrise source corrected: the old reference was to a nonexistent `panchanga.sunriseDefinition`; it is now `core.sunrise.*` via B3.0. Tribhaga formulas are written out per period. | astro-core §6 |
+| E4 | B3.4 | Hora clamp k = min(23, ⌊24(t − sr)⌋). The `unequal` index is written out. Vara comes from `day.vara.lord`. | Raman §69–70, table pp. 51–52, Ex. 31; E7b-HR-* |
+| E5 | B3.6 | Pairs, winner and loser come from `DignityResult.yuddha`: no detection here and no throws. `yuddha.victor` and `venusAlwaysWins` are removed (E7a declares them). `ramanDiameter` P now includes Abda, Masa and Vara. The diameter table is verified. `context.yuddha` gains `rule`. Two `UNVERIFIED_RULE` notes are dropped. | Raman §76–77, Ex. 34; AIFAS-SB p. 24; E7b-YD-* |
+| E6 | B7 | `sun5` attributed to Raman §122 [V]. | Raman §122, Ex. 57 |
+| E7 | B8 | `geometric` C(Sun) = fold(sayana Sun + 90)/3 and C(Moon) = fold(Mo − Su)/3, as already used by `bphsRashmi`. The `geometric` formula is attributed to Raman [V]. The unreachable negative-product warning is removed. | Raman §136–139, Ex. 60–63; BPHS 28.3–4; E7b-IK-* |
+| E8 | B0.3, B11.1 | Sources table for the Mercury options. Equidistant tie → benefic (the engine must not throw). Normative settings help text. | PYJ docstring; BPHS-S1 notes; VPJ via PYJ; E7b-ME-* |
+| E9 | B9.2, B9.4 | Birth-time class written out, with the `nsr` term skipped when the next sunrise is null (no class changes). | B3.0 |
+| E10 | B10, B12.2, B12.4, C | Divergence table gains a DEFAULT column and the Raman [V] marks. Stale B12.2 cells listed with their E7b values. Book check of the Raman transcription: Kuja Dig 55.70 and no yuddha in the book; Sani Uchcha 34.08 is the book's own misprint. | RAMAN |
+
+Deviation from plan D1′, flagged for the orchestrator: D1′ names `alwaysBenefic` as the flip target, and the one waning-Moon vector found (AIFAS-SB) satisfies its gate. That vector agrees with `alwaysBenefic` and `ramanAshtami` alike. Of the two, `ramanAshtami` is stated by Raman §53 and AIFAS-SB p. 18, and `alwaysBenefic` by Raman's ch. XI Summary, p. 106. (Corrected by fix round 2: this note first said that only `ramanAshtami` is stated by a source. The Summary had not been read.) `alwaysBenefic` contradicts Raman §53 and AIFAS-SB p. 18 for e ∈ [264°, 84°). If the orchestrator holds D1′ to its letter, change the B3.2 default row, the D21 entry and the B12.2 notice to `alwaysBenefic`. The B3.2 shape table already gives that mode's values. **Resolved by the fix round 1 below: D1′ is followed (`alwaysBenefic`), and the choice is flagged instead.**
+
+### E7b implementation (2026-12-07)
+
+| # | Section | Change |
+|---|---|---|
+| T1 | B12.2 | The stale-cell prose became the "Changed cells" table (chart, row, planet, printed, after E7b). The tests read it and replace exactly those cells of the printed V1–V5 tables, and fail if a "Printed" value does not match the table it replaces. Every "After E7b" value was recomputed from the printed V-chart inputs by an independent scratch script (`$SCRATCH/e7b-ts/stale.py`: Python arithmetic only, no repository code) and agrees to 0.005. |
+| T2 | B3.6 | "Never throws" scoped to pairs `DignityResult.yuddha` can contain; a pair whose winner is not one of its two planets is a contract violation and is rejected. The input seam (`StrengthInput.yuddha`, `opts.yuddha`, the `computeDignity` fallback) is written out. |
+| T3 | B12.5 | E7b.json `E7b-PK-02` `swissEphemerisCheck.jdUt` read 2451566.0 (12:00 UT); its own `utc` (11:10 UT) and its values belong to 2451565.96527778. pyswisseph 2.10.03 (Lahiri): 2451566.0 gives Su 277.9096, Mo 115.8465; 2451565.96527778 gives the recorded 277.8743, 115.3405 (e = 197.4662, tithi 17). Corrected; no expected value changed. |
+| T4 | B12.5 | Tests: `test/strength/e7b-external.test.ts` asserts every vector of E7b.json (and fails if one is left out); `test/strength/yuddha-equality.test.ts` sweeps `computeChart` over every `core.grahaYuddha` option of the schema × orb 0.5/1/1.5 × `yuddha.method` and requires Shadbala's wars to equal `dignity.yuddha`; `test/strength/settings-epoch.test.ts` pins the D21 entry (epoch-0 file keeps `byNature`, change pending, adoption gives `ramanAshtami`). Variant sweep: `oracle/variants/strength.json`. (Superseded by F1: adoption gives `alwaysBenefic`, and the test pins that. E7b.json grew to 26 vectors in fix round 3 (H2, H7), 27 in fix round 4 (J1) and 28 in the strength+settings round (`E7b-BB-01`); B12.5 lists them.) |
+| T5 | B3.0 | Aligned with the revised `VedicDay` contract (astro-core §6.4.3): `vara` exists whenever the sunrise does, `dayNight` is new, and `missing` is `['sunrise']` for no day, else the null members of [sunset, nextSunrise]. `defined` and `period` are restated as `day.dayNight`; the reachable `data.missing` values and messages are listed. The rule itself is unchanged. |
+| T6 | B3.0, B8 | Ishta/Kashta stated to be null with Shadbala when B3.0 is undefined (they live in the Shadbala record). The oracle's `strength-ext.ishta_kashta` emitted values for a polar chart while the engine (and the TypeScript dump) gave null; `oracle/py/strength_ext.py` and its test now follow the spec. Found by cross-checking the E7b-PO instants through both dumps. ARCHITECTURE's "Always present" line is left to its owner. (Fix round 3, H3: the full contract change is sent to INT as a Request; this package does not own `docs/ARCHITECTURE.md`.) |
+
+### E7b fix round 1 (2026-12-07)
+
+Adversarial review of E7b. Every change below is in this spec, in the TypeScript (`shadbala.ts`, `settings/strength.ts`, `settingsMeta/strength.ts`, `types/strength.ts`) and in the oracle (`strength.py`, `strength_ext.py`), with tests on both sides.
+
+| # | Section | Change | Evidence |
+|---|---|---|---|
+| F1 | B3.2, B10, B11, B11.1, B12.2, C.7a | DEFAULT `moonMode` is now `alwaysBenefic`, as plan D1′ names, with the D21 entry `byNature` → `alwaysBenefic` at epoch 1 and a new rationale and source. Each published source is its own `;` part of `source`, so the changed-defaults notice names it in full under Technical details. `ramanAshtami` stays an option. The B3.2 reasons now say that `ramanAshtami` gives an Amāvāsyā Moon the maximum Paksha bala. The choice between the two is flagged for the orchestrator (below). | plan-final D1′; plan-fixes E7 item 3; North Star §2.19; E7b-PK-02, PK-03 |
+| F2 | B3.2 | No `moonMode` emits a warning. As the DEFAULT, `alwaysBenefic`'s `UNVERIFIED_RULE` info would have sat on every chart. The DISPUTED chip names the three sources. | — |
+| F3 | B0.3, B10, C.7a, B12.5 | The Moon row is marked DISPUTED: Raman §52 vs §53 (and §117–118); AIFAS-SB p. 38 applies the Aṣṭamī rule to Drik bala. The rule itself is unchanged: functional §1.2 shares it, and the strength unit cannot change it alone. New contrast vector `E7b-DR-01` (AIFAS Table XXXI: Ma 17.18 and Me 7.79, reproduced exactly with the Moon benefic and AIFAS's own angle slips; −6.43 and −9.00 with the Moon malefic). The moonMode help and the D21 rationale say that aspects keep the pakṣa split. | RAMAN pp. 37–38, 86; AIFAS-SB pp. 18, 38–41; `e7b-fix1/aifas_drik.py` |
+| F4 | B0.3 | The `nearest` tie distance is functional §1.3 step 4's d(g) = abs(λg − λMe), not `\|signedDiff\|`. The engine already used it (`natures.ts`). The oracle's `natures()` now does too. | functional §1.2–1.3; E10a's Request |
+| F5 | B3.0, E7b.json PO-02 | The `SUNRISE_POLAR` parenthetical names what needs the missing event (`<needs>` table). Vāra and an equal horā read only the sunrise. | astro-core §6.2; B3.3, B3.4 |
+| F6 | B3.4, B11.1, C.14 | `equal` horās are a convention (plan D18). The BPHS-G note and Raman §69 describe ahoratra/24 as much as clock hours. The polar-circle magnitude is given (Tromsø, 69.6492 N 18.9553 E, +18.7 min; Murmansk, 68.97 N 33.08 E, +28.6 min; coordinates and the latitude sensitivity added by fix round 3, H2), and the help text says the horās are equal only in a 24-hour day. | BPHS-G ch. 27 v. 13 note; RAMAN §69–70; pyswisseph 2.10.03 `rise_trans(…, CALC_RISE \| BIT_HINDU_RISING)` at those coordinates (recipe: §D.5) |
+| F7 | B12.2 | The stale cells were regenerated by the oracle (every V1–V5 cell, Bhava bala included) and diffed against the print, under the new DEFAULT. The changed-cell tables are the result. A Bhava-bala table was added, because the Moon rules a bhava in V1 and V2. The `ramanAshtami` V5 total is 512.18 (exact 512.1839), not 512.19. Both sides test the DEFAULT cells, the pinned `byNature` case (only the 14 Ishta and Kashta cells change) and the V1/V2 Moon deltas. | `e7b-fix1/regen_b12_2.py`, `hand_moon.py`; recipe written out in §D.4 (fix round 3, H8) |
+| F8 | B11.1 | Help text: `moonMode` no longer says the Pakṣa value "is then doubled" (under `sunMoonCheshta = bphs` the second copy is Cheṣṭā bala). `mercuryRule` names everything Mercury's nature reaches (yogas, argalā, Dīptādi, natures). `sunMoonCheshta` gains help and option notes, cited to §B3.2. | `natures.ts`, `yogas/index.ts`, `argala.ts`, `deeptadi.ts` |
+
+Flagged for the orchestrator (no change made here):
+- The DEFAULT `moonMode` (evidence revised by fix round 2). F1 follows D1′. If `ramanAshtami` is preferred, these change together: DEFAULTS and DEFAULT_CHANGES `to` and `source`, the B3.2 default row, the reasons and rationale, the B12.2 changed cells (V1/V2 Moon rows back to print, V5 Moon rows as in the last note there), the oracle DEFAULTS, `settings-epoch.test.ts`, and the meta option order. The evidence, all [V]:
+  - For `ramanAshtami`: Raman §53 (p. 38), the section that defines the Moon's nature for Pakṣa bala, with an explicit "i.e." to the Aṣṭamī bounds; AIFAS-SB p. 18 states the same rule, and p. 38 applies it to Drik bala too. Raman's *Hindu Predictive Astrology*, as quoted in PYJ, gives the same bounds (that book was not read).
+  - For `alwaysBenefic`: Raman's ch. XI Summary (p. 106) lists the Moon with Jupiter, Venus and Mercury, with no phase condition, as strong in Śukla pakṣa, and defines Pakṣa bala as the folded distance ÷ 3; read as written, the Moon takes x in every phase. The BPHS 27.18 with 28.3–4 inference, North Star §2.19 and plan D1′ point the same way.
+  - The weight of the Summary. It is a compressed restatement of the chapters. The same sentence lists Mercury without §53's condition. It omits §55(c)'s doubling of the Moon's value. On p. 105 it gives Drekkana bala as 60, where §36 and Ex. 12 give 15. It may therefore abbreviate §53 rather than state a second rule.
+  - Neither: no worked example covers e ∈ [264, 360) ∪ [0, 84). `ramanAshtami` gives the Moon the maximum Paksha bala (60, 120 in the total) at Amāvāsyā; `alwaysBenefic` gives her 0 there.
+  - Net. The earlier record ("only `ramanAshtami` is stated by a source"; "no text states" `alwaysBenefic`) was wrong: Raman's book states both rules. The defining section and a second book support `ramanAshtami`. The Summary, the BPHS inference and plan D1′ support `alwaysBenefic`. In this package's reading the Summary does not outweigh §53, because it is shown to be loose elsewhere. But the DEFAULT now has a printed statement in a primary source, which the record had denied. The DEFAULT is unchanged; the choice stays with the orchestrator.
+- If `ramanAshtami` is kept as an option, its Moon should arguably also take the Aṣṭamī nature for aspects and for Mercury (B0.3 DISPUTED; E7b-DR-01). That needs a Moon-nature input to functional §1.2–1.3 (`natures.ts`, E10a).
+
+### E7b fix round 2 (2026-12-07)
+
+Adversarial review of fix round 1. Finding: the record said that no text states `alwaysBenefic` and that only `ramanAshtami` is stated by a source. Raman's own ch. XI Summary (p. 106), in the book this spec cites as read, states `alwaysBenefic`. The Summary had not been read. No rule, default or computed value changes.
+
+| # | Section | Change | Evidence |
+|---|---|---|---|
+| G1 | B3.2, B0.3, B10, B11.1, C.7a, sources (RAMAN) | Raman's ch. XI Summary p. 106 is recorded as a printed statement of `alwaysBenefic` [V], next to §53's Aṣṭamī rule: the book is internally inconsistent. The false or one-sided sentences are rewritten: B3.2's "No source found states this", reason 3 (which named Raman only for `ramanAshtami`), the B11.1 and `settingsMeta/strength.ts` DISPUTED source 1 ("no text states it"), and the spec-delta deviation note's "only `ramanAshtami` is stated by a source". B3.2 also says how far the Summary can be trusted: it drops §53's condition on Mercury, omits §55(c)'s doubling, and misstates the Drekkana value (G3). | RAMAN p. 106 (text layer; Summary III (ii)), pp. 37–39 (§52–55) |
+| G2 | B3.2 (D21 table) | The `DEFAULT_CHANGES` `source` names Raman's Summary p. 106 as its own `;` part, since it is the one published text found that states the rule. `settings-epoch.test.ts` pins the new string. The rationale is unchanged. | — |
+| G3 | B1.5, B10, B12.4, C.2 | Raman §36–39 (p. 27) and Ex. 12 (p. 28) read: the `raman` Drekkana order and its value 15 are now [V], and Ex. 12 agrees with the transcription. The Summary (p. 105) says 60 for the same rule; recorded as the Summary's error, no change. C.2 lists both new readings and the Summary's three departures from the chapters. | RAMAN pp. 27–28, 105 |
+| G4 | B12.5, E7b.json | New vector `E7b-PK-05` (kind `printed-rule`): the Summary's rule on ten elongations, with §53's values as the in-book contrast row. They differ on exactly the eight elongations in [264, 360) ∪ [0, 84). PK-03's note now points to it. Both sides assert it: `e7b-external.test.ts` and `oracle/tests/test_strength_e7b.py` (24 vectors). | RAMAN p. 106, p. 38 |
+| G5 | Review log | The fix round 1 flag for the orchestrator was revised in place: it now gives the evidence on both sides and says how the weighing changed. | — |
+
+### E7b fix round 3 (2026-12-07)
+
+Adversarial review of fix round 2. TypeScript and the oracle were changed independently; every expected value below comes from a printed source or from pyswisseph alone.
+
+| # | Section | Change | Evidence |
+|---|---|---|---|
+| H1 | B3.2 (D21 `source`) | Each `;` part of the D21 `source` now says what it supports. Raman's Summary p. 106 states the rule, with his §53 (p. 38) named as giving the Aṣṭamī rule. The BPHS part is marked an inference and spelt out ("Bṛhat Parāśara Horā Śāstra 27.18 with 28.3–4"), so the notice never shows a bare citation key. AIFAS-SB is cited for the value of Table XV p. 25, with its stated rule (pp. 18–19, Aṣṭamī to Aṣṭamī). `settings-epoch.test.ts` pins the string and checks that the notice's Technical details give exactly the three parts. | RAMAN pp. 38, 106; AIFAS-SB pp. 18–19, 25 |
+| H2 | B3.4, C.14, F6, B12.5 | The polar-circle day lengths carry their coordinates (Tromsø 69.6492 N 18.9553 E; Murmansk 68.97 N 33.08 E) and the latitude sensitivity: at 33.08 E, 68.96 N gives 24 h 24.4 min and 68.98 N has no sunrise that night. New vector `E7b-HR-06` (Murmansk: clamp to the 24th horā, Friday's Chandra where the unclamped k = 24 gives Sani; the day length; the 68.96 N instants). Recipe: §D.5. | pyswisseph 2.10.03 `rise_trans`; RAMAN §69, table row 24 (pp. 49–52) |
+| H3 | B3.0, B8, T6 | The strength-ext contract in `docs/ARCHITECTURE.md` (owned by INT) is sent as a Request: C(Sun) and C(Moon) as B8, no clamp, `ishta_kashta` null exactly when `shadbala` is, the strict twilight test with the `nsr` term skipped when it is null (B9.4). New tests: Raman's chart end to end under every `moonMode` (Su and Mo Ishta and Kashta within 0.05 of Ex. 62–63; the old C(Sun) misses by more than 0.5), and a Tromsø dump whose `ishta_kashta` is null exactly when `shadbala` is. AIFAS-SB's different Iṣṭa inputs are noted for implementers. | RAMAN Ex. 60–63 (pp. 102–103); AIFAS-SB Tables XIV–XV (pp. 24–25), XXXII (p. 42), XXXIII (pp. 44–45) |
+| H4 | B11.1 | The `yuddha.method` paragraph is marked **advisory**: `settingsMeta/yuddha.ts` (E7a, then S8) is authoritative and ships other strings; the proposal is sent to its owner. New test `test/strength/settings-meta.test.ts` parses B11.1 and checks every other paragraph verbatim against `settingsMeta/strength.ts` (label, cite, help, options and notes, DISPUTED sources, UNVERIFIED notes), and that the advisory key lives only in the yuddha meta. | — |
+| H5 | B11 | `test/core/settings.test.ts:90` still expects the old DEFAULT `byNature`, against B11 and F1. That file belongs to C1/INT: sent as a Request (a merge precondition), not edited here. | B11; F1 |
+| H6 | B3.2 (D21 `rationale`) | The rationale says that the Bhāva bala of a house whose madhya lies in Cancer changes by the Moon's amount (Bhāvādhipati bala is the lord's Ṣaḍbala, B9.2). Tested on both sides with `E7b-PK-02`'s chart: only bhava 2 (Cancer) moves, by exactly the Moon's change, which equals 4x − 120 = 96.76 from AIFAS's printed inputs within 0.05. AIFAS-SB's Table XXXIV (p. 46) names the Moon as the lord of bhava II (madhya 3 S 19°03′, 8.28 rūpas), and its Table XXXVI (p. 50) gives bhava II the Moon's total, 496.63, as its adhipati bala (total 518.67). The book titles Table XXXVI "Bhava Digbala", although its columns are adhipati, dig and drishti bala and their total. (Corrected by fix round 4: this cell first cited Table XXXV on p. 48, which is the Bhava Digbala table and has no adhipati values.) A release-notes entry for the B8 C(Sun)/C(Moon) correction, which applies under every `moonMode`, is sent to INT. | B9.2; AIFAS-SB Table XXXII (p. 42), Table XXXIV (p. 46) and Table XXXVI (p. 50) |
+| H7 | B6, B10, B11.1, C.2, sources (RAMAN) | `drik.jupiterMercuryFull` is DISPUTED. `false` (all ¼) is printed by Raman §120 with Ex. 54–55 and by AIFAS-SB p. 41 with Table XXXI; `true` is BPHS 27.19, and Raman §132 for bhāvas. The meta gains help and DISPUTED sources (B11.1). New vector `E7b-DK-01` (Raman Ex. 54–55: Ravi 15.86 and Budha 15.64 printed; 46.99 and 46.58 with Jupiter in full), asserted on both sides. The variant sweep (`oracle/variants/strength.json`) gains a `false` patch. The DEFAULT is unchanged. | RAMAN §119–120, §132, Ex. 54–55, 59 (pp. 86–88, 96–99); AIFAS-SB p. 41 |
+| H8 | B12.2, §D | The B12.2 regeneration recipe is written out in §D.4 in place of a pointer to a session script; followed again, it gives exactly the 26 changed cells and the 4 changed Bhava-bala cells. §D.5 gives the polar day-length recipe. | `$SCRATCH/e7b-fix3/recipe_b12_2.py`, `recipe_polar.py` |
+| H9 | Review log | E2 and T4 are marked as superseded by F1; T6 and F7 point to H3 and §D.4; the implementer notes are updated (Drik, splitting its weights, AIFAS Iṣṭa/Kaṣṭa). | — |
+
+### E7b fix round 4 (2026-12-07)
+
+Adversarial review of fix round 3. No rule, default or computed value changes. Every new number comes from a printed source or from pyswisseph alone.
+
+| # | Section | Change | Evidence |
+|---|---|---|---|
+| J1 | B3.4, C.14, §D.5, B12.5, E7b.json | C.14 said ahoratra/24 and the clamped `equal` horās differ "by up to about 27 min near the polar circles". That was one place's figure (Murmansk) given as a bound, and it is not one. C.14 and B3.4 now give examples: 27.4 min at Murmansk (68.97 N, 33.08 E); 29.9 min at 68.97149 N on that meridian, just south of where that night's sunrise disappears; 46.9 min at Longyearbyen (78.22 N, 15.65 E). The excess grows toward the poles (119.8 min over 24 h at 88.80 N, 15.65 E). "Under 2 min at mid-latitudes" now has numbers: within about 45° of the equator (1.80 min at 45° N; 2.09 at 50° N). New vector `E7b-HR-07` (Longyearbyen: the clamp to Friday's 24th horā, Chandra, the day length, the 46.9-min move, and 78.21 N), asserted on both sides; the clamp loops of both suites include it. | pyswisseph 2.10.03 `rise_trans` (§D.5 recipe); `$SCRATCH/advrev-e7b-r4v/polar_scan.py`, `polar_scan2.py` (review); `$SCRATCH/e7b-fix4/*.py` (this round). The review's 31.33 min at 68.97149 N is 31.23 min with this recipe; the excess just before the edge is about 31.3 min (31.29 at 68.971492 N). |
+| J2 | Review log (H6), B12.5, E7b.json | H6 cited AIFAS-SB "Table XXXV" (p. 48) for bhava II's adhipati bala. Table XXXV is the Bhava Digbala table (1 60, 2 40, 3 10, …) and has no adhipati values. Now cited: Table XXXIV (p. 46: bhava II, madhya 3 S 19°03′, lord Moon, 8.28 rūpas) and Table XXXVI (p. 50: bhava II adhipati 496.63, total 518.67), which the book also titles "Bhava Digbala". `E7b-PK-02` records those printed values; both suites check that the engine's (and the oracle's) bhava II is the house in Cancer with the Moon as lord and carries the Moon's own total as its adhipati bala, under both modes. Table XXXVI's row II adds to 518.97, not its printed 518.67 (a 0.30 print slip; rows I and III add up); recorded, not used as an expected value. | AIFAS-SB text layer pp. 42, 46, 48, 50 |
+| J3 | B0.3, B11, C.7a; `src/shared/settings/strength.ts` | `drik.jupiterMercuryFull` was DISPUTED in B6, B10, B11.1 and the settings meta, but not in B11, C.7a or the DEFAULTS comment. The same was true of `common.mercuryRule` (DISPUTED sources in B11.1 and the meta; plan-final S8 names the Mercury rule among the DISPUTED chips), and B11 also lacked the mark for `drishti.specialModel`. B11 now marks all five DISPUTED keys, with their sections; C.7a adds Mercury's nature (B0.3) and the Drik weights (B6); B0.3 marks `mercuryRule` DISPUTED; the DEFAULTS carry `// DISPUTED` on `mercuryRule` and `drik`. New tests in `test/strength/settings-meta.test.ts` check that the defining sections, the meta, B11, the DEFAULTS comments and C.7a name the same five keys. `test/core/settings.test.ts` "DISPUTED items carry the stated default" (C1's file) lacks `drik.jupiterMercuryFull` (`true`) and `common.mercuryRule` (`majority`): sent as a Request. | B6; B0.3; B11.1; plan-final S8 |
+
+### Strength + settings round (2026-12-07)
+
+Closes the E7b items the engine verification left open. No rule, default or computed value changes.
+
+| # | Section | Change | Evidence |
+|---|---|---|---|
+| K1 | B3.2 (D21 notes), B12.5, E7b.json | The note under the D21 `rationale` said the `moonMode` change reaches "0, 1 or 2 houses under Śrīpati". At high latitudes it reaches three or four: a Porphyry quadrant shorter than 45° puts three madhyas in one sign, and one shorter than 30° can put four there (never five; the note now gives the reason). The user-facing rationale ("any house whose middle lies in Cancer") was already right and is unchanged. New vector `E7b-BB-01` (Oslo 59.91 N, 10.75 E, JD 2460696.0403: bhavas 2–4; 66.3 N, 25.7 E, JD 2460695.9993: bhavas 1–4; both Moons waning), asserted on both sides: the madhya signs, the Moon's change 4x − 120 (18.9071 and 19.4970 virūpas, within 0.001), each Cancer house moving by exactly the Moon's change and no other house moving. | pyswisseph 2.10.03 `houses_ex` ('O', sidereal) and `calc_ut` only (`$SCRATCH/g-strength-settings/cancer_bhavas.py`); found by the round-5 review (`$SCRATCH/advrev-e7b-r5v`), whose TS and oracle dumps agree |
+| K2 | Review log T4 | T4 said "E7b.json now has 26 vectors"; fix round 4 added HR-07 (27) and K1 adds BB-01 (28). The note now gives the history; B12.5 lists every vector. | E7b.json; `oracle/tests/test_strength_e7b.py` (vector count 28) |
+| K3 | H3, H5, J3 (Requests) | Done in this round, which owns the files: `docs/ARCHITECTURE.md` "Extension: strength-ext" now states C(Sun) and C(Moon) as B8 with no clamp, `ishta_kashta` null exactly when `shadbala` is (B3.0), the B3.0 `defined` test for `bhava_bala`, and the strict twilight test with the `nsr` term skipped when it is null (B9.4). `test/core/settings.test.ts` "DISPUTED items carry the stated default" now expects `moonMode = alwaysBenefic` and adds `drik.jupiterMercuryFull = true` and `common.mercuryRule = majority`, with a guard that every key a settings unit marks `// DISPUTED` has its spec default pinned there. Still open, outside this round's files: `docs/VERIFICATION.md` item 2 still gives `byNature` as the default. | B3.0, B8, B9.4, B11 |
+| K4 | B0.3 (Mercury sources) | E7c asked E7b and E10a to cite BPHS 3.11 for `anyMalefic`: *krūraḥ krūrayuto budhaḥ*, Mercury joined with a malefic is malefic. Added to the B0.3 source table. B11.1's DISPUTED source strings are unchanged, because they are checked verbatim against `settingsMeta/strength.ts`, which this round does not own; adding the verse there is sent as a request so that both change together. | jaimini-misc §11.3 (the printed Sanskrit of BPHS 3.11) |
+
+### Strength + settings round 2 (2026-12-07)
+
+Closes what the review of the round above left open. No rule, default or computed value changes.
+
+| # | Section | Change | Evidence |
+|---|---|---|---|
+| L1 | C.7a | The Moon-nature setting E7c asked for (functional Q1, jaimini-misc §11.3.9 Q11) is recorded as not shipped in this pass, with the plan items that leave it out and the list of what would change together if the owner wants it. The decision itself stays with the owner. | plan-fixes D1, E10 item 1 (D13); plan-final D1′, E10a |
+| L2 | B11.1 `strength.common.mercuryRule` (pending) | K4's BPHS 3.11 citation is still missing from B11.1 and from `settingsMeta/strength.ts`, which `test/strength/settings-meta.test.ts` compares word for word. The renderer change is requested with the exact text; B11.1 changes in the same change, to: option note of `anyMalefic` "BPHS 3.11; Santhanam's note to BPHS 27.10–11", and DISPUTED source 2 "Any malefic: BPHS 3.11, krūraḥ krūrayuto budhaḥ (Mercury joined with a malefic is malefic); Santhanam's note to BPHS 27.10–11; Bṛhat Jātaka ch. 2 (verse not located)". Until then B11.1 keeps the current strings, so the check stays green. | B0.3; jaimini-misc §11.3 |
+| L3 | (settings guard) | `test/core/settings.test.ts`: a `// … DISPUTED` mark written as a comment-only line above its key (as `src/shared/settings/transits.ts` now does for `transits.gochara.nodes`) is attached to the first code line after its comment block; the "exactly one listed key" check is kept. `transits.gochara.nodes` is pinned at the transits DEFAULT, which the orchestrator has since set to `asSun` (Phaladīpikā 26.2, *tigmāṃśuvad bhoginau*; `asSaturn` stays a DISPUTED variant that raises `UNVERIFIED_RULE`). This note used to pin `asSaturn` and say that transits §9 and §12 item 1 still named `asSun`; the wording was corrected by the integration-leftovers round below. | docs/plan/SCOPE.md ruling 1 (overrides plan-final E13a); transits §5.2, §9 |
+
+### Integration leftovers (2026-12-08)
+
+Closes the strength items the Wave 1 integration review left open. No rule, default or computed value changes.
+
+| # | Section | Change | Evidence |
+|---|---|---|---|
+| M1 | B11.1 `strength.common.mercuryRule` | L2's strings are applied: the `anyMalefic` option note is "BPHS 3.11; Santhanam's note to BPHS 27.10–11", and DISPUTED source 2 begins "Any malefic: BPHS 3.11, krūraḥ krūrayuto budhaḥ (Mercury joined with a malefic is malefic); …". `settingsMeta/strength.ts` (renderer-owned) takes the identical strings in the same change through a renderer request; until it does, `test/strength/settings-meta.test.ts` reports exactly these two strings. | BPHS 3.11 (Sharma tr.: "Budh, however, is a malefic, if he joins a malefic"); the Sanskrit as jaimini-misc §11.3 transcribes it; B0.3 |
+| M2 | Review log L3 | Wording only: the transits note now gives the DEFAULT `asSun` of SCOPE.md ruling 1 instead of the superseded `asSaturn` and "still name `asSun` and ask the owner". | docs/plan/SCOPE.md ruling 1 |
+| M3 | C.7a | The Moon-nature (Aṣṭamī) setting for natures that L1 left to the owner is recorded as deferred by SCOPE.md ruling 6; the list of what would change together is kept for when it is taken up. jaimini-misc §11.3.9 Q11 and §15 item 20 say the same. | docs/plan/SCOPE.md ruling 6 |
+| M4 | (release notes) | The §B8 C(Sun)/C(Moon) correction and the D21 `moonMode` reach (every bhāva whose madhya lies in Cancer, up to four at high latitudes) are listed in `docs/RELEASE-NOTES.md`, which this round creates. | B8; B3.2 D21 notes; vector E7b-BB-01 |
+
+### Integration leftovers, round 2 (2026-12-08)
+
+No rule, default or computed value changes.
+
+| # | Section | Change | Evidence |
+|---|---|---|---|
+| N1 | B11.1 `strength.common.mercuryRule` | M1 is undone. M1 changed B11.1 alone, the renderer change it relied on has not landed, and the gate's vitest stage failed on `test/strength/settings-meta.test.ts` (the `anyMalefic` note). B11.1 again gives the strings `settingsMeta/strength.ts` carries: the `anyMalefic` note "Santhanam's note to BPHS 27.10–11" and DISPUTED source 2 "Any malefic: Santhanam's note to BPHS 27.10–11; Bṛhat Jātaka ch. 2 (verse not located)". The check passes again (16 of 16). L2 stands as written: B11.1 and `settingsMeta/strength.ts` take L2's strings with BPHS 3.11 in one change, which the renderer request names together with these two B11.1 lines. BPHS 3.11 stays cited in B0.3, the section that defines the setting. | BPHS 3.11 (Sharma tr.: "Budh, however, is a malefic, if he joins a malefic"); B0.3; L2 |
+
 ### Not changed, noted for implementers
-- Drik `jupiterMercuryFull = true` (DEFAULT) follows the verse literally. PYJ and the Raman transcription use all ¼. JHora's choice is still UNVERIFIED.
+- Drik `jupiterMercuryFull = true` (DEFAULT) follows the verse literally. ~~PYJ and the Raman transcription use all ¼.~~ (Revised by fix round 3, H7: Raman §120 with Ex. 55 and AIFAS-SB p. 41 with Table XXXI print all ¼ for planets, and PYJ codes it; the setting is DISPUTED, B6.) JHora's choice is still UNVERIFIED.
+- Splitting the Drik weights (fix round 3, H7). Raman takes all ¼ for a planet's Drik bala (§120) but Jupiter's and Mercury's aspects in full on a bhāva (§132), and counts Mercury as a full benefic there (note to Ex. 59). One key, `drik.jupiterMercuryFull`, sets both (B6, B9.2). Following Raman in both places needs a second key for Bhāva drishti (and a Mercury-nature rule for it). Not added: it is a new setting, outside this package's fixes.
+- AIFAS-SB's Iṣṭa and Kaṣṭa (fix round 3, H3). Table XXXIII takes C from the Cheṣṭā column of Table XXXII: the Sun's 8.36 is his Ayana bala (Table XIV, 4.18 × 2), and the Moon's 108.40 is her doubled Pakṣa bala (Table XV), above 60. Kaṣṭa then uses |60 − C| (48.40 for the Moon). Raman §137 (Ex. 60–63) uses C(Sun) = fold(sayana Sun + 90°)/3 and C(Moon) = fold(Mo − Su)/3, which B8 follows; AIFAS's Sun and Moon values are not reachable under either method here. AIFAS also counts the Moon's Pakṣa value four times in her total (108.4 in Kāla bala, Table XV, and 108.40 as Cheṣṭā bala, Table XXXII), where B3.2 counts it twice. No change: noted so that an AIFAS-printed Iṣṭa, Kaṣṭa or Moon total is not used as an expected value for this spec.
 - The BPHS-G (Sharma-style) e-text gives Jupiter's 3/7-sign rule as "+15", which is inconsistent with the 60 peak. Santhanam gives "+45", and that value was adopted in `bphsVerse`.
-- The twilight 24-minute window, Raman's required 5 rupas for the Sun, and Raman's Saptavargaja points remain UNVERIFIED, as the spec already says.
+- The twilight 24-minute window and Raman's Saptavargaja points remain UNVERIFIED, as the spec already says. (Raman's required 5 rupas for the Sun was verified by E7b, §122.)

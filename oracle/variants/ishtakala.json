@@ -1,0 +1,11 @@
+{
+ "$comment": "E4c variant sweep of the time-ext section (docs/spec/astro-core.md §4.1.1 IK-9: the section reads only core.sunrise.*; it probes both ghaṭī units, so core.time.ishtakalaGhatiUnit must change nothing). Sunrise rules: astro-core §6.1, §6.2, §6.4, Review log 11 (useElevation with the horizon dip). gen_cases cases have alt 0 and k = 0; polar-edge and date-line cases are covered by oracle/tests/test_timeinput.py.",
+ "sections": ["time-ext"],
+ "patches": [
+  {"core": {"sunrise": {"definition": "discCentreRefracted"}}},
+  {"core": {"sunrise": {"definition": "upperLimbRefracted"}}},
+  {"core": {"sunrise": {"definition": "upperLimbRefracted", "useElevation": true}}},
+  {"core": {"sunrise": {"definition": "upperLimbRefracted", "pressureHPa": 850, "temperatureC": -10}}},
+  {"core": {"time": {"ishtakalaGhatiUnit": "dayFraction"}}}
+ ]
+}

@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jyotish · instruments · T1-05 Kakṣyā Field</title>
+<script>window.__errors=[];addEventListener('error',function(e){__errors.push(e.message)});(function(){var s=new URLSearchParams(location.search).get('scheme');if(s!=='light'&&s!=='dark')s=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=s;})();</script>
+<link rel="stylesheet" href="../jyotish.css">
+<link rel="stylesheet" href="instruments.css">
+<style>
+  /* T1-05 layout (INSTRUMENTS §2 T1-05, ruling I1): the field card 392–634 px beside the companion column, which never
+     narrows under its designed width: the shipped AvGrid in its compact tier (ashtakavarga.css: key 46 + 12 sign cells
+     × 30 + total 56 with 2 px spacing, 488 px) with the 16 px insets, 520 px. Side by side at every DESIGN width
+     (1280: 399 + 531; 1440: 559 + 531; 1512: 631 + 531; 1728 and wider: 634 + the rest). The column scrolls when its
+     three panels are taller than the row (a short window), never cuts a row; its scrollbar's gutter is kept (stable)
+     and added to its least width (--kx-gut, measured at boot), so the tables never lose it. With the room for two
+     columns (the card collapsed) the prastāra stands beside the grid. */
+  .irow.kx { grid-template-columns: minmax(392px, 634px) minmax(calc(520px + var(--kx-gut, 0px)), 1fr); }
+  .irow.kx > .icol { overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; container: kxcol / inline-size; }
+  .irow.kx > .icol > .kx-cols { display: flex; flex-direction: column; gap: 10px; min-height: 100%; }
+  .kx-cols > .grow-y { flex: 1 0 auto; }
+  @container kxcol (min-width: 1050px) {
+    .kx-cols { display: grid; grid-template-columns: repeat(2, minmax(520px, 1fr)); grid-template-rows: auto 1fr; gap: 10px; }
+    .kx-cols > [data-kx-sec='grid'] { grid-column: 1; grid-row: 1; }
+    .kx-cols > [data-kx-sec='now'] { grid-column: 1; grid-row: 2; align-self: stretch; }
+    .kx-cols > [data-kx-sec='prastara'] { grid-column: 2; grid-row: 1 / span 2; padding-top: 15px; }
+  }
+
+  /* ---- companion panels: the chart-card chrome (slot-h r1) over the shipped tables ---- */
+  .kx-p { padding: 12px 0 8px; min-width: 0; container: kxp / inline-size; }
+  .kx-p.first { padding-top: 15px; }                 /* its title row sits on the instrument card's (kit §1.3) */
+  .kx-p .slot-h { margin-bottom: 7px; }
+  /* a head note longer than the room beside the title (the prastāra's rekhā/bindu key at 520 px) takes a line of its
+     own, right-aligned under the title, never cut */
+  .kx-p .slot-h .r1 { flex-wrap: wrap; height: auto; min-height: 22px; }
+  .kx-p .slot-h .r1 > * { line-height: 22px; }
+  .kx-p .slot-h .r1 .h-note { margin-left: auto; overflow: visible; }
+  .kx-p .slot-h .tag { margin-left: 8px; font-weight: 500; }
+  .kx-p .vname .who { margin-left: 8px; font-weight: 400; font-size: var(--fs-sm); line-height: 1; color: var(--text-2); }
+  .kx-p .vname .who b { font-weight: 600; color: var(--text-1); }
+  .kx-p .lower { padding: 0 var(--inset, 16px); }
+  .kx-p .kx-foot { margin: 8px 0 0; text-wrap: pretty; }
+
+  /* The Aṣṭakavarga grid and the prastāra as the app ships them (src/renderer/src/components/AvGrid.tsx and
+     styles/views/ashtakavarga.css, mirrored rule for rule): 2 px cell spacing, the BAV values on the data-ink ramp
+     (D27, steps from model/ashtakavarga.ts bavStep, tokens from styles/tokens.css: generated into the page), 13/500
+     figures, the SAV row and the prastāra's sums under a 2 px rule. The tier follows the room the panel has, as the
+     shipped view's follows the window: compact (30 × 24 cells) by default, full (34 × 28) from 580 px. */
+  .kx-p .lower > :is(.avg, .pr) { align-self: flex-start; }   /* the kit's .lower is a column flexbox: never stretched */
+  /* the grid's and the prastāra's head and foot span their table, not the panel: with the card collapsed (1440: a
+     1030 px column, 550 px tables) the head note sits at the table's right edge instead of 450 px beyond it */
+  .kx-p:is([data-kx-sec='grid'], [data-kx-sec='prastara'], [data-kx-sec='now']) { display: grid; grid-template-columns: minmax(0, max-content); align-content: start; }
+  .kx-p .avg, .kx-p .pr { width: auto; --av-dots: 0px; --av-pt: 0px; border-collapse: separate; border-spacing: 2px; margin: -2px; padding: 0 0 6px; table-layout: fixed; font-family: var(--font-ui); }
+  .kx-p .pr { --av-pt: 5px; }
+  .kx-p :is(.avg, .pr) thead th { position: relative; width: 30px; height: 30px; padding: 0 0 4px; vertical-align: bottom; text-align: center; font-weight: 500; font-size: var(--fs-xs); line-height: 13px; color: var(--text-3); white-space: nowrap; }
+  .kx-p :is(.avg, .pr) thead th .h1 { display: block; }
+  .kx-p :is(.avg, .pr) thead th :is([lang='hi'], [lang='sa-Deva']), .kx-p :is(.avg, .pr) tbody th :is([lang='hi'], [lang='sa-Deva']), .kx-p :is(.avg, .pr) td :is([lang='hi'], [lang='sa-Deva']) { line-height: 1; }
+  .kx-p :is(.avg, .pr) thead th.lg { color: var(--lagna); font-weight: 600; }
+  .kx-p :is(.avg, .pr) thead th .hl { position: relative; display: inline-block; min-width: 14px; text-align: center; }
+  .kx-p :is(.avg, .pr) thead th .hl:has(> [lang='sa-Deva']:first-child) { padding-top: 3.5px; }
+  .kx-p :is(.avg, .pr) thead th.lg .hl::before { content: ''; position: absolute; left: 0; right: 0; top: -2px; height: 2px; border-radius: 1px; background: var(--lagna); }
+  .kx-p .avg thead th.avg-corner, .kx-p .pr thead th:first-child { width: 46px; }
+  .kx-p .avg thead th.avg-total, .kx-p .pr thead th.tot { width: 56px; padding-right: 6px; text-align: right; }
+  .kx-p :is(.avg, .pr) tbody th { height: 24px; padding: var(--av-pt) 0 0; vertical-align: baseline; text-align: left; font-weight: 600; font-size: var(--fs-sm); line-height: 1; color: var(--text-1); }
+  .kx-p .avg-row { display: inline-flex; align-items: center; height: 24px; min-width: 40px; padding: 0 8px; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--text-1); font-weight: 600; font-size: var(--fs-sm); line-height: 1; font-family: var(--font-ui); cursor: pointer; }
+  .kx-p span.avg-row { cursor: default; }
+  .kx-p button.avg-row:not([aria-pressed='true']):hover { background: var(--bg-hover); }
+  .kx-p .avg-row[aria-current='true'] { background: var(--bg-sunken); box-shadow: inset 2px 0 0 var(--line-strong); }
+  .kx-p .avg-row[aria-pressed='true'] { background: var(--accent-wash); box-shadow: inset 2px 0 0 var(--accent); }
+  .kx-p .avg-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .kx-p .avg td { width: 30px; height: 24px; padding: var(--av-pt) 0 0; vertical-align: baseline; border-radius: var(--r-xs); text-align: center; font-weight: 500; font-size: var(--fs-md); line-height: 1; color: var(--text-3); }
+  .kx-p .avg td.k0 { box-shadow: inset 0 0 0 1px var(--line); }
+  .kx-p .avg td.k1 { background: var(--ink-1); color: var(--ink-on-1); }
+  .kx-p .avg td.k2 { background: var(--ink-2); color: var(--ink-on-2); }
+  .kx-p .avg td.k3 { background: var(--ink-3); color: var(--ink-on-3); }
+  .kx-p .avg td.k4 { background: var(--ink-4); color: var(--ink-on-4); }
+  .kx-p .avg td.k5 { background: var(--ink-5); color: var(--ink-on-5); }
+  .kx-p .avg td.pl { box-shadow: inset 0 0 0 1px var(--line); color: var(--text-1); }
+  .kx-p .avg td.bA { background-color: var(--ink-2); color: var(--ink-on-2); }
+  .kx-p .avg td.bB { background-color: var(--ink-1); background-image: repeating-linear-gradient(135deg, var(--hatch) 0 1px, transparent 1px 5px); color: var(--ink-on-1); }
+  .kx-p .avg td.bC { background-image: radial-gradient(circle at 3px 3px, var(--text-3) 0 1px, transparent 1.25px); background-size: 6px 6px; background-position: var(--av-dots) var(--av-dots); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-1); }
+  .kx-p .avg td.bA, .kx-p .avg td.bB, .kx-p .avg td.bC { position: relative; }
+  .kx-p .avg td .kv { position: absolute; left: 50%; top: 50%; display: flex; align-items: center; justify-content: center; width: 18px; height: 12px; margin: -6px 0 0 -9px; border-radius: 2px; line-height: 12px; }
+  .kx-p .avg td.bC .kv { left: 1px; right: 1px; width: auto; margin-left: 0; border-radius: 0; background-color: var(--bg-surface); }
+  .kx-p .avg td.bB .kv { left: 0; right: 0; width: auto; margin-left: 0; border-radius: 0; background-color: var(--ink-1); }
+  .kx-p .avg td.avg-total, .kx-p .pr td.tot { width: 56px; padding: var(--av-pt) 6px 0 0; border-radius: 0; background: transparent; text-align: right; white-space: nowrap; font-weight: 600; font-size: var(--fs-md); color: var(--text-1); }
+  .kx-p .avg-total .ck, .kx-p .pr .tot .ck { display: inline-flex; width: 12px; height: 12px; vertical-align: -1px; margin-left: 4px; color: var(--text-3); }
+  .kx-p .avg td.bad, .kx-p .avg td.bad .ck, .kx-p .pr td.bad, .kx-p .pr td.bad .ck { color: var(--negative); }
+  .kx-p .avg tr.sav > *, .kx-p .pr tr.sum > * { position: relative; top: 6px; }
+  .kx-p .pr tr.sum > * { --av-pt: 7px; height: 28px; }
+  .kx-p .avg tr.sav > *::before, .kx-p .pr tr.sum > *::before { content: ''; position: absolute; left: -1px; right: -1px; top: -4px; height: 2px; background: var(--line-strong); }
+  .kx-p .pr tbody th { height: 24px; padding-left: 8px; font-weight: 600; }
+  .kx-p .pr td { width: 30px; height: 24px; padding: var(--av-pt) 0 0; border-radius: var(--r-xs); text-align: center; vertical-align: baseline; font-weight: 500; font-size: var(--fs-sm); line-height: 1; color: var(--text-3); }
+  .kx-p .pr-digit td.on { background: var(--ink-2); color: var(--ink-on-2); }
+  .kx-p .pr-digit td.off, .kx-p .pr-rekha-bindu td.on, .kx-p .pr-rekha-bindu td.off { box-shadow: inset 0 0 0 1px var(--line-faint); }
+  .kx-p .pr td svg { display: inline-block; vertical-align: middle; }
+  .kx-p .pr-rekha-bindu td:not(.tot) { padding-top: 0; vertical-align: middle; }
+  .kx-p .pr .rekha { stroke: var(--text-1); stroke-width: 2; stroke-linecap: round; }
+  .kx-p .pr .bindu { fill: var(--line-control); }
+  /* the prastāra's glyph key in its head note (rekha-bindu): the cells' own marks, as the shipped note draws them */
+  .kx-p .pkey svg { display: inline-block; vertical-align: middle; margin: 0 1px; }
+  .kx-p .pkey .rekha { stroke: var(--text-1); stroke-width: 2; stroke-linecap: round; }
+  .kx-p .pkey .bindu { fill: var(--line-control); }
+  .kx-p .pr tr.sum th, .kx-p .pr tr.sum td { font-weight: 600; color: var(--text-1); box-shadow: none; }
+  @container kxp (min-width: 580px) {
+    .kx-p .avg { --av-dots: 2px; --av-pt: 2px; }
+    .kx-p :is(.avg, .pr) thead th, .kx-p .avg td, .kx-p .pr td { width: 34px; }
+    .kx-p .avg td, .kx-p .avg tbody th { height: 28px; }
+    .kx-p .avg thead th.avg-total, .kx-p .pr thead th.tot, .kx-p .avg td.avg-total, .kx-p .pr td.tot { width: 62px; }
+    .kx-p .avg thead th.avg-corner, .kx-p .pr thead th:first-child { width: 52px; }
+    .kx-p .kxt { width: calc(52px + 12 * 34px + 62px + 13 * 2px); }   /* (.kx-p: over the base rule below) */
+  }
+  /* the SAV bands legend (the shipped BandLegend: it replaces the foot line when the bands are on) */
+  .kx-p .av-legend { list-style: none; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px 16px; margin: 8px 0 0; padding: 0; font-weight: 400; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-3); }
+  .kx-p .av-legend li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .kx-p .av-legend .fill-band-A { fill: var(--ink-2); } .kx-p .av-legend .fill-band-B { fill: var(--ink-1); } .kx-p .av-legend .fill-band-C { fill: none; }
+  .kx-p .av-legend .pat-line { stroke: var(--hatch); stroke-width: 1; } .kx-p .av-legend .pat-dot { fill: var(--text-3); }
+  .kx-p .av-legend .sw-ring { fill: none; stroke: var(--line-control); }
+
+  /* the instrument's links into the shipped tables: the transit's cell (accent: the view instant), a hovered sign's
+     column and slot, a revealed ring's row head; the Stamp's rows (the contributor just stamped, those to come) */
+  .kx-p :is(.avg, .pr) td.tr { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .kx-p :is(.avg, .pr) thead th.hc { color: var(--text-1); }
+  .kx-p :is(.avg, .pr) td.hc { outline: 1px solid var(--text-3); outline-offset: -1px; }
+  .kx-p .pr td.hx { outline: 1.5px solid var(--text-1); outline-offset: -1.5px; }
+  .kx-p .avg tr.rv .avg-row:not([aria-pressed='true']) { background: var(--bg-hover); }
+  .kx-p .avg td.chg { font-weight: 700; }            /* Śodhana: a cell the step changed (its title says from what) */
+  .kx-p .pr tr.rv > th { box-shadow: inset 2px 0 0 var(--text-1); background: var(--accent-wash-2); }
+  .kx-p .pr tr.pend > * { opacity: .45; }
+
+  /* the kakṣyā of each transit (the instrument's own table, oracle): compact rows on the shipped tables' width */
+  /* its width is the shipped grid's at each tier (corner, 12 signs, total, 13 gaps of 2 px), so the column has one
+     right edge: the three tables' and the three head notes' (I06 r3: at 1600 / 1728 the transit panel's note sat at
+     the panel's edge, 23 / 151 px beyond the tables) */
+  .kxt { width: calc(46px + 12 * 30px + 56px + 13 * 2px); max-width: 100%; border-collapse: collapse; table-layout: fixed; font-weight: 400; font-size: var(--fs-sm); line-height: 16px; font-family: var(--font-ui); color: var(--text-2); }
+  .kxt th, .kxt td { padding: 0; text-align: center; white-space: nowrap; overflow: hidden; }
+  .kxt thead th { height: 22px; font-weight: 500; font-size: var(--fs-xs); line-height: 14px; color: var(--text-3); border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .kxt tbody td, .kxt tbody th { height: 22px; border-bottom: 1px solid var(--line-faint); }
+  .kxt tbody tr:last-child td, .kxt tbody tr:last-child th { border-bottom: 0; }
+  .kxt tbody th { text-align: left; padding-left: 4px; font-weight: 600; color: var(--text-1); }
+  .kxt td .lg { color: var(--lagna); }
+  .kxt td.pt { color: var(--text-1); font-weight: 500; }
+  .kxt td.no { color: var(--text-3); }
+  .kxt .cau { color: var(--caution); font-weight: 500; }
+  .kxt span.op { display: inline-block; width: 0; height: 11px; border-left: 1.5px dotted var(--caution); vertical-align: -1px; }
+  .kxt .pmk { display: inline-block; width: 2px; height: 10px; background: var(--text-1); vertical-align: -1px; }
+  .kxt .bdk { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--line-control); vertical-align: 1px; }
+  .kx-now thead th.sel { color: var(--text-1); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+  .kx-now td.sel { background: var(--accent-wash); color: var(--text-1); }
+
+  /* title-row steppers (DERIVE): .ctl with its keycap; the active one in the accent (interaction) */
+  .ic-h .kx-step { height: 24px; gap: 5px; padding: 0 7px; }
+  /* the last stepper's ink ends on the card's inset, as the captions do: no end padding, its hover and pressed
+     background carried the 7 px into the inset by a shadow (a shadow is not layout: nothing spills) */
+  .ic-h .kx-step[data-step='shodhana'] { padding-right: 0; }
+  .ic-h .kx-step[data-step='shodhana']:hover { box-shadow: 7px 0 0 var(--bg-hover); }
+  .ic-h .kx-step[data-step='shodhana'][aria-pressed='true'] { box-shadow: 7px 0 0 var(--accent-wash); }
+  .ic-h .kx-step .lbl { color: var(--text-2); font-weight: 500; }
+  .ic-h .kx-step .n { color: var(--text-3); font-weight: 400; }
+  .ic-h .kx-step .kx-k { display: none; }
+  .ic-h .kx-step.dkey .kx-k { display: inline-flex; }     /* D drives exactly one stepper: its keycap shows */
+  .ic-h .kx-step[aria-pressed='true'] { background: var(--accent-wash); }
+  .ic-h .kx-step[aria-pressed='true'] .lbl, .ic-h .kx-step[aria-pressed='true'] .n { color: var(--accent); }
+  .ic-h .kx-step:focus-visible, .ic-h .kx-b:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* Śodhana under an unknown birth time: unavailable, its reason in the title and spoken on D */
+  .ic-h .kx-step[aria-disabled='true'] { cursor: default; }
+  .ic-h .kx-step[aria-disabled='true'] .lbl, .ic-h .kx-step[aria-disabled='true'] .n { color: var(--text-3); }
+  .ic-h .kx-step[aria-disabled='true']:hover { background: none; box-shadow: none; }
+  /* the mode switch and the stepper's back / end share one cell of the title row (in flow, the width of the wider):
+     a stepper holds the field in Graha, so while it runs its back and end stand where Graha | Field stood; nothing
+     moves and nothing overlays the title */
+  .ic-h .kx-ctl { display: inline-flex; align-items: center; gap: 8px; }
+  .ic-h .kx-sw { display: inline-grid; align-items: center; }
+  .ic-h .kx-sw > * { grid-area: 1 / 1; justify-self: end; }
+  .ic-h .kx-sw.on > .seg { visibility: hidden; }
+  .ic-h .kx-sw > .kx-only { display: none; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-3); white-space: nowrap; padding: 0 4px; border-radius: 3px; }
+  .ic-h .kx-sw.nofield > .kx-only { display: inline-block; }   /* Field is not offered here: the note in the switch's place says so (title: why) */
+  .ic-h .kx-sw.on > .kx-only { visibility: hidden; }
+  .ic-h .kx-sw > .kx-only.said { color: var(--text-1); box-shadow: inset 0 0 0 1px var(--line-strong); } /* G (or D) asked for what is not offered: the note answers on screen */
+  .ic-h .kx-sw.nofield > .seg { display: none; }        /* Field cannot be drawn legibly at this size (fieldScale): the switch is omitted */
+  .ic-h .kx-nav { display: inline-flex; align-items: center; gap: 2px; visibility: hidden; }
+  .ic-h .kx-sw.on > .kx-nav { visibility: visible; }
+  .ic-h .kx-ctl.nohub .kx-step { display: none; }                                   /* HUB_F: the field is too small for them */
+  .ic-h.kx-t1 .ic-t .deva { display: none; }                                        /* fitTitle: the gloss first */
+  .ic-h.kx-t2 .kx-step[aria-pressed='false'] .n { display: none; }                  /* then an idle stepper's 0/n */
+  .ic-h.kx-t3 .kx-ctl:has(.kx-sw.on) .kx-step[aria-pressed='false'] { display: none; } /* then, while one runs, the other stepper */
+  .ic-h .kx-b { height: 24px; padding: 0 5px; gap: 0; color: var(--text-2); }
+  .ic-h .kx-b .ico { width: 14px; height: 14px; }
+  .ic-h .kx-b[data-act='end'] { gap: 4px; }           /* "End esc": the word, then its key */
+  .ic-h .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  @media (max-width: 1439px) { .ic-h .kx-ctl { gap: 4px; } .ic-h .kx-step .kx-k, .ic-h .kx-step.dkey .kx-k { display: none; } .ic-h .kx-step { padding: 0 6px; } .ic-h .kx-step[data-step='shodhana'] { padding-right: 0; } .ic-h .kx-step[data-step='shodhana']:hover { box-shadow: 6px 0 0 var(--bg-hover); } .ic-h .kx-step[data-step='shodhana'][aria-pressed='true'] { box-shadow: 6px 0 0 var(--accent-wash); } }
+
+  /* the rule line's [unverified] tag (§1.9) in --caution, as the app's Unverified badge (controls.css: the word says
+     which); the kit draws it as its convention tag */
+  .icard[data-inst='kakshya'] .ic-rule .tag.unv { color: var(--caution); }
+
+  /* ---- the field (svg.inst): one meaning per token (§1.5) ---- */
+  .inst.kx-svg { outline: none; }
+  /* a point's cell (its 3°45′ slot across the ring's band) under its stroke: consecutive points read as one band, so a
+     dense stretch is seen as mass (spec amendment, the mark grammar of T1-05); empty slots stay bare. During Śodhana
+     the cells recede with the strokes */
+  .inst .kx-pf { fill: var(--text-1); fill-opacity: .12; }
+  @media (prefers-contrast: more) { .inst .kx-pf { fill-opacity: .18; } }
+  /* the ring's name in Graha mode, at 12 o'clock inside the ring: whose points the strokes are */
+  .inst .kx-own { fill: var(--text-2); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .kx-own .k { fill: var(--text-1); font-weight: 600; }
+  .inst .kx-sgn { fill: var(--text-2); font-weight: 500; font-size: 10px; line-height: normal; }
+  .inst .kx-sgn.lg { fill: var(--lagna); font-weight: 600; }
+  .inst .kx-num { fill: var(--text-1); font-weight: 600; font-size: 10px; line-height: normal; }
+  .inst .kx-num.same { fill: var(--text-3); font-weight: 400; }   /* Śodhana: kept by the step */
+  /* marks (rekhā): --text-1, 1.5 px in Field and 2 px in Graha (T1-05); the loupe's sign and the Stamp's contributor
+     are set off by their washes, never by a second ink. Śodhana: the strokes (raw points) recede to --chart-line */
+  .inst .rk { stroke: var(--text-1); stroke-width: 1.5; stroke-linecap: butt; }
+  .inst .rk.g { stroke-width: 2; }
+  .inst .rk.sh { stroke: var(--chart-line); }
+  /* an open cell (unknown birth time: the Lagna's kakṣyā may hold a point): dotted, in --caution */
+  .inst .rk-o { fill: none; stroke: var(--caution); stroke-width: 1.5; stroke-dasharray: 1.5 2; stroke-linecap: butt; }
+  .inst .rk-o.g { stroke-width: 2; }
+  .inst .savx { fill: var(--caution); }               /* the Lagna's open points beyond a bar (half width) */
+  .inst tspan.cau, .inst .kx-cap .c { fill: var(--caution); font-weight: 600; }          /* Śodhana: the marks recede to the furniture line (≥ 3:1), not by opacity */
+  .inst .rk-d { fill: var(--text-3); }
+  .inst .kx-tk { fill: none; stroke: var(--line-strong); stroke-width: 1; } /* spec: --line-faint; invisible on the band fills (≈1.1:1), see report */
+  @media (prefers-contrast: more) { .inst .kx-tk { stroke: var(--chart-frame); } }   /* Increase Contrast: ≥ 3:1 (I6) */
+  .inst .savb { fill: var(--chart-frame); }
+  .inst .savl { fill: var(--text-1); fill-opacity: .06; stroke: var(--line-strong); stroke-width: 1; } /* each sign's SAV lane (0–56): a bar reads as a share of it (--seg-a was invisible on the light chart fill); outlined so the lane reads as the bar's track, the bar its filled part (I05 r1, the blind read saw blocks, not bars) */
+  @media (prefers-contrast: more) { .inst .savl { stroke: var(--chart-line); } }
+  /* dark: --seg-a sits about 1.05:1 on the card, so the lane (and its key chip) all but vanish; the ink at 9 % reads
+     as a lane there without competing with the bars */
+  :root[data-theme='dark'] .inst .savl { fill: var(--text-1); fill-opacity: .09; }
+  .inst .kx-zone { fill: var(--line); }              /* display.av.savBands: band B (25 to 30), from the SAV 25 mark to the SAV 31 mark, under the lanes (no strokes) */
+  .inst .kx-cur { fill: none; stroke: var(--accent); stroke-width: 1.5; } /* the keyboard cursor */
+  .inst .kx-ring { fill: none; stroke: var(--accent); stroke-width: 2; }   /* keyboard focus on the field (the sign band's rim) */
+  .inst .mean { fill: none; stroke: var(--chart-line); stroke-width: 1; stroke-dasharray: 2 2; }
+  .inst .lg-l.w15 { stroke-width: 1.5; }
+  .inst .kx-lgs { stroke: var(--lagna); stroke-width: 1.5; } /* the key's Lagna swatch */
+  /* transit pins (accent: the view instant): solid on a point, outline only on an empty slot (the slot's wash shows
+     through); the stroke width is set per pin (Graha 1.5, Field 1) */
+  .inst .tri { fill: var(--accent); }
+  .inst .tri.off { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: miter; }
+  /* in an open slot: a solid --caution outline, never dashed (a dashed pin over the dotted open stroke read as one
+     cluster of dots, and the 10 px key glyph as a scatter, not a triangle) */
+  .inst .tri.unk { fill: none; stroke: var(--caution); stroke-width: 1.5; stroke-linejoin: miter; }
+  /* the next kakṣyā with a point: the same pin dashed in --text-2 (construction, a future event: never the accent) */
+  .inst .kx-nx { fill: none; stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 3 1.5; stroke-linejoin: miter; } /* 3/1.5: two thirds ink, so the 8 px key glyph reads as a triangle, not a speck */
+  .inst .kx-tw { fill: none; stroke: var(--accent); stroke-width: 1; }   /* the slot each transit is in: rim ticks at its two edges (never a fill: a washed slot read as a filled one; never full-depth: those read as strokes) */
+  .inst .kx-wash { fill: var(--accent-wash-2); }       /* the sign in the loupe, the focus ring, the Stamp's column */
+  .inst .kx-hov { fill: var(--bg-active); }            /* hover: the slot under the pointer */
+  .inst .lp-bg { fill: var(--chart-fill); }
+  .inst .lp-t { fill: var(--text-2); font-weight: 500; font-size: 10px; line-height: normal; }
+  .inst .lp-t.lgk { fill: var(--lagna); font-weight: 600; }
+  .inst .lp-t.lgk.cau { fill: var(--caution); }
+  .inst .lp-t.on { fill: var(--text-1); font-weight: 600; }
+  .inst .lp-x { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .cons { fill: none; stroke: var(--chart-line); stroke-width: 1; stroke-dasharray: 2 2; } /* construction (furniture), as the mean circle */
+  .inst .kx-cap { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .kx-cap .k { fill: var(--text-1); font-weight: 600; }
+  .inst .kx-cap .a { fill: var(--accent); font-weight: 600; }
+  .inst .kx-cap .l { fill: var(--lagna); font-weight: 600; }
+  .inst .kx-ro { fill: var(--text-1); font-weight: 600; font-size: 11px; line-height: normal; }
+  .inst .kx-ro .lg { fill: var(--lagna); }
+  .inst .kx-ro .u { fill: var(--text-3); font-weight: 400; font-size: 10px; }
+  .inst .kx-ro2 { fill: var(--text-2); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .kx-ro2 .k { fill: var(--text-1); font-weight: 600; }
+  /* the hub's convention mark after a Śodhana line a convention decided: the rule line's outlined chip (.tag.conv) */
+  .inst .kx-cv { fill: none; stroke: var(--line-strong); stroke-width: 1; }
+  @media (prefers-contrast: more) { .inst .kx-cv { stroke: var(--chart-line); } }
+  .inst .kx-ro2 .r { fill: var(--text-2); font-weight: 500; }   /* a graha revealed from the grid, beside the ring's own */
+  /* the Stamp's offset ring: light, so the dropping marks stay the strongest ink. Point houses washed (the Stamp's
+     column wash, one step stronger) with --text-1 600 numerals; empty houses bare with --text-3 numerals */
+  .inst .pat.pt { fill: var(--accent-wash); }
+  .inst .pat-t { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .pat-t.pt { fill: var(--text-1); font-weight: 600; }
+  .inst .hit { cursor: default; }
+  .inst [data-hit='graha'] { cursor: pointer; }
+  .inst [role='gridcell'] { outline: none; }
+</style>
+</head>
+<body data-screen="inst-05-kakshya-field">
+<div id="root"></div>
+<script src="../data.js"></script>
+<script src="../fixtures.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/icons.js"></script>
+<script src="../js/chart.js"></script>
+<script src="../js/components.js"></script>
+<script src="data/meta.js"></script>
+<script src="data/natal.js"></script>
+<script>/* the selected state's own Kakṣyā Field data (tools/gen_05-kakshya-field.py writes one file per state; the kit
+   reads it through K.state.page('kakshya') and traps any other state's) */
+(function () { var q = new URLSearchParams(location.search).get('chart'); var f = { c2: '-c2', polar: '-polar', unknown: '-unknown' }[q] || '';
+  document.write('<script src="data/05-kakshya-field' + f + '.js"><\/script>'); })();</script>
+<script src="js/kit.js"></script>
+<script src="js/05-kakshya-field.js"></script>
+</body>
+</html>

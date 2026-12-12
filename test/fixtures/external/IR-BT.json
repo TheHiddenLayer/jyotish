@@ -1,0 +1,6181 @@
+{
+ "package": "IR-BT",
+ "spec": "docs/spec/redesign/IR-BT.md §10 (BT1, BT2, BT5, VA1, VA2); rules §2-§6",
+ "collected": "2026-12-11",
+ "policy": [
+  "No expected value was produced by this repository's code. Every expected value is the one docs/spec/redesign/IR-BT.md §10 states, transcribed field by field, or (VA2's viśva lists) worked by the method of IR-BT §10.0 with SWE from IR-BT §6.1, V §7 and UT-7.2 only; the spec shows the working.",
+  "Published vectors (provenance 'published') carry the author's or the almanac's own words ('publishedClaim') and the published times with their tolerances ('published'); the ms values beside them are derived with SWE.",
+  "Text vectors (provenance 'text') apply a verse table (BPHS) or a statute and zone-rule line to a stated instant (the readings worked from AC §1.4.7).",
+  "Derived vectors (provenance 'derived') are worked with pyswisseph 2.10.03 and resources/ephe (Lahiri, mean node, geocentric unless stated, swe.utc_to_jd for UT1) by the method of IR-BT §10.0, independent of the TypeScript engine."
+ ],
+ "conventions": {
+  "signIndex": "0 = Ar (Mesha) ... 11 = Pi (Meena)",
+  "change": "[atMs, from, to, fromName, toName] or with a sixth field, the wall reading (AC §1.4.7) as an ISO time to the ms without a zone; a name is null where BT2's part is absent",
+  "settings": "dotted-key patch over the defaults",
+  "wall": "the birthplace clock's reading, UTC-encoded ms printed as ISO without 'Z'",
+  "vimshopaka": "score [lo, hi]; grades lowest band first; contributions [varga, weight, vishwaLo, vishwaHi] in the record's order"
+ },
+ "sources": {
+  "JHB": {
+   "title": "Parminder Chahal, 'Is Your Birth Time Correct? The Complete DIY Rectification (BTR) Guide for Jagannatha Hora'",
+   "url": "https://jagannathhora.com/is-your-birth-time-correct-the-complete-diy-rectification-btr-guide-for-jagannatha-hora/",
+   "access": "as quoted in test/fixtures/external/E12.json E12-X-P01 (article text read with a web fetch 2026-12-07)",
+   "status": "secondary: an unofficial tutorial site, not by the Jagannatha Hora author"
+  },
+  "BPHS-S": {
+   "title": "R. Santhanam (tr.), Brihat Parasara Hora Sastra, Vol. 1, Ranjan Publications (1984), ch. 6 vv. 7-41 (names), ch. 7 vv. 17-27 (Vimshopaka)",
+   "url": "https://archive.org/details/BPHSEnglish",
+   "access": "as recorded in docs/spec/vargas.md §5, §5.1, §7"
+  },
+  "USC-260A": {
+   "title": "15 U.S. Code § 260a, 'Advancement of time or changeover dates'",
+   "url": "https://www.law.cornell.edu/uscode/text/15/260a",
+   "access": "as quoted in test/fixtures/external/E12.json E12-X-C01"
+  },
+  "USC-261-263": {
+   "title": "15 U.S. Code § 261(a) and § 263",
+   "url": "https://www.law.cornell.edu/uscode/text/15/261 ; https://www.law.cornell.edu/uscode/text/15/263",
+   "access": "as quoted in test/fixtures/external/E12.json E12-X-C01"
+  },
+  "TZ-MAIN": {
+   "title": "IANA tz database 2026f, tzdata.zi",
+   "access": "read locally (/usr/share/zoneinfo/tzdata.zi, '# version 2026f-rearguard'), IR-BT §0",
+   "lines": [
+    "Z America/New_York -4:56:2 - LMT 1883 N 18 17u",
+    "Z Europe/Dublin -0:25:21 - LMT 1880 Au 2",
+    "-0:25:21 - DMT 1916 May 21 2s",
+    "-0:25:21 1 IST 1916 O 1 2s",
+    "0 G %s 1921 D 6"
+   ]
+  },
+  "IE-1880": {
+   "title": "Statutes (Definition of Time) Act 1880",
+   "access": "as cited in docs/spec/astro-core.md LM-10"
+  },
+  "DRIK-DP": {
+   "title": "Drik Panchang, day panchang",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?date=DD%2FMM%2FYYYY",
+   "access": "as quoted in test/fixtures/external/E12.json E12-X-M01 and E12-X-M09 (dates 01/06/2024 and 04/06/2024, default place New Delhi; page text read with a web fetch 2026-12-07); a re-read on 2026-12-11 met the site's robot check and was not attempted further",
+   "display": "to the minute"
+  },
+  "SWE": {
+   "title": "pyswisseph 2.10.03 with resources/ephe",
+   "access": "worked by the method of IR-BT §10.0 (set-up, longitudes, varga signs and names, grid changes, stations, the Viṃśopaka day range), written from IR-BT §1-§6, V, JM and UT only; no repository code"
+  }
+ },
+ "vectors": [
+  {
+   "id": "BT1-P-01",
+   "provenance": "published",
+   "source": "JHB",
+   "rule": "IR-BT §2.2 (BT1), §3.1 (BT2 names on the D9 changes); AC §1.4.3, §1.4.7",
+   "publishedClaim": [
+    "navamsa lagna is Pisces until 6:19, Aries until 6:29 and Taurus after that",
+    "the sign having changed at about 6:50"
+   ],
+   "published": {
+    "d9": 0,
+    "d9PrevWall": "06:19",
+    "d9NextWall": "06:29",
+    "d1": 10,
+    "d1NextWall": "06:50 (about)",
+    "toleranceSec": {
+     "D9": 60,
+     "D1": 90
+    }
+   },
+   "working": "SWE: jdUt (UT1) 2448329.5361166038, Lagna 321.05157604837166 deg (Aq 21.0516 deg). Aquarius is airy and counts its D9 from Libra (part 6 = Ar); the D9 part starts every 3 deg 20 min of the Lagna, the D1 sign start at Pi 0. Names: Aquarius is fixed (Manushya, Rakshasa, Deva by p mod 3), Pisces dual (Rakshasa first) (V §5, BPHS 6.12). Walls are IST to the ms (birthWallMs + atMs; Asia/Kolkata has no change).",
+   "input": {
+    "name": "BT1-P-01",
+    "place": {
+     "name": "Pune",
+     "lat": 18.51957,
+     "lon": 73.85535,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "GeoNames 'Pune' (id 1259229), as E12-X-P01 (JHB gives no coordinates)"
+    },
+    "timeMode": "zone",
+    "dateTime": {
+     "year": 1991,
+     "month": 3,
+     "day": 14,
+     "hour": 6,
+     "minute": 22,
+     "second": 0
+    }
+   },
+   "settings": {
+    "core.birthTimeUncertaintySec": 180
+   },
+   "expected": {
+    "jdUt": 2448329.5361166038,
+    "lagnaLon": 321.05157604837166,
+    "windows": [
+     {
+      "windowSec": 1800,
+      "facts": [
+       {
+        "fact": "lagna",
+        "varga": "D1",
+        "value": 10,
+        "prevMs": -4140031,
+        "nextMs": 1693783,
+        "status": "stable",
+        "changes": [
+         [
+          1693783,
+          10,
+          11,
+          null,
+          null,
+          "1991-03-14T06:50:13.783"
+         ]
+        ]
+       },
+       {
+        "fact": "lagna",
+        "varga": "D9",
+        "value": 0,
+        "prevMs": -200760,
+        "nextMs": 434162,
+        "status": "stable",
+        "chartChanges": [],
+        "changes": [
+         [
+          -1485535,
+          9,
+          10,
+          "Manushya",
+          "Rakshasa",
+          "1991-03-14T05:57:14.465"
+         ],
+         [
+          -840350,
+          10,
+          11,
+          "Rakshasa",
+          "Deva",
+          "1991-03-14T06:07:59.650"
+         ],
+         [
+          -200760,
+          11,
+          0,
+          "Deva",
+          "Manushya",
+          "1991-03-14T06:18:39.240"
+         ],
+         [
+          434162,
+          0,
+          1,
+          "Manushya",
+          "Rakshasa",
+          "1991-03-14T06:29:14.162"
+         ],
+         [
+          1065359,
+          1,
+          2,
+          "Rakshasa",
+          "Deva",
+          "1991-03-14T06:39:45.359"
+         ],
+         [
+          1693783,
+          2,
+          3,
+          "Deva",
+          "Rakshasa",
+          "1991-03-14T06:50:13.783"
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "windowSec": 7200,
+      "facts": [
+       {
+        "fact": "lagna",
+        "varga": "D1",
+        "changes": [
+         [
+          -4140031,
+          9,
+          10,
+          null,
+          null,
+          "1991-03-14T05:12:59.969"
+         ],
+         [
+          1693783,
+          10,
+          11,
+          null,
+          null,
+          "1991-03-14T06:50:13.783"
+         ]
+        ]
+       },
+       {
+        "fact": "lagna",
+        "varga": "D3",
+        "changeCount": 7
+       },
+       {
+        "fact": "lagna",
+        "varga": "D9",
+        "changeCount": 22
+       },
+       {
+        "fact": "lagna",
+        "varga": "D60",
+        "changes": null,
+        "note": "147 changes in (-W, W], above the cap of 64"
+       }
+      ]
+     }
+    ]
+   },
+   "notes": "E12's informational figures (-200.3 s, +434.6 s, +1694.3 s) used julday (UTC as UT); UT1 - UTC was +0.47 s, which moves every edge 0.47 s earlier: -200.76, +434.16, +1693.78 s here."
+  },
+  {
+   "id": "BT2-T-01",
+   "provenance": "text",
+   "source": "BPHS-S",
+   "rule": "IR-BT §3.1, §3.2; V §5, §5.1 (BPHS 6.7-8 drekkana names, 6.33-41 shashtiamsa names)",
+   "working": "BT1-P-01's birth at windowSec 1800. At -200 760 the Lagna is Aq 20 deg: D60 parts 39 -> 40 (Aquarius odd, names #40 -> #41), D3 Ge -> Li (Agastya -> Durvasa). At 1 693 783 (Aq 30 = Pi 0): D60 Aquarius odd part 59 = #60, Pisces even part 0 reads 59 - 0 = #60, so one name on both sides of a real flip; D3 Li -> Pi (Durvasa -> Narada). At -9 836 (Aq 21 deg) and +85 477 (Aq 21 deg 30 min) D60 Cn -> Le -> Vi. Under natureSource = phaladeepika a part p reads SHASHTIAMSA_NAMES[p] in every sign: Aquarius (odd) is unchanged, Pisces part 0 is Ghora. Under vargas.d3.method = jagannatha the D3 changes carry no part (Q5).",
+   "input": {
+    "name": "BT1-P-01",
+    "place": {
+     "name": "Pune",
+     "lat": 18.51957,
+     "lon": 73.85535,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "GeoNames 'Pune' (id 1259229), as E12-X-P01 (JHB gives no coordinates)"
+    },
+    "timeMode": "zone",
+    "dateTime": {
+     "year": 1991,
+     "month": 3,
+     "day": 14,
+     "hour": 6,
+     "minute": 22,
+     "second": 0
+    }
+   },
+   "settings": {
+    "core.birthTimeUncertaintySec": 180
+   },
+   "windowSec": 1800,
+   "variants": [
+    {
+     "settings": {},
+     "expected": [
+      {
+       "varga": "D60",
+       "changeCount": 38,
+       "changesInclude": [
+        [
+         -200760,
+         1,
+         2,
+         "Vishadagdha",
+         "Kulanasa",
+         "1991-03-14T06:18:39.240"
+        ],
+        [
+         -9836,
+         3,
+         4,
+         "Vamsakshaya",
+         "Utpata",
+         "1991-03-14T06:21:50.164"
+        ],
+        [
+         85477,
+         4,
+         5,
+         "Utpata",
+         "Kaala",
+         "1991-03-14T06:23:25.477"
+        ],
+        [
+         1693783,
+         9,
+         11,
+         "Chandrarekha (Indurekha)",
+         "Chandrarekha (Indurekha)",
+         "1991-03-14T06:50:13.783"
+        ]
+       ]
+      },
+      {
+       "varga": "D3",
+       "changes": [
+        [
+         -200760,
+         2,
+         6,
+         "Agastya",
+         "Durvasa",
+         "1991-03-14T06:18:39.240"
+        ],
+        [
+         1693783,
+         6,
+         11,
+         "Durvasa",
+         "Narada",
+         "1991-03-14T06:50:13.783"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "settings": {
+      "vargas.shashtiamsa.natureSource": "phaladeepika"
+     },
+     "expected": [
+      {
+       "varga": "D60",
+       "changeCount": 38,
+       "changesInclude": [
+        [
+         -200760,
+         1,
+         2,
+         "Vishadagdha",
+         "Kulanasa",
+         "1991-03-14T06:18:39.240"
+        ],
+        [
+         -9836,
+         3,
+         4,
+         "Vamsakshaya",
+         "Utpata",
+         "1991-03-14T06:21:50.164"
+        ],
+        [
+         85477,
+         4,
+         5,
+         "Utpata",
+         "Kaala",
+         "1991-03-14T06:23:25.477"
+        ],
+        [
+         1693783,
+         9,
+         11,
+         "Chandrarekha (Indurekha)",
+         "Ghora",
+         "1991-03-14T06:50:13.783"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "settings": {
+      "vargas.d3.method": "jagannatha"
+     },
+     "expected": [
+      {
+       "varga": "D3",
+       "partAbsent": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "VA1-P-01",
+   "provenance": "published",
+   "source": "DRIK-DP",
+   "rule": "IR-BT §5.1 (VA1: the Moon's D9 and D1 cells), §3.1 (BT2 names on the D9 changes); AC §1.4.7 (the wall labels)",
+   "publishedClaim": [
+    "Uttara Bhadrapada upto 10:25 AM",
+    "Krittika upto 04:14 AM, Jun 05",
+    "Mesha upto 04:14 AM, Jun 05"
+   ],
+   "published": {
+    "edges": [
+     {
+      "e12": "E12-X-M01",
+      "page": "01/06/2024",
+      "wall": "2024-06-01T10:25",
+      "padaIndexFrom": 100,
+      "padaIndexTo": 101
+     },
+     {
+      "e12": "E12-X-M09",
+      "page": "04/06/2024",
+      "wall": "2024-06-05T04:14",
+      "padaIndexFrom": 8,
+      "padaIndexTo": 9,
+      "moonSignFrom": 0,
+      "moonSignTo": 1
+     }
+    ],
+    "toleranceSec": 60
+   },
+   "working": "A nakshatra pada is 3 deg 20 min of the Moon's longitude from Ar 0 deg, the span of one navamsa, so a pada end is a change of the Moon's D9 sign (its D9 sign is padaIndex mod 12), and a Moonsign end is a change of its D1 sign. Pada 100 (Uttara Bhadrapada 1) is Pi 3 deg 20 min - 6 deg 40 min: Pisces is watery and counts its D9 from Cancer, part 1 = Le, part 2 = Vi; Pisces is dual (Rakshasa, Manushya, Deva by p mod 3): Manushya -> Deva. Pada 8 (Krittika 1) is Ar 26 deg 40 min - 30 deg: Aries counts from itself, part 8 = Sg, movable (Deva, Manushya, Rakshasa): Rakshasa; pada 9 (Krittika 2) is Ta 0 - 3 deg 20 min: Taurus is earthy and counts from Capricorn, part 0 = Cp, fixed (Manushya, Rakshasa, Deva): Manushya (V §2, §5, BPHS 6.12). D1 has no names. Births 10 min before and after each published minute M put the change inside (-U, U] at U = 900 s (as E12-X-M01 ... M12); the label (the wall truncated to the second) minus M within +-60 s gives atMs in [540 000, 660 999] or [-660 000, -539 001]. Derived (SWE, IR-BT §10.0): the Moon reaches Pi 6 deg 40 min at 10:25:41.104 IST (+41 s) and Ta 0 deg at 04:13:54.09 IST (-6 s); the geocentric crossings follow TT, which swe.utc_to_jd fixes from UTC alone, so the derived ms do not depend on the build's Delta T.",
+   "input": {
+    "name": "VA1-P-01",
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.635555556,
+     "lon": 77.224444444,
+     "elevation": 216,
+     "tz": "Asia/Kolkata",
+     "note": "Drik Panchang's printed position 28°38′08″ N, 77°13′28″ E, elevation 216 m, converted from DMS (as E12-X-M01)"
+    },
+    "timeMode": "zone"
+   },
+   "settings": {
+    "core.birthTimeUncertaintySec": 900
+   },
+   "probes": [
+    {
+     "birth": {
+      "year": 2024,
+      "month": 6,
+      "day": 1,
+      "hour": 10,
+      "minute": 15,
+      "second": 0
+     },
+     "publishedWall": "2024-06-01T10:25",
+     "atMsRange": [
+      540000,
+      660999
+     ],
+     "moonCells": [
+      {
+       "varga": "D9",
+       "changes": [
+        [
+         641104,
+         4,
+         5,
+         "Manushya",
+         "Deva",
+         "2024-06-01T10:25:41.104"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "birth": {
+      "year": 2024,
+      "month": 6,
+      "day": 1,
+      "hour": 10,
+      "minute": 35,
+      "second": 0
+     },
+     "publishedWall": "2024-06-01T10:25",
+     "atMsRange": [
+      -660000,
+      -539001
+     ],
+     "moonCells": [
+      {
+       "varga": "D9",
+       "changes": [
+        [
+         -558896,
+         4,
+         5,
+         "Manushya",
+         "Deva",
+         "2024-06-01T10:25:41.104"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "birth": {
+      "year": 2024,
+      "month": 6,
+      "day": 5,
+      "hour": 4,
+      "minute": 4,
+      "second": 0
+     },
+     "publishedWall": "2024-06-05T04:14",
+     "atMsRange": [
+      540000,
+      660999
+     ],
+     "moonCells": [
+      {
+       "varga": "D1",
+       "changes": [
+        [
+         594089,
+         0,
+         1,
+         null,
+         null,
+         "2024-06-05T04:13:54.089"
+        ]
+       ]
+      },
+      {
+       "varga": "D9",
+       "changes": [
+        [
+         594089,
+         8,
+         9,
+         "Rakshasa",
+         "Manushya",
+         "2024-06-05T04:13:54.089"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "birth": {
+      "year": 2024,
+      "month": 6,
+      "day": 5,
+      "hour": 4,
+      "minute": 24,
+      "second": 0
+     },
+     "publishedWall": "2024-06-05T04:14",
+     "atMsRange": [
+      -660000,
+      -539001
+     ],
+     "moonCells": [
+      {
+       "varga": "D1",
+       "changes": [
+        [
+         -605912,
+         0,
+         1,
+         null,
+         null,
+         "2024-06-05T04:13:54.088"
+        ]
+       ]
+      },
+      {
+       "varga": "D9",
+       "changes": [
+        [
+         -605912,
+         8,
+         9,
+         "Rakshasa",
+         "Manushya",
+         "2024-06-05T04:13:54.088"
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "VA1-D-01",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-BT §5.1 (VA1), §3.1 (names)",
+   "working": "The Moon reaches 108.888888939 deg = Cn 18 deg 53 min 20 s at +57 972 ms. Cancer is watery and counts its D27 from Capricorn; parts 16 -> 17 give Ta -> Ge. Cancer is even, so the names read list[26 - p]: [10] Bhaga, [9] Pitara (V §5, BPHS 6.24-26). No other Shodashavarga cell of any graha changes inside (-300 s, 300 s].",
+   "input": {
+    "name": "VA1 reference",
+    "place": {
+     "name": "Chennai",
+     "lat": 13.0878,
+     "lon": 80.2785,
+     "elevation": 6,
+     "tz": "Asia/Kolkata"
+    },
+    "timeMode": "zone",
+    "dateTime": {
+     "year": 1987,
+     "month": 8,
+     "day": 23,
+     "hour": 4,
+     "minute": 52,
+     "second": 0
+    }
+   },
+   "settings": {},
+   "expected": {
+    "jdUt": 2447030.473605839,
+    "shodashavargaCells": [
+     {
+      "varga": "D27",
+      "body": "Mo",
+      "changes": [
+       [
+        57972,
+        1,
+        2,
+        "Bhaga",
+        "Pitara",
+        "1987-08-23T04:52:57.972"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "VA1-D-02",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-BT §5.1, §3.1",
+   "working": "Leo is fixed (D16 from Le: parts 2 -> 3; odd: list[p mod 4]); Cancer movable (D16 from Ar, parts 9 -> 10; even: list[(15 - p) mod 4]); Cancer even (D24 from Cn, parts 14 -> 15; list[11 - (p mod 12)]; D40 from Li, parts 24 -> 25; list[p mod 12]); Leo fiery (D27 from Ar, parts 4 -> 5; odd: list[p]); Cancer movable (D45 from Ar, parts 27 -> 28 -> 29; list[p mod 3]); D60 from the sign itself (Cancer even: #24 -> #23 -> #22; Leo odd: #17 -> #18).",
+   "input": {
+    "name": "VA1 reference",
+    "place": {
+     "name": "Chennai",
+     "lat": 13.0878,
+     "lon": 80.2785,
+     "elevation": 6,
+     "tz": "Asia/Kolkata"
+    },
+    "timeMode": "zone",
+    "dateTime": {
+     "year": 1987,
+     "month": 8,
+     "day": 23,
+     "hour": 4,
+     "minute": 52,
+     "second": 0
+    }
+   },
+   "settings": {
+    "core.birthTimeUncertaintySec": 3600
+   },
+   "expected": {
+    "shodashavargaCells": [
+     {
+      "varga": "D16",
+      "body": "Su",
+      "changes": [
+       [
+        -1424203,
+        6,
+        7,
+        "Siva",
+        "Surya"
+       ]
+      ]
+     },
+     {
+      "varga": "D16",
+      "body": "Mo",
+      "changes": [
+       [
+        -950814,
+        9,
+        10,
+        "Siva",
+        "Vishnu"
+       ]
+      ]
+     },
+     {
+      "varga": "D24",
+      "body": "Mo",
+      "changes": [
+       [
+        -950814,
+        5,
+        6,
+        "Govinda",
+        "Vrishadhwaja"
+       ]
+      ]
+     },
+     {
+      "varga": "D27",
+      "body": "Mo",
+      "changes": [
+       [
+        57972,
+        1,
+        2,
+        "Bhaga",
+        "Pitara"
+       ]
+      ]
+     },
+     {
+      "varga": "D27",
+      "body": "Ve",
+      "changes": [
+       [
+        -332854,
+        4,
+        5,
+        "Chandra",
+        "Isa"
+       ]
+      ]
+     },
+     {
+      "varga": "D40",
+      "body": "Mo",
+      "changes": [
+       [
+        -950814,
+        6,
+        7,
+        "Vishnu",
+        "Chandra"
+       ]
+      ]
+     },
+     {
+      "varga": "D45",
+      "body": "Mo",
+      "changes": [
+       [
+        -1556114,
+        3,
+        4,
+        "Brahma",
+        "Siva"
+       ],
+       [
+        3285703,
+        4,
+        5,
+        "Siva",
+        "Vishnu"
+       ]
+      ]
+     },
+     {
+      "varga": "D60",
+      "body": "Mo",
+      "changes": [
+       [
+        -2766772,
+        3,
+        4,
+        "Maheswara",
+        "Vishnu"
+       ],
+       [
+        864960,
+        4,
+        5,
+        "Vishnu",
+        "Brahma"
+       ]
+      ]
+     },
+     {
+      "varga": "D60",
+      "body": "Me",
+      "changes": [
+       [
+        3451876,
+        8,
+        9,
+        "Amrita",
+        "Indu"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "VA1-D-03",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-BT §5.1, §5.3 (a station inside U)",
+   "working": "Mars stands still at Ar 4.000253606 deg (speed +9.56e-7 deg/day at the birth; retrograde from +5 586 ms); at -6 h and +6 h it is at 3.999793456 and 3.999793522 deg. Ar 4 deg is a part start of D45 (4*45/30 = 6) and of D60 (4*60/30 = 8) and of no other Shodashavarga varga. Aries is movable: D45 parts 5 -> 6, list[p mod 3] of Brahma, Siva, Vishnu; D60 #8 -> #9 (Kulaghna -> Garala). Found by an SWE search over the stations of Me-Sa 1970-2030 for a station whose D60 sign differs from the D60 sign 6 h before and after.",
+   "input": {
+    "name": "VA1 Mars station",
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.6139,
+     "lon": 77.209,
+     "elevation": 216,
+     "tz": "Asia/Kolkata"
+    },
+    "timeMode": "zone",
+    "dateTime": {
+     "year": 2020,
+     "month": 9,
+     "day": 10,
+     "hour": 3,
+     "minute": 48,
+     "second": 0
+    }
+   },
+   "settings": {
+    "core.birthTimeUncertaintySec": 21600
+   },
+   "expected": {
+    "jdUt": 2459102.429164505,
+    "body": "Ma",
+    "shodashavargaCells": [
+     {
+      "varga": "D45",
+      "body": "Ma",
+      "changes": [
+       [
+        -16033119,
+        5,
+        6,
+        "Vishnu",
+        "Brahma",
+        "2020-09-09T23:20:46.881"
+       ],
+       [
+        16039078,
+        6,
+        5,
+        "Brahma",
+        "Vishnu",
+        "2020-09-10T08:15:19.078"
+       ]
+      ]
+     },
+     {
+      "varga": "D60",
+      "body": "Ma",
+      "changes": [
+       [
+        -16033119,
+        7,
+        8,
+        "Kulaghna",
+        "Garala",
+        "2020-09-09T23:20:46.881"
+       ],
+       [
+        16039078,
+        8,
+        7,
+        "Garala",
+        "Kulaghna",
+        "2020-09-10T08:15:19.078"
+       ]
+      ]
+     }
+    ]
+   },
+   "deltaTSec": 69.37076335253535,
+   "deltaTNote": "SWE's Delta T at the birth (pyswisseph 2.10.03). The jdUt holds with Delta T pinned to it (the engine's sweph 2.10.04 table gives a jdUt 0.34 ms earlier); the changes do not depend on it: geocentric positions follow TT, which swe.utc_to_jd fixes from UTC alone."
+  },
+  {
+   "id": "VA1-D-04",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-BT §5.1, §5.2 item 2 (topocentric stations)",
+   "working": "VA1-D-03 with core.positions.topocentric = true (swe.set_topo 77.2090, 28.6139, 216). Over +-36 h the topocentric speed of Mars changes sign at -1 679, -1 225, -367, +350, +955 and +1 939 min from the birth; inside +-6 h one station falls (+350 min) and the longitude passes Ar 4 deg once.",
+   "input": {
+    "name": "VA1 Mars station",
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.6139,
+     "lon": 77.209,
+     "elevation": 216,
+     "tz": "Asia/Kolkata"
+    },
+    "timeMode": "zone",
+    "dateTime": {
+     "year": 2020,
+     "month": 9,
+     "day": 10,
+     "hour": 3,
+     "minute": 48,
+     "second": 0
+    }
+   },
+   "settings": {
+    "core.birthTimeUncertaintySec": 21600,
+    "core.positions.topocentric": true
+   },
+   "deltaTSec": 69.37076335253535,
+   "deltaTNote": "SWE's Delta T at the birth (pyswisseph 2.10.03, swe.deltat(jdUt) * 86400). The topocentric instant depends on Delta T through the Earth's rotation; the engine's sweph 2.10.04 table gives 69.37110 s, 0.34 ms more, which moves the change to -4 425 556 (IR-BT §10.2). The expected values hold with Delta T pinned to this value.",
+   "expected": {
+    "jdUt": 2459102.429164505,
+    "body": "Ma",
+    "shodashavargaCells": [
+     {
+      "varga": "D45",
+      "body": "Ma",
+      "changes": [
+       [
+        -4425557,
+        6,
+        5,
+        "Brahma",
+        "Vishnu",
+        "2020-09-10T02:34:14.443"
+       ]
+      ]
+     },
+     {
+      "varga": "D60",
+      "body": "Ma",
+      "changes": [
+       [
+        -4425557,
+        8,
+        7,
+        "Garala",
+        "Kulaghna",
+        "2020-09-10T02:34:14.443"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "BT5-T-01",
+   "provenance": "text",
+   "source": "USC-260A, USC-261-263",
+   "rule": "IR-BT §4.2; AC §1.4.7",
+   "working": "offsetChoice -240 (EDT): o = -240, u0 = 05:30:00Z. US clocks went from 02:00 EDT to 01:00 EST at 06:00:00Z: from ms 1 800 000 the clock reads -300 and every reading is 3 600 000 ms less than birthWallMs + ms. 7 474 000 is AC §1.4.7's example (the D1 Lagna change). As fixedOffset -240 the clock never changes.",
+   "cases": [
+    {
+     "input": {
+      "name": "BT5 New York",
+      "place": {
+       "name": "New York",
+       "lat": 40.7128,
+       "lon": -74.006,
+       "elevation": 10,
+       "tz": "America/New_York",
+       "note": "GeoNames 'New York City' (id 5128581), rounded, as E12-X-C01"
+      },
+      "timeMode": "zone",
+      "dateTime": {
+       "year": 2024,
+       "month": 11,
+       "day": 3,
+       "hour": 1,
+       "minute": 30,
+       "second": 0
+      },
+      "offsetChoice": {
+       "offsetMinutes": -240
+      }
+     },
+     "settings": {},
+     "ms": [
+      -1800000,
+      0,
+      1799999,
+      1800000,
+      7474000
+     ],
+     "wall": [
+      "2024-11-03T01:00:00.000",
+      "2024-11-03T01:30:00.000",
+      "2024-11-03T01:59:59.999",
+      "2024-11-03T01:00:00.000",
+      "2024-11-03T02:34:34.000"
+     ]
+    },
+    {
+     "input": {
+      "name": "BT5 New York fixed",
+      "place": {
+       "name": "New York",
+       "lat": 40.7128,
+       "lon": -74.006,
+       "elevation": 10,
+       "tz": "America/New_York",
+       "note": "GeoNames 'New York City' (id 5128581), rounded, as E12-X-C01"
+      },
+      "timeMode": "fixedOffset",
+      "fixedOffsetMinutes": -240,
+      "dateTime": {
+       "year": 2024,
+       "month": 11,
+       "day": 3,
+       "hour": 1,
+       "minute": 30,
+       "second": 0
+      }
+     },
+     "settings": {},
+     "ms": [
+      -1800000,
+      0,
+      1799999,
+      1800000,
+      7474000
+     ],
+     "wall": [
+      "2024-11-03T01:00:00.000",
+      "2024-11-03T01:30:00.000",
+      "2024-11-03T01:59:59.999",
+      "2024-11-03T02:00:00.000",
+      "2024-11-03T03:34:34.000"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "BT5-T-02",
+   "provenance": "text",
+   "source": "TZ-MAIN",
+   "rule": "IR-BT §4.2, §4.3 (the end of an LMT era); AC LM-4, LM-5",
+   "working": "Z America/New_York -4:56:2 - LMT 1883 N 18 17u. birthplaceLongitude: o = 4*lambda = -296.024 (LM-4), u0 = 16:26:01.440Z; ms 2 030 000 is u = 16:59:51.440Z, mean time, wall 12:03:50.000; ms 2 040 000 is u = 17:00:01.440Z, EST: change floor(60000*(-300 + 296.024) + 0.5) = -238 560, wall 11:30:00 + 34:00 - 3:58.560 = 12:00:01.440. zoneLmt: o = -296.0333... (-4:56:02), u0 = 16:26:02Z; the same ms read 12:03:50.000 and 12:00:02.000 (change -238 000).",
+   "cases": [
+    {
+     "input": {
+      "name": "BT5 New York 1883",
+      "place": {
+       "name": "New York",
+       "lat": 40.7128,
+       "lon": -74.006,
+       "elevation": 10,
+       "tz": "America/New_York",
+       "note": "GeoNames 'New York City' (id 5128581), rounded, as E12-X-C01"
+      },
+      "timeMode": "zone",
+      "dateTime": {
+       "year": 1883,
+       "month": 11,
+       "day": 18,
+       "hour": 11,
+       "minute": 30,
+       "second": 0
+      }
+     },
+     "settings": {},
+     "ms": [
+      0,
+      2030000,
+      2040000
+     ],
+     "wall": [
+      "1883-11-18T11:30:00.000",
+      "1883-11-18T12:03:50.000",
+      "1883-11-18T12:00:01.440"
+     ]
+    },
+    {
+     "input": {
+      "name": "BT5 New York 1883",
+      "place": {
+       "name": "New York",
+       "lat": 40.7128,
+       "lon": -74.006,
+       "elevation": 10,
+       "tz": "America/New_York",
+       "note": "GeoNames 'New York City' (id 5128581), rounded, as E12-X-C01"
+      },
+      "timeMode": "zone",
+      "dateTime": {
+       "year": 1883,
+       "month": 11,
+       "day": 18,
+       "hour": 11,
+       "minute": 30,
+       "second": 0
+      }
+     },
+     "settings": {
+      "core.time.lmtPolicy": "zoneLmt"
+     },
+     "ms": [
+      0,
+      2030000,
+      2040000
+     ],
+     "wall": [
+      "1883-11-18T11:30:00.000",
+      "1883-11-18T12:03:50.000",
+      "1883-11-18T12:00:02.000"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "BT5-T-03",
+   "provenance": "text",
+   "source": "TZ-MAIN",
+   "rule": "IR-BT §4.2, §4.3 (a fall-back hour)",
+   "working": "Europe/Dublin -0:25:21 1 IST 1916 O 1 2s, then 0 G %s: Irish summer time (+0:34:39) ended at 02:00 DMT = 02:25:21Z and the clocks went from 03:00:00 back to 02:25:21 GMT. 1916-10-01 02:30:00 is a repeated wall time. offsetChoice 34.65 (the first 02:30, IST): u0 = 01:55:21Z; the change at ms 1 800 000 is floor(60000*(0 - 34.65) + 0.5) = -2 079 000. offsetChoice 0 (the second 02:30, GMT): u0 = 02:30:00Z; ms -279 001 is u = 02:25:20.999Z, still IST (change +2 079 000).",
+   "cases": [
+    {
+     "input": {
+      "name": "BT5 Dublin 1916",
+      "place": {
+       "name": "Dublin",
+       "lat": 53.3331,
+       "lon": -6.2489,
+       "elevation": 0,
+       "tz": "Europe/Dublin"
+      },
+      "timeMode": "zone",
+      "dateTime": {
+       "year": 1916,
+       "month": 10,
+       "day": 1,
+       "hour": 2,
+       "minute": 30,
+       "second": 0
+      },
+      "offsetChoice": {
+       "offsetMinutes": 34.65
+      }
+     },
+     "settings": {},
+     "ms": [
+      0,
+      1799999,
+      1800000,
+      3600000
+     ],
+     "wall": [
+      "1916-10-01T02:30:00.000",
+      "1916-10-01T02:59:59.999",
+      "1916-10-01T02:25:21.000",
+      "1916-10-01T02:55:21.000"
+     ]
+    },
+    {
+     "input": {
+      "name": "BT5 Dublin 1916",
+      "place": {
+       "name": "Dublin",
+       "lat": 53.3331,
+       "lon": -6.2489,
+       "elevation": 0,
+       "tz": "Europe/Dublin"
+      },
+      "timeMode": "zone",
+      "dateTime": {
+       "year": 1916,
+       "month": 10,
+       "day": 1,
+       "hour": 2,
+       "minute": 30,
+       "second": 0
+      },
+      "offsetChoice": {
+       "offsetMinutes": 0
+      }
+     },
+     "settings": {},
+     "ms": [
+      -279001,
+      -279000,
+      -1,
+      0
+     ],
+     "wall": [
+      "1916-10-01T02:59:59.999",
+      "1916-10-01T02:25:21.000",
+      "1916-10-01T02:29:59.999",
+      "1916-10-01T02:30:00.000"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "BT5-T-04",
+   "provenance": "text",
+   "source": "TZ-MAIN, IE-1880",
+   "rule": "IR-BT §4.2, §4.3 (a spring-forward gap)",
+   "working": "-0:25:21 - DMT 1916 May 21 2s. 1916-05-21 01:30:00 DMT: o = -25.35, u0 = 01:55:21Z; ms 1 800 000 is u = 02:25:21Z, IST: change floor(60000*(34.65 + 25.35) + 0.5) = +3 600 000, so the wall times 02:00:00-02:59:59.999 never showed.",
+   "cases": [
+    {
+     "input": {
+      "name": "BT5 Dublin 1916",
+      "place": {
+       "name": "Dublin",
+       "lat": 53.3331,
+       "lon": -6.2489,
+       "elevation": 0,
+       "tz": "Europe/Dublin"
+      },
+      "timeMode": "zone",
+      "dateTime": {
+       "year": 1916,
+       "month": 5,
+       "day": 21,
+       "hour": 1,
+       "minute": 30,
+       "second": 0
+      }
+     },
+     "settings": {},
+     "ms": [
+      0,
+      1799999,
+      1800000
+     ],
+     "wall": [
+      "1916-05-21T01:30:00.000",
+      "1916-05-21T01:59:59.999",
+      "1916-05-21T03:00:00.000"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "VA2-D-01",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-BT §6.1 (VA2); V §7.1-§7.3; JM §3.1-§3.3",
+   "working": "The Sun (Pi 1.75 -> 2.75 deg; natural friends Mo, Ma, Ju, enemies Ve, Sa): D1 Pi, lord Jupiter in Le, the 6th from Pi: tatkalika enemy, natural friend: Sama 10. D2: Pisces is even, its first half the Moon's, drawn in Cancer; D9: Pisces is watery and counts from Cancer, part 0. Both read the Moon: in Aquarius (the 12th from Pi) a tatkalika friend, so Adhimitra 18; from 20:04:48 IST in Pisces (the 1st) an enemy, so Sama 10. D3 Pi (Ju, 10); D12 Pi, then Ar from Pi 2 deg 30 min (Ma in Le, the 6th: 10 both); D30 Pisces 0-5 deg Taurus (Venus in Ar, the 2nd: friend; natural enemy: Sama 10). Score (6*10 + 2*18 + 4*10 + 5*18 + 2*10 + 1*10)/20 = 12.8 until the Moon moves, then 200/20 = 10.0. Saturn (Le 29.9 deg R; natural enemies Su, Mo, Ma): D1 Le (Su in Pi, the 8th: Adhishatru 5); D2 Cancer (Mo in Aq, the 7th, then Pi, the 8th: 5 both); D3 Ar (Ma in Le, the 1st: 5); D9 Sg (Ju in Le, the 1st, natural neutral: Shatru 7); D12 Cn (5); D30 Libra (Ve in Ar, the 9th, natural friend: Sama 10): 115/20 = 5.75 all day.",
+   "input": {
+    "name": "VA2 Chennai",
+    "place": {
+     "name": "Chennai",
+     "lat": 13.0878,
+     "lon": 80.2785,
+     "elevation": 6,
+     "tz": "Asia/Kolkata"
+    },
+    "timeMode": "zone",
+    "timeKnown": false,
+    "dateTime": {
+     "year": 1980,
+     "month": 3,
+     "day": 16,
+     "hour": 12,
+     "minute": 0,
+     "second": 0
+    }
+   },
+   "settings": {},
+   "window": "[1980-03-15 18:30Z, 1980-03-16 18:30Z), the IST civil day",
+   "expected": {
+    "shadvarga": {
+     "Su": {
+      "score": [
+       10.0,
+       12.8
+      ],
+      "grades": [
+       "mediocre"
+      ],
+      "contributions": [
+       [
+        "D1",
+        6,
+        10,
+        10
+       ],
+       [
+        "D2",
+        2,
+        10,
+        18
+       ],
+       [
+        "D3",
+        4,
+        10,
+        10
+       ],
+       [
+        "D9",
+        5,
+        10,
+        18
+       ],
+       [
+        "D12",
+        2,
+        10,
+        10
+       ],
+       [
+        "D30",
+        1,
+        10,
+        10
+       ]
+      ],
+      "scoresTaken": [
+       10.0,
+       12.8
+      ]
+     },
+     "Mo": {
+      "score": [
+       9.2,
+       12.3
+      ],
+      "grades": [
+       "someGood",
+       "mediocre"
+      ],
+      "contributions": [
+       [
+        "D1",
+        6,
+        7,
+        7
+       ],
+       [
+        "D2",
+        2,
+        20,
+        20
+       ],
+       [
+        "D3",
+        4,
+        7,
+        15
+       ],
+       [
+        "D9",
+        5,
+        7,
+        20
+       ],
+       [
+        "D12",
+        2,
+        7,
+        18
+       ],
+       [
+        "D30",
+        1,
+        7,
+        15
+       ]
+      ],
+      "scoresTaken": [
+       9.2,
+       9.35,
+       10.0,
+       10.05,
+       10.85,
+       11.05,
+       11.95,
+       12.05,
+       12.3
+      ]
+     },
+     "Ma": {
+      "score": [
+       8.8,
+       9.25
+      ],
+      "grades": [
+       "someGood"
+      ],
+      "contributions": [
+       [
+        "D1",
+        6,
+        10,
+        10
+       ],
+       [
+        "D2",
+        2,
+        10,
+        10
+       ],
+       [
+        "D3",
+        4,
+        10,
+        10
+       ],
+       [
+        "D9",
+        5,
+        7,
+        7
+       ],
+       [
+        "D12",
+        2,
+        5,
+        7
+       ],
+       [
+        "D30",
+        1,
+        7,
+        20
+       ]
+      ],
+      "scoresTaken": [
+       8.8,
+       9.25
+      ]
+     },
+     "Me": {
+      "score": [
+       10.5,
+       11.0
+      ],
+      "grades": [
+       "mediocre"
+      ],
+      "contributions": [
+       [
+        "D1",
+        6,
+        7,
+        7
+       ],
+       [
+        "D2",
+        2,
+        18,
+        18
+       ],
+       [
+        "D3",
+        4,
+        20,
+        20
+       ],
+       [
+        "D9",
+        5,
+        7,
+        7
+       ],
+       [
+        "D12",
+        2,
+        5,
+        10
+       ],
+       [
+        "D30",
+        1,
+        7,
+        7
+       ]
+      ],
+      "scoresTaken": [
+       10.5,
+       11.0
+      ]
+     },
+     "Ju": {
+      "score": [
+       8.6,
+       8.6
+      ],
+      "grades": [
+       "someGood"
+      ],
+      "contributions": [
+       [
+        "D1",
+        6,
+        10,
+        10
+       ],
+       [
+        "D2",
+        2,
+        10,
+        10
+       ],
+       [
+        "D3",
+        4,
+        10,
+        10
+       ],
+       [
+        "D9",
+        5,
+        5,
+        5
+       ],
+       [
+        "D12",
+        2,
+        10,
+        10
+       ],
+       [
+        "D30",
+        1,
+        7,
+        7
+       ]
+      ],
+      "scoresTaken": [
+       8.6
+      ]
+     },
+     "Ve": {
+      "score": [
+       9.95,
+       11.95
+      ],
+      "grades": [
+       "someGood",
+       "mediocre"
+      ],
+      "contributions": [
+       [
+        "D1",
+        6,
+        7,
+        7
+       ],
+       [
+        "D2",
+        2,
+        10,
+        10
+       ],
+       [
+        "D3",
+        4,
+        10,
+        10
+       ],
+       [
+        "D9",
+        5,
+        10,
+        18
+       ],
+       [
+        "D12",
+        2,
+        7,
+        20
+       ],
+       [
+        "D30",
+        1,
+        7,
+        7
+       ]
+      ],
+      "scoresTaken": [
+       9.95,
+       10.65,
+       11.95
+      ]
+     },
+     "Sa": {
+      "score": [
+       5.75,
+       5.75
+      ],
+      "grades": [
+       "someGood"
+      ],
+      "contributions": [
+       [
+        "D1",
+        6,
+        5,
+        5
+       ],
+       [
+        "D2",
+        2,
+        5,
+        5
+       ],
+       [
+        "D3",
+        4,
+        5,
+        5
+       ],
+       [
+        "D9",
+        5,
+        7,
+        7
+       ],
+       [
+        "D12",
+        2,
+        5,
+        5
+       ],
+       [
+        "D30",
+        1,
+        10,
+        10
+       ]
+      ],
+      "scoresTaken": [
+       5.75
+      ]
+     }
+    }
+   },
+   "indeterminate": {
+    "listed": [
+     "vargas.vimshopaka.shadvarga.Su",
+     "vargas.vimshopaka.shadvarga.Mo"
+    ],
+    "notListed": [
+     "vargas.vimshopaka.shadvarga.Sa",
+     "vargas.vimshopaka.shadvarga.Ju",
+     "vargas.vimshopaka.shadvarga.Su.grade"
+    ]
+   },
+   "d1Change": {
+    "body": "Mo",
+    "from": 10,
+    "to": 11,
+    "istClock": "1980-03-16T20:04:48",
+    "note": "the IST clock reading (UTC + 5:30) of the Moon's Pisces ingress, truncated to the second; 20:04:48.616 to the ms (swe.jdut1_to_utc of the SWE crossing), IR-BT §10.4"
+   }
+  },
+  {
+   "id": "VA2-D-02",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-BT §6.1, §6.2 (P changes D1 sign; a lord's D1 sign changes)",
+   "working": "Saturn retrograde Vi 0.0169 -> Le 29.9377 deg (Leo from 05:07:39 IST). In Virgo: D1 Vi (Me in Aq, the 6th; natural friend: 10), D2 Cancer (5), D3 Vi (10), D9 Cp, its own sign (20), D12 Vi (10), D30 Taurus (Ve in Ar, the 8th, natural friend: 10): 240/20 = 12.0; in Leo as on 03-16, 5.75. Jupiter 8.6-9.0 (D30 Leo odd 5-10 deg Aquarius, lord Saturn, natural neutral: in Virgo the 2nd from Le, Mitra 15; in Leo the 1st, Shatru 7): the score moves because Saturn's D1 sign moves, though Jupiter's cells do not.",
+   "input": {
+    "name": "VA2 Chennai",
+    "place": {
+     "name": "Chennai",
+     "lat": 13.0878,
+     "lon": 80.2785,
+     "elevation": 6,
+     "tz": "Asia/Kolkata"
+    },
+    "timeMode": "zone",
+    "timeKnown": false,
+    "dateTime": {
+     "year": 1980,
+     "month": 3,
+     "day": 15,
+     "hour": 12,
+     "minute": 0,
+     "second": 0
+    }
+   },
+   "settings": {},
+   "window": "[1980-03-14 18:30Z, 1980-03-15 18:30Z), the IST civil day",
+   "expected": {
+    "shadvarga": {
+     "Ju": {
+      "score": [
+       8.6,
+       9.0
+      ],
+      "grades": [
+       "someGood"
+      ],
+      "contributions": [
+       [
+        "D1",
+        6,
+        10,
+        10
+       ],
+       [
+        "D2",
+        2,
+        10,
+        10
+       ],
+       [
+        "D3",
+        4,
+        10,
+        10
+       ],
+       [
+        "D9",
+        5,
+        5,
+        5
+       ],
+       [
+        "D12",
+        2,
+        10,
+        10
+       ],
+       [
+        "D30",
+        1,
+        7,
+        15
+       ]
+      ],
+      "scoresTaken": [
+       8.6,
+       9.0
+      ]
+     },
+     "Sa": {
+      "score": [
+       5.75,
+       12.0
+      ],
+      "grades": [
+       "someGood",
+       "mediocre"
+      ],
+      "contributions": [
+       [
+        "D1",
+        6,
+        5,
+        10
+       ],
+       [
+        "D2",
+        2,
+        5,
+        5
+       ],
+       [
+        "D3",
+        4,
+        5,
+        10
+       ],
+       [
+        "D9",
+        5,
+        7,
+        20
+       ],
+       [
+        "D12",
+        2,
+        5,
+        10
+       ],
+       [
+        "D30",
+        1,
+        10,
+        10
+       ]
+      ],
+      "scoresTaken": [
+       5.75,
+       12.0
+      ]
+     }
+    }
+   },
+   "d1Change": {
+    "body": "Sa",
+    "from": 5,
+    "to": 4,
+    "istClock": "1980-03-15T05:07:39",
+    "note": "the IST clock reading (UTC + 5:30) of Saturn's Leo ingress, truncated to the second; 05:07:39.290 to the ms (swe.jdut1_to_utc of the SWE crossing), IR-BT §10.4"
+   }
+  },
+  {
+   "id": "VA2-D-03",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-BT §6.1, every scheme and graha",
+   "working": "The method of IR-BT §10.0 (written from IR-BT §6.1, V §7 and UT-7.2 only): the window cut where one of the seven grahas changes D1 sign (Saturn Vi -> Le at 1980-03-15 05:07:39 IST; the Moon Aq -> Pi at 1980-03-16 20:04:48 IST, IST clock readings truncated to the second; no other D1 change, no station at 15-min steps), the D1 signs at each piece's midpoint, the cells of the union partition of the 16 vargas of the four schemes, each touched cell evaluated at its midpoint. 'scoresTaken' lists every distinct score of the evaluations, ascending.",
+   "days": [
+    {
+     "input": {
+      "name": "VA2 Chennai",
+      "place": {
+       "name": "Chennai",
+       "lat": 13.0878,
+       "lon": 80.2785,
+       "elevation": 6,
+       "tz": "Asia/Kolkata"
+      },
+      "timeMode": "zone",
+      "timeKnown": false,
+      "dateTime": {
+       "year": 1980,
+       "month": 3,
+       "day": 15,
+       "hour": 12,
+       "minute": 0,
+       "second": 0
+      }
+     },
+     "expected": {
+      "shadvarga": {
+       "Su": {
+        "score": [
+         12.8,
+         12.8
+        ],
+        "grades": [
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          6,
+          10,
+          10
+         ],
+         [
+          "D2",
+          2,
+          18,
+          18
+         ],
+         [
+          "D3",
+          4,
+          10,
+          10
+         ],
+         [
+          "D9",
+          5,
+          18,
+          18
+         ],
+         [
+          "D12",
+          2,
+          10,
+          10
+         ],
+         [
+          "D30",
+          1,
+          10,
+          10
+         ]
+        ],
+        "scoresTaken": [
+         12.8
+        ]
+       },
+       "Mo": {
+        "score": [
+         8.1,
+         10.1
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          6,
+          7,
+          7
+         ],
+         [
+          "D2",
+          2,
+          18,
+          20
+         ],
+         [
+          "D3",
+          4,
+          7,
+          10
+         ],
+         [
+          "D9",
+          5,
+          7,
+          15
+         ],
+         [
+          "D12",
+          2,
+          7,
+          20
+         ],
+         [
+          "D30",
+          1,
+          7,
+          7
+         ]
+        ],
+        "scoresTaken": [
+         8.1,
+         8.9,
+         9.0,
+         10.0,
+         10.1
+        ]
+       },
+       "Ma": {
+        "score": [
+         8.8,
+         9.2
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          6,
+          10,
+          10
+         ],
+         [
+          "D2",
+          2,
+          10,
+          10
+         ],
+         [
+          "D3",
+          4,
+          10,
+          10
+         ],
+         [
+          "D9",
+          5,
+          7,
+          7
+         ],
+         [
+          "D12",
+          2,
+          7,
+          7
+         ],
+         [
+          "D30",
+          1,
+          7,
+          15
+         ]
+        ],
+        "scoresTaken": [
+         8.8,
+         9.2
+        ]
+       },
+       "Me": {
+        "score": [
+         10.5,
+         10.5
+        ],
+        "grades": [
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          6,
+          7,
+          7
+         ],
+         [
+          "D2",
+          2,
+          5,
+          18
+         ],
+         [
+          "D3",
+          4,
+          20,
+          20
+         ],
+         [
+          "D9",
+          5,
+          7,
+          7
+         ],
+         [
+          "D12",
+          2,
+          5,
+          18
+         ],
+         [
+          "D30",
+          1,
+          7,
+          7
+         ]
+        ],
+        "scoresTaken": [
+         10.5
+        ]
+       },
+       "Ju": {
+        "score": [
+         8.6,
+         9.0
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          6,
+          10,
+          10
+         ],
+         [
+          "D2",
+          2,
+          10,
+          10
+         ],
+         [
+          "D3",
+          4,
+          10,
+          10
+         ],
+         [
+          "D9",
+          5,
+          5,
+          5
+         ],
+         [
+          "D12",
+          2,
+          10,
+          10
+         ],
+         [
+          "D30",
+          1,
+          7,
+          15
+         ]
+        ],
+        "scoresTaken": [
+         8.6,
+         9.0
+        ]
+       },
+       "Ve": {
+        "score": [
+         9.95,
+         9.95
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          6,
+          7,
+          7
+         ],
+         [
+          "D2",
+          2,
+          10,
+          10
+         ],
+         [
+          "D3",
+          4,
+          10,
+          10
+         ],
+         [
+          "D9",
+          5,
+          10,
+          10
+         ],
+         [
+          "D12",
+          2,
+          20,
+          20
+         ],
+         [
+          "D30",
+          1,
+          7,
+          7
+         ]
+        ],
+        "scoresTaken": [
+         9.95
+        ]
+       },
+       "Sa": {
+        "score": [
+         5.75,
+         12.0
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          6,
+          5,
+          10
+         ],
+         [
+          "D2",
+          2,
+          5,
+          5
+         ],
+         [
+          "D3",
+          4,
+          5,
+          10
+         ],
+         [
+          "D9",
+          5,
+          7,
+          20
+         ],
+         [
+          "D12",
+          2,
+          5,
+          10
+         ],
+         [
+          "D30",
+          1,
+          10,
+          10
+         ]
+        ],
+        "scoresTaken": [
+         5.75,
+         12.0
+        ]
+       }
+      },
+      "saptavarga": {
+       "Su": {
+        "score": [
+         12.05,
+         12.05
+        ],
+        "grades": [
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          5,
+          10,
+          10
+         ],
+         [
+          "D2",
+          2,
+          18,
+          18
+         ],
+         [
+          "D3",
+          3,
+          10,
+          10
+         ],
+         [
+          "D9",
+          2.5,
+          18,
+          18
+         ],
+         [
+          "D12",
+          4.5,
+          10,
+          10
+         ],
+         [
+          "D30",
+          2,
+          10,
+          10
+         ],
+         [
+          "D7",
+          1,
+          15,
+          15
+         ]
+        ],
+        "scoresTaken": [
+         12.05
+        ]
+       },
+       "Mo": {
+        "score": [
+         8.1,
+         11.875
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          5,
+          7,
+          7
+         ],
+         [
+          "D2",
+          2,
+          18,
+          20
+         ],
+         [
+          "D3",
+          3,
+          7,
+          10
+         ],
+         [
+          "D9",
+          2.5,
+          7,
+          15
+         ],
+         [
+          "D12",
+          4.5,
+          7,
+          20
+         ],
+         [
+          "D30",
+          2,
+          7,
+          7
+         ],
+         [
+          "D7",
+          1,
+          7,
+          15
+         ]
+        ],
+        "scoresTaken": [
+         8.1,
+         9.1,
+         9.225,
+         9.9,
+         11.375,
+         11.475,
+         11.625,
+         11.875
+        ]
+       },
+       "Ma": {
+        "score": [
+         8.4,
+         9.2
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          5,
+          10,
+          10
+         ],
+         [
+          "D2",
+          2,
+          10,
+          10
+         ],
+         [
+          "D3",
+          3,
+          10,
+          10
+         ],
+         [
+          "D9",
+          2.5,
+          7,
+          7
+         ],
+         [
+          "D12",
+          4.5,
+          7,
+          7
+         ],
+         [
+          "D30",
+          2,
+          7,
+          15
+         ],
+         [
+          "D7",
+          1,
+          5,
+          5
+         ]
+        ],
+        "scoresTaken": [
+         8.4,
+         9.2
+        ]
+       },
+       "Me": {
+        "score": [
+         10.15,
+         11.775
+        ],
+        "grades": [
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          5,
+          7,
+          7
+         ],
+         [
+          "D2",
+          2,
+          5,
+          18
+         ],
+         [
+          "D3",
+          3,
+          20,
+          20
+         ],
+         [
+          "D9",
+          2.5,
+          7,
+          7
+         ],
+         [
+          "D12",
+          4.5,
+          5,
+          18
+         ],
+         [
+          "D30",
+          2,
+          7,
+          7
+         ],
+         [
+          "D7",
+          1,
+          18,
+          18
+         ]
+        ],
+        "scoresTaken": [
+         10.15,
+         11.775
+        ]
+       },
+       "Ju": {
+        "score": [
+         8.825,
+         9.625
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          5,
+          10,
+          10
+         ],
+         [
+          "D2",
+          2,
+          10,
+          10
+         ],
+         [
+          "D3",
+          3,
+          10,
+          10
+         ],
+         [
+          "D9",
+          2.5,
+          5,
+          5
+         ],
+         [
+          "D12",
+          4.5,
+          10,
+          10
+         ],
+         [
+          "D30",
+          2,
+          7,
+          15
+         ],
+         [
+          "D7",
+          1,
+          5,
+          5
+         ]
+        ],
+        "scoresTaken": [
+         8.825,
+         9.625
+        ]
+       },
+       "Ve": {
+        "score": [
+         11.2,
+         11.2
+        ],
+        "grades": [
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          5,
+          7,
+          7
+         ],
+         [
+          "D2",
+          2,
+          10,
+          10
+         ],
+         [
+          "D3",
+          3,
+          10,
+          10
+         ],
+         [
+          "D9",
+          2.5,
+          10,
+          10
+         ],
+         [
+          "D12",
+          4.5,
+          20,
+          20
+         ],
+         [
+          "D30",
+          2,
+          7,
+          7
+         ],
+         [
+          "D7",
+          1,
+          10,
+          10
+         ]
+        ],
+        "scoresTaken": [
+         11.2
+        ]
+       },
+       "Sa": {
+        "score": [
+         6.5,
+         11.0
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          5,
+          5,
+          10
+         ],
+         [
+          "D2",
+          2,
+          5,
+          5
+         ],
+         [
+          "D3",
+          3,
+          5,
+          10
+         ],
+         [
+          "D9",
+          2.5,
+          7,
+          20
+         ],
+         [
+          "D12",
+          4.5,
+          5,
+          10
+         ],
+         [
+          "D30",
+          2,
+          10,
+          10
+         ],
+         [
+          "D7",
+          1,
+          15,
+          20
+         ]
+        ],
+        "scoresTaken": [
+         6.5,
+         11.0
+        ]
+       }
+      },
+      "dasavarga": {
+       "Su": {
+        "score": [
+         11.575,
+         12.825
+        ],
+        "grades": [
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3,
+          10,
+          10
+         ],
+         [
+          "D2",
+          1.5,
+          18,
+          18
+         ],
+         [
+          "D3",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D7",
+          1.5,
+          15,
+          15
+         ],
+         [
+          "D9",
+          1.5,
+          18,
+          18
+         ],
+         [
+          "D10",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D12",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D16",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D30",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D60",
+          5,
+          10,
+          15
+         ]
+        ],
+        "scoresTaken": [
+         11.575,
+         12.825
+        ]
+       },
+       "Mo": {
+        "score": [
+         7.825,
+         13.35
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3,
+          7,
+          7
+         ],
+         [
+          "D2",
+          1.5,
+          18,
+          20
+         ],
+         [
+          "D3",
+          1.5,
+          7,
+          10
+         ],
+         [
+          "D7",
+          1.5,
+          7,
+          15
+         ],
+         [
+          "D9",
+          1.5,
+          7,
+          15
+         ],
+         [
+          "D10",
+          1.5,
+          7,
+          20
+         ],
+         [
+          "D12",
+          1.5,
+          7,
+          20
+         ],
+         [
+          "D16",
+          1.5,
+          7,
+          15
+         ],
+         [
+          "D30",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D60",
+          5,
+          7,
+          20
+         ]
+        ],
+        "scoresTaken": [
+         7.825,
+         8.425,
+         8.5,
+         8.8,
+         8.875,
+         9.175,
+         9.25,
+         9.4,
+         9.775,
+         9.85,
+         10.425,
+         10.6,
+         10.8,
+         10.825,
+         10.875,
+         11.2,
+         11.35,
+         11.4,
+         11.675,
+         11.775,
+         11.85,
+         11.9,
+         12.6,
+         13.1,
+         13.35
+        ]
+       },
+       "Ma": {
+        "score": [
+         7.1,
+         8.95
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3,
+          10,
+          10
+         ],
+         [
+          "D2",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D3",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D7",
+          1.5,
+          5,
+          5
+         ],
+         [
+          "D9",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D10",
+          1.5,
+          5,
+          5
+         ],
+         [
+          "D12",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D16",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D30",
+          1.5,
+          7,
+          15
+         ],
+         [
+          "D60",
+          5,
+          5,
+          10
+         ]
+        ],
+        "scoresTaken": [
+         7.1,
+         7.7,
+         8.95
+        ]
+       },
+       "Me": {
+        "score": [
+         9.95,
+         12.075
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3,
+          7,
+          7
+         ],
+         [
+          "D2",
+          1.5,
+          5,
+          18
+         ],
+         [
+          "D3",
+          1.5,
+          20,
+          20
+         ],
+         [
+          "D7",
+          1.5,
+          18,
+          18
+         ],
+         [
+          "D9",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D10",
+          1.5,
+          5,
+          20
+         ],
+         [
+          "D12",
+          1.5,
+          5,
+          18
+         ],
+         [
+          "D16",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D30",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D60",
+          5,
+          5,
+          18
+         ]
+        ],
+        "scoresTaken": [
+         9.95,
+         12.075
+        ]
+       },
+       "Ju": {
+        "score": [
+         9.025,
+         11.625
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3,
+          10,
+          10
+         ],
+         [
+          "D2",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D3",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D7",
+          1.5,
+          5,
+          5
+         ],
+         [
+          "D9",
+          1.5,
+          5,
+          5
+         ],
+         [
+          "D10",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D12",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D16",
+          1.5,
+          20,
+          20
+         ],
+         [
+          "D30",
+          1.5,
+          7,
+          15
+         ],
+         [
+          "D60",
+          5,
+          7,
+          15
+         ]
+        ],
+        "scoresTaken": [
+         9.025,
+         11.625
+        ]
+       },
+       "Ve": {
+        "score": [
+         9.7,
+         12.95
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3,
+          7,
+          7
+         ],
+         [
+          "D2",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D3",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D7",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D9",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D10",
+          1.5,
+          18,
+          18
+         ],
+         [
+          "D12",
+          1.5,
+          20,
+          20
+         ],
+         [
+          "D16",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D30",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D60",
+          5,
+          7,
+          20
+         ]
+        ],
+        "scoresTaken": [
+         9.7,
+         12.95
+        ]
+       },
+       "Sa": {
+        "score": [
+         7.025,
+         11.125
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3,
+          5,
+          10
+         ],
+         [
+          "D2",
+          1.5,
+          5,
+          5
+         ],
+         [
+          "D3",
+          1.5,
+          5,
+          10
+         ],
+         [
+          "D7",
+          1.5,
+          15,
+          20
+         ],
+         [
+          "D9",
+          1.5,
+          7,
+          20
+         ],
+         [
+          "D10",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D12",
+          1.5,
+          5,
+          10
+         ],
+         [
+          "D16",
+          1.5,
+          5,
+          15
+         ],
+         [
+          "D30",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D60",
+          5,
+          5,
+          10
+         ]
+        ],
+        "scoresTaken": [
+         7.025,
+         11.125
+        ]
+       }
+      },
+      "shodasavarga": {
+       "Su": {
+        "score": [
+         11.925,
+         12.85
+        ],
+        "grades": [
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3.5,
+          10,
+          10
+         ],
+         [
+          "D2",
+          1,
+          18,
+          18
+         ],
+         [
+          "D3",
+          1,
+          10,
+          10
+         ],
+         [
+          "D4",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D7",
+          0.5,
+          15,
+          15
+         ],
+         [
+          "D9",
+          3,
+          18,
+          18
+         ],
+         [
+          "D10",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D12",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D16",
+          2,
+          10,
+          10
+         ],
+         [
+          "D20",
+          0.5,
+          15,
+          20
+         ],
+         [
+          "D24",
+          0.5,
+          18,
+          20
+         ],
+         [
+          "D27",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D30",
+          1,
+          10,
+          10
+         ],
+         [
+          "D40",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D45",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D60",
+          4,
+          10,
+          15
+         ]
+        ],
+        "scoresTaken": [
+         11.925,
+         11.975,
+         12.85
+        ]
+       },
+       "Mo": {
+        "score": [
+         7.55,
+         12.175
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3.5,
+          7,
+          7
+         ],
+         [
+          "D2",
+          1,
+          18,
+          20
+         ],
+         [
+          "D3",
+          1,
+          7,
+          10
+         ],
+         [
+          "D4",
+          0.5,
+          7,
+          18
+         ],
+         [
+          "D7",
+          0.5,
+          7,
+          15
+         ],
+         [
+          "D9",
+          3,
+          7,
+          15
+         ],
+         [
+          "D10",
+          0.5,
+          7,
+          20
+         ],
+         [
+          "D12",
+          0.5,
+          7,
+          20
+         ],
+         [
+          "D16",
+          2,
+          7,
+          15
+         ],
+         [
+          "D20",
+          0.5,
+          7,
+          20
+         ],
+         [
+          "D24",
+          0.5,
+          7,
+          20
+         ],
+         [
+          "D27",
+          0.5,
+          7,
+          20
+         ],
+         [
+          "D30",
+          1,
+          7,
+          7
+         ],
+         [
+          "D40",
+          0.5,
+          7,
+          20
+         ],
+         [
+          "D45",
+          0.5,
+          7,
+          20
+         ],
+         [
+          "D60",
+          4,
+          7,
+          20
+         ]
+        ],
+        "scoresTaken": [
+         7.55,
+         7.625,
+         7.75,
+         7.875,
+         8.35,
+         8.55,
+         8.8,
+         8.85,
+         8.875,
+         8.9,
+         8.925,
+         9.0,
+         9.025,
+         9.075,
+         9.1,
+         9.125,
+         9.225,
+         9.3,
+         9.7,
+         9.825,
+         9.9,
+         10.025,
+         10.05,
+         10.075,
+         10.1,
+         10.275,
+         10.375,
+         10.525,
+         10.575,
+         10.65,
+         10.7,
+         10.9,
+         11.025,
+         11.225,
+         11.575,
+         11.625,
+         11.7,
+         11.725,
+         11.875,
+         12.175
+        ]
+       },
+       "Ma": {
+        "score": [
+         8.025,
+         9.675
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3.5,
+          10,
+          10
+         ],
+         [
+          "D2",
+          1,
+          10,
+          10
+         ],
+         [
+          "D3",
+          1,
+          10,
+          10
+         ],
+         [
+          "D4",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D7",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D9",
+          3,
+          7,
+          7
+         ],
+         [
+          "D10",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D12",
+          0.5,
+          7,
+          7
+         ],
+         [
+          "D16",
+          2,
+          7,
+          7
+         ],
+         [
+          "D20",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D24",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D27",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D30",
+          1,
+          7,
+          15
+         ],
+         [
+          "D40",
+          0.5,
+          20,
+          20
+         ],
+         [
+          "D45",
+          0.5,
+          10,
+          20
+         ],
+         [
+          "D60",
+          4,
+          5,
+          10
+         ]
+        ],
+        "scoresTaken": [
+         8.025,
+         8.275,
+         8.675,
+         9.675
+        ]
+       },
+       "Me": {
+        "score": [
+         9.175,
+         11.4
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3.5,
+          7,
+          7
+         ],
+         [
+          "D2",
+          1,
+          5,
+          18
+         ],
+         [
+          "D3",
+          1,
+          20,
+          20
+         ],
+         [
+          "D4",
+          0.5,
+          18,
+          18
+         ],
+         [
+          "D7",
+          0.5,
+          18,
+          18
+         ],
+         [
+          "D9",
+          3,
+          7,
+          7
+         ],
+         [
+          "D10",
+          0.5,
+          5,
+          20
+         ],
+         [
+          "D12",
+          0.5,
+          5,
+          18
+         ],
+         [
+          "D16",
+          2,
+          7,
+          7
+         ],
+         [
+          "D20",
+          0.5,
+          18,
+          20
+         ],
+         [
+          "D24",
+          0.5,
+          5,
+          18
+         ],
+         [
+          "D27",
+          0.5,
+          7,
+          7
+         ],
+         [
+          "D30",
+          1,
+          7,
+          7
+         ],
+         [
+          "D40",
+          0.5,
+          7,
+          7
+         ],
+         [
+          "D45",
+          0.5,
+          18,
+          20
+         ],
+         [
+          "D60",
+          4,
+          5,
+          18
+         ]
+        ],
+        "scoresTaken": [
+         9.175,
+         9.225,
+         11.4
+        ]
+       },
+       "Ju": {
+        "score": [
+         9.625,
+         11.625
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3.5,
+          10,
+          10
+         ],
+         [
+          "D2",
+          1,
+          10,
+          10
+         ],
+         [
+          "D3",
+          1,
+          10,
+          10
+         ],
+         [
+          "D4",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D7",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D9",
+          3,
+          5,
+          5
+         ],
+         [
+          "D10",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D12",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D16",
+          2,
+          20,
+          20
+         ],
+         [
+          "D20",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D24",
+          0.5,
+          20,
+          20
+         ],
+         [
+          "D27",
+          0.5,
+          20,
+          20
+         ],
+         [
+          "D30",
+          1,
+          7,
+          15
+         ],
+         [
+          "D40",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D45",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D60",
+          4,
+          7,
+          15
+         ]
+        ],
+        "scoresTaken": [
+         9.625,
+         11.625
+        ]
+       },
+       "Ve": {
+        "score": [
+         9.175,
+         11.9
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3.5,
+          7,
+          7
+         ],
+         [
+          "D2",
+          1,
+          10,
+          10
+         ],
+         [
+          "D3",
+          1,
+          10,
+          10
+         ],
+         [
+          "D4",
+          0.5,
+          20,
+          20
+         ],
+         [
+          "D7",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D9",
+          3,
+          10,
+          10
+         ],
+         [
+          "D10",
+          0.5,
+          18,
+          18
+         ],
+         [
+          "D12",
+          0.5,
+          20,
+          20
+         ],
+         [
+          "D16",
+          2,
+          7,
+          7
+         ],
+         [
+          "D20",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D24",
+          0.5,
+          10,
+          18
+         ],
+         [
+          "D27",
+          0.5,
+          18,
+          20
+         ],
+         [
+          "D30",
+          1,
+          7,
+          7
+         ],
+         [
+          "D40",
+          0.5,
+          7,
+          10
+         ],
+         [
+          "D45",
+          0.5,
+          7,
+          10
+         ],
+         [
+          "D60",
+          4,
+          7,
+          20
+         ]
+        ],
+        "scoresTaken": [
+         9.175,
+         9.225,
+         9.25,
+         9.45,
+         11.825,
+         11.9
+        ]
+       },
+       "Sa": {
+        "score": [
+         6.3,
+         11.625
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3.5,
+          5,
+          10
+         ],
+         [
+          "D2",
+          1,
+          5,
+          5
+         ],
+         [
+          "D3",
+          1,
+          5,
+          10
+         ],
+         [
+          "D4",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D7",
+          0.5,
+          15,
+          20
+         ],
+         [
+          "D9",
+          3,
+          7,
+          20
+         ],
+         [
+          "D10",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D12",
+          0.5,
+          5,
+          10
+         ],
+         [
+          "D16",
+          2,
+          5,
+          15
+         ],
+         [
+          "D20",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D24",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D27",
+          0.5,
+          5,
+          10
+         ],
+         [
+          "D30",
+          1,
+          10,
+          10
+         ],
+         [
+          "D40",
+          0.5,
+          5,
+          10
+         ],
+         [
+          "D45",
+          0.5,
+          5,
+          15
+         ],
+         [
+          "D60",
+          4,
+          5,
+          10
+         ]
+        ],
+        "scoresTaken": [
+         6.3,
+         11.625
+        ]
+       }
+      }
+     }
+    },
+    {
+     "input": {
+      "name": "VA2 Chennai",
+      "place": {
+       "name": "Chennai",
+       "lat": 13.0878,
+       "lon": 80.2785,
+       "elevation": 6,
+       "tz": "Asia/Kolkata"
+      },
+      "timeMode": "zone",
+      "timeKnown": false,
+      "dateTime": {
+       "year": 1980,
+       "month": 3,
+       "day": 16,
+       "hour": 12,
+       "minute": 0,
+       "second": 0
+      }
+     },
+     "expected": {
+      "shadvarga": {
+       "Su": {
+        "score": [
+         10.0,
+         12.8
+        ],
+        "grades": [
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          6,
+          10,
+          10
+         ],
+         [
+          "D2",
+          2,
+          10,
+          18
+         ],
+         [
+          "D3",
+          4,
+          10,
+          10
+         ],
+         [
+          "D9",
+          5,
+          10,
+          18
+         ],
+         [
+          "D12",
+          2,
+          10,
+          10
+         ],
+         [
+          "D30",
+          1,
+          10,
+          10
+         ]
+        ],
+        "scoresTaken": [
+         10.0,
+         12.8
+        ]
+       },
+       "Mo": {
+        "score": [
+         9.2,
+         12.3
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          6,
+          7,
+          7
+         ],
+         [
+          "D2",
+          2,
+          20,
+          20
+         ],
+         [
+          "D3",
+          4,
+          7,
+          15
+         ],
+         [
+          "D9",
+          5,
+          7,
+          20
+         ],
+         [
+          "D12",
+          2,
+          7,
+          18
+         ],
+         [
+          "D30",
+          1,
+          7,
+          15
+         ]
+        ],
+        "scoresTaken": [
+         9.2,
+         9.35,
+         10.0,
+         10.05,
+         10.85,
+         11.05,
+         11.95,
+         12.05,
+         12.3
+        ]
+       },
+       "Ma": {
+        "score": [
+         8.8,
+         9.25
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          6,
+          10,
+          10
+         ],
+         [
+          "D2",
+          2,
+          10,
+          10
+         ],
+         [
+          "D3",
+          4,
+          10,
+          10
+         ],
+         [
+          "D9",
+          5,
+          7,
+          7
+         ],
+         [
+          "D12",
+          2,
+          5,
+          7
+         ],
+         [
+          "D30",
+          1,
+          7,
+          20
+         ]
+        ],
+        "scoresTaken": [
+         8.8,
+         9.25
+        ]
+       },
+       "Me": {
+        "score": [
+         10.5,
+         11.0
+        ],
+        "grades": [
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          6,
+          7,
+          7
+         ],
+         [
+          "D2",
+          2,
+          18,
+          18
+         ],
+         [
+          "D3",
+          4,
+          20,
+          20
+         ],
+         [
+          "D9",
+          5,
+          7,
+          7
+         ],
+         [
+          "D12",
+          2,
+          5,
+          10
+         ],
+         [
+          "D30",
+          1,
+          7,
+          7
+         ]
+        ],
+        "scoresTaken": [
+         10.5,
+         11.0
+        ]
+       },
+       "Ju": {
+        "score": [
+         8.6,
+         8.6
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          6,
+          10,
+          10
+         ],
+         [
+          "D2",
+          2,
+          10,
+          10
+         ],
+         [
+          "D3",
+          4,
+          10,
+          10
+         ],
+         [
+          "D9",
+          5,
+          5,
+          5
+         ],
+         [
+          "D12",
+          2,
+          10,
+          10
+         ],
+         [
+          "D30",
+          1,
+          7,
+          7
+         ]
+        ],
+        "scoresTaken": [
+         8.6
+        ]
+       },
+       "Ve": {
+        "score": [
+         9.95,
+         11.95
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          6,
+          7,
+          7
+         ],
+         [
+          "D2",
+          2,
+          10,
+          10
+         ],
+         [
+          "D3",
+          4,
+          10,
+          10
+         ],
+         [
+          "D9",
+          5,
+          10,
+          18
+         ],
+         [
+          "D12",
+          2,
+          7,
+          20
+         ],
+         [
+          "D30",
+          1,
+          7,
+          7
+         ]
+        ],
+        "scoresTaken": [
+         9.95,
+         10.65,
+         11.95
+        ]
+       },
+       "Sa": {
+        "score": [
+         5.75,
+         5.75
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          6,
+          5,
+          5
+         ],
+         [
+          "D2",
+          2,
+          5,
+          5
+         ],
+         [
+          "D3",
+          4,
+          5,
+          5
+         ],
+         [
+          "D9",
+          5,
+          7,
+          7
+         ],
+         [
+          "D12",
+          2,
+          5,
+          5
+         ],
+         [
+          "D30",
+          1,
+          10,
+          10
+         ]
+        ],
+        "scoresTaken": [
+         5.75
+        ]
+       }
+      },
+      "saptavarga": {
+       "Su": {
+        "score": [
+         10.25,
+         12.05
+        ],
+        "grades": [
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          5,
+          10,
+          10
+         ],
+         [
+          "D2",
+          2,
+          10,
+          18
+         ],
+         [
+          "D3",
+          3,
+          10,
+          10
+         ],
+         [
+          "D9",
+          2.5,
+          10,
+          18
+         ],
+         [
+          "D12",
+          4.5,
+          10,
+          10
+         ],
+         [
+          "D30",
+          2,
+          10,
+          10
+         ],
+         [
+          "D7",
+          1,
+          15,
+          15
+         ]
+        ],
+        "scoresTaken": [
+         10.25,
+         12.05
+        ]
+       },
+       "Mo": {
+        "score": [
+         9.575,
+         12.25
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          5,
+          7,
+          7
+         ],
+         [
+          "D2",
+          2,
+          20,
+          20
+         ],
+         [
+          "D3",
+          3,
+          7,
+          15
+         ],
+         [
+          "D9",
+          2.5,
+          7,
+          20
+         ],
+         [
+          "D12",
+          4.5,
+          7,
+          18
+         ],
+         [
+          "D30",
+          2,
+          7,
+          15
+         ],
+         [
+          "D7",
+          1,
+          10,
+          20
+         ]
+        ],
+        "scoresTaken": [
+         9.575,
+         9.875,
+         10.45,
+         11.225,
+         11.275,
+         11.375,
+         11.45,
+         11.75,
+         11.85,
+         11.95,
+         12.25
+        ]
+       },
+       "Ma": {
+        "score": [
+         8.4,
+         9.25
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          5,
+          10,
+          10
+         ],
+         [
+          "D2",
+          2,
+          10,
+          10
+         ],
+         [
+          "D3",
+          3,
+          10,
+          10
+         ],
+         [
+          "D9",
+          2.5,
+          7,
+          7
+         ],
+         [
+          "D12",
+          4.5,
+          5,
+          7
+         ],
+         [
+          "D30",
+          2,
+          7,
+          20
+         ],
+         [
+          "D7",
+          1,
+          5,
+          5
+         ]
+        ],
+        "scoresTaken": [
+         8.4,
+         9.25
+        ]
+       },
+       "Me": {
+        "score": [
+         10.15,
+         11.275
+        ],
+        "grades": [
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          5,
+          7,
+          7
+         ],
+         [
+          "D2",
+          2,
+          18,
+          18
+         ],
+         [
+          "D3",
+          3,
+          20,
+          20
+         ],
+         [
+          "D9",
+          2.5,
+          7,
+          7
+         ],
+         [
+          "D12",
+          4.5,
+          5,
+          10
+         ],
+         [
+          "D30",
+          2,
+          7,
+          7
+         ],
+         [
+          "D7",
+          1,
+          18,
+          18
+         ]
+        ],
+        "scoresTaken": [
+         10.15,
+         11.275
+        ]
+       },
+       "Ju": {
+        "score": [
+         8.825,
+         8.825
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          5,
+          10,
+          10
+         ],
+         [
+          "D2",
+          2,
+          10,
+          10
+         ],
+         [
+          "D3",
+          3,
+          10,
+          10
+         ],
+         [
+          "D9",
+          2.5,
+          5,
+          5
+         ],
+         [
+          "D12",
+          4.5,
+          10,
+          10
+         ],
+         [
+          "D30",
+          2,
+          7,
+          7
+         ],
+         [
+          "D7",
+          1,
+          5,
+          5
+         ]
+        ],
+        "scoresTaken": [
+         8.825
+        ]
+       },
+       "Ve": {
+        "score": [
+         9.275,
+         12.2
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          5,
+          7,
+          7
+         ],
+         [
+          "D2",
+          2,
+          10,
+          10
+         ],
+         [
+          "D3",
+          3,
+          10,
+          10
+         ],
+         [
+          "D9",
+          2.5,
+          10,
+          18
+         ],
+         [
+          "D12",
+          4.5,
+          7,
+          20
+         ],
+         [
+          "D30",
+          2,
+          7,
+          7
+         ],
+         [
+          "D7",
+          1,
+          10,
+          10
+         ]
+        ],
+        "scoresTaken": [
+         9.275,
+         11.2,
+         12.2
+        ]
+       },
+       "Sa": {
+        "score": [
+         6.5,
+         6.5
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          5,
+          5,
+          5
+         ],
+         [
+          "D2",
+          2,
+          5,
+          5
+         ],
+         [
+          "D3",
+          3,
+          5,
+          5
+         ],
+         [
+          "D9",
+          2.5,
+          7,
+          7
+         ],
+         [
+          "D12",
+          4.5,
+          5,
+          5
+         ],
+         [
+          "D30",
+          2,
+          10,
+          10
+         ],
+         [
+          "D7",
+          1,
+          20,
+          20
+         ]
+        ],
+        "scoresTaken": [
+         6.5
+        ]
+       }
+      },
+      "dasavarga": {
+       "Su": {
+        "score": [
+         12.45,
+         13.7
+        ],
+        "grades": [
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3,
+          10,
+          10
+         ],
+         [
+          "D2",
+          1.5,
+          10,
+          18
+         ],
+         [
+          "D3",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D7",
+          1.5,
+          15,
+          15
+         ],
+         [
+          "D9",
+          1.5,
+          10,
+          18
+         ],
+         [
+          "D10",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D12",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D16",
+          1.5,
+          5,
+          10
+         ],
+         [
+          "D30",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D60",
+          5,
+          15,
+          20
+         ]
+        ],
+        "scoresTaken": [
+         12.45,
+         12.5,
+         12.825,
+         13.2,
+         13.7
+        ]
+       },
+       "Mo": {
+        "score": [
+         9.925,
+         15.05
+        ],
+        "grades": [
+         "someGood",
+         "mediocre",
+         "whollyFavourable"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3,
+          7,
+          7
+         ],
+         [
+          "D2",
+          1.5,
+          20,
+          20
+         ],
+         [
+          "D3",
+          1.5,
+          7,
+          15
+         ],
+         [
+          "D7",
+          1.5,
+          10,
+          20
+         ],
+         [
+          "D9",
+          1.5,
+          7,
+          20
+         ],
+         [
+          "D10",
+          1.5,
+          7,
+          20
+         ],
+         [
+          "D12",
+          1.5,
+          7,
+          18
+         ],
+         [
+          "D16",
+          1.5,
+          7,
+          20
+         ],
+         [
+          "D30",
+          1.5,
+          7,
+          15
+         ],
+         [
+          "D60",
+          5,
+          7,
+          20
+         ]
+        ],
+        "scoresTaken": [
+         9.925,
+         10.225,
+         10.3,
+         10.375,
+         10.825,
+         11.2,
+         11.425,
+         11.575,
+         11.8,
+         11.925,
+         12.175,
+         12.225,
+         12.325,
+         12.375,
+         12.55,
+         12.825,
+         13.125,
+         13.425,
+         13.575,
+         13.625,
+         13.925,
+         14.325,
+         14.675,
+         15.05
+        ]
+       },
+       "Ma": {
+        "score": [
+         7.1,
+         8.425
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3,
+          10,
+          10
+         ],
+         [
+          "D2",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D3",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D7",
+          1.5,
+          5,
+          5
+         ],
+         [
+          "D9",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D10",
+          1.5,
+          5,
+          5
+         ],
+         [
+          "D12",
+          1.5,
+          5,
+          7
+         ],
+         [
+          "D16",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D30",
+          1.5,
+          7,
+          20
+         ],
+         [
+          "D60",
+          5,
+          5,
+          7
+         ]
+        ],
+        "scoresTaken": [
+         7.1,
+         8.425
+        ]
+       },
+       "Me": {
+        "score": [
+         9.95,
+         14.075
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3,
+          7,
+          7
+         ],
+         [
+          "D2",
+          1.5,
+          18,
+          18
+         ],
+         [
+          "D3",
+          1.5,
+          20,
+          20
+         ],
+         [
+          "D7",
+          1.5,
+          18,
+          18
+         ],
+         [
+          "D9",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D10",
+          1.5,
+          20,
+          20
+         ],
+         [
+          "D12",
+          1.5,
+          5,
+          10
+         ],
+         [
+          "D16",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D30",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D60",
+          5,
+          5,
+          20
+         ]
+        ],
+        "scoresTaken": [
+         9.95,
+         13.7,
+         14.075
+        ]
+       },
+       "Ju": {
+        "score": [
+         9.025,
+         9.025
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3,
+          10,
+          10
+         ],
+         [
+          "D2",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D3",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D7",
+          1.5,
+          5,
+          5
+         ],
+         [
+          "D9",
+          1.5,
+          5,
+          5
+         ],
+         [
+          "D10",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D12",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D16",
+          1.5,
+          20,
+          20
+         ],
+         [
+          "D30",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D60",
+          5,
+          7,
+          7
+         ]
+        ],
+        "scoresTaken": [
+         9.025
+        ]
+       },
+       "Ve": {
+        "score": [
+         9.55,
+         11.275
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3,
+          7,
+          7
+         ],
+         [
+          "D2",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D3",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D7",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D9",
+          1.5,
+          10,
+          18
+         ],
+         [
+          "D10",
+          1.5,
+          18,
+          18
+         ],
+         [
+          "D12",
+          1.5,
+          7,
+          20
+         ],
+         [
+          "D16",
+          1.5,
+          7,
+          10
+         ],
+         [
+          "D30",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D60",
+          5,
+          7,
+          10
+         ]
+        ],
+        "scoresTaken": [
+         9.55,
+         9.7,
+         10.45,
+         11.05,
+         11.275
+        ]
+       },
+       "Sa": {
+        "score": [
+         7.025,
+         7.025
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3,
+          5,
+          5
+         ],
+         [
+          "D2",
+          1.5,
+          5,
+          5
+         ],
+         [
+          "D3",
+          1.5,
+          5,
+          5
+         ],
+         [
+          "D7",
+          1.5,
+          20,
+          20
+         ],
+         [
+          "D9",
+          1.5,
+          7,
+          7
+         ],
+         [
+          "D10",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D12",
+          1.5,
+          5,
+          5
+         ],
+         [
+          "D16",
+          1.5,
+          5,
+          5
+         ],
+         [
+          "D30",
+          1.5,
+          10,
+          10
+         ],
+         [
+          "D60",
+          5,
+          5,
+          5
+         ]
+        ],
+        "scoresTaken": [
+         7.025
+        ]
+       }
+      },
+      "shodasavarga": {
+       "Su": {
+        "score": [
+         11.75,
+         13.35
+        ],
+        "grades": [
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3.5,
+          10,
+          10
+         ],
+         [
+          "D2",
+          1,
+          10,
+          18
+         ],
+         [
+          "D3",
+          1,
+          10,
+          10
+         ],
+         [
+          "D4",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D7",
+          0.5,
+          15,
+          15
+         ],
+         [
+          "D9",
+          3,
+          10,
+          18
+         ],
+         [
+          "D10",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D12",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D16",
+          2,
+          5,
+          10
+         ],
+         [
+          "D20",
+          0.5,
+          15,
+          15
+         ],
+         [
+          "D24",
+          0.5,
+          15,
+          20
+         ],
+         [
+          "D27",
+          0.5,
+          5,
+          10
+         ],
+         [
+          "D30",
+          1,
+          10,
+          10
+         ],
+         [
+          "D40",
+          0.5,
+          5,
+          10
+         ],
+         [
+          "D45",
+          0.5,
+          5,
+          10
+         ],
+         [
+          "D60",
+          4,
+          15,
+          20
+         ]
+        ],
+        "scoresTaken": [
+         11.75,
+         12.35,
+         12.85,
+         13.075,
+         13.2,
+         13.35
+        ]
+       },
+       "Mo": {
+        "score": [
+         9.15,
+         14.0
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3.5,
+          7,
+          7
+         ],
+         [
+          "D2",
+          1,
+          20,
+          20
+         ],
+         [
+          "D3",
+          1,
+          7,
+          15
+         ],
+         [
+          "D4",
+          0.5,
+          7,
+          18
+         ],
+         [
+          "D7",
+          0.5,
+          10,
+          20
+         ],
+         [
+          "D9",
+          3,
+          7,
+          20
+         ],
+         [
+          "D10",
+          0.5,
+          7,
+          20
+         ],
+         [
+          "D12",
+          0.5,
+          7,
+          18
+         ],
+         [
+          "D16",
+          2,
+          7,
+          20
+         ],
+         [
+          "D20",
+          0.5,
+          7,
+          20
+         ],
+         [
+          "D24",
+          0.5,
+          7,
+          20
+         ],
+         [
+          "D27",
+          0.5,
+          7,
+          20
+         ],
+         [
+          "D30",
+          1,
+          7,
+          15
+         ],
+         [
+          "D40",
+          0.5,
+          7,
+          20
+         ],
+         [
+          "D45",
+          0.5,
+          7,
+          20
+         ],
+         [
+          "D60",
+          4,
+          7,
+          20
+         ]
+        ],
+        "scoresTaken": [
+         9.15,
+         9.65,
+         9.7,
+         9.75,
+         9.825,
+         9.85,
+         9.9,
+         10.0,
+         10.05,
+         10.15,
+         10.175,
+         10.25,
+         10.575,
+         10.625,
+         10.675,
+         10.775,
+         10.825,
+         10.875,
+         10.925,
+         10.95,
+         11.125,
+         11.25,
+         11.3,
+         11.45,
+         11.55,
+         11.625,
+         11.925,
+         12.0,
+         12.025,
+         12.25,
+         12.275,
+         12.325,
+         12.45,
+         12.5,
+         12.55,
+         12.6,
+         12.65,
+         12.75,
+         12.8,
+         12.825,
+         13.05,
+         13.225,
+         13.25,
+         13.375,
+         14.0
+        ]
+       },
+       "Ma": {
+        "score": [
+         7.7,
+         8.95
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3.5,
+          10,
+          10
+         ],
+         [
+          "D2",
+          1,
+          10,
+          10
+         ],
+         [
+          "D3",
+          1,
+          10,
+          10
+         ],
+         [
+          "D4",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D7",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D9",
+          3,
+          7,
+          7
+         ],
+         [
+          "D10",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D12",
+          0.5,
+          5,
+          7
+         ],
+         [
+          "D16",
+          2,
+          7,
+          7
+         ],
+         [
+          "D20",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D24",
+          0.5,
+          10,
+          20
+         ],
+         [
+          "D27",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D30",
+          1,
+          7,
+          20
+         ],
+         [
+          "D40",
+          0.5,
+          7,
+          20
+         ],
+         [
+          "D45",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D60",
+          4,
+          5,
+          7
+         ]
+        ],
+        "scoresTaken": [
+         7.7,
+         8.025,
+         8.95
+        ]
+       },
+       "Me": {
+        "score": [
+         9.175,
+         12.975
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3.5,
+          7,
+          7
+         ],
+         [
+          "D2",
+          1,
+          18,
+          18
+         ],
+         [
+          "D3",
+          1,
+          20,
+          20
+         ],
+         [
+          "D4",
+          0.5,
+          18,
+          18
+         ],
+         [
+          "D7",
+          0.5,
+          18,
+          18
+         ],
+         [
+          "D9",
+          3,
+          7,
+          7
+         ],
+         [
+          "D10",
+          0.5,
+          20,
+          20
+         ],
+         [
+          "D12",
+          0.5,
+          5,
+          10
+         ],
+         [
+          "D16",
+          2,
+          7,
+          7
+         ],
+         [
+          "D20",
+          0.5,
+          20,
+          20
+         ],
+         [
+          "D24",
+          0.5,
+          5,
+          10
+         ],
+         [
+          "D27",
+          0.5,
+          7,
+          18
+         ],
+         [
+          "D30",
+          1,
+          7,
+          7
+         ],
+         [
+          "D40",
+          0.5,
+          7,
+          18
+         ],
+         [
+          "D45",
+          0.5,
+          18,
+          18
+         ],
+         [
+          "D60",
+          4,
+          5,
+          20
+         ]
+        ],
+        "scoresTaken": [
+         9.175,
+         12.175,
+         12.45,
+         12.7,
+         12.975
+        ]
+       },
+       "Ju": {
+        "score": [
+         9.625,
+         9.625
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3.5,
+          10,
+          10
+         ],
+         [
+          "D2",
+          1,
+          10,
+          10
+         ],
+         [
+          "D3",
+          1,
+          10,
+          10
+         ],
+         [
+          "D4",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D7",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D9",
+          3,
+          5,
+          5
+         ],
+         [
+          "D10",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D12",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D16",
+          2,
+          20,
+          20
+         ],
+         [
+          "D20",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D24",
+          0.5,
+          20,
+          20
+         ],
+         [
+          "D27",
+          0.5,
+          20,
+          20
+         ],
+         [
+          "D30",
+          1,
+          7,
+          7
+         ],
+         [
+          "D40",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D45",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D60",
+          4,
+          7,
+          7
+         ]
+        ],
+        "scoresTaken": [
+         9.625
+        ]
+       },
+       "Ve": {
+        "score": [
+         9.45,
+         11.6
+        ],
+        "grades": [
+         "someGood",
+         "mediocre"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3.5,
+          7,
+          7
+         ],
+         [
+          "D2",
+          1,
+          10,
+          10
+         ],
+         [
+          "D3",
+          1,
+          10,
+          10
+         ],
+         [
+          "D4",
+          0.5,
+          20,
+          20
+         ],
+         [
+          "D7",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D9",
+          3,
+          10,
+          18
+         ],
+         [
+          "D10",
+          0.5,
+          18,
+          18
+         ],
+         [
+          "D12",
+          0.5,
+          7,
+          20
+         ],
+         [
+          "D16",
+          2,
+          7,
+          10
+         ],
+         [
+          "D20",
+          0.5,
+          7,
+          10
+         ],
+         [
+          "D24",
+          0.5,
+          18,
+          20
+         ],
+         [
+          "D27",
+          0.5,
+          10,
+          18
+         ],
+         [
+          "D30",
+          1,
+          7,
+          7
+         ],
+         [
+          "D40",
+          0.5,
+          7,
+          10
+         ],
+         [
+          "D45",
+          0.5,
+          7,
+          20
+         ],
+         [
+          "D60",
+          4,
+          7,
+          10
+         ]
+        ],
+        "scoresTaken": [
+         9.45,
+         9.975,
+         10.6,
+         11.3,
+         11.475,
+         11.525,
+         11.6
+        ]
+       },
+       "Sa": {
+        "score": [
+         6.3,
+         6.3
+        ],
+        "grades": [
+         "someGood"
+        ],
+        "contributions": [
+         [
+          "D1",
+          3.5,
+          5,
+          5
+         ],
+         [
+          "D2",
+          1,
+          5,
+          5
+         ],
+         [
+          "D3",
+          1,
+          5,
+          5
+         ],
+         [
+          "D4",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D7",
+          0.5,
+          20,
+          20
+         ],
+         [
+          "D9",
+          3,
+          7,
+          7
+         ],
+         [
+          "D10",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D12",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D16",
+          2,
+          5,
+          5
+         ],
+         [
+          "D20",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D24",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D27",
+          0.5,
+          10,
+          10
+         ],
+         [
+          "D30",
+          1,
+          10,
+          10
+         ],
+         [
+          "D40",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D45",
+          0.5,
+          5,
+          5
+         ],
+         [
+          "D60",
+          4,
+          5,
+          5
+         ]
+        ],
+        "scoresTaken": [
+         6.3
+        ]
+       }
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

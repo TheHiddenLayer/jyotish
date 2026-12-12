@@ -1,9 +1,9 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AyanamsaMode, BhavaSystem, CalcSettings, GeoPosition, PlanetId, PointId } from '@shared/types'
-import { AYANAMSA_SE_ID } from '@shared/constants'
+import { AYANAMSA_SE_ID, CIVIL_DATE_MAX, CIVIL_DATE_MIN, JD_UT_MAX, JD_UT_MIN } from '@shared/constants'
 import {
   assertJdUtInRange,
   ayanamsaTt,
@@ -11,11 +11,11 @@ import {
   bhavaHouses,
   bhavaOf,
   bodyPositions,
-  boundaryWarnings,
   canonicalSunrise,
   combustion,
   computeHouses,
   EphemerisError,
+  ephemerisRange,
   equatorialPosition,
   findConjunctions,
   findStations,
@@ -24,6 +24,10 @@ import {
   initEphemeris,
   lagnaAndMc,
   meanAyanamsaUt,
+  MOON_EVENTS_MAX_SPAN_DAYS,
+  moonEventsBetween,
+  moonPhase,
+  nextMoonEvent,
   nextSunEvent,
   nextSunriseAfter,
   siderealPosition,
@@ -41,7 +45,7 @@ import {
   wholeSignHouse,
 } from '@engine/ephemeris'
 import { DEFAULT_CALC_SETTINGS, mergeCalcSettings } from '@engine/settings'
-import { signedDiff, weekdayAt } from '@engine/math'
+import { norm, signedDiff, weekdayAt } from '@engine/math'
 
 const EPHE = resolve('resources/ephe')
 beforeAll(() => initEphemeris(EPHE))
@@ -72,8 +76,12 @@ describe('initialisation and failure detection (astro-core §1.3)', () => {
   })
   it('a directory without SE files is rejected (Moshier fallback never accepted), and re-init recovers', () => {
     const empty = mkdtempSync(join(tmpdir(), 'jyotish-noephe-'))
-    expect(() => initEphemeris(empty)).toThrow(EphemerisError)
-    initEphemeris(EPHE)
+    try {
+      expect(() => initEphemeris(empty)).toThrow(EphemerisError)
+    } finally {
+      initEphemeris(EPHE)
+      rmSync(empty, { recursive: true, force: true })
+    }
     expect(siderealPosition(2451545.0, 'Su', S).lon).toBeCloseTo(256.515696, 6)
   })
   it('date-range guard on every SE call (mean node returns SWIEPH even outside the files)', () => {
@@ -326,7 +334,8 @@ describe('astro-core §5.5 Lagna, MC and houses', () => {
     expect(hr.bhava.fallbackToPorphyry).toBe(true)
     expect((warnings as { code: string; message: string }[])[0]).toMatchObject({
       code: 'HOUSES_POLAR_FALLBACK',
-      message: 'Placidus undefined at this latitude — Porphyry shown',
+      // Updated (engine cohesion pass, 2026-12-09): was 'Placidus undefined at this latitude — Porphyry shown' (astro-core §5.4)
+      message: 'Placidus cusps are not computed beyond the polar circle — Porphyry shown',
     })
     // Porphyry setting itself works everywhere
     expect(bhavaHouses(t, g, S, 'porphyry').fallbackToPorphyry).toBe(false)
@@ -752,16 +761,6 @@ describe('astro-core §7.3 declination and §7.4 planetary-war positions', () =>
   })
 })
 
-describe('boundary-proximity warnings (astro-core §1.4)', () => {
-  it('warns within 2′ of sign and nakshatra boundaries only', () => {
-    expect(boundaryWarnings({ As: 29.99, Mo: 100 }, S).map((w) => w.code)).toEqual(['BOUNDARY_SIGN'])
-    expect(boundaryWarnings({ Mo: 40 / 3 + 0.01 }, S).map((w) => w.code)).toEqual(['BOUNDARY_NAKSHATRA'])
-    expect(boundaryWarnings({ Mo: 30.001 }, S).map((w) => w.code)).toEqual(['BOUNDARY_SIGN'])
-    expect(boundaryWarnings({ As: 15, Mo: 6 }, S)).toEqual([])
-    expect(boundaryWarnings({ Mo: 359.99 }, S).map((w) => w.code)).toEqual(['BOUNDARY_SIGN', 'BOUNDARY_NAKSHATRA'])
-  })
-})
-
 describe('topocentric option (astro-core §2.1)', () => {
   it('moves the Moon by up to ~1° and is off by default', () => {
     const topo = mergeCalcSettings({ core: { positions: { topocentric: true } } })
@@ -771,5 +770,166 @@ describe('topocentric option (astro-core §2.1)', () => {
     expect(Math.abs(signedDiff(a, b))).toBeGreaterThan(0.01)
     expect(Math.abs(signedDiff(a, b))).toBeLessThan(1.1)
     expect(siderealPosition(2451545.0, 'Mo', S).lon).toBe(a)
+  })
+})
+
+describe('ephemerisRange() (astro-core §1.3.1)', () => {
+  const BUNDLED = {
+    blocks: [18],
+    nominalJdTt: [2378496.5, 2597641.5],
+    jdUtMin: 2378496.548,
+    jdUtMax: 2597641.493,
+    civilMin: { year: 1800, month: 2, day: 1 },
+    civilMax: { year: 2399, month: 11, day: 30 },
+  }
+  it('the bundled files give the §1.3 values; the renderer static copies (constants/time.ts) equal them', () => {
+    const r = ephemerisRange()
+    expect(r).toEqual(BUNDLED)
+    expect([r.jdUtMin, r.jdUtMax]).toEqual([JD_UT_MIN, JD_UT_MAX])
+    expect(r.civilMin).toEqual(CIVIL_DATE_MIN)
+    expect(r.civilMax).toEqual(CIVIL_DATE_MAX)
+    expect([Object.isFrozen(r), Object.isFrozen(r.blocks), Object.isFrozen(r.nominalJdTt), Object.isFrozen(r.civilMin)]).toEqual([true, true, true, true])
+    expect(ephemerisRange()).toBe(r) // computed once per path
+    // the range checks read it (inclusive ends)
+    expect(() => assertJdUtInRange(r.jdUtMin)).not.toThrow()
+    expect(() => assertJdUtInRange(r.jdUtMax)).not.toThrow()
+    expect(() => assertJdUtInRange(r.jdUtMax + 1e-6)).toThrow(/2399-12-31 23:49 UT/)
+  })
+  it('reflects the files present: a block counts only with both files, and block 18 is required', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'jyotish-ephe-'))
+    const half = mkdtempSync(join(tmpdir(), 'jyotish-ephe-half-'))
+    try {
+      for (const f of ['sepl_18.se1', 'semo_18.se1']) symlinkSync(join(EPHE, f), join(dir, f))
+      writeFileSync(join(dir, 'semo_12.se1'), '') // sepl_12.se1 is missing: block 12 is not present
+      initEphemeris(dir)
+      expect(ephemerisRange()).toEqual(BUNDLED)
+      expect(siderealPosition(2451545.0, 'Su', S).lon).toBeCloseTo(256.515696, 6)
+      symlinkSync(join(EPHE, 'sepl_18.se1'), join(half, 'sepl_18.se1'))
+      let err: unknown = null
+      try {
+        initEphemeris(half)
+      } catch (e) {
+        err = e
+      }
+      expect(err).toBeInstanceOf(EphemerisError)
+      expect((err as EphemerisError).code).toBe('EPHEMERIS_FILE')
+      expect((err as Error).message).toContain(half)
+      expect((err as Error).message).toContain('semo_18.se1')
+      expect((err as Error).message).not.toContain('sepl_18.se1')
+      expect(() => ephemerisRange()).toThrow(EphemerisError) // a failed init leaves no stale range
+    } finally {
+      initEphemeris(EPHE)
+      for (const d of [dir, half]) rmSync(d, { recursive: true, force: true }) // removes the symlinks, not their targets
+    }
+    expect(ephemerisRange()).toEqual(BUNDLED)
+  })
+  it('throws INTERNAL before initEphemeris', async () => {
+    vi.resetModules()
+    const fresh = await import('@engine/ephemeris')
+    let err: unknown = null
+    try {
+      fresh.ephemerisRange()
+    } catch (e) {
+      err = e
+    }
+    expect((err as EphemerisError | null)?.code).toBe('INTERNAL')
+  })
+  it('pre-1800 instants are rejected, never computed with Moshier (no pre-1800 files bundled)', () => {
+    expect(() => siderealPosition(jd(1250, 3, 1), 'Su', S)).toThrow(/outside the ephemeris range/)
+    expect(() => bodyPositions(jd(1799, 12, 31), geo(0, 0), S)).toThrow(EphemerisError)
+  })
+})
+
+describe('astro-core §2.7 planet-table fields', () => {
+  it('every graha has finite lat, speedLon, speedLat, distanceAu; the nodes lat and speedLat are exactly +0', () => {
+    const topo = mergeCalcSettings({ core: { positions: { topocentric: true } } })
+    for (const s of [S, TRUE_NODES, topo]) {
+      for (let t = 2378600.5; t < 2597000; t += 21913.37) {
+        const b = bodyPositions(t, geo(51.5, -0.13), s)
+        for (const p of ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'Ra', 'Ke'] as const) {
+          for (const k of ['lat', 'speedLon', 'speedLat', 'distanceAu'] as const) expect(Number.isFinite(b[p][k]), `${p}.${k}`).toBe(true)
+        }
+        for (const x of [b.Ra.lat, b.Ke.lat, b.Ra.speedLat, b.Ke.speedLat]) expect(Object.is(x, 0)).toBe(true)
+        expect(b.Ke.lon).toBe(norm(b.Ra.lon + 180))
+        expect(b.Ke.speedLon).toBe(b.Ra.speedLon)
+        expect(b.Ke.distanceAu).toBe(b.Ra.distanceAu)
+        expect(b.Su.lat).not.toBe(0) // the Sun's latitude is kept as SE returns it (EMB offset)
+      }
+    }
+  })
+})
+
+describe("astro-core §2.8 the Moon's phase", () => {
+  it('only the Moon carries it; frame echoes positions.topocentric', () => {
+    const g = geo(28.6139, 77.209)
+    const b = bodyPositions(2460703.5, g, S)
+    for (const p of ['Su', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'Ra', 'Ke'] as const) expect('phase' in b[p], p).toBe(false)
+    expect(b.Mo.phase.frame).toBe('geocentric')
+    expect(b.Mo.phase.elongationDeg).toBe(norm(b.Mo.lon - b.Su.lon))
+    const topo = bodyPositions(2460703.5, g, mergeCalcSettings({ core: { positions: { topocentric: true } } }))
+    expect(topo.Mo.phase.frame).toBe('topocentric')
+    expect(topo.Mo.phase.illuminatedFraction).not.toBe(b.Mo.phase.illuminatedFraction)
+  })
+  it('the formula: conjunction k = 0, opposition k = 1, quadrature; half-open waxing boundary (0° waxing, 180° waning)', () => {
+    const sun = { lon: 10, lat: 0, distanceAu: 1 }
+    const at = (lon: number, lat = 0): ReturnType<typeof moonPhase> => moonPhase(sun, { lon, lat, distanceAu: 0.00257 }, 'geocentric')
+    const nm = at(10)
+    expect([nm.waxing, nm.elongationDeg, nm.frame]).toEqual([true, 0, 'geocentric'])
+    expect(nm.illuminatedFraction).toBeLessThan(1e-12)
+    expect(Math.abs(nm.phaseAngleDeg - 180)).toBeLessThan(1e-9)
+    const full = at(190)
+    expect(full.waxing).toBe(false)
+    expect(full.elongationDeg).toBe(180)
+    expect(1 - full.illuminatedFraction).toBeLessThan(1e-12)
+    expect(full.phaseAngleDeg).toBeLessThan(1e-9)
+    // the elongation (longitude only) decides waxing; the 3-D angle ψ (with latitude) decides k
+    const fullHigh = at(190, 5)
+    expect(fullHigh.waxing).toBe(false)
+    expect(fullHigh.illuminatedFraction).toBeLessThan(1)
+    expect(fullHigh.illuminatedFraction).toBeGreaterThan(0.99)
+    // first quarter: ψ = 90°, i = 90° − asin-sized parallax term; k just above 1/2
+    const q = at(100)
+    expect(q.waxing).toBe(true)
+    expect(q.illuminatedFraction).toBeGreaterThan(0.5)
+    expect(q.illuminatedFraction).toBeLessThan(0.502)
+    expect(at(359.999).waxing).toBe(false)
+    expect(at(189.999).waxing).toBe(true)
+  })
+})
+
+describe('astro-core §6.5 moonrise and moonset', () => {
+  const DELHI = geo(28.6139, 77.209)
+  const t0 = jd(2025, 1, 1)
+  it('moonEventsBetween needs t0 < t1 and a span of at most 32 d', () => {
+    expect(MOON_EVENTS_MAX_SPAN_DAYS).toBe(32)
+    expect(() => moonEventsBetween(t0, t0, DELHI, S)).toThrow(RangeError)
+    expect(() => moonEventsBetween(t0 + 1, t0, DELHI, S)).toThrow(RangeError)
+    expect(() => moonEventsBetween(t0, t0 + 32.001, DELHI, S)).toThrow(RangeError)
+    expect(() => moonEventsBetween(t0, Number.NaN, DELHI, S)).toThrow(RangeError)
+    expect(() => moonEventsBetween(t0, t0 + 32, DELHI, S)).not.toThrow()
+  })
+  it('a month at New Delhi: rises and sets alternate, ascending; chunked queries give the same events (canonical)', () => {
+    for (const s of [S, mergeCalcSettings({ core: { sunrise: { definition: 'upperLimbRefracted' } } })]) {
+      const all = moonEventsBetween(t0, t0 + 30, DELHI, s)
+      expect(all.length).toBeGreaterThanOrEqual(56)
+      expect(all.length).toBeLessThanOrEqual(60)
+      for (let i = 1; i < all.length; i++) {
+        const [a, b] = [all[i - 1], all[i]] as [{ kind: string; jdUt: number }, { kind: string; jdUt: number }]
+        expect(b.jdUt).toBeGreaterThan(a.jdUt + 10 / 1440)
+        expect(b.kind).not.toBe(a.kind)
+      }
+      const chunks: typeof all = []
+      for (let d = 0; d < 30; d += 3.7) chunks.push(...moonEventsBetween(t0 + d, Math.min(t0 + d + 3.7, t0 + 30), DELHI, s))
+      expect(chunks).toEqual(all)
+    }
+  })
+  it('half-open ends and nextMoonEvent at the event; independent of the query instant', () => {
+    const [e] = moonEventsBetween(t0, t0 + 1, DELHI, S)
+    if (e === undefined) throw new Error('no event')
+    expect(moonEventsBetween(e.jdUt, e.jdUt + 0.5, DELHI, S)[0]).toEqual(e) // an event at t0 belongs to the span
+    expect(moonEventsBetween(e.jdUt - 0.5, e.jdUt, DELHI, S).some((x) => x.jdUt === e.jdUt)).toBe(false) // ... not at t1
+    expect(nextMoonEvent(e.jdUt, DELHI, S, e.kind)).toBe(e.jdUt)
+    for (let k = 1; k <= 40; k++) expect(nextMoonEvent(e.jdUt - k * 0.0227, DELHI, S, e.kind)).toBe(e.jdUt)
+    expect(nextMoonEvent(e.jdUt + 1e-9, DELHI, S, e.kind)).toBeGreaterThan(e.jdUt + 0.9)
   })
 })

@@ -1,18 +1,16 @@
 /**
- * Renderer entry. Fonts are bundled offline from @fontsource (display §11.2); no remote resources (CSP).
+ * Renderer entry. Fonts are bundled offline (styles/base.css @font-face, assets/fonts); no remote resources (CSP).
+ * The theme is applied synchronously from the window's `?theme=` query before React renders anything (theme.ts); any
+ * frame painted before this module runs shows the window's background, which main sets from the saved theme.
  */
-import '@fontsource/noto-sans/400.css'
-import '@fontsource/noto-sans/600.css'
-import '@fontsource/noto-sans/400-italic.css'
-import '@fontsource/noto-serif/400.css'
-import '@fontsource/noto-serif/600.css'
-import '@fontsource/noto-serif-devanagari/400.css'
-import '@fontsource/noto-serif-devanagari/600.css'
-import './styles.css'
+import './styles/index.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { bootTheme } from './theme'
+
+bootTheme()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('#root element missing')

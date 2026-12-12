@@ -8,6 +8,7 @@ import {
   EXALTATION,
   MOOLATRIKONA,
   OWN_SIGNS,
+  SIGN_ABBR_EN,
   SIGN_LORD,
   VIMSHOTTARI_ORDER,
   VIMSHOTTARI_YEARS,
@@ -15,6 +16,27 @@ import {
 } from '@shared/constants'
 import type {
   AshtakavargaResult,
+  BhakootExceptionValue,
+  Gana,
+  KootaName,
+  KootaPoints,
+  KootaScore,
+  KujaCancellationExtent,
+  KujaCancellationValue,
+  KujaDosha,
+  KujaResult,
+  MatchingSettings,
+  MatchResult,
+  MoonDosha,
+  MoonDoshaAtMoons,
+  MoonDoshaException,
+  MoonProfile,
+  MoonProfileOpen,
+  KujaReference,
+  Nadi,
+  Varna,
+  VashyaClass,
+  Yoni,
   AvContributor,
   BhavaBalaRow,
   BirthPanchanga,
@@ -23,6 +45,10 @@ import type {
   ChartInput,
   ChartResult,
   ChartWarning,
+  ChoghadiyaSpan,
+  DashaSeedCandidate,
+  DashaUnavailable,
+  GrahaArc,
   KaranaName,
   CombustionInfo,
   CompoundRelation,
@@ -44,6 +70,15 @@ import type {
   ShadbalaPlanet,
   TaraName,
   TimeResolution,
+  TimeSpan,
+  TransitBodyState,
+  TransitEvent,
+  TransitLedger,
+  SaturnMerged,
+  SaturnRaw,
+  SaturnZone,
+  UnknownTimeAlternative,
+  UnknownTimeResult,
   VargaChart,
   VargaKey,
   VargaPointId,
@@ -97,6 +132,14 @@ function tropicalLon(p: PlanetId, jd: number): number {
   if (p === 'Su') return norm(Math.atan2(-ey, -ex) / D2R)
   const [px, py] = helio(p as 'Me' | 'Ve' | 'Ma' | 'Ju' | 'Sa', d)
   return norm(Math.atan2(py - ey, px - ex) / D2R)
+}
+
+/**
+ * The ecliptic latitude of `p` at `jd`: 0 for every body. The mock's orbits are circles in the ecliptic plane and its
+ * nodes lie on the ecliptic, so `bodies.<P>.lat` and the unknown-time arcs' `latLo` / `latHi` read this one model.
+ */
+function mockLat(_p: PlanetId, _jd: number): number {
+  return 0
 }
 
 function obliquity(jd: number): number {
@@ -459,8 +502,19 @@ export function birthPanchanga(jd: number, lat: number, lon: number, tzOffsetMin
 
 const CHALDEAN: SevenPlanetId[] = ['Sa', 'Ju', 'Ma', 'Su', 'Ve', 'Me', 'Mo']
 const WEEKDAY_LORD: SevenPlanetId[] = ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa']
-const CHOG: Record<SevenPlanetId, 'Udveg' | 'Amrit' | 'Rog' | 'Labh' | 'Shubh' | 'Chal' | 'Kaal'> = {
-  Su: 'Udveg', Mo: 'Amrit', Ma: 'Rog', Me: 'Labh', Ju: 'Shubh', Ve: 'Chal', Sa: 'Kaal',
+/**
+ * The choghaḍiyā of each lord with its quality (panchanga §15.5; the engine's `CHOGHADIYA`, panchangaPeriods.ts), so a
+ * mock day's spans carry `quality` as the engine's do (INT-R w2a item 12: the mock's had names only, and the Pañcāṅga
+ * view's quality marks read nothing under `npm run dev:mock`).
+ */
+const CHOG: Record<SevenPlanetId, Pick<ChoghadiyaSpan, 'name' | 'quality'>> = {
+  Su: { name: 'Udveg', quality: 'unfavourable' },
+  Mo: { name: 'Amrit', quality: 'favourable' },
+  Ma: { name: 'Rog', quality: 'unfavourable' },
+  Me: { name: 'Labh', quality: 'favourable' },
+  Ju: { name: 'Shubh', quality: 'favourable' },
+  Ve: { name: 'Chal', quality: 'neutral' },
+  Sa: { name: 'Kaal', quality: 'unfavourable' },
 }
 const KALAM: number[][] = [[8, 5, 7], [2, 4, 6], [7, 3, 5], [5, 2, 4], [6, 1, 3], [4, 7, 2], [3, 6, 1]]
 
@@ -487,81 +541,218 @@ function spansBetween(unit: number, valueAt: (jd: number) => number, rate: numbe
   return out
 }
 
-export function mockDayPanchanga(date: string, place: ChartInput['place'], tzOffsetMin: number, s: CalcSettings): DayPanchanga {
+/**
+ * The names a day record's §15.0.2 `SUNRISE_POLAR` gives the items it does not compute, by key in the table's order,
+ * and the events it lacks (engine/panchangaPeriods `UNAVAILABLE_TEXT`, `MISSING_TEXT`): the mock's records say what
+ * they do not compute in the engine's words, order and data (W4: never "undefined", no renderer copy of its own;
+ * test/ui/shell.test.ts and test/ui/mock-api.test.ts compare the two). The mock's Sun has a date's sunrise and sunset
+ * together or neither, and E5 finds a previous night before every sunrise (it reads back past a polar night), so the
+ * previous sunrise and sunset are never missing here.
+ */
+const UNAVAILABLE_TEXT = {
+  vara: 'the vāra',
+  rahuKalam: 'Rāhu kāla',
+  yamaganda: 'Yamagaṇḍa',
+  gulikaKalam: 'Gulika kāla',
+  abhijit: 'Abhijit',
+  dayMuhurtas: 'the day muhūrtas',
+  nightMuhurtas: 'the night muhūrtas',
+  dayHoras: 'the day horās',
+  nightHoras: 'the night horās',
+  dayChoghadiya: 'the day Choghaḍiyā',
+  nightChoghadiya: 'the night Choghaḍiyā',
+  durmuhurta: 'Durmuhūrta',
+  nishita: 'Niśītha',
+  brahmaMuhurta: 'Brāhma muhūrta',
+  dinamana: 'the day length',
+  ratrimana: 'the night length',
+  horaFollowing: "the next day's first horā",
+  choghadiyaFollowing: "the next day's first Choghaḍiyā",
+  udaya: 'the values at sunrise',
+  kshayaVriddhi: 'the kṣaya/vṛddhi tags',
+} as const
+type DayItemKey = keyof typeof UNAVAILABLE_TEXT
+const MISSING_TEXT = { sunrise: 'sunrise', sunset: 'sunset', nextSunrise: 'next sunrise' } as const
+type DayEvent = keyof typeof MISSING_TEXT
+
+/** The halves of the day each vāra's durmuhūrtas fall in (panchanga §15.6, the engine's `DURMUHURTA_TABLE`; 0 = Sunday). */
+const DURMUHURTA_HALVES: readonly (readonly ('day' | 'night')[])[] = [['day'], ['day', 'day'], ['day', 'night'], ['day'], ['day', 'day'], ['day', 'day'], ['day', 'day']]
+
+/** "a", "a and b", "a, b and c" (the engine's `listText`). */
+function andList(items: readonly string[]): string {
+  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]!}`
+}
+
+/**
+ * panchanga §15.0.2: the keys of what a mock record does not compute, in the table's order (the engine's
+ * `unavailable`), from DAY (sunrise and sunset), NIGHT (DAY and the next sunrise) and the vāra. The previous night
+ * exists exactly when the sunrise does (above), so Brāhma muhūrta goes with the sunrise.
+ */
+function mockUnavailable(sr0: number | null, DAY: boolean, NIGHT: boolean, vara: number | null, s: CalcSettings): DayItemKey[] {
+  const out: DayItemKey[] = []
+  const add = (cond: boolean, ...keys: DayItemKey[]): void => {
+    if (cond) out.push(...keys)
+  }
+  const chog = s.panchanga.choghadiya.enabled
+  const equal = s.panchanga.hora.system === 'equal60'
+  const durmuhurta = vara !== null && (DURMUHURTA_HALVES[vara] ?? []).every((h) => (h === 'day' ? DAY : NIGHT))
+  add(vara === null, 'vara')
+  add(!DAY, 'rahuKalam', 'yamaganda', 'gulikaKalam', 'abhijit', 'dayMuhurtas')
+  add(!NIGHT, 'nightMuhurtas')
+  add(!DAY, 'dayHoras')
+  add(!equal && !NIGHT, 'nightHoras')
+  add(chog && !DAY, 'dayChoghadiya')
+  add(chog && !NIGHT, 'nightChoghadiya')
+  add(!durmuhurta, 'durmuhurta')
+  add(!NIGHT, 'nishita')
+  add(sr0 === null, 'brahmaMuhurta')
+  add(!DAY, 'dinamana')
+  add(!NIGHT, 'ratrimana')
+  add(!(equal ? DAY : NIGHT), 'horaFollowing')
+  add(chog && !NIGHT, 'choghadiyaFollowing')
+  add(sr0 === null, 'udaya')
+  add(!NIGHT, 'kshayaVriddhi')
+  return out
+}
+
+/**
+ * The engine's §15.0.2 `SUNRISE_POLAR` of a day record (engine/panchangaPeriods `polarWarning`): "No <missing> at this
+ * place for <date>: <items> are not computed.", or, for the record of a date whose sunrise is still to come at an
+ * instant that lies in no Vedic day (§15.14 second branch), the sentence that says so, with that sunrise in `data`.
+ */
+function mockPolarWarning(date: string, missing: readonly DayEvent[], unavailable: readonly DayItemKey[], dateSunrise: number | null): ChartWarning {
+  const items = `${andList(unavailable.map((k) => UNAVAILABLE_TEXT[k]))} ${unavailable.length === 1 ? 'is' : 'are'} not computed`
+  const data: NonNullable<ChartWarning['data']> = { missing: missing.join(','), unavailable: unavailable.join(',') }
+  let message = `${missing.length > 0 ? `No ${andList(missing.map((m) => MISSING_TEXT[m]))}` : 'Polar day or night'} at this place for ${date}: ${items}.`
+  if (dateSunrise !== null) {
+    message = `At this place no Vedic day is running at this instant, which is before the sunrise that begins the Vedic day of ${date}: ${items}.`
+    data['dateSunrise'] = dateSunrise
+  }
+  return { code: 'SUNRISE_POLAR', severity: 'warning', message, source: 'panchanga §15.0.2; astro-core §6.4', data }
+}
+
+/**
+ * The day window W of a mock day record (panchanga §15.0.3), from the record's own sunrises: [sunrise, next sunrise);
+ * [sunrise, sunrise + 1 d) without a next sunrise; local mean midnight to local mean midnight (`jd0` = the date's 0h UT
+ * − λ/360; the mock has no date-line shift, k = 0) on a date the record gives no sunrise.
+ */
+export function mockDayWindow(date: string, lon: number, sunrise: number | null, nextSunrise: number | null): TimeSpan {
+  if (sunrise !== null) return { start: sunrise, end: nextSunrise ?? sunrise + 1 }
+  const [Y, M, D] = date.split('-').map(Number) as [number, number, number]
+  const jd0 = Date.UTC(Y, M - 1, D) / 86400000 + 2440587.5 - lon / 360
+  return { start: jd0, end: jd0 + 1 }
+}
+
+/**
+ * A mock day record (panchanga §15–§16), built as the engine builds one: the element lists over the day window W
+ * (§15.0.3), and each item only where §15.0.2 defines it. The vāra and the values at sunrise need the sunrise; the
+ * kālas, Abhijit and the day muhūrtas, horās and Choghaḍiyā need the sunset too (DAY); the night halves, Niśītha and
+ * the kṣaya/vṛddhi tags need the next sunrise as well (NIGHT). The last sunrise before the polar night (Tromsø
+ * 2026-11-26 on the mock's Sun) is therefore a record of its own, its window [sunrise, sunrise + 1 d), its
+ * `SUNRISE_POLAR` naming the next sunrise; a date without a sunrise runs from local mean midnight.
+ *
+ * `beforeSunrise` (§15.14 second branch): the record of the date for an instant before its sunrise that lies in no
+ * Vedic day (the first sunrise after the polar night), its sunrise treated as none.
+ */
+export function mockDayPanchanga(date: string, place: ChartInput['place'], tzOffsetMin: number, s: CalcSettings, opts: { beforeSunrise?: boolean } = {}): DayPanchanga {
   const [Y, M, D] = date.split('-').map(Number) as [number, number, number]
   const midnightUt = Date.UTC(Y, M - 1, D) / 86400000 + 2440587.5 - tzOffsetMin / 1440
   const st = mockSunTimes(midnightUt, place.lat, place.lon)
   const nx = mockSunTimes(midnightUt + 1, place.lat, place.lon)
+  const dateSunrise = opts.beforeSunrise === true ? st.rise : null
+  const sr0 = dateSunrise === null ? st.rise : null
+  const ss0 = sr0 === null ? null : st.set
+  const sr1 = sr0 === null ? null : nx.rise
+  const W = mockDayWindow(date, place.lon, sr0, sr1)
+  // DAY and NIGHT (§15.0.2), each with the lengths it gives.
+  const day = sr0 !== null && ss0 !== null ? { sr0, ss0, D: ss0 - sr0 } : null
+  const night = day !== null && sr1 !== null ? { ss0: day.ss0, N: sr1 - day.ss0 } : null
+  const vara = sr0 === null ? null : Math.floor(sr0 + tzOffsetMin / 1440 + 1.5) % 7
+  const unavailable = mockUnavailable(sr0, day !== null, night !== null, vara, s)
+  const missing: DayEvent[] = sr0 === null ? ['sunrise'] : [...(ss0 === null ? ['sunset' as const] : []), ...(sr1 === null ? ['nextSunrise' as const] : [])]
   const warnings: ChartWarning[] = [{ code: 'UNVERIFIED_RULE', severity: 'info', message: 'Mock pañcāṅga (renderer preview data, not engine output).', source: 'renderer mock' }]
-  if (st.rise === null || st.set === null || nx.rise === null) {
-    return {
-      date, place, civilOffset: { minutes: tzOffsetMin, birthplaceLmt: false }, sunriseDefinition: s.core.sunrise.definition, ayanamsaMode: s.core.ayanamsa.mode,
-      sun: { sunrise: null, sunset: null, nextSunrise: null, definition: s.core.sunrise.definition },
-      moonSignAtSunrise: null, sunSignAtSunrise: null, vara: null, tithi: [], udayaTithi: null, tithiVriddhi: false, nakshatra: [], udayaNakshatra: null,
-      nakshatraVriddhi: false, yoga: [], udayaYoga: null, karana: [], moonRashi: [], sunRashi: { index: 0, sankrantiToday: null }, masa: null, paksha: null,
-      year: null, ayana: null, ritu: null, rahuKalam: null, yamaganda: null, gulikaKalam: null, abhijit: null, muhurtas: null, horas: [], choghadiya: null,
-      flags: { nearBoundary: [], polarUndefined: true },
-      warnings: [...warnings, { code: 'SUNRISE_POLAR', severity: 'warning', message: 'No sunrise or sunset on this date at this latitude; sunrise-based values are undefined.', source: 'astro-core §6.2' }],
-    }
-  }
-  const sr0 = st.rise
-  const ss0 = st.set
-  const sr1 = nx.rise
-  const vara = Math.floor(sr0 + tzOffsetMin / 1440 + 1.5) % 7
-  const day = ss0 - sr0
-  const night = sr1 - ss0
+  if (unavailable.length > 0) warnings.push(mockPolarWarning(date, missing, unavailable, dateSunrise))
+
+  // §15.0.3: the lists over W; `pastNextSunrise` on the entry that reaches W's end, kṣaya only between two sunrises.
+  const tags = (x: { start: number; end: number }): { pastNextSunrise: boolean; kshaya: boolean } => ({
+    pastNextSunrise: x.end >= W.end,
+    kshaya: sr0 !== null && sr1 !== null && x.start > sr0 && x.end <= sr1,
+  })
   const elong = (jd: number): number => norm(siderealLon('Mo', jd) - siderealLon('Su', jd))
-  const tithi = spansBetween(12, elong, TITHI_RATE, sr0, sr1, 30).map((x) => ({
-    ...x, pastNextSunrise: x.end >= sr1, kshaya: x.start > sr0 && x.end <= sr1, paksha: (x.index < 15 ? 'shukla' : 'krishna') as 'shukla' | 'krishna', numberInPaksha: (x.index % 15) + 1,
+  const tithi = spansBetween(12, elong, TITHI_RATE, W.start, W.end, 30).map((x) => ({
+    ...x, ...tags(x), paksha: (x.index < 15 ? 'shukla' : 'krishna') as 'shukla' | 'krishna', numberInPaksha: (x.index % 15) + 1,
   }))
-  const nakshatra = spansBetween(360 / 27, (jd) => siderealLon('Mo', jd), MOON_RATE, sr0, sr1, 27).map((x) => ({
-    ...x, pastNextSunrise: x.end >= sr1, kshaya: x.start > sr0 && x.end <= sr1, lord: nakshatraLord(x.index),
+  const nakshatra = spansBetween(360 / 27, (jd) => siderealLon('Mo', jd), MOON_RATE, W.start, W.end, 27).map((x) => ({
+    ...x, ...tags(x), lord: nakshatraLord(x.index),
     padaEnds: [1, 2, 3, 4].map((q) => x.start + ((x.end - x.start) * q) / 4),
   }))
-  const yoga = spansBetween(360 / 27, (jd) => norm(siderealLon('Mo', jd) + siderealLon('Su', jd)), YOGA_RATE, sr0, sr1, 27).map((x) => ({ ...x, pastNextSunrise: x.end >= sr1, kshaya: x.start > sr0 && x.end <= sr1 }))
-  const karana = spansBetween(6, elong, TITHI_RATE, sr0, sr1, 60).map((x) => ({ ...x, name: mockKaranaName(x.index), pastNextSunrise: x.end >= sr1, kshaya: x.start > sr0 && x.end <= sr1 }))
-  const part = (p: number): { start: number; end: number } => ({ start: sr0 + ((p - 1) * day) / 8, end: sr0 + (p * day) / 8 })
-  const kal = KALAM[vara] as number[]
-  const k0 = CHALDEAN.indexOf(WEEKDAY_LORD[vara] as SevenPlanetId)
-  const horas: HoraSpan[] = Array.from({ length: 24 }, (_, i) => ({
-    lord: CHALDEAN[(k0 + i) % 7] as SevenPlanetId,
-    start: i < 12 ? sr0 + (i * day) / 12 : ss0 + ((i - 12) * night) / 12,
-    end: i < 12 ? sr0 + ((i + 1) * day) / 12 : ss0 + ((i - 11) * night) / 12,
-  }))
-  const moonAt = siderealLon('Mo', sr0)
-  const sunAt = siderealLon('Su', sr0)
-  const masaName = (signOf(sunAt) + 1) % 12
-  const tithiAt = (tithi[0]?.index ?? 0) + 1
-  const civilYear = Y
+  const yoga = spansBetween(360 / 27, (jd) => norm(siderealLon('Mo', jd) + siderealLon('Su', jd)), YOGA_RATE, W.start, W.end, 27).map((x) => ({ ...x, ...tags(x) }))
+  const karana = spansBetween(6, elong, TITHI_RATE, W.start, W.end, 60).map((x) => ({ ...x, name: mockKaranaName(x.index), ...tags(x) }))
+  const moonW = siderealLon('Mo', W.start)
+
+  // The values at sunrise (§15.0.2 `udaya`).
+  const udaya = sr0 === null ? null : (() => {
+    const moonAt = siderealLon('Mo', sr0)
+    const sunAt = siderealLon('Su', sr0)
+    const masaName = (signOf(sunAt) + 1) % 12
+    const tithiAt = (tithi[0]?.index ?? 0) + 1
+    return {
+      moonSignAtSunrise: signOf(moonAt), sunSignAtSunrise: signOf(sunAt),
+      masa: { amanta: { name: masaName, adhika: false }, purnimanta: { name: tithiAt > 15 ? (masaName + 1) % 12 : masaName, adhika: false } },
+      paksha: tithiAt <= 15 ? ('shukla' as const) : ('krishna' as const),
+      year: { shaka: Y - 78, vsChaitradi: Y + 57, vsKartikadi: Y + 56, kali: Y + 3101, samvatsaraSouth: (Y - 78 + 11) % 60, samvatsaraNorth: (Y + 9) % 60, samvatsaraKartikadi: (Y + 56 + 8) % 60, jovianRunning: (Y + 9) % 60 },
+      ayana: sunAt >= 270 || sunAt < 90 ? ('uttarayana' as const) : ('dakshinayana' as const),
+      ritu: (['Vasanta', 'Grishma', 'Varsha', 'Sharad', 'Hemanta', 'Shishira'] as const)[Math.floor(masaName / 2)] ?? 'Vasanta',
+    }
+  })()
+
+  // DAY and NIGHT divisions (§15.1–§15.5), each only where its events exist.
+  const kal = vara === null ? null : (KALAM[vara] as number[])
+  const part = (d: NonNullable<typeof day>, p: number): TimeSpan => ({ start: d.sr0 + ((p - 1) * d.D) / 8, end: d.sr0 + (p * d.D) / 8 })
+  const k0 = vara === null ? 0 : CHALDEAN.indexOf(WEEKDAY_LORD[vara] as SevenPlanetId)
+  const lordAt = (i: number): SevenPlanetId => CHALDEAN[(k0 + i) % 7] as SevenPlanetId
+  const horas: HoraSpan[] =
+    day === null
+      ? []
+      : s.panchanga.hora.system === 'equal60'
+        ? Array.from({ length: 24 }, (_, i) => ({ lord: lordAt(i), start: day.sr0 + i / 24, end: day.sr0 + (i + 1) / 24 }))
+        : [
+            ...Array.from({ length: 12 }, (_, i) => ({ lord: lordAt(i), start: day.sr0 + (i * day.D) / 12, end: day.sr0 + ((i + 1) * day.D) / 12 })),
+            ...(night === null ? [] : Array.from({ length: 12 }, (_, i) => ({ lord: lordAt(12 + i), start: night.ss0 + (i * night.N) / 12, end: night.ss0 + ((i + 1) * night.N) / 12 }))),
+          ]
+  const chog = (lord: SevenPlanetId, start: number, end: number): ChoghadiyaSpan => ({ lord, ...CHOG[lord], start, end })
   return {
     date, place, civilOffset: { minutes: tzOffsetMin, birthplaceLmt: false }, sunriseDefinition: s.core.sunrise.definition, ayanamsaMode: s.core.ayanamsa.mode,
+    window: W,
     sun: { sunrise: sr0, sunset: ss0, nextSunrise: sr1, definition: s.core.sunrise.definition },
-    moonSignAtSunrise: signOf(moonAt), sunSignAtSunrise: signOf(sunAt),
-    vara: { index: vara, lord: WEEKDAY_LORD[vara] as SevenPlanetId },
-    tithi, udayaTithi: tithi[0]?.index ?? null, tithiVriddhi: false,
-    nakshatra, udayaNakshatra: nakshatra[0]?.index ?? null, nakshatraVriddhi: false,
-    yoga, udayaYoga: yoga[0]?.index ?? null, karana,
-    moonRashi: [{ index: signOf(moonAt), end: sr0 + ((30 - (moonAt % 30)) / MOON_RATE) }],
-    sunRashi: { index: signOf(sunAt), sankrantiToday: null },
-    masa: { amanta: { name: masaName, adhika: false }, purnimanta: { name: tithiAt > 15 ? (masaName + 1) % 12 : masaName, adhika: false } },
-    paksha: tithiAt <= 15 ? 'shukla' : 'krishna',
-    year: { shaka: civilYear - 78, vsChaitradi: civilYear + 57, vsKartikadi: civilYear + 56, kali: civilYear + 3101, samvatsaraSouth: (civilYear - 78 + 11) % 60, samvatsaraNorth: (civilYear + 9) % 60, samvatsaraKartikadi: (civilYear + 56 + 8) % 60, jovianRunning: (civilYear + 9) % 60 },
-    ayana: sunAt >= 270 || sunAt < 90 ? 'uttarayana' : 'dakshinayana',
-    ritu: (['Vasanta', 'Grishma', 'Varsha', 'Sharad', 'Hemanta', 'Shishira'] as const)[Math.floor(masaName / 2)] ?? 'Vasanta',
-    rahuKalam: part(kal[0] as number), yamaganda: part(kal[1] as number), gulikaKalam: part(kal[2] as number),
-    abhijit: vara === 3 && s.panchanga.abhijit.wednesday === 'none' ? null : { start: sr0 + (7 * day) / 15, end: sr0 + (8 * day) / 15 },
-    muhurtas: {
-      day: Array.from({ length: 15 }, (_, i) => ({ start: sr0 + (i * day) / 15, end: sr0 + ((i + 1) * day) / 15 })),
-      night: Array.from({ length: 15 }, (_, i) => ({ start: ss0 + (i * night) / 15, end: ss0 + ((i + 1) * night) / 15 })),
-    },
+    moonSignAtSunrise: udaya?.moonSignAtSunrise ?? null, sunSignAtSunrise: udaya?.sunSignAtSunrise ?? null,
+    vara: vara === null ? null : { index: vara, lord: WEEKDAY_LORD[vara] as SevenPlanetId },
+    tithi, udayaTithi: sr0 === null ? null : (tithi[0]?.index ?? null), tithiVriddhi: false,
+    nakshatra, udayaNakshatra: sr0 === null ? null : (nakshatra[0]?.index ?? null), nakshatraVriddhi: false,
+    yoga, udayaYoga: sr0 === null ? null : (yoga[0]?.index ?? null), yogaVriddhi: false, karana,
+    moonRashi: [{ index: signOf(moonW), end: W.start + (30 - (moonW % 30)) / MOON_RATE }],
+    sunRashi: { index: signOf(siderealLon('Su', W.start)), sankrantiToday: null },
+    masa: udaya?.masa ?? null, paksha: udaya?.paksha ?? null, year: udaya?.year ?? null, ayana: udaya?.ayana ?? null, ritu: udaya?.ritu ?? null,
+    rahuKalam: day && kal ? part(day, kal[0] as number) : null,
+    yamaganda: day && kal ? part(day, kal[1] as number) : null,
+    gulikaKalam: day && kal ? part(day, kal[2] as number) : null,
+    abhijit: day === null || (vara === 3 && s.panchanga.abhijit.wednesday === 'none') ? null : { start: day.sr0 + (7 * day.D) / 15, end: day.sr0 + (8 * day.D) / 15 },
+    muhurtas:
+      day === null
+        ? null
+        : {
+            day: Array.from({ length: 15 }, (_, i) => ({ start: day.sr0 + (i * day.D) / 15, end: day.sr0 + ((i + 1) * day.D) / 15 })),
+            night: night === null ? [] : Array.from({ length: 15 }, (_, i) => ({ start: night.ss0 + (i * night.N) / 15, end: night.ss0 + ((i + 1) * night.N) / 15 })),
+          },
     horas,
-    choghadiya: s.panchanga.choghadiya.enabled
-      ? {
-          day: Array.from({ length: 8 }, (_, j) => { const lord = WEEKDAY_LORD[(vara + 5 * j) % 7] as SevenPlanetId; return { lord, name: CHOG[lord], start: sr0 + (j * day) / 8, end: sr0 + ((j + 1) * day) / 8 } }),
-          night: Array.from({ length: 8 }, (_, j) => { const lord = WEEKDAY_LORD[(vara + 4 + 4 * j) % 7] as SevenPlanetId; return { lord, name: CHOG[lord], start: ss0 + (j * night) / 8, end: ss0 + ((j + 1) * night) / 8 } }),
-        }
-      : null,
-    flags: { nearBoundary: [], polarUndefined: false },
+    choghadiya:
+      s.panchanga.choghadiya.enabled && day !== null && vara !== null
+        ? {
+            day: Array.from({ length: 8 }, (_, j) => chog(WEEKDAY_LORD[(vara + 5 * j) % 7] as SevenPlanetId, day.sr0 + (j * day.D) / 8, day.sr0 + ((j + 1) * day.D) / 8)),
+            night: night === null ? [] : Array.from({ length: 8 }, (_, j) => chog(WEEKDAY_LORD[(vara + 4 + 4 * j) % 7] as SevenPlanetId, night.ss0 + (j * night.N) / 8, night.ss0 + ((j + 1) * night.N) / 8)),
+          }
+        : null,
+    flags: unavailable.length > 0 ? { nearBoundary: [], polarUndefined: true, unavailable } : { nearBoundary: [], polarUndefined: false },
     warnings,
   }
 }
@@ -631,6 +822,278 @@ function ashtakavarga(signs: Record<AvContributor, number>, s: CalcSettings): As
 // Chart builder
 // ---------------------------------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------------------------------
+// Unknown birth time (mock of unknown-time UT-3..UT-9)
+// ---------------------------------------------------------------------------------------------------
+
+/** The [start, end) runs of `valueAt` over [U0, U1): sampled every `STEP` days (15 minutes), each change refined to a second. */
+function runsOver<T>(U0: number, U1: number, valueAt: (jd: number) => T, STEP = 1 / 96): UnknownTimeAlternative<T>[] {
+  const at = (jd: number): T => valueAt(Math.min(jd, U1 - 1e-7))
+  const out: UnknownTimeAlternative<T>[] = []
+  let start = U0
+  let v = at(U0)
+  for (let t = U0; t < U1; t += STEP) {
+    const next = Math.min(U1, t + STEP)
+    if (at(next) === v) continue
+    let lo = t
+    let hi = next
+    while (hi - lo > 1 / 86400) {
+      const m = (lo + hi) / 2
+      if (at(m) === v) lo = m
+      else hi = m
+    }
+    out.push({ value: v, start, end: hi })
+    start = hi
+    v = at(hi)
+  }
+  out.push({ value: v, start, end: U1 })
+  return out
+}
+
+/** The seed lord and its full years of a nakṣatra in the mock's tables (buildTree's first period). */
+function seedOf(system: 'vimshottari' | 'yogini' | 'ashtottari', n: number): { lord: PlanetId | YoginiName; years: number; group: number } {
+  if (system === 'vimshottari') return { lord: nakshatraLord(n), years: VIMSHOTTARI_YEARS[nakshatraLord(n)], group: n }
+  if (system === 'yogini') {
+    const r = (n + 1 + 3) % 8
+    const y = YOGINIS[(r === 0 ? 8 : r) - 1]!
+    return { lord: y.name, years: y.years, group: n }
+  }
+  const g = Math.max(0, ASHT_GROUPS.findIndex((grp) => grp.includes(n)))
+  return { lord: ASHT[g]!.lord, years: ASHT[g]!.years, group: g }
+}
+
+/** The end of the first mahādaśā for a birth at `t` (buildTree's arithmetic: the unelapsed share of the seed's years). */
+function md1EndAt(system: 'vimshottari' | 'yogini' | 'ashtottari', t: number, yd: number): number {
+  const n = nak(siderealLon('Mo', t))
+  const { years } = seedOf(system, n.index)
+  if (system !== 'ashtottari') return t + (1 - n.fraction) * years * yd
+  const grp = ASHT_GROUPS.find((x) => x.includes(n.index)) ?? [n.index]
+  return t + (1 - (grp.indexOf(n.index) + n.fraction) / grp.length) * years * yd
+}
+
+/**
+ * The unknown-time part of a mock chart (unknown-time UT-3..UT-9; INT-R w2a item 12): computed for the working moment
+ * `workingJdUt` (local noon, or sunrise under `core.time.unknownAnchor: 'sunrise'` when the day has one) of the civil
+ * date of `input`, whose window is that day at the chart's one offset (the engine reads the clock's real day, which a
+ * DST change makes 23 or 25 hours). The Moon's signs and nakṣatras over the window, one daśā candidate per Moon
+ * nakṣatra (Aṣṭottarī merging a lord's consecutive nakṣatras), each graha's arc, the `indeterminate` keys of the facts
+ * that change over the day, and the TIME_UNKNOWN warning. The browser preview's stand-in, so the unknown-time surfaces
+ * (the time bar's sentence, the Daśā candidates) can be seen under `npm run dev:mock`.
+ */
+export function mockUnknownTime(
+  input: ChartInput,
+  s: CalcSettings,
+  chart: Pick<ChartResult, 'dashas' | 'vargas'>,
+  day: { workingJdUt: number; midnightJdUt: number; anchorUsed: UnknownTimeResult['anchorUsed']; fallback: UnknownTimeResult['fallback']; offsetMinutes: number },
+): { indeterminate: string[]; unknownTime: UnknownTimeResult; warning: ChartWarning } {
+  const U0 = day.midnightJdUt
+  const U1 = U0 + 1
+  const yd = yearDays(s)
+  const moonSigns = runsOver(U0, U1, (jd) => signOf(siderealLon('Mo', jd)))
+  const moonNakshatras = runsOver(U0, U1, (jd) => nak(siderealLon('Mo', jd)).index)
+  const systems: ('vimshottari' | 'yogini' | 'ashtottari')[] = []
+  const unavailable: DashaUnavailable[] = []
+  if (s.dasha.vimshottari.seed === 'lagna') unavailable.push({ system: 'vimshottari', reason: 'lagnaSeed' })
+  else systems.push('vimshottari')
+  if (chart.dashas.yogini) systems.push('yogini')
+  if (chart.dashas.ashtottari) systems.push('ashtottari')
+  if (chart.dashas.chara) unavailable.push({ system: 'chara', reason: 'lagnaSeed' })
+  const dashaCandidates: DashaSeedCandidate[] = []
+  for (const system of systems) {
+    const groups: { seed: ReturnType<typeof seedOf>; naks: number[]; start: number; end: number }[] = []
+    for (const seg of moonNakshatras) {
+      const seed = seedOf(system, seg.value)
+      const last = groups[groups.length - 1]
+      if (system === 'ashtottari' && last && last.seed.group === seed.group) {
+        last.naks.push(seg.value)
+        last.end = seg.end
+      } else groups.push({ seed, naks: [seg.value], start: seg.start, end: seg.end })
+    }
+    for (const g of groups) {
+      const a = md1EndAt(system, g.start, yd)
+      const b = md1EndAt(system, g.end - 1e-7, yd)
+      dashaCandidates.push({
+        system,
+        seedLord: g.seed.lord,
+        years: g.seed.years,
+        nakshatras: g.naks,
+        utWindow: { start: g.start, end: g.end },
+        md1EndEarliest: Math.min(a, b),
+        md1EndLatest: Math.max(a, b),
+      })
+    }
+  }
+  const arcs = {} as Record<PlanetId, GrahaArc>
+  for (const p of PLANET_IDS) {
+    const startLon = siderealLon(p, U0)
+    const endLon = siderealLon(p, U1 - 1e-7)
+    const d = norm(endLon - startLon + 180) - 180
+    const lo = d >= 0 ? startLon : endLon
+    // UT-8's latitude range over [U0, U1]: the least and greatest of the mock's latitude at runsOver's 15-minute samples
+    // and the window's end (the nodes lie on the ecliptic: 0)
+    let latLo = 0
+    let latHi = 0
+    if (p !== 'Ra' && p !== 'Ke') {
+      latLo = Infinity
+      latHi = -Infinity
+      for (let t = U0; ; t = Math.min(U1 - 1e-7, t + 1 / 96)) {
+        const b = mockLat(p, t)
+        latLo = Math.min(latLo, b)
+        latHi = Math.max(latHi, b)
+        if (t >= U1 - 1e-7) break
+      }
+    }
+    arcs[p] = { startLon, endLon, lo, hi: lo + Math.abs(d), stations: [], latLo, latHi }
+  }
+  const keys = new Set<string>(['lagna', 'houses', 'arudhas', 'specialLagnas', 'strength', 'ashtakavarga'])
+  for (const sys of ['vimshottari', 'yogini', 'ashtottari', 'chara'] as const) if (chart.dashas[sys]) keys.add(`dashas.${sys}`)
+  for (const [K, c] of Object.entries(chart.vargas.charts)) if (c && 'As' in c.positions) keys.add(`vargas.${K}.As`)
+  const changes = (f: (jd: number) => number): boolean => runsOver(U0, U1, f).length > 1
+  for (const p of PLANET_IDS) {
+    if (changes((jd) => signOf(siderealLon(p, jd)))) keys.add(`bodies.${p}.sign`)
+    if (changes((jd) => nak(siderealLon(p, jd)).index)) keys.add(`bodies.${p}.nakshatra`)
+    if (changes((jd) => nak(siderealLon(p, jd)).padaIndex)) keys.add(`bodies.${p}.pada`)
+  }
+  const elong = (jd: number): number => {
+    const x = sunMoon(jd)
+    return norm(x.mo - x.su)
+  }
+  if (changes((jd) => Math.floor(elong(jd) / 12))) keys.add('panchanga.tithi')
+  if (changes((jd) => Math.floor(elong(jd) / 6))) keys.add('panchanga.karana')
+  if (changes((jd) => Math.floor(norm(sunMoon(jd).mo + sunMoon(jd).su) / (360 / 27)))) keys.add('panchanga.yoga')
+  if (changes((jd) => nak(siderealLon('Mo', jd)).padaIndex)) keys.add('panchanga.nakshatra')
+  if (moonSigns.length > 1) keys.add('panchanga.moonSign')
+  if (changes((jd) => signOf(siderealLon('Su', jd)))) keys.add('panchanga.sunSign')
+  // the vāra changes at a sunrise inside the day (the engine's day walk, UT-7.1(c)); a polar day without one keeps it
+  // (INT-R coh f1: the chart header leaves out a vāra the birth time decides)
+  const rise = mockSunTimes(U0, input.place.lat, input.place.lon).rise
+  if (rise !== null && rise > U0 && rise < U1) keys.add('panchanga.vara')
+  const { year, month, day: dd } = input.dateTime
+  const D = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(dd).padStart(2, '0')}`
+  const wall = new Date(Math.round((day.workingJdUt - 2440587.5) * 86_400_000) + day.offsetMinutes * 60_000).toISOString().slice(11, 19)
+  const off = `UTC${day.offsetMinutes < 0 ? '−' : '+'}${String(Math.floor(Math.abs(day.offsetMinutes) / 60)).padStart(2, '0')}:${String(Math.abs(day.offsetMinutes) % 60).padStart(2, '0')}`
+  const message =
+    day.anchorUsed === 'sunrise'
+      ? `Birth time unknown: the chart is computed for sunrise, ${wall} (${off}) on ${D}, as a working assumption.`
+      : day.fallback === 'noSunrise'
+        ? `Birth time unknown: there is no sunrise at this place on ${D}, so the chart is computed for local noon, ${wall} (${off}), as a working assumption.`
+        : `Birth time unknown: the chart is computed for local noon, ${wall} (${off}) on ${D}, as a working assumption.`
+  const unknownTime: UnknownTimeResult = {
+    anchor: s.core.time.unknownAnchor,
+    anchorUsed: day.anchorUsed,
+    fallback: day.fallback,
+    noonResolution: day.anchorUsed === 'localNoon' ? 'single' : null,
+    civilDate: { year, month, day: dd },
+    workingJdUt: day.workingJdUt,
+    window: { start: U0, end: U1 },
+    moonSigns,
+    moonNakshatras,
+    dashaCandidates,
+    unavailable,
+    arcs,
+  }
+  const warning: ChartWarning = {
+    code: 'TIME_UNKNOWN',
+    severity: 'warning',
+    message,
+    source: 'unknown-time §9',
+    data: { anchor: unknownTime.anchor, anchorUsed: day.anchorUsed, fallback: day.fallback, civilDate: D, workingJdUt: day.workingJdUt, windowStartJdUt: U0, windowEndJdUt: U1, moonSignCount: moonSigns.length, moonNakshatraCount: moonNakshatras.length },
+  }
+  return { indeterminate: [...keys].sort(), unknownTime, warning }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Transit ledger (mock of transits §3, §4)
+// ---------------------------------------------------------------------------------------------------
+
+/** The mock's sidereal speed of `p` in degrees a day (a central difference). */
+function speedOf(p: PlanetId, jd: number): number {
+  return norm(siderealLon(p, jd + 0.05) - siderealLon(p, jd - 0.05) + 180) - 180
+}
+
+/** Saturn's zones (transits §4.1), each as the houses from its reference sign that belong to it. */
+const SATURN_ZONES = { sadeSati: [12, 1, 2], ashtama: [8], kantaka: [4, 7, 10], dhaiya: [4, 8] } as const
+
+/** One Saturn zone over [lo, hi) from Saturn's sign runs (sign basis): its raw spans and their merged runs. */
+function saturnZone(runs: UnknownTimeAlternative<number>[], lo: number, hi: number, reference: 'moon' | 'lagna', ref: number, houses: readonly number[], phased: boolean): SaturnZone {
+  const raw: SaturnRaw[] = []
+  for (const r of runs) {
+    const house = mod12(r.value - ref) + 1
+    if (!houses.includes(house)) continue
+    raw.push({ start: r.start, end: r.end, openStart: r.start <= lo, openEnd: r.end >= hi, sign: r.value, house, phase: phased ? ((houses.indexOf(house) + 1) as 1 | 2 | 3) : null })
+  }
+  const merged: SaturnMerged[] = []
+  for (const r of raw) {
+    const last = merged[merged.length - 1]
+    if (last && last.end === r.start) {
+      last.end = r.end
+      last.openEnd = r.openEnd
+    } else merged.push({ start: r.start, end: r.end, openStart: r.openStart, openEnd: r.openEnd, phases: [] })
+    if (r.phase !== null) {
+      const m = merged[merged.length - 1]!
+      const prev = m.phases[m.phases.length - 1]
+      if (!prev || prev.phase < r.phase) m.phases.push({ phase: r.phase, start: r.start, end: r.end })
+      else prev.end = r.end
+    }
+  }
+  for (const m of merged) m.phases.forEach((ph, i) => (ph.end = m.phases[i + 1]?.start ?? m.end))
+  return { reference, referenceSign: ref, raw, merged }
+}
+
+/**
+ * The transit ledger of `natal` over [start, end) (mock of transits §3, §4; INT-R w2a item 12): each followed body's
+ * state at `start`, its sign and nakṣatra crossings and its stations, and Saturn's zones on the sign basis over the
+ * window itself (the engine searches past it for whole spans, `clippedLo` / `clippedHi`). The browser preview's
+ * stand-in, so the Transit view's Saturn panel can be seen under `npm run dev:mock`.
+ */
+export function mockTransitLedger(natal: ChartResult, s: CalcSettings, start: number, end: number, bodies: readonly PlanetId[] = PLANET_IDS): TransitLedger {
+  const follow = PLANET_IDS.filter((p) => bodies.includes(p))
+  const initial: TransitBodyState[] = follow.map((p) => {
+    const lon = siderealLon(p, start)
+    return { body: p, sign: signOf(lon), nakshatra: nak(lon).index, lon, retrograde: p === 'Ra' || p === 'Ke' ? true : speedOf(p, start) < 0 }
+  })
+  const events: TransitEvent[] = []
+  const order = (p: PlanetId): number => PLANET_IDS.indexOf(p)
+  for (const p of follow) {
+    const node = p === 'Ra' || p === 'Ke'
+    const step = p === 'Mo' ? 1 / 48 : p === 'Su' || p === 'Me' || p === 'Ve' ? 1 / 4 : 1
+    const motion = (jd: number): 'direct' | 'retrograde' => (node || speedOf(p, jd) < 0 ? 'retrograde' : 'direct')
+    for (const kind of ['sign', 'nakshatra'] as const) {
+      const runs = runsOver(start, end, (jd) => (kind === 'sign' ? signOf(siderealLon(p, jd)) : nak(siderealLon(p, jd)).index), step)
+      for (let i = 1; i < runs.length; i++) {
+        const m = motion(runs[i]!.start)
+        events.push({ kind, body: p, jdUt: runs[i]!.start, from: runs[i - 1]!.value, to: runs[i]!.value, motion: m, contrary: node ? m === 'direct' : m === 'retrograde' })
+      }
+    }
+    if (p === 'Su' || p === 'Mo' || node) continue
+    for (const r of runsOver(start, end, (jd) => speedOf(p, jd) < 0, 1).slice(1)) {
+      events.push({ kind: 'station', body: p, jdUt: r.start, station: r.value ? 'retrograde' : 'direct', lon: siderealLon(p, r.start) })
+    }
+  }
+  const KIND = { station: 0, sign: 1, nakshatra: 2 } as const
+  events.sort((a, b) => a.jdUt - b.jdUt || order(a.body) - order(b.body) || KIND[a.kind] - KIND[b.kind])
+  const moonSign = natal.bodies.Mo.sign
+  const sa = runsOver(start, end, (jd) => signOf(siderealLon('Sa', jd)), 1)
+  const kantakaRef = s.transits.kantaka.reference === 'lagna' ? natal.lagna.sign : moonSign
+  return {
+    start,
+    end,
+    bodies: follow,
+    basis: { ayanamsa: s.core.ayanamsa.mode, nodes: s.core.nodes.type, nodesAlwaysRetrograde: s.core.nodes.alwaysRetrograde, topocentric: s.core.positions.topocentric },
+    natal: { moonSign, moonLon: natal.bodies.Mo.lon, lagnaSign: natal.lagna.sign },
+    initial,
+    events,
+    saturn: {
+      search: { lo: start, hi: end, clippedLo: false, clippedHi: false },
+      sadeSati: { ...saturnZone(sa, start, end, 'moon', moonSign, SATURN_ZONES.sadeSati, true), basis: 'sign' },
+      ashtama: saturnZone(sa, start, end, 'moon', moonSign, SATURN_ZONES.ashtama, false),
+      kantaka: saturnZone(sa, start, end, s.transits.kantaka.reference, kantakaRef, SATURN_ZONES.kantaka, false),
+      dhaiya: saturnZone(sa, start, end, 'moon', moonSign, SATURN_ZONES.dhaiya, false),
+    },
+    warnings: [],
+  }
+}
+
 export interface MockTimeInfo {
   jdUt: number
   offsetMinutes: number
@@ -658,7 +1121,7 @@ export function buildMockChart(input: ChartInput, settings: CalcSettings, time: 
     const speed = p === 'Ra' || p === 'Ke' ? -0.0529538 : norm(siderealLon(p, jd + 0.5) - siderealLon(p, jd - 0.5) + 180) - 180
     const retro = p === 'Ra' || p === 'Ke' ? settings.core.nodes.alwaysRetrograde || speed < 0 : speed < 0
     bodies[p] = {
-      id: p, lon: l, sign: signOf(l), degInSign: l - 30 * signOf(l), nakshatra: nak(l), lat: 0, distanceAu: 1, speedLon: speed, speedLat: 0,
+      id: p, lon: l, sign: signOf(l), degInSign: l - 30 * signOf(l), nakshatra: nak(l), lat: mockLat(p, jd), distanceAu: 1, speedLon: speed, speedLat: 0,
       retrograde: exact ? p === 'Sa' || p === 'Ra' || p === 'Ke' : retro,
       stationary: false, declination: 0, rightAscension: norm(l + ayan), tropicalLon: norm(l + ayan),
     }
@@ -732,11 +1195,16 @@ export function buildMockChart(input: ChartInput, settings: CalcSettings, time: 
     return [2, 5, 8, 11].filter((t) => t !== s)
   })
   const combustion = {} as Record<PlanetId, CombustionInfo>
+  const cs = settings.core.combustion
   for (const p of PLANET_IDS) {
     const dist = Math.abs(norm(bodies[p].lon - bodies.Su.lon + 180) - 180)
-    const orbs = settings.core.combustion.orbs as Record<string, { direct: number; retrograde: number }>
-    const o = p === 'Sa' ? settings.core.combustion.saturnOrb : orbs[p] ? (bodies[p].retrograde && settings.core.combustion.useRetrogradeOrbs ? orbs[p].retrograde : orbs[p].direct) : null
-    combustion[p] = { combust: o !== null && dist < o, distanceDeg: dist, orbDeg: o, measure: 'longitude', fellBackToLongitude: false }
+    const table = cs.orbs as Record<string, { direct: number; retrograde: number }>
+    const own = table[p]
+    // SU3 (IR-SU §3): Saturn's one orb; the Moon's direct orb both ways; Ma–Ve's retrograde column under
+    // useRetrogradeOrbs; none for the Sun and the nodes. The orb applied is the one of the graha's motion.
+    const orbs = p === 'Sa' ? { direct: cs.saturnOrb, retrograde: cs.saturnOrb } : own ? { direct: own.direct, retrograde: p !== 'Mo' && cs.useRetrogradeOrbs ? own.retrograde : own.direct } : null
+    const o = orbs === null ? null : bodies[p].retrograde ? orbs.retrograde : orbs.direct
+    combustion[p] = { combust: o !== null && dist < o, distanceDeg: dist, orbDeg: o, measure: 'longitude', fellBackToLongitude: false, orbs }
   }
 
   // Vargas
@@ -944,7 +1412,7 @@ export function buildMockChart(input: ChartInput, settings: CalcSettings, time: 
       chalit: { system: settings.core.houses.bhavaSystem, bhavaOf: houseOf },
     },
     vargas: { charts, vargottama: { D9: vargottamaD9 }, shashtiamsa, vimshopaka, amsaGroups },
-    dignity: { dignity, relationships: { natural: naturalRel, temporal, compound }, grahaAspects, rasiAspects, combustion, yuddha: [] },
+    dignity: { dignity, relationships: { natural: naturalRel, temporal, compound }, grahaAspects, rasiAspects, combustion, yuddha: [], yuddhaExcluded: [] },
     karakas: { scheme: settings.jaimini.karaka.scheme, assignments, byPlanet },
     arudhas: {
       padas, al: padas[0]?.sign ?? 0, ul: padas[11]?.sign ?? 0, ulHouse: 12,
@@ -970,5 +1438,546 @@ export function buildMockChart(input: ChartInput, settings: CalcSettings, time: 
     ashtakavarga: ashtakavarga(avSigns, settings),
     strength: { shadbala, bhavaBala, context: { abdaLord: 'Ju', masaLord: 'Ve', varaLord: sunrise.vara?.lord ?? null, horaLord: 'Me', birthTimeClass: sunrise.dayNight } },
     warnings,
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Aṣṭakūṭa matching (mock of compatibility §1–§6; IPC computeMatch)
+// ---------------------------------------------------------------------------------------------------
+// The engine's tables, rules and formats (src/engine/matching.ts, kuja.ts), so the Compare route can be developed in
+// the browser preview: the rule IDs, the basis strings and the doṣa exceptions are the ones model/compare.ts reads.
+// test/ui/mock-api.test.ts checks the whole answer against the engine's computeMatch for the same charts (300 seeded
+// pairs, three settings variants, unknown birth times among them). The charts themselves are this mock's approximate
+// ones.
+
+const VARNA_OF_SIGN: readonly Varna[] = ['Kshatriya', 'Vaishya', 'Shudra', 'Brahmin', 'Kshatriya', 'Vaishya', 'Shudra', 'Brahmin', 'Kshatriya', 'Vaishya', 'Shudra', 'Brahmin']
+const VARNA_RANK: Readonly<Record<Varna, number>> = { Brahmin: 4, Kshatriya: 3, Vaishya: 2, Shudra: 1 }
+const VASHYA_CLASSES: readonly VashyaClass[] = ['Chatushpada', 'Manava', 'Jalachara', 'Vanachara', 'Keeta']
+const VASHYA_OF_SIGN: readonly VashyaClass[] = ['Chatushpada', 'Chatushpada', 'Manava', 'Jalachara', 'Vanachara', 'Manava', 'Manava', 'Keeta', 'Manava', 'Chatushpada', 'Manava', 'Jalachara']
+const VASHYA_POINTS = [
+  [2, 1, 1, 0, 1],
+  [1, 2, 0.5, 0, 1],
+  [1, 0.5, 2, 1, 1],
+  [0, 0, 1, 2, 0],
+  [1, 0, 1, 0, 2],
+]
+const YONI_OF_NAKSHATRA: readonly Yoni[] = [
+  'Horse', 'Elephant', 'Sheep', 'Serpent', 'Serpent', 'Dog', 'Cat', 'Sheep', 'Cat', 'Rat', 'Rat', 'Cow', 'Buffalo',
+  'Tiger', 'Buffalo', 'Tiger', 'Deer', 'Deer', 'Dog', 'Monkey', 'Mongoose', 'Monkey', 'Lion', 'Horse', 'Lion', 'Cow',
+  'Elephant',
+]
+const YONIS: readonly Yoni[] = ['Horse', 'Elephant', 'Sheep', 'Serpent', 'Dog', 'Cat', 'Rat', 'Cow', 'Buffalo', 'Tiger', 'Deer', 'Monkey', 'Mongoose', 'Lion']
+const YONI_POINTS = [
+  [4, 2, 2, 3, 2, 2, 2, 1, 0, 1, 1, 3, 2, 1],
+  [2, 4, 3, 3, 2, 2, 2, 2, 3, 1, 2, 3, 2, 0],
+  [2, 3, 4, 2, 1, 2, 1, 3, 3, 1, 2, 0, 3, 1],
+  [3, 3, 2, 4, 2, 1, 1, 1, 1, 2, 2, 2, 0, 2],
+  [2, 2, 1, 2, 4, 2, 1, 2, 2, 1, 0, 2, 1, 1],
+  [2, 2, 2, 1, 2, 4, 0, 2, 2, 1, 3, 3, 2, 1],
+  [2, 2, 1, 1, 1, 0, 4, 2, 2, 2, 2, 2, 1, 2],
+  [1, 2, 3, 1, 2, 2, 2, 4, 3, 0, 3, 2, 2, 1],
+  [0, 3, 3, 1, 2, 2, 2, 3, 4, 1, 2, 2, 2, 1],
+  [1, 1, 1, 2, 1, 1, 2, 0, 1, 4, 1, 1, 2, 1],
+  [1, 2, 2, 2, 0, 3, 2, 3, 2, 1, 4, 2, 2, 1],
+  [3, 3, 0, 2, 2, 3, 2, 2, 2, 1, 2, 4, 3, 2],
+  [2, 2, 3, 0, 1, 2, 1, 2, 2, 2, 2, 3, 4, 2],
+  [1, 0, 1, 2, 1, 1, 2, 1, 1, 1, 1, 2, 2, 4],
+]
+const GANA_OF_NAKSHATRA: readonly Gana[] = [
+  'Deva', 'Manushya', 'Rakshasa', 'Manushya', 'Deva', 'Manushya', 'Deva', 'Deva', 'Rakshasa', 'Rakshasa', 'Manushya',
+  'Manushya', 'Deva', 'Rakshasa', 'Deva', 'Rakshasa', 'Deva', 'Rakshasa', 'Rakshasa', 'Manushya', 'Manushya', 'Deva',
+  'Rakshasa', 'Rakshasa', 'Manushya', 'Manushya', 'Deva',
+]
+const NADI_OF_NAKSHATRA: readonly Nadi[] = [
+  'Adi', 'Madhya', 'Antya', 'Antya', 'Madhya', 'Adi', 'Adi', 'Madhya', 'Antya', 'Antya', 'Madhya', 'Adi', 'Adi',
+  'Madhya', 'Antya', 'Antya', 'Madhya', 'Adi', 'Adi', 'Madhya', 'Antya', 'Antya', 'Madhya', 'Adi', 'Adi', 'Madhya',
+  'Antya',
+]
+const GANAS: readonly Gana[] = ['Deva', 'Manushya', 'Rakshasa']
+const GANA_TABLES: Readonly<Record<MatchingSettings['ashtakoota']['ganaTable'], { ruleId: string; points: number[][] }>> = {
+  pitambara: { ruleId: 'KOOTA-GANA-PITAMBARA', points: [[6, 5, 1], [6, 6, 0], [0, 0, 6]] },
+  daivajnaManohara: { ruleId: 'KOOTA-GANA-DM', points: [[6, 4, 2], [5, 6, 1], [0, 0, 6]] },
+  transposed: { ruleId: 'KOOTA-GANA-TRANSPOSED', points: [[6, 6, 0], [5, 6, 0], [1, 0, 6]] },
+}
+const KOOTA_MAX: Readonly<Record<KootaName, number>> = { varna: 1, vashya: 2, tara: 3, yoni: 4, grahaMaitri: 5, gana: 6, bhakoot: 7, nadi: 8 }
+const REL_LETTER: Readonly<Record<NaturalRelation, 'F' | 'N' | 'E'>> = { friend: 'F', neutral: 'N', enemy: 'E' }
+const MAITRI_POINTS: Readonly<Record<string, number>> = { FF: 5, FN: 4, NF: 4, NN: 3, FE: 1, EF: 1, NE: 0.5, EN: 0.5, EE: 0 }
+
+/** A cell of a table the indices are known to fit (the tables are complete). */
+function cellOf(t: readonly (readonly number[])[], r: number, c: number): number {
+  return t[r]?.[c] ?? Number.NaN
+}
+
+/** compatibility §1: the Moon profile from the sidereal Moon longitude. */
+export function mockMoonProfile(moonLon: number): MoonProfile {
+  const lon = norm(moonLon)
+  const sign = signOf(lon)
+  const q = Math.floor((lon * 108) / 360)
+  const nakshatra = Math.floor(q / 4)
+  const navamsaSign = q % 12
+  const d = lon - 30 * sign
+  const vashya: VashyaClass = sign === 8 ? (d < 15 ? 'Manava' : 'Chatushpada') : sign === 9 ? (d < 15 ? 'Chatushpada' : 'Jalachara') : VASHYA_OF_SIGN[sign]!
+  return {
+    lon, sign, nakshatra, pada: (q % 4) + 1, navamsaSign,
+    signLord: SIGN_LORD[sign] as SevenPlanetId, navamsaLord: SIGN_LORD[navamsaSign] as SevenPlanetId,
+    varna: VARNA_OF_SIGN[sign]!, vashya, yoni: YONI_OF_NAKSHATRA[nakshatra]!, gana: GANA_OF_NAKSHATRA[nakshatra]!, nadi: NADI_OF_NAKSHATRA[nakshatra]!,
+  }
+}
+
+const taraRem = (from: number, to: number): number => ((((to - from) % 27) + 27) % 27) % 9 + 1
+const lordsFriendly = (p: SevenPlanetId, q: SevenPlanetId): boolean => p === q || (natural(p, q) === 'friend' && natural(q, p) === 'friend')
+
+/** compatibility §2: the eight kūṭas, in kūṭa order. */
+export function mockAshtakoota(b: MoonProfile, g: MoonProfile, s: CalcSettings): Record<KootaName, KootaPoints> {
+  const a = s.matching.ashtakoota
+  const k = (name: KootaName, points: number, basis: string, ruleId: string): KootaPoints => ({ max: KOOTA_MAX[name], points, basis, ruleId })
+  const rb = VARNA_RANK[b.varna]
+  const rg = VARNA_RANK[g.varna]
+  const rBg = taraRem(b.nakshatra, g.nakshatra)
+  const rGb = taraRem(g.nakshatra, b.nakshatra)
+  const bad = (r: number): boolean => r === 3 || r === 5 || r === 7
+  const cBg = mod12(g.sign - b.sign) + 1
+  const cGb = mod12(b.sign - g.sign) + 1
+  const gt = GANA_TABLES[a.ganaTable]
+  const p = b.signLord
+  const q = g.signLord
+  const x = REL_LETTER[natural(p, q)]
+  const y = REL_LETTER[natural(q, p)]
+  return {
+    varna: k('varna', rg > rb ? 1 : rg < rb ? 0 : a.varnaSame === 'full' ? 1 : 0.5, `${b.varna}/${g.varna}`, a.varnaSame === 'full' ? 'KOOTA-VARNA-MC' : 'KOOTA-VARNA-MC-HALF'),
+    vashya: k('vashya', cellOf(VASHYA_POINTS, VASHYA_CLASSES.indexOf(b.vashya), VASHYA_CLASSES.indexOf(g.vashya)), `${b.vashya}/${g.vashya}`, 'KOOTA-VASHYA-5CLASS'),
+    tara:
+      a.taraDirection === 'both'
+        ? k('tara', (bad(rBg) ? 0 : 1.5) + (bad(rGb) ? 0 : 1.5), `${rBg}/${rGb}`, 'KOOTA-TARA-BOTH')
+        : k('tara', rBg === 1 || bad(rBg) ? 0 : 3, `${rBg}/${rGb}`, 'KOOTA-TARA-BRIDE-TO-GROOM'),
+    yoni: k('yoni', cellOf(YONI_POINTS, YONIS.indexOf(b.yoni), YONIS.indexOf(g.yoni)), `${b.yoni}/${g.yoni}`, 'KOOTA-YONI-14'),
+    grahaMaitri: p === q ? k('grahaMaitri', 5, `${p}/${q} same`, 'KOOTA-MAITRI-NAISARGIKA') : k('grahaMaitri', MAITRI_POINTS[x + y]!, `${p}/${q} ${x}/${y}`, 'KOOTA-MAITRI-NAISARGIKA'),
+    gana: k('gana', cellOf(gt.points, GANAS.indexOf(b.gana), GANAS.indexOf(g.gana)), `${b.gana}/${g.gana}`, gt.ruleId),
+    bhakoot: k('bhakoot', [2, 12, 5, 9, 6, 8].includes(cBg) ? 0 : 7, `${cBg}/${cGb}`, 'KOOTA-BHAKOOT-MC'),
+    nadi: k('nadi', b.nadi === g.nadi ? 0 : 8, `${b.nadi}/${g.nadi}`, 'KOOTA-NADI-MC'),
+  }
+}
+
+const KUJA_HOUSES: Readonly<Record<MatchingSettings['kuja']['houseSet'], number[]>> = { lagneVyaye: [1, 4, 7, 8, 12], dhaneVyaye: [2, 4, 7, 8, 12], union: [1, 2, 4, 7, 8, 12] }
+const MC_6_37 = 'Muhurta Chintamani 6.37'
+const MC_6_32 = 'Muhurta Chintamani 6.32'
+
+/** compatibility §4.4 in catalog order: rule ID, source, and when it holds (Mars's house h and sign s; Ju, Me, Mo signs). */
+const KUJA_RULES: readonly { value: KujaCancellationValue; ruleId: string; source: string; holds: (h: number, s: number, f: { ju: number; me: number; mo: number }) => boolean }[] = [
+  { value: 'houseSign', ruleId: 'KUJA-X-HOUSE-SIGN', source: 'B. V. Raman, Muhurtha (1948) pp. 99-100', holds: (h, s) => (h === 2 && [2, 5].includes(s)) || (h === 4 && [0, 7].includes(s)) || (h === 7 && [3, 9].includes(s)) || (h === 8 && [8, 11].includes(s)) || (h === 12 && [1, 6].includes(s)) },
+  { value: 'leoAquarius', ruleId: 'KUJA-X-LEO-AQ', source: 'B. V. Raman, Muhurtha (1948) p. 100', holds: (_h, s) => [4, 10].includes(s) },
+  { value: 'ownExalt', ruleId: 'KUJA-X-OWN-EXALT', source: 'Trivedi, An Insight into Kuja Dosha p. 103', holds: (_h, s) => [0, 7, 9].includes(s) },
+  { value: 'yutiJupiterMoon', ruleId: 'KUJA-X-YUTI-JU-MO', source: 'B. V. Raman, Muhurtha (1948) p. 100', holds: (_h, s, f) => f.ju === s || f.mo === s },
+  // Whole-sign conjunction, or full graha drishti (Jupiter 5th, 7th, 9th; Mercury 7th).
+  { value: 'jupiterMercury', ruleId: 'KUJA-X-JU-ME', source: 'Jataka Chandrika (Kalidasa) in Trivedi p. 104', holds: (_h, s, f) => f.ju === s || f.me === s || [4, 6, 8].includes(mod12(s - f.ju)) || mod12(s - f.me) === 6 },
+  { value: 'cancerLeo', ruleId: 'KUJA-X-CN-LE', source: 'Trivedi, An Insight into Kuja Dosha p. 103', holds: (_h, s) => [3, 4].includes(s) },
+  { value: 'parijata', ruleId: 'KUJA-X-PARIJATA', source: 'Muhurta Parijata in Trivedi p. 104', holds: (h, s) => (h === 1 && s === 0) || (h === 4 && s === 7) || (h === 7 && s === 9) || (h === 8 && s === 3) || (h === 12 && s === 8) },
+  { value: 'pisAqMc', ruleId: 'KUJA-X-7PI-8AQ', source: 'Trivedi p. 104 (attributed to Muhurta Chintamani; not found there)', holds: (h, s) => (h === 7 && s === 11) || (h === 8 && s === 10) },
+]
+
+type Tri = boolean | null
+const agree = (all: boolean, none: boolean): Tri => (all ? true : none ? false : null)
+const triOr = (x: Tri, y: Tri): Tri => (x === true || y === true ? true : x === false && y === false ? false : null)
+const triAnd = (x: Tri, y: Tri): Tri => (x === false || y === false ? false : x === true && y === true ? true : null)
+
+/** compatibility §4.3: the signs an arc [lo, hi] passes through, ascending. */
+function arcSigns(lo: number, hi: number): number[] {
+  const out = new Set<number>()
+  for (let k = Math.floor(lo / 30); k <= Math.floor(hi / 30); k++) out.add(mod12(k))
+  return [...out].sort((a, b) => a - b)
+}
+
+/**
+ * compatibility §4.5–§4.6 (mock of engine/kuja.ts `assessKuja`): Mars's house from each reference over every
+ * possibility of the birth day (the Moon's signs and the arcs of Mars, Venus, Jupiter and Mercury for an unknown time,
+ * else the one chart); a reference that needs the birth time (the Lagna, or every one in the bhāva calita) takes all
+ * twelve houses. Also has(P) and cancelled(P), the partner values the match reads.
+ */
+function mockKuja(chart: ChartResult, s: CalcSettings): { result: KujaResult; has: Tri; cancelled: Tri } {
+  const k = s.matching.kuja
+  const houses = KUJA_HOUSES[k.houseSet]
+  const ALL = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  const known = chart.input.timeKnown !== false
+  const u = known ? null : (chart.unknownTime ?? null)
+  const rules = KUJA_RULES.filter((r) => k.cancellations.includes(r.value))
+  const references = (['As', 'Mo', 'Ve'] as const).filter((r) => k.references.includes(r))
+  const unavailable = known ? [] : references.filter((r) => u === null || k.houseBasis === 'chalit' || r === 'As')
+  const byReference: KujaResult['byReference'] = {}
+  const sg = { As: chart.houses.wholeSign.lagnaSign, Mo: chart.bodies.Mo.sign, Ve: chart.bodies.Ve.sign, Ma: chart.bodies.Ma.sign, Ju: chart.bodies.Ju.sign, Me: chart.bodies.Me.sign }
+  if (!known && u === null) {
+    for (const r of references) byReference[r] = { houses: [...ALL], inSet: null, cancelledBy: [], cancelled: rules.length > 0 ? null : false }
+    // §4.5 `holds` 'sometimes': with every house and sign possible each rule holds somewhere, and from no reference always.
+    const cancellations = rules.map((ru) => ({ ruleId: ru.ruleId, source: ru.source, applies: false, references: [], holds: 'sometimes' as const }))
+    return { result: { houseSet: k.houseSet, houseBasis: k.houseBasis, houses, references, unavailable, byReference, cancellations }, has: null, cancelled: null }
+  }
+  const arc = (p: 'Ma' | 'Ve' | 'Ju' | 'Me'): number[] => (u ? arcSigns(u.arcs[p].lo, u.arcs[p].hi) : [sg[p]])
+  const S = { Mo: u ? [...new Set(u.moonSigns.map((a) => a.value))].sort((a, b) => a - b) : [sg.Mo], Ma: arc('Ma'), Ve: arc('Ve'), Ju: arc('Ju'), Me: arc('Me') }
+  const bhava = chart.houses.chalit.bhavaOf
+  const houseFrom = (r: KujaReference, x: { Ma: number; Mo: number; Ve: number }): number =>
+    k.houseBasis === 'wholeSign' ? mod12(x.Ma - (r === 'As' ? sg.As : x[r])) + 1 : mod12(bhava.Ma - (r === 'As' ? 1 : bhava[r])) + 1
+  const acc = new Map(references.map((r) => [r, { houses: new Set<number>(), anyIn: false, anyOut: false, allHold: rules.map(() => true), anyCovered: false, anyUncovered: false }]))
+  // Per enabled rule: held in some in-set pair of some reference (§4.5 `holds`).
+  const anyHold = rules.map(() => false)
+  let hasAll = true
+  let hasNone = true
+  let failAll = true
+  let failNone = true
+  for (const mo of S.Mo)
+    for (const ma of S.Ma)
+      for (const ve of S.Ve)
+        for (const ju of S.Ju)
+          for (const me of S.Me) {
+            let canHas = false
+            let mustHas = false
+            let canFail = false
+            let mustFail = false
+            for (const r of references) {
+              const a = acc.get(r)!
+              let allIn = true
+              let allInUncovered = true
+              for (const h of unavailable.includes(r) ? ALL : [houseFrom(r, { Ma: ma, Mo: mo, Ve: ve })]) {
+                a.houses.add(h)
+                if (!houses.includes(h)) {
+                  a.anyOut = true
+                  allIn = false
+                  allInUncovered = false
+                  continue
+                }
+                a.anyIn = true
+                canHas = true
+                let covered = false
+                rules.forEach((ru, i) => {
+                  if (ru.holds(h, ma, { ju, me, mo })) {
+                    covered = true
+                    anyHold[i] = true
+                  } else a.allHold[i] = false
+                })
+                if (covered) {
+                  a.anyCovered = true
+                  allInUncovered = false
+                } else {
+                  a.anyUncovered = true
+                  canFail = true
+                }
+              }
+              if (allIn) mustHas = true
+              if (allInUncovered) mustFail = true
+            }
+            if (!mustHas) hasAll = false
+            if (canHas) hasNone = false
+            if (!mustFail) failAll = false
+            if (canFail) failNone = false
+          }
+  for (const r of references) {
+    const a = acc.get(r)!
+    byReference[r] = {
+      houses: [...a.houses].sort((x, y) => x - y),
+      inSet: agree(a.anyIn && !a.anyOut, !a.anyIn),
+      cancelledBy: a.anyIn ? rules.filter((_, i) => a.allHold[i]).map((ru) => ru.ruleId) : [],
+      cancelled: agree(a.anyCovered && !a.anyUncovered, !a.anyCovered),
+    }
+  }
+  const cancellations = rules.map((ru, i) => {
+    const refs = references.filter((r) => byReference[r]?.cancelledBy.includes(ru.ruleId) === true)
+    const holds: KujaCancellationExtent = refs.length > 0 ? 'always' : anyHold[i] === true ? 'sometimes' : 'never'
+    return { ruleId: ru.ruleId, source: ru.source, applies: refs.length > 0, references: refs, holds }
+  })
+  return { result: { houseSet: k.houseSet, houseBasis: k.houseBasis, houses, references, unavailable, byReference, cancellations }, has: agree(hasAll, hasNone), cancelled: agree(failNone, failAll) }
+}
+
+/** compatibility §3.4 part(P): references in the set, "?" where undetermined, or "-". */
+function kujaPart(k: KujaResult): string {
+  const parts = k.references.flatMap((r) => {
+    const x = k.byReference[r]
+    return x === undefined || x.inSet === false ? [] : [x.inSet === true ? r : `${r}?`]
+  })
+  return parts.length ? parts.join(',') : '-'
+}
+
+function exceptionsOf<V extends string>(catalog: readonly { value: V; ruleId: string; source: string }[], enabled: readonly V[], applies: (v: V) => boolean): Omit<MoonDoshaException, 'varies'>[] {
+  return catalog.filter((r) => enabled.includes(r.value)).map((r) => ({ ruleId: r.ruleId, source: r.source, applies: applies(r.value) }))
+}
+
+/** compatibility §5 (mock): MATCH_TIME_UNKNOWN for an unknown birth time, else MATCH_NEAR_BOUNDARY within 10′. */
+function matchWarning(role: 'bride' | 'groom', chart: ChartResult, p: MoonProfile, kuja: KujaResult): ChartWarning | null {
+  if (chart.input.timeKnown === false) {
+    const u = chart.unknownTime ?? null
+    const signs = u === null ? null : u.moonSigns.length
+    const naks = u === null ? null : u.moonNakshatras.length
+    const parts = [naks !== null && naks > 1 ? `${naks} nakṣatras` : '', signs !== null && signs > 1 ? `${signs} signs` : ''].filter(Boolean)
+    // One sign and one nakṣatra all day: a nakṣatra that holds a vaśya half point (255°, 285°) is almost surely crossed.
+    const halves = [255, 285].some((x) => (40 * p.nakshatra) / 3 < x && x < (40 * (p.nakshatra + 1)) / 3)
+    const detail =
+      u === null
+        ? 'the kūṭas use the Moon at the time taken as a working assumption for that day, so the kūṭa scores may differ.'
+        : parts.length
+          ? `the Moon passes through ${parts.join(' and ')} during that day, so the kūṭa scores may differ.`
+          : halves
+            ? 'the Moon stays in one sign and one nakṣatra during that day, but moves through its pādas and almost certainly across its vaśya half point, so the vaśya score and the doṣa exceptions may differ.'
+            : 'the Moon stays in one sign and one nakṣatra during that day, but moves through its pādas, so the doṣa exceptions may differ.'
+    // compatibility §5.2: which references were not assessed, and from which the natal Kuja may change during the day.
+    const NAMES = { Mo: 'the Moon', Ve: 'Venus' } as const
+    const changing = (['Mo', 'Ve'] as const).filter((r) => {
+      const x = kuja.byReference[r]
+      return kuja.references.includes(r) && !kuja.unavailable.includes(r) && x !== undefined && (x.inSet === null || (x.inSet === true && x.cancelled === null))
+    })
+    const names = changing.map((r) => NAMES[r]).join(' and ')
+    const k =
+      kuja.houseBasis === 'chalit'
+        ? 'Kuja doṣa is not assessed: the bhāva calita needs the birth time.'
+        : u === null
+          ? "Kuja doṣa is not assessed: the planets' signs during that day are not known."
+          : kuja.unavailable.includes('As')
+            ? changing.length > 0
+              ? `Kuja doṣa from the Lagna is not assessed, and from ${names} it may change during that day.`
+              : 'Kuja doṣa from the Lagna is not assessed.'
+            : changing.length > 0
+              ? `Kuja doṣa from ${names} may change during that day.`
+              : ''
+    return { code: 'MATCH_TIME_UNKNOWN', severity: 'warning', message: `The ${role}'s birth time is unknown; ${detail}${k === '' ? '' : ` ${k}`}`, source: 'compatibility §5.2', data: { partner: role, moonSigns: signs, moonNakshatras: naks } }
+  }
+  const bounds = [...Array.from({ length: 27 }, (_, i) => (40 * i) / 3), ...Array.from({ length: 12 }, (_, i) => 30 * i), 255, 285]
+  let best = 0
+  let dist = Infinity
+  for (const x of bounds) {
+    const a = Math.abs(p.lon - x)
+    const d = Math.min(a, 360 - a)
+    if (d < dist) [best, dist] = [x, d]
+  }
+  const arcmin = dist * 60
+  if (!(arcmin < 10)) return null
+  const ahead = norm(best - p.lon)
+  const before = ahead > 0 && ahead < 180
+  const whole = (x: number): boolean => Math.abs(x - Math.round(x)) < 1e-9
+  const key = best === 255 || best === 285 ? 'vashyaHalf' : whole(best / 30) ? (whole((best * 3) / 40) ? 'sign+nakshatra' : 'sign') : 'nakshatra'
+  const kind = { vashyaHalf: 'vaśya half-sign', 'sign+nakshatra': 'sign and nakṣatra', sign: 'sign', nakshatra: 'nakṣatra' }[key]
+  const t = (arcmin * 24) / Math.max(chart.bodies.Mo.speedLon, 1e-6)
+  const n = Math.floor(t + 0.5)
+  const when = t < 1 ? 'less than a minute' : `about ${n} ${n === 1 ? 'minute' : 'minutes'}`
+  const total = Math.round(best * 60) % 21600
+  const at = `${SIGN_ABBR_EN[Math.floor(total / 1800)] ?? ''} ${String(Math.floor((total % 1800) / 60)).padStart(2, '0')}°${String(total % 60).padStart(2, '0')}′`
+  const arcText = arcmin < 0.1 ? 'less than 0.1′' : `${(Math.trunc(arcmin * 10) / 10).toFixed(1)}′`
+  return {
+    code: 'MATCH_NEAR_BOUNDARY',
+    severity: 'warning',
+    message: `The ${role}'s Moon is ${arcText} ${before ? 'before' : 'past'} the ${kind} boundary at ${at}; a birth time ${when} ${before ? 'later' : 'earlier'} would put it on the other side, which could change ${kind === 'vaśya half-sign' ? 'the vaśya score' : 'the kūṭa scores'}.`,
+    source: 'compatibility §5.1',
+    data: { partner: role, moonLon: p.lon, boundaryLon: best, kind: key, arcmin },
+  }
+}
+
+const NADI_X = [
+  { value: 'rashiAikya' as const, ruleId: 'NADI-X-RASHI-AIKYA', source: MC_6_37 },
+  { value: 'nakshatraAikya' as const, ruleId: 'NADI-X-NAKSHATRA-AIKYA', source: MC_6_37 },
+  { value: 'padaBheda' as const, ruleId: 'NADI-X-PADA-BHEDA', source: MC_6_37 },
+]
+const BHAKOOT_X = [
+  { value: 'ekadhipatya' as const, ruleId: 'BHAKOOT-X-EKADHIPATYA', source: MC_6_32 },
+  { value: 'rashishaMaitri' as const, ruleId: 'BHAKOOT-X-RASHISHA-MAITRI', source: MC_6_32 },
+  { value: 'amsheshaMaitri' as const, ruleId: 'BHAKOOT-X-AMSHESHA-MAITRI', source: 'Vasishtha (Jaganmohana) in Muhurta Chintamani 6.32 commentary' },
+  { value: 'amsheshaBalaMaitri' as const, ruleId: 'BHAKOOT-X-AMSHESHA-BALA-MAITRI', source: MC_6_32 },
+  { value: 'taraShuddhi' as const, ruleId: 'BHAKOOT-X-TARA-SHUDDHI', source: MC_6_32 },
+  { value: 'rashiVashya' as const, ruleId: 'BHAKOOT-X-RASHI-VASHYA', source: 'Muhurta Chintamani 6.32 (reading of Tiwari)' },
+  { value: 'mitraShadashtaka' as const, ruleId: 'BHAKOOT-X-MITRA-SHADASHTAKA', source: 'Jaganmohana in Muhurta Chintamani 6.32 commentary' },
+  { value: 'shubhaDvirdvadasha' as const, ruleId: 'BHAKOOT-X-SHUBHA-DVIRDVADASHA', source: 'Vasishtha and Kashyapa (Jaganmohana) in Muhurta Chintamani 6.32 commentary' },
+]
+const GANA_X = [
+  { value: 'lordsMaitri' as const, ruleId: 'GANA-X-LORDS-MAITRI', source: 'Muhurta Chintamani 6.33' },
+  { value: 'garga' as const, ruleId: 'GANA-X-GARGA', source: 'Garga in Muhurta Chintamani 6.30 commentary' },
+  { value: 'rashiAikya' as const, ruleId: 'GANA-X-RASHI-AIKYA', source: MC_6_37 },
+]
+
+/** compatibility §3.2 `strong`: graha L in sign s is in its exaltation sign or one of its own signs. */
+const strongIn = (lord: SevenPlanetId, sign: number): boolean => sign === EXALTATION[lord].sign || OWN_SIGNS[lord].includes(sign)
+
+/** compatibility §3.1 Nāḍī doṣa of one pair of Moon profiles. */
+function mockNadiDosha(b: MoonProfile, g: MoonProfile, kootas: Record<KootaName, KootaPoints>, s: CalcSettings): MoonDoshaAtMoons {
+  const present = b.nadi === g.nadi
+  const exceptions = !present
+    ? []
+    : exceptionsOf(NADI_X, s.matching.doshas.nadiExceptions, (v) =>
+        v === 'rashiAikya' ? b.sign === g.sign && b.nakshatra !== g.nakshatra : v === 'nakshatraAikya' ? b.nakshatra === g.nakshatra && b.sign !== g.sign : b.nakshatra === g.nakshatra && b.sign === g.sign && b.pada !== g.pada,
+      )
+  return { ruleId: 'DOSHA-NADI', present, basis: kootas.nadi.basis, exceptions }
+}
+
+/** compatibility §3.2 Bhakūṭa doṣa of one pair, each Moon profile with `strong` of its navāṃśa lord; every exception needs nāḍī-śuddhi. */
+function mockBhakootDosha(b: MoonProfile, bStrong: boolean, g: MoonProfile, gStrong: boolean, kootas: Record<KootaName, KootaPoints>, s: CalcSettings): MoonDoshaAtMoons {
+  const present = kootas.bhakoot.points === 0
+  const nadiShuddhi = b.nadi !== g.nadi
+  const rBg = taraRem(b.nakshatra, g.nakshatra)
+  const rGb = taraRem(g.nakshatra, b.nakshatra)
+  const cBg = mod12(g.sign - b.sign) + 1
+  const pair = (list: readonly [number, number][]): boolean => list.some(([x, y]) => (x === b.sign && y === g.sign) || (x === g.sign && y === b.sign))
+  const shuddha = (r: number): boolean => [2, 4, 6, 8, 9].includes(r)
+  const applies: Record<BhakootExceptionValue, () => boolean> = {
+    ekadhipatya: () => b.signLord === g.signLord,
+    rashishaMaitri: () => b.signLord !== g.signLord && lordsFriendly(b.signLord, g.signLord),
+    amsheshaMaitri: () => lordsFriendly(b.navamsaLord, g.navamsaLord),
+    amsheshaBalaMaitri: () => lordsFriendly(b.navamsaLord, g.navamsaLord) && bStrong && gStrong,
+    taraShuddhi: () => shuddha(rBg) && shuddha(rGb),
+    rashiVashya: () => kootas.vashya.points === 2,
+    mitraShadashtaka: () => (cBg === 6 || cBg === 8) && pair([[7, 0], [1, 6], [3, 8], [11, 4], [9, 2], [5, 10]]),
+    shubhaDvirdvadasha: () => (cBg === 2 || cBg === 12) && pair([[11, 0], [1, 2], [3, 4], [5, 6], [7, 8], [9, 10]]),
+  }
+  return { ruleId: 'DOSHA-BHAKOOT', present, basis: kootas.bhakoot.basis, exceptions: !present ? [] : exceptionsOf(BHAKOOT_X, s.matching.doshas.bhakootExceptions, (v) => nadiShuddhi && applies[v]()) }
+}
+
+/** compatibility §3.3 Gaṇa doṣa of one pair: exactly one partner Rākṣasa. */
+function mockGanaDosha(b: MoonProfile, g: MoonProfile, kootas: Record<KootaName, KootaPoints>, s: CalcSettings): MoonDoshaAtMoons {
+  const present = (b.gana === 'Rakshasa') !== (g.gana === 'Rakshasa')
+  const exceptions = !present
+    ? []
+    : exceptionsOf(GANA_X, s.matching.doshas.ganaExceptions, (v) =>
+        v === 'lordsMaitri' ? lordsFriendly(b.signLord, g.signLord) && lordsFriendly(b.navamsaLord, g.navamsaLord) : v === 'garga' ? lordsFriendly(b.signLord, g.signLord) && kootas.bhakoot.points === 7 : b.sign === g.sign && b.nakshatra !== g.nakshatra,
+      )
+  return { ruleId: 'DOSHA-GANA', present, basis: kootas.gana.basis, exceptions }
+}
+
+/** compatibility §5.2.1 Moon cells: the pāda starts 10·k/3 (multiply first) and the vaśya half points 255°, 285°, then 360. */
+const MOON_CELL_EDGES: readonly number[] = (() => {
+  const out: number[] = []
+  for (let k = 0; k < 108; k++) out.push((10 * k) / 3)
+  out.push(255, 285)
+  return [...out.sort((x, y) => x - y), 360]
+})()
+/** Each cell's profile, at its midpoint (a float boundary never decides it). */
+const MOON_CELLS: readonly MoonProfile[] = MOON_CELL_EDGES.slice(0, -1).map((lo, c) => mockMoonProfile(norm((lo + MOON_CELL_EDGES[c + 1]!) / 2)))
+
+/** compatibility §5.2.1 (UT-7.1(b), a direct arc): the profiles of the Moon cells met by `[lo, hi)`, in cell order. */
+function moonCellsOfArc(lo: number, hi: number): MoonProfile[] {
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || !(hi > lo) || !(hi - lo < 360)) throw new RangeError(`mock matching: invalid Moon arc [${lo}, ${hi})`)
+  const out = new Set<number>()
+  for (let n = Math.floor(lo / 360) - 1; n <= Math.floor(hi / 360); n++)
+    for (let c = 0; c < MOON_CELLS.length; c++) if (MOON_CELL_EDGES[c]! + 360 * n < hi && MOON_CELL_EDGES[c + 1]! + 360 * n > lo) out.add(c)
+  return [...out].sort((x, y) => x - y).map((c) => MOON_CELLS[c]!)
+}
+
+/** An unknown-time chart's touched Moon cells (every cell without its `unknownTime` record); null for a known time. */
+function dayCells(chart: ChartResult): readonly MoonProfile[] | null {
+  if (chart.input.timeKnown !== false) return null
+  const u = chart.unknownTime ?? null
+  return u === null ? MOON_CELLS : moonCellsOfArc(u.arcs.Mo.lo, u.arcs.Mo.hi)
+}
+
+/** compatibility §5.2.1 possibilities of a partner: Moon profiles, each with the values `strong` of its navāṃśa lord takes. */
+function moonPossibilities(chart: ChartResult): { profile: MoonProfile; strong: readonly boolean[] }[] {
+  const cells = dayCells(chart)
+  if (cells === null) {
+    const profile = mockMoonProfile(chart.bodies.Mo.lon)
+    return [{ profile, strong: [strongIn(profile.navamsaLord, chart.bodies[profile.navamsaLord].sign)] }]
+  }
+  const u = chart.unknownTime ?? null
+  return cells.map((profile) => {
+    const L = profile.navamsaLord
+    const signs = L === 'Mo' ? [profile.sign] : u === null ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : arcSigns(u.arcs[L].lo, u.arcs[L].hi)
+    return { profile, strong: [...new Set(signs.map((x) => strongIn(L, x)))] }
+  })
+}
+
+/** compatibility §5.2.1 `MoonProfile.open`: each field true iff the partner's touched cells disagree on it. */
+function profileOpen(cells: readonly MoonProfile[]): MoonProfileOpen {
+  const open = (k: keyof MoonProfileOpen): boolean => new Set(cells.map((c) => c[k])).size > 1
+  return {
+    sign: open('sign'),
+    nakshatra: open('nakshatra'),
+    pada: open('pada'),
+    navamsaSign: open('navamsaSign'),
+    signLord: open('signLord'),
+    navamsaLord: open('navamsaLord'),
+    varna: open('varna'),
+    vashya: open('vashya'),
+    yoni: open('yoni'),
+    gana: open('gana'),
+    nadi: open('nadi'),
+  }
+}
+
+/**
+ * compatibility §5.2.1 over every pair (bride possibility, groom possibility): per kūṭa whether its points vary, the
+ * total, `meets`, and per Moon-read doṣa whether `present` varies and, over the pairs with it present, each exception's
+ * `applies`.
+ */
+function mockDeterminacy(bride: ChartResult, groom: ChartResult, s: CalcSettings): { kootas: Record<KootaName, boolean>; total: boolean; meets: boolean; doshas: Map<string, { present: boolean; exceptions: Map<string, boolean> }> } {
+  const names = Object.keys(KOOTA_MAX) as KootaName[]
+  const points = new Map(names.map((k) => [k, new Set<number>()]))
+  const totals = new Set<number>()
+  const meets = new Set<boolean>()
+  const doshas = new Map<string, { present: Set<boolean>; exceptions: Map<string, Set<boolean>> }>()
+  const see = (dosha: MoonDoshaAtMoons): void => {
+    let seen = doshas.get(dosha.ruleId)
+    if (seen === undefined) doshas.set(dosha.ruleId, (seen = { present: new Set(), exceptions: new Map() }))
+    seen.present.add(dosha.present === true)
+    for (const x of dosha.exceptions) {
+      let a = seen.exceptions.get(x.ruleId)
+      if (a === undefined) seen.exceptions.set(x.ruleId, (a = new Set()))
+      a.add(x.applies === true)
+    }
+  }
+  for (const pb of moonPossibilities(bride))
+    for (const pg of moonPossibilities(groom)) {
+      const kootas = mockAshtakoota(pb.profile, pg.profile, s)
+      for (const k of names) points.get(k)!.add(kootas[k].points)
+      const total = names.reduce((sum, k) => sum + kootas[k].points, 0)
+      totals.add(total)
+      meets.add(total >= 18)
+      see(mockNadiDosha(pb.profile, pg.profile, kootas, s))
+      see(mockGanaDosha(pb.profile, pg.profile, kootas, s))
+      for (const sb of pb.strong) for (const sg of pg.strong) see(mockBhakootDosha(pb.profile, sb, pg.profile, sg, kootas, s))
+    }
+  const many = (x: Set<unknown>): boolean => x.size > 1
+  return {
+    kootas: Object.fromEntries(names.map((k) => [k, many(points.get(k)!)])) as Record<KootaName, boolean>,
+    total: many(totals),
+    meets: many(meets),
+    doshas: new Map([...doshas].map(([id, seen]) => [id, { present: many(seen.present), exceptions: new Map([...seen.exceptions].map(([x, a]) => [x, many(a)])) }])),
+  }
+}
+
+/** IPC computeMatch (mock of compatibility §6): the two charts' Moons, the kūṭas, the doṣas apart, each partner's Kuja, and what the birth days change (§5.2.1). */
+export function mockMatch(bride: ChartResult, groom: ChartResult, s: CalcSettings): MatchResult {
+  const b = mockMoonProfile(bride.bodies.Mo.lon)
+  const g = mockMoonProfile(groom.bodies.Mo.lon)
+  const kootas = mockAshtakoota(b, g, s)
+  const total = (Object.keys(KOOTA_MAX) as KootaName[]).reduce((sum, k) => sum + kootas[k].points, 0)
+  const kb = mockKuja(bride, s)
+  const kg = mockKuja(groom, s)
+  const d = mockDeterminacy(bride, groom, s)
+  const marked = (dosha: MoonDoshaAtMoons): MoonDosha => {
+    const seen = d.doshas.get(dosha.ruleId)
+    if (seen === undefined) throw new Error(`mock matching: no determinacy for ${dosha.ruleId}`)
+    return { ...dosha, varies: seen.present, exceptions: dosha.exceptions.map((x) => ({ ...x, varies: seen.exceptions.get(x.ruleId) ?? false })) }
+  }
+  const withOpen = (chart: ChartResult, p: MoonProfile): MoonProfile => {
+    const cells = dayCells(chart)
+    return cells === null ? p : { ...p, open: profileOpen(cells) }
+  }
+  const kujaPresent = triOr(kb.has, kg.has)
+  const kuja: KujaDosha = {
+    ruleId: 'DOSHA-KUJA',
+    present: kujaPresent,
+    basis: `${kujaPart(kb.result)}/${kujaPart(kg.result)}`,
+    exceptions:
+      kujaPresent === false
+        ? []
+        : [
+            { ruleId: 'KUJA-X-SAMYA', source: 'B. V. Raman, Muhurtha (1948) p. 99', applies: triAnd(kb.has, kg.has) },
+            { ruleId: 'KUJA-X-NATAL-CANCELLED', source: 'natal Kuja cancellations (compatibility §4.4)', applies: triAnd(kb.cancelled, kg.cancelled) },
+          ],
+  }
+  // The chart's own `strong` of each navāṃśa lord (its D1 sign), as the engine's bhakūṭa doṣa reads it.
+  const bStrong = strongIn(b.navamsaLord, bride.bodies[b.navamsaLord].sign)
+  const gStrong = strongIn(g.navamsaLord, groom.bodies[g.navamsaLord].sign)
+  return {
+    profiles: { bride: withOpen(bride, b), groom: withOpen(groom, g) },
+    kootas: Object.fromEntries((Object.keys(KOOTA_MAX) as KootaName[]).map((k): [KootaName, KootaScore] => [k, { ...kootas[k], varies: d.kootas[k] }])) as Record<KootaName, KootaScore>,
+    total,
+    totalVaries: d.total,
+    max: 36,
+    partial: true,
+    threshold: { value: 18, meets: total >= 18, meetsVaries: d.meets },
+    doshas: [marked(mockNadiDosha(b, g, kootas, s)), marked(mockBhakootDosha(b, bStrong, g, gStrong, kootas, s)), marked(mockGanaDosha(b, g, kootas, s)), kuja],
+    kuja: { bride: kb.result, groom: kg.result },
+    warnings: [matchWarning('bride', bride, b, kb.result), matchWarning('groom', groom, g, kg.result)].filter((w): w is ChartWarning => w !== null),
   }
 }

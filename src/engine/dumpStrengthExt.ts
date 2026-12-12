@@ -57,8 +57,9 @@ export interface DumpBhavaHouse {
 /** ARCHITECTURE "Extension: strength-ext" output shape (key order as in the contract and oracle/py/strength_ext.py). */
 export interface DumpStrengthExt {
   vimshopaka: Record<VimshopakaScheme, Record<SevenPlanetId, number>>
+  /** `null` exactly when strength §B3.0 leaves the Vedic-day context undefined (one `SUNRISE_POLAR` warning). */
   bhava_bala: { birth_period: 'day' | 'night' | 'twilight'; houses: DumpBhavaHouse[] } | null
-  /** `null` only when the engine has no value (polar chart: the engine computes Ishta/Kashta inside shadbala). */
+  /** `null` exactly when Shadbala is (strength §B3.0); Ishta/Kashta are computed with it (C per §B8). */
   ishta_kashta: Record<SevenPlanetId, { ishta: number; kashta: number }> | null
   ashtakavarga_reduced: {
     trikona: Record<SevenPlanetId, number[]>

@@ -1,0 +1,2159 @@
+/* =============================================================================================
+   View: overview (U3). Every selector is scoped under .view-overview (test/ui/css-scope.test.ts).
+   Ported from the prototype (docs/plan/design/prototype/jyotish.css: Chart slots, Legend, Lower panel, Inspector,
+   compact tier) per DESIGN §3 and §5 Chart card / Legend / Planet table / Inspector.
+
+   Two roots carry the class: the canvas (`.view-overview.ov-canvas`, views/Overview.tsx) and the inspector body
+   (`.view-overview.ins-view`, components/Inspector.tsx). Colours are tokens; weights 400 / 500 / 600; no `font`
+   shorthand (I1: it resets font-variant-numeric); figures are tabular (inherited from body).
+   ============================================================================================= */
+
+/* ------------------------------------------------------------------ canvas */
+
+.view-overview.ov-canvas {
+  --inset: 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: var(--fill, auto);
+}
+
+/* While the workspace shows a classic scroll bar, the canvas ends in a spacer as tall as the bar's width for each row
+   of slots (Overview.tsx marks the canvas data-bar-hold and sets --bar-hold; IN-sandhi §6): the bar's own loss of
+   chart height can then never end the scroll it began, so the bar does not come and go each frame. With no bar there
+   is no spacer (and no gap for it). */
+.view-overview.ov-canvas[data-bar-hold]::after {
+  content: '';
+  flex: none;
+  height: var(--bar-hold);
+}
+
+/* The slots keep their height; the legend is 14 to 18 (below); the table panel takes the rest of the canvas
+   (DESIGN §3: `.canvas > .lower { flex: 1 0 auto }`). */
+.view-overview .slots {
+  flex: none;
+}
+
+.view-overview .lower {
+  flex: 1 0 auto;
+}
+
+/* At the designed tiers (≥ 1280 CSS px) the canvas is exactly the workspace's content height, so it never scrolls the
+   workspace: a chart warning banner, or a window shorter than the reference, takes its height from the table panel,
+   whose rows then scroll under their sticky header (DESIGN §3 Z order: sticky table rows), and never from the charts.
+   Scrolling the workspace instead would take a classic scrollbar's 11 px from the slots and re-quantize all three
+   charts (324 M → 320 S at 1440 × 900: degrees gone). The panel keeps the header and four rows (28 + 4 × 24); only a
+   window shorter than that lets the canvas overflow. Below 1280 (a zoomed window) the slots wrap and the canvas grows
+   and scrolls as a whole (the base rules). */
+@media (min-width: 1280px) {
+  /* No layout or paint containment here: in a window shorter than the canvas's minimum the canvas overflows and the
+     workspace scrolls to show the rest (containment would make that overflow ink, the table's last rows unreachable).
+     The table's visually hidden words, which once grew the workspace a scrollbar, resolve inside the table's own
+     scroller (.ptable-wrap is their containing block, below). */
+  .view-overview.ov-canvas {
+    height: var(--fill, auto);
+  }
+
+  .view-overview .lower {
+    flex: 1 1 auto;
+    min-height: 124px;
+  }
+
+  /* The rows rest on whole rows: the viewport is a whole number of them (PlanetTable hands the remainder back as the
+     wrap's bottom margin) and every scroll ends with a row's top at the header's edge, so no row shows cut through. */
+  .view-overview .ptable-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-top: 28px;
+    scroll-snap-type: y mandatory;
+  }
+
+  .view-overview .ptable tbody tr {
+    scroll-snap-align: start;
+  }
+}
+
+.view-overview .panel {
+  margin: 0;
+  padding: 0;
+}
+
+/* ------------------------------------------------------------------ chart slots (DESIGN §5 Chart card) */
+
+.view-overview .slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* Below the designed tiers (a zoomed window under 1280 CSS px): the North Star's two slots, then one column under 900
+   (DESIGN §2.3); the cards wrap rather than squeeze their headings. */
+@media (max-width: 1279px) {
+  .view-overview .slots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* The third slot wraps alone onto its own row: centred at one column's width, not left beside a half-width void. */
+  .view-overview .slot:nth-child(3):last-child {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc((100% - 10px) / 2);
+  }
+}
+
+@media (max-width: 899px) {
+  .view-overview .slots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .view-overview .slot:nth-child(3):last-child {
+    width: auto;
+    justify-self: stretch;
+  }
+}
+
+/* A card (DESIGN §5 Chart card): U2's ChartView heading and chart inside the slot's inset, so the chart edge is
+   s = min(324, ⌊slot − 2·inset − 2·pad⌋) (§4.1: 324 at 1440, 270 at 1280) and the heading spans the slot's content box. */
+.view-overview .slot {
+  min-width: 0;
+  padding: 8px var(--inset);
+}
+
+/* The inspector's derivation note (`.sec-h .h-note`) and any other note in this view: secondary line text. */
+.view-overview .h-note {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+/* r1 is 22 (DESIGN §5 Chart card): the slot draws no 24 px "Show as table" toggle in it, and the 22 px chip row fits. */
+.view-overview .chart-h .r1 {
+  height: 22px;
+}
+
+/* chips mode r1 (the switchable slot): the chip row on the left, the varga's name on the right (DESIGN §5 Chart card).
+   ChartView puts a heading node in its `.vname`; here that span takes the row. */
+.view-overview .chart-h .vname:has(> .vchips) {
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.view-overview .chart-h .vn-grow {
+  flex: 1 1 auto;
+}
+
+/* the row's own spacer (after the name span) would take half the free space and pull the name off the right edge */
+.view-overview .chart-h .r1:has(> .vname > .vchips) > .grow {
+  display: none;
+}
+
+/* The D1 card's r1 (Overview's heading node, for its `whole sign` method): the node's span takes the row, its own
+   height, so the name group and the note centre in it exactly as ChartView centres the Candra card's name and note. */
+.view-overview .chart-h .vname:has(> .vn-name) {
+  flex: 1 1 auto;
+  align-self: stretch;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.view-overview .chart-h .r1:has(> .vname > .vn-name) > .grow {
+  display: none;
+}
+
+/* the name group: ChartView's `.vname` box (its b and .deva rules reach it as descendants of the outer `.vname`). The
+   note keeps chart.css `.chart-h .h-note` (one line, never shrunk: a note is never cut inside, U2 verifyCharts). */
+.view-overview .chart-h .vn-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.view-overview .chart-h .vn {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.view-overview .chart-h .vn .deva {
+  margin-left: 4px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  font-family: var(--font-deva);
+  color: var(--text-3);
+}
+
+/* chips mode (the varga slot's quick-switcher): a sunken segmented row of 20 px chips; the buttons' hit boxes are the
+   24 px row (padding 2 inside the group). */
+.view-overview .vchips {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 1px;
+  padding: 1px;
+  border-radius: 6px;
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.view-overview .vchip-group {
+  display: inline-flex;
+  gap: 1px;
+}
+
+.view-overview .vchip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  margin: -2px 0;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+/* The visible chip is 20 high inside the 24 px button: its face is a pseudo-element behind the label. */
+.view-overview .vchip::before {
+  content: '';
+  position: absolute;
+  inset: 2px 0;
+  z-index: -1;
+  border-radius: 5px;
+}
+
+.view-overview .vchip-group {
+  position: relative;
+  z-index: 0;
+}
+
+/* The ⌄ menu button's own stacking context holds its face (::before, z −1) like the radio group's; it is raised above
+   the chart drawn after it in the same card (the chart stage and its svg are positioned), so the open menu paints over
+   the D9 chart and takes its clicks. */
+.view-overview .vmenu {
+  position: relative;
+  z-index: 3;
+}
+
+.view-overview .vchip:hover {
+  color: var(--text-1);
+}
+
+.view-overview .vchip[aria-checked='true'] {
+  color: var(--text-1);
+}
+
+.view-overview .vchip[aria-checked='true']::before {
+  background: var(--bg-raised);
+  box-shadow: var(--e2);
+}
+
+.view-overview .vchip.more {
+  padding: 0 4px;
+}
+
+.view-overview .vchip.more[aria-expanded='true'] {
+  color: var(--text-1);
+}
+
+.view-overview .vmenu {
+  display: inline-flex;
+}
+
+.view-overview .vmenu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 176px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px 4px;
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  box-shadow: var(--e3), 0 0 0 1px var(--line);
+}
+
+/* The app's thin scroll bar (the palette's: a 6 px gutter, a 3 px line-strong thumb), not the classic 11 px one, for a
+   list that truly overflows (a window shorter than the menu). ::-webkit-scrollbar applies only while scrollbar-width
+   and scrollbar-color are auto (base.css sets thin, which Chromium draws as an 11 px gutter on a classic-scroll-bar Mac).
+   The table's rows (below) scroll the same way. */
+.view-overview .vmenu-list,
+.view-overview .ptable-wrap {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.view-overview .vmenu-list::-webkit-scrollbar,
+.view-overview .ptable-wrap::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.view-overview .vmenu-list::-webkit-scrollbar-track,
+.view-overview .ptable-wrap::-webkit-scrollbar-track,
+.view-overview .ptable-wrap::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.view-overview .vmenu-list::-webkit-scrollbar-thumb,
+.view-overview .ptable-wrap::-webkit-scrollbar-thumb {
+  border: 1.5px solid transparent;
+  border-radius: 3px;
+  background: var(--line-strong) padding-box;
+}
+
+/* The two groups: the sixteen of BPHS ch. 6 in their order, then a 1 px rule and the caption over the extras. */
+.view-overview .vmenu-group {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+
+.view-overview .vmenu-group + .vmenu-group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.view-overview .vmenu-cap {
+  flex: none;
+  padding: 4px 8px 3px;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* flex: none, so the 26 px items keep their height; the list's max-height (VargaMenu: the room down to the canvas
+   padding) lets it scroll only in a window too short for it, never squeezed below the 24 px hit target. The list's 3 px
+   ends keep all 21 items whole with the warning banner up at 1440 × 900 and 1280 × 900 (608 px in 609). */
+.view-overview .vmenu-item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* 36: the widest key (`D144`, `D150` at 600 with tabular figures, about 31.5) and the 8 px gap keep every name on one
+   column. */
+.view-overview .vmenu-item .k {
+  width: 36px;
+  flex: none;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.view-overview .vmenu-item:hover,
+.view-overview .vmenu-item:focus-visible {
+  background: var(--bg-hover);
+}
+
+/* The keyboard ring inside the item, flush with its edges: the list scrolls, so its padding box clips whatever passes
+   its 3 px ends, and the global ring (2 px wide, 2 px out) lost its outer pixel on the first and last items. The
+   list's padding stays 3 px (4 px overran the room by 1 with the warning banner up, above). */
+.view-overview .vmenu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.view-overview .vmenu-item[aria-checked='true'] {
+  background: var(--accent-wash);
+}
+
+.view-overview .vmenu-item[aria-checked='true'] .k {
+  color: var(--accent);
+}
+
+/* ------------------------------------------------------------------ legend (DESIGN §5 Legend) */
+
+/* The line under the slots: the legend, and Reset sort at its right end while the table is sorted. 18 high where the
+   canvas has room, 14 (its keys' own height) where it has not: the prototype's 18 px legend is squeezed to 14 by the
+   703 px canvas at 1440 × 900 (slot 389 + 6 + 14 + 6 + table 268 = 683), and every reference render shows it so. */
+.view-overview .ov-mid {
+  display: flex;
+  flex: 1 1 14px;
+  align-items: center;
+  gap: 16px;
+  min-height: 14px;
+  max-height: 18px;
+  padding: 0 var(--inset);
+}
+
+/* The legend is U2's chart legend (chart.css `.chart-legend`, ChartLegend: the Transit view's grammar). Where its keys
+   do not fit one line it breaks into balanced lines at key boundaries (`legendLines`), 14 px each and 6 apart: the line
+   then takes their height, and the table panel gives it up (DESIGN §3: the slots keep theirs). */
+.view-overview .ov-mid:has(.lg-line + .lg-line) {
+  flex: none;
+  max-height: none;
+}
+
+/* Below the designed tiers the legend breaks between its keys (each key stays whole; ChartLegend's balanced lines)
+   instead of running past the canvas (150 % and 200 % zoom, WCAG 1.4.4 / 1.4.10); Reset sort wraps after it. The canvas scrolls here anyway. This
+   block follows the base rules it overrides (equal specificity: source order decides). */
+@media (max-width: 1279px) {
+  .view-overview .ov-mid {
+    flex: none;
+    flex-wrap: wrap;
+    row-gap: 6px;
+    max-height: none;
+  }
+}
+
+/* Reset sort (only while the table is sorted): a 24 px hit box whose 18 px face sits inside the 14 px line, so the
+   button reaches 5 px into the 6 px gaps above and below and never moves the table. */
+.view-overview .reset-sort {
+  position: relative;
+  z-index: 0;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 24px;
+  margin: -5px 0 -5px auto;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+  letter-spacing: 0;
+  color: var(--text-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-overview .reset-sort::before {
+  content: '';
+  position: absolute;
+  inset: 3px 0;
+  z-index: -1;
+  border-radius: var(--r-sm);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.view-overview .reset-sort:hover {
+  color: var(--text-1);
+}
+
+.view-overview .reset-sort:hover::before {
+  background: var(--bg-hover);
+}
+
+/* The ring is drawn round the visible face, 1 px clear of it, not round the 24 px hit box: 2 px outside the box it
+   reached into the table panel, which paints over it (only its corners showed). Round the face it stays inside the
+   box's height, clear of the panel, and concentric with what the eye takes for the button. */
+.view-overview .reset-sort:focus-visible {
+  outline: none;
+}
+
+.view-overview .reset-sort:focus-visible::before {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ------------------------------------------------------------------ planet table (DESIGN §5 Planet table) */
+
+.view-overview .lower {
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--inset);
+}
+
+/* The table bleeds 8 px into the panel padding on both sides; the first and last cells pad it back, so columns stay on
+   the panel inset while the selected row's 2 px accent bar sits 8 px left of the text (never shifting it). Below the
+   designed widths the table scrolls inside its wrap, never widening the panel. The wrap is the containing block of
+   the visually hidden words in its cells and of the table's status line, so they sit inside the scroller (clipped
+   with it) and never resolve against an ancestor, where a row scrolled out of view would place them below the
+   canvas. */
+.view-overview .ptable-wrap {
+  position: relative;
+  margin: 0 -8px;
+  overflow-x: auto;
+}
+
+.view-overview .ptable col {
+  width: var(--w);
+}
+
+.view-overview .ptable {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+}
+
+/* The header row stays on top while the rows scroll under it (the panel's own surface behind it, above the rows'
+   washes and focus rings). Its rule is the cell's own ::after, not a border: a collapsed border is painted by the table
+   and stays behind when the sticky cell moves, so the scrolled rows would meet the header with no rule. The rule sits
+   where the design's collapsed 1 px border sits, centred on the header's bottom edge (half in the header, half over the
+   first row), so the header-to-row rhythm is the reference's to the device pixel. */
+.view-overview .ptable thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 28px;
+  padding: 0 6px;
+  background: var(--bg-surface);
+  border-bottom: 0;
+  text-align: left;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-overview .ptable thead th::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -0.5px;
+  left: 0;
+  height: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+
+.view-overview .ptable td,
+.view-overview .ptable tbody th {
+  height: 24px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--line-faint);
+  text-align: left;
+  font-weight: 400;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The Graha cell clips without being a scroll container: its row button reaches past the cell's padding box (over the
+   row's rule, by design, and 0.75 px past the last row, which has no rule), and as a scroll container the cell was
+   scrolled by that much whenever the button was focused or scrolled into view, lifting the label 0.5 to 1 px off the
+   row's baseline. */
+.view-overview .ptable tbody th {
+  overflow: clip;
+}
+
+.view-overview .ptable thead th:first-child,
+.view-overview .ptable tbody tr > :first-child {
+  padding-left: 8px;
+}
+
+.view-overview .ptable thead th:last-child,
+.view-overview .ptable tbody tr > :last-child {
+  padding-right: 8px;
+}
+
+.view-overview .ptable tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.view-overview .ptable .r {
+  text-align: right;
+}
+
+/* The heavier rule before Rāhu (graha order only) parts the nodes from the seven grahas. Two collapsed 1 px solid borders
+   of one style go to the upper cell, so the rule is the upper row's bottom edge (the row before the divider) as well as
+   the divider row's top edge: drawn in --line-strong whichever side the conflict resolves to. */
+.view-overview .ptable tbody tr:has(+ tr.divider) > * {
+  border-bottom-color: var(--line-strong);
+}
+
+.view-overview .ptable tbody tr.divider > * {
+  border-top: 1px solid var(--line-strong);
+}
+
+/* Sortable headers: the button fills the cell (≥ 24 px), the sorted one reads in text-1 over a 2 px accent rule. */
+.view-overview .ptable .th-sort {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: content-box;
+  width: 100%;
+  height: 24px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-overview .ptable thead th:first-child .th-sort {
+  margin-left: -8px;
+  padding-left: 8px;
+}
+
+.view-overview .ptable thead th.r .th-sort {
+  justify-content: flex-end;
+}
+
+.view-overview .ptable .th-sort:hover,
+.view-overview .ptable .th-sort.on {
+  color: var(--text-1);
+}
+
+/* Inset like the row buttons: the Graha header sits on the wrap's clipping edge, which would cut an outside ring. */
+.view-overview .ptable .th-sort:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The sorted header's direction chevron (accent, with the rule): after a left-aligned label, before a right-aligned
+   one. The narrow columns (Lord, Kāraka, Bhāva) are wide enough for label + chevron (U3.md §2). */
+.view-overview .ptable .sort-chev {
+  flex: none;
+  margin-left: 2px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.view-overview .ptable th.r .sort-chev {
+  margin-right: 2px;
+  margin-left: 0;
+}
+
+/* The rule marks a sort the user chose; graha order (the table's own) carries aria-sort but no rule. It takes the place
+   of the header rule: 2 px, its bottom edge level with the header rule's. */
+.view-overview .ptable thead th.sorted::after {
+  bottom: -0.5px;
+  height: 2px;
+  background: var(--accent);
+}
+
+/* The Graha cell is a row header holding the row's button (select the graha; aria-pressed while focused). */
+/* 24 px tall like the row; its last pixel overlaps the row's 1 px rule, so the row stays 24 (DESIGN rows 24). The text
+   is centred in the 23 px above that rule (height 23 + 1 px bottom padding), the line box the other cells centre their
+   text in, so the Graha cell shares the row's baseline. */
+.view-overview .ptable .row-btn {
+  display: flex;
+  align-items: center;
+  box-sizing: content-box;
+  width: 100%;
+  height: 23px;
+  margin: 0 -6px -1px -8px;
+  padding: 0 6px 1px 8px;
+  border: 0;
+  background: transparent;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The ring inside the button, a pixel in from its edges: at −2 the first row's top stroke ran under the sticky header's
+   rule and the last row's bottom stroke under the cell's clip (3 device px of 4). One pixel in, it is whole in every
+   row. */
+.view-overview .ptable .row-btn:focus-visible {
+  outline-offset: -3px;
+}
+
+/* The label is one block line in the button (its only flex item, centred): abbreviation and name share that line's
+   16 px Inter strut and its baseline, as the other cells' text does. As two flex items each centred its own line box,
+   so a Devanagari label (line-height 1) sat 0.9 px off the row's baseline. The name ends in an ellipsis when cut; the
+   4 px block padding, taken back by the margins, lets the clip clear a Devanagari vowel sign above or below the line. */
+.view-overview .ptable .rb {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: -4px 0;
+  padding: 4px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-overview .ptable .gab {
+  display: inline-block;
+  width: 22px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-overview .ptable .gname {
+  color: var(--text-2);
+}
+
+.view-overview .ptable tr.lagna .gab {
+  color: var(--lagna);
+}
+
+.view-overview .ptable .sab {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+/* The sign columns' abbreviation box (PlanetTable `SignCell` track): as wide as the column's widest abbreviation with
+   its no-break space (`--sab-rasi`, `--sab-d9`, measured), so every name of the column starts at one x, a name written
+   once (`कर्क`) after the empty box too. A decoration stops at an inline-block, so a greyed cell's box draws its own
+   dotted line under the abbreviation and its space. */
+.view-overview .ptable .sab.trk {
+  display: inline-block;
+}
+
+.view-overview .ptable td.vy .sab.trk {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+/* Unknown birth time (unknown-time UT-7; the Vargas view's grammar, vargas.css `.vg-varies`): a cell whose fact the
+   birth time decides is greyed with a dotted underline and said so to a screen reader (`, varies with birth time`), so
+   colour is never the only signal; the Lagna's row is greyed whole, its Graha cell too (the row button's text-2 and
+   the saffron abbreviation give way to text-3, each run drawing its own dotted line: a decoration stops at the
+   abbreviation's inline-block). The State cell greys and dots its tags one by one (`.tag.vy` below): a tag certain all
+   day keeps its ink. */
+.view-overview .ptable td.vy,
+.view-overview .ptable tr.vy-row td,
+.view-overview .ptable tr.vy-row th,
+.view-overview .ptable tr.vy-row .row-btn {
+  color: var(--text-3);
+}
+
+.view-overview .ptable tr.vy-row .gab,
+.view-overview .ptable tr.vy-row .gname {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+.view-overview .ptable td.vy {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+.view-overview .ptable td.vy .sab,
+.view-overview .ptable td.vy .dig,
+.view-overview .ptable td.vy .ch,
+.view-overview .ptable td.vy .lon,
+.view-overview .ptable tr.vy-row .gab,
+.view-overview .ptable tr.vy-row .gname,
+.view-overview .ptable tr.vy-row .sab {
+  color: inherit;
+}
+
+.view-overview .ptable .t3 {
+  color: var(--text-3);
+}
+
+/* A Devanagari run (a name or an abbreviation at 1.1em, 1.5 by base.css) takes line-height 1, as in the kv lists, so
+   its inline box stays inside the cell's 16 px Inter strut: at 1.5 it grew the line box and the cell, centred, set the
+   Devanagari cells' baseline 0.59 px off the Latin cells' (figures, codes) in the same row. */
+.view-overview .ptable [lang|='hi'],
+.view-overview .ptable [lang='sa-Deva'],
+.view-overview .ptable .deva {
+  line-height: 1;
+}
+
+.view-overview .ptable tbody tr:hover > * {
+  background: var(--bg-hover);
+}
+
+.view-overview .ptable tr.sel > * {
+  background: var(--accent-wash);
+  color: var(--text-1);
+}
+
+.view-overview .ptable tr.sel:hover > * {
+  background: var(--accent-wash);
+}
+
+.view-overview .ptable tr.sel > :first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.view-overview .ptable tr.sel .row-btn,
+.view-overview .ptable tr.sel .gname {
+  color: var(--text-1);
+}
+
+.view-overview .ptable .lon {
+  color: var(--text-1);
+}
+
+/* The Longitude cell is right-aligned after a left-aligned Rāśi, whose own 6 px end the gap: no left padding, so the
+   column's whole width less 6 holds the figure (U3.md §2 Widths, `formatColumns`). */
+.view-overview .ptable .lonc {
+  padding-left: 0;
+}
+
+/* Bhāva: the rāśi house (the cell's own colour, as in every other row), then the muted aside: an arrow to the chalit
+   house where it differs. */
+.view-overview .ptable .chalit {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* A greyed chalit pair draws its own dotted line under each house (a cell's decoration stops at the inline-flex box,
+   so `9 → 10` was greyed by colour alone on an unknown birth time). */
+.view-overview .ptable td.vy .chalit {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+.view-overview .ptable .chalit-arw,
+.view-overview .ptable .chalit .ch {
+  color: var(--text-3);
+}
+
+/* Dignity: the word and, on exalted and debilitated, the arrow shape, both in the row's own ink (DESIGN I4: dignity is
+   an arrow shape; §2.1 keeps --positive for saved ticks and --negative for errors; §5 Vargas Matrix: "colour is not used
+   for dignity"), as the charts and the Matrix draw it. The arrow sits in the word's own line (inline, not a flex box: a flex box centred on the 10 px arrow takes
+   its baseline from the arrow's bottom, which lifted the word 0.5 px off the row's baseline), its ink on the caps. */
+.view-overview .ptable .dig-arw {
+  margin-right: 3px;
+  vertical-align: -0.5px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.view-overview .ptable .owns {
+  color: var(--text-2);
+}
+
+/* State tags: C, R, St, Yd won | lost, Vg. Inline-block (not flex) so the space in "Yd won" is real text. The tag's
+   text sits on its line's baseline, as the prototype's inline-flex tag does (centred, it sat 0.39 px above the row's
+   baseline); its −2 px block margins keep the 17 px box inside the cell's 16 px Inter strut (12.3 above the baseline,
+   4.7 below, less 2 each), so the box never grows the cell's line and moves its baseline. A Devanagari marker (व, अ,
+   वर्गो) takes line-height 1, inside the tag's 17 px line. */
+.view-overview .tag {
+  display: inline-block;
+  height: 17px;
+  padding: 0 4px;
+  margin: -2px 0;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  vertical-align: baseline;
+  font-weight: 600;
+  font-size: 10.5px;
+  line-height: 17px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.view-overview .tag + .tag {
+  margin-left: 3px;
+}
+
+.view-overview .tag [lang='hi'],
+.view-overview .tag [lang='sa-Deva'] {
+  line-height: 1;
+}
+
+.view-overview .tag .sub {
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+/* A tag the unknown birth time decides (PlanetTable StateTags `varies`) is drawn by base.css's one `.tag.vy` rule (W16,
+   W18: greyed, its code dotted 3.5 px under its baseline with skip-ink off and lifted 1 px inside its frame by a
+   relative offset, so the frame stays level with the plain tags beside it and the cell's line never grows); this view
+   sets nothing of its own for it (its 2 px copy, skip-ink on, fused the rule with the g of `Vg` or cut it round it).
+   e2e steps/overview.mjs measures it here (the open tag). */
+
+/* ------------------------------------------------------------------ inspector body (DESIGN §5 Inspector) */
+
+/* The containing block of its visually hidden words (spoken angles, "gives"), so they stay inside the scrolling
+   inspector body instead of extending the document. */
+.view-overview.ins-view {
+  position: relative;
+}
+
+/* A section heading (h2) with its note on the right, outside the heading element. */
+.view-overview .sec-h {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.view-overview .sec-h h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+  font-size: var(--fs-md);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+}
+
+.view-overview .ins-sec:last-child {
+  border-bottom: 0;
+}
+
+.view-overview .hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.view-overview .hero-t {
+  min-width: 0;
+}
+
+/* Each hero line is a fixed box (name 28, position 22), and every Devanagari run in the hero takes line-height 1 (as in
+   the kv lists and the Grahas table), so English, IAST and Devanagari share one baseline box. The lines are flex rows:
+   an item's own line box sets the row's height and its baseline. At base.css's 1.5 a Devanagari sign abbreviation (`कुं`)
+   made the position row 28.05 px, set its figures 3.5 px low and pushed the subline and the kv body 6 px down; the
+   Devanagari Rāśi name made the name row 39.6 px, the Bhāva subline's `कर्क` made it 18.15 px, and the 13 px gloss after
+   the Bhāva's sign name (1.6) made the position row 22.8 px in English and IAST. */
+.view-overview .hero [lang|='hi'],
+.view-overview .hero [lang='sa'],
+.view-overview .hero [lang='sa-Deva'],
+.view-overview .hero .deva,
+.view-overview .hero .deva-gloss {
+  line-height: 1;
+}
+
+.view-overview .hero .nm {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  block-size: 28px;
+  font-weight: 500;
+  font-size: 24px;
+  line-height: 28px;
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+  color: var(--text-1);
+}
+
+/* A graha's IAST name is set in the UI face (the prototype's `.sa`, which overrides the hero's display face); a
+   bhāva's name stays in the display face. */
+.view-overview .hero .nm .sa {
+  font-family: var(--font-ui);
+}
+
+.view-overview .hero .nm .deva-gloss {
+  margin-left: 8px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--text-2);
+}
+
+.view-overview .hero .nm .en {
+  margin-left: 8px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  font-family: var(--font-ui);
+  letter-spacing: 0;
+  color: var(--text-3);
+}
+
+.view-overview .hero .pos {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  block-size: 22px;
+  margin-top: 2px;
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 22px;
+  font-family: var(--font-ui);
+  letter-spacing: -0.01em;
+  color: var(--text-1);
+}
+
+.view-overview .hero .pos .sg {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.view-overview .hero .pos .deva-gloss {
+  font-size: 13px;
+}
+
+.view-overview .hero .pos-sub {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+/* A range's arrow (Inspector `ArcRange`, the shared SVG `arrowr`; no bundled face has U+2192): in the line (the shell
+   draws `.ico` as a block), its shaft on the middle of the text's x-height, in the third ink, as the intake draws it.
+   The word spaces on either side are the arrow's own: an atomic inline (`inline-block`) keeps them as drawn (`pre`) and
+   takes no part of a greyed row's dotted rule, so the rule ends at the range's glyphs (cohesion U3-q1 item 4: as the
+   row's text the spaces drew a 3 px stub of rule each side of the plain arrow). */
+.view-overview .rng-arw {
+  display: inline-block;
+  white-space: pre;
+  color: var(--text-3);
+}
+
+.view-overview .rng-arw .ico {
+  display: inline-block;
+  vertical-align: -1px;
+}
+
+.view-overview .hnum {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-weight: 500;
+  font-size: 26px;
+  line-height: 1;
+  font-family: var(--font-display);
+  color: var(--text-1);
+}
+
+/* The Moon porthole's glow is the dark theme's only (DESIGN §5 Inspector). */
+.view-overview .moon-hero .glow-a {
+  stop-color: var(--accent);
+  stop-opacity: 0.16;
+}
+
+.view-overview .moon-hero .glow-b {
+  stop-color: var(--accent);
+  stop-opacity: 0;
+}
+
+.view-overview .moon-hero .moon-glow:is(:root[data-theme='light'] *) {
+  display: none;
+}
+
+/* The combustion dial (the prototype's sunDial). */
+.view-overview .orb .disc {
+  fill: var(--dial-fill);
+  stroke: var(--moon-rim);
+  stroke-width: 1;
+}
+
+.view-overview .orb .dial-orb {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-dasharray: 1.5 2.5;
+}
+
+.view-overview .orb .dial-axis {
+  stroke: var(--line-strong);
+}
+
+.view-overview .orb .dial-sun {
+  fill: var(--text-1);
+}
+
+.view-overview .orb .dial-graha {
+  fill: var(--bg-surface);
+  stroke: var(--text-1);
+  stroke-width: 1.4;
+}
+
+/* Key–value rows: 76 px keys, the value's aside in text-3. Key and value share a baseline, and every row keeps the 16 px
+   line (21 px pitch with the 5 px gap): a Devanagari run (a label in Devanagari mode at 1.1em, a gloss at 11 px) takes
+   line-height 1, so its inline box (Noto's taller ascent and descent, half-leading included) stays inside the row's
+   Inter strut instead of opening its own 1.5 line box, which grew its rows by 4 px and dropped the value 2.5 px below
+   its key (at 16 px it still poked 0.4 px below the strut: 17 px rows). Its marks still clear the next row: the gap is
+   5 px, and nothing here clips. */
+.view-overview .kv {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: baseline;
+  row-gap: 5px;
+  column-gap: 10px;
+  margin: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+}
+
+.view-overview .kv [lang|='hi'],
+.view-overview .kv [lang='sa'],
+.view-overview .kv [lang='sa-Deva'],
+.view-overview .kv .deva,
+.view-overview .kv .deva-gloss {
+  line-height: 1;
+}
+
+.view-overview .kv dt {
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.view-overview .kv dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-1);
+}
+
+/* A muted aside opens with its own no-break word space (PanchangaBlock `Aside`), so a selection, a copy and the
+   accessible text keep the words apart (`Śatru enemy`, not `Śatruenemy`; base.css: a copy holds what is seen). The
+   margin tops that space up to the 5 px the asides have always drawn: Inter's space is 550/2048 em, 3.22 px at 12 px,
+   and 5 − 3.22 = 1.78 px. */
+.view-overview .kv dd .t3 {
+  margin-left: 1.78px;
+  color: var(--text-3);
+}
+
+.view-overview .kv dd > .solo,
+.view-overview .kv dd .t3.solo,
+.view-overview .kv dd .t3.lead,
+.view-overview .kv dd .t3 .t3,
+.view-overview .kv dd .nw .t3.solo {
+  margin-left: 0;
+}
+
+/* A value whose aside may drop to the next line whole (Latitude's side of the ecliptic): the 5 px lead is the value's
+   trailing margin and the word space after it (1.78 + 3.22 px, as `.t3` above), the space being the break
+   opportunity, so a wrapped aside starts flush with the value column. */
+.view-overview .kv dd .pre-aside {
+  margin-right: 1.78px;
+}
+
+/* Unknown birth time (UT-7): a value the birth time decides (Inspector `Dd`), each part of the hero's position the birth
+   time decides (its degrees always, its sign by the point's sign key: Inspector `Part`, W8), a Related chip's part (a
+   number, a sign, a lord, the MD's years; never the chip whole or its label, W14) and a Related note's part (the full
+   and partial dṛṣṭis, the Bhāva focus's sign) are greyed with a dotted underline and titled; a screen reader hears
+   ", varies with birth time" (the Vargas view's grammar, vargas.css `.vg-varies`). Colour is never the only signal. */
+.view-overview .kv dd .vy,
+.view-overview .kv dd .vy *,
+.view-overview .kv dd.vy,
+.view-overview .kv dd.vy *,
+.view-overview .hero .pos .vy,
+.view-overview .hero .pos .vy *,
+.view-overview .hero .pos-sub .vy,
+.view-overview .rchip .vy,
+.view-overview .rchip .vy *,
+.view-overview .rel-note .vy,
+.view-overview .rel-note .vy * {
+  color: var(--text-3);
+}
+
+/* The dotted rule. The hero's subline is already in the grey, so on its figures (Inspector `HeroVaries`: `0.4%`,
+   `9°36′`) the rule and the title are what say "varies" (cohesion U3-q1 item 1: a `.pos-sub.vy` took the grey it
+   already had and no rule, so it drew nothing). */
+.view-overview .kv dd.vy,
+.view-overview .kv dd span.vy,
+.view-overview .hero .pos .vy,
+.view-overview .hero .pos-sub .vy,
+.view-overview .rchip .vy,
+.view-overview .rel-note .vy {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+/* W18: under Devanagari the shared rule sits 0.42em under the baseline (base.css `.vy`), its foot 0.42em + 1 px, deeper
+   than these lines reach under their baselines: a kv value's 16 px line at 12 px 3.6 px (foot 6.04), the hero's
+   position line (22 px at 17 px) 4.8 (foot 8.14), its subline and the Related note (15 and 16 px at 11 px) 3.5 and 4.0
+   (foot 5.62). So a box that holds such a mark grows under its last line to contain the foot, as the chart header's sub
+   line does (shell.css): a kv value, the subline and the note by 3 px, the position line by 4 (the subline follows it
+   down). The Latin marks beside one take its depth (the same parent), so in a list where one whole-value mark holds
+   Devanagari every whole-value mark grows with it (`Occupants —` beside `Span वृष 18°04′ – मि 18°04′`). The role chips
+   draw their own rules inside their 22 px lines (foot 6.04 of 6.6), so their value does not grow. Latin alone keeps
+   3 px and every box its height. e2e steps/overview.mjs W18 reads each rule inside its box (lib/varies.mjs).
+   Such a kv value keeps that foot room with 2 px of padding under its 18 px lines (below: 4.64 + 2 = 6.64 px under the
+   baseline, as 3.64 + 3 was at the 16 px line). */
+.view-overview
+  .kv
+  dd:has(
+    .vy:is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']),
+    .vy :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva'])
+  ),
+.view-overview
+  .kv:has(> dd.vy :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']))
+  > dd.vy:not(:has(> .roles)) {
+  padding-bottom: 2px;
+}
+
+.view-overview
+  .hero
+  .pos-sub:has(
+    .vy:is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']),
+    .vy :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva'])
+  ),
+.view-overview
+  .rel-note:has(
+    .vy:is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']),
+    .vy :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva'])
+  ) {
+  padding-bottom: 3px;
+}
+
+/* W18: a marked kv value opens its lines, so a wrapped value's next line starts its ink 1.5 px or more under the rule of
+   the line above. At the 16 px line it did not: under a Devanagari rule (foot 6.04 px under line 1's baseline) the
+   Bhāva focus's Partial row `सू ¾ · चं ½ · बु ½ ·` over `शु ¼ (listed, not drawn)` began 0.5 px under it (`शु`'s headline and
+   the `(` reach 9.5 px over their baseline; QA shot 222), and under the Latin rule (foot 4 px under) the Moon's Bhāva
+   row `9 Kumbha · lord Sa ·` over `calita 10 (Śrīpati)` too (the acute of `Ś` reaches 11.5 px over its baseline). A
+   marked value takes an 18 px line: the next line's ink starts 2.5 px under the Devanagari foot and 2.5 px under the
+   Latin one (`Ś`), and a one-line row grows 2 px. A marked value with a 17 px badge or tag on its lines (a special
+   point's Unverified, a Functional row's `differs` or Disputed: the box reaches 12.32 px over its baseline, its −2 px
+   block margins keeping it from growing a line) clears the Latin rule at 18 px (its ring 5.68 px under line 1's
+   baseline, 1.68 under the foot; at 16 px the Yogī row's `duplicate Ve [Unverified]` met the rule under `Ta 0°27′
+   Kṛttikā · graha Su ·`, QA shot 176) and takes 20 px under a Devanagari one (its ring 7.68 px under, 1.64 under the
+   foot). A Roles value is chips, each its own line, and keeps its own. Its key takes the value's line, so a two-line
+   key's second line sits on the value's second (`64th navāṃśa` beside `Lagna Aq lord Sa ·` / `Moon Le lord Su`: at
+   16 px beside 18 its `navāṃśa` sat 2 px over `Moon`). e2e steps/overview.mjs reads the gap on every wrapped marked
+   value and the key's line beside it (W18, a wrapped value, both label scripts). */
+.view-overview .kv dd:is(.vy, :has(.vy)):not(:has(> .roles)) {
+  line-height: 18px;
+}
+
+.view-overview
+  .kv
+  dd:has(
+    .vy:is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']),
+    .vy :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva'])
+  ):has(.uv .badge, .mk .badge, .mk .tag),
+.view-overview
+  .kv:has(> dd.vy :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']))
+  > dd.vy:not(:has(> .roles)):has(.uv .badge, .mk .badge, .mk .tag) {
+  line-height: 20px;
+}
+
+/* The key beside such a value, by the value (`+ dd …` relative selectors: a :has() inside a :has() is invalid and drops
+   its whole rule, so these sit apart from the values' rules and name the value by combinators alone). */
+.view-overview .kv dt:has(+ dd.vy, + dd .vy):not(:has(+ dd > .roles)) {
+  line-height: 18px;
+}
+
+.view-overview
+  .kv
+  dt:has(
+    + dd .vy:is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']),
+    + dd .vy :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva'])
+  ):has(+ dd .uv .badge, + dd .mk .badge, + dd .mk .tag),
+.view-overview
+  .kv:has(> dd.vy :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']))
+  > dt:has(+ dd.vy .uv .badge, + dd.vy .mk .badge, + dd.vy .mk .tag):not(
+    :has(+ dd > .roles)
+  ) {
+  line-height: 20px;
+}
+
+.view-overview
+  .hero
+  .pos:has(
+    > .vy:is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']),
+    > .vy :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva'])
+  ) {
+  block-size: 26px;
+}
+
+/* the yoga instances' grahas, after the yoga's name (`Rāja Mo–Me, Ma–Ju`) */
+.view-overview .kv dd .t2 {
+  color: var(--text-2);
+}
+
+/* A kv list of one item per line (PanchangaBlock `Units lines`: the yogas present, the Kuja readings): an item is a
+   line box of the column's width, wrapping between its unbroken parts; inline-level, so a copy reads one line. Set by
+   its top, so the value's first baseline is its first line's, the key's (an inline-block sits on its last line: a
+   two-line first reading put `Kuja` beside its second line). A wrapped item hangs: its continuation lines start 1em in
+   (`(Ma in 6)` under its reading, never at the x a new reading starts at). Its separator is copy-only (`.copy-sep`):
+   the line break separates the items on screen, so no line ends in a stray `·`, and a copy still reads `A · B`. */
+.view-overview .kv dd .ln {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 100%;
+  padding-left: 1em;
+  text-indent: -1em;
+  vertical-align: top;
+}
+
+.view-overview .kv dd .ln * {
+  text-indent: 0;
+}
+
+.view-overview .kv dd .copy-sep {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The birth-time strip's status (Inspector `SensitivitySection`) and Also lit's mapping words: one unit on a line of
+   its own under the value's first line(s), so the D1, D9 and D10 rows read in one shape; inline-level, so a copy reads
+   one line. (Not `.st`: that is the status bar's item, shell.css, whose 9 px padding pushed the words off the column's
+   start and wrapped `shorter than the ±5 min window`.) */
+.view-overview .kv dd .kv-line {
+  display: inline-block;
+  width: 100%;
+}
+
+/* The flags' role chips sit in the value column inline, not as flex items (a flex item copies as its own line and
+   its gap fell before the graha list's comma, `Ma , Ju`): a chip's parts and the chips are one word space apart, the
+   column wraps between chips, each chip line 2 px clear of the next. Greyed on an unknown time with the dotted line
+   (a decoration stops at an inline-block, so each chip draws its own). */
+.view-overview .kv dd .roles .rchip {
+  display: inline-block;
+  height: auto;
+  margin: 2px 0;
+  padding: 0 7px;
+  line-height: 22px;
+}
+
+/* the chips draw the dotted line, not the value: the word space between two chips stays plain */
+.view-overview .kv dd.vy:has(> .roles) {
+  text-decoration-line: none;
+}
+
+.view-overview .kv dd.vy .roles .rchip {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+/* The special points' Unverified tag and the word space before it, which is the tag's own: an atomic inline keeps it as
+   drawn (`pre`) and takes no part of a greyed row's dotted rule, so the rule ends at the value's last glyph (cohesion
+   U3-q1 item 4: as the row's text the space carried the rule 3 px past the glyph into the gap). */
+.view-overview .kv dd .uv,
+.view-overview .kv dd .mk {
+  display: inline-block;
+  white-space: pre;
+}
+
+/* The special points' Unverified mark (points §12: the register stays visible in the rule's info): the shared DESIGN tag
+   (controls.css `.badge`, ui.tsx Badge), as the Yogas, Compare and Pañcāṅga views mark an unverified rule (cohesion
+   review: a plain muted `unverified` here was a second grammar for one status, told by its ink alone). 5 px from the
+   value, as every aside (Inter's 3.22 px word space + 1.78), on the row's baseline; its 17 px box overhangs the 16 px
+   line into the row gap by its negative block margins instead of growing the line. */
+.view-overview .kv dd .uv .badge {
+  margin: -2px 0 -2px 1.78px;
+  vertical-align: baseline;
+}
+
+/* A functional record's notes after its verdict (Inspector Graha focus, Functional row; the Yogas view's Notes column):
+   `differs` (table and derivation differ, a `.tag`) and the shared Disputed badge, each with its own word space kept as
+   drawn (`.mk`, as `.uv`), 5 px from the word before, on the row's baseline, overhanging the 16 px line by their −2 px
+   block margins instead of growing it. */
+.view-overview .kv dd .mk .badge,
+.view-overview .kv dd .mk .tag {
+  margin: -2px 0 -2px 1.78px;
+  vertical-align: baseline;
+}
+
+/* On an unknown birth time a point's row is greyed (`dd.vy *`), but its tag is no fact the birth time decides (the rule
+   is unverified at every birth time): it keeps the tag's own ink. */
+.view-overview .kv dd.vy .uv .badge-unverified {
+  color: var(--caution);
+}
+
+/* The one empty token (ui.tsx `None`, in the inspector's `.none` box: Inspector `Empty`): an em dash in text-3, never
+   heavier than the values around it, flush with the value column (the token's `.t3` is no aside: none of the asides'
+   1.78 px lead). */
+.view-overview .kv dd .none,
+.view-overview .kv dd .none > .t3 {
+  margin-left: 0;
+  color: var(--text-3);
+}
+
+/* A gloss follows a no-break word space in the row's Inter (3.22 px; the Graha inspector's Nakṣatra row, so a copy reads
+   `Dhaniṣṭhā 4 धनिष्ठा`); its margin is the rest of base.css's 0.38em lead (4.18 px at 11 px), the gap it drew alone. */
+.view-overview .kv dd .deva-gloss {
+  margin-left: 0.96px;
+  font-size: 11px;
+}
+
+.view-overview .kv dd b {
+  font-weight: 600;
+}
+
+.view-overview .nw {
+  white-space: nowrap;
+}
+
+.view-overview .t3 {
+  color: var(--text-3);
+}
+
+/* the retrograde marker over an occupant: the charts' marker size at 1x (D26), at the 10 px data floor (SCOPE I4) */
+.view-overview .mk-r {
+  margin-left: 1px;
+  font-weight: 600;
+  font-size: 10px;
+  line-height: 0;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  vertical-align: super;
+}
+
+/* Related: chips of what the focus touches (DESIGN §5 Inspector). */
+.view-overview .related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.view-overview .rchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.view-overview .rchip .k {
+  color: var(--text-3);
+}
+
+/* One baseline per chip (W18): each part of a chip is a flex item centred in its 24 px, its line box the chip's 12 px
+   Inter strut. A Devanagari run (1.1em, 1.5 by base.css) grew its part's line box past the strut, so that part,
+   centred, sat its baseline a device pixel under its Latin neighbours': with the chip's marks at one depth (`.vy-line`)
+   `बु` still drew its rule a row under `9`'s in `Lord बु in 9` (QA w2r depU3-f2, 1123 against 1122 at 2x). A zero
+   line-height puts the run's inline box at the middle of its content area, inside the strut, so every part's line box
+   is the strut and every part's baseline the chip's one; the glyphs paint as before, inside the chip's fixed height. */
+.view-overview .rchip [lang|='hi'],
+.view-overview .rchip [lang='sa'],
+.view-overview .rchip [lang='sa-Deva'],
+.view-overview .rchip .deva {
+  line-height: 0;
+}
+
+.view-overview .rchip .sw {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.view-overview .rchip .sw.wash {
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.view-overview .rchip .sw.hatch {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--hatch) 0 1px,
+    transparent 1px 3.5px
+  );
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.view-overview .rel-note {
+  margin: 8px 0 0;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-overview .rel-note b {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+/* "Why <nakṣatra> <pada>?": numbered steps, each a question line and an equation in tabular figures. */
+.view-overview .why {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.view-overview .why-step {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  column-gap: 8px;
+}
+
+.view-overview .why-step .n {
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-overview .why-step .q {
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+/* A Devanagari nakṣatra name in the heading or a question line (`Why धनिष्ठा 4?`, `Seeds Viṃśottarī: धनिष्ठा`), and the
+   result's term in an equation line (`→ पाद 4`), keeps its line's height: at line-height 1 its inline box stays inside
+   the Inter strut, as the kv rows' Devanagari runs do (at the global 1.5 a 1.1em run would grow the line and push the
+   steps down). */
+.view-overview .sec-h h2 [lang|='hi'],
+.view-overview .sec-h h2 [lang='sa-Deva'],
+.view-overview .sec-h h2 .deva,
+.view-overview .why-step .q [lang|='hi'],
+.view-overview .why-step .q [lang='sa-Deva'],
+.view-overview .why-step .q .deva,
+.view-overview .why-step .eq [lang='sa-Deva'] {
+  line-height: 1;
+}
+
+.view-overview .why-step .q b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-overview .why-step .eq {
+  margin-top: 2px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.view-overview .why-step .op {
+  margin: 0 3px;
+  color: var(--text-3);
+}
+
+/* An equation breaks only between its terms (`Term`): an operand travels with the operator before it, the result with
+   its = or ≈. The space before an operator is the previous term's trailing margin, so a wrapped line starts flush with
+   its operator and never ends on one. */
+.view-overview .why-step .tm {
+  white-space: nowrap;
+}
+
+.view-overview .why-step .tm:not(:last-child) {
+  margin-right: 3px;
+}
+
+.view-overview .why-step .tm > .op:first-child {
+  margin-left: 0;
+}
+
+.view-overview .why-step .op .why-arw {
+  display: inline-block;
+  vertical-align: -1px;
+}
+
+/* ≈ drawn as two strokes (the bundled Inter subset has no U+2248), sat on the baseline like the text's = bars. */
+.view-overview .why-step .op .why-approx {
+  display: inline-block;
+  vertical-align: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+.view-overview .why-step .res {
+  font-weight: 600;
+}
+
+.view-overview .why-step .pada-ruler {
+  display: block;
+  max-width: 100%;
+  margin-top: 6px;
+  overflow: visible;
+}
+
+.view-overview .why-step svg text {
+  font-family: var(--font-ui);
+}
+
+.view-overview .why-step .pr-band {
+  fill: var(--bg-sunken);
+  stroke: var(--line-strong);
+}
+
+.view-overview .why-step .pr-div {
+  stroke: var(--line-strong);
+  shape-rendering: crispEdges;
+}
+
+.view-overview .why-step .pr-on {
+  fill: var(--accent-wash);
+  stroke: var(--accent-line);
+}
+
+/* the pāda labels at the 10 px data floor (SCOPE I4; Inspector `PR_T`), the ruler drawn 1:1 at its column's width */
+.view-overview .why-step .pr-t {
+  font-weight: 500;
+  font-size: 10px;
+  fill: var(--text-3);
+}
+
+.view-overview .why-step .pr-t.on {
+  fill: var(--text-1);
+}
+
+.view-overview .why-step .pr-m {
+  stroke: var(--text-1);
+}
+
+.view-overview .why-step .pr-m.as {
+  stroke: var(--lagna);
+}
+
+.view-overview .why-step .pr-dot {
+  fill: var(--text-1);
+}
+
+.view-overview .why-step .pr-g {
+  font-weight: 600;
+  font-size: 10px;
+  fill: var(--text-1);
+}
+
+.view-overview .why-step .pr-g.as {
+  fill: var(--lagna);
+}
+
+.view-overview .why-step .pr-ax {
+  font-weight: 400;
+  font-size: 10px;
+  fill: var(--text-3);
+}
+
+/* The birth pañcāṅga (nothing focused). */
+.view-overview .panchanga-dl dd .basis {
+  font-size: var(--fs-xs);
+}
+
+/* =============================================================================================
+   Compact tier: windows 1280–1439 CSS px (DESIGN §3 Responsive tiers). The slot method prefix goes (the Vargas view
+   bar's Scheme control names it), chips mode drops the name's Devanagari (its title keeps it), and the planet table
+   drops Motion / day (the inspector's Motion row states it) and takes its compact widths (--wc).
+   ============================================================================================= */
+@media (max-width: 1439px) {
+  /* chips mode: the name beside the chip row drops its Devanagari (its title keeps it) */
+  .view-overview .chart-h .vchips ~ .vn .deva {
+    display: none;
+  }
+
+  .view-overview .ptable col {
+    width: var(--wc);
+  }
+
+  .view-overview .ptable .mot {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ the Sandhi state (T1-06; docs/spec/redesign/IN-sandhi.md)
+   The Sandhi Ladder card takes the Grahas table's place (the slots yield it its height, Overview.tsx); collapsed (I1),
+   it is T1-06's control, one 28 px row (title, Copy as text, Expand) under the Grahas table, which returns at the full
+   width. With the time unknown the card stands in the slots' row beside the Candra lagna chart (§7). The ladder's
+   drawing is the kit's (`.inst-*`); these rules are its own marks and overlays. */
+
+.view-overview .ov-sl-row {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-height: 0;
+}
+
+/* Open, the row is at least the card's least height (its body's floor, below); collapsed, it sets none: the Grahas
+   table above the control row keeps its own least height and never grows the row to its rows. */
+.view-overview .ov-sl-row:not(:has(.inst-card.inst-collapsed)) {
+  min-height: auto;
+}
+
+.view-overview .ov-sl-row:has(.inst-card.inst-collapsed) {
+  flex-direction: column;
+  gap: 6px;
+}
+
+.view-overview .ov-sl-row > .sl-host {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.view-overview .ov-sl-row > .sl-host > .inst-card {
+  flex: 1 1 auto;
+}
+
+/* The body is never shorter than the bar, the key line, the axis row and a row over the strip under the view (IN-sandhi §6;
+   the ladder sets --sl-body-min from its layout): a shorter window keeps the card at this height and the workspace
+   scrolls, as it does for the Grahas table at its least height. */
+.view-overview .sl-card .inst-b {
+  min-height: var(--sl-body-min, 0);
+}
+
+.view-overview .ov-sl-row > .panel.lower {
+  display: none;
+}
+
+.view-overview .ov-sl-row:has(.inst-card.inst-collapsed) > .sl-host {
+  flex: none;
+}
+
+.view-overview .ov-sl-row:has(.inst-card.inst-collapsed) > .panel.lower {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Collapsed, the card is one 28 px control row (IN-sandhi §2), not the kit's vertical rail: its title on the left,
+   Copy as text and Expand at the right end, set as the open card's title row. */
+.view-overview .sl-host > .sl-card.inst-collapsed {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  padding: 0 16px;
+}
+
+.view-overview .sl-card.inst-collapsed > .inst-h {
+  flex-direction: row;
+  height: 28px;
+}
+
+.view-overview .sl-card.inst-collapsed .inst-t {
+  flex: 1 1 auto;
+  writing-mode: horizontal-tb;
+}
+
+.view-overview .sl-card.inst-collapsed .inst-deva {
+  margin: 0 0 0 7px;
+}
+
+.view-overview .sl-card.inst-collapsed .inst-btn.inst-col {
+  margin-right: -6px;
+}
+
+/* The unknown birth time (IN-sandhi §7): the Candra lagna chart in the first slot, the card over the other two. */
+.view-overview .slots.ov-sl-day > .sl-host {
+  display: flex;
+  grid-column: 2 / -1;
+  min-width: 0;
+}
+
+.view-overview .slots.ov-sl-day > .sl-host > .inst-card {
+  flex: 1 1 auto;
+}
+
+.view-overview .slots.ov-sl-day > .sl-host:has(.inst-card.inst-collapsed) {
+  align-self: start;
+}
+
+/* The slot heading's trial mark: the one caution word on the card (T1-06 `Trial +4:12`). */
+.view-overview .ov-trial {
+  color: var(--caution);
+  font-weight: 500;
+}
+
+/* The title row: the note takes the free room (its rung is fitted to it), the controls keep theirs. */
+.view-overview .sl-card .inst-note {
+  flex: 1 1 0;
+}
+
+.view-overview .sl-card .inst-h > .inst-grow {
+  flex: 0 0 0;
+}
+
+.view-overview .sl-card .sl-trial {
+  color: var(--caution);
+  font-weight: 500;
+}
+
+.view-overview .sl-ctl {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.view-overview .sl-chip {
+  padding: 0 6px;
+  border-radius: var(--r-sm);
+  background: var(--bg-hover);
+  font-weight: 400;
+  font-size: 11px;
+  line-height: 20px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.view-overview .sl-seg {
+  display: inline-flex;
+  border-radius: var(--r-sm);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.view-overview .sl-segb {
+  height: 24px;
+  min-width: 34px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font-weight: 500;
+  font-size: 11px;
+  line-height: 24px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.view-overview .sl-segb[aria-pressed='true'] {
+  background: var(--bg-hover);
+  color: var(--text-1);
+  box-shadow: inset 0 0 0 1px var(--text-3);
+}
+
+.view-overview .sl-all {
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.view-overview .sl-fl {
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 24px;
+  font-family: var(--font-ui);
+}
+
+.view-overview .sl-fl[aria-disabled='true'] {
+  color: var(--text-3);
+  opacity: 0.5;
+  cursor: default;
+}
+
+.view-overview .sl-segb:focus-visible,
+.view-overview .sl-fl:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* The body: a scroll box (when the rows are taller than the body), the fold cue's footer under it. */
+.view-overview .sl-body {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.view-overview .sl-scroll {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+}
+
+.view-overview .sl-scroll.scrolls {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y proximity;
+}
+
+.view-overview .sl-plot {
+  position: relative;
+  touch-action: none;
+}
+
+.view-overview .sl-snap {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  scroll-snap-align: start;
+  pointer-events: none;
+}
+
+/* The footer: pinned under the last whole row, its backing in the card's surface down to the body's foot (a row the
+   view would cut is hidden), over the rows and their overlays; the ladder sets its top, height and width. */
+.view-overview .sl-fold {
+  position: absolute;
+  left: 0;
+  z-index: 2;
+  background: var(--bg-surface);
+  font-weight: 400;
+  font-size: 10px;
+  line-height: 14px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* The overlays: the row list over the key column and the bar's buttons, transparent, each a focus ring. */
+.view-overview .sl-rows,
+.view-overview .sl-bar {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+}
+
+/* A row option: over the row keys, x 35 to 197, a 24 px target centred on its 18 px row (I6); its ring is drawn inset
+   3 px (the outline's outer edge on the row's top and bottom, at x 38 and 194), so it stands 4 px clear of the keys
+   (44) and the notes (to 188), clear of the group caption at 0 and of the strip (200), and never on a neighbour. The
+   selected row's mark is a 2 px rule on the row at x 38, where the ring's left edge falls. */
+.view-overview .sl-row {
+  position: absolute;
+  left: 35px;
+  width: 162px;
+  z-index: 1;
+  border-radius: var(--r-md); /* the ring, 3 px in, rounds at about --r-sm */
+  cursor: pointer;
+}
+
+.view-overview .sl-row::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: var(--r-sm);
+  pointer-events: none;
+}
+
+.view-overview .sl-cellb {
+  position: absolute;
+  z-index: 1;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  cursor: pointer;
+}
+
+.view-overview .sl-cellb:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.view-overview .sl-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -5px;
+}
+
+.view-overview .sl-row.sel::after {
+  box-shadow: inset 2px 0 0 var(--text-1);
+}
+
+/* The drawing's own marks (kit classes elsewhere: .inst-seg-a/b, .inst-fr, .inst-lane, .inst-fu, .inst-now). */
+.view-overview .inst-svg .sl-k,
+.view-overview .inst-svg .sl-v {
+  fill: var(--text-1);
+}
+
+.view-overview .inst-svg .sl-note,
+.view-overview .inst-svg .sl-kl,
+.view-overview .inst-svg .sl-msg {
+  fill: var(--text-2);
+}
+
+.view-overview .inst-svg .sl-note-c {
+  fill: var(--caution);
+}
+
+.view-overview .inst-svg .sl-grp,
+.view-overview .inst-svg .sl-unl-t {
+  fill: var(--text-3);
+}
+
+.view-overview .inst-svg .sl-cell-t {
+  fill: var(--text-2);
+}
+
+.view-overview .inst-svg .sl-t0-t,
+.view-overview .inst-svg .sl-bra-t {
+  fill: var(--text-1);
+}
+
+/* A pin's tag (IN-sandhi §4): --text-2 at 500, so it never reads as part of the t₀ label (--text-1 at 600) beside it. */
+.view-overview .inst-svg .sl-pin-t {
+  fill: var(--text-2);
+}
+
+/* The other clocks (IN-sandhi §4): their key, tags and edge chips' words in --text-3. */
+.view-overview .inst-svg .sl-alt-k,
+.view-overview .inst-svg .sl-alt-t {
+  fill: var(--text-3);
+}
+
+.view-overview .inst-svg .sl-cell {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1;
+}
+
+.view-overview .inst-svg .sl-cell-u {
+  stroke: var(--caution);
+}
+
+.view-overview .inst-svg .sl-cell-b {
+  fill: var(--caution-wash);
+  stroke: var(--caution);
+  stroke-dasharray: 2 2;
+}
+
+.view-overview .inst-svg .sl-unl {
+  fill: var(--bg-surface);
+}
+
+.view-overview .inst-svg .sl-band {
+  fill: var(--caution);
+  fill-opacity: 0.1;
+}
+
+.view-overview .inst-svg .sl-band-rec {
+  fill: var(--caution);
+  fill-opacity: 0.0889;
+}
+
+.view-overview .inst-svg .sl-cap {
+  stroke: var(--caution);
+  stroke-width: 2;
+}
+
+.view-overview .inst-svg .sl-junc {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+
+.view-overview .inst-svg .sl-t0 {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1;
+}
+
+.view-overview .inst-svg .sl-bra {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1;
+}
+
+.view-overview .inst-svg .sl-pin {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+/* An other clock's line: dash 2/2 in --text-3, under the pins' --text-2. */
+.view-overview .inst-svg .sl-alt {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+/* An edge chip's arrow (the shared arrow's shape, Icon arrowr/arrowl) pointing out of the plot. */
+.view-overview .inst-svg .sl-alt-arw {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.view-overview .inst-svg .sl-probe {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+/* The probe under keyboard focus is its own focus mark (IN-sandhi §4): the stem 4 px (its head drawn 11 × 5). */
+.view-overview .inst-svg .sl-probe-f {
+  stroke-width: 4;
+}
+
+/* The Varies mark (W16) of an undetermined lane: its words and the dotted rule 3 px under their baseline. */
+.view-overview .inst-svg .sl-msg.sl-vyt {
+  fill: var(--text-3);
+}
+
+.view-overview .inst-svg .sl-vy {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 1 1.5;
+}
+
+/* The seed picked in the Daśā view (W10): a 1.5 px outline round its stretch in the day ladder. */
+.view-overview .inst-svg .sl-picked {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1.5;
+}
+
+.view-overview .inst-svg .sl-selrow {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1.5;
+}
+
+.view-overview .inst-svg .sl-linked {
+  fill: var(--text-1);
+  fill-opacity: 0.1;
+}

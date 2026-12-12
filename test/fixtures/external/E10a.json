@@ -1,0 +1,2669 @@
+{
+ "$comment": "External test vectors of plan package E10a (natural natures, functional natures). Spec: docs/spec/functional.md. Expected values are printed or classical-text values, or the hand application of a printed rule to printed inputs; none were produced by this repository's code. \"contrast\" and \"published\" blocks that differ from \"expected\" document other authors and are never expected values. Indices: sign 0 = Aries; houses 1..12 from the Lagna sign; planet ids as src/shared/types/core.ts.",
+ "package": "E10a",
+ "spec": "docs/spec/functional.md",
+ "schemaVersion": 1,
+ "accessed": "2026-12-07",
+ "policy": "expected = printed / classical value or hand application of a printed rule; contrast and published blocks are other authors, never expected; settings lists run in parallel with list-valued expected fields (index i of the list belongs to settings[i]).",
+ "sources": {
+  "BPHS-S1": "R. Santhanam (tr.), Brihat Parasara Hora Sastra, vol. 1 (Ranjan Publications, New Delhi), archive.org item \"BPHSEnglish\", file \"BPHS - 1 RSanthanam_djvu.txt\" (https://archive.org/details/BPHSEnglish). Ch. 3 v. 11 p. 27; ch. 34 pp. 340-357 (vv. 2-7 p. 341, notes pp. 341-343; vv. 8-10 p. 344; vv. 11-17 pp. 344-347; vv. 19-22 pp. 347-348; 23-24 pp. 348-349; 25-26 pp. 349-350; 27-28 pp. 350-351; 29-30 pp. 351-352; 31-32 p. 352; 33-34 pp. 352-353; 35-36 p. 353; 37-38 p. 354; 39-40 pp. 354-355; 41-42 pp. 355-356; 43-44 p. 356); ch. 44 vv. 2-5 pp. 440-441. Every verse of ch. 34 read 2026-12-07 (VER-F1). OCR text layer of a scan.",
+  "BPHS-SKT": "Sanskrit text of BPHS ch. 34 (Devanagari, one sloka per verse number 1-46), enjoylearningsanskrit.com, https://enjoylearningsanskrit.com/scriptures/parashara/chapter-34 (edition not named on the page), read 2026-12-07. Used only for the Devanagari; the site's English glosses are not relied on.",
+  "BPHS-G": "archive.org e-text \"ParasharaHoraSastra\" (BrihatParasharaHoraSastraVedicAstrologyEbook_djvu.txt), https://archive.org/stream/ParasharaHoraSastra/BrihatParasharaHoraSastraVedicAstrologyEbook_djvu.txt, ch. 34 (translator not named; G. C. Sharma style per strength.md BPHS-G, attribution UNVERIFIED). Second English rendering.",
+  "LP-JHA": "Laghu Parashari with the Sanskrit and Hindi commentary of Sitaram Jha, archive.org item \"laghu-parashari\" (file \"laghu parashari SitaRam Jha_djvu.txt\"), https://archive.org/details/laghu-parashari, verses 6-8 and the commentary on them (pp. 31-36), read 2026-12-07.",
+  "PVR": "P. V. R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar Publications, 2001), section 13.2 \"Functional Nature\", Table 30, section 13.3 \"Baadhakas\" and Table 31 (the archive.org copy is a reflowed e-book without printed page numbers; locators are section, table and scan leaf). Text: PDF text extraction (session scratch) and archive.org item \"vedic-astrology-integrated-approach-1\" (OCR text and page images, leaves 237-239), https://archive.org/details/vedic-astrology-integrated-approach-1.",
+  "PYJ": "PyJHora 5.0.6 (PyPI wheel pyjhora-5.0.6-py3-none-any.whl, sha256 71fa585a3be36ba1f43574e30c2816aa9d6ec073b205885f6c2855071482f1a3, AGPL), jhora/horoscope/chart/charts.py functional_benefics_and_malefics_from_planet_positions: dict literals `pvr` (PVR Table 30) and `bvr` (\"Raman's Lagna table\", book and page not named). Read as data only. An open-source Python program that tries to reproduce Jagannatha Hora; it is not JHora.",
+  "RAMAN": "B. V. Raman, Graha and Bhava Balas, 13th edition (UBS Publishers' Distributors; preface 1 February 1992), archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\". Standard Horoscope: Example 1 (arcs of residential strength: Ravi 180°53′55″, Budha 181°31′34″, Guru 84°00′49″, Sukra 171°09′56″, Rahu 234°23′47″, Ketu 54°23′47″), Example 18 p. 39 (Subha/Papa per graha), Example 55 note p. 88, Example 59 p. 98 (Chandra 311°17′, Kuja 229°31′, Sani 124°23′), §117-118 p. 86. OCR text layer.",
+  "AIFAS-SB": "Er. Anil Kumar Jain and B. R. Tamar, A Text Book on Shadbala, 2nd ed. 2008, AIFAS, New Delhi; archive.org item \"AIFASBooks\", file \"Shadbala Eng AIFAS.pdf\". Example horoscope 16:40 IST 22 January 2000 New Delhi, longitudes p. 2; natures p. 19 and p. 38.",
+  "VPJ-via-PYJ": "V. P. Jain, Shadbala and Bhavabala (Sagar), not accessed; chart and Paksha values as transcribed in PyJHora 5.0.6 jhora/tests/pvr_tests.py::shadbala_VPJainBook_tests (1981-09-13 01:30 IST, 28°39′ N 77°13′ E). Corroborating only (whether the values are printed or PyJHora output is not established).",
+  "DRIK-PP": "Drik Panchang, Planetary Positions (sidereal, Lahiri/Chitra Paksha, mean and true nodes), https://www.drikpanchang.com/planet/position/planetary-positions-sidereal.html?date=07/12/2025&time=12:00:00 (page default place New Delhi, 28°38′08″ N 77°13′28″ E, Asia/Kolkata), read 2026-12-07.",
+  "DRIK-DP": "Drik Panchang day panchang, https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=07/12/2025, read 2026-12-07: \"Tritiya upto 06:24 PM\", \"Krishna Paksha\".",
+  "TAD": "timeanddate.com, Tromsø sun table December 2025, https://www.timeanddate.com/sun/norway/tromso?month=12&year=2025, read 2026-12-07: row 7 Dec \"Down, doesn't rise\"; every day of December 2025 is listed as polar night."
+ },
+ "vectors": [
+  {
+   "id": "E10a-NAT-01",
+   "rule": "functional §1.2-§1.3 natures; ORC-B1 (Mercury sharing its sign only with the Sun is malefic)",
+   "kind": "printed-example",
+   "source": "RAMAN",
+   "locator": "Standard Horoscope. Example 1 (longitudes of Ravi, Budha, Guru, Sukra, Rahu, Ketu); Example 59 p. 98 (Chandra, Kuja, Sani); Example 18 p. 39 (Subha/Papa column); Example 55 note p. 88 (Mercury malefic, \"very closely associated with Sun\").",
+   "input": {
+    "sidereal": {
+     "Su": "180°53′55″",
+     "Mo": "311°17′",
+     "Ma": "229°31′",
+     "Me": "181°31′34″",
+     "Ju": "84°00′49″",
+     "Ve": "171°09′56″",
+     "Sa": "124°23′",
+     "Ra": "234°23′47″",
+     "Ke": "54°23′47″"
+    },
+    "signs": {
+     "Su": "Li",
+     "Mo": "Aq",
+     "Ma": "Sc",
+     "Me": "Li",
+     "Ju": "Ge",
+     "Ve": "Vi",
+     "Sa": "Le",
+     "Ra": "Sc",
+     "Ke": "Ta"
+    },
+    "moonElongation": "130°23′05″ (311°17′00″ − 180°53′55″)"
+   },
+   "settings": [
+    {},
+    {
+     "strength.common.mercuryRule": "anyMalefic"
+    },
+    {
+     "strength.common.nodesCountForMercury": false
+    }
+   ],
+   "expected": {
+    "byPlanet": {
+     "Su": {
+      "nature": "malefic",
+      "ruleId": "fixed-malefic",
+      "coTenants": [],
+      "tieBreakUsed": false
+     },
+     "Mo": {
+      "nature": "benefic",
+      "ruleId": "moon-paksha",
+      "coTenants": [],
+      "tieBreakUsed": false
+     },
+     "Ma": {
+      "nature": "malefic",
+      "ruleId": "fixed-malefic",
+      "coTenants": [],
+      "tieBreakUsed": false
+     },
+     "Me": {
+      "nature": "malefic",
+      "ruleId": [
+       "mercury-majority",
+       "mercury-any-malefic",
+       "mercury-majority"
+      ],
+      "coTenants": [
+       "Su"
+      ],
+      "tieBreakUsed": false
+     },
+     "Ju": {
+      "nature": "benefic",
+      "ruleId": "fixed-benefic",
+      "coTenants": [],
+      "tieBreakUsed": false
+     },
+     "Ve": {
+      "nature": "benefic",
+      "ruleId": "fixed-benefic",
+      "coTenants": [],
+      "tieBreakUsed": false
+     },
+     "Sa": {
+      "nature": "malefic",
+      "ruleId": "fixed-malefic",
+      "coTenants": [],
+      "tieBreakUsed": false
+     },
+     "Ra": {
+      "nature": "malefic",
+      "ruleId": "node-malefic",
+      "coTenants": [],
+      "tieBreakUsed": false
+     },
+     "Ke": {
+      "nature": "malefic",
+      "ruleId": "node-malefic",
+      "coTenants": [],
+      "tieBreakUsed": false
+     }
+    },
+    "warnings": []
+   },
+   "published": {
+    "Example 18 p. 39": {
+     "Ravi": "Papa",
+     "Chandra": "Subha",
+     "Kuja": "Papa",
+     "Budha": "Papa",
+     "Guru": "Subha",
+     "Sukra": "Subha",
+     "Sani": "Papa"
+    }
+   },
+   "tolerance": "exact (discrete); every body is at least 1°31′ from a sign boundary",
+   "howObtained": "Natures copied from the printed Subha/Papa column. ruleId/coTenants are the functional §1.3 record of those natures, read off the printed signs by hand (ruleId lists follow the settings list order).",
+   "discriminates": "ORC-B1: the Sun alone makes Mercury malefic under both mercuryRule values; nodes do not matter here.",
+   "notes": "The book prints no nature for Rahu/Ketu in Ex. 18; their expected value is BPHS 3.11 (E10a-NAT-05)."
+  },
+  {
+   "id": "E10a-NAT-02",
+   "rule": "functional §1.3 Mercury with two malefic co-tenants",
+   "kind": "printed-example",
+   "source": "AIFAS-SB",
+   "locator": "p. 2 (longitudes), p. 19 and p. 38 (\"Moon is benefic while Mercury is malefic\")",
+   "input": {
+    "sidereal": {
+     "As": "Ge 23°42′",
+     "Su": "Cp 7°52′",
+     "Mo": "Cn 25°18′",
+     "Ma": "Aq 20°21′",
+     "Me": "Cp 12°08′",
+     "Ju": "Ar 2°58′",
+     "Ve": "Sg 3°15′",
+     "Sa": "Ar 16°32′",
+     "Ra": "Cn 9°50′",
+     "Ke": "Cp 9°50′"
+    },
+    "moonElongation": "197°26′ (115°18′ − 277°52′ + 360°)"
+   },
+   "settings": [
+    {},
+    {
+     "strength.common.nodesCountForMercury": false
+    },
+    {
+     "strength.common.mercuryRule": "anyMalefic"
+    }
+   ],
+   "expected": {
+    "Me": {
+     "nature": "malefic",
+     "coTenants": [
+      [
+       "Su",
+       "Ke"
+      ],
+      [
+       "Su"
+      ],
+      [
+       "Su",
+       "Ke"
+      ]
+     ],
+     "ruleId": [
+      "mercury-majority",
+      "mercury-majority",
+      "mercury-any-malefic"
+     ],
+     "tieBreakUsed": false
+    }
+   },
+   "contrast": {
+    "Mo": {
+     "published": "benefic (AIFAS uses \"benefic from the 8th day of the bright half to the 8th day of the dark half\", p. 18)",
+     "specDefault": "malefic (functional §1.2 / strength §B0.3: e = 197°26′ ≥ 180° is waning)",
+     "status": "DISPUTED, open question Q1; not an expected value for the default settings"
+    }
+   },
+   "tolerance": "exact (discrete)",
+   "howObtained": "Mercury copied from the book; co-tenants read off the printed signs.",
+   "discriminates": "nodesCountForMercury changes coTenants but not the nature; the Moon row shows the Aṣṭamī reading."
+  },
+  {
+   "id": "E10a-NAT-03",
+   "rule": "functional §1.3 mercuryTieRule (tie 1-1, nearest co-tenant decides) and §1.4 NATURE_TIE_BREAK",
+   "kind": "transcription",
+   "source": "VPJ-via-PYJ",
+   "locator": "pvr_tests.py shadbala_VPJainBook_tests: rasi longitudes and _paksha_bala (Mercury 54.38 = benefic value)",
+   "input": {
+    "sidereal": {
+     "As": "86°43′",
+     "Su": "146°37′19″",
+     "Mo": "309°50′",
+     "Ma": "103°18′",
+     "Me": "170°53′",
+     "Ju": "170°45′",
+     "Ve": "186°27′",
+     "Sa": "166°43′",
+     "Ra": "97°17′",
+     "Ke": "277°17′"
+    },
+    "mercurySign": "Vi",
+    "coTenants": [
+     "Ju",
+     "Sa"
+    ],
+    "distancesFromMe": {
+     "Ju": "0°08′",
+     "Sa": "4°10′"
+    }
+   },
+   "settings": [
+    {},
+    {
+     "strength.common.mercuryTieRule": "benefic"
+    },
+    {
+     "strength.common.mercuryTieRule": "malefic"
+    },
+    {
+     "strength.common.mercuryRule": "anyMalefic"
+    }
+   ],
+   "expected": {
+    "Me": [
+     {
+      "nature": "benefic",
+      "ruleId": "mercury-tie-nearest",
+      "coTenants": [
+       "Ju",
+       "Sa"
+      ],
+      "tieBreakUsed": true
+     },
+     {
+      "nature": "benefic",
+      "ruleId": "mercury-tie-benefic",
+      "coTenants": [
+       "Ju",
+       "Sa"
+      ],
+      "tieBreakUsed": true
+     },
+     {
+      "nature": "malefic",
+      "ruleId": "mercury-tie-malefic",
+      "coTenants": [
+       "Ju",
+       "Sa"
+      ],
+      "tieBreakUsed": true
+     },
+     {
+      "nature": "malefic",
+      "ruleId": "mercury-any-malefic",
+      "coTenants": [
+       "Ju",
+       "Sa"
+      ],
+      "tieBreakUsed": false
+     }
+    ],
+    "warnings": [
+     [
+      {
+       "code": "NATURE_TIE_BREAK",
+       "severity": "info",
+       "data": {
+        "ruleId": "mercury-tie-nearest",
+        "decidedBy": "Ju"
+       }
+      }
+     ],
+     [],
+     [],
+     []
+    ]
+   },
+   "tolerance": "exact (discrete)",
+   "howObtained": "Transcribed longitudes; tie resolved by the stated rule by hand (Jupiter 8′ from Mercury, Saturn 4°10′).",
+   "discriminates": "nearest/benefic vs malefic tie rules and majority vs anyMalefic; the warning only under nearest.",
+   "notes": "Corroborating only (VPJ not accessed). Same chart as E7b-ME-03."
+  },
+  {
+   "id": "E10a-NAT-04",
+   "rule": "functional §1.1 natures are always computed, polar night included",
+   "kind": "almanac+rule",
+   "source": "DRIK-PP+DRIK-DP+TAD",
+   "locator": "DRIK-PP 07/12/2025 12:00:00 IST (06:30 UT) planetary positions; DRIK-DP same date (Krishna Tritiya at noon); TAD Tromsø December 2025 (no sunrise)",
+   "input": {
+    "instantUt": "2025-12-07T06:30:00Z",
+    "place": {
+     "name": "Tromsø, Norway",
+     "lat": 69.6492,
+     "lon": 18.9553,
+     "tz": "Europe/Oslo"
+    },
+    "civil": "2025-12-07 07:30 Europe/Oslo",
+    "siderealLahiri": {
+     "Su": "Sc 21°10′23.65″",
+     "Mo": "Ge 23°32′45.65″",
+     "Ma": "Sc 29°44′12.54″",
+     "Me": "Sc 0°35′19.23″",
+     "Ju": "Ge 29°51′14.79″",
+     "Ve": "Sc 13°51′30.69″",
+     "Sa": "Pi 1°00′22.64″",
+     "RaMean": "Aq 19°15′09.3″",
+     "KeMean": "Le 19°15′09.3″"
+    },
+    "moonElongation": "212°22′22″ (waning; Drik: Krishna Tritiya)"
+   },
+   "settings": [
+    {}
+   ],
+   "expected": {
+    "naturesDefined": true,
+    "byPlanet": {
+     "Su": {
+      "nature": "malefic",
+      "ruleId": "fixed-malefic"
+     },
+     "Mo": {
+      "nature": "malefic",
+      "ruleId": "moon-paksha"
+     },
+     "Ma": {
+      "nature": "malefic",
+      "ruleId": "fixed-malefic"
+     },
+     "Me": {
+      "nature": "malefic",
+      "ruleId": "mercury-majority",
+      "coTenants": [
+       "Su",
+       "Ma",
+       "Ve"
+      ],
+      "tieBreakUsed": false
+     },
+     "Ju": {
+      "nature": "benefic",
+      "ruleId": "fixed-benefic"
+     },
+     "Ve": {
+      "nature": "benefic",
+      "ruleId": "fixed-benefic"
+     },
+     "Sa": {
+      "nature": "malefic",
+      "ruleId": "fixed-malefic"
+     },
+     "Ra": {
+      "nature": "malefic",
+      "ruleId": "node-malefic"
+     },
+     "Ke": {
+      "nature": "malefic",
+      "ruleId": "node-malefic"
+     }
+    }
+   },
+   "tolerance": "exact (discrete). Closest body to a sign boundary: Mars, 15′48″ before Sagittarius, and Jupiter, 8′45″ before Cancer; Drik and the engine's Lahiri differ by seconds of arc, far below that margin.",
+   "howObtained": "Geocentric sidereal longitudes copied from Drik (place-independent); Moon paksha cross-checked with Drik's tithi; polar night from TAD; natures by hand from functional §1.2 (Mercury: Su, Ma malefic, Ve benefic in Scorpio, 2 > 1).",
+   "discriminates": "A chart whose Vedic day has no sunrise (Shadbala and hora are undefined there) must still carry natures; plan E10a test \"a polar chart yields natures\"."
+  },
+  {
+   "id": "E10a-NAT-05",
+   "rule": "functional §1.2 nodes are malefic; waning Moon malefic; Mercury joined by a malefic",
+   "kind": "printed-rule",
+   "source": "BPHS-S1+PVR",
+   "locator": "BPHS 3.11 (Santhanam vol. 1 p. 27): the Sun, Saturn, Mars, the decreasing Moon, Rahu and Ketu are malefics, the rest benefics, Mercury malefic if he joins a malefic; PVR §13.2 (Rahu, Ketu, waning Moon natural malefics; waxing Moon and well-associated Mercury benefics)",
+   "input": {
+    "anyChart": true
+   },
+   "settings": [
+    {}
+   ],
+   "expected": {
+    "Ra": {
+     "nature": "malefic",
+     "ruleId": "node-malefic",
+     "coTenants": [],
+     "tieBreakUsed": false
+    },
+    "Ke": {
+     "nature": "malefic",
+     "ruleId": "node-malefic",
+     "coTenants": [],
+     "tieBreakUsed": false
+    }
+   },
+   "tolerance": "exact",
+   "howObtained": "Copied rule.",
+   "discriminates": "Node rows of ChartResult.natures."
+  },
+  {
+   "id": "E10a-FN-01",
+   "rule": "functional §2.4 BPHS 34 per-Lagna table, Aries Lagna",
+   "kind": "classical-text",
+   "source": "BPHS-S1+BPHS-SKT+BPHS-G",
+   "locator": "BPHS ch. 34 vv. 19-22 (Santhanam numbering, one number per śloka as in the Sanskrit)",
+   "input": {
+    "lagnaSign": 0,
+    "lagnaName": "Aries"
+   },
+   "settings": [
+    {
+     "yogas.functional.basis": "bphs34-table"
+    }
+   ],
+   "expected": {
+    "tableCells": {
+     "Su": {
+      "housesRuled": [
+       5
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.20"
+     },
+     "Mo": {
+      "housesRuled": [
+       4
+      ],
+      "kind": "silent",
+      "verdict": null,
+      "ref": null
+     },
+     "Ma": {
+      "housesRuled": [
+       1,
+       8
+      ],
+      "kind": "graded",
+      "verdict": "slightlyAuspicious",
+      "ref": "BPHS 34.19"
+     },
+     "Me": {
+      "housesRuled": [
+       3,
+       6
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.20"
+     },
+     "Ju": {
+      "housesRuled": [
+       9,
+       12
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.20"
+     },
+     "Ve": {
+      "housesRuled": [
+       2,
+       7
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.20"
+     },
+     "Sa": {
+      "housesRuled": [
+       10,
+       11
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.20"
+     }
+    },
+    "rajayogaKarakaNamed": [],
+    "marakaNamed": [
+     {
+      "planet": "Ve",
+      "ref": "BPHS 34.21",
+      "qualifier": "stated"
+     },
+     {
+      "planet": "Me",
+      "ref": "BPHS 34.22",
+      "qualifier": "conditional"
+     },
+     {
+      "planet": "Sa",
+      "ref": "BPHS 34.22",
+      "qualifier": "conditional"
+     }
+    ],
+    "qualifiedNamed": [
+     {
+      "planet": "Ju",
+      "ref": "BPHS 34.21",
+      "condition": "dependence"
+     }
+    ],
+    "flags.maraka": [
+     "Me",
+     "Ve",
+     "Sa"
+    ],
+    "flags.kendradhipati": [
+     "Mo",
+     "Ve"
+    ]
+   },
+   "sanskrit": "19 रन्ध्रेशत्वेऽपि भूपुत्रो भवेच्छूभसहायवान् ॥ 20 मन्दसौम्यसिताः पापाः शुभौ गुरुदिवाकरौ । न शुभं योगमत्रेण प्रभवेच्छनिजीवयोः ॥ 21 पारतन्त्र्येण जीवस्य पापकर्मापि निश्चितम् । शुक्रः साक्षान्निहन्ता स्यान्मारकत्वेन लक्षितः ॥ 22 मन्दादयोऽपि हन्तारो भवेयुः पापिनो ग्रहाः ।",
+   "contrast": {
+    "PVR-Table30-via-PYJ": {
+     "yogakaraka": [],
+     "benefic": [
+      "Su",
+      "Ma",
+      "Ju"
+     ],
+     "neutral": [],
+     "malefic": [
+      "Me",
+      "Ve",
+      "Sa"
+     ]
+    },
+    "Raman-via-PYJ": {
+     "yogakaraka": [],
+     "benefic": [
+      "Su",
+      "Ma",
+      "Ju"
+     ],
+     "neutral": [
+      "Mo"
+     ],
+     "malefic": [
+      "Me",
+      "Ve",
+      "Sa"
+     ]
+    },
+    "note": "Other authors' per-Lagna tables (PyJHora transcriptions; PVR Table 30 corroborated where legible on the reflowed scan, leaves 237-238). Shown only to locate disagreements; never expected values. The PVR transcription has no Moon entry for Ar, Li, Cp (PyJHora assigns it by paksha: waxing malefic, waning neutral)."
+   },
+   "tolerance": "exact (discrete)",
+   "howObtained": "Read verse by verse in Santhanam vol. 1 and the Devanagari; each nature word mapped to a grade by functional §2.4.1. housesRuled = ((sign − Lagna) mod 12) + 1 for each sign the graha rules. flags.maraka = the verse's named killers ∪ lords of the 2nd and 7th (BPHS 44.2-5); flags.kendradhipati = Mo/Me/Ju/Ve owning 4/7/10 and none of 1/5/9 (BPHS 34.10, PVR §13.2): hand application of the printed rules, cross-checked twice. qualifiedNamed = the graded planets whose grade the verse itself qualifies by a condition (functional §2.4.3), read in every śloka of the passage in the Devanagari and in Santhanam.",
+   "discriminates": "Normative verdict per cell; kind decides when the derivation is used (silent cells).",
+   "notes": "Moon not graded in the verse (Santhanam p. 348: the sage does not discuss her; mixed results by association as an angular ruler; Raman via PYJ: neutral). The derived default (malefic, R7 with the static 34.10 Moon) is DISPUTED, open question Q6: the record carries the trace line \"disputed Q6\" (functional §2.7); not an external value. Mars 34.19 \"śubha-sahāyavān\" (helpful to the auspicious though 8th lord) is graded slightlyAuspicious (functional §2.4.1; open question Q3). 34.20: the mere Saturn-Jupiter conjunction gives no auspicious yoga (no rajayoga named). BPHS-G agrees. 34.21, first half, \"pāratantryeṇa jīvasya pāpakarmāpi niścitam\" (with Jupiter dependent, evil results too are certain) qualifies the Jupiter graded śubha in 34.20: Santhanam p. 347 \"If Jupiter is at the disposal of a malefic, he will surely give inauspicious results\", note p. 348 \"Even if Jupiter is captured by another adversary, his good results will be stalled\"; BPHS-G \"If Guru is at the disposal of a malefic, he will surely give inauspicious results\". The condition depends on placement, so the cell stays graded auspicious (34.20) and the record carries the trace line \"qualified 34.21 dependence\" (functional §2.4.3, §2.7, §2.9; open question Q16). The Moon's \"disputed Q6\" text (functional §2.9, record Ar Mo) names Santhanam's mixed results and Raman's neutral."
+  },
+  {
+   "id": "E10a-FN-02",
+   "rule": "functional §2.4 BPHS 34 per-Lagna table, Taurus Lagna",
+   "kind": "classical-text",
+   "source": "BPHS-S1+BPHS-SKT+BPHS-G",
+   "locator": "BPHS ch. 34 vv. 23-24 (Santhanam numbering, one number per śloka as in the Sanskrit)",
+   "input": {
+    "lagnaSign": 1,
+    "lagnaName": "Taurus"
+   },
+   "settings": [
+    {
+     "yogas.functional.basis": "bphs34-table"
+    }
+   ],
+   "expected": {
+    "tableCells": {
+     "Su": {
+      "housesRuled": [
+       4
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.23"
+     },
+     "Mo": {
+      "housesRuled": [
+       3
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.23"
+     },
+     "Ma": {
+      "housesRuled": [
+       7,
+       12
+      ],
+      "kind": "silent",
+      "verdict": null,
+      "ref": null
+     },
+     "Me": {
+      "housesRuled": [
+       2,
+       5
+      ],
+      "kind": "graded",
+      "verdict": "slightlyAuspicious",
+      "ref": "BPHS 34.23"
+     },
+     "Ju": {
+      "housesRuled": [
+       8,
+       11
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.23"
+     },
+     "Ve": {
+      "housesRuled": [
+       1,
+       6
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.23"
+     },
+     "Sa": {
+      "housesRuled": [
+       9,
+       10
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.23"
+     }
+    },
+    "rajayogaKarakaNamed": [
+     {
+      "planet": "Sa",
+      "ref": "BPHS 34.23"
+     }
+    ],
+    "marakaNamed": [
+     {
+      "planet": "Mo",
+      "ref": "BPHS 34.24",
+      "qualifier": "stated"
+     },
+     {
+      "planet": "Ma",
+      "ref": "BPHS 34.24",
+      "qualifier": "stated"
+     },
+     {
+      "planet": "Ju",
+      "ref": "BPHS 34.24",
+      "qualifier": "stated"
+     },
+     {
+      "planet": "Ve",
+      "ref": "BPHS 34.24",
+      "qualifier": "stated"
+     }
+    ],
+    "qualifiedNamed": [],
+    "flags.maraka": [
+     "Mo",
+     "Ma",
+     "Me",
+     "Ju",
+     "Ve"
+    ],
+    "flags.kendradhipati": []
+   },
+   "sanskrit": "23 जीवशुक्रेन्दवः पापाः शुभौ शनिदिवाकरौ । राजयोगकरः सौरिर्बुधस्त्वल्पशुभप्रदः ॥ 24 जीवादयो कुजश्चापि सन्ति मारकलक्षणाः ।",
+   "contrast": {
+    "PVR-Table30-via-PYJ": {
+     "yogakaraka": [
+      "Sa"
+     ],
+     "benefic": [
+      "Su",
+      "Me",
+      "Sa"
+     ],
+     "neutral": [
+      "Ma"
+     ],
+     "malefic": [
+      "Mo",
+      "Ju",
+      "Ve"
+     ]
+    },
+    "Raman-via-PYJ": {
+     "yogakaraka": [
+      "Sa"
+     ],
+     "benefic": [
+      "Su",
+      "Ma",
+      "Me",
+      "Sa"
+     ],
+     "neutral": [
+      "Ve"
+     ],
+     "malefic": [
+      "Mo",
+      "Ju"
+     ]
+    },
+    "note": "Other authors' per-Lagna tables (PyJHora transcriptions; PVR Table 30 corroborated where legible on the reflowed scan, leaves 237-238). Shown only to locate disagreements; never expected values. The PVR transcription has no Moon entry for Ar, Li, Cp (PyJHora assigns it by paksha: waxing malefic, waning neutral)."
+   },
+   "tolerance": "exact (discrete)",
+   "howObtained": "Read verse by verse in Santhanam vol. 1 and the Devanagari; each nature word mapped to a grade by functional §2.4.1. housesRuled = ((sign − Lagna) mod 12) + 1 for each sign the graha rules. flags.maraka = the verse's named killers ∪ lords of the 2nd and 7th (BPHS 44.2-5); flags.kendradhipati = Mo/Me/Ju/Ve owning 4/7/10 and none of 1/5/9 (BPHS 34.10, PVR §13.2): hand application of the printed rules, cross-checked twice. qualifiedNamed = the graded planets whose grade the verse itself qualifies by a condition (functional §2.4.3), read in every śloka of the passage in the Devanagari and in Santhanam.",
+   "discriminates": "Normative verdict per cell; kind decides when the derivation is used (silent cells).",
+   "notes": "Mercury \"alpa-śubha-pradaḥ\" = giver of little good: slightlyAuspicious (Santhanam \"somewhat auspicious\"; BPHS-G reads \"somewhat inauspicious\", rejected by the Sanskrit, Q2). Mars graded nowhere, named only among the killers (Santhanam p. 349: a killer as lord of the 7th and 12th): silent, derived neutral (R8), as PVR lists him; Raman lists him benefic, so the record carries \"disputed Q15\" (functional §2.7, Q15)."
+  },
+  {
+   "id": "E10a-FN-03",
+   "rule": "functional §2.4 BPHS 34 per-Lagna table, Gemini Lagna",
+   "kind": "classical-text",
+   "source": "BPHS-S1+BPHS-SKT+BPHS-G",
+   "locator": "BPHS ch. 34 vv. 25-26 (Santhanam numbering, one number per śloka as in the Sanskrit)",
+   "input": {
+    "lagnaSign": 2,
+    "lagnaName": "Gemini"
+   },
+   "settings": [
+    {
+     "yogas.functional.basis": "bphs34-table"
+    }
+   ],
+   "expected": {
+    "tableCells": {
+     "Su": {
+      "housesRuled": [
+       3
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.25"
+     },
+     "Mo": {
+      "housesRuled": [
+       2
+      ],
+      "kind": "association",
+      "verdict": "neutral",
+      "ref": "BPHS 34.26"
+     },
+     "Ma": {
+      "housesRuled": [
+       6,
+       11
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.25"
+     },
+     "Me": {
+      "housesRuled": [
+       1,
+       4
+      ],
+      "kind": "excluded",
+      "verdict": "neutral",
+      "ref": "BPHS 34.25"
+     },
+     "Ju": {
+      "housesRuled": [
+       7,
+       10
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.25"
+     },
+     "Ve": {
+      "housesRuled": [
+       5,
+       12
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.25"
+     },
+     "Sa": {
+      "housesRuled": [
+       8,
+       9
+      ],
+      "kind": "excluded",
+      "verdict": "neutral",
+      "ref": "BPHS 34.25"
+     }
+    },
+    "rajayogaKarakaNamed": [],
+    "marakaNamed": [
+     {
+      "planet": "Mo",
+      "ref": "BPHS 34.26",
+      "qualifier": "conditional"
+     }
+    ],
+    "qualifiedNamed": [],
+    "flags.maraka": [
+     "Mo",
+     "Ju"
+    ],
+    "flags.kendradhipati": [
+     "Ju"
+    ]
+   },
+   "sanskrit": "25 भौमजीवारुणाः पापाः एक एव कविः सुभः । शनैश्चरणे जीवस्य योगो मेषभवो यथा ॥ 26 शशी मुखनिहन्ताऽसौ साहचर्याच्च पाकदः ।",
+   "contrast": {
+    "PVR-Table30-via-PYJ": {
+     "yogakaraka": [],
+     "benefic": [
+      "Ve"
+     ],
+     "neutral": [
+      "Mo",
+      "Me",
+      "Sa"
+     ],
+     "malefic": [
+      "Su",
+      "Ma",
+      "Ju"
+     ]
+    },
+    "Raman-via-PYJ": {
+     "yogakaraka": [],
+     "benefic": [
+      "Ve"
+     ],
+     "neutral": [
+      "Mo",
+      "Me",
+      "Sa"
+     ],
+     "malefic": [
+      "Su",
+      "Ma",
+      "Ju"
+     ]
+    },
+    "note": "Other authors' per-Lagna tables (PyJHora transcriptions; PVR Table 30 corroborated where legible on the reflowed scan, leaves 237-238). Shown only to locate disagreements; never expected values. The PVR transcription has no Moon entry for Ar, Li, Cp (PyJHora assigns it by paksha: waxing malefic, waning neutral)."
+   },
+   "tolerance": "exact (discrete)",
+   "howObtained": "Read verse by verse in Santhanam vol. 1 and the Devanagari; each nature word mapped to a grade by functional §2.4.1. The exclusion \"eka eva\" (Venus alone) is graded by the functional §2.4.1 row for it (kind excluded, open question Q14). housesRuled = ((sign − Lagna) mod 12) + 1 for each sign the graha rules. flags.maraka = the verse's named killers ∪ lords of the 2nd and 7th (BPHS 44.2-5); flags.kendradhipati = Mo/Me/Ju/Ve owning 4/7/10 and none of 1/5/9 (BPHS 34.10, PVR §13.2): hand application of the printed rules, cross-checked twice. qualifiedNamed = the graded planets whose grade the verse itself qualifies by a condition (functional §2.4.3), read in every śloka of the passage in the Devanagari and in Santhanam.",
+   "discriminates": "Normative verdict per cell; kind decides when the derivation is used (silent cells).",
+   "notes": "34.25 \"eka eva kaviḥ śubhaḥ\": Venus ALONE is auspicious (Santhanam p. 349 \"Venus is the only auspicious planet\"; BPHS-G \"Sukr is the only auspicious Grah\"). Mercury (lagna lord, 1st and 4th) and Saturn (8th and 9th) are named in neither of the verse's lists, so they are outside the closed auspicious list and neutral (functional §2.4.1 kind excluded, Q14); both contrast tables below also list them neutral. Santhanam's Gemini note (pp. 349-350): \"There is no hint on Saturn's role\", nothing on Mercury; his notes 4 and 8 to 34.2-7 (pp. 342-343) call Gemini Saturn favourable as 9th lord (the derivation's R3), so Saturn's record carries \"disputed Q14\" (functional §2.7); Mercury's does not. The chapter's twin of Mercury here, Sagittarius Jupiter (lagna and 4th lord), is graded neutral (34.38). 34.25: the Saturn-Jupiter yoga is as for Aries (not auspicious). 34.26: the sanskrit field keeps the BPHS-SKT spelling \"मुखनिहन्ता\" (rechecked on the page 2026-12-07); read मुख्य- (chief): Santhanam and BPHS-G both render \"the prime killer, but it is dependant on her association\". The Moon is therefore a conditional killer (Santhanam's reading, open question Q7; the Sanskrit \"ca\" also allows a killer outright); flags.maraka is true either way (lord of the 2nd)."
+  },
+  {
+   "id": "E10a-FN-04",
+   "rule": "functional §2.4 BPHS 34 per-Lagna table, Cancer Lagna",
+   "kind": "classical-text",
+   "source": "BPHS-S1+BPHS-SKT+BPHS-G",
+   "locator": "BPHS ch. 34 vv. 27-28 (Santhanam numbering, one number per śloka as in the Sanskrit)",
+   "input": {
+    "lagnaSign": 3,
+    "lagnaName": "Cancer"
+   },
+   "settings": [
+    {
+     "yogas.functional.basis": "bphs34-table"
+    }
+   ],
+   "expected": {
+    "tableCells": {
+     "Su": {
+      "housesRuled": [
+       2
+      ],
+      "kind": "association",
+      "verdict": "neutral",
+      "ref": "BPHS 34.28"
+     },
+     "Mo": {
+      "housesRuled": [
+       1
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.27"
+     },
+     "Ma": {
+      "housesRuled": [
+       5,
+       10
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.27"
+     },
+     "Me": {
+      "housesRuled": [
+       3,
+       12
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.27"
+     },
+     "Ju": {
+      "housesRuled": [
+       6,
+       9
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.27"
+     },
+     "Ve": {
+      "housesRuled": [
+       4,
+       11
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.27"
+     },
+     "Sa": {
+      "housesRuled": [
+       7,
+       8
+      ],
+      "kind": "association",
+      "verdict": "neutral",
+      "ref": "BPHS 34.28"
+     }
+    },
+    "rajayogaKarakaNamed": [
+     {
+      "planet": "Ma",
+      "ref": "BPHS 34.27"
+     }
+    ],
+    "marakaNamed": [
+     {
+      "planet": "Su",
+      "ref": "BPHS 34.28",
+      "qualifier": "conditional"
+     },
+     {
+      "planet": "Sa",
+      "ref": "BPHS 34.28",
+      "qualifier": "conditional"
+     }
+    ],
+    "qualifiedNamed": [],
+    "flags.maraka": [
+     "Su",
+     "Sa"
+    ],
+    "flags.kendradhipati": [
+     "Ve"
+    ]
+   },
+   "sanskrit": "27 भार्गवेन्दुसुतौ पापौ भूसुतेज्येन्दवः शुभाः । पूर्णयोगकरः साक्षान्मंगलो मंगलप्रदः ॥ 28 निहन्ताऽर्कसुतोऽर्कस्तु साहचर्यात् फलप्रदः ।",
+   "contrast": {
+    "PVR-Table30-via-PYJ": {
+     "yogakaraka": [
+      "Ma"
+     ],
+     "benefic": [
+      "Mo",
+      "Ma",
+      "Ju"
+     ],
+     "neutral": [
+      "Su",
+      "Sa"
+     ],
+     "malefic": [
+      "Me",
+      "Ve"
+     ]
+    },
+    "Raman-via-PYJ": {
+     "yogakaraka": [
+      "Ma"
+     ],
+     "benefic": [
+      "Ma",
+      "Ju"
+     ],
+     "neutral": [
+      "Su",
+      "Mo",
+      "Sa"
+     ],
+     "malefic": [
+      "Me",
+      "Ve"
+     ]
+    },
+    "note": "Other authors' per-Lagna tables (PyJHora transcriptions; PVR Table 30 corroborated where legible on the reflowed scan, leaves 237-238). Shown only to locate disagreements; never expected values. The PVR transcription has no Moon entry for Ar, Li, Cp (PyJHora assigns it by paksha: waxing malefic, waning neutral)."
+   },
+   "tolerance": "exact (discrete)",
+   "howObtained": "Read verse by verse in Santhanam vol. 1 and the Devanagari; each nature word mapped to a grade by functional §2.4.1. housesRuled = ((sign − Lagna) mod 12) + 1 for each sign the graha rules. flags.maraka = the verse's named killers ∪ lords of the 2nd and 7th (BPHS 44.2-5); flags.kendradhipati = Mo/Me/Ju/Ve owning 4/7/10 and none of 1/5/9 (BPHS 34.10, PVR §13.2): hand application of the printed rules, cross-checked twice. qualifiedNamed = the graded planets whose grade the verse itself qualifies by a condition (functional §2.4.3), read in every śloka of the passage in the Devanagari and in Santhanam.",
+   "discriminates": "Normative verdict per cell; kind decides when the derivation is used (silent cells).",
+   "notes": "34.28: both English renderings make Saturn and the Sun killers whose results follow association; the Sanskrit singular \"nihantā arkasutaḥ, arkas tu sāhacaryāt phalapradaḥ\" can be read as Saturn killer, Sun by association (Q7). Santhanam's reading is used. Under that literal reading (Q7) Saturn (7th and 8th) would be a killer outright and his cell silent, so his default would be the derivation's malefic (R4, 34.6) instead of neutral; the Sun (2nd) would stay association neutral and a maraka as 2nd lord. Both contrast tables list Saturn (and the Sun) neutral, as the association reading gives."
+  },
+  {
+   "id": "E10a-FN-05",
+   "rule": "functional §2.4 BPHS 34 per-Lagna table, Leo Lagna",
+   "kind": "classical-text",
+   "source": "BPHS-S1+BPHS-SKT+BPHS-G",
+   "locator": "BPHS ch. 34 vv. 29-30 (Santhanam numbering, one number per śloka as in the Sanskrit)",
+   "input": {
+    "lagnaSign": 4,
+    "lagnaName": "Leo"
+   },
+   "settings": [
+    {
+     "yogas.functional.basis": "bphs34-table"
+    }
+   ],
+   "expected": {
+    "tableCells": {
+     "Su": {
+      "housesRuled": [
+       1
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.29"
+     },
+     "Mo": {
+      "housesRuled": [
+       12
+      ],
+      "kind": "association",
+      "verdict": "neutral",
+      "ref": "BPHS 34.30"
+     },
+     "Ma": {
+      "housesRuled": [
+       4,
+       9
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.29"
+     },
+     "Me": {
+      "housesRuled": [
+       2,
+       11
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.29"
+     },
+     "Ju": {
+      "housesRuled": [
+       5,
+       8
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.29"
+     },
+     "Ve": {
+      "housesRuled": [
+       3,
+       10
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.29"
+     },
+     "Sa": {
+      "housesRuled": [
+       6,
+       7
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.29"
+     }
+    },
+    "rajayogaKarakaNamed": [],
+    "marakaNamed": [
+     {
+      "planet": "Mo",
+      "ref": "BPHS 34.30",
+      "qualifier": "conditional"
+     },
+     {
+      "planet": "Sa",
+      "ref": "BPHS 34.30",
+      "qualifier": "conditional"
+     }
+    ],
+    "qualifiedNamed": [],
+    "flags.maraka": [
+     "Mo",
+     "Me",
+     "Sa"
+    ],
+    "flags.kendradhipati": [
+     "Ve"
+    ]
+   },
+   "sanskrit": "29 सौम्यशुक्रार्कजाः पापाः कुजेज्यार्काः शुभावहाः । प्रभवेद्योगमात्रेण न शुभं गुरुशुक्रयोः ॥ 30 मारकस्तु शनिश्चन्द्रः साहचर्यात् फलप्रदः ।",
+   "contrast": {
+    "PVR-Table30-via-PYJ": {
+     "yogakaraka": [
+      "Ma"
+     ],
+     "benefic": [
+      "Su",
+      "Ma",
+      "Ju"
+     ],
+     "neutral": [
+      "Mo"
+     ],
+     "malefic": [
+      "Me",
+      "Ve",
+      "Sa"
+     ]
+    },
+    "Raman-via-PYJ": {
+     "yogakaraka": [
+      "Ma"
+     ],
+     "benefic": [
+      "Su",
+      "Ma"
+     ],
+     "neutral": [
+      "Mo",
+      "Ju",
+      "Sa"
+     ],
+     "malefic": [
+      "Me",
+      "Ve"
+     ]
+    },
+    "note": "Other authors' per-Lagna tables (PyJHora transcriptions; PVR Table 30 corroborated where legible on the reflowed scan, leaves 237-238). Shown only to locate disagreements; never expected values. The PVR transcription has no Moon entry for Ar, Li, Cp (PyJHora assigns it by paksha: waxing malefic, waning neutral)."
+   },
+   "tolerance": "exact (discrete)",
+   "howObtained": "Read verse by verse in Santhanam vol. 1 and the Devanagari; each nature word mapped to a grade by functional §2.4.1. housesRuled = ((sign − Lagna) mod 12) + 1 for each sign the graha rules. flags.maraka = the verse's named killers ∪ lords of the 2nd and 7th (BPHS 44.2-5); flags.kendradhipati = Mo/Me/Ju/Ve owning 4/7/10 and none of 1/5/9 (BPHS 34.10, PVR §13.2): hand application of the printed rules, cross-checked twice. qualifiedNamed = the graded planets whose grade the verse itself qualifies by a condition (functional §2.4.3), read in every śloka of the passage in the Devanagari and in Santhanam.",
+   "discriminates": "Normative verdict per cell; kind decides when the derivation is used (silent cells).",
+   "notes": "34.29: Jupiter with Venus gives no auspicious result by mere yoga. 34.30: Santhanam and BPHS-G make Saturn and the Moon killers whose results follow association; the Sanskrit \"mārakas tu\" is singular (Q7). Under that literal reading (Q7) the Moon, lord of the 12th only, would not be a killer and so not a maraka at all (flags.maraka rests on 34.30 alone); Saturn's killer line would read stated (he is a maraka as 7th lord either way)."
+  },
+  {
+   "id": "E10a-FN-06",
+   "rule": "functional §2.4 BPHS 34 per-Lagna table, Virgo Lagna",
+   "kind": "classical-text",
+   "source": "BPHS-S1+BPHS-SKT+BPHS-G",
+   "locator": "BPHS ch. 34 vv. 31-32 (Santhanam numbering, one number per śloka as in the Sanskrit)",
+   "input": {
+    "lagnaSign": 5,
+    "lagnaName": "Virgo"
+   },
+   "settings": [
+    {
+     "yogas.functional.basis": "bphs34-table"
+    }
+   ],
+   "expected": {
+    "tableCells": {
+     "Su": {
+      "housesRuled": [
+       12
+      ],
+      "kind": "association",
+      "verdict": "neutral",
+      "ref": "BPHS 34.32"
+     },
+     "Mo": {
+      "housesRuled": [
+       11
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.31"
+     },
+     "Ma": {
+      "housesRuled": [
+       3,
+       8
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.31"
+     },
+     "Me": {
+      "housesRuled": [
+       1,
+       10
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.31"
+     },
+     "Ju": {
+      "housesRuled": [
+       4,
+       7
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.31"
+     },
+     "Ve": {
+      "housesRuled": [
+       2,
+       9
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.31"
+     },
+     "Sa": {
+      "housesRuled": [
+       5,
+       6
+      ],
+      "kind": "silent",
+      "verdict": null,
+      "ref": null
+     }
+    },
+    "rajayogaKarakaNamed": [
+     {
+      "planet": "Me",
+      "ref": "BPHS 34.31"
+     },
+     {
+      "planet": "Ve",
+      "ref": "BPHS 34.31"
+     }
+    ],
+    "marakaNamed": [
+     {
+      "planet": "Ve",
+      "ref": "BPHS 34.32",
+      "qualifier": "stated"
+     }
+    ],
+    "qualifiedNamed": [],
+    "flags.maraka": [
+     "Ju",
+     "Ve"
+    ],
+    "flags.kendradhipati": [
+     "Ju"
+    ]
+   },
+   "sanskrit": "31 कुजजीवेन्दवः पापाः बुधशुक्रौ शुभावहौ । भार्गवेन्दुसुतावेव भवेतां योगकारकौ ॥ 32 मारकोऽपि कविः सूर्यः साहचर्यफलप्रदः ।",
+   "contrast": {
+    "PVR-Table30-via-PYJ": {
+     "yogakaraka": [],
+     "benefic": [
+      "Me",
+      "Ve"
+     ],
+     "neutral": [
+      "Su",
+      "Sa"
+     ],
+     "malefic": [
+      "Mo",
+      "Ma",
+      "Ju"
+     ]
+    },
+    "Raman-via-PYJ": {
+     "yogakaraka": [],
+     "benefic": [
+      "Ve"
+     ],
+     "neutral": [
+      "Su",
+      "Me",
+      "Sa"
+     ],
+     "malefic": [
+      "Mo",
+      "Ma",
+      "Ju"
+     ]
+    },
+    "note": "Other authors' per-Lagna tables (PyJHora transcriptions; PVR Table 30 corroborated where legible on the reflowed scan, leaves 237-238). Shown only to locate disagreements; never expected values. The PVR transcription has no Moon entry for Ar, Li, Cp (PyJHora assigns it by paksha: waxing malefic, waning neutral)."
+   },
+   "tolerance": "exact (discrete)",
+   "howObtained": "Read verse by verse in Santhanam vol. 1 and the Devanagari; each nature word mapped to a grade by functional §2.4.1. housesRuled = ((sign − Lagna) mod 12) + 1 for each sign the graha rules. flags.maraka = the verse's named killers ∪ lords of the 2nd and 7th (BPHS 44.2-5); flags.kendradhipati = Mo/Me/Ju/Ve owning 4/7/10 and none of 1/5/9 (BPHS 34.10, PVR §13.2): hand application of the printed rules, cross-checked twice. qualifiedNamed = the graded planets whose grade the verse itself qualifies by a condition (functional §2.4.3), read in every śloka of the passage in the Devanagari and in Santhanam.",
+   "discriminates": "Normative verdict per cell; kind decides when the derivation is used (silent cells).",
+   "notes": "Saturn not graded (Santhanam p. 352: \"There is no hint in the text about Saturn's role\"; auspicious by his 5th lordship, but \"the stain due to 6th lordship will cause a change in his disposition\"): silent, derived auspicious (R5); PVR and Raman list him neutral, so the record carries \"disputed Q15\" (Q15). 34.31: Venus and Mercury alone are yogakarakas (Santhanam: their conjunction produces yoga). 34.32 \"mārako 'pi kaviḥ sūryaḥ sāhacarya-phala-pradaḥ\" has the construction of 34.28 and 34.30, but here Santhanam (p. 352) splits it: \"Venus is a killer as well. The Sun's role will depend on his association\" (BPHS-G the same). So Venus alone is the named killer (stated) and the Sun is an association cell, not a killer (lord of the 12th only, so no maraka); open question Q7."
+  },
+  {
+   "id": "E10a-FN-07",
+   "rule": "functional §2.4 BPHS 34 per-Lagna table, Libra Lagna",
+   "kind": "classical-text",
+   "source": "BPHS-S1+BPHS-SKT+BPHS-G",
+   "locator": "BPHS ch. 34 vv. 33-34 (Santhanam numbering, one number per śloka as in the Sanskrit)",
+   "input": {
+    "lagnaSign": 6,
+    "lagnaName": "Libra"
+   },
+   "settings": [
+    {
+     "yogas.functional.basis": "bphs34-table"
+    }
+   ],
+   "expected": {
+    "tableCells": {
+     "Su": {
+      "housesRuled": [
+       11
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.33"
+     },
+     "Mo": {
+      "housesRuled": [
+       10
+      ],
+      "kind": "yoga-named",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.33"
+     },
+     "Ma": {
+      "housesRuled": [
+       2,
+       7
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.33"
+     },
+     "Me": {
+      "housesRuled": [
+       9,
+       12
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.33"
+     },
+     "Ju": {
+      "housesRuled": [
+       3,
+       6
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.33"
+     },
+     "Ve": {
+      "housesRuled": [
+       1,
+       8
+      ],
+      "kind": "graded",
+      "verdict": "neutral",
+      "ref": "BPHS 34.34"
+     },
+     "Sa": {
+      "housesRuled": [
+       4,
+       5
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.33"
+     }
+    },
+    "rajayogaKarakaNamed": [
+     {
+      "planet": "Mo",
+      "ref": "BPHS 34.33"
+     },
+     {
+      "planet": "Me",
+      "ref": "BPHS 34.33"
+     }
+    ],
+    "marakaNamed": [
+     {
+      "planet": "Su",
+      "ref": "BPHS 34.34",
+      "qualifier": "stated"
+     },
+     {
+      "planet": "Ma",
+      "ref": "BPHS 34.34",
+      "qualifier": "stated"
+     },
+     {
+      "planet": "Ju",
+      "ref": "BPHS 34.34",
+      "qualifier": "stated"
+     }
+    ],
+    "qualifiedNamed": [],
+    "flags.maraka": [
+     "Su",
+     "Ma",
+     "Ju"
+    ],
+    "flags.kendradhipati": [
+     "Mo"
+    ]
+   },
+   "sanskrit": "33 जीवार्कभूसुताः पापाः शनैश्चरबुधौ शुभौ । भवेतां राजयोगस्य कारकौ चन्द्रतत्सुतौ ॥ 34 कुजो निहन्ति जीवाद्याः पापा मारकलक्षणाः । शुक्रः समः …",
+   "contrast": {
+    "PVR-Table30-via-PYJ": {
+     "yogakaraka": [
+      "Sa"
+     ],
+     "benefic": [
+      "Me",
+      "Ve",
+      "Sa"
+     ],
+     "neutral": [],
+     "malefic": [
+      "Su",
+      "Ma",
+      "Ju"
+     ]
+    },
+    "Raman-via-PYJ": {
+     "yogakaraka": [
+      "Sa"
+     ],
+     "benefic": [
+      "Ma",
+      "Me",
+      "Ve",
+      "Sa"
+     ],
+     "neutral": [],
+     "malefic": [
+      "Su",
+      "Mo",
+      "Ju"
+     ]
+    },
+    "note": "Other authors' per-Lagna tables (PyJHora transcriptions; PVR Table 30 corroborated where legible on the reflowed scan, leaves 237-238). Shown only to locate disagreements; never expected values. The PVR transcription has no Moon entry for Ar, Li, Cp (PyJHora assigns it by paksha: waxing malefic, waning neutral)."
+   },
+   "tolerance": "exact (discrete)",
+   "howObtained": "Read verse by verse in Santhanam vol. 1 and the Devanagari; each nature word mapped to a grade by functional §2.4.1. housesRuled = ((sign − Lagna) mod 12) + 1 for each sign the graha rules. flags.maraka = the verse's named killers ∪ lords of the 2nd and 7th (BPHS 44.2-5); flags.kendradhipati = Mo/Me/Ju/Ve owning 4/7/10 and none of 1/5/9 (BPHS 34.10, PVR §13.2): hand application of the printed rules, cross-checked twice. qualifiedNamed = the graded planets whose grade the verse itself qualifies by a condition (functional §2.4.3), read in every śloka of the passage in the Devanagari and in Santhanam.",
+   "discriminates": "Normative verdict per cell; kind decides when the derivation is used (silent cells).",
+   "notes": "Moon named only as a rajayoga-karaka with Mercury (\"bhavetāṃ rājayogasya kārakau candra-tatsutau\": the 10th and 9th lords), not in the śubha list: graded auspicious (yoga-named, Q4), the same reading as for Sc Su, Sg Me and Pi Ju. No source consulted grades the Libra Moon auspicious: Santhanam translates \"The Moon and Mercury will cause Rajayoga\" (p. 353) and his note does not grade her (it only names Saturn, Mercury or the Moon as the planets whose company eases the three malefics); Raman (contrast) malefic; PVR by paksha (waxing malefic, waning neutral). Her record carries \"disputed Q4\" and \"disputed Q6\" (functional §2.7, §2.9). Venus \"śukraḥ samaḥ\" = neutral (34.34), the VER-F1 verifier correction."
+  },
+  {
+   "id": "E10a-FN-08",
+   "rule": "functional §2.4 BPHS 34 per-Lagna table, Scorpio Lagna",
+   "kind": "classical-text",
+   "source": "BPHS-S1+BPHS-SKT+BPHS-G",
+   "locator": "BPHS ch. 34 vv. 35-36 (Santhanam numbering, one number per śloka as in the Sanskrit)",
+   "input": {
+    "lagnaSign": 7,
+    "lagnaName": "Scorpio"
+   },
+   "settings": [
+    {
+     "yogas.functional.basis": "bphs34-table"
+    }
+   ],
+   "expected": {
+    "tableCells": {
+     "Su": {
+      "housesRuled": [
+       10
+      ],
+      "kind": "yoga-named",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.35"
+     },
+     "Mo": {
+      "housesRuled": [
+       9
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.35"
+     },
+     "Ma": {
+      "housesRuled": [
+       1,
+       6
+      ],
+      "kind": "graded",
+      "verdict": "neutral",
+      "ref": "BPHS 34.36"
+     },
+     "Me": {
+      "housesRuled": [
+       8,
+       11
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.35"
+     },
+     "Ju": {
+      "housesRuled": [
+       2,
+       5
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.35"
+     },
+     "Ve": {
+      "housesRuled": [
+       7,
+       12
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.35"
+     },
+     "Sa": {
+      "housesRuled": [
+       3,
+       4
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.35"
+     }
+    },
+    "rajayogaKarakaNamed": [
+     {
+      "planet": "Su",
+      "ref": "BPHS 34.35"
+     },
+     {
+      "planet": "Mo",
+      "ref": "BPHS 34.35"
+     }
+    ],
+    "marakaNamed": [
+     {
+      "planet": "Me",
+      "ref": "BPHS 34.36",
+      "qualifier": "stated"
+     },
+     {
+      "planet": "Ve",
+      "ref": "BPHS 34.36",
+      "qualifier": "stated"
+     },
+     {
+      "planet": "Sa",
+      "ref": "BPHS 34.36",
+      "qualifier": "stated"
+     }
+    ],
+    "qualifiedNamed": [],
+    "flags.maraka": [
+     "Me",
+     "Ju",
+     "Ve",
+     "Sa"
+    ],
+    "flags.kendradhipati": [
+     "Ve"
+    ]
+   },
+   "sanskrit": "35 सितज्ञशनयः पापाः शुभौ गुरुनिशाकरौ । सूर्याचन्द्रमसावेव भवेतां योगकारकौ ॥ 36 कुजः समः सिताद्याश्च पापा मारकलक्षणाः ।",
+   "contrast": {
+    "PVR-Table30-via-PYJ": {
+     "yogakaraka": [],
+     "benefic": [
+      "Mo",
+      "Ju"
+     ],
+     "neutral": [
+      "Su",
+      "Ma"
+     ],
+     "malefic": [
+      "Me",
+      "Ve",
+      "Sa"
+     ]
+    },
+    "Raman-via-PYJ": {
+     "yogakaraka": [],
+     "benefic": [
+      "Su",
+      "Mo",
+      "Ju"
+     ],
+     "neutral": [
+      "Ma",
+      "Sa"
+     ],
+     "malefic": [
+      "Me",
+      "Ve"
+     ]
+    },
+    "note": "Other authors' per-Lagna tables (PyJHora transcriptions; PVR Table 30 corroborated where legible on the reflowed scan, leaves 237-238). Shown only to locate disagreements; never expected values. The PVR transcription has no Moon entry for Ar, Li, Cp (PyJHora assigns it by paksha: waxing malefic, waning neutral)."
+   },
+   "tolerance": "exact (discrete)",
+   "howObtained": "Read verse by verse in Santhanam vol. 1 and the Devanagari; each nature word mapped to a grade by functional §2.4.1. housesRuled = ((sign − Lagna) mod 12) + 1 for each sign the graha rules. flags.maraka = the verse's named killers ∪ lords of the 2nd and 7th (BPHS 44.2-5); flags.kendradhipati = Mo/Me/Ju/Ve owning 4/7/10 and none of 1/5/9 (BPHS 34.10, PVR §13.2): hand application of the printed rules, cross-checked twice. qualifiedNamed = the graded planets whose grade the verse itself qualifies by a condition (functional §2.4.3), read in every śloka of the passage in the Devanagari and in Santhanam.",
+   "discriminates": "Normative verdict per cell; kind decides when the derivation is used (silent cells).",
+   "notes": "Sun named only as a yogakaraka (with the Moon, \"sūryācandramasāv eva bhavetāṃ yogakārakau\"): yoga-named auspicious (Q4; Santhanam p. 353 \"the best yogakarakas\"; PVR neutral, Raman benefic: \"disputed Q4\"). Mars \"kujaḥ samaḥ\" = neutral."
+  },
+  {
+   "id": "E10a-FN-09",
+   "rule": "functional §2.4 BPHS 34 per-Lagna table, Sagittarius Lagna",
+   "kind": "classical-text",
+   "source": "BPHS-S1+BPHS-SKT+BPHS-G",
+   "locator": "BPHS ch. 34 vv. 37-38 (Santhanam numbering, one number per śloka as in the Sanskrit)",
+   "input": {
+    "lagnaSign": 8,
+    "lagnaName": "Sagittarius"
+   },
+   "settings": [
+    {
+     "yogas.functional.basis": "bphs34-table"
+    }
+   ],
+   "expected": {
+    "tableCells": {
+     "Su": {
+      "housesRuled": [
+       9
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.37"
+     },
+     "Mo": {
+      "housesRuled": [
+       8
+      ],
+      "kind": "excluded",
+      "verdict": "neutral",
+      "ref": "BPHS 34.37"
+     },
+     "Ma": {
+      "housesRuled": [
+       5,
+       12
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.37"
+     },
+     "Me": {
+      "housesRuled": [
+       7,
+       10
+      ],
+      "kind": "yoga-named",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.37"
+     },
+     "Ju": {
+      "housesRuled": [
+       1,
+       4
+      ],
+      "kind": "graded",
+      "verdict": "neutral",
+      "ref": "BPHS 34.38"
+     },
+     "Ve": {
+      "housesRuled": [
+       6,
+       11
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.37"
+     },
+     "Sa": {
+      "housesRuled": [
+       2,
+       3
+      ],
+      "kind": "excluded",
+      "verdict": "neutral",
+      "ref": "BPHS 34.37"
+     }
+    },
+    "rajayogaKarakaNamed": [
+     {
+      "planet": "Su",
+      "ref": "BPHS 34.37"
+     },
+     {
+      "planet": "Me",
+      "ref": "BPHS 34.37"
+     }
+    ],
+    "marakaNamed": [
+     {
+      "planet": "Ve",
+      "ref": "BPHS 34.38",
+      "qualifier": "stated"
+     },
+     {
+      "planet": "Sa",
+      "ref": "BPHS 34.37",
+      "qualifier": "stated"
+     }
+    ],
+    "qualifiedNamed": [],
+    "flags.maraka": [
+     "Me",
+     "Ve",
+     "Sa"
+    ],
+    "flags.kendradhipati": [
+     "Me"
+    ]
+   },
+   "sanskrit": "37 एक एव कविः पापः शुभौ भौमदिवाकरौ । योगो भास्करसौम्याभ्यां निहन्ता भास्करात्मजः ॥ 38 गुरुः समफलः ख्यातः शुक्रो मारकलक्षणः ।",
+   "contrast": {
+    "PVR-Table30-via-PYJ": {
+     "yogakaraka": [],
+     "benefic": [
+      "Su",
+      "Ma"
+     ],
+     "neutral": [
+      "Mo",
+      "Me",
+      "Ju"
+     ],
+     "malefic": [
+      "Ve",
+      "Sa"
+     ]
+    },
+    "Raman-via-PYJ": {
+     "yogakaraka": [],
+     "benefic": [
+      "Su",
+      "Ma"
+     ],
+     "neutral": [
+      "Mo",
+      "Ju"
+     ],
+     "malefic": [
+      "Me",
+      "Ve",
+      "Sa"
+     ]
+    },
+    "note": "Other authors' per-Lagna tables (PyJHora transcriptions; PVR Table 30 corroborated where legible on the reflowed scan, leaves 237-238). Shown only to locate disagreements; never expected values. The PVR transcription has no Moon entry for Ar, Li, Cp (PyJHora assigns it by paksha: waxing malefic, waning neutral)."
+   },
+   "tolerance": "exact (discrete)",
+   "howObtained": "Read verse by verse in Santhanam vol. 1 and the Devanagari; each nature word mapped to a grade by functional §2.4.1. The exclusion \"eka eva\" (Venus alone) is graded by the functional §2.4.1 row for it (kind excluded, open question Q14). housesRuled = ((sign − Lagna) mod 12) + 1 for each sign the graha rules. flags.maraka = the verse's named killers ∪ lords of the 2nd and 7th (BPHS 44.2-5); flags.kendradhipati = Mo/Me/Ju/Ve owning 4/7/10 and none of 1/5/9 (BPHS 34.10, PVR §13.2): hand application of the printed rules, cross-checked twice. qualifiedNamed = the graded planets whose grade the verse itself qualifies by a condition (functional §2.4.3), read in every śloka of the passage in the Devanagari and in Santhanam.",
+   "discriminates": "Normative verdict per cell; kind decides when the derivation is used (silent cells).",
+   "notes": "34.37 \"eka eva kaviḥ pāpaḥ\": Venus ALONE is malefic (Santhanam p. 354 \"Only Venus is inauspicious\"; BPHS-G \"Only Sukr is inauspicious\"). The Moon (8th) and Saturn (2nd and 3rd) are graded in neither of the verse's lists, so they are outside the closed malefic list and neutral (functional §2.4.1 kind excluded, Q14); Saturn stays the named killer (\"nihantā bhāskarātmajaḥ\", stated) and the 2nd lord. Santhanam's note: \"none is akin to Venus in giving malefic effects\"; \"Saturn is straightaway a killer, ruling the 2nd and the 3rd\". Both contrast tables list Saturn malefic, so his record carries \"disputed Q14\"; they list the Moon neutral, so hers does not. Mercury named only in \"yogo bhāskara-saumyābhyām\" (yoga from the Sun and Mercury): yoga-named auspicious (Q4; Santhanam p. 354 \"he is declared auspicious\"; PVR neutral, Raman malefic: \"disputed Q4\")."
+  },
+  {
+   "id": "E10a-FN-10",
+   "rule": "functional §2.4 BPHS 34 per-Lagna table, Capricorn Lagna",
+   "kind": "classical-text",
+   "source": "BPHS-S1+BPHS-SKT+BPHS-G",
+   "locator": "BPHS ch. 34 vv. 39-40 (Santhanam numbering, one number per śloka as in the Sanskrit)",
+   "input": {
+    "lagnaSign": 9,
+    "lagnaName": "Capricorn"
+   },
+   "settings": [
+    {
+     "yogas.functional.basis": "bphs34-table"
+    }
+   ],
+   "expected": {
+    "tableCells": {
+     "Su": {
+      "housesRuled": [
+       8
+      ],
+      "kind": "graded",
+      "verdict": "neutral",
+      "ref": "BPHS 34.40"
+     },
+     "Mo": {
+      "housesRuled": [
+       7
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.39"
+     },
+     "Ma": {
+      "housesRuled": [
+       4,
+       11
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.39"
+     },
+     "Me": {
+      "housesRuled": [
+       6,
+       9
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.39"
+     },
+     "Ju": {
+      "housesRuled": [
+       3,
+       12
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.39"
+     },
+     "Ve": {
+      "housesRuled": [
+       5,
+       10
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.39"
+     },
+     "Sa": {
+      "housesRuled": [
+       1,
+       2
+      ],
+      "kind": "silent",
+      "verdict": null,
+      "ref": null
+     }
+    },
+    "rajayogaKarakaNamed": [
+     {
+      "planet": "Ve",
+      "ref": "BPHS 34.40"
+     }
+    ],
+    "marakaNamed": [
+     {
+      "planet": "Mo",
+      "ref": "BPHS 34.39",
+      "qualifier": "stated"
+     },
+     {
+      "planet": "Ma",
+      "ref": "BPHS 34.39",
+      "qualifier": "stated"
+     },
+     {
+      "planet": "Ju",
+      "ref": "BPHS 34.39",
+      "qualifier": "stated"
+     },
+     {
+      "planet": "Sa",
+      "ref": "BPHS 34.39",
+      "qualifier": "notIndependent"
+     }
+    ],
+    "qualifiedNamed": [],
+    "flags.maraka": [
+     "Mo",
+     "Ma",
+     "Ju",
+     "Sa"
+    ],
+    "flags.kendradhipati": [
+     "Mo"
+    ]
+   },
+   "sanskrit": "39 कुजजीवेन्दवः पापाः शुभौ भार्गवचन्द्रजौ । मन्दः स्वयं न हन्ता स्याद् हन्ति पापाः कुजादयः ॥ 40 सूर्यः समफलः प्रोक्तः कविरेकः सुयोगकृत् ।",
+   "contrast": {
+    "PVR-Table30-via-PYJ": {
+     "yogakaraka": [
+      "Ve"
+     ],
+     "benefic": [
+      "Me",
+      "Ve",
+      "Sa"
+     ],
+     "neutral": [
+      "Su"
+     ],
+     "malefic": [
+      "Ma",
+      "Ju"
+     ]
+    },
+    "Raman-via-PYJ": {
+     "yogakaraka": [
+      "Ve"
+     ],
+     "benefic": [
+      "Me",
+      "Ve",
+      "Sa"
+     ],
+     "neutral": [
+      "Su"
+     ],
+     "malefic": [
+      "Mo",
+      "Ma",
+      "Ju"
+     ]
+    },
+    "note": "Other authors' per-Lagna tables (PyJHora transcriptions; PVR Table 30 corroborated where legible on the reflowed scan, leaves 237-238). Shown only to locate disagreements; never expected values. The PVR transcription has no Moon entry for Ar, Li, Cp (PyJHora assigns it by paksha: waxing malefic, waning neutral)."
+   },
+   "tolerance": "exact (discrete)",
+   "howObtained": "Read verse by verse in Santhanam vol. 1 and the Devanagari; each nature word mapped to a grade by functional §2.4.1. housesRuled = ((sign − Lagna) mod 12) + 1 for each sign the graha rules. flags.maraka = the verse's named killers ∪ lords of the 2nd and 7th (BPHS 44.2-5); flags.kendradhipati = Mo/Me/Ju/Ve owning 4/7/10 and none of 1/5/9 (BPHS 34.10, PVR §13.2): hand application of the printed rules, cross-checked twice. qualifiedNamed = the graded planets whose grade the verse itself qualifies by a condition (functional §2.4.3), read in every śloka of the passage in the Devanagari and in Santhanam.",
+   "discriminates": "Normative verdict per cell; kind decides when the derivation is used (silent cells).",
+   "notes": "Saturn named only as \"not a killer by himself\" (no grade): silent, derived auspicious (R5), as PVR and Raman list him; Santhanam p. 355: \"Saturn and the Sun are neither very favourable nor very adverse\", so the record carries \"disputed Q15\" (Q15). \"kavir ekaḥ suyogakṛt\": Venus alone makes a superior yoga. The Moon (7th lord) is graded pāpa by 34.39, so her verdict comes from the verse; her derivation (R7), kendra class and kendrādhipati flag rest on the static Moon of 34.10, so her record carries \"disputed Q6\" (functional §2.7, §2.9; open question Q6)."
+  },
+  {
+   "id": "E10a-FN-11",
+   "rule": "functional §2.4 BPHS 34 per-Lagna table, Aquarius Lagna",
+   "kind": "classical-text",
+   "source": "BPHS-S1+BPHS-SKT+BPHS-G",
+   "locator": "BPHS ch. 34 vv. 41-42 (Santhanam numbering, one number per śloka as in the Sanskrit)",
+   "input": {
+    "lagnaSign": 10,
+    "lagnaName": "Aquarius"
+   },
+   "settings": [
+    {
+     "yogas.functional.basis": "bphs34-table"
+    }
+   ],
+   "expected": {
+    "tableCells": {
+     "Su": {
+      "housesRuled": [
+       7
+      ],
+      "kind": "silent",
+      "verdict": null,
+      "ref": null
+     },
+     "Mo": {
+      "housesRuled": [
+       6
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.41"
+     },
+     "Ma": {
+      "housesRuled": [
+       3,
+       10
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.41"
+     },
+     "Me": {
+      "housesRuled": [
+       5,
+       8
+      ],
+      "kind": "graded",
+      "verdict": "neutral",
+      "ref": "BPHS 34.42"
+     },
+     "Ju": {
+      "housesRuled": [
+       2,
+       11
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.41"
+     },
+     "Ve": {
+      "housesRuled": [
+       4,
+       9
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.41"
+     },
+     "Sa": {
+      "housesRuled": [
+       1,
+       12
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.41"
+     }
+    },
+    "rajayogaKarakaNamed": [
+     {
+      "planet": "Ve",
+      "ref": "BPHS 34.41"
+     }
+    ],
+    "marakaNamed": [
+     {
+      "planet": "Su",
+      "ref": "BPHS 34.42",
+      "qualifier": "stated"
+     },
+     {
+      "planet": "Ma",
+      "ref": "BPHS 34.42",
+      "qualifier": "stated"
+     },
+     {
+      "planet": "Ju",
+      "ref": "BPHS 34.42",
+      "qualifier": "stated"
+     }
+    ],
+    "qualifiedNamed": [],
+    "flags.maraka": [
+     "Su",
+     "Ma",
+     "Ju"
+    ],
+    "flags.kendradhipati": []
+   },
+   "sanskrit": "41 जीवचन्द्रकुजाः पापाः शुक्रसूर्यात्मजौ शुभौ । राजयोगकरो ज्ञेजः कविरेव बृहस्पतिः ॥ 42 सूर्यो भौमश्च हन्तारो बुधो मध्यफलः स्मृतः ।",
+   "contrast": {
+    "PVR-Table30-via-PYJ": {
+     "yogakaraka": [
+      "Ve"
+     ],
+     "benefic": [
+      "Ve",
+      "Sa"
+     ],
+     "neutral": [
+      "Su",
+      "Me"
+     ],
+     "malefic": [
+      "Mo",
+      "Ma",
+      "Ju"
+     ]
+    },
+    "Raman-via-PYJ": {
+     "yogakaraka": [
+      "Ve"
+     ],
+     "benefic": [
+      "Su",
+      "Ma",
+      "Ve"
+     ],
+     "neutral": [
+      "Me",
+      "Sa"
+     ],
+     "malefic": [
+      "Mo",
+      "Ju"
+     ]
+    },
+    "note": "Other authors' per-Lagna tables (PyJHora transcriptions; PVR Table 30 corroborated where legible on the reflowed scan, leaves 237-238). Shown only to locate disagreements; never expected values. The PVR transcription has no Moon entry for Ar, Li, Cp (PyJHora assigns it by paksha: waxing malefic, waning neutral)."
+   },
+   "tolerance": "exact (discrete)",
+   "howObtained": "Read verse by verse in Santhanam vol. 1 and the Devanagari; each nature word mapped to a grade by functional §2.4.1. housesRuled = ((sign − Lagna) mod 12) + 1 for each sign the graha rules. flags.maraka = the verse's named killers ∪ lords of the 2nd and 7th (BPHS 44.2-5); flags.kendradhipati = Mo/Me/Ju/Ve owning 4/7/10 and none of 1/5/9 (BPHS 34.10, PVR §13.2): hand application of the printed rules, cross-checked twice. qualifiedNamed = the graded planets whose grade the verse itself qualifies by a condition (functional §2.4.3), read in every śloka of the passage in the Devanagari and in Santhanam.",
+   "discriminates": "Normative verdict per cell; kind decides when the derivation is used (silent cells).",
+   "notes": "Mercury \"madhya-phalaḥ\" = middling results: neutral (both English renderings print \"meddling\"). Sun named only as killer: silent, derived neutral (R8), as PVR lists him; Raman lists him benefic, so the record carries \"disputed Q15\" (Q15). \"bṛhaspatiḥ\" closes v. 41 and is the first of the killers of v. 42 (both renderings)."
+  },
+  {
+   "id": "E10a-FN-12",
+   "rule": "functional §2.4 BPHS 34 per-Lagna table, Pisces Lagna",
+   "kind": "classical-text",
+   "source": "BPHS-S1+BPHS-SKT+BPHS-G",
+   "locator": "BPHS ch. 34 vv. 43-44 (Santhanam numbering, one number per śloka as in the Sanskrit)",
+   "input": {
+    "lagnaSign": 11,
+    "lagnaName": "Pisces"
+   },
+   "settings": [
+    {
+     "yogas.functional.basis": "bphs34-table"
+    }
+   ],
+   "expected": {
+    "tableCells": {
+     "Su": {
+      "housesRuled": [
+       6
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.43"
+     },
+     "Mo": {
+      "housesRuled": [
+       5
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.43"
+     },
+     "Ma": {
+      "housesRuled": [
+       2,
+       9
+      ],
+      "kind": "graded",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.43"
+     },
+     "Me": {
+      "housesRuled": [
+       4,
+       7
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.43"
+     },
+     "Ju": {
+      "housesRuled": [
+       1,
+       10
+      ],
+      "kind": "yoga-named",
+      "verdict": "auspicious",
+      "ref": "BPHS 34.43"
+     },
+     "Ve": {
+      "housesRuled": [
+       3,
+       8
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.43"
+     },
+     "Sa": {
+      "housesRuled": [
+       11,
+       12
+      ],
+      "kind": "graded",
+      "verdict": "malefic",
+      "ref": "BPHS 34.43"
+     }
+    },
+    "rajayogaKarakaNamed": [
+     {
+      "planet": "Ma",
+      "ref": "BPHS 34.43"
+     },
+     {
+      "planet": "Ju",
+      "ref": "BPHS 34.43"
+     }
+    ],
+    "marakaNamed": [
+     {
+      "planet": "Ma",
+      "ref": "BPHS 34.44",
+      "qualifier": "notIndependent"
+     },
+     {
+      "planet": "Me",
+      "ref": "BPHS 34.44",
+      "qualifier": "stated"
+     },
+     {
+      "planet": "Sa",
+      "ref": "BPHS 34.44",
+      "qualifier": "stated"
+     }
+    ],
+    "qualifiedNamed": [],
+    "flags.maraka": [
+     "Ma",
+     "Me",
+     "Sa"
+    ],
+    "flags.kendradhipati": [
+     "Me"
+    ]
+   },
+   "sanskrit": "43 मन्दशुक्रांशुमत्सौम्याः पापा भौमविधू शुभौ । महीसुतगुरू योगकारकौ च महीसुतः ॥ 44 मारकोऽपि न हन्ताऽसौ मन्दज्ञौ मारकौ स्मृतौ ।",
+   "contrast": {
+    "PVR-Table30-via-PYJ": {
+     "yogakaraka": [],
+     "benefic": [
+      "Mo",
+      "Ma"
+     ],
+     "neutral": [
+      "Ju"
+     ],
+     "malefic": [
+      "Su",
+      "Me",
+      "Ve",
+      "Sa"
+     ]
+    },
+    "Raman-via-PYJ": {
+     "yogakaraka": [],
+     "benefic": [
+      "Mo",
+      "Ma"
+     ],
+     "neutral": [
+      "Ju"
+     ],
+     "malefic": [
+      "Su",
+      "Me",
+      "Ve",
+      "Sa"
+     ]
+    },
+    "note": "Other authors' per-Lagna tables (PyJHora transcriptions; PVR Table 30 corroborated where legible on the reflowed scan, leaves 237-238). Shown only to locate disagreements; never expected values. The PVR transcription has no Moon entry for Ar, Li, Cp (PyJHora assigns it by paksha: waxing malefic, waning neutral)."
+   },
+   "tolerance": "exact (discrete)",
+   "howObtained": "Read verse by verse in Santhanam vol. 1 and the Devanagari; each nature word mapped to a grade by functional §2.4.1. housesRuled = ((sign − Lagna) mod 12) + 1 for each sign the graha rules. flags.maraka = the verse's named killers ∪ lords of the 2nd and 7th (BPHS 44.2-5); flags.kendradhipati = Mo/Me/Ju/Ve owning 4/7/10 and none of 1/5/9 (BPHS 34.10, PVR §13.2): hand application of the printed rules, cross-checked twice. qualifiedNamed = the graded planets whose grade the verse itself qualifies by a condition (functional §2.4.3), read in every śloka of the passage in the Devanagari and in Santhanam.",
+   "discriminates": "Normative verdict per cell; kind decides when the derivation is used (silent cells).",
+   "notes": "Jupiter named only as yogakaraka with Mars: yoga-named auspicious (Q4; Santhanam p. 356 \"a very favourable planet, next to Mars\"; PVR and Raman neutral: \"disputed Q4\"). Mars: \"though a maraka he does not kill (independently)\"."
+  },
+  {
+   "id": "E10a-FD-01",
+   "rule": "functional §2.3 R2 and §2.6 flags.yogakaraka (owns a kendra 4/7/10 and a trikona 5/9)",
+   "kind": "published-table",
+   "source": "PVR+PYJ+BPHS-S1",
+   "locator": "PVR §13.2 (quadrant + trine = yogakaraka) and Table 30 \"Yogakaraka\" column; Santhanam notes on 34.2-7 (p. 342: Saturn for Libra, Mars for Leo and Cancer) and on 34.39-42 (Venus for Capricorn and Aquarius)",
+   "input": {
+    "allLagnas": true
+   },
+   "expected": {
+    "yogakaraka": {
+     "Ar": [],
+     "Ta": [
+      "Sa"
+     ],
+     "Ge": [],
+     "Cn": [
+      "Ma"
+     ],
+     "Le": [
+      "Ma"
+     ],
+     "Vi": [],
+     "Li": [
+      "Sa"
+     ],
+     "Sc": [],
+     "Sg": [],
+     "Cp": [
+      "Ve"
+     ],
+     "Aq": [
+      "Ve"
+     ],
+     "Pi": []
+    },
+    "derivedVerdictOfYogakaraka": "auspicious",
+    "ruleId": "34.13-kendra-kona"
+   },
+   "published": {
+    "PVR-Table30-via-PYJ": {
+     "Ar": [],
+     "Ta": [
+      "Sa"
+     ],
+     "Ge": [],
+     "Cn": [
+      "Ma"
+     ],
+     "Le": [
+      "Ma"
+     ],
+     "Vi": [],
+     "Li": [
+      "Sa"
+     ],
+     "Sc": [],
+     "Sg": [],
+     "Cp": [
+      "Ve"
+     ],
+     "Aq": [
+      "Ve"
+     ],
+     "Pi": []
+    },
+    "Raman-via-PYJ": {
+     "Ar": [],
+     "Ta": [
+      "Sa"
+     ],
+     "Ge": [],
+     "Cn": [
+      "Ma"
+     ],
+     "Le": [
+      "Ma"
+     ],
+     "Vi": [],
+     "Li": [
+      "Sa"
+     ],
+     "Sc": [],
+     "Sg": [],
+     "Cp": [
+      "Ve"
+     ],
+     "Aq": [
+      "Ve"
+     ],
+     "Pi": []
+    }
+   },
+   "tolerance": "exact",
+   "howObtained": "Copied; agrees with the North Star §2.9 list.",
+   "discriminates": "Lagna lord + kendra (Me for Ge/Vi, Ju for Sg/Pi) is not a yogakaraka."
+  },
+  {
+   "id": "E10a-FD-02",
+   "rule": "functional §2.3 R3/R4 the 8th lord (BPHS 34.6) and R5 trikona lordship prevails",
+   "kind": "worked-note",
+   "source": "BPHS-S1",
+   "locator": "Santhanam note 4 on 34.2-7 (p. 342): an evil-house lord that also owns a trine is favourable; Saturn owning the 8th is favourable for Gemini as 9th lord; Jupiter is doubly evil for Libra (3rd and 6th); note 8 (p. 343): Saturn for Gemini, 9th prevails over 8th",
+   "input": {
+    "cases": [
+     {
+      "lagna": "Ge",
+      "planet": "Sa",
+      "housesRuled": [
+       8,
+       9
+      ]
+     },
+     {
+      "lagna": "Li",
+      "planet": "Ju",
+      "housesRuled": [
+       3,
+       6
+      ]
+     },
+     {
+      "lagna": "Ar",
+      "planet": "Ma",
+      "housesRuled": [
+       1,
+       8
+      ]
+     }
+    ]
+   },
+   "settings": [
+    {
+     "yogas.functional.basis": "derived"
+    }
+   ],
+   "expected": {
+    "derived": [
+     {
+      "verdict": "auspicious",
+      "ruleId": "34.6-randhra-kona"
+     },
+     {
+      "verdict": "malefic",
+      "ruleId": "34.4-trishadaya"
+     },
+     {
+      "verdict": "auspicious",
+      "ruleId": "34.6-randhra-kona"
+     }
+    ]
+   },
+   "tolerance": "exact",
+   "howObtained": "Copied from the notes; Aries Mars from 34.6 (\"koṇapatve tu satphalaḥ\") with the Lagna as a trikona (34.3; LP-JHA on LP 6).",
+   "discriminates": "8th + trikona vs 8th + 3/7/11; double dusthana."
+  },
+  {
+   "id": "E10a-FD-03",
+   "rule": "functional §2.3 R7/R8 kendra lordship: natural benefic → malefic (kendrādhipatya), natural malefic → neutral",
+   "kind": "published-rule",
+   "source": "PVR+BPHS-S1+LP-JHA",
+   "locator": "PVR §13.2 (quadrant lord: functional malefic if a natural benefic, neutral if a natural malefic); BPHS 34.2, 34.10, 34.14; Santhanam notes 1-2 p. 342 (Jupiter not a benefic for Gemini; a malefic angular lord is neutral without a trine; Mars for Capricorn not superior without a trine); LP-JHA on LP 7",
+   "input": {
+    "cases": [
+     {
+      "lagna": "Ge",
+      "planet": "Ju",
+      "housesRuled": [
+       7,
+       10
+      ]
+     },
+     {
+      "lagna": "Pi",
+      "planet": "Me",
+      "housesRuled": [
+       4,
+       7
+      ]
+     },
+     {
+      "lagna": "Ta",
+      "planet": "Ma",
+      "housesRuled": [
+       7,
+       12
+      ]
+     }
+    ]
+   },
+   "settings": [
+    {
+     "yogas.functional.basis": "derived"
+    }
+   ],
+   "expected": {
+    "derived": [
+     {
+      "verdict": "malefic",
+      "ruleId": "34.10-kendradhipatya",
+      "kendradhipati": true
+     },
+     {
+      "verdict": "malefic",
+      "ruleId": "34.10-kendradhipatya",
+      "kendradhipati": true
+     },
+     {
+      "verdict": "neutral",
+      "ruleId": "34.2-kendra-krura",
+      "kendradhipati": false
+     }
+    ]
+   },
+   "published": {
+    "PVR-Table30-via-PYJ": {
+     "Ge.Ju": "malefic",
+     "Pi.Me": "malefic",
+     "Ta.Ma": "neutral"
+    },
+    "BPHS-table": {
+     "Ge.Ju": "malefic (34.25)",
+     "Pi.Me": "malefic (34.43)",
+     "Ta.Ma": "silent"
+    }
+   },
+   "tolerance": "exact",
+   "howObtained": "Rule copied; the three cells agree with PVR Table 30 and the BPHS table.",
+   "discriminates": "Benefic vs malefic kendra lord; 12th lordship defers to the other house (34.5)."
+  },
+  {
+   "id": "E10a-FD-04",
+   "rule": "functional §2.3 R1 luminaries free of the 8th-lord blemish (BPHS 34.7) and R9 2nd/12th lords by association (34.5, LP 8)",
+   "kind": "classical-text",
+   "source": "BPHS-S1+BPHS-SKT+LP-JHA",
+   "locator": "34.7 \"na randhreśatvadoṣo'tra sūryācandramasor bhavet\"; 34.40 Capricorn \"sūryaḥ samaphalaḥ\"; 34.5 and LP 8 with Jha's commentary (a 2nd/12th lord with no other house acts by association)",
+   "input": {
+    "cases": [
+     {
+      "lagna": "Cp",
+      "planet": "Su",
+      "housesRuled": [
+       8
+      ]
+     },
+     {
+      "lagna": "Sg",
+      "planet": "Mo",
+      "housesRuled": [
+       8
+      ]
+     },
+     {
+      "lagna": "Ge",
+      "planet": "Mo",
+      "housesRuled": [
+       2
+      ]
+     },
+     {
+      "lagna": "Le",
+      "planet": "Mo",
+      "housesRuled": [
+       12
+      ]
+     }
+    ]
+   },
+   "settings": [
+    {
+     "yogas.functional.basis": "derived"
+    }
+   ],
+   "expected": {
+    "derived": [
+     {
+      "verdict": "neutral",
+      "ruleId": "34.7-luminary-randhra"
+     },
+     {
+      "verdict": "neutral",
+      "ruleId": "34.7-luminary-randhra"
+     },
+     {
+      "verdict": "neutral",
+      "ruleId": "34.5-sahacarya"
+     },
+     {
+      "verdict": "neutral",
+      "ruleId": "34.5-sahacarya"
+     }
+    ]
+   },
+   "published": {
+    "BPHS-table": {
+     "Cp.Su": "neutral (34.40 samaphala)",
+     "Sg.Mo": "silent",
+     "Ge.Mo": "by association (34.26)",
+     "Le.Mo": "by association (34.30)"
+    }
+   },
+   "tolerance": "exact",
+   "howObtained": "Copied; the table cells agree.",
+   "discriminates": "Single-house luminaries."
+  },
+  {
+   "id": "E10a-BD-01",
+   "rule": "functional §2.6 flags.badhaka (11th / 9th / 7th lord for movable / fixed / dual Lagnas)",
+   "kind": "published-table",
+   "source": "PVR+BPHS-S1",
+   "locator": "PVR §13.3 and Table 31, leaf 239 (OCR legible: Ar Aq Saturn & Rahu; Ta Cp Saturn; Ge Sg Jupiter; Cn Ta Venus; Le Ar Mars; Vi Pi Jupiter; Li Le Sun; Sc Cn Moon; Sg Ge Mercury; Cp Sc Mars & Ketu; Aq Li Venus; Pi Vi Mercury); PVR §13.3 worked example (a D-10 Lagna in Gemini: Jupiter is the bādhaka; for Aquarius the bādhaka sthāna is Libra and its lord Venus); Santhanam note on 34.27-28 p. 350 (11th lord of a movable sign: Saturn for Aries, Venus for Cancer, Sun for Libra, Mars for Capricorn)",
+   "input": {
+    "allLagnas": true
+   },
+   "expected": {
+    "badhakaHouse": {
+     "Ar": 11,
+     "Ta": 9,
+     "Ge": 7,
+     "Cn": 11,
+     "Le": 9,
+     "Vi": 7,
+     "Li": 11,
+     "Sc": 9,
+     "Sg": 7,
+     "Cp": 11,
+     "Aq": 9,
+     "Pi": 7
+    },
+    "badhaka": {
+     "Ar": "Sa",
+     "Ta": "Sa",
+     "Ge": "Ju",
+     "Cn": "Ve",
+     "Le": "Ma",
+     "Vi": "Ju",
+     "Li": "Su",
+     "Sc": "Mo",
+     "Sg": "Me",
+     "Cp": "Ma",
+     "Aq": "Ve",
+     "Pi": "Me"
+    }
+   },
+   "tolerance": "exact",
+   "howObtained": "Copied from Table 31.",
+   "discriminates": "Sign modality; single lordship (CAN-006).",
+   "notes": "PVR also names Rahu (Ar) and Ketu (Cp) as co-lords of Aquarius and Scorpio. The default profile has one lord per sign (CAN-006) and functional.byPlanet has no nodes, so they are not flagged (functional §2.6)."
+  },
+  {
+   "id": "E10a-MK-01",
+   "rule": "functional §2.6 flags.maraka includes the lords of the 2nd and 7th",
+   "kind": "classical-text",
+   "source": "BPHS-S1",
+   "locator": "BPHS 44.2-5 (Santhanam vol. 1 pp. 440-441: 2nd and 7th are maraka houses, their lords are marakas); notes on 34.19-22 p. 348 (Venus a killer as 2nd and 7th lord for Aries) and on 34.41-42 p. 355 (the Sun a killer for Aquarius as 7th lord)",
+   "input": {
+    "cases": [
+     {
+      "lagna": "Ar",
+      "planet": "Ve",
+      "housesRuled": [
+       2,
+       7
+      ]
+     },
+     {
+      "lagna": "Aq",
+      "planet": "Su",
+      "housesRuled": [
+       7
+      ]
+     },
+     {
+      "lagna": "Cp",
+      "planet": "Sa",
+      "housesRuled": [
+       1,
+       2
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "maraka": [
+     true,
+     true,
+     true
+    ],
+    "traceMarakaLines": [
+     [
+      "maraka lord 2",
+      "maraka lord 7",
+      "maraka named 34.21 stated"
+     ],
+     [
+      "maraka lord 7",
+      "maraka named 34.42 stated"
+     ],
+     [
+      "maraka lord 2",
+      "maraka named 34.39 notIndependent"
+     ]
+    ]
+   },
+   "tolerance": "exact",
+   "howObtained": "Copied rule; trace lines per functional §2.7 grammar.",
+   "discriminates": "Lordship marakas and the verse qualifier (Capricorn Saturn \"svayaṃ na hantā\")."
+  }
+ ]
+}

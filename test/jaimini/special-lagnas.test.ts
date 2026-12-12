@@ -13,7 +13,7 @@ import {
   varnadaSign,
 } from '@engine/jaimini'
 import { mergeCalcSettings } from '@engine/settings'
-import { arcsec, cpt, lonOf, sg } from './helpers'
+import { arcsec, cpt, lonOf, sg, vday } from './helpers'
 
 const DEF = mergeCalcSettings({})
 const G = (dMin: number): number => dMin / 24 // civil24min ghatis (PVR §5.2-5.4)
@@ -40,10 +40,9 @@ describe('T-SL Bhava / Hora / Ghati lagnas (BPHS 5.2-8)', () => {
 
   it('SL-01..03 via specialLagnasFromInputs with explicit instants (Δ = 766 min)', () => {
     const sr = 2451545.0 + (6 * 60 + 37) / 1440 - 0.5
-    const r = specialLagnasFromInputs(
-      { jdBirth: sr + 766 / 1440, sunrise: sr, nextSunrise: sr + 1, sunAtSunrise: S0a, sunAtBirth: S0a, ascLon: 100, moonLon: 0 },
-      DEF,
-    )
+    const jdBirth = sr + 766 / 1440
+    const day = vday({ sunrise: sr, sunset: sr + 0.5, nextSunrise: sr + 1, weekday: 0 }, jdBirth)
+    const r = specialLagnasFromInputs({ jdBirth, day, sunAtSunrise: S0a, sunAtBirth: S0a, ascLon: 100, moonLon: 0 }, DEF)
     expect(r.elapsedMinutes).toBeCloseTo(766, 5)
     expect(r.ghatis).toBeCloseTo(766 / 24, 6)
     expect(arcsec(r.hora ?? NaN, lonOf('Aq 17°17′'))).toBeLessThan(1)
@@ -146,17 +145,28 @@ describe('T-SL Pranapada (BPHS 3.71-74)', () => {
 
   it('sunAt=sunrise uses S0', () => {
     const s = mergeCalcSettings({ jaimini: { pranapada: { sunAt: 'sunrise' } } })
-    const r = specialLagnasFromInputs(
-      { jdBirth: 2451545.25, sunrise: 2451545.0, nextSunrise: 2451546.0, sunAtSunrise: 10, sunAtBirth: 40, ascLon: 0, moonLon: 0 },
-      s,
-    )
+    const day = vday({ sunrise: 2451545.0, sunset: 2451545.5, nextSunrise: 2451546.0, weekday: 6 }, 2451545.25)
+    const r = specialLagnasFromInputs({ jdBirth: 2451545.25, day, sunAtSunrise: 10, sunAtBirth: 40, ascLon: 0, moonLon: 0 }, s)
     const d = (2451545.25 - 2451545.0) * 1440
     expect(r.pranapada).toBeCloseTo(pranapada(10, d / 24), 9)
-    const r2 = specialLagnasFromInputs(
-      { jdBirth: 2451545.25, sunrise: 2451545.0, nextSunrise: 2451546.0, sunAtSunrise: 10, sunAtBirth: 40, ascLon: 0, moonLon: 0 },
-      DEF,
-    )
+    const r2 = specialLagnasFromInputs({ jdBirth: 2451545.25, day, sunAtSunrise: 10, sunAtBirth: 40, ascLon: 0, moonLon: 0 }, DEF)
     expect(r2.pranapada).toBeCloseTo(pranapada(40, d / 24), 9)
+  })
+
+  // §8.6: V = 60·G vighatis in the §8 ghaṭī unit. Vedic day of 0.96 d, birth 0.12 d after sunrise:
+  // vedicDay G = 0.12/(0.96/60) = 7.5, V = 450, adv = 900°; Sun 40° (Ta, fixed, +240°) → 40 + 900 + 240 ≡ 100°.
+  // civil24min: Δmin = 172.8, G = 7.2, V = 432, adv = 864° → 40 + 864 + 240 ≡ 64°.
+  it('vedicDay ghaṭīs: V = 60·G in the same unit (Prāṇapada), and HL = S0 + 12·G', () => {
+    const vd = mergeCalcSettings({ jaimini: { specialLagna: { ghatiUnit: 'vedicDay' } } })
+    const day = vday({ sunrise: 10, sunset: 10.4, nextSunrise: 10.96, weekday: 2 }, 10.12)
+    const inp = { jdBirth: 10.12, day, sunAtSunrise: 39.9, sunAtBirth: 40, ascLon: 0, moonLon: 0 }
+    const r = specialLagnasFromInputs(inp, vd)
+    expect(r.ghatis).toBeCloseTo(7.5, 9)
+    expect(r.pranapada).toBeCloseTo(100, 7)
+    expect(r.hora).toBeCloseTo(39.9 + 90, 7)
+    const c = specialLagnasFromInputs(inp, DEF)
+    expect(c.ghatis).toBeCloseTo(7.2, 9)
+    expect(c.pranapada).toBeCloseTo(64, 7)
   })
 })
 
@@ -168,24 +178,90 @@ describe('ghati unit and undefined cases', () => {
     expect(ghatisSince(10.5, 10, null, 'civil24min')).toBeCloseTo(30, 9)
   })
 
-  it('polar (no sunrise): time-dependent lagnas are null with a SUNRISE_POLAR warning; Sree still defined', () => {
+  it('polar (no Vedic day): sunrise-based lagnas null, one SUNRISE_POLAR scope specialLagnas (§8.7); Sree still defined', () => {
     const w: ChartWarning[] = []
-    const r = specialLagnasFromInputs(
-      { jdBirth: 2451545, sunrise: null, nextSunrise: null, sunAtSunrise: null, sunAtBirth: 280, ascLon: 100, moonLon: 120 },
-      DEF,
-      w,
-    )
-    expect(r).toMatchObject({ bhava: null, hora: null, ghati: null, varnadaSign: null, pranapada: null, ghatis: null, sunriseJdUt: null })
-    expect(r.sree).toBe(100)
-    expect(w.map((x) => x.code)).toEqual(['SUNRISE_POLAR'])
+    const day = vday({ sunrise: null, sunset: null, nextSunrise: null, weekday: 0 }, 2451545)
+    const r = specialLagnasFromInputs({ jdBirth: 2451545, day, sunAtSunrise: null, sunAtBirth: 280, ascLon: 100, moonLon: 120 }, DEF, w)
+    expect(r).toEqual({
+      sunriseJdUt: null,
+      elapsedMinutes: null,
+      ghatis: null,
+      bhava: null,
+      hora: null,
+      ghati: null,
+      varnadaSign: null,
+      sree: 100,
+      pranapada: null,
+    })
+    expect(w).toEqual([
+      {
+        code: 'SUNRISE_POLAR',
+        severity: 'warning',
+        message: 'Bhāva, Horā and Ghaṭī Lagnas, Varṇada and Prāṇapada are not computed: this Vedic day has no sunrise at this place.',
+        source: 'jaimini-misc §8.7',
+        data: { scope: 'specialLagnas', missing: 'sunrise', ghatiUnit: 'civil24min' },
+      },
+    ])
+  })
+
+  // §8.7: the last day before a polar night has a sunrise (and a sunset) but no next sunrise.
+  const SR = 2461371.9
+  const lastDay = (t: number) => vday({ sunrise: SR, sunset: SR + 0.03, nextSunrise: null, weekday: 5 }, t)
+  const inputs = (t: number) => ({ jdBirth: t, day: lastDay(t), sunAtSunrise: 245, sunAtBirth: 245.1, ascLon: 100, moonLon: 120 })
+
+  it('no next sunrise, civil24min: everything is computed (the change of §8.7), no warning', () => {
+    const w: ChartWarning[] = []
+    const t = SR + 0.1
+    const r = specialLagnasFromInputs(inputs(t), DEF, w)
+    expect(w).toEqual([])
+    expect(r.sunriseJdUt).toBe(SR)
+    expect(r.elapsedMinutes).toBeCloseTo(144, 6)
+    // JD 2.46e6 resolves ~5e-10 d, so 0.1 d elapsed is exact only to ~1e-8 ghaṭī
+    expect(r.ghatis).toBeCloseTo(6, 7)
+    expect(r.hora).toBeCloseTo(norm360(245 + 72), 6)
+    expect(r.bhava).not.toBeNull()
+    expect(r.ghati).not.toBeNull()
+    expect(r.varnadaSign).not.toBeNull()
+    expect(r.pranapada).not.toBeNull()
+  })
+
+  it('no next sunrise, vedicDay ghaṭīs: sunrise and elapsed minutes kept, the rest null, one SUNRISE_POLAR (missing nextSunrise)', () => {
+    const w: ChartWarning[] = []
+    const s = mergeCalcSettings({ jaimini: { specialLagna: { ghatiUnit: 'vedicDay' } } })
+    const t = SR + 0.1
+    const r = specialLagnasFromInputs(inputs(t), s, w)
+    expect(r).toMatchObject({ sunriseJdUt: SR, ghatis: null, bhava: null, hora: null, ghati: null, varnadaSign: null, pranapada: null, sree: 100 })
+    expect(r.elapsedMinutes).toBeCloseTo(144, 6)
+    expect(w).toHaveLength(1)
+    expect(w[0]).toMatchObject({
+      code: 'SUNRISE_POLAR',
+      severity: 'warning',
+      source: 'jaimini-misc §8.7',
+      message: 'Bhāva, Horā and Ghaṭī Lagnas, Varṇada and Prāṇapada are not computed: this Vedic day has no next sunrise at this place.',
+      data: { scope: 'specialLagnas', missing: 'nextSunrise', ghatiUnit: 'vedicDay' },
+    })
+  })
+
+  it('missing events are listed in the order sunrise, sunset, next sunrise, joined with " or "', () => {
+    const w: ChartWarning[] = []
+    const s = mergeCalcSettings({ jaimini: { specialLagna: { ghatiUnit: 'vedicDay' } } })
+    const t = SR + 0.5
+    const day = vday({ sunrise: SR, sunset: null, nextSunrise: null, weekday: 1 }, t) // midnight Sun: no sunset either
+    specialLagnasFromInputs({ jdBirth: t, day, sunAtSunrise: 80, sunAtBirth: 80.4, ascLon: 100, moonLon: 120 }, s, w)
+    expect(w[0]?.data).toEqual({ scope: 'specialLagnas', missing: 'sunset,nextSunrise', ghatiUnit: 'vedicDay' })
+    expect(w[0]?.message).toContain('this Vedic day has no sunset or next sunrise at this place.')
+    // the same day under civil24min computes everything (no next sunrise is needed)
+    const w2: ChartWarning[] = []
+    expect(specialLagnasFromInputs({ jdBirth: t, day, sunAtSunrise: 80, sunAtBirth: 80.4, ascLon: 100, moonLon: 120 }, DEF, w2).hora).not.toBeNull()
+    expect(w2).toEqual([])
   })
 
   it('birth before the given sunrise is rejected', () => {
-    expect(() =>
-      specialLagnasFromInputs(
-        { jdBirth: 1, sunrise: 2, nextSunrise: 3, sunAtSunrise: 0, sunAtBirth: 0, ascLon: 0, moonLon: 0 },
-        DEF,
-      ),
-    ).toThrow(RangeError)
+    const day = vday({ sunrise: 2, sunset: 2.5, nextSunrise: 3, weekday: 0 }, 1)
+    expect(() => specialLagnasFromInputs({ jdBirth: 1, day, sunAtSunrise: 0, sunAtBirth: 0, ascLon: 0, moonLon: 0 }, DEF)).toThrow(RangeError)
   })
 })
+
+function norm360(x: number): number {
+  return ((x % 360) + 360) % 360
+}

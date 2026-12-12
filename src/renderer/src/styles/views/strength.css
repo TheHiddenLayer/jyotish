@@ -1,0 +1,1036 @@
+/* =============================================================================================
+   View: strength (owner U6; plan-redesign §3.7, NORTH-STAR §6.11.4, DESIGN §5 tables and Viṃśopaka bars).
+   Every selector is scoped under .view-strength (test/ui/css-scope.test.ts).
+
+   Bars and values use the data-ink ramp and the text inks only (plan-final D27; DESIGN §2.1): never --positive /
+   --negative / the accent. The accent marks the selected graha (row wash + 2 px edge) and keyboard focus. A ratio
+   under the required minimum is data, not an error: it reads in text-1 like the others, and the check that follows a
+   ratio that meets the minimum is the mark (a symbol, and words for a screen reader).
+   ============================================================================================= */
+
+/* ------------------------------------------------------------------ view bar (the section's sub-view switch) */
+
+/* Ṣaḍbala | Aṣṭakavarga in the view bar's right-side slot, as Daśā's system and the Vargas' Grid / Matrix: the slot
+   is one item of the bar, and its segmented labels take those controls' weight. */
+.view-strength.st-vb {
+  display: flex;
+  align-items: center;
+}
+
+.view-strength.st-vb .segmented label {
+  font-weight: 500;
+}
+
+/* ------------------------------------------------------------------ layout */
+
+.view-strength.st-root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--font-ui);
+  container: st / inline-size;
+}
+
+/* One card inset at every width, the Daśā lanes card's (the prototype's `.lanes`, 10 px over 14 px) for every card of
+   the three U6 views: the lead title (Ṣaḍbala) then stands where the Daśā and Aṣṭakavarga leads stand, and a card
+   title where the Pañcāṅga and Transit titles start (14 px in). The wide tier had 12 / 16, so a tab switch from Daśā
+   moved the lead 2 px right and 2 px down at 1440 and not at 1280 (cohesion QA). The e2e compares the leads' x and y
+   and checks every card title at 10 / 14 in both tiers. */
+.view-strength .panel {
+  margin: 0;
+  padding: 10px 14px 12px;
+  min-width: 0;
+}
+
+.view-strength .st-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+
+/* ------------------------------------------------------------------ panel heads */
+
+.view-strength .st-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 24px;
+  margin: 0 0 8px;
+  min-width: 0;
+}
+
+/* One rule for every panel title on every screen (cross-screen cohesion; the Pañcāṅga, Transit, inspector and Home
+   section heads): the UI face, 500 15/20, whether the title is an IAST name ("Iṣṭa and Kaṣṭa") or English words
+   ("Components"). The display face is for identity only (chart names, the Library, sheet titles, dates, the prep
+   brief). Relative, so the visually hidden space between a name and its gloss stays inside the title. */
+.view-strength .st-head h2 {
+  position: relative;
+  margin: 0;
+  flex: none;
+  font-weight: 500;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  font-family: var(--font-ui);
+  letter-spacing: -0.005em;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+/* The view's lead title (Ṣaḍbala) is the one lead-title treatment of the Daśā lanes and Aṣṭakavarga titles (cohesion
+   QA): the prototype's `.dx-head h2` as it renders, 500 19/24, −0.012em, the IAST name in the UI face (its `.sa`), the
+   Devanagari gloss 13 px, the name's baseline 19 px below the box's top. The box is the UI face too: the prototype's
+   display-face box sets no glyph of an IAST title, and as the line's strut it puts the name 0.5 px higher (18.5) once
+   the runs take a line-height of 1 (measured in Electron with the bundled fonts). 19/24 is the reference's own lead
+   size (jyotish.css `.dx-head h2`); a card title under it is 15/20. The e2e compares the three leads. */
+.view-strength .st-head h2.lead {
+  font-size: 19px;
+  line-height: 24px;
+  letter-spacing: -0.012em;
+}
+
+.view-strength .st-head h2 .deva-gloss {
+  font-size: 13px;
+}
+
+/* A card title's line box is its own strut's: the runs inside it (the IAST name, the Devanagari gloss) take
+   line-height 1, so none of them stretches it (the gloss's 1.6 line made the 24 px Ṣaḍbala title 24.8 px) or moves
+   its baseline off the title's beside it. Nothing clips a title, so the marks still draw. */
+.view-strength .st-head h2 > * {
+  line-height: 1;
+}
+
+/* Devanagari labels in tables and the context list keep their 1.1em size on a line-height of 1: inside the 16 px
+   line of their row they no longer stretch it, so they share the Latin figures' baseline (a 1.5 line set the
+   Components heads 2 px above "Bala" and the names 0.6 px below the figures). Their marks draw over the row's own
+   room. The notes under the tables likewise (the rank note names grahas: "गुरु (0.868×) above मङ्गल (0.860×)"; the
+   names' 1.5 line made its 14 px line 14.15 px, so the Ṣaḍbala card and every card under it stood on fractional
+   pixels in Devanagari; cohesion QA round 2, found by the e2e's card-frame check). Devanagari is tagged sa-Deva
+   (DESIGN I8; names.ts `langOf`), `hi` kept for any Hindi label. */
+.view-strength th :is([lang='hi'], [lang='sa-Deva']),
+.view-strength td :is([lang='hi'], [lang='sa-Deva']),
+.view-strength dt :is([lang='hi'], [lang='sa-Deva']),
+.view-strength dd :is([lang='hi'], [lang='sa-Deva']),
+.view-strength .st-note :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 1;
+}
+
+/* The Components profile control stands on the head's baseline, as the title and the note do. 5 px of negative margin
+   above and below keep its 28 px track inside the head's 24 px row (the Aṣṭakavarga Bands switch's rule): without them
+   the head aligned the 15/20 title to the taller control's baseline and set it 2.5 px below every other card title's
+   place, on a half pixel (cohesion QA). The e2e checks every title's inset. */
+.view-strength .st-actions {
+  margin: -5px 0 -5px auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.view-strength .h-note {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-strength .st-note {
+  margin: 6px 0 0;
+}
+
+.view-strength .t3 {
+  color: var(--text-3);
+}
+
+.view-strength .t1 {
+  color: var(--text-1);
+}
+
+/* The key figures (Ṣaḍbala and Bhāva bala totals, Iṣṭa, Kaṣṭa) in text-1: the table cell rules below are more
+   specific than a bare .t1 (as jaimini.css's .ptable .t1). */
+.view-strength .st-bars .t1,
+.view-strength .ptable .t1 {
+  color: var(--text-1);
+}
+
+.view-strength .tag {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 4px;
+  margin-left: 6px;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-weight: 600;
+  font-size: 10.5px;
+  line-height: 1;
+  font-family: var(--font-ui);
+  letter-spacing: 0.01em;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ conventions strip (chips) */
+
+/* One row of chips at 1280 and up for the default conventions (the compact tier tightens the chips below). Other
+   settings can make the row longer: then it breaks into two balanced lines, never one chip alone on the second. The
+   chips are atomic inlines in a balanced line box; the gap is each chip's right and bottom margin, which the list's
+   negative right margin and shorter bottom margin take back. */
+.view-strength .st-conv {
+  --cv-gap: 6px;
+  --cv-pad-l: 8px;
+  --cv-pad-r: 7px;
+  --cv-in: 5px;
+  list-style: none;
+  display: block;
+  margin: 0 calc(0px - var(--cv-gap)) calc(10px - var(--cv-gap)) 0;
+  padding: 0;
+  line-height: 0;
+  text-wrap: balance;
+}
+
+.view-strength .st-conv li {
+  display: inline-flex;
+  vertical-align: top;
+  margin: 0 var(--cv-gap) var(--cv-gap) 0;
+}
+
+/* A chip is a disclosure button (24 px target): it opens the setting's full label and sources under the strip. Its flex
+   items are the key, the value, the DISPUTED tag, the UNVERIFIED tag (in its tooltip box, `.uv`) and the chevron, each
+   one box (the key's and the value's words keep their word spaces); the key and the value stand 2 px further apart
+   than the other items (7 px, 6 compact), wider than a word space, so they read as a pair. */
+.view-strength .st-conv .cv {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cv-in);
+  height: 24px;
+  margin: 0;
+  padding: 0 var(--cv-pad-r) 0 var(--cv-pad-l);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-strength .st-conv .cv:hover {
+  background: var(--bg-hover);
+}
+
+.view-strength .st-conv .cv[aria-expanded='true'] {
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.view-strength .st-conv .cv:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.view-strength .st-conv .cv .k + b {
+  margin-left: 2px;
+}
+
+/* The Unverified tag's tooltip box is a flex box too, so the tag inside it centres in the chip as the Disputed tag
+   beside it does (an inline box would set it on the 16 px line's baseline instead). */
+.view-strength .st-conv .cv .uv {
+  display: inline-flex;
+}
+
+.view-strength .st-conv .cv b {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+/* A graha named in Devanagari inside a chip ("राहु केतु", "गुरु बुध", "चन्द्र pakṣa") keeps its 1.1em on a line-height of 1,
+   inside the 16 px line every key and value has: each text item is then one 16 px box on the UI face's strut, centred
+   in the chip, so a Devanagari key and its Latin value stand on one baseline (on a line-height of 1 the items were
+   their own heights, 13.2 and 12 px, and centring set them 1.2 px apart). */
+.view-strength .st-conv .cv :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 1;
+}
+
+/* The Disputed and Unverified tags: the shared DESIGN tag (controls.css `.badge`, the same component `Badge`), as the
+   Settings view's C1 meta chip, the source of the grammar: title case, 17 high, r 3, sunken, a 1 px line-strong ring,
+   600 10.5. Disputed is in text-2, never --negative (a disputed convention is a fact about the sources, not an error);
+   Unverified (the Avasthā card's varga clauses) keeps its shared --caution. The view sets only the margin: the full
+   copy of the look it kept here set every tag in text-2, so an Unverified tag lost its colour in this view. */
+.view-strength .badge {
+  margin: 0 0 0 1px;
+}
+
+.view-strength .st-conv .cv svg {
+  color: var(--text-3);
+}
+
+.view-strength .st-conv-detail {
+  margin: -4px 0 10px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+}
+
+.view-strength .st-conv-detail[hidden] {
+  display: none;
+}
+
+/* No word alone on a detail's last line (the Moon's sentence left "malefic." on one at 1280). */
+.view-strength .st-conv-detail p,
+.view-strength .st-conv-detail li {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.view-strength .st-conv-detail .src-h {
+  margin-top: 6px;
+  color: var(--text-3);
+}
+
+.view-strength .st-conv-detail ul {
+  margin: 2px 0 0;
+  padding-left: 16px;
+  color: var(--text-2);
+}
+
+/* ------------------------------------------------------------------ tables (DESIGN §5 `.ptable`) */
+
+.view-strength .ptable,
+.view-strength .st-bars {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+}
+
+.view-strength .ptable thead th,
+.view-strength .st-bars thead th {
+  height: 28px;
+  padding: 0 6px;
+  text-align: left;
+  vertical-align: bottom;
+  padding-bottom: 6px;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  color: var(--text-3);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+
+.view-strength .ptable tbody th,
+.view-strength .ptable td,
+.view-strength .st-bars tbody th,
+.view-strength .st-bars td {
+  height: 24px;
+  padding: 0 6px;
+  text-align: left;
+  font-weight: 400;
+  color: var(--text-2);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line-faint);
+}
+
+.view-strength .st-bars tbody th,
+.view-strength .st-bars td {
+  height: 28px;
+}
+
+.view-strength .ptable tr > :first-child,
+.view-strength .st-bars tr > :first-child {
+  padding-left: 8px;
+}
+
+.view-strength .ptable tr > :last-child,
+.view-strength .st-bars tr > :last-child {
+  padding-right: 8px;
+}
+
+.view-strength .ptable tbody tr:last-child > *,
+.view-strength .st-bars tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.view-strength .ptable .r,
+.view-strength .st-bars .r {
+  text-align: right;
+}
+
+.view-strength tr.sel > * {
+  background: var(--accent-wash);
+  color: var(--text-1);
+}
+
+.view-strength tr.sel > :first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* The graha cell: a 24 px button (DESIGN §6 hit targets) that focuses the graha; the row shows the selection. An
+   inline block whose line is 24 px: its text sits on the baseline of that line's own (UI face) strut, in every script,
+   so the name shares the row's figures' baseline (flex items centred one by one put a Devanagari name 0.6 px low). */
+/* The graha button of a row (24 px target) is the Overview's row button (DESIGN rows 24): 24 px tall, its last pixel
+   over the row's 1 px rule (margin-bottom −1), its text centred in the 23 px above that rule (line 23 + 1 px bottom
+   padding), the line the other cells centre their text in, so it shares their baseline. A whole 24 px line in the
+   cell, with the rule, made the Iṣṭa / Kaṣṭa and Viṃśopaka rows 25 px beside the Components' 24. */
+.view-strength .st-g {
+  display: inline-block;
+  height: 24px;
+  min-width: 24px;
+  margin: 0 0 -1px -4px;
+  padding: 0 4px 1px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: inherit;
+  line-height: 23px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-strength .st-g > .gab {
+  margin-right: 6px;
+}
+
+/* A pressed graha's row is washed in the accent: hovering it keeps the wash (a grey box inside the band read as a
+   second fill). */
+.view-strength .st-g:not([aria-pressed='true']):hover {
+  background: var(--bg-hover);
+}
+
+.view-strength .st-g:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.view-strength .st-g {
+  text-align: left;
+}
+
+/* Left-aligned in its box, so the abbreviations line up with the column head whatever their glyph widths. */
+.view-strength .gab {
+  display: inline-block;
+  min-width: 20px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-strength .gname {
+  color: var(--text-2);
+}
+
+/* In Devanagari a graha is its name alone (model/nameForms.ts `namesOnly`: "शनि", never "श शनि"), in the ink and weight
+   its abbreviation had: the row's head, and the lord in the Kāla bala context (as on Jaimini). */
+.view-strength .gname.solo,
+.view-strength .gref .solo {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* The bhāva number right-aligned in a two-figure slot (16 px: two tabular figures, Latin or Devanagari), so 1–9 and
+   10–12 share a right edge like every other figure column; 16 + 10 = 26: the sign abbreviation starts where the graha
+   names start in the tables above (the .gab slot and its gap). */
+.view-strength .bh {
+  display: inline-block;
+  width: 16px;
+  margin-right: 10px;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+}
+
+/* ------------------------------------------------------------------ the stacked bars */
+
+.view-strength col.c-g {
+  width: 124px;
+}
+
+.view-strength col.c-n {
+  width: 76px;
+}
+
+.view-strength col.c-ratio {
+  width: 88px;
+}
+
+.view-strength col.c-rank {
+  width: 56px;
+}
+
+.view-strength .st-bars th.axis,
+.view-strength .st-bars td.bar {
+  padding-left: 14px;
+  padding-right: 18px;
+}
+
+/* The axis numerals sit on the header's baseline: the same 6 px foot and a 14 px line box as the 11/14 labels. */
+.view-strength .sbar-axis {
+  position: relative;
+  display: block;
+  height: 14px;
+}
+
+.view-strength .sbar-axis > span {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  font-weight: 400;
+  font-size: var(--fs-2xs);
+  line-height: 14px;
+  color: var(--text-3);
+}
+
+.view-strength .sbar-axis > span.a0 {
+  transform: none;
+}
+
+.view-strength .sbar-axis > span.a1 {
+  transform: translateX(-100%);
+}
+
+.view-strength .sbar {
+  position: relative;
+  display: block;
+  height: 10px;
+}
+
+.view-strength .sbar-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: var(--seg-a);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* axis ticks under the bar (the Viṃśopaka grammar: 1 px, 2 px past the track) */
+.view-strength .sbar-track > s {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--line-strong);
+}
+
+.view-strength .sbar-track > s.zero {
+  background: var(--line-control);
+}
+
+.view-strength .sbar-track > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.view-strength .sbar .seg {
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1px var(--line-control);
+}
+
+/* A negative part: a hatched lane under the track, deducted leftward from the stack's end, 3 px below the track (1 px
+   clear of the axis ticks' ends) and 4 px high, so it lies inside the 28 px row and never paints over a part (drawn
+   over the stack it hid Saturn's Ceṣṭā and Naisargika, which the legend still keyed). Longhands only. */
+.view-strength .sbar .ded {
+  top: calc(100% + 3px);
+  bottom: auto;
+  height: 4px;
+}
+
+.view-strength .sbar .ded,
+.view-strength .sbar-legend .sw.ded {
+  background-color: var(--bg-surface);
+  background-image: repeating-linear-gradient(135deg, var(--hatch) 0 1px, transparent 1px 3px);
+  box-shadow: inset 0 0 0 1px var(--line-control);
+}
+
+/* The net total, where the deduction ends: a 2 px --text-1 rule from 3 px above the track to the lane's foot. No halo
+   (QA round 2): a 1 px --bg-surface halo cut the part the total falls in into two outlined boxes, so a five-part
+   Ṣaḍbala bar read as six (the box after the mark as a positive Dṛk bala) and a split Adhipati as two. Inside the
+   track the rule is plain ink; on ink 8, where it merges with the part, its 3 px cap above the track and its run
+   through the gap and the lane below still show where it stands. The required minimum is a caret, so shape, not
+   weight, tells the two apart. */
+.view-strength .sbar .net {
+  position: absolute;
+  top: -3px;
+  bottom: -7px;
+  width: 2px;
+  margin-left: -1px;
+  background-color: var(--text-1);
+}
+
+/* The required minimum: a caret above the track pointing down at the value, 7 × 4 in --text-1, its apex 1 px above
+   the track (QA round 2): a 1 × 14 rule through the track read as a part's edge wherever it fell inside one (the Sun's
+   6.50 on his Naisargika box), and beside the net rule it differed only in weight. It never enters the track. */
+.view-strength .sbar .req {
+  position: absolute;
+  top: -5px;
+  width: 7px;
+  height: 4px;
+  margin-left: -3.5px;
+  background-color: var(--text-1);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.view-strength .k8 {
+  background: var(--ink-8);
+}
+
+.view-strength .k7 {
+  background: var(--ink-7);
+}
+
+.view-strength .k6 {
+  background: var(--ink-6);
+}
+
+.view-strength .k5 {
+  background: var(--ink-5);
+}
+
+.view-strength .k4 {
+  background: var(--ink-4);
+}
+
+.view-strength .k3 {
+  background: var(--ink-3);
+}
+
+.view-strength .k2 {
+  background: var(--ink-2);
+}
+
+.view-strength .k1 {
+  background: var(--ink-1);
+}
+
+.view-strength .ratio {
+  font-weight: 500;
+}
+
+/* Met or short, a ratio is a value in text-1 (never a state colour); the check slot below marks the ones that meet
+   the minimum. */
+.view-strength .ratio.met,
+.view-strength .ratio.short {
+  color: var(--text-1);
+}
+
+/* Every ratio cell keeps a 12 px check slot (empty when the minimum is not met), so the figures' right edges and
+   decimal points line up down the column. */
+.view-strength .ratio .ck {
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  margin-left: 4px;
+  vertical-align: -2px;
+  color: var(--text-3);
+}
+
+.view-strength .rank {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+/* Unknown birth time: the figures are the working chart's. A value the engine lists by its own key (W14:
+   `strength.shadbala.<C>.<P>`, `strength.ishtaKashta.<P>`, the Kāla context's rows, Viṃśopaka and Avasthā per graha;
+   Bhāva bala by the record's key, the only one it has) reads in text-3 with the dotted underline, the Vargas view's
+   varies mark (`.vg-varies`: grey is never the only cue), as `.st-varies`, the shared `.vy` mark; the met / short /
+   rank emphasis is dropped, and a value the day cannot move (Naisargika, Required) stays in its ink. The Ṣaḍbala and
+   Bhāva bala bars keep their ink (a picture of the working chart); a mini bar beside a marked figure (Iṣṭa, Kaṣṭa,
+   Viṃśopaka) takes the varies ink. A column the engine could judge only as a whole (the record's key, no graha's own)
+   is marked at its head. The rule's depth is the shared one (`--vy-offset`, W18): 3 px under Latin, 0.42em where the
+   mark holds Devanagari (an Avasthā state, the clause's relation word), set once in base.css, whose comment keeps the
+   measurement (test/e2e/steps/strength.mjs `checkVariesRule`). */
+.view-strength .tag.varies {
+  margin-left: 0;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.view-strength .st-varies {
+  color: var(--text-3);
+  font-weight: 400;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+.view-strength .sbar-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 10px 0 0;
+  padding: 0;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-strength .sbar-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.view-strength .sbar-legend .sw {
+  display: inline-block;
+  width: 16px;
+  height: 10px;
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1px var(--line-control);
+}
+
+/* The required minimum's swatch: the bar's caret, 7 × 4, centred in a 16 px slot like the parts' swatches. */
+.view-strength .sbar-legend .sw.req {
+  width: 7px;
+  height: 4px;
+  margin: 0 4.5px;
+  border-radius: 0;
+  box-shadow: none;
+  background-color: var(--text-1);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+/* The lane's swatch: the lane itself, 16 × 4. */
+.view-strength .sbar-legend .sw.ded {
+  height: 4px;
+  border-radius: 0;
+}
+
+/* The net mark's swatch: a 2 px --text-1 rule the line's height (the bar's rule is 20 px; the legend's line is 16). */
+.view-strength .sbar-legend .sw.net {
+  width: 2px;
+  height: 16px;
+  margin: 0 7px;
+  border-radius: 0;
+  box-shadow: none;
+  background-color: var(--text-1);
+}
+
+/* ------------------------------------------------------------------ components table */
+
+.view-strength .st-ct th:first-child {
+  width: 160px;
+}
+
+.view-strength .st-ct tbody tr.l0 th {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+.view-strength .st-ct tbody tr.l0 td {
+  color: var(--text-1);
+}
+
+.view-strength .st-ct tbody tr.l1 th {
+  padding-left: 22px;
+}
+
+.view-strength .st-ct tbody tr.l2 th {
+  padding-left: 36px;
+  color: var(--text-3);
+}
+
+.view-strength .st-ct tbody tr.l2 td {
+  color: var(--text-3);
+}
+
+.view-strength .st-ct tbody tr.tot > * {
+  border-top: 1px solid var(--line-strong);
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.view-strength .st-ct td.neg {
+  color: var(--text-1);
+}
+
+.view-strength .st-ct thead th.on,
+.view-strength .st-ct td.on {
+  background: var(--accent-wash);
+}
+
+.view-strength .st-ct thead th.on {
+  color: var(--text-1);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* ------------------------------------------------------------------ mini bars (Iṣṭa / Kaṣṭa, Viṃśopaka): DESIGN §5 `.vb` */
+
+.view-strength .mb {
+  position: relative;
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--seg-a);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.view-strength .mb > s {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--line-strong);
+}
+
+.view-strength .mb > i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: var(--ink-6);
+}
+
+.view-strength .st-ikt col.c-g,
+.view-strength .st-vst col.c-g {
+  width: 124px;
+}
+
+.view-strength .st-ikt col.c-v {
+  width: 52px;
+}
+
+/* The bars start where their column heads start (both 6 px in). */
+.view-strength .st-ikt td:not(.r) {
+  padding-left: 6px;
+  padding-right: 4px;
+}
+
+.view-strength .st-vst .vb {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.view-strength .st-vst .vb .v {
+  text-align: right;
+  color: var(--text-1);
+}
+
+/* The Viṃśopaka bars are the Vargas view's (DESIGN §5 `.vb .bar i`): the same scores in the same --text-2 fill on both
+   tabs, and --text-3 with the score, cell by cell, where the engine lists that graha's score as varying with the birth
+   time (`vargas.vimshopaka.<scheme>.<P>`, as `.vb.varies` there). Iṣṭa and Kaṣṭa keep ink 6, and take --text-3 likewise
+   beside a figure their graha's `strength.ishtaKashta.<P>` marks. */
+.view-strength .st-vst .mb > i {
+  background: var(--text-2);
+}
+
+.view-strength .st-vst td.is-varies .mb > i,
+.view-strength .st-ikt td.is-varies .mb > i {
+  background: var(--text-3);
+}
+
+/* One inset for every scheme column, the last included (it beats .ptable's last-child 8 px), so the four bar tracks
+   are one width and their lengths compare across the columns. */
+.view-strength .st-vst tr > td,
+.view-strength .st-vst tr > td:last-child {
+  padding-right: 18px;
+}
+
+/* ------------------------------------------------------------------ Avasthā */
+
+/* The graha column is Iṣṭa / Kaṣṭa's and Viṃśopaka's (124, 104 compact), so the graha buttons of the three graha tables
+   stand on one x; the three states take one width each, and the deciding clause the rest. */
+.view-strength .st-avt col.c-g {
+  width: 124px;
+}
+
+.view-strength .st-avt col.c-st {
+  width: 132px;
+}
+
+.view-strength .st-avt .st-state {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+/* A graha or sign name inside a marked value (a Kāla context lord, a nature, a bhāva's sign) reads in the mark's grey:
+   its own ink (text-2, or text-1 for a Devanagari name alone) would leave only the rule grey. Its weight stays, as an
+   abbreviation's does, so a graha reads as itself. */
+.view-strength .st-varies .gname,
+.view-strength .st-varies .solo {
+  color: inherit;
+}
+
+/* A Dīptādi state the birth time moves takes the varies look whole: its emphasis is dropped, as the Ṣaḍbala rank's
+   and the met / short ratio's are, so the state reads grey with its dotted underline like every other marked value. */
+.view-strength .st-avt .st-varies .st-state {
+  font-weight: inherit;
+  color: inherit;
+}
+
+.view-strength .st-avt td.st-why {
+  color: var(--text-2);
+}
+
+/* The Dīptādi scheme's chip in the card head: the strip's chip (one item, no strip margins), on the head's baseline as
+   the Components control stands. A flex list, so its baseline is the chip's text: the strip's block list with a line
+   height of 0 put its baseline at its top, which the head set on the title's baseline, so the chip hung 14 px under the
+   title and the head grew from 24 to 38 px. */
+.view-strength .st-head .st-conv.one {
+  display: flex;
+  margin: 0;
+  line-height: normal;
+}
+
+.view-strength .st-head .st-conv.one li {
+  margin: 0;
+}
+
+/* Its detail opens between the head and the table, as the strip's opens under the strip. */
+.view-strength .st-av > .st-conv-detail {
+  margin: 0 0 10px;
+}
+
+/* ------------------------------------------------------------------ Kāla context */
+
+/* One fact per row, in the tables' row grammar (24 px and a faint rule), so the rows line up with Iṣṭa / Kaṣṭa's. */
+/* 4 px down (padding: a margin would collapse into the card head's): the first fact's rule then falls on the Iṣṭa
+   table's head rule, and every later rule on its row rules (rows of 24 against a 28 px head), so the two cards' lines
+   run straight across the gutter and the cards end level. A row is 24 px in every script, as the tables' (DESIGN rows
+   24): 4 px, a 16 px line, 3 px and the rule (it was 25, matching the Iṣṭa / Kaṣṭa rows the graha buttons had made
+   25). The label sits on the first line's baseline (first-baseline alignment), so where a value wraps (Natures
+   at 200 %) the label stays with its first line instead of centring between the two. */
+.view-strength .st-kv {
+  margin: 0;
+  padding: 4px 0 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+}
+
+.view-strength .st-kv .kv {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: baseline;
+  min-height: 24px;
+  padding: 4px 0 3px;
+  border-bottom: 1px solid var(--line-faint);
+  box-sizing: border-box;
+}
+
+.view-strength .st-kv .kv:last-child {
+  min-height: 24px;
+  border-bottom: 0;
+}
+
+.view-strength .st-kv dt {
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-strength .st-kv dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--text-1);
+}
+
+.view-strength .st-kv dd b {
+  font-weight: 500;
+}
+
+.view-strength .gref-ab {
+  font-weight: 600;
+}
+
+.view-strength .st-none p {
+  margin: 0;
+  color: var(--text-2);
+}
+
+/* ------------------------------------------------------------------ compact tier (DESIGN §4: below 1440) */
+
+@media (max-width: 1439px) {
+  .view-strength col.c-g,
+  .view-strength .st-ikt col.c-g,
+  .view-strength .st-vst col.c-g,
+  .view-strength .st-avt col.c-g {
+    width: 104px;
+  }
+
+  .view-strength .st-avt col.c-st {
+    width: 116px;
+  }
+
+  .view-strength col.c-n {
+    width: 64px;
+  }
+
+  .view-strength col.c-ratio {
+    width: 76px;
+  }
+
+  .view-strength col.c-rank {
+    width: 48px;
+  }
+
+  .view-strength .st-ct th:first-child {
+    width: 132px;
+  }
+
+  .view-strength .st-vst tr > td,
+  .view-strength .st-vst tr > td:last-child {
+    padding-right: 12px;
+  }
+
+  /* At 1280 the Iṣṭa / Kaṣṭa head of an unknown-time chart (title 139, the "varies with birth time" tag 115.5, the note
+     154.3) needs 433 px against 432.5: 2 px less between its parts keep the note on one line, so the head stays one row
+     like the Kāla card's beside it and the two cards' rules still meet. */
+  .view-strength .st-head {
+    gap: 10px;
+  }
+
+  /* The default chips' row is 940 px at the wide tier's spacing, against 901 of content at 1280: 2 px less on each
+     side, 1 px less between items and 2 px less between chips bring it to 896. */
+  .view-strength .st-conv {
+    --cv-gap: 4px;
+    --cv-pad-l: 6px;
+    --cv-pad-r: 5px;
+    --cv-in: 4px;
+  }
+
+  .view-strength .st-conv .cv .tag {
+    padding: 0 3px;
+  }
+
+  .view-strength .st-pair {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* Narrow (zoomed in): the Iṣṭa / Kaṣṭa and Kāla context pair stacks rather than squeezing its tables. After the compact
+   tier on purpose: both rules have one specificity, so the later wins, and the media rule's two columns (any window
+   under 1440 px) had overridden this one at 150 % and 200 % zoom. */
+@container st (max-width: 760px) {
+  .view-strength .st-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

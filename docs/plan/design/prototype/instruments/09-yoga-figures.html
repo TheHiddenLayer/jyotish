@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jyotish · instruments · 09 Yoga Figures</title>
+<script>window.__errors=[];addEventListener('error',function(e){__errors.push(e.message)});(function(){var s=new URLSearchParams(location.search).get('scheme');if(s!=='light'&&s!=='dark')s=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=s;})();</script>
+<link rel="stylesheet" href="../jyotish.css">
+<link rel="stylesheet" href="instruments.css">
+<style>
+  /* T1-09 Yoga Figures. Yogas view: three columns repeat(3, minmax(0, 1fr)), gap 10 (the Overview slot grid): the yoga
+     list (a listbox, traditional), the figure card (the D1 chart in the user's style and its grammar, s = 324 at 1440,
+     270 at 1280), the clause table (traditional). Columns 1 and 3 carry data-min-w (I1: tradition first; below their
+     sum the row is a Traditional · Instrument switch, never a squeeze). Tokens only; font longhands; digits tabular;
+     text ≥ 10 px (I4); pointer targets ≥ 24 px (I6). */
+  .irow.yf { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .yf .panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding-top: 12px; padding-bottom: 12px; font-variant-numeric: tabular-nums; }
+  .yf .panel.yl { padding-left: 0; padding-right: 0; }
+  .yf .panel.yc { padding-left: 16px; padding-right: 16px; }
+  .yf .tag.unv, .yf .tag.conv { color: var(--text-3); box-shadow: inset 0 0 0 1px var(--line-strong); background: transparent; }
+
+  /* ---- column 1: the yoga list --------------------------------------------------------------------------------- */
+  .yl-h, .yc-h { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 16px; flex: none; white-space: nowrap; }
+  .yl-t, .yc-t { font-weight: 600; font-size: 13px; line-height: 18px; font-family: var(--font-ui); color: var(--text-1); }
+  .yl-t .deva, .yc-t .deva { font-size: 12px; margin-left: 7px; }
+  .yl-c { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; padding: 0 16px; margin-bottom: 6px; flex: none;
+    font-weight: 400; font-size: 11px; line-height: 16px; font-family: var(--font-ui); color: var(--text-3); }
+  .yl-c b { color: var(--text-1); font-weight: 600; }
+  .yl-c .cau { color: var(--caution); font-weight: 500; }
+  /* the two scroll boxes take their size from their column, never from their rows (contain: strict), so a yoga change
+     lays out its own rows and not the row of columns around them */
+  .yl-lb, .yc-scroll { contain: strict; }
+  .yl-lb { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 8px; padding: 0 0 8px; border-radius: var(--r-sm); scroll-padding: 28px 0 8px; }
+  .yl-lb:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .yl-sec { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; white-space: nowrap;
+    font-weight: 500; font-size: 11px; line-height: 16px; font-family: var(--font-ui); color: var(--text-3); position: sticky; top: 0; background: var(--bg-surface); z-index: 1; }
+  .yl-sec b { color: var(--text-2); font-weight: 600; }
+  .yl-o { display: flex; align-items: center; gap: 6px; min-height: 26px; padding: 3px 8px; cursor: default;
+    font-weight: 400; font-size: 12px; line-height: 16px; font-family: var(--font-ui); color: var(--text-1); }
+  .yl-o:hover { background: var(--bg-hover); }
+  .yl-o[aria-selected='true'] { background: var(--accent-wash); box-shadow: inset 2px 0 0 var(--accent); }
+  .yl-o .nm { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+  .yl-o .deva { font-size: 12px; }
+  .yl-o .pr { color: var(--text-2); font-weight: 500; font-size: 11px; white-space: nowrap; }
+  .yl-o .grow { flex: 1 1 auto; }
+  .yl-o .gp { color: var(--text-3); font-size: 11px; white-space: nowrap; }
+  .yl-o .gp b { color: var(--text-1); font-weight: 600; }
+  .yl-o.abs { color: var(--text-2); }
+  .yl-o.abs .nm { font-weight: 400; }
+  .yl-o .tag { flex: none; }
+  .yl-o .tag + .tag { margin-left: 0; }
+
+  /* ---- column 2: the figure card --------------------------------------------------------------------------------- */
+  .yf .icard { font-variant-numeric: tabular-nums; }
+  .yf-ro { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; gap: 6px; font-family: var(--font-ui); }
+  .yf-nm { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; font-weight: 400; font-size: 11px; line-height: 16px; color: var(--text-3); }
+  .yf-nm .n { font-weight: 600; font-size: 13px; line-height: 18px; color: var(--text-1); }
+  .yf-nm .deva { font-size: 12px; color: var(--text-2); }
+  .yf-say { font-weight: 400; font-size: 12px; line-height: 17px; color: var(--text-2); text-wrap: pretty; }
+  .yf-say b { color: var(--text-1); font-weight: 500; }
+  .yf-say .cau { color: var(--caution); font-weight: 500; }
+  .yf-act { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .yf-act .btn { height: 24px; min-width: 24px; }
+  .yf-act .st { font-weight: 400; font-size: 11px; line-height: 16px; color: var(--text-3); }
+  .yf-act .st b { color: var(--text-1); font-weight: 500; }
+  .yf-key { margin-top: 2px; display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; font-weight: 400; font-size: 10px; line-height: 16px; color: var(--text-3); }
+  .yf-key span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .yf-key svg { flex: none; display: block; }
+  .yf-key .k-pill { fill: var(--accent-wash); stroke: var(--accent); stroke-width: 1; }
+  .yf-key .k-lit { fill: var(--accent-wash-2); stroke: var(--chart-line); stroke-width: 1; }
+  .yf-key .k-pass { fill: var(--chart-fill); stroke: var(--text-1); stroke-width: 1; }
+  .yf-key .k-fail { fill: var(--chart-fill); stroke: var(--chart-line); stroke-width: 1; }
+  .yf-key .k-veto { fill: url(#yf-key-hatch); stroke: var(--chart-line); stroke-width: 1; }
+  .yf-key .k-hl { stroke: var(--hatch); stroke-width: 1; }
+
+  /* the figure (svg.inst): the chart's own grammar (jyotish.css .chart: markers, arrows, the Lagna lord's rule, the
+     Lagna's marks, the Moon's ring), then the overlay's marks */
+  .inst .yf-ln { fill: none; stroke: var(--chart-line); stroke-width: 1; }
+  .inst .yf-fr { fill: none; stroke: var(--chart-frame); stroke-width: 1; }
+  .inst .yf-cell { fill: var(--chart-fill); }
+  .inst .yf-lit { fill: var(--accent-wash-2); }
+  .inst .yf-veto { fill: url(#k-hatch); }
+  .inst .yf-num { fill: var(--chart-num); font-weight: 400; font-size: 10px; }
+  .inst .yf-sg { fill: var(--text-3); font-weight: 400; font-size: 10px; }
+  .inst .yf-lm { stroke: var(--lagna); stroke-width: 1; }
+  .inst .yf-le { fill: var(--lagna); }
+  .inst .yf-cring { fill: none; stroke: var(--text-2); stroke-width: 1; }
+  .inst .gk.sm { font-size: 11px; }
+  .inst .gk.xs { font-size: 10px; }
+  .inst .gk.acc { fill: var(--accent); }                       /* a participant whose bhāva has no room for its ring */
+  .inst .more { fill: var(--bg-sunken); stroke: var(--line-strong); stroke-width: 1; }   /* chart.js's “+n” chip */
+  .inst .more-t { fill: var(--text-2); font-weight: 600; font-size: 10px; }
+  .inst .gk.cau { fill: var(--caution); }
+  .inst .yf-mk { fill: var(--text-2); font-weight: 600; font-size: 10px; }
+  .inst .yf-dg { fill: var(--text-2); font-weight: 400; font-size: 10px; }
+  .inst .yf-mk.dim, .inst .yf-dg.dim { fill: var(--text-3); }
+  .inst .yf-arw { fill: none; stroke: var(--text-2); stroke-width: 1.3; stroke-linecap: round; }
+  .inst .yf-arw.dim { stroke: var(--text-3); }
+  .inst .yf-ll { stroke: var(--lagna); stroke-width: 1.5; }
+  .inst .bdg { fill: var(--chart-fill); stroke-width: 1; }
+  .inst .bdg.pass { stroke: var(--text-1); }
+  .inst .bdg.fail { stroke: var(--chart-line); }
+  .inst .bdg-t { font-weight: 500; font-size: 10px; }
+  .inst .yf-co { fill: var(--text-3); font-weight: 500; font-size: 10px; }
+  .inst .bdg-t.pass { fill: var(--text-1); }
+  .inst .bdg-t.fail { fill: var(--text-3); }
+  .inst .bdg-x.pass { fill: var(--text-1); }
+  .inst .bdg-x.fail { fill: var(--text-3); }
+  .inst .vd-t { fill: var(--text-2); font-weight: 500; font-size: 11px; }
+  .inst .vd-t .k { fill: var(--text-1); font-weight: 600; }
+  .inst .vd-t .k.cau { fill: var(--caution); }
+  .inst .vd-t .q { fill: var(--text-3); font-weight: 400; }
+  /* REVEAL of one clause or graha (a row, a badge, a token): the rest of the overlay at .38, by fill / stroke opacity
+     (the REVEAL and DERIVE tweens own the elements' opacity); in --dur-fast, out --dur-quick */
+  .inst .yrv { transition: fill-opacity var(--dur-quick) var(--ease-exit), stroke-opacity var(--dur-quick) var(--ease-exit); }
+  .inst.yrev .yrv:not(.yon) { fill-opacity: .38; stroke-opacity: .38; transition-duration: var(--dur-fast); transition-timing-function: var(--ease-enter); }
+  @media (prefers-contrast: more) { .inst.yrev .yrv:not(.yon) { fill-opacity: .62; stroke-opacity: .62; } }
+
+  /* ---- column 3: the clause table ------------------------------------------------------------------------------- */
+  .yc .yc-h { padding: 0; }
+  .yc-v { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: var(--r-sm); font-weight: 500; font-size: 11px; line-height: 16px; white-space: nowrap; }
+  .yc-v.present { color: var(--text-1); box-shadow: inset 0 0 0 1px var(--text-1); }
+  .yc-v.absent { color: var(--text-3); box-shadow: inset 0 0 0 1px var(--chart-line); }
+  .yc-v.cancelled { color: var(--text-2); box-shadow: inset 0 0 0 1px var(--chart-line); }
+  .yc-v.undetermined { color: var(--caution); box-shadow: inset 0 0 0 1px var(--caution); }
+  .yc-src, .yc-pt { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 2px; flex: none; margin-top: 2px;
+    font-weight: 400; font-size: 11px; line-height: 16px; font-family: var(--font-ui); color: var(--text-3); }
+  .yc-src b, .yc-pt b { color: var(--text-1); font-weight: 500; }
+  .yc-pt .gp { color: var(--text-1); font-weight: 600; }
+  .yc-note { flex: none; margin: 6px 0 4px; font-weight: 400; font-size: 11px; line-height: 15px; font-family: var(--font-ui); color: var(--text-3); text-wrap: pretty; }
+  .yc-note.cau-n { color: var(--text-2); }
+  .yc-note.cau-n b { color: var(--caution); font-weight: 500; }
+  .yc-scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 0 0 2px; border-radius: var(--r-sm); }
+  .yc-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .yct { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-weight: 400; font-size: 12px; line-height: 16px; font-family: var(--font-ui); }
+  .yct col.cn { width: 34px; } .yct col.cr { width: 62px; }
+  .yct th { position: sticky; top: 0; z-index: 1; background: var(--bg-surface); height: 24px; text-align: left; font-weight: 500; font-size: 10px; line-height: 14px; color: var(--text-3); padding: 0 4px; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  .yct td { padding: 5px 4px; vertical-align: top; color: var(--text-2); border-bottom: 1px solid var(--line-faint); }
+  .yct tr.ge td { border-bottom-color: var(--line); }
+  .yct .n { color: var(--text-2); font-weight: 600; white-space: nowrap; }
+  .yct .cd { color: var(--text-1); text-wrap: pretty; overflow-wrap: anywhere; }
+  .yct .cd .fa { display: block; margin-top: 1px; color: var(--text-3); font-size: 11px; line-height: 15px; }
+  .yct .rs { white-space: nowrap; }
+  .yct .rs .w { display: inline-flex; align-items: center; gap: 3px; font-weight: 500; color: var(--text-1); }
+  .yct .rs .w.f { color: var(--text-3); }
+  .yct .rs .w.u { color: var(--caution); font-size: 11px; }
+  .yct.ud col.cr { width: 82px; } .yct.cx col.cr { width: 80px; }
+  .yct tr.f .cd { color: var(--text-2); }
+  .yct tr.moot .cd, .yct tr.moot .rs .w, .yct tr.moot .n { color: var(--text-3); }
+  .yct tr.sub td { padding: 10px 4px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; font-weight: 500; font-size: 10px; line-height: 14px; color: var(--text-3); }
+  .yct tr[data-row^='x'] .n { font-weight: 400; color: var(--text-3); }
+  .yct tr.dq .n { font-weight: 400; font-size: 11px; color: var(--text-3); }   /* a yogas §11 row's id: Q13 */
+  .yct tr.dq .cd { color: var(--text-2); }
+  .yct tbody tr[data-row]:hover td { background: var(--bg-hover); }
+  .yct tr.on td { background: var(--accent-wash); }
+  .yct tr.on td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+  .yct tr.kc td:first-child { box-shadow: inset 2px 0 0 var(--accent-line); }
+  .yct tr.dv td { background: var(--bg-hover); }
+  .yct tr.hv td { background: var(--bg-hover); }
+  .yc-foot { flex: none; display: flex; flex-direction: column; gap: 4px; margin-top: 6px; font-weight: 400; font-size: 11px; line-height: 16px; font-family: var(--font-ui); color: var(--text-2); text-wrap: pretty; }
+  .yc-foot .tag { height: 16px; margin-right: 2px; font-size: 10px; vertical-align: 1px; }
+  .yc-foot .btn { height: 24px; padding: 0 8px; margin-left: 4px; font-size: 11px; vertical-align: middle; }
+  @media (max-width: 1439px) {
+    .yct th, .yct td { padding-left: 3px; padding-right: 3px; }
+    .yct col.cn { width: 30px; } .yct col.cr { width: 58px; } .yct.ud col.cr { width: 80px; } .yct.cx col.cr { width: 78px; }
+  }
+</style>
+</head>
+<body data-screen="inst-09-yoga-figures">
+<div id="root"></div>
+<script src="../data.js"></script>
+<script src="../fixtures.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/icons.js"></script>
+<script src="../js/chart.js"></script>
+<script src="../js/components.js"></script>
+<script src="data/meta.js"></script>
+<script src="data/natal.js"></script>
+<!-- the figure's data for the selected state only (tools/gen_09-yoga-figures.py): INST.yogaFig, yogaFigC2, yogaFigPolar, yogaFigUnknown -->
+<script>(function(){var k={c2:'-c2',polar:'-polar',unknown:'-unknown'}[new URLSearchParams(location.search).get('chart')]||'';document.write('<script src="data/09-yoga-figures'+k+'.js"><\/script>');})();</script>
+<script src="js/kit.js"></script>
+<script src="js/09-yoga-figures.js"></script>
+</body>
+</html>

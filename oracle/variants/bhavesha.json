@@ -1,0 +1,10 @@
+{
+ "$comment": "IR-OV variant sweep (docs/spec/redesign/IR-OV.md §4.3 Settings, §7): the section has no setting of its own, and a setting that moves a sign moves the map with it. Swept: two ayanamsa modes and topocentric positions (they move signs and the Lagna), and a yogas setting (it changes no parivartana key). oracle/py/bhavesha.py VARIANTS declares the leaves its inputs honour; core.nodes.type is not among them (astro.positions computes the mean node only), so it is not swept.",
+ "sections": ["bhavesha-ext"],
+ "patches": [
+  {"core": {"ayanamsa": {"mode": "RAMAN"}}},
+  {"core": {"ayanamsa": {"mode": "KRISHNAMURTI"}}},
+  {"core": {"positions": {"topocentric": true}}},
+  {"yogas": {"gajakesari": "moon-kendra"}}
+ ]
+}

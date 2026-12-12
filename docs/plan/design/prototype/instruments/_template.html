@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jyotish · instruments · template</title>
+<!-- Copy to NN-<name>.html. Order matters: __errors first (before any script can throw), theme from ?scheme= -->
+<script>window.__errors=[];addEventListener('error',function(e){__errors.push(e.message)});(function(){var s=new URLSearchParams(location.search).get('scheme');if(s!=='light'&&s!=='dark')s=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=s;})();</script>
+<link rel="stylesheet" href="../jyotish.css">
+<link rel="stylesheet" href="instruments.css">
+<style>
+  /* Page layout only. The instrument card takes the free track (minmax(0, 1fr): a drawing never sets a track's
+     width); the companion is a fixed track. Canvas content: 1100 × 683 at 1440, 940 × 683 at 1280. */
+  .irow.tpl { grid-template-columns: minmax(0, 1fr) 456px; }   /* K.companion.panel needs ≥ 456 at 1440, ≥ 376 below */
+  @media (max-width: 1439px) { .irow.tpl { grid-template-columns: minmax(0, 1fr) 376px; } }
+</style>
+</head>
+<body data-screen="inst-template">
+<div id="root"></div>
+<!-- the prototype (read-only), then the generated data the page needs (tools/gen.py), then the kit, then the page -->
+<script src="../data.js"></script>
+<script src="../fixtures.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/icons.js"></script>
+<script src="../js/chart.js"></script>
+<script src="../js/components.js"></script>
+<script src="data/meta.js"></script>
+<script src="data/natal.js"></script>
+<script src="js/kit.js"></script>      <!-- kit.js writes data/state-<key>.js (?chart=) and data/labels.js (?labels=hi) here -->
+<script>
+(function () {
+'use strict';
+// The page contract (README "Page contract"): read the chart through K.state (?chart=c2 | polar | unknown) and the
+// page's own generated data through K.state.page('<name>') (never INST.<name> directly: another state's data is a
+// named error), labels through K.label (?labels=hi), the wheel direction through K.frame.wheelSetting(c, style) (I2);
+// hit areas with S.hit (24 px, I6; S.svg() makes the tabindex targets of a drawing one roving Tab stop); the spoken
+// list = Copy as text with K.a11y.set (I6), one line per drawn mark with its values; no "Instant" control in the
+// header (I5: the time bar's instant; K.time.configure gives it a step; an event of the instrument gets K.stepper); a
+// collapsed card is not drawn (K.card.open, I1); every state the page draws is declared in K.boot (the others fail
+// closed); a page whose default view is the traditional one declares K.boot's instrumentView (the query that shows
+// the instrument) and its other modes in gateModes: the gate loads each as its own view; a grid boundary (a sign,
+// nakṣatra or pāda start) prints through K.fmt, never a split float (R-D). Unknown birth time (T-STATE): K.state.c.lagna / c.houses and K.state.natal.lagna throw; a graha in
+// K.state.undetermined() is drawn as its day range (lonKey "lo..hi", candidates "a|b"), never at the noon value.
+const { J, K } = window; const c = K.state.c; const N = K.state.natal; const L = K.label;
+const ID = 'template';                        // __verify.instruments[ID]; the card's data-mount and data-rule
+const TK = K.state.timeKnown;                 // unknown birth time: no Lagna (00-kit shows the fuller treatment)
+const UD = K.state.undetermined();            // { graha: { lo, hi, mid, lonKey, signKey, nakKey, sign, nak, pada, signs, naks } }
+const IDS = TK ? ['As', ...J.PLANETS] : J.PLANETS.slice();
+const STYLE = K.frame.chartStyle('north'); const W0 = K.frame.wheelSetting(c, STYLE);
+const st = { bezel: 'full' };                 // page state that is not on the bus (title-row controls)
+K.bus.state.focus = { kind: 'graha', id: 'Mo' };
+
+// 1. Build: a Scene on a frame. Every value comes from K.state.natal (oracle) or K.state.c (engine); the page only maps (D24).
+function build(el) {
+  const W = Math.floor(el.clientWidth), H = Math.floor(el.clientHeight); const Rb = Math.floor(Math.min(W, H) / 2 - 4);
+  const S = new K.Scene(ID, W, H);
+  // asc (lagna-left orientation): the Lagna, or with the time unknown the Moon's sign as the first house (as 00-kit)
+  const f = S.frame(K.frame.circle('sky', { cx: W / 2, cy: H / 2, orientation: W0.orientation, direction: W0.direction, asc: TK ? N.lagna.lon : N.bodies.Mo.sign * 30, name: 'sky' }));
+  const bz = K.ring.bezel(S, f, { Rb, lagnaSign: TK ? N.lagna.sign : null, labels: st.bezel === 'full' });
+  const fz = K.bus.state.focus;
+  const items = IDS.map((id) => { const p = id === 'As' ? N.lagna : N.bodies[id]; const u = UD[id];
+    // an undetermined graha sits tickless on the middle of its day range; its data keys are the range and candidates
+    if (u) return { id, lon: u.mid, cls: 'gk', tickless: true, runs: [[L.graha(id), '600 12px Inter']], data: { lon: u.lonKey, sign: u.signKey, nak: u.nakKey }, title: `${J.GR[id].iast} ${words(id)} (birth time unknown)` };
+    return { id, lon: p.lon, cls: id === 'As' ? 'gk as' : 'gk', tickless: id === 'As', runs: [[L.graha(id), '600 12px Inter']], data: { sign: p.sign, nak: p.nakshatra }, title: `${J.GR[id].iast} ${J.dms(p.lon)} ${J.SIGNS[p.sign].iast}` }; });
+  const gr = K.ring.grahaRing(S, f, { items, tick: [0.66 * Rb, bz.rN], rLab: 0.58 * Rb, focusId: fz && fz.kind === 'graha' ? fz.id : null, avoid: bz.ring.map((t) => K.util.grow(t.box, 1)) });
+  if (TK) K.ring.lagnaLine(S, f, { lon: N.lagna.lon, r0: 0.4 * Rb, r1: Rb });
+  // hit targets: [data-hit] (see K.companion.focusOf), at least 24 × 24 px about each label, with the kit's focus ring
+  for (const pl of gr.placed) S.hit(K.util.grow(pl.t.box, 2), ` data-hit="graha" data-gid="${pl.it.id}" role="button" tabindex="0" aria-label="${J.esc(pl.it.title)}"`);
+  return S;
+}
+// 2. The spoken list = Copy as text: from the data, not from the drawing (so a collapsed card still copies). It names
+// every drawn mark with its values (the gate's spoken-coverage): an undetermined graha by its range and candidates.
+function words(id) { const p = N.bodies[id]; const u = UD[id];
+  const signs = u.sign ? (u.signs || []).map((x) => J.SIGNS[x].iast).join(' or ') : J.SIGNS[p.sign].iast;
+  const naks = u.nak ? (u.naks || []).map((x) => J.NAK[x].iast).join(' or ') : `${J.NAK[p.nakshatra].iast}${u.pada ? ' (pāda undetermined)' : ` pāda ${p.pada}`}`;
+  return `from ${J.dms(u.lo)} to ${J.dms(u.hi)} during the birth day, in ${signs}, ${naks}`; }
+const spoken = () => [...(TK ? [] : ['Lagna undetermined: the birth time is unknown.']), ...IDS.map((id) => { const p = id === 'As' ? N.lagna : N.bodies[id];
+  return UD[id] ? `${J.GR[id].iast}: ${words(id)}.` : `${J.GR[id].iast}: ${J.dms(p.lon)} ${J.SIGNS[p.sign].iast}, ${J.NAK[p.nakshatra].iast} pāda ${p.pada}.`; })];
+// 3. Checks (fail closed) and the rule line: `Rule · <what> · <source>` + variant tags; checks on the right.
+const checks = (S) => [K.rule.STD.nakshatra(S.counts), K.rule.STD.nodes(N.bodies.Ra.lon, N.bodies.Ke.lon), K.rule.STD.oracle()];
+const rule = (cks) => ({ what: `sidereal ${J.sa('rāśi')} and ${J.sa('nakṣatra')}`, source: '§1.3', tags: [{ t: 'Lahiri', title: 'Ayanāṃśa Lahiri (true)' }], checks: cks });
+// 4. Render (cold) + audit. Every redraw goes through here; motion frames pass o.frame and skip the audit. First paint
+// is timed by the kit (the page's script + K.boot's build + this first mount, __verify.paint), never by the page.
+function render() {
+  const el = document.querySelector(`[data-mount="${ID}"]`); if (!el || !K.card.open(ID)) return; const S = build(el); const cks = checks(S);
+  const ruleEl = document.querySelector(`[data-rule="${ID}"]`); ruleEl.innerHTML = K.rule.line(rule(cks)); K.rule.fit(ruleEl);
+  if (K.rule.withhold(ID, el, cks)) return;
+  el.innerHTML = S.svg({ label: 'Template: the sidereal zodiac with the grahas at birth' }); K.companion.applyReveal();
+  const svg = el.querySelector('svg.inst');
+  // the audit: counts (T-COUNT), angles, overlaps; T-EQ compares every [data-id] mark with the companion (eqChecked > 0)
+  K.audit.instrument(ID, svg, S, { expect: { signSectors: 12, nakSectors: 27, grahaLabels: IDS.length, grahaTicks: 9 - Object.keys(UD).length, lagnaLine: TK ? 1 : 0 } });
+  K.audit.eq(ID, svg, document.querySelector('.ctable'), ['lon', 'sign', 'nak']);
+}
+K.MOUNTS[ID] = render;                        // mounted after layout, re-drawn on resize (never CSS-scaled)
+// 5. Page: shell (toolbar, header + view bar, canvas, inspector, time bar, status bar), card, companion.
+K.boot(() => {
+  K.a11y.set(ID, spoken());
+  const controls = J.seg('Bezel', [['full', 'Named'], ['bare', 'Bare']], st.bezel);
+  const card = K.card({ id: ID, title: 'Template', deva: 'नमूना', caption: 'copy me', controls });
+  return K.shell({ canvas: `<div class="irow tpl">${card}<div class="icol">${K.companion.panel(c, { cls: 'grow-y', style: STYLE, key: TK ? 'D1' : 'Chandra' })}</div></div>`, label: 'Template' });
+}, (root) => {
+  K.companion.link(root, c, render);          // selection: click / Enter; hover REVEALs; companions + inspector follow
+  root.addEventListener('click', (e) => { const b = e.target.closest('[aria-label="Bezel"] button'); if (!b) return;
+    st.bezel = b.textContent === 'Bare' ? 'bare' : 'full'; b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(x === b))); render(); });
+  // tools/gate.cjs perf: the kit times first paint. scrub / morph are null only when the page has no SCRUB / MORPH:
+  // the gate fails a null scrub on a page that configures K.time, has a stepper or calls K.motion.scrub, and a null
+  // morph on a page that runs MORPH / SHIFT tweens or K.frame.morph. A page with motion also sets
+  // window.__motion = { name: () => start the tween } so the gate can check it under reduced motion (it must land in
+  // one frame) and time it; a circular frame needs radial line[data-fr][data-lon] marks (or data-count) for T-DIR.
+  window.__perf = { id: ID, scrub: null, morph: null, reset: render };
+}, { states: ['ref', 'c2', 'polar', 'unknown'] });
+})();
+</script>
+</body>
+</html>

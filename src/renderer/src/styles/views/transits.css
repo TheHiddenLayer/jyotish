@@ -1,0 +1,1478 @@
+/* =============================================================================================
+   View: transits (plan-redesign §3.5; display §9.4–§9.5; docs/spec/redesign/U5.md). Every selector is scoped under
+   .view-transits (test/ui/css-scope.test.ts) on the view root (.tr-root).
+   Tokens only. The Lagna has its own hue (--lagna, saffron) and never signals state; transits are the chart's D26 cue
+   (a `t` prefix, upright 500 in text-2), never a colour of their own; the accent marks only now, selection, focus and
+   links.
+   ============================================================================================= */
+
+/* ------------------------------------------------------------------ helpers */
+
+.view-transits .t3 {
+  color: var(--text-3);
+}
+
+.view-transits .h-note {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-family: var(--font-ui);
+  letter-spacing: 0;
+  color: var(--text-3);
+}
+
+.view-transits .updating {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-transits .linkbtn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 4px;
+  margin: 0 -4px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--accent);
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-transits .linkbtn:hover {
+  color: var(--accent-hi);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.view-transits .linkbtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+/* ------------------------------------------------------------------ control row */
+
+/* The bar and the head share the panels' text column (the panels' 14 px padding): the bar's first control carries
+   8 px of its own padding, so the bar starts 6 px in; its last item ends on the column's edge (U5 QA #3). */
+.view-transits .tr-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 0 14px 0 6px;
+}
+
+.view-transits .tr-keys {
+  display: flex;
+  align-items: center;
+}
+
+.view-transits .ctl .lbl {
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+.view-transits .ctl-keys:hover {
+  background: transparent;
+}
+
+.view-transits .kcap-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  flex: none;
+}
+
+/* Each 17 px cap is centred in its 24 px hit area (3.5 px of air each side): the first cap starts 7.5 px after the
+   label, the two caps sit 2 px apart (their hit areas overlap by 5 px), the last ends 7.5 px inside the control. */
+.view-transits .kcap-btn.l {
+  margin-left: -2px;
+}
+
+.view-transits .kcap-btn.r {
+  margin-left: -11px;
+  margin-right: -4px;
+}
+
+.view-transits .kcap-btn kbd.kc-ico {
+  padding: 0 3px;
+}
+
+.view-transits .kcap-btn:hover kbd {
+  color: var(--text-1);
+  background: var(--bg-hover);
+}
+
+/* The ring is the cap's own (the U4 Daśā grammar): on the kbd, inside the 2 px between the caps. */
+.view-transits .kcap-btn:focus-visible {
+  outline: none;
+}
+
+.view-transits .kcap-btn:focus-visible kbd {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.view-transits .tr-at {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 8px 0 10px;
+}
+
+.view-transits .tr-at input {
+  width: 142px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 7px;
+  font-weight: 400;
+  font-size: var(--fs-md);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+  background: var(--bg-surface);
+  border: 1px solid var(--line-control);
+  border-radius: var(--r-sm);
+}
+
+.view-transits .tr-at input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.view-transits .tr-at input.bad {
+  border: 2px solid var(--negative);
+  padding: 0 6px;
+}
+
+/* ------------------------------------------------------------------ layout */
+
+.view-transits.tr-root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.view-transits .tr-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 2px 14px;
+}
+
+.view-transits .tr-when {
+  min-width: 0;
+}
+
+.view-transits .tr-when .date {
+  font-weight: 500;
+  font-size: 24px;
+  line-height: 30px;
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+  color: var(--text-1);
+  margin: 0;
+  white-space: nowrap;
+}
+
+.view-transits .tr-when .date .clock {
+  margin-left: 4px;
+}
+
+.view-transits .tr-when .date .zn {
+  font-weight: 400;
+  font-size: var(--fs-md);
+  line-height: 1;
+  font-family: var(--font-ui);
+  letter-spacing: 0;
+  color: var(--text-3);
+  margin-left: 2px;
+}
+
+.view-transits .tr-when .sub {
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The sign names in Devanagari never set the line's height (one head height in every label mode). */
+.view-transits .tr-when .sub :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 0;
+}
+
+.view-transits .tr-when .sub b {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+.view-transits .tr-when .sub .live {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.view-transits .tr-place {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.view-transits .tr-place .combo {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.view-transits .tr-place .combo label {
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text-3);
+}
+
+.view-transits .tr-place .combo input {
+  width: 240px;
+  height: 28px;
+}
+
+/* "Home place" (PlaceSource, shared with Pañcāṅga): it takes the focus after "Use home place" or "Set as home". */
+.view-transits .place-src {
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  border-radius: var(--r-xs);
+}
+
+.view-transits .place-src:focus {
+  outline: none;
+}
+
+.view-transits .place-src:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.view-transits .tr-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+}
+
+/* DESIGN §5 Empty state, errors (U5 QA2 #16; `ErrorWell`, shared with Pañcāṅga): a sunken well with a faint ring, the
+   warning icon and the sentence in --negative, then "Try again". */
+.view-transits .err-well {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-faint);
+  color: var(--negative);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+}
+
+.view-transits .err-well > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--negative);
+}
+
+.view-transits .err-well p {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--negative);
+}
+
+.view-transits .err-well .linkbtn {
+  flex: none;
+  min-height: 18px;
+  margin: 0 -4px 0 0;
+}
+
+.view-transits .panel {
+  margin: 0;
+  padding: 12px 14px;
+  min-width: 0;
+}
+
+/* DESIGN §2.2 card title: 500 15/20, one face for the whole title (U5 QA2 #5: the UI face, as the prototype's
+   `.vname`), its lead (`D1`) 600; the Devanagari gloss after it at 13 px on a zero line-height, so the title's line box
+   is the 20 px of its own line and two titles side by side share one baseline (QA2 #8, #9); the English note in text-3
+   on the same baseline. */
+.view-transits .panel-h {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 0 0 8px;
+  min-width: 0;
+}
+
+.view-transits .panel-h h3 {
+  margin: 0;
+  flex: none;
+  font-weight: 500;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  font-family: var(--font-ui);
+  letter-spacing: -0.005em;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.view-transits .panel-h h3 > b {
+  font-weight: 600;
+}
+
+.view-transits .panel-h h3 .deva-gloss {
+  font-size: 13px;
+  line-height: 0;
+}
+
+.view-transits .panel-h .h-note {
+  min-width: 0;
+}
+
+/* The chart and the wheel side by side while both fit at 400 px, else stacked. */
+.view-transits .tr-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(428px, 1fr));
+  gap: 8px;
+  transition: opacity var(--dur-quick) var(--ease-standard);
+}
+
+.view-transits .tr-charts .panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.view-transits .tr-charts .panel-h {
+  align-self: stretch;
+}
+
+/* The D1 frame and the wheel's outer ring start at one height (U5 QA #26): the frame is drawn 1 unit inside its box,
+   the ring 10 units inside its 400-unit box, so the wheel rises by 9 px; its caption keeps level with the chart's. */
+.view-transits .tr-wheel .wheel-svg {
+  margin-top: -9px;
+}
+
+.view-transits .tr-wheel .wheel-cap {
+  margin-top: 19px;
+}
+
+/* The D1's legend is U2's ChartLegend (chart.css `.chart-legend`; U5 converge-2): its box the chart's own width, as the
+   wheel's caption, so the room it measures for its lines is the chart's; its lines centred under the chart, as the
+   wheel's are, and its top 8 px under the chart, level with the wheel's caption. */
+.view-transits .tr-d1-cap {
+  width: 100%;
+  max-width: 400px;
+  margin: 8px 0 0;
+}
+
+.view-transits .tr-d1-cap .chart-legend {
+  align-items: center;
+}
+
+.view-transits .stale {
+  opacity: 0.6;
+}
+
+/* ------------------------------------------------------------------ nakṣatra wheel (display §9.5) */
+
+.view-transits .wheel {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Drawn at 400 CSS px: the ring text is 10 units in a 400-unit box, so never below 10 px. */
+.view-transits .wheel-svg {
+  width: 400px;
+  height: 400px;
+  display: block;
+  overflow: visible;
+}
+
+.view-transits .wheel-bg {
+  fill: var(--chart-fill);
+}
+
+.view-transits .wheel-sign,
+.view-transits .wheel-nak {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+.view-transits .wheel-sign-label {
+  fill: var(--text-2);
+  font-weight: 500;
+  font-size: 10px;
+  font-family: var(--font-ui);
+}
+
+.view-transits .wheel-nak-label {
+  fill: var(--text-3);
+  font-weight: 400;
+  font-size: 10px;
+  font-family: var(--font-ui);
+}
+
+.view-transits .wheel-pada {
+  stroke: var(--chart-line);
+  stroke-width: 0.75;
+}
+
+.view-transits .wheel-inner {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+.view-transits .wheel-sep {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.view-transits .wheel-lagna {
+  stroke: var(--lagna);
+  stroke-width: 1.5;
+  stroke-linecap: butt;
+}
+
+.view-transits .wheel-tick {
+  stroke-width: 1;
+}
+
+.view-transits .wheel-tick.natal {
+  stroke: var(--text-1);
+}
+
+.view-transits .wheel-tick.transit {
+  stroke: var(--text-3);
+}
+
+/* A crowded sign's group (U5 converge-2): the bracket joining its ticks' inner ends, drawn as the ticks are. */
+.view-transits .wheel-bracket {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+
+.view-transits .wheel-leader {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 0.75;
+  stroke-linejoin: miter;
+}
+
+.view-transits .wheel-label {
+  fill: var(--text-1);
+  font-weight: 600;
+  font-size: 10px;
+  font-family: var(--font-ui);
+}
+
+.view-transits .wheel-label.as {
+  fill: var(--lagna);
+}
+
+/* The chart's status marker (R): 600 in text-2, at the D1's 9 px (10 at DPR 1), in the D1's grammar: a superscript
+   after a 1 px lead where the D1 is M or larger, a suffix raised to the cap line where it is S (model/wheel
+   `wheelMarker`; U5 cohesion #7, q1 #7). */
+.view-transits .wheel-label .mk {
+  fill: var(--text-2);
+  font-weight: 600;
+  font-style: normal;
+}
+
+/* D26, as the chart draws transits: the `t` prefix, upright 500 in text-2 (only the upright Inter is bundled; a slanted
+   one is a browser faux italic). */
+.view-transits .wheel-label.transit {
+  fill: var(--text-2);
+  font-weight: 500;
+  font-style: normal;
+}
+
+.view-transits .wheel-hit {
+  cursor: pointer;
+  outline: none;
+}
+
+.view-transits .wheel-focus {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.view-transits .wheel-body.sel .wheel-label {
+  fill: var(--accent);
+}
+
+/* A legend under each chart (U5 QA2 #4, QA3 #10, cf2 #4; cohesion review 5) in the Overview legend's grammar (DESIGN
+   §5 Legend): each key a drawn sample 14 px high and its words in 11 px / 400 text-3, 6 px apart; keys 16 px apart on
+   one line, no separator glyph. A legend too wide for the caption is broken into balanced lines at key boundaries
+   before paint (`CaptionKeys`); lines are 6 px apart and centred under the chart. */
+.view-transits .wheel-cap {
+  /* The chart's own width, so the room `CaptionKeys` measures is the chart's, not the shrink-to-fit legend's. */
+  width: 100%;
+  max-width: 400px;
+  margin-top: 8px;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  font-family: var(--font-ui);
+  letter-spacing: 0;
+  color: var(--text-3);
+  text-align: center;
+}
+
+.view-transits .wheel-cap .cap-rows {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  row-gap: 6px;
+}
+
+/* A set line never needs to wrap (`captionLines` keeps it within the caption); should a measure ever be missed, its
+   keys wrap inside the caption rather than run past the card (U5 q2 #1). The e2e counts a wrapped line as a fault. */
+.view-transits .wheel-cap .cap-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 6px;
+  white-space: nowrap;
+}
+
+.view-transits .wheel-cap .lk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* A Devanagari marker (व, अ) keeps the base 1.1em but not its 1.5 line box: the line stays 14. */
+.view-transits .wheel-cap :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 1;
+}
+
+.view-transits .wheel-cap .lg-sw {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.view-transits .wheel-cap .lg-sw text {
+  font-family: var(--font-ui);
+}
+
+/* The samples draw what the charts draw: an abbreviation 600 11 px in text-1 (the Lagna's in --lagna), a transit
+   token 500 in text-2 (D26), the marker run 600 in text-2 at the D1's own size and tracking (set on the element). */
+.view-transits .wheel-cap .lg-ab {
+  font-weight: 600;
+  font-size: 11px;
+  fill: var(--text-1);
+}
+
+.view-transits .wheel-cap .lg-ab.as {
+  fill: var(--lagna);
+}
+
+.view-transits .wheel-cap .lg-ab.tr {
+  font-weight: 500;
+  fill: var(--text-2);
+}
+
+.view-transits .wheel-cap .lg-mk {
+  font-weight: 600;
+  fill: var(--text-2);
+}
+
+/* The Moon's-sign numeral at the D1's own sign-numeral size, 10 px at least (SCOPE I4; `moonRingSample` sets it). */
+.view-transits .wheel-cap .lg-num {
+  font-weight: 400;
+  font-size: var(--fs-2xs);
+  fill: var(--chart-num);
+}
+
+.view-transits .wheel-cap .lg-ll {
+  stroke: var(--lagna);
+  stroke-width: 1.5;
+}
+
+.view-transits .wheel-cap .lg-ring {
+  fill: none;
+  stroke: var(--text-2);
+}
+
+/* South / East: a cell of the chart's line and fill with the lagna's own mark (chart.css `.lagna-mark`, `.lagna-edge`) */
+.view-transits .wheel-cap .lg-cell {
+  fill: var(--chart-fill);
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+.view-transits .wheel-cap .lg-slash {
+  fill: none;
+  stroke: var(--lagna);
+  stroke-width: 1;
+}
+
+.view-transits .wheel-cap .lg-edge {
+  fill: none;
+  stroke: var(--lagna);
+  stroke-width: 1.5;
+}
+
+/* The D1's dashed separator (chart.css `.tsep`), the wheel's dashed ring (`.wheel-sep`), its Lagna line
+   (`.wheel-lagna`) and its rings (`.wheel-inner`), each in its own stroke. */
+.view-transits .wheel-cap .lg-tsep {
+  stroke: var(--chart-line);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.view-transits .wheel-cap .lg-sep {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.view-transits .wheel-cap .lg-lagna {
+  stroke: var(--lagna);
+  stroke-width: 1.5;
+}
+
+.view-transits .wheel-cap .lg-ring3 {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+.view-transits .wheel-cap b {
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+/* ------------------------------------------------------------------ gocara table */
+
+/* DESIGN §5 Planet table grammar, as Overview's `.ptable` sets it: a fixed layout (the widths below, the spare width
+   spread pro rata), 24 px rows under a 28 px header; the header in 500 11/14 text-3 over a 1 px --line rule, the rows
+   in 400 text-2 over --line-faint hairlines (none under the last). The table spans the panel's text column exactly, as
+   the title and the SAV strip do (U5 QA2 #6): its rules run from the column's left edge to its right, and the first
+   and last cells carry no outer padding, so their text sits on the column's edges too. */
+.view-transits .gt-wrap {
+  margin: 0;
+  overflow-x: auto;
+}
+
+.view-transits .gt {
+  width: 100%;
+  min-width: 784px;
+  margin: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+}
+
+/* Room for the widest abbreviation stop and the widest short name in any label mode (`Mercury`, `बृहस्पति`) and the
+   cell's 6 px of inner padding. The Disputed tag stands in the Gocara cell (U5 cf2 #11), which takes the 40 px the
+   graha cell gave up and 16 px more (the table's floor 784 px; the R/C column keeps its 48). */
+.view-transits .gt col.c-graha {
+  width: 96px;
+}
+
+.view-transits .gt col.c-transit {
+  width: 90px;
+}
+
+.view-transits .gt col.c-nak {
+  width: 142px;
+}
+
+.view-transits .gt col.c-lagna,
+.view-transits .gt col.c-moon {
+  width: 48px;
+}
+
+/* The verdict and, on the Rāhu and Ketu rows, the Disputed tag 6 px after it: "not favourable" + badge measures
+   146 px (the e2e run at 200 %, where the table stands at its floor), so 148 px of room inside the 6 px paddings. */
+.view-transits .gt col.c-gocara {
+  width: 160px;
+}
+
+.view-transits .gt col.c-bav,
+.view-transits .gt col.c-sav {
+  width: 40px;
+}
+
+/* Room for two state tags (R and C, 15 px each with a 3 px gap) and the cell's 6 px of inner padding. */
+.view-transits .gt col.c-rc {
+  width: 48px;
+}
+
+.view-transits .gt col.c-kakshya {
+  width: 72px;
+}
+
+.view-transits .gt thead th {
+  height: 28px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.view-transits .gt td,
+.view-transits .gt tbody th {
+  height: 24px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--line-faint);
+  text-align: left;
+  font-weight: 400;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.view-transits .gt tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.view-transits .gt tr > :first-child {
+  padding-left: 0;
+}
+
+.view-transits .gt tr > :last-child {
+  padding-right: 0;
+}
+
+.view-transits .gt .n {
+  text-align: right;
+}
+
+/* The graha: its abbreviation 600 in text-1 on a stop as wide as the table's widest abbreviation plus 6 px (`--gab-w`,
+   measured), then its name (without the alias) in text-2. */
+.view-transits .gt .gab {
+  display: inline-block;
+  width: var(--gab-w, 22px);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-transits .gt .gname {
+  color: var(--text-2);
+}
+
+/* Rāhu and Ketu: the Disputed tag 6 px after the verdict (U5 QA3 #12, cf2 #11: the node rule in force is what the
+   sources dispute); its title names the rule and the other reading. It is the DESIGN tag (§5 Small parts), sunken in
+   neutral ink, as Settings and Vargas draw Disputed (cohesion review: one tag for one fact); --negative is for errors
+   (DESIGN §2.1), and red beside a "favourable" verdict would read as an unfavourable result. */
+.view-transits .gt .tag.gdisp {
+  margin-left: 6px;
+}
+
+/* The transit position: the sign abbreviation 500 and the degree in text-1 (the table's Rāśi and Longitude ink). */
+.view-transits .gt .sab {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.view-transits .gt .lon {
+  color: var(--text-1);
+}
+
+/* The kakṣyā lord: an abbreviation, 600 in text-1 like the graha column's. */
+.view-transits .gt b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* The Lagna as a kakṣyā lord in its own hue (never a state colour). */
+.view-transits .gt b.as {
+  color: var(--lagna);
+}
+
+/* The table tag (DESIGN §5: 17 high, 600 10.5; Overview's State tags and the sibling views' tags). Inline-block, not
+   flex, so its words are real text; a Devanagari marker keeps the 17 px line. */
+.view-transits .tag {
+  display: inline-block;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  vertical-align: middle;
+  font-weight: 600;
+  font-size: 10.5px;
+  line-height: 17px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.view-transits .tag + .tag {
+  margin-left: 3px;
+}
+
+.view-transits .tag :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 17px;
+}
+
+/* In the gocara table every line is the table's 16 px box whatever the script (U5 QA #16): a tag sits on the text's
+   baseline and its 17 px box overhangs the line by no more than the line's own height; a Devanagari run takes no line
+   height of its own. So every cell's content is one 16 px line and all the cells of a row share one baseline. */
+.view-transits .gt .tag {
+  vertical-align: baseline;
+  margin-top: -1px;
+  margin-bottom: -1px;
+}
+
+.view-transits .gt td :is([lang='hi'], [lang='sa-Deva']):not(.tag),
+.view-transits .gt tbody th :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 0;
+}
+
+/* "varies with birth time": neutral, in the head's line and the gocara title (the sibling views' grammar). */
+.view-transits .tag.varies {
+  margin-left: 6px;
+  font-weight: 500;
+}
+
+.view-transits .panel-h .tag.varies {
+  margin-left: 0;
+  align-self: center;
+}
+
+.view-transits .tag.caution {
+  color: var(--caution);
+  box-shadow: inset 0 0 0 1px var(--caution);
+  background: var(--caution-wash);
+}
+
+/* Whether the kakṣyā lord gave a point, in the Aṣṭakavarga prastāra's marks (`display.av.pointGlyph`; cohesion review
+   1): `digit`, a 13 × 14 cell holding 1 on the prastāra's ink (--ink-2), or empty with its faint outline; `rekha-bindu`,
+   a 2 px stroke (a point, rekhā) or a 5 px dot in the control line's ink (none, bindu). 6 px after the lord. */
+/* Middle-aligned, filled and empty alike: a baseline offset put the filled box (its baseline the digit's) 2.75 px below
+   the empty one (its baseline the bottom edge) and grew the row's line box, so that row's baseline moved 0.75 px. */
+.view-transits .pmark {
+  display: inline-block;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.view-transits .pdigit {
+  width: 13px;
+  height: 14px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-weight: 600;
+  font-size: 10.5px;
+  line-height: 14px;
+  text-align: center;
+}
+
+.view-transits .pdigit.on {
+  background: var(--ink-2);
+  color: var(--ink-on-2);
+  box-shadow: none;
+}
+
+.view-transits .pmark .rekha {
+  stroke: var(--text-1);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.view-transits .pmark .bindu {
+  fill: var(--line-control);
+}
+
+/* The Gocara title's key to those marks (U5 cf2 #22): the same marks, set in the note's line, one unbreakable item. */
+.view-transits .bkey {
+  white-space: nowrap;
+}
+
+.view-transits .bkey .pmark {
+  margin: 0;
+}
+
+/* ------------------------------------------------------------------ SAV strip */
+
+.view-transits .sav {
+  margin-top: 12px;
+}
+
+/* A real 1 px border (U5 QA2 #7): the strip clips its cells inside it, so the Total cell's fill stops at the border's
+   inner edge and follows its rounded corners (an inset ring would sit under the fill and notch at the corners). */
+.view-transits .sav-r {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr)) minmax(44px, auto);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+
+.view-transits .sav-c {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 2px 6px;
+  min-width: 0;
+  border-left: 1px solid var(--line-faint);
+}
+
+.view-transits .sav-c:first-child {
+  border-left: 0;
+}
+
+.view-transits .sav-c .s {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  color: var(--text-3);
+}
+
+.view-transits .sav-c .v {
+  font-weight: 600;
+  font-size: var(--fs-md);
+  line-height: 18px;
+  color: var(--text-1);
+}
+
+/* The transiting grahas in the chart's D26 cue (`t` prefix, upright 500 in text-2), never cut: in a narrow cell (a
+   small window, 150 % or 200 % zoom) the abbreviations wrap at their spaces, centred, and the row grows with its
+   tallest cell. */
+.view-transits .sav-c .g {
+  min-height: 15px;
+  font-weight: 500;
+  font-style: normal;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  color: var(--text-2);
+  text-align: center;
+  white-space: normal;
+  max-width: 100%;
+}
+
+.view-transits .sav-c.tot {
+  background: var(--bg-sunken);
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+}
+
+/* ------------------------------------------------------------------ Śani: Saturn's periods (transits §4; SCOPE rulings 7, 10) */
+
+.view-transits .tr-saturn {
+  margin-top: 0;
+}
+
+/* The DISPUTED node rule's note under the gocara table (transits §1.5 `UNVERIFIED_RULE`, only under asSaturn). */
+.view-transits .tr-note {
+  margin: 8px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text-2);
+}
+
+.view-transits .tr-note .badge {
+  margin: 0 6px 0 0;
+}
+
+/* An indeterminate bar while a long ledger runs: a 40 % sweep along a 120 px track. The sweep lives in the keyframes
+   only, so under reduced motion (the OS preference or the a11y setting: base.css stops every animation) the bar is its
+   resting state, the whole track at half strength, which never reads as a fraction done. */
+.view-transits .tr-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+}
+
+.view-transits .tr-progress .track {
+  position: relative;
+  flex: none;
+  width: 120px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.view-transits .tr-progress .bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.45;
+  animation: tr-sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes tr-sweep {
+  from {
+    width: 40%;
+    opacity: 1;
+    transform: translateX(-100%);
+  }
+  to {
+    width: 40%;
+    opacity: 1;
+    transform: translateX(250%);
+  }
+}
+
+.view-transits .sat-tl {
+  margin: 0 0 10px;
+  min-width: 0;
+}
+
+.view-transits .sat-tl svg {
+  display: block;
+  overflow: visible;
+}
+
+.view-transits .sat-tl .lane-n {
+  fill: var(--text-3);
+  font-weight: 500;
+  font-size: var(--fs-2xs);
+  font-family: var(--font-ui);
+}
+
+.view-transits .sat-tl .lane {
+  fill: var(--seg-b);
+}
+
+.view-transits .sat-tl .grid {
+  stroke: var(--line);
+  shape-rendering: crispEdges;
+}
+
+.view-transits .sat-tl .tick-t {
+  fill: var(--text-3);
+  font-weight: 500;
+  font-size: var(--fs-2xs);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Where Saturn is: a filled bar (Sāḍe Sātī's peak hatched, its rising and setting plain), the phase or house inside;
+   each passage framed round its bars in text-2. Tone is never the only signal: the numbers, the titles and the list.
+   The peak's fill is its hatch pattern (the `fill` attribute): a CSS fill on it would win over the attribute and paint
+   the peak plain, so the plain fill names the other bars only. */
+.view-transits .sat-tl .raw {
+  stroke: var(--line-strong);
+  shape-rendering: crispEdges;
+}
+
+.view-transits .sat-tl .raw:not(.p2) {
+  fill: var(--seg-a);
+}
+
+.view-transits .sat-tl .raw.p2 {
+  stroke: var(--text-3);
+}
+
+.view-transits .sat-tl .hatch-l {
+  stroke: var(--text-3);
+}
+
+.view-transits .sat-tl .hatch-l.past {
+  stroke: var(--text-4);
+}
+
+.view-transits .sat-tl .frame {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+/* What has run, faded (DESIGN §4.7, I4: past is a fade plus the word "past", which the list's Status gives): the bar's
+   edge and the frame to text-4, the figure inside to text-3. The running bar keeps its tone, outlined in the accent
+   (`.cur-o`, 1 px exactly the lane height, after the frames so its edges are whole), its figure in the accent at 600 as
+   the Daśā lanes' current key. */
+.view-transits .sat-tl .raw.past {
+  stroke: var(--line);
+}
+
+.view-transits .sat-tl .raw.p2.past,
+.view-transits .sat-tl .frame.past {
+  stroke: var(--text-4);
+}
+
+.view-transits .sat-tl .cur-o {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+/* Now: the Daśā lanes' pin (shell/timeline `nowPin`) and its label over the head (dashas.css `.now-t`). The transit
+   instant, when the view is not following now, a dashed text-2 line with its date: a shape of its own, not the accent. */
+.view-transits .sat-tl .now-pin {
+  fill: var(--accent);
+}
+
+.view-transits .sat-tl .now-t {
+  fill: var(--accent);
+  font-weight: 600;
+  font-size: var(--fs-2xs);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.view-transits .sat-tl .at line {
+  stroke: var(--text-2);
+  stroke-dasharray: 2 2;
+  shape-rendering: crispEdges;
+}
+
+.view-transits .sat-tl .at-t {
+  fill: var(--text-2);
+  font-weight: 500;
+  font-size: var(--fs-2xs);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The knock-out chip under a figure the pin's stem crosses (§4.7 rule 3): its bar's own fill, the peak's the lane's
+   tone under the hatch (the `fill` attribute again). */
+.view-transits .sat-tl .pin-ko {
+  stroke: none;
+}
+
+.view-transits .sat-tl .pin-ko:not(.p2) {
+  fill: var(--seg-a);
+}
+
+.view-transits .sat-tl .pin-ko.lane-ko {
+  fill: var(--seg-b);
+}
+
+.view-transits .sat-tl .in-t {
+  fill: var(--text-1);
+  font-weight: 500;
+  font-size: var(--fs-2xs);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.view-transits .sat-tl .in-t.halo {
+  paint-order: stroke;
+  stroke: var(--bg-surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.view-transits .sat-tl .in-t.past {
+  fill: var(--text-3);
+}
+
+.view-transits .sat-tl .in-t.cur {
+  fill: var(--accent);
+  font-weight: 600;
+}
+
+.view-transits .sat-t {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+}
+
+.view-transits .sat-t thead th {
+  height: 28px;
+  padding: 0 12px 0 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  color: var(--text-3);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* 24 px rows with the rule inside (the gocara table's and the Daśā tree's row; U5 cohesion #7: 4 + 16 + 4 + the 1 px
+   rule made 25). A zone's name spans its passages' rows, set on the first row's line. */
+.view-transits .sat-t td,
+.view-transits .sat-t tbody th {
+  height: 24px;
+  padding: 0 12px 0 0;
+  border-bottom: 1px solid var(--line-faint);
+  text-align: left;
+  font-weight: 400;
+  color: var(--text-2);
+  vertical-align: middle;
+}
+
+.view-transits .sat-t tbody th {
+  padding-top: 4px;
+  font-weight: 500;
+  color: var(--text-1);
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+/* Status, in the Daśā tree's grammar (dashas.css `.stt`): `past` with the row's dates faded, `running`, a countdown. */
+.view-transits .sat-t td.stc {
+  white-space: nowrap;
+}
+
+.view-transits .sat-t .stt {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.view-transits .sat-t .stt.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.view-transits .sat-t .stt.run {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.view-transits .sat-t tr.past td.num {
+  color: var(--text-3);
+}
+
+.view-transits .sat-t td.num {
+  white-space: nowrap;
+}
+
+/* A Sāḍe Sātī passage's raw intervals (plan-final S5; U5 converge-2), under its merged span: set 12 px in, their Detail
+   opening with the word "interval", so they read as parts of the row above by place and word, not by ink alone; each
+   Status is its own (U5 f2 #7). */
+.view-transits .sat-t tr.raw > td:first-of-type {
+  padding-left: 12px;
+}
+
+.view-transits .sat-t tr.raw.past td.num {
+  color: var(--text-3);
+}
+
+.view-transits .sat-t tr > :last-child {
+  padding-right: 0;
+}
+
+.view-transits .sat-t .it {
+  white-space: nowrap;
+}
+
+/* The Sāḍe Sātī Detail breaks between its phases, after each separator (Transits.tsx), so at 200 % zoom (1280 × 800, a
+   587 px text column) the table fits with the Status column U5 cohesion #6 added (it was 649 px: the three phases had
+   no break between them). A still narrower panel: a zone's name, a phase and its date, and a countdown may break at
+   their spaces, and the cells keep 8 px apart, so the table's least width is about 320 px. Wider, every cell keeps its
+   line. The query comes after the rules it relaxes (`.it`, `tbody th`, `td.stc` are nowrap above at the same
+   specificity; the later rule wins). */
+.view-transits .sat-tw {
+  container-type: inline-size;
+}
+
+@container (max-width: 479px) {
+  .view-transits .sat-t td,
+  .view-transits .sat-t tbody th {
+    padding-right: 8px;
+  }
+
+  .view-transits .sat-t tr > :last-child {
+    padding-right: 0;
+  }
+
+  .view-transits .sat-t tbody th,
+  .view-transits .sat-t td.stc,
+  .view-transits .sat-t .it {
+    white-space: normal;
+  }
+}
+
+.view-transits .tr-notes {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text-3);
+}
+
+.view-transits .tr-notes li {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.view-transits .tr-notes .ico {
+  flex: none;
+  transform: translateY(2px);
+}
+
+/* The transit ledger's events (plan-final S5; U5 converge-2): the Saturn table's grammar (24 px rows, 11 px header in
+   text-3 over a 1 px --line rule, --line-faint hairlines), its two selectors above it, and the rows in a scroll box
+   with the header kept in view, since two years of events run to some hundreds of rows. */
+.view-transits .tr-events .ev-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin: 0 0 8px;
+}
+
+.view-transits .tr-events .ev-ctl label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.view-transits .tr-events .ev-ctl .lbl {
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  color: var(--text-3);
+}
+
+.view-transits .tr-events .ev-count {
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The containing block of the table's visually hidden caption and cell texts (absolutely positioned): without it they
+   stood at their static places down the whole table, past this box's clip, and the workspace scrolled 10191 px for a
+   2260 px page (U5 f2). */
+.view-transits .ev-tw {
+  position: relative;
+  max-height: 480px;
+  overflow: auto;
+}
+
+.view-transits .ev-t {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+}
+
+.view-transits .ev-t thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 28px;
+  padding: 0 12px 0 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-surface);
+  text-align: left;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  color: var(--text-3);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.view-transits .ev-t td,
+.view-transits .ev-t tbody th {
+  height: 24px;
+  padding: 0 12px 0 0;
+  border-bottom: 1px solid var(--line-faint);
+  text-align: left;
+  font-weight: 400;
+  color: var(--text-2);
+  vertical-align: middle;
+}
+
+.view-transits .ev-t tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.view-transits .ev-t tbody th {
+  white-space: nowrap;
+}
+
+.view-transits .ev-t tbody th .gab {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-transits .ev-t td.num {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.view-transits .ev-t tr > :last-child {
+  padding-right: 0;
+}

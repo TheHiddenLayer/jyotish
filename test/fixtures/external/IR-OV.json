@@ -1,0 +1,584 @@
+{
+  "package": "IR-OV",
+  "spec": "docs/spec/redesign/IR-OV.md §8 (OV1 + OV2, ChartResult.bhavesha); rules §2-§4",
+  "collected": "2026-12-10",
+  "policy": [
+    "No expected value was produced by this repository's code. Every expected value is the one docs/spec/redesign/IR-OV.md §8 states, transcribed field by field; the spec shows the working for each derived value.",
+    "Published vectors (provenance 'published') take their positions from test/fixtures/external/E10b.json ('positionsFrom'), where the positions were recomputed with pyswisseph 2.10.03 from the printed birth data and every placement the author states was compared with the recomputation. 'publishedClaim' quotes the author's own words (an OCR slip corrected and noted); what the working adds to them is in 'working'. The entries a publication states are listed in 'published', one marker per house (the spec's [P] marks, IR-OV §8); every other entry, the other entries of the same field included, is derived by IR-OV §2-§3.",
+    "Text vectors (provenance 'text') apply a verse or a rule clause to a constructed chart (the spec's OV-T vectors; OV-T-01 is E10b-T-RJ1's chart).",
+    "Derived vectors (provenance 'derived') are worked by hand in IR-OV §8 on independent positions: the instrument-state charts of test/fixtures/instrument-states.json, positions recomputed with pyswisseph 2.10.03 and resources/ephe (Lahiri, mean node, geocentric; the Lagna from swe.houses_ex with the sidereal flag) in the session scratchpad, independent of the TypeScript engine. Each of those vectors also names the fixture input ('chart' or 'chartInput') that computeChart takes with DEFAULT_CALC_SETTINGS.",
+    "A throwaway evaluator written only from IR-OV §2-§3 (session scratchpad, not in the repository) re-checked every expected value of this file (0 mismatches). It is not a source of expected values."
+  ],
+  "schema": {
+    "input.lagna": "Sidereal Lagna longitude, degrees [0, 360). The 'lagna' reference sign is floor(lagna / 30).",
+    "input.lon": "Sidereal longitudes of Su Mo Ma Me Ju Ve Sa Ra Ke, degrees [0, 360). sign(P) = floor(lon / 30) (half-open: 30.0 is Taurus 0). The 'moon' reference sign is sign(Mo).",
+    "input.positionsFrom": "The E10b.json vector whose input.lagna and input.lon these are (copied exactly).",
+    "input.positions": "Where the positions of a derived vector come from.",
+    "chart": "The key of test/fixtures/instrument-states.json whose input computeChart takes (DEFAULT_CALC_SETTINGS); the chart's bhavesha must equal expected[expectedFromChart].",
+    "chartInput": "A ChartInput that computeChart takes (DEFAULT_CALC_SETTINGS), for a state the instrument-states fixture does not hold.",
+    "quotedLongitudes": "Longitudes the spec and 'working' quote at instants other than the vector's chart (pyswisseph 2.10.03 and resources/ephe, Lahiri, geocentric, as 'working' says): {body, jdUt, lon, at}. The degree check reads them as the vector's longitudes; the unknown-time test compares the engine's longitude at jdUt with lon.",
+    "expectedFromChart": "Which record of 'expected' the computeChart result must carry ('lagna' or 'moon'), or 'absent' when the chart has no bhavesha field.",
+    "expectedIndeterminate": "Keys that the computeChart result's 'indeterminate' must contain ('includes') or must not contain ('excludes'); 'moonSigns' is the length of unknownTime.moonSigns.",
+    "expected.<reference>": "The record bhaveshaFrom gives with that reference ('lagna' or 'moon') on input. Each field below is checked only when present.",
+    "lords": "houses[h - 1].lord for h = 1..12.",
+    "lordsOf": "{h: lord} for the houses listed.",
+    "lordHouse": "houses[h - 1].lordHouse for h = 1..12 (the map f).",
+    "lordHouseOf": "{h: lordHouse} for the houses listed.",
+    "countFromHouse": "houses[h - 1].countFromHouse for h = 1..12.",
+    "rows": "{h: {field: value}} for the rows and fields listed.",
+    "ownHouse": "The houses whose ownHouse is true, ascending; complete (every other house false).",
+    "dusthanaFrom": "{h: 6 | 8 | 12}; complete (every other house null).",
+    "occupants": "{h: [P, ...]} in the §2.4 order; complete (every other house empty).",
+    "occupantsIn": "{h: [P, ...]} in the §2.4 order, for the houses listed only.",
+    "terminals": "cycles.terminals, complete and in order.",
+    "terminalOf": "cycles.terminalOf, h = 1..12.",
+    "paths": "{h: cycles.paths[h - 1]} for the houses listed.",
+    "exchanges": "exchanges, complete and in order.",
+    "yogaIds": "{yogaKey: id}: the id of the chart's yoga item with that key, as the spec states it (read from the yoga evaluator; never from bhavesha).",
+    "published": "One marker per entry a publication states (the spec's [P], IR-OV §8): '<reference>.<field>:<h>' is house h's entry of a field (an element of ownHouse; the value at h of lords, lordHouse, countFromHouse, lordsOf or lordHouseOf; for exchanges, the record with a or b equal to h: h's lord exchanges with the other lord its yogaKey names, the other house being derived). '<reference>.<field>' names a whole lordsOf or lordHouseOf field whose every listed entry is stated. A complete field (lords, lordHouse, countFromHouse, ownHouse, dusthanaFrom, occupants, terminals, terminalOf, exchanges) is never marked whole, and an occupant set or order is never marked: no source read states one (IR-OV §10 Q7). House numbers count from the vector's reference sign."
+  },
+  "sources": {
+    "IR-OV": "docs/spec/redesign/IR-OV.md §0 (BPHS-G, BPHS-S, PD, JM, Y, AC, UT, E10b, SWE), §8 (vectors)",
+    "E10b": "test/fixtures/external/E10b.json (the published charts of the yogas package; its 'sources' cite each book and page)"
+  },
+  "vectors": [
+    {
+      "id": "OV-P-SAN",
+      "provenance": "published",
+      "source": "R. Santhanam, BPHS vol. 1, note to 36.5-6 (Amala example); E10b-P-SAN, Lahiri",
+      "publishedClaim": "Santhanam's notes: 'Amala Yoga caused by Mercury in the 10th from ascendant'; 'there is an exchange between Mars and Mercury'",
+      "working": "Cancer Lagna (recomputed). Mercury in the 10th: the lord of 3 (Virgo) and of 12 (Gemini) stands in 10. Mars, lord of 10 (Aries), exchanges with Mercury; the words also allow Mars in Virgo (the 3rd), and the recomputed Mars in Gemini (27 deg 17 min, as Santhanam prints the degrees) makes the other house 12.",
+      "input": {
+        "positionsFrom": "E10b-P-SAN",
+        "lagna": 95.571472,
+        "lon": { "Su": 31.285148, "Mo": 125.510298, "Ma": 87.289892, "Me": 12.342008, "Ju": 214.172252, "Ve": 72.970504, "Sa": 253.088569, "Ra": 167.605837, "Ke": 347.605837 }
+      },
+      "expected": {
+        "lagna": {
+          "lords": ["Mo", "Su", "Me", "Ve", "Ma", "Ju", "Sa", "Sa", "Ju", "Ma", "Ve", "Me"],
+          "lordHouse": [2, 11, 10, 12, 12, 5, 6, 6, 5, 12, 12, 10],
+          "countFromHouse": [2, 10, 8, 9, 8, 12, 12, 11, 9, 3, 2, 11],
+          "ownHouse": [],
+          "dusthanaFrom": { "3": 8, "5": 8, "6": 12, "7": 12 },
+          "occupants": { "2": ["Mo"], "3": ["Ra"], "5": ["Ju"], "6": ["Sa"], "9": ["Ke"], "10": ["Me"], "11": ["Su"], "12": ["Ve", "Ma"] },
+          "terminals": [{ "members": [10, 12], "kind": "exchange", "basin": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }],
+          "exchanges": [{ "a": 10, "b": 12, "yogaKey": "parivartana:Ma-Me" }],
+          "paths": { "1": [1, 2, 11, 12, 10, 12], "7": [7, 6, 5, 12, 10, 12], "10": [10, 12, 10], "12": [12, 10, 12] },
+          "yogaIds": { "parivartana:Ma-Me": "parivartana.dainya" }
+        },
+        "moon": {
+          "terminals": [{ "members": [9, 11], "kind": "exchange", "basin": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }],
+          "exchanges": [{ "a": 9, "b": 11, "yogaKey": "parivartana:Ma-Me" }]
+        }
+      },
+      "published": ["lagna.lordHouse:3", "lagna.lordHouse:12", "lagna.exchanges:10"]
+    },
+    {
+      "id": "OV-P-R10",
+      "provenance": "published",
+      "source": "B.V. Raman, Three Hundred Important Combinations, Chart 10; E10b-P-R10, Raman ayanamsa",
+      "publishedClaim": "Raman's remarks on Chart 10: 'In the above chart Chandra Mangala Yoga has taken place in Scorpio the 9th from Lagna.'; 'Mars is in his own house and the Moon is in debilitation'",
+      "working": "Raman states the sign (Scorpio) and the house (the 9th from the Lagna) of the yoga of the Moon and Mars, and that Mars is in his own house there: the lord of 9 stands in 9. The recomputed Pisces Lagna agrees. Houses 6 and 7 at home are derived.",
+      "input": {
+        "positionsFrom": "E10b-P-R10",
+        "lagna": 354.737645,
+        "lon": { "Su": 130.489858, "Mo": 234.19491, "Ma": 231.827144, "Me": 155.670996, "Ju": 283.335249, "Ve": 174.528271, "Sa": 135.638914, "Ra": 59.182055, "Ke": 239.182055 }
+      },
+      "expected": {
+        "lagna": {
+          "lords": ["Ju", "Ma", "Ve", "Me", "Mo", "Su", "Me", "Ve", "Ma", "Ju", "Sa", "Sa"],
+          "lordHouse": [11, 9, 7, 7, 9, 6, 7, 7, 9, 11, 6, 6],
+          "countFromHouse": [11, 8, 5, 4, 5, 1, 1, 12, 1, 2, 8, 7],
+          "ownHouse": [6, 7, 9],
+          "dusthanaFrom": { "2": 8, "8": 12, "11": 8 },
+          "occupants": { "3": ["Ra"], "6": ["Su", "Sa"], "7": ["Me", "Ve"], "9": ["Ma", "Mo", "Ke"], "11": ["Ju"] },
+          "terminals": [
+            { "members": [6], "kind": "own", "basin": [1, 6, 10, 11, 12] },
+            { "members": [7], "kind": "own", "basin": [3, 4, 7, 8] },
+            { "members": [9], "kind": "own", "basin": [2, 5, 9] }
+          ],
+          "exchanges": []
+        }
+      },
+      "published": ["lagna.ownHouse:9"]
+    },
+    {
+      "id": "OV-P-R11",
+      "provenance": "published",
+      "source": "B.V. Raman, Three Hundred Important Combinations, Chart 11; E10b-P-R11, Raman ayanamsa",
+      "publishedClaim": "Raman's remarks on Chart 11: 'Jupiter is exalted in the 7th and Mercury is in the 8th from the Moon'",
+      "input": {
+        "positionsFrom": "E10b-P-R11",
+        "lagna": 200.85139,
+        "lon": { "Su": 160.018567, "Mo": 281.732419, "Ma": 217.207342, "Me": 148.462675, "Ju": 94.971015, "Ve": 163.717474, "Sa": 252.878448, "Ra": 65.331269, "Ke": 245.331269 }
+      },
+      "expected": {
+        "lagna": {
+          "lords": ["Ve", "Ma", "Ju", "Sa", "Sa", "Ju", "Ma", "Ve", "Me", "Mo", "Su", "Me"],
+          "lordHouse": [12, 2, 10, 3, 3, 10, 2, 12, 11, 4, 12, 11],
+          "countFromHouse": [12, 1, 8, 12, 11, 5, 8, 5, 3, 7, 2, 12],
+          "terminals": [
+            { "members": [2], "kind": "own", "basin": [2, 7] },
+            { "members": [3, 10, 4], "kind": "cycle", "basin": [3, 4, 5, 6, 10] },
+            { "members": [11, 12], "kind": "exchange", "basin": [1, 8, 9, 11, 12] }
+          ],
+          "exchanges": [{ "a": 11, "b": 12, "yogaKey": "parivartana:Su-Me" }],
+          "paths": { "3": [3, 10, 4, 3], "5": [5, 3, 10, 4, 3], "6": [6, 10, 4, 3, 10] }
+        },
+        "moon": {
+          "lordHouseOf": { "3": 7, "12": 7, "6": 8, "9": 8 },
+          "terminals": [
+            { "members": [1, 12, 7], "kind": "cycle", "basin": [1, 2, 3, 7, 12] },
+            { "members": [8, 9], "kind": "exchange", "basin": [5, 6, 8, 9, 10] },
+            { "members": [11], "kind": "own", "basin": [4, 11] }
+          ]
+        }
+      },
+      "published": ["moon.lordHouseOf"]
+    },
+    {
+      "id": "OV-P-R20",
+      "provenance": "published",
+      "source": "B.V. Raman, Three Hundred Important Combinations, Chart 20; E10b-P-R20, Raman ayanamsa",
+      "publishedClaim": "Raman's remarks on Chart 20: 'the disposition of Jupiter in his own sign in 10th from Lagna'; 'Jupiter is in conjunction with lords of Lagna, 5th and 9th'",
+      "working": "Gemini Lagna (recomputed). Jupiter at home in the 10th; the lords of 1 (Mercury), 5 (Venus) and 9 (Saturn) with him there. That no other graha is in the 10th, and the order of the four by longitude, are derived.",
+      "input": {
+        "positionsFrom": "E10b-P-R20",
+        "lagna": 75.210449,
+        "lon": { "Su": 0.941517, "Mo": 18.842321, "Ma": 69.059862, "Me": 340.72947, "Ju": 341.231681, "Ve": 336.193705, "Sa": 358.362794, "Ra": 259.886386, "Ke": 79.886386 }
+      },
+      "expected": {
+        "lagna": {
+          "lords": ["Me", "Mo", "Su", "Me", "Ve", "Ma", "Ju", "Sa", "Sa", "Ju", "Ma", "Ve"],
+          "lordHouse": [10, 11, 11, 10, 10, 1, 10, 10, 10, 10, 1, 10],
+          "lordHouseOf": { "1": 10, "5": 10, "9": 10 },
+          "countFromHouse": [10, 10, 9, 7, 6, 8, 4, 3, 2, 1, 3, 11],
+          "ownHouse": [10],
+          "dusthanaFrom": { "5": 6, "6": 8 },
+          "occupants": { "1": ["Ma", "Ke"], "7": ["Ra"], "10": ["Ve", "Me", "Ju", "Sa"], "11": ["Su", "Mo"] },
+          "terminals": [{ "members": [10], "kind": "own", "basin": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }]
+        }
+      },
+      "published": ["lagna.ownHouse:10", "lagna.lordHouseOf"]
+    },
+    {
+      "id": "OV-P-R21",
+      "provenance": "published",
+      "source": "B.V. Raman, Three Hundred Important Combinations, Chart 21; E10b-P-R21, Raman ayanamsa. Raman does not name the native; the printed birth data (14-12-1895 at 3-5 a.m.) are King George VI's, an identification of the working's, not Raman's",
+      "publishedClaim": "Raman's remarks on Chart 21: 'The Lagna is Libra and Jupiter is in a Kendra in exaltation in the 10th house' (OCR 'ina', '{0th'); 'Venus and Saturn are respectively in Kendras identical with their Swakshetra and Swauccha'",
+      "working": "Venus in a kendra in its own sign is in Libra, the 1st (Taurus, its other sign, is the 8th): the lord of 1 and of 8 stands in 1. Saturn exalted is in Libra: the lord of 4 and of 5 stands in 1. Jupiter exalted is in Cancer: the lord of 3 and of 6 stands in 10. House 2 at home (Mars in Scorpio) and the other six lord placements are derived.",
+      "input": {
+        "positionsFrom": "E10b-P-R21",
+        "lagna": 186.479203,
+        "lon": { "Su": 240.953285, "Mo": 213.890696, "Ma": 220.398628, "Me": 237.280387, "Ju": 107.63418, "Ve": 194.800392, "Sa": 203.802962, "Ra": 316.510771, "Ke": 136.510771 }
+      },
+      "expected": {
+        "lagna": {
+          "lordHouse": [1, 2, 10, 1, 1, 10, 2, 1, 2, 2, 3, 2],
+          "ownHouse": [1, 2],
+          "terminals": [
+            { "members": [1], "kind": "own", "basin": [1, 4, 5, 8] },
+            { "members": [2], "kind": "own", "basin": [2, 3, 6, 7, 9, 10, 11, 12] }
+          ]
+        }
+      },
+      "published": ["lagna.ownHouse:1", "lagna.lordHouse:1", "lagna.lordHouse:3", "lagna.lordHouse:4", "lagna.lordHouse:5", "lagna.lordHouse:6", "lagna.lordHouse:8"]
+    },
+    {
+      "id": "OV-P-R67",
+      "provenance": "published",
+      "source": "B.V. Raman, Three Hundred Important Combinations, Chart 67; E10b-P-R67, Raman ayanamsa",
+      "publishedClaim": "Raman's remarks on Chart 67: 'The Sun occupies the 5th which is his own sign'; 'the Moon and Jupiter are together in the 11th'; and the text of combination 121: 'the Moon lord of the 4th and Jupiter lord of the 9th'",
+      "working": "Aries Lagna (recomputed). House 6 at home (Mercury in Virgo) is derived.",
+      "input": {
+        "positionsFrom": "E10b-P-R67",
+        "lagna": 14.88928,
+        "lon": { "Su": 126.453549, "Mo": 318.126343, "Ma": 119.58735, "Me": 153.462537, "Ju": 324.217293, "Ve": 118.600675, "Sa": 146.608618, "Ra": 40.048238, "Ke": 220.048238 }
+      },
+      "expected": {
+        "lagna": {
+          "lordHouse": [4, 4, 6, 11, 5, 6, 4, 4, 11, 5, 5, 11],
+          "lordHouseOf": { "4": 11, "9": 11 },
+          "ownHouse": [5, 6],
+          "terminals": [
+            { "members": [5], "kind": "own", "basin": [1, 2, 4, 5, 7, 8, 9, 10, 11, 12] },
+            { "members": [6], "kind": "own", "basin": [3, 6] }
+          ]
+        }
+      },
+      "published": ["lagna.ownHouse:5", "lagna.lordHouseOf"]
+    },
+    {
+      "id": "OV-P-R68",
+      "provenance": "published",
+      "source": "B.V. Raman, Three Hundred Important Combinations, Chart 68; E10b-P-R68, Raman ayanamsa (Mars 1°20′ into Virgo; under Lahiri it would be in Leo, so the vector's own signs are used)",
+      "publishedClaim": "Raman's remarks on Chart 68: 'Jupiter in the 5th (in his own sign)'; 'Moon and Mars in the 11th' (OCR 'llth'); 'lords of the 1st and 9th respectively' (OCR 'Ist')",
+      "working": "Scorpio Lagna (recomputed). Mars is lord of 1 and the Moon of 9. House 10 at home (the Sun in Leo) is derived; Venus is not named, so the occupants of 11 are derived.",
+      "input": {
+        "positionsFrom": "E10b-P-R68",
+        "lagna": 230.169177,
+        "lon": { "Su": 134.542017, "Mo": 168.373842, "Ma": 151.345309, "Me": 131.283486, "Ju": 340.008376, "Ve": 151.716211, "Sa": 220.11018, "Ra": 62.799205, "Ke": 242.799205 }
+      },
+      "expected": {
+        "lagna": {
+          "lordHouse": [11, 5, 1, 1, 5, 11, 11, 10, 11, 10, 10, 11],
+          "lordHouseOf": { "1": 11, "9": 11 },
+          "ownHouse": [5, 10],
+          "occupantsIn": { "11": ["Ma", "Ve", "Mo"] },
+          "terminals": [
+            { "members": [5], "kind": "own", "basin": [2, 5] },
+            { "members": [10], "kind": "own", "basin": [1, 3, 4, 6, 7, 8, 9, 10, 11, 12] }
+          ]
+        }
+      },
+      "published": ["lagna.ownHouse:5", "lagna.lordHouseOf"]
+    },
+    {
+      "id": "OV-P-PVR-RG",
+      "provenance": "published",
+      "source": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach, ch. 11 (Rajiv Gandhi); E10b-P-PVR-RG, Lahiri",
+      "publishedClaim": "Lagna lord Sun and 5th lord Jupiter conjoined in the Lagna",
+      "input": {
+        "positionsFrom": "E10b-P-PVR-RG",
+        "lagna": 134.746129,
+        "lon": { "Su": 123.824962, "Mo": 137.160433, "Ma": 151.199428, "Me": 148.572819, "Ju": 132.203813, "Ve": 138.657841, "Sa": 74.21982, "Ra": 92.815189, "Ke": 272.815189 }
+      },
+      "expected": {
+        "lagna": {
+          "lordHouse": [1, 1, 1, 2, 1, 11, 11, 1, 2, 1, 1, 1],
+          "lordHouseOf": { "5": 1 },
+          "ownHouse": [1],
+          "dusthanaFrom": { "2": 12, "6": 6, "8": 6, "9": 6 },
+          "occupantsIn": { "1": ["Su", "Ju", "Mo", "Ve", "Me"] },
+          "terminals": [{ "members": [1], "kind": "own", "basin": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }]
+        }
+      },
+      "published": ["lagna.ownHouse:1", "lagna.lordHouseOf"]
+    },
+    {
+      "id": "OV-P-PVR-AK",
+      "provenance": "published",
+      "source": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach, ch. 11 (Akbar); E10b-P-PVR-AK, Lahiri",
+      "publishedClaim": "Venus (Lagna lord) and Saturn (4th and 5th lord) in the Lagna; the Moon and Mercury (10th and 9th lords)",
+      "input": {
+        "positionsFrom": "E10b-P-PVR-AK",
+        "lagna": 195.481292,
+        "lon": { "Su": 233.77382, "Mo": 68.875384, "Ma": 293.08627, "Me": 250.159897, "Ju": 185.702453, "Ve": 208.160223, "Sa": 207.472341, "Ra": 307.951015, "Ke": 127.951015 }
+      },
+      "expected": {
+        "lagna": {
+          "lordsOf": { "4": "Sa", "5": "Sa", "10": "Mo", "9": "Me" },
+          "lordHouse": [1, 4, 1, 1, 1, 1, 4, 1, 3, 9, 2, 3],
+          "lordHouseOf": { "4": 1, "5": 1 },
+          "ownHouse": [1],
+          "occupantsIn": { "1": ["Ju", "Sa", "Ve"] },
+          "terminals": [{ "members": [1], "kind": "own", "basin": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }],
+          "paths": { "10": [10, 9, 3, 1, 1] }
+        }
+      },
+      "published": ["lagna.lordsOf", "lagna.ownHouse:1", "lagna.lordHouseOf"]
+    },
+    {
+      "id": "OV-D-06",
+      "provenance": "derived",
+      "source": "derived on the published positions of B.V. Raman, Three Hundred Important Combinations, Chart 2 (E10b-P-R02; Raman says nothing of these lords)",
+      "working": "Scorpio Lagna. Sagittarius (2) -> Jupiter in Gemini (8) -> Mercury in Cancer (9) -> the Moon in Sagittarius (2): a three-member cycle, which is not an exchange.",
+      "input": {
+        "positionsFrom": "E10b-P-R02",
+        "lagna": 238.852162,
+        "lon": { "Su": 119.639693, "Mo": 265.061959, "Ma": 6.831101, "Me": 101.513479, "Ju": 67.98986, "Ve": 91.929475, "Sa": 179.698431, "Ra": 342.356742, "Ke": 162.356742 }
+      },
+      "expected": {
+        "lagna": {
+          "lordHouse": [6, 8, 11, 11, 8, 6, 9, 9, 2, 9, 9, 9],
+          "occupantsIn": { "9": ["Ve", "Me", "Su"] },
+          "terminals": [
+            { "members": [2, 8, 9], "kind": "cycle", "basin": [2, 3, 4, 5, 7, 8, 9, 10, 11, 12] },
+            { "members": [6], "kind": "own", "basin": [1, 6] }
+          ],
+          "terminalOf": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
+          "paths": { "1": [1, 6, 6], "3": [3, 11, 9, 2, 8, 9], "5": [5, 8, 9, 2, 8] },
+          "exchanges": []
+        }
+      },
+      "published": []
+    },
+    {
+      "id": "OV-D-01",
+      "provenance": "derived",
+      "source": "the reference chart, Chennai 1987-08-23 04:52 IST (instrument-states 'reference')",
+      "working": "Cancer Lagna. Graha houses Su 2, Mo 1, Ma 2, Me 2, Ju 10, Ve 2, Sa 5, Ra 9, Ke 3. T1-08's readout from these fields: 1 at home, 2 at home, 11 of 12 bhavas lead to 2.",
+      "chart": "reference",
+      "expectedFromChart": "lagna",
+      "input": {
+        "positions": "pyswisseph 2.10.03 at jdUt 2447030.473605839, 13.0878 N 80.2785 E",
+        "lagna": 109.403136,
+        "lon": { "Su": 125.640887, "Mo": 108.880907, "Ma": 126.408642, "Me": 128.422059, "Ju": 6.030361, "Ve": 125.560326, "Sa": 230.859766, "Ra": 340.421288, "Ke": 160.421288 }
+      },
+      "expected": {
+        "lagna": {
+          "lords": ["Mo", "Su", "Me", "Ve", "Ma", "Ju", "Sa", "Sa", "Ju", "Ma", "Ve", "Me"],
+          "lordHouse": [1, 2, 2, 2, 2, 10, 5, 5, 10, 2, 2, 2],
+          "countFromHouse": [1, 1, 12, 11, 10, 5, 11, 10, 2, 5, 4, 3],
+          "ownHouse": [1, 2],
+          "dusthanaFrom": { "3": 12 },
+          "occupants": { "1": ["Mo"], "2": ["Ve", "Su", "Ma", "Me"], "3": ["Ke"], "5": ["Sa"], "9": ["Ra"], "10": ["Ju"] },
+          "terminals": [
+            { "members": [1], "kind": "own", "basin": [1] },
+            { "members": [2], "kind": "own", "basin": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }
+          ],
+          "terminalOf": [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+          "paths": { "1": [1, 1], "2": [2, 2], "3": [3, 2, 2], "6": [6, 10, 2, 2], "7": [7, 5, 2, 2], "9": [9, 10, 2, 2] },
+          "exchanges": []
+        }
+      },
+      "published": []
+    },
+    {
+      "id": "OV-D-02",
+      "provenance": "derived",
+      "source": "the reference chart with timeKnown false (instrument-states 'unknownTime'): window 1987-08-23 00:00 to 24:00 IST",
+      "working": "SWE at every 10 minutes and at both ends: Su, Ma, Me, Ve in Leo, Mo in Cancer, Ju in Aries, Sa in Scorpio, Ra in Pisces, Ke in Virgo all day, so case 2 of §4.1: reference 'moon', R = Cancer (the Moon), also the known-time Lagna sign. Every field equals OV-D-01's except the source and the order of house 2 at the working instant, local noon (Su 125.9273, Ve 125.9283: Venus passes the Sun at about 11:54:37 IST).",
+      "chart": "unknownTime",
+      "expectedFromChart": "moon",
+      "expectedIndeterminate": { "excludes": ["bodies.Su.sign", "bodies.Mo.sign", "bodies.Ma.sign", "bodies.Me.sign", "bodies.Ju.sign", "bodies.Ve.sign", "bodies.Sa.sign", "bodies.Ra.sign", "bodies.Ke.sign"], "moonSigns": 1 },
+      "input": {
+        "positions": "pyswisseph 2.10.03 at local noon, 1987-08-23 12:00 IST (jdUt 2447030.7708333335), 13.0878 N 80.2785 E",
+        "lagna": 212.741854,
+        "lon": { "Su": 125.927364, "Mo": 112.419336, "Ma": 126.597734, "Me": 129.001163, "Ju": 6.027117, "Ve": 125.92839, "Sa": 230.861564, "Ra": 340.405537, "Ke": 160.405537 }
+      },
+      "expected": {
+        "moon": {
+          "lords": ["Mo", "Su", "Me", "Ve", "Ma", "Ju", "Sa", "Sa", "Ju", "Ma", "Ve", "Me"],
+          "lordHouse": [1, 2, 2, 2, 2, 10, 5, 5, 10, 2, 2, 2],
+          "countFromHouse": [1, 1, 12, 11, 10, 5, 11, 10, 2, 5, 4, 3],
+          "ownHouse": [1, 2],
+          "dusthanaFrom": { "3": 12 },
+          "occupants": { "1": ["Mo"], "2": ["Su", "Ve", "Ma", "Me"], "3": ["Ke"], "5": ["Sa"], "9": ["Ra"], "10": ["Ju"] },
+          "terminals": [
+            { "members": [1], "kind": "own", "basin": [1] },
+            { "members": [2], "kind": "own", "basin": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }
+          ],
+          "terminalOf": [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+          "paths": { "1": [1, 1], "2": [2, 2], "3": [3, 2, 2], "6": [6, 10, 2, 2], "7": [7, 5, 2, 2], "9": [9, 10, 2, 2] },
+          "exchanges": []
+        }
+      },
+      "published": []
+    },
+    {
+      "id": "OV-D-03",
+      "provenance": "derived",
+      "source": "unknown time, the Moon changes sign: Chennai 1987-08-24, timeKnown false",
+      "working": "The Moon enters Leo at about 03:14:27 IST (SWE), so bodies.Mo.sign is listed and moonSigns has two entries: case 3 of §4.1, no bhavesha field.",
+      "chartInput": {
+        "name": "Chennai 1987-08-24, time unknown",
+        "dateTime": { "year": 1987, "month": 8, "day": 24, "hour": 12, "minute": 0, "second": 0 },
+        "place": { "name": "Chennai", "lat": 13.0878, "lon": 80.2785, "elevation": 6, "tz": "Asia/Kolkata", "countryCode": "IN", "admin1": "Tamil Nadu" },
+        "timeMode": "zone",
+        "offsetChoice": null,
+        "timeKnown": false
+      },
+      "expectedFromChart": "absent",
+      "expectedIndeterminate": { "includes": ["bodies.Mo.sign"], "moonSigns": 2 },
+      "expected": {},
+      "published": []
+    },
+    {
+      "id": "OV-D-04",
+      "provenance": "derived",
+      "source": "unknown time, a retrograde re-entry: Chennai 1980-03-15, timeKnown false",
+      "working": "The Moon is in Aquarius all day; Saturn moves retrograde from Virgo into Leo at 05:07:39 IST (SWE: 05:07:39.29 IST, the app's clock, UTC+05:30; 05:07:39.76 on a UT1 clock at +05:30, UT1 - UTC being +0.467 s that day; UT §7.2's vector), so bodies.Sa.sign is listed: case 3 of §4.1, no field, although the Moon's sign holds.",
+      "chartInput": {
+        "name": "Chennai 1980-03-15, time unknown",
+        "dateTime": { "year": 1980, "month": 3, "day": 15, "hour": 12, "minute": 0, "second": 0 },
+        "place": { "name": "Chennai", "lat": 13.0878, "lon": 80.2785, "elevation": 6, "tz": "Asia/Kolkata", "countryCode": "IN", "admin1": "Tamil Nadu" },
+        "timeMode": "zone",
+        "offsetChoice": null,
+        "timeKnown": false
+      },
+      "expectedFromChart": "absent",
+      "expectedIndeterminate": { "includes": ["bodies.Sa.sign"], "excludes": ["bodies.Mo.sign"], "moonSigns": 1 },
+      "expected": {},
+      "published": []
+    },
+    {
+      "id": "OV-D-05",
+      "provenance": "derived",
+      "source": "polar: Tromsø 1995-06-21 03:30 CEST (instrument-states 'polar'); the Lagna is computed (AC §5.1)",
+      "working": "Cancer Lagna 96.13. The longest path has six hops: 1, 9, 5, 2, 12, 11, 11 (7 and 8 likewise).",
+      "chart": "polar",
+      "expectedFromChart": "lagna",
+      "input": {
+        "positions": "pyswisseph 2.10.03 at 1995-06-21 01:30 UT (jdUt 2449889.5625), 69.6489 N 18.95508 E",
+        "lagna": 96.136384,
+        "lon": { "Su": 65.445223, "Mo": 348.81318, "Ma": 139.204824, "Me": 46.56128, "Ju": 224.328745, "Ve": 48.846778, "Sa": 330.760383, "Ra": 188.912391, "Ke": 8.912391 }
+      },
+      "expected": {
+        "lagna": {
+          "lordHouse": [9, 12, 11, 11, 2, 5, 9, 9, 5, 2, 11, 11],
+          "countFromHouse": [9, 11, 9, 8, 10, 12, 3, 2, 9, 5, 1, 12],
+          "ownHouse": [11],
+          "dusthanaFrom": { "4": 8, "6": 12, "12": 12 },
+          "occupants": { "2": ["Ma"], "4": ["Ra"], "5": ["Ju"], "9": ["Sa", "Mo"], "10": ["Ke"], "11": ["Me", "Ve"], "12": ["Su"] },
+          "terminals": [{ "members": [11], "kind": "own", "basin": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }],
+          "paths": { "1": [1, 9, 5, 2, 12, 11, 11], "7": [7, 9, 5, 2, 12, 11, 11], "8": [8, 9, 5, 2, 12, 11, 11] }
+        }
+      },
+      "published": []
+    },
+    {
+      "id": "OV-D-07",
+      "provenance": "derived",
+      "source": "the second chart: New Delhi 2000-01-01 17:30 IST (instrument-states 'secondChart')",
+      "working": "Gemini Lagna. Saturn, lord of Aquarius (the 9th), in Aries (the 11th); Mars, lord of Aries, in Aquarius: an exchange, the item's id parivartana.maha. The 'moon' record counts from Libra, every house number four less.",
+      "chart": "secondChart",
+      "expectedFromChart": "lagna",
+      "input": {
+        "positions": "pyswisseph 2.10.03 at jdUt 2451545.00000411, 28.6139 N 77.209 E",
+        "lagna": 76.339399,
+        "lon": { "Su": 256.5157, "Mo": 199.470578, "Ma": 304.110083, "Me": 248.036061, "Ju": 1.399865, "Ve": 217.712571, "Sa": 16.542441, "Ra": 101.187423, "Ke": 281.187423 }
+      },
+      "expected": {
+        "lagna": {
+          "lordHouse": [7, 5, 7, 7, 6, 9, 11, 11, 11, 11, 9, 6],
+          "countFromHouse": [7, 4, 5, 4, 2, 4, 5, 4, 3, 2, 11, 7],
+          "ownHouse": [],
+          "dusthanaFrom": {},
+          "occupants": { "2": ["Ra"], "5": ["Mo"], "6": ["Ve"], "7": ["Me", "Su"], "8": ["Ke"], "9": ["Ma"], "11": ["Ju", "Sa"] },
+          "terminals": [{ "members": [9, 11], "kind": "exchange", "basin": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }],
+          "exchanges": [{ "a": 9, "b": 11, "yogaKey": "parivartana:Ma-Sa" }],
+          "paths": { "2": [2, 5, 6, 9, 11, 9], "9": [9, 11, 9], "11": [11, 9, 11] },
+          "yogaIds": { "parivartana:Ma-Sa": "parivartana.maha" }
+        },
+        "moon": {
+          "terminals": [{ "members": [5, 7], "kind": "exchange", "basin": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }],
+          "exchanges": [{ "a": 5, "b": 7, "yogaKey": "parivartana:Ma-Sa" }]
+        }
+      },
+      "published": []
+    },
+    {
+      "id": "OV-D-08",
+      "provenance": "derived",
+      "source": "unknown time, a sign left and re-entered within the day: London 1913-12-02, timeKnown false (zone Europe/London, GMT that day: the window is 00:00 to 24:00 UT)",
+      "working": "pyswisseph 2.10.03 and resources/ephe (Lahiri) at every minute of the window, the crossings and the station bisected: Mercury, retrograde, is in Scorpio at both ends (210.04 at 00:00 UT, 210.00 at 24:00 UT), enters Libra at 14:03:12 UT, stations at 16:26:00 UT at 209.9991 and re-enters Scorpio at 18:49:06 UT. Venus enters Scorpio at 12:11:15 UT. The instants are truncated to the second (SWE: 14:03:12.038, 16:26:00.074, 18:49:06.675; Venus 12:11:15.016); civil GMT in 1913 is read as UT. The Moon is in Capricorn all day. So bodies.Me.sign and bodies.Ve.sign are listed, bodies.Mo.sign is not, and moonSigns has one entry: case 3 of §4.1, no field. The signs at the two ends of the window agree for Mercury; only the walk over the window lists its key, which the vector asserts (the absence of the record alone would follow from Venus).",
+      "chartInput": {
+        "name": "London 1913-12-02, time unknown",
+        "dateTime": { "year": 1913, "month": 12, "day": 2, "hour": 12, "minute": 0, "second": 0 },
+        "place": { "name": "London", "lat": 51.50853, "lon": -0.12574, "elevation": 25, "tz": "Europe/London", "countryCode": "GB", "admin1": "England" },
+        "timeMode": "zone",
+        "offsetChoice": null,
+        "timeKnown": false
+      },
+      "quotedLongitudes": [
+        { "body": "Me", "jdUt": 2420103.5, "lon": 210.041055501, "at": "1913-12-02 00:00:00 UT, the window's start" },
+        { "body": "Me", "jdUt": 2420104.5, "lon": 210.007832061, "at": "1913-12-03 00:00:00 UT, the window's end" },
+        { "body": "Me", "jdUt": 2420104.184723083, "lon": 209.999131233, "at": "1913-12-02 16:26:00.074 UT, the station" }
+      ],
+      "expectedFromChart": "absent",
+      "expectedIndeterminate": { "includes": ["bodies.Me.sign", "bodies.Ve.sign"], "excludes": ["bodies.Su.sign", "bodies.Mo.sign", "bodies.Ma.sign", "bodies.Ju.sign", "bodies.Sa.sign", "bodies.Ra.sign", "bodies.Ke.sign"], "moonSigns": 1 },
+      "expected": {},
+      "published": []
+    },
+    {
+      "id": "OV-T-01",
+      "provenance": "text",
+      "source": "E10b-T-RJ1 (BPHS-S 34.11-12, PD 6.32): 9th lord Jupiter in Capricorn (10th), 10th lord Saturn in Sagittarius (9th), a Maha parivartana",
+      "working": "Aries Lagna. Two exchanges coexist: Jupiter and Saturn (9, 10), and Mercury in Taurus with Venus in Gemini (2, 3).",
+      "input": {
+        "positionsFrom": "E10b-T-RJ1",
+        "lagna": 5.0,
+        "lon": { "Su": 40.0, "Mo": 130.0, "Ma": 80.0, "Me": 55.0, "Ju": 280.0, "Ve": 70.0, "Sa": 250.0, "Ra": 345.0, "Ke": 165.0 }
+      },
+      "expected": {
+        "lagna": {
+          "lordHouse": [3, 3, 2, 5, 2, 2, 3, 3, 10, 9, 9, 10],
+          "terminals": [
+            { "members": [2, 3], "kind": "exchange", "basin": [1, 2, 3, 4, 5, 6, 7, 8] },
+            { "members": [9, 10], "kind": "exchange", "basin": [9, 10, 11, 12] }
+          ],
+          "exchanges": [
+            { "a": 2, "b": 3, "yogaKey": "parivartana:Me-Ve" },
+            { "a": 9, "b": 10, "yogaKey": "parivartana:Ju-Sa" }
+          ],
+          "yogaIds": { "parivartana:Ju-Sa": "parivartana.maha" }
+        }
+      },
+      "published": []
+    },
+    {
+      "id": "OV-T-02",
+      "provenance": "text",
+      "source": "boundary: AC half-open signs, vargas §1.2; E10b's text vector 'Mercury at exactly 30.0 deg (Taurus 0 deg)'",
+      "working": "Mercury at 30.0 is in Taurus, house 2: the lord of 3 (Gemini) and of 6 (Virgo) stands in 2, not 1. With Mercury in Aries there would be no exchange: Venus in Gemini alone is a one-way placement.",
+      "input": {
+        "lagna": 5.0,
+        "lon": { "Su": 29.0, "Mo": 100.0, "Ma": 200.0, "Me": 30.0, "Ju": 250.0, "Ve": 70.0, "Sa": 300.0, "Ra": 345.0, "Ke": 165.0 }
+      },
+      "expected": {
+        "lagna": {
+          "lordHouse": [7, 3, 2, 4, 1, 2, 3, 7, 9, 11, 11, 9],
+          "lordHouseOf": { "3": 2, "6": 2 },
+          "occupantsIn": { "1": ["Su"], "2": ["Me"] },
+          "terminals": [
+            { "members": [2, 3], "kind": "exchange", "basin": [1, 2, 3, 5, 6, 7, 8] },
+            { "members": [4], "kind": "own", "basin": [4] },
+            { "members": [9], "kind": "own", "basin": [9, 12] },
+            { "members": [11], "kind": "own", "basin": [10, 11] }
+          ],
+          "exchanges": [{ "a": 2, "b": 3, "yogaKey": "parivartana:Me-Ve" }]
+        }
+      },
+      "published": []
+    },
+    {
+      "id": "OV-T-03",
+      "provenance": "text",
+      "source": "the count from the bhava (IR-OV §10 Q1): PD 15.7, 15.20 count from the bhava, PD 15.5 names the 6th, 8th and 12th; BPHS-G 24.21 reads the 2nd lord in the 9th from the Lagna",
+      "working": "As OV-T-01 but Venus at 250.0 (Sagittarius). Venus rules Taurus (2) and Libra (7) and stands in the 9th: the 8th from the 2nd, while the 9th from the Lagna is a trikona. Mercury, lord of Gemini (3), in Taurus: the 12th from the 3rd, where the Lagna reading sees no dusthana.",
+      "input": {
+        "lagna": 5.0,
+        "lon": { "Su": 40.0, "Mo": 130.0, "Ma": 80.0, "Me": 55.0, "Ju": 280.0, "Ve": 250.0, "Sa": 250.0, "Ra": 345.0, "Ke": 165.0 }
+      },
+      "expected": {
+        "lagna": {
+          "rows": {
+            "2": { "lordHouse": 9, "countFromHouse": 8, "dusthanaFrom": 8 },
+            "3": { "lordHouse": 2, "countFromHouse": 12, "dusthanaFrom": 12 }
+          },
+          "lordHouse": [3, 9, 2, 5, 2, 2, 9, 3, 10, 9, 9, 10],
+          "terminals": [{ "members": [9, 10], "kind": "exchange", "basin": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }]
+        }
+      },
+      "published": []
+    },
+    {
+      "id": "OV-T-04",
+      "provenance": "text",
+      "source": "BPHS-G 24.78 (the 7th lord in the 6th: a sickly wife)",
+      "working": "As OV-T-01 but Venus at 160.0 (Virgo, the 6th). Libra (7): its lord in the 6th from the Lagna and the 12th from the 7th, a dusthana by both readings of Q1. Venus in Virgo and Mercury in Taurus exchange; the item's id is parivartana.dainya.",
+      "input": {
+        "lagna": 5.0,
+        "lon": { "Su": 40.0, "Mo": 130.0, "Ma": 80.0, "Me": 55.0, "Ju": 280.0, "Ve": 160.0, "Sa": 250.0, "Ra": 345.0, "Ke": 165.0 }
+      },
+      "expected": {
+        "lagna": {
+          "rows": { "7": { "lordHouse": 6, "countFromHouse": 12, "dusthanaFrom": 12 } },
+          "lordHouse": [3, 6, 2, 5, 2, 2, 6, 3, 10, 9, 9, 10],
+          "occupantsIn": { "6": ["Ve", "Ke"] },
+          "terminals": [
+            { "members": [2, 6], "kind": "exchange", "basin": [1, 2, 3, 4, 5, 6, 7, 8] },
+            { "members": [9, 10], "kind": "exchange", "basin": [9, 10, 11, 12] }
+          ],
+          "exchanges": [
+            { "a": 2, "b": 6, "yogaKey": "parivartana:Me-Ve" },
+            { "a": 9, "b": 10, "yogaKey": "parivartana:Ju-Sa" }
+          ],
+          "yogaIds": { "parivartana:Me-Ve": "parivartana.dainya" }
+        }
+      },
+      "published": []
+    }
+  ]
+}

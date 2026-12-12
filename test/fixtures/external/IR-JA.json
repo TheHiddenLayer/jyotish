@@ -1,0 +1,640 @@
+{
+ "package": "IR-JA",
+ "spec": "docs/spec/redesign/IR-JA.md §9 (JA1, JA2, JA3, JA4); rules §1-§5",
+ "collected": "2026-12-11",
+ "policy": [
+  "No expected value was produced by this repository's code. Every expected value is the one docs/spec/redesign/IR-JA.md §9 states, transcribed field by field.",
+  "Published vectors (provenance 'published') carry the almanac's or the author's own words ('publishedClaim') and the published value with its tolerance ('published'); the ms values and advancements beside them are derived with SWE.",
+  "Text vectors (provenance 'text') apply the rule of jaimini-misc §6.1 to a published table of positions or advancements (JM T-CK CK-01, CK-03).",
+  "Derived vectors (provenance 'derived') are worked with pyswisseph 2.10.03 and resources/ephe (Lahiri, mean node, geocentric, swe.utc_to_jd for UT1, unless a vector states its node, observer or ΔT; Rāhu's speed always from the call without FLG_TOPOCTR, IR-JA §1 Speeds) by the method of IR-JA §9.0, from IR-JA §1-§5, JM, AC and UT only, independent of the TypeScript engine; the constructed ones (JA3-D-01, JA3-D-02) apply the rule of jaimini-misc §6.1 to stated longitudes."
+ ],
+ "conventions": {
+  "grid": "JA1 and JA2: ms on t0's grid jd(k) = t0 + k/86400000. JA4: ms on the window's grid tau(k) = U0 + k/86400000, k = 0 ... n - 1 (IR-JA §1)",
+  "event": "{atMs, ist, kind, grahas, moves [[graha, fromRank, toRank], ...] in after order, tiesStarted, tiesEnded, before, after}; a field the spec does not state is absent and not compared",
+  "rank": "the 0-based slot: the index into karakaNames(scheme) (IR-JA §1)",
+  "stretch": "[planet | null, startMs, endMs, lo | null, hi | null]; advancements as the spec prints them (9 decimals, or the full double where the spec gives one), compared at 1e-9",
+  "karakamsha": "[startMs, endMs, atmakaraka, d9Sign | null], 0 = Ar",
+  "ist": "informative: the instant's UTC (swe.jdut1_to_utc) plus 5:30, to the ms; the integers are normative",
+  "settings": "dotted-key patch over the defaults",
+  "assignment": "[karaka, planet | null] in the record's order, or [karaka, planet | null, advancement | null] where the spec gives the advancement"
+ },
+ "sources": {
+  "JM": {
+   "title": "docs/spec/jaimini-misc.md",
+   "access": "§6 (BPHS 32.1-17 and PVR §8.2, quoted [VERIFIED]), §6.1, §6.2, §13 T-CK and T-KK (CK-01 ... CK-04, KK-06)"
+  },
+  "PUB-PVR": {
+   "title": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach",
+   "access": "as quoted [VERIFIED] in docs/spec/jaimini-misc.md §6 and §13 T-CK: §8.5 answer to Ex. 11 (CK-01), Table 14 (CK-03)"
+  },
+  "AM-MOON": {
+   "title": "astromitra.com, 'Moon Transit / Moon Ingress Dates' for 1980",
+   "url": "https://astromitra.com/transit/moon-ingress-dates/1980/",
+   "access": "read with a web fetch 2026-12-11 (IR-JA §0); the page states IST for New Delhi in the Lahiri sidereal zodiac"
+  },
+  "AM-SAT": {
+   "title": "astromitra.com, 'Saturn Ingress Dates' for 1980",
+   "url": "https://astromitra.com/transit/saturn-ingress-dates/1980/",
+   "access": "read with a web fetch 2026-12-11 (IR-JA §0): the table 'Saturn Transit 1980 (Sidereal)', row 'Leo R | 15 Mar 1980, 04:23' (R: 'Enters While Retrograde'); 'Times are in IST for New Delhi, in the sidereal zodiac (Lahiri).' Used only to measure the page's ayanāṃśa offset (IR-JA §9.1 JA1-P-01, §11 Q17)"
+  },
+  "SWE": {
+   "title": "pyswisseph 2.10.03 with resources/ephe",
+   "access": "Lahiri, mean node, geocentric (TRUE_NODE or set_topo with FLG_TOPOCTR where a vector says so), FLG_SWIEPH | FLG_SIDEREAL | FLG_SPEED; the method of IR-JA §9.0"
+  }
+ },
+ "places": {
+  "Chennai": { "name": "Chennai", "lat": 13.0878, "lon": 80.2785, "elevation": 6, "tz": "Asia/Kolkata" },
+  "JA1-D-04": { "name": "JA1-D-04", "lat": 7.681086303441944, "lon": 58.075590913920365, "elevation": 0, "tz": "UTC" },
+  "JA1-D-05": { "name": "JA1-D-05", "lat": 23.340446593025874, "lon": -20.376016252105416, "elevation": 0, "tz": "UTC" },
+  "R0163": { "name": "R0163", "lat": 56.52435802991505, "lon": -0.7709408978145973, "elevation": 0, "tz": "UTC" },
+  "R0033": { "name": "R0033", "lat": 52.477809074967794, "lon": 41.94721434816529, "elevation": 0, "tz": "UTC" }
+ },
+ "vectors": [
+  {
+   "id": "JA1-D-01",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-JA §2.2; AC §1.4.3",
+   "note": "the bench natal chart (IC §14)",
+   "input": { "name": "JA1-D-01", "place": "Chennai", "timeMode": "zone", "dateTime": { "year": 1980, "month": 3, "day": 15, "hour": 6, "minute": 45, "second": 0 } },
+   "expected": {
+    "jdUt": 2444313.552088737,
+    "orderAtT0": [["AK", "Sa", 29.994643], ["AmK", "Ra", 25.603532], ["BK", "Ve", 15.630033], ["MK", "Me", 14.887994], ["PiK", "Ju", 9.284669], ["PK", "Mo", 6.468828], ["GK", "Ma", 5.467192], ["DK", "Su", 1.035347]],
+    "orderTolerance": 5e-7,
+    "runs": [
+     {
+      "settings": {},
+      "windowSec": 7200,
+      "events": [
+       {
+        "atMs": -5840710, "ist": "05:07:39.290", "kind": "wrap", "grahas": ["Sa"],
+        "moves": [["Sa", 7, 0], ["Ra", 0, 1], ["Ve", 1, 2], ["Me", 2, 3], ["Ju", 3, 4], ["Ma", 4, 5], ["Mo", 5, 6], ["Su", 6, 7]],
+        "tiesStarted": [], "tiesEnded": [],
+        "before": ["Ra", "Ve", "Me", "Ju", "Ma", "Mo", "Su", "Sa"], "after": ["Sa", "Ra", "Ve", "Me", "Ju", "Ma", "Mo", "Su"],
+        "advancements": { "Sa": [6.633911198150599e-10, 29.999999999740936] },
+        "lonBefore": { "Sa": 150.0000000006634 }
+       },
+       {
+        "atMs": -5685830, "ist": "05:10:14.170", "kind": "cross", "grahas": ["Mo", "Ma"],
+        "moves": [["Mo", 6, 5], ["Ma", 5, 6]],
+        "before": ["Sa", "Ra", "Ve", "Me", "Ju", "Ma", "Mo", "Su"], "after": ["Sa", "Ra", "Ve", "Me", "Ju", "Mo", "Ma", "Su"]
+       }
+      ]
+     },
+     { "settings": {}, "windowSec": 3600, "events": [] },
+     {
+      "settings": { "jaimini.karaka.tiePrecision": "arcsecond" },
+      "windowSec": 7200,
+      "events": [
+       { "atMs": -5840710, "kind": "wrap", "grahas": ["Sa"] },
+       {
+        "atMs": -5687280, "ist": "05:10:12.720", "kind": "cross", "grahas": ["Mo", "Ma"],
+        "moves": [["Mo", 6, 5]], "tiesStarted": [["Mo", "Ma"]],
+        "after": ["Sa", "Ra", "Ve", "Me", "Ju", "Mo", "Ma", "Su"],
+        "keysAfter": { "Mo": 19748, "Ma": 19748 }
+       },
+       { "atMs": -5685672, "ist": "05:10:14.328", "kind": "cross", "grahas": ["Mo", "Ma"], "moves": [["Ma", 5, 6]], "tiesEnded": [["Mo", "Ma"]] }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "JA1-D-02",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-JA §2.2, §11 Q16; PORT §6.3 S11; INSTRUMENTS T1-07",
+   "note": "the golden instant JD 2416075.28631 (1902-11-21 18:52:17.184 UTC), computed on the seam with t0 directly, ΔT fixed to the app's value (IR-JA §9.0); a near-tie: the Moon trails Rāhu by 66″ and no KARAKA_TIE is flagged under either precision",
+   "seam": { "t0": 2416075.28631, "deltaTDays": 2.2296212859065617e-05, "place": "Chennai" },
+   "expected": {
+    "orderAtT0": [["AK", "Ra", 29.199416577], ["AmK", "Mo", 29.180909699], ["BK", "Me", 24.462009358], ["MK", "Ma", 23.526048866], ["PiK", "Ju", 18.548205475], ["PK", "Su", 6.035474067], ["GK", "Ve", 4.237596074], ["DK", "Sa", 1.182336592]],
+    "orderTolerance": 1e-9,
+    "signsAtT0": { "Ra": 6, "Mo": 3 },
+    "arcsecondKeysAtT0": { "Ra": 105117, "Mo": 105051 },
+    "runs": [
+     {
+      "settings": {},
+      "windowSec": 7200,
+      "events": [
+       { "atMs": 115841, "kind": "cross", "grahas": ["Mo", "Ra"], "moves": [["Mo", 1, 0], ["Ra", 0, 1]] },
+       { "atMs": 5111443, "kind": "wrap", "grahas": ["Mo"], "after": ["Ra", "Me", "Ma", "Ju", "Su", "Ve", "Sa", "Mo"] }
+      ]
+     },
+     {
+      "settings": { "jaimini.karaka.tiePrecision": "arcsecond" },
+      "windowSec": 7200,
+      "events": [
+       { "atMs": 115572, "kind": "cross", "moves": [["Mo", 1, 0]], "tiesStarted": [["Mo", "Ra"]] },
+       { "atMs": 117304, "kind": "cross", "moves": [["Ra", 0, 1]], "tiesEnded": [["Mo", "Ra"]] },
+       { "atMs": 5111443, "kind": "wrap", "grahas": ["Mo"] }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "JA1-P-01",
+   "provenance": "published",
+   "source": "AM-MOON",
+   "rule": "IR-JA §2.2 (the wrap); AC §1.4.3",
+   "publishedClaim": ["16 Mar 1980, 20:05"],
+   "published": { "event": "the Moon enters Pisces", "ist": "20:05", "toleranceSec": 60, "note": "the page prints IST for New Delhi in the Lahiri sidereal zodiac, to the minute; the geocentric Moon's ingress does not depend on the place. The page lists 13 Moon ingresses in March 1980 and the 29 Feb ingress whose row runs into March (pageRows). Every one of the 14 equals truncate_to_minute(SWE + δ) for any δ from 11.434 s to 21.753 s, the same as an ayanāṃśa larger than SWE's Lahiri by 7.23″ to 10.79″, and round_to_minute(SWE + δ′) for any δ′ from −18.566 s to −8.247 s; the Moon rows alone do not decide between the two. AM-SAT (8.65″ to 8.85″ larger, IR-JA §11 Q17) makes the page's Moon late, δ > 0, so the times are truncated. Rounding SWE's instant itself to the nearest minute gives the page's minute in 11 rows only (IR-JA §9.1)" },
+   "pageRows": {
+    "columns": ["sign entered (0 = Ar)", "AM-MOON (IST, as printed)", "SWE's first ms in the sign, in ms from the printed minute", "the Moon's speed there, °/d (3 decimals)"],
+    "rows": [
+     [4, "1980-02-29 14:28", 30327, 11.965], [5, "1980-03-03 03:07", 3416, 11.816], [6, "1980-03-05 15:57", -4557, 11.899], [7, "1980-03-08 03:39", 1061, 12.279],
+     [8, "1980-03-10 12:45", 18906, 12.997], [9, "1980-03-12 18:16", 27313, 13.937], [10, "1980-03-14 20:19", -5255, 14.805], [11, "1980-03-16 20:05", -11383, 15.249],
+     [0, "1980-03-18 19:26", -3210, 15.051], [1, "1980-03-20 20:25", -11434, 14.28], [2, "1980-03-23 00:42", 28475, 13.263], [3, "1980-03-25 08:58", 2288, 12.395],
+     [4, "1980-03-27 20:23", 38247, 11.91], [5, "1980-03-30 09:15", 34749, 11.802]
+    ],
+    "truncationDeltaSec": [11.434, 21.753],
+    "roundingDeltaSec": [-18.566, -8.247],
+    "roundingMatches": 11,
+    "working": "SWE as IR-JA §9.0; the grid's base is the printed minute (swe.utc_to_jd of it less 5:30); the first ms in the new sign by integer bisection over ±600 000 ms. The δ bounds intersect, over the rows, printed − SWE ≤ δ < printed − SWE + 60 s under truncation and printed − SWE − 30 s ≤ δ′ < printed − SWE + 30 s under rounding"
+   },
+   "working": "SWE: t0 = 2444315.1041720277; the wrap at +288 617 ms is 20:04:48.617 IST, 11.4 s before 20:05:00",
+   "input": { "name": "JA1-P-01", "place": "Chennai", "timeMode": "zone", "dateTime": { "year": 1980, "month": 3, "day": 16, "hour": 20, "minute": 0, "second": 0 } },
+   "expected": {
+    "jdUt": 2444315.1041720277,
+    "advancementsAtT0": { "Mo": 29.949063038, "Sa": 29.87173434, "Ra": 25.685779677, "Ve": 17.331280075, "Me": 14.282665336, "Ju": 9.10911315, "Ma": 5.04245459, "Su": 2.581545174 },
+    "orderAtT0": ["Mo", "Sa", "Ra", "Ve", "Me", "Ju", "Ma", "Su"],
+    "runs": [
+     {
+      "settings": {},
+      "windowSec": 600,
+      "events": [
+       {
+        "atMs": -435902, "ist": "19:52:44.098", "kind": "cross", "grahas": ["Mo", "Sa"], "moves": [["Mo", 1, 0], ["Sa", 0, 1]],
+        "advancements": { "Mo": [29.87213339234927, 29.8721335698541] },
+        "saturnAt": 29.87213353579287
+       },
+       {
+        "atMs": 288617, "ist": "20:04:48.617", "kind": "wrap", "grahas": ["Mo"],
+        "moves": [["Sa", 1, 0], ["Ra", 2, 1], ["Ve", 3, 2], ["Me", 4, 3], ["Ju", 5, 4], ["Ma", 6, 5], ["Su", 7, 6], ["Mo", 0, 7]],
+        "after": ["Sa", "Ra", "Ve", "Me", "Ju", "Ma", "Su", "Mo"],
+        "advancements": { "Mo": [29.99999997409418, 1.4451143215410411e-07] },
+        "published": true
+       }
+      ]
+     },
+     {
+      "settings": { "jaimini.karaka.tiePrecision": "arcsecond" },
+      "windowSec": 600,
+      "events": [
+       { "atMs": -436973, "ist": "19:52:43.027", "kind": "cross", "moves": [["Mo", 1, 0]], "tiesStarted": [["Mo", "Sa"]] },
+       { "atMs": -435399, "ist": "19:52:44.601", "kind": "cross", "moves": [["Sa", 0, 1]], "tiesEnded": [["Mo", "Sa"]] },
+       { "atMs": 288617, "kind": "wrap", "grahas": ["Mo"], "published": true }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "JA1-D-03",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-JA §2.2",
+   "note": "the reference chart (test/fixtures/instrument-states.json)",
+   "input": { "name": "JA1-D-03", "place": "Chennai", "timeMode": "zone", "dateTime": { "year": 1987, "month": 8, "day": 23, "hour": 4, "minute": 52, "second": 0 } },
+   "expected": {
+    "jdUt": 2447030.473605839,
+    "runs": [
+     { "settings": {}, "windowSec": 7200, "events": [{ "atMs": 5090154, "ist": "06:16:50.154", "kind": "cross", "grahas": ["Mo", "Ra"], "moves": [["Mo", 2, 1], ["Ra", 1, 2]] }] }
+    ]
+   }
+  },
+  {
+   "id": "JA1-D-04",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-JA §2.2, §2.3 item 5 (the arcsecond band and key steps)",
+   "note": "a tie of 292 ms under arcsecond: Venus's key steps during the Moon's tie with it. 2159-12-06 17:12:51.103 UTC, computed on the seam with t0, ΔT set (IR-JA §9.0)",
+   "seam": { "t0": 2509958.2172581367, "deltaTDays": 0.0014899769251695374, "place": "JA1-D-04" },
+   "working": "SWE, M evaluated at every ms of rangeMs: four changes, all as the Moon passes Venus",
+   "expected": {
+    "runs": [
+     {
+      "settings": { "jaimini.karaka.tiePrecision": "arcsecond" },
+      "windowSec": 7200,
+      "rangeMs": [4290000, 4310000],
+      "events": [
+       { "atMs": 4297371, "kind": "cross", "grahas": ["Mo", "Ve"], "moves": [["Mo", 4, 3]], "tiesStarted": [["Mo", "Ve"]], "tiesEnded": [], "keysAfter": { "Mo": 51512, "Ve": 51512 } },
+       { "atMs": 4297663, "kind": "cross", "grahas": ["Mo", "Ve"], "moves": [["Mo", 3, 4]], "tiesStarted": [], "tiesEnded": [["Mo", "Ve"]], "keysAfter": { "Mo": 51512, "Ve": 51513 } },
+       { "atMs": 4299280, "kind": "cross", "grahas": ["Mo", "Ve"], "moves": [["Mo", 4, 3]], "tiesStarted": [["Mo", "Ve"]], "tiesEnded": [], "keysAfter": { "Mo": 51513, "Ve": 51513 } },
+       { "atMs": 4301188, "kind": "cross", "grahas": ["Mo", "Ve"], "moves": [["Ve", 3, 4]], "tiesStarted": [], "tiesEnded": [["Mo", "Ve"]], "keysAfter": { "Mo": 51514, "Ve": 51513 } }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "JA1-D-05",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-JA §2.2, §2.3 item 5 (the arcsecond band and key steps)",
+   "note": "a re-tie 22 ms after a tie's end, under the true node and topocentric positions. 1880-12-02 13:28:28.922 UTC, computed on the seam with t0, ΔT set (IR-JA §9.0). The ΔT is pyswisseph 2.10.03's model value at t0, pinned; the app's own (appDeltaT) is 17 ms larger and gives other ms",
+   "seam": { "t0": 2408052.061445854, "deltaTDays": -4.0604364629588235e-05, "place": "JA1-D-05" },
+   "appDeltaT": { "deltaTDays": -4.0408398322000116e-05, "eventsMs": [-6928493, -6926166, -6926152, -6923811], "note": "the four changes in rangeMs under the app's own ΔT, M evaluated at every ms (SWE as IR-JA §9.0)" },
+   "working": "SWE with TRUE_NODE and set_topo(lon, lat, 0) with FLG_TOPOCTR, M evaluated at every ms of rangeMs: four changes, all as the Moon passes Venus",
+   "expected": {
+    "runs": [
+     {
+      "settings": { "jaimini.karaka.tiePrecision": "arcsecond", "core.nodes.type": "true", "core.positions.topocentric": true },
+      "windowSec": 7200,
+      "rangeMs": [-6935000, -6915000],
+      "events": [
+       { "atMs": -6928467, "kind": "cross", "grahas": ["Mo", "Ve"], "moves": [["Mo", 2, 1]], "tiesStarted": [["Mo", "Ve"]], "tiesEnded": [], "keysAfter": { "Mo": 86796, "Ve": 86796 } },
+       { "atMs": -6926149, "kind": "cross", "grahas": ["Mo", "Ve"], "moves": [["Mo", 1, 2]], "tiesStarted": [], "tiesEnded": [["Mo", "Ve"]], "keysAfter": { "Mo": 86796, "Ve": 86797 } },
+       { "atMs": -6926127, "kind": "cross", "grahas": ["Mo", "Ve"], "moves": [["Mo", 2, 1]], "tiesStarted": [["Mo", "Ve"]], "tiesEnded": [], "keysAfter": { "Mo": 86797, "Ve": 86797 } },
+       { "atMs": -6923786, "kind": "cross", "grahas": ["Mo", "Ve"], "moves": [["Ve", 1, 2]], "tiesStarted": [], "tiesEnded": [["Mo", "Ve"]], "keysAfter": { "Mo": 86798, "Ve": 86797 } }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "JA1-D-06",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-JA §2.2, §2.3 item 5 (the arcsecond band and key steps)",
+   "note": "a tie of 76 ms under arcsecond and topocentric positions: cross-check case R0033 of oracle/gen_cases.py 500 cases.json --seed 4242. 2081-07-08 05:22:03.609 UTC, computed on the seam with t0, ΔT set to the case's pinned value, the app's own (IR-JA §9.0)",
+   "seam": { "t0": 2481318.723652882, "deltaTDays": 0.0009927964549781526, "place": "R0033" },
+   "working": "SWE with set_topo(lon, lat, 0) and FLG_TOPOCTR, M evaluated at every ms of rangeMs: four changes as the Moon (14.94°/d) closes on Venus (1.14°/d) at 12°08′46″ of their signs. At −4 150 000 the order is Su, Ve, Mo, Me, Ra, Ma, Ju, Sa. A scan at 500 ms or 1000 ms steps, each change bisected, finds only the last two",
+   "expected": {
+    "orderAtRangeStart": ["Su", "Ve", "Mo", "Me", "Ra", "Ma", "Ju", "Sa"],
+    "scanFindsOnly": [-4142282, -4140675],
+    "runs": [
+     {
+      "settings": { "jaimini.karaka.tiePrecision": "arcsecond", "core.positions.topocentric": true },
+      "windowSec": 7200,
+      "rangeMs": [-4150000, -4130000],
+      "events": [
+       { "atMs": -4143889, "kind": "cross", "grahas": ["Mo", "Ve"], "moves": [["Mo", 2, 1]], "tiesStarted": [["Mo", "Ve"]], "tiesEnded": [], "keysAfter": { "Mo": 43726, "Ve": 43726 } },
+       { "atMs": -4143813, "kind": "cross", "grahas": ["Mo", "Ve"], "moves": [["Mo", 1, 2]], "tiesStarted": [], "tiesEnded": [["Mo", "Ve"]], "keysAfter": { "Mo": 43726, "Ve": 43727 } },
+       { "atMs": -4142282, "kind": "cross", "grahas": ["Mo", "Ve"], "moves": [["Mo", 2, 1]], "tiesStarted": [["Mo", "Ve"]], "tiesEnded": [], "keysAfter": { "Mo": 43727, "Ve": 43727 } },
+       { "atMs": -4140675, "kind": "cross", "grahas": ["Mo", "Ve"], "moves": [["Ve", 1, 2]], "tiesStarted": [], "tiesEnded": [["Mo", "Ve"]], "keysAfter": { "Mo": 43728, "Ve": 43727 } }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "JA2-P-01",
+   "provenance": "published",
+   "source": "AM-MOON",
+   "rule": "IR-JA §3.2",
+   "publishedClaim": ["16 Mar 1980, 20:05"],
+   "published": { "event": "the Moon enters Pisces inside ±10 min of the chart", "ist": "20:05", "toleranceSec": 60 },
+   "working": "JA1-P-01's chart; the cut is JA1-P-01's wrap at +288 617 ms",
+   "input": { "name": "JA2-P-01", "place": "Chennai", "timeMode": "zone", "dateTime": { "year": 1980, "month": 3, "day": 16, "hour": 20, "minute": 0, "second": 0 } },
+   "expected": {
+    "uncertaintySec": 600,
+    "byPlanet": {
+     "Mo": { "intervals": [[1.4451143215410411e-07, 0.05495602887833684], [29.843173653443216, 29.99999997409418]], "ends": [29.843173653443216, 0.05495602887833684], "wraps": true, "cutMs": 288617 },
+     "Sa": { "intervals": [[29.87118487144346, 29.872283814777262]], "ends": [29.872283814777262, 29.87118487144346], "wraps": false }
+    },
+    "othersOneInterval": ["Su", "Ma", "Me", "Ju", "Ve", "Ra"]
+   }
+  },
+  {
+   "id": "JA2-D-01",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-JA §3.2",
+   "note": "the bench natal chart",
+   "input": { "name": "JA2-D-01", "place": "Chennai", "timeMode": "zone", "dateTime": { "year": 1980, "month": 3, "day": 15, "hour": 6, "minute": 45, "second": 0 } },
+   "expected": {
+    "runs": [
+     {
+      "uncertaintySec": 300,
+      "byPlanet": {
+       "Mo": { "intervals": [[6.41692769, 6.520731301]], "wraps": false },
+       "Sa": { "intervals": [[29.994368329, 29.994918584]], "ends": [29.994918584, 29.994368329], "wraps": false }
+      },
+      "othersOneInterval": ["Su", "Ma", "Me", "Ju", "Ve", "Ra"]
+     },
+     {
+      "uncertaintySec": 21600,
+      "byPlanet": {
+       "Sa": { "intervals": [[6.633911198150599e-10, 0.014453632126816274], [29.97483553660274, 29.999999999740936]], "ends": [0.014453632126816274, 29.97483553660274], "wraps": true, "cutMs": -5840710 },
+       "Mo": { "intervals": [[2.74166435, 10.214903911]] },
+       "Ra": { "intervals": [[25.590283622, 25.616779638]] }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "JA2-D-02",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-JA §3.2",
+   "note": "the reference chart; Jupiter retrograde",
+   "input": { "name": "JA2-D-02", "place": "Chennai", "timeMode": "zone", "dateTime": { "year": 1987, "month": 8, "day": 23, "hour": 4, "minute": 52, "second": 0 } },
+   "expected": {
+    "uncertaintySec": 300,
+    "byPlanet": {
+     "Su": { "intervals": [[5.637540147, 5.644232994]], "wraps": false },
+     "Mo": { "intervals": [[18.839602844, 18.922212362]], "wraps": false },
+     "Ma": { "intervals": [[6.406433217, 6.410851124]], "wraps": false },
+     "Me": { "intervals": [[8.415283378, 8.428833717]], "wraps": false },
+     "Ju": { "intervals": [[6.03032529, 6.030397647]], "wraps": false, "retrograde": true },
+     "Ve": { "intervals": [[5.556026432, 5.564625624]], "wraps": false },
+     "Sa": { "intervals": [[20.859745891, 20.859786208]], "wraps": false },
+     "Ra": { "intervals": [[19.578527897, 19.578895897]], "wraps": false }
+    }
+   }
+  },
+  {
+   "id": "JA2-D-03",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-JA §1 (the station bracket), §3.2",
+   "note": "cross-check case R0163: a Mercury station inside ±U, the defaults; computed on the seam with t0, ΔT set to the case's pinned value (IR-JA §9.0)",
+   "seam": { "t0": 2465649.8735357085, "deltaTDays": 0.000837406315828946, "place": "R0163" },
+   "working": "SWE; the samples of [−U, U] (IR-JA §1) put Mercury's speed ≤ 0 at −600 000 and > 0 at 0; integer bisection between them gives ks. The interval's lower end is adv(ks + 1)",
+   "expected": {
+    "uncertaintySec": 21600,
+    "station": { "planet": "Me", "samplesMs": [-600000, 0], "ks": -495215, "advAtKs": 12.656950242858287, "advAtKsPlus1": 12.656950242856553 },
+    "byPlanet": {
+     "Me": { "intervals": [[12.656950242856553, 12.660781734588]], "ends": [12.660426997389948, 12.660781734588], "wraps": false }
+    },
+    "denseMinNearKs": { "halfWidthMs": 30000, "min": 12.65695024244448, "note": "for comparison only: a 1-ms scan over ks ± 30 s, on another tooth of SE's sawtooth (IR-JA §3.3)" }
+   }
+  },
+  {
+   "id": "JA2-D-04",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-JA §1 (Speeds: Rāhu's geocentric speed; the station bracket), §3.2",
+   "note": "a true-node station inside ±U under topocentric positions, at Chennai. 2000-03-02 19:40:47.694 UTC, computed on the seam with t0; pyswisseph's ΔT equals the app's here",
+   "seam": { "t0": 2451606.32, "deltaTDays": 0.0007393339365166457, "place": "Chennai" },
+   "settings": { "core.nodes.type": "true", "core.positions.topocentric": true },
+   "working": "SWE with TRUE_NODE and set_topo(80.2785, 13.0878, 6) with FLG_TOPOCTR for the longitude, Rāhu's speed from the call without FLG_TOPOCTR; the samples of [−U, U] put that speed > 0 at −600 000 and ≤ 0 at 0; integer bisection between them gives ks. The interval's lower end is adv(ks + 1). A 1-s scan of the window reaches 20.610634105617805 at −39 000. With the FLG_TOPOCTR speed the samples bracket a sign change at ks −8 576 597 and the lower end would be 20.61075803451915",
+   "expected": {
+    "uncertaintySec": 21600,
+    "station": { "planet": "Ra", "samplesMs": [-600000, 0], "ks": -39267, "advAtKs": 20.61063410561779, "advAtKsPlus1": 20.610634105617734 },
+    "byPlanet": {
+     "Ra": { "intervals": [[20.610634105617734, 20.611462224560725]], "ends": [20.61141012285752, 20.611462224560725], "wraps": false }
+    },
+    "advAtZero": 20.610634108270105,
+    "scanOneSecond": { "min": 20.610634105617805, "minAtMs": -39000, "max": 20.611462224560725 },
+    "topocentricSpeedBracket": { "ks": -8576597, "lo": 20.61075803451915 }
+   }
+  },
+  {
+   "id": "JA2-D-05",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-JA §3.2 (k = 0 is a critical instant; the relation to the chart)",
+   "note": "R0163's place and pinned ΔT, with the chart's instant t1 = jd(−495 329) on R0163's grid (2038-08-14 08:49:38.156 UTC), where Mercury's advancement lies on another tooth of SE's sawtooth than the station bracket's; the defaults; computed on the seam with t1",
+   "seam": { "t0": 2465649.867802734, "deltaTDays": 0.000837406315828946, "place": "R0163", "fromR0163": { "t0": 2465649.8735357085, "offsetMs": -495329 } },
+   "working": "SWE; for each U, the samples of [−U, U], Mercury's station bracket on t1's grid by IR-JA §1 ((114, 115), and (110, 111) at U = 10 s), and the extremes over the window's ends, k = 0 and the bracket's two instants. bracketLo is what the lower end would be without k = 0",
+   "expected": {
+    "advAtZero": 12.65695024244448,
+    "runs": [
+     { "uncertaintySec": 1, "ks": 114, "interval": [12.65695024244448, 12.656950242930094], "bracketLo": 12.656950242580976 },
+     { "uncertaintySec": 10, "ks": 110, "interval": [12.65695024244448, 12.65695024376042], "bracketLo": 12.656950242863246 },
+     { "uncertaintySec": 60, "ks": 114, "interval": [12.65695024244448, 12.656950271057283], "bracketLo": 12.656950242856553 },
+     { "uncertaintySec": 600, "ks": 114, "interval": [12.65695024244448, 12.656953060773347], "bracketLo": 12.656950242856553 },
+     { "uncertaintySec": 3600, "ks": 114, "interval": [12.65695024244448, 12.657051721941073], "bracketLo": 12.656950242856553 }
+    ]
+   }
+  },
+  {
+   "id": "JA2-D-06",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-JA §2.3 (the bounded exception), §3.4 (Rāhu under the true node)",
+   "note": "a reversal of SE's true node 11.7 s before the window's end: not bracketed, so hi misses the grid's maximum by about its jump. 2000-01-18 17:13:54.859 UTC, geocentric, computed on the seam with t0; pyswisseph's ΔT equals the app's here",
+   "seam": { "t0": 2451562.218, "deltaTDays": 0.0007389246822813975, "place": "Chennai" },
+   "settings": { "core.nodes.type": "true" },
+   "working": "SWE with TRUE_NODE, geocentric: Rāhu's speed at the samples −620 000, −20 000, 580 000 and 620 000 (about −0.011°/d), its sign at every ms of [590 000, 620 000], the advancement's drops there, and the maximum of the advancement at every ms of [590 000, 620 000]",
+   "expected": {
+    "uncertaintySec": 620,
+    "samplesMs": [-620000, -20000, 580000, 620000],
+    "speedSignChangesMs": [599666, 616946],
+    "drop": { "atMs": 608306, "by": 2.0582190600748618e-05 },
+    "byPlanet": {
+     "Ra": { "intervals": [[20.15487364855251, 20.15501163636391]], "ends": [20.15487364855251, 20.15501163636391], "wraps": false }
+    },
+    "gridMax": { "atMs": 608305, "value": 20.155030750672594 }
+   }
+  },
+  {
+   "id": "JA3-P-01",
+   "provenance": "text",
+   "source": "PUB-PVR",
+   "rule": "IR-JA §4.1; JM §6.1, T-CK CK-01 and CK-02",
+   "publishedClaim": ["ME AK, VE AmK, RA BK, MO MK, MA PiK, SA PK, SU GK, JU DK (PVR §8.5, answer to Ex. 11, as quoted in JM T-CK CK-01)"],
+   "lonsText": { "Su": "9Sg36", "Mo": "15Le29", "Ma": "13Ar40", "Me": "21Sc00", "Ju": "2Aq06", "Ve": "17Sg42", "Sa": "9Sc41", "Ra": "14Ge30" },
+   "expected": {
+    "schemes": {
+     "eight": [["AK", "Me"], ["AmK", "Ve"], ["BK", "Ra"], ["MK", "Mo"], ["PiK", "Ma"], ["PK", "Sa"], ["GK", "Su"], ["DK", "Ju"]],
+     "sevenNoPitri": [["AK", "Me"], ["AmK", "Ve"], ["BK", "Mo"], ["MK", "Ma"], ["PK", "Sa"], ["GK", "Su"], ["DK", "Ju"]],
+     "sevenMatruPutraSame": [["AK", "Me"], ["AmK", "Ve"], ["BK", "Mo"], ["MK/PK", "Ma"], ["PiK", "Sa"], ["GK", "Su"], ["DK", "Ju"]]
+    },
+    "publishedScheme": "eight",
+    "rahuAdvancement": 15.5,
+    "alternatesOf": { "sevenNoPitri": ["eight", "sevenMatruPutraSame"] }
+   }
+  },
+  {
+   "id": "JA3-P-02",
+   "provenance": "text",
+   "source": "PUB-PVR",
+   "rule": "IR-JA §4.1; JM §6.1, T-CK CK-03",
+   "publishedClaim": ["RA AK, ME AmK, MO BK, VE MK, MA PiK, SU PK, JU GK, SA DK (PVR Table 14, as quoted in JM T-CK CK-03; the 2°28′ row is Saturn)"],
+   "advancementsText": { "Ra": "28°17′ (in-sign 1°43′)", "Me": "25°18′", "Mo": "20°28′", "Ve": "17°21′", "Ma": "13°51′", "Su": "12°47′", "Ju": "5°40′", "Sa": "2°28′" },
+   "working": "the published table gives advancements only; each graha stands in Ar at its in-sign degrees (Rāhu at 1°43′, so his advancement is 28°17′). The ranking reads only the degrees (JM §6.1)",
+   "inSignDeg": { "Ra": [1, 43], "Me": [25, 18], "Mo": [20, 28], "Ve": [17, 21], "Ma": [13, 51], "Su": [12, 47], "Ju": [5, 40], "Sa": [2, 28] },
+   "expected": {
+    "schemes": {
+     "eight": [["AK", "Ra"], ["AmK", "Me"], ["BK", "Mo"], ["MK", "Ve"], ["PiK", "Ma"], ["PK", "Su"], ["GK", "Ju"], ["DK", "Sa"]],
+     "sevenNoPitri": [["AK", "Me"], ["AmK", "Mo"], ["BK", "Ve"], ["MK", "Ma"], ["PK", "Su"], ["GK", "Ju"], ["DK", "Sa"]],
+     "sevenMatruPutraSame": [["AK", "Me"], ["AmK", "Mo"], ["BK", "Ve"], ["MK/PK", "Ma"], ["PiK", "Su"], ["GK", "Ju"], ["DK", "Sa"]]
+    },
+    "publishedScheme": "eight",
+    "alternatesOf": { "sevenMatruPutraSame": ["eight", "sevenNoPitri"] }
+   }
+  },
+  {
+   "id": "JA3-D-01",
+   "provenance": "derived",
+   "source": "JM",
+   "rule": "IR-JA §4.1, §4.3; JM §6.1, T-KK KK-06 (the constructed tie)",
+   "working": "advancements Su 25.5, Mo 20, Ma 10, Me 22, Ju 10.25, Ve 25.5, Sa 5, Ra 30 − 15 = 15; exact in binary, so Su and Ve tie under full",
+   "lons": { "Su": 25.5, "Mo": 200, "Ma": 10, "Me": 52, "Ju": 130.25, "Ve": 115.5, "Sa": 245, "Ra": 345 },
+   "expected": {
+    "schemes": {
+     "eight": [["AK", "Su", 25.5], ["AK", "Ve", 25.5], ["AmK", null, null], ["BK", "Me", 22], ["MK", "Mo", 20], ["PiK", "Ra", 15], ["PK", "Ju", 10.25], ["GK", "Ma", 10], ["DK", "Sa", 5]],
+     "sevenNoPitri": [["AK", "Su"], ["AK", "Ve"], ["AmK", null], ["BK", "Me"], ["MK", "Mo"], ["PK", "Ju"], ["GK", "Ma"], ["DK", "Sa"]],
+     "sevenMatruPutraSame": [["AK", "Su"], ["AK", "Ve"], ["AmK", null], ["BK", "Me"], ["MK/PK", "Mo"], ["PiK", "Ju"], ["GK", "Ma"], ["DK", "Sa"]]
+    },
+    "alternatesOf": { "eight": ["sevenNoPitri", "sevenMatruPutraSame"] },
+    "chartTieWarnings": 1
+   }
+  },
+  {
+   "id": "JA3-D-02",
+   "provenance": "derived",
+   "source": "JM",
+   "rule": "IR-JA §4.1, §4.3; JM §6.1, T-CK CK-04 (two ties, Rāhu at 0° of a sign)",
+   "working": "advancements Su 10.5, Mo 10.5, Ma 15, Me 10, Ju 10.25, Ve 20.1, Sa 10, Ra 30 − 0 = 30",
+   "lons": { "Su": 10.5, "Mo": 40.5, "Ma": 75.0, "Me": 100.0, "Ju": 130.25, "Ve": 200.1, "Sa": 250.0, "Ra": 330.0 },
+   "expected": {
+    "schemes": {
+     "eight": [["AK", "Ra", 30], ["AmK", "Ve"], ["BK", "Ma"], ["MK", "Su"], ["MK", "Mo"], ["PiK", null], ["PK", "Ju"], ["GK", "Me"], ["GK", "Sa"], ["DK", null]],
+     "sevenNoPitri": [["AK", "Ve"], ["AmK", "Ma"], ["BK", "Su"], ["BK", "Mo"], ["MK", null], ["PK", "Ju"], ["GK", "Me"], ["GK", "Sa"], ["DK", null]],
+     "sevenMatruPutraSame": [["AK", "Ve"], ["AmK", "Ma"], ["BK", "Su"], ["BK", "Mo"], ["MK/PK", null], ["PiK", "Ju"], ["GK", "Me"], ["GK", "Sa"], ["DK", null]]
+    }
+   }
+  },
+  {
+   "id": "JA4-D-01",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-JA §5.2; UT-3, UT-7.2",
+   "note": "Chennai 1980-03-15 with an unknown time; no station",
+   "input": { "name": "JA4-D-01", "place": "Chennai", "timeMode": "zone", "timeKnown": false, "dateTime": { "year": 1980, "month": 3, "day": 15, "hour": 12, "minute": 0, "second": 0 } },
+   "expected": {
+    "U0": 2444313.270838745,
+    "U1": 2444314.2708387175,
+    "n": 86399998,
+    "runs": [
+     {
+      "settings": {},
+      "changes": [[18459290, "05:07:39.291"], [18614169, "05:10:14.170"], [40422954, "11:13:42.955"], [71329111, "19:48:49.113"], [81080120, "22:31:20.122"]],
+      "ranks": {
+       "AK": [["Ra", 0, 18459290, 25.588627622, 25.599949326], ["Sa", 18459290, 86399998, 29.937704328, 29.99999999911367]],
+       "AmK": [["Ve", 0, 18459290, 15.3207409, 15.555719553], ["Ra", 18459290, 86399998, 25.599949327, 25.641619652]],
+       "BK": [["Me", 0, 18459290, 14.920148268, 15.024917788], ["Ve", 18459290, 81080120, 15.555719566, 16.351533013], ["Mo", 81080120, 86399998, 16.351533106, 17.282843087]],
+       "MK": [["Ju", 0, 18459290, 9.292411703, 9.316932419], ["Me", 18459290, 71329111, 14.646638788, 14.920148263], ["Mo", 71329111, 81080120, 14.646638848, 16.351532937], ["Ve", 81080120, 86399998, 16.351533025, 16.419045368]],
+       "PiK": [["Ma", 0, 18459290, 5.486313836, 5.54708337], ["Ju", 18459290, 40422954, 9.263337579, 9.292411702], ["Mo", 40422954, 71329111, 9.263337656, 14.646638673], ["Me", 71329111, 86399998, 14.575923992, 14.646638783]],
+       "PK": [["Mo", 0, 18459290, 2.277189094, 5.459047727], ["Ma", 18459290, 18614169, 5.485806112, 5.486313833], ["Mo", 18614169, 40422954, 5.485806135, 9.263337481], ["Ju", 40422954, 86399998, 9.202839547, 9.263337578]],
+       "GK": [["Su", 0, 18459290, 0.755029023, 0.967973536], ["Mo", 18459290, 18614169, 5.459047901, 5.485805961], ["Ma", 18614169, 86399998, 5.267065764, 5.485806109]],
+       "DK": [["Sa", 0, 18459290, 3.61524143954739e-11, 0.016930026], ["Su", 18459290, 86399998, 0.967973547, 1.751529425]]
+      },
+      "karakamsha": [[0, 18459290, "Ra", 1], [18459290, 86399998, "Sa", 8]],
+      "utKeysListed": ["AK", "AmK", "BK", "MK", "PiK", "PK", "GK", "DK", "karakamsha"]
+     },
+     {
+      "settings": { "jaimini.karaka.tiePrecision": "arcsecond" },
+      "changes": [[18459290], [18612719, "05:10:12.720"], [18614327, "05:10:14.328"], [40422930, "11:13:42.931"], [40424529, "11:13:44.530"], [71327681, "19:48:47.683"], [71329271, "19:48:49.273"], [81079296, "22:31:19.298"], [81080884, "22:31:20.886"]],
+      "ties": [
+       { "pair": ["Mo", "Ma"], "rank": "PK", "vacant": "GK", "startMs": 18612719, "endMs": 18614327 },
+       { "pair": ["Mo", "Ju"], "rank": "PiK", "vacant": "PK", "startMs": 40422930, "endMs": 40424529 },
+       { "pair": ["Mo", "Me"], "rank": "MK", "vacant": "PiK", "startMs": 71327681, "endMs": 71329271 },
+       { "pair": ["Mo", "Ve"], "rank": "BK", "vacant": "MK", "startMs": 81079296, "endMs": 81080884 }
+      ],
+      "stretchExamples": {
+       "PK": [["Mo", 18612719, 18614327, 5.485555614, 5.485833259], ["Ma", 18612719, 18614327, 5.485805594, 5.485810862]],
+       "GK": [[null, 18612719, 18614327, null, null]]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "JA4-D-02",
+   "provenance": "derived",
+   "source": "AM-MOON",
+   "rule": "IR-JA §5.2; PORT §5.3 JA4 (the golden day); UT-3, UT-7.2",
+   "publishedClaim": ["16 Mar 1980, 20:05"],
+   "published": { "event": "the Moon enters Pisces (the change at 72 288 615)", "ist": "20:05", "toleranceSec": 60 },
+   "working": "SWE by IR-JA §9.0; Chennai 1980-03-16 with an unknown time; no station. Every rank changes hands. The Moon's wrap is AM-MOON's published ingress [P]",
+   "input": { "name": "JA4-D-02", "place": "Chennai", "timeKnown": false, "timeMode": "zone", "dateTime": { "year": 1980, "month": 3, "day": 16, "hour": 12, "minute": 0, "second": 0 } },
+   "expected": {
+    "U0": 2444314.2708387175,
+    "U1": 2444315.27083869,
+    "n": 86399998,
+    "runs": [
+     {
+      "settings": {},
+      "changes": [[47739730, "13:15:39.731"], [71564096, "19:52:44.098"], [72288615, "20:04:48.617"]],
+      "publishedChangeMs": 72288615,
+      "ranks": {
+       "AK": [["Sa", 0, 71564096, 29.872133536, 29.937704328], ["Mo", 71564096, 72288615, 29.87213357, 29.99999997409418], ["Sa", 72288615, 86399998, 29.858548576, 29.87147003]],
+       "AmK": [["Ra", 0, 47739730, 25.641619652, 25.670900037], ["Mo", 47739730, 71564096, 25.670900042, 29.872133392], ["Sa", 71564096, 72288615, 29.871470031, 29.872133535], ["Ra", 72288615, 86399998, 25.685956696, 25.694611682]],
+       "BK": [["Mo", 0, 47739730, 17.2828432, 25.670899865], ["Ra", 47739730, 72288615, 25.670900037, 25.685956695], ["Ve", 72288615, 86399998, 17.334931207, 17.513391021]],
+       "MK": [["Ve", 0, 72288615, 16.419045376, 17.334931195], ["Me", 72288615, 86399998, 14.232860696, 14.281638177]],
+       "PiK": [["Me", 0, 72288615, 14.281638181, 14.575923989], ["Ju", 72288615, 86399998, 9.090519733, 9.108739982]],
+       "PK": [["Ju", 0, 72288615, 9.108739983, 9.202839547], ["Ma", 72288615, 86399998, 4.99850511, 5.041570508]],
+       "GK": [["Ma", 0, 72288615, 5.041570511, 5.267065762], ["Su", 72288615, 86399998, 2.584871594, 2.747503117]],
+       "DK": [["Su", 0, 72288615, 1.751529433, 2.584871583], ["Mo", 72288615, 86399998, 1.4451143215410411e-07, 2.491303177]]
+      },
+      "karakamsha": [[0, 71564096, "Sa", 8], [71564096, 72288615, "Mo", 2], [72288615, 86399998, "Sa", 8]],
+      "utKeysListed": ["AK", "AmK", "BK", "MK", "PiK", "PK", "GK", "DK", "karakamsha"]
+     }
+    ]
+   }
+  },
+  {
+   "id": "JA4-D-03",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-JA §5.2; UT-3, UT-7.2",
+   "note": "the reference chart's place and date with an unknown time (test/fixtures/instrument-states.json unknownTime); no station (Jupiter retrograde all day)",
+   "input": { "name": "JA4-D-03", "place": "Chennai", "timeKnown": false, "timeMode": "zone", "dateTime": { "year": 1987, "month": 8, "day": 23, "hour": 4, "minute": 52, "second": 0 } },
+   "expected": {
+    "U0": 2447030.2708280645,
+    "U1": 2447031.2708280482,
+    "n": 86399999,
+    "runs": [
+     {
+      "settings": {},
+      "changes": [[22610153, "06:16:50.153"], [31893835, "08:51:33.836"], [42877365, "11:54:37.366"], [49827173, "13:50:27.174"], [50024811, "13:53:44.812"], [52035509, "14:27:15.510"], [73969161, "20:32:49.162"]],
+      "ranks": {
+       "AK": [["Sa", 0, 31893835, 20.858622341, 20.860754462], ["Mo", 31893835, 86399999, 20.860754591, 28.385320542]],
+       "AmK": [["Ra", 0, 22610153, 19.567966292, 19.581833858], ["Mo", 22610153, 31893835, 19.581833867, 20.860754453], ["Sa", 31893835, 86399999, 20.860754462, 20.864913014]],
+       "BK": [["Mo", 0, 22610153, 16.469846895, 19.581833728], ["Ra", 22610153, 86399999, 19.581833859, 19.620958315]],
+       "MK": [["Me", 0, 86399999, 8.025991612, 9.97139978]],
+       "PiK": [["Ma", 0, 86399999, 6.279640307, 6.915833265]],
+       "PK": [["Ju", 0, 50024811, 6.026204476, 6.032405458], ["Ve", 50024811, 86399999, 6.026204482, 6.547601971]],
+       "GK": [["Su", 0, 42877365, 5.445464047, 5.923759597], ["Ve", 42877365, 50024811, 5.923759608, 6.026204469], ["Ju", 50024811, 52035509, 6.025931759, 6.026204476], ["Su", 52035509, 86399999, 6.02593176, 6.409358347]],
+       "DK": [["Ve", 0, 42877365, 5.309235409, 5.923759594], ["Su", 42877365, 52035509, 5.923759608, 6.025931749], ["Ju", 52035509, 86399999, 6.020990406, 6.025931759]]
+      },
+      "karakamsha": [[0, 31893835, "Sa", 9], [31893835, 49827173, "Mo", 9], [49827173, 73969161, "Mo", 10], [73969161, 86399999, "Mo", 11]],
+      "utKeysListed": ["AK", "AmK", "BK", "PK", "GK", "DK", "karakamsha"],
+      "utKeysNotListed": ["MK", "PiK"],
+      "firstChangeIsJa1": { "vector": "JA1-D-03", "atMs": 5090154 }
+     }
+    ]
+   }
+  },
+  {
+   "id": "JA4-D-04",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-JA §1 (the station bracket), §5.2; UT-12",
+   "note": "cross-check case R0163's Mercury station on the τ grid of the dump's window (UTC offset 0), the defaults; ΔT set to the case's pinned value (IR-JA §9.0)",
+   "seam": { "U0": 2465649.5, "U1": 2465650.5, "deltaTDays": 0.000837406315828946, "place": "R0163" },
+   "working": "SWE; the samples of [0, n − 1] (IR-JA §1) put Mercury's speed ≤ 0 at 31 200 000 and > 0 at 31 800 000; integer bisection between them gives ks. The lo of Mercury's stretch that holds ks is adv(ks + 1)",
+   "expected": {
+    "n": 86400000,
+    "station": { "planet": "Me", "samplesMs": [31200000, 31800000], "ks": 31778265, "advAtKs": 12.65695024286697, "advAtKsPlus1": 12.656950242865264 },
+    "stretchLo": 12.656950242865264,
+    "denseMinNearKs": { "halfWidthMs": 30000, "min": 12.65695024244485, "note": "for comparison only: a 1-ms scan over ks ± 30 s (IR-JA §3.3)" }
+   }
+  },
+  {
+   "id": "JA4-D-05",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-JA §1 (Speeds: Rāhu's geocentric speed; the station bracket), §5.2",
+   "note": "JA2-D-04's true-node station on the τ grid of Chennai 2000-03-03 with an unknown time, the true node and topocentric positions",
+   "input": { "name": "JA4-D-05", "place": "Chennai", "timeMode": "zone", "timeKnown": false, "dateTime": { "year": 2000, "month": 3, "day": 3, "hour": 12, "minute": 0, "second": 0 } },
+   "settings": { "core.nodes.type": "true", "core.positions.topocentric": true },
+   "working": "SWE with TRUE_NODE and set_topo(80.2785, 13.0878, 6) with FLG_TOPOCTR, Rāhu's speed from the call without FLG_TOPOCTR; U0 and U1 by swe.utc_to_jd of 2000-03-02 18:30 and 2000-03-03 18:30 UTC; Rāhu's slot by a 1-s scan, each change bisected to the ms; the station bracket by IR-JA §1 on the samples of [0, n − 1]; each stretch's extremes at its ends and the bracket's instants, and by a 1-s scan for comparison",
+   "expected": {
+    "U0": 2451606.27083687,
+    "U1": 2451607.2708368613,
+    "n": 86400000,
+    "station": { "planet": "Ra", "samplesMs": [4200000, 4800000], "ks": 4208427, "advAtKs": 20.610634105617734, "advAtKsPlus1": 20.610634105617635 },
+    "rahuStretches": [["BK", 0, 82691171, 20.610634105617635, 20.622225946210634], ["MK", 82691171, 86400000, 20.622225946518853, 20.623392400389307]],
+    "scanOneSecondBK": { "min": 20.61063410561802, "max": 20.622225946210634 },
+    "topocentricSpeedLo": 20.610664398414087
+   }
+  }
+ ]
+}

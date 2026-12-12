@@ -1,0 +1,12 @@
+{
+ "$comment": "IR-GO variant sweep of transit-spans-ext (GO1, GO2, GO3, GO5), docs/spec/redesign/IR-GO.md §8.2 (acceptance: 0 mismatches in every patch). oracle/py/transit_spans.py VARIANTS declares exactly these leaves. Patches: true nodes (the 0.25-d grid, T §3.1); true nodes with alwaysRetrograde false (the true node's stations and vakra spans, GO §2.2 step 3); alwaysRetrograde false (the mean node's vakra stays [t0, t1)); topocentric positions (crossings on the topocentric longitude, stations and vakra on the geocentric motion predicate, the natal points topocentric, GO §1, §5.1); topocentric with true nodes and alwaysRetrograde false; TRUE_PUSHYA, TEMPORA's basis (V-GO1-04, V-GO3-01).",
+ "sections": ["transit-spans-ext"],
+ "patches": [
+  {"core": {"nodes": {"type": "true"}}},
+  {"core": {"nodes": {"type": "true", "alwaysRetrograde": false}}},
+  {"core": {"nodes": {"alwaysRetrograde": false}}},
+  {"core": {"positions": {"topocentric": true}}},
+  {"core": {"positions": {"topocentric": true}, "nodes": {"type": "true", "alwaysRetrograde": false}}},
+  {"core": {"ayanamsa": {"mode": "TRUE_PUSHYA"}}}
+ ]
+}

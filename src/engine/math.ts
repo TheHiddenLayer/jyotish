@@ -4,8 +4,9 @@
  * All formulas are the normative float64 expressions of the specs; algebraically equal rewrites are NOT allowed
  * because they differ in the last ulp at boundaries (vargas §1.3 "Determinism requirement").
  */
-import type { PlanetId } from '@shared/types'
+import type { GeoPosition, PlanetId, Place } from '@shared/types'
 import { VIMSHOTTARI_ORDER } from '@shared/constants'
+import { houseFrom } from '@shared/astro/houseFrom'
 
 // ---------------------------------------------------------------------------------------------------
 // Angles (astro-core §1.4, vargas §1.2–1.3, jaimini-misc §0.2)
@@ -134,9 +135,12 @@ export function nakshatraOf(lon: number): NakshatraSplit {
 // House/sign counting (jaimini-misc §0.2, display §5.2)
 // ---------------------------------------------------------------------------------------------------
 
-/** Inclusive count from sign a to sign b (1..12): a = b gives 1 (jaimini-misc §0.2). */
+/**
+ * Inclusive count from sign a to sign b (1..12): a = b gives 1 (jaimini-misc §0.2). The shared GO6 count with its
+ * arguments in that order: the counted sign `to`, the reference `from` (IR-SKY §5.4).
+ */
 export function countSigns(from: number, to: number): number {
-  return mod(to - from, 12) + 1
+  return houseFrom(to, from)
 }
 
 /** Sign that is the k-th (1-based, inclusive) from `from` (jaimini-misc §0.2). */
@@ -147,11 +151,6 @@ export function kthSign(from: number, k: number): number {
 /** display §5.2: signOfHouse(h, L) = ((L − 1) + (h − 1)) mod 12 + 1, with 1-based signs and houses. */
 export function signOfHouse(h: number, lagnaSign1: number): number {
   return mod(lagnaSign1 - 1 + (h - 1), 12) + 1
-}
-
-/** display §5.2 inverse: houseOfSign(s, L) = (s − L) mod 12 + 1, 1-based. */
-export function houseOfSign(sign1: number, lagnaSign1: number): number {
-  return mod(sign1 - lagnaSign1, 12) + 1
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -219,6 +218,21 @@ export function weekdayAt(jdUt: number, lonDeg: number): number {
 export function dateLineShift(offsetMinutes: number, lonDeg: number): number {
   const k = Math.round((offsetMinutes - 4 * lonDeg) / 1440)
   return k === 0 ? 0 : k // never −0
+}
+
+/**
+ * A place's elevation as the observer's height (astro-core §4.1 PL-3): metres, and 0 m when it is not known
+ * (`null`: a gazetteer row whose source gives none). Every place-to-`GeoPosition` seam reads it through here.
+ */
+export function elevationOf(place: Pick<Place, 'elevation'>): number {
+  return place.elevation ?? 0
+}
+
+/** The observer position of a place: φ, λ, `elevationOf`, and the date-line shift k when given. */
+export function placeGeo(place: Pick<Place, 'lat' | 'lon' | 'elevation'>, shift?: number): GeoPosition {
+  const g: GeoPosition = { lat: place.lat, lon: place.lon, elevation: elevationOf(place) }
+  if (shift !== undefined) g.dateLineShift = shift
+  return g
 }
 
 /**

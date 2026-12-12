@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jyotish · instruments · 01 Pañcāṅga Orrery</title>
+<script>window.__errors=[];addEventListener('error',function(e){__errors.push(e.message)});(function(){var s=new URLSearchParams(location.search).get('scheme');if(s!=='light'&&s!=='dark')s=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=s;})();</script>
+<link rel="stylesheet" href="../jyotish.css">
+<link rel="stylesheet" href="instruments.css">
+<style>
+  /* T1-01 layout (INSTRUMENTS §2 T1-01): the Orrery card is a fixed 520 track at both widths (body 486 × 607); the
+     companion (header, day scroll, limb list, kāla strip, calendar lines; in Year scope the month table) takes the
+     rest: 570 at 1440, 410 at 1280, never under its designed 404 (data-min-w: I1 turns the row into a segment first). */
+  .irow.orr { grid-template-columns: 520px minmax(0, 1fr); container-type: inline-size; }
+  /* the Orrery collapsed leaves the row to its companion, laid out across the panel: the header and the limb list keep
+     the open column (the row less the 520 px card, the 10 px gap and the panel's 40 px padding: their one-line budgets
+     decide alike), the calendar lines and the Kāla · Choghaḍiyā slot take the side column (440 px; the slot decides at
+     min(open, 440)), the day scroll runs the full width under the header (its words decided at the open width, so
+     collapsing changes no text). Year: the month table across the width under the header and calendar lines. */
+  .irow.orr.ic-has-collapsed > .opan { display: grid; grid-template-columns: calc(100cqw - 570px) minmax(0, 1fr); grid-template-areas: 'head cal' 'ds ds' 'limbs kc'; column-gap: 32px; row-gap: 12px; align-content: start; align-items: start; }
+  .irow.orr.ic-has-collapsed > .opan.yr { grid-template-areas: 'head cal' 'ym ym'; }
+  .irow.orr.ic-has-collapsed > .opan > .today-h { grid-area: head; }
+  .irow.orr.ic-has-collapsed > .opan > .calline { grid-area: cal; border-top: 0; padding-top: 0; } /* beside the heading: no rule to divide it from */
+  .irow.orr.ic-has-collapsed > .opan > .dayscroll { grid-area: ds; }
+  .irow.orr.ic-has-collapsed > .opan > .limbs { grid-area: limbs; }
+  .irow.orr.ic-has-collapsed > .opan > .kc { grid-area: kc; }
+  .irow.orr.ic-has-collapsed > .opan > .ymonths { grid-area: ym; }
+  .ic-b.orr-b { position: relative; }                                                         /* the Day ⇄ Year cross-fade lays the old drawing over the new */
+  .ic-b.orr-b.orr-scroll { overflow-y: auto; overscroll-behavior: contain; }                  /* a body under the K_MIN block (geometry): the drawing scrolls, never cut */
+  .ic-b.orr-b:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-xs); }
+
+  /* the Orrery's own marks (one meaning each, INSTRUMENTS §1.5); everything else comes from instruments.css */
+  .inst .pk-s { fill: var(--chart-fill); }                                                     /* Śukla cells; nakṣatra and yoga rings */
+  .inst .pk-k { fill: var(--seg-b); }                                                          /* Kṛṣṇa cells of the Sun-locked bezels (INSTRUMENTS §1.3: seg-b, never seg-a, under chart-line) */
+  .inst .sgn-t.su { fill: var(--text-1); font-weight: 600; }
+  .inst .ti-t { fill: var(--text-2); font-weight: 500; font-size: 10px; line-height: normal; }
+  .inst .ti-t.cur { fill: var(--text-1); font-weight: 600; }
+  .inst .hand-su { stroke: var(--chart-frame); stroke-width: 1; }
+  .inst .hand-mo { stroke: var(--text-1); stroke-width: 2; }
+  .inst .su-g { fill: var(--chart-fill); stroke: var(--text-1); stroke-width: 1; }
+  .inst .su-d { fill: var(--text-1); }
+  .inst .mdisc { fill: var(--moon-unlit); stroke: var(--moon-rim); stroke-width: 1; }
+  @media (prefers-contrast: more) { .inst .mdisc { stroke: var(--chart-line); } }                        /* Increase Contrast: the rim at the frame weight (≥ 3:1) */
+  .inst .mo-g { fill: var(--text-1); }                                                         /* the Moon hand's body marker (the hub is the phase disc) */
+  .inst .lit { fill: var(--moon-lit); stroke: none; }
+  .inst .pd-t { stroke: var(--chart-line); stroke-width: 1; }                                 /* pāda tick, 3 px furniture on the band's outer edge */
+  .inst .gd { fill: var(--text-1); }                                                           /* gaṇḍānta point */
+  .inst .jan-o { fill: none; stroke: var(--text-2); stroke-width: 1; }                         /* janma nakṣatra */
+  .inst .jan-o.und { stroke: var(--caution); }                                                 /* a janma candidate (birth time unknown: undetermined; tx-dot) */
+  .inst .cur-c { fill: none; stroke: var(--accent); stroke-width: 1; }                         /* current cell */
+  .inst .yp.far { stroke: var(--text-3); }                                                     /* the yoga's far copy pointer (m + 180° off the bisector): dimmed */
+  .inst .el-w { fill: color-mix(in srgb, var(--accent) 16%, transparent); }                    /* elapsed share: the accent at 16 % (--accent-wash 9 % read as filled at 1x, round 3) */
+  .inst .el-a { fill: none; stroke: var(--accent); stroke-width: 2; }                           /* elapsed share: 2 px arc on the bezel's outer edge, start → Moon hand */
+  .inst .sel-w { fill: var(--accent-wash-2); }                                                 /* selected cell */
+  /* REVEAL (§1.6): transient, in the accent's line tint so it never reads as chart data (janma is text-2); drawn
+     1 px inside the cell, under the now outline; in 120 ms ease-enter, out 80 ms ease-exit, opacity only */
+  .inst .rv-o { fill: none; stroke: var(--accent-line); stroke-width: 1; pointer-events: none; }
+  .inst .rv-o.in { animation: orr-in var(--dur-fast) var(--ease-enter) both; }
+  .inst .rv-o.out { animation: orr-out var(--dur-quick) var(--ease-exit) both; }
+  .inst .fx-r { fill: none; stroke: var(--chart-frame); stroke-width: 1; }                     /* fixed karaṇa: a 1 px inner rule */
+  .inst .lg-k { stroke: var(--lagna); stroke-width: 1.5; }                                     /* the chart's Lagna, outside the zodiac bezel */
+  .inst .fx-in { animation: orr-in var(--dur-fast) var(--ease-enter) both; }                   /* the yoga's now copy arriving */
+  .inst .fx-out { animation: orr-out var(--dur-quick) var(--ease-exit) both; }                 /* the copy leaving */
+  .inst .ro { fill: var(--text-1); font-weight: 500; font-size: 12px; line-height: normal; }   /* readout */
+  .inst .ro.k { fill: var(--text-3); }
+  .inst .rn { fill: var(--text-2); font-weight: 500; font-size: 10px; line-height: normal; }   /* the rings named */
+  .inst .rn.k { fill: var(--text-3); font-weight: 400; }
+  .inst .lg-t { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; } /* legend */
+  .inst .yr-sp { fill: none; stroke: var(--text-1); stroke-width: 1; }                        /* Year: the Sun's path */
+  .inst .yr-ad { fill: none; stroke: var(--text-1); stroke-width: 1; }                        /* adhika: two strokes, 2 px apart */
+  .inst .yr-nm { fill: var(--text-1); }
+  .inst .yr-t { fill: var(--text-2); font-weight: 500; font-size: 10px; line-height: normal; }
+  .inst .yr-t.ad { fill: var(--text-1); font-weight: 600; }
+  .inst .yr-t.cur { fill: var(--accent); font-weight: 600; }
+  .inst .yr-y { fill: var(--text-1); font-weight: 600; font-size: 12px; line-height: normal; }
+  .inst .yr-c { fill: var(--text-2); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .yr-ld { stroke: var(--text-3); stroke-width: 1; }                                    /* the margin callout's leader */
+  .inst .vi-d { fill: var(--accent); }
+  @keyframes orr-in { from { opacity: 0; } }
+  @keyframes orr-out { from { opacity: 1; } to { opacity: 0; } }
+  /* Day ⇄ Year: the sign band and frame stay; the scope's own layers cross-fade (out dur-quick, in dur-fast) */
+  .inst .sc-in { animation: orr-in var(--dur-fast) var(--ease-enter) both; }
+  .inst.sc-ghost.sc-out { animation: orr-out var(--dur-quick) var(--ease-exit) both; pointer-events: none; }  /* the outgoing drawing itself (an svg.inst) */
+  .inst.yr-xf { pointer-events: none; }
+  .inst .yr-xo { animation: orr-out var(--dur-quick) var(--ease-exit) both; }                 /* a re-placed Year label's old copy leaving */
+  .inst .yr-sel { fill: none; stroke: var(--accent-wash-2); stroke-width: 7; stroke-linecap: round; } /* the selected lunation, under its run */
+  @media (prefers-contrast: more) { .inst .yr-sel { stroke: var(--accent); } }                 /* Increase Contrast: the band in the accent itself (≥ 3:1 on the chart fill), the run over it */
+  .inst .rv-o.yr { stroke-width: 3; stroke-linecap: round; }                                   /* REVEAL of a lunation: along its run, under the ink */
+  .inst .mo-hit { cursor: grab; }
+  .orr-b.on-cell { cursor: pointer; }                                                          /* a selectable ring cell (or month) under the pointer */
+  .orr-b.dragging, .orr-b.dragging .mo-hit { cursor: grabbing; }
+  .seg[aria-disabled='true'] button { color: var(--text-4); pointer-events: none; }
+  .seg[aria-disabled='true'] button[aria-checked='true'] { box-shadow: none; background: transparent; }
+
+  /* companion: the Today panel at the view instant (DESIGN §5 Today); a fixed 12 px rhythm, never stretched */
+  .opan { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 14px; overflow: hidden; min-width: 0; min-height: 0; }
+  .opan > * { flex: none; }
+  .opan.yr .dayscroll, .opan.yr .limbs, .opan.yr .kc, .opan:not(.yr) .ymonths { display: none; }
+  .opan .today-h .top .now .nowdot.off { visibility: hidden; }
+  .opan .today-h .top .now .t-at { color: var(--text-3); font-weight: 400; }
+  /* REVEAL / selection on the companion (one grammar with the dial): in dur-fast ease-enter, out dur-quick ease-exit.
+     Rows keep the panel's 20 px content edge (no bleed): every divider runs the same extent as Home's Today panel. */
+  .limb { cursor: default; position: relative; transition: background-color var(--dur-quick) var(--ease-exit); }
+  .limb.rv, .limb.sel { transition: background-color var(--dur-fast) var(--ease-enter); }
+  .limb.rv { background-color: var(--bg-hover); }
+  .limb.sel { background-color: var(--accent-wash); box-shadow: inset 2px 0 0 var(--accent); }
+  /* the wash and the 2 px bar bleed 6 px so the text keeps the content edge; the divider is drawn on the content edge */
+  .limbs .limb { margin: 0 -6px; padding: 7px 6px 6px; border-top: 0; background-image: linear-gradient(var(--line-faint), var(--line-faint)); background-size: calc(100% - 12px) 1px; background-position: 6px 0; background-repeat: no-repeat; }
+  /* a state banner (unknown birth time, polar) shortens the row by 46 px: the panel keeps every part, tighter (tightCompanion) */
+  .opan.tight { gap: 6px; padding-top: 12px; padding-bottom: 10px; }
+  .opan.scroll { overflow-y: auto; overscroll-behavior: contain; }                         /* shorter than the design height: scrolls, never cut */
+  .opan.tight .limbs .limb { padding: 5px 6px 4px; }
+  .limb .xo { position: absolute; pointer-events: none; animation: orr-out var(--dur-quick) var(--ease-exit) both; }
+  .limb .xi { animation: orr-in var(--dur-fast) var(--ease-enter) both; }
+  .calline > div > span { transition: background-color var(--dur-quick) var(--ease-exit); }
+  .calline [data-limb].rv, .calline [data-limb].sel { transition: background-color var(--dur-fast) var(--ease-enter); }
+  .calline [data-limb].rv { background: var(--bg-hover); }
+  .calline [data-limb].sel { background: var(--accent-wash); box-shadow: inset 0 -1px 0 var(--accent); }
+  .ds .k-t.ch-cur { fill: var(--text-1); font-weight: 600; }                                         /* the choghaḍiyā at the instant (not .now: that class strokes the now-line) */
+  .ds .knock-ds.dy { stroke: var(--seg-b); } .ds .knock-ds.nt { stroke: var(--night-band); }        /* the halo takes the band under it */
+  .ds g[data-limb] { cursor: default; }
+  .ds g[data-limb] .seg { transition: fill var(--dur-quick) var(--ease-exit); }
+  .ds g.hv .seg { fill: var(--bg-active); transition: fill var(--dur-fast) var(--ease-enter); }
+  .ds g.sel .seg { fill: var(--accent-wash); transition: fill var(--dur-fast) var(--ease-enter); }
+  .opan .sc-in { animation: orr-in var(--dur-fast) var(--ease-enter) both; }
+  .kv dd .nw { white-space: nowrap; display: inline-block; }
+  .kv dd .arr { margin: 0 5px; }                                                             /* a span's arrow: 5 px each side */
+  /* one-line budgets (fitLimbs and the header ladder shorten the content; nothing wraps or ellipsises) */
+  .opan .today-h .vara { white-space: nowrap; overflow: hidden; }
+  .opan .limb .v { min-width: 0; }
+  .opan .limb .v .main { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+  .opan .limb .v .next { white-space: nowrap; overflow: hidden; }
+  .opan .limb .v .next .tg { margin-left: 6px; }
+  /* Kāla · Choghaḍiyā: one slot behind a segment (header: the segment and what holds at the instant; body 36 px: the
+     kāla grid 2 × 2, or the choghaḍiyā's two rows of eight) */
+  .kc { display: flex; flex-direction: column; gap: 4px; }
+  .kc-h { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .kc-s { margin-left: auto; font-weight: 400; font-size: var(--fs-xs); line-height: 15px; font-family: var(--font-ui); color: var(--text-3); white-space: nowrap; overflow: hidden; }
+  .kc-s b { color: var(--text-1); font-weight: 500; } .kc-s .t2 { color: var(--text-2); }
+  .kc-b { height: 36px; min-width: 0; }
+  .kc-b svg { display: block; overflow: visible; }
+  /* the kāla rows (kalLayout): grid, two kālas a row, each name | span | state word, the columns aligned; list, one a
+     row (72 px: the slot doubles, the panel takes its tighter rhythm); grid0, two a row without the words. The cell is
+     display: contents (its title and state ride on its children). State (§1.5, Home's Today panel): passed faded with
+     its span, now in the accent, ahead in ink with its countdown in text-3. */
+  .kc-b[data-layout='list'] { height: 72px; }
+  .kc .kgrid { display: grid; column-gap: 6px; align-items: baseline; }
+  .kc .kgrid.grid { grid-template-columns: max-content max-content minmax(0, 1fr) max-content max-content minmax(0, 1fr); }
+  .kc .kgrid.list { grid-template-columns: max-content max-content minmax(0, 1fr); }
+  .kc .kgrid.grid0 { grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr); }
+  .kc .kgrid > .kal { display: contents; }
+  .kc .kgrid > .kal > * { white-space: nowrap; overflow: hidden; min-width: 0; }
+  .kc .kgrid.grid > .kal:nth-child(even) > .k, .kc .kgrid.grid0 > .kal:nth-child(even) > .k { margin-left: 8px; }
+  .kc .kgrid > .kal .k { line-height: 18px; } .kc .kgrid > .kal .k i { align-self: center; }
+  .kc .kgrid > .kal .st { font-weight: 400; font-size: var(--fs-xs); line-height: 18px; font-family: var(--font-ui); color: var(--text-3); }
+  .kc .kgrid > .kal.past .v { color: var(--text-3); font-weight: 400; }                                /* §1.5: past faded */
+  .kc .kgrid > .kal.now .v, .kc .kgrid > .kal.now .st { color: var(--accent); font-weight: 600; }    /* the kāla at the instant */
+  /* the inspector's cell stepper: the ring's previous and next cells by name, 24 px targets (yoga and karaṇa cells on
+     the dial are hover-only: under 24 px) */
+  .cellstep { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .cellstep .ctl { height: 24px; padding: 0 8px; gap: 5px; box-shadow: inset 0 0 0 1px var(--line); }
+  .cellstep .ctl .arr { color: var(--text-3); }
+  .why-step .eq .op svg { display: inline-block; margin-top: 0; vertical-align: -1px; }   /* a check mark inside the line (the shared rule makes svg a block) */
+  /* Year scope: the amānta months as the traditional table */
+  /* columns by content; the row wash bleeds 6 px like the limb list, every rule stays on the 20 px content edge */
+  .ytable { table-layout: auto; width: calc(100% + 12px); margin: 0 -6px; }
+  .ytable th:first-child, .ytable td:first-child { padding-left: 6px; } .ytable th:last-child, .ytable td:last-child { padding-right: 6px; }
+  .ytable th, .ytable td { border-bottom: 0; background-repeat: no-repeat; background-size: 100% 1px; background-position: 0 100%; }
+  .ytable tbody tr:not(:last-child) td { background-image: linear-gradient(var(--line-faint), var(--line-faint)); }
+  .ytable th { background-image: linear-gradient(var(--line), var(--line)); }
+  .ytable tr > :first-child { background-size: calc(100% - 6px) 1px; background-position: 6px 100%; }
+  .ytable tr > :last-child { background-size: calc(100% - 6px) 1px; }
+  .ytable td.nm { color: var(--text-1); }
+  .ytable td.nm .ltag { margin-left: 6px; }
+  /* the instant's month: its name in the accent (as on the spiral); selection: the wash and 2 px bar (as the limb list);
+     REVEAL: the hover tint. In dur-fast ease-enter, out dur-quick ease-exit. */
+  .ytable tbody tr { cursor: default; } .ytable tbody tr td { transition: background-color var(--dur-quick) var(--ease-exit); }
+  .ytable tbody tr.rv td, .ytable tbody tr.sel td { transition: background-color var(--dur-fast) var(--ease-enter); }
+  .ytable tr.cur td.nm, .ytable tr.cur td.nm [lang] { color: var(--accent); font-weight: 600; }
+  .ytable tr[data-adhika='1'] td.nm { font-weight: 600; }                                     /* the adhika month (as on the spiral) */
+  .ytable tr.rv td { background-color: var(--bg-hover); }
+  .ytable tr.sel td { background-color: var(--accent-wash); color: var(--text-1); }
+  .ytable tr.sel td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+  .ytable tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .limbs .limb:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .yfoot { margin-top: 12px; }
+  /* I4: data text ≥ 10 px in the companion (jyotish.css sets the day scroll's lane names, tags, kāla initials and hour
+     labels, the limb tags and the kbd caps at 8.5–9.5 px; the Observatory prototype is read-only, so raised here) */
+  .opan .ds .lane-n, .opan .ds .k-t, .opan .ds .tick-t, .opan .ds .tag-t { font-size: 10px; }
+  .opan .ltag, .opan kbd, .opan .nowtag { font-size: 10px; }
+  /* a polar day: the day scroll's place says why there is no day from sunrise to sunrise */
+  .ds-polar { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; font-weight: 400; font-size: var(--fs-sm); line-height: 16px; font-family: var(--font-ui); color: var(--text-2); }
+  .ds-polar b { color: var(--text-1); font-weight: 600; }
+  /* ?bare=1 (T-COMP blind read): the dial's legend glyphs leave with their words */
+  html[data-bare='1'] .inst .lg-g { visibility: hidden; }
+  .inst .yr-t.rv { fill: var(--text-1); }                                                       /* a month under REVEAL */
+  .ytable tr.cur td.nm { color: var(--accent); font-weight: 600; }
+  .ytable tfoot td { border-top: 0; background-image: linear-gradient(var(--line), var(--line)); background-position-y: 0; }
+  .ytable tfoot tr > :first-child { background-position: 6px 0; }
+</style>
+</head>
+<body data-screen="inst-01-pancanga-orrery">
+<div id="root"></div>
+<script src="../data.js"></script>
+<script src="../fixtures.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/icons.js"></script>
+<script src="../js/chart.js"></script>
+<script src="../js/components.js"></script>
+<script src="data/meta.js"></script>
+<script>/* the selected state's own Orrery data (tools/gen_01-pancanga-orrery.py writes one file per state; the kit reads
+   it through K.state.page('orrery') and traps any other state's) */
+(function () { var q = new URLSearchParams(location.search).get('chart'); var f = { c2: '-c2', polar: '-polar', unknown: '-unknown' }[q] || (!q && new URLSearchParams(location.search).get('fixture') === 'near' ? '-near' : '');
+  document.write('<script src="data/01-pancanga-orrery' + f + '.js"><\/script>'); })();</script>
+<script src="js/kit.js"></script>
+<script src="js/01-pancanga-orrery.js"></script>
+</body>
+</html>

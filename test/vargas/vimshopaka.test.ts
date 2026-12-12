@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CalcSettings, ChartWarning, DeepPartial, SevenPlanetId, VargaKey, VimshopakaScheme } from '@shared/types'
 import { DEFAULT_CALC_SETTINGS, mergeCalcSettings } from '@engine/settings'
-import { compoundRelationsFromSigns } from '@engine/dignity'
 import {
   AMSA_GROUP_NAMES,
   VIMSHOPAKA_SCHEMES,
@@ -88,17 +87,20 @@ describe('vargas §11.3 Vimshopaka vectors W1–W9', () => {
       }
     }
   })
-  it('W1 full pipeline: Venus Cp 4°32′30″ (P35) with Saturn in Aq and Moon in Cp → 16.8', () => {
-    // Venus→Saturn: natural F, Aq is 2nd from Cp → temporal F → adhimitra; Venus→Moon: natural E, same sign → adhishatru.
+  it('W1 full pipeline: Venus Cp 4°32′30″ (P35) in the printed chart (Saturn Li, Moon Le) → 16.8', () => {
+    // vargas §11.6 VD-1: D1 signs of the printed chart (BPHS-S pp. 53, 98). Venus→Saturn: natural F, Li is the 10th
+    // from Cp → temporal F → adhimitra; Venus→Moon: natural E, Le is the 8th from Cp → temporal E → adhishatru.
     const venus = 270 + dms(4, 32, 30)
-    const signs: Record<SevenPlanetId, number> = { Su: 0, Mo: 9, Ma: 0, Me: 0, Ju: 0, Ve: 9, Sa: 10 }
-    const r = vimshopakaForPlanet('Ve', venus, 'shadvarga', compoundRelationsFromSigns(signs), S)
+    const signs: Record<SevenPlanetId, number> = { Su: 10, Mo: 4, Ma: 6, Me: 9, Ju: 8, Ve: 9, Sa: 6 }
+    const r = vimshopakaForPlanet('Ve', venus, 'shadvarga', signs, S)
     expect(r.score).toBeCloseTo(16.8, 9)
     expect(r.contributions.map((c) => [c.varga, c.vishwa])).toEqual([
       ['D1', 18], ['D2', 5], ['D3', 18], ['D9', 18], ['D12', 18], ['D30', 20],
     ])
     expect(r.contributions.map((c) => c.points.toFixed(2))).toEqual(['5.40', '0.50', '3.60', '4.50', '1.80', '1.00'])
     expect(r.grade).toBe('whollyFavourable')
+    // vargas §1.5.3: the varga-sign temporal basis would give sama in D2, D3 and D12 and 14.9; the D1 basis is used
+    expect(r.contributions.filter((c) => c.vishwa === VISHWA_POINTS.neutral)).toEqual([])
   })
   it('vishwa table §7.2', () => {
     expect(VISHWA_POINTS).toEqual({ own: 20, greatFriend: 18, friend: 15, neutral: 10, enemy: 7, greatEnemy: 5 })
@@ -129,22 +131,24 @@ describe('vargas §7.3 grading', () => {
 })
 
 describe('vargas §7.2 dignity modes and options', () => {
-  const signs: Record<SevenPlanetId, number> = { Su: 4, Mo: 1, Ma: 0, Me: 5, Ju: 8, Ve: 6, Sa: 10 }
-  const comp = compoundRelationsFromSigns(signs)
+  // D1 signs: Su Ar, Mo Ta, Ma Ar, Me Vi, Ju Sg, Ve Li, Sa Aq (the Sun is moved where a test needs it)
+  const signs: Record<SevenPlanetId, number> = { Su: 0, Mo: 1, Ma: 0, Me: 5, Ju: 8, Ve: 6, Sa: 10 }
+  const sunIn = (s: number): Record<SevenPlanetId, number> => ({ ...signs, Su: s })
   it('exaltMtOwnFull: exaltation/MT/own sign = 20, debilitation = 0 (sign level)', () => {
     const st = withV({ vimshopaka: { dignityMode: 'exaltMtOwnFull' } })
-    // Sun at Ar 10° (exalted): D1 Ar → 20 under exaltMtOwnFull; Ar is Mars' sign → relationship under default
-    const r = vimshopakaForPlanet('Su', 10, 'shadvarga', comp, st)
+    // Sun at Ar 10° (exalted): D1 Ar → 20 under exaltMtOwnFull. Under the default the relation to Mars (lord of Ar)
+    // counts: natural friend (BPHS 3.55), Mars in the same sign → temporal enemy → neutral → 10.
+    const r = vimshopakaForPlanet('Su', 10, 'shadvarga', sunIn(0), st)
     expect(r.contributions[0]?.vishwa).toBe(20)
-    const def = vimshopakaForPlanet('Su', 10, 'shadvarga', comp, S)
-    expect(def.contributions[0]?.vishwa).toBe(VISHWA_POINTS[comp.Su.Ma ?? 'neutral'])
+    const def = vimshopakaForPlanet('Su', 10, 'shadvarga', sunIn(0), S)
+    expect(def.contributions[0]?.vishwa).toBe(VISHWA_POINTS.neutral)
     // Sun at Li 10° (debilitated): D1 → 0
-    expect(vimshopakaForPlanet('Su', 190, 'shadvarga', comp, st).contributions[0]?.vishwa).toBe(0)
+    expect(vimshopakaForPlanet('Su', 190, 'shadvarga', sunIn(6), st).contributions[0]?.vishwa).toBe(0)
   })
   it('score is always in [5, 20] under the default mode', () => {
     for (let lon = 0.37; lon < 360; lon += 7.3) {
       for (const scheme of VIMSHOPAKA_SCHEMES) {
-        const r = vimshopakaForPlanet('Ju', lon, scheme, comp, S)
+        const r = vimshopakaForPlanet('Ju', lon, scheme, { ...signs, Ju: Math.floor(lon / 30) }, S)
         expect(r.score).toBeGreaterThanOrEqual(5 - 1e-9)
         expect(r.score).toBeLessThanOrEqual(20 + 1e-9)
         expect(r.contributions.reduce((a, c) => a + c.points, 0)).toBeCloseTo(r.score, 12)
@@ -153,10 +157,15 @@ describe('vargas §7.2 dignity modes and options', () => {
   })
   it('horaSpecial (UNVERIFIED): Sun in the Sun hora scores full in D2', () => {
     const st = withV({ vimshopaka: { horaSpecial: true } })
-    const r = vimshopakaForPlanet('Su', 5, 'shadvarga', comp, st) // Ar 5°: Sun's hora
+    const r = vimshopakaForPlanet('Su', 5, 'shadvarga', sunIn(0), st) // Ar 5°: Sun's hora
     expect(r.contributions.find((c) => c.varga === 'D2')?.vishwa).toBe(20)
-    const m = vimshopakaForPlanet('Su', 20, 'shadvarga', comp, st) // Moon's hora: ordinary rule (Sun→Moon)
-    expect(m.contributions.find((c) => c.varga === 'D2')?.vishwa).toBe(VISHWA_POINTS[comp.Su.Mo ?? 'neutral'])
+    // Ar 20°: the Moon's hora (D2 Cn): ordinary rule. Sun→Moon natural friend; Moon (Ta) 2nd from the Sun (Ar) →
+    // temporal friend → greatFriend → 18.
+    const m = vimshopakaForPlanet('Su', 20, 'shadvarga', sunIn(0), st)
+    expect(m.contributions.find((c) => c.varga === 'D2')?.vishwa).toBe(VISHWA_POINTS.greatFriend)
+  })
+  it('the D1 sign of the planet must be the sign of its longitude', () => {
+    expect(() => vimshopakaForPlanet('Su', 10, 'shadvarga', sunIn(4), S)).toThrow(RangeError)
   })
 })
 

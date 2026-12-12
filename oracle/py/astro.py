@@ -1,7 +1,13 @@
-"""Independent oracle: astronomical core (positions, ayanamsa, Lagna, nakshatra, sunrise).
+"""Independent oracle: astronomical core (positions, ayanamsa, Lagna, nakshatra, sunrise, moonrise).
 
 Written only from docs/spec/astro-core.md (cited as AC §x) and docs/spec/jaimini-misc.md
-(cited as JM §x). Default settings only unless a function takes an explicit option.
+(cited as JM §x). The E5 parts (AC §1.3.1 ephemerisRange, §2.4-§2.5.1 ayanamsa modes and USER kind, §2.7 planet-table
+fields, §2.8 Moon phase, §6.4 polar predicate, §6.5 moonrise/moonset) were written from the spec text and the external
+vectors of test/fixtures/external/E5.json only; the TypeScript sources of plan package E5 were not read (N-version
+discipline, plan-fixes §0.2 rule 2).
+
+Settings: the functions that take `s` read a flat settings dict from `sky_settings()` (SKY_DEFAULTS overlaid with the
+current dump case's calc patch, py/dump_settings.py). Without a dump case every value is the default for NEW settings.
 
 Input instant convention: `jd_ut` is JD in UT1 (ARCHITECTURE "Cross-check canonical dump": the
 case carries `jd_ut`; AC §4.1 step 4 says planets use calc_ut(jdUt1), houses/sunrise use jdUt1).
@@ -12,6 +18,7 @@ import os
 
 import swisseph as swe
 
+import dump_settings
 import sunwin
 
 # ---------------------------------------------------------------------------------------------
@@ -26,7 +33,8 @@ EPHE_PATH = os.environ.get(
 # AC §1.2: sidereal ecliptic longitude/latitude/speed flags.
 FLAGS_SID = swe.FLG_SWIEPH | swe.FLG_SPEED | swe.FLG_SIDEREAL
 
-# AC §1.3: internal usable range of the shipped SE files (JD UT).
+# AC §1.3: internal usable range of the shipped SE files (JD UT). AC §1.3.1 derives these from the files present; the
+# oracle keeps the bundled values because pyswisseph 2.10.03 cannot reproduce the 2400 end (see ephemeris_range).
 JD_MIN = 2378496.548
 JD_MAX = 2597641.493
 
@@ -43,6 +51,7 @@ _SE_ID = {
     "Sa": swe.SATURN,
     "Ra": swe.MEAN_NODE,  # AC §3.2 DEFAULT nodes.type = "mean"
 }
+_NODE_ID = {"mean": swe.MEAN_NODE, "true": swe.TRUE_NODE}  # AC §3.1 / §3.2 nodes.type
 
 
 class EphemerisError(Exception):
@@ -62,6 +71,132 @@ def check_range(jd_ut):
     """AC §1.3: every internal SE call must assert 2378496.548 <= jdUt <= 2597641.493."""
     if not (JD_MIN <= jd_ut <= JD_MAX):
         raise EphemerisError("JD_UT %.6f outside usable SE file range" % jd_ut)
+
+
+# ---------------------------------------------------------------------------------------------
+# AC §1.3.1 ephemerisRange(): the usable range of the files present
+# ---------------------------------------------------------------------------------------------
+
+# AC §1.3.1 item 3: the bodies whose calc_ut must use the files (the mean node is analytical: AC §1.3 first trap).
+RANGE_BODIES = (swe.SUN, swe.MOON, swe.MERCURY, swe.VENUS, swe.MARS, swe.JUPITER, swe.SATURN, swe.TRUE_NODE)
+RANGE_BISECTIONS = 40  # AC §1.3.1 item 3: "repeat 40 times"
+CIVIL_MARGIN_DAYS = 30  # AC §1.3.1 item 4 (REVIEW change 2 margin)
+
+
+def present_blocks(ephe_dir=EPHE_PATH):
+    """AC §1.3.1 item 1: the 600-year blocks NN (a multiple of 6, two digits) whose planetary file sepl_NN.se1 AND
+    Moon file semo_NN.se1 both exist (a file-existence check only; seas_NN.se1 is not required). Ascending."""
+    out = []
+    for nn in range(0, 100, 6):
+        tag = "%02d" % nn
+        if (os.path.isfile(os.path.join(ephe_dir, "sepl_%s.se1" % tag))
+                and os.path.isfile(os.path.join(ephe_dir, "semo_%s.se1" % tag))):
+            out.append(nn)
+    return out
+
+
+def block_run(blocks):
+    """AC §1.3.1 item 2: the maximal run NN_lo, NN_lo + 6, ..., NN_hi of present blocks that contains 18.
+    Block 18 missing -> EphemerisError('EPHEMERIS_FILE ...') naming the missing file(s); the app never starts on
+    Moshier."""
+    present = set(blocks)
+    if 18 not in present:
+        raise EphemerisError("EPHEMERIS_FILE: block 18 (sepl_18.se1 and semo_18.se1) is not present")
+    lo = 18
+    while lo - 6 in present:
+        lo -= 6
+    hi = 18
+    while hi + 6 in present:
+        hi += 6
+    return list(range(lo, hi + 1, 6))
+
+
+def _cal_of_year(year):
+    """AC §1.3.1 item 2: Gregorian for years >= 1600, Julian before (as SE's gen_filename_range)."""
+    return swe.GREG_CAL if year >= 1600 else swe.JUL_CAL
+
+
+def nominal_bounds(run):
+    """AC §1.3.1 item 2: (T_s, T_e), JD TT at 0h: julday(100*NN_lo, 1, 1, 0, cal), julday(100*NN_hi + 600, 1, 1, 0, cal)."""
+    y_s = 100 * run[0]
+    y_e = 100 * run[-1] + 600
+    return (swe.julday(y_s, 1, 1, 0.0, _cal_of_year(y_s)), swe.julday(y_e, 1, 1, 0.0, _cal_of_year(y_e)))
+
+
+def usable_ok(t):
+    """AC §1.3.1 item 3: ok(t) iff every RANGE_BODIES calc_ut(t, b, SWIEPH|SPEED) has flag >= 0 and the SWIEPH bit."""
+    for b in RANGE_BODIES:
+        try:
+            _xx, flag = swe.calc_ut(t, b, swe.FLG_SWIEPH | swe.FLG_SPEED)
+        except swe.Error:
+            return False
+        if flag < 0 or (flag & swe.FLG_SWIEPH) == 0:
+            return False
+    return True
+
+
+def usable_start(t_s, ok=usable_ok):
+    """AC §1.3.1 item 3, start: bisect the first usable UT instant around T_s; round INWARD (up) to 0.001 d."""
+    lo, hi = t_s - 1, t_s + 1
+    if ok(lo) or not ok(hi):
+        raise EphemerisError("INTERNAL: start bracket [T_s - 1, T_s + 1] does not straddle the usable range")
+    for _ in range(RANGE_BISECTIONS):
+        m = (lo + hi) / 2
+        if ok(m):
+            hi = m
+        else:
+            lo = m
+    return math.ceil(hi * 1000) / 1000
+
+
+def usable_end(t_e, ok=usable_ok):
+    """AC §1.3.1 item 3, end: bisect the last usable UT instant around T_e; round INWARD (down) to 0.001 d."""
+    lo, hi = t_e - 1, t_e + 1
+    if not ok(lo) or ok(hi):
+        raise EphemerisError("INTERNAL: end bracket [T_e - 1, T_e + 1] does not straddle the usable range")
+    for _ in range(RANGE_BISECTIONS):
+        m = (lo + hi) / 2
+        if ok(m):
+            lo = m
+        else:
+            hi = m
+    return math.floor(lo * 1000) / 1000
+
+
+def _ymd(jd_0h):
+    y, m, d, _h = swe.revjul(jd_0h, swe.GREG_CAL)
+    return {"year": y, "month": m, "day": d}
+
+
+def civil_limits(jd_ut_min, jd_ut_max):
+    """AC §1.3.1 item 4: civilMin = the earliest Gregorian date D with julday(D, 0h) >= jdUtMin + 30;
+    civilMax = the latest Gregorian date D with julday(D, 0h) + 1 <= jdUtMax - 30. 0h JDs are x.5."""
+    lo = jd_ut_min + CIVIL_MARGIN_DAYS
+    j_min = math.ceil(lo - 0.5) + 0.5
+    hi = jd_ut_max - CIVIL_MARGIN_DAYS
+    j_max = math.floor(hi - 1 - 0.5) + 0.5
+    # the defining inequalities, checked on the doubles themselves
+    if not (j_min >= lo and j_min - 1 < lo and j_max + 1 <= hi and j_max + 2 > hi):
+        raise EphemerisError("INTERNAL: civil limit arithmetic")
+    return _ymd(j_min), _ymd(j_max)
+
+
+def ephemeris_range(ephe_dir=EPHE_PATH, ok=usable_ok):
+    """AC §1.3.1 item 5: {blocks, nominalJdTt, jdUtMin, jdUtMax, civilMin, civilMax}, after set_ephe_path(ephe_dir).
+
+    AC §1.3.1 "The oracle does not reproduce this": pyswisseph 2.10.03 selects files by the header range and keeps
+    returning SEFLG_SWIEPH past 2400-01-01, so with the library ok() the end bracket check raises INTERNAL here (the
+    spec's own guard). Tests pass their own `ok` to exercise the end-side arithmetic."""
+    swe.set_ephe_path(ephe_dir)
+    run = block_run(present_blocks(ephe_dir))
+    t_s, t_e = nominal_bounds(run)
+    jd_min = usable_start(t_s, ok)
+    jd_max = usable_end(t_e, ok)
+    if not (t_s < jd_min < t_s + 0.1 and t_e - 0.1 < jd_max < t_e):
+        raise EphemerisError("INTERNAL: usable range not just inside the nominal block")
+    cmin, cmax = civil_limits(jd_min, jd_max)
+    return {"blocks": run, "nominalJdTt": [t_s, t_e], "jdUtMin": jd_min, "jdUtMax": jd_max,
+            "civilMin": cmin, "civilMax": cmax}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -101,29 +236,187 @@ def signed_diff(a, b):
 
 
 # ---------------------------------------------------------------------------------------------
-# Ayanamsa — AC §2.2
+# Settings read by this module (AC §10) — flat dotted CalcSettings paths, defaults for NEW settings
+# ---------------------------------------------------------------------------------------------
+
+# AC §2.4 table: setting value -> SE sidereal-mode id (FAGAN_BRADLEY and USHA_SHASHI added by E5, AC §2.4.2).
+AYANAMSA_SE_ID = {
+    "LAHIRI": 1, "LAHIRI_ICRC": 46, "LAHIRI_1940": 43, "LAHIRI_VP285": 44, "TRUE_CITRA": 27,
+    "KRISHNAMURTI": 5, "KRISHNAMURTI_VP291": 45, "RAMAN": 3, "YUKTESHWAR": 7, "TRUE_PUSHYA": 29,
+    "TRUE_REVATI": 28, "SURYASIDDHANTA": 21, "SS_CITRA": 26, "FAGAN_BRADLEY": 0, "USHA_SHASHI": 4,
+    "USER": 255,
+}
+
+# AC §2.4.1 Defaults: t0 = 1956-03-21 0h TT; V = SE's LAHIRI true ayanamsa at t0 (USER_AYANAMSA_DEFAULT_DEG);
+# kind 'true' for fresh settings ('mean' for settings stored before epoch 1, D21 — the dump uses fresh settings).
+USER_T0_DEFAULT_JD_TT = 2435553.5
+USER_AYANAMSA_DEFAULT_DEG = 23.250221199425269
+USER_AYANAMSA_PREVIOUS_DEFAULT_DEG = 23.250182778  # AC §2.4.1: the old default (the IAE value), DEFAULT_CHANGES 'from'
+
+SUNRISE_DEFINITIONS = {
+    # AC §6.1 table; DEFAULT hinduGeometric = SE_BIT_HINDU_RISING (896)
+    "hinduGeometric": swe.BIT_HINDU_RISING,
+    "discCentreRefracted": swe.BIT_DISC_CENTER,
+    "upperLimbRefracted": 0,
+}
+# AC §6.5 table: the Moon's rsmi bits for each sunrise.definition. hinduGeometric maps to topocentric disc centre
+# without refraction (768), NOT SE_BIT_HINDU_RISING (which would drop the Moon's parallax and latitude).
+MOON_DEFINITIONS = {
+    "hinduGeometric": swe.BIT_DISC_CENTER | swe.BIT_NO_REFRACTION,
+    "discCentreRefracted": swe.BIT_DISC_CENTER,
+    "upperLimbRefracted": 0,
+}
+REFRACTED_DEFINITIONS = ("discCentreRefracted", "upperLimbRefracted")  # Review log 11: the dip applies to these
+DEFAULT_SUNRISE = "hinduGeometric"
+DEFAULT_PRESSURE = 1013.25  # AC §6.1 sunrise.pressureHPa
+DEFAULT_TEMPERATURE = 15.0  # AC §6.1 sunrise.temperatureC
+
+SKY_DEFAULTS = {
+    "core.ayanamsa.mode": "LAHIRI",  # AC §2.3
+    "core.ayanamsa.userT0JdTt": USER_T0_DEFAULT_JD_TT,  # AC §2.4.1
+    "core.ayanamsa.userAyanT0Deg": USER_AYANAMSA_DEFAULT_DEG,
+    "core.ayanamsa.userAyanT0Kind": "true",
+    "core.positions.topocentric": False,  # AC §2.1
+    "core.nodes.type": "mean",  # AC §3.2
+    "core.sunrise.definition": DEFAULT_SUNRISE,  # AC §6.1
+    "core.sunrise.pressureHPa": DEFAULT_PRESSURE,
+    "core.sunrise.temperatureC": DEFAULT_TEMPERATURE,
+    "core.sunrise.useElevation": False,
+}
+
+# Calc-settings leaves of the core dump keys this module owns (ARCHITECTURE "dump_settings.calc"; dump_registry
+# CORE_OWNERS). `ayanamsa` and `bodies` follow the USER parameters and positions.topocentric; the sunrise leaves change
+# neither section, so a sunrise patch must not null them (oracle/variants/sky.json sweeps all three sections).
+# NOT declared, though implemented (sky_settings, apply_sidereal_mode): `core.ayanamsa.mode`. The frozen
+# oracle/tests/test_dump_registry.py::test_dump_case_calc_variants uses it as its example of a leaf that NO section
+# implements (and asserts that `bodies` and every extension key are then null). Request to INT: give that test another
+# example leaf, then add PENDING_LEAVES here and in sunwin.VARIANTS, and AC §6.6 patches 4-7 to sky.json.
+PENDING_LEAVES = ["core.ayanamsa.mode"]
+_USER_LEAVES = ["core.ayanamsa.userT0JdTt", "core.ayanamsa.userAyanT0Deg", "core.ayanamsa.userAyanT0Kind"]
+_SUNRISE_LEAVES = ["core.sunrise.definition", "core.sunrise.pressureHPa", "core.sunrise.temperatureC",
+                   "core.sunrise.useElevation"]
+VARIANTS = {
+    "ayanamsa": _USER_LEAVES + ["core.positions.topocentric"] + _SUNRISE_LEAVES,
+    "bodies": _USER_LEAVES + ["core.positions.topocentric"] + _SUNRISE_LEAVES,
+}
+
+
+def _is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def sky_settings(overrides=None):
+    """SKY_DEFAULTS, then the current dump case's calc patch (dump_settings.value), then `overrides`
+    ({dotted path: value}). Validated (AC §10 alternatives)."""
+    s = {k: dump_settings.value(k, v) for k, v in SKY_DEFAULTS.items()}
+    for k, v in (overrides or {}).items():
+        if k not in SKY_DEFAULTS:
+            raise KeyError("astro oracle: unsupported setting %s" % k)
+        s[k] = v
+    if s["core.ayanamsa.mode"] not in AYANAMSA_SE_ID:
+        raise ValueError("unknown core.ayanamsa.mode %r" % (s["core.ayanamsa.mode"],))
+    if s["core.ayanamsa.userAyanT0Kind"] not in ("true", "mean"):
+        raise ValueError("invalid core.ayanamsa.userAyanT0Kind %r" % (s["core.ayanamsa.userAyanT0Kind"],))
+    if not _is_num(s["core.ayanamsa.userT0JdTt"]):
+        raise ValueError("invalid core.ayanamsa.userT0JdTt %r" % (s["core.ayanamsa.userT0JdTt"],))
+    v = s["core.ayanamsa.userAyanT0Deg"]
+    if not (_is_num(v) and -360 <= v <= 360):  # AC §10: [-360, 360]
+        raise ValueError("invalid core.ayanamsa.userAyanT0Deg %r" % (v,))
+    if s["core.nodes.type"] not in _NODE_ID:
+        raise ValueError("invalid core.nodes.type %r" % (s["core.nodes.type"],))
+    if s["core.sunrise.definition"] not in SUNRISE_DEFINITIONS:
+        raise ValueError("invalid core.sunrise.definition %r" % (s["core.sunrise.definition"],))
+    for k in ("core.sunrise.pressureHPa", "core.sunrise.temperatureC"):
+        if not _is_num(s[k]):
+            raise ValueError("invalid %s %r" % (k, s[k]))
+    for k in ("core.positions.topocentric", "core.sunrise.useElevation"):
+        if not isinstance(s[k], bool):
+            raise ValueError("invalid %s %r" % (k, s[k]))
+    return s
+
+
+# ---------------------------------------------------------------------------------------------
+# Ayanamsa — AC §2.2, §2.4, §2.4.1
 # ---------------------------------------------------------------------------------------------
 
 
-def ayanamsa(jd_ut):
-    """AC §2.2: display ayanamsa = get_ayanamsa_ex_ut(jdUt, SEFLG_SWIEPH) (true, with nutation).
+def nutation_longitude(t0_tt):
+    """AC §2.4.1: Δψ(t0) = swe_calc(t0, SE_ECL_NUT, SEFLG_SWIEPH).data[2], nutation in longitude in degrees at JD TT
+    t0 (SE model; needs no sidereal mode)."""
+    swe.set_ephe_path(EPHE_PATH)
+    xx, flag = swe.calc(t0_tt, swe.ECL_NUT, swe.FLG_SWIEPH)
+    if flag < 0:
+        raise EphemerisError("SE_ECL_NUT failed (flag %d)" % flag)
+    return xx[2]
 
-    DEFAULT ayanamsa.display = "true".
-    """
+
+def sid_mode_args(s):
+    """(sid_mode, t0, ayan_t0) for set_sid_mode under s (AC §2.4, §2.4.1).
+
+    USER: ayan_t0 = V for kind 'mean'; V - Δψ(t0) for kind 'true' (one IEEE subtraction), because SE reads ayan_t0 as
+    the MEAN ayanamsa at t0. Every other mode: (id, 0, 0)."""
+    mode = s["core.ayanamsa.mode"]
+    if mode != "USER":
+        return (AYANAMSA_SE_ID[mode], 0.0, 0.0)
+    t0 = float(s["core.ayanamsa.userT0JdTt"])
+    v = float(s["core.ayanamsa.userAyanT0Deg"])
+    ayan_t0 = v if s["core.ayanamsa.userAyanT0Kind"] == "mean" else v - nutation_longitude(t0)
+    return (swe.SIDM_USER, t0, ayan_t0)
+
+
+def apply_sidereal_mode(s):
+    """AC §1.1 / §2.4.1: set_ephe_path + set_sid_mode for s, run before every computation (global SE state)."""
+    swe.set_ephe_path(EPHE_PATH)
+    swe.set_sid_mode(*sid_mode_args(s))
+
+
+def _aya_flags(which):
+    """AC §2.5: "true" = SEFLG_SWIEPH (with nutation); "mean" = SEFLG_SWIEPH|SEFLG_NONUT."""
+    if which == "true":
+        return swe.FLG_SWIEPH
+    if which == "mean":
+        return swe.FLG_SWIEPH | swe.FLG_NONUT
+    raise ValueError("ayanamsa kind %r" % (which,))
+
+
+def ayanamsa(jd_ut):
+    """AC §2.2: display ayanamsa = get_ayanamsa_ex_ut(jdUt, SEFLG_SWIEPH) (true, with nutation), under the CURRENT
+    sidereal mode. DEFAULT ayanamsa.display = "true"."""
     check_range(jd_ut)
     _flag, aya = swe.get_ayanamsa_ex_ut(jd_ut, swe.FLG_SWIEPH)
     return aya
 
 
+def ayanamsa_ut(jd_ut, s=None, which="true"):
+    """AC §2.5: true or mean ayanamsa at JD UT under s (applies s's sidereal mode and leaves it set)."""
+    s = sky_settings() if s is None else s
+    apply_sidereal_mode(s)
+    check_range(jd_ut)
+    flag, aya = swe.get_ayanamsa_ex_ut(jd_ut, _aya_flags(which))
+    if flag < 0:
+        raise EphemerisError("get_ayanamsa_ex_ut failed (flag %d)" % flag)
+    return aya
+
+
+def ayanamsa_tt(jd_tt, s=None, which="true"):
+    """AC §2.4.1 / §2.5.1: true or mean ayanamsa at JD TT (get_ayanamsa_ex) under s (leaves s's mode set)."""
+    s = sky_settings() if s is None else s
+    apply_sidereal_mode(s)
+    flag, aya = swe.get_ayanamsa_ex(jd_tt, _aya_flags(which))
+    if flag < 0:
+        raise EphemerisError("get_ayanamsa_ex failed (flag %d)" % flag)
+    return aya
+
+
 # ---------------------------------------------------------------------------------------------
-# Body positions — AC §2.1, §2.2, §3, §7.1
+# Body positions — AC §2.1, §2.2, §2.7, §3, §7.1
 # ---------------------------------------------------------------------------------------------
 
 
-def _calc(jd_ut, ipl):
+def _calc(jd_ut, ipl, flags=FLAGS_SID):
     """AC §1.3: calc_ut with SWIEPH flag check (no silent Moshier fallback)."""
     check_range(jd_ut)
-    xx, flag = swe.calc_ut(jd_ut, ipl, FLAGS_SID)
+    xx, flag = swe.calc_ut(jd_ut, ipl, flags)
     if flag < 0:
         raise EphemerisError("calc_ut failed for body %r" % ipl)
     if (flag & swe.FLG_SWIEPH) == 0:
@@ -131,31 +424,91 @@ def _calc(jd_ut, ipl):
     return xx
 
 
-def body(jd_ut, code):
-    """Sidereal geocentric apparent position of one body (AC §2.1, §2.2, §3.1, §7.1).
+def body_position(jd_ut, code, topo=None, node_type="mean"):
+    """AC §2.7 per-graha fields from the single calc_ut call (SWIEPH|SPEED|SIDEREAL, + TOPOCTR when `topo` = (lon, lat,
+    alt) is given: AC §2.1 set_topo(lon, lat, alt)), under the CURRENT sidereal mode.
 
-    Returns {lon, lat, speed, retro}.
-    - Ketu: lon = norm(Rahu + 180), lat 0, speed = Rahu speed (AC §3.1).
-    - retro: Ma..Sa speed < 0; Su/Mo never (AC §7.1); Ra/Ke always (AC §3.2 nodes.alwaysRetrograde
-      DEFAULT true).
+    Returns {lon, lat, speedLon, speedLat, distanceAu, retro}:
+    - lon = norm(data[0]); lat = data[1]; speedLon = data[3]; speedLat = data[4]; distanceAu = data[2].
+    - Ra: lat and speedLat are exactly +0 (a node is a point of the ecliptic, AC §2.7 / §3.1), whatever the node type.
+    - Ke (derived, never queried): lon = norm(lon_Ra + 180), lat = speedLat = +0, speedLon and distanceAu = Rahu's.
+    - retro (AC §7.1, §3.2): Su/Mo never; Ra/Ke always (nodes.alwaysRetrograde DEFAULT true); others speedLon < 0.
     """
     if code == "Ke":
-        ra = body(jd_ut, "Ra")
-        return {"lon": norm(ra["lon"] + 180.0), "lat": 0.0, "speed": ra["speed"], "retro": True}
-    xx = _calc(jd_ut, _SE_ID[code])
-    lon, lat, speed = norm(xx[0]), xx[1], xx[3]
+        ra = body_position(jd_ut, "Ra", topo, node_type)
+        return {"lon": norm(ra["lon"] + 180.0), "lat": 0.0, "speedLon": ra["speedLon"], "speedLat": 0.0,
+                "distanceAu": ra["distanceAu"], "retro": True}
+    flags = FLAGS_SID
+    if topo is not None:
+        swe.set_topo(topo[0], topo[1], topo[2])
+        flags |= swe.FLG_TOPOCTR
+    ipl = _NODE_ID[node_type] if code == "Ra" else _SE_ID[code]
+    xx = _calc(jd_ut, ipl, flags)
+    lon, speed = norm(xx[0]), xx[3]
+    if code == "Ra":
+        lat, speed_lat = 0.0, 0.0
+    else:
+        lat, speed_lat = xx[1], xx[4]
     if code in ("Su", "Mo"):
         retro = False
     elif code == "Ra":
         retro = True
     else:
         retro = speed < 0
-    return {"lon": lon, "lat": lat, "speed": speed, "retro": retro}
+    return {"lon": lon, "lat": lat, "speedLon": speed, "speedLat": speed_lat, "distanceAu": xx[2], "retro": retro}
+
+
+def body(jd_ut, code, topo=None):
+    """Sidereal apparent position of one body in the dump's `bodies` shape {lon, lat, speed, retro}
+    (ARCHITECTURE "Cross-check canonical dump"; AC §2.7 fields lon, lat, speedLon), under the CURRENT sidereal mode."""
+    b = body_position(jd_ut, code, topo)
+    return {"lon": b["lon"], "lat": b["lat"], "speed": b["speedLon"], "retro": b["retro"]}
 
 
 def bodies(jd_ut):
-    """All nine grahas, AC §2-§3, §7.1."""
+    """All nine grahas, AC §2-§3, §7.1 (dump shape, geocentric, current sidereal mode)."""
     return {p: body(jd_ut, p) for p in PLANETS}
+
+
+# ---------------------------------------------------------------------------------------------
+# Moon phase — AC §2.8
+# ---------------------------------------------------------------------------------------------
+
+
+def moon_phase(su, mo, frame="geocentric"):
+    """AC §2.8 MoonPhase from the chart's own Sun and Moon positions (body_position dicts: lon, lat, distanceAu).
+
+    u(λ, β) = (cos β cos λ, cos β sin λ, sin β); ψ = atan2(|uM × uS|, uM · uS) (MEEUS 48.2, vector form);
+    i = atan2(R sin ψ, Δ − R cos ψ) (MEEUS 48.3), R = Sun distance, Δ = Moon distance; k = (1 + cos i) / 2 (MEEUS 48.1).
+    elongationDeg = norm(λMo − λSu) from the stored (sidereal) longitudes; waxing = elongationDeg < 180 (half-open:
+    exact new moon waxing, exact full moon waning — the śukla/kṛṣṇa split of the tithi)."""
+    lm, bm = math.radians(mo["lon"]), math.radians(mo["lat"])
+    ls, bs = math.radians(su["lon"]), math.radians(su["lat"])
+    um = (math.cos(bm) * math.cos(lm), math.cos(bm) * math.sin(lm), math.sin(bm))
+    us = (math.cos(bs) * math.cos(ls), math.cos(bs) * math.sin(ls), math.sin(bs))
+    cx = um[1] * us[2] - um[2] * us[1]
+    cy = um[2] * us[0] - um[0] * us[2]
+    cz = um[0] * us[1] - um[1] * us[0]
+    cross = math.sqrt(cx * cx + cy * cy + cz * cz)
+    dot = um[0] * us[0] + um[1] * us[1] + um[2] * us[2]
+    psi = math.atan2(cross, dot)
+    r_sun, d_moon = su["distanceAu"], mo["distanceAu"]
+    i = math.atan2(r_sun * math.sin(psi), d_moon - r_sun * math.cos(psi))
+    k = (1.0 + math.cos(i)) / 2.0
+    elong = norm(mo["lon"] - su["lon"])
+    return {"illuminatedFraction": k, "waxing": elong < 180.0, "elongationDeg": elong,
+            "phaseAngleDeg": math.degrees(i), "frame": frame}
+
+
+def chart_bodies(jd_ut, lat, lon, alt=0.0, s=None):
+    """AC §2.7/§2.8: the nine BodyPositions under s (sidereal mode applied and left set; topocentric per s), with
+    `phase` on the Moon only."""
+    s = sky_settings() if s is None else s
+    apply_sidereal_mode(s)
+    topo = (lon, lat, alt) if s["core.positions.topocentric"] else None
+    out = {p: body_position(jd_ut, p, topo, s["core.nodes.type"]) for p in PLANETS}
+    out["Mo"]["phase"] = moon_phase(out["Su"], out["Mo"], "topocentric" if topo is not None else "geocentric")
+    return out
 
 
 # ---------------------------------------------------------------------------------------------
@@ -199,43 +552,56 @@ def nakshatra_pada(lon):
 
 
 # ---------------------------------------------------------------------------------------------
-# Sunrise / sunset — AC §6.1, §6.2
+# Sunrise / sunset — AC §6.1, §6.2, §6.4; moonrise / moonset — AC §6.5
 # ---------------------------------------------------------------------------------------------
-
-SUNRISE_DEFINITIONS = {
-    # AC §6.1 table; DEFAULT hinduGeometric = SE_BIT_HINDU_RISING (896)
-    "hinduGeometric": swe.BIT_HINDU_RISING,
-    "discCentreRefracted": swe.BIT_DISC_CENTER,
-    "upperLimbRefracted": 0,
-}
-DEFAULT_SUNRISE = "hinduGeometric"
-DEFAULT_PRESSURE = 1013.25  # AC §6.1 sunrise.pressureHPa
-DEFAULT_TEMPERATURE = 15.0  # AC §6.1 sunrise.temperatureC
 
 
 class SunOpts:
-    """Sunrise options (AC §6.1). Altitude 0 because sunrise.useElevation DEFAULT false."""
+    """Sunrise options (AC §6.1, Review log 11). `elevation` (metres) is used only with use_elevation; altitude 0
+    otherwise (sunrise.useElevation DEFAULT false)."""
 
     def __init__(self, definition=DEFAULT_SUNRISE, pressure=DEFAULT_PRESSURE,
-                 temperature=DEFAULT_TEMPERATURE):
+                 temperature=DEFAULT_TEMPERATURE, use_elevation=False, elevation=0.0):
+        if definition not in SUNRISE_DEFINITIONS:
+            raise ValueError("sunrise.definition %r" % (definition,))
         self.definition = definition
         self.pressure = pressure
         self.temperature = temperature
+        self.use_elevation = use_elevation
+        self.elevation = elevation
 
 
-def _rise_set(jd_start, lat, lon, event, opts):
-    """AC §6.2 nextRise / nextSet. Returns JD_UT, or None if circumpolar (flag -2)."""
-    opts = opts or SunOpts()
+def sun_opts(s, elevation=0.0):
+    """SunOpts from flat settings s (sky_settings) and the place elevation."""
+    return SunOpts(s["core.sunrise.definition"], s["core.sunrise.pressureHPa"], s["core.sunrise.temperatureC"],
+                   s["core.sunrise.useElevation"], elevation)
+
+
+def _rise_trans(jd_start, ipl, rsmi, lat, lon, opts):
+    """AC §6.2 / §6.5 one SE event search. geopos = [λ, φ, useElevation ? elevation : 0]; with useElevation, an
+    elevation > 0 and a refracted definition, Review log 11's horizon dip: rise_trans_true_hor(..., horhgt = -100).
+    Flag -2 (circumpolar / no event) -> None; flag -1 raises (pyswisseph raises swe.Error). AC §1.3: the search start
+    and the result must lie inside the usable range (the Moshier guard for rise_trans)."""
     check_range(jd_start)
-    rsmi = event | SUNRISE_DEFINITIONS[opts.definition]
-    res, tret = swe.rise_trans(jd_start, swe.SUN, rsmi, (lon, lat, 0.0),
-                               opts.pressure, opts.temperature, swe.FLG_SWIEPH)
+    alt = float(opts.elevation) if opts.use_elevation else 0.0
+    geopos = (lon, lat, alt)
+    if opts.use_elevation and opts.elevation > 0 and opts.definition in REFRACTED_DEFINITIONS:
+        res, tret = swe.rise_trans_true_hor(jd_start, ipl, rsmi, geopos, opts.pressure, opts.temperature, -100.0,
+                                            swe.FLG_SWIEPH)
+    else:
+        res, tret = swe.rise_trans(jd_start, ipl, rsmi, geopos, opts.pressure, opts.temperature, swe.FLG_SWIEPH)
     if res == -2:
         return None
     if res < 0:
         raise EphemerisError("rise_trans error")
-    check_range(tret[0])  # AC §6.2: assert result inside usable range (Moshier guard)
+    check_range(tret[0])
     return tret[0]
+
+
+def _rise_set(jd_start, lat, lon, event, opts):
+    """AC §6.2 nextRise / nextSet for the Sun. Returns JD_UT, or None if circumpolar (flag -2)."""
+    opts = opts or SunOpts()
+    return _rise_trans(jd_start, swe.SUN, event | SUNRISE_DEFINITIONS[opts.definition], lat, lon, opts)
 
 
 def next_rise(jd_start, lat, lon, opts=None):
@@ -248,16 +614,39 @@ def next_set(jd_start, lat, lon, opts=None):
     return _rise_set(jd_start, lat, lon, swe.CALC_SET, opts)
 
 
+def moon_search(jd_start, lat, lon, kind, opts=None):
+    """AC §6.5 moonSearch(t, kind): rise_trans(t, SE_MOON, ..., (rise ? CALC_RISE : CALC_SET) | MOON_DEFINITIONS bits,
+    geopos, P, T) — or rise_trans_true_hor per the dip rule. None when SE finds no event (flag -2)."""
+    opts = opts or SunOpts()
+    event = {"rise": swe.CALC_RISE, "set": swe.CALC_SET}[kind]
+    return _rise_trans(jd_start, swe.MOON, event | MOON_DEFINITIONS[opts.definition], lat, lon, opts)
+
+
+def sun_days(lat, lon, opts=None, shift=0):
+    """sunwin.SunDays for one place (AC §6.4): memoised canonical sunrises R(n), with nextSet for the sunset."""
+    return sunwin.SunDays(lon, lambda t: next_rise(t, lat, lon, opts), lambda t: next_set(t, lat, lon, opts), shift)
+
+
+def moon_windows(lat, lon, opts=None):
+    """sunwin.MoonWindows for one place (AC §6.5)."""
+    return sunwin.MoonWindows(lon, lambda t: moon_search(t, lat, lon, "rise", opts),
+                              lambda t: moon_search(t, lat, lon, "set", opts))
+
+
 def sunrise_before(jd_ut, lat, lon, opts=None):
-    """AC §6.2 sunriseBefore(jdUt): the sunrise starting the Hindu day containing jd_ut (canonical search,
-    AC §6.2 Review log 7 -> sunwin.py)."""
+    """AC §6.4.2 sunriseBefore(t) = R(vedicDayIndex(t)), or None (no Vedic day)."""
     return sunwin.sunrise_before(jd_ut, lon, lambda t: next_rise(t, lat, lon, opts))
 
 
-def sunrise_on_civil_date(year, month, day, lat, lon, opts=None):
-    """AC §6.2 sunriseOnCivilDate (canonical search, Review log 7)."""
-    return sunwin.sunrise_on_civil_date(swe.julday(year, month, day, 0.0, swe.GREG_CAL), lon,
+def sunrise_on_civil_date(year, month, day, lat, lon, opts=None, shift=0):
+    """AC §6.4.1 sunriseOnCivilDate (window n only, r >= jd0), LMT date julday(Y, M, D) - k (Review log 10)."""
+    return sunwin.sunrise_on_civil_date(swe.julday(year, month, day, 0.0, swe.GREG_CAL) - shift, lon,
                                         lambda t: next_rise(t, lat, lon, opts))
+
+
+def vedic_day_at(jd_ut, lat, lon, opts=None, shift=0):
+    """AC §6.4.3 vedicDayAt(t, geo, settings) (sunwin.SunDays.vedic_day_at)."""
+    return sun_days(lat, lon, opts, shift).vedic_day_at(jd_ut)
 
 
 def weekday(jd_ut_sunrise, lon, shift=0):
@@ -274,22 +663,16 @@ def date_line_shift(tz_offset_hours, lon):
 
 
 def hindu_day(jd_ut, lat, lon, opts=None, shift=0):
-    """Sunrise, sunset and next sunrise bracketing jd_ut (AC §6.2; JM §9.2 inputs).
+    """Sunrise, sunset and next sunrise bracketing jd_ut (AC §6.4.3 vedicDayAt; JM §9.2 inputs).
 
-    Returns dict {sunrise, sunset, next_sunrise, vara} or None in the polar case (AC §6.2:
-    vara/hora/ghati-based quantities are UNDEFINED; no silent fallback).
+    Returns dict {sunrise, sunset, next_sunrise, vara} when the Vedic day of jd_ut has all three events
+    (flags.dayParts and flags.night), else None (AC §6.2/§6.4: the quantities needing a missing event are UNDEFINED;
+    no silent fallback). Consumers needing the finer flags use vedic_day_at.
     """
-    sr = sunrise_before(jd_ut, lat, lon, opts)
-    if sr is None:
+    d = vedic_day_at(jd_ut, lat, lon, opts, shift)
+    if d["sunrise"] is None or d["sunset"] is None or d["next_sunrise"] is None:
         return None
-    ss = next_set(sr, lat, lon, opts)  # first sunset after sr, searched from sr
-    # "next sunrise after sr" (panchanga §7): the next canonical sunrise (AC §6.2 Review log 7). Its search starts
-    # at 18:00 LMT, never within the SE post-sunrise quirk window (a start < ~10 min after a sunrise returns a
-    # wrong next sunrise with BIT_HINDU_RISING).
-    nsr = sunwin.next_sunrise_after(sr, lon, lambda t: next_rise(t, lat, lon, opts))
-    if ss is None or nsr is None:
-        return None
-    return {"sunrise": sr, "sunset": ss, "next_sunrise": nsr, "vara": weekday(sr, lon, shift)}
+    return {"sunrise": d["sunrise"], "sunset": d["sunset"], "next_sunrise": d["next_sunrise"], "vara": d["vara"]}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -298,10 +681,13 @@ def hindu_day(jd_ut, lat, lon, opts=None, shift=0):
 
 
 def positions(case):
-    """Return (ayanamsa, bodies-with-As) for a dump case."""
-    init()
+    """Return (ayanamsa, bodies-with-As) for a dump case, under the case's calc settings (VARIANTS): the sidereal mode
+    (USER kind applied, AC §2.4.1) is set and LEFT set, so every later core value of the case uses it; bodies are
+    topocentric when core.positions.topocentric is on (AC §2.1, set_topo(lon, lat, alt))."""
+    s = sky_settings()
+    apply_sidereal_mode(s)
     jd = case["jd_ut"]
-    b = bodies(jd)
-    out = {p: dict(b[p]) for p in PLANETS}
+    topo = (case["lon"], case["lat"], float(case.get("alt", 0.0) or 0.0)) if s["core.positions.topocentric"] else None
+    out = {p: body(jd, p, topo) for p in PLANETS}
     out["As"] = {"lon": lagna(jd, case["lat"], case["lon"])}
     return ayanamsa(jd), out

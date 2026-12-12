@@ -1,0 +1,19 @@
+{
+ "$comment": "E6b variant sweep of \"panchanga2-ext\" (docs/spec/panchanga.md §15-§16; oracle/py/panchanga_periods.py DUMP_PATHS). Patches: the three sunrise definitions with P, T and useElevation (§15.0.1 via astro-core §6.4; P1 stands at 1000 m, §16.4, so both refracted definitions take the dip of Review log change 11 there, while under hinduGeometric useElevation moves neither the Sun nor the fixed-definition Moon, §15.11), hora.system equal60 (§15.4), abhijit.wednesday show (§15.3), choghadiya disabled (§15.5), karana.fixedOrder suryaSiddhanta (§6, §15.10), the calendar ayanamsa RAMAN and USER (§2.5.3: element lists, pada ends and following on the calendar basis; tara and candra spans on chartGeo, §15.12) and topocentric positions (§15.12: the natal input is the chart's topocentric Moon). The chart ayanamsa stays LAHIRI (core.ayanamsa.mode is not a declared oracle variant; see oracle/variants/panchanga.json). nearBoundarySeconds changes no dumped leaf.",
+ "sections": ["panchanga2-ext"],
+ "patches": [
+  {"core": {"sunrise": {"definition": "upperLimbRefracted"}}},
+  {"core": {"sunrise": {"definition": "discCentreRefracted"}}},
+  {"core": {"sunrise": {"definition": "upperLimbRefracted", "useElevation": true, "pressureHPa": 900, "temperatureC": 30}}},
+  {"core": {"sunrise": {"definition": "discCentreRefracted", "useElevation": true}}},
+  {"core": {"sunrise": {"useElevation": true}}},
+  {"panchanga": {"hora": {"system": "equal60"}}},
+  {"panchanga": {"abhijit": {"wednesday": "show"}}},
+  {"panchanga": {"choghadiya": {"enabled": false}}},
+  {"panchanga": {"karana": {"fixedOrder": "suryaSiddhanta"}}},
+  {"panchanga": {"calendarAyanamsa": "RAMAN"}},
+  {"core": {"positions": {"topocentric": true}}},
+  {"panchanga": {"calendarAyanamsa": "USER"},
+   "core": {"ayanamsa": {"userT0JdTt": 2435553.5, "userAyanT0Deg": 23.5, "userAyanT0Kind": "mean"}}}
+ ]
+}

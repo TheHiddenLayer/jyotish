@@ -1,0 +1,12 @@
+{
+ "$comment": "E5 variant sweep (docs/spec/astro-core.md §6.6): the ayanamsa, bodies and sky-ext sections under the refracted sunrise definitions (§6.1, §6.4, §6.5), useElevation with each definition (Review log 11 dip for the refracted ones, the Moon's topocentric parallax for hinduGeometric; sky-ext place P1 stands at 1000 m, so these patches are not vacuous although gen_cases cases have alt 0) and positions.topocentric (§2.1, §2.8 frame). The §6.6 ayanamsa-mode patches (FAGAN_BRADLEY, USHA_SHASHI, USER with the defaults, USER legacy mean 23.250182778) are implemented by the oracle (astro.sky_settings) but not in this file yet: core.ayanamsa.mode is not a declared oracle variant while the frozen oracle/tests/test_dump_registry.py uses it as its 'unimplemented leaf' example (astro.PENDING_LEAVES; request to INT). Until then those modes are swept by declaring the leaf in the sweeping process only, and covered by oracle/tests/test_astro.py (E5-AYA vectors, §2.5 tables, sky-ext under a USER case scope).",
+ "sections": ["ayanamsa", "bodies", "sky-ext"],
+ "patches": [
+  {"core": {"sunrise": {"definition": "discCentreRefracted"}}},
+  {"core": {"sunrise": {"definition": "upperLimbRefracted"}}},
+  {"core": {"sunrise": {"definition": "upperLimbRefracted", "useElevation": true}}},
+  {"core": {"sunrise": {"definition": "discCentreRefracted", "useElevation": true}}},
+  {"core": {"sunrise": {"useElevation": true}}},
+  {"core": {"positions": {"topocentric": true}}}
+ ]
+}

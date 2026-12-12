@@ -1,49 +1,54 @@
 /**
- * Theme application (display §11): writes the token table of model/tokens.ts into CSS custom properties on <html>.
- * `system` follows prefers-color-scheme (parchment-light / parchment-dark).
+ * Theme application (DESIGN.md §2.1, plan-final W0-U1a). The colour values live in styles/tokens.css as
+ * `light-dark(<light>, <dark>)` pairs; a theme is therefore only three attributes on <html>:
+ *
+ * - `data-theme="light" | "dark"`: tokens.css sets `color-scheme` from it, which picks every pair, and base.css paints
+ *   the canvas only once it is set. Before it (the frames Chromium may paint before this deferred module script runs)
+ *   the page is transparent, so the window's own background shows: main sets it from the saved theme (D25).
+ * - `data-contrast="more"` for the High contrast themes (the same overrides `@media (prefers-contrast: more)` applies).
+ * - `data-reduced-motion="true" | "false"` when the a11y setting overrides the OS; absent means "follow the OS".
+ *
+ * Boot order: main.tsx calls `bootTheme()` synchronously, before React renders, from the `?theme=` query the main
+ * process puts on the window URL (the saved `display.theme`; `system` resolves here through `prefers-color-scheme`).
+ * Settings changes afterwards apply in a layout effect, before the browser paints the frame. Theme changes are instant
+ * (no transition, plan §0). e2e steps/theme-boot.mjs records every frame of a reload and a cold start to hold this.
+ *
+ * The DOM-free half (query parsing, resolution, writing the attributes onto a dataset) is model/themeChoice.ts.
  */
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useSyncExternalStore } from 'react'
 import type { DisplaySettings } from '@shared/types'
-import { TOKEN_NAMES, cssVarName, palette, type PaletteName } from './model/tokens'
+import { resolveTheme, themeFromQuery, writeTheme, type AppliedTheme, type ThemeRoot } from './model/themeChoice'
 
-function prefersDark(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches === true
+/** Write a theme onto <html>. `reducedMotion` null follows the OS (`prefers-reduced-motion`). */
+export function applyTheme(t: AppliedTheme, reducedMotion: boolean | null = null, root: ThemeRoot = document.documentElement): void {
+  writeTheme(root, t, reducedMotion)
 }
 
-function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+const DARK_QUERY = '(prefers-color-scheme: dark)'
+
+function systemPrefersDark(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia?.(DARK_QUERY).matches === true
 }
 
-export function resolvePalette(theme: DisplaySettings['theme'], systemDark: boolean): PaletteName {
-  if (theme === 'system') return systemDark ? 'parchment-dark' : 'parchment-light'
-  return theme
+/** Synchronous first application, called by main.tsx before the first React render. */
+export function bootTheme(): AppliedTheme {
+  const t = resolveTheme(themeFromQuery(window.location.search), systemPrefersDark())
+  applyTheme(t)
+  return t
 }
 
-export function useTheme(d: DisplaySettings): PaletteName {
-  const [dark, setDark] = useState(prefersDark)
-  const [sysReduced, setSysReduced] = useState(prefersReducedMotion)
-  useEffect(() => {
-    const mq = window.matchMedia?.('(prefers-color-scheme: dark)')
-    const mr = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-    const a = (): void => setDark(mq?.matches === true)
-    const b = (): void => setSysReduced(mr?.matches === true)
-    mq?.addEventListener('change', a)
-    mr?.addEventListener('change', b)
-    return () => {
-      mq?.removeEventListener('change', a)
-      mr?.removeEventListener('change', b)
-    }
-  }, [])
-  const name = resolvePalette(d.theme, dark)
-  const reduced = d.a11y.reducedMotion === 'on' || (d.a11y.reducedMotion === 'system' && sysReduced)
-  useEffect(() => {
-    const root = document.documentElement
-    const p = palette(name)
-    for (const t of TOKEN_NAMES) root.style.setProperty(cssVarName(t), p[t])
-    root.dataset['theme'] = name
-    root.dataset['dark'] = name.endsWith('dark') ? 'true' : 'false'
-    root.dataset['reducedMotion'] = reduced ? 'true' : 'false'
-    root.style.colorScheme = name.endsWith('dark') ? 'dark' : 'light'
-  }, [name, reduced])
-  return name
+function subscribeDark(onChange: () => void): () => void {
+  const mq = window.matchMedia?.(DARK_QUERY)
+  mq?.addEventListener('change', onChange)
+  return () => mq?.removeEventListener('change', onChange)
+}
+
+/** Keep <html> in step with the display settings and, for `system`, with the OS appearance. */
+export function useTheme(d: DisplaySettings): AppliedTheme {
+  const systemDark = useSyncExternalStore(subscribeDark, systemPrefersDark, () => false)
+  const t = resolveTheme(d.theme, systemDark)
+  const reduced = d.a11y.reducedMotion === 'system' ? null : d.a11y.reducedMotion === 'on'
+  const { scheme, contrast } = t
+  useLayoutEffect(() => applyTheme({ scheme, contrast }, reduced), [scheme, contrast, reduced])
+  return t
 }

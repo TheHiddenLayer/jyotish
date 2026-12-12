@@ -1,0 +1,1734 @@
+/* =============================================================================================
+   View: vargas (DESIGN §5 Vargas, reference 08; the prototype's "Vargas grid" rules on the DESIGN tokens).
+   Every selector is scoped under .view-vargas (test/ui/css-scope.test.ts): the view root, its view-bar controls
+   (.vg-vb) and the enlarged dialog each carry the class.
+
+   Grid: fixed tracks the width of the tile's drawing (ChartView: s + 2, its 1 px pad each side; s the grid's one edge,
+   202 in every tier, the tile floor, unless a tile is whole only at a larger edge), spread edge to edge (space-between), so the first and the last chart frames stand on the canvas's
+   content edges, the line every other block of the view starts and ends on. Six across at 1440 and at 1280 without
+   the inspector, five or four with it. Each cell is DESIGN's 20 px title row (the Enlarge button: key, IAST name,
+   scheme note) over the chart, rows 6 apart; the button is a 24 px target that reaches 4 px up into the row gap. The
+   two side cards sit on the chart frames' lines, their rows at a fixed pitch and every child flex: none (nothing
+   shrinks; anything that does not fit overflows and the squeeze audit sees it).
+
+   One edge line: every 1 px line on the view's left and right edges (the outer chart frames, the cards' and tables'
+   rings) is centred on the content edge, so its ink covers the same device pixels from the grid down to the table. Flags are DESIGN tags (17 high, sunken,
+   line-strong ring, 600 10.5), the same here and in Settings. States: hover is --bg-hover; focus the accent ring;
+   the accent marks nothing else here. A value an unknown birth time decides is --text-3 with a dotted underline.
+   ============================================================================================= */
+
+.view-vargas.vg-root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  min-width: 0;
+}
+
+.view-vargas .grow {
+  flex: 1 1 auto;
+}
+
+/* ------------------------------------------------------------------ view-bar controls (slot, or the canvas's top) */
+
+.view-vargas.vg-vb,
+.view-vargas .vg-vb {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+/* In the shell's slot the controls open with a divider only where the shell's chart style comes before them (the shell
+   draws none of its own there), so each pair of groups in the bar has exactly one divider between them. */
+.view-vargas.vg-vb > .vg-lead {
+  display: none;
+}
+
+.view-vargas.vg-vb:where(.vb-right + .vb-slot > *) > .vg-lead {
+  display: block;
+}
+
+/* The controls on a line of their own (the bar wraps, at 200% zoom or in a narrow window; Vargas `watchWrap`): the
+   divider would open that line with nothing on its left, so it is hidden. Where hiding it would let the controls fit
+   back on the first line, a right margin of its width keeps them on their own line. */
+.view-vargas.vg-vb[data-wrapped] > .vg-lead {
+  display: none;
+}
+
+.view-vargas.vg-vb[data-wrapped] {
+  margin-right: var(--vg-lead-w, 0px);
+}
+
+.view-vargas .vg-inline {
+  justify-content: flex-end;
+  margin-bottom: calc(-1 * var(--sp-4));
+}
+
+.view-vargas .vg-vb .segmented label {
+  font-weight: 500;
+}
+
+.view-vargas .ctl .lbl {
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+.view-vargas .vg-scheme > .ico {
+  color: var(--text-3);
+}
+
+/* The Scheme menu is portalled to the document (it carries .view-vargas itself) and fixed beside its button; the view
+   sets its side and its max-height from the room the window leaves, and it scrolls inside itself past that. */
+.view-vargas.vg-menu {
+  min-width: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.view-vargas .vg-menu-g + .vg-menu-g {
+  margin-top: var(--sp-2);
+  padding-top: var(--sp-2);
+  box-shadow: 0 -1px 0 var(--line-faint);
+}
+
+.view-vargas .vg-menu-h {
+  height: 22px;
+  padding: 0 10px;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 22px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-vargas.vg-menu .menu-i {
+  gap: 8px;
+}
+
+.view-vargas.vg-menu .menu-i > span:first-child {
+  flex: none;
+}
+
+.view-vargas .vg-check {
+  display: inline-flex;
+  width: 12px;
+  color: var(--text-2);
+}
+
+.view-vargas .vg-menu-sep {
+  height: 1px;
+  margin: var(--sp-2) 0;
+  background: var(--line-faint);
+}
+
+/* ------------------------------------------------------------------ grid */
+
+/* A track is the tile's drawing, s + 2, s the grid's one edge (`--vg-edge`, set on the view by Vargas.tsx
+   `useTileEdge`: the least edge from the 202 px tile floor, the floor verify() holds every tier to, at which every
+   chart tile of the view is whole), so the frame's centre lines are 1 px inside the track on each side. The grid
+   reaches 1 px past the content box on each side and spreads its tracks to both ends: the first and the last frames'
+   centre lines are the content edges. The column gap is the least gap auto-fill keeps when it counts the columns; the
+   tracks then share what is left. Every tile is one cell and the grid flows row by row, so its frames stand on the
+   lattice's lines and the tiles read in BPHS order (U8.md §3 "One edge": no tile is drawn double; a 2 × 2 span is
+   square only where the column gap is the row gap plus the title row, 26 px, which a grid spread edge to edge does not
+   keep, so a double's square was 9 to 21 px off its partners' lines, and dense flow drew a later tile before it). */
+.view-vargas .vgrid {
+  --vg-track: calc(var(--vg-edge, 202px) + 2px);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, min(var(--vg-track), 100%));
+  grid-auto-rows: auto;
+  justify-content: space-between;
+  column-gap: 10px;
+  row-gap: 6px;
+  min-width: 0;
+  margin-inline: -1px;
+}
+
+.view-vargas .vcell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.view-vargas .vchart {
+  display: flex;
+  justify-content: center;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.view-vargas .vchart > .chart {
+  flex: 1 1 auto;
+}
+
+/* ------------------------------------------------------------------ the Parāśara D2 as its two horās (HoraFigure)
+
+   The figure is a chart's drawing box (s + 2 square, the frame on its 1 … s + 1 centre lines, s the grid's edge, 202
+   at the tile floor), centred in the tile as ChartView's stage centres a chart, so its frame lies on the tile's lines
+   as every other frame does. Its ground, frame and line are chart.css's (--chart-fill, --chart-frame, --chart-line,
+   1 px, crisp); the halves' text lies over the drawing. Sizes come from chartScene's size class at this edge (set on
+   the figure as --hr-*): the tokens are the size and weight of the neighbouring tiles' tokens. */
+.view-vargas .vg-hora-box {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-width: 0;
+}
+
+.view-vargas .vg-hora {
+  position: relative;
+  flex: none;
+  margin: 0;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.view-vargas .vg-hora-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.view-vargas .vg-hora-svg .vg-hora-bg {
+  fill: var(--chart-fill);
+}
+
+/* the focus wash of a varga tile (chart.css `.h-rel`) */
+.view-vargas .vg-hora-svg .vg-hora-wash {
+  fill: var(--accent-wash-2);
+}
+
+.view-vargas .vg-hora-svg .vg-hora-ln {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+  vector-effect: non-scaling-stroke;
+}
+
+.view-vargas .vg-hora-svg .frame {
+  fill: none;
+  stroke: var(--chart-frame);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+  vector-effect: non-scaling-stroke;
+}
+
+/* a half is a house's hit shape (ChartView `.cell-hit`): s × s/2 between the frame's and the middle line's centres */
+.view-vargas .vg-hora-half {
+  position: absolute;
+  right: 1px;
+  left: 1px;
+  cursor: pointer;
+  outline: none;
+}
+
+/* hover is a shape, as a chart's (chart.css `.hvl`): the half's own lines drawn 2 px in --chart-frame, centred on
+   their 1 px lines (the box reaches 1 px past the half on every side) */
+.view-vargas .vg-hora-half:hover::before {
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--chart-frame);
+  content: '';
+  pointer-events: none;
+}
+
+/* the keyboard's focused house (chart.css `.kring`): a 2 px accent ring inside the half's lines, keyboard only */
+.view-vargas .vg-hora-half:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* the half's sign and horā in its top-left corner: a South chart's sign furniture (chart.css `.sabbr`, 400 in
+   --text-3, its 10 px floor), 8 px in from the lines */
+.view-vargas .vg-hora-cap {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-weight: 400;
+  font-size: 10px;
+  line-height: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* the tokens, centred under the corner caption, one row pitch apart, the class's gap between tokens */
+.view-vargas .vg-hora-toks {
+  position: absolute;
+  inset: 20px 8px 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  column-gap: max(var(--hr-gap), var(--hr-mk-gap));
+  row-gap: var(--hr-row-gap, 0);
+}
+
+/* a token as the charts set it (chart.css `.tk`, `.mk`): the abbreviation 600 in --text-1, the Lagna's in --lagna,
+   the retrograde run a baseline suffix 600 in --text-2, tracked; a secondary point 500 in --text-2 */
+.view-vargas .vg-hora .tk {
+  display: inline-flex;
+  align-items: baseline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 1px;
+  background: none;
+  font-weight: 600;
+  font-size: var(--hr-ab);
+  line-height: var(--hr-row);
+  font-family: var(--font-ui);
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+/* the hovered graha in the accent's hover shade (chart.css `[data-hover-point] .tk`) */
+.view-vargas .vg-hora .tk[data-point]:hover {
+  color: var(--accent-hi);
+}
+
+/* the graha under the keyboard's ↑ / ↓ (chart.css `.tring`): a 1.5 px accent ring 1 px round its token's whole ink,
+   its glyphs, its raised run, its arrow and its rules. The view measures that ink (canvas TextMetrics in each run's own
+   face, model/horaRules) and sets its edges on the token as --ink-t / -r / -b / -l, offsets from the token's box with
+   the ring's outer edges on the device grid; the ring's box is the ink less 2.5 px each side (1 px of ground, then the
+   1.5 px stroke inside the box). Sized from the HTML line box it was tall and narrow (w2r #26: under 1 px clear left
+   and right of मंव, about 4 px above and below it). Until the first measure, the box less 2.5 px. */
+.view-vargas .vg-hora .tk {
+  position: relative;
+}
+
+.view-vargas .vg-hora .tk.ring::after {
+  position: absolute;
+  inset: calc(var(--ink-t, 0px) - 2.5px) calc(var(--ink-r, 0px) - 2.5px) calc(var(--ink-b, 0px) - 2.5px) calc(var(--ink-l, 0px) - 2.5px);
+  border: 1.5px solid var(--accent);
+  border-radius: 3px;
+  content: '';
+  pointer-events: none;
+}
+
+/* the 0 × 0 probe on a run's baseline (an inline-block's baseline is its bottom edge): the rules are placed from it */
+.view-vargas .vg-hora .tk .bl {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  vertical-align: baseline;
+}
+
+/* the tokens' rules (model/horaRules, drawn as chartScene draws a chart's: chart.css `.ll`, `.ll.vy`, `.vu`, `.mu`), in
+   one SVG over the figure whose user units are its px, each line placed from the SVG's origin as painted (on the device
+   grid), so a rule on the grid is drawn crisp; its dashes are set on each line from chartScene's DOT_RULE and LL_DOTS,
+   so a dotted rule ends on a whole dash */
+.view-vargas .vg-hora-rl {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.view-vargas .vg-hora-rl .ll {
+  stroke: var(--lagna);
+  stroke-width: 1.5;
+}
+
+.view-vargas .vg-hora-rl :is(.vu, .mu) {
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+
+/* A Devanagari token is the size of a Latin one, as the charts draw theirs (chartScene sets both at the class's size;
+   base.css's 1.1em / 1.5 for an HTML label in Devanagari is `inherit` in an <svg>): the abbreviation inherits the
+   token's size and row, the R run keeps its own size on the token's row (the f4 probe: Devanagari tokens were 11 px
+   beside the neighbouring tiles' 10). The caption is an HTML label and keeps base.css's size, on its own 12 px line. */
+.view-vargas .vg-hora .tk .ab[lang] {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.view-vargas .vg-hora .tk .mk[lang],
+.view-vargas .vg-hora-cap [lang] {
+  line-height: inherit;
+}
+
+.view-vargas .vg-hora .tk.as {
+  color: var(--lagna);
+}
+
+.view-vargas .vg-hora .tk.sec {
+  font-weight: 500;
+  font-size: var(--hr-sec);
+  color: var(--text-2);
+}
+
+/* the R run where every chart sets it (chartScene): raised by the class's rise off its token's baseline (a superscript's
+   SUP_RISE · ab after a 1 px lead, a Latin XS / S suffix to the cap line with none), drawn there without moving a token */
+.view-vargas .vg-hora .tk .mk {
+  position: relative;
+  top: calc(-1 * var(--hr-mk-rise));
+  margin-left: var(--hr-mk-lead);
+  font-weight: 600;
+  font-size: var(--hr-mk);
+  letter-spacing: var(--hr-mk-ls);
+  color: var(--text-2);
+}
+
+/* the ↑ / ↓ dignity arrow from S up (chartScene `arrowPath`, chart.css `.arw`): a shape in neutral ink, 1.5 px after the
+   abbreviation, or after the marker run's last letter (its box ends with the run's tracking, which the packer does not
+   count: layout `markerAdvance`) */
+.view-vargas .vg-hora .tk .arw {
+  flex: none;
+  margin-left: 1.5px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.view-vargas .vg-hora .tk .mk + .arw {
+  margin-left: calc(1.5px - var(--hr-mk-ls));
+}
+
+/* dimmed by a focused graha it is not related to (chart.css `.tk.dim`) */
+.view-vargas .vg-hora .tk.dim,
+.view-vargas .vg-hora .tk.dim .mk {
+  color: var(--text-3);
+}
+
+.view-vargas .vg-hora .tk.dim .arw,
+.view-vargas .vg-hora .tk.vy .arw {
+  stroke: var(--text-3);
+}
+
+/* a sign the birth time decides: grey whole, its R with it, over the dotted rule under its abbreviation
+   (`.vg-hora-rl .vu`, or the Lagna lord's own rule dotted); on a sign that is fixed, an open retrograde mark alone grey
+   over a dotted rule of its own (`.vg-hora-rl .mu`). A token whose sign is open has no rule under its mark: its own
+   underline says it (chartScene draws the mark rules only on a fixed sign). A run of which only some letters are open
+   (an open R beside a fixed C) greys and rules those letters alone. */
+.view-vargas .vg-hora .tk.vy,
+.view-vargas .vg-hora .tk.vy .mk,
+.view-vargas .vg-hora .tk .mk.vy,
+.view-vargas .vg-hora .tk .mk .vy {
+  color: var(--text-3);
+}
+
+/* The header is the Enlarge button, the width of the chart: DESIGN's 20 px title row in the layout (the text sits in
+   it), a 24 px target that reaches 4 px up into the 6 px row gap (margin-top -4, padding-top 4). The text is flush
+   with the chart's frame on the left (key) and the right (scheme note or flag), every part on one baseline, 10.6 px
+   above the frame. Only the name gives way if a row is short of room (it clips, the key and the note never do). */
+.view-vargas .vcell-h {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 24px;
+  margin: -4px 0 0;
+  padding: 4px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-vargas .vcell-h > .k,
+.view-vargas .vcell-h > .sch {
+  flex: none;
+}
+
+/* Only the name gives way, and only sideways: its marks below the line (the dots of ṣ ḍ ṃ ṭ ṇ reach about 0.6 px
+   under its 12 px line) are never cut, and a name short of room ends in an ellipsis. */
+.view-vargas .vcell-h > .n {
+  min-width: 0;
+  overflow-x: clip;
+  overflow-y: visible;
+  text-overflow: ellipsis;
+}
+
+/* Every header (tile, card) and an extra's foot spans the chart frame's centre lines: ChartView centres its drawing,
+   s + 2 wide, in the cell and draws the frame on 1 … s + 1 of it, so the lines are s apart, 1 px inside the cell's
+   edges (s = cell − 2 at the grid's track width). */
+.view-vargas .vcell-h,
+.view-vargas .vcell-f {
+  width: calc(100% - 2px);
+}
+
+/* Hover and focus are drawn on a box 2 px wider than the text on each side and 3.5 px short of the chart, so the 2 px
+   focus ring keeps 2 px clear of the frame's stroke (and of the text). The box itself stays inside the header (2 px in
+   from top and bottom); its 2 px spread shadow and the ring's 2 px offset reach out to that size, as ink, so the header
+   never overflows its cell. */
+.view-vargas button.vcell-h::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0 5.5px;
+  z-index: -1;
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.view-vargas button.vcell-h:hover::before {
+  background: var(--bg-hover);
+  box-shadow: 0 0 0 2px var(--bg-hover);
+}
+
+.view-vargas button.vcell-h:focus-visible {
+  outline: none;
+}
+
+.view-vargas button.vcell-h:focus-visible::before {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.view-vargas .vcell-h.is-label {
+  cursor: default;
+}
+
+.view-vargas .vcell-h .k {
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  color: var(--text-1);
+}
+
+.view-vargas .vcell-h .n {
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  color: var(--text-1);
+}
+
+.view-vargas .vcell-h .sch {
+  display: inline-flex;
+  margin-left: auto;
+}
+
+/* A flag in the header: 2.5 px up, so its baseline (12.25 px into the 17 px tag) sets no lower a line than the text's
+   (10 px): a flagged header's text sits where an unflagged one's does. */
+.view-vargas .vcell-h .sch > .badge {
+  margin-top: -2.5px;
+}
+
+/* DESIGN tag (§5 Small parts): 17 high, r 3, sunken, 1 px line-strong, 600 10.5. Unverified in --caution, the other
+   flags in --text-2 (Disputed and Experimental are not errors: --negative is never a flag's colour). */
+.view-vargas .badge {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  vertical-align: middle;
+  font-weight: 600;
+  font-size: 10.5px;
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.view-vargas .badge-unverified {
+  color: var(--caution);
+}
+
+/* The foot of an extra varga: its method caption on the left, its flag on the right (the header holds key and name). */
+.view-vargas .vcell-f {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  padding: 0;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* ------------------------------------------------------------------ side cards (Viṃśopaka, Same sign as D1) */
+
+/* The card is drawn on the chart frames' lines: its 1 px ring covers the frame's stroke exactly (the stroke's centre
+   lines are 1 px inside the cell and 1 px under the title row, s apart). The box is half a pixel inside those lines,
+   s − 1 square, and the ring is drawn outside it, so ring and stroke share their device pixels at 2× (a ring outside
+   a box on the lines would sit half a pixel outside the stroke, and the top would step by 1.5 px across the row). */
+.view-vargas .xcard {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: calc(100% - 3px);
+  aspect-ratio: 1;
+  margin: 1.5px auto 0;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.view-vargas .xcard > * {
+  flex: none;
+}
+
+.view-vargas .vb {
+  display: grid;
+  grid-template-columns: 20px 1fr 34px;
+  align-items: center;
+  column-gap: 6px;
+  height: 22px;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+.view-vargas .xcard.dense .vb {
+  height: 18px;
+}
+
+.view-vargas .vb b,
+.view-vargas .sd b {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.view-vargas .vb b .graha-abbr {
+  font-weight: 600;
+}
+
+.view-vargas .vb .bar,
+.view-vargas .vg-bar {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--seg-a);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.view-vargas .vb .bar i,
+.view-vargas .vg-bar i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: var(--text-2);
+}
+
+.view-vargas .vb .bar s,
+.view-vargas .vg-bar s {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--line-strong);
+}
+
+.view-vargas .vb .r,
+.view-vargas .sd .r {
+  text-align: right;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.view-vargas .sd {
+  display: grid;
+  grid-template-columns: 22px 1fr 16px;
+  align-items: center;
+  column-gap: 6px;
+  height: 16px;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+.view-vargas .sd b.lg {
+  color: var(--lagna);
+}
+
+.view-vargas .sd .dots {
+  display: flex;
+  gap: 2px;
+}
+
+.view-vargas .sd .dots i {
+  width: 5px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--line-strong);
+}
+
+.view-vargas .sd .dots i.on {
+  background: var(--text-1);
+}
+
+.view-vargas .xcard .foot {
+  height: 15px;
+  margin-top: auto;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* a key cap inside a 15 px text line is text height, never taller than its line; its letter is the line's own size
+   and line height, so it stands on the line's baseline */
+.view-vargas .xcard .foot kbd {
+  height: 15px;
+  min-width: 15px;
+  padding: 0 3px;
+  vertical-align: top;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+}
+
+/* an extra's foot: the caption, then the flag pushed to the right */
+.view-vargas .vcell-f .badge {
+  margin-left: auto;
+}
+
+/* ------------------------------------------------------------------ unknown birth time (chart.indeterminate) */
+
+.view-vargas .vg-ut {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-4);
+  margin: 0;
+  text-wrap: pretty;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+.view-vargas .vg-ut .badge {
+  flex: none;
+}
+
+.view-vargas .vg-varies,
+.view-vargas .vm-c.varies .vm-s {
+  color: var(--text-3);
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  /* the shared depth (ruling W18): 3 px under Latin, and base.css's one 0.42em where the mark (`.vy`: every
+     `.vg-varies` and the Matrix's open sign) holds Devanagari (वृश्चिक, कुम्भ, तुला, कुं), under the ु / ू / ृ, which
+     reach 0.27-0.29em under the baseline; test/e2e/steps/vargas.mjs `variesRuleOff` measures the rule whole, clear of
+     the matras and inside the row */
+  text-underline-offset: var(--vy-offset);
+}
+
+.view-vargas .vb.varies .bar i,
+.view-vargas .vg-bar.varies i {
+  background: var(--text-3);
+}
+
+/* a comparison the birth time decides: a hollow mark (neither the filled "same" nor the plain "different") */
+.view-vargas .sd .dots i.vary {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--text-3);
+}
+
+.view-vargas .xcard .vg-empty {
+  margin: auto 0;
+}
+
+/* the empty well's faint ring is inset: half a pixel past the content edge, it is centred on the edge too */
+.view-vargas .vg-vim .vg-empty {
+  margin-inline: -0.5px;
+}
+
+/* ------------------------------------------------------------------ sections below the fold */
+
+/* The two sections under the grid (Other vargas, Viṃśopaka bala): a faint rule above, one heading style and one left
+   edge, the canvas's. The heading is every screen's panel title (cohesion round: Strength's Viṃśopaka bala panel, the
+   Pañcāṅga, Transit and Jaimini heads): the UI face at 500 15/20, an IAST name with its Devanagari gloss at 13, and the
+   note beside it in --text-3, outside the heading's name, all on one baseline. */
+.view-vargas .vg-vim {
+  padding-top: var(--sp-6);
+  border-top: 1px solid var(--line-faint);
+}
+
+.view-vargas .vg-h2 {
+  margin: 0;
+  font-weight: 500;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  font-family: var(--font-ui);
+  letter-spacing: -0.005em;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+/* The runs inside the title take line-height 1, so the gloss's own line never stretches the 20 px title or moves its
+   baseline (as Strength's `.st-head h2 > *`). */
+.view-vargas .vg-h2 > * {
+  line-height: 1;
+}
+
+.view-vargas .vg-h2 .deva-gloss {
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.view-vargas .vg-h2-note {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+/* Below the fold: skipped by layout and paint until scrolled near (PR §3.2, P5). The section, not each tile: paint
+   containment on a tile would clip its header's 4 px reach into the row gap and the chart's focus ring. The section
+   reaches 4 px past the canvas's edge on each side (padding given back as margin) and 4 px below its last row, so
+   a header's focus ring, 4 px outside the header, stays inside its clip; its rule is drawn 4 px in, so it starts and
+   ends where the Viṃśopaka section's does. */
+.view-vargas .vg-extras {
+  margin-inline: -4px;
+  padding: var(--sp-6) 4px 4px;
+  background: linear-gradient(var(--line-faint), var(--line-faint)) 4px 0 / calc(100% - 8px) 1px no-repeat;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
+}
+
+.view-vargas .vg-note {
+  margin: 0 0 var(--sp-5);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--text-3);
+}
+
+.view-vargas .vg-dim {
+  color: var(--text-3);
+}
+
+/* The Viṃśopaka section reads as one block at most 880 px wide (a 1440 canvas would stretch its five columns past
+   reading): heading and scheme on one row, the note, then the table on a surface card like the matrix's. */
+.view-vargas .vg-vim-in {
+  max-width: 880px;
+}
+
+/* A section's head row: the title, its note (12 px after it, as Strength's panel heads) and, in the Viṃśopaka section,
+   the scheme control at the right, every part on the title's baseline. */
+.view-vargas .vg-sec-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--sp-5);
+  row-gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+}
+
+.view-vargas .vg-sec-h > .vg-h2 {
+  margin: 0;
+}
+
+/* the scheme control (24 high) reaches 2 px above and below the title's 20 px line, so the head row is the title's
+   height and the Viṃśopaka title sits where "Other vargas" does under its rule */
+.view-vargas .vg-sec-h > .segmented {
+  margin: -2px 0 -2px auto;
+}
+
+/* Half a pixel inside the content edge, its 1 px ring outside: the ring is centred on the edge, on the outer chart
+   frames' line (see the head of this file). */
+.view-vargas .vg-vtable {
+  width: calc(100% - 1px);
+  margin-inline: 0.5px;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.view-vargas .vg-vtable td,
+.view-vargas .vg-vtable th {
+  vertical-align: middle;
+}
+
+/* The rhythm every view's tables share (Strength's `.ptable`, DESIGN rows 24; cohesion round: this table had the
+   shared data-table's 28 px rows and 8 px padding, 33 px with its bordered buttons, beside Strength's 24 for the same
+   scores): a 28 px header row, its labels on the foot 6 px over the rule, and 24 px rows, rule included, with 6 px
+   between columns. The card's own inset (12 px) stays on its first and last columns. Child combinators keep the
+   contributions table that opens inside a row to its own compact rhythm. */
+.view-vargas .vg-vtable > thead > tr > th {
+  height: 28px;
+  padding: 0 6px 6px;
+  vertical-align: bottom;
+}
+
+.view-vargas .vg-vtable > tbody > tr:not(.vg-detail) > th,
+.view-vargas .vg-vtable > tbody > tr:not(.vg-detail) > td {
+  height: 24px;
+  padding-block: 0;
+  padding-inline: 6px;
+  line-height: var(--lh-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+/* the score is the row's figure, in --text-1 as Strength's (`.st-vst .vb .v`); its words in --text-2 */
+.view-vargas .vg-vtable > tbody > tr:not(.vg-detail) > td.num {
+  color: var(--text-1);
+}
+
+/* The card's 12 px inset on the first and last columns, head and body alike. The body selectors carry the body rule's
+   `:not(.vg-detail)` (QA coh-q1: as `tbody > tr > :first-child` they were one class weaker than the 6 px body rule
+   above, so the body's first column kept 6 px under the head's 12 and `Graha` stood 6 px right of `Su`). */
+.view-vargas .vg-vtable > thead > tr > :first-child,
+.view-vargas .vg-vtable > tbody > tr:not(.vg-detail) > :first-child {
+  padding-left: var(--sp-5);
+}
+
+.view-vargas .vg-vtable > thead > tr > :last-child,
+.view-vargas .vg-vtable > tbody > tr:not(.vg-detail) > :last-child {
+  padding-right: var(--sp-5);
+}
+
+.view-vargas .vg-vtable > tbody > tr:last-child > * {
+  border-bottom: 0;
+}
+
+.view-vargas .vg-vtable > tbody > tr:last-child > :first-child {
+  border-bottom-left-radius: var(--r-md);
+}
+
+.view-vargas .vg-vtable > tbody > tr:last-child > :last-child {
+  border-bottom-right-radius: var(--r-md);
+}
+
+/* sized columns: graha and score hug their text (a graha's name never wraps, so every row keeps one height), the bar
+   is its 180 px track, the grade a fixed column; the aṃśa group takes what is left */
+.view-vargas .vg-vtable .vg-graha,
+.view-vargas .vg-vtable > tbody > tr > th[scope='row'] {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.view-vargas .vg-vtable .vg-score {
+  width: 64px;
+}
+
+/* Graha and rāśi cells read as the Overview planet table's (and every other view's graha column): the abbreviation at
+   600 (a sign's at 500) in --text-1, the name at 400 in --text-2, the names lined up behind a 22 px abbreviation slot;
+   the Lagna's abbreviation in --lagna, as its chart token (QA coh: here the whole `Su Sun` was 600 and a sign its
+   name alone). The enlarged chart's graha table and a graha's contributions set their cells in --text-2, as the
+   planet table does, so a sign's name there is the planet table's grey and only the abbreviations stand out. */
+.view-vargas .vg-ptable > tbody > tr > td,
+.view-vargas .vg-ctable > tbody > tr > td {
+  color: var(--text-2);
+}
+
+.view-vargas .vg-vtable > tbody > tr > th[scope='row'] .graha-abbr,
+.view-vargas .vg-ptable > tbody > tr > th[scope='row'] .graha-abbr {
+  display: inline-block;
+  min-width: 22px;
+  color: var(--text-1);
+}
+
+.view-vargas .vg-vtable > tbody > tr > th[scope='row'] .graha-full,
+.view-vargas .vg-ptable > tbody > tr > th[scope='row'] .graha-full {
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.view-vargas .vg-ptable > tbody > tr[data-point='As'] > th[scope='row'] .graha-abbr {
+  color: var(--lagna);
+}
+
+.view-vargas .vg-ptable .sab,
+.view-vargas .vg-ctable .sab {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+/* The Rāśi column is two cells under one header (Vargas.tsx `SignCells`): the abbreviations' cell ends at the widest
+   abbreviation and the names' cell starts a space (4 px) after it, so every name starts on one line, a name written
+   once (`कन्या`) too (QA f1 item 6). The abbreviations' column takes no share of a table's spare width: a column
+   with a fixed width (0, so its nowrap content's) is given none while the table has auto columns (the f1 run's D9,
+   five columns across 664 px, gave it 37 px of gap before the names, and a contributions table under its 560 px
+   floor 25 px). Not `width: 1%`: in the contributions table, whose width is auto, a percentage column widened the
+   table to the card's. */
+.view-vargas :is(.vg-ptable, .vg-ctable) > tbody > tr > td.vg-sab {
+  width: 0;
+  padding-right: 0;
+  white-space: nowrap;
+}
+
+.view-vargas :is(.vg-ptable, .vg-ctable) > tbody > tr > td.vg-sname {
+  padding-left: var(--sp-2);
+}
+
+/* a sign the birth time decides is the varies grey whole, its abbreviation too (colour is never the abbreviation's
+   alone: the dotted underline runs under both) */
+.view-vargas .vg-varies .sab {
+  color: inherit;
+}
+
+.view-vargas .vg-barcol {
+  width: 196px;
+}
+
+.view-vargas .vg-vtable .vg-grade {
+  width: 132px;
+}
+
+.view-vargas .vg-bar {
+  display: block;
+  width: 180px;
+}
+
+.view-vargas .vg-act {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* The Contributions disclosure: one label and one width, open or closed; the chevron turns up while it is open. A quiet
+   24 px row control, as Strength's graha buttons (DESIGN §6 hit targets) and not a bordered button in every row: no
+   ring or fill at rest, the hover fill and the focus ring on demand. Its last pixel lies over the row's 1 px rule
+   (margin-bottom −1, text centred in the 23 px above it), so the row stays 24 px; its text ends 4 px further right
+   than its box's padding, on the column's edge. */
+.view-vargas .vg-contrib {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  height: 24px;
+  margin: 0 -4px -1px 0;
+  padding: 0 4px 1px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  font: inherit;
+  font-weight: 400;
+  line-height: 23px;
+  color: var(--text-2);
+  white-space: nowrap;
+  vertical-align: top;
+  cursor: pointer;
+}
+
+.view-vargas .vg-contrib:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.view-vargas .vg-contrib:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.view-vargas .vg-contrib[aria-expanded='true'] {
+  color: var(--text-1);
+}
+
+.view-vargas .vg-contrib .chev {
+  color: var(--text-3);
+}
+
+/* A row's graha (S9, IN-strata §7): the same quiet 24 px control as the Contributions disclosure, so the row stays 24 px
+   and its text keeps the column's edge, as the header's "Graha" does (the box starts at the text; its focus ring stands
+   1 px outside it). Pressed, it is the tab's focus graha: the row
+   takes the accent wash with the tables' 2 px accent edge (tables.css), so selection never rests on colour alone; the
+   graha hovered here or in the strata greys the row. */
+.view-vargas .vg-gsel {
+  display: inline-block;
+  height: 24px;
+  margin: 0 0 -1px;
+  padding: 0 0 1px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  font: inherit;
+  line-height: 23px;
+  color: inherit;
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: top;
+  cursor: pointer;
+}
+
+.view-vargas .vg-gsel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.view-vargas .vg-vtable > tbody > tr:has(> th > .vg-gsel[data-linked]) > * {
+  background: var(--bg-hover);
+}
+
+.view-vargas .vg-vtable > tbody > tr:has(> th > .vg-gsel[data-selected]) > * {
+  background: var(--accent-wash);
+}
+
+.view-vargas .vg-vtable > tbody > tr:has(> th > .vg-gsel[data-selected]) > :first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.view-vargas .vg-vtable tr.open > * {
+  background: var(--bg-sunken);
+}
+
+/* A graha's contributions open under its own row, inset on the sunken band of the open row. */
+.view-vargas .vg-vtable tr.vg-detail > td {
+  padding: var(--sp-2) var(--sp-6) var(--sp-6);
+  background: var(--bg-sunken);
+}
+
+.view-vargas .vg-ctable {
+  width: auto;
+  min-width: min(560px, 100%);
+}
+
+.view-vargas .vg-ctable caption {
+  margin-bottom: var(--sp-3);
+  text-align: left;
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-family: var(--font-ui);
+  color: var(--text-1);
+}
+
+.view-vargas .vg-ctable tfoot th,
+.view-vargas .vg-ctable tfoot td {
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+
+/* the Total has two decimals, the points three: an invisible third digit (the Numerals setting's 0) lines the
+   decimal points up */
+.view-vargas .vg-ctable .vg-total::after {
+  content: attr(data-pad);
+  visibility: hidden;
+}
+
+/* ------------------------------------------------------------------ matrix */
+
+/* The table fits the canvas: fixed layout, the corner and Viṃśopaka columns set, the sixteen varga columns share the
+   rest (about 48 px each at 1280 with the inspector docked, the narrowest the app allows). No scroll box of its own, so the
+   header and the first column stick to the canvas. */
+.view-vargas .vmatrix-wrap {
+  min-width: 0;
+  container: vmatrix / inline-size;
+}
+
+.view-vargas .vmatrix-wrap .vg-note {
+  margin-top: var(--sp-4);
+}
+
+.view-vargas .vmatrix {
+  width: calc(100% - 1px);
+  margin-inline: 0.5px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg-surface);
+  border-radius: var(--r-md);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.view-vargas .vmatrix th,
+.view-vargas .vmatrix td {
+  height: 30px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--line-faint);
+  white-space: nowrap;
+  text-align: center;
+}
+
+.view-vargas .vmatrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 40px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  color: var(--text-3);
+  vertical-align: middle;
+}
+
+.view-vargas .vmatrix .vm-k {
+  display: block;
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  color: var(--text-1);
+}
+
+.view-vargas .vmatrix .vm-n {
+  display: block;
+  margin-top: 3px;
+  font-size: var(--fs-2xs);
+  color: var(--text-3);
+}
+
+.view-vargas .vmatrix tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 36px;
+  padding-left: 10px;
+  background: var(--bg-surface);
+  border-right: 1px solid var(--line);
+  font-weight: 600;
+  color: var(--text-1);
+  text-align: left;
+}
+
+.view-vargas .vmatrix .vm-corner {
+  width: 44px;
+  left: 0;
+  z-index: 2;
+  border-right: 1px solid var(--line);
+}
+
+.view-vargas .vmatrix tbody th.lg {
+  color: var(--lagna);
+}
+
+.view-vargas .vmatrix .vm-c {
+  min-width: 44px;
+  color: var(--text-1);
+  cursor: default;
+}
+
+.view-vargas .vmatrix .vm-c > span {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  height: 20px;
+}
+
+/* The sign sits in the middle column, centred in its cell whether or not an arrow follows it; the outline (same sign
+   as D1) is the sign's own. */
+.view-vargas .vmatrix .vm-s {
+  grid-column: 2;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: var(--r-xs);
+}
+
+/* a Devanagari sign is tagged `lang="sa-Deva"` (its face and its voice) and keeps the cell's own size and line: base.css's
+   1.1em / 1.5 for a Devanagari label would move the sign off the row's line in a 20 px box */
+.view-vargas .vmatrix .vm-s[lang] {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.view-vargas .vmatrix .vm-c.same .vm-s {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* A ringed Devanagari sign under the varies rule (ruling W18): base.css's one 0.42em puts the rule 5 to 6 px under
+   the baseline, on the 20 px ring's foot, where the solid ring's foot read as dotted (the open outline's signal) and the
+   rule left its box (QA w2r depU8a-q1, 96: चं D3 कुं). Latin keeps the rule 1 px above the foot. The ring's box grows
+   down to hold the rule with 1 px clear; its content box keeps 20 px, so the sign stays on the row's line, and the
+   margin gives the growth back, so the row keeps its height (e2e steps/vargas.mjs `ringRuleOff`). */
+.view-vargas .vmatrix .vm-c.varies:is(.same, .ovar) .vm-s[lang] {
+  height: 22px;
+  padding-bottom: 2px;
+  margin-bottom: -2px;
+}
+
+/* Unknown birth time, each fact of a cell on its own (VargaMatrix): an open sign greys with its arrow over the sign's
+   dotted underline (`.vg-varies`, above); an open outline is a dotted ring in --text-3 in place of the solid one, on a
+   fixed sign whether or not the working moment's sign is the D1 sign (the Same-sign card's hollow mark), on an open sign
+   wherever its ring is drawn (vargaView `outlineVaries`); an open arrow on a fixed sign greys over a dotted rule of its
+   own, 1 px under its ink (the icon's glyph ends 1.5 px above its box's foot). Grey is never the only signal: under
+   Increase Contrast the dots say it. */
+.view-vargas .vmatrix .vm-c.varies .vm-arrow,
+.view-vargas .vmatrix .vm-c.avar .vm-arrow {
+  color: var(--text-3);
+}
+
+.view-vargas .vmatrix .vm-c.ovar .vm-s {
+  box-shadow: none;
+  outline: 1px dotted var(--text-3);
+  outline-offset: -1px;
+}
+
+.view-vargas .vmatrix .vm-c.avar .vm-arrow {
+  background: linear-gradient(90deg, var(--text-3) 1px, transparent 1px) 0 100% / 2.5px 1px repeat-x;
+}
+
+/* the open arrow's title holder (VargaMatrix): no box of its own, so the arrow stays the cell grid's third column */
+.view-vargas .vmatrix .vm-at {
+  display: contents;
+}
+
+.view-vargas .vmatrix .vm-c:hover {
+  background: var(--bg-hover);
+}
+
+.view-vargas .vmatrix .vm-c:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.view-vargas .vmatrix .vm-arrow {
+  grid-column: 3;
+  justify-self: start;
+  margin-left: 1px;
+  color: var(--text-2);
+}
+
+/* 104 px: the header's subtitle names the scheme on one line, “16 vargas · of 20” (the grid card's words; Wave 2A close),
+   which the 80 px column cut */
+.view-vargas .vmatrix .vm-vim {
+  width: 104px;
+  padding-right: 10px;
+  border-left: 1px solid var(--line);
+  text-align: right;
+}
+
+/* a point the Viṃśopaka does not score (the Lagna; the nodes unless Settings scores them): a muted dash */
+.view-vargas .vmatrix .vm-none {
+  color: var(--text-3);
+}
+
+/* the last row draws no rule (the table's ring is under it): its cells are 1 px shorter (the 30 px holds the rule), so
+   its band, rule to ring, is the 29 px every other row keeps between its rules (e2e steps/vargas.mjs
+   `matrixArrowLines`: one body row height); where the content sets the height (the narrow container) it is unused */
+.view-vargas .vmatrix tbody tr:last-child > * {
+  height: 29px;
+  border-bottom: 0;
+}
+
+/* Zoomed in (200 % of a 1280 window leaves about 31 px a column): the arrow stacks under the sign and the paddings
+   close, so no cell overflows and the table still never scrolls sideways (redesign U8 §1.4). */
+@container vmatrix (max-width: 760px) {
+  .view-vargas .vmatrix th,
+  .view-vargas .vmatrix td {
+    padding: 0 1px;
+  }
+
+  /* the arrow's row is kept in every cell, and an empty one of its height above the sign, so the sign sits in the
+     cell's middle, on the row's line (the row label's, the score's), whether or not an arrow is under it. Both rows are
+     13 px (15 px in a table of Devanagari labels) in every cell, the 10 px arrow at the foot of its row: it clears the
+     foot of a ringed marked sign's grown box (below), and every arrow of a row keeps one line and every body row one
+     height (Wave 2A residue round 3, QA: stepping down only the arrow under such a ring put it 3 px, or 5 px, below the
+     others of its row and made that row 6 px, or 10 px, taller; e2e steps/vargas.mjs `matrixArrowLines`) */
+  .view-vargas .vmatrix .vm-c > span {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 13px 16px 13px;
+    justify-items: center;
+    height: auto;
+  }
+
+  .view-vargas .vmatrix:has(.vm-s[lang]) .vm-c > span {
+    grid-template-rows: 15px 16px 15px;
+  }
+
+  .view-vargas .vmatrix .vm-s {
+    grid-row: 2;
+    grid-column: 1;
+    height: 16px;
+    padding: 0 2px;
+  }
+
+  /* a ringed marked sign in the 16 px box (Wave 2A residue round 2): the 3 px Latin rule lay on the ring's foot here
+     too (the baseline 12.25 px down the box, the rule's foot at 16.25). The ring's box grows down to hold the rule with
+     1 px clear or more (3 px for Latin, 5 px for Devanagari's 0.42em, whose foot is at 18.29), its content box, and so
+     the sign, unchanged; the margin gives the growth back */
+  .view-vargas .vmatrix .vm-c.varies:is(.same, .ovar) .vm-s {
+    height: 19px;
+    padding-bottom: 3px;
+    margin-bottom: -3px;
+  }
+
+  .view-vargas .vmatrix .vm-c.varies:is(.same, .ovar) .vm-s[lang] {
+    height: 21px;
+    padding-bottom: 5px;
+    margin-bottom: -5px;
+  }
+
+  /* the arrow at its row's foot in every cell: 3 px (5 px) under the 16 px sign box, so its top meets the grown ring's
+     foot and its ink (1.4 px into its 10 px box) clears it */
+  .view-vargas .vmatrix .vm-arrow {
+    grid-row: 3;
+    grid-column: 1;
+    align-self: end;
+    justify-self: center;
+    margin-left: 0;
+  }
+
+  .view-vargas .vmatrix tbody th {
+    padding-left: 6px;
+  }
+
+  .view-vargas .vmatrix .vm-c {
+    min-width: 0;
+  }
+
+  .view-vargas .vmatrix .vm-corner {
+    width: 32px;
+  }
+
+  .view-vargas .vmatrix .vm-vim {
+    width: 64px;
+    padding-right: 4px;
+  }
+
+  .view-vargas .vmatrix thead .vm-vim .vm-k {
+    font-size: var(--fs-xs);
+  }
+
+  /* the subtitle in two lines, “16 vargas” over “of 20”: one line is wider than the 64 px column. Three lines (36 px)
+     in the header row: 46 px keeps 5 px above and below them (40 px left 2) */
+  .view-vargas .vmatrix thead th {
+    height: 46px;
+  }
+
+  .view-vargas .vmatrix .vm-n > span {
+    display: block;
+  }
+
+  .view-vargas .vmatrix .vm-n > .vm-sep + span {
+    margin-top: 2px;
+  }
+
+  .view-vargas .vmatrix .vm-n > .vm-sep {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ enlarged varga (dialog) */
+
+/* 1120 (QA coh-q3): the D60 table's seven columns need about 650 px on one line each (English labels: `Me Mercury`,
+   `Aq Aquarius`, `Great enemy`, `Candrarekhā (Indurekhā)`), and beside the 404 px chart and the 20 px gap a 1040 px
+   dialog left them 584, so half its rows wrapped to two lines. Every varga's dialog is this one width, so stepping
+   with [ and ] never moves the chart. The app's window is at least 1280 wide (96vw ≥ 1228). */
+.view-vargas.vg-dialog.wide {
+  width: min(1120px, 96vw);
+}
+
+.view-vargas.vg-dialog .dialog-body {
+  container: vgbig / inline-size;
+}
+
+.view-vargas.vg-dialog .vg-big {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-7);
+}
+
+.view-vargas.vg-dialog .vg-big-chart {
+  width: 404px;
+}
+
+/* Zoomed in (125 % and up): the chart goes above its table rather than beside it, so nothing scrolls sideways (WCAG
+   1.4.10) and the table keeps its one-line rows; the chart keeps its 400 px edge while that fits and shrinks below it.
+   The threshold is the chart, the gap and the widest table on one line (404 + 20 + about 650): the 1120 px dialog's
+   body (1088) is above it, a 125 % zoom's (951 at 1280) below. */
+@container vgbig (max-width: 1079px) {
+  .view-vargas.vg-dialog .vg-big {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .view-vargas.vg-dialog .vg-big-chart {
+    justify-self: center;
+    width: min(404px, 100%);
+  }
+}
+
+/* the chart card's heading row above the enlarged chart: the chart's name (it gives way to an ellipsis, never pushes
+   the toggle), and "Show as table" on the right, clear of the frame */
+.view-vargas.vg-dialog .chart-h .vname {
+  min-width: 0;
+}
+
+.view-vargas.vg-dialog .vg-big-who {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  text-overflow: ellipsis;
+}
+
+.view-vargas.vg-dialog .vg-c {
+  text-align: center;
+}
+
+/* The column's check stands centred under its header: `.ico` is a block (shell.css), which text-align never moves, so
+   the w2r f1 shots had it under the header's left edge. A check the birth time decides carries the dotted rule every
+   varies value carries (the note above the grid: "grey with a dotted underline"): a check has no text for the
+   underline to run under, so it was the varies grey alone, and colour is never the only signal. The rule hangs under
+   the mark (absolute, so the 24 px row keeps its height). */
+.view-vargas.vg-dialog td.vg-c .ico {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.view-vargas.vg-dialog td.vg-c .vg-varies {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  line-height: 0;
+}
+
+.view-vargas.vg-dialog td.vg-c .vg-varies::after {
+  position: absolute;
+  right: 0;
+  bottom: -3px;
+  left: 0;
+  border-bottom: 1px dotted currentColor;
+  content: '';
+}
+
+/* An open "no" (the comparison false at the working moment, decided by the birth time): the check's 12 px box with no
+   glyph, so the same dotted rule stands under it, centred as an open check's (Wave 2A residue, QA: a blank cell read as
+   a settled "no"). */
+.view-vargas.vg-dialog td.vg-c .vg-nobox {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  vertical-align: middle;
+}
+
+.view-vargas.vg-dialog .vg-method {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--sp-5);
+  row-gap: var(--sp-3);
+  margin: 0 0 var(--sp-6);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+
+.view-vargas.vg-dialog .vg-method dt {
+  color: var(--text-3);
+}
+
+.view-vargas.vg-dialog .vg-method dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-3);
+  margin: 0;
+  color: var(--text-1);
+}
+
+.view-vargas.vg-dialog .vg-ptable {
+  width: 100%;
+}
+
+/* Every body row is one line of one height (QA coh-q3: with English labels the D60 table split `Aq / Aquarius`,
+   `Me / Mercury`, `Great / enemy` and `Candrarekhā / (Indurekhā)` over two lines, rows 24 or 37 px tall), as the
+   Viṃśopaka table's graha column never wraps. Only where the dialog's body is too narrow for any table on one line
+   (200 % zoom) may a cell wrap: there reflow wins over the one-line row (WCAG 1.4.10), never a sideways scroll. */
+.view-vargas.vg-dialog .vg-ptable > tbody > tr > * {
+  white-space: nowrap;
+}
+
+/* ... and of the Latin rows' height in Devanagari labels: base.css sets a Devanagari label 1.1em on a 1.5 line, whose
+   19.8 px inline box grew the 16 px line and the row to 24.3 / 24.8 px (the f4 probe, every varga). On the table's
+   line the glyphs keep their 1.1em and the row its 24 px; where a cell may wrap (below) it keeps base.css's 1.5, so a
+   second line's signs above never meet the first line's signs below. */
+.view-vargas.vg-dialog .vg-ptable > tbody > tr > * :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']) {
+  line-height: var(--lh-sm);
+}
+
+@container vgbig (max-width: 699px) {
+  .view-vargas.vg-dialog .vg-ptable > tbody > tr > * {
+    white-space: normal;
+  }
+
+  .view-vargas.vg-dialog .vg-ptable > tbody > tr > * :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']) {
+    line-height: 1.5;
+  }
+}
+
+.view-vargas.vg-dialog .vg-step {
+  display: flex;
+  gap: var(--sp-4);
+}
+
+.view-vargas.vg-dialog .vg-step .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.view-vargas.vg-dialog .vg-step kbd {
+  margin-left: 2px;
+}
+
+.view-vargas.vg-dialog .dialog-head .deva {
+  font-family: var(--font-deva);
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+/* ------------------------------------------------------------------ Varga Strata (S9, T1-04; IN-strata)
+
+   The card is 683 px tall, its body 607 (card − 76: instruments.css), as T1-04 sizes it at 1440 × 900; collapsed, it is
+   the kit's rail and gives its height back to the table below. Inside the drawing: the fill (--strata-fill, A5), the
+   step edge in the frame ink, the band's top dashed and its base solid in the line ink, the level line in the text ink;
+   a fact the birth time decides is the varies grey over a dotted rule (the Matrix's mark), a column it leaves open the
+   caution band with a dotted outline (R-K). Text inks: facts --text-1, furniture --text-3; the accent marks only the
+   focus graha. */
+.view-vargas .inst-card[data-inst='strata'] {
+  height: 683px;
+}
+
+.view-vargas .inst-card[data-inst='strata'].inst-collapsed {
+  height: auto;
+}
+
+.view-vargas .inst-svg .st-f {
+  fill: var(--strata-fill);
+}
+
+.view-vargas .inst-svg .st-e {
+  fill: none;
+  stroke: var(--chart-frame);
+  stroke-width: 1.5;
+}
+
+.view-vargas .inst-svg .st-top {
+  stroke: var(--chart-line);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+.view-vargas .inst-svg .st-base {
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+.view-vargas .inst-svg .st-lvl {
+  stroke: var(--text-1);
+  stroke-width: 1;
+}
+
+.view-vargas .inst-svg .st-ar {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* an arrow the birth day decides (the Matrix's `.avar`): grey over its own dotted rule (`.st-ul`) */
+.view-vargas .inst-svg .st-ar.st-arv {
+  stroke: var(--text-3);
+}
+
+/* The same-sign ring in the Matrix's ink (`.vm-c.same .vm-s`), so one fact wears one mark in both layouts (IN-strata §3) */
+.view-vargas .inst-svg .st-ol {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.view-vargas .inst-svg .st-ol.st-olv {
+  stroke: var(--text-3);
+  stroke-dasharray: 1 1.5;
+}
+
+.view-vargas .inst-svg .st-ul {
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 1 1.5;
+}
+
+.view-vargas .inst-svg .st-cau {
+  fill: var(--caution-wash);
+  stroke: var(--caution);
+  stroke-width: 1;
+  stroke-dasharray: 1 1.5;
+}
+
+.view-vargas .inst-svg .st-wash {
+  fill: var(--accent-wash-2);
+}
+
+.view-vargas .inst-svg .st-sel {
+  fill: var(--accent);
+}
+
+.view-vargas .inst-svg .st-hov,
+.view-vargas .inst-svg .st-colh {
+  fill: var(--bg-hover);
+}
+
+.view-vargas .inst-svg :is(.st-lab, .st-lord, .st-sc, .st-rk) {
+  fill: var(--text-1);
+}
+
+.view-vargas .inst-svg .st-hk {
+  fill: var(--text-2);
+}
+
+.view-vargas .inst-svg :is(.st-ax, .st-rn, .st-bd, .st-gr, .st-und, .st-lab.st-vary) {
+  fill: var(--text-3);
+}
+
+.view-vargas .inst-svg .st-rk.st-rk-on {
+  fill: var(--accent);
+}
+
+/* Increase Contrast (I6): tokens.css lifts --chart-line to the frame ink (--text-1), which would give the furniture
+   (the band top, the base, the header keys' leaders) the step edge's own ink. The furniture takes the 3:1 control
+   border ink instead, and the step edge, the fact, goes to 2 px, so the hierarchy holds by ink and by width, as the
+   frozen prototype (04-varga-strata.html) draws it. The OS preference and the High contrast themes, as tokens.css. */
+@media (prefers-contrast: more) {
+  .view-vargas .inst-card[data-inst='strata'] .inst-svg :is(.st-top, .st-base, .inst-leader) {
+    stroke: var(--line-control);
+  }
+
+  .view-vargas .inst-card[data-inst='strata'] .inst-svg .st-e {
+    stroke-width: 2;
+  }
+}
+
+.view-vargas:where(:root[data-contrast='more'] *) .inst-card[data-inst='strata'] .inst-svg :is(.st-top, .st-base, .inst-leader) {
+  stroke: var(--line-control);
+}
+
+.view-vargas:where(:root[data-contrast='more'] *) .inst-card[data-inst='strata'] .inst-svg .st-e {
+  stroke-width: 2;
+}
+
+/* ------------------------------------------------------------------ compact tier (DESIGN: < 1440) */
+
+/* Compact tier: DESIGN closes the gap to 8 so a 1280 window keeps six tiles (1260 = 6 × 203.3 + 5 × 8). The tracks
+   keep the grid's edge (204 at the tile floor, s = 202: verify() reports a tile under it by name, QA coh: at 203 every
+   1280 tile drew at 201); what gives is the least gap. At 1280 the grid has 1262 px (1260 and its 1 px reach each side): six tracks and
+   five gaps of 7.6. While the canvas scrolls, a classic scroll bar (base.css: thin, 11 px) leaves 1251: the least gap
+   5 still counts six columns (6 × 204 + 5 × 5 = 1249), 5.4 px apart. */
+@media (max-width: 1439px) {
+  .view-vargas .vgrid {
+    column-gap: 5px;
+  }
+}

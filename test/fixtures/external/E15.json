@@ -1,0 +1,3112 @@
+{
+  "package": "E15",
+  "spec": "docs/spec/unknown-time.md (rules UT-1 ... UT-13)",
+  "collected": "2026-12-07",
+  "policy": "Every expected value comes from a published source (Drik Panchang pages, the IANA tz database, timeanddate.com, JPL Horizons, Astrodienst FAQ, The Astrology Podcast; for E15-V29 the sunrise by Meeus's published algorithms) plus the source's or the repository specs' stated rules applied by hand: clock arithmetic in UTC, first-MD end = ingress + years x 365.256363004 d, and, where a vector says 'interpolated', linear interpolation of the Moon between two published nakshatra end times. Hand arithmetic used Python's datetime module only (E15-V29: also Python's math module, for Meeus's formulas). For E15-V36 the Moon's longitude at one instant comes from the Swiss Ephemeris (Astrodienst) through pyswisseph on this machine, and the rest is hand arithmetic in Python fractions. Nothing here was computed with this repository's code.",
+  "schema": {
+    "tier": "'arithmetic': the window and working moment follow from tz rules by clock arithmetic and must match to the millisecond. 'pipeline': the engine with the default settings (Lahiri, geocentric, hinduGeometric sunrise unless the vector's settings patch says otherwise) is compared with the published values within the tolerances. 'convention': a setting default.",
+    "input.date": "the civil birth date D; input.dateTime in the test is D with 12:00:00 (the intake's stored time; UT-1 ignores it)",
+    "input.settings": "a CalcSettings patch merged onto the defaults",
+    "expected.window": "UT-3 [U0, U1) as UTC ISO strings and windowSeconds (UT-9 data)",
+    "expected.moonNakshatras / moonSigns": "UT-5 lists; 'start'/'end' are UTC ISO; values are 0-based indices",
+    "expected.dashaCandidates": "UT-6, per system in time order; a bound that is a published instant (or instant + years x 365.256363004 d) is listed; bounds at the window ends are in dashaCandidatesInterpolated",
+    "expected.dashaCandidatesInterpolated": "first-MD ends at U0 or U1 from linearly interpolated Moon longitudes; toleranceDays converts 0.03 deg of Moon longitude through the balance arc",
+    "expected.indeterminateIncludes / Excludes": "keys that must / must not be in ChartResult.indeterminate (UT-7)",
+    "expected.elementCounts": "elementsInWindow list lengths over [U0, U1) (UT-7 panchanga.tithi/karana/yoga flagged iff > 1)",
+    "tolerance.instantDays": "absolute tolerance on Drik-derived instants (2 min)",
+    "tolerance.windowMs": "absolute tolerance on window ends and the working moment for tz arithmetic (1 ms)",
+    "expected.warningMessagePattern": "the TIME_UNKNOWN message with each clock reading of another instant written as <r> (clock sunrise) or <s> (sunrise S) or <T> (working moment); each placeholder stands for 'HH:MM:SS on YYYY-MM-DD' (<T>: 'HH:MM:SS') within the vector's tolerance of the stated instant",
+    "tolerance.instantSeconds": "absolute tolerance on JPL-HZ sunrise instants (60 s; 10 s for the derived geocentric Norilsk value); on TAD sunrise instants at Troms\u00f8 (300 s, astro-core \u00a74.1.1: grazing sunrises differ by 1.5-2 min between models)",
+    "expected.dayChange": "UT-7.1(c): {utc, before, after}. Known-time charts at utc - (tolerance.instantSeconds + 1 s) and utc + (tolerance.instantSeconds + 1 s) have the birth panchanga's vara index (0 = Sunday; null without a Vedic day) and dayNight ('day' | 'night' | null) given in before and after; a value written {\"not\": v} must differ from v",
+    "expected.error": "a refused input: the TimeError code and message (each listed date and settings variant)",
+    "expected.jdWindowSeconds": "(U1 - U0) x 86400 in JD UT, within tolerance.jdWindowSeconds: the UT1 length of the window, which holds a UTC leap second where windowSeconds (the clock's timeline) does not"
+  },
+  "sources": {
+    "DRIK-DP": {
+      "citation": "Drik Panchang, Day Panchang",
+      "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=<id>&date=DD/MM/YYYY",
+      "places": {
+        "1261481": "New Delhi, NCT, India (Latitude 28 deg 38 min 08 sec N, Longitude 77 deg 13 min 28 sec E, Asia/Kolkata), as printed on the page",
+        "5128581": "New York City, New York, United States"
+      },
+      "pages": [
+        "24/12/2026",
+        "25/12/2026",
+        "06/10/2025",
+        "07/10/2025",
+        "08/10/2025",
+        "02/06/2026",
+        "03/06/2026",
+        "06/12/2026",
+        "07/12/2026",
+        "14/01/2026 (New Delhi)",
+        "08/03/2025",
+        "09/03/2025",
+        "10/03/2025 (New York)"
+      ],
+      "accessed": "2026-12-07",
+      "obtained": "Rows read through a fetch tool that quotes the page text; where the page layout interleaved karana and yoga names, the row was re-read and checked against the adjacent day's page (the end time of one element is the start of the next)."
+    },
+    "DRIK-VT": {
+      "citation": "Drik Panchang, Vedic Time - Ishtakala (New Delhi)",
+      "url": "https://www.drikpanchang.com/utilities/vedic-time/vedic-time-ishtakala.html",
+      "accessed": "2026-12-07",
+      "values": {
+        "2026-12-07": {
+          "sunrise": "07:00:46",
+          "sunset": "17:24:14"
+        }
+      }
+    },
+    "JPL-H": {
+      "citation": "JPL Horizons API, DE441",
+      "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&COMMAND='301'&CENTER='500@399'&MAKE_EPHEM=YES&EPHEM_TYPE=OBSERVER&START_TIME='2026-12-24 18:30'&STOP_TIME='2026-12-25 18:30'&STEP_SIZE='1 d'&QUANTITIES='31'&ANG_FORMAT=DEG",
+      "accessed": "2026-12-07",
+      "values": {
+        "2026-Dec-24 18:30": {
+          "ObsEcLon": 103.0981964,
+          "ObsEcLat": 3.1927374
+        },
+        "2026-Dec-25 18:30": {
+          "ObsEcLon": 118.3012657,
+          "ObsEcLat": 2.0255505
+        }
+      },
+      "note": "Observer-centred (geocentric) apparent ecliptic-of-date longitude, IAU76/80."
+    },
+    "TZDB": {
+      "citation": "IANA time zone database (eggert/tz main)",
+      "url": [
+        "https://raw.githubusercontent.com/eggert/tz/main/asia",
+        "https://raw.githubusercontent.com/eggert/tz/main/northamerica",
+        "https://raw.githubusercontent.com/eggert/tz/main/australasia"
+      ],
+      "accessed": "2026-12-07",
+      "lines": {
+        "Asia/Kolkata": [
+          "5:30 - IST 1941 Oct",
+          "5:30 1:00 %z 1942 May 15",
+          "5:30 - IST 1942 Sep"
+        ],
+        "America/St_Johns rules": [
+          "Rule StJohns 1987 only - Apr Sun>=1 0:01 1:00 D",
+          "Rule StJohns 1987 2006 - Oct lastSun 0:01 0 S",
+          "Rule StJohns 1988 only - Apr Sun>=1 0:01 2:00 DD",
+          "Rule StJohns 1989 2006 - Apr Sun>=1 0:01 1:00 D"
+        ],
+        "America/New_York": [
+          "Zone America/New_York -4:56:02 - LMT 1883 Nov 18 17:00u",
+          "-5:00 US E%sT 1920"
+        ],
+        "America/Chicago": [
+          "Zone America/Chicago -5:50:36 - LMT 1883 Nov 18 18:00u",
+          "-6:00 US C%sT 1920"
+        ],
+        "Pacific/Apia": [
+          "Zone Pacific/Apia 12:33:04 - LMT 1892 Jul 5",
+          "-11:26:56 - LMT 1911",
+          "-11:00 WS %z 2011 Dec 29 24:00",
+          "13:00 WS %z",
+          "# Dateline Change skip Friday 30th Dec 2011"
+        ],
+        "Asia/Manila": [
+          "Zone Asia/Manila -15:56:08 - LMT 1844 Dec 31",
+          "8:03:52 - LMT 1899 Sep  6  4:00u",
+          "# On 1844-08-16, Narciso Claver\u00eda, governor-general of the",
+          "# Philippines, issued a proclamation announcing that 1844-12-30 was to",
+          "# be immediately followed by 1845-01-01"
+        ],
+        "Pacific/Guam": [
+          "Zone Pacific/Guam -14:21:00 - LMT 1844 Dec 31",
+          "9:39:00 - LMT 1901 # Agana",
+          "10:00 - GST 1941 Dec 10 # Guam"
+        ]
+      }
+    },
+    "TAD": {
+      "citation": "timeanddate.com",
+      "url": [
+        "https://www.timeanddate.com/time/change/usa/new-york?year=2025",
+        "https://www.timeanddate.com/sun/norway/tromso?month=12&year=2026",
+        "https://www.timeanddate.com/sun/norway/tromso?month=11&year=2026"
+      ],
+      "accessed": "2026-12-07",
+      "statements": [
+        "When local standard time was about to reach Sunday, March 9, 2025, 2:00:00 am clocks were turned forward 1 hour to Sunday, March 9, 2025, 3:00:00 am local daylight time instead.",
+        "When local daylight time was about to reach Sunday, November 2, 2025, 2:00:00 am clocks were turned backward 1 hour to Sunday, November 2, 2025, 1:00:00 am local standard time instead.",
+        "Tromso, December 2026: 'Down, doesn't rise' every day (see E4c.json source TAD).",
+        "Tromso, November 2026 (upper limb, refracted; CET): 26 Nov sunrise 10:56, sunset 12:05; 27 Nov sunrise 11:20, sunset 11:42; 28-30 Nov 'Down, doesn't rise' (the values E4c.json source TAD records, used by E4c-P12 and E4c-P13)."
+      ]
+    },
+    "ASTRO-FAQ": {
+      "citation": "Astrodienst, Frequently asked questions (birth time unknown)",
+      "url": "https://www.astro.com/cgi/xa.cgi/faq/fq_de_time_e.htm",
+      "accessed": "2026-12-07",
+      "statements": [
+        "This automatically assumes a hypothetical time of 12.00 h (noon).",
+        "It will then show '18:00 hyp' and no houses on the chart drawing."
+      ]
+    },
+    "TAP-270": {
+      "citation": "C. Brennan and L. Schaim, 'How to Read a Natal Chart With No Birth Time', The Astrology Podcast ep. 270, 2020-09-08 (show notes)",
+      "url": "https://theastrologypodcast.com/2020/09/08/how-to-read-a-natal-chart-with-no-birth-time",
+      "accessed": "2026-12-07",
+      "statements": [
+        "We prefer to use a noon chart (set the chart for 12:00 PM the day of the birth)",
+        "Moon can only be 6 degrees off",
+        "Some people use a Sunrise chart"
+      ]
+    },
+    "JPL-HZ": {
+      "citation": "JPL Horizons API, DE441: the Sun (COMMAND='10') from a geodetic site, observer quantity 4 (azimuth, elevation), APPARENT='AIRLESS', EXTRA_PREC='YES', 1-minute steps",
+      "url": "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&COMMAND='10'&CENTER='coord@399'&COORD_TYPE='GEODETIC'&SITE_COORD='<lon>,<lat>,0'&MAKE_EPHEM=YES&EPHEM_TYPE=OBSERVER&STEP_SIZE='1 m'&QUANTITIES='4'&APPARENT='AIRLESS'&EXTRA_PREC='YES'",
+      "accessed": "2026-12-07",
+      "method": "The instant the elevation of the Sun's centre crosses 0 between two rows, interpolated linearly: the hinduGeometric sunrise (astro-core \u00a76.1: disc centre, no refraction) seen from the surface. SE's hinduGeometric event is geocentric; the solar parallax (8.8 arcsec) moves an ordinary event by about 1 s (Belfast: 1.3 s) and a grazing polar one by up to a minute or more (Vorkuta 2020-07-07: about 27 s; Norilsk 2031-05-23: about 93 s, Horizons 18:08:42.7Z against the geocentric 18:07:09.9Z), hence the 60 s tolerance at Vorkuta and, at Norilsk, the geocentric crossing E5 derived from the Horizons rows (10 s).",
+      "values": {
+        "Vorkuta 67.4974 N 64.0611 E (astro-core E5-VD-12, -13; queried by E5)": {
+          "rise": "2020-07-07T20:04:01.3Z",
+          "note": "no Sun-centre crossing from 2020-07-05 12:00 UT until the set at 2020-07-07T19:34:02.5Z and this rise; next rise 2020-07-08T20:18:03.2Z"
+        },
+        "Norilsk 69.3558 N 88.1893 E (astro-core E5-VD-15; queried by E5)": {
+          "rise (geocentric, derived)": "2031-05-23T18:07:09.9Z",
+          "localMeanMidnight": "2031-05-23T18:07:14.6Z",
+          "note": "Horizons' topocentric rise is 18:08:42.7Z; the Sun's centre dips only 16.5 arcsec, and E5 derived the geocentric crossing by a quadratic fit raised by the parallax"
+        },
+        "Belfast 54.59682 N 5.92541 W (queried for E15-V20)": {
+          "rows": {
+            "1870-Jun-01 04:02": -0.04562747,
+            "1870-Jun-01 04:03": 0.064875759
+          },
+          "rise": "1870-06-01T04:02:24.8Z",
+          "note": "SITE_COORD='-5.92541,54.59682,0', START_TIME='1870-06-01 03:20', STOP_TIME='1870-06-01 04:20'. Linear interpolation: 0.0456275 / 0.1105032 = 0.41291 min = 24.77 s. The parallax (8.67 arcsec at 1.014 AU) at the Sun's climb of 6.63 arcsec/s puts the geocentric crossing about 1.3 s earlier, 04:02:23.5Z. Horizons times before 1962 are UT1."
+        },
+        "118.0 E 10.0 N (queried for E15-V25)": {
+          "rows": {
+            "1844-Dec-30 22:28": -0.108631603,
+            "1844-Dec-30 22:29": 0.117079958
+          },
+          "rise": "1844-12-30T22:28:28.9Z",
+          "note": "SITE_COORD='118.0,10.0,0', START_TIME='1844-12-30 22:20', STOP_TIME='1844-12-30 22:35', EXTRA_PREC='YES' (accessed 2026-12-07). Linear interpolation: 0.108631603 / 0.225711561 = 0.48129 min = 28.88 s. The parallax (8.94 arcsec at 0.983 AU) at the Sun's climb of 0.2257 deg/min puts the geocentric crossing about 0.7 s earlier, 22:28:28.2Z. Horizons times before 1962 are UT1."
+        },
+        "Apia 13.83333 S 171.76667 W (queried for E15-V27)": {
+          "rows": {
+            "1892-Jul-03 17:55": -0.013059869,
+            "1892-Jul-03 17:56": 0.209291621,
+            "1892-Jul-04 17:55": -0.028805707,
+            "1892-Jul-04 17:56": 0.1937135
+          },
+          "rise": [
+            "1892-07-03T17:55:03.5Z",
+            "1892-07-04T17:55:07.8Z"
+          ],
+          "note": "SITE_COORD='-171.76667,-13.83333,0', START_TIME='1892-07-03 17:50', STOP_TIME='1892-07-03 18:00' and START_TIME='1892-07-04 17:53', STOP_TIME='1892-07-04 17:58', EXTRA_PREC='YES' (accessed 2026-12-07; Horizons prints the site as 188.23333 E). Linear interpolation: 0.013059869 / 0.22235149 min = 3.52 s and 0.028805707 / 0.22251921 min = 7.77 s. The parallax (8.65 arcsec at 1.0168 AU) at the Sun's climb of 0.2224 deg/min puts the geocentric crossings about 0.65 s earlier, 17:55:02.9Z and 17:55:07.1Z. Horizons times before 1962 are UT1."
+        }
+      }
+    },
+    "IERS-C52": {
+      "citation": "IERS Bulletin C 52 (Earth Orientation Center, Observatoire de Paris), Paris, 6 July 2016",
+      "url": "https://hpiers.obspm.fr/iers/bul/bulc/bulletinc.52",
+      "accessed": "2026-12-07",
+      "statements": [
+        "A positive leap second will be introduced at the end of December 2016.",
+        "The sequence of dates of the UTC second markers will be: 2016 December 31, 23h 59m 59s; 2016 December 31, 23h 59m 60s; 2017 January 1, 0h 0m 0s",
+        "from 2015 July 1, 0h UTC, to 2017 January 1 0h UTC : UTC-TAI = - 36s",
+        "from 2017 January 1, 0h UTC, until further notice : UTC-TAI = - 37s"
+      ]
+    },
+    "E4b": {
+      "citation": "astro-core \u00a74.4 LM-10 vector E4b-LM10-10 (test/fixtures/external/E4b.json), from TZ-MAIN zdump -v Europe/London and Europe/Dublin, TZ-BZ Zone Europe/Belfast (-0:23:40 LMT until 1880 Aug 2), the Statutes (Definition of Time) Act 1880 and GeoNames 2655984 (Belfast 54.59682 N, 5.92541 W)",
+      "values": {
+        "Belfast 1870-06-01 12:00 Europe/London": {
+          "offsetMinutes": -23.70164,
+          "utcIso": "1870-06-01T12:23:42.098Z",
+          "offsetSource": "birthplaceLmt",
+          "lmtEra": true,
+          "warningCodes": [
+            "TIME_LMT_BIRTHPLACE",
+            "TIME_TERRITORY_LEGAL_TIME"
+          ]
+        }
+      },
+      "note": "Irish places kept local mean time until 1880-08-02 (LM-3 step 6), so a Belfast clock under Europe/London read 4 x lon = -23.70164 min (-0:23:42.0984), not GMT."
+    },
+    "E4c": {
+      "citation": "astro-core \u00a74.1.1 vector E4c-P2 (test/fixtures/external/E4c.json), from DRIK-VT (New Delhi sunrise 07:00:46 on 2026-12-07 and 07:01:28 on 2026-12-08) and PVR-TB p47 (the mean ghati of 24 min and the pre-dawn convention of Exercise 8)",
+      "values": {
+        "New Delhi, vedicDayDate 2026-12-07, 52 ghati 28 1/12 vighati, mean24min, upperLimbRefracted": {
+          "wall": "2026-12-08T04:00:00",
+          "offsetMinutes": 330,
+          "birthCivilDate": "2026-12-08",
+          "countedFromPreviousCivilDate": true,
+          "toleranceSeconds": 10
+        }
+      }
+    },
+    "MEEUS": {
+      "citation": "Jean Meeus, Astronomical Algorithms, 2nd ed. (Willmann-Bell, 1998): ch. 7 (Julian Day), ch. 12 (sidereal time, eq. 12.4), ch. 15 (rising and setting), ch. 22 (nutation, the low-accuracy terms), ch. 25 (solar coordinates, low accuracy); Delta T from ch. 10",
+      "rule": "The sunrise with h0 = 0 (the Sun's centre on the geometric horizon, no refraction), the Hindu definition (astro-core \u00a76.1): iterate UT until the local hour angle GAST + lambda - alpha equals -H0, cos H0 = (sin h0 - sin phi sin delta)/(cos phi cos delta), with alpha and delta the Sun's apparent coordinates at UT + Delta T.",
+      "obtained": "Applied by hand in a Python script written from the book's formulas (no ephemeris library, nothing from this repository), as for E4c-P35 (test/fixtures/external/E4c.json). Low-accuracy solar coordinates are good to about 0.01 deg, a few seconds of sunrise time.",
+      "usedBy": [
+        "E15-V29"
+      ]
+    },
+    "E4b-R3": {
+      "citation": "astro-core \u00a74.4 LM-10 'Applied legal time' (owner ruling 3) vectors E4b-R3-* (test/fixtures/external/E4b.json), from RG-1893 (Reich law of 12 March 1893), FRANKFURT-1871 (Treaty of Frankfurt, in force 1871-05-10), TZ-EU (the Armistice of 1918-11-11, 11:00 Paris time = 11:00Z, as the bound of German time in Alsace-Moselle) and TZ-MAIN zdump -v Europe/Berlin and Europe/Paris",
+      "usedBy": [
+        "E15-V29",
+        "E15-V30",
+        "E15-V31",
+        "E15-V34"
+      ]
+    },
+    "E4b-R8": {
+      "citation": "astro-core §4.4 LM-9 items 6 and 9 and LM-10 legalFromAt (orchestrator ruling R8, 2026-12-08: a territory's legal time begins at 00:00 of the birthplace's local mean time on the statutory date), vectors E4b-R8-* and E4b-LM10-27 (test/fixtures/external/E4b.json), from IE-1880 (Statutes (Definition of Time) Act 1880: Dublin Mean Time from 1880-08-02), RG-1893 (German time from 1893-04-01), TZ-MAIN zdump -v Europe/Dublin (DMT gmtoff=-1521) and GeoNames cities15000 (Derry 2643736, Strasbourg 2973783, Mulhouse 2991214)",
+      "usedBy": [
+        "E15-V30",
+        "E15-V31",
+        "E15-V32",
+        "E15-V33",
+        "E15-V34"
+      ]
+    }
+  },
+  "vectors": [
+    {
+      "id": "E15-V01",
+      "rules": [
+        "UT-3",
+        "UT-4",
+        "UT-5",
+        "UT-6",
+        "UT-7",
+        "UT-9"
+      ],
+      "tier": "pipeline",
+      "title": "ORC-DS8: New Delhi 2026-12-25, a fast Moon (15.2 deg/day) touches Ardra, Punarvasu and Pushya: 3 contiguous Vimshottari candidates covering the civil day",
+      "input": {
+        "place": {
+          "lat": 28.63576,
+          "lon": 77.22445,
+          "elevation": 0,
+          "tz": "Asia/Kolkata"
+        },
+        "timeMode": "zone",
+        "date": "2026-12-25",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "2026-12-24T18:30:00.000Z",
+          "end": "2026-12-25T18:30:00.000Z",
+          "windowSeconds": 86400
+        },
+        "working": {
+          "anchorUsed": "localNoon",
+          "noonResolution": "single",
+          "utc": "2026-12-25T06:30:00.000Z"
+        },
+        "moonNakshatras": [
+          {
+            "value": 5,
+            "name": "Ardra",
+            "start": "2026-12-24T18:30:00.000Z",
+            "end": "2026-12-24T20:17:00.000Z"
+          },
+          {
+            "value": 6,
+            "name": "Punarvasu",
+            "start": "2026-12-24T20:17:00.000Z",
+            "end": "2026-12-25T17:20:00.000Z"
+          },
+          {
+            "value": 7,
+            "name": "Pushya",
+            "start": "2026-12-25T17:20:00.000Z",
+            "end": "2026-12-25T18:30:00.000Z"
+          }
+        ],
+        "moonSigns": [
+          {
+            "value": 2,
+            "name": "Mithuna",
+            "start": "2026-12-24T18:30:00.000Z",
+            "end": "2026-12-25T12:02:00.000Z"
+          },
+          {
+            "value": 3,
+            "name": "Karka",
+            "start": "2026-12-25T12:02:00.000Z",
+            "end": "2026-12-25T18:30:00.000Z"
+          }
+        ],
+        "dashaCandidates": {
+          "vimshottari": [
+            {
+              "seedLord": "Ra",
+              "years": 18,
+              "nakshatras": [
+                5
+              ],
+              "md1EndEarliest": "2026-12-24T20:17:00.000Z"
+            },
+            {
+              "seedLord": "Ju",
+              "years": 16,
+              "nakshatras": [
+                6
+              ],
+              "md1EndLatest": "2042-12-24T22:43:36.217Z",
+              "md1EndEarliest": "2026-12-25T17:20:00.000Z"
+            },
+            {
+              "seedLord": "Sa",
+              "years": 19,
+              "nakshatras": [
+                7
+              ],
+              "md1EndLatest": "2045-12-25T14:14:05.507Z"
+            }
+          ],
+          "yogini": [
+            {
+              "seedLord": "Mangala",
+              "years": 1,
+              "nakshatras": [
+                5
+              ],
+              "md1EndEarliest": "2026-12-24T20:17:00.000Z"
+            },
+            {
+              "seedLord": "Pingala",
+              "years": 2,
+              "nakshatras": [
+                6
+              ],
+              "md1EndLatest": "2028-12-24T08:35:19.527Z",
+              "md1EndEarliest": "2026-12-25T17:20:00.000Z"
+            },
+            {
+              "seedLord": "Dhanya",
+              "years": 3,
+              "nakshatras": [
+                7
+              ],
+              "md1EndLatest": "2029-12-25T11:47:29.291Z"
+            }
+          ],
+          "ashtottari": [
+            {
+              "seedLord": "Su",
+              "years": 6,
+              "nakshatras": [
+                5,
+                6,
+                7
+              ]
+            }
+          ]
+        },
+        "dashaCandidatesInterpolated": {
+          "vimshottari.Ra.md1EndLatest": {
+            "value": "2028-07-03T18:21:44.390Z",
+            "toleranceDays": 14.8
+          },
+          "vimshottari.Sa.md1EndEarliest": {
+            "value": "2044-12-06T00:13:09.620Z",
+            "toleranceDays": 15.6
+          },
+          "yogini.Mangala.md1EndLatest": {
+            "value": "2027-01-24T17:09:32.466Z",
+            "toleranceDays": 0.8
+          },
+          "yogini.Dhanya.md1EndEarliest": {
+            "value": "2029-10-25T19:24:10.993Z",
+            "toleranceDays": 2.5
+          },
+          "ashtottari.Su.md1EndLatest": {
+            "value": "2031-08-10T20:10:32.635Z",
+            "toleranceDays": 1.2
+          },
+          "ashtottari.Su.md1EndEarliest": {
+            "value": "2029-11-25T04:10:50.142Z",
+            "toleranceDays": 1.2
+          }
+        },
+        "variantStartStar4": {
+          "settings": {
+            "dasha": {
+              "vimshottari": {
+                "startStar": 4
+              }
+            }
+          },
+          "vimshottari": [
+            {
+              "seedLord": "Me",
+              "years": 17,
+              "nakshatras": [
+                5
+              ]
+            },
+            {
+              "seedLord": "Ke",
+              "years": 7,
+              "nakshatras": [
+                6
+              ],
+              "md1EndLatest": "2033-12-24T15:21:08.345Z",
+              "md1EndEarliest": "2026-12-25T17:20:00.000Z"
+            },
+            {
+              "seedLord": "Ve",
+              "years": 20,
+              "nakshatras": [
+                7
+              ],
+              "md1EndLatest": "2046-12-25T20:23:15.271Z"
+            }
+          ]
+        },
+        "unavailable": [
+          {
+            "system": "chara",
+            "reason": "lagnaSeed"
+          }
+        ],
+        "moonArcJplSiderealDeg": {
+          "value": 15.20303,
+          "tolerance": 0.002
+        },
+        "indeterminateIncludes": [
+          "bodies.Mo.sign",
+          "bodies.Mo.nakshatra",
+          "bodies.Mo.pada",
+          "panchanga.tithi",
+          "panchanga.karana",
+          "panchanga.yoga",
+          "panchanga.nakshatra",
+          "panchanga.moonSign",
+          "panchanga.vara",
+          "panchanga.sun",
+          "tara.Su",
+          "lagna",
+          "houses",
+          "dashas.vimshottari",
+          "ashtakavarga"
+        ],
+        "indeterminateExcludes": [
+          "panchanga.paksha",
+          "panchanga.masa",
+          "panchanga.ayana",
+          "natures.Mo",
+          "tara.Mo"
+        ],
+        "elementCounts": {
+          "tithi": 3,
+          "karana": 4,
+          "yoga": 2
+        },
+        "warningMessage": "Birth time unknown: the chart is computed for local noon, 12:00:00 (UTC+05:30) on 2026-12-25, as a working assumption. Facts that depend on the birth time are marked undetermined.",
+        "warningSeverity": "warning"
+      },
+      "tolerance": {
+        "instantDays": 0.001388888888888889,
+        "windowMs": 1,
+        "md1ExactRelationDays": 0.001388888888888889,
+        "note": "Drik end times are whole minutes and sit about 0.5 min from SE Lahiri (panchanga \u00a71.4): +-2 min on every Drik-derived instant, and on the md1 values that are a Drik instant plus Y x 365.256363004 d."
+      },
+      "source": "DRIK-DP New Delhi 24/12/2026 and 25/12/2026; JPL-H (DE441) Moon 2026-12-24 18:30 and 2026-12-25 18:30 UT",
+      "obtained": "Dec 24 page: 'Ardra upto 01:47 AM, Dec 25'; 'Pratipada upto 03:07 AM, Dec 25'; Karana 'Balava upto 05:01 PM', 'Kaulava upto 03:07 AM, Dec 25'; Paksha 'Krishna Paksha'; 'Margashirsha - Amanta'; 'Pausha - Purnimanta'. Dec 25 page: 'Punarvasu upto 10:50 PM; Pushya'; 'Mithuna upto 05:32 PM; Karka'; Tithi 'Dwitiya upto 11:25 PM; Tritiya'; Karana 'Taitila upto 01:14 PM; Garaja upto 11:25 PM; Vanija'; Yoga 'Brahma upto 08:28 AM; Indra upto 04:16 AM, Dec 26'; Sunrise 07:11 AM; Weekday Shukrawara; Paksha 'Krishna Paksha'; 'Margashirsha - Amanta'. IST = UTC+5:30 (TZDB Asia/Kolkata). Lords: dashas \u00a72.1 table (Ardra RA, Punarvasu JU, Pushya SA), Yogini (n+3) mod 8 (dashas \u00a73: Ardra Mangala, Punarvasu Pingala, Pushya Dhanya), Ashtottari arc27 Sun group Ardra..Ashlesha (dashas \u00a74.2). md1EndLatest at an ingress = ingress + years x 365.256363004 d (balance = full period, PVR \u00a716.2 / BPHS 46.16); md1EndEarliest at an egress = the egress. Interpolated values: the Moon's speed over Punarvasu from the two Drik ends (13 deg 20 min in 21 h 03 min = 0.63341 deg/h = 15.2019 deg/day, matching JPL's 15.2031 deg/day); lambda(U0) = 80 - 1.7833 h x speed = 78.8704 deg, lambda(U1) = 93.3333 + 1.1667 h x speed = 94.0723 deg; elapsed = position in the nakshatra or the Ashtottari group arc; first-MD end = t + (1 - elapsed) x years x yd. The tolerance is 0.03 deg of Moon longitude (Drik minute rounding, Drik-SE offset, curvature of the Moon's motion) converted to days. JPL-H: ObsEcLon 103.0981964 and 118.3012657 deg (apparent, ecliptic of date) give a tropical arc of 15.2030693 deg; the sidereal arc is smaller by the one-day ayanamsa increase (about 0.00004 deg). startStar 4 variant: PVR \u00a716.4.1 (dashas \u00a72.6, V-10): the lord of the 4th star from the Moon's (Ardra -> Ashlesha ME, Punarvasu -> Magha KE, Pushya -> P.Phalguni VE); the balance fraction stays the Moon's own."
+    },
+    {
+      "id": "E15-V02",
+      "rules": [
+        "UT-5",
+        "UT-6",
+        "UT-7"
+      ],
+      "tier": "pipeline",
+      "title": "New Delhi 2025-10-08: Revati -> Ashwini -> Bharani across 0 deg; one Ashtottari candidate (Rahu group wraps 0 deg)",
+      "input": {
+        "place": {
+          "lat": 28.63576,
+          "lon": 77.22445,
+          "elevation": 0,
+          "tz": "Asia/Kolkata"
+        },
+        "timeMode": "zone",
+        "date": "2025-10-08",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "2025-10-07T18:30:00.000Z",
+          "end": "2025-10-08T18:30:00.000Z",
+          "windowSeconds": 86400
+        },
+        "moonNakshatras": [
+          {
+            "value": 26,
+            "name": "Revati",
+            "start": "2025-10-07T18:30:00.000Z",
+            "end": "2025-10-07T19:58:00.000Z"
+          },
+          {
+            "value": 0,
+            "name": "Ashwini",
+            "start": "2025-10-07T19:58:00.000Z",
+            "end": "2025-10-08T17:14:00.000Z"
+          },
+          {
+            "value": 1,
+            "name": "Bharani",
+            "start": "2025-10-08T17:14:00.000Z",
+            "end": "2025-10-08T18:30:00.000Z"
+          }
+        ],
+        "moonSigns": [
+          {
+            "value": 11,
+            "name": "Meena",
+            "start": "2025-10-07T18:30:00.000Z",
+            "end": "2025-10-07T19:58:00.000Z"
+          },
+          {
+            "value": 0,
+            "name": "Mesha",
+            "start": "2025-10-07T19:58:00.000Z",
+            "end": "2025-10-08T18:30:00.000Z"
+          }
+        ],
+        "dashaCandidates": {
+          "vimshottari": [
+            {
+              "seedLord": "Me",
+              "years": 17,
+              "nakshatras": [
+                26
+              ],
+              "md1EndEarliest": "2025-10-07T19:58:00.000Z"
+            },
+            {
+              "seedLord": "Ke",
+              "years": 7,
+              "nakshatras": [
+                0
+              ],
+              "md1EndLatest": "2032-10-07T15:02:08.345Z",
+              "md1EndEarliest": "2025-10-08T17:14:00.000Z"
+            },
+            {
+              "seedLord": "Ve",
+              "years": 20,
+              "nakshatras": [
+                1
+              ],
+              "md1EndLatest": "2045-10-08T20:17:15.271Z"
+            }
+          ],
+          "yogini": [
+            {
+              "seedLord": "Ulka",
+              "years": 6,
+              "nakshatras": [
+                26
+              ],
+              "md1EndEarliest": "2025-10-07T19:58:00.000Z"
+            },
+            {
+              "seedLord": "Bhramari",
+              "years": 4,
+              "nakshatras": [
+                0
+              ],
+              "md1EndLatest": "2029-10-07T20:34:39.054Z",
+              "md1EndEarliest": "2025-10-08T17:14:00.000Z"
+            },
+            {
+              "seedLord": "Bhadrika",
+              "years": 5,
+              "nakshatras": [
+                1
+              ],
+              "md1EndLatest": "2030-10-08T23:59:48.818Z"
+            }
+          ],
+          "ashtottari": [
+            {
+              "seedLord": "Ra",
+              "years": 12,
+              "nakshatras": [
+                26,
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        "dashaCandidatesInterpolated": {
+          "ashtottari.Ra.md1EndLatest": {
+            "value": "2031-12-22T21:06:10.946Z",
+            "elapsed": 0.48276,
+            "toleranceDays": 2.5
+          },
+          "ashtottari.Ra.md1EndEarliest": {
+            "value": "2028-08-04T06:35:32.248Z",
+            "elapsed": 0.76489,
+            "toleranceDays": 2.5
+          },
+          "vimshottari.Me.md1EndLatest": {
+            "value": "2026-12-10T00:03:30.068Z",
+            "toleranceDays": 14.0
+          },
+          "vimshottari.Ve.md1EndEarliest": {
+            "value": "2044-07-30T19:06:54.988Z",
+            "toleranceDays": 16.4
+          }
+        },
+        "indeterminateIncludes": [
+          "bodies.Mo.sign",
+          "bodies.Mo.nakshatra",
+          "panchanga.tithi",
+          "panchanga.karana",
+          "panchanga.yoga",
+          "panchanga.vara"
+        ],
+        "indeterminateExcludes": [
+          "panchanga.paksha",
+          "panchanga.masa",
+          "natures.Mo"
+        ],
+        "elementCounts": {
+          "tithi": 2,
+          "karana": 3,
+          "yoga": 2
+        }
+      },
+      "tolerance": {
+        "instantDays": 0.001388888888888889,
+        "windowMs": 1
+      },
+      "source": "DRIK-DP New Delhi 07/10/2025 and 08/10/2025",
+      "obtained": "Oct 7 page: 'Revati upto 01:28 AM, Oct 08'; 'Meena upto 01:28 AM, Oct 08'; 'Krishna Pratipada upto 05:53 AM, Oct 08'; 'Vyaghata upto 05:35 AM, Oct 08'; 'Kaulava upto 05:53 AM, Oct 08'. Oct 8 page: 'Ashwini upto 10:44 PM'; Moonsign 'Mesha'; Tithi 'Dwitiya upto 02:22 AM, Oct 09'; Karana 'Taitila upto 04:08 PM', 'Garaja upto 02:22 AM, Oct 09'; Yoga 'Harshana upto 01:33 AM, Oct 09'; Paksha 'Krishna Paksha'; 'Ashwina - Amanta'; 'Kartika - Purnimanta'. Lords: Revati ME / Ulka, Ashwini KE / Bhramari, Bharani VE / Bhadrika (dashas \u00a72.1, \u00a73 tables); Ashtottari Rahu group = U.Bhadrapada, Revati, Ashwini, Bharani, arc [333 deg 20 min, 26 deg 40 min) across 0 deg (dashas \u00a74.2, k = 1, 2, 3 for Revati, Ashwini, Bharani). Interpolation as E15-V01 with the Ashwini span (21 h 16 min, 15.047 deg/day): lambda(U0) = 359.0805 deg (Revati), lambda(U1) = 14.1275 deg (Bharani); Rahu-group elapsed = norm360(lambda - 333.3333)/53.3333."
+    },
+    {
+      "id": "E15-V03",
+      "rules": [
+        "UT-5",
+        "UT-6",
+        "UT-7"
+      ],
+      "tier": "pipeline",
+      "title": "New Delhi 2025-10-07: full moon at 09:16 flips paksha, tithi, purnimanta masa and the Moon's nature; the Moon's sign stays Meena",
+      "input": {
+        "place": {
+          "lat": 28.63576,
+          "lon": 77.22445,
+          "elevation": 0,
+          "tz": "Asia/Kolkata"
+        },
+        "timeMode": "zone",
+        "date": "2025-10-07",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "2025-10-06T18:30:00.000Z",
+          "end": "2025-10-07T18:30:00.000Z",
+          "windowSeconds": 86400
+        },
+        "fullMoon": "2025-10-07T03:46:00.000Z",
+        "moonNakshatras": [
+          {
+            "value": 25,
+            "name": "Uttara Bhadrapada",
+            "start": "2025-10-06T18:30:00.000Z",
+            "end": "2025-10-06T22:31:00.000Z"
+          },
+          {
+            "value": 26,
+            "name": "Revati",
+            "start": "2025-10-06T22:31:00.000Z",
+            "end": "2025-10-07T18:30:00.000Z"
+          }
+        ],
+        "moonSigns": [
+          {
+            "value": 11,
+            "name": "Meena",
+            "start": "2025-10-06T18:30:00.000Z",
+            "end": "2025-10-07T18:30:00.000Z"
+          }
+        ],
+        "dashaCandidates": {
+          "vimshottari": [
+            {
+              "seedLord": "Sa",
+              "years": 19,
+              "nakshatras": [
+                25
+              ],
+              "md1EndEarliest": "2025-10-06T22:31:00.000Z"
+            },
+            {
+              "seedLord": "Me",
+              "years": 17,
+              "nakshatras": [
+                26
+              ],
+              "md1EndLatest": "2042-10-07T07:06:45.980Z"
+            }
+          ],
+          "yogini": [
+            {
+              "seedLord": "Bhadrika",
+              "years": 5,
+              "nakshatras": [
+                25
+              ],
+              "md1EndEarliest": "2025-10-06T22:31:00.000Z"
+            },
+            {
+              "seedLord": "Ulka",
+              "years": 6,
+              "nakshatras": [
+                26
+              ],
+              "md1EndLatest": "2031-10-07T11:25:58.581Z"
+            }
+          ],
+          "ashtottari": [
+            {
+              "seedLord": "Ra",
+              "years": 12,
+              "nakshatras": [
+                25,
+                26
+              ]
+            }
+          ]
+        },
+        "indeterminateIncludes": [
+          "panchanga.paksha",
+          "panchanga.tithi",
+          "panchanga.masa",
+          "panchanga.karana",
+          "panchanga.yoga",
+          "natures.Mo",
+          "bodies.Mo.nakshatra"
+        ],
+        "indeterminateExcludes": [
+          "bodies.Mo.sign",
+          "vargas.D1.Mo",
+          "panchanga.moonSign",
+          "panchanga.ritu"
+        ],
+        "pakshaAtStart": "shukla",
+        "pakshaAtEnd": "krishna",
+        "purnimantaMasa": {
+          "before": "Ashwina",
+          "after": "Kartika"
+        },
+        "amantaMasa": "Ashwina",
+        "elementCounts": {
+          "tithi": 2,
+          "karana": 3,
+          "yoga": 2
+        }
+      },
+      "tolerance": {
+        "instantDays": 0.001388888888888889,
+        "windowMs": 1
+      },
+      "source": "DRIK-DP New Delhi 06/10/2025, 07/10/2025, 08/10/2025",
+      "obtained": "Oct 6 page: 'Uttara Bhadrapada upto 04:01 AM, Oct 07'; Karana 'Vishti upto 10:53 PM'. Oct 7 page: Tithi 'Purnima upto 09:16 AM', 'Krishna Pratipada upto 05:53 AM, Oct 08'; Nakshatra 'Revati upto 01:28 AM, Oct 08'; Moonsign 'Meena upto 01:28 AM, Oct 08'; Paksha 'Shukla Paksha'; 'Ashwina - Purnimanta'; 'Ashwina - Amanta'; Karana 'Bava upto 09:16 AM', 'Balava upto 07:36 PM', 'Kaulava upto 05:53 AM, Oct 08'; Yoga 'Dhruva upto 09:31 AM', 'Vyaghata upto 05:35 AM, Oct 08'. Oct 8 page: 'Kartika - Purnimanta', 'Ashwina - Amanta'. The end of Purnima is the full moon (E = 180 deg, panchanga \u00a711), where paksha becomes Krishna, the purnimanta month advances (panchanga \u00a712.3) and the Moon's natural nature becomes malefic (functional \u00a71.2: e >= 180). The amanta month and the lunar ritu (Sharad) do not change. Lords: U.Bhadrapada SA / Bhadrika, Revati ME / Ulka; both in the Ashtottari Rahu group."
+    },
+    {
+      "id": "E15-V04",
+      "rules": [
+        "UT-5",
+        "UT-6",
+        "UT-7"
+      ],
+      "tier": "pipeline",
+      "title": "New Delhi 2026-06-03: slow Moon (11.9 deg/day) stays in Purva Ashadha all day: one candidate per system; Ashtottari arc27 vs bphs28Abhijit bounds",
+      "input": {
+        "place": {
+          "lat": 28.63576,
+          "lon": 77.22445,
+          "elevation": 0,
+          "tz": "Asia/Kolkata"
+        },
+        "timeMode": "zone",
+        "date": "2026-06-03",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "2026-06-02T18:30:00.000Z",
+          "end": "2026-06-03T18:30:00.000Z",
+          "windowSeconds": 86400
+        },
+        "moonNakshatras": [
+          {
+            "value": 19,
+            "name": "Purva Ashadha",
+            "start": "2026-06-02T18:30:00.000Z",
+            "end": "2026-06-03T18:30:00.000Z"
+          }
+        ],
+        "moonSigns": [
+          {
+            "value": 8,
+            "name": "Dhanu",
+            "start": "2026-06-02T18:30:00.000Z",
+            "end": "2026-06-03T18:30:00.000Z"
+          }
+        ],
+        "dashaCandidates": {
+          "vimshottari": [
+            {
+              "seedLord": "Ve",
+              "years": 20,
+              "nakshatras": [
+                19
+              ]
+            }
+          ],
+          "yogini": [
+            {
+              "seedLord": "Siddha",
+              "years": 7,
+              "nakshatras": [
+                19
+              ]
+            }
+          ],
+          "ashtottari": [
+            {
+              "seedLord": "Sa",
+              "years": 10,
+              "nakshatras": [
+                19
+              ]
+            }
+          ]
+        },
+        "dashaCandidatesInterpolated": {
+          "vimshottari.Ve.md1EndLatest": {
+            "value": "2045-01-02T14:27:51.241Z",
+            "toleranceDays": 16.4
+          },
+          "vimshottari.Ve.md1EndEarliest": {
+            "value": "2027-02-25T23:25:57.174Z",
+            "toleranceDays": 16.4
+          },
+          "yogini.Siddha.md1EndLatest": {
+            "value": "2032-12-03T20:41:14.934Z",
+            "toleranceDays": 5.8
+          },
+          "yogini.Siddha.md1EndEarliest": {
+            "value": "2026-09-05T07:01:35.011Z",
+            "toleranceDays": 5.8
+          },
+          "ashtottari.Sa.md1EndLatest[arc27]": {
+            "value": "2036-03-08T06:50:43.630Z",
+            "toleranceDays": 2.7
+          },
+          "ashtottari.Sa.md1EndEarliest[arc27]": {
+            "value": "2033-03-18T08:20:24.619Z",
+            "toleranceDays": 2.7
+          },
+          "ashtottari.Sa.md1EndLatest[bphs28Abhijit]": {
+            "settings": {
+              "dasha": {
+                "ashtottari": {
+                  "nakshatraScheme": "bphs28Abhijit"
+                }
+              }
+            },
+            "value": "2036-03-29T19:08:27.132Z",
+            "toleranceDays": 2.1
+          },
+          "ashtottari.Sa.md1EndEarliest[bphs28Abhijit]": {
+            "settings": {
+              "dasha": {
+                "ashtottari": {
+                  "nakshatraScheme": "bphs28Abhijit"
+                }
+              }
+            },
+            "value": "2034-01-05T14:15:42.873Z",
+            "toleranceDays": 2.1
+          }
+        },
+        "indeterminateIncludes": [
+          "bodies.Mo.pada",
+          "panchanga.nakshatra",
+          "panchanga.tithi",
+          "panchanga.yoga",
+          "panchanga.karana",
+          "panchanga.vara"
+        ],
+        "indeterminateExcludes": [
+          "bodies.Mo.nakshatra",
+          "bodies.Mo.sign",
+          "vargas.D1.Mo",
+          "panchanga.moonSign",
+          "panchanga.paksha",
+          "panchanga.masa",
+          "tara.Su",
+          "natures.Mo"
+        ],
+        "elementCounts": {
+          "tithi": 2,
+          "karana": 3,
+          "yoga": 2
+        }
+      },
+      "tolerance": {
+        "instantDays": 0.001388888888888889,
+        "windowMs": 1
+      },
+      "source": "DRIK-DP New Delhi 02/06/2026 and 03/06/2026",
+      "obtained": "Jun 2 page: 'Mula upto 10:06 PM; Purva Ashadha'; Tithi 'Dwitiya upto 07:01 PM; Tritiya'; Karana 'Garaja upto 07:01 PM'; Moonsign 'Dhanu'; Paksha 'Krishna Paksha'. Jun 3 page: 'Purva Ashadha upto 12:59 AM, Jun 04'; Tithi 'Tritiya upto 09:21 PM; Chaturthi'; Yoga 'Shubha upto 08:12 AM; Shukla'; Karana 'Vanija upto 08:12 AM', 'Vishti upto 09:21 PM'; Moonsign 'Dhanu'; 'Jyeshtha (Adhik) - Amanta'; 'Jyeshtha (Adhik) - Purnimanta'. P.Ashadha [253 deg 20 min, 266 deg 40 min) lies in Dhanu, so the sign is constant; padas change every 3 deg 20 min, so the pada and the panchanga nakshatra record (which carries the pada) change. Lords: P.Ashadha VE (dashas \u00a72.1), Siddha (dashas \u00a73, #20 -> 7), Ashtottari Saturn group (dashas \u00a74.2: arc27 k = 0 of 3; bphs28Abhijit part j = 0 of 4, [253.333, 266.667)). Interpolation over the whole P.Ashadha span 22:06 Jun 2 -> 00:59 Jun 4 (26 h 53 min, 11.903 deg/day): lambda(U0) = 254.2757 deg, lambda(U1) = 266.1790 deg, nakshatra fractions 0.07068 and 0.96342. arc27 elapsed = fraction/3; bphs28Abhijit elapsed = fraction/4 (dashas \u00a74.2)."
+    },
+    {
+      "id": "E15-V05",
+      "rules": [
+        "UT-4",
+        "UT-5",
+        "UT-6",
+        "UT-7",
+        "UT-9"
+      ],
+      "tier": "pipeline",
+      "title": "New Delhi 2026-12-07: Vishakha -> Anuradha crosses an Ashtottari group boundary (2 candidates, Ma and Me); sunrise and noon anchors give different Moon signs",
+      "input": {
+        "place": {
+          "lat": 28.63576,
+          "lon": 77.22445,
+          "elevation": 0,
+          "tz": "Asia/Kolkata"
+        },
+        "timeMode": "zone",
+        "date": "2026-12-07",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "2026-12-06T18:30:00.000Z",
+          "end": "2026-12-07T18:30:00.000Z",
+          "windowSeconds": 86400
+        },
+        "moonNakshatras": [
+          {
+            "value": 15,
+            "name": "Vishakha",
+            "start": "2026-12-06T18:30:00.000Z",
+            "end": "2026-12-07T10:18:00.000Z"
+          },
+          {
+            "value": 16,
+            "name": "Anuradha",
+            "start": "2026-12-07T10:18:00.000Z",
+            "end": "2026-12-07T18:30:00.000Z"
+          }
+        ],
+        "moonSigns": [
+          {
+            "value": 6,
+            "name": "Tula",
+            "start": "2026-12-06T18:30:00.000Z",
+            "end": "2026-12-07T03:44:00.000Z"
+          },
+          {
+            "value": 7,
+            "name": "Vrishchika",
+            "start": "2026-12-07T03:44:00.000Z",
+            "end": "2026-12-07T18:30:00.000Z"
+          }
+        ],
+        "dashaCandidates": {
+          "vimshottari": [
+            {
+              "seedLord": "Ju",
+              "years": 16,
+              "nakshatras": [
+                15
+              ],
+              "md1EndEarliest": "2026-12-07T10:18:00.000Z"
+            },
+            {
+              "seedLord": "Sa",
+              "years": 19,
+              "nakshatras": [
+                16
+              ],
+              "md1EndLatest": "2045-12-07T07:12:05.507Z"
+            }
+          ],
+          "yogini": [
+            {
+              "seedLord": "Dhanya",
+              "years": 3,
+              "nakshatras": [
+                15
+              ],
+              "md1EndEarliest": "2026-12-07T10:18:00.000Z"
+            },
+            {
+              "seedLord": "Bhramari",
+              "years": 4,
+              "nakshatras": [
+                16
+              ],
+              "md1EndLatest": "2030-12-07T10:54:39.054Z"
+            }
+          ],
+          "ashtottari": [
+            {
+              "seedLord": "Ma",
+              "years": 8,
+              "nakshatras": [
+                15
+              ],
+              "md1EndEarliest": "2026-12-07T10:18:00.000Z"
+            },
+            {
+              "seedLord": "Me",
+              "years": 17,
+              "nakshatras": [
+                16
+              ],
+              "md1EndLatest": "2043-12-07T18:53:45.980Z"
+            }
+          ]
+        },
+        "anchors": {
+          "localNoon": {
+            "settings": {},
+            "anchorUsed": "localNoon",
+            "workingUtc": "2026-12-07T06:30:00.000Z",
+            "moonSign": 7
+          },
+          "sunrise": {
+            "settings": {
+              "core": {
+                "time": {
+                  "unknownAnchor": "sunrise"
+                },
+                "sunrise": {
+                  "definition": "upperLimbRefracted"
+                }
+              }
+            },
+            "anchorUsed": "sunrise",
+            "fallback": null,
+            "workingUtc": "2026-12-07T01:30:46.000Z",
+            "workingToleranceSeconds": 10,
+            "moonSign": 6,
+            "warningMessagePrefix": "Birth time unknown: the chart is computed for sunrise, 07:00:",
+            "warningMessageSuffix": " (UTC+05:30) on 2026-12-07 (sunrise: Upper limb, refracted), as a working assumption. Facts that depend on the birth time are marked undetermined."
+          }
+        },
+        "indeterminateIncludes": [
+          "bodies.Mo.sign",
+          "bodies.Mo.nakshatra",
+          "panchanga.tithi",
+          "panchanga.yoga",
+          "panchanga.karana",
+          "panchanga.vara"
+        ],
+        "indeterminateExcludes": [
+          "panchanga.paksha",
+          "panchanga.masa"
+        ],
+        "elementCounts": {
+          "tithi": 2,
+          "karana": 3,
+          "yoga": 2
+        }
+      },
+      "tolerance": {
+        "instantDays": 0.001388888888888889,
+        "windowMs": 1
+      },
+      "source": "DRIK-DP New Delhi 06/12/2026 and 07/12/2026; DRIK-VT (sunrise 07:00:46 on 2026-12-07)",
+      "obtained": "Dec 6 page: Tithi 'Trayodashi upto 02:22 AM, Dec 07'; Karana 'Vanija upto 02:22 AM, Dec 07'; Yoga 'Shobhana upto 07:42 AM; Atiganda'; Moonsign 'Tula'. Dec 7 page: Nakshatra 'Vishakha upto 03:48 PM; Anuradha'; Moonsign 'Tula upto 09:14 AM'; Tithi 'Chaturdashi upto 04:12 AM, Dec 08'; Yoga 'Atiganda upto 07:47 AM'; Karana 'Vishti upto 03:14 PM', 'Shakuni upto 04:12 AM, Dec 08'; Sunrise 07:01 AM; Paksha 'Krishna Paksha'; 'Kartika - Amanta'; 'Margashirsha - Purnimanta'. DRIK-VT prints the Gregorian-time sunrise 07:00:46 (Drik's upper-limb refracted rise; SE upper-limb is about 5 s earlier, astro-core \u00a74.1.1). The Moon is in Tula until 09:14, so a sunrise chart (07:00:46) has the Moon in Tula and a noon chart in Vrishchika. Lords: Vishakha JU / Dhanya / Ashtottari Mars group (Hasta..Vishakha); Anuradha SA / Bhramari / Ashtottari Mercury group (Anuradha..Mula) (dashas \u00a72.1, \u00a73, \u00a74.2)."
+    },
+    {
+      "id": "E15-V06",
+      "rules": [
+        "UT-2",
+        "UT-3",
+        "UT-4",
+        "UT-9"
+      ],
+      "tier": "arithmetic",
+      "title": "New York 2025-03-09 (DST starts 02:00 -> 03:00): a 23 h civil day",
+      "input": {
+        "place": {
+          "lat": 40.71427,
+          "lon": -74.00597,
+          "elevation": 0,
+          "tz": "America/New_York"
+        },
+        "timeMode": "zone",
+        "date": "2025-03-09",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "2025-03-09T05:00:00.000Z",
+          "end": "2025-03-10T04:00:00.000Z",
+          "windowSeconds": 82800
+        },
+        "working": {
+          "anchorUsed": "localNoon",
+          "utc": "2025-03-09T16:00:00.000Z",
+          "offset": "UTC\u221204:00"
+        },
+        "noonResolution": "single",
+        "warningMessage": "Birth time unknown: the chart is computed for local noon, 12:00:00 (UTC\u221204:00) on 2025-03-09, as a working assumption. The civil day 2025-03-09 lasted 23 h 0 min at this place (clock change). Facts that depend on the birth time are marked undetermined.",
+        "moonNakshatras": [
+          {
+            "value": 6,
+            "name": "Punarvasu",
+            "start": "2025-03-09T05:00:00.000Z",
+            "end": "2025-03-09T18:25:00.000Z"
+          },
+          {
+            "value": 7,
+            "name": "Pushya",
+            "start": "2025-03-09T18:25:00.000Z",
+            "end": "2025-03-10T04:00:00.000Z"
+          }
+        ],
+        "moonSigns": [
+          {
+            "value": 2,
+            "name": "Mithuna",
+            "start": "2025-03-09T05:00:00.000Z",
+            "end": "2025-03-09T12:15:00.000Z"
+          },
+          {
+            "value": 3,
+            "name": "Karka",
+            "start": "2025-03-09T12:15:00.000Z",
+            "end": "2025-03-10T04:00:00.000Z"
+          }
+        ],
+        "dashaCandidates": {
+          "vimshottari": [
+            {
+              "seedLord": "Ju",
+              "years": 16,
+              "nakshatras": [
+                6
+              ],
+              "md1EndEarliest": "2025-03-09T18:25:00.000Z"
+            },
+            {
+              "seedLord": "Sa",
+              "years": 19,
+              "nakshatras": [
+                7
+              ],
+              "md1EndLatest": "2044-03-09T15:19:05.507Z"
+            }
+          ],
+          "yogini": [
+            {
+              "seedLord": "Pingala",
+              "years": 2,
+              "nakshatras": [
+                6
+              ],
+              "md1EndEarliest": "2025-03-09T18:25:00.000Z"
+            },
+            {
+              "seedLord": "Dhanya",
+              "years": 3,
+              "nakshatras": [
+                7
+              ],
+              "md1EndLatest": "2028-03-09T12:52:29.291Z"
+            }
+          ],
+          "ashtottari": [
+            {
+              "seedLord": "Su",
+              "years": 6,
+              "nakshatras": [
+                6,
+                7
+              ]
+            }
+          ]
+        },
+        "instantToleranceDays": 0.001388888888888889
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "TAD (New York 2025 clock changes); DRIK-DP New York 08/03/2025, 09/03/2025, 10/03/2025; TZDB northamerica (Rule US 2007 max Mar Sun>=8 2:00 1:00 D)",
+      "obtained": "TAD: 'When local standard time was about to reach Sunday, March 9, 2025, 2:00:00 am clocks were turned forward 1 hour to Sunday, March 9, 2025, 3:00:00 am local daylight time instead.' So 00:00 EST (UTC-5) = 05:00Z and the next midnight is 00:00 EDT (UTC-4) = 04:00Z on Mar 10: 23 h. Noon is EDT: 16:00Z. DRIK-DP (times in local clock time; the sunrise jumps from 06:19 on Mar 8 to 07:17 on Mar 9, so the Mar 9 times are EDT): Mar 8 'Ardra upto 12:58 PM' (EST); Mar 9 'Punarvasu upto 02:25 PM', 'Mithuna upto 08:15 AM'; Mar 10 'Pushya upto 03:21 PM'."
+    },
+    {
+      "id": "E15-V07",
+      "rules": [
+        "UT-2",
+        "UT-3",
+        "UT-4",
+        "UT-9"
+      ],
+      "tier": "arithmetic",
+      "title": "New York 2025-11-02 (DST ends 02:00 -> 01:00): a 25 h civil day",
+      "input": {
+        "place": {
+          "lat": 40.71427,
+          "lon": -74.00597,
+          "elevation": 0,
+          "tz": "America/New_York"
+        },
+        "timeMode": "zone",
+        "date": "2025-11-02",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "2025-11-02T04:00:00.000Z",
+          "end": "2025-11-03T05:00:00.000Z",
+          "windowSeconds": 90000
+        },
+        "working": {
+          "anchorUsed": "localNoon",
+          "utc": "2025-11-02T17:00:00.000Z",
+          "offset": "UTC\u221205:00"
+        },
+        "noonResolution": "single",
+        "warningMessage": "Birth time unknown: the chart is computed for local noon, 12:00:00 (UTC\u221205:00) on 2025-11-02, as a working assumption. The civil day 2025-11-02 lasted 25 h 0 min at this place (clock change). Facts that depend on the birth time are marked undetermined."
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "TAD (New York 2025 clock changes)",
+      "obtained": "TAD: 'When local daylight time was about to reach Sunday, November 2, 2025, 2:00:00 am clocks were turned backward 1 hour to Sunday, November 2, 2025, 1:00:00 am local standard time instead.' 00:00 EDT = 04:00Z; the next midnight 00:00 EST = 05:00Z on Nov 3: 25 h. Noon is EST: 17:00Z. Midnight is not in the fold (01:00-02:00), so both ends are single."
+    },
+    {
+      "id": "E15-V08",
+      "rules": [
+        "UT-2",
+        "UT-3",
+        "UT-4",
+        "UT-9"
+      ],
+      "tier": "arithmetic",
+      "title": "Asia/Kolkata 1941-10-01: midnight skipped (IST -> UTC+6:30): a 23 h day starting at the first reading after the gap",
+      "input": {
+        "place": {
+          "lat": 22.56263,
+          "lon": 88.36304,
+          "elevation": 0,
+          "tz": "Asia/Kolkata"
+        },
+        "timeMode": "zone",
+        "date": "1941-10-01",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "1941-09-30T18:30:00.000Z",
+          "end": "1941-10-01T17:30:00.000Z",
+          "windowSeconds": 82800
+        },
+        "working": {
+          "anchorUsed": "localNoon",
+          "utc": "1941-10-01T05:30:00.000Z",
+          "offset": "UTC+06:30"
+        },
+        "dayStartKind": "afterGap",
+        "noonResolution": "single"
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "TZDB asia, Zone Asia/Kolkata",
+      "obtained": "Zone lines: '5:30 - IST 1941 Oct' then '5:30 1:00 %z 1942 May 15'. Until 1941-10-01 00:00 (IST) the offset is +5:30, then +6:30: the clocks jump 00:00 -> 01:00, so 00:00 does not occur and the day starts at the jump instant, 01:00 (+6:30) = 1941-09-30T18:30Z. The next midnight is 00:00 (+6:30) = 17:30Z: 23 h. Noon (+6:30) = 05:30Z."
+    },
+    {
+      "id": "E15-V09",
+      "rules": [
+        "UT-2",
+        "UT-3",
+        "UT-4",
+        "UT-9"
+      ],
+      "tier": "arithmetic",
+      "title": "Asia/Kolkata 1942-05-14: back to IST at 1942-05-15 00:00 (+6:30): a 25 h day",
+      "input": {
+        "place": {
+          "lat": 22.56263,
+          "lon": 88.36304,
+          "elevation": 0,
+          "tz": "Asia/Kolkata"
+        },
+        "timeMode": "zone",
+        "date": "1942-05-14",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "1942-05-13T17:30:00.000Z",
+          "end": "1942-05-14T18:30:00.000Z",
+          "windowSeconds": 90000
+        },
+        "working": {
+          "anchorUsed": "localNoon",
+          "utc": "1942-05-14T05:30:00.000Z",
+          "offset": "UTC+06:30"
+        },
+        "noonResolution": "single"
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "TZDB asia, Zone Asia/Kolkata",
+      "obtained": "Zone line '5:30 1:00 %z 1942 May 15' ends at 1942-05-15 00:00 wall time (+6:30) = 1942-05-14T17:30Z; the clocks go back to 23:00 (+5:30), so 23:00-23:59 of May 14 occurs twice and May 14 ends at 00:00 (+5:30) = 18:30Z. Start 00:00 (+6:30) = 1942-05-13T17:30Z: 25 h. Noon (+6:30) = 05:30Z."
+    },
+    {
+      "id": "E15-V10",
+      "rules": [
+        "UT-2",
+        "UT-3"
+      ],
+      "tier": "arithmetic",
+      "title": "America/St_Johns 1990-10-27/28: the fall-back at 00:01 repeats midnight; the two days' windows overlap (covering semantics)",
+      "input": {
+        "place": {
+          "lat": 47.56494,
+          "lon": -52.70931,
+          "elevation": 0,
+          "tz": "America/St_Johns"
+        },
+        "timeMode": "zone",
+        "dates": [
+          "1990-10-27",
+          "1990-10-28"
+        ],
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "1990-10-27": {
+          "window": {
+            "start": "1990-10-27T02:30:00.000Z",
+            "end": "1990-10-28T03:30:00.000Z",
+            "windowSeconds": 90000
+          },
+          "endRule": "ambiguous midnight, offsetAt(c2 - 1 ms) = c2 offset (-3:30): c2",
+          "working": {
+            "utc": "1990-10-27T14:30:00.000Z",
+            "offset": "UTC\u221202:30",
+            "noonResolution": "single"
+          }
+        },
+        "1990-10-28": {
+          "window": {
+            "start": "1990-10-28T02:30:00.000Z",
+            "end": "1990-10-29T03:30:00.000Z",
+            "windowSeconds": 90000
+          },
+          "dayStartKind": "firstOfTwo",
+          "working": {
+            "utc": "1990-10-28T15:30:00.000Z",
+            "offset": "UTC\u221203:30",
+            "noonResolution": "single"
+          }
+        },
+        "overlap": {
+          "start": "1990-10-28T02:30:00.000Z",
+          "end": "1990-10-28T03:30:00.000Z"
+        }
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "TZDB northamerica: 'Rule StJohns 1987 2006 - Oct lastSun 0:01 0 S'; Zone America/St_Johns (-3:30, rules StJohns)",
+      "obtained": "Last Sunday of October 1990 = Oct 28. At 00:01 NDT (UTC-2:30) = 02:31Z the clocks go back one hour to 23:01 NST (UTC-3:30) on Oct 27. So 00:00 of Oct 28 reads at 02:30Z (NDT) and again at 03:30Z (NST). Oct 27 runs from 00:00 NDT = Oct 27 02:30Z to the second midnight, 03:30Z Oct 28 (25 h). Oct 28 starts at the first midnight 02:30Z and ends at Oct 29 00:00 NST = 03:30Z (25 h). The overlap [02:30Z, 03:30Z) on Oct 28 holds readings of both dates."
+    },
+    {
+      "id": "E15-V11",
+      "rules": [
+        "UT-2",
+        "UT-3",
+        "UT-9"
+      ],
+      "tier": "arithmetic",
+      "title": "America/St_Johns 1988 double daylight time: a 22 h day (1988-04-03) and a 26 h day (1988-10-29), the extremes found",
+      "input": {
+        "place": {
+          "lat": 47.56494,
+          "lon": -52.70931,
+          "elevation": 0,
+          "tz": "America/St_Johns"
+        },
+        "timeMode": "zone",
+        "dates": [
+          "1988-04-03",
+          "1988-10-29"
+        ],
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "1988-04-03": {
+          "window": {
+            "start": "1988-04-03T03:30:00.000Z",
+            "end": "1988-04-04T01:30:00.000Z",
+            "windowSeconds": 79200
+          },
+          "working": {
+            "utc": "1988-04-03T13:30:00.000Z",
+            "offset": "UTC\u221201:30"
+          },
+          "warningDaySentence": "The civil day 1988-04-03 lasted 22 h 0 min at this place (clock change)."
+        },
+        "1988-10-29": {
+          "window": {
+            "start": "1988-10-29T01:30:00.000Z",
+            "end": "1988-10-30T03:30:00.000Z",
+            "windowSeconds": 93600
+          },
+          "working": {
+            "utc": "1988-10-29T13:30:00.000Z",
+            "offset": "UTC\u221201:30"
+          },
+          "warningDaySentence": "The civil day 1988-10-29 lasted 26 h 0 min at this place (clock change)."
+        }
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "TZDB northamerica: 'Rule StJohns 1988 only - Apr Sun>=1 0:01 2:00 DD'; 'Rule StJohns 1987 2006 - Oct lastSun 0:01 0 S'",
+      "obtained": "1988-04-03 (first Sunday of April): at 00:01 NST (UTC-3:30) = 03:31Z the clocks jump 2 h to 02:01 (UTC-1:30). The day runs from 00:00 NST = 03:30Z to 00:00 Apr 4 (UTC-1:30) = 01:30Z: 22 h. 1988-10-30 (last Sunday of October): at 00:01 (UTC-1:30) = 01:31Z the clocks go back 2 h to 22:01 Oct 29 (UTC-3:30). Oct 29 runs from 00:00 (UTC-1:30) = 01:30Z to the second midnight 00:00 Oct 30 (UTC-3:30) = 03:30Z: 26 h."
+    },
+    {
+      "id": "E15-V12",
+      "rules": [
+        "UT-3"
+      ],
+      "tier": "arithmetic",
+      "title": "Pacific/Apia 2011-12-30 did not occur (Samoa crossed the date line): refused",
+      "input": {
+        "place": {
+          "lat": -13.833333333333334,
+          "lon": -171.76666666666668,
+          "elevation": 0,
+          "tz": "Pacific/Apia"
+        },
+        "timeMode": "zone",
+        "date": "2011-12-30",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "error": "INVALID_INPUT",
+        "message": "The date 2011-12-30 did not occur at this place: the clocks skipped it"
+      },
+      "source": "TZDB australasia, Zone Pacific/Apia: '-11:00 WS %z 2011 Dec 29 24:00' then '13:00 WS %z'; comment 'Dateline Change skip Friday 30th Dec 2011'",
+      "obtained": "The clocks went from Thursday 2011-12-29 23:59:59 straight to Saturday 2011-12-31 00:00:00 (the Samoan schedule quoted in the file). Every reading of 2011-12-30 is skipped: 00:00 of Dec 30 is in the gap whose first later reading is Dec 31 00:00, so U0 = U1."
+    },
+    {
+      "id": "E15-V13",
+      "rules": [
+        "UT-2",
+        "UT-4",
+        "UT-9"
+      ],
+      "tier": "arithmetic",
+      "title": "1883-11-18, the 'day of two noons': New York and Chicago set their clocks back to railway standard time at noon; the first 12:00:00 is used",
+      "input": {
+        "places": {
+          "NewYork": {
+            "lat": 40.71427,
+            "lon": -74.00597,
+            "elevation": 0,
+            "tz": "America/New_York"
+          },
+          "Chicago": {
+            "lat": 41.85003,
+            "lon": -87.65005,
+            "elevation": 0,
+            "tz": "America/Chicago"
+          }
+        },
+        "timeMode": "zone",
+        "date": "1883-11-18",
+        "timeKnown": false,
+        "settings": {
+          "core": {
+            "time": {
+              "lmtPolicy": "zoneLmt"
+            }
+          }
+        }
+      },
+      "expected": {
+        "NewYork": {
+          "noonResolution": "firstOfTwo",
+          "working": {
+            "utc": "1883-11-18T16:56:02.000Z",
+            "offset": "UTC\u221204:56:02"
+          },
+          "secondNoonUtc": "1883-11-18T17:00:00.000Z",
+          "window": {
+            "start": "1883-11-18T04:56:02.000Z",
+            "end": "1883-11-19T05:00:00.000Z",
+            "windowSeconds": 86638
+          },
+          "warningMessage": "Birth time unknown: the chart is computed for local noon, 12:00:00 (UTC\u221204:56:02) on 1883-11-18, as a working assumption. 12:00:00 occurred twice that day (UTC\u221204:56:02 and UTC\u221205:00); the first is used. The civil day 1883-11-18 lasted 24 h 3 min 58 s at this place (clock change). Facts that depend on the birth time are marked undetermined."
+        },
+        "Chicago": {
+          "noonResolution": "firstOfTwo",
+          "working": {
+            "utc": "1883-11-18T17:50:36.000Z",
+            "offset": "UTC\u221205:50:36"
+          },
+          "secondNoonUtc": "1883-11-18T18:00:00.000Z",
+          "window": {
+            "start": "1883-11-18T05:50:36.000Z",
+            "end": "1883-11-19T06:00:00.000Z",
+            "windowSeconds": 86964
+          }
+        },
+        "NewYork[birthplaceLongitude]": {
+          "settings": {
+            "core": {
+              "time": {
+                "lmtPolicy": "birthplaceLongitude"
+              }
+            }
+          },
+          "noonResolution": "firstOfTwo",
+          "offsetMinutes": -296.02388,
+          "working": {
+            "utc": "1883-11-18T16:56:01.433Z",
+            "offset": "UTC\u221204:56:01"
+          },
+          "window": {
+            "start": "1883-11-18T04:56:01.433Z",
+            "end": "1883-11-19T05:00:00.000Z",
+            "windowSeconds": 86639
+          }
+        }
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "TZDB northamerica: 'Zone America/New_York -4:56:02 - LMT 1883 Nov 18 17:00u' then '-5:00 US E%sT'; 'Zone America/Chicago -5:50:36 - LMT 1883 Nov 18 18:00u' then '-6:00 US C%sT'. Context: news reports titled 'In 1883, much of the nation reset its clocks on the day of two noons' (search result, not used for a value).",
+      "obtained": "New York: at 17:00Z the LMT clock read 12:03:58 and was set back to 12:00:00 EST, so 12:00:00 read at 16:56:02Z (LMT) and again at 17:00:00Z (EST). The first is used. U0 = 00:00 LMT = 04:56:02Z; U1 = Nov 19 00:00 EST = 05:00Z: 86638 s = 24 h 3 min 58 s. Chicago: at 18:00Z the LMT clock read 12:09:24 and was set back to 12:00:00 CST: noons at 17:50:36Z and 18:00Z; U0 = 05:50:36Z, U1 = Nov 19 06:00Z: 86964 s. With lmtPolicy birthplaceLongitude (astro-core \u00a74.4) the LMT offset is 4 x (-74.00597) = -296.02388 min: first noon 16:56:01.433Z, U0 04:56:01.433Z, windowSeconds = floor(86638.567 + 0.5); offset text UTC-4:56:01 (the rounded second is 1)."
+    },
+    {
+      "id": "E15-V14",
+      "rules": [
+        "UT-4",
+        "UT-7",
+        "UT-9"
+      ],
+      "tier": "pipeline",
+      "title": "Tromso 2026-12-07 (polar night), anchor sunrise: no sunrise, so local noon is used; vara, sun and dayNight are not indeterminate",
+      "input": {
+        "place": {
+          "lat": 69.6489,
+          "lon": 18.95508,
+          "elevation": 0,
+          "tz": "Europe/Oslo"
+        },
+        "timeMode": "zone",
+        "date": "2026-12-07",
+        "timeKnown": false,
+        "settings": {
+          "core": {
+            "time": {
+              "unknownAnchor": "sunrise"
+            },
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            }
+          }
+        }
+      },
+      "expected": {
+        "anchor": "sunrise",
+        "anchorUsed": "localNoon",
+        "fallback": "noSunrise",
+        "noonResolution": "single",
+        "working": {
+          "utc": "2026-12-07T11:00:00.000Z",
+          "offset": "UTC+01:00"
+        },
+        "window": {
+          "start": "2026-12-06T23:00:00.000Z",
+          "end": "2026-12-07T23:00:00.000Z",
+          "windowSeconds": 86400
+        },
+        "warningMessage": "Birth time unknown: there is no sunrise at this place on 2026-12-07 (sunrise: Upper limb, refracted), so the chart is computed for local noon, 12:00:00 (UTC+01:00), as a working assumption. Facts that depend on the birth time are marked undetermined.",
+        "indeterminateExcludes": [
+          "panchanga.vara",
+          "panchanga.sun",
+          "panchanga.dayNight"
+        ],
+        "alsoForDefinitions": [
+          "hinduGeometric",
+          "discCentreRefracted"
+        ]
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "TAD Tromso, December 2026 ('Down, doesn't rise' every day of December; polar night from 2026-11-28); same source and place as E4c-P11. TZDB europe: Europe/Oslo CET (UTC+1) in December.",
+      "obtained": "No sunrise on any date D-2 .. D+2 (Dec 5-9), so the day walk (UT-7.1(c)) has the single point U0 and vara (null), the sun record and dayNight are constant. The Sun's noon altitude is about -2.3 deg (geometric), so no sunrise exists under any astro-core \u00a76.1 definition."
+    },
+    {
+      "id": "E15-V15",
+      "rules": [
+        "UT-7"
+      ],
+      "tier": "pipeline",
+      "title": "New Delhi 2026-01-14: Makara sankranti at 15:13 IST makes the Sun's sign, pada, D9 and the sidereal ayana indeterminate",
+      "input": {
+        "place": {
+          "lat": 28.63576,
+          "lon": 77.22445,
+          "elevation": 0,
+          "tz": "Asia/Kolkata"
+        },
+        "timeMode": "zone",
+        "date": "2026-01-14",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "2026-01-13T18:30:00.000Z",
+          "end": "2026-01-14T18:30:00.000Z",
+          "windowSeconds": 86400
+        },
+        "sankranti": "2026-01-14T09:43:00.000Z",
+        "sankrantiDrikMinusEngineMinutes": {
+          "min": 5,
+          "max": 12,
+          "why": "panchanga \u00a71.4: Drik sankranti instants are 7-11 min later than SE LAHIRI in 2024-2025 (Drik is reproduced by Lahiri-VP285 plus the nutation in longitude, so the offset varies from year to year); panchanga \u00a717 CAL-06 accepts Drik - engine in [+5, +12] min. The 2-min tolerance.instantDays is for Drik's Moon times and does not apply to the Sun, which moves about 13 times slower."
+        },
+        "indeterminateChanged": "2026-12-09 (Wave 2A close, ruling W8): avasthas.jagradadi followed dignity and was listed here; it is now decided per graha (UT-7.2). The Sun moves Sg -> Cp and stays Svapna (compound neutral to Jupiter, in Ge 7th from Sg; to Saturn, in Pi 3rd from Cp), and no other graha's Jagradadi changes, so neither avasthas.jagradadi nor avasthas.jagradadi.Su is listed. The Sun's Diptadi (bphs45) moves from Vikala (Mars and Mercury, malefic, in Sg) to Dina (neutral, only Venus in Cp): avasthas.deeptadi.Su is.",
+        "indeterminateIncludes": [
+          "bodies.Su.sign",
+          "vargas.D1.Su",
+          "bodies.Su.pada",
+          "vargas.D9.Su",
+          "panchanga.sunSign",
+          "panchanga.ayana",
+          "dignity",
+          "avasthas.deeptadi.Su",
+          "panchanga.tithi",
+          "panchanga.vara"
+        ],
+        "indeterminateExcludes": [
+          "bodies.Su.nakshatra",
+          "avasthas.jagradadi",
+          "avasthas.jagradadi.Su",
+          "panchanga.ritu",
+          "panchanga.masa"
+        ],
+        "variants": [
+          {
+            "settings": {
+              "panchanga": {
+                "ritu": {
+                  "system": "solarSidereal"
+                }
+              }
+            },
+            "indeterminateIncludes": [
+              "panchanga.ritu"
+            ]
+          },
+          {
+            "settings": {
+              "panchanga": {
+                "ritu": {
+                  "system": "solarTropical"
+                }
+              }
+            },
+            "indeterminateExcludes": [
+              "panchanga.ritu"
+            ]
+          },
+          {
+            "settings": {
+              "panchanga": {
+                "ayana": {
+                  "system": "tropical"
+                }
+              }
+            },
+            "indeterminateExcludes": [
+              "panchanga.ayana"
+            ]
+          },
+          {
+            "settings": {
+              "panchanga": {
+                "calendarAyanamsa": "RAMAN",
+                "ritu": {
+                  "system": "solarSidereal"
+                }
+              }
+            },
+            "indeterminateIncludes": [
+              "panchanga.sunSign",
+              "bodies.Su.sign",
+              "vargas.D9.Su"
+            ],
+            "indeterminateExcludes": [
+              "panchanga.ayana",
+              "panchanga.ritu"
+            ],
+            "why": "Added at reconciliation 2026-12-07. The birth sunSign is on the chart basis and ayana and ritu on the calendar basis (panchanga \u00a72.5.3). The chart (Lahiri) Sun still crosses 270 deg inside the window (Drik 15:13 IST). The RAMAN ayanamsa is smaller than Lahiri by 1 deg 26' 46\" (Erlewine, Astro*Dictionary 'Ayanamsa', B1950: Lahiri 23 deg 09' 31\", Raman 21 deg 42' 45\"; astro-core \u00a72.5.1), so the RAMAN sidereal Sun is that much further along. At about 61' a day in mid-January it reaches 270 deg about 1.4 d earlier, near 2026-01-13 05:00 IST, before the window starts at 2026-01-14 00:00 IST (margin about 19 h). So the sidereal ayana and the solar-sidereal ritu stay constant over the window, while the chart-basis Sun sign changes."
+          }
+        ]
+      },
+      "tolerance": {
+        "instantDays": 0.001388888888888889,
+        "windowMs": 1
+      },
+      "source": "DRIK-DP New Delhi 14/01/2026",
+      "obtained": "Page: Sunsign 'Dhanu upto 03:13 PM', then 'Makara'; 'Vedic Ayana: Dakshinayana' (at sunrise 07:15); 'Drik Ayana: Uttarayana'; 'Vedic Ritu: Hemant (Prewinter)'; 'Drik Ritu: Shishir (Winter)'; Tithi 'Ekadashi upto 05:52 PM'; 'Pausha - Amanta'. The sidereal Sun crosses 270 deg inside the window: sign Dhanu -> Makara, ayana Dakshinayana -> Uttarayana (panchanga \u00a714.1), solar-sidereal ritu Hemanta -> Shishira (panchanga \u00a714.2, Makara + Kumbha = Shishira), D9 Sg (part 8 of Sagittarius) -> Cp (part 0 of Capricorn), and 270 deg = 81 x 3 deg 20 min is a pada boundary inside Uttara Ashadha [266 deg 40 min, 280 deg), so the Sun's nakshatra does not change. The lunar ritu follows the amanta month (Pausha, Hemanta) and no new moon falls in the window (Ekadashi -> Dwadashi). The tropical Sun is near 294 deg (Drik Ayana already Uttarayana, Drik Ritu Shishir), far from 270 and 330 deg."
+    },
+    {
+      "id": "E15-V16",
+      "rules": [
+        "UT-4"
+      ],
+      "tier": "convention",
+      "title": "The default working moment for an unknown birth time is local noon",
+      "input": {
+        "settings": {}
+      },
+      "expected": {
+        "defaultAnchor": "localNoon",
+        "anchorsOffered": [
+          "localNoon",
+          "sunrise"
+        ]
+      },
+      "source": "ASTRO-FAQ; TAP-270",
+      "obtained": "ASTRO-FAQ: 'This automatically assumes a hypothetical time of 12.00 h (noon).' TAP-270 show notes: 'We prefer to use a noon chart (set the chart for 12:00 PM the day of the birth)', 'Moon can only be 6 degrees off'; 'Some people use a Sunrise chart'."
+    },
+    {
+      "id": "E15-V17",
+      "rules": [
+        "UT-4",
+        "UT-9"
+      ],
+      "tier": "pipeline",
+      "title": "Vorkuta 2020-07-07 (Moscow time, 76 min behind local mean time), anchor sunrise: the Sun rises at 23:04 that evening, but that sunrise begins the Vedic day of 2020-07-08; no Vedic day is named for 2020-07-07, so local noon is used, and the message does not say the Sun does not rise",
+      "input": {
+        "place": {
+          "lat": 67.4974,
+          "lon": 64.0611,
+          "elevation": 0,
+          "tz": "Europe/Moscow"
+        },
+        "timeMode": "zone",
+        "date": "2020-07-07",
+        "timeKnown": false,
+        "settings": {
+          "core": {
+            "time": {
+              "unknownAnchor": "sunrise"
+            }
+          }
+        }
+      },
+      "expected": {
+        "anchor": "sunrise",
+        "anchorUsed": "localNoon",
+        "fallback": "noSunrise",
+        "noonResolution": "single",
+        "working": {
+          "utc": "2020-07-07T09:00:00.000Z",
+          "offset": "UTC+03:00"
+        },
+        "window": {
+          "start": "2020-07-06T21:00:00.000Z",
+          "end": "2020-07-07T21:00:00.000Z",
+          "windowSeconds": 86400
+        },
+        "clockSunrise": {
+          "utc": "2020-07-07T20:04:01.3Z",
+          "kind": "startsNextDay",
+          "clock": "2020-07-07T23:04:01.3"
+        },
+        "sunriseJdUt": null,
+        "warningMessagePattern": "Birth time unknown: the sunrise at this place at <r> (sunrise: Hindu (disc centre, no refraction)) begins the Vedic day of 2020-07-08, and no Vedic day is named for 2020-07-07, so the chart is computed for local noon, 12:00:00 (UTC+03:00), as a working assumption. Facts that depend on the birth time are marked undetermined.",
+        "indeterminateIncludes": [
+          "panchanga.vara"
+        ]
+      },
+      "tolerance": {
+        "windowMs": 1,
+        "instantSeconds": 60
+      },
+      "source": "JPL-HZ (via astro-core E5-VD-12, -13); TZDB europe: Europe/Moscow MSK = UTC+3 from 2014-10-26, no DST.",
+      "obtained": "Clock arithmetic: 2020-07-07 00:00 and 2020-07-08 00:00 MSK are 2020-07-06T21:00Z and 2020-07-07T21:00Z; 12:00 MSK is 09:00Z. The Horizons rise 20:04:01.3Z reads 23:04:01 MSK on 2020-07-07 (+3 h). Local mean time is UT + 4 h 16 min 15 s (4 x 64.0611 min), so that rise is at 00:20 LMT on Wednesday 2020-07-08 and begins the Vedic day of 2020-07-08 (E5-VD-12, -13). Horizons has no other Sun-centre crossing from 2020-07-05 12:00 UT, so before 20:04Z the instants of the window belong to no Vedic day and after it to Wednesday's: the vara changes in the window (indeterminateIncludes). The sunrise of 2020-07-08 itself (E15-V18) lies on 2020-07-07 by the clock, so no sunrise is counted for 2020-07-07 (astro-core \u00a76.4.1 kind (a))."
+    },
+    {
+      "id": "E15-V18",
+      "rules": [
+        "UT-4",
+        "UT-9"
+      ],
+      "tier": "pipeline",
+      "title": "Vorkuta 2020-07-08, anchor sunrise: the sunrise counted for 2020-07-08 is at 23:04 on 2020-07-07 by the clock, outside the civil day; the message names its clock date",
+      "input": {
+        "place": {
+          "lat": 67.4974,
+          "lon": 64.0611,
+          "elevation": 0,
+          "tz": "Europe/Moscow"
+        },
+        "timeMode": "zone",
+        "date": "2020-07-08",
+        "timeKnown": false,
+        "settings": {
+          "core": {
+            "time": {
+              "unknownAnchor": "sunrise"
+            }
+          }
+        }
+      },
+      "expected": {
+        "anchor": "sunrise",
+        "anchorUsed": "localNoon",
+        "fallback": "sunriseOutsideDay",
+        "noonResolution": "single",
+        "working": {
+          "utc": "2020-07-08T09:00:00.000Z",
+          "offset": "UTC+03:00"
+        },
+        "window": {
+          "start": "2020-07-07T21:00:00.000Z",
+          "end": "2020-07-08T21:00:00.000Z",
+          "windowSeconds": 86400
+        },
+        "sunrise": {
+          "utc": "2020-07-07T20:04:01.3Z",
+          "clock": "2020-07-07T23:04:01.3"
+        },
+        "clockSunrise": null,
+        "warningMessagePattern": "Birth time unknown: the sunrise counted for 2020-07-08 at this place (sunrise: Hindu (disc centre, no refraction)) is at <s>, outside that civil day, so the chart is computed for local noon, 12:00:00 (UTC+03:00), as a working assumption. Facts that depend on the birth time are marked undetermined."
+      },
+      "tolerance": {
+        "windowMs": 1,
+        "instantSeconds": 60
+      },
+      "source": "JPL-HZ (via astro-core E5-VD-13); TZDB europe: Europe/Moscow MSK = UTC+3.",
+      "obtained": "E5-VD-13: the sunrise of the Vedic day named for 2020-07-08 is the Horizons rise 2020-07-07T20:04:01.3Z, 23:04:01 MSK on 2020-07-07. The window of 2020-07-08 starts at 2020-07-07T21:00Z, 56 min later, so the sunrise is outside it (UT-4.1 sunriseOutsideDay) and noon, 12:00 MSK = 09:00Z, is used."
+    },
+    {
+      "id": "E15-V19",
+      "rules": [
+        "UT-4",
+        "UT-9"
+      ],
+      "tier": "pipeline",
+      "title": "Norilsk 2031-05-24 (Krasnoyarsk time, 67 min ahead of local mean time), anchor sunrise: the Sun rises at 01:07 KRAT and begins that date's Vedic day, but 4.7 s before local mean midnight, so the date has no sunrise of record; local noon is used",
+      "input": {
+        "place": {
+          "lat": 69.3558,
+          "lon": 88.1893,
+          "elevation": 0,
+          "tz": "Asia/Krasnoyarsk"
+        },
+        "timeMode": "zone",
+        "date": "2031-05-24",
+        "timeKnown": false,
+        "settings": {
+          "core": {
+            "time": {
+              "unknownAnchor": "sunrise"
+            }
+          }
+        }
+      },
+      "expected": {
+        "anchor": "sunrise",
+        "anchorUsed": "localNoon",
+        "fallback": "noSunrise",
+        "noonResolution": "single",
+        "working": {
+          "utc": "2031-05-24T05:00:00.000Z",
+          "offset": "UTC+07:00"
+        },
+        "window": {
+          "start": "2031-05-23T17:00:00.000Z",
+          "end": "2031-05-24T17:00:00.000Z",
+          "windowSeconds": 86400
+        },
+        "clockSunrise": {
+          "utc": "2031-05-23T18:07:09.9Z",
+          "kind": "beforeLocalMeanMidnight",
+          "clock": "2031-05-24T01:07:09.9"
+        },
+        "sunriseJdUt": null,
+        "warningMessagePattern": "Birth time unknown: the sunrise at this place at <r> (sunrise: Hindu (disc centre, no refraction)) begins the Vedic day of 2031-05-24, but it falls before local mean midnight, and this app dates sunrises by local mean time, so 2031-05-24 has no sunrise of record and the chart is computed for local noon, 12:00:00 (UTC+07:00), as a working assumption. Facts that depend on the birth time are marked undetermined.",
+        "indeterminateIncludes": [
+          "panchanga.vara",
+          "panchanga.sun"
+        ],
+        "dayChange": {
+          "utc": "2031-05-23T18:07:09.9Z",
+          "before": {
+            "vara": {
+              "not": 6
+            }
+          },
+          "after": {
+            "vara": 6
+          }
+        }
+      },
+      "tolerance": {
+        "windowMs": 1,
+        "instantSeconds": 10
+      },
+      "source": "JPL-HZ (via astro-core E5-VD-15, the geocentric crossing derived by E5); TZDB asia: Asia/Krasnoyarsk +07 from 2014-10-26, no DST.",
+      "obtained": "Clock arithmetic: 2031-05-24 00:00 and 2031-05-25 00:00 KRAT are 2031-05-23T17:00Z and 2031-05-24T17:00Z; 12:00 KRAT is 05:00Z. The geocentric rise 18:07:09.9Z reads 01:07:09.9 KRAT on 2031-05-24 (+7 h), inside the window, and is 4.7 s before local mean midnight (18:07:14.6Z = 2031-05-24 00:00 LMT, 4 x 88.1893 min = 5 h 52 min 45.4 s east of UT), so the PF bound r >= jd0 rejects it as the sunrise of 2031-05-24 (astro-core \u00a76.4.1 kind (b)). It begins the Vedic day named for that Saturday (E5-VD-15). Day walk (UT-7.1(c), added at E15 fix round 1): that Saturday's Vedic day begins inside the window, at a sunrise no civil date claims, so a birth just after it has vara 6 (Saturday) and one just before it another vara (the day of an earlier sunrise, or none): panchanga.vara and panchanga.sun change in the window."
+    },
+    {
+      "id": "E15-V20",
+      "rules": [
+        "UT-2",
+        "UT-4",
+        "UT-9"
+      ],
+      "tier": "pipeline",
+      "title": "Belfast 1870-06-01 (Europe/London, before the Irish time act of 1880): the window, the noon record and the sunrise record are all on Belfast mean time (UTC-0:23:42), not GMT",
+      "input": {
+        "place": {
+          "lat": 54.59682,
+          "lon": -5.92541,
+          "elevation": 0,
+          "tz": "Europe/London"
+        },
+        "timeMode": "zone",
+        "date": "1870-06-01",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "1870-06-01T00:23:42.098Z",
+          "end": "1870-06-02T00:23:42.098Z",
+          "windowSeconds": 86400
+        },
+        "anchors": {
+          "localNoon": {
+            "settings": {},
+            "anchorUsed": "localNoon",
+            "fallback": null,
+            "noonResolution": "single",
+            "working": {
+              "utc": "1870-06-01T12:23:42.098Z",
+              "offset": "UTC\u221200:23:42",
+              "offsetMinutes": -23.70164,
+              "offsetSource": "birthplaceLmt",
+              "lmtEra": true
+            },
+            "warningMessage": "Birth time unknown: the chart is computed for local noon, 12:00:00 (UTC\u221200:23:42) on 1870-06-01, as a working assumption. Facts that depend on the birth time are marked undetermined."
+          },
+          "sunrise": {
+            "settings": {
+              "core": {
+                "time": {
+                  "unknownAnchor": "sunrise"
+                }
+              }
+            },
+            "anchorUsed": "sunrise",
+            "fallback": null,
+            "noonResolution": null,
+            "working": {
+              "utc": "1870-06-01T04:02:24.8Z",
+              "offset": "UTC\u221200:23:42",
+              "offsetMinutes": -23.70164,
+              "offsetSource": "birthplaceLmt",
+              "lmtEra": true,
+              "clock": "1870-06-01T03:38:42.7"
+            },
+            "warningMessagePattern": "Birth time unknown: the chart is computed for sunrise, <T> (UTC\u221200:23:42) on 1870-06-01 (sunrise: Hindu (disc centre, no refraction)), as a working assumption. Facts that depend on the birth time are marked undetermined."
+          }
+        },
+        "recordWarningCodes": [
+          "TIME_UNKNOWN",
+          "TIME_LMT_BIRTHPLACE",
+          "TIME_TERRITORY_LEGAL_TIME"
+        ],
+        "beforeFix": {
+          "sunrise": {
+            "offset": "UTC+00:00",
+            "offsetSource": "iana",
+            "lmtEra": false,
+            "note": "the sunrise record read the zone's GMT line while the window and the noon record read Belfast mean time"
+          }
+        }
+      },
+      "tolerance": {
+        "windowMs": 1,
+        "instantSeconds": 60,
+        "offsetMinutes": 1e-09
+      },
+      "source": "E4b (E4b-LM10-10: TZ-MAIN, TZ-BZ, IE-1880, GN) for the clock; JPL-HZ for the sunrise.",
+      "obtained": "Clock: Belfast under Europe/London before 1880-08-02 kept its own mean time, 4 x (-5.92541) = -23.70164 min = -0:23:42.0984 (E4b-LM10-10). So 1870-06-01 00:00, 12:00 and 1870-06-02 00:00 Belfast time are 00:23:42.0984Z, 12:23:42.0984Z and 00:23:42.0984Z the next day (Python datetime), a 24 h day. Sunrise: the Horizons airless Sun-centre crossing 04:02:24.8Z (geocentric about 04:02:23.5Z) reads 03:38:42.7 Belfast time. The offset is printed by astro-core's format (UTC\u22120:23:42, U+2212)."
+    },
+    {
+      "id": "E15-V21",
+      "rules": [
+        "UT-10.1"
+      ],
+      "tier": "pipeline",
+      "title": "chart.ts, the i\u1e63\u1e6dak\u0101la echo: New Delhi, 52 gha\u1e6d\u012b 28 1/12 vigha\u1e6d\u012b after the sunrise of 2026-12-07 is 04:00 on Tuesday 2026-12-08, before that day's sunrise; the chart's input.dateTime is that echo, not the placeholder, and the v\u0101ra (Monday) differs from the civil weekday",
+      "input": {
+        "place": {
+          "lat": 28.635555555555555,
+          "lon": 77.22444444444444,
+          "elevation": 216,
+          "tz": "Asia/Kolkata"
+        },
+        "timeMode": "ishtakala",
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 12,
+            "day": 7
+          },
+          "ghati": 52,
+          "vighati": 28.083333333333332
+        },
+        "placeholderDateTime": "2026-12-07T12:00:00",
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        }
+      },
+      "expected": {
+        "dateTime": "2026-12-08T04:00:00",
+        "vara": {
+          "index": 1,
+          "name": "Monday"
+        },
+        "civilWeekday": 2,
+        "differsFromCivil": true
+      },
+      "tolerance": {
+        "seconds": 10
+      },
+      "source": "E4c (E4c-P2: DRIK-VT, PVR-TB p47); the Gregorian calendar (2026-12-08 is a Tuesday).",
+      "obtained": "E4c-P2 resolves the count to the wall time 2026-12-08 04:00:00 IST (sunrise 07:00:46 + 20 h 59 min 14 s). 04:00 is before the 2026-12-08 sunrise (DRIK-VT 07:01:28), so the Vedic day is still the one that began at the 2026-12-07 sunrise: Monday (index 1, 0 = Sunday). The civil weekday of 2026-12-08 is Tuesday (2). The placeholder 2026-12-07 12:00 (the intake's vedicDayDate at noon, IK-7) would give Monday and no difference."
+    },
+    {
+      "id": "E15-V22",
+      "rules": [
+        "UT-7"
+      ],
+      "tier": "pipeline",
+      "title": "Troms\u00f8 2026-11-28 (upper-limb sunrise), the first day of the polar night: the Vedic day of the last sunrise (Friday 2026-11-27, 11:20 CET) has no next sunrise and ends 1 d after it, inside the window; before that the birth is at night after Friday's sunset, after it in no Vedic day, so vara, sun and dayNight are indeterminate",
+      "input": {
+        "place": {
+          "lat": 69.6489,
+          "lon": 18.95508,
+          "elevation": 0,
+          "tz": "Europe/Oslo"
+        },
+        "timeMode": "zone",
+        "date": "2026-11-28",
+        "timeKnown": false,
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            }
+          }
+        }
+      },
+      "expected": {
+        "window": {
+          "start": "2026-11-27T23:00:00.000Z",
+          "end": "2026-11-28T23:00:00.000Z",
+          "windowSeconds": 86400
+        },
+        "working": {
+          "utc": "2026-11-28T11:00:00.000Z",
+          "offset": "UTC+01:00"
+        },
+        "indeterminateIncludes": [
+          "panchanga.vara",
+          "panchanga.sun",
+          "panchanga.dayNight"
+        ],
+        "dayChange": {
+          "utc": "2026-11-28T10:20:00Z",
+          "before": {
+            "vara": 5,
+            "dayNight": "night"
+          },
+          "after": {
+            "vara": null,
+            "dayNight": null
+          }
+        }
+      },
+      "tolerance": {
+        "windowMs": 1,
+        "instantSeconds": 300
+      },
+      "source": "TAD (Troms\u00f8, November 2026: 27 Nov sunrise 11:20, sunset 11:42 CET; 28-30 Nov 'Down, doesn't rise'); TZDB europe: Europe/Oslo CET (UTC+1) in November; the Gregorian calendar (2026-11-27 is a Friday).",
+      "obtained": "Clock arithmetic: 2026-11-28 00:00 and 2026-11-29 00:00 CET are 2026-11-27T23:00Z and 2026-11-28T23:00Z; 12:00 CET is 11:00Z. The last sunrise before the polar night is 27 Nov 11:20 CET = 10:20Z and begins the Vedic day of Friday 2026-11-27 (vara 5); its sunset is 10:42Z. No sunrise follows, so that day ends at sunrise + 1 d = 2026-11-28T10:20Z (astro-core \u00a76.4.2: end = nextSunrise ?? sunrise + 1), inside the window. Before it a birth in the window is after Friday's sunset: night (panchanga \u00a78: day/night = t < sunset). After it the birth lies in no Vedic day: vara and dayNight null (panchanga \u00a77 polar). Tolerance 300 s for TAD's whole minutes at a grazing sunrise (astro-core \u00a74.1.1)."
+    },
+    {
+      "id": "E15-V23",
+      "rules": [
+        "UT-3",
+        "UT-9"
+      ],
+      "tier": "arithmetic",
+      "title": "New Delhi 2017-01-01: the UTC leap second 2016-12-31T23:59:60Z (05:29:60 IST) is inside the window, but it is not a clock change: windowSeconds 86400 and no 'lasted' sentence, in zone, fixedOffset and lmt mode",
+      "input": {
+        "place": {
+          "lat": 28.63576,
+          "lon": 77.22445,
+          "elevation": 0,
+          "tz": "Asia/Kolkata"
+        },
+        "timeMode": "zone",
+        "date": "2017-01-01",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "2016-12-31T18:30:00.000Z",
+          "end": "2017-01-01T18:30:00.000Z",
+          "windowSeconds": 86400
+        },
+        "working": {
+          "utc": "2017-01-01T06:30:00.000Z",
+          "offset": "UTC+05:30"
+        },
+        "warningMessage": "Birth time unknown: the chart is computed for local noon, 12:00:00 (UTC+05:30) on 2017-01-01, as a working assumption. Facts that depend on the birth time are marked undetermined.",
+        "jdWindowSeconds": 86401,
+        "modes": {
+          "fixedOffset": {
+            "fixedOffsetMinutes": 330,
+            "window": {
+              "start": "2016-12-31T18:30:00.000Z",
+              "end": "2017-01-01T18:30:00.000Z",
+              "windowSeconds": 86400
+            }
+          },
+          "lmt": {
+            "window": {
+              "start": "2016-12-31T18:51:06.132Z",
+              "end": "2017-01-01T18:51:06.132Z",
+              "windowSeconds": 86400
+            },
+            "offset": "UTC+05:08:54"
+          }
+        }
+      },
+      "tolerance": {
+        "windowMs": 1,
+        "jdWindowSeconds": 0.05
+      },
+      "source": "IERS-C52 (the leap second at the end of 2016-12-31 UTC; UTC-TAI from -36 s to -37 s); TZDB asia: Asia/Kolkata IST +5:30 since 1945, no DST.",
+      "obtained": "Clock arithmetic: 2017-01-01 00:00 and 2017-01-02 00:00 IST are 2016-12-31T18:30Z and 2017-01-01T18:30Z; 12:00 IST is 06:30Z. The UTC second 2016-12-31T23:59:60Z (05:29:60 IST) lies between them, so the window holds 86 401 SI seconds and, in JD UT (UT1, which runs with the Earth and does not jump), (U1 - U0) x 86400 = 86 401 s to within a few ms (UT1 - UTC changes by about 1-2 ms per day besides the +1 s step). The clock's offset is +5:30 throughout, so the clock-timeline length is 24 h: windowSeconds 86400 and no clock-change sentence. fixedOffset +330 min gives the same window. lmt: 4 x 77.22445 = 308.8978 min = +5:08:53.87 (printed UTC+5:08:54); 2017-01-01 00:00 LMT = 2016-12-31T18:51:06.132Z, and the leap second is inside that window too."
+    },
+    {
+      "id": "E15-V24",
+      "rules": [
+        "UT-3",
+        "UT-4"
+      ],
+      "tier": "arithmetic",
+      "title": "Manila 1844-12-31, skipped when the Philippines moved to the Asian side of the date line: under zoneLmt no instant reads the date (UT-3, refused as skipped); under the default birthplaceLongitude the birthplace mean time leaves a sliver of the date before the jump without a noon (3.7 s at Manila, 18 min 35 s at Davao), refused because the date did not reach noon (UT-4.1); the dates around it are 24 h under zoneLmt",
+      "input": {
+        "place": {
+          "lat": 14.6042,
+          "lon": 120.9822,
+          "elevation": 0,
+          "tz": "Asia/Manila"
+        },
+        "timeMode": "zone",
+        "date": "1844-12-31",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "errors": [
+          {
+            "settings": {},
+            "code": "INVALID_INPUT",
+            "message": "The date 1844-12-31 did not reach noon at this place: the clocks went from 1844-12-31 00:00:03 straight to 1845-01-01 00:00:03, so it has no working moment for an unknown birth time"
+          },
+          {
+            "settings": {
+              "core": {
+                "time": {
+                  "lmtPolicy": "zoneLmt"
+                }
+              }
+            },
+            "code": "INVALID_INPUT",
+            "message": "The date 1844-12-31 did not occur at this place: the clocks skipped it"
+          },
+          {
+            "place": {
+              "lat": 7.07306,
+              "lon": 125.61278,
+              "elevation": 0,
+              "tz": "Asia/Manila"
+            },
+            "label": "Davao",
+            "settings": {},
+            "code": "INVALID_INPUT",
+            "message": "The date 1844-12-31 did not reach noon at this place: the clocks went from 1844-12-31 00:18:35 straight to 1845-01-01 00:18:35, so it has no working moment for an unknown birth time"
+          }
+        ],
+        "neighbours": {
+          "settings": {
+            "core": {
+              "time": {
+                "lmtPolicy": "zoneLmt"
+              }
+            }
+          },
+          "1844-12-30": {
+            "window": {
+              "start": "1844-12-30T15:56:08.000Z",
+              "end": "1844-12-31T15:56:08.000Z",
+              "windowSeconds": 86400
+            },
+            "working": {
+              "utc": "1844-12-31T03:56:08.000Z",
+              "offset": "UTC\u221215:56:08"
+            }
+          },
+          "1845-01-01": {
+            "window": {
+              "start": "1844-12-31T15:56:08.000Z",
+              "end": "1845-01-01T15:56:08.000Z",
+              "windowSeconds": 86400
+            },
+            "working": {
+              "utc": "1845-01-01T03:56:08.000Z",
+              "offset": "UTC+08:03:52"
+            }
+          }
+        }
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "TZDB asia: Zone Asia/Manila -15:56:08 LMT until 1844 Dec 31, then 8:03:52 LMT, and the comment on the proclamation of 1844-08-16 that 1844-12-30 was to be followed immediately by 1845-01-01.",
+      "obtained": "Clock arithmetic under zoneLmt (TZDB's own offsets): the clock reads 1844-12-31 00:00 at -15:56:08, i.e. 1844-12-31T15:56:08Z, which is the transition; at that instant the new offset +8:03:52 reads 1845-01-01 00:00:00. So no instant reads 1844-12-31 (U1 = U0, UT-3), 1844-12-30 runs from 1844-12-30T15:56:08Z to the transition (24 h; noon 1844-12-31T03:56:08Z), and 1845-01-01 from the transition to 1845-01-01T15:56:08Z (24 h; noon 03:56:08Z). Under the default birthplaceLongitude both offsets are replaced by the birthplace mean time 4 x 120.9822 = 483.9288 min (+8:03:55.7) and -956.0712 min, while the transition instant stays: the clock reads 1844-12-31 00:00:00 to 00:00:03.7 and then 1845-01-01 00:00:03.7. Those seconds have no noon, so UT-4.1 refuses the date, with its own message since fix round 5 (before, UT-3's 'skipped' message, which is false for a date the clock did read): <A> and <B> are the readings at J - 1 ms and J (J = 1844-12-31T15:56:08Z, the zdump transition 'Tue Dec 31 15:56:08 1844 UT = Wed Jan  1 00:00:00 1845 LMT isdst=0 gmtoff=29032'), floor(J + o*60000 + 0.5) ms with the seconds truncated: o = 483.9288 - 1440 gives 1844-12-31 00:00:03.728 and o = 483.9288 gives 1845-01-01 00:00:03.728. Davao (7.07306 N 125.61278 E, the coordinates of the round-4 review probe): 4 x 125.61278 = 502.45112 min, readings 1844-12-31 00:18:35.067 and 1845-01-01 00:18:35.067, so the clock read 1115.07 s (18 min 35 s) of the date, all before its noon. (Python fractions.Fraction; scratch script tg5 in the E4c/E15 fix-round-5 report.)"
+    },
+    {
+      "id": "E15-V25",
+      "rules": [
+        "UT-2",
+        "UT-3",
+        "UT-4",
+        "UT-9",
+        "UT-10.7"
+      ],
+      "tier": "arithmetic",
+      "title": "Asia/Manila 1844-12-31 at 118\u00b0 E under the default birthplaceLongitude: the clock reads the date only for the 11 min 52 s after the date-line jump, so the noon resolves after the jump (afterGap) at 23:48:08. The TIME_UNKNOWN message dates both readings of the jump and does not call 23:48:08 local noon, under both anchors",
+      "input": {
+        "place": {
+          "lat": 10.0,
+          "lon": 118.0,
+          "elevation": 0,
+          "tz": "Asia/Manila"
+        },
+        "timeMode": "zone",
+        "date": "1844-12-31",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "1844-12-31T15:56:08.000Z",
+          "end": "1844-12-31T16:08:00.000Z",
+          "windowSeconds": 712
+        },
+        "dayStartKind": "afterGap",
+        "anchors": {
+          "localNoon": {
+            "settings": {},
+            "anchorUsed": "localNoon",
+            "fallback": null,
+            "noonResolution": "afterGap",
+            "working": {
+              "utc": "1844-12-31T15:56:08.000Z",
+              "offset": "UTC+07:52"
+            },
+            "warningMessage": "Birth time unknown: the chart is computed for the first reading of 1844-12-31 after the jump, 23:48:08 (UTC+07:52), as a working assumption. 12:00:00 did not occur that day (the clocks jumped from 23:48:08 on 1844-12-30 to 23:48:08 on 1844-12-31); the first reading after the jump, 23:48:08, is used. The civil day 1844-12-31 lasted 11 min 52 s at this place (clock change). Facts that depend on the birth time are marked undetermined."
+          },
+          "sunrise": {
+            "settings": {
+              "core": {
+                "time": {
+                  "unknownAnchor": "sunrise"
+                }
+              }
+            },
+            "anchorUsed": "localNoon",
+            "fallback": "sunriseOutsideDay",
+            "noonResolution": "afterGap",
+            "working": {
+              "utc": "1844-12-31T15:56:08.000Z",
+              "offset": "UTC+07:52"
+            },
+            "sunrise": {
+              "utc": "1844-12-30T22:28:28.2Z",
+              "clock": "1844-12-30T06:20:28.2"
+            },
+            "warningMessagePattern": "Birth time unknown: the sunrise counted for 1844-12-31 at this place (sunrise: Hindu (disc centre, no refraction)) is at <s>, outside that civil day, so the chart is computed for the first reading of 1844-12-31 after the jump, 23:48:08 (UTC+07:52), as a working assumption. 12:00:00 did not occur that day (the clocks jumped from 23:48:08 on 1844-12-30 to 23:48:08 on 1844-12-31); the first reading after the jump, 23:48:08, is used. The civil day 1844-12-31 lasted 11 min 52 s at this place (clock change). Facts that depend on the birth time are marked undetermined."
+          }
+        },
+        "beforeFix": {
+          "localNoon": "Birth time unknown: the chart is computed for local noon, 23:48:08 (UTC+7:52) on 1844-12-31, as a working assumption. 12:00:00 did not occur that day (the clocks jumped from 23:48:08 to 23:48:08); the first reading after the jump, 23:48:08, is used. The civil day 1844-12-31 lasted 0 h 11 min 52 s at this place (clock change). Facts that depend on the birth time are marked indeterminate.",
+          "note": "E15 round-2 review (jyotish and regression lenses): the times of day alone made the jump read as no jump, and 23:48:08 was called local noon"
+        },
+        "vara": {
+          "index": 1,
+          "civilWeekday": 2,
+          "differsFromCivil": true
+        }
+      },
+      "tolerance": {
+        "windowMs": 1,
+        "instantSeconds": 60
+      },
+      "source": "TZDB asia (Zone Asia/Manila -15:56:08 LMT until 1844 Dec 31, then 8:03:52 LMT; the 1844 proclamation); astro-core \u00a74.4 LM-4 (the birthplace mean time 4 x longitude replaces the LMT offsets, the TZDB transition instant stays); JPL-HZ for the sunrise (SITE_COORD='118.0,10.0,0', START_TIME='1844-12-30 22:20', STOP_TIME='1844-12-30 22:35').",
+      "obtained": "Clock arithmetic (Python datetime): the TZDB transition is 1844-12-31 00:00 at -15:56:08, i.e. 1844-12-31T15:56:08Z. At 118 E the birthplace mean time is 4 x 118 = 472 min (+7:52:00); before the jump the LMT line is 24 h behind it, 472 - 1440 = -968 min (-16:08:00, k = round((-956.13 - 472)/1440) = -1), after it +7:52 (k = 0). At the transition the old clock reads 1844-12-30 23:48:08 and the new one 1844-12-31 23:48:08 (whole seconds, so no one-second step). The date 1844-12-31 therefore begins at the jump, 15:56:08Z, and ends when the new clock reaches 1845-01-01 00:00, 16:08:00Z: 712 s (11 min 52 s). Its 12:00:00 was skipped, so the working moment is the first reading after the jump, 23:48:08 = 15:56:08Z, offset UTC+7:52. UT-9 as amended at E15 fix round 3 (<N>, dated <A>/<B>) gives the message. Sunrise anchor: the clock that read 1844-12-31 is the birthplace mean time itself (k = 0), so the sunrise counted for the date is the one of the local-mean-time day 1844-12-31. Horizons rows (airless Sun centre, 118.0 E 10.0 N): 22:28 UT -0.108631603 deg, 22:29 UT +0.117079958 deg; linear crossing 22:28:28.9 UT, geocentric (parallax 8.94 arcsec at 0.983 AU, climb 0.2257 deg/min) about 0.7 s earlier, 1844-12-30T22:28:28.2Z. That is before the window (sunriseOutsideDay), and the old clock (-16:08) reads it as 06:20:28 on 1844-12-30. Vara (fix round 4, UT-10.7): the Vedic day of the working moment began at that sunrise, 1844-12-30T22:28:28.2Z, when the clock before the jump (-16:08, k = -1) was in force. By the birthplace mean time (+7:52) the sunrise is at 06:20 on 1844-12-31, a Tuesday (proleptic Gregorian, Python datetime); k = -1 makes it Monday (index 1), the weekday the clocks showed that morning (1844-12-30). The civil date of the chart, 1844-12-31, is a Tuesday (civilWeekday 2), so the two differ."
+    },
+    {
+      "id": "E15-V26",
+      "rules": [
+        "UT-2",
+        "UT-3",
+        "UT-4",
+        "UT-9"
+      ],
+      "tier": "arithmetic",
+      "title": "Asia/Manila 1844-12-31 at Vigan under the default birthplaceLongitude: the date is read for 2 min 19 s after the date-line jump. The reading at the jump, 23:57:40.87, truncates to 23:57:40, which was skipped, so the first reading used is 23:57:41 (the UT-2 one-second step); the message dates both readings of the jump",
+      "input": {
+        "place": {
+          "lat": 17.57472,
+          "lon": 120.38694,
+          "elevation": 0,
+          "tz": "Asia/Manila"
+        },
+        "timeMode": "zone",
+        "date": "1844-12-31",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "1844-12-31T15:56:08.134Z",
+          "end": "1844-12-31T15:58:27.134Z",
+          "windowSeconds": 139
+        },
+        "dayStartKind": "afterGap",
+        "working": {
+          "anchorUsed": "localNoon",
+          "utc": "1844-12-31T15:56:08.134Z",
+          "offset": "UTC+08:01:33",
+          "noonResolution": "afterGap"
+        },
+        "warningMessage": "Birth time unknown: the chart is computed for the first reading of 1844-12-31 after the jump, 23:57:41 (UTC+08:01:33), as a working assumption. 12:00:00 did not occur that day (the clocks jumped from 23:57:40 on 1844-12-30 to 23:57:40 on 1844-12-31); the first reading after the jump, 23:57:41, is used. The civil day 1844-12-31 lasted 2 min 19 s at this place (clock change). Facts that depend on the birth time are marked undetermined."
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "TZDB asia (Zone Asia/Manila -15:56:08 LMT until 1844 Dec 31, then 8:03:52 LMT); astro-core \u00a74.4 LM-4; Vigan from GeoNames 1679980 (17.57472 N 120.38694 E, as in E4c-P25 and the bundled gazetteer).",
+      "obtained": "Clock arithmetic (Python datetime), as E4c-P25: 4 x 120.38694 = 481.54776 min = +8:01:32.8656; before the jump 481.54776 - 1440 = -958.45224 min = -15:58:27.1344. At the transition 1844-12-31T15:56:08Z the old clock reads 1844-12-30 23:57:40.8656 and the new one 1844-12-31 23:57:40.8656; truncated to the second (astro-core \u00a74.2) both are 23:57:40. The new clock's 23:57:40.000 falls 0.8656 s before the transition, so it was skipped; the first whole-second reading after the jump is 23:57:41, at 15:56:08.1344Z. The date also begins there (its 00:00 was skipped by the same jump) and ends when the new clock reaches 1845-01-01 00:00, 15:58:27.1344Z: 139.000 s (2 min 19 s). The offset prints as UTC+8:01:33 (28 892.8656 s rounded). UT-9 as amended at E15 fix round 3 gives the message."
+    },
+    {
+      "id": "E15-V27",
+      "rules": [
+        "UT-4",
+        "UT-9",
+        "UT-10.7"
+      ],
+      "tier": "pipeline",
+      "title": "Pacific/Apia 1892-07-04 under the sunrise anchor: the date occurred twice (the date line moved east of Samoa), so two sunrises belong to it; the chart is computed for the sunrise of the first occurrence, under both LMT policies, and the message says so. Vara Monday",
+      "input": {
+        "place": {
+          "lat": -13.83333,
+          "lon": -171.76667,
+          "elevation": 0,
+          "tz": "Pacific/Apia"
+        },
+        "timeMode": "zone",
+        "date": "1892-07-04",
+        "timeKnown": false,
+        "settings": {
+          "core": {
+            "time": {
+              "unknownAnchor": "sunrise"
+            }
+          }
+        }
+      },
+      "expected": {
+        "policies": {
+          "birthplaceLongitude": {
+            "settings": {
+              "core": {
+                "time": {
+                  "unknownAnchor": "sunrise"
+                }
+              }
+            },
+            "window": {
+              "start": "1892-07-03T11:27:04.001Z",
+              "end": "1892-07-05T11:27:04.001Z",
+              "windowSeconds": 172800
+            },
+            "noonResolution": "firstOfTwo",
+            "anchorUsed": "sunrise",
+            "fallback": null,
+            "working": {
+              "utc": "1892-07-03T17:55:02.9Z",
+              "clock": "1892-07-04T06:27:58.9",
+              "offset": "UTC+12:32:56"
+            },
+            "warningMessagePattern": "Birth time unknown: the chart is computed for sunrise, <T> (UTC+12:32:56) on 1892-07-04 (sunrise: Hindu (disc centre, no refraction)), as a working assumption. The date 1892-07-04 occurred twice at this place (UTC+12:32:56 and UTC\u221211:27:04); the sunrise of the first is used. The civil day 1892-07-04 lasted 48 h 0 min at this place (clock change). Facts that depend on the birth time are marked undetermined."
+          },
+          "zoneLmt": {
+            "settings": {
+              "core": {
+                "time": {
+                  "unknownAnchor": "sunrise",
+                  "lmtPolicy": "zoneLmt"
+                }
+              }
+            },
+            "window": {
+              "start": "1892-07-03T11:26:56.000Z",
+              "end": "1892-07-05T11:26:56.000Z",
+              "windowSeconds": 172800
+            },
+            "noonResolution": "firstOfTwo",
+            "anchorUsed": "sunrise",
+            "fallback": null,
+            "working": {
+              "utc": "1892-07-03T17:55:02.9Z",
+              "clock": "1892-07-04T06:28:06.9",
+              "offset": "UTC+12:33:04"
+            },
+            "warningMessagePattern": "Birth time unknown: the chart is computed for sunrise, <T> (UTC+12:33:04) on 1892-07-04 (sunrise: Hindu (disc centre, no refraction)), as a working assumption. The date 1892-07-04 occurred twice at this place (UTC+12:33:04 and UTC\u221211:26:56); the sunrise of the first is used. The civil day 1892-07-04 lasted 48 h 0 min at this place (clock change). Facts that depend on the birth time are marked undetermined."
+          }
+        },
+        "secondOccurrenceSunrise": "1892-07-04T17:55:07.1Z",
+        "vara": {
+          "index": 1,
+          "civilWeekday": 1,
+          "differsFromCivil": false
+        }
+      },
+      "tolerance": {
+        "windowMs": 1,
+        "instantSeconds": 60
+      },
+      "source": "TZDB australasia (Zone Pacific/Apia 12:33:04 LMT until 1892 Jul 5, then -11:26:56 LMT until 1911: 4 July 1892 was kept twice); astro-core \u00a74.4 LM-4 (the birthplace mean time 4 x longitude, +/- 1440 min, replaces the LMT offsets and the TZDB transition instant stays); JPL-HZ for the two sunrises (SITE_COORD='-171.76667,-13.83333,0', START_TIME='1892-07-03 17:50', STOP_TIME='1892-07-03 18:00' and '1892-07-04 17:53' to '17:58').",
+      "obtained": "Clock arithmetic (Python datetime). TZDB: the clock at +12:33:04 runs until 1892-07-05 00:00 local, 1892-07-04T11:26:56Z, then -11:26:56. zoneLmt: 1892-07-04 00:00 is read at 1892-07-03T11:26:56Z (first clock) and the date ends when the second clock reaches 1892-07-05 00:00, 1892-07-05T11:26:56Z: 172 800 s, two noons (firstOfTwo). birthplaceLongitude: 4 x -171.76667 = -687.06668 min = -11:27:04.0008, and +1440 min = +12:32:55.9992 before the transition (k = 1, then 0); U0 = 1892-07-03T11:27:04.0008Z and U1 = 1892-07-05T11:27:04.0008Z, given to the next millisecond. Sunrise: Horizons airless Sun-centre elevation -0.013059869 deg at 1892-07-03 17:55 UT and +0.209291621 deg at 17:56 UT; linear crossing 17:55:03.5 UT, geocentric (parallax 8.65 arcsec at 1.0168 AU, climb 0.2224 deg/min) 0.65 s earlier, 17:55:02.9Z. It lies in the first occurrence (before the transition) and reads 1892-07-04 06:27:58.9 on +12:32:55.9992 and 06:28:06.9 on +12:33:04. The second occurrence's sunrise: -0.028805707 deg at 1892-07-04 17:55 UT and +0.193713500 deg at 17:56 UT, geocentric 17:55:07.1Z, a day later. UT-4.1 as amended at fix round 4 (c is the offset of the first noon) takes the first; UT-9 sentence 2 names both offsets. Vara: the birthplace mean time puts the first sunrise at 06:28 on 1892-07-03, a Sunday; k = 1 makes it Monday (index 1). 1892-07-04 is a Monday (Python datetime), as both occurrences were, so civilWeekday is 1 and the two agree."
+    },
+    {
+      "id": "E15-V28",
+      "rules": [
+        "UT-2",
+        "UT-3",
+        "UT-4",
+        "UT-9"
+      ],
+      "tier": "arithmetic",
+      "title": "Pacific/Guam 1844-12-31 under the default birthplaceLongitude: at 144.74 E the clock reads the date for 2 s after the date-line jump (\"lasted 2 s\", UT-9 sentence 4 without leading zero units); at Hagatna it reads the date for 0.27 s and no whole second of it, so the date is refused",
+      "input": {
+        "place": {
+          "lat": 13.47567,
+          "lon": 144.74,
+          "elevation": 0,
+          "tz": "Pacific/Guam"
+        },
+        "timeMode": "zone",
+        "date": "1844-12-31",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "1844-12-31T14:21:00.400Z",
+          "end": "1844-12-31T14:21:02.400Z",
+          "windowSeconds": 2
+        },
+        "dayStartKind": "afterGap",
+        "working": {
+          "anchorUsed": "localNoon",
+          "utc": "1844-12-31T14:21:00.400Z",
+          "offset": "UTC+09:38:58",
+          "noonResolution": "afterGap"
+        },
+        "warningMessage": "Birth time unknown: the chart is computed for the first reading of 1844-12-31 after the jump, 23:59:58 (UTC+09:38:58), as a working assumption. 12:00:00 did not occur that day (the clocks jumped from 23:59:57 on 1844-12-30 to 23:59:57 on 1844-12-31); the first reading after the jump, 23:59:58, is used. The civil day 1844-12-31 lasted 2 s at this place (clock change). Facts that depend on the birth time are marked undetermined.",
+        "hagatna": {
+          "place": {
+            "lat": 13.47567,
+            "lon": 144.74886,
+            "elevation": 0,
+            "tz": "Pacific/Guam"
+          },
+          "error": {
+            "code": "INVALID_INPUT",
+            "message": "The date 1844-12-31 did not occur at this place: the clocks skipped it"
+          }
+        }
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "TZDB australasia (Zone Pacific/Guam -14:21:00 LMT until 1844 Dec 31, then 9:39:00 LMT until 1901, # Agana); astro-core \u00a74.4 LM-4; Hagatna from GeoNames 4044012 (13.47567 N 144.74886 E, as in the bundled gazetteer).",
+      "obtained": "Clock arithmetic (Python datetime): the transition is 1844-12-31 00:00 at -14:21:00, i.e. 1844-12-31T14:21:00Z. At 144.74 E the birthplace mean time is 4 x 144.74 = 578.96 min (+9:38:57.6); before the jump the LMT line is 24 h behind it, -861.04 min (-14:21:02.4, k = round((-861 - 578.96)/1440) = -1). At the transition the old clock reads 1844-12-30 23:59:57.6 and the new one 1844-12-31 23:59:57.6; truncated to the second both are 23:59:57, and the new clock's 23:59:57.000 falls 0.6 s before the transition, so it was skipped. The first whole-second reading of the date is 23:59:58, at 14:21:00.4Z, and the date ends when the new clock reaches 1845-01-01 00:00, 14:21:02.4Z: 2.000 s. Its 12:00:00 was skipped, so the working moment is the first reading after the jump (afterGap); the offset prints as UTC+9:38:58 (34 737.6 s rounded). At Hagatna 4 x 144.74886 = 578.99544 min (+9:38:59.7264): the new clock reads 23:59:59.7264 at the jump and 1845-01-01 00:00:00 0.2736 s later, so no whole second of 1844-12-31 is read after the jump and none before it (the old clock is a day behind): the date did not occur (UT-3)."
+    },
+    {
+      "id": "E15-V29",
+      "rules": [
+        "UT-2",
+        "UT-3",
+        "UT-4",
+        "UT-9"
+      ],
+      "tier": "pipeline",
+      "title": "Strasbourg 1918-11-11 (Europe/Paris, Armistice day; owner ruling 3): the sunrise is on German legal time (UTC+1:00), noon on France's time (UTC+0:00) after the Armistice; the sunrise record carries the LM-10 note for its own instant, which the noon record does not have",
+      "input": {
+        "place": {
+          "lat": 48.58392,
+          "lon": 7.74553,
+          "elevation": 0,
+          "tz": "Europe/Paris"
+        },
+        "timeMode": "zone",
+        "date": "1918-11-11",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "1918-11-10T23:00:00.000Z",
+          "end": "1918-11-12T00:00:00.000Z",
+          "windowSeconds": 90000
+        },
+        "anchors": {
+          "localNoon": {
+            "settings": {},
+            "anchorUsed": "localNoon",
+            "fallback": null,
+            "noonResolution": "single",
+            "working": {
+              "utc": "1918-11-11T12:00:00.000Z",
+              "offset": "UTC+00:00",
+              "offsetMinutes": 0,
+              "offsetSource": "iana",
+              "lmtEra": false
+            },
+            "warningMessage": "Birth time unknown: the chart is computed for local noon, 12:00:00 (UTC+00:00) on 1918-11-11, as a working assumption. The civil day 1918-11-11 lasted 25 h 0 min at this place (clock change). Facts that depend on the birth time are marked undetermined.",
+            "recordWarningCodes": [
+              "TIME_UNKNOWN"
+            ]
+          },
+          "sunrise": {
+            "settings": {
+              "core": {
+                "time": {
+                  "unknownAnchor": "sunrise"
+                }
+              }
+            },
+            "anchorUsed": "sunrise",
+            "fallback": null,
+            "noonResolution": null,
+            "working": {
+              "utc": "1918-11-11T06:35:19.6Z",
+              "offset": "UTC+01:00",
+              "offsetMinutes": 60,
+              "offsetSource": "territoryLegal",
+              "lmtEra": false,
+              "clock": "1918-11-11T07:35:19.6"
+            },
+            "warningMessagePattern": "Birth time unknown: the chart is computed for sunrise, <T> (UTC+01:00) on 1918-11-11 (sunrise: Hindu (disc centre, no refraction)), as a working assumption. The civil day 1918-11-11 lasted 25 h 0 min at this place (clock change). Facts that depend on the birth time are marked undetermined.",
+            "recordWarningCodes": [
+              "TIME_UNKNOWN",
+              "TIME_TERRITORY_LEGAL_TIME"
+            ],
+            "territoryNote": {
+              "severity": "info",
+              "source": "astro-core \u00a74.4",
+              "messagePattern": "Alsace-Moselle was part of the German Empire from 1871-05-10 to 1918-11-11, and from 1893-04-01 its legal time was German time (Reich law of 12 March 1893; summer time 1916\u20131918): the clock times shown are German time (UTC+01:00 at the working moment). On France's time (UTC+00:00 at that instant) the working moment was at <s>.",
+              "zoneWall": "1918-11-11T06:35:19.6",
+              "data": {
+                "territory": "ALSACE-MOSELLE",
+                "position": "inside",
+                "offsetMinutes": 60,
+                "legalApplied": true,
+                "zoneOffsetMinutes": 0
+              }
+            }
+          }
+        },
+        "beforeFix": {
+          "sunrise": {
+            "recordWarningCodes": [
+              "TIME_UNKNOWN"
+            ],
+            "note": "the sunrise record was on German time (territoryLegal, UTC+1:00) but carried no TIME_TERRITORY_LEGAL_TIME: it copied the noon record's notes, and the noon record, after the Armistice, has none (2026-12-08 fix round of owner ruling 3)"
+          }
+        }
+      },
+      "tolerance": {
+        "windowMs": 1,
+        "instantSeconds": 60,
+        "offsetMinutes": 1e-09
+      },
+      "source": "E4b-R3 for the clock (RG-1893 and FRANKFURT-1871: German legal time in Alsace-Moselle from 1893-04-01; TZ-EU: the Armistice bound 1918-11-11T11:00Z; TZ-MAIN zdump -v Europe/Berlin and Europe/Paris; GN 2973783); MEEUS for the sunrise; astro-core \u00a74.1.1 IK-8 and \u00a74.4 LM-10 (S and T) and unknown-time \u00a74.2 and \u00a79 for the wording.",
+      "obtained": "Clock: zdump -v Europe/Berlin gives CET +1:00 from 1918-09-16T01:00Z (Mon Sep 16 01:00:00 1918 UT = 02:00:00 CET) and zdump -v Europe/Paris WET +0:00 from 1918-10-06T23:00Z (Sun Oct 6 23:00:00 1918 UT = 23:00:00 WET). The birthplace clock is German time until the Armistice bound 11:00Z, then France's. So 1918-11-11 00:00 is 1918-11-10T23:00:00Z (+1:00), 1918-11-12 00:00 is 1918-11-12T00:00:00Z (+0:00): a 25 h day (90000 s). 12:00:00 on German time would be 11:00:00Z, not before the bound, so it is read once, on France's time: 12:00:00Z. Sunrise (hinduGeometric, the Sun's centre on the geometric horizon, no refraction): Meeus ch. 7, 12, 15, 22, 25 by hand with Delta T about 20 s (the instant moves under 0.1 s for 0 to 40 s): 1918-11-11T06:35:19.6Z, Sun declination -17.22 deg; before 11:00Z, so on German time 07:35:19.6, and 06:35:19.6 on France's (+0:00). The note is IK-8's TIME_TERRITORY_LEGAL_TIME for t = S, o = +1:00, h = f0(S) = +0:00, with 'the working moment' for 'the birth' (unknown-time \u00a74.2). Scratch script ut15/meeus_v29.py."
+    },
+    {
+      "id": "E15-V30",
+      "rules": [
+        "UT-2",
+        "UT-3",
+        "UT-9"
+      ],
+      "tier": "arithmetic",
+      "title": "Strasbourg 1893-03-31, the eve of German legal time in Alsace-Moselle (From 00:00 of Strasbourg mean time on 1893-04-01): the day ran from 00:00 to 00:00 of Strasbourg mean time, exactly 24 h, so windowSeconds is 86 400 and there is no \"lasted\" sentence (it said 24 h 0 min 1 s before UT-9 measured to the jump)",
+      "input": {
+        "place": {
+          "lat": 48.58392,
+          "lon": 7.74553,
+          "elevation": 0,
+          "tz": "Europe/Paris"
+        },
+        "timeMode": "zone",
+        "date": "1893-03-31",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "1893-03-30T23:29:01.073Z",
+          "end": "1893-03-31T23:29:02.000Z",
+          "windowSeconds": 86400
+        },
+        "dayStartKind": "single",
+        "working": {
+          "utc": "1893-03-31T11:29:01.073Z",
+          "offset": "UTC+00:30:59",
+          "anchorUsed": "localNoon",
+          "noonResolution": "single"
+        },
+        "warningMessage": "Birth time unknown: the chart is computed for local noon, 12:00:00 (UTC+00:30:59) on 1893-03-31, as a working assumption. Facts that depend on the birth time are marked undetermined.",
+        "beforeFix": {
+          "windowSeconds": 86401,
+          "warningDaySentence": "The civil day 1893-03-31 lasted 24 h 0 min 1 s at this place (clock change)."
+        }
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "E4b-R8 for the clock (orchestrator ruling R8, astro-core §4.4 LM-9 items 6 and 9, LM-10 legalFromAt: a territory's legal time begins at 00:00 of the birthplace's local mean time on the statutory date; IE-1880 for Ireland, 1880-08-02, Dublin Mean Time -0:25:21, TZ-MAIN zdump -v Europe/Dublin gmtoff=-1521; RG-1893 for Alsace-Moselle, 1893-04-01, German time +1:00); astro-core §4.4 LM-4 (4 x lon); unknown-time UT-2, UT-3 and UT-9 (changed 2026-12-08) for the window and its length. E4b-LM10-27 (Strasbourg 1893-03-31 23:50) and E4b-R3 for Alsace-Moselle; GN 2973783.",
+      "obtained": "Clock arithmetic (Python fractions): 4 x 7.74553 = 30.98212 min = +0:30:58.9272. D 00:00:00 = 1893-03-30T23:29:01.0728Z (single: the clock is Strasbourg mean time until From). From = 1893-04-01T00:00Z - 30.98212 min = 1893-03-31T23:29:01.0728Z; its first ms is .073 (the gap's transition). D+1 00:00:00 is skipped: the clock jumps from 00:00:00 (mean time) to 00:29:01.0728 (+1:00), so 00:29:01 is in the gap and the first whole-second reading is 00:29:02, 23:29:02.000Z = U1 (UT-2's one-second step). Measured to the jump (UT-9, changed 2026-12-08): 23:29:01.073 - 23:29:01.0728 the day before = 86 400.0002 s, so 86 400. Measured to U1 it was 86 400.9272 s, 86 401, \"lasted 24 h 0 min 1 s\". Noon: 12:00:00 mean time = 11:29:01.0728Z; the offset prints as UTC+0:30:59 (1858.9272 s rounded)."
+    },
+    {
+      "id": "E15-V31",
+      "rules": [
+        "UT-2",
+        "UT-3",
+        "UT-9"
+      ],
+      "tier": "arithmetic",
+      "title": "Strasbourg 1893-04-01, the first day of German legal time: midnight was skipped (afterGap at 00:29:02), and UT-9 measures the day from the jump at 23:29:01.073Z: 84 659 s, 23 h 30 min 59 s",
+      "input": {
+        "place": {
+          "lat": 48.58392,
+          "lon": 7.74553,
+          "elevation": 0,
+          "tz": "Europe/Paris"
+        },
+        "timeMode": "zone",
+        "date": "1893-04-01",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "1893-03-31T23:29:02.000Z",
+          "end": "1893-04-01T23:00:00.000Z",
+          "windowSeconds": 84659
+        },
+        "dayStartKind": "afterGap",
+        "working": {
+          "utc": "1893-04-01T11:00:00.000Z",
+          "offset": "UTC+01:00",
+          "anchorUsed": "localNoon",
+          "noonResolution": "single"
+        },
+        "warningMessage": "Birth time unknown: the chart is computed for local noon, 12:00:00 (UTC+01:00) on 1893-04-01, as a working assumption. The civil day 1893-04-01 lasted 23 h 30 min 59 s at this place (clock change). Facts that depend on the birth time are marked undetermined.",
+        "beforeFix": {
+          "windowSeconds": 84658,
+          "warningDaySentence": "The civil day 1893-04-01 lasted 23 h 30 min 58 s at this place (clock change)."
+        }
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "E4b-R8 for the clock (orchestrator ruling R8, astro-core §4.4 LM-9 items 6 and 9, LM-10 legalFromAt: a territory's legal time begins at 00:00 of the birthplace's local mean time on the statutory date; IE-1880 for Ireland, 1880-08-02, Dublin Mean Time -0:25:21, TZ-MAIN zdump -v Europe/Dublin gmtoff=-1521; RG-1893 for Alsace-Moselle, 1893-04-01, German time +1:00); astro-core §4.4 LM-4 (4 x lon); unknown-time UT-2, UT-3 and UT-9 (changed 2026-12-08) for the window and its length. E4b-LM10-27 (Strasbourg 1893-03-31 23:50) and E4b-R3 for Alsace-Moselle; GN 2973783.",
+      "obtained": "Clock arithmetic: the jump at From, 1893-03-31T23:29:01.0728Z (first ms .073), from 00:00:00 to 00:29:01.0728 (+1:00). D 00:00:00 is skipped; the first whole-second reading of D after the jump is 00:29:02 = 23:29:02.000Z = U0 (afterGap). D+1 00:00:00 on +1:00 = 1893-04-01T23:00:00Z = U1. Measured from the jump (UT-9, changed 2026-12-08): 23:00:00.000 - 23:29:01.073 the day before = 84 658.927 s, so 84 659 = 23 h 30 min 59 s. From U0 it was 84 658 s (23 h 30 min 58 s), though the clock read D from 00:29:01.07. Noon 12:00:00 on +1:00 = 11:00:00Z."
+    },
+    {
+      "id": "E15-V32",
+      "rules": [
+        "UT-2",
+        "UT-3",
+        "UT-9"
+      ],
+      "tier": "arithmetic",
+      "title": "Derry 1880-08-01 (Europe/London), the eve of Dublin Mean Time in Ireland (From 00:00 of Derry mean time on 1880-08-02): exactly 24 h of Derry mean time, windowSeconds 86 400, no \"lasted\" sentence (24 h 0 min 1 s before UT-9 measured to the jump)",
+      "input": {
+        "place": {
+          "lat": 54.9981,
+          "lon": -7.30934,
+          "elevation": 0,
+          "tz": "Europe/London"
+        },
+        "timeMode": "zone",
+        "date": "1880-08-01",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "1880-08-01T00:29:14.242Z",
+          "end": "1880-08-02T00:29:15.000Z",
+          "windowSeconds": 86400
+        },
+        "dayStartKind": "single",
+        "working": {
+          "utc": "1880-08-01T12:29:14.242Z",
+          "offset": "UTC−00:29:14",
+          "anchorUsed": "localNoon",
+          "noonResolution": "single"
+        },
+        "warningMessage": "Birth time unknown: the chart is computed for local noon, 12:00:00 (UTC−00:29:14) on 1880-08-01, as a working assumption. Facts that depend on the birth time are marked undetermined.",
+        "beforeFix": {
+          "windowSeconds": 86401,
+          "warningDaySentence": "The civil day 1880-08-01 lasted 24 h 0 min 1 s at this place (clock change)."
+        }
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "E4b-R8 for the clock (orchestrator ruling R8, astro-core §4.4 LM-9 items 6 and 9, LM-10 legalFromAt: a territory's legal time begins at 00:00 of the birthplace's local mean time on the statutory date; IE-1880 for Ireland, 1880-08-02, Dublin Mean Time -0:25:21, TZ-MAIN zdump -v Europe/Dublin gmtoff=-1521; RG-1893 for Alsace-Moselle, 1893-04-01, German time +1:00); astro-core §4.4 LM-4 (4 x lon); unknown-time UT-2, UT-3 and UT-9 (changed 2026-12-08) for the window and its length. E4b-R8-02 and E4b-R8-05 (Derry 1880-08-02 00:02 and 00:00:00); GN 2643736.",
+      "obtained": "Clock arithmetic (Python fractions): 4 x (-7.30934) = -29.23736 min = -0:29:14.2416. D 00:00:00 = 1880-08-01T00:29:14.2416Z (single). From = 1880-08-02T00:00Z + 29.23736 min = 00:29:14.2416Z, first ms .242. D+1 00:00:00 is skipped: the clock jumps from 00:00:00 (mean time) to 00:03:53.2416 (DMT, -0:25:21), so 00:03:53 is in the gap and the first whole-second reading is 00:03:54, 00:29:15.000Z = U1. Measured to the jump: 00:29:14.242 - 00:29:14.2416 the day before = 86 400.0004 s, so 86 400; to U1 it was 86 400.7584 s, 86 401. Noon 12:00:00 mean time = 12:29:14.2416Z; the offset prints as UTC−0:29:14 (1754.2416 s rounded)."
+    },
+    {
+      "id": "E15-V33",
+      "rules": [
+        "UT-2",
+        "UT-3",
+        "UT-9"
+      ],
+      "tier": "arithmetic",
+      "title": "Derry 1880-08-02, the first day of Dublin Mean Time: midnight was skipped (afterGap at 00:03:54), and UT-9 measures the day from the jump at 00:29:14.242Z: 86 167 s, 23 h 56 min 7 s",
+      "input": {
+        "place": {
+          "lat": 54.9981,
+          "lon": -7.30934,
+          "elevation": 0,
+          "tz": "Europe/London"
+        },
+        "timeMode": "zone",
+        "date": "1880-08-02",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "1880-08-02T00:29:15.000Z",
+          "end": "1880-08-03T00:25:21.000Z",
+          "windowSeconds": 86167
+        },
+        "dayStartKind": "afterGap",
+        "working": {
+          "utc": "1880-08-02T12:25:21.000Z",
+          "offset": "UTC−00:25:21",
+          "anchorUsed": "localNoon",
+          "noonResolution": "single"
+        },
+        "warningMessage": "Birth time unknown: the chart is computed for local noon, 12:00:00 (UTC−00:25:21) on 1880-08-02, as a working assumption. The civil day 1880-08-02 lasted 23 h 56 min 7 s at this place (clock change). Facts that depend on the birth time are marked undetermined.",
+        "beforeFix": {
+          "windowSeconds": 86166,
+          "warningDaySentence": "The civil day 1880-08-02 lasted 23 h 56 min 6 s at this place (clock change)."
+        }
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "E4b-R8 for the clock (orchestrator ruling R8, astro-core §4.4 LM-9 items 6 and 9, LM-10 legalFromAt: a territory's legal time begins at 00:00 of the birthplace's local mean time on the statutory date; IE-1880 for Ireland, 1880-08-02, Dublin Mean Time -0:25:21, TZ-MAIN zdump -v Europe/Dublin gmtoff=-1521; RG-1893 for Alsace-Moselle, 1893-04-01, German time +1:00); astro-core §4.4 LM-4 (4 x lon); unknown-time UT-2, UT-3 and UT-9 (changed 2026-12-08) for the window and its length. E4b-R8-02 and E4b-R8-05 (Derry 1880-08-02 00:02 and 00:00:00); GN 2643736.",
+      "obtained": "Clock arithmetic: the jump at From, 1880-08-02T00:29:14.2416Z (first ms .242), from 00:00:00 to 00:03:53.2416 (DMT). D 00:00:00 is skipped; the first whole-second reading of D is 00:03:54 = 00:29:15.000Z = U0 (afterGap). D+1 00:00:00 on DMT = 1880-08-03T00:25:21Z = U1. Measured from the jump: 86 400 - 233.242 = 86 166.758 s, so 86 167 = 23 h 56 min 7 s; from U0 it was 86 166 (23 h 56 min 6 s). Noon 12:00:00 DMT = 12:25:21Z."
+    },
+    {
+      "id": "E15-V34",
+      "rules": [
+        "UT-2",
+        "UT-3",
+        "UT-9"
+      ],
+      "tier": "arithmetic",
+      "title": "Mulhouse 1893-03-31, the eve of German legal time (From 00:00 of Mulhouse mean time on 1893-04-01): 86 400 s, no \"lasted\" sentence (24 h 0 min 1 s before UT-9 measured to the jump)",
+      "input": {
+        "place": {
+          "lat": 47.75205,
+          "lon": 7.32866,
+          "elevation": 0,
+          "tz": "Europe/Paris"
+        },
+        "timeMode": "zone",
+        "date": "1893-03-31",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "1893-03-30T23:30:41.122Z",
+          "end": "1893-03-31T23:30:42.000Z",
+          "windowSeconds": 86400
+        },
+        "dayStartKind": "single",
+        "working": {
+          "utc": "1893-03-31T11:30:41.122Z",
+          "offset": "UTC+00:29:19",
+          "anchorUsed": "localNoon",
+          "noonResolution": "single"
+        },
+        "warningMessage": "Birth time unknown: the chart is computed for local noon, 12:00:00 (UTC+00:29:19) on 1893-03-31, as a working assumption. Facts that depend on the birth time are marked undetermined.",
+        "beforeFix": {
+          "windowSeconds": 86401,
+          "warningDaySentence": "The civil day 1893-03-31 lasted 24 h 0 min 1 s at this place (clock change)."
+        }
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "E4b-R8 for the clock (orchestrator ruling R8, astro-core §4.4 LM-9 items 6 and 9, LM-10 legalFromAt: a territory's legal time begins at 00:00 of the birthplace's local mean time on the statutory date; IE-1880 for Ireland, 1880-08-02, Dublin Mean Time -0:25:21, TZ-MAIN zdump -v Europe/Dublin gmtoff=-1521; RG-1893 for Alsace-Moselle, 1893-04-01, German time +1:00); astro-core §4.4 LM-4 (4 x lon); unknown-time UT-2, UT-3 and UT-9 (changed 2026-12-08) for the window and its length. E4b-LM10-27 (Strasbourg 1893-03-31 23:50) and E4b-R3 for Alsace-Moselle; GN 2991214.",
+      "obtained": "Clock arithmetic (Python fractions): 4 x 7.32866 = 29.31464 min = +0:29:18.8784. D 00:00:00 = 1893-03-30T23:30:41.1216Z (single). From = 1893-04-01T00:00Z - 29.31464 min = 1893-03-31T23:30:41.1216Z, first ms .122. D+1 00:00:00 is skipped: the clock jumps from 00:00:00 to 00:30:41.1216 (+1:00); the first whole-second reading is 00:30:42, 23:30:42.000Z = U1. Measured to the jump: 86 400.0004 s, so 86 400; to U1 86 400.8784 s, 86 401. Noon 12:00:00 mean time = 11:30:41.1216Z; the offset prints as UTC+0:29:19 (1758.8784 s rounded)."
+    },
+    {
+      "id": "E15-V35",
+      "rules": [
+        "UT-2",
+        "UT-3",
+        "UT-4",
+        "UT-9"
+      ],
+      "tier": "arithmetic",
+      "title": "Buffalo 1883-11-18 under birthplaceLongitude, the 'day of two noons' west of the 75th meridian: the clock went forward from 11:44:29 of Buffalo mean time to 12:00:00 EST, so the window starts at 00:00 of Buffalo mean time and the noon is EST's first reading, outside the LMT era; 23 h 44 min 29 s. The chart carries the birthplace clock, so the window start reads 00:00:00 (astro-core §4.4 LM-10 \"Display of other dates\", \"Which charts\")",
+      "input": {
+        "place": {
+          "lat": 42.88645,
+          "lon": -78.87837,
+          "elevation": 0,
+          "tz": "America/New_York"
+        },
+        "timeMode": "zone",
+        "date": "1883-11-18",
+        "timeKnown": false,
+        "settings": {}
+      },
+      "expected": {
+        "window": {
+          "start": "1883-11-18T05:15:30.809Z",
+          "end": "1883-11-19T05:00:00.000Z",
+          "windowSeconds": 85469
+        },
+        "dayStartKind": "single",
+        "working": {
+          "utc": "1883-11-18T17:00:00.000Z",
+          "offset": "UTC−05:00",
+          "anchorUsed": "localNoon",
+          "noonResolution": "single"
+        },
+        "warningMessage": "Birth time unknown: the chart is computed for local noon, 12:00:00 (UTC−05:00) on 1883-11-18, as a working assumption. The civil day 1883-11-18 lasted 23 h 44 min 29 s at this place (clock change). Facts that depend on the birth time are marked undetermined.",
+        "birthplaceClock": {
+          "segments": [
+            {
+              "fromUtc": null,
+              "kind": "fixed",
+              "offsetMinutes": -315.51348
+            },
+            {
+              "fromUtc": "1883-11-18T17:00:00.000Z",
+              "kind": "zone",
+              "zone": "America/New_York"
+            }
+          ],
+          "windowStartReading": "00:00:00",
+          "zoneReadingAtWindowStart": "00:19:28",
+          "note": "Checked by the TS tests and, with the window, the working moment and the message, by the oracle (oracle/tests/test_unknown_time.py, the presence twin oracle/py/timeinput_clock.py on zdump -v America/New_York; astro-core §4.4 LM-10 \"Which charts\")"
+        }
+      },
+      "tolerance": {
+        "windowMs": 1
+      },
+      "source": "TZDB northamerica: 'Zone America/New_York -4:56:02 - LMT 1883 Nov 18 17:00u' then '-5:00 US E%sT' (TZ-MAIN zdump -v America/New_York on this machine: 'Sun Nov 18 16:59:59 1883 UT = Sun Nov 18 12:03:57 1883 LMT isdst=0 gmtoff=-17762', 'Sun Nov 18 17:00:00 1883 UT = Sun Nov 18 12:00:00 1883 EST isdst=0 gmtoff=-18000'); astro-core §4.4 LM-4 (4 x lon) and LM-5 (under birthplaceLongitude the clock is the birthplace's mean time while the zone is in its LMT era); GeoNames cities15000 Buffalo 5110629 (42.88645, -78.87837); unknown-time UT-2, UT-3, UT-4 and UT-9.",
+      "obtained": "Clock arithmetic (Python fractions): 4 x (-78.87837) = -315.51348 min = -5:15:30.8088. The clock is Buffalo mean time until 17:00:00Z, where it reads 11:44:29.1912, then EST (-5:00), which reads 12:00:00 at 17:00:00Z: a jump forward of 15 min 30.8088 s, not the setting back of New York and Chicago (E15-V13). D 00:00:00 = 00:00 + 5:15:30.8088 = 1883-11-18T05:15:30.8088Z, read once (single), U0 .809 to the ms. 12:00:00 is read once, at 17:00:00Z on EST (on the mean time it would be 17:15:30.8088Z, after the change): the working moment, offset UTC-5:00. D+1 00:00:00 EST = 1883-11-19T05:00:00Z = U1. u1 - u0 = 85 469.1912 s, so windowSeconds 85 469 = 23 h 44 min 29 s, with the clock-change sentence. The window start on Buffalo mean time reads 00:00:00; on New York's LMT (-4:56:02) the same instant would read 00:19:28.8088."
+    },
+    {
+      "id": "E15-V36",
+      "rules": [
+        "UT-6",
+        "UT-10.1"
+      ],
+      "tier": "arithmetic",
+      "title": "Buffalo 1883-11-18 under dasha.yearLength = calendarYear: the UT-6 first-mahādaśā ends count their calendar years on the birthplace clock the chart carries (E15-V35), so each anniversary of U0 is 00:00:00 EST on 18 November (05:00:00Z), not 00:19:28 EST (05:19:28.809Z, the zone's LMT line read at U0); unknownTimeAlternatives, the chart and the resolveTime channel carry the same record and give the same candidates (unknown-time UT-6.3; SCOPE rulings 11 and 13)",
+      "input": {
+        "place": {
+          "lat": 42.88645,
+          "lon": -78.87837,
+          "elevation": 0,
+          "tz": "America/New_York"
+        },
+        "timeMode": "zone",
+        "date": "1883-11-18",
+        "timeKnown": false,
+        "settings": {
+          "dasha": {
+            "dasha": {
+              "yearLength": "calendarYear"
+            }
+          }
+        }
+      },
+      "expected": {
+        "window": {
+          "start": "1883-11-18T05:15:30.809Z",
+          "end": "1883-11-19T05:00:00.000Z",
+          "windowSeconds": 85469
+        },
+        "birthplaceClock": {
+          "segments": [
+            {
+              "fromUtc": null,
+              "kind": "fixed",
+              "offsetMinutes": -315.51348
+            },
+            {
+              "fromUtc": "1883-11-18T17:00:00.000Z",
+              "kind": "zone",
+              "zone": "America/New_York"
+            }
+          ]
+        },
+        "moonAtU0": {
+          "lonDeg": 81.92721280745312,
+          "nakshatra": 6
+        },
+        "anniversaryUtcTime": "05:00:00.000",
+        "zoneLmtLineAnniversaryUtcTime": "05:19:28.809",
+        "calendarZoneShiftMs": 1168809,
+        "md1EndLatest": {
+          "vimshottari.Ju": {
+            "years": 16,
+            "n": 13,
+            "value": "1897-07-27T02:08:20.285Z",
+            "toleranceDays": 0.0022
+          },
+          "yogini.Pingala": {
+            "years": 2,
+            "n": 1,
+            "value": "1885-08-04T16:38:32.535Z",
+            "toleranceDays": 0.00028
+          }
+        },
+        "beforeFix": {
+          "md1EndLatest": {
+            "vimshottari.Ju": "1897-07-27T02:27:49.094Z",
+            "yogini.Pingala": "1885-08-04T16:58:01.344Z"
+          }
+        }
+      },
+      "tolerance": {
+        "windowMs": 1,
+        "anniversaryMs": 1,
+        "moonLonDeg": 5e-06
+      },
+      "source": "TZDB northamerica 'Zone America/New_York -4:56:02 - LMT 1883 Nov 18 17:00u' then '-5:00 US E%sT' (TZ-MAIN zdump -v -c 1883,1919 America/New_York on this machine, tzdata 2026f: 'Sun Nov 18 16:59:59 1883 UT = Sun Nov 18 12:03:57 1883 LMT isdst=0 gmtoff=-17762', 'Sun Nov 18 17:00:00 1883 UT = Sun Nov 18 12:00:00 1883 EST isdst=0 gmtoff=-18000', next change 'Sun Mar 31 07:00:00 1918 UT = Sun Mar 31 03:00:00 1918 EDT'); astro-core §4.4 LM-4 and LM-5 (Buffalo mean time 4 x lon while the zone is in its LMT era, the chart's clock E15-V35); GeoNames cities15000 Buffalo 5110629; dashas §1.2.2 (calendarYear: A(n) = (B + (Dn - D0)) + (o0 - oStar)/MS, instant(Y) = A(n) + f (A(n+1) - A(n))), §1.3 (balance by longitude) and the period tables (Vimshottari BPHS 46.12-15: Punarvasu, Jupiter, 16 years; Yogini BPHS 46.195-199: Punarvasu, Pingala, 2 years); the Moon at U0 from the Swiss Ephemeris (Astrodienst) through pyswisseph 2.10.03 on this machine (SE_SIDM_LAHIRI, SEFLG_SWIEPH | SEFLG_SIDEREAL, swe.calc_ut at JD 2409132.7191065834), not this repository's code.",
+      "obtained": "Python fractions. U0 = 1883-11-18T05:15:30.8088Z (E15-V35) = JD 2409132.7191065834. The calendar zone of the UT-6 candidates is the chart's without the birth instant (UT-6.3): the clock [Buffalo mean time 4 x (-78.87837) = -315.51348 min until 17:00:00Z, then America/New_York], no birthUtcMs, so B = U0. o0 = round(60000 x -315.51348) = -18 930 809 ms; D0 = 1883-11-18, t0 = 0 (U0 reads 00:00:00.000 on the clock). Every anniversary n = 1 ... 34 lies on EST (oStar = -18 000 000 ms; no change between 1883-11-18T17:00Z and 1918-03-31T07:00Z), so A(n) = U0 + (Dn - D0) days - 930.809 s = 18 November of 1883 + n at 04:59:59.9998Z, 05:00:00.000 within 1 ms (00:00:00 EST). On the zone's LMT line (the calendar zone {kind: 'iana'} the alternatives used before the fix) o0 = -17 762 000 ms and A(n) = U0 + days + 238 s = 05:19:28.809Z: 1 168 809 ms later. Moon at U0 81.92721280745312 deg (Punarvasu, index 6), elapsed e = 0.144540960559. Vimshottari Jupiter: Y = 16 (1 - e) = 13.687344631, n = 13, f = 0.687344631, A(13) = 1896-11-18, A(14) = 1897-11-18 (365 d): md1EndLatest = 1897-07-27T02:08:20.285Z (JD 2414132.5891236668); on the LMT line 02:27:49.094Z. Yogini Pingala: Y = 2 (1 - e) = 1.710918079, n = 1, A(1) = 1884-11-18, A(2) = 1885-11-18 (365 d): 1885-08-04T16:38:32.535Z (JD 2409758.193432123); on the LMT line 16:58:01.344Z. Tolerance on the md1 values: 5e-6 deg of Moon longitude through the balance arc (years x 365 d / 13 1/3 deg): 0.00219 d for Jupiter, 0.000274 d for Pingala. The engine's Swiss Ephemeris build gives Delta T -4.26998 s at U0 against pyswisseph 2.10.03's -4.28562 s; the 0.0156 s moves the Moon 2.6e-6 deg (14.13 deg/day), about half the tolerance. The 1 168.809 s between the two clocks is 6 to 50 times the tolerance. The tests also check the relation A(n) + f (A(n+1) - A(n)) with each implementation's own Moon at U0 to 1 ms (anniversaryMs)."
+    }
+  ],
+  "notUsed": [
+    {
+      "what": "Warning de-duplication (UT-10.3) and TIME_UNKNOWN severity 'warning' (D22)",
+      "why": "Contract rules of this application with no external counterpart; covered by unit tests T7/T8."
+    },
+    {
+      "what": "The NS figure of about 15.4 deg/day for the Moon's maximum daily motion",
+      "why": "Not found in a primary source; INV-057 is argued from the 26 h maximum civil day and any speed below 15.5 deg/day, and the JPL arc of E15-V01 (15.203 deg) is used as a measured near-maximum."
+    },
+    {
+      "what": "C. Seligman, 'Moon motion' (cseligman.com) and NRAO 'variability of the Moon's apparent motion'",
+      "why": "Qualitative ranges only (about 11.6-14.8 deg/day quoted); no value enters a vector."
+    },
+    {
+      "what": "Library of Congress blog (2024-11) and newspaper accounts of the 1883 'day of two noons'",
+      "why": "Seen only as search-result titles; E15-V13 rests on the tz database lines, which state the exact transition instants."
+    },
+    {
+      "what": "Drik Panchang 'Ayana'/'Ritu' rows other than on 2026-01-14",
+      "why": "Not needed: the other vectors have no solar boundary in the window."
+    }
+  ]
+}

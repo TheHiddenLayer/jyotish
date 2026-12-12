@@ -1,0 +1,18 @@
+{
+ "$comment": "E12 variant sweep (docs/spec/astro-core.md §1.4.10): the sensitivity-ext section under the uncertainty U (0, 60, 900, 3600 and 21600 s), D150 (vargas.experimental), the topocentric Moon, the D2 / D3 / D60 methods (vargas §3.1, §3.2, §3.6), the sunrise definition (vara edges) and the RAMAN ayanamsa. oracle/py/sensitivity.py VARIANTS declares exactly these leaves.",
+ "sections": ["sensitivity-ext"],
+ "patches": [
+  {"core": {"birthTimeUncertaintySec": 0}},
+  {"core": {"birthTimeUncertaintySec": 60}},
+  {"core": {"birthTimeUncertaintySec": 900}},
+  {"core": {"birthTimeUncertaintySec": 3600}},
+  {"core": {"birthTimeUncertaintySec": 21600}},
+  {"vargas": {"experimental": true}},
+  {"core": {"positions": {"topocentric": true}}},
+  {"vargas": {"d2": {"method": "parivritti"}}},
+  {"vargas": {"d3": {"method": "jagannatha"}}},
+  {"vargas": {"d60": {"countFrom": "aries"}}},
+  {"core": {"sunrise": {"definition": "upperLimbRefracted"}}},
+  {"core": {"ayanamsa": {"mode": "RAMAN"}}}
+ ]
+}

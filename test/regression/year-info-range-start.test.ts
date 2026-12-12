@@ -13,6 +13,7 @@ import type { ChartInput } from '@shared/types'
 import { computeChart, DEFAULT_CALC_SETTINGS, initEphemeris, mergeCalcSettings } from '@engine/index'
 import { dayPanchanga, jovianIndex, meshaSankranti, yearInfoAt } from '@engine/panchanga'
 import { gregorianToJd } from '@engine/math'
+import { SELECTABLE_AYANAMSA_MODES } from '@shared/settings'
 
 beforeAll(() => initEphemeris(resolve('resources/ephe')))
 
@@ -47,6 +48,21 @@ describe('year info near 1800-02-01 (astro-core §1.3, panchanga §13)', () => {
       const s = mergeCalcSettings({ panchanga: { samvatsara: { north } } })
       const p = dayPanchanga('1800-02-01', DELHI, s)
       expect(p.year).not.toBeNull()
+    }
+  })
+
+  it('charts and the day panchanga on 1800-02-01 compute under every calendar ayanamsa (panchanga §2.5)', () => {
+    // The year info resolves its own (calendar) settings, so a calendar ayanamsa unlike the chart's must still
+    // bracket the out-of-range 1799 Mesha sankranti and start its Meena search inside the range.
+    for (const calendarAyanamsa of ['chart', ...SELECTABLE_AYANAMSA_MODES] as const) {
+      for (const mode of ['LAHIRI', 'RAMAN'] as const) {
+        const s = mergeCalcSettings({ core: { ayanamsa: { mode } }, panchanga: { calendarAyanamsa } })
+        const c = computeChart(chart(1800, 2, 1), s)
+        expect(c.panchanga.year.shaka, `${calendarAyanamsa}/${mode}`).toBe(1721)
+        expect(c.panchanga.calendarAyanamsa).toBe(calendarAyanamsa === 'chart' ? mode : calendarAyanamsa)
+        const p = dayPanchanga('1800-02-01', DELHI, s)
+        expect(p.year?.shaka, `${calendarAyanamsa}/${mode} day`).toBe(1721)
+      }
     }
   })
 

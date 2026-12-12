@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jyotish · instruments · T1-10 Sūryāntara Dial</title>
+<script>window.__errors=[];addEventListener('error',function(e){__errors.push(e.message)});(function(){var s=new URLSearchParams(location.search).get('scheme');if(s!=='light'&&s!=='dark')s=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=s;})();</script>
+<link rel="stylesheet" href="../jyotish.css">
+<link rel="stylesheet" href="instruments.css">
+<style>
+  /* T1-10 layout (INSTRUMENTS §2 T1-10): the dial card is a fixed track, 634 × 683 at 1440 (dial B = 600) and 554 at
+     1280 (B = 520, radii × B/600, text unscaled); the right column takes the rest (456 / 376): the motion table (Gati)
+     above the focus graha's cycle. */
+  .irow.sy { grid-template-columns: 634px minmax(0, 1fr); }
+  @media (max-width: 1439px) { .irow.sy { grid-template-columns: 554px minmax(0, 1fr); } }
+  .canvas > .sy-at { flex: none; margin-top: 0; padding: 6px 12px; }   /* R-G: an ?at= outside the series, clamped, in words (above the row) */
+
+  /* ---- companion panels: the chart-card chrome (slot-h r1) over a classical table ---- */
+  .sy-p { padding: 12px 0 8px; min-width: 0; }
+  .sy-p.first { padding-top: 15px; }                 /* its title row sits on the instrument card's (kit §1.3) */
+  .sy-p .slot-h { margin-bottom: 7px; }
+  .sy-p .vname .who { margin-left: 8px; font-weight: 500; font-size: var(--fs-md); line-height: 1; color: var(--text-1); }
+  .sy-mt .tag + .tag { margin-left: 3px; }
+  .sy-mt td .tag { vertical-align: 1px; }
+  .sy-cy td { color: var(--text-1); }                                   /* the events still ahead (and the next): ink */
+  .sy-cy tr.past td, .sy-cy tr.past td .t3 { color: var(--text-3); }   /* past rows: one dim (the event's own words keep their rank) */
+  .sy-cy tr.nx td { box-shadow: inset 0 1.5px 0 var(--accent); }
+  .sy-foot { margin-top: 6px; font-weight: 400; font-size: var(--fs-xs); line-height: 14px; font-family: var(--font-ui); color: var(--text-3); white-space: nowrap; overflow: hidden; }
+  .sy-mt tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* the birth time unknown: a state that holds for part of the birth day is a caution tag with its local time beside
+     it ("C from 15:18", "C until 09:12"); an event inside the birth day is a caution-tinted row. The compact day table
+     (the Gati panel at its 376 px design) sets its cells 1 px closer each side so its five columns keep their words */
+  .sy-mt .tag.part { color: var(--caution); border-color: var(--caution); background: var(--caution-wash); }
+  .sy-when-t { white-space: nowrap; }
+  .sy-mt.sy-dayc th, .sy-mt.sy-dayc td { padding-left: 5px; padding-right: 5px; }
+  .sy-cy tr.day td { background: var(--caution-wash); }
+  .sy-p.grow-y { display: flex; flex-direction: column; }
+  .sy-p.grow-y > .lower { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .sy-cyw { flex: 0 1 auto; min-height: 0; margin: 0 -8px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+  .sy-cyw > .ptable { width: 100%; margin: 0; }                         /* (the wrapper takes the table's 8 px bleed: a tinted row is not cut) */   /* a cycle table taller than its panel scrolls under its header (two cycles), never cut */
+  .sy-cyw thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-surface); }
+  .sy-p .sy-foot { flex: none; }
+  /* the dial card collapsed, or the tradition shown alone (I1): the companion column is the whole row, so the Gati and
+     cycle panels stand side by side, each table filling its own panel (the column set stays the card's: mtLayout);
+     the cycle panel keeps the column's height and scrolls in it as when stacked */
+  .irow.sy.ic-has-collapsed > .icol, .irow.sy.ic-solo[data-solo='trad'] > .icol { flex-direction: row; align-items: stretch; }
+  .irow.sy.ic-has-collapsed > .icol > .sy-p, .irow.sy.ic-solo[data-solo='trad'] > .icol > .sy-p { flex: 1 1 0; min-width: 0; }
+  .irow.sy.ic-has-collapsed > .icol > .sy-p.first, .irow.sy.ic-solo[data-solo='trad'] > .icol > .sy-p.first { align-self: flex-start; }
+  .sy-cy tr.cyb td { box-shadow: inset 0 1.5px 0 var(--caution); }       /* unknown time: a new cycle begins at this row (inside the birth day): the rows above are the ending cycle */
+  /* the dial withheld for an instant outside the series: the panel's own empty state (no error: the instant is true) */
+  .ic-b > .empty.sy-out { position: absolute; left: 0; right: 0; top: 0; align-items: flex-start; color: var(--text-2); }
+  .ic-b > .empty.sy-out .ico { margin-top: 1px; }
+  .ic-b > .empty.sy-out b { color: var(--text-1); font-weight: 500; }
+
+  /* ---- the dial (svg.inst): one meaning per token (§1.5); ink only, the accent for the focus ---- */
+  .inst .sy-num { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .sy-tr { fill: none; stroke: var(--chart-line); stroke-width: 1; }
+  .inst .sy-con { fill: none; stroke: var(--chart-line); stroke-width: 1; }
+  .inst .sy-tr.on, .inst .sy-con.on { stroke: var(--accent); }
+  .inst .sy-asta { fill: none; stroke: var(--text-2); stroke-width: 3; }                              /* asta: within the orb */
+  .inst .sy-vak { fill: none; stroke: var(--text-1); stroke-width: 1.25; }                            /* vakra: + .tx-vakra (dash 4/3) */
+  .inst .sy-vak.sy-ak { stroke: var(--chart-fill); stroke-width: 1.5; }   /* both: the vakra dash cut through the asta band (the two legend marks layered) */
+  .inst .sy-sw.sy-asta { stroke-linecap: butt; }
+  .inst .sy-chev { fill: var(--text-1); stroke: var(--chart-fill); stroke-width: 2; stroke-linejoin: round; paint-order: stroke; }   /* travel: ink with a 1 px paper halo */
+  .inst .sy-chev.on { fill: var(--accent); }
+  .inst .sy-pin { fill: none; stroke: var(--text-1); stroke-width: 1.5; }                             /* the focus node's e on the bezel (drawn for the focus only) */
+  .inst .sy-pin.on { stroke: var(--accent); }
+  .inst .sy-pinl { fill: var(--text-1); font-weight: 600; font-size: 10px; line-height: normal; }        /* the pin's name (Ra / Ke), outside the rim */
+  .inst .sy-pinl.on { fill: var(--accent); }
+  .inst .sy-dot { fill: var(--text-1); }
+  .inst .sy-dot.on, .inst .sy-sun-d.on { fill: var(--accent); }
+  .inst .sy-sun { fill: none; stroke: var(--text-1); stroke-width: 1.2; }
+  .inst .sy-sun.on { stroke: var(--accent); }
+  .inst .sy-sun-d { fill: var(--text-1); }
+  /* the end ticks: every asta / vakra end is drawn as an end, a 1 px radial tick across its track at the event, in its
+     arc's ink (asta --text-2, vakra --text-1), so the side of it a dot stands on reads from the tick */
+  .inst .sy-end { fill: none; stroke-width: 1; stroke-linecap: butt; }
+  .inst .sy-enda { stroke: var(--text-2); }
+  .inst .sy-endv { stroke: var(--text-1); }
+  /* the birth day (unknown time): the region the graha's dot sweeps through the day, a hollow caution capsule along its
+     track (no fill: an asta or vakra end inside it stays drawn; never a dot: no instant of the day is assumed); a
+     node's day range is a caution sector on the bezel. Where a synodic cycle begins inside the birth day, what the two
+     cycles do not share (an arc's stub between their two ends, its end ticks, the greatest-elongation connectors) is
+     caution too: undetermined, whatever the focus */
+  .inst .sy-dayc { fill: none; stroke: var(--caution); stroke-width: 1.5; }
+  .inst .sy-dayc.on { stroke: var(--accent); }
+  .inst .sy-und, .inst .sy-und.on { stroke: var(--caution); }
+  .inst .sy-pind { fill: var(--caution); }
+  .inst .sy-pind.on { fill: var(--accent); }
+  .inst .gk-mk, .inst .ro-mk { fill: var(--text-2); font-weight: 600; font-size: 10px; line-height: normal; }   /* C / R, raised as chart.js raises mk */
+  .inst .sy-tag { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }                /* track names */
+  .inst .sy-lw { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }                 /* lane names on Śukra's lanes: far / near */
+  .inst .sy-swl, .inst .sy-swc { fill: none; stroke: var(--chart-line); stroke-width: 1; }                    /* legend: two lanes and their connector */
+  .inst .sy-ge { fill: var(--text-2); font-weight: 400; font-size: 10px; line-height: normal; }                 /* greatest elongations (Budha, Śukra) */
+  .inst .cap-t .sy-k { fill: var(--text-1); font-weight: 600; }
+  /* REVEAL (§1.6, --dur-fast): a C / R that appears fades in, its own letter only (fill-opacity on the tspan); a label,
+     value, lane name or track name that is new or moved fades in while its old copy fades out (.sy-gone, in an inert
+     second svg over the dial). backwards fill: once done the cascade rules again (a hover dim still applies); the
+     negative delay carries a fade across SCRUB frames. */
+  .sy-fresh, .sy-frt { animation: sy-fresh var(--dur-fast) var(--ease-enter) backwards; }
+  .sy-frl { animation: sy-frl var(--dur-fast) var(--ease-enter) backwards; }
+  @keyframes sy-fresh { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes sy-frl { from { fill-opacity: 0; } to { fill-opacity: 1; } }
+  .sy-gone { animation: sy-gone var(--dur-fast) var(--ease-exit) forwards; }
+  @keyframes sy-gone { from { opacity: 1; } to { opacity: 0; } }
+  .ic-b > svg.sy-ghost { pointer-events: none; }
+  .ic-b[data-mount="suryantara"] { contain: layout style; }   /* a SCRUB frame redraws the dial: its layout stays inside the card body (the body's size never depends on the drawing) */
+  @media (prefers-reduced-motion: reduce) { .sy-fresh, .sy-frt, .sy-frl { animation: none; } .sy-gone { animation: none; opacity: 0; } }
+</style>
+</head>
+<body data-screen="inst-10-suryantara">
+<div id="root"></div>
+<script src="../data.js"></script>
+<script src="../fixtures.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/icons.js"></script>
+<script src="../js/chart.js"></script>
+<script src="../js/components.js"></script>
+<script src="data/meta.js"></script>
+<script src="data/slow.js"></script>
+<script>/* the selected state's own Sūryāntara data (tools/gen_10-suryantara-dial.py writes one file per state; the kit
+   reads it through K.state.page('sury') and traps any other state's) */
+(function () { var q = new URLSearchParams(location.search).get('chart'); var f = { c2: '-c2', polar: '-polar', unknown: '-unknown' }[q] || '';
+  document.write('<script src="data/10-suryantara-dial' + f + '.js"><\/script>'); })();</script>
+<script src="js/kit.js"></script>
+<script src="js/10-suryantara-dial.js"></script>
+</body>
+</html>

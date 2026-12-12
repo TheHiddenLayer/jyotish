@@ -3,11 +3,15 @@
  * year numbers of §13.1 / §13.3, and the 1900–2100 adhika/kshaya scan.
  */
 import { beforeAll, describe, expect, it } from 'vitest'
+import type { CalcSettings, ChartWarning } from '@shared/types'
 import { initEphemeris } from '@engine/ephemeris'
 import { mergeCalcSettings } from '@engine/settings'
 import {
   amantaMonth,
+  birthPanchanga,
+  calendarSettings,
   chaitraStarts,
+  dayPanchanga,
   elementIndexAt,
   jovianIndex,
   jovianYearSpan,
@@ -21,8 +25,9 @@ import {
   yearInfoAt,
   yearStart,
 } from '@engine/panchanga'
+import { dayPanchangaFull } from '@engine/panchangaPeriods'
 import { siderealLongitude } from '@engine/ephemeris'
-import { dsec, EPHE, H, IST, jdAt, localDate } from './helpers'
+import { DELHI, dsec, EPHE, geoOf, H, IST, jdAt, localDate, U } from './helpers'
 
 beforeAll(() => initEphemeris(EPHE))
 
@@ -93,6 +98,35 @@ describe('spec panchanga §17.6 masa, adhika and kshaya masa', () => {
     const k = nextSankranti(jdAt('2026-06-01 00:00:00', IST), H, 2).jdUt // Mithuna 2026-06-15 12:53:01 IST
     for (const dt of [-59, -30, 0, 30, 59]) expect(sankrantiWithin60s(k + dt / 86400, H)).toBe(true)
     for (const dt of [-61, 61, 3600]) expect(sankrantiWithin60s(k + dt / 86400, H)).toBe(false)
+  })
+
+  it('§12.2 MASA_NEAR_BOUNDARY: the spec message, verbatim, on the birth record, the day record and the full day record', () => {
+    // A USER calendar ayanāṃśa (mean kind: a constant shift of every sidereal longitude) tuned so that the Kumbha
+    // saṃkrānti falls on the new moon of 2025-01-29 that starts the lunar month of 2025-02-05.
+    const tuned = (deg: number): CalcSettings =>
+      mergeCalcSettings({
+        core: { sunrise: { definition: 'upperLimbRefracted' }, ayanamsa: { userT0JdTt: 2435553.5, userAyanT0Deg: deg, userAyanT0Kind: 'mean' } },
+        panchanga: { calendarAyanamsa: 'USER' },
+      })
+    const noon = jdAt('2025-02-05 12:00:00', IST)
+    const nm = amantaMonth(noon, calendarSettings(U)).start
+    let deg = 23.5
+    for (let i = 0; i < 3; i++) deg += siderealLongitude(nm, 'Su', calendarSettings(tuned(deg))) - 300
+    const s = tuned(deg)
+    expect(Math.abs(siderealLongitude(nm, 'Su', calendarSettings(s)) - 300) * 3600).toBeLessThan(1) // < 1″: ≈ 25 s of Sun motion
+    // panchanga §12.2 "Boundary": the message text of the spec, saṃkrānti with ṃ (SCOPE ruling 14)
+    const want: ChartWarning = {
+      code: 'MASA_NEAR_BOUNDARY',
+      severity: 'warning',
+      message: 'A saṃkrānti falls within 60 s of a new moon bounding this lunar month; the month name/adhika status may differ between ephemerides.',
+      source: 'panchanga §12.2',
+    }
+    const near = (ws: readonly ChartWarning[]): ChartWarning[] => ws.filter((w) => w.code === 'MASA_NEAR_BOUNDARY')
+    const birthWarnings: ChartWarning[] = []
+    birthPanchanga(noon, geoOf(DELHI), s, { year: 2025, month: 2, day: 5 }, birthWarnings)
+    expect(near(birthWarnings)).toEqual([want])
+    expect(near(dayPanchanga('2025-02-05', DELHI, s).warnings)).toEqual([want])
+    expect(near(dayPanchangaFull('2025-02-05', DELHI, s).warnings)).toEqual([want])
   })
 
   it('the month starting exactly at a new moon instant belongs to the new month (half-open)', () => {

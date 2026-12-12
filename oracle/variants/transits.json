@@ -1,0 +1,15 @@
+{
+ "$comment": "E13a variant sweep of the transits-ext section (docs/spec/transits.md §8-§9; acceptance: 0 diffs in every patch). oracle/py/transits.py VARIANTS declares exactly these leaves. Patches: §4.3 Sade Sati degreeWindow; §4.4 kantaka from the Lagna; §5.2 nodes as Saturn, the DISPUTED non-default value (DEFAULT asSun, PD 26.2, docs/plan/SCOPE.md ruling 1 of 2026-12-08), alone; §5.2/§5.4 nodes as Saturn with node vedha included; §5.4 node vedha included with the DEFAULT nodes as the Sun; §3.1/§3.3/§3.5 true nodes with stations emitted (alwaysRetrograde false); mean nodes with alwaysRetrograde false (initial retrograde by speed); §2/§3.1/§3.5 topocentric positions (stations follow the geocentric motion predicate of §2; crossings use the topocentric positions, refined by bisection only for Ma-Sa); topocentric with the degree window and true nodes together.",
+ "sections": ["transits-ext"],
+ "patches": [
+  {"transits": {"sadeSati": {"basis": "degreeWindow"}}},
+  {"transits": {"kantaka": {"reference": "lagna"}}},
+  {"transits": {"gochara": {"nodes": "asSaturn"}}},
+  {"transits": {"gochara": {"nodes": "asSaturn"}, "vedha": {"nodes": "included"}}},
+  {"transits": {"vedha": {"nodes": "included"}}},
+  {"core": {"nodes": {"type": "true", "alwaysRetrograde": false}}},
+  {"core": {"nodes": {"alwaysRetrograde": false}}},
+  {"core": {"positions": {"topocentric": true}}},
+  {"core": {"positions": {"topocentric": true}, "nodes": {"type": "true", "alwaysRetrograde": false}}, "transits": {"sadeSati": {"basis": "degreeWindow"}}}
+ ]
+}

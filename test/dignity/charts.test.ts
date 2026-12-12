@@ -4,8 +4,8 @@ import type { ChartWarning, DignityKey, GeoPosition, PlanetId, StarPlanetId } fr
 import { PLANET_IDS } from '@shared/types'
 import { DEFAULT_CALC_SETTINGS, mergeCalcSettings } from '@engine/settings'
 import { gregorianToJd } from '@engine/math'
-import { bodyPositions, combustion, initEphemeris } from '@engine/ephemeris'
-import { computeAvasthas, computeDignity, dignityOf, effectiveYuddhaOptions, grahaYuddha } from '@engine/dignity'
+import { apparentMagnitude, bodyPositions, combustion, initEphemeris } from '@engine/ephemeris'
+import { computeAvasthas, computeDignity, dignityOf, grahaYuddha } from '@engine/dignity'
 import { dms } from '../vargas/md'
 
 const S = DEFAULT_CALC_SETTINGS
@@ -91,6 +91,7 @@ describe('jaimini-misc §13 end-to-end charts with the Swiss Ephemeris (computeD
     for (const p of ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa'] as const) expect([p, res.dignity[p]]).toEqual([p, c.dignity[p]])
     // negative check: no yuddha pairs in C-A, C-B, C-C
     expect(res.yuddha).toEqual([])
+    expect(res.yuddhaExcluded).toEqual([])
     expect(res.rasiAspects).toHaveLength(12)
     expect(res.relationships.compound.Su.Mo).toBeDefined()
     expect(warnings).toEqual([])
@@ -106,12 +107,14 @@ describe('jaimini-misc §13 end-to-end charts with the Swiss Ephemeris (computeD
   })
 })
 
-describe('graha yuddha at the spec instants (Swiss Ephemeris latitudes)', () => {
-  const opts = effectiveYuddhaOptions(S)
+describe('graha yuddha at the spec instants (Swiss Ephemeris latitudes; astro-core §7.4)', () => {
+  const NOT_COMBUST: Record<StarPlanetId, boolean> = { Ma: false, Me: false, Ju: false, Ve: false, Sa: false }
   const star = (jd: number): Record<StarPlanetId, { lon: number; lat: number }> => {
     const b = bodyPositions(jd, GEO0, S)
     return { Ma: b.Ma, Me: b.Me, Ju: b.Ju, Ve: b.Ve, Sa: b.Sa }
   }
+  const run = (jd: number, over: Partial<typeof S.core.grahaYuddha> = {}): ReturnType<typeof grahaYuddha> =>
+    grahaYuddha({ bodies: star(jd), combust: NOT_COMBUST }, { ...S.core.grahaYuddha, ...over })
   // jaimini-misc T-GY: instant, pair, sep, β_a, β_b, winner (northernLatitude)
   const GY: [string, number, StarPlanetId, StarPlanetId, number, number, number, StarPlanetId][] = [
     ['GY-01', gregorianToJd(2020, 12, 21, 18), 'Ju', 'Sa', 0.001603, -0.480279, -0.378506, 'Sa'],
@@ -121,19 +124,19 @@ describe('graha yuddha at the spec instants (Swiss Ephemeris latitudes)', () => 
     ['GY-05', gregorianToJd(2024, 8, 14, 12), 'Ma', 'Ju', 0.069546, -0.389589, -0.693972, 'Ma'],
   ]
   it.each(GY)('%s', (_id, jd, a, b, sep, latA, latB, winner) => {
-    const pairs = grahaYuddha(star(jd), opts)
-    const pr = pairs.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a))
+    const r = run(jd)
+    expect(r.excluded).toEqual([])
+    const pr = r.yuddha.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a))
     if (pr === undefined) throw new Error('pair not found')
     expect(Math.abs(pr.separationDeg - sep)).toBeLessThan(2e-6)
     const la = pr.a === a ? pr.latA : pr.latB
     const lb = pr.a === a ? pr.latB : pr.latA
     expect(Math.abs(la - latA)).toBeLessThan(2e-6)
     expect(Math.abs(lb - latB)).toBeLessThan(2e-6)
-    expect(pr.winner).toBe(winner)
+    expect([pr.winner, pr.loser, pr.rule]).toEqual([winner, winner === a ? b : a, 'northernLatitude'])
     expect(pr.magA).toBeNull()
   })
-  it('astro-core §7.4 instants: pairs and victors; 2000-01-01 has none', () => {
-    const lesser = mergeCalcSettings({ core: { grahaYuddha: { victorRule: 'lesserLongitude' } } })
+  it('astro-core §7.4.9 instants: pairs and victors; 2000-01-01 has none', () => {
     const cases: [number, [StarPlanetId, StarPlanetId, StarPlanetId, StarPlanetId][]][] = [
       [gregorianToJd(2020, 12, 21, 0), [['Ju', 'Sa', 'Sa', 'Ju']]],
       [gregorianToJd(2023, 3, 2, 0), [['Me', 'Sa', 'Sa', 'Me'], ['Ju', 'Ve', 'Ve', 'Ve']]],
@@ -143,10 +146,31 @@ describe('graha yuddha at the spec instants (Swiss Ephemeris latitudes)', () => 
       [gregorianToJd(2000, 1, 1, 0), []],
     ]
     for (const [jd, exp] of cases) {
-      const nl = grahaYuddha(star(jd), opts)
-      const ll = grahaYuddha(star(jd), effectiveYuddhaOptions(lesser))
-      expect(nl.map((p) => [p.a, p.b, p.winner])).toEqual(exp.map((e) => [e[0], e[1], e[2]]))
-      expect(ll.map((p) => [p.a, p.b, p.winner])).toEqual(exp.map((e) => [e[0], e[1], e[3]]))
+      const nl = run(jd)
+      const ll = run(jd, { victorRule: 'lesserLongitude' })
+      expect(nl.yuddha.map((p) => [p.a, p.b, p.winner, p.rule])).toEqual(exp.map((e) => [e[0], e[1], e[2], 'northernLatitude']))
+      expect(ll.yuddha.map((p) => [p.a, p.b, p.winner, p.rule])).toEqual(exp.map((e) => [e[0], e[1], e[3], 'lesserLongitude']))
+      expect([nl.excluded, ll.excluded]).toEqual([[], []])
     }
+  })
+  it('plan-fixes E7: 2023-03-02 12:00 IST New Delhi under brightness, Mercury beats Saturn (chart magnitudes)', () => {
+    const geo: GeoPosition = { lat: 28.6139, lon: 77.209, elevation: 0 }
+    const jd = gregorianToJd(2023, 3, 2, 6.5)
+    const settings = mergeCalcSettings({ core: { grahaYuddha: { victorRule: 'brightness' } } })
+    const bodies = bodyPositions(jd, geo, settings)
+    const warnings: ChartWarning[] = []
+    const magnitudes = { Ma: apparentMagnitude(jd, 'Ma'), Me: apparentMagnitude(jd, 'Me'), Ju: apparentMagnitude(jd, 'Ju'), Ve: apparentMagnitude(jd, 'Ve'), Sa: apparentMagnitude(jd, 'Sa') }
+    const d = computeDignity({ bodies, combustion: combustion(jd, geo, bodies, settings, warnings), magnitudes, settings, warnings })
+    const meSa = d.yuddha.find((y) => y.a === 'Me' && y.b === 'Sa')
+    expect([meSa?.winner, meSa?.loser, meSa?.rule]).toEqual(['Me', 'Sa', 'brightness'])
+    expect(warnings.filter((w) => w.code === 'YUDDHA_FALLBACK' || w.code === 'YUDDHA_SAMAGAMA')).toEqual([])
+  })
+  it('plan-fixes E7: 2020-12-11 12:00 IST, Jupiter/Saturn at war under orb 1.5 and not under the default orb 1', () => {
+    const jd = gregorianToJd(2020, 12, 11, 6.5)
+    const sep = Math.abs(((star(jd).Ju.lon - star(jd).Sa.lon + 540) % 360) - 180)
+    expect(sep).toBeGreaterThan(1)
+    expect(sep).toBeLessThan(1.5)
+    expect(run(jd, { maxSeparationDeg: 1.5 }).yuddha.map((y) => [y.a, y.b])).toEqual([['Ju', 'Sa']])
+    expect(run(jd).yuddha).toEqual([])
   })
 })

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jyotish · instruments · 08 Bhāveśa Web</title>
+<script>window.__errors=[];addEventListener('error',function(e){__errors.push(e.message)});(function(){var s=new URLSearchParams(location.search).get('scheme');if(s!=='light'&&s!=='dark')s=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=s;})();</script>
+<link rel="stylesheet" href="../jyotish.css">
+<link rel="stylesheet" href="instruments.css">
+<style>
+  /* Overview composition (R4, T1-08 placement, A8): the Observatory's Overview (DESIGN §5), D1 · Candra lagna · slot 3
+     in three equal columns, each chart card as the Observatory draws it (padding 8 / 0 / 8, header 47, chart s + 2,
+     s by its rule: the slot's edge − 36, at most 324: 270 at 1280, 299 at 1366, 324 at ≥ 1440; the script sets --bw-s),
+     the legend under the slots, the planet table under it: the canvas lays them out as the Observatory's does (the
+     legend gives way first, to its 14 px; the table keeps its natural height), so the default view is the
+     Observatory's to the pixel at every width. Slot 3 is the chart card with its varga picker (D9 D10 D7 D60 · Bhāveśa),
+     D9 by default; its Bhāveśa chip puts the web card there. The web card is exactly a chart card's height (s + 65):
+     the kit card's 76 px of chrome (padding 8 / 3, header 47, rule line 18) leave the web a body of s − 11, so its frame
+     is the chart's square less the 13 px the rule line takes (the ring at the slot's s, centred level with the charts').
+     Picking it moves nothing in the row, the legend or the table. The card not shown waits in .bw-park (hidden).
+     Collapsing the web card shows slot 3's varga, as picking it does; the collapsed card keeps only its toggle, where it
+     was (§1.3: the header's right end), so the same control expands it again (the Bhāveśa chip does too). With the
+     birth time unknown the D1 (and a varga the engine leaves undetermined) is a message card of the chart card's size. */
+  .irow.bw-row { grid-template-columns: repeat(3, minmax(0, 1fr)); flex: none; }
+  .irow.bw-row.ic-has-collapsed { display: grid !important; }
+  .bw-row > .bw-vslot { grid-column: 3; grid-row: 1; }
+  .bw-row > .icard.ic-collapsed { grid-column: 3; grid-row: 1; z-index: 1; align-self: start; justify-self: end; width: 24px !important; min-width: 24px; height: 24px !important; margin: 7px 13px 0 0; padding: 0; background: none; box-shadow: none; }
+  .bw-row > .icard.ic-collapsed > .ic-h { height: 24px; padding: 0; }
+  .icard[data-inst='bhavesha'].ic-collapsed > .ic-h > [data-copy], .icard[data-inst='bhavesha'].ic-collapsed > .ic-h > .bw-r2 { display: none; }
+  .icard[data-inst='bhavesha'].ic-collapsed > .ic-h > .ic-btn.ic-col { margin: 0; }
+  .bw-row.ic-has-collapsed > .bw-vslot .slot-h .r1 { padding-right: 28px; }
+  @media (max-width: 1439px) { .bw-row.ic-has-collapsed > .bw-vslot .slot-h .r1 .vname { display: none; } }   /* the checked chip names it */
+  .irow.bw-row > .panel.slot { padding-top: 8px; align-self: start; }                 /* the Observatory's slot (the kit's 15 is its own) */
+  .irow.bw-row > .panel.slot.bw-msg { height: calc(var(--bw-s, 324px) + 65px); }
+  .canvas { position: relative; }
+  .bw-park { position: absolute; left: 0; top: 0; width: calc(var(--bw-s, 324px) + 36px); visibility: hidden; pointer-events: none; }
+  /* the web card: padding 8 / 0 / 3; header 47 = r1 22 + 1.5 + r2 18 (the readout, centred on the companions' 15 px
+     caption line) + 5.5; body = the web; rule line 18 under it. 8 + 47 + 18 + 3 = 76, the kit's card − body. */
+  .icard[data-inst='bhavesha'] { padding: 8px 0 3px; }
+  .icard[data-inst='bhavesha'] > .ic-h { height: 47px; flex-wrap: wrap; align-content: flex-start; row-gap: 1.5px; padding: 0 var(--inset, 16px); }
+  .icard[data-inst='bhavesha'] > .ic-h > .ic-btn { margin-top: -1px; margin-bottom: -1px; }      /* 24 px targets in r1's 22 px line, as the chips */
+  .icard[data-inst='bhavesha'] > .ic-h > .ic-ctl { order: 1; }
+  .icard[data-inst='bhavesha'] > .ic-h > .grow { display: none; }
+  .icard[data-inst='bhavesha'] > .ic-h > .h-note { order: 3; flex: 1 1 0; text-align: right; }      /* the room r1 leaves (a wrap line never shrinks it) */
+  .icard[data-inst='bhavesha'] > .ic-h > [data-copy] { order: 4; margin-left: auto; }   /* Copy and Collapse end r1 whether or not the frame words are in it */
+  .icard[data-inst='bhavesha'] > .ic-h > .ic-btn.ic-col { order: 5; margin-left: -4px; margin-right: -4px; }
+  .icard[data-inst='bhavesha'] > .ic-h > .bw-r2 { order: 6; flex: 0 0 100%; display: flex; align-items: center; height: 18px; min-width: 0; }
+  .icard[data-inst='bhavesha'].bw-r2frame > .ic-h > .h-note, .icard[data-inst='bhavesha']:not(.bw-r2frame) .bw-frm { display: none; }
+  .icard[data-inst='bhavesha'] > .ic-rule { margin-top: 0; padding: 0 var(--inset, 16px); }
+  .icard[data-inst='bhavesha'] .ic-rule .tag.conv { font-weight: 400; }                     /* a convention: the rule text's weight */
+  /* the graha table under the legend: the Observatory's own panel (.canvas > .lower: flex 1 0 auto, rows 24, header 28).
+     Only where the canvas cannot hold all its rows (the D22 banners take height; the charts never shrink for it) does it
+     scroll under its sticky header, sized by the script to whole rows (fitLower: no row is cut through its glyphs) */
+  .canvas > .bw-lower.bw-scroll { flex: none; min-height: 0; overflow: auto; }
+  .bw-lower.bw-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-surface); }
+  /* slot 3's picker: the Observatory's chips, 24 px tall here (WCAG 2.5.8 targets; the chip row keeps its 22 px line) */
+  .bw-vchips { margin: -2px 0; flex: none; }
+  .bw-vchips .vchip { height: 24px; min-width: 24px; }
+  /* the web's view-bar control (Follow F) only while the web is in slot 3 */
+  html:not([data-bw-view='web']) .bw-webctl { display: none; }
+  /* a chart card whose chart is not drawn: the state's words where the chart would be */
+  .bw-msgb { padding: 0 var(--inset, 16px); }
+  .bw-msgb .empty { align-items: flex-start; color: var(--text-2); }
+  .bw-msgb .empty .ico { color: var(--caution); margin-top: 1px; flex: none; }
+  .bw-msgb .empty b { color: var(--text-1); font-weight: 500; }
+  /* the companion charts take the pointer here (jyotish.css leaves the hit shapes to the Observatory's own handlers) */
+  .bw-row svg.chart .hit { pointer-events: all; cursor: pointer; }
+  /* unknown birth time: with the engine's combustion undetermined, a C is the working instant's (local noon), drawn in
+     the caution ink (birth-time uncertainty), keyed in the legend "combust at local noon"; the inspector's derivation
+     says it is worked at local noon */
+  svg.chart .mk .bw-cnoon { fill: var(--caution); } .legend b.bw-cnoon { color: var(--caution); }
+  .why > .bw-noon { margin-top: 0; }
+  /* below 1440 the planet table keeps its IAST names, as the Observatory's does (the kit's compact tier hides them);
+     the kit's own table (unknown time) keeps its tiers */
+  @media (max-width: 1439px) { .bw-lower.bw-pt .ctable .gname { display: inline; } }
+  /* the keyboard focus on the web: a 2 px accent ring inside the frame (the frame is the drawing's own edge) */
+  .inst.bw:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* R19: no Lagna, no web: the card body says so, in the state's words */
+  .ic-b > .empty.bw-undet { position: absolute; left: 0; right: 0; top: 0; align-items: flex-start; color: var(--text-2); }
+  .ic-b > .empty.bw-undet .ico { color: var(--caution); margin-top: 1px; flex: none; }
+  .ic-b > .empty.bw-undet b { color: var(--text-1); font-weight: 500; }
+  /* r2, the readout (the companions' caption line): where the chains end, each terminal drawn as the web draws it (a
+     mini node: the numeral in a 1.5 px inked rim, a lord at home with its loop); arrows and the exchange mark are drawn
+     (Inter has no → ⇄). 11 px caption type, one line, never an ellipsis. The frame words lead it where r1 has no room. */
+  .bw-ro, .bw-frm { height: 18px; white-space: nowrap; overflow: hidden; font-weight: 400; font-size: 11px; line-height: 18px; font-family: var(--font-ui); color: var(--text-3); }
+  .bw-ro { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; }
+  .bw-frm { display: block; flex: none; }
+  .bw-frm .sep { margin: 0 6px; }
+  .bw-r2:has(> .bw-ro:empty) > .bw-frm .sep { display: none; }   /* no readout (withheld): the frame words end r2 */
+  .bw-ro b { color: var(--text-1); font-weight: 500; transition: color var(--dur-fast) var(--ease-enter); }
+  .bw-i { display: inline-block; vertical-align: -1px; margin: 0 2px; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+  .bw-mn { display: inline-block; vertical-align: -3.5px; overflow: visible; }
+  .bw-mn-r { fill: none; stroke: var(--text-1); stroke-width: 1.5; transition: stroke var(--dur-fast) var(--ease-enter); }
+  .bw-mn-t { fill: var(--text-1); font-weight: 600; font-size: 10px; font-family: var(--font-ui); font-variant-numeric: tabular-nums; transition: fill var(--dur-fast) var(--ease-enter); }
+  .bw-mn-l { fill: none; stroke: var(--text-3); stroke-width: 1; }
+  .bw-mn-h { fill: var(--text-3); stroke: none; }
+  .bw-ro .bw-ends { color: var(--text-3); }
+  .bw-ro .sep { margin: 0 6px; }
+  .bw-fol { color: var(--text-2); }
+  .bw-fol .bw-i { color: var(--accent); }
+  .bw-ro .bw-fol .bw-p.nx b { color: var(--text-3); }                                  /* the bhāva being reached */
+  .bw-fol .bw-p.nx .bw-mn-r { stroke: var(--text-3); }
+  .bw-fol .bw-p.nx .bw-mn-t { fill: var(--text-3); }
+  .bw-p.bw-xf { animation: bw-xf var(--dur-fast) var(--ease-enter) both; }
+  @keyframes bw-xf { from { opacity: 0; } }
+  /* Follow: the label reads Restart once the chain is complete; both labels share one grid cell, so the button keeps
+     its width */
+  .ctl.bw-follow.on { color: var(--accent); }
+  .ctl.bw-follow[aria-disabled='true'] { color: var(--text-4); cursor: default; }
+  .bw-fl { display: inline-grid; }
+  .bw-fa, .bw-fb { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 6px; }
+  .bw-fb, .ctl.bw-follow.done .bw-fa { visibility: hidden; }
+  .ctl.bw-follow.done .bw-fb { visibility: visible; }
+  /* the web: ink on the chart fill; one accent (focus, follow, keyboard cursor); --lagna for the Lagna only */
+  .inst.bw .bw-bg { fill: var(--chart-fill); }
+  .inst.bw .bw-frame { fill: none; stroke: var(--chart-frame); stroke-width: 1; shape-rendering: crispEdges; }
+  .inst.bw .bw-node { fill: var(--chart-fill); stroke: var(--chart-frame); stroke-width: 1; }
+  .inst.bw .bw-node.term { stroke: var(--text-1); stroke-width: 1.5; }                 /* OV2: where chains end */
+  .inst.bw .bw-ring { fill: none; stroke: var(--accent); stroke-width: 2; }             /* the focused bhāva, on its rim */
+  .inst.bw .bw-num { fill: var(--text-1); font-weight: 600; font-size: 10.5px; line-height: normal; }
+  .inst.bw .bw-num.sm { font-size: 10px; }
+  .inst.bw .bw-tk { fill: var(--text-1); font-weight: 600; font-size: 10px; line-height: normal; }
+  .inst.bw .bw-tk.as { fill: var(--lagna); }
+  .inst.bw .bw-ll { fill: var(--lagna); stroke: none; }
+  /* threads: plain ink always; the overlays (.ov) carry the state over it. Arrivals at the focus are --text-1 in every
+     scheme (1 px: the focused bhāva's own 2 px accent stays the loudest mark); exchange strands 1.5 px, --text-1 in light
+     and --text-2 in dark. Increase Contrast: the plain threads step to --text-2 (jyotish.css), the arrivals stay
+     --text-1, so the two never meet (audit) */
+  .inst.bw .bw-th { fill: none; stroke: var(--text-3); stroke-width: 1; }
+  .inst.bw .bw-th.ex { stroke: var(--text-1); stroke-width: 1.5; }
+  .inst.bw .bw-th.fi { stroke: var(--text-1); }
+  .inst.bw .bw-th.fo, .inst.bw .bw-th.fw { stroke: var(--accent); stroke-width: 2; }
+  .inst.bw .bw-ah { fill: var(--text-3); stroke: none; }
+  .inst.bw .bw-ah.ex, .inst.bw .bw-ah.fi { fill: var(--text-1); }
+  .inst.bw .bw-ah.fo, .inst.bw .bw-ah.fw { fill: var(--accent); }
+  [data-theme='dark'] .inst.bw .bw-th.ex { stroke: var(--text-2); }
+  [data-theme='dark'] .inst.bw .bw-ah.ex { fill: var(--text-2); }
+  @media (prefers-contrast: more) { .inst.bw .bw-th:not(.ex):not(.fi):not(.fo):not(.fw):not(.hv):not(.hvk) { stroke: var(--text-2); } .inst.bw .bw-ah:not(.ex):not(.fi):not(.fo):not(.fw):not(.hv):not(.hvk) { fill: var(--text-2); } }
+  /* hover (REVEAL): the hovered graha's threads 1 px solid --accent (≥ 3:1 on the chart fill in every scheme; lighter
+     than the focus's 2 px), laid on a chart-fill knock-out of the same width; its token outlined in --accent */
+  .inst.bw .bw-th.hvk { stroke: var(--chart-fill); }
+  .inst.bw .bw-th.hv { stroke: var(--accent); }
+  .inst.bw .bw-ah.hvk { fill: var(--chart-fill); }
+  .inst.bw .bw-ah.hv { fill: var(--accent); }
+  .inst.bw .bw-tko { fill: none; stroke: var(--accent); stroke-width: 1; }
+  /* words on threads: 600 10 px --text-2 (a graha token is 600 10 px --text-1); the count tag outlined, r --r-xs */
+  .inst.bw .bw-tag { fill: var(--chart-fill); stroke: var(--text-2); stroke-width: 1; }
+  .inst.bw .bw-tie { stroke: var(--text-2); stroke-width: 1; fill: none; }                 /* a beside tag's tie to its thread */
+  .inst.bw .bw-tag-t { fill: var(--text-2); font-weight: 600; font-size: 10px; line-height: normal; font-variant-numeric: tabular-nums; }
+  .inst.bw .bw-chip { fill: var(--chart-fill); stroke: none; }
+  .inst.bw .bw-chip-t { fill: var(--text-2); font-weight: 600; font-size: 10px; line-height: normal; }
+  /* the leaders (T-DIR radial marks): a bhāva's occupant block hangs off its node on a hairline toward the centre */
+  .inst.bw .bw-ld { stroke: var(--chart-line); stroke-width: 1; fill: none; }
+  /* the follow dot: a knock-out bead, 1.5 px --accent rim on the chart fill */
+  .inst.bw .bw-dot { fill: var(--chart-fill); stroke: var(--accent); stroke-width: 1.5; }
+  /* the corner key: each line's swatch drawn as the web draws that mark */
+  .inst.bw .bw-key-l { fill: none; stroke: var(--text-3); stroke-width: 1; }
+  .inst.bw .bw-key-l.fo { stroke: var(--accent); stroke-width: 2; }
+  .inst.bw .bw-key-l.fi { stroke: var(--text-1); }
+  .inst.bw .bw-key-l.hv { stroke: var(--accent); }
+  .inst.bw .bw-key-ah { fill: var(--text-3); stroke: none; }
+  .inst.bw .bw-key-ah.fo { fill: var(--accent); }
+  .inst.bw .bw-key-ah.fi { fill: var(--text-1); }
+  .inst.bw .bw-key-ah.hv { fill: var(--accent); }
+  @media (prefers-contrast: more) { .inst.bw .bw-key-l:not(.fo):not(.fi):not(.hv) { stroke: var(--text-2); } .inst.bw .bw-key-ah:not(.fo):not(.fi):not(.hv) { fill: var(--text-2); } }
+  /* state changes: a state's overlay groups REVEAL in (opacity, --dur-fast / ease-enter) and the last state's fade out
+     (--dur-quick / ease-exit) from the opacity they showed (inline); one clock per REVEAL (the script sets every group's
+     start time to the first's). The plain marks never animate. Reduced motion zeroes both (no class is set). */
+  .inst.bw .bw-og.in { animation: bw-reveal var(--dur-fast) var(--ease-enter) both; }
+  .inst.bw .bw-og.out { animation: bw-out var(--dur-quick) var(--ease-exit) both; }
+  @keyframes bw-reveal { from { opacity: 0; } }
+  @keyframes bw-out { to { opacity: 0; } }
+</style>
+</head>
+<body data-screen="inst-08-bhavesha-web">
+<div id="root"></div>
+<script src="../data.js"></script>
+<script src="../fixtures.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/icons.js"></script>
+<script src="../js/chart.js"></script>
+<script src="../js/components.js"></script>
+<script src="data/meta.js"></script>
+<script src="data/08-bhavesha-web.js"></script>
+<script src="js/kit.js"></script>
+<script src="js/08-bhavesha-web.js"></script>
+</body>
+</html>

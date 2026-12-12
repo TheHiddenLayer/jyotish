@@ -1,0 +1,1176 @@
+/* =============================================================================================
+   View: yogas (owner S2; docs/spec/redesign/S2.md). Every selector is scoped under .view-yogas
+   (test/ui/css-scope.test.ts).
+
+   The card grammar is the U6 views' (jaimini.css, strength.css): the 10 / 14 / 12 inset, the 500 15/20 titles, the
+   .ptable rows 24 and headers 28, the 17 px tags, the 24 px graha buttons. One accent: the selected list row, pressed
+   graha buttons, the selected natures row and focus rings. Status is never colour alone: a word, a glyph or a shape.
+   ============================================================================================= */
+
+/* ------------------------------------------------------------------ view bar (the section's sub-view switch) */
+
+/* Combinations | Functional natures in the view bar's right-side slot, as Strength's Ṣaḍbala | Aṣṭakavarga. */
+.view-yogas.yo-vb {
+  display: flex;
+  align-items: center;
+}
+
+.view-yogas.yo-vb .segmented label {
+  font-weight: 500;
+}
+
+/* ------------------------------------------------------------------ layout */
+
+/* Tiers are container queries on this root (S2 §3.2): they follow the width the view has. */
+.view-yogas.yo-root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--font-ui);
+  container: yo / inline-size;
+}
+
+.view-yogas .panel {
+  margin: 0;
+  padding: 10px 14px 12px;
+  min-width: 0;
+}
+
+/* Combinations: the list (320; 280 in the compact tier) and the conditions card, the row exactly the workspace's
+   remaining content height (`--fill`, Yogas.tsx, as Overview's canvas), so the page never scrolls the workspace at
+   1440 × 900 or 1280 × 800 and both cards' bottoms meet the workspace padding. */
+.view-yogas .yo-row {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 8px;
+  height: max(360px, var(--fill, 360px));
+  min-width: 0;
+}
+
+.view-yogas .yo-list,
+.view-yogas .yo-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The head keeps its content's height; only the listbox or the body below it gives way to the card's height. Shrinkable,
+   the head went down to its 24 px floor under a long list, and a note wrapped onto a second line ("not counted" under
+   the varies tag in the 280 px list at 1280) was cut in half by the sticky group heading painted over it. */
+.view-yogas :is(.yo-list, .yo-card) > .yo-head {
+  flex: none;
+}
+
+/* ------------------------------------------------------------------ Yoga Figures (T1-09 rings phase, IN-yoga §1–§4) */
+
+/* Column 2 (IN-yoga §1): the `Yoga detail` segment, then the card it shows (`data-show`: the conditions card, its
+   default, or the figure card), the row's 8 px gap between them; the conditions card takes the rest of the column and
+   its body scrolls inside it. Collapsed, the figure card is its title row above the conditions card (`data-show="both"`,
+   no segment); stacked, both cards at their natural heights. The figure's edge fits the column (model.ts
+   `figurePlace`), never under its floor: in a row too short for that floor the column scrolls, never the workspace. */
+.view-yogas .yo-col2 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.view-yogas .yo-col2[data-show='figure'] {
+  overflow-y: auto;
+}
+
+.view-yogas .yo-col2 > .yo-card {
+  flex: 1 1 0;
+}
+
+.view-yogas .yo-seg {
+  display: flex;
+  flex: none;
+}
+
+.view-yogas .yf-card {
+  flex: none;
+}
+
+.view-yogas .yf-card > .inst-b {
+  flex: none;
+}
+
+/* The rule line's tags (IN-yoga §3) in one line with their spaces: the kit's tag is an inline flex box, whose IAST run
+   (`Txt`'s sa-Latn span) became a flex item of its own, the spaces beside it trimmed (`ruleBṛhat Jātaka13.3`); laid out
+   as a block of one line it keeps them (§12 IK: a tag's runs as one inline element). */
+.view-yogas .yf-card .inst-tag {
+  display: block;
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+/* The body: the chart (s + 2 square) and the caption column 16 px to its right, both the body's height. */
+.view-yogas .yf-body {
+  display: flex;
+  gap: 16px;
+  min-width: 0;
+}
+
+.view-yogas .yf-chart {
+  flex: none;
+}
+
+.view-yogas .yf-chart > figure.chart {
+  margin: 0;
+}
+
+/* The caption column: the yoga, its status and its rings at the top; the key at the foot, its last line on the chart's
+   last line (S13-A1). Each line is one run that never wraps: a rung that does not fit is replaced by a shorter one
+   (YogaFigures `fitCaption`, measured in fractional px), never cut. */
+.view-yogas .yf-cap {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.view-yogas .yf-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.view-yogas .yf-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 0;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+}
+
+.view-yogas .yf-run {
+  white-space: nowrap;
+}
+
+.view-yogas .yf-name > .badge {
+  margin: 0;
+}
+
+.view-yogas .yf-line {
+  margin: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.view-yogas .yf-key {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-yogas .yf-key > li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.view-yogas .yf-key-svg {
+  display: block;
+  flex: none;
+}
+
+/* The chart's own ring (chart.css `.chart-svg .pill-sel.ring`: the 1.5 px accent stroke), outside the chart's drawing. */
+.view-yogas .yf-key-svg .pill-sel {
+  fill: var(--accent-wash);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+/* A dimmed graha as the chart draws it (chart.css `.chart-svg .tk.dim`: 600, --text-3), centred over the pill's 22 px. */
+.view-yogas .yf-key-dim {
+  flex: none;
+  width: 22px;
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  line-height: 14px;
+  text-align: center;
+  color: var(--text-3);
+}
+
+/* The Ascendant's abbreviation in the shared varies mark (`.yo-varies vy`), centred over the ring's 22 px. The mark's
+   dotted rule lies 3.75 px under its baseline (base.css, W18), past the 14 px line's foot; 2 px above and below hold
+   it inside the item, so the key's last line still ends on the chart's last line (the rev2 fix build's rule stood
+   1 px under the card's body, which the card's audit reads as text cut by its box), and the words beside it stay on
+   the abbreviation's baseline. */
+.view-yogas .yf-key-vy {
+  flex: none;
+  width: 22px;
+  padding: 2px 0;
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  line-height: 14px;
+  text-align: center;
+}
+
+/* Collapsed (I1), the card is its 28 px title row, as Overview's Sandhi card (IN-sandhi §2), not the kit's vertical
+   rail: the conditions card below takes the height back. */
+.view-yogas .yf-card.inst-collapsed {
+  width: auto;
+  min-width: 0;
+  padding: 0 16px;
+}
+
+.view-yogas .yf-card.inst-collapsed > .inst-h {
+  flex-direction: row;
+  height: 28px;
+}
+
+.view-yogas .yf-card.inst-collapsed .inst-t {
+  flex: 1 1 auto;
+  writing-mode: horizontal-tb;
+}
+
+.view-yogas .yf-card.inst-collapsed .inst-deva {
+  margin: 0 0 0 7px;
+}
+
+.view-yogas .yf-card.inst-collapsed .inst-btn.inst-col {
+  margin-right: -6px;
+}
+
+/* A Grahas button the chart's hover names (T-LINK): the hover wash, as a pointer over it. */
+.view-yogas .yo-g[data-linked]:not([aria-pressed='true']) {
+  background: var(--bg-hover);
+}
+
+/* The listbox fills the card below its head and scrolls inside it; it reaches the card's edges (the rows' 6 px gutter
+   plus their 8 px padding put the names on the card's 14 px inset), and its scrollbar stands at the card's edge. */
+/* The two scrollers are positioned, so the `.visually-hidden` texts in them (absolute: a row's relation words, a caption's
+   gloss space) scroll and clip with their rows: unpositioned, a row below the list's fold had its hidden words laid
+   out below the card, and with Jupiter focused the workspace grew a scrollbar (the 1440 render: the cards 11 px
+   narrower). The frame `.yo-lbw` takes the card's edges and draws the listbox's focus ring above the sticky group
+   headings (an inset shadow on the scroller itself would be covered by a heading stuck at its top). */
+.view-yogas .yo-lbw {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 -14px -12px;
+}
+
+.view-yogas .yo-lb {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 6px 12px;
+  overflow-y: auto;
+  outline: none;
+}
+
+.view-yogas .yo-lbw:has(> .yo-lb:focus-visible)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-md);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  pointer-events: none;
+}
+
+/* The conditions card's body scrolls inside the card when taller (a nīcabhaṅga with its readings open at 1280 × 800);
+   the head stays put. The body spans the card's padding so the tables' 8 px bleed is inside it, never a sideways
+   scroll. */
+.view-yogas .yo-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 -14px -12px;
+  padding: 0 14px 12px;
+  overflow-y: auto;
+}
+
+/* ------------------------------------------------------------------ heads (as .jm-head) */
+
+.view-yogas .yo-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-height: 24px;
+  margin: 0 0 8px;
+  min-width: 0;
+}
+
+.view-yogas .yo-head h2 {
+  position: relative;
+  margin: 0;
+  flex: none;
+  font-weight: 500;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  font-family: var(--font-ui);
+  letter-spacing: -0.005em;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.view-yogas .yo-head h2 .deva-gloss {
+  font-size: 13px;
+}
+
+/* A title's runs take line-height 1, so none stretches the line or moves its baseline. */
+.view-yogas .yo-head h2 > * {
+  line-height: 1;
+}
+
+.view-yogas .yo-head .yo-hinst {
+  color: var(--text-2);
+}
+
+.view-yogas .yo-head .h-note {
+  min-width: 0;
+}
+
+/* A note that wraps (a head's status beside a long title, a caption's note at 1280) never leaves one word alone on its
+   last line (QA S2-q1: "derived" alone under the by-verdict note at 1280). */
+.view-yogas .h-note {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  text-wrap: pretty;
+}
+
+/* A card's control (Change basis) at the head's right end: its 24 px box on the title's 20 px line by 2 px margins. */
+.view-yogas .yo-actions {
+  display: flex;
+  align-items: center;
+  margin: -2px 0 -2px auto;
+}
+
+/* The varies tag stands on its title's baseline, as the head's other items do. Centred, it sat on the baseline only in a
+   one-line head (its single flex line the head's 24 px); in a head whose note wraps (the by-verdict card, the list head
+   at 1280 under an unknown time) the first flex line is the title's 20 px, and the centred tag's word stood 2 px above
+   the title's baseline and its neighbour's (cohesion S2-q2). Its 13 px margin box stays inside the title's line. */
+.view-yogas .yo-head .tag.varies {
+  margin-left: 0;
+  align-self: baseline;
+}
+
+.view-yogas .tag.varies {
+  font-weight: 500;
+}
+
+/* Devanagari labels in rows, facts and notes keep their 1.1em on a line-height of 1, so they share the Latin figures'
+   baseline and do not stretch the 16 / 20 px lines (jaimini.css). The notes (`.yo-note`: §2.9's verse notes, the
+   unknown-time sentence) and the readings carry graha, sign and Lagna runs too: in Devanagari each such line stood
+   17 px apart instead of 16 (QA S2-f2, shot 61). */
+.view-yogas th :is([lang='hi'], [lang='sa-Deva']),
+.view-yogas td :is([lang='hi'], [lang='sa-Deva']),
+.view-yogas dt :is([lang='hi'], [lang='sa-Deva']),
+.view-yogas dd :is([lang='hi'], [lang='sa-Deva']),
+.view-yogas .yo-opt :is([lang='hi'], [lang='sa-Deva']),
+.view-yogas .yo-cap :is([lang='hi'], [lang='sa-Deva']),
+.view-yogas .h-note :is([lang='hi'], [lang='sa-Deva']),
+.view-yogas .yo-note :is([lang='hi'], [lang='sa-Deva']),
+.view-yogas .yo-readings :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 1;
+}
+
+.view-yogas .t1 {
+  color: var(--text-1);
+}
+
+.view-yogas .t2 {
+  color: var(--text-2);
+}
+
+.view-yogas .t3 {
+  color: var(--text-3);
+}
+
+/* ------------------------------------------------------------------ tags and badges */
+
+/* An inline block on the text's baseline whose margin box (17 − 2 − 2 = 13 px) sits inside a 16 px line, so a tagged
+   row keeps the baseline of an untagged one. */
+.view-yogas .tag {
+  display: inline-block;
+  height: 17px;
+  padding: 0 4px;
+  margin: -2px 0 -2px 6px;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-weight: 600;
+  font-size: 10.5px;
+  line-height: 17px;
+  font-family: var(--font-ui);
+  letter-spacing: 0.01em;
+  color: var(--text-2);
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+/* Disputed and Unverified (`Badge`) at the tags' metrics; each keeps its kind's ink (controls.css: disputed text-2,
+   unverified caution). */
+.view-yogas .badge {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  margin: -2px 0 -2px 6px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  vertical-align: baseline;
+  font-weight: 600;
+  font-size: 10.5px;
+  line-height: 1;
+  font-family: var(--font-ui);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ the list (S2 §4.1) */
+
+.view-yogas .yo-none {
+  margin: 0 0 8px;
+}
+
+/* A group heading sticks to the listbox's top while its group scrolls under it (DESIGN §3: sticky rows), so the first
+   row in view always stands under its group's name (QA: at 1280 × 800 the list showed Ubhayacarī with "Present" out of
+   view). It sticks inside its own group (`.yo-grp`), so Not present slides Present away. Its background is the card's;
+   z-index auto, so it covers the rows (in flow) and the focus ring (`.yo-lbw::after`, later in the tree) covers it.
+   The selected row is revealed below it (`revealScrollTop`, model/yogas.ts). */
+.view-yogas .yo-gh {
+  position: sticky;
+  top: 0;
+  background: var(--bg-surface);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px 6px;
+  box-sizing: border-box;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-yogas .yo-opt {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--r-xs);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  color: var(--text-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-yogas .yo-opt[data-present='true'] {
+  color: var(--text-1);
+}
+
+.view-yogas .yo-opt[data-related='none'] {
+  color: var(--text-3);
+}
+
+.view-yogas .yo-opt:hover {
+  background: var(--bg-hover);
+}
+
+.view-yogas .yo-opt[aria-selected='true'] {
+  border-radius: 0;
+  background: var(--accent-wash);
+  box-shadow: inset 2px 0 0 var(--accent);
+  color: var(--text-1);
+}
+
+.view-yogas .yo-opt .yo-inst {
+  color: var(--text-2);
+}
+
+.view-yogas .yo-opt[data-related='none'] .yo-inst {
+  color: var(--text-3);
+}
+
+/* A row whose outcome varies with the birth time (S2 §4.1, ruling W8): the whole instance, name and grahas, is one value
+   the birth time decides (`.yo-varies`, below: text-3 under one dotted rule), as its card's status and the inspector's
+   Flags line mark it. The relation mark, `minor` and `Unverified` keep their own inks; the `cancelled` tag, part of the
+   outcome, is marked on its frame by base.css's one rule for a marked tag (`.tag.vy`, W18), so this view draws none. */
+.view-yogas .yo-opt .yo-varies .yo-inst {
+  color: var(--text-3);
+}
+
+.view-yogas .yo-tags {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.view-yogas .yo-tags :is(.tag, .badge) {
+  margin: 0;
+}
+
+/* The relation marks differ in shape, not colour: a filled dot (takes part), a ring (named in the rule). */
+.view-yogas .yo-mk {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 10px;
+  height: 10px;
+}
+
+.view-yogas .yo-mk .mk {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.view-yogas .yo-mk .mk.part {
+  background: var(--text-1);
+}
+
+.view-yogas .yo-mk .mk.named {
+  border: 1.5px solid var(--text-2);
+}
+
+/* ------------------------------------------------------------------ facts (dl.yo-facts) */
+
+.view-yogas .yo-facts {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  grid-auto-rows: minmax(24px, auto);
+  column-gap: 8px;
+  margin: 0;
+}
+
+.view-yogas .yo-facts dt {
+  padding: 2px 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 20px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-yogas .yo-facts dd {
+  min-width: 0;
+  margin: 0;
+  padding: 2px 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 20px;
+  color: var(--text-1);
+  white-space: normal;
+}
+
+/* A dd of graha buttons is a wrapping row whose buttons take whole 24 px lines. */
+.view-yogas .yo-facts dd:has(> .yo-g) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  padding: 0;
+}
+
+.view-yogas .yo-facts dd:has(> .yo-g) > .t3 {
+  line-height: 24px;
+}
+
+.view-yogas .fn-dl {
+  grid-template-columns: 136px minmax(0, 1fr);
+}
+
+.view-yogas .fn-dl2 {
+  grid-template-columns: 148px minmax(0, 1fr);
+}
+
+.view-yogas .yo-rtext {
+  display: block;
+}
+
+/* The Rule's controls: the Disputed disclosure and Change rule, 24 px targets on a line of their own. */
+.view-yogas .yo-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 2px 0 0;
+}
+
+.view-yogas .yo-run {
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ buttons */
+
+/* Graha buttons: 24 px targets that keep the row's text in place (jaimini.css `.jm-g`). */
+.view-yogas .yo-g {
+  display: inline-block;
+  height: 24px;
+  min-width: 24px;
+  margin-left: -4px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: inherit;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 24px;
+  font-family: var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* In a wrapping dd every button has the same box offset, so the first button of each line (not only the dd's first)
+   sets its text on the dd's edge, level with an empty row's "—". The −4 px pull and the +4 px push cancel in the margin box,
+   so the run wraps where it did and the gap between two names stays 4 + 6 + 4 px. (A `+ .yo-g { margin-left: 0 }`
+   left the first button of a wrapped line 4 px in: QA S2-q1, the 1440 Malefic row and the 1280 Auspicious row.) */
+.view-yogas .yo-facts dd > .yo-g {
+  margin: 0 4px 0 -4px;
+}
+
+.view-yogas :is(td, th) .yo-g {
+  margin-bottom: -1px;
+  padding-bottom: 1px;
+  line-height: 23px;
+}
+
+/* `.gab` is the button's child, or its `.yo-varies` run's when the participant can change with the birth time. */
+.view-yogas .yo-g .gab {
+  margin-right: 6px;
+}
+
+.view-yogas .yo-g[aria-pressed='true'] {
+  background: var(--accent-wash);
+  color: var(--text-1);
+}
+
+.view-yogas .yo-g:not([aria-pressed='true']):hover {
+  background: var(--bg-hover);
+}
+
+.view-yogas :is(.yo-g, .yo-btn, .yo-disc):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.view-yogas .gab {
+  display: inline-block;
+  min-width: 20px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-yogas .gname {
+  color: var(--text-2);
+}
+
+.view-yogas .gname.solo {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-yogas .sg b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* Text buttons (Change rule, Change basis) and the Disputed disclosure (Strength's `.cv`): 24 px targets, the 17 px
+   badge centred in the disclosure. */
+.view-yogas .yo-btn,
+.view-yogas .yo-disc {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-yogas .yo-disc {
+  padding: 0 6px 0 4px;
+}
+
+.view-yogas .yo-disc .badge {
+  margin: 0;
+}
+
+.view-yogas .yo-disc svg {
+  color: var(--text-3);
+}
+
+.view-yogas :is(.yo-btn, .yo-disc):hover {
+  background: var(--bg-hover);
+}
+
+.view-yogas .yo-disc[aria-expanded='true'] {
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* ------------------------------------------------------------------ readings (Strength's .st-conv-detail) */
+
+.view-yogas .yo-readings {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+.view-yogas .yo-readings[hidden] {
+  display: none;
+}
+
+.view-yogas .yo-readings p,
+.view-yogas .yo-readings li {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.view-yogas .yo-readings .src-h {
+  color: var(--text-3);
+}
+
+.view-yogas .yo-readings ul {
+  margin: 2px 0 0;
+  padding-left: 16px;
+}
+
+.view-yogas .yo-readings li + li {
+  margin-top: 4px;
+}
+
+/* ------------------------------------------------------------------ tables (DESIGN §5 `.ptable`) */
+
+.view-yogas .yo-cap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 14px 0 0;
+}
+
+.view-yogas .yo-cap h3 {
+  margin: 0;
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.view-yogas .yo-cap .deva-gloss {
+  font-size: 13px;
+}
+
+.view-yogas .ptable {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+}
+
+.view-yogas .ptable thead th {
+  height: 28px;
+  padding: 0 6px 6px;
+  vertical-align: bottom;
+  text-align: left;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  color: var(--text-3);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+
+.view-yogas .ptable tbody th,
+.view-yogas .ptable td {
+  height: 24px;
+  padding: 0 6px;
+  text-align: left;
+  font-weight: 400;
+  color: var(--text-2);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line-faint);
+}
+
+.view-yogas .ptable tr > :first-child {
+  padding-left: 8px;
+}
+
+.view-yogas .ptable tr > :last-child {
+  padding-right: 8px;
+}
+
+.view-yogas .ptable tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.view-yogas .ptable tr.sel > * {
+  background: var(--accent-wash);
+  color: var(--text-1);
+}
+
+.view-yogas .ptable tr.sel > :first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* A condition or cancellation label wraps rather than being cut, its row growing in 16 px lines from 24 (a nīcabhaṅga
+   of the Moon names "A graha exalted in the Moon’s debilitation sign, in a kendra from the Lagna", wider than the
+   column at 1280). */
+.view-yogas .ptable .yo-lbl {
+  padding-top: 4px;
+  padding-bottom: 3px;
+  white-space: normal;
+}
+
+.view-yogas .ptable .yo-val {
+  white-space: normal;
+}
+
+/* S2 §4.2 gives the Group column 32 px, but its header "Group" (500 11 px, about 31 px of ink) then ran into "Condition"
+   (8 + 6 px of padding leave 18 px): 48 px holds it with about 3 px to spare, the Condition column giving up 16 px. */
+.view-yogas .yo-cl .c-grp {
+  width: 48px;
+}
+
+.view-yogas :is(.yo-cl, .yo-cx) .c-val {
+  width: 200px;
+}
+
+.view-yogas .yo-cl .c-res {
+  width: 84px;
+}
+
+/* The longest word, a present item's "does not apply", is 99.67 px with its 12 px icon and 4 px gap (measured at 1440 and
+   1280, Inter 12 px); 112 px left 98 between the 6 and 8 px paddings, so it ran 1.67 px into the padding (QA w2r residue,
+   Kemadruma on Chennai 1987-01-13; Chennai 2000's Kemadruma alike). 116 px leaves 102. */
+.view-yogas .yo-cx .c-res2 {
+  width: 116px;
+}
+
+.view-yogas .yo-cl .yo-gl {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+/* A 1 px --line between groups, --line-faint inside one. */
+.view-yogas .yo-cl tbody tr:has(+ tr.g-start) > * {
+  border-bottom-color: var(--line);
+}
+
+/* A block flex box one 16 px line high, centred in the cell as the other cells' line boxes are: an inline-flex took the
+   12 px icon's bottom as its baseline and set "fails" 1 px above the row's other words (measured on the 1440 render). */
+.view-yogas .yo-res {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 16px;
+}
+
+.view-yogas .yo-res .ico {
+  flex: none;
+}
+
+.view-yogas .ptable .yo-res.t1 {
+  color: var(--text-1);
+}
+
+.view-yogas .ptable .yo-res.t2 {
+  color: var(--text-2);
+}
+
+.view-yogas .ptable .yo-res.t3 {
+  color: var(--text-3);
+}
+
+.view-yogas .yo-note {
+  margin: 8px 0 0;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  text-wrap: pretty;
+}
+
+.view-yogas .yo-note :is(.badge, .tag) {
+  margin: -2px 2px -2px 0;
+}
+
+/* A Derivation note under an unknown birth time is one dotted run over several lines (S2 §5.2, QA S2-q2). Where it holds
+   Devanagari (a graha, the sign, `लग्न`) its rule takes the shared depth (base.css `.vy`, W18: 0.42em, 4.62 px at 11 px)
+   and is drawn 4.25–5.25 px under the baseline (read from device pixels at 2x), past the 16 px line's box, which ends
+   4 px under it (Inter at 11 px), and into the next line's. Each line grows to contain it (W18): at 20 px the box ends
+   6 px under the baseline (18 px would end at 5, 19 px at 5.5, a quarter pixel from the foot). The selector is base.css's
+   own, so the lines grow exactly where the depth does; e2e yogas.mjs `readNoteRules` reads each line's rule, whole,
+   clear of the matras and inside its line (QA S2-f3: 3 lines at 1440, 4 at 1280, light and dark). */
+.view-yogas .yo-note:has(> .vy:is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']), > .vy :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva'])) {
+  line-height: 20px;
+}
+
+.view-yogas .yo-none-rule {
+  margin-top: 4px;
+}
+
+/* ------------------------------------------------------------------ functional natures (S2 §5) */
+
+.view-yogas .fn-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The Derivation and Lagna cards side by side, on two shared row tracks: their heads (each card a subgrid of the head
+   track and the body track) and their bodies. The Lagna card's note wraps under its title (one line more at 1440, two at
+   1280), so the head track takes the taller head and both cards' first 24 px fact rows start on one line; with the
+   heads apart, every row across the pair ran half a row out of step (QA S2-q1). Both cards end on one line too. The
+   rows have no gap of their own (the head's 8 px margin parts head and body), so a card is no taller than its content. */
+.view-yogas .fn-row {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-auto-rows: auto;
+  gap: 0 8px;
+  align-items: stretch;
+}
+
+.view-yogas .fn-row > .panel {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  align-content: start;
+}
+
+/* The shorter head keeps its own height at the top of the track (a stretched flex head would spread its lines). */
+.view-yogas .fn-row > .panel > .yo-head {
+  align-self: start;
+}
+
+.view-yogas .fn-body {
+  min-width: 0;
+}
+
+.view-yogas .fn-t .c-graha {
+  width: 112px;
+}
+
+.view-yogas .fn-t .c-nat {
+  width: 84px;
+}
+
+.view-yogas .fn-t .c-lord {
+  width: 72px;
+}
+
+.view-yogas .fn-t col.c-fn {
+  width: 136px;
+}
+
+.view-yogas .fn-t col.c-src {
+  width: 112px;
+}
+
+.view-yogas .fn-t col.c-notes {
+  width: 136px;
+}
+
+.view-yogas .fn-t .fn-flags .tag:first-child,
+.view-yogas .fn-t .fn-notes > :first-child {
+  margin-left: 0;
+}
+
+.view-yogas .fn-t .fn-flags .tag + .tag,
+.view-yogas .fn-t .fn-notes > * + * {
+  margin-left: 4px;
+}
+
+/* A value the birth time decides (Vargas' `.vg-varies`): text-3, dotted underline. Every `.yo-varies` is also the shared
+   varies mark (`.vy`, W16), and its rule's depth is the shared one (`--vy-offset`, W18): 3 px under Latin, 0.42em where
+   the mark (or a mark beside it, in one parent) holds Devanagari, set once in base.css. At 3 px the rule ran through the
+   ु of शुक्र and बुध and the ू of सूर्य in a dotted list row (`राज सूर्य–मङ्गल`), and skip-ink cut it there; at 0.42em of
+   the row's 12 px (5.04 px) it runs whole under them, and its foot stays inside the 24 px row (e2e yogas.mjs reads it
+   from device pixels, lib/varies.mjs). A tag or badge whose word the birth time decides is never a `.yo-varies`: it is
+   marked on its frame (`tag vy`, `badge … vy`, Yogas.tsx `Frame`), and base.css's one rule for a marked tag or badge
+   draws its word's rule inside the frame (W18; css-scope.test.ts holds that no view rule draws one there). */
+.view-yogas .yo-varies {
+  color: var(--text-3);
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+/* A participant the birth time can change (S2 §4.2, the Grahas fact): the button's words greyed and dotted as any value
+   the birth time decides. Its abbreviation and name set their own colours, and the abbreviation is an inline block,
+   which an ancestor's decoration does not reach, so both take the grammar here. */
+.view-yogas .yo-g .yo-varies :is(.gab, .gname) {
+  color: var(--text-3);
+}
+
+.view-yogas .yo-g .yo-varies .gab {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+.view-yogas .fn-deriv .yo-facts dd .tag {
+  margin-left: 6px;
+}
+
+/* ------------------------------------------------------------------ states */
+
+/* The error well (DESIGN §5 Empty state): the warn icon and the sentence in --negative. */
+.view-yogas .empty-well.is-error,
+.view-yogas .empty-well.is-error > .ico {
+  color: var(--negative);
+}
+
+/* ------------------------------------------------------------------ tiers (container queries, S2 §3.2) */
+
+/* Compact (861–999 px: 1280 × 800 with the inspector docked): the list 280, the value columns 168, the natures table's
+   1280 widths. */
+@container yo (max-width: 999px) {
+  .view-yogas .yo-row {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+
+  .view-yogas :is(.yo-cl, .yo-cx) .c-val {
+    width: 168px;
+  }
+
+  .view-yogas .fn-t .c-graha {
+    width: 96px;
+  }
+
+  .view-yogas .fn-t .c-nat {
+    width: 72px;
+  }
+
+  .view-yogas .fn-t .c-lord {
+    width: 56px;
+  }
+
+  .view-yogas .fn-t col.c-fn {
+    width: 124px;
+  }
+
+  .view-yogas .fn-t col.c-src {
+    width: 92px;
+  }
+
+  .view-yogas .fn-t col.c-notes {
+    width: 124px;
+  }
+}
+
+/* Stacked (≤ 860 px: 150 % and 200 % zoom): the list card, then the conditions card, each at its natural height (no
+   `--fill`, no inner scroll); derivation above by verdict; the natures table sheds Flags (the by-verdict card says
+   them). */
+@container yo (max-width: 860px) {
+  .view-yogas .yo-row {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .view-yogas .yo-list,
+  .view-yogas .yo-card {
+    overflow: visible;
+  }
+
+  /* Stacked, column 2 has its content's height: the figure card, then the conditions card at its natural height. */
+  .view-yogas .yo-col2 > .yo-card {
+    flex: none;
+  }
+
+  .view-yogas .yo-lb,
+  .view-yogas .yo-body {
+    overflow: visible;
+  }
+
+  /* The list does not scroll here (it has its natural height), so its headings stand in place: sticky, they would
+     stick to the workspace's edge instead. */
+  .view-yogas .yo-gh {
+    position: static;
+  }
+
+  .view-yogas .fn-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Stacked, the Lagna card stands 8 px under the Derivation card (the row tracks have no gap of their own). */
+  .view-yogas .fn-row > .panel + .panel {
+    margin-top: 8px;
+  }
+
+  .view-yogas .fn-t .c-flags {
+    display: none;
+  }
+}
+
+/* ≤ 560 px: the natures table also sheds Notes (the derivation card says them). */
+@container yo (max-width: 560px) {
+  .view-yogas .fn-t .c-notes {
+    display: none;
+  }
+}

@@ -1,18 +1,22 @@
 """Spec test vectors for oracle/py/dashas.py (docs/spec/dashas.md §6).
 
-Runnable either with pytest or as a plain script:
-    python -I oracle/tests/test_dashas.py
+Run with pytest:
+    python -I -m pytest oracle/tests/test_dashas.py
 """
 
-import math
-import os
-import sys
+# Run as a script (python -I oracle/tests/test_<unit>.py [more test files, pytest options]): the same run under pytest,
+# whose conftest.py puts the oracle's modules on sys.path before the imports below. The further arguments are passed
+# on, so the glob form python -I oracle/tests/test_*.py runs every file it names, not the first alone.
+if __name__ == "__main__":
+    import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "py"))
+    import pytest
 
-import swisseph as swe  # noqa: E402
+    raise SystemExit(pytest.main(["-q", "-p", "no:cacheprovider", __file__, *sys.argv[1:]]))
 
-import dashas as d  # noqa: E402
+import swisseph as swe
+
+import dashas as d
 
 SID = 365.256363004
 SEC = 1.0 / 86400
@@ -515,22 +519,9 @@ def test_AP_applicability():
     assert d.ashtottari_applicable(CASE_AMIT) is True
 
 
-# --------------------------------------------------------------------------- runner
+# --------------------------------------------------------------------------- report
 
 
-def _run():
-    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
-    failed = 0
-    for name, fn in tests:
-        try:
-            fn()
-            print("PASS", name)
-        except Exception as exc:  # noqa: BLE001
-            failed += 1
-            print("FAIL", name, "->", repr(exc))
-    print("\n%d passed, %d failed; worst date deviation %.4f s" % (len(tests) - failed, failed, MAX_DEV[0] * 86400))
-    return failed
-
-
-if __name__ == "__main__":
-    sys.exit(1 if _run() else 0)
+def test_zz_worst_deviation_report():
+    """Informational (pytest -s; run last): the worst date deviation the date checks above recorded (MAX_DEV)."""
+    print("worst date deviation %.4f s" % (MAX_DEV[0] * 86400))

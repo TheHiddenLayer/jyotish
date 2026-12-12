@@ -1,0 +1,1483 @@
+{
+  "package": "IR-YO",
+  "spec": "docs/spec/redesign/IR-YO.md §7 (YO1 refs, YO2 figure template, YO3 label and fact); rules §1-§4",
+  "collected": "2026-12-11",
+  "policy": [
+    "No expected value was produced by this repository's code. Every expected value is the one docs/spec/redesign/IR-YO.md §7 states, transcribed field by field; the spec and each vector's 'working' show how it was worked from the signs.",
+    "Published vectors (provenance 'published') take their positions from test/fixtures/external/E10b.json ('positionsFrom', copied exactly), where the positions were recomputed with pyswisseph from the printed birth data and every placement the author states was compared with the recomputation. 'publishedClaim' is E10b's record of the author's statement; each vector locates the grahas and bhāvas of a condition that statement names, or words its fact.",
+    "Text vectors (provenance 'text') take E10b's constructed chart for a rule clause; the clause decides the value (E10b), and the refs, label and fact are worked in IR-YO §7.2.",
+    "The derived vector (provenance 'derived') is worked by hand in IR-YO §7.3 on the sign positions of E2E Ananya with Lagna Cancer, each body at 15°00′ of its sign; only sign-level fields are asserted."
+  ],
+  "schema": {
+    "input.lagna": "Sidereal Lagna longitude, degrees [0, 360).",
+    "input.lon": "Sidereal longitudes of Su Mo Ma Me Ju Ve Sa Ra Ke, degrees [0, 360); sign(P) = floor(lon / 30).",
+    "input.positionsFrom": "The E10b.json vector whose input.lagna and input.lon these are (copied exactly).",
+    "input.positions": "Where the positions of the derived vector come from.",
+    "expected.<item key>": "The item of the shipped evaluator with that key (default settings: gajakesari bphs-36.3, kemadruma bphs-37.11, relationshipMode panchadha). Each field below is checked only when present.",
+    "id": "The item's catalog id.",
+    "present": "The item's presence.",
+    "figure": "figure.template (IR-YO §3.1).",
+    "conditions.<id>": "{value, pass, refs, label, fact} of the item's own condition with that id; refs is partial (only the refs fields listed).",
+    "cancellations.<ruleId>": "{applies, conditions: {<id>: as conditions.<id>}} of the listed cancellation.",
+    "marks.lit": "The lit bhāvas of IR-YO §3.2: the union of refs.houses over the item's own passing conditions when the item is present, none when it is absent; ascending.",
+    "marks.dashed": "The dashed bhāvas of IR-YO §3.2: the union of refs.houses over the item's own failing conditions, ascending.",
+    "marks.litExcludes": "Bhāvas that the lit union must not hold.",
+    "marks.hatched.<ruleId>": "The union of refs.houses over the conditions of that cancellation (IR-YO §3.2), ascending."
+  },
+  "sources": {
+    "IR-YO": "docs/spec/redesign/IR-YO.md §0 (RAMAN-300, E10b, Y, JM, T1-09, PORT, S2, LBL, SKY), §7 (vectors)",
+    "E10b": "test/fixtures/external/E10b.json (the published charts of the yogas package; its 'sources' cite each book and page)"
+  },
+  "vectors": [
+    {
+      "id": "YO-P-R02",
+      "provenance": "published",
+      "source": "RAMAN-300 Chart 2 (yoga 1); E10b-P-R02",
+      "publishedClaim": "Gajakesari (yoga 1); Lagna Scorpio; Jupiter \"in a neutral sign\" with no association.",
+      "working": "IR-YO §7.1 YO-P-R02. Lagna Sc (7); Mo Sg (8); Ju Ge (2). houseFrom(Ju,Mo) = ((2 - 8) mod 12) + 1 = 7; the kendras from the Moon (Sg, Pi, Ge, Vi) are bhāvas 2, 5, 8, 11. houseFrom(Ju,La) = ((2 - 7) mod 12) + 1 = 8. The waxing Moon in Sg fully aspects Ge (bhāva 8); no benefic of the seven is in Ge. Jupiter is neutral (Mercury: natural enemy, temporal friend).",
+      "input": {
+        "positionsFrom": "E10b-P-R02",
+        "lagna": 238.852162,
+        "lon": {
+          "Su": 119.639693,
+          "Mo": 265.061959,
+          "Ma": 6.831101,
+          "Me": 101.513479,
+          "Ju": 67.98986,
+          "Ve": 91.929475,
+          "Sa": 179.698431,
+          "Ra": 342.356742,
+          "Ke": 162.356742
+        }
+      },
+      "expected": {
+        "gajakesari": {
+          "figure": "gajakesari",
+          "conditions": {
+            "kendraFromMoon": {
+              "value": 7,
+              "pass": true,
+              "refs": {
+                "grahas": [
+                  "Ju"
+                ],
+                "houses": [
+                  2,
+                  5,
+                  8,
+                  11
+                ],
+                "signs": [],
+                "from": "Mo",
+                "count": 7,
+                "role": null,
+                "veto": false
+              },
+              "label": "Jupiter in a kendra from the Moon",
+              "fact": "Jupiter in house 7 from the Moon"
+            },
+            "kendraFromLagna": {
+              "value": 8,
+              "pass": false,
+              "refs": {
+                "houses": [
+                  1,
+                  4,
+                  7,
+                  10
+                ],
+                "from": "As",
+                "count": 8
+              },
+              "fact": "Jupiter in house 8 from the Lagna"
+            },
+            "beneficAspect": {
+              "pass": true,
+              "refs": {
+                "grahas": [
+                  "Mo",
+                  "Ju"
+                ],
+                "houses": [
+                  8
+                ],
+                "role": "aspect"
+              },
+              "fact": "The Moon aspecting Jupiter"
+            },
+            "beneficConjunct": {
+              "pass": false,
+              "refs": {
+                "grahas": [
+                  "Ju"
+                ],
+                "houses": [
+                  8
+                ],
+                "role": "conjunct"
+              },
+              "fact": "No benefic with Jupiter"
+            },
+            "notEnemySign": {
+              "value": "neutral",
+              "refs": {
+                "signs": [],
+                "role": "dignity"
+              },
+              "fact": "Jupiter in a neutral sign"
+            },
+            "notCombust": {
+              "pass": true,
+              "refs": {
+                "grahas": [
+                  "Ju"
+                ],
+                "role": "combust"
+              },
+              "fact": "Jupiter not combust"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "YO-P-R06",
+      "provenance": "published",
+      "source": "RAMAN-300 Chart 6 (yoga 3); E10b-P-R06",
+      "publishedClaim": "Anapha by Jupiter and Saturn in the 12th from the Moon; Jupiter debilitated with neechabhanga because Saturn is in a kendra from the Lagna.",
+      "working": "IR-YO §7.1 YO-P-R06. Lagna Li (6); Mo Aq (10); Ju Cp (9, 19.42°); Sa Cp (9). The 12th from Aq is Cp (bhāva 4), holding Ju and Sa; the 2nd is Pi (bhāva 6), with no tārāgraha. Neecha-bhanga of Ju: D = Sa, E = Mo. houseFrom(Sa,La) = ((9 - 6) mod 12) + 1 = 4; houseFrom(Sa,Mo) = 12; the kendras from Aq (Aq, Ta, Le, Sc) are bhāvas 5, 8, 11, 2. Ju at Cp 19.42°, a movable sign: part floor(19.42 * 9 / 30) = 5, D9 sign Ge. Sa and Ju share Cp: no aspect, no exchange.",
+      "input": {
+        "positionsFrom": "E10b-P-R06",
+        "lagna": 209.065422,
+        "lon": {
+          "Su": 125.231898,
+          "Mo": 317.276198,
+          "Ma": 89.114051,
+          "Me": 133.806644,
+          "Ju": 289.421551,
+          "Ve": 99.546599,
+          "Sa": 271.202869,
+          "Ra": 187.202823,
+          "Ke": 7.202823
+        }
+      },
+      "expected": {
+        "anapha": {
+          "figure": "flank",
+          "conditions": {
+            "twelfth": {
+              "pass": true,
+              "refs": {
+                "grahas": [
+                  "Ju",
+                  "Sa"
+                ],
+                "houses": [
+                  4
+                ],
+                "from": "Mo",
+                "count": 12,
+                "role": null
+              },
+              "fact": "Jupiter and Saturn in house 12 from the Moon"
+            },
+            "secondEmpty": {
+              "pass": true,
+              "refs": {
+                "grahas": [],
+                "houses": [
+                  6
+                ],
+                "from": "Mo",
+                "count": 2,
+                "role": "none"
+              },
+              "label": "No tārāgraha in the 2nd from the Moon",
+              "fact": "No tārāgraha in house 2 from the Moon"
+            }
+          }
+        },
+        "neechabhanga:Ju": {
+          "figure": "neechabhanga",
+          "conditions": {
+            "debilitated": {
+              "pass": true,
+              "refs": {
+                "grahas": [
+                  "Ju"
+                ],
+                "signs": [
+                  9
+                ],
+                "role": "dignity"
+              },
+              "fact": "Jupiter debilitated"
+            },
+            "a.lagna": {
+              "value": 4,
+              "pass": true,
+              "refs": {
+                "grahas": [
+                  "Sa"
+                ],
+                "houses": [
+                  1,
+                  4,
+                  7,
+                  10
+                ],
+                "from": "As",
+                "count": 4
+              },
+              "label": "Dispositor Saturn in a kendra from the Lagna",
+              "fact": "Saturn in house 4 from the Lagna"
+            },
+            "a.moon": {
+              "value": 12,
+              "pass": false,
+              "refs": {
+                "houses": [
+                  2,
+                  5,
+                  8,
+                  11
+                ]
+              }
+            },
+            "b.moon": {
+              "value": null,
+              "refs": {
+                "grahas": [
+                  "Mo"
+                ],
+                "houses": [],
+                "from": "Mo",
+                "count": null
+              },
+              "label": "The Moon, lord of Jupiter’s exaltation sign, in a kendra from the Moon",
+              "fact": "The Moon not counted from itself"
+            },
+            "e": {
+              "value": 2,
+              "pass": false,
+              "refs": {
+                "signs": [
+                  3
+                ],
+                "role": "navamsha"
+              },
+              "fact": "Jupiter in Gemini in the navāṃśa"
+            },
+            "d": {
+              "pass": false,
+              "refs": {
+                "grahas": [
+                  "Ju",
+                  "Sa"
+                ],
+                "houses": [
+                  4
+                ]
+              },
+              "fact": "Saturn not aspecting Jupiter"
+            },
+            "f": {
+              "pass": false,
+              "refs": {
+                "houses": [
+                  4
+                ]
+              },
+              "fact": "Jupiter and Saturn not in exchange"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "YO-P-R08",
+      "provenance": "published",
+      "source": "RAMAN-300 Chart 8 (yoga 5); E10b-P-R08",
+      "publishedClaim": "Typical Kemadruma: no planets on either side of the Moon and none in kendras from the Lagna or the Moon.",
+      "working": "IR-YO §7.1 YO-P-R08. Lagna Vi (5); Mo Aq (10); Su, Me, Ju, Ve Cn; Ma Ar; Sa Li; Ra Aq; Ke Le. Aq is bhāva 6, Pi 7, Cp 5. The kendras from Vi (Vi, Sg, Pi, Ge) hold none of Su Ma Me Ju Ve Sa. The kendras from Aq (Aq, Ta, Le, Sc) are bhāvas 6, 9, 12, 3, with no tārāgraha.",
+      "input": {
+        "positionsFrom": "E10b-P-R08",
+        "lagna": 161.479682,
+        "lon": {
+          "Su": 104.570398,
+          "Mo": 324.331824,
+          "Ma": 27.093209,
+          "Me": 100.531904,
+          "Ju": 115.794813,
+          "Ve": 109.726596,
+          "Sa": 201.584002,
+          "Ra": 304.478265,
+          "Ke": 124.478265
+        }
+      },
+      "expected": {
+        "kemadruma": {
+          "figure": "kemadruma",
+          "present": true,
+          "conditions": {
+            "moonSignEmpty": {
+              "pass": true,
+              "refs": {
+                "houses": [
+                  6
+                ],
+                "count": 1,
+                "role": "none"
+              },
+              "fact": "No tārāgraha with the Moon"
+            },
+            "secondEmpty": {
+              "pass": true,
+              "refs": {
+                "houses": [
+                  7
+                ],
+                "count": 2
+              }
+            },
+            "twelfthEmpty": {
+              "pass": true,
+              "refs": {
+                "houses": [
+                  5
+                ],
+                "count": 12
+              }
+            },
+            "kendraFromLagnaEmpty": {
+              "pass": true,
+              "refs": {
+                "grahas": [],
+                "houses": [
+                  1,
+                  4,
+                  7,
+                  10
+                ],
+                "from": "As",
+                "count": null,
+                "role": "none"
+              },
+              "fact": "None of the Sun, Mars, Mercury, Jupiter, Venus and Saturn in a kendra from the Lagna"
+            }
+          },
+          "cancellations": {
+            "kemadruma.cancel.moonConjunct": {
+              "applies": false,
+              "conditions": {
+                "moonConjunct": {
+                  "pass": false,
+                  "refs": {
+                    "houses": [
+                      6
+                    ],
+                    "count": 1,
+                    "role": null,
+                    "veto": true
+                  },
+                  "fact": "No tārāgraha with the Moon"
+                }
+              }
+            },
+            "kemadruma.cancel.kendraFromLagna": {
+              "applies": false,
+              "conditions": {
+                "kendraFromLagna": {
+                  "pass": false,
+                  "refs": {
+                    "houses": [
+                      1,
+                      4,
+                      7,
+                      10
+                    ],
+                    "role": "occupied",
+                    "veto": true
+                  }
+                }
+              }
+            },
+            "kemadruma.cancel.kendraFromMoon": {
+              "applies": false,
+              "conditions": {
+                "kendraFromMoon": {
+                  "pass": false,
+                  "refs": {
+                    "houses": [
+                      3,
+                      6,
+                      9,
+                      12
+                    ],
+                    "role": "occupied",
+                    "veto": true
+                  },
+                  "fact": "No tārāgraha in a kendra from the Moon"
+                }
+              }
+            }
+          },
+          "marks": {
+            "hatched": {
+              "kemadruma.cancel.moonConjunct": [
+                6
+              ],
+              "kemadruma.cancel.kendraFromLagna": [
+                1,
+                4,
+                7,
+                10
+              ],
+              "kemadruma.cancel.kendraFromMoon": [
+                3,
+                6,
+                9,
+                12
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "YO-P-R10",
+      "provenance": "published",
+      "source": "RAMAN-300 Chart 10 (yoga 6); E10b-P-R10",
+      "publishedClaim": "Chandra Mangala in Scorpio, the 9th from the Lagna; Mars in its own house, the Moon debilitated and waxing.",
+      "working": "IR-YO §7.1 YO-P-R10. Lagna Pi (11); Mo and Ma Sc (7): bhāva ((7 - 11) mod 12) + 1 = 9, as Raman says (Scorpio, the 9th). Su, Sa Le (4); Me, Ve Vi (5); Ju Cp (9); Ra Ta (1); Ke Sc (7). The kendras from Sc (Sc, Aq, Ta, Le) are bhāvas 9, 12, 3, 6. Tārāgrahas in them: Ma in Sc (the 1st from the Moon) and Sa in Le (((4 - 7) mod 12) + 1 = 10th). Neecha-bhanga of the Moon: D = Ma (lord of Sc), houseFrom(Ma,Mo) = 1; X is none (no graha of the seven is exalted in Sc), while Ke stands in Sc.",
+      "input": {
+        "positionsFrom": "E10b-P-R10",
+        "lagna": 354.737645,
+        "lon": {
+          "Su": 130.489858,
+          "Mo": 234.19491,
+          "Ma": 231.827144,
+          "Me": 155.670996,
+          "Ju": 283.335249,
+          "Ve": 174.528271,
+          "Sa": 135.638914,
+          "Ra": 59.182055,
+          "Ke": 239.182055
+        }
+      },
+      "expected": {
+        "chandraMangala": {
+          "figure": "conjunction",
+          "conditions": {
+            "conjunct": {
+              "pass": true,
+              "refs": {
+                "grahas": [
+                  "Mo",
+                  "Ma"
+                ],
+                "houses": [
+                  9
+                ],
+                "role": "conjunct"
+              },
+              "label": "The Moon and Mars in one sign",
+              "fact": "The Moon and Mars in one sign"
+            }
+          },
+          "marks": {
+            "lit": [
+              9
+            ]
+          }
+        },
+        "kemadruma": {
+          "cancellations": {
+            "kemadruma.cancel.moonConjunct": {
+              "applies": true,
+              "conditions": {
+                "moonConjunct": {
+                  "value": [
+                    "Ma"
+                  ],
+                  "pass": true,
+                  "refs": {
+                    "grahas": [
+                      "Ma"
+                    ],
+                    "houses": [
+                      9
+                    ],
+                    "from": "Mo",
+                    "count": 1,
+                    "role": null,
+                    "veto": true
+                  },
+                  "fact": "Mars with the Moon"
+                }
+              }
+            },
+            "kemadruma.cancel.kendraFromMoon": {
+              "applies": true,
+              "conditions": {
+                "kendraFromMoon": {
+                  "value": [
+                    "Ma",
+                    "Sa"
+                  ],
+                  "pass": true,
+                  "refs": {
+                    "grahas": [
+                      "Ma",
+                      "Sa"
+                    ],
+                    "houses": [
+                      3,
+                      6,
+                      9,
+                      12
+                    ],
+                    "from": "Mo",
+                    "count": null,
+                    "role": "occupied",
+                    "veto": true
+                  },
+                  "fact": "Mars with the Moon; Saturn in house 10 from the Moon"
+                }
+              }
+            }
+          }
+        },
+        "neechabhanga:Mo": {
+          "figure": "neechabhanga",
+          "conditions": {
+            "a.moon": {
+              "value": 1,
+              "pass": true,
+              "refs": {
+                "grahas": [
+                  "Ma"
+                ],
+                "houses": [
+                  3,
+                  6,
+                  9,
+                  12
+                ],
+                "from": "Mo",
+                "count": 1
+              },
+              "label": "Dispositor Mars in a kendra from the Moon",
+              "fact": "Mars with the Moon"
+            },
+            "c.lagna": {
+              "value": null,
+              "pass": false,
+              "refs": {
+                "grahas": [],
+                "houses": [],
+                "signs": [],
+                "from": "As",
+                "count": null,
+                "role": null
+              },
+              "fact": "No graha of the seven exalted in the Moon’s debilitation sign"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "YO-P-R12",
+      "provenance": "published",
+      "source": "RAMAN-300 Chart 12 (yoga 7); E10b-P-R12",
+      "publishedClaim": "Adhi fairly powerful, Venus (neecha) and Jupiter occupying the 7th and 8th from the Moon; Jupiter in an inimical house.",
+      "working": "IR-YO §7.1 YO-P-R12. Lagna Sc (7); Mo Pi (11); Ju Li (6); Ve Vi (5); Me Cn (3). The 6th, 7th and 8th from Pi are Le, Vi, Li: bhāvas 10, 11, 12. Ju is the 8th from the Moon, Ve the 7th, Me the 5th; Mercury is malefic (E10b).",
+      "input": {
+        "positionsFrom": "E10b-P-R12",
+        "lagna": 224.778235,
+        "lon": {
+          "Su": 113.63091,
+          "Mo": 332.831699,
+          "Ma": 86.350585,
+          "Me": 100.230038,
+          "Ju": 188.00389,
+          "Ve": 156.187438,
+          "Sa": 97.742538,
+          "Ra": 118.178042,
+          "Ke": 298.178042
+        }
+      },
+      "expected": {
+        "adhi": {
+          "figure": "adhi",
+          "conditions": {
+            "jupiter": {
+              "value": 8,
+              "pass": true,
+              "refs": {
+                "houses": [
+                  10,
+                  11,
+                  12
+                ],
+                "count": 8
+              },
+              "fact": "Jupiter in house 8 from the Moon"
+            },
+            "venus": {
+              "value": 7,
+              "pass": true,
+              "refs": {
+                "count": 7
+              },
+              "fact": "Venus in house 7 from the Moon"
+            },
+            "mercury": {
+              "value": 5,
+              "pass": false,
+              "refs": {
+                "houses": [
+                  10,
+                  11,
+                  12
+                ],
+                "count": 5
+              },
+              "fact": "Mercury in house 5 from the Moon"
+            },
+            "mercuryMalefic": {
+              "value": "malefic",
+              "pass": true,
+              "refs": {
+                "grahas": [
+                  "Me"
+                ],
+                "role": "nature"
+              },
+              "label": "Mercury a malefic, so not required",
+              "fact": "Mercury a natural malefic"
+            }
+          }
+        },
+        "neechabhanga:Ve": {
+          "figure": "neechabhanga",
+          "conditions": {
+            "debilitated": {
+              "pass": true,
+              "refs": {
+                "signs": [
+                  5
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "YO-P-R20",
+      "provenance": "published",
+      "source": "RAMAN-300 Chart 20 (yoga 19); E10b-P-R20",
+      "publishedClaim": "Hamsa: Jupiter in his own sign in the 10th from the Lagna, in conjunction with the lords of the Lagna, 5th and 9th.",
+      "working": "IR-YO §7.1 YO-P-R20. Lagna Ge (2); Ju, Me, Ve, Sa Pi (11). Lords from Ge: 1 Me, 2 Mo, 3 Su, 4 Me, 5 Ve, 6 Ma, 7 Ju, 8 Sa, 9 Sa, 10 Ju, 11 Ma, 12 Ve. houseFrom(Ju,La) = ((11 - 2) mod 12) + 1 = 10. Jupiter in Pisces, its own sign: S(Ju, {exalted, moolatrikona, own}) = {3} + {8} + {8, 11}. Rāja (kendra, trikona): Ju-Ve has Ju on the kendra side only (7, 10) and Ve the trikona 5; Ju-Sa has Sa the trikona 9 (8 in neither set); Me-Ju has Me on the trikona side (1) and Ju the kendras 7, 10.",
+      "input": {
+        "positionsFrom": "E10b-P-R20",
+        "lagna": 75.210449,
+        "lon": {
+          "Su": 0.941517,
+          "Mo": 18.842321,
+          "Ma": 69.059862,
+          "Me": 340.72947,
+          "Ju": 341.231681,
+          "Ve": 336.193705,
+          "Sa": 358.362794,
+          "Ra": 259.886386,
+          "Ke": 79.886386
+        }
+      },
+      "expected": {
+        "mahapurusha.hamsa": {
+          "figure": "mahapurusha",
+          "conditions": {
+            "kendraFromLagna": {
+              "value": 10,
+              "pass": true,
+              "refs": {
+                "houses": [
+                  1,
+                  4,
+                  7,
+                  10
+                ],
+                "count": 10
+              },
+              "fact": "Jupiter in house 10 from the Lagna"
+            },
+            "dignity": {
+              "value": "own",
+              "pass": true,
+              "refs": {
+                "signs": [
+                  3,
+                  8,
+                  11
+                ]
+              },
+              "fact": "Jupiter in its own sign"
+            }
+          }
+        },
+        "raja:Ju-Ve": {
+          "figure": "lordPair",
+          "conditions": {
+            "lordshipA": {
+              "refs": {
+                "houses": [
+                  7,
+                  10
+                ]
+              },
+              "fact": "Jupiter rules houses 7 and 10"
+            },
+            "lordshipB": {
+              "refs": {
+                "houses": [
+                  5
+                ]
+              },
+              "fact": "Venus rules houses 5 and 12"
+            },
+            "conjunct": {
+              "pass": true,
+              "refs": {
+                "houses": [
+                  10
+                ]
+              }
+            },
+            "mutualAspect": {
+              "pass": false,
+              "refs": {
+                "houses": [
+                  10
+                ]
+              },
+              "fact": "Jupiter and Venus not in mutual full aspect"
+            }
+          }
+        },
+        "raja:Ju-Sa": {
+          "conditions": {
+            "lordshipB": {
+              "refs": {
+                "houses": [
+                  9
+                ]
+              }
+            }
+          }
+        },
+        "raja:Me-Ju": {
+          "conditions": {
+            "lordshipA": {
+              "refs": {
+                "houses": [
+                  1
+                ]
+              }
+            },
+            "lordshipB": {
+              "refs": {
+                "houses": [
+                  7,
+                  10
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "YO-P-R66",
+      "provenance": "published",
+      "source": "RAMAN-300 Chart 66 (yogas 118-122); E10b-P-R66",
+      "publishedClaim": "Dhana (combination 120): Saturn owns and occupies the 5th; Mars (lord of the 2nd) and Mercury (lord of the 9th) in the 11th with the Sun, lord of the 11th.",
+      "working": "IR-YO §7.1 YO-P-R66. Lagna Li (6); Su, Ma, Me Le (4). Lords from Li: 2 Ma, 7 Ma, 9 Me, 11 Su, 12 Me. Dhana sets {2, 11} and {1, 5, 9}: Ma-Me takes Ma's 2nd and Me's 9th; Su-Me the Sun's 11th and Me's 9th. Le is bhāva ((4 - 6) mod 12) + 1 = 11.",
+      "input": {
+        "positionsFrom": "E10b-P-R66",
+        "lagna": 188.006431,
+        "lon": {
+          "Su": 140.556355,
+          "Mo": 346.686566,
+          "Ma": 124.212451,
+          "Me": 124.343245,
+          "Ju": 75.44996,
+          "Ve": 186.2795,
+          "Sa": 320.531578,
+          "Ra": 108.939383,
+          "Ke": 288.939383
+        }
+      },
+      "expected": {
+        "dhana:Ma-Me": {
+          "figure": "lordPair",
+          "conditions": {
+            "lordshipA": {
+              "refs": {
+                "houses": [
+                  2
+                ]
+              }
+            },
+            "lordshipB": {
+              "refs": {
+                "houses": [
+                  9
+                ]
+              }
+            },
+            "conjunct": {
+              "pass": true,
+              "refs": {
+                "houses": [
+                  11
+                ]
+              }
+            }
+          },
+          "marks": {
+            "litExcludes": [
+              7,
+              12
+            ]
+          }
+        },
+        "dhana:Su-Me": {
+          "conditions": {
+            "lordshipA": {
+              "refs": {
+                "houses": [
+                  11
+                ]
+              },
+              "label": "Houses the Sun rules"
+            },
+            "lordshipB": {
+              "refs": {
+                "houses": [
+                  9
+                ]
+              }
+            },
+            "conjunct": {
+              "refs": {
+                "houses": [
+                  11
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "YO-T-PV1",
+      "provenance": "text",
+      "source": "PD 6.32 (Khala); E10b-T-PV1",
+      "working": "IR-YO §7.2 YO-T-PV1. Lagna Ar; Me Aq (bhāva 11); Sa Ge (bhāva 3).",
+      "input": {
+        "positionsFrom": "E10b-T-PV1",
+        "lagna": 5.0,
+        "lon": {
+          "Su": 40.0,
+          "Mo": 130.0,
+          "Ma": 250.0,
+          "Me": 310.0,
+          "Ju": 160.0,
+          "Ve": 70.0,
+          "Sa": 70.0,
+          "Ra": 345.0,
+          "Ke": 165.0
+        }
+      },
+      "expected": {
+        "parivartana:Me-Sa": {
+          "id": "parivartana.khala",
+          "figure": "parivartana",
+          "conditions": {
+            "exchange": {
+              "refs": {
+                "grahas": [
+                  "Me",
+                  "Sa"
+                ],
+                "houses": [
+                  3,
+                  11
+                ],
+                "role": "exchange"
+              },
+              "label": "Mercury and Saturn exchange signs"
+            },
+            "noDusthanaA": {
+              "pass": true,
+              "refs": {
+                "houses": [],
+                "count": 11
+              },
+              "label": "Mercury not in the 6th, 8th or 12th",
+              "fact": "Mercury in house 11 from the Lagna"
+            },
+            "thirdA": {
+              "pass": false,
+              "refs": {
+                "houses": [
+                  3
+                ],
+                "count": 11
+              }
+            },
+            "thirdB": {
+              "pass": true,
+              "refs": {
+                "houses": [
+                  3
+                ],
+                "count": 3
+              },
+              "fact": "Saturn in house 3 from the Lagna"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "YO-T-PV2",
+      "provenance": "text",
+      "source": "PD 6.32 (Dainya); E10b-T-PV2",
+      "working": "IR-YO §7.2 YO-T-PV2. Lagna Ar; Me Sg (bhāva 9); Ju Vi (bhāva 6).",
+      "input": {
+        "positionsFrom": "E10b-T-PV2",
+        "lagna": 5.0,
+        "lon": {
+          "Su": 40.0,
+          "Mo": 130.0,
+          "Ma": 250.0,
+          "Me": 250.0,
+          "Ju": 160.0,
+          "Ve": 70.0,
+          "Sa": 310.0,
+          "Ra": 345.0,
+          "Ke": 165.0
+        }
+      },
+      "expected": {
+        "parivartana:Me-Ju": {
+          "id": "parivartana.dainya",
+          "figure": "parivartana",
+          "conditions": {
+            "exchange": {
+              "refs": {
+                "houses": [
+                  6,
+                  9
+                ]
+              }
+            },
+            "dusthanaA": {
+              "pass": false,
+              "refs": {
+                "houses": [
+                  6,
+                  8,
+                  12
+                ],
+                "count": 9
+              }
+            },
+            "dusthanaB": {
+              "pass": true,
+              "refs": {
+                "houses": [
+                  6,
+                  8,
+                  12
+                ],
+                "count": 6
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "YO-T-VP1",
+      "provenance": "text",
+      "source": "PD 6.57; E10b-T-VP1",
+      "working": "IR-YO §7.2 YO-T-VP1. Lagna Ar: the 6th (Vi) is Mercury's; Me in Pi, bhāva 12.",
+      "input": {
+        "positionsFrom": "E10b-T-VP1",
+        "lagna": 5.0,
+        "lon": {
+          "Su": 40.0,
+          "Mo": 130.0,
+          "Ma": 220.0,
+          "Me": 340.0,
+          "Ju": 160.0,
+          "Ve": 70.0,
+          "Sa": 310.0,
+          "Ra": 345.0,
+          "Ke": 165.0
+        }
+      },
+      "expected": {
+        "viparita.harsha": {
+          "figure": "viparita",
+          "conditions": {
+            "lord": {
+              "value": "Me",
+              "refs": {
+                "grahas": [
+                  "Me"
+                ],
+                "houses": [
+                  6
+                ],
+                "count": null,
+                "role": "lord"
+              },
+              "label": "Lord of the 6th",
+              "fact": "Mercury rules house 6"
+            },
+            "lordInDusthana": {
+              "pass": true,
+              "refs": {
+                "houses": [
+                  6,
+                  8,
+                  12
+                ],
+                "count": 12
+              },
+              "label": "Mercury in the 6th, 8th or 12th",
+              "fact": "Mercury in house 12 from the Lagna"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "YO-T-NB-d",
+      "provenance": "text",
+      "source": "PD 7.28; E10b-T-NB-d",
+      "working": "IR-YO §7.2 YO-T-NB-d. Lagna Ta (1); Su Li (6), debilitated; D = Ve, in Ar, fully aspects its 7th, Li: bhāva ((6 - 1) mod 12) + 1 = 6.",
+      "input": {
+        "positionsFrom": "E10b-T-NB-d",
+        "lagna": 35.0,
+        "lon": {
+          "Su": 195.0,
+          "Mo": 75.0,
+          "Ma": 20.0,
+          "Me": 205.0,
+          "Ju": 130.0,
+          "Ve": 10.0,
+          "Sa": 280.0,
+          "Ra": 50.0,
+          "Ke": 230.0
+        }
+      },
+      "expected": {
+        "neechabhanga:Su": {
+          "conditions": {
+            "d": {
+              "pass": true,
+              "refs": {
+                "grahas": [
+                  "Su",
+                  "Ve"
+                ],
+                "houses": [
+                  6
+                ],
+                "role": "aspect"
+              },
+              "label": "Dispositor Venus aspecting the Sun",
+              "fact": "Venus aspecting the Sun"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "YO-T-NB-e",
+      "provenance": "text",
+      "source": "JP 6.35; E10b-T-NB-e",
+      "working": "IR-YO §7.2 YO-T-NB-e. Su Li 21°: part floor(21 * 9 / 30) = 6 of a movable sign counted from Li: Ar (0) = EXALT[Su].",
+      "input": {
+        "positionsFrom": "E10b-T-NB-e",
+        "lagna": 5.0,
+        "lon": {
+          "Su": 201.0,
+          "Mo": 75.0,
+          "Ma": 310.0,
+          "Me": 205.0,
+          "Ju": 130.0,
+          "Ve": 220.0,
+          "Sa": 40.0,
+          "Ra": 50.0,
+          "Ke": 230.0
+        }
+      },
+      "expected": {
+        "neechabhanga:Su": {
+          "conditions": {
+            "e": {
+              "value": 0,
+              "pass": true,
+              "refs": {
+                "grahas": [
+                  "Su"
+                ],
+                "signs": [
+                  0
+                ],
+                "role": "navamsha"
+              },
+              "label": "The Sun in its exaltation sign in the navāṃśa",
+              "fact": "The Sun in Aries in the navāṃśa"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "YO-T-NB-moon",
+      "provenance": "text",
+      "source": "PD 7.26; yogas §1.2 (no graha among the seven is exalted in Scorpio); E10b-T-NB-moon",
+      "working": "IR-YO §7.2 YO-T-NB-moon and §5 `none`. Mo Sc (7), debilitated; Lagna Ar.",
+      "input": {
+        "positionsFrom": "E10b-T-NB-moon",
+        "lagna": 5.0,
+        "lon": {
+          "Su": 205.0,
+          "Mo": 220.0,
+          "Ma": 280.0,
+          "Me": 55.0,
+          "Ju": 160.0,
+          "Ve": 70.0,
+          "Sa": 310.0,
+          "Ra": 345.0,
+          "Ke": 165.0
+        }
+      },
+      "expected": {
+        "neechabhanga:Mo": {
+          "conditions": {
+            "c.lagna": {
+              "value": null,
+              "pass": false,
+              "refs": {
+                "grahas": [],
+                "houses": [],
+                "from": "As",
+                "count": null,
+                "role": null
+              },
+              "label": "A graha exalted in the Moon’s debilitation sign, in a kendra from the Lagna",
+              "fact": "No graha of the seven exalted in the Moon’s debilitation sign"
+            },
+            "c.moon": {
+              "value": null,
+              "pass": false,
+              "refs": {
+                "grahas": [],
+                "houses": [],
+                "from": "Mo",
+                "count": null,
+                "role": null
+              },
+              "label": "A graha exalted in the Moon’s debilitation sign, in a kendra from the Moon",
+              "fact": "No graha of the seven exalted in the Moon’s debilitation sign"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "YO-D-AN",
+      "provenance": "derived",
+      "source": "IR-YO §7.3: the sign positions of E2E Ananya, Chennai 1987-08-23 (yogas §4, §4.1; pyswisseph), with Lagna Cancer",
+      "working": "IR-YO §7.3 YO-D-AN. Lagna Cn (3); Mo Cn; Su, Ma, Me, Ve Le (4); Ju Ar (0); Sa Sc (7); Ra Pi; Ke Vi; each at 15°00′ of its sign. Lords from Cn: 1 Mo, 2 Su, 3 Me, 4 Ve, 5 Ma, 6 Ju, 7 Sa, 8 Sa, 9 Ju, 10 Ma, 11 Ve, 12 Me. houseFrom(Ju,Mo) = ((0 - 3) mod 12) + 1 = 10; the kendras from Cn are bhāvas 1, 4, 7, 10. Gajakesari (bphs-36.3) is absent: the Moon, 30° behind the Sun, is waning and a malefic; Mercury shares Le with two malefics (Su, Ma) and one benefic (Ve) and is a malefic; no benefic is in Ar (bhāva 10), and Venus in Le aspects Aq, so beneficConjunct and beneficAspect fail with houses [10]; lit none, dashed [10]. The 10th from Cn is Ar, holding Ju only. Rāja: Ma-Ve takes Ma's 5th and Ve's 4th; Ma-Sa Ma's 5th and Sa's 7th; Mo-Ma both orientations (Mo 1; Ma 5 and 10). Dhana: Su-Ma takes the Sun's 2nd and Ma's 5th. The 6th lord Ju is in bhāva 10: Harsha is absent, so its figure lights nothing and dashes 6, 8, 12. houseFrom(Ju,La) = ((0 - 3) mod 12) + 1 = 10 as well. houseFrom(Mo,Ju) = 4; the 6th, 8th, 12th from Ar (Vi, Sc, Pi) are bhāvas 3, 5, 9; the Moon is in bhāva 1.",
+      "input": {
+        "positions": "IR-YO §7.3 (signs of E2E Ananya, each body at 15°00′ of its sign)",
+        "lagna": 105.0,
+        "lon": {
+          "Su": 135.0,
+          "Mo": 105.0,
+          "Ma": 135.0,
+          "Me": 135.0,
+          "Ju": 15.0,
+          "Ve": 135.0,
+          "Sa": 225.0,
+          "Ra": 345.0,
+          "Ke": 165.0
+        }
+      },
+      "expected": {
+        "gajakesari": {
+          "present": false,
+          "conditions": {
+            "kendraFromLagna": {
+              "value": 10,
+              "pass": true,
+              "refs": {
+                "houses": [
+                  1,
+                  4,
+                  7,
+                  10
+                ],
+                "from": "As",
+                "count": 10
+              },
+              "fact": "Jupiter in house 10 from the Lagna"
+            },
+            "kendraFromMoon": {
+              "value": 10,
+              "pass": true,
+              "refs": {
+                "houses": [
+                  1,
+                  4,
+                  7,
+                  10
+                ]
+              },
+              "fact": "Jupiter in house 10 from the Moon"
+            },
+            "beneficConjunct": {
+              "pass": false,
+              "refs": {
+                "houses": [
+                  10
+                ],
+                "role": "conjunct"
+              },
+              "fact": "No benefic with Jupiter"
+            },
+            "beneficAspect": {
+              "pass": false,
+              "refs": {
+                "houses": [
+                  10
+                ],
+                "role": "aspect"
+              },
+              "fact": "No benefic aspecting Jupiter"
+            }
+          },
+          "marks": {
+            "lit": [],
+            "dashed": [
+              10
+            ]
+          }
+        },
+        "amala": {
+          "conditions": {
+            "tenthFromLagna": {
+              "pass": true,
+              "refs": {
+                "grahas": [
+                  "Ju"
+                ],
+                "houses": [
+                  10
+                ],
+                "from": "As",
+                "count": 10,
+                "role": "onlyBenefic"
+              },
+              "fact": "Jupiter (benefic) in house 10 from the Lagna"
+            }
+          }
+        },
+        "raja:Ma-Ve": {
+          "conditions": {
+            "lordshipA": {
+              "refs": {
+                "houses": [
+                  5
+                ]
+              }
+            },
+            "lordshipB": {
+              "refs": {
+                "houses": [
+                  4
+                ]
+              }
+            },
+            "conjunct": {
+              "pass": true,
+              "refs": {
+                "houses": [
+                  2
+                ]
+              }
+            }
+          }
+        },
+        "raja:Ma-Sa": {
+          "conditions": {
+            "lordshipA": {
+              "refs": {
+                "houses": [
+                  5
+                ]
+              }
+            },
+            "lordshipB": {
+              "refs": {
+                "houses": [
+                  7
+                ]
+              }
+            }
+          }
+        },
+        "raja:Mo-Ma": {
+          "conditions": {
+            "lordshipA": {
+              "refs": {
+                "houses": [
+                  1
+                ]
+              }
+            },
+            "lordshipB": {
+              "refs": {
+                "houses": [
+                  5,
+                  10
+                ]
+              },
+              "fact": "Mars rules houses 5 and 10"
+            },
+            "conjunct": {
+              "pass": false,
+              "refs": {
+                "houses": [
+                  1,
+                  2
+                ]
+              },
+              "fact": "The Moon and Mars in different signs"
+            },
+            "mutualAspect": {
+              "pass": false,
+              "refs": {
+                "houses": [
+                  1,
+                  2
+                ]
+              }
+            }
+          }
+        },
+        "dhana:Su-Ma": {
+          "conditions": {
+            "lordshipA": {
+              "refs": {
+                "houses": [
+                  2
+                ]
+              },
+              "fact": "The Sun rules house 2"
+            },
+            "lordshipB": {
+              "refs": {
+                "houses": [
+                  5
+                ]
+              }
+            }
+          }
+        },
+        "viparita.harsha": {
+          "present": false,
+          "conditions": {
+            "lord": {
+              "value": "Ju",
+              "refs": {
+                "houses": [
+                  6
+                ]
+              }
+            },
+            "lordInDusthana": {
+              "pass": false,
+              "refs": {
+                "houses": [
+                  6,
+                  8,
+                  12
+                ],
+                "count": 10
+              },
+              "label": "Jupiter in the 6th, 8th or 12th",
+              "fact": "Jupiter in house 10 from the Lagna"
+            }
+          },
+          "marks": {
+            "lit": [],
+            "dashed": [
+              6,
+              8,
+              12
+            ]
+          }
+        },
+        "sakata": {
+          "conditions": {
+            "moonFromJupiter": {
+              "value": 4,
+              "pass": false,
+              "refs": {
+                "houses": [
+                  3,
+                  5,
+                  9
+                ],
+                "from": "Ju",
+                "count": 4
+              }
+            }
+          },
+          "cancellations": {
+            "sakata.cancel.moonKendraFromLagna": {
+              "conditions": {
+                "moonKendraFromLagna": {
+                  "value": 1,
+                  "pass": true,
+                  "refs": {
+                    "houses": [
+                      1,
+                      4,
+                      7,
+                      10
+                    ],
+                    "count": 1,
+                    "veto": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

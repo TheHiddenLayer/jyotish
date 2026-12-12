@@ -1,0 +1,23 @@
+{
+ "$comment": "E7c variant sweep of avastha-ext (plan-final §5 E7c acceptance: scheme sweep, 0 diffs). Rules: docs/spec/jaimini-misc.md §11.3.1 (jaimini.avastha.deeptadiScheme: only the 'scheme' leaf changes, both schemes are always emitted, §11.3.8), §11.3.2 inputs and the settings they read: jaimini.dignity.relationshipMode (rel; naisargika makes bphs45 grades 3 and 8 unreachable), strength.common.* (strength §B0.3 natures: Mercury in malCo and B), core.combustion.* (astro-core §7.2: Kopa / PD Vikala), core.grahaYuddha.* (astro-core §7.4: PD Nipīḍita; a 10° separation makes wars common enough to exercise every victor rule, excludeCombust and venusAlwaysWins), core.nodes.type (Rahu and Ketu in malCo and in Mercury's test) and core.positions.topocentric (every input). Size: the default --cases 100 (100 x 17 = 1700 dumped cases) runs as is: python -I oracle/variants/run.py oracle/variants/avastha.json. scripts/dump-ts.mjs dumps outside vitest and writes each case's entry as it goes, so neither V8's maximum string length nor a test timeout limits the batch. Measured 2026-12-08 at the default (seed 4242): 0 mismatches in all 17 patches, 141 s wall time, a TypeScript dump of 850 MB and an oracle dump of 101 MB (the oracle writes null for each section whose module does not implement the case's patch), and a peak resident memory of 4.0 GB, because run.py loads both dumps whole with json.load; where less memory is free, pass a smaller --cases. Earlier runs at 40 cases (E7c fix 3, seed 4242; the E7c review, seed 4243) also gave 0 mismatches.",
+ "sections": ["avastha-ext"],
+ "patches": [
+  {"jaimini": {"avastha": {"deeptadiScheme": "phaladeepika3"}}},
+  {"jaimini": {"avastha": {"deeptadiScheme": "bphs45"}}},
+  {"jaimini": {"dignity": {"relationshipMode": "naisargika"}}},
+  {"jaimini": {"avastha": {"deeptadiScheme": "phaladeepika3"}, "dignity": {"relationshipMode": "naisargika"}}},
+  {"strength": {"common": {"mercuryRule": "anyMalefic"}}},
+  {"strength": {"common": {"mercuryTieRule": "benefic", "nodesCountForMercury": false}}},
+  {"strength": {"common": {"mercuryTieRule": "malefic"}}},
+  {"core": {"combustion": {"useRetrogradeOrbs": false, "saturnOrb": 16}}},
+  {"core": {"combustion": {"orbs": {"Mo": {"direct": 6, "retrograde": 6}, "Me": {"direct": 20, "retrograde": 18}, "Ve": {"direct": 15, "retrograde": 4}}}}},
+  {"core": {"grahaYuddha": {"maxSeparationDeg": 10, "victorRule": "northernLatitude"}}},
+  {"core": {"grahaYuddha": {"maxSeparationDeg": 10, "victorRule": "lesserLongitude"}}},
+  {"core": {"grahaYuddha": {"maxSeparationDeg": 10, "victorRule": "higherLongitude"}}},
+  {"core": {"grahaYuddha": {"maxSeparationDeg": 10, "victorRule": "brightness"}}},
+  {"core": {"grahaYuddha": {"maxSeparationDeg": 10, "excludeCombust": true}}},
+  {"core": {"grahaYuddha": {"maxSeparationDeg": 10, "venusAlwaysWins": true, "excludeCombust": true}, "combustion": {"orbs": {"Ve": {"direct": 15, "retrograde": 15}}}}},
+  {"core": {"nodes": {"type": "true"}}},
+  {"core": {"positions": {"topocentric": true}}, "jaimini": {"avastha": {"deeptadiScheme": "phaladeepika3"}}}
+ ]
+}

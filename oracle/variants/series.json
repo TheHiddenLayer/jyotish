@@ -1,0 +1,14 @@
+{
+ "$comment": "IR-SKY variant sweep of series-ext (GO4 with SU2, PA1), docs/spec/redesign/IR-SKY.md §8.2: leaves oracle/py/series.py VARIANTS implements. Patches: true nodes (central-difference speed, SKY §3.2); topocentric (steps 1/16 d for the Moon and 1/4 d for the rest, the observer the case place, SKY §3.3; PA1 stays geocentric, SKY §4.1); both; alwaysRetrograde false (changes no value, SKY §3.1); calendarAyanamsa 'chart' (PA1 on the chart's ayanamsa); chart RAMAN with the calendar LAHIRI (the bases differ, as BIRTH-01, SKY §4.6); TRUE_CITRA with calendarAyanamsa 'chart'; USER with its defaults.",
+ "sections": ["series-ext"],
+ "patches": [
+  {"core": {"nodes": {"type": "true"}}},
+  {"core": {"positions": {"topocentric": true}}},
+  {"core": {"nodes": {"type": "true"}, "positions": {"topocentric": true}}},
+  {"core": {"nodes": {"alwaysRetrograde": false}}},
+  {"panchanga": {"calendarAyanamsa": "chart"}},
+  {"core": {"ayanamsa": {"mode": "RAMAN"}}},
+  {"core": {"ayanamsa": {"mode": "TRUE_CITRA"}}, "panchanga": {"calendarAyanamsa": "chart"}},
+  {"core": {"ayanamsa": {"mode": "USER"}}}
+ ]
+}

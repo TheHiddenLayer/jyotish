@@ -1,0 +1,19 @@
+{
+ "$comment": "E7b variant sweep (plan-final §5 E7b acceptance: moonMode sweep, 0 diffs). Rules: docs/spec/strength.md §B3.2 (moonMode: the Moon's own Pakṣa bala; doubled under sunMoonCheshta = raman), §B3.4 (hora.mode, equal horas clamped to the 24th), §B3.6 (yuddha.method; pairs and winners from DignityResult.yuddha under core.grahaYuddha), §B6 (drik.jupiterMercuryFull, DISPUTED; the same weights in Bhava drishti, §B9.2), §B8 (ishtaKashta.method; C(Sun), C(Moon) ignore moonMode), §B3.0 (core.sunrise.definition through vedicDayAt).",
+ "sections": ["shadbala", "strength-ext"],
+ "patches": [
+  {"strength": {"shadbala": {"paksha": {"moonMode": "ramanAshtami"}}}},
+  {"strength": {"shadbala": {"paksha": {"moonMode": "byNature"}}}},
+  {"strength": {"shadbala": {"paksha": {"moonMode": "alwaysBenefic"}}}},
+  {"strength": {"shadbala": {"paksha": {"moonMode": "byNature"}, "sunMoonCheshta": "raman"}}},
+  {"strength": {"shadbala": {"paksha": {"moonMode": "ramanAshtami"}, "sunMoonCheshta": "raman", "hora": {"mode": "unequal"}}}},
+  {"strength": {"shadbala": {"paksha": {"moonMode": "alwaysBenefic"}, "sunMoonCheshta": "raman"}, "ishtaKashta": {"method": "bphsRashmi"}}},
+  {"strength": {"shadbala": {"hora": {"mode": "unequal"}}}},
+  {"strength": {"shadbala": {"yuddha": {"method": "ramanDiameter"}}}, "core": {"grahaYuddha": {"maxSeparationDeg": 3.0, "victorRule": "lesserLongitude"}}},
+  {"core": {"grahaYuddha": {"maxSeparationDeg": 3.0, "venusAlwaysWins": true}}},
+  {"core": {"sunrise": {"definition": "upperLimbRefracted"}}, "strength": {"common": {"mercuryRule": "anyMalefic", "nodesCountForMercury": false}}},
+  {"core": {"grahaYuddha": {"maxSeparationDeg": 3.0, "victorRule": "brightness", "excludeCombust": true}}},
+  {"core": {"grahaYuddha": {"maxSeparationDeg": 3.0, "victorRule": "higherLongitude"}}, "strength": {"shadbala": {"yuddha": {"method": "ramanDiameter"}}}},
+  {"strength": {"shadbala": {"drik": {"jupiterMercuryFull": false}}}}
+ ]
+}

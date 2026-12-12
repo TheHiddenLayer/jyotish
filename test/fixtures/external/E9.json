@@ -1,0 +1,2501 @@
+{
+ "$comment": "External test vectors of plan package E9 (special points and argala). Spec: docs/spec/points.md (cited there as E9-X). Expected values come from published sources (Jagannatha Hora output transcribed in PyJHora's tests, Uttara Kalamrita, BPHS tr. Santhanam and Sharma, PVR's textbook, web worked examples), never from this repository's code; the generator only converted sign + DMS to decimal degrees ('deg'). 'derivedFromRule' and 'contrast' blocks are hand applications of a quoted rule, labelled as such; 'completion' blocks are test scaffolding, not source data. Indices are 0-based: sign 0 = Aries; nakshatra 0 = Ashvini; 'reference' n = house n from the Lagna (whole sign). Planet lists are in PLANET_IDS order (Su Mo Ma Me Ju Ve Sa Ra Ke). Settings are patches over the defaults (points.avayogi plus186d40, points.argala.ketuReversal false, points.argala.rahuReversal false, core.nodes.type mean, core.ayanamsa.mode LAHIRI). Tolerances in degrees: 1\" = 0.00027778. One rule rests on this project's canon and on no published source: the obstruction of vipareeta argala by the grahas in the 11th (E9-AR-06, E9-AR-08; source key NS-2.11, INTERNAL; spec §10 D-18, DISPUTED). Those vectors record the contrary readings under 'disputedBy' and two unusable Santhanam notes under 'ambiguous'; neither block is asserted. Their [11,3] entries also rest on a DISPUTED choice (spec §10 D-13): PVR §10.6's 'instead of', the only source read that states the case outright (Santhanam's p. 314 gloss fits it and D-18 (b) alike, 'ambiguous'); the contrary reading, the literal one of North Star §2.11, the BPHS verse in both translations, PSS and JUS-SB, is under 'disputedByD13', not asserted. No external vector exists for the [3,11] obstruction; that exception to the one-external-vector rule awaits the owner (spec §12).",
+ "package": "E9",
+ "accessed": "2026-12-07",
+ "sources": {
+  "UK": "Uttara Kalamrita of Kalidasa, tr. P.S. Sastri (Ranjan), ch. IV p. 97: kalā verse, note and Chart 81. archive.org item uttkalamrita-kalidas-ps-sastri, djvu text https://archive.org/stream/uttkalamrita-kalidas-ps-sastri/Uttkalamrita-kalidas-ps-sastri_djvu.txt (verse number not legible in the OCR).",
+  "BPHS-S": "Brihat Parasara Hora Sastra, tr. R. Santhanam (Ranjan), vol. 1, ch. 31 'Argala or Planetary Intervention', vv. 2-9 and notes, pp. 311-313 (hypothetical chart p. 313), v. 10 p. 314. https://archive.org/download/BPHSEnglish/BPHS%20-%201%20RSanthanam.pdf",
+  "BPHS-G": "Brihat Parashara Hora Shastra, tr. G.C. Sharma, ch. 31 vv. 2-9 (argala; quoted only in the D-13 counter-reading, 'disputedByD13'), ch. 44 vv. 15-21 and 38-39 (22nd drekkana). https://archive.org/stream/ParasharaHoraSastra/BrihatParasharaHoraSastraVedicAstrologyEbook_djvu.txt",
+  "PVR": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), §10.5 Argala, §10.6 Virodhargala (with NOTE on Ketu), §10.7 Use of Argala, printed pp. 105-106. https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+  "JUS-SB": "Jaimini Upadesa Sutras 1.1.5-1.1.10, transliteration and English gloss, blog 'sutramritam' (2011 posts). https://sutramritam.blogspot.com/2011/ (secondary; sutra text not read in a critical edition).",
+  "PSS": "Dr. P. S. Sastri, 'Transit Influences', The Astrological Magazine (B. V. Raman), December 1977: Jaimini Upadesa Sutras 1.1.5-10 in Devanagari with a paraphrase and an explanation. Web reproduction read (https://saptarishisastrology.com/?p=1170); the printed issue was not seen. The author is the translator of UK and of a complete English Jaimini Sutras (Ranjan), which was not read.",
+  "NS-2.11": "INTERNAL, not external: docs/NORTH-STAR.md §2.11 (this project's canon), 'Obstruction (virodha) comes from the 12th, 10th, 3rd, 9th and 11th respectively'. The only authority read for the obstruction of vipareeta argala by the 11th (spec §10 D-18, DISPUTED).",
+  "JHV": "Jagannatha Hora output values transcribed by the PyJHora author in PyJHora 5.0.6 src/jhora/tests/pvr_tests.py: chart_element_longitude_tests (dicts jhora_lahiri and jhora_pushya; true nodes; Chennai 13.03862 N 80.261818 E), special_lagna_tests_2 (Bhrigu Bindu 'JHora:' values; mean nodes; Chennai 13.0878 N 80.2785 E), sphuta_tests. https://github.com/naturalstupid/PyJHora",
+  "PYJ": "PyJHora 5.0.6 source (not executed): const.pushkara_navamsa, charts.get_64th_navamsa, charts.get_22nd_drekkana, drik.indu_lagna. https://github.com/naturalstupid/PyJHora",
+  "PB": "PanchangBodh, 'Indu Lagna Calculator' (worked example and remainder-zero rule). https://panchangbodh.com/indu-lagna-calculator",
+  "AB-IL": "AstroBix, 'Analysis of Indu Lagna'. https://astrobix.com/learn/436-analysis-of-indu-lagna.html",
+  "VAYA": "vaya.so blog, 'Indu Lagna (IL)'. https://vaya.so/blog/indu-lagna-il",
+  "JH-BB": "jagannathhora.com post ?p=31552 (Bhrigu Bindu worked example; an unofficial site, not P.V.R. Narasimha Rao's). https://jagannathhora.com/?p=31552",
+  "AT": "AstroTalk blog, 'Yogi, Avayogi and Duplicate planets'. https://astrotalk.com/astrology-blog/yogi-avayogi-and-duplicate-planets/",
+  "TMM": "tuningmymelody blog, 'The concept of Yogi and Avayogi' (2019-03-30). https://tuningmymelody.blogspot.com/2019/03/the-concept-of-yogi-and-avayogi.html",
+  "AB-CH": "AstroBix, 'Dasha of Chhidra Planet' (64th navamsa and 22nd drekkana). https://www.astrobix.com/astrosight/750-dasha-of-chhidra-planet.html",
+  "VH": "The Vedic Horoscope, 'The conventional guide to 64th navamsha in Vedic astrology' (2017-01-24). https://www.thevedichoroscope.com/2017/01/24/the-conventional-guide-to-64th-navamsha-in-vedic-astrology",
+  "GK": "gkayapilla blog, 'Pushkara Navamsha and Bhaga' (2020-08). https://gkayapilla.blogspot.com/2020/08/pushkara-namamsha-and-bhaga.html"
+ },
+ "vectors": [
+  {
+   "id": "E9-IL-01",
+   "rule": "points §1.1 (points.indu.kala) and §1.3 (points.indu.moonDegree)",
+   "kind": "induFromLongitudes",
+   "title": "JHora Indu Lagna, 1996-12-07 10:34 IST Chennai (LAHIRI block)",
+   "input": {
+    "As": {
+     "printed": "22 Cp 26' 38.05\"",
+     "deg": 292.4439027777778
+    },
+    "Mo": {
+     "printed": "6 Li 57' 34.30\"",
+     "deg": 186.95952777777777
+    },
+    "ayanamsaOfInputs": "LAHIRI"
+   },
+   "expected": {
+    "sign": 9,
+    "lon": {
+     "printed": "6 Cp 57' 34.30\"",
+     "deg": 276.9595277777778
+    }
+   },
+   "published": {
+    "IL": "6 Cp 57' 34.30\"",
+    "As": "22 Cp 26' 38.05\"",
+    "Mo": "6 Li 57' 34.30\""
+   },
+   "tolerance": {
+    "lonDeg": 8.3333e-06,
+    "note": "0.03\": inputs and outputs are each rounded to 0.01\" by JHora",
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "JHV",
+    "citation": "Jagannatha Hora output values transcribed by the PyJHora author in PyJHora 5.0.6 src/jhora/tests/pvr_tests.py: chart_element_longitude_tests (dicts jhora_lahiri and jhora_pushya; true nodes; Chennai 13.03862 N 80.261818 E), special_lagna_tests_2 (Bhrigu Bindu 'JHora:' values; mean nodes; Chennai 13.0878 N 80.2785 E), sphuta_tests. https://github.com/naturalstupid/PyJHora",
+    "url": "https://github.com/naturalstupid/PyJHora (PyJHora 5.0.6, src/jhora/tests/pvr_tests.py)",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Copied from the jhora_lahiri dict of chart_element_longitude_tests in PyJHora 5.0.6 tests/pvr_tests.py, where the PyJHora author records Jagannatha Hora's own rasi longitudes for 1996-12-07 10:34 IST, Chennai, true nodes (key IL). Inputs and expected are JHora values printed to 0.01\"; 'deg' is only the sign+DMS conversion. Consistency was checked by hand-applying the published rule to the published inputs (agreement within 0.01\", i.e. the printed rounding); no value comes from this repository's code. Discriminates the inclusive count: Lagna Cp and Moon Li both have Mercury as 9th lord (8 + 8 = 16, remainder 4); the 4th sign from Li counted inclusively is Cp, exclusively Aq."
+  },
+  {
+   "id": "E9-IL-02",
+   "rule": "points §1.1 (points.indu.kala) and §1.3 (points.indu.moonDegree)",
+   "kind": "induFromLongitudes",
+   "title": "JHora Indu Lagna, 1996-12-07 10:34 IST Chennai (TRUE_PUSHYA block)",
+   "input": {
+    "As": {
+     "printed": "23 Cp 34' 44.39\"",
+     "deg": 293.5789972222222
+    },
+    "Mo": {
+     "printed": "8 Li 05' 40.63\"",
+     "deg": 188.09461944444445
+    },
+    "ayanamsaOfInputs": "TRUE_PUSHYA"
+   },
+   "expected": {
+    "sign": 9,
+    "lon": {
+     "printed": "8 Cp 05' 40.63\"",
+     "deg": 278.09461944444445
+    }
+   },
+   "published": {
+    "IL": "8 Cp 05' 40.63\"",
+    "As": "23 Cp 34' 44.39\"",
+    "Mo": "8 Li 05' 40.63\""
+   },
+   "tolerance": {
+    "lonDeg": 8.3333e-06,
+    "note": "0.03\": inputs and outputs are each rounded to 0.01\" by JHora",
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "JHV",
+    "citation": "Jagannatha Hora output values transcribed by the PyJHora author in PyJHora 5.0.6 src/jhora/tests/pvr_tests.py: chart_element_longitude_tests (dicts jhora_lahiri and jhora_pushya; true nodes; Chennai 13.03862 N 80.261818 E), special_lagna_tests_2 (Bhrigu Bindu 'JHora:' values; mean nodes; Chennai 13.0878 N 80.2785 E), sphuta_tests. https://github.com/naturalstupid/PyJHora",
+    "url": "https://github.com/naturalstupid/PyJHora (PyJHora 5.0.6, src/jhora/tests/pvr_tests.py)",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Copied from the jhora_pushya dict of chart_element_longitude_tests in PyJHora 5.0.6 tests/pvr_tests.py, where the PyJHora author records Jagannatha Hora's own rasi longitudes for 1996-12-07 10:34 IST, Chennai, true nodes (key IL). Inputs and expected are JHora values printed to 0.01\"; 'deg' is only the sign+DMS conversion. Consistency was checked by hand-applying the published rule to the published inputs (agreement within 0.01\", i.e. the printed rounding); no value comes from this repository's code. Discriminates the inclusive count: Lagna Cp and Moon Li both have Mercury as 9th lord (8 + 8 = 16, remainder 4); the 4th sign from Li counted inclusively is Cp, exclusively Aq."
+  },
+  {
+   "id": "E9-IL-03",
+   "rule": "points §1 end to end (chart Lagna and Moon from the ephemeris)",
+   "kind": "induChart",
+   "input": {
+    "birth": {
+     "date": "1996-12-07",
+     "time": "10:34:00",
+     "utcOffset": "+05:30",
+     "ut": "1996-12-07T05:04:00Z",
+     "place": {
+      "name": "Chennai",
+      "lat": 13.03862,
+      "lon": 80.261818
+     }
+    },
+    "settings": {
+     "core.ayanamsa.mode": "LAHIRI",
+     "core.nodes.type": "true"
+    }
+   },
+   "expected": {
+    "sign": 9,
+    "lon": {
+     "printed": "6 Cp 57' 34.30\"",
+     "deg": 276.9595277777778
+    }
+   },
+   "published": {
+    "IL": "6 Cp 57' 34.30\""
+   },
+   "tolerance": {
+    "lonDeg": 0.0013889,
+    "note": "5\": the engine's Moon (Swiss Ephemeris) vs JHora's Moon; an independent pyswisseph 2.10.03 script put the Moon within 1\" of JHora for this chart",
+    "sign": "exact"
+   },
+   "source": {
+    "key": "JHV",
+    "citation": "Jagannatha Hora output values transcribed by the PyJHora author in PyJHora 5.0.6 src/jhora/tests/pvr_tests.py: chart_element_longitude_tests (dicts jhora_lahiri and jhora_pushya; true nodes; Chennai 13.03862 N 80.261818 E), special_lagna_tests_2 (Bhrigu Bindu 'JHora:' values; mean nodes; Chennai 13.0878 N 80.2785 E), sphuta_tests. https://github.com/naturalstupid/PyJHora",
+    "url": "https://github.com/naturalstupid/PyJHora (PyJHora 5.0.6, src/jhora/tests/pvr_tests.py)",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "JHora value (key IL of jhora_lahiri) for the published birth data. Expected sign and degree as printed; the degree is the Moon's degree within its sign (JHora convention)."
+  },
+  {
+   "id": "E9-IL-04",
+   "rule": "points §1.1: inclusive count from the Moon's sign",
+   "kind": "induFromSigns",
+   "title": "Uttara Kalamrita Chart 81 (native not named)",
+   "input": {
+    "moonSign": 9,
+    "lagnaSignCandidates": [
+     6,
+     9
+    ],
+    "note": "UK prints neither sign in the OCR text. It states that the 9th lord from the Lagna and from the Moon is Budha in both cases and that the 4th from the Moon is Mesha. A 9th lord Mercury needs the reference in Li (9th Ge) or Cp (9th Vi); the 4th sign counted inclusively is Ar only from Cp, so the Moon is in Cp and the Lagna in Li or Cp. Run the test with each candidate Lagna."
+   },
+   "expected": {
+    "ninthFromLagnaLord": "Me",
+    "ninthFromMoonLord": "Me",
+    "k": 16,
+    "r": 4,
+    "sign": 0
+   },
+   "published": {
+    "kalasOfBudha": 8,
+    "total": 16,
+    "afterExpungingTwelve": 4,
+    "fourthFromMoon": "Mesha, with Guru"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "UK",
+    "citation": "Uttara Kalamrita of Kalidasa, tr. P.S. Sastri (Ranjan), ch. IV p. 97: kalā verse, note and Chart 81. archive.org item uttkalamrita-kalidas-ps-sastri, djvu text https://archive.org/stream/uttkalamrita-kalidas-ps-sastri/Uttkalamrita-kalidas-ps-sastri_djvu.txt (verse number not legible in the OCR).",
+    "url": "https://archive.org/stream/uttkalamrita-kalidas-ps-sastri/Uttkalamrita-kalidas-ps-sastri_djvu.txt",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read the p. 97 verse, note and Chart 81 commentary in the archive.org djvu text through a fetch tool (the chart diagram itself is not legible in the OCR). The Moon sign and the Lagna candidates are inferred from the printed facts as stated in 'input.note'; k, r and the result sign are printed."
+  },
+  {
+   "id": "E9-IL-05",
+   "rule": "points §1.1",
+   "kind": "induFromSigns",
+   "title": "PanchangBodh worked example: 1776-07-04, Philadelphia",
+   "input": {
+    "lagnaSign": 8,
+    "moonSign": 10
+   },
+   "expected": {
+    "ninthFromLagnaLord": "Su",
+    "ninthFromMoonLord": "Ve",
+    "k": 42,
+    "r": 6,
+    "sign": 3
+   },
+   "published": {
+    "Lagna": "Sagittarius",
+    "Moon": "Aquarius",
+    "kalas": "Sun 30 + Venus 12 = 42",
+    "remainder": 6,
+    "InduLagna": "Cancer"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PB",
+    "citation": "PanchangBodh, 'Indu Lagna Calculator' (worked example and remainder-zero rule). https://panchangbodh.com/indu-lagna-calculator",
+    "url": "https://panchangbodh.com/indu-lagna-calculator",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read the worked example on the page (signs, kalas, remainder and result as printed)."
+  },
+  {
+   "id": "E9-IL-06",
+   "rule": "points §1.1",
+   "kind": "induFromSigns",
+   "title": "AstroBix worked example: Libra Lagna, Moon in Cancer",
+   "input": {
+    "lagnaSign": 6,
+    "moonSign": 3
+   },
+   "expected": {
+    "ninthFromLagnaLord": "Me",
+    "ninthFromMoonLord": "Ju",
+    "k": 18,
+    "r": 6,
+    "sign": 8
+   },
+   "published": {
+    "Lagna": "Libra",
+    "Moon": "Cancer",
+    "kalas": "Mercury 8 + Jupiter 10 = 18",
+    "remainder": 6,
+    "InduLagna": "Sagittarius"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "AB-IL",
+    "citation": "AstroBix, 'Analysis of Indu Lagna'. https://astrobix.com/learn/436-analysis-of-indu-lagna.html",
+    "url": "https://astrobix.com/learn/436-analysis-of-indu-lagna.html",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read the worked example on the page. The page calls the Moon's house the 7th, which is wrong for a Libra Lagna (Cancer is the 10th; spec §14); the arithmetic and result are right and are what is used."
+  },
+  {
+   "id": "E9-IL-07",
+   "rule": "points §1.1",
+   "kind": "induFromSigns",
+   "title": "vaya.so worked example: Leo Lagna, Moon in Taurus",
+   "input": {
+    "lagnaSign": 4,
+    "moonSign": 1
+   },
+   "expected": {
+    "ninthFromLagnaLord": "Ma",
+    "ninthFromMoonLord": "Sa",
+    "k": 7,
+    "r": 7,
+    "sign": 7
+   },
+   "published": {
+    "Lagna": "Leo",
+    "Moon": "Taurus",
+    "kalas": "Mars 6 + Saturn 1 = 7",
+    "InduLagna": "Scorpio"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "VAYA",
+    "citation": "vaya.so blog, 'Indu Lagna (IL)'. https://vaya.so/blog/indu-lagna-il",
+    "url": "https://vaya.so/blog/indu-lagna-il",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read the worked example on the page (result Scorpio = 7th sign from Taurus counted inclusively)."
+  },
+  {
+   "id": "E9-IL-08",
+   "rule": "points §1.1: remainder 0 counts as 12 (the sign before the Moon's)",
+   "kind": "induFromSigns",
+   "title": "Rule statement applied to a constructed case (Leo Lagna, Moon in Leo)",
+   "input": {
+    "lagnaSign": 4,
+    "moonSign": 4
+   },
+   "expected": {
+    "ninthFromLagnaLord": "Ma",
+    "ninthFromMoonLord": "Ma",
+    "k": 12,
+    "r": 12,
+    "sign": 3
+   },
+   "published": {
+    "PB": "a remainder of zero is counted as 12, i.e. the sign just before the Moon",
+    "AB-IL": "write 12 instead of zero"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PB",
+    "citation": "PanchangBodh, 'Indu Lagna Calculator' (worked example and remainder-zero rule). https://panchangbodh.com/indu-lagna-calculator Also AB-IL.",
+    "url": "https://panchangbodh.com/indu-lagna-calculator",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "No published chart with remainder 0 was found. The case is constructed (Leo: 9th Aries, Mars 6 kalas, twice = 12) and the expected sign follows directly from the rule as printed by PB and AB-IL. UK is silent on remainder 0."
+  },
+  {
+   "id": "E9-BB-01",
+   "rule": "points §2 (points.bhriguBindu.forwardArc)",
+   "kind": "bhriguBinduFromLongitudes",
+   "title": "JHora Bhrigu Bindu (BBL), 1996-12-07 Chennai, true nodes (LAHIRI block)",
+   "input": {
+    "Ra": {
+     "printed": "11 Vi 42' 07.68\"",
+     "deg": 161.70213333333334
+    },
+    "Mo": {
+     "printed": "6 Li 57' 34.30\"",
+     "deg": 186.95952777777777
+    }
+   },
+   "expected": {
+    "sign": 5,
+    "lon": {
+     "printed": "24 Vi 19' 50.99\"",
+     "deg": 174.33083055555556
+    }
+   },
+   "published": {
+    "BBL": "24 Vi 19' 50.99\""
+   },
+   "tolerance": {
+    "lonDeg": 8.3333e-06,
+    "note": "0.03\": inputs and outputs are each rounded to 0.01\" by JHora",
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "JHV",
+    "citation": "Jagannatha Hora output values transcribed by the PyJHora author in PyJHora 5.0.6 src/jhora/tests/pvr_tests.py: chart_element_longitude_tests (dicts jhora_lahiri and jhora_pushya; true nodes; Chennai 13.03862 N 80.261818 E), special_lagna_tests_2 (Bhrigu Bindu 'JHora:' values; mean nodes; Chennai 13.0878 N 80.2785 E), sphuta_tests. https://github.com/naturalstupid/PyJHora",
+    "url": "https://github.com/naturalstupid/PyJHora (PyJHora 5.0.6, src/jhora/tests/pvr_tests.py)",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Copied from the jhora_lahiri dict of chart_element_longitude_tests in PyJHora 5.0.6 tests/pvr_tests.py, where the PyJHora author records Jagannatha Hora's own rasi longitudes for 1996-12-07 10:34 IST, Chennai, true nodes (key BBL). Inputs and expected are JHora values printed to 0.01\"; 'deg' is only the sign+DMS conversion. Consistency was checked by hand-applying the published rule to the published inputs (agreement within 0.01\", i.e. the printed rounding); no value comes from this repository's code."
+  },
+  {
+   "id": "E9-BB-02",
+   "rule": "points §2 (points.bhriguBindu.forwardArc)",
+   "kind": "bhriguBinduFromLongitudes",
+   "title": "JHora Bhrigu Bindu (BBL), 1996-12-07 Chennai, true nodes (TRUE_PUSHYA block)",
+   "input": {
+    "Ra": {
+     "printed": "12 Vi 50' 14.02\"",
+     "deg": 162.8372277777778
+    },
+    "Mo": {
+     "printed": "8 Li 05' 40.63\"",
+     "deg": 188.09461944444445
+    }
+   },
+   "expected": {
+    "sign": 5,
+    "lon": {
+     "printed": "25 Vi 27' 57.33\"",
+     "deg": 175.465925
+    }
+   },
+   "published": {
+    "BBL": "25 Vi 27' 57.33\""
+   },
+   "tolerance": {
+    "lonDeg": 8.3333e-06,
+    "note": "0.03\": inputs and outputs are each rounded to 0.01\" by JHora",
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "JHV",
+    "citation": "Jagannatha Hora output values transcribed by the PyJHora author in PyJHora 5.0.6 src/jhora/tests/pvr_tests.py: chart_element_longitude_tests (dicts jhora_lahiri and jhora_pushya; true nodes; Chennai 13.03862 N 80.261818 E), special_lagna_tests_2 (Bhrigu Bindu 'JHora:' values; mean nodes; Chennai 13.0878 N 80.2785 E), sphuta_tests. https://github.com/naturalstupid/PyJHora",
+    "url": "https://github.com/naturalstupid/PyJHora (PyJHora 5.0.6, src/jhora/tests/pvr_tests.py)",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Copied from the jhora_pushya dict of chart_element_longitude_tests in PyJHora 5.0.6 tests/pvr_tests.py, where the PyJHora author records Jagannatha Hora's own rasi longitudes for 1996-12-07 10:34 IST, Chennai, true nodes (key BBL). Inputs and expected are JHora values printed to 0.01\"; 'deg' is only the sign+DMS conversion. Consistency was checked by hand-applying the published rule to the published inputs (agreement within 0.01\", i.e. the printed rounding); no value comes from this repository's code."
+  },
+  {
+   "id": "E9-BB-03",
+   "rule": "points §2 end to end, mean node",
+   "kind": "bhriguBinduChart",
+   "input": {
+    "birth": {
+     "date": "1996-12-07",
+     "time": "10:34:00",
+     "utcOffset": "+05:30",
+     "ut": "1996-12-07T05:04:00Z",
+     "place": {
+      "name": "Chennai",
+      "lat": 13.0878,
+      "lon": 80.2785
+     }
+    },
+    "settings": {
+     "core.ayanamsa.mode": "LAHIRI",
+     "core.nodes.type": "mean"
+    }
+   },
+   "expected": {
+    "sign": 5,
+    "lon": {
+     "printed": "23 Vi 45' 24\"",
+     "deg": 173.75666666666666
+    }
+   },
+   "published": {
+    "JHora": "23° 45’ 24\" (Virgo)"
+   },
+   "tolerance": {
+    "lonDeg": 0.0027778,
+    "note": "10\": JHora's planets differ from Swiss Ephemeris apparent positions by up to ~40\" (Moon < 1\", Rahu 0.1\" here); JHora prints whole seconds",
+    "sign": "exact"
+   },
+   "source": {
+    "key": "JHV",
+    "citation": "Jagannatha Hora output values transcribed by the PyJHora author in PyJHora 5.0.6 src/jhora/tests/pvr_tests.py: chart_element_longitude_tests (dicts jhora_lahiri and jhora_pushya; true nodes; Chennai 13.03862 N 80.261818 E), special_lagna_tests_2 (Bhrigu Bindu 'JHora:' values; mean nodes; Chennai 13.0878 N 80.2785 E), sphuta_tests. https://github.com/naturalstupid/PyJHora",
+    "url": "https://github.com/naturalstupid/PyJHora (PyJHora 5.0.6, src/jhora/tests/pvr_tests.py)",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "special_lagna_tests_2, Bhrigu Bindhu, third element of 'exp' (the 'JHora:' value) for the published birth data, as run by PyJHora's test harness in LAHIRI mode, which sets mean nodes (pvr_tests.py __main__: const._use_true_nodes_for_rahu_ketu = False unless run_ayanamsa_mode is TRUE_PUSHYA); PyJHora's library default is true nodes (const.py _use_true_nodes_for_rahu_ketu = True). The value is the mean-node one. Independent check (pyswisseph 2.10.03 called directly, not this repository's code; Swiss Ephemeris files of resources/ephe; geocentric apparent positions; Lahiri sidereal; 1996-12-07 05:04 UT; BB = Ra + half the forward arc Ra -> Mo): Moon Li 6°57'33.46\"; mean node Vi 10°33'13.63\" gives BB Vi 23°45'23.55\"; true node Vi 11°42'07.59\" gives BB Vi 24°19'50.53\". The true-node value is E9-BB-04's. (Fix round 1 quoted Vi 23°45'23.65\" and Vi 24°19'48.33\": those came from the Moshier ephemeris, without the files; fix round 3 re-ran both.)"
+  },
+  {
+   "id": "E9-BB-04",
+   "rule": "points §2 end to end, true node",
+   "kind": "bhriguBinduChart",
+   "input": {
+    "birth": {
+     "date": "1996-12-07",
+     "time": "10:34:00",
+     "utcOffset": "+05:30",
+     "ut": "1996-12-07T05:04:00Z",
+     "place": {
+      "name": "Chennai",
+      "lat": 13.03862,
+      "lon": 80.261818
+     }
+    },
+    "settings": {
+     "core.ayanamsa.mode": "LAHIRI",
+     "core.nodes.type": "true"
+    }
+   },
+   "expected": {
+    "sign": 5,
+    "lon": {
+     "printed": "24 Vi 19' 50.99\"",
+     "deg": 174.33083055555556
+    }
+   },
+   "published": {
+    "BBL": "24 Vi 19' 50.99\""
+   },
+   "tolerance": {
+    "lonDeg": 0.0027778,
+    "note": "10\" (see E9-BB-03)",
+    "sign": "exact"
+   },
+   "source": {
+    "key": "JHV",
+    "citation": "Jagannatha Hora output values transcribed by the PyJHora author in PyJHora 5.0.6 src/jhora/tests/pvr_tests.py: chart_element_longitude_tests (dicts jhora_lahiri and jhora_pushya; true nodes; Chennai 13.03862 N 80.261818 E), special_lagna_tests_2 (Bhrigu Bindu 'JHora:' values; mean nodes; Chennai 13.0878 N 80.2785 E), sphuta_tests. https://github.com/naturalstupid/PyJHora",
+    "url": "https://github.com/naturalstupid/PyJHora (PyJHora 5.0.6, src/jhora/tests/pvr_tests.py)",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Key BBL of jhora_lahiri (true nodes). With E9-BB-03 it shows the node-type dependence (34'27\" for this chart, place differs by 5 km). The independent check stated in E9-BB-03 (same ephemeris, frame and ayanamsa; true node) gives Vi 24°19'50.53\"; the place does not enter (geocentric)."
+  },
+  {
+   "id": "E9-BB-05",
+   "rule": "points §2: forward arc Rahu to Moon even when it exceeds 180°",
+   "kind": "bhriguBinduChart",
+   "input": {
+    "birth": {
+     "date": "2024-12-07",
+     "time": "14:51:01",
+     "utcOffset": "+05:30",
+     "ut": "2024-12-07T09:21:01Z",
+     "place": {
+      "name": "Chennai",
+      "lat": 13.0878,
+      "lon": 80.2785
+     }
+    },
+    "settings": {
+     "core.ayanamsa.mode": "LAHIRI",
+     "core.nodes.type": "mean"
+    }
+   },
+   "expected": {
+    "sign": 4,
+    "lon": {
+     "printed": "22 Le 03' 48\"",
+     "deg": 142.06333333333333
+    }
+   },
+   "published": {
+    "JHora": "22° 3’ 48\" (Leo)"
+   },
+   "tolerance": {
+    "lonDeg": 0.0027778,
+    "note": "10\" (see E9-BB-03)",
+    "sign": "exact"
+   },
+   "source": {
+    "key": "JHV",
+    "citation": "Jagannatha Hora output values transcribed by the PyJHora author in PyJHora 5.0.6 src/jhora/tests/pvr_tests.py: chart_element_longitude_tests (dicts jhora_lahiri and jhora_pushya; true nodes; Chennai 13.03862 N 80.261818 E), special_lagna_tests_2 (Bhrigu Bindu 'JHora:' values; mean nodes; Chennai 13.0878 N 80.2785 E), sphuta_tests. https://github.com/naturalstupid/PyJHora",
+    "url": "https://github.com/naturalstupid/PyJHora (PyJHora 5.0.6, src/jhora/tests/pvr_tests.py)",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "special_lagna_tests_2, second Bhrigu Bindhu case (2024-12-07 14:51:01), 'JHora:' value. The forward arc Rahu to Moon is about 327°, so the nearer-midpoint reading would put the point near Aq 22°: this vector discriminates. An independent pyswisseph script gave Le 22°03'44.85\"."
+  },
+  {
+   "id": "E9-BB-06",
+   "rule": "points §2",
+   "kind": "bhriguBinduFromLongitudes",
+   "title": "jagannathhora.com worked example",
+   "input": {
+    "Ra": {
+     "printed": "Cn 11°12'",
+     "deg": 101.2
+    },
+    "Mo": {
+     "printed": "Li 16°42'",
+     "deg": 196.7
+    }
+   },
+   "expected": {
+    "sign": 4,
+    "lon": {
+     "printed": "Le 28°57'",
+     "deg": 148.95
+    }
+   },
+   "published": {
+    "arc": "95°30'",
+    "half": "47°45'",
+    "BB": "28°57' Leo"
+   },
+   "tolerance": {
+    "lonDeg": 0.0083334,
+    "note": "30\": the page prints whole minutes (exact here)",
+    "sign": "exact"
+   },
+   "source": {
+    "key": "JH-BB",
+    "citation": "jagannathhora.com post ?p=31552 (Bhrigu Bindu worked example; an unofficial site, not P.V.R. Narasimha Rao's). https://jagannathhora.com/?p=31552",
+    "url": "https://jagannathhora.com/?p=31552",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read the worked example on the page (inputs, arc and result as printed)."
+  },
+  {
+   "id": "E9-YG-01",
+   "rule": "points §3.1 (points.yogi.plus93d20) and §3.3 plus186d40",
+   "kind": "yogiFromLongitudes",
+   "title": "JHora Yogi sphuta (S13) and Avayogi sphuta (S14), 1996-12-07 Chennai (LAHIRI block)",
+   "input": {
+    "Su": {
+     "printed": "21 Sc 33' 55.15\"",
+     "deg": 231.56531944444447
+    },
+    "Mo": {
+     "printed": "6 Li 57' 34.30\"",
+     "deg": 186.95952777777777
+    },
+    "settings": {
+     "points.avayogi": "plus186d40"
+    }
+   },
+   "expected": {
+    "yogi": {
+     "sign": 5,
+     "lon": {
+      "printed": "1 Vi 51' 29.46\"",
+      "deg": 151.85818333333333
+     }
+    },
+    "avayogi": {
+     "sign": 11,
+     "lon": {
+      "printed": "8 Pi 31' 29.46\"",
+      "deg": 338.52484999999996
+     }
+    }
+   },
+   "published": {
+    "S13": "1 Vi 51' 29.46\"",
+    "S14": "8 Pi 31' 29.46\""
+   },
+   "tolerance": {
+    "lonDeg": 8.3333e-06,
+    "note": "0.03\": inputs and outputs are each rounded to 0.01\" by JHora",
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "JHV",
+    "citation": "Jagannatha Hora output values transcribed by the PyJHora author in PyJHora 5.0.6 src/jhora/tests/pvr_tests.py: chart_element_longitude_tests (dicts jhora_lahiri and jhora_pushya; true nodes; Chennai 13.03862 N 80.261818 E), special_lagna_tests_2 (Bhrigu Bindu 'JHora:' values; mean nodes; Chennai 13.0878 N 80.2785 E), sphuta_tests. https://github.com/naturalstupid/PyJHora",
+    "url": "https://github.com/naturalstupid/PyJHora (PyJHora 5.0.6, src/jhora/tests/pvr_tests.py)",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Copied from the jhora_lahiri dict of chart_element_longitude_tests in PyJHora 5.0.6 tests/pvr_tests.py, where the PyJHora author records Jagannatha Hora's own rasi longitudes for 1996-12-07 10:34 IST, Chennai, true nodes (keys S13, S14). Inputs and expected are JHora values printed to 0.01\"; 'deg' is only the sign+DMS conversion. Consistency was checked by hand-applying the published rule to the published inputs (agreement within 0.01\", i.e. the printed rounding); no value comes from this repository's code. sphuta_tests also prints JHora 'Vi 1° 51’ 29\"' and 'Pi 8° 31’ 29\"'."
+  },
+  {
+   "id": "E9-YG-02",
+   "rule": "points §3.1 (points.yogi.plus93d20) and §3.3 plus186d40",
+   "kind": "yogiFromLongitudes",
+   "title": "JHora Yogi sphuta (S13) and Avayogi sphuta (S14), 1996-12-07 Chennai (TRUE_PUSHYA block)",
+   "input": {
+    "Su": {
+     "printed": "22 Sc 42' 01.49\"",
+     "deg": 232.70041388888887
+    },
+    "Mo": {
+     "printed": "8 Li 05' 40.63\"",
+     "deg": 188.09461944444445
+    },
+    "settings": {
+     "points.avayogi": "plus186d40"
+    }
+   },
+   "expected": {
+    "yogi": {
+     "sign": 5,
+     "lon": {
+      "printed": "4 Vi 07' 42.12\"",
+      "deg": 154.12836666666666
+     }
+    },
+    "avayogi": {
+     "sign": 11,
+     "lon": {
+      "printed": "10 Pi 47' 42.12\"",
+      "deg": 340.7950333333334
+     }
+    }
+   },
+   "published": {
+    "S13": "4 Vi 07' 42.12\"",
+    "S14": "10 Pi 47' 42.12\""
+   },
+   "tolerance": {
+    "lonDeg": 8.3333e-06,
+    "note": "0.03\": inputs and outputs are each rounded to 0.01\" by JHora",
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "JHV",
+    "citation": "Jagannatha Hora output values transcribed by the PyJHora author in PyJHora 5.0.6 src/jhora/tests/pvr_tests.py: chart_element_longitude_tests (dicts jhora_lahiri and jhora_pushya; true nodes; Chennai 13.03862 N 80.261818 E), special_lagna_tests_2 (Bhrigu Bindu 'JHora:' values; mean nodes; Chennai 13.0878 N 80.2785 E), sphuta_tests. https://github.com/naturalstupid/PyJHora",
+    "url": "https://github.com/naturalstupid/PyJHora (PyJHora 5.0.6, src/jhora/tests/pvr_tests.py)",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Copied from the jhora_pushya dict of chart_element_longitude_tests in PyJHora 5.0.6 tests/pvr_tests.py, where the PyJHora author records Jagannatha Hora's own rasi longitudes for 1996-12-07 10:34 IST, Chennai, true nodes (keys S13, S14). Inputs and expected are JHora values printed to 0.01\"; 'deg' is only the sign+DMS conversion. Consistency was checked by hand-applying the published rule to the published inputs (agreement within 0.01\", i.e. the printed rounding); no value comes from this repository's code."
+  },
+  {
+   "id": "E9-YG-03",
+   "rule": "points §3.1, §3.2 (duplicate = lord of the Yogi point's sign), §3.3 both Avayogi rules",
+   "kind": "yogiWorked",
+   "title": "AstroTalk worked example",
+   "input": {
+    "Su": {
+     "printed": "2s 3°26' (Ge 3°26')",
+     "deg": 63.43333333333333
+    },
+    "Mo": {
+     "printed": "8s 8°41' (Sg 8°41')",
+     "deg": 248.68333333333334
+    }
+   },
+   "expected": {
+    "yogi": {
+     "sign": 1,
+     "lon": {
+      "printed": "1s 15°27' (Ta 15°27')",
+      "deg": 45.45
+     },
+     "nakshatra": 3,
+     "planet": "Mo",
+     "duplicate": "Ve"
+    },
+    "avayogi": {
+     "sixthNakshatra": {
+      "nakshatra": 8,
+      "planet": "Me",
+      "lon": null,
+      "sign": null
+     },
+     "plus186d40": {
+      "planet": "Me"
+     }
+    }
+   },
+   "published": {
+    "YogiPoint": "1s 15°27' (Taurus)",
+    "YogiNakshatra": "Rohini",
+    "YogiPlanet": "Moon",
+    "DuplicateYogi": "Venus (lord of the sign holding the point)",
+    "AvayogiNakshatra": "Ashlesha (6th from Rohini)",
+    "AvayogiPlanet": "Mercury"
+   },
+   "tolerance": {
+    "lonDeg": 0.0083334,
+    "note": "30\" (whole minutes printed)",
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "AT",
+    "citation": "AstroTalk blog, 'Yogi, Avayogi and Duplicate planets'. https://astrotalk.com/astrology-blog/yogi-avayogi-and-duplicate-planets/",
+    "url": "https://astrotalk.com/astrology-blog/yogi-avayogi-and-duplicate-planets/",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read the worked example on the page. 'plus186d40.planet' is not printed there: it is the spec §3.3 identity (same Avayogi graha under both rules) and is listed so the test checks it on a published case."
+  },
+  {
+   "id": "E9-YG-04",
+   "rule": "points §3.1, §3.3 plus186d40",
+   "kind": "yogiWorked",
+   "title": "tuningmymelody worked example",
+   "input": {
+    "Su": {
+     "printed": "Ta 27°",
+     "deg": 57.0
+    },
+    "Mo": {
+     "printed": "Ge 12°",
+     "deg": 72.0
+    },
+    "settings": {
+     "points.avayogi": "plus186d40"
+    }
+   },
+   "expected": {
+    "yogi": {
+     "sign": 7,
+     "lon": {
+      "printed": "222°20'",
+      "deg": 222.33333333333334
+     },
+     "nakshatra": 16,
+     "planet": "Sa"
+    },
+    "avayogi": {
+     "sign": 1,
+     "lon": {
+      "printed": "49°",
+      "deg": 49.0
+     },
+     "nakshatra": 3,
+     "planet": "Mo"
+    }
+   },
+   "published": {
+    "Yogi": "222°20', Anuradha, Saturn",
+    "Avayogi": "222°20' + 186°40' = 409° = 49°, Rohini, Moon (labelled 'Yogi Degree' on the page)"
+   },
+   "tolerance": {
+    "lonDeg": 1e-09,
+    "note": "inputs are whole degrees; exact",
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "TMM",
+    "citation": "tuningmymelody blog, 'The concept of Yogi and Avayogi' (2019-03-30). https://tuningmymelody.blogspot.com/2019/03/the-concept-of-yogi-and-avayogi.html",
+    "url": "https://tuningmymelody.blogspot.com/2019/03/the-concept-of-yogi-and-avayogi.html",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read the worked example on the page. Its Duplicate Yogi reading (lord of the sign occupied by the Yogi graha) is not adopted (spec §10 D-8), so no duplicate is asserted."
+  },
+  {
+   "id": "E9-SP-01",
+   "rule": "points §4 (points.sphuta.beeja, points.sphuta.kshetra)",
+   "kind": "sphutaFromLongitudes",
+   "title": "JHora Beeja (S8) and Kshetra (S9) sphuta, 1996-12-07 Chennai (LAHIRI block)",
+   "input": {
+    "Su": {
+     "printed": "21 Sc 33' 55.15\"",
+     "deg": 231.56531944444447
+    },
+    "Mo": {
+     "printed": "6 Li 57' 34.30\"",
+     "deg": 186.95952777777777
+    },
+    "Ma": {
+     "printed": "25 Le 32' 23.23\"",
+     "deg": 145.5397861111111
+    },
+    "Ju": {
+     "printed": "25 Sg 49' 41.12\"",
+     "deg": 265.8280888888889
+    },
+    "Ve": {
+     "printed": "23 Li 43' 01.82\"",
+     "deg": 203.71717222222222
+    }
+   },
+   "expected": {
+    "beeja": {
+     "sign": 11,
+     "lon": {
+      "printed": "11 Pi 06' 38.10\"",
+      "deg": 341.11058333333335
+     }
+    },
+    "kshetra": {
+     "sign": 7,
+     "lon": {
+      "printed": "28 Sc 19' 38.65\"",
+      "deg": 238.32740277777776
+     }
+    }
+   },
+   "published": {
+    "S8": "11 Pi 06' 38.10\"",
+    "S9": "28 Sc 19' 38.65\""
+   },
+   "tolerance": {
+    "lonDeg": 8.3333e-06,
+    "note": "0.03\" (three inputs and the output each rounded to 0.01\")",
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "JHV",
+    "citation": "Jagannatha Hora output values transcribed by the PyJHora author in PyJHora 5.0.6 src/jhora/tests/pvr_tests.py: chart_element_longitude_tests (dicts jhora_lahiri and jhora_pushya; true nodes; Chennai 13.03862 N 80.261818 E), special_lagna_tests_2 (Bhrigu Bindu 'JHora:' values; mean nodes; Chennai 13.0878 N 80.2785 E), sphuta_tests. https://github.com/naturalstupid/PyJHora",
+    "url": "https://github.com/naturalstupid/PyJHora (PyJHora 5.0.6, src/jhora/tests/pvr_tests.py)",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Copied from the jhora_lahiri dict of chart_element_longitude_tests in PyJHora 5.0.6 tests/pvr_tests.py, where the PyJHora author records Jagannatha Hora's own rasi longitudes for 1996-12-07 10:34 IST, Chennai, true nodes (keys S8, S9). Inputs and expected are JHora values printed to 0.01\"; 'deg' is only the sign+DMS conversion. Consistency was checked by hand-applying the published rule to the published inputs (agreement within 0.01\", i.e. the printed rounding); no value comes from this repository's code."
+  },
+  {
+   "id": "E9-SP-02",
+   "rule": "points §4 (points.sphuta.beeja, points.sphuta.kshetra)",
+   "kind": "sphutaFromLongitudes",
+   "title": "JHora Beeja (S8) and Kshetra (S9) sphuta, 1996-12-07 Chennai (TRUE_PUSHYA block)",
+   "input": {
+    "Su": {
+     "printed": "22 Sc 42' 01.49\"",
+     "deg": 232.70041388888887
+    },
+    "Mo": {
+     "printed": "8 Li 05' 40.63\"",
+     "deg": 188.09461944444445
+    },
+    "Ma": {
+     "printed": "26 Le 40' 29.56\"",
+     "deg": 146.67487777777777
+    },
+    "Ju": {
+     "printed": "26 Sg 57' 47.46\"",
+     "deg": 266.96318333333335
+    },
+    "Ve": {
+     "printed": "24 Li 51' 08.15\"",
+     "deg": 204.85226388888887
+    }
+   },
+   "expected": {
+    "beeja": {
+     "sign": 11,
+     "lon": {
+      "printed": "14 Pi 30' 57.10\"",
+      "deg": 344.5158611111111
+     }
+    },
+    "kshetra": {
+     "sign": 8,
+     "lon": {
+      "printed": "1 Sg 43' 57.66\"",
+      "deg": 241.73268333333334
+     }
+    }
+   },
+   "published": {
+    "S8": "14 Pi 30' 57.10\"",
+    "S9": "1 Sg 43' 57.66\""
+   },
+   "tolerance": {
+    "lonDeg": 8.3333e-06,
+    "note": "0.03\" (three inputs and the output each rounded to 0.01\")",
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "JHV",
+    "citation": "Jagannatha Hora output values transcribed by the PyJHora author in PyJHora 5.0.6 src/jhora/tests/pvr_tests.py: chart_element_longitude_tests (dicts jhora_lahiri and jhora_pushya; true nodes; Chennai 13.03862 N 80.261818 E), special_lagna_tests_2 (Bhrigu Bindu 'JHora:' values; mean nodes; Chennai 13.0878 N 80.2785 E), sphuta_tests. https://github.com/naturalstupid/PyJHora",
+    "url": "https://github.com/naturalstupid/PyJHora (PyJHora 5.0.6, src/jhora/tests/pvr_tests.py)",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Copied from the jhora_pushya dict of chart_element_longitude_tests in PyJHora 5.0.6 tests/pvr_tests.py, where the PyJHora author records Jagannatha Hora's own rasi longitudes for 1996-12-07 10:34 IST, Chennai, true nodes (keys S8, S9). Inputs and expected are JHora values printed to 0.01\"; 'deg' is only the sign+DMS conversion. Consistency was checked by hand-applying the published rule to the published inputs (agreement within 0.01\", i.e. the printed rounding); no value comes from this repository's code."
+  },
+  {
+   "id": "E9-KH-01",
+   "rule": "points §5 (points.khara.parashari), Moon",
+   "kind": "kharaFromLongitude",
+   "title": "AstroBix: Moon at Taurus 15°20'",
+   "input": {
+    "point": "Mo",
+    "lon": {
+     "printed": "Ta 15°20'",
+     "deg": 45.333333333333336
+    }
+   },
+   "expected": {
+    "navamsa64": {
+     "sign": 4,
+     "lord": "Su"
+    },
+    "drekkana22": {
+     "sign": 0,
+     "lord": "Ma"
+    }
+   },
+   "published": {
+    "64thNavamsa": "8th from the Moon is Sagittarius; its 5th navamsa is Leo; lord Sun",
+    "22ndDrekkanaRule": "0-10°: the 8th sign; 10-20°: the 5th from the 8th; 20-30°: the 9th from the 8th"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "AB-CH",
+    "citation": "AstroBix, 'Dasha of Chhidra Planet' (64th navamsa and 22nd drekkana). https://www.astrobix.com/astrosight/750-dasha-of-chhidra-planet.html",
+    "url": "https://www.astrobix.com/astrosight/750-dasha-of-chhidra-planet.html",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "64th navamsa: read from the worked example. 22nd drekkana: the page states the rule (quoted under 'published') but does not apply it to this Moon; applied by hand: 15°20' is in 10-20°, the 5th from Sagittarius is Aries (Mars)."
+  },
+  {
+   "id": "E9-KH-02",
+   "rule": "points §5, Lagna",
+   "kind": "kharaFromLongitude",
+   "title": "The Vedic Horoscope: Pisces Lagna in Capricorn navamsa",
+   "input": {
+    "point": "As",
+    "lon": {
+     "printed": "Pi 21°30' (any point of Pi 20°00'-23°20', the Capricorn navamsa of Pisces)",
+     "deg": 351.5
+    }
+   },
+   "expected": {
+    "navamsa64": {
+     "sign": 0,
+     "lord": "Ma"
+    }
+   },
+   "published": {
+    "64thNavamsa": "Aries, lord Mars, for a Pisces ascendant with Capricorn navamsa"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "VH",
+    "citation": "The Vedic Horoscope, 'The conventional guide to 64th navamsha in Vedic astrology' (2017-01-24). https://www.thevedichoroscope.com/2017/01/24/the-conventional-guide-to-64th-navamsha-in-vedic-astrology",
+    "url": "https://www.thevedichoroscope.com/2017/01/24/the-conventional-guide-to-64th-navamsha-in-vedic-astrology",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the page, which gives signs only; the longitude 21°30' is a representative point inside the only Pisces navamsa that falls in Capricorn (vargas §2 D9), chosen away from the part boundaries."
+  },
+  {
+   "id": "E9-KH-03",
+   "rule": "points §5: 22nd drekkana = the drekkana of the 8th sign, same third",
+   "kind": "kharaFromLongitude",
+   "title": "BPHS 44.38-39 rule statement on an Aries Lagna at 5°",
+   "input": {
+    "point": "As",
+    "lon": {
+     "printed": "Ar 5°",
+     "deg": 5.0
+    }
+   },
+   "expected": {
+    "drekkana22": {
+     "sign": 7,
+     "lord": "Ma"
+    }
+   },
+   "published": {
+    "BPHS-G 44.38-39": "the Dreshkan in Randhr Bhava (22nd Dreshkan)",
+    "AB-CH": "0-10°: the 8th sign"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "BPHS-G",
+    "citation": "Brihat Parashara Hora Shastra, tr. G.C. Sharma, ch. 44 vv. 15-21 and 38-39 (22nd drekkana). https://archive.org/stream/ParasharaHoraSastra/BrihatParasharaHoraSastraVedicAstrologyEbook_djvu.txt",
+    "url": "https://archive.org/stream/ParasharaHoraSastra/BrihatParasharaHoraSastraVedicAstrologyEbook_djvu.txt",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Rule statement: the 22nd drekkana is the drekkana in the 8th house (BPHS-G 44.38-39); for a point in the first 10° that is the 8th sign itself (AB-CH). Scorpio, lord Mars (single lord)."
+  },
+  {
+   "id": "E9-PU-01",
+   "rule": "points §6 (points.pushkara.navamsa)",
+   "kind": "pushkaraFromLongitude",
+   "title": "gkayapilla: exalted Sun at Aries 21°",
+   "input": {
+    "point": "Su",
+    "lon": {
+     "printed": "Ar 21°",
+     "deg": 21.0
+    }
+   },
+   "expected": {
+    "pushkara": true
+   },
+   "published": {
+    "text": "Sun at 21° Aries is in a Pushkara navamsa (Libra navamsa)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "GK",
+    "citation": "gkayapilla blog, 'Pushkara Navamsha and Bhaga' (2020-08). https://gkayapilla.blogspot.com/2020/08/pushkara-namamsha-and-bhaga.html",
+    "url": "https://gkayapilla.blogspot.com/2020/08/pushkara-namamsha-and-bhaga.html",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the page."
+  },
+  {
+   "id": "E9-PU-02",
+   "rule": "points §6, half-open table boundary",
+   "kind": "pushkaraFromLongitude",
+   "input": {
+    "point": "Su",
+    "lon": {
+     "printed": "Ar 20°00'00\"",
+     "deg": 20.0
+    }
+   },
+   "expected": {
+    "pushkara": true
+   },
+   "published": {
+    "table": "fire Ar Le Sg 20°00'-23°20', 26°40'-30°00'; earth Ta Vi Cp 6°40'-10°00', 13°20'-16°40'; air Ge Li Aq 16°40'-20°00', 23°20'-26°40'; water Cn Sc Pi 0°00'-3°20', 6°40'-10°00' (half-open)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PYJ",
+    "citation": "PyJHora 5.0.6 source (not executed): const.pushkara_navamsa, charts.get_64th_navamsa, charts.get_22nd_drekkana, drik.indu_lagna. https://github.com/naturalstupid/PyJHora With GK.",
+    "url": "https://github.com/naturalstupid/PyJHora",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Membership read directly from the published Pushkara table (PYJ const.pushkara_navamsa starts 20°, 6°40', 16°40', 0° for fire, earth, air, water with the two navamsas [start, start+3°20') and [start+6°40', start+10°); the GK table by navamsa sign; North Star §2.10). The longitude is chosen exactly representable in float64 or 1\" away from a boundary, so float rounding cannot decide the case. Case: start of the fire range (exactly representable 20.0)."
+  },
+  {
+   "id": "E9-PU-03",
+   "rule": "points §6, half-open table boundary",
+   "kind": "pushkaraFromLongitude",
+   "input": {
+    "point": "Su",
+    "lon": {
+     "printed": "Ar 19°59'59\"",
+     "deg": 19.999722222222225
+    }
+   },
+   "expected": {
+    "pushkara": false
+   },
+   "published": {
+    "table": "fire Ar Le Sg 20°00'-23°20', 26°40'-30°00'; earth Ta Vi Cp 6°40'-10°00', 13°20'-16°40'; air Ge Li Aq 16°40'-20°00', 23°20'-26°40'; water Cn Sc Pi 0°00'-3°20', 6°40'-10°00' (half-open)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PYJ",
+    "citation": "PyJHora 5.0.6 source (not executed): const.pushkara_navamsa, charts.get_64th_navamsa, charts.get_22nd_drekkana, drik.indu_lagna. https://github.com/naturalstupid/PyJHora With GK.",
+    "url": "https://github.com/naturalstupid/PyJHora",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Membership read directly from the published Pushkara table (PYJ const.pushkara_navamsa starts 20°, 6°40', 16°40', 0° for fire, earth, air, water with the two navamsas [start, start+3°20') and [start+6°40', start+10°); the GK table by navamsa sign; North Star §2.10). The longitude is chosen exactly representable in float64 or 1\" away from a boundary, so float rounding cannot decide the case. Case: 1\" before the fire range."
+  },
+  {
+   "id": "E9-PU-04",
+   "rule": "points §6, half-open table boundary",
+   "kind": "pushkaraFromLongitude",
+   "input": {
+    "point": "Su",
+    "lon": {
+     "printed": "Ar 23°20'01\"",
+     "deg": 23.33361111111111
+    }
+   },
+   "expected": {
+    "pushkara": false
+   },
+   "published": {
+    "table": "fire Ar Le Sg 20°00'-23°20', 26°40'-30°00'; earth Ta Vi Cp 6°40'-10°00', 13°20'-16°40'; air Ge Li Aq 16°40'-20°00', 23°20'-26°40'; water Cn Sc Pi 0°00'-3°20', 6°40'-10°00' (half-open)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PYJ",
+    "citation": "PyJHora 5.0.6 source (not executed): const.pushkara_navamsa, charts.get_64th_navamsa, charts.get_22nd_drekkana, drik.indu_lagna. https://github.com/naturalstupid/PyJHora With GK.",
+    "url": "https://github.com/naturalstupid/PyJHora",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Membership read directly from the published Pushkara table (PYJ const.pushkara_navamsa starts 20°, 6°40', 16°40', 0° for fire, earth, air, water with the two navamsas [start, start+3°20') and [start+6°40', start+10°); the GK table by navamsa sign; North Star §2.10). The longitude is chosen exactly representable in float64 or 1\" away from a boundary, so float rounding cannot decide the case. Case: 1\" after the end of the 7th navamsa."
+  },
+  {
+   "id": "E9-PU-05",
+   "rule": "points §6, half-open table boundary",
+   "kind": "pushkaraFromLongitude",
+   "input": {
+    "point": "Su",
+    "lon": {
+     "printed": "Ar 26°40'01\"",
+     "deg": 26.666944444444447
+    }
+   },
+   "expected": {
+    "pushkara": true
+   },
+   "published": {
+    "table": "fire Ar Le Sg 20°00'-23°20', 26°40'-30°00'; earth Ta Vi Cp 6°40'-10°00', 13°20'-16°40'; air Ge Li Aq 16°40'-20°00', 23°20'-26°40'; water Cn Sc Pi 0°00'-3°20', 6°40'-10°00' (half-open)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PYJ",
+    "citation": "PyJHora 5.0.6 source (not executed): const.pushkara_navamsa, charts.get_64th_navamsa, charts.get_22nd_drekkana, drik.indu_lagna. https://github.com/naturalstupid/PyJHora With GK.",
+    "url": "https://github.com/naturalstupid/PyJHora",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Membership read directly from the published Pushkara table (PYJ const.pushkara_navamsa starts 20°, 6°40', 16°40', 0° for fire, earth, air, water with the two navamsas [start, start+3°20') and [start+6°40', start+10°); the GK table by navamsa sign; North Star §2.10). The longitude is chosen exactly representable in float64 or 1\" away from a boundary, so float rounding cannot decide the case. Case: inside the 9th navamsa."
+  },
+  {
+   "id": "E9-PU-06",
+   "rule": "points §6, half-open table boundary",
+   "kind": "pushkaraFromLongitude",
+   "input": {
+    "point": "Su",
+    "lon": {
+     "printed": "Ar 29°59'59\"",
+     "deg": 29.999722222222225
+    }
+   },
+   "expected": {
+    "pushkara": true
+   },
+   "published": {
+    "table": "fire Ar Le Sg 20°00'-23°20', 26°40'-30°00'; earth Ta Vi Cp 6°40'-10°00', 13°20'-16°40'; air Ge Li Aq 16°40'-20°00', 23°20'-26°40'; water Cn Sc Pi 0°00'-3°20', 6°40'-10°00' (half-open)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PYJ",
+    "citation": "PyJHora 5.0.6 source (not executed): const.pushkara_navamsa, charts.get_64th_navamsa, charts.get_22nd_drekkana, drik.indu_lagna. https://github.com/naturalstupid/PyJHora With GK.",
+    "url": "https://github.com/naturalstupid/PyJHora",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Membership read directly from the published Pushkara table (PYJ const.pushkara_navamsa starts 20°, 6°40', 16°40', 0° for fire, earth, air, water with the two navamsas [start, start+3°20') and [start+6°40', start+10°); the GK table by navamsa sign; North Star §2.10). The longitude is chosen exactly representable in float64 or 1\" away from a boundary, so float rounding cannot decide the case. Case: 1\" before the sign end."
+  },
+  {
+   "id": "E9-PU-07",
+   "rule": "points §6, half-open table boundary",
+   "kind": "pushkaraFromLongitude",
+   "input": {
+    "point": "Su",
+    "lon": {
+     "printed": "Cn 10°00'00\"",
+     "deg": 100.0
+    }
+   },
+   "expected": {
+    "pushkara": false
+   },
+   "published": {
+    "table": "fire Ar Le Sg 20°00'-23°20', 26°40'-30°00'; earth Ta Vi Cp 6°40'-10°00', 13°20'-16°40'; air Ge Li Aq 16°40'-20°00', 23°20'-26°40'; water Cn Sc Pi 0°00'-3°20', 6°40'-10°00' (half-open)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PYJ",
+    "citation": "PyJHora 5.0.6 source (not executed): const.pushkara_navamsa, charts.get_64th_navamsa, charts.get_22nd_drekkana, drik.indu_lagna. https://github.com/naturalstupid/PyJHora With GK.",
+    "url": "https://github.com/naturalstupid/PyJHora",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Membership read directly from the published Pushkara table (PYJ const.pushkara_navamsa starts 20°, 6°40', 16°40', 0° for fire, earth, air, water with the two navamsas [start, start+3°20') and [start+6°40', start+10°); the GK table by navamsa sign; North Star §2.10). The longitude is chosen exactly representable in float64 or 1\" away from a boundary, so float rounding cannot decide the case. Case: end of the water 3rd navamsa (exactly representable 100.0)."
+  },
+  {
+   "id": "E9-PU-08",
+   "rule": "points §6, half-open table boundary",
+   "kind": "pushkaraFromLongitude",
+   "input": {
+    "point": "Su",
+    "lon": {
+     "printed": "Cn 9°59'59\"",
+     "deg": 99.99972222222222
+    }
+   },
+   "expected": {
+    "pushkara": true
+   },
+   "published": {
+    "table": "fire Ar Le Sg 20°00'-23°20', 26°40'-30°00'; earth Ta Vi Cp 6°40'-10°00', 13°20'-16°40'; air Ge Li Aq 16°40'-20°00', 23°20'-26°40'; water Cn Sc Pi 0°00'-3°20', 6°40'-10°00' (half-open)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PYJ",
+    "citation": "PyJHora 5.0.6 source (not executed): const.pushkara_navamsa, charts.get_64th_navamsa, charts.get_22nd_drekkana, drik.indu_lagna. https://github.com/naturalstupid/PyJHora With GK.",
+    "url": "https://github.com/naturalstupid/PyJHora",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Membership read directly from the published Pushkara table (PYJ const.pushkara_navamsa starts 20°, 6°40', 16°40', 0° for fire, earth, air, water with the two navamsas [start, start+3°20') and [start+6°40', start+10°); the GK table by navamsa sign; North Star §2.10). The longitude is chosen exactly representable in float64 or 1\" away from a boundary, so float rounding cannot decide the case. Case: 1\" before 10°."
+  },
+  {
+   "id": "E9-PU-09",
+   "rule": "points §6, half-open table boundary",
+   "kind": "pushkaraFromLongitude",
+   "input": {
+    "point": "Su",
+    "lon": {
+     "printed": "Cn 3°20'01\"",
+     "deg": 93.33361111111111
+    }
+   },
+   "expected": {
+    "pushkara": false
+   },
+   "published": {
+    "table": "fire Ar Le Sg 20°00'-23°20', 26°40'-30°00'; earth Ta Vi Cp 6°40'-10°00', 13°20'-16°40'; air Ge Li Aq 16°40'-20°00', 23°20'-26°40'; water Cn Sc Pi 0°00'-3°20', 6°40'-10°00' (half-open)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PYJ",
+    "citation": "PyJHora 5.0.6 source (not executed): const.pushkara_navamsa, charts.get_64th_navamsa, charts.get_22nd_drekkana, drik.indu_lagna. https://github.com/naturalstupid/PyJHora With GK.",
+    "url": "https://github.com/naturalstupid/PyJHora",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Membership read directly from the published Pushkara table (PYJ const.pushkara_navamsa starts 20°, 6°40', 16°40', 0° for fire, earth, air, water with the two navamsas [start, start+3°20') and [start+6°40', start+10°); the GK table by navamsa sign; North Star §2.10). The longitude is chosen exactly representable in float64 or 1\" away from a boundary, so float rounding cannot decide the case. Case: 1\" after the water 1st navamsa; replaces PF's 'Cn 3°20'00\" out', which is not representable (spec §6)."
+  },
+  {
+   "id": "E9-PU-10",
+   "rule": "points §6, half-open table boundary",
+   "kind": "pushkaraFromLongitude",
+   "input": {
+    "point": "Su",
+    "lon": {
+     "printed": "Ta 6°40'01\"",
+     "deg": 36.66694444444444
+    }
+   },
+   "expected": {
+    "pushkara": true
+   },
+   "published": {
+    "table": "fire Ar Le Sg 20°00'-23°20', 26°40'-30°00'; earth Ta Vi Cp 6°40'-10°00', 13°20'-16°40'; air Ge Li Aq 16°40'-20°00', 23°20'-26°40'; water Cn Sc Pi 0°00'-3°20', 6°40'-10°00' (half-open)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PYJ",
+    "citation": "PyJHora 5.0.6 source (not executed): const.pushkara_navamsa, charts.get_64th_navamsa, charts.get_22nd_drekkana, drik.indu_lagna. https://github.com/naturalstupid/PyJHora With GK.",
+    "url": "https://github.com/naturalstupid/PyJHora",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Membership read directly from the published Pushkara table (PYJ const.pushkara_navamsa starts 20°, 6°40', 16°40', 0° for fire, earth, air, water with the two navamsas [start, start+3°20') and [start+6°40', start+10°); the GK table by navamsa sign; North Star §2.10). The longitude is chosen exactly representable in float64 or 1\" away from a boundary, so float rounding cannot decide the case. Case: earth 3rd navamsa."
+  },
+  {
+   "id": "E9-PU-11",
+   "rule": "points §6, half-open table boundary",
+   "kind": "pushkaraFromLongitude",
+   "input": {
+    "point": "Su",
+    "lon": {
+     "printed": "Ge 16°40'01\"",
+     "deg": 76.66694444444445
+    }
+   },
+   "expected": {
+    "pushkara": true
+   },
+   "published": {
+    "table": "fire Ar Le Sg 20°00'-23°20', 26°40'-30°00'; earth Ta Vi Cp 6°40'-10°00', 13°20'-16°40'; air Ge Li Aq 16°40'-20°00', 23°20'-26°40'; water Cn Sc Pi 0°00'-3°20', 6°40'-10°00' (half-open)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PYJ",
+    "citation": "PyJHora 5.0.6 source (not executed): const.pushkara_navamsa, charts.get_64th_navamsa, charts.get_22nd_drekkana, drik.indu_lagna. https://github.com/naturalstupid/PyJHora With GK.",
+    "url": "https://github.com/naturalstupid/PyJHora",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Membership read directly from the published Pushkara table (PYJ const.pushkara_navamsa starts 20°, 6°40', 16°40', 0° for fire, earth, air, water with the two navamsas [start, start+3°20') and [start+6°40', start+10°); the GK table by navamsa sign; North Star §2.10). The longitude is chosen exactly representable in float64 or 1\" away from a boundary, so float rounding cannot decide the case. Case: air 6th navamsa."
+  },
+  {
+   "id": "E9-PU-12",
+   "rule": "points §6, half-open table boundary",
+   "kind": "pushkaraFromLongitude",
+   "input": {
+    "point": "Su",
+    "lon": {
+     "printed": "Li 26°40'01\"",
+     "deg": 206.66694444444443
+    }
+   },
+   "expected": {
+    "pushkara": false
+   },
+   "published": {
+    "table": "fire Ar Le Sg 20°00'-23°20', 26°40'-30°00'; earth Ta Vi Cp 6°40'-10°00', 13°20'-16°40'; air Ge Li Aq 16°40'-20°00', 23°20'-26°40'; water Cn Sc Pi 0°00'-3°20', 6°40'-10°00' (half-open)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PYJ",
+    "citation": "PyJHora 5.0.6 source (not executed): const.pushkara_navamsa, charts.get_64th_navamsa, charts.get_22nd_drekkana, drik.indu_lagna. https://github.com/naturalstupid/PyJHora With GK.",
+    "url": "https://github.com/naturalstupid/PyJHora",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Membership read directly from the published Pushkara table (PYJ const.pushkara_navamsa starts 20°, 6°40', 16°40', 0° for fire, earth, air, water with the two navamsas [start, start+3°20') and [start+6°40', start+10°); the GK table by navamsa sign; North Star §2.10). The longitude is chosen exactly representable in float64 or 1\" away from a boundary, so float rounding cannot decide the case. Case: 1\" after the air 8th navamsa."
+  },
+  {
+   "id": "E9-PU-13",
+   "rule": "points §6, half-open table boundary",
+   "kind": "pushkaraFromLongitude",
+   "input": {
+    "point": "Su",
+    "lon": {
+     "printed": "Pi 0°00'00\"",
+     "deg": 330.0
+    }
+   },
+   "expected": {
+    "pushkara": true
+   },
+   "published": {
+    "table": "fire Ar Le Sg 20°00'-23°20', 26°40'-30°00'; earth Ta Vi Cp 6°40'-10°00', 13°20'-16°40'; air Ge Li Aq 16°40'-20°00', 23°20'-26°40'; water Cn Sc Pi 0°00'-3°20', 6°40'-10°00' (half-open)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PYJ",
+    "citation": "PyJHora 5.0.6 source (not executed): const.pushkara_navamsa, charts.get_64th_navamsa, charts.get_22nd_drekkana, drik.indu_lagna. https://github.com/naturalstupid/PyJHora With GK.",
+    "url": "https://github.com/naturalstupid/PyJHora",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Membership read directly from the published Pushkara table (PYJ const.pushkara_navamsa starts 20°, 6°40', 16°40', 0° for fire, earth, air, water with the two navamsas [start, start+3°20') and [start+6°40', start+10°); the GK table by navamsa sign; North Star §2.10). The longitude is chosen exactly representable in float64 or 1\" away from a boundary, so float rounding cannot decide the case. Case: start of water (exactly representable 330.0)."
+  },
+  {
+   "id": "E9-PU-14",
+   "rule": "points §6, half-open table boundary",
+   "kind": "pushkaraFromLongitude",
+   "input": {
+    "point": "Su",
+    "lon": {
+     "printed": "Cp 16°40'01\"",
+     "deg": 286.6669444444445
+    }
+   },
+   "expected": {
+    "pushkara": false
+   },
+   "published": {
+    "table": "fire Ar Le Sg 20°00'-23°20', 26°40'-30°00'; earth Ta Vi Cp 6°40'-10°00', 13°20'-16°40'; air Ge Li Aq 16°40'-20°00', 23°20'-26°40'; water Cn Sc Pi 0°00'-3°20', 6°40'-10°00' (half-open)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PYJ",
+    "citation": "PyJHora 5.0.6 source (not executed): const.pushkara_navamsa, charts.get_64th_navamsa, charts.get_22nd_drekkana, drik.indu_lagna. https://github.com/naturalstupid/PyJHora With GK.",
+    "url": "https://github.com/naturalstupid/PyJHora",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Membership read directly from the published Pushkara table (PYJ const.pushkara_navamsa starts 20°, 6°40', 16°40', 0° for fire, earth, air, water with the two navamsas [start, start+3°20') and [start+6°40', start+10°); the GK table by navamsa sign; North Star §2.10). The longitude is chosen exactly representable in float64 or 1\" away from a boundary, so float rounding cannot decide the case. Case: 1\" after the earth 5th navamsa."
+  },
+  {
+   "id": "E9-AR-01",
+   "rule": "points §7.2-7.5: argala on the Lagna (house 1)",
+   "kind": "argalaFromSigns",
+   "title": "Santhanam's hypothetical chart (BPHS ch. 31 notes, p. 313)",
+   "input": {
+    "signs": {
+     "As": 0,
+     "Su": 1,
+     "Me": 1,
+     "Mo": 2,
+     "Ra": 2,
+     "Ma": 3,
+     "Ke": 8,
+     "Sa": 9,
+     "Ju": 10,
+     "Ve": 11
+    },
+    "reference": 1,
+    "moonWaxing": true,
+    "note": "Signs only (no degrees are printed). The Moon (Ge) is 1-2 signs ahead of the Sun (Ta), so waxing; it does not affect any asserted value. Every reversal setting gives the same result here (no node in Aries)."
+   },
+   "expected": {
+    "reversed": false,
+    "entries": [
+     {
+      "houses": [
+       2,
+       12
+      ],
+      "signs": [
+       1,
+       11
+      ],
+      "givers": [
+       "Su",
+       "Me"
+      ],
+      "obstructors": [
+       "Ve"
+      ]
+     },
+     {
+      "houses": [
+       4,
+       10
+      ],
+      "signs": [
+       3,
+       9
+      ],
+      "givers": [
+       "Ma"
+      ],
+      "obstructors": [
+       "Sa"
+      ]
+     },
+     {
+      "houses": [
+       11,
+       3
+      ],
+      "signs": [
+       10,
+       2
+      ],
+      "givers": [
+       "Ju"
+      ],
+      "obstructors": [
+       "Mo",
+       "Ra"
+      ]
+     }
+    ]
+   },
+   "derivedFromRule": {
+    "outcomes": {
+     "[2,12]": "argala",
+     "[4,10]": "tie",
+     "[11,3]": "obstructed",
+     "[5,9]": "none",
+     "[3,11]": "none"
+    },
+    "note": "Outcomes by count (BPHS 31.2-9 'if the number of Argalas are more than the obstructing planets ... the Argala will prevail'); Santhanam's note only names the obstructing grahas (spec §10 D-17). Not printed by the source. [3,11]: no vipareeta (the 3rd, Ge, holds the waxing Moon and Rahu: one malefic), so 'none' although Jupiter in the 11th would obstruct it."
+   },
+   "published": {
+    "text": "Mars in the 4th, Sun and Mercury in the 2nd, and Jupiter in the 11th cause Argala for the ascendant; the Argala of Mars is countered by Saturn in the 10th, that of Sun-Mercury by Venus in the 12th and that of Jupiter by Moon-Rahu in the 3rd (paraphrase)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "BPHS-S",
+    "citation": "Brihat Parasara Hora Sastra, tr. R. Santhanam (Ranjan), vol. 1, ch. 31 'Argala or Planetary Intervention', vv. 2-9 and notes, pp. 311-313 (hypothetical chart p. 313), v. 10 p. 314. https://archive.org/download/BPHSEnglish/BPHS%20-%201%20RSanthanam.pdf",
+    "url": "https://archive.org/download/BPHSEnglish/BPHS%20-%201%20RSanthanam.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read the chart and the note in the archive.org djvu text of the scan (chart cells: Ven Pi, Lagna Ar, Sun Merc Ta, Moon Ge; Mars Cn; Sat Cp; Jup Aq; Ketu Sg; Rahu with the Moon per the note)."
+  },
+  {
+   "id": "E9-AR-02",
+   "rule": "points §7.4: reversed counting at a sign holding a node (ketuReversal and rahuReversal: points.argala.reversal.nodes)",
+   "kind": "argalaFromSigns",
+   "title": "Santhanam's node example: argala on Rahu (Gemini) in the same chart",
+   "input": {
+    "signs": {
+     "As": 0,
+     "Su": 1,
+     "Me": 1,
+     "Mo": 2,
+     "Ra": 2,
+     "Ma": 3,
+     "Ke": 8,
+     "Sa": 9,
+     "Ju": 10,
+     "Ve": 11
+    },
+    "reference": 3,
+    "referenceSign": 2,
+    "settings": {
+     "points.argala.ketuReversal": true,
+     "points.argala.rahuReversal": true
+    }
+   },
+   "expected": {
+    "reversed": true,
+    "reversedBy": "Ra",
+    "entries": [
+     {
+      "houses": [
+       2,
+       12
+      ],
+      "signs": [
+       1,
+       3
+      ],
+      "givers": [
+       "Su",
+       "Me"
+      ],
+      "obstructors": [
+       "Ma"
+      ]
+     }
+    ]
+   },
+   "contrast": {
+    "note": "Hand-applied spec §7.4, not printed by the source.",
+    "ketuReversal false, or ketuReversal true with rahuReversal false": {
+     "reversed": false,
+     "entries": [
+      {
+       "houses": [
+        2,
+        12
+       ],
+       "signs": [
+        3,
+        1
+       ],
+       "givers": [
+        "Ma"
+       ],
+       "obstructors": [
+        "Su",
+        "Me"
+       ]
+      }
+     ]
+    }
+   },
+   "published": {
+    "text": "From Rahu, the 2nd house counted in reverse order contains Sun-Mercury causing Argala to Rahu, obstructed by Mars in the 12th from Rahu counted in reverse (paraphrase)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "BPHS-S",
+    "citation": "Brihat Parasara Hora Sastra, tr. R. Santhanam (Ranjan), vol. 1, ch. 31 'Argala or Planetary Intervention', vv. 2-9 and notes, pp. 311-313 (hypothetical chart p. 313), v. 10 p. 314. https://archive.org/download/BPHSEnglish/BPHS%20-%201%20RSanthanam.pdf",
+    "url": "https://archive.org/download/BPHSEnglish/BPHS%20-%201%20RSanthanam.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the note on p. 313. House 3 from the Aries Lagna is Gemini, Rahu's sign."
+  },
+  {
+   "id": "E9-AR-03",
+   "rule": "points §7.2-7.5 zodiacal counting",
+   "kind": "argalaFromSigns",
+   "title": "PVR §10.6 example: Mercury Ge, Jupiter Pi, Venus Ar, Saturn Vi",
+   "input": {
+    "signsPublished": {
+     "Me": 2,
+     "Ju": 11,
+     "Ve": 0,
+     "Sa": 5
+    },
+    "referenceSign": 2,
+    "completion": {
+     "Su": 1,
+     "Mo": 9,
+     "Ma": 9,
+     "Ra": 9,
+     "Ke": 3
+    },
+    "note": "PVR places only four grahas and says Leo is empty. 'completion' is NOT from the source: it parks the other grahas in Ta/Cp/Cn (Sun in Ta keeps Mercury and Venus within their elongation limits), signs no asserted entry reads, so a whole-chart test can run. Only the two entries below are asserted."
+   },
+   "expected": {
+    "reversed": false,
+    "entries": [
+     {
+      "houses": [
+       4,
+       10
+      ],
+      "signs": [
+       5,
+       11
+      ],
+      "givers": [
+       "Sa"
+      ],
+      "obstructors": [
+       "Ju"
+      ]
+     },
+     {
+      "houses": [
+       11,
+       3
+      ],
+      "signs": [
+       0,
+       4
+      ],
+      "givers": [
+       "Ve"
+      ],
+      "obstructors": [],
+      "outcome": "argala"
+     }
+    ]
+   },
+   "published": {
+    "text": "Saturn in the 4th from Mercury and Ge causes argala (paapaargala), obstructed by Jupiter in the 10th; Venus in the 11th causes subhaargala, unobstructed if Le (3rd from Ge) is empty (paraphrase)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PVR",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), §10.5 Argala, §10.6 Virodhargala (with NOTE on Ketu), §10.7 Use of Argala, printed pp. 105-106. https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read §10.6 in the text extracted from the author's PDF."
+  },
+  {
+   "id": "E9-AR-04",
+   "rule": "points §7.4 ketuReversal (points.argala.reversal.ketu; PVR NOTE)",
+   "kind": "argalaSigns",
+   "title": "PVR §10.6 NOTE: Ketu in Virgo",
+   "input": {
+    "referenceSign": 5,
+    "occupantsOfReference": [
+     "Ke"
+    ],
+    "settings": [
+     {
+      "points.argala.ketuReversal": true
+     },
+     {
+      "points.argala.ketuReversal": true,
+      "points.argala.rahuReversal": true
+     }
+    ]
+   },
+   "expected": {
+    "reversed": true,
+    "reversedBy": "Ke",
+    "argalaSigns": {
+     "2": 4,
+     "4": 2,
+     "11": 7,
+     "5": 1
+    }
+   },
+   "derivedFromRule": {
+    "obstructionSigns": {
+     "12": 6,
+     "10": 8,
+     "3": 3,
+     "9": 9
+    },
+    "note": "PVR: 'Virodhargala is also counted similarly'; the signs are the reversed 12th, 10th, 3rd, 9th, not printed."
+   },
+   "published": {
+    "text": "If a sign contains Ketu, argalas and virodhargalas on it are counted anti-zodiacally: with Ketu in Vi, Le, Ge, Sc and Ta are the 2nd, 4th, 11th and 5th from Vi"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PVR",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), §10.5 Argala, §10.6 Virodhargala (with NOTE on Ketu), §10.7 Use of Argala, printed pp. 105-106. https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read the NOTE in §10.6. With ketuReversal false the zodiacal signs Li, Sg, Cn, Cp apply instead."
+  },
+  {
+   "id": "E9-AR-05",
+   "rule": "points §7.4 ketuReversal (points.argala.reversal.ketu; JUS 1.1.10)",
+   "kind": "argalaSigns",
+   "title": "JUS 1.1.10 viparitam ketoh, gloss: for the sign of Ketu the 10th, 12th and 3rd give argala, the 4th, 2nd, 11th obstruct",
+   "input": {
+    "referenceSign": 0,
+    "occupantsOfReference": [
+     "Ke"
+    ],
+    "settings": [
+     {
+      "points.argala.ketuReversal": true
+     }
+    ]
+   },
+   "expected": {
+    "reversed": true,
+    "argalaSigns": {
+     "2": 11,
+     "4": 9,
+     "11": 2
+    },
+    "obstructionSigns": {
+     "12": 1,
+     "10": 3,
+     "3": 10
+    }
+   },
+   "published": {
+    "gloss": "zodiacal 12th, 10th, 3rd give argala; zodiacal 2nd, 4th, 11th obstruct (paraphrase of JUS-SB)"
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "JUS-SB",
+    "citation": "Jaimini Upadesa Sutras 1.1.5-1.1.10, transliteration and English gloss, blog 'sutramritam' (2011 posts). https://sutramritam.blogspot.com/2011/ (secondary; sutra text not read in a critical edition).",
+    "url": "https://sutramritam.blogspot.com/2011/",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Rule statement from the gloss of 1.1.10, applied to Ketu in Aries: zodiacal 12th Pi, 10th Cp, 3rd Ge give argala; 2nd Ta, 4th Cn, 11th Aq obstruct. A variant reading 'rahuketvoh' extends this to Rahu (ketuReversal with rahuReversal)."
+  },
+  {
+   "id": "E9-AR-06",
+   "rule": "points §7.3 vipareeta: 3 or more malefics in the 3rd, obstructed by the grahas in the 11th",
+   "kind": "argalaFromSigns",
+   "title": "BPHS 31.2-9 / PVR §10.6 rule statements, with North Star §2.11 for the obstruction by the 11th, on a constructed chart",
+   "input": {
+    "signs": {
+     "As": 0,
+     "Su": 1,
+     "Me": 1,
+     "Mo": 3,
+     "Ma": 2,
+     "Sa": 2,
+     "Ra": 2,
+     "Ke": 8,
+     "Ju": 10,
+     "Ve": 11
+    },
+    "reference": 1,
+    "settings": {
+     "points.argala.ketuReversal": false
+    }
+   },
+   "expected": {
+    "reversed": false,
+    "entries": [
+     {
+      "houses": [
+       11,
+       3
+      ],
+      "signs": [
+       10,
+       2
+      ],
+      "givers": [
+       "Ju"
+      ],
+      "obstructors": [],
+      "outcome": "argala"
+     },
+     {
+      "houses": [
+       3,
+       11
+      ],
+      "signs": [
+       2,
+       10
+      ],
+      "givers": [
+       "Ma",
+       "Sa",
+       "Ra"
+      ],
+      "obstructors": [
+       "Ju"
+      ],
+      "outcome": "argala"
+     }
+    ]
+   },
+   "published": {
+    "BPHS-S": "If there are 3 or more malefics in the 3rd, they will cause Vipareeta Argala",
+    "PVR": "several malefics in the 3rd ... cause argala instead of virodhargala",
+    "NorthStar": "Planets in the 2nd, 4th and 11th from a point give argala. The 5th is a secondary argala. Malefics in the 3rd give vipareeta argala. Obstruction (virodha) comes from the 12th, 10th, 3rd, 9th and 11th respectively. (docs/NORTH-STAR.md §2.11, this project's canon; not an external source)"
+   },
+   "ambiguous": {
+    "BPHS-S note": "Similarly a planet in 12th will counteract Argala emanating from the 2nd while the one in 11th will impede the Argala from the 3rd.",
+    "why": "Not used as support. The sentence closes Santhanam's enumeration of the three primary places (4th, 2nd, 11th) and is followed at once by his table, 4 2 11 5 over 10 12 3 9 (the OCR reads '_4 2 115' over '10 12 ~1 9'), which has no 3 -> 11 column; his chart has the 3rd obstruct the 11th. It may be a transposition of the [11,3] pair or the obstruction of vipareeta argala (spec §7.1, §14, §10 D-18).",
+    "BPHS-S note p. 312 (definition)": "'Argala' in Sanskrit is figuratively used to denote an impediment or obstruction.",
+    "BPHS-S note p. 314": "just as there is Vipareetargala (or Argala itself eliminated), there is also Vipareeta Vedha. Vipareeta Vedha will prove auspicious eliminating the Vedha or obstruction.",
+    "why p. 314": "Not used as support for either dispute. Read with the p. 312 definition, the gloss says that under vipareeta an obstruction is eliminated, but it names no house: the 3rd's obstruction of the 11th (spec §10 D-13 reading (a), the [11,3] entry asserted here) or an obstruction of the vipareeta argala itself (spec §10 D-18 reading (b), under 'disputedBy'). Spec §7.1, §10 D-13, D-18."
+   },
+   "disputedBy": {
+    "JUS-SB": "Only more than two malefic planets in 3rd house provide a benefic Argala and this Argala never be obstructed.",
+    "PSS": "The Argala caused by a malefic in the 3rd has no counteracting agency.",
+    "note": "Reading (b) of spec §10 D-18: under it the [3,11] entry has no obstructors (outcome argala whenever there is vipareeta). Not asserted; the engine follows NS-2.11."
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "NS-2.11",
+    "citation": "docs/NORTH-STAR.md §2.11 (project canon, INTERNAL) is the authority for the [3,11] obstructors (the grahas in the 11th). The vipareeta formation and threshold: BPHS-S vv. 2-9 ('3 or more malefics'), PSS ('more than two malefics'); the 3rd's malefics no longer obstruct the 11th: stated outright only by PVR §10.6 ('argala instead of virodhargala'; spec §10 D-13, DISPUTED).",
+    "url": "",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "No published chart with vipareeta argala was found; the chart is constructed and the expected entries follow from the quoted rules by hand (Mars, Saturn, Rahu are natural malefics whatever the Moon/Mercury settings). [3,11]: Jupiter in the 11th (Aq) obstructs the vipareeta argala by North Star §2.11 alone (spec §10 D-18, DISPUTED: JUS-SB and PSS say it has no obstruction; Santhanam's note is ambiguous); 3 givers against 1 obstructor, so argala. Under reading (b) it would be 3 against 0, also argala. [11,3]: the 3rd holds no non-malefic, so Jupiter's argala from the 11th is unobstructed (stated outright only by PVR §10.6, 'argala instead of virodhargala'; spec §10 D-13, DISPUTED: under its reading (b), 'disputedByD13', the literal reading of North Star §2.11, the BPHS verse in both translations, PSS and JUS-SB, it would be 1 against 3, obstructed).",
+   "disputedByD13": {
+    "NorthStar": "Malefics in the 3rd give vipareeta argala. Obstruction (virodha) comes from the 12th, 10th, 3rd, 9th and 11th respectively. (docs/NORTH-STAR.md §2.11, literal reading: the 3rd obstructs the 11th with no vipareeta exception; the case is not addressed; this project's canon, not an external source)",
+    "BPHS-S": "Planets in the 4th, 2nd and the 11th (from a house or a planet) cause Argala while obstructors of the Argala will be those in the 10th, 12th and 3rd. ... If there are 3 or more malefics in the 3rd, they will cause Vipareeta Argala (vv. 2-9, pp. 311-312; literal reading: the 3rd obstructs the 11th with no vipareeta exception; the case is not addressed)",
+    "BPHS-G": "obstructors of the Argala will be those in the 10th, 12th and 3rd from a Bhava, or a Grah. ... If there are 3, or more malefics in the 3rd they will cause Vipreet Argala (ch. 31 vv. 2-9; literal reading as BPHS-S)",
+    "PSS": "Malefics in the 3rd also cause malefic Argala. Places, the 4th, the 2nd and the 11th having planets are counteracted by planets in the 10th, the 12th and the 3rd respectively. (the 'also' adds the 3rd to the argala places listed a few lines before, the 4th, 2nd, 11th and 5th; literal reading: no exception for those malefics; the case is not addressed)",
+    "JUS-SB": "So, only more than two malefic planets in 3rd house constitute Argala. ... The planets in 10th, 12th and 3rd respectively provide obstruction (virodha) to the Argala formed by the planets in 4th, 2nd and 11th houses. (glosses of 1.1.6 and 1.1.7; literal reading: no exception for the malefics of 1.1.6; the case is not addressed)",
+    "Scribd notes (UNVERIFIED)": "A malefic/malefics in the 3rd not only cause obstruction of the Argala of the 11th rasi/graha, but they themselves cause Argala simultaneously. (search-engine excerpt only; the document was not read)",
+    "note": "Reading (b) of spec §10 D-13: the 3rd's malefics also obstruct the 11th, so [11,3] would be Ju against Ma, Sa, Ra: 1 vs 3, obstructed. The Scribd notes state (b) outright; the other five quotes give it only as their literal reading (each names the 3rd as the 11th's obstruction place and the 3rd's malefics as givers, with no vipareeta exception). Not asserted; the engine follows reading (a), stated outright only by PVR §10.6 ('argala instead of virodhargala'); Santhanam's p. 314 gloss fits (a) and D-18 (b) alike and is under 'ambiguous'."
+   }
+  },
+  {
+   "id": "E9-AR-07",
+   "rule": "points §7.3: two malefics in the 3rd are not vipareeta",
+   "kind": "argalaFromSigns",
+   "title": "Rule statement on a constructed chart (Mars, Jupiter, Saturn in the 3rd)",
+   "input": {
+    "signs": {
+     "As": 0,
+     "Su": 1,
+     "Me": 1,
+     "Mo": 3,
+     "Ma": 2,
+     "Ju": 2,
+     "Sa": 2,
+     "Ra": 4,
+     "Ke": 10,
+     "Ve": 11
+    },
+    "reference": 1,
+    "settings": {
+     "points.argala.ketuReversal": false
+    }
+   },
+   "expected": {
+    "reversed": false,
+    "entries": [
+     {
+      "houses": [
+       11,
+       3
+      ],
+      "signs": [
+       10,
+       2
+      ],
+      "givers": [
+       "Ke"
+      ],
+      "obstructors": [
+       "Ma",
+       "Ju",
+       "Sa"
+      ],
+      "outcome": "obstructed"
+     },
+     {
+      "houses": [
+       3,
+       11
+      ],
+      "signs": [
+       2,
+       10
+      ],
+      "givers": [],
+      "obstructors": [
+       "Ke"
+      ],
+      "outcome": "none"
+     }
+    ]
+   },
+   "published": {
+    "BPHS-S": "3 or more malefics",
+    "JUS-SB": "more than two malefics (bhuyasa papanam)",
+    "PSS": "When more than two malefics are in the 3rd from the aspecting planet, there is a malefic Argala."
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "BPHS-S",
+    "citation": "Brihat Parasara Hora Sastra, tr. R. Santhanam (Ranjan), vol. 1, ch. 31 'Argala or Planetary Intervention', vv. 2-9 and notes, pp. 311-313 (hypothetical chart p. 313), v. 10 p. 314. https://archive.org/download/BPHSEnglish/BPHS%20-%201%20RSanthanam.pdf With JUS-SB and PSS.",
+    "url": "https://archive.org/download/BPHSEnglish/BPHS%20-%201%20RSanthanam.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Constructed chart; expected entries follow from the quoted thresholds by hand (Jupiter is benefic, so only two malefics). [3,11]: Ketu in the 11th (Aq) is listed as its obstructor, as every entry lists the grahas of its obstruction sign; with no givers the outcome is 'none' (spec §7.5)."
+  },
+  {
+   "id": "E9-AR-08",
+   "rule": "points §7.3 vipareeta obstructed by the 11th (North Star §2.11; §10 D-18, DISPUTED)",
+   "kind": "argalaFromSigns",
+   "title": "North Star §2.11 rule statement (obstruction by the 11th) with BPHS 31.2-9 and PVR §10.6 on a constructed chart: vipareeta from the 3rd met by 3 grahas in the 11th",
+   "input": {
+    "signs": {
+     "As": 0,
+     "Su": 2,
+     "Ma": 2,
+     "Sa": 2,
+     "Me": 1,
+     "Ve": 3,
+     "Mo": 10,
+     "Ju": 10,
+     "Ke": 10,
+     "Ra": 4
+    },
+    "reference": 1,
+    "settings": {
+     "points.argala.ketuReversal": false
+    },
+    "note": "Lagna Ar. Ge (3rd): Sun, Mars, Saturn, natural malefics under every setting. Aq (11th): Moon, Jupiter, Ketu; every graha there obstructs whatever its nature. Mercury (Ta) and Venus (Cn) are within their elongation limits of the Sun and sit in no asserted sign."
+   },
+   "expected": {
+    "reversed": false,
+    "entries": [
+     {
+      "houses": [
+       11,
+       3
+      ],
+      "signs": [
+       10,
+       2
+      ],
+      "givers": [
+       "Mo",
+       "Ju",
+       "Ke"
+      ],
+      "obstructors": [],
+      "outcome": "argala"
+     },
+     {
+      "houses": [
+       3,
+       11
+      ],
+      "signs": [
+       2,
+       10
+      ],
+      "givers": [
+       "Su",
+       "Ma",
+       "Sa"
+      ],
+      "obstructors": [
+       "Mo",
+       "Ju",
+       "Ke"
+      ],
+      "outcome": "tie"
+     }
+    ]
+   },
+   "published": {
+    "BPHS-S": "If there are 3 or more malefics in the 3rd, they will cause Vipareeta Argala",
+    "PVR": "several malefics in the 3rd ... cause argala instead of virodhargala",
+    "NorthStar": "Planets in the 2nd, 4th and 11th from a point give argala. The 5th is a secondary argala. Malefics in the 3rd give vipareeta argala. Obstruction (virodha) comes from the 12th, 10th, 3rd, 9th and 11th respectively. (docs/NORTH-STAR.md §2.11, this project's canon; not an external source)"
+   },
+   "ambiguous": {
+    "BPHS-S note": "Similarly a planet in 12th will counteract Argala emanating from the 2nd while the one in 11th will impede the Argala from the 3rd.",
+    "why": "Not used as support. The sentence closes Santhanam's enumeration of the three primary places (4th, 2nd, 11th) and is followed at once by his table, 4 2 11 5 over 10 12 3 9 (the OCR reads '_4 2 115' over '10 12 ~1 9'), which has no 3 -> 11 column; his chart has the 3rd obstruct the 11th. It may be a transposition of the [11,3] pair or the obstruction of vipareeta argala (spec §7.1, §14, §10 D-18).",
+    "BPHS-S note p. 312 (definition)": "'Argala' in Sanskrit is figuratively used to denote an impediment or obstruction.",
+    "BPHS-S note p. 314": "just as there is Vipareetargala (or Argala itself eliminated), there is also Vipareeta Vedha. Vipareeta Vedha will prove auspicious eliminating the Vedha or obstruction.",
+    "why p. 314": "Not used as support for either dispute. Read with the p. 312 definition, the gloss says that under vipareeta an obstruction is eliminated, but it names no house: the 3rd's obstruction of the 11th (spec §10 D-13 reading (a), the [11,3] entry asserted here) or an obstruction of the vipareeta argala itself (spec §10 D-18 reading (b), under 'disputedBy'). Spec §7.1, §10 D-13, D-18."
+   },
+   "disputedBy": {
+    "JUS-SB": "Only more than two malefic planets in 3rd house provide a benefic Argala and this Argala never be obstructed.",
+    "PSS": "The Argala caused by a malefic in the 3rd has no counteracting agency.",
+    "note": "Reading (b) of spec §10 D-18: under it the [3,11] entry has no obstructors (outcome argala whenever there is vipareeta). Not asserted; the engine follows NS-2.11."
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "NS-2.11",
+    "citation": "docs/NORTH-STAR.md §2.11 (project canon, INTERNAL) is the only authority for the [3,11] obstructors (the grahas in the 11th). The vipareeta formation: BPHS-S vv. 2-9 ('3 or more malefics'); the 3rd's malefics no longer obstruct the 11th: stated outright only by PVR §10.6 ('argala instead of virodhargala'; spec §10 D-13, DISPUTED).",
+    "url": "",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "No published chart shows an obstructed vipareeta argala; the chart is constructed and the expected entries are hand applications of the quoted rules: three malefics in the 3rd give vipareeta argala (BPHS); they then give argala instead of obstructing the 11th, which has no non-malefic in the 3rd to obstruct it (stated outright only by PVR §10.6; spec §7.3, §10 D-13, DISPUTED: the literal reading of North Star §2.11, the BPHS verse in both translations, PSS and JUS-SB has them also obstruct, 'disputedByD13'), so [11,3] is 3 vs 0, argala; the three grahas in the 11th obstruct the argala from the 3rd (North Star §2.11 alone), so [3,11] is 3 vs 3, a tie (strength not compared, spec §7.5). Under the reading of JUS-SB and PSS (no obstruction, 'disputedBy') [3,11] would be 3 vs 0, argala: spec §10 D-18, DISPUTED.",
+   "disputedByD13": {
+    "NorthStar": "Malefics in the 3rd give vipareeta argala. Obstruction (virodha) comes from the 12th, 10th, 3rd, 9th and 11th respectively. (docs/NORTH-STAR.md §2.11, literal reading: the 3rd obstructs the 11th with no vipareeta exception; the case is not addressed; this project's canon, not an external source)",
+    "BPHS-S": "Planets in the 4th, 2nd and the 11th (from a house or a planet) cause Argala while obstructors of the Argala will be those in the 10th, 12th and 3rd. ... If there are 3 or more malefics in the 3rd, they will cause Vipareeta Argala (vv. 2-9, pp. 311-312; literal reading: the 3rd obstructs the 11th with no vipareeta exception; the case is not addressed)",
+    "BPHS-G": "obstructors of the Argala will be those in the 10th, 12th and 3rd from a Bhava, or a Grah. ... If there are 3, or more malefics in the 3rd they will cause Vipreet Argala (ch. 31 vv. 2-9; literal reading as BPHS-S)",
+    "PSS": "Malefics in the 3rd also cause malefic Argala. Places, the 4th, the 2nd and the 11th having planets are counteracted by planets in the 10th, the 12th and the 3rd respectively. (the 'also' adds the 3rd to the argala places listed a few lines before, the 4th, 2nd, 11th and 5th; literal reading: no exception for those malefics; the case is not addressed)",
+    "JUS-SB": "So, only more than two malefic planets in 3rd house constitute Argala. ... The planets in 10th, 12th and 3rd respectively provide obstruction (virodha) to the Argala formed by the planets in 4th, 2nd and 11th houses. (glosses of 1.1.6 and 1.1.7; literal reading: no exception for the malefics of 1.1.6; the case is not addressed)",
+    "Scribd notes (UNVERIFIED)": "A malefic/malefics in the 3rd not only cause obstruction of the Argala of the 11th rasi/graha, but they themselves cause Argala simultaneously. (search-engine excerpt only; the document was not read)",
+    "note": "Reading (b) of spec §10 D-13: the 3rd's malefics also obstruct the 11th, so [11,3] would be Mo, Ju, Ke against Su, Ma, Sa: 3 vs 3, tie. The Scribd notes state (b) outright; the other five quotes give it only as their literal reading (each names the 3rd as the 11th's obstruction place and the 3rd's malefics as givers, with no vipareeta exception). Not asserted; the engine follows reading (a), stated outright only by PVR §10.6 ('argala instead of virodhargala'); Santhanam's p. 314 gloss fits (a) and D-18 (b) alike and is under 'ambiguous'."
+   }
+  },
+  {
+   "id": "E9-AR-09",
+   "rule": "points §7.2-7.4 on a whole chart under ketuReversal (points.argala.reversal.ketu): givers and obstructors of the four pairs on houses 1-12; §10 D-12 (two malefics in the 3rd obstruct), D-14 (Ketu's sign reversed, Rahu's not)",
+   "kind": "argalaTable",
+   "title": "PVR Exercise 16 answer (Chart 5): argala and virodhargala on all 12 houses, Ketu's sign counted in reverse",
+   "input": {
+    "signs": {
+     "As": 7,
+     "Su": 1,
+     "Mo": 0,
+     "Ma": 7,
+     "Me": 8,
+     "Ju": 5,
+     "Ve": 9,
+     "Sa": 7,
+     "Ra": 4,
+     "Ke": 10
+    },
+    "settings": {
+     "points.argala.ketuReversal": true
+    },
+    "note": "Chart 5 is printed as a figure (an image, absent from the text). The signs are read off PVR's answers to Exercise 14 (graha drishti: the Sun aspects Sc, the 1st, and Mars and Saturn, so Lagna Sc, Sun Ta, Mars and Saturn Sc; the Moon aspects Li, the 12th, so Moon Ar; Mars aspects Aq, Ta, Ge and Ketu, Sun, so Ketu Aq; Mercury aspects Ge, the 8th, so Mercury Sg; Jupiter aspects Cp, Pi, Ta, so Jupiter Vi; Venus aspects Cn, the 9th, so Venus Cp; Saturn aspects Rahu in Le) and checked against Exercise 15 (rasi drishti), whose answers agree for all nine grahas. A teaching chart: Mercury (Sg) and Venus (Cp) are beyond their elongation limits from the Sun (Ta); only signs are used. No sign holds 3 or more grahas, so neither the Moon's nor Mercury's nature can change an asserted value."
+   },
+   "expected": {
+    "columns": "PVR's columns: 'Argalas from' the 2nd, 4th, 5th, 11th and 'Virodhargalas from' the 12th, 10th, 9th, 3rd. 'argala' n = the givers of the entry whose argala house is n; 'virodhargala' m = the obstructors of the entry whose obstruction house is m (pairs 2/12, 4/10, 5/9, 11/3; spec §7.2). Houses are counted from the Lagna (whole sign); 'sign' is the house's sign.",
+    "houses": {
+     "1": {
+      "sign": 7,
+      "reversed": false,
+      "argala": {
+       "2": [
+        "Me"
+       ],
+       "4": [
+        "Ke"
+       ],
+       "5": [],
+       "11": [
+        "Ju"
+       ]
+      },
+      "virodhargala": {
+       "12": [],
+       "10": [
+        "Ra"
+       ],
+       "9": [],
+       "3": [
+        "Ve"
+       ]
+      }
+     },
+     "2": {
+      "sign": 8,
+      "reversed": false,
+      "argala": {
+       "2": [
+        "Ve"
+       ],
+       "4": [],
+       "5": [
+        "Mo"
+       ],
+       "11": []
+      },
+      "virodhargala": {
+       "12": [
+        "Ma",
+        "Sa"
+       ],
+       "10": [
+        "Ju"
+       ],
+       "9": [
+        "Ra"
+       ],
+       "3": [
+        "Ke"
+       ]
+      }
+     },
+     "3": {
+      "sign": 9,
+      "reversed": false,
+      "argala": {
+       "2": [
+        "Ke"
+       ],
+       "4": [
+        "Mo"
+       ],
+       "5": [
+        "Su"
+       ],
+       "11": [
+        "Ma",
+        "Sa"
+       ]
+      },
+      "virodhargala": {
+       "12": [
+        "Me"
+       ],
+       "10": [],
+       "9": [
+        "Ju"
+       ],
+       "3": []
+      }
+     },
+     "4": {
+      "sign": 10,
+      "reversed": true,
+      "reversedBy": "Ke",
+      "argala": {
+       "2": [
+        "Ve"
+       ],
+       "4": [
+        "Ma",
+        "Sa"
+       ],
+       "5": [],
+       "11": [
+        "Mo"
+       ]
+      },
+      "virodhargala": {
+       "12": [],
+       "10": [
+        "Su"
+       ],
+       "9": [],
+       "3": [
+        "Me"
+       ]
+      }
+     },
+     "5": {
+      "sign": 11,
+      "reversed": false,
+      "argala": {
+       "2": [
+        "Mo"
+       ],
+       "4": [],
+       "5": [],
+       "11": [
+        "Ve"
+       ]
+      },
+      "virodhargala": {
+       "12": [
+        "Ke"
+       ],
+       "10": [
+        "Me"
+       ],
+       "9": [
+        "Ma",
+        "Sa"
+       ],
+       "3": [
+        "Su"
+       ]
+      }
+     },
+     "6": {
+      "sign": 0,
+      "reversed": false,
+      "argala": {
+       "2": [
+        "Su"
+       ],
+       "4": [],
+       "5": [
+        "Ra"
+       ],
+       "11": [
+        "Ke"
+       ]
+      },
+      "virodhargala": {
+       "12": [],
+       "10": [
+        "Ve"
+       ],
+       "9": [
+        "Me"
+       ],
+       "3": []
+      }
+     },
+     "7": {
+      "sign": 1,
+      "reversed": false,
+      "argala": {
+       "2": [],
+       "4": [
+        "Ra"
+       ],
+       "5": [
+        "Ju"
+       ],
+       "11": []
+      },
+      "virodhargala": {
+       "12": [
+        "Mo"
+       ],
+       "10": [
+        "Ke"
+       ],
+       "9": [
+        "Ve"
+       ],
+       "3": []
+      }
+     },
+     "8": {
+      "sign": 2,
+      "reversed": false,
+      "argala": {
+       "2": [],
+       "4": [
+        "Ju"
+       ],
+       "5": [],
+       "11": [
+        "Mo"
+       ]
+      },
+      "virodhargala": {
+       "12": [
+        "Su"
+       ],
+       "10": [],
+       "9": [
+        "Ke"
+       ],
+       "3": [
+        "Ra"
+       ]
+      }
+     },
+     "9": {
+      "sign": 3,
+      "reversed": false,
+      "argala": {
+       "2": [
+        "Ra"
+       ],
+       "4": [],
+       "5": [
+        "Ma",
+        "Sa"
+       ],
+       "11": [
+        "Su"
+       ]
+      },
+      "virodhargala": {
+       "12": [],
+       "10": [
+        "Mo"
+       ],
+       "9": [],
+       "3": [
+        "Ju"
+       ]
+      }
+     },
+     "10": {
+      "sign": 4,
+      "reversed": false,
+      "argala": {
+       "2": [
+        "Ju"
+       ],
+       "4": [
+        "Ma",
+        "Sa"
+       ],
+       "5": [
+        "Me"
+       ],
+       "11": []
+      },
+      "virodhargala": {
+       "12": [],
+       "10": [
+        "Su"
+       ],
+       "9": [
+        "Mo"
+       ],
+       "3": []
+      }
+     },
+     "11": {
+      "sign": 5,
+      "reversed": false,
+      "argala": {
+       "2": [],
+       "4": [
+        "Me"
+       ],
+       "5": [
+        "Ve"
+       ],
+       "11": []
+      },
+      "virodhargala": {
+       "12": [
+        "Ra"
+       ],
+       "10": [],
+       "9": [
+        "Su"
+       ],
+       "3": [
+        "Ma",
+        "Sa"
+       ]
+      }
+     },
+     "12": {
+      "sign": 6,
+      "reversed": false,
+      "argala": {
+       "2": [
+        "Ma",
+        "Sa"
+       ],
+       "4": [
+        "Ve"
+       ],
+       "5": [
+        "Ke"
+       ],
+       "11": [
+        "Ra"
+       ]
+      },
+      "virodhargala": {
+       "12": [
+        "Ju"
+       ],
+       "10": [],
+       "9": [],
+       "3": [
+        "Me"
+       ]
+      }
+     }
+    }
+   },
+   "published": {
+    "rows": {
+     "1st (Sc)": "Merc, Ketu, -, Jup | -, Rahu, -, Ven",
+     "2nd (Sg)": "Ven, -, Moon, - | Mars Sat, Jup, Rahu, Ketu",
+     "3rd (Cp)": "Ketu, Moon, Sun, Mars Sat | Merc, -, Jup, -",
+     "4th (Aq)*": "Ven, Mars Sat, -, Moon | -, Sun, -, Merc",
+     "5th (Pi)": "Moon, -, -, Ven | Ketu, Merc, Mars Sat, Sun",
+     "6th (Ar)": "Sun, -, Rahu, Ketu | -, Ven, Merc, -",
+     "7th (Ta)": "-, Rahu, Jup, - | Moon, Ketu, Ven, -",
+     "8th (Ge)": "-, Jup, -, Moon | Sun, -, Ketu, Rahu",
+     "9th (Cn)": "Rahu, -, Mars Sat, Sun | -, Moon, -, Jup",
+     "10th (Le)": "Jup, Mars Sat, Merc, - | -, Sun, Moon, -",
+     "11th (Vi)": "-, Merc, Ven, - | Rahu, -, Sun, Mars Sat",
+     "12th (Li)": "Mars Sat, Ven, Ketu, Rahu | Jup, -, -, Merc"
+    },
+    "footnote": "* Ketu is in Aq and the counting is in reverse.",
+    "rule": "There is a special principle regarding the 3rd house obstruction. If there are several malefics in the 3rd house from a house or a planet, they cause argala instead of virodhargala on that house or planet. (§10.6)",
+    "transcription": "Cells in PVR's column order, comma-separated, '-' for an empty cell, '|' between the argala and the virodhargala columns; the planet names are PVR's."
+   },
+   "derivedFromRule": {
+    "vipareetaGivers": [],
+    "note": "Hand application, not printed (PVR's table has no vipareeta column): no sign of Chart 5 holds 3 or more grahas (Sc holds two, Mars and Saturn), so no house has vipareeta argala and entry [3,11] has no givers at any house (spec §7.3, §10 D-12). Row 11 (Vi) prints those two malefics in the 3rd as virodhargala."
+   },
+   "contrast": {
+    "ketuReversal false (DEFAULT)": {
+     "settings": {},
+     "houses": {
+      "4": {
+       "sign": 10,
+       "reversed": false,
+       "argala": {
+        "2": [],
+        "4": [
+         "Su"
+        ],
+        "5": [],
+        "11": [
+         "Me"
+        ]
+       },
+       "virodhargala": {
+        "12": [
+         "Ve"
+        ],
+        "10": [
+         "Ma",
+         "Sa"
+        ],
+        "9": [],
+        "3": [
+         "Mo"
+        ]
+       }
+      }
+     },
+     "note": "Hand application of spec §7.4, not printed: with no reversal Aq (Ketu) is counted forwards (2nd Pi, 4th Ta, 5th Ge, 11th Sg; 12th Cp, 10th Sc, 9th Li, 3rd Ar), so row 4 no longer matches PVR. Every other house is as published."
+    },
+    "ketuReversal true, rahuReversal true": {
+     "settings": {
+      "points.argala.ketuReversal": true,
+      "points.argala.rahuReversal": true
+     },
+     "houses": {
+      "10": {
+       "sign": 4,
+       "reversed": true,
+       "reversedBy": "Ra",
+       "argala": {
+        "2": [],
+        "4": [
+         "Su"
+        ],
+        "5": [
+         "Mo"
+        ],
+        "11": []
+       },
+       "virodhargala": {
+        "12": [
+         "Ju"
+        ],
+        "10": [
+         "Ma",
+         "Sa"
+        ],
+        "9": [
+         "Me"
+        ],
+        "3": []
+       }
+      }
+     },
+     "note": "Hand application of spec §7.4, not printed: reversing at Rahu's sign too counts Le backwards (2nd Cn, 4th Ta, 5th Ar, 11th Li; 12th Vi, 10th Sc, 9th Sg, 3rd Ge), so row 10 no longer matches PVR, who counts Le forwards. Every other house (Aq still reversed at Ketu) is as published."
+    }
+   },
+   "tolerance": {
+    "discrete": "exact"
+   },
+   "source": {
+    "key": "PVR",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), §10.8 Answers to Exercises: Exercise 16 (Chart 5), printed pp. 110-111; the chart from the answers to Exercises 14 and 15, printed pp. 109-110. https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read the answers to Exercises 14, 15 and 16 in the text extracted from the author's PDF. Each printed row was transcribed in PVR's column order; an empty cell prints as a gap, and the gaps of each extracted line were checked against the transcription (Mars and Saturn share Sc, so they always fill one cell). Counting the eight houses by hand from the chart (Ketu's Aq in reverse, everything else forwards) reproduces all 12 printed rows."
+  }
+ ]
+}

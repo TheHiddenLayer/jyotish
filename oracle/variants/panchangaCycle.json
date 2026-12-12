@@ -1,0 +1,18 @@
+{
+ "$comment": "IR-PA variant sweep of \"panchanga-cycle-ext\" (docs/spec/redesign/IR-PA.md §8; oracle/py/panchanga_cycle.py DUMP_PATHS). Patches: the two refracted sunrise definitions, each with and without useElevation (P1 stands at 1000 m, so both take the dip of astro-core Review log change 11 there), hinduGeometric with useElevation; karana.fixedOrder suryaSiddhanta (PA4); the calendar ayanamsa RAMAN and USER (the records, the sunrise angles and every flag on the calendar basis, IR-PA §0); nearBoundarySeconds 0 (no entry) and 3600 (many, so the §2.4 searches run); and topocentric positions, which must change nothing (IR-PA §0). The chart ayanamsa stays LAHIRI (core.ayanamsa.mode is not a declared oracle variant; see oracle/variants/panchanga.json).",
+ "sections": ["panchanga-cycle-ext"],
+ "patches": [
+  {"core": {"sunrise": {"definition": "discCentreRefracted"}}},
+  {"core": {"sunrise": {"definition": "discCentreRefracted", "useElevation": true}}},
+  {"core": {"sunrise": {"definition": "upperLimbRefracted"}}},
+  {"core": {"sunrise": {"definition": "upperLimbRefracted", "useElevation": true, "pressureHPa": 900, "temperatureC": 30}}},
+  {"core": {"sunrise": {"useElevation": true}}},
+  {"panchanga": {"karana": {"fixedOrder": "suryaSiddhanta"}}},
+  {"panchanga": {"calendarAyanamsa": "RAMAN"}},
+  {"panchanga": {"calendarAyanamsa": "USER"},
+   "core": {"ayanamsa": {"userT0JdTt": 2435553.5, "userAyanT0Deg": 23.5, "userAyanT0Kind": "mean"}}},
+  {"panchanga": {"nearBoundarySeconds": 0}},
+  {"panchanga": {"nearBoundarySeconds": 3600}},
+  {"core": {"positions": {"topocentric": true}}}
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "$comment": "IR-SU variant sweep of synodic-ext alone (docs/spec/redesign/IR-SU.md §8.3; graha-ext's oracle implements neither leaf): topocentric positions (e, the conjunctions, the oppositions and the combustion test in the chart frame with the case's observer; stations and greatest elongations on the geocentric speeds, SU §0.3); the kālāṃśa measure (no asta or udaya events and no asta arcs, SU §2.4 item 6); topocentric with unequal Mercury orbs (an orb switch at a station on the chart-frame e).",
+ "sections": ["synodic-ext"],
+ "patches": [
+  {"core": {"positions": {"topocentric": true}}},
+  {"core": {"combustion": {"measure": "kalamsha"}}},
+  {"core": {"positions": {"topocentric": true}, "combustion": {"orbs": {"Me": {"direct": 15, "retrograde": 12}}}}}
+ ]
+}

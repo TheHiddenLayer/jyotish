@@ -1,7 +1,7 @@
 # Engine core contracts (for module authors)
 
 This note covers the core files: `src/shared/{types,constants,api,format}.ts` and
-`src/engine/{settings,math,time,ephemeris}.ts`. The specs in `docs/spec/*.md` are the authority. Every rule in code
+`src/engine/{settings,math,ephemeris}.ts` and `src/engine/time/`. The specs in `docs/spec/*.md` are the authority. Every rule in code
 cites its spec section.
 
 ## Conventions (normative)
@@ -36,7 +36,7 @@ cites its spec section.
   issues. Use `mergeCalcSettings` for strict validation of a patch.
 - Display settings (`DEFAULT_DISPLAY_SETTINGS`) live in `@shared/constants` so that the renderer can import them.
 
-## Time (`time.ts`)
+## Time (`time/`: `civil.ts`, `zone.ts`, `lmt.ts`, `resolve.ts`, re-exported by `time/index.ts`)
 
 - Needs `initEphemeris` first: UTC → (jdTt, jdUt1) goes through `swe_utc_to_jd`.
 - `resolveTime(input, settings)` returns a `TimeResolution`. Gaps and overlaps return `status: 'nonexistent' |
@@ -97,13 +97,20 @@ cites its spec section.
     (`rise_trans_true_hor`, horhgt −100). It never applies to `hinduGeometric` (Review log 11).
 - Cross-check only: `withUserDeltaT(days, fn)` fixes SE's ΔT for the duration of `fn`
   (`swe_set_delta_t_userdef`, restored afterwards). The app path never uses it (docs/ARCHITECTURE.md contract).
+- Cross-check only: `withEphemerisMemo(fn)` stores `swe_calc_ut` and `swe_rise_trans` results for the duration of
+  `fn`, keyed by their arguments and by the SE state they read (sidereal mode, observer, ΔT generation), so a repeated
+  call returns the stored result. `test/integration/dump-runner.ts` wraps each dump case in it (with
+  `scripts/dump-ts.mjs`); the app path never uses it. Outside `fn` every call goes to SE as before.
 - Combustion (astro-core §7.2): `combustion(jdUt, geo, bodies, s, warnings)`. The comparison is strict `<`. Sun and
   nodes are never combust. Kalamsha is used when selected; if it is undefined, the result falls back to longitude
   with a warning. Dignity code can consume this result directly.
 - Events: `findStations(body, t0, t1, s)` and `findConjunctions(a, b, t0, t1, s)` (tolerance ≤ 0.5 s).
 - `boundaryWarnings({As, Mo}, s)` checks for a Lagna or Moon within `boundaryWarningArcmin` of a sign or nakshatra
   boundary.
-- `sweUtcToJd`, `sweJulday` and `sweDeltaTSeconds` exist for `time.ts` only.
+- `sweUtcToJd` exists for `time/civil.ts` only. `sweJulday` serves `time/civil.ts` and the civil-date round-trip
+  checks of `dumpExt/panchangaPeriods.ts` and `dumpExt/sky.ts`; `sweDeltaTSeconds` serves `time/civil.ts`,
+  `timeInput.ts`, `unknownTime.ts` and `shadbala.ts` (`index.ts` re-exports it for the tests and the cross-check
+  harness).
 
 ## Formatting (`@shared/format`)
 
@@ -113,7 +120,8 @@ cites its spec section.
   for other decimal quantities, such as distances, balances and percentages. Never use `toFixed` for displayed
   quantities: it rounds.
 - Time helpers: `formatClock`, `formatPanchangaTime`, `formatDurationYmd(days, yearDays)`, `formatGhati`,
-  `timelineX`, `jdUtToWallParts(jdUt, zone)`.
+  `timelineX`, `wallPartsAt(jdUt, zone)` (display §9.6.0: nearest millisecond; `zone` is IANA, fixed or a
+  birthplace clock).
 - Never derive a sign or nakshatra from a formatted string.
 
 ## IPC (`@shared/api`)

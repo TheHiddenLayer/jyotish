@@ -1,5 +1,5 @@
 /** Test helpers for jaimini-misc vectors (not a test file). */
-import type { PlanetId } from '@shared/types'
+import type { PlanetId, SevenPlanetId, VedicDay } from '@shared/types'
 import { signedDiff } from '@engine/math'
 
 export const SIGNS = ['Ar', 'Ta', 'Ge', 'Cn', 'Le', 'Vi', 'Li', 'Sc', 'Sg', 'Cp', 'Aq', 'Pi'] as const
@@ -36,4 +36,44 @@ export function signChart(signs: Record<PlanetId, string>): Record<PlanetId, num
   const out = {} as Record<PlanetId, number>
   for (const [p, s] of Object.entries(signs) as [PlanetId, string][]) out[p] = sg(s) * 30 + 15
   return out
+}
+
+/** Weekday lords Sun..Sat (astro-core §6.2), for building `VedicDay` fixtures. */
+const VARA_LORD: readonly SevenPlanetId[] = ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa']
+
+/**
+ * A `VedicDay` fixture for an instant t, built the way astro-core §6.4.3 defines the record (test input only; the
+ * engine reads it from `vedicDayAt`). `sunrise: null` = no Vedic day (missing ['sunrise']).
+ */
+export function vday(
+  ev: { sunrise: number | null; sunset: number | null; nextSunrise: number | null; weekday: number },
+  t: number,
+): VedicDay {
+  if (ev.sunrise === null) {
+    return {
+      sunrise: null,
+      sunset: null,
+      nextSunrise: null,
+      vara: null,
+      dayNight: null,
+      flags: { dayParts: false, ishta: false, night: false },
+      missing: ['sunrise'],
+    }
+  }
+  const dayParts = ev.sunset !== null
+  const night = ev.sunset !== null && ev.nextSunrise !== null
+  const lord = VARA_LORD[ev.weekday]
+  if (lord === undefined) throw new Error(`bad weekday ${ev.weekday}`)
+  const missing: VedicDay['missing'] = []
+  if (ev.sunset === null) missing.push('sunset')
+  if (ev.nextSunrise === null) missing.push('nextSunrise')
+  return {
+    sunrise: ev.sunrise,
+    sunset: ev.sunset,
+    nextSunrise: ev.nextSunrise,
+    vara: { index: ev.weekday, lord },
+    dayNight: dayParts && ev.sunset !== null && t < ev.sunset ? 'day' : night && ev.sunset !== null && t >= ev.sunset ? 'night' : null,
+    flags: { dayParts, ishta: true, night },
+    missing,
+  }
 }

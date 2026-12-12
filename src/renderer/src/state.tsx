@@ -1,8 +1,11 @@
 /**
- * Application-wide React state: API handle, settings (calc + display), label mode, the injectable clock ("now",
- * display §8.2), the shared selection (display §9.1/§9.3), and the polite live region (display §12).
+ * Application-wide React state (plan-redesign §2.2; P2, P7, P9): API handle, settings (calc + display) with
+ * display patches coalesced and persisted after 300 ms idle, label mode, the injectable clock ("now", display §8.2)
+ * ticking on minute boundaries and paused while the window is hidden, the selection with hover in an external store,
+ * toasts, the polite live region (display §12), the dirty guard, and the view-command and view-bar slot registries
+ * that views use to extend the palette and the view bar.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { JyotishApi } from '@shared/api'
 import type { AppSettings, CalcSettings, DeepPartial, DisplaySettings } from '@shared/types'
 import { errorText, unwrap } from './api'
@@ -10,6 +13,7 @@ import { labelModeOf, type LabelMode } from './model/names'
 import type { Selection } from './model/interaction'
 import { NO_OPTIONAL_GROUPS, type OptionalGroups } from './model/labels'
 import { msToJd } from './model/time'
+import type { Command } from './shell/commands'
 
 export interface AppContextValue {
   api: JyotishApi
@@ -21,10 +25,12 @@ export interface AppContextValue {
   setDisplay: (patch: DeepPartial<DisplaySettings>) => void
   setCalc: (patch: DeepPartial<CalcSettings>) => Promise<void>
   resetSettings: (which: 'calc' | 'display') => Promise<void>
+  /** Replace the settings with ones the main process returned (D21 adopt / keep). */
+  applySettings: (s: AppSettings) => void
   groups: OptionalGroups
   setGroups: (g: OptionalGroups) => void
   announce: (msg: string) => void
-  notify: (msg: string, kind?: 'info' | 'error') => void
+  notify: (msg: ToastText, kind?: ToastKind, action?: ToastAction) => void
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
@@ -36,18 +42,38 @@ export function useApp(): AppContextValue {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Clock (injectable; display §8.2 "now comes from an injectable clock")
+// Clock (display §8.2 "now comes from an injectable clock"; plan-redesign §2.2: minute boundaries, paused if hidden)
 // ---------------------------------------------------------------------------------------------------
 
-const BOOT_NOW = msToJd(Date.now())
-const NowContext = createContext<number>(BOOT_NOW)
+const NowContext = createContext<number>(msToJd(Date.now()))
 
 export function NowProvider({ children, fixedJd }: { children: ReactNode; fixedJd?: number }): React.JSX.Element {
-  const [now, setNow] = useState(fixedJd ?? BOOT_NOW)
+  const [now, setNow] = useState(() => fixedJd ?? msToJd(Date.now()))
   useEffect(() => {
     if (fixedJd !== undefined) return
-    const id = window.setInterval(() => setNow(msToJd(Date.now())), 30_000)
-    return () => window.clearInterval(id)
+    let timer: number | undefined
+    const schedule = (): void => {
+      window.clearTimeout(timer)
+      if (document.hidden) return
+      // Fire just after the next minute boundary, so "now" reads the new minute everywhere at once.
+      timer = window.setTimeout(
+        () => {
+          setNow(msToJd(Date.now()))
+          schedule()
+        },
+        60_000 - (Date.now() % 60_000) + 20,
+      )
+    }
+    const onVis = (): void => {
+      if (!document.hidden) setNow(msToJd(Date.now()))
+      schedule()
+    }
+    schedule()
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVis)
+    }
   }, [fixedJd])
   return <NowContext.Provider value={now}>{children}</NowContext.Provider>
 }
@@ -57,7 +83,7 @@ export function useNow(): number {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Selection (display §9.1)
+// Selection (display §9.1). Hover lives in an external store (P2): only hover readers re-render on pointer moves.
 // ---------------------------------------------------------------------------------------------------
 
 export interface SelectionValue {
@@ -67,19 +93,227 @@ export interface SelectionValue {
   setHover: (s: Selection) => void
 }
 
-const SelectionContext = createContext<SelectionValue>({ selection: null, hover: null, select: () => undefined, setHover: () => undefined })
+interface HoverStore {
+  get: () => Selection
+  set: (s: Selection) => void
+  subscribe: (fn: () => void) => () => void
+}
 
-export function SelectionProvider({ children }: { children: ReactNode }): React.JSX.Element {
-  const [selection, setSelection] = useState<Selection>(null)
-  const [hover, setHoverState] = useState<Selection>(null)
-  const select = useCallback((s: Selection) => setSelection(s), [])
-  const setHover = useCallback((s: Selection) => setHoverState(s), [])
-  const value = useMemo(() => ({ selection, hover, select, setHover }), [selection, hover, select, setHover])
-  return <SelectionContext.Provider value={value}>{children}</SelectionContext.Provider>
+function createHoverStore(): HoverStore {
+  let value: Selection = null
+  const subs = new Set<() => void>()
+  return {
+    get: () => value,
+    set: (s) => {
+      if (s === value || (s && value && JSON.stringify(s) === JSON.stringify(value))) return
+      value = s
+      for (const fn of subs) fn()
+    },
+    subscribe: (fn) => {
+      subs.add(fn)
+      return () => {
+        subs.delete(fn)
+      }
+    },
+  }
+}
+
+const NULL_HOVER = createHoverStore()
+const SelectionContext = createContext<{ selection: Selection; select: (s: Selection) => void; hover: HoverStore }>({ selection: null, select: () => undefined, hover: NULL_HOVER })
+
+/** Selection for one chart tab; `onChange` lets the workspace keep it per tab (each tab keeps its own focus). */
+export function SelectionProvider({ children, value, onChange }: { children: ReactNode; value?: Selection; onChange?: (s: Selection) => void }): React.JSX.Element {
+  const [own, setOwn] = useState<Selection>(null)
+  const selection = value === undefined ? own : value
+  const [hover] = useState(createHoverStore)
+  const select = useCallback(
+    (s: Selection) => {
+      if (onChange) onChange(s)
+      else setOwn(s)
+    },
+    [onChange],
+  )
+  const ctx = useMemo(() => ({ selection, select, hover }), [selection, select, hover])
+  return <SelectionContext.Provider value={ctx}>{children}</SelectionContext.Provider>
 }
 
 export function useSelection(): SelectionValue {
-  return useContext(SelectionContext)
+  const { selection, select, hover } = useContext(SelectionContext)
+  const h = useSyncExternalStore(hover.subscribe, hover.get, hover.get)
+  return { selection, hover: h, select, setHover: hover.set }
+}
+
+/** Selection without subscribing to hover (P2). */
+export function useSelectionOnly(): Pick<SelectionValue, 'selection' | 'select'> {
+  const { selection, select } = useContext(SelectionContext)
+  return { selection, select }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Toasts (DESIGN §5 Small parts: 6 s, paused on hover or focus; role=status)
+// ---------------------------------------------------------------------------------------------------
+
+export type ToastKind = 'info' | 'success' | 'error'
+export interface ToastAction {
+  label: string
+  run: () => void
+}
+/** A toast's text: plain, or with its object (a chart name) set in bold, DESIGN §5 Toast ("Saved **Ananya Rao**."). */
+export type ToastText = string | { pre?: string; obj: string; post?: string }
+export interface Toast {
+  id: number
+  msg: ToastText
+  kind: ToastKind
+  action?: ToastAction
+  ms: number
+}
+
+type ToastListener = () => void
+const toastState = { list: [] as Toast[], seq: 0, subs: new Set<ToastListener>() }
+function emitToasts(): void {
+  for (const fn of toastState.subs) fn()
+}
+export const toastStore = {
+  push(msg: ToastText, kind: ToastKind, action?: ToastAction): void {
+    toastState.seq += 1
+    toastState.list = [...toastState.list, { id: toastState.seq, msg, kind, action, ms: kind === 'error' ? 10_000 : 6_000 }].slice(-4)
+    emitToasts()
+  },
+  dismiss(id: number): void {
+    toastState.list = toastState.list.filter((t) => t.id !== id)
+    emitToasts()
+  },
+  subscribe(fn: ToastListener): () => void {
+    toastState.subs.add(fn)
+    return () => {
+      toastState.subs.delete(fn)
+    }
+  },
+  get: (): Toast[] => toastState.list,
+}
+
+export function useToasts(): Toast[] {
+  return useSyncExternalStore(toastStore.subscribe, toastStore.get, toastStore.get)
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Dirty guard (plan-redesign §2.2): BirthForm registers; the shell asks before navigating away.
+// ---------------------------------------------------------------------------------------------------
+
+const dirtyGuards = new Map<number, string>()
+let dirtySeq = 0
+
+/** Register unsaved edits under `label` while `isDirty`; the shell confirms "Discard changes to ‘label’?" first. */
+export function useDirtyGuard(isDirty: boolean, label: string): void {
+  useEffect(() => {
+    if (!isDirty) return
+    dirtySeq += 1
+    const id = dirtySeq
+    dirtyGuards.set(id, label)
+    return () => {
+      dirtyGuards.delete(id)
+    }
+  }, [isDirty, label])
+}
+
+const dirtyChecks = new Map<number, () => string | null>()
+
+/**
+ * Register a check asked at the moment of navigating: it returns the label of edits that would be lost, or null. The
+ * shell uses it for the intake (AppShell `IntakeSection` compares the form's fields with what they held when it
+ * opened) until BirthForm registers its own state with `useDirtyGuard`.
+ */
+export function useDirtyCheck(check: () => string | null): void {
+  useEffect(() => {
+    dirtySeq += 1
+    const id = dirtySeq
+    dirtyChecks.set(id, check)
+    return () => {
+      dirtyChecks.delete(id)
+    }
+  }, [check])
+}
+
+/** The label of the first registered dirty editor, or null when nothing would be lost. */
+export function dirtyLabel(): string | null {
+  for (const v of dirtyGuards.values()) return v
+  for (const check of dirtyChecks.values()) {
+    const label = check()
+    if (label) return label
+  }
+  return null
+}
+
+// ---------------------------------------------------------------------------------------------------
+// View commands (palette entries a view adds while it is showing) and the view-bar slot (DESIGN §5 View bar).
+// ---------------------------------------------------------------------------------------------------
+
+type CmdListener = () => void
+const viewCmds = { map: new Map<string, readonly Command[]>(), list: [] as Command[], subs: new Set<CmdListener>() }
+function emitCmds(): void {
+  viewCmds.list = [...viewCmds.map.values()].flat()
+  for (const fn of viewCmds.subs) fn()
+}
+
+/** A view adds commands to the palette while it is mounted and visible (`key` = the view id). */
+export function useViewCommands(key: string, cmds: readonly Command[]): void {
+  useEffect(() => {
+    viewCmds.map.set(key, cmds)
+    emitCmds()
+    return () => {
+      viewCmds.map.delete(key)
+      emitCmds()
+    }
+  }, [key, cmds])
+}
+
+export function useRegisteredViewCommands(): readonly Command[] {
+  return useSyncExternalStore(
+    (fn) => {
+      viewCmds.subs.add(fn)
+      return () => {
+        viewCmds.subs.delete(fn)
+      }
+    },
+    () => viewCmds.list,
+    () => viewCmds.list,
+  )
+}
+
+/** The view bar's right-side slot element (portal target), set by ViewBar, read by `ViewBarSlot`. */
+const slotStore = { el: null as HTMLElement | null, subs: new Set<() => void>() }
+export function setViewBarSlotElement(el: HTMLElement | null): void {
+  if (slotStore.el === el) return
+  slotStore.el = el
+  for (const fn of slotStore.subs) fn()
+}
+export function useViewBarSlotElement(): HTMLElement | null {
+  return useSyncExternalStore(
+    (fn) => {
+      slotStore.subs.add(fn)
+      return () => {
+        slotStore.subs.delete(fn)
+      }
+    },
+    () => slotStore.el,
+    () => slotStore.el,
+  )
+}
+
+/** Varga-by-number sequences (`v` + digits): the showing view registers the handler (U3 Overview slot 2, U8 Vargas). */
+const vargaSeq = { handler: null as ((n: number) => void) | null }
+export function useVargaSequence(handler: ((n: number) => void) | null): void {
+  useEffect(() => {
+    vargaSeq.handler = handler
+    return () => {
+      if (vargaSeq.handler === handler) vargaSeq.handler = null
+    }
+  }, [handler])
+}
+export function runVargaSequence(n: number): boolean {
+  if (!vargaSeq.handler) return false
+  vargaSeq.handler(n)
+  return true
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -97,7 +331,7 @@ function loadGroups(): OptionalGroups {
   }
 }
 
-function mergeDeep<T>(base: T, patch: unknown): T {
+export function mergeDeep<T>(base: T, patch: unknown): T {
   if (patch === undefined) return base
   if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) return patch as T
   const out: Record<string, unknown> = { ...(base as Record<string, unknown>) }
@@ -105,52 +339,50 @@ function mergeDeep<T>(base: T, patch: unknown): T {
   return out as T
 }
 
-export interface Toast {
-  id: number
-  msg: string
-  kind: 'info' | 'error'
-}
+/** P9: display patches coalesce and persist after this much idle time. */
+export const DISPLAY_SAVE_IDLE_MS = 300
 
-export function AppProvider(props: {
-  api: JyotishApi
-  mock: boolean
-  initialSettings: AppSettings
-  children: ReactNode
-  onToasts: (t: Toast[]) => void
-}): React.JSX.Element {
-  const { api, mock, initialSettings, children, onToasts } = props
+export function AppProvider(props: { api: JyotishApi; mock: boolean; initialSettings: AppSettings; children: ReactNode }): React.JSX.Element {
+  const { api, mock, initialSettings, children } = props
   const [settings, setSettings] = useState<AppSettings>(initialSettings)
   const [groups, setGroupsState] = useState<OptionalGroups>(loadGroups)
   const [liveText, setLiveText] = useState('')
   const liveTimer = useRef<number | undefined>(undefined)
-  const toasts = useRef<Toast[]>([])
-  const toastId = useRef(0)
+  const pendingDisplay = useRef<DeepPartial<DisplaySettings> | null>(null)
+  const saveTimer = useRef<number | undefined>(undefined)
 
-  const notify = useCallback(
-    (msg: string, kind: 'info' | 'error' = 'info') => {
-      toastId.current += 1
-      const t: Toast = { id: toastId.current, msg, kind }
-      toasts.current = [...toasts.current, t].slice(-4)
-      onToasts(toasts.current)
-      window.setTimeout(() => {
-        toasts.current = toasts.current.filter((x) => x.id !== t.id)
-        onToasts(toasts.current)
-      }, kind === 'error' ? 9000 : 4000)
-    },
-    [onToasts],
-  )
+  const notify = useCallback((msg: ToastText, kind: ToastKind = 'info', action?: ToastAction) => toastStore.push(msg, kind, action), [])
+
+  const flushDisplay = useCallback(() => {
+    const patch = pendingDisplay.current
+    pendingDisplay.current = null
+    if (!patch) return
+    api.saveSettings({ display: patch }).then(
+      (r) => {
+        if (!r.ok) notify(`Display settings not saved: ${r.error.message}`, 'error')
+      },
+      (e: unknown) => notify(errorText(e), 'error'),
+    )
+  }, [api, notify])
+
+  useEffect(() => {
+    const onHide = (): void => flushDisplay()
+    window.addEventListener('pagehide', onHide)
+    return () => {
+      window.removeEventListener('pagehide', onHide)
+      window.clearTimeout(saveTimer.current)
+      flushDisplay()
+    }
+  }, [flushDisplay])
 
   const setDisplay = useCallback(
     (patch: DeepPartial<DisplaySettings>) => {
       setSettings((s) => ({ ...s, display: mergeDeep(s.display, patch) }))
-      api.saveSettings({ display: patch }).then(
-        (r) => {
-          if (!r.ok) notify(`Display settings not saved: ${r.error.message}`, 'error')
-        },
-        (e: unknown) => notify(errorText(e), 'error'),
-      )
+      pendingDisplay.current = mergeDeep(pendingDisplay.current ?? {}, patch)
+      window.clearTimeout(saveTimer.current)
+      saveTimer.current = window.setTimeout(flushDisplay, DISPLAY_SAVE_IDLE_MS)
     },
-    [api, notify],
+    [flushDisplay],
   )
 
   const setCalc = useCallback(
@@ -170,16 +402,22 @@ export function AppProvider(props: {
   const resetSettings = useCallback(
     async (which: 'calc' | 'display') => {
       try {
+        window.clearTimeout(saveTimer.current)
+        flushDisplay()
         const defaults = unwrap(await api.getDefaultSettings())
-        const merged = unwrap(await api.saveSettings(which === 'calc' ? { calc: defaults.calc as DeepPartial<CalcSettings> } : { display: defaults.display as DeepPartial<DisplaySettings> }))
+        const merged = unwrap(
+          await api.saveSettings(which === 'calc' ? { calc: defaults.calc as DeepPartial<CalcSettings> } : { display: defaults.display as DeepPartial<DisplaySettings> }),
+        )
         setSettings(merged)
-        notify(which === 'calc' ? 'Calculation settings reset to defaults.' : 'Display settings reset to defaults.')
+        notify(which === 'calc' ? 'Calculation settings reset to defaults.' : 'Display settings reset to defaults.', 'success')
       } catch (e) {
         notify(errorText(e), 'error')
       }
     },
-    [api, notify],
+    [api, notify, flushDisplay],
   )
+
+  const applySettings = useCallback((s: AppSettings) => setSettings(s), [])
 
   const setGroups = useCallback((g: OptionalGroups) => {
     setGroupsState(g)
@@ -192,8 +430,12 @@ export function AppProvider(props: {
 
   const announce = useCallback((msg: string) => {
     window.clearTimeout(liveTimer.current)
-    // display §12: one polite live region, debounced 250 ms.
-    liveTimer.current = window.setTimeout(() => setLiveText(msg), 250)
+    // display §12: one polite live region, debounced 250 ms; cleared first and re-set on the next frame so a
+    // repeated identical message is spoken again (plan-redesign §2.2).
+    liveTimer.current = window.setTimeout(() => {
+      setLiveText('')
+      requestAnimationFrame(() => setLiveText(msg))
+    }, 250)
   }, [])
 
   const value = useMemo<AppContextValue>(
@@ -207,12 +449,13 @@ export function AppProvider(props: {
       setDisplay,
       setCalc,
       resetSettings,
+      applySettings,
       groups,
       setGroups,
       announce,
       notify,
     }),
-    [api, mock, settings, setDisplay, setCalc, resetSettings, groups, setGroups, announce, notify],
+    [api, mock, settings, setDisplay, setCalc, resetSettings, applySettings, groups, setGroups, announce, notify],
   )
 
   return (

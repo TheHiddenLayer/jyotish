@@ -22,7 +22,7 @@ export const TRONDHEIM: Place = { name: 'Trondheim', lat: 63.43049, lon: 10.3950
 /** spec panchanga §17.4: Tromsø 69.6489N 18.95508E. */
 export const TROMSO: Place = { name: 'Tromsø', lat: 69.6489, lon: 18.95508, elevation: 0, tz: 'Europe/Oslo' }
 
-export const geoOf = (p: Place): GeoPosition => ({ lat: p.lat, lon: p.lon, elevation: p.elevation })
+export const geoOf = (p: Place): GeoPosition => ({ lat: p.lat, lon: p.lon, elevation: p.elevation ?? 0 })
 
 export const IST = 5.5
 export const CEST = 2

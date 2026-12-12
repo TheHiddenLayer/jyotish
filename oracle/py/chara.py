@@ -4,7 +4,8 @@ Written ONLY from docs/spec/dashas.md (§0.2, §1.2, §1.5, §5) and astro-core 
 Ephemeris access reuses oracle/py/dashas.py (same spec-derived SE wrapper); no other oracle module.
 
 Variants: `knrao` (DEFAULT) and `bphs`.  Options: chara.secondCycle (`twelveMinusFirst` DEFAULT |
-`repeatSame`), chara.ketuInSeedReverses (False DEFAULT), chara.levels (1..3, DEFAULT 2).
+`repeatSame`), chara.ketuInSeedReverses (False DEFAULT), chara.levels (1..3, DEFAULT 2), chara.yearLength (`inherit`
+DEFAULT | any dasha.yearLength, §1.2.3) with the year models of dashas.py (§1.2, §1.2.1, §1.2.2).
 
 A "placement" is a dict code -> absolute sidereal longitude for "As" and Su..Ke.
 All instants are JD UT (dashas.md §0.2); the first MD starts exactly at jdBirthUt (§5.2, no balance).
@@ -149,7 +150,7 @@ def md_years(S, pl, variant="knrao"):
 
 
 # ---------------------------------------------------------------------------------------------
-# Timeline (§5.2, §5.5, §5.6, §1.5)
+# Timeline (§5.2, §5.5, §5.6, §1.5; year lengths §1.2, §1.2.3, §5.8)
 # ---------------------------------------------------------------------------------------------
 
 def _equal_children(start, end, signs):
@@ -170,18 +171,42 @@ def _node(sign, start, end, depth):
     return node
 
 
-def chara_mds(jd_birth, pl, variant="knrao", second_cycle="twelveMinusFirst", ketu_in_seed_reverses=False,
-              year_length=d.DEFAULT_YEAR_LENGTH, max_age_years=d.DEFAULT_MAX_AGE_YEARS,
-              custom_year_days=365.256363004):
-    """List of (sign, cycle, years, start, end).
+def _chara_rule(sign):
+    """§5.6: 12 equal children in adOrder(sign) (Year offsets: cum = i, total = 12)."""
+    return ad_order(sign), [1] * 12, 12
 
-    Cycle 1: all 12 MDs from jdBirthUt (always complete).  Cycle 2: same sign sequence with years2 per
-    §5.5, generated only if the cycle-1 total sum(years1) < maxAge; stops after the period whose integer
-    years-from-birth total reaches maxAge (§1.5, Review log C1: the stop test is on years, never on the
-    float JD sum, which lands a few ulp below jdBirth + maxAge*yd).  Boundaries: end = start + years*yd,
-    next start = previous end.
+
+def effective_year_length(year_length=d.DEFAULT_YEAR_LENGTH, chara_year_length="inherit"):
+    """§1.2.3: `inherit` (DEFAULT) uses dasha.yearLength; any other value replaces it for Chara only."""
+    if chara_year_length == "inherit":
+        return year_length
+    if chara_year_length not in d.YEAR_LENGTHS:
+        raise ValueError("unsupported chara.yearLength %r" % chara_year_length)
+    return chara_year_length
+
+
+def chara_md_periods(jd_birth, pl, variant="knrao", second_cycle="twelveMinusFirst", ketu_in_seed_reverses=False,
+                     year_length=d.DEFAULT_YEAR_LENGTH, max_age_years=d.DEFAULT_MAX_AGE_YEARS,
+                     custom_year_days=d.DEFAULT_CUSTOM_YEAR_DAYS, chara_year_length="inherit", calendar_zone=None,
+                     model=None):
+    """MD periods (dashas.py `period` dicts with sign key, cycle, years, start_y / end_y) and the year model.
+
+    Cycle 1: all 12 MDs from jdBirthUt (always complete).  Cycle 2: same sign sequence with years2 per §5.5, generated
+    only if the cycle-1 total sum(years1) < maxAge; stops after the period whose integer years-from-birth total
+    reaches maxAge (§1.5, Review log C1: on years, never on the float JD sum).  Cycles 3, 4, ... (§5.5, only when
+    maxAgeYears exceeds the first two cycles): odd cycles years1, even cycles years2, gated the same way.
+    Linear year lengths: end = start + years * yd, next start = previous end (running float sum, unchanged).
+    Non-linear (§1.2 "Year offsets"): start_y = 0 for the first MD, end_y = start_y + years; JD = instant(Y)
+    (instant(0) = jdBirthUt).  R1 (trueSolarSidereal): an MD with an undefined boundary is omitted and counted.
+    Returns (mds, model, omitted).
     """
-    yd = d.year_days(year_length, custom_year_days)
+    if variant not in ("knrao", "bphs"):
+        raise ValueError("unsupported chara variant %r" % variant)
+    if second_cycle not in ("twelveMinusFirst", "repeatSame"):
+        raise ValueError("unsupported chara.secondCycle %r" % second_cycle)
+    if model is None:
+        model = d.year_model(effective_year_length(year_length, chara_year_length), jd_birth, custom_year_days,
+                             calendar_zone)
     asc = sign_of(pl["As"])
     fwd = forward_from(asc)
     if ketu_in_seed_reverses and sign_of(pl["Ke"]) == asc:
@@ -189,35 +214,81 @@ def chara_mds(jd_birth, pl, variant="knrao", second_cycle="twelveMinusFirst", ke
     seq = md_sequence(asc, fwd)
     y1 = {S: md_years(S, pl, variant) for S in seq}
     out = []
-    t = jd_birth
-    ty = 0  # integer years from birth (exact)
+    omitted = {"before": 0, "after": 0}
+    state = {"t": jd_birth if model.linear else model.instant(0), "ty": 0}
+
+    def emit(S, cyc, yrs):
+        t, ty = state["t"], state["ty"]
+        y_end = ty + yrs  # integer years from birth (exact)
+        e = t + yrs * model.yd if model.linear else model.instant(y_end)
+        if t is None or e is None:
+            omitted[d._r1_side(model, ty if t is None else y_end)] += 1
+        else:
+            out.append(d.period(S, 1, ty, y_end, t, e, cycle=cyc, years=yrs))
+        state["t"], state["ty"] = e, y_end
+
+    y2 = {S: (max(0, 12 - y1[S]) if second_cycle == "twelveMinusFirst" else y1[S]) for S in seq}
     for S in seq:
-        e = t + y1[S] * yd
-        out.append((S, 1, y1[S], t, e))
-        t = e
-        ty += y1[S]
-    if ty < max_age_years:
+        emit(S, 1, y1[S])
+    # §5.5: cycle 2 iff cycle 1 ended before maxAge; cycles 3, 4, ... (maxAgeYears up to 250) repeat the two-cycle
+    # pattern (odd cycles years1, even cycles years2) while the previous cycle ended before maxAge; §1.5 stops each.
+    cyc = 1
+    while state["ty"] < max_age_years:
+        cyc += 1
+        table = y1 if cyc % 2 == 1 else y2
         for S in seq:
-            y2 = max(0, 12 - y1[S]) if second_cycle == "twelveMinusFirst" else y1[S]
-            e = t + y2 * yd
-            out.append((S, 2, y2, t, e))
-            t = e
-            ty += y2
-            if ty >= max_age_years:
+            emit(S, cyc, table[S])
+            if state["ty"] >= max_age_years:
                 break
+    return out, model, omitted
+
+
+def chara_mds(jd_birth, pl, **settings):
+    """List of (sign, cycle, years, start, end) (§5.2, §5.5, §1.5)."""
+    mds, _m, _om = chara_md_periods(jd_birth, pl, **settings)
+    return [(p["key"], p["cycle"], p["years"], p["start_jd"], p["end_jd"]) for p in mds]
+
+
+def chara_tree_obj(jd_birth, pl, levels=2, **settings):
+    """dashas.py Tree of Chara dasha (max 3 levels; seed sensitivity is null for Chara, §1.8)."""
+    if not 1 <= levels <= 3:
+        raise ValueError("chara.levels must be 1..3")
+    mds, model, omitted = chara_md_periods(jd_birth, pl, **settings)
+    return d.Tree("chara", model, mds, _chara_rule, 3, levels, omitted=omitted, jd_birth=jd_birth,
+                  seed_sensitivity=None)
+
+
+def _legacy(node):
+    out = {"sign": node["key"], "start_jd": node["start_jd"], "end_jd": node["end_jd"]}
+    if "sub" in node:
+        out["sub"] = [_legacy(c) for c in node["sub"]]
     return out
 
 
 def chara_tree(jd_birth, pl, levels=2, **settings):
-    if not 1 <= levels <= 3:
-        raise ValueError("chara.levels must be 1..3")
+    return chara_nodes(chara_tree_obj(jd_birth, pl, levels, **settings).expand(levels))
+
+
+def chara_nodes(t):
+    """Nested dump nodes of an expanded Chara Tree: MD {sign, cycle, years, start_jd, end_jd, sub: [{sign, ...}]}."""
     res = []
-    for (S, cyc, yrs, s, e) in chara_mds(jd_birth, pl, **settings):
-        node = {"sign": S, "cycle": cyc, "years": yrs, "start_jd": s, "end_jd": e}
-        if levels > 1:
-            node["sub"] = _node(S, s, e, levels)["sub"]
+    for p in t.periods:
+        node = {"sign": p["key"], "cycle": p["cycle"], "years": p["years"], "start_jd": p["start_jd"],
+                "end_jd": p["end_jd"]}
+        if "sub" in p:
+            node["sub"] = [_legacy(c) for c in p["sub"]]
         res.append(node)
     return res
+
+
+def chara_dasha(jd_birth, pl, settings=None, levels=None):
+    """E14 tree API with the spec's setting names (dashas.md §0.3; dashas.py settings_with)."""
+    st = d.settings_with(settings)
+    return chara_tree_obj(jd_birth, pl, st["chara.levels"] if levels is None else levels,
+                          variant=st["chara.variant"], second_cycle=st["chara.secondCycle"],
+                          ketu_in_seed_reverses=st["chara.ketuInSeedReverses"], year_length=st["dasha.yearLength"],
+                          max_age_years=st["dasha.maxAgeYears"], custom_year_days=st["dasha.customYearDays"],
+                          chara_year_length=st["chara.yearLength"], calendar_zone=st.get("calendarZone"))
 
 
 # ---------------------------------------------------------------------------------------------

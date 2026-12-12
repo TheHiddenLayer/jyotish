@@ -1,0 +1,414 @@
+/* =============================================================================================
+   Instrument kit (INSTRUMENTS-PORT §4.10; INSTRUMENTS §1.3, §1.5, §1.6; docs/spec/redesign/IK.md). Kit classes only
+   (`.inst-*`); each instrument's own rules go in its host view's sheet, scoped `.view-<v>`. Tokens only, no colour
+   literal; no `font` shorthand (I1): every text rule spells its weight, size, line height and family. Instrument text
+   is never under 10 px (I4). Owner: IK (then INT).
+   ============================================================================================= */
+
+/* ------------------------------------------------------------------ the card (§1.3): title 28 · body (card − 76) · 6 · rule 18 */
+
+.inst-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 16px;
+  background: var(--bg-surface);
+  border-radius: var(--r-md);
+  box-shadow: var(--e1), 0 0 0 1px var(--line);
+}
+
+.inst-h {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.inst-t {
+  display: inline-flex;
+  align-items: baseline;
+  margin: 0;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.inst-deva {
+  margin-left: 7px;
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 18px;
+  font-family: var(--font-deva);
+  color: var(--text-3);
+}
+
+/* A note that does not fit is cut, never given an ellipsis (DESIGN §2.2): a cut note is a `clipped` audit error. */
+.inst-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.inst-grow {
+  flex: 1 1 auto;
+}
+
+/* Card controls (I1 collapse, I6 Copy as text): 24 × 24 pointer targets. */
+.inst-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.inst-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+/* Collapse stands at the title row's far end: its 12 px glyph sits 6 px in from the card's padding edge. */
+.inst-btn.inst-col {
+  margin-right: -6px;
+}
+
+.inst-b {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The measured mount fills the body; the drawing is drawn at the mount's size (never CSS-scaled). */
+.inst-mount {
+  position: absolute;
+  inset: 0;
+}
+
+.inst-mount > .inst-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* I1: a collapsed card is a 48 px rail, its controls and name set vertically; its row gives the companion the room. */
+.inst-card.inst-collapsed {
+  flex: none;
+  width: 48px;
+  min-width: 48px;
+  padding: 10px 12px;
+}
+
+.inst-collapsed > .inst-h {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  height: auto;
+}
+
+.inst-collapsed .inst-btn.inst-col {
+  margin: 0;
+}
+
+.inst-collapsed .inst-t {
+  writing-mode: vertical-rl;
+}
+
+.inst-collapsed .inst-deva {
+  margin: 7px 0 0;
+}
+
+/* ------------------------------------------------------------------ the rule line (§1.9): 400 10 px text-3 on 18 px */
+
+.inst-rule {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 18px;
+  margin-top: 6px;
+  font-weight: 400;
+  font-size: 10px;
+  line-height: 18px;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* The left part takes the room left by the tags and checks, so its own box is the room the fit ladder measures. */
+.inst-rl-what {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.inst-rl-k {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.inst-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-weight: 600;
+  font-size: 10.5px;
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+.inst-tag-convention,
+.inst-tag-modern,
+.inst-tag-unverified {
+  background: transparent;
+  color: var(--text-3);
+}
+
+.inst-rl-checks {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.inst-rl-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-2);
+}
+
+.inst-rl-chk + .inst-rl-chk::before {
+  content: '·';
+  margin: 0 6px;
+  color: var(--text-4);
+}
+
+.inst-rl-chk > .ico {
+  color: var(--text-3);
+}
+
+.inst-rl-chk.fail,
+.inst-rl-chk.fail > .ico {
+  color: var(--negative);
+}
+
+/* ------------------------------------------------------------------ fail closed (§1.9) and the pending state (R-R) */
+
+.inst-withheld {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  align-items: flex-start;
+  color: var(--text-2);
+}
+
+.inst-withheld > .ico {
+  margin-top: 1px;
+  color: var(--negative);
+}
+
+/* Held at its final size, nothing drawn inside it (no spinner). */
+.inst-pending {
+  fill: none;
+  stroke: none;
+}
+
+/* ------------------------------------------------------------------ the view instant (time bar), the trial chip and status (A6) */
+
+.inst-instant {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.inst-instant-sep {
+  color: var(--text-4);
+}
+
+.hchip.inst-trial,
+.hchip.inst-trial b {
+  color: var(--caution);
+}
+
+.inst-status {
+  color: var(--caution);
+}
+
+/* ------------------------------------------------------------------ the drawing (§1.3, §1.5): text does not scale; one meaning per token */
+
+.inst-svg {
+  display: block;
+  overflow: visible;
+  font-family: var(--font-ui);
+  /* The 45° hatch's ink inside a drawing (IK.md §12; INSTRUMENT_REF in model/tokens.ts): DESIGN's 40 % --hatch is under
+     3:1 as a 1 px stroke, the figure ink is over it on every ground the kit draws, at every contrast. */
+  --hatch: var(--chart-num);
+}
+
+/* As kit/measure.ts measures it: the UI family, tabular figures, normal spacing; size and weight are inline longhands. */
+.inst-svg text {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+}
+
+.inst-svg .inst-bf-a {
+  fill: var(--chart-fill);
+}
+
+.inst-svg .inst-bf-b,
+.inst-svg .inst-seg-b {
+  fill: var(--seg-b);
+}
+
+.inst-svg .inst-seg-a {
+  fill: var(--seg-a);
+}
+
+/* Facts in the frame ink, furniture in the line ink. */
+.inst-svg .inst-fr {
+  fill: none;
+  stroke: var(--chart-frame);
+  stroke-width: 1;
+}
+
+.inst-svg .inst-fu,
+.inst-svg .inst-lane,
+.inst-svg .inst-mid,
+.inst-svg .inst-leader {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+/* The 45° hatch (INSTRUMENTS §1.5; kit/scene.ts `hatch`): 1 px strokes in the instrument's --hatch. */
+.inst-svg .inst-hatch {
+  fill: none;
+  stroke: var(--hatch);
+  stroke-width: 1;
+}
+
+.inst-svg .inst-tk {
+  stroke: var(--text-1);
+  stroke-width: 1;
+}
+
+/* Birth-time uncertainty (R-K): a day's range is its band and two edge ticks. */
+.inst-svg .inst-cau {
+  fill: var(--caution-wash);
+}
+
+.inst-svg .inst-tk-edge {
+  stroke: var(--caution);
+}
+
+/* The now pin (DESIGN §4.7 rule 2); the knock-out chips under the labels it passes (rule 3). */
+.inst-svg .inst-now {
+  fill: var(--accent);
+}
+
+.inst-svg .inst-ko {
+  stroke: none;
+}
+
+.inst-svg .inst-sgn {
+  fill: var(--text-2);
+}
+
+.inst-svg .inst-sgn-lg {
+  fill: var(--lagna);
+}
+
+.inst-svg .inst-nak,
+.inst-svg .inst-tick-t,
+.inst-svg .inst-lane-date,
+.inst-svg .inst-mid-t {
+  fill: var(--text-3);
+}
+
+.inst-svg .inst-lane-key,
+.inst-svg .inst-g {
+  fill: var(--text-1);
+}
+
+/* An invisible hit target over a thin mark (≥ 24 × 24 px); its ring is the keyboard focus ring. */
+.inst-svg .inst-hit {
+  fill: transparent;
+  stroke: none;
+}
+
+.inst-svg .inst-hit:focus-visible {
+  outline: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+/* REVEAL (§1.6): opacity only, --dur-fast in (ease-enter), --dur-quick out (ease-exit). */
+.inst-svg .inst-rv {
+  transition: opacity var(--dur-quick) var(--ease-exit);
+}
+
+.inst-svg.inst-revealing .inst-rv {
+  opacity: 0.38;
+  transition: opacity var(--dur-fast) var(--ease-enter);
+}
+
+.inst-svg.inst-revealing .inst-rv.inst-rv-on {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------------ Increase Contrast (I6), inside a drawing only
+
+   The faint tokens an instrument strokes or bands with step up inside `.inst-svg`: --line-faint to the frame ink, --seg-b
+   bands to --seg-a, and the caution wash to an 18 % --caution tint (the hatch needs no step: its ink, --chart-num, is
+   raised by tokens.css's own override). The OS preference and the High contrast themes, as tokens.css; both rules are identical and
+   mirror INSTRUMENT_CONTRAST_MORE_REF and INSTRUMENT_CONTRAST_MORE_CAUTION_WASH in model/tokens.ts (tokens.test.ts). */
+@media (prefers-contrast: more) {
+  .inst-svg {
+    --line-faint: var(--chart-frame);
+    --seg-b: var(--seg-a);
+    --caution-wash: color-mix(in srgb, var(--caution) 18%, var(--chart-fill));
+  }
+}
+
+:root[data-contrast='more'] .inst-svg {
+  --line-faint: var(--chart-frame);
+  --seg-b: var(--seg-a);
+  --caution-wash: color-mix(in srgb, var(--caution) 18%, var(--chart-fill));
+}

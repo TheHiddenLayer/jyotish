@@ -1,0 +1,906 @@
+/* =============================================================================================
+   View: jaimini (owner U6; plan-redesign §3.8, DESIGN §5 tables, tags and chart cards).
+   Every selector is scoped under .view-jaimini (test/ui/css-scope.test.ts).
+
+   Graha and sign buttons are 24 px targets (DESIGN §6). The accent marks only the selected graha or sign (row wash +
+   2 px edge) and keyboard focus; the kārakāṃśa and the aspected signs are drawn by ChartView (lit / hatched).
+   ============================================================================================= */
+
+/* ------------------------------------------------------------------ layout */
+
+.view-jaimini.jm-root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--font-ui);
+  container: jm / inline-size;
+}
+
+/* One card inset at every width, the Daśā lanes card's 10 px over 14 px, as on Strength and Aṣṭakavarga
+   (strength.css): a tab switch between the views keeps every first title in place, in both tiers (cohesion QA). */
+.view-jaimini .panel {
+  margin: 0;
+  padding: 10px 14px 12px;
+  min-width: 0;
+}
+
+/* Rows of two cards: Cara kāraka (8 rows and the one-line Rāhu footnote) with Tārā bala (9 rows); Ārūḍha pada with the
+   kārakāṃśa, whose D9 is sized to the padas' height; the five special lagnas with the upagrahas' five and six (1 : 2,
+   the upagrahas hold two tables). Each card is its head and its body (`.jm-body`), and the two cards share their head
+   row and their body row (subgrid): both bodies start on one line and end on one line, however many lines either head
+   takes (an unknown birth time adds its tag; a narrow column wraps it), so neither card keeps a band at its foot and
+   the two heads are one height (e2e: every pair at 1280, 1366 and 1440, the unknown-time chart included). The heads
+   keep their lines at the top (`align-content`), so the title stays at the card inset when the row is taller. */
+.view-jaimini .jm-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+
+/* Special lagnas beside the upagrahas, a little over 1 : 2, so the Special lagnas title and its "varies with birth time"
+   tag (157 + 12 + 116 px) stay on one line at 1280 (at 1 : 2 its 279 px wrapped the tag to a third head line, and the
+   shared head row left a 15 px band under the Upagraha note); the upagraha tables keep 50 px and more to spare. */
+.view-jaimini .jm-row.r3 {
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1.92fr);
+}
+
+.view-jaimini .jm-row > .panel {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 0;
+}
+
+.view-jaimini .jm-row > .panel > .jm-head {
+  align-content: flex-start;
+}
+
+.view-jaimini .jm-body {
+  min-width: 0;
+}
+
+/* In a pair each head puts its note on a line of its own under the title, as the Aṣṭakavarga heads do (the special
+   lagnas' "10 h 12 min after sunrise (25.5 ghaṭī)" does not fit beside its title in the narrow card): the two heads are
+   then the same two lines, title (and tag) over note, and the shared row has no blank band under either. */
+.view-jaimini .jm-row .jm-head > .h-note {
+  flex-basis: 100%;
+}
+
+/* The Upagraha's two tables are one `.vy-line` (Jaimini.tsx): the line resolves its Devanagari rule depth (0.42em, W18)
+   at its own size, so it takes the size of the table text it underlines (12 px, `.ptable`); at the body's 13 px every
+   rule drew at 5.46 px, under 12 px tables whose other rules draw at 5.04. Every text in it sets its own size (the
+   tables' cells `--fs-sm`, their heads `--fs-xs`), so nothing else here reads this size. */
+.view-jaimini .jm-ucols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 24px;
+  align-items: start;
+  font-size: var(--fs-sm);
+}
+
+/* The sign table keeps its reading width; the chart is centred in the rest of the panel. */
+.view-jaimini .jm-dcols {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+
+/* Zoomed in (U1.md §10): the pairs, and the sign table with its chart, stack rather than squeeze. The base rules stay
+   above these queries: a later rule of the same specificity would undo them. */
+@container jm (max-width: 860px) {
+  .view-jaimini .jm-row,
+  .view-jaimini .jm-row.r3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .view-jaimini .jm-dcols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container jm (max-width: 560px) {
+  .view-jaimini .jm-ucols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.view-jaimini .jm-chart {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+/* The figure takes the column's width, so the chart measures it and never draws wider than its card. */
+.view-jaimini .jm-chart > figure.chart {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.view-jaimini .jm-kk > .jm-body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The D9 is 310 px, so its heading's method note ("Parāśara · cara · sthira · dvi") is never cut; the facts' rows
+   (no gap) and an 8 px margin keep the card level with the Ārūḍha card beside it. */
+.view-jaimini .jm-chart.d9 {
+  flex: 1 1 auto;
+  align-items: center;
+  margin-top: 8px;
+}
+
+/* ------------------------------------------------------------------ heads */
+
+.view-jaimini .jm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-height: 24px;
+  margin: 0 0 8px;
+  min-width: 0;
+}
+
+/* One rule for every panel title on every screen (cross-screen cohesion; the Pañcāṅga, Transit, inspector and Home
+   section heads): the UI face, 500 15/20, whether the title is an IAST name ("Upagraha") or English words ("Special
+   lagnas"). The display face is for identity only (chart names, the Library, sheet titles, dates, the prep brief):
+   "Special lagnas" in Source Serif beside "Upagraha" in Inter read as two builders. */
+.view-jaimini .jm-head h2 {
+  position: relative;
+  margin: 0;
+  flex: none;
+  font-weight: 500;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  font-family: var(--font-ui);
+  letter-spacing: -0.005em;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.view-jaimini .jm-head h2 .deva-gloss {
+  font-size: 13px;
+}
+
+/* A card title's line box is its own strut's: the runs inside it (the IAST name, the Devanagari gloss) take
+   line-height 1, so none of them stretches the line or moves its baseline, and two titles side by side share one
+   baseline. */
+.view-jaimini .jm-head h2 > * {
+  line-height: 1;
+}
+
+/* Devanagari labels in tables, fact lists and the one-line notes keep their 1.1em size on a line-height of 1: inside
+   the row's 16 px line they no longer stretch it, so they share the Latin figures' baseline (a 1.5 line set the names,
+   and the longitudes' signs, 0.6 px below the figures; it grew the Rāhu footnote by 4 px and the AL / UL line by
+   0.5 px). Their marks draw over the row's own room. The co-lord sentences, which may wrap, have 20 px lines for the
+   marks' room (.jm-co below). Devanagari is tagged sa-Deva (DESIGN I8; names.ts `langOf`), `hi` kept for any Hindi
+   label. */
+.view-jaimini th :is([lang='hi'], [lang='sa-Deva']),
+.view-jaimini td :is([lang='hi'], [lang='sa-Deva']),
+.view-jaimini dt :is([lang='hi'], [lang='sa-Deva']),
+.view-jaimini dd :is([lang='hi'], [lang='sa-Deva']),
+.view-jaimini .factline :is([lang='hi'], [lang='sa-Deva']),
+.view-jaimini .jm-foot :is([lang='hi'], [lang='sa-Deva']),
+.view-jaimini .jm-co :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 1;
+}
+
+.view-jaimini .jm-head .h-note {
+  min-width: 0;
+}
+
+/* The shared Unverified badge after a head's note (the Cara kāraka card under a seven-kāraka scheme, W6): set on the
+   note's baseline with 2 px of its height inside the line above and below, as the banner sets it (shell.css), so the
+   17 px badge never grows the note's 16 px line and the paired heads keep one height. */
+.view-jaimini .jm-head .h-note .uv .badge {
+  margin: -2px 0 -2px 6px;
+  vertical-align: baseline;
+}
+
+.view-jaimini .h-note {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-jaimini .t3 {
+  color: var(--text-3);
+}
+
+.view-jaimini .t1 {
+  color: var(--text-1);
+}
+
+.view-jaimini .factline {
+  display: flex;
+  margin: 0 0 8px;
+  min-width: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 20px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-jaimini .factline .f + .f {
+  margin-left: 14px;
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+}
+
+.view-jaimini .factline .sg {
+  color: var(--text-1);
+}
+
+/* The varga of the ārūḍha set, at the facts' line's right end: the app's select (controls.css), its 28 px box on the
+   line's 20 px by 4 px margins above and below, inside the 8 px between the head and the line and between the line and
+   the table, so the line, the card and the pair keep their heights with or without it. As wide as the chosen varga's
+   title (`field-sizing`), not the widest of the 23 (the closed control stood 193 px wide round "D1 Rāśi" at 1280). */
+.view-jaimini .factline .jm-vsel {
+  margin: -4px 0 -4px auto;
+  flex: none;
+  field-sizing: content;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+}
+
+/* A card's control (the argalā reference) at the head's right end, as Strength's card controls stand: its 28 px box on
+   the title's 20 px line by 4 px margins, so the title keeps the card inset. */
+.view-jaimini .jm-actions {
+  display: flex;
+  align-items: center;
+  margin: -4px 0 -4px auto;
+}
+
+.view-jaimini .jm-head .tag.varies {
+  margin-left: 0;
+  align-self: center;
+}
+
+.view-jaimini .tag.varies {
+  font-weight: 500;
+}
+
+.view-jaimini .jm-foot {
+  margin: 8px 0 0;
+}
+
+/* A tag in a table row ("tenth taken", "varies", "tie") must not move the row's text: an inline block on the text's
+   baseline whose margin box (17 − 2 − 2 = 13 px) sits inside the row's 16 px line box, so the line box, and so every
+   row's baseline, stays where an untagged row has it. The tag's own text shares that baseline. */
+.view-jaimini .tag {
+  display: inline-block;
+  height: 17px;
+  padding: 0 4px;
+  margin: -2px 0 -2px 6px;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-weight: 600;
+  font-size: 10.5px;
+  line-height: 17px;
+  font-family: var(--font-ui);
+  letter-spacing: 0.01em;
+  color: var(--text-2);
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+/* ------------------------------------------------------------------ tables (DESIGN §5 `.ptable`) */
+
+.view-jaimini .ptable {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+}
+
+.view-jaimini .ptable thead th {
+  height: 28px;
+  padding: 0 6px 6px;
+  vertical-align: bottom;
+  text-align: left;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  color: var(--text-3);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+
+.view-jaimini .ptable tbody th,
+.view-jaimini .ptable td {
+  height: 24px;
+  padding: 0 6px;
+  text-align: left;
+  font-weight: 400;
+  color: var(--text-2);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line-faint);
+}
+
+.view-jaimini .ptable tr > :first-child {
+  padding-left: 8px;
+}
+
+.view-jaimini .ptable tr > :last-child {
+  padding-right: 8px;
+}
+
+.view-jaimini .ptable tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.view-jaimini .ptable .r {
+  text-align: right;
+}
+
+.view-jaimini .ptable td b,
+.view-jaimini .ptable .t1 {
+  color: var(--text-1);
+}
+
+.view-jaimini .ptable td b {
+  font-weight: 600;
+}
+
+.view-jaimini .ptable tr.sel > * {
+  background: var(--accent-wash);
+  color: var(--text-1);
+}
+
+.view-jaimini .ptable tr.sel > :first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* The Kāraka Ladder's link (IN-karaka §6): a graha hovered in the ladder, or anywhere in the tab, marks the Cara kāraka
+   row of the kāraka it holds in the hover grey; the selected row keeps its accent wash. */
+.view-jaimini .jm-kt tr.kl-on:not(.sel) > * {
+  background: var(--bg-hover);
+}
+
+.view-jaimini .ptable tr.dim > * {
+  color: var(--text-3);
+}
+
+.view-jaimini .ptable tr.named th {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.view-jaimini .kc {
+  display: inline-block;
+  min-width: 26px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* AK .. AmK: one column of codes, the IAST name after it. */
+.view-jaimini .jm-kt .kc {
+  min-width: 44px;
+}
+
+.view-jaimini .gab {
+  display: inline-block;
+  min-width: 20px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-jaimini .gname {
+  color: var(--text-2);
+}
+
+.view-jaimini .sg b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-jaimini .vacant {
+  color: var(--text-3);
+}
+
+/* Graha and sign buttons: 24 px targets that keep the row's text in place. Each is an inline block whose text sits on
+   the baseline of its own line's (UI face) strut in every script, so the names share the row's figures' baseline (flex
+   items centred one by one put a Devanagari name 0.6 px low). */
+.view-jaimini .jm-g,
+.view-jaimini .jm-s {
+  display: inline-block;
+  height: 24px;
+  min-width: 24px;
+  margin-left: -4px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: inherit;
+  line-height: 24px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* In a table row the button is the Overview's row button (DESIGN rows 24): 24 px tall, its last pixel over the row's
+   1 px rule (margin-bottom −1), its text centred in the 23 px above that rule (line 23 + 1 px bottom padding), the
+   line the other cells centre their text in, so it shares their baseline. A whole 24 px line in the cell, with the
+   rule, made the row 25 px: Cara kāraka, Tārā bala and Rāśi dṛṣṭi stood 25 px apart beside every other table's 24. */
+.view-jaimini :is(td, th) .jm-g,
+.view-jaimini :is(td, th) .jm-s {
+  margin-bottom: -1px;
+  padding-bottom: 1px;
+  line-height: 23px;
+}
+
+.view-jaimini .jm-g > .gab,
+.view-jaimini .jm-s > .gab {
+  margin-right: 6px;
+}
+
+/* A pressed button's row is washed in the accent: hovering it keeps the wash (a grey box round "Ar Aries" inside the
+   band read as a second fill). */
+.view-jaimini .jm-g:not([aria-pressed='true']):hover,
+.view-jaimini .jm-s:not([aria-pressed='true']):hover {
+  background: var(--bg-hover);
+}
+
+.view-jaimini .jm-g:focus-visible,
+.view-jaimini .jm-s:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The sign slot of the dṛṣṭi rows holds the widest abbreviation of its script (Devanagari कन्या, 26.5 px at 13.2 px:
+   2.1em), so the names start on one x in every label language. With Devanagari names and Devanagari abbreviations
+   every graha and sign button writes the name alone (QA rounds 2 and 3: "कर्क कर्क", "श शनि"; Jaimini.tsx
+   `useNamesOnly`), in the ink and weight its abbreviation had: the row's head. */
+.view-jaimini .jm-s .gab {
+  min-width: 22px;
+}
+
+.view-jaimini .jm-s .gab.deva {
+  min-width: 2.1em;
+}
+
+.view-jaimini .gname.solo {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-jaimini .gs {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.view-jaimini .gs .jm-g + .jm-g {
+  margin-left: 0;
+}
+
+/* ------------------------------------------------------------------ columns */
+
+.view-jaimini .jm-kt col.c-k {
+  width: 46%;
+}
+
+.view-jaimini .jm-kt col.c-adv {
+  width: 96px;
+}
+
+.view-jaimini .jm-at col.c-pada {
+  width: 92px;
+}
+
+.view-jaimini .jm-at col.c-lord {
+  width: 96px;
+}
+
+/* The longitude tables (special lagnas, upagrahas) size their value columns to their content: the sign cell to the
+   column's widest abbreviation, the figure, Rises and Part to their widest value, each nowrap; the point names take
+   the rest. So the sign sits a word space before the widest figure, and a narrower one (one figure of degrees) is
+   right-aligned under it, as the Overview's Longitude column. */
+.view-jaimini .jm-lt {
+  table-layout: auto;
+}
+
+.view-jaimini .jm-lt col.c-ls,
+.view-jaimini .jm-lt col.c-lf,
+.view-jaimini .jm-lt col.c-time,
+.view-jaimini .jm-lt col.c-part {
+  width: 1px;
+}
+
+.view-jaimini .jm-lt td.ls {
+  padding-right: 0;
+  color: var(--text-1);
+}
+
+.view-jaimini .jm-lt td.lf {
+  padding-left: 4px;
+  text-align: right;
+}
+
+/* Unknown birth time (W14): a value the engine lists by its own key (a by-time upagraha's longitude, Rises and Part by
+   `upagrahas.<key>`; the special lagnas and their elapsed time by `specialLagnas`; a tārā by `tara.<P>`; a kāraka, a
+   pada or an argalā pair by its item's key) carries the shared varies mark, the Vargas and Overview grammar: grey, with
+   the dotted rule that is the cue other than colour, the unknown-time title and ", varies with birth time" for a screen
+   reader (Jaimini.tsx `vyCell`, `MarkedFact`). Where the engine judges a record only as a whole (`karakas`, `arudhas`,
+   `argala` without their items' keys), its column heads and its facts outside a table take the same mark, with "may
+   change" in the title and the spoken words (`WholeHead`, `MarkedFact`). Its depth is the shared one (`--vy-offset`,
+   W18): 3 px under Latin, 0.42em in a row whose mark holds Devanagari (a Devanagari sign), set once in base.css; the
+   Upagraha's two tables are one `.vy-line`, so a Sun-based figure's rule meets the by-time row's beside it on one line,
+   its depth 0.42em of the line's 12 px (`.jm-ucols` sets the tables' size: 5.04 px, as every other 12 px table here). */
+.view-jaimini .ptable td.vy,
+.view-jaimini .jm-kt td > .vy,
+.view-jaimini .ptable th .vy,
+.view-jaimini .jm-head .h-note .vy,
+.view-jaimini .factline .vy,
+.view-jaimini .jm-kv .vy,
+.view-jaimini .jm-co .vy {
+  color: var(--text-3);
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+.view-jaimini .jm-tt col.c-g {
+  width: 112px;
+}
+
+.view-jaimini .jm-tt col.c-n {
+  width: 64px;
+}
+
+.view-jaimini .jm-dt col.c-sign {
+  width: 164px;
+}
+
+.view-jaimini .jm-dt .asp {
+  color: var(--text-1);
+}
+
+/* The pada's sign in a slot as wide as its script's widest abbreviation, so every "tenth taken" tag starts on one x
+   (each started where its sign ended: a 6 px rag in Latin, more in Devanagari). */
+.view-jaimini .jm-at .pslot {
+  display: inline-block;
+  min-width: 1.5em;
+}
+
+.view-jaimini .jm-at .pslot.deva {
+  min-width: 2.1em;
+}
+
+/* In Devanagari the pada's sign is its name (Jaimini.tsx `useNamesOnly`): the slot holds the widest of the twelve
+   names (e2e: every dṛṣṭi row's name, the same face, size and weight, fits it). */
+.view-jaimini .jm-at .pslot.solo {
+  min-width: 2.6em;
+}
+
+/* ------------------------------------------------------------------ kārakāṃśa and co-lords */
+
+.view-jaimini .jm-kv {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  row-gap: 0;
+  column-gap: 10px;
+  align-items: center;
+  margin: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+}
+
+.view-jaimini .jm-kv dt {
+  color: var(--text-3);
+}
+
+.view-jaimini .jm-kv dd {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 24px;
+  margin: 0;
+  min-width: 0;
+  color: var(--text-1);
+}
+
+/* The kārakāṃśa reads like the Ātmakāraka above it: 12 px, its abbreviation in the graha buttons' slot (20 px, or
+   the widest Devanagari sign, then 6 px), so the two facts' abbreviations and names each start on one x; on a 24 px
+   line, as the buttons, so it shares their baseline in every script. */
+.view-jaimini .jm-kv .sg.slot {
+  display: inline-block;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+.view-jaimini .jm-kv .sg.slot .gab {
+  margin-right: 6px;
+}
+
+.view-jaimini .jm-kv .gab.deva {
+  min-width: 2.1em;
+}
+
+/* The co-lord sentences are 20 px lines in every label mode, with nothing between them: the room the Devanagari marks
+   need, above and below, when a sentence wraps, on a whole-pixel pitch. Their Devanagari names take a line-height of 1
+   (above), so no run stretches a line: the 1.5 line of a Devanagari label had made each line 19.8 px tall on a 16 px
+   pitch, and the Ārūḍha card 7.61 px taller in Devanagari than in IAST, every card under it on a fractional y (cohesion
+   QA). The sentences stand where the 16 px lines and their 4 px gap set them (20 px apart, the first 8.7 px under the
+   rule): the 2 px of leading above the first line come out of the padding, and the 2 px below the last out of the
+   card's foot. So the card is one height in every label mode. */
+.view-jaimini .jm-co {
+  display: flex;
+  flex-direction: column;
+  margin: 10px 0 -2px;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-lg);
+  color: var(--text-1);
+}
+
+/* One co-lord per line; where the reason is long (rule 2 in a 1280 card) the line breaks evenly and runs on under a
+   12 px hanging indent, so each co-lord still starts at the margin. */
+.view-jaimini .jm-co .co {
+  padding-left: 12px;
+  text-indent: -12px;
+  text-wrap: pretty;
+}
+
+.view-jaimini .jm-co b {
+  font-weight: 600;
+}
+
+/* the co-lord that lost: named, not emphasised */
+.view-jaimini .jm-co .lost {
+  color: var(--text-2);
+}
+
+/* ------------------------------------------------------------------ argalā */
+
+/* Rule, then the argalā place (its count from the reference, its sign, its grahas), the obstruction place alike, and the
+   outcome. The counts are right-aligned figures; the grahas take the rest and may wrap (a crowded sign), never
+   overlap. `--agt-count` is the count column's width, which the group heads step over below. */
+.view-jaimini .jm-agt {
+  --agt-count: 34px;
+}
+
+.view-jaimini .jm-agt col.c-rule {
+  width: 92px;
+}
+
+.view-jaimini .jm-agt col.c-h {
+  width: var(--agt-count);
+}
+
+.view-jaimini .jm-agt col.c-s {
+  width: 148px;
+}
+
+.view-jaimini .jm-agt col.c-oc {
+  width: 208px;
+}
+
+/* The Argalā and Virodhārgalā heads start on their sign column's rail: the count column's width, then the sign cell's
+   6 px padding, so the head and every sign under it share one left edge, and the right-aligned counts hang to its left
+   (the heads stood 6 px into the count column, on no column's edge, 17 px left of the signs; U6 QA). */
+.view-jaimini .jm-agt thead th[scope='colgroup'] {
+  padding-left: calc(var(--agt-count) + 6px);
+}
+
+.view-jaimini .jm-agt td.hn {
+  padding-right: 10px;
+  color: var(--text-3);
+}
+
+.view-jaimini .jm-agt td.gs-cell {
+  white-space: normal;
+  color: var(--text-1);
+}
+
+.view-jaimini .jm-agt .gl b,
+.view-jaimini .jm-agt .gl {
+  font-weight: 600;
+}
+
+.view-jaimini .jm-agt td.oc b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* ------------------------------------------------------------------ Kāraka Ladder (S11, T1-07; IN-karaka)
+
+   The card is its body and the kit's 76 px of chrome (instruments.css: card − 76); the body's height is fixed by the
+   rows (KarakaLadder.tsx sets --kl-body from layout.ts `bodyHeight`), so a scheme change never resizes it. Collapsed,
+   it is the kit's rail. Inside the drawing: facts in the text ink (the graha, its advancement, the tick), the kāraka
+   key in --text-2 (the AK's in --text-1), furniture in --text-3 and the line inks; the accent marks only the selected
+   graha's row (its wash and 2 px edge, the table's), a linked row the hover grey. An undetermined value is the varies
+   grey over its dotted rule (the table's mark). */
+.view-jaimini .kl-host > .jm-kl {
+  height: calc(var(--kl-body) + 76px);
+}
+
+.view-jaimini .kl-host > .jm-kl.inst-collapsed {
+  height: auto;
+}
+
+.view-jaimini .kl-body {
+  position: absolute;
+  inset: 0;
+}
+
+.view-jaimini .kl-how {
+  flex: none;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  box-shadow: 0 0 0 1px var(--line);
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 24px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-jaimini .kl-how:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+/* Disabled (Show how needs a birth time): a dashed ring where the enabled button's is solid, so the state never rests
+   on the ink alone; the border keeps the 24 px box (the padding gives back its 1 px). */
+.view-jaimini .kl-how[aria-disabled='true'] {
+  padding: 0 7px;
+  border: 1px dashed var(--line-strong);
+  box-shadow: none;
+  line-height: 22px;
+  color: var(--text-3);
+  background: none;
+  cursor: default;
+}
+
+.view-jaimini .kl-how:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.view-jaimini .jm-kl .inst-svg .inst-tk {
+  stroke-width: 2;
+}
+
+.view-jaimini .inst-svg :is(.kl-ak, .kl-g, .kl-gn, .kl-av) {
+  fill: var(--text-1);
+}
+
+.view-jaimini .inst-svg .kl-k:not(.kl-ak) {
+  fill: var(--text-2);
+}
+
+.view-jaimini .inst-svg :is(.kl-h, .kl-dl, .kl-cn, .kl-vac, .kl-vy) {
+  fill: var(--text-3);
+}
+
+.view-jaimini .inst-svg .kl-vyr {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 1 2;
+}
+
+.view-jaimini .inst-svg .kl-mg {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+
+.view-jaimini .inst-svg .kl-rr {
+  stroke: var(--line-faint);
+  stroke-width: 1;
+}
+
+.view-jaimini .inst-svg .kl-gd {
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+.view-jaimini .inst-svg .kl-ra {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1;
+}
+
+.view-jaimini .inst-svg .kl-cons {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+.view-jaimini .inst-svg .kl-arw {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.view-jaimini .inst-svg .kl-hov {
+  fill: var(--bg-hover);
+}
+
+.view-jaimini .inst-svg .kl-sel {
+  fill: var(--accent-wash);
+}
+
+.view-jaimini .inst-svg .kl-edge {
+  fill: var(--accent);
+}
+
+/* ------------------------------------------------------------------ compact tier (DESIGN §4: below 1440) */
+
+@media (max-width: 1439px) {
+  .view-jaimini .jm-ucols,
+  .view-jaimini .jm-dcols {
+    gap: 20px;
+  }
+
+  .view-jaimini .jm-kt col.c-adv {
+    width: 84px;
+  }
+
+  .view-jaimini .jm-dt col.c-sign {
+    width: 140px;
+  }
+
+  .view-jaimini .jm-agt col.c-s {
+    width: 128px;
+  }
+
+  .view-jaimini .jm-agt col.c-oc {
+    width: 184px;
+  }
+}
+
+/* ------------------------------------------------------------------ marks over names (W14) */
+
+/* Inside a marked value every name and word takes the mark's grey (their own ink, text-1 or text-2, would leave only
+   the rule grey: the argalā grahas' cell, a sign's bold abbreviation, the co-lord that lost); their weights stay, so a
+   graha still reads as itself. The rule reaches the graha buttons, the graha group, the kārakāṃśa's sign slot and the
+   abbreviations' slots, whose inline blocks and flex boxes stop a decoration from the mark: each draws the mark's own
+   rule under its text, at the mark's depth (the offset is inherited). Set, not inherited: an inline block under an
+   inline box that only carries the mark's propagated rule (the kārakāṃśa's candidate) inherited none, so "Sg
+   Sagittarius" and the Ātmakāraka's "Sa" stood unmarked beside a marked name (U6 f2 QA, 2x crop). The pada's sign slot
+   (`.pslot`, an inline block) is one of them: once the engine listed each pada's key, the Ārūḍha table's Rāśi cells
+   went grey with no rule, colour the only cue (Wave 2A residue, 2x crop of the unknown-time chart). */
+.view-jaimini .vy :is(.sg, .sg b, .gab, .gname, .lost, .gl, .vacant, b),
+.view-jaimini .vy .gname.solo,
+.view-jaimini .ptable td.vy.gs-cell {
+  color: inherit;
+}
+
+.view-jaimini .vy :is(.gs, .jm-g, .sg.slot, .gab, .pslot) {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+}

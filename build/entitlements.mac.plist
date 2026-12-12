@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Hardened-runtime entitlements of Jyotish.app and its helper processes (plan E2 item 2; electron-builder.yml
+  mac.entitlements and mac.entitlementsInherit). Exactly two exceptions to the hardened runtime, checked by
+  scripts/check-packaged.mjs:
+  - allow-jit: V8 compiles JavaScript at run time (main, renderer and utility processes).
+  - disable-library-validation: needed while the signature is ad hoc. Library validation admits only code signed by
+    Apple or with the app's own Team ID, and an ad-hoc signature has no Team ID, so the Electron framework and
+    sweph.node would not load. Remove it once the app is signed with a Developer ID.
+  Deliberately absent: allow-dyld-environment-variables (so DYLD_INSERT_LIBRARIES and friends are ignored),
+  allow-unsigned-executable-memory, get-task-allow (no debugger may attach) and disable-executable-page-protection.
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+  </dict>
+</plist>

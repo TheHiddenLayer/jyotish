@@ -76,7 +76,9 @@ $P -I oracle/gen_cases.py 500 cases4242.json --seed 4242          # 400 random +
 #   + dump_settings.ashtottari_force=true on every 5th case (100 cases), to also exercise forced Ashtottari
 node scripts/dump-ts.mjs cases4242f.json ts.json                  # exit 0 (11.9 s)
 $P -I oracle/dump.py     cases4242f.json py.json                  # exit 0 (34.7 s)
-$P -I oracle/compare.py py.json ts.json --stats                   # exit 0: "OK: no mismatches"
+$P -I oracle/compare.py py.json ts.json --stats --require-match-pairs
+#   (updated 2026-12-08: the gate now passes --require-match-pairs and also expects "match pairs: N pairs,
+#   0 mismatches"; this report's 2026-12-06 run predates the match-pair leg and printed "OK: no mismatches", exit 0)
 ```
 
 There were 500 cases. Neither side produced an `error` entry or a null section. Every one of the 16 top-level sections
@@ -104,6 +106,19 @@ longitudes 1e-6°, `*_jd` 1e-5 d, shadbala 0.01 virupa, other floats 1e-9, and e
 
 Vimshottari to 5 levels is covered in two places. `dashas-ext.vimshottari_chains` does it through the app's own
 `expandDasha` path, and the unit tests also cover V-01 to V-17.
+
+Since 2026-12-08, `--require-match-pairs` also fails a dump case that holds nothing but `id` (and `error`), once per
+case and side (key `<case>`), and a section that is null in the same case on both sides (key `<section>`, once per
+section, case and side; a section that raises is written as null), so dumps of such cases, or runners that raised on
+the same cases, cannot pass by comparing nothing. The same day the
+`panchanga-birth-ext` section (panchanga §8.4) joined the cross-check, but the gate's cases use the default settings,
+where its `PANCHANGA_CALENDAR_AYANAMSA` note is never emitted: the gate checks only that it is absent, and the note's
+text is cross-checked by the variant sweep `oracle/variants/panchanga.json`, which names the section since 2026-12-08
+(7 patches × 40 cases, every patch OK; `oracle/variants/run.py variants/panchanga.json --cases 40`). The earlier ad hoc
+runs of 2026-12-08, 0 mismatches each: 12 calendar-ayanamsa patches × 12 cases (`oracle/variants/run.py`;
+132 of these notes and 6 `PANCHANGA_TOPOCENTRIC_DIFFERS` notes), and 10 chart-ayanamsa patches × 10 cases (100 and
+3; `core.ayanamsa.mode` declared for the oracle in memory only, because `oracle/py/panchanga_ext.py` does not declare
+it for this section).
 
 ### Correctness: JPL DE440 (independent ephemeris): PASS
 
@@ -301,10 +316,17 @@ impact first.
    every chart. The Jupiter +45 constant is itself UNVERIFIED (jaimini-misc §15.2/§15.13).
    *Recommendation:* compare with a second translation (G.C. Sharma) or with JHora output before calling the default
    "traditional". Show the active model in the Strength tab.
-2. **Moon Paksha bala, `strength.shadbala.paksha.moonMode`.** Default `byNature` (Santhanam's note: a waning Moon is
-   malefic). Alternative: `alwaysBenefic` (BPHS 28.3–4 cheshta kendra). Paksha is doubled for the Moon, so this
-   can move the Moon's Kala bala by up to 120 virupas (2 × 60).
-   *Recommendation:* keep the default. Surface the setting in the Moon's Shadbala row tooltip.
+2. **Moon Paksha bala, `strength.shadbala.paksha.moonMode`.** (Updated 2026-12-08 for the default change of plan D1′;
+   this report's run used the earlier default.) DEFAULT `alwaysBenefic` for new settings: her Paksha bala is her phase
+   value x = fold(Moon − Sun)/3 in every phase (Raman, *Graha and Bhava Balas*, ch. XI Summary p. 106; inferred from
+   BPHS 27.18 with 28.3–4; the value the AIFAS *Text Book on Shadbala* prints for a waning Moon; strength §B3.2).
+   Settings saved before defaults epoch 1 keep `byNature` until the user adopts the change (D21). Alternatives:
+   `ramanAshtami` (Raman §53: benefic from Śukla Aṣṭamī to Kṛṣṇa Aṣṭamī) and `byNature` (Santhanam's note: a waning
+   Moon is malefic, 60 − x). Her value counts twice in the Shadbala total, so `alwaysBenefic` and `byNature` differ by
+   up to 120 virupas (2 × 60) for a waning Moon, and so does the Bhava bala of every house whose madhya lies in Cancer
+   (up to four houses at high latitudes). Her nature for aspects and for Mercury does not change (strength §B0.3).
+   *Recommendation:* keep the default; JHora output for a waning Moon (strength C.7a) would settle it against
+   `ramanAshtami`. Surface the setting in the Moon's Shadbala row tooltip.
 3. **Abda/Masa ahargana count, `strength.shadbala.abdaMasa.aharganaCount`.** Default `elapsed` (Surya Siddhanta
    1.51–52). Alternative: `inclusive` (Raman Table I / PyJHora). The two differ on the last day of each 30- or
    360-day period, which is about 3.3% of births for the Masa lord and 0.28% for the Abda lord.

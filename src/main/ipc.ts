@@ -2,15 +2,25 @@
  * Registers the IPC handlers (src/shared/api.ts contract) with ipcMain.handle. Every channel:
  * 1. rejects messages from any frame other than the app's own top-level renderer page;
  * 2. validates and executes via ./handlers (Result envelope, no exception crosses the bridge);
- * 3. logs unexpected failures (INTERNAL / IO_ERROR / EPHEMERIS_*) at error level and invalid requests at warn
- *    level. Expected outcomes such as TIME_UNRESOLVED or NOT_FOUND are not logged.
+ * 3. logs unexpected failures (INTERNAL / IO_ERROR / EPHEMERIS_* / TIMEOUT / ENGINE_UNAVAILABLE) at error level and
+ *    invalid requests at warn level. Expected outcomes (QUIET: TIME_UNRESOLVED, NOT_FOUND, a channel whose package
+ *    has not landed yet answering NOT_IMPLEMENTED, a superseded request answering CANCELLED, ...) are not logged.
  */
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import type { IpcChannel } from '@shared/api'
 import type { EngineErrorInfo } from '@shared/types'
 import { type Handler, invokeHandler } from './handlers'
 
-const QUIET: ReadonlySet<EngineErrorInfo['code']> = new Set(['TIME_UNRESOLVED', 'NOT_FOUND', 'DATE_OUT_OF_RANGE'])
+const QUIET: ReadonlySet<EngineErrorInfo['code']> = new Set([
+  'TIME_UNRESOLVED',
+  'TIME_ISHTAKALA_RANGE',
+  'TIME_ISHTAKALA_POLAR',
+  'NOT_FOUND',
+  'DATE_OUT_OF_RANGE',
+  'VAULT_LOCKED',
+  'NOT_IMPLEMENTED',
+  'CANCELLED',
+])
 const WARN: ReadonlySet<EngineErrorInfo['code']> = new Set(['INVALID_INPUT', 'INVALID_SETTINGS'])
 
 export function registerIpc(handlers: Record<IpcChannel, Handler>, isTrustedUrl: (url: string) => boolean): void {

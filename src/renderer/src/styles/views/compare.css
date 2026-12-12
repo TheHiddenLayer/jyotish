@@ -1,0 +1,889 @@
+/* =============================================================================================
+   View: compare (owner S3; docs/spec/redesign/S3.md §3, DESIGN §5 panels, tables, tags, chips, callouts, wells).
+   Every selector is scoped under .view-compare (test/ui/css-scope.test.ts). The route is the Settings route's kind
+   (no chart header, time bar or inspector); its panels are Jaimini's (inset, head, fact line, tag, `.ptable`), its
+   conventions strip is Strength's, its callout and error well the Pañcāṅga view's. Tokens only: emphasis is weight and
+   text-1 against text-3; the only hues are the caution wash of a warning and the negative ink of an error.
+   ============================================================================================= */
+
+/* ------------------------------------------------------------------ layout */
+
+.view-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 8px;
+  min-width: 0;
+  font-family: var(--font-ui);
+}
+
+/* The header: Back, then the route title on one baseline (the Settings route's button and title). With the root's 8 px
+   row gap, 2 px more under it make the Settings header's 10. */
+.view-compare .cmp-h {
+  display: flex;
+  align-items: baseline;
+  column-gap: var(--sp-8);
+  margin-bottom: 2px;
+  min-width: 0;
+}
+
+/* The button's baseline is its label's (the Settings route's `.back`): 3 px of padding make the line box the label's
+   16 px. A long chart name is cut inside the button; its title gives it whole. */
+.view-compare .cmp-h .back {
+  flex: none;
+  max-width: 200px;
+  min-width: 0;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+.view-compare .cmp-h .back-t {
+  align-self: baseline;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-compare .cmp-h .route-title {
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------------ setup row */
+
+.view-compare .cmp-setup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 32px;
+  min-width: 0;
+}
+
+.view-compare .cmp-role-l,
+.view-compare .cmp-pl {
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-compare .cmp-role-l b {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+/* The role label sits 6 px before its control and the Partner label 6 px before its select (the row's 12 px gap
+   parts the pairs). */
+.view-compare .cmp-role-l,
+.view-compare .cmp-pl {
+  margin-right: -6px;
+}
+
+.view-compare .cmp-setup select {
+  width: auto;
+  max-width: min(480px, 100%);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+}
+
+.view-compare .cmp-setup .cmp-note {
+  margin-left: auto;
+}
+
+.view-compare .h-note {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-compare .t1 {
+  color: var(--text-1);
+}
+
+.view-compare .t2 {
+  color: var(--text-2);
+}
+
+.view-compare .t3 {
+  color: var(--text-3);
+}
+
+/* ------------------------------------------------------------------ results */
+
+.view-compare .cmp-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 8px;
+  min-width: 0;
+  transition: opacity var(--dur-quick) var(--ease-standard);
+}
+
+/* Stale while a newer answer is pending (after 150 ms): dimmed, nothing moves. */
+.view-compare .cmp-results.stale {
+  opacity: 0.6;
+}
+
+/* The place of a result while the library list is read: the height of the well that may follow, so nothing jumps. */
+.view-compare .cmp-wait {
+  min-height: 36px;
+}
+
+.view-compare .cmp-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+/* One card inset on every panel (the Jaimini and Strength cards'). */
+.view-compare .panel {
+  margin: 0;
+  padding: 10px 14px 12px;
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------------ heads */
+
+.view-compare .cmp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-height: 24px;
+  margin: 0 0 8px;
+  min-width: 0;
+}
+
+/* One rule for every panel title on every screen: the UI face, 500 15/20 (the display face is for identity only). */
+.view-compare .cmp-head h2 {
+  position: relative;
+  margin: 0;
+  flex: none;
+  font-weight: 500;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  font-family: var(--font-ui);
+  letter-spacing: -0.005em;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.view-compare .cmp-head h2 .deva-gloss {
+  font-size: 13px;
+}
+
+.view-compare .cmp-head h2 > * {
+  line-height: 1;
+}
+
+.view-compare .cmp-head .h-note {
+  min-width: 0;
+}
+
+/* A chart's name is identity: the display face. */
+.view-compare .cmp-name {
+  font-weight: 500;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  letter-spacing: -0.01em;
+  color: var(--text-1);
+}
+
+.view-compare .cmp-head .badge {
+  align-self: center;
+}
+
+/* The tag of the tab's own card (Jaimini's tag, "this chart"), a flex item of the card's head centred in its line. Its
+   rule is scoped to the head: the view's other frame with the tag class, an open count's box (`.cmp-nm.tag.vy`, the
+   shared marked frame), keeps the box's own size and type (at this rule's 17 px and 10.5 px the figure shrank). */
+.view-compare .cmp-head .tag {
+  align-self: center;
+  display: inline-block;
+  height: 17px;
+  padding: 0 4px;
+  margin: 0;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-weight: 600;
+  font-size: 10.5px;
+  line-height: 17px;
+  font-family: var(--font-ui);
+  letter-spacing: 0.01em;
+  color: var(--text-2);
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+/* ------------------------------------------------------------------ partner cards */
+
+.view-compare .factline {
+  display: flex;
+  margin: 0;
+  min-width: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 20px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-compare .factline .f + .f {
+  margin-left: 14px;
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+}
+
+.view-compare .factline .sg {
+  color: var(--text-1);
+}
+
+/* A fact the unknown birth time leaves open (unknown-time UT-7; Compare.tsx `Open`): the working chart's value, greyed
+   over a dotted underline and said so (`, varies with birth time`), the grammar of a single fact on every screen
+   (overview.css `td.vy`, dashas.css `.dx-ins .vy`, chart.css `.chart-h .r2 .vy`), so grey is never the only signal.
+   The Aṣṭakūṭa table's Bride and Groom cells whose fact the engine's `MoonProfile.open` holds open (a class, the
+   nakṣatra, the sign, the sign lord), the doṣa Basis classes, and the Tārā and Bhakūṭa counts the day changes (the
+   Between cells and the Bhakūṭa doṣa Basis) carry the same mark (S3 §3.6, §3.7; ruling W8), and so does every value
+   the engine says the day changes (a guṇa figure, the total, a doṣa or exception state: ruling W16, where a "varies"
+   word tag after the value was a second grammar in the same row) and every "undetermined" the view writes: a doṣa or
+   exception state, a Kuja In the set or Cancelled cell, a Kuja basis reference's, a cancellation line's (ruling W16:
+   the inspector's grammar for the same word; it was plain text-2 at 500 with a title of its own). The rule's depth is the shared one (W18, `--vy-offset`): tokens.css's 3 px under Latin, raised once in base.css
+   to 0.42em where the mark holds Devanagari (an open nakṣatra, class or sign in the Devanagari label mode), clear of the
+   matras. At 12 px that rule lies 5-6 px under the baseline, 1.5-5 px clear of the lowest matra or halant: inside a
+   table row's cell (which ends 8 px under the baseline) and, on the card's 20 px Moon line (which ends 6 px under it),
+   on the line box's last pixel row, so no line box has to grow (e2e compare.mjs `rulesUnder`, from device pixels at
+   1440 and 1280 in both themes). An open count's box (`.tag.vy`, the Between cell and the Bhakūṭa Basis) is base.css's
+   marked frame and is left out here (`:not(.tag)`), or at this rule's weight it would underline the frame as well. */
+.view-compare .factline .vy,
+.view-compare .ptable .vy:not(.tag),
+.view-compare .cmp-rules .vy {
+  color: var(--text-3);
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+/* A guṇa figure or total the day changes: its half slot (`.frac`) is an inline block, which the mark's underline does
+   not reach, so the slot draws the same rule at the same depth and "½" and "1½" are dotted whole (an integer's empty
+   slot draws nothing). */
+.view-compare .ptable .vy .frac {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+.view-compare .cmp-card .pv-warn {
+  margin-top: 8px;
+}
+
+/* ------------------------------------------------------------------ callouts and wells (the Pañcāṅga view's) */
+
+.view-compare .pv-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--caution-wash);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--caution) 35%, transparent);
+  color: var(--text-1);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+}
+
+.view-compare .pv-warn > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--caution);
+}
+
+.view-compare .pv-warn ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.view-compare .pv-warn li {
+  text-wrap: pretty;
+}
+
+.view-compare .pv-warn li + li {
+  margin-top: 4px;
+}
+
+.view-compare .pv-warn.error {
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--negative) 35%, transparent);
+}
+
+.view-compare .pv-warn.error > svg {
+  color: var(--negative);
+}
+
+.view-compare .err-well {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-faint);
+  color: var(--negative);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+}
+
+.view-compare .err-well > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--negative);
+}
+
+.view-compare .err-well p {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  text-wrap: pretty;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--negative);
+}
+
+/* "Try again" keeps its 24 px target inside the 18 px line of the well (3 px over and under it). */
+.view-compare .linkbtn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 24px;
+  margin: -3px -4px -3px 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--accent);
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-compare .linkbtn:hover {
+  color: var(--accent-hi);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.view-compare .linkbtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.view-compare .empty-well > svg {
+  flex: none;
+  color: var(--text-3);
+}
+
+/* ------------------------------------------------------------------ conventions strip (Strength's chips) */
+
+/* The chips are atomic inlines in a balanced line box: a strip that does not fit breaks into two balanced lines,
+   never one chip alone on the second. The gap is each chip's right and bottom margin, which the list's negative right
+   and bottom margins take back. */
+.view-compare .cmp-conv {
+  --cv-gap: 6px;
+  --cv-pad-l: 8px;
+  --cv-pad-r: 7px;
+  --cv-in: 5px;
+  list-style: none;
+  display: block;
+  margin: 0 calc(0px - var(--cv-gap)) calc(0px - var(--cv-gap)) 0;
+  padding: 0;
+  line-height: 0;
+  text-wrap: balance;
+}
+
+.view-compare .cmp-conv li {
+  display: inline-flex;
+  vertical-align: top;
+  margin: 0 var(--cv-gap) var(--cv-gap) 0;
+}
+
+.view-compare .cmp-conv .cv {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cv-in);
+  height: 24px;
+  margin: 0;
+  padding: 0 var(--cv-pad-r) 0 var(--cv-pad-l);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-compare .cmp-conv .cv:hover {
+  background: var(--bg-hover);
+}
+
+.view-compare .cmp-conv .cv[aria-expanded='true'] {
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.view-compare .cmp-conv .cv:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.view-compare .cmp-conv .cv .k + b {
+  margin-left: 2px;
+}
+
+.view-compare .cmp-conv .cv b {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+/* A Devanagari name in a chip keeps its 1.1em on a line-height of 1 inside the chip's 16 px line. */
+.view-compare .cmp-conv .cv :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 1;
+}
+
+.view-compare .cmp-conv .cv svg {
+  color: var(--text-3);
+}
+
+/* The Disputed, Unverified and Partial tags are the shared DESIGN tag (controls.css `.badge`); the view sets only its
+   margins. */
+.view-compare .badge {
+  margin: 0 0 0 1px;
+}
+
+.view-compare .cmp-conv-detail {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+}
+
+.view-compare .cmp-conv-detail[hidden] {
+  display: none;
+}
+
+.view-compare .cmp-conv-detail p,
+.view-compare .cmp-conv-detail li {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.view-compare .cmp-conv-detail .src-h {
+  margin-top: 6px;
+  color: var(--text-3);
+}
+
+.view-compare .cmp-conv-detail ul {
+  margin: 2px 0 0;
+  padding-left: 16px;
+  color: var(--text-2);
+}
+
+/* ------------------------------------------------------------------ tables (DESIGN §5 `.ptable`) */
+
+.view-compare .ptable {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+}
+
+.view-compare .ptable thead th {
+  height: 28px;
+  padding: 0 6px 6px;
+  vertical-align: bottom;
+  text-align: left;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  color: var(--text-3);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+
+.view-compare .ptable tbody th,
+.view-compare .ptable tbody td,
+.view-compare .ptable tfoot th,
+.view-compare .ptable tfoot td {
+  height: 24px;
+  padding: 0 6px;
+  text-align: left;
+  font-weight: 400;
+  color: var(--text-2);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line-faint);
+}
+
+.view-compare .ptable tr > :first-child {
+  padding-left: 8px;
+}
+
+.view-compare .ptable tr > :last-child {
+  padding-right: 8px;
+}
+
+.view-compare .ptable tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.view-compare .ptable .r {
+  text-align: right;
+}
+
+.view-compare .ptable tbody th.t1 {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.view-compare .ptable td.t3 {
+  color: var(--text-3);
+}
+
+/* Devanagari names in the rows keep their 1.1em on a line-height of 1 (the Jaimini rule), so every row keeps one
+   baseline and its 24 px. */
+.view-compare :is(th, td, .factline, .cmp-rules, .cmp-head .h-note) :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 1;
+}
+
+/* The guṇas: the integer part right-aligned, the half in a fixed slot, so every figure shares one right edge. The slot
+   is the "½" glyph's own advance (10.2 px at 12 px, 0.85 em; the 0.6 em of the S3 design let the glyph hang 3.2 px
+   past the cell's padding into the next column's). */
+.view-compare .ptable td.g {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.view-compare .frac {
+  display: inline-block;
+  width: 0.875em;
+  text-align: left;
+}
+
+/* The Between cell: a boxed figure (the Daśā "Between the lords" grammar), then the words in text-3.
+   A count the unknown birth day changes (Compare.tsx `BetweenCell`, ruling W8) is one open fact, marked whole and said
+   once: the words in a mark of their own (base.css's inline mark, its rule from their first letter to their last), and
+   the box itself the shared varies mark on a framed code (`tag vy`, `CountBox`; never inside the words' mark, whose
+   rule would run under the box's corners and across the 6 px between them, and put out the frame's own), drawn by
+   base.css's one rule for a marked tag or badge alone (W16, W18): the figure greyed and dotted 1 px, skip-ink off, at
+   that rule's depth inside the frame, which keeps its ring and fill. This sheet draws no rule in it: its own, 1 px under
+   the baseline, ran through the foot of the slash of "10/4" and "2/9", which Inter 600 at 12 px takes 1.5 px under the
+   baseline (final-crops 1060). The figure (`.num`) is never lifted: base.css lifts a Latin word code 1 px in its frame
+   (the g of `Vg`), not a figure, so an open figure stands on its row's baseline as a certain one does, level with its
+   words and the guṇa (lifted, it stood 1 px over "Sampat" and top-heavy in the frame: QA finS3-q1). The frame is 19 px,
+   the row's 16 px line and 1.5 px above and below it, deep enough for the shared rule, which lies 2.5-3.5 px under the
+   baseline (where a 16 px frame's ring would start at 3 px): measured at 2x, the rule's two device rows stand 1 px under
+   the slash's foot and 1 px over the bottom ring (4.5 px under the baseline), and the figure 3 px under the top ring
+   (e2e compare.mjs `boxRules`, at 1440 and 1280 in both themes, Latin and Devanagari figures, which also requires the
+   figure on the frame's baseline). Open or not, every box is this one frame, and its −1.5 px block margins keep its
+   margin box on the row's 16 px line, so the frame never grows the line or moves the row's baseline. */
+.view-compare .cmp-nm {
+  display: inline-block;
+  padding: 1.5px 5px;
+  margin: -1.5px 0;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* The words after the box: in text-3, or (an open count) inside their own mark, whose rule starts at their first letter
+   (a margin lies outside the mark's box, so the 6 px between box and words is never ruled). */
+.view-compare .cmp-nm + :is(.t3, .vy) {
+  margin-left: 6px;
+}
+
+/* The total row: a strong rule over it, 28 high. */
+.view-compare .ptable tfoot th,
+.view-compare .ptable tfoot td {
+  height: 28px;
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 0;
+}
+
+.view-compare .ptable tfoot th {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.view-compare .ptable tfoot td.tot {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* The Partial tag sits on the row's baseline, as the tags do (`.tag`): the shared badge's `vertical-align: middle` and
+   17 px box would deepen the line box under the baseline and, centred in the 28 px row, lift this cell's text above
+   the row's ("Total", the figures); the negative block margins keep its margin box inside the 16 px line. */
+.view-compare .ptable tfoot .badge {
+  margin: -2px 8px -2px 0;
+  vertical-align: baseline;
+}
+
+.view-compare .cmp-foot {
+  margin: 8px 0 0;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  text-wrap: pretty;
+}
+
+/* The state words: the word is the signal, never the colour. The box's baseline is its word's (the check is centred
+   beside it and takes no part in the baseline), so "applies" sits on its row's baseline. */
+.view-compare .st-on {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.view-compare .st-on > svg {
+  flex: none;
+  align-self: center;
+}
+
+/* A state the day changes ("present", "applies" in the varies mark, Compare.tsx `StateWord`): the mark greys the word,
+   and the check beside it greys with it, so the box is one ink. */
+.view-compare .st-on:has(> .vy) {
+  color: var(--text-3);
+}
+
+/* A doṣa row's cells hang from the top, 4 px in, so a single-line row is the 24 px row it was (4 + 16 + 4) and a Basis
+   that breaks (an unknown-time Kuja basis is wider than its column) keeps every cell's first line on one baseline. The
+   Basis breaks only between the bride's half and the groom's, then between tokens (`.cmp-bh`, `.nowrap`). */
+.view-compare .cmp-ds tbody tr.dosha > * {
+  height: 16px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  vertical-align: top;
+}
+
+.view-compare .cmp-ds td.basis {
+  white-space: normal;
+}
+
+.view-compare .cmp-ds .cmp-bh {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
+
+/* An exception row: its label indented under its doṣa. */
+.view-compare .cmp-ds tr.exc > td:first-child {
+  padding-left: 24px;
+}
+
+/* The muted rows under a doṣa's exceptions: the condition they all share (`tr.note`: Bhakūṭa's "the nāḍīs differ"),
+   then how many more the settings turn off (`tr.off`). */
+.view-compare .cmp-ds tr.note > td,
+.view-compare .cmp-ds tr.off > td {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--text-3);
+}
+
+/* ------------------------------------------------------------------ columns */
+
+.view-compare .cmp-kt col.c-k {
+  width: 168px;
+}
+
+.view-compare .cmp-kt col.c-p {
+  width: 156px;
+}
+
+.view-compare .cmp-kt col.c-b {
+  width: 200px;
+}
+
+.view-compare .cmp-kt col.c-g {
+  width: 64px;
+}
+
+.view-compare .cmp-kt col.c-m {
+  width: 52px;
+}
+
+.view-compare .cmp-ds col.c-d {
+  width: 200px;
+}
+
+.view-compare .cmp-ds col.c-db {
+  width: 288px;
+}
+
+.view-compare .cmp-ds col.c-s {
+  width: 120px;
+}
+
+.view-compare .cmp-kj col.c-f {
+  width: 104px;
+}
+
+/* Mars in holds the widest list the engine can give, three houses (the Moon or Venus and Mars each in two signs over an
+   unknown birth day), in the 156 px inside its padding: "11th, 12th or 1st", and under Devanagari numerals the words
+   (U6 §1 Numerals), "tenth, eleventh or twelfth", measured at 138.9 px with 17.1 px to spare at 1440 and 1280. The words state the day's houses, so the cell
+   carries no mark and no tag (ruling W14); the column was 208 px under Devanagari numerals only for the tag it dropped.
+   The e2e sets every run of three into the cell and measures it (S3 §10.2 step 6). */
+.view-compare .cmp-kj col.c-mi {
+  width: 168px;
+}
+
+.view-compare .cmp-kj col.c-is {
+  width: 104px;
+}
+
+
+/* ------------------------------------------------------------------ Kuja halves */
+
+/* Two halves 24 px apart with a 1 px rule centred in the gap. */
+.view-compare .cmp-kpair {
+  column-gap: 24px;
+}
+
+.view-compare .cmp-kh {
+  position: relative;
+  min-width: 0;
+}
+
+.view-compare .cmp-kh + .cmp-kh::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -12px;
+  width: 1px;
+  background: var(--line);
+}
+
+.view-compare .cmp-kh h3 {
+  margin: 0 0 4px;
+  font-weight: 600;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  font-family: var(--font-ui);
+  color: var(--text-1);
+}
+
+.view-compare .cmp-kh h3 .cmp-name {
+  margin-left: 4px;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+}
+
+.view-compare .cmp-kh h4 {
+  margin: 8px 0 2px;
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-compare .cmp-rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+.view-compare .cmp-rules li {
+  text-wrap: pretty;
+}
+
+.view-compare .cmp-rules li + li {
+  margin-top: 2px;
+}
+
+.view-compare .cmp-rules .st-on {
+  display: inline;
+}
+
+/* ------------------------------------------------------------------ compact tier (1280 to 1439) */
+
+@media (max-width: 1439px) {
+  .view-compare .cmp-kt col.c-k {
+    width: 152px;
+  }
+
+  .view-compare .cmp-kt col.c-p {
+    width: 140px;
+  }
+
+  .view-compare .cmp-kt col.c-b {
+    width: 184px;
+  }
+
+  .view-compare .cmp-kt col.c-g {
+    width: 56px;
+  }
+
+  .view-compare .cmp-kt col.c-m {
+    width: 48px;
+  }
+
+  .view-compare .cmp-ds col.c-d {
+    width: 184px;
+  }
+
+  .view-compare .cmp-ds col.c-db {
+    width: 260px;
+  }
+
+  .view-compare .cmp-ds col.c-s {
+    width: 112px;
+  }
+}

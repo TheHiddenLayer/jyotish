@@ -3,6 +3,8 @@
  * (Rahu/Yama/Gulika/Abhijit, U and H, DRIK), §17.9 (hora and choghadiya), §17.10 (ayana/ritu), plus polar and
  * setting variants. COMPUTED ±1 s; DRIK ±1 min (U convention).
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { CalcSettings, DayPanchanga, Place } from '@shared/types'
 import { initEphemeris } from '@engine/ephemeris'
@@ -10,6 +12,15 @@ import { mergeCalcSettings } from '@engine/settings'
 import { dayPanchanga, parseCivilDate } from '@engine/panchanga'
 import { TimeError } from '@engine/time'
 import { CEST, CHENNAI, DELHI, dsec, EPHE, H, hhmmFloor, IST, jdAt, TROMSO, TRONDHEIM, U } from './helpers'
+
+/** test/fixtures/external/E6b.json (E6B-X): the DRIK-CH2 choghadiya pages, as this file reads them. */
+interface ChogPage {
+  id: string
+  kind: string
+  input: { date: string; place: { name: string; lat: number; lon: number; elevation: number; tz: string }; settings: unknown }
+  expected: { vara: number; day: { lord: string; drikLabel: string }[]; night: { lord: string; drikLabel: string }[] }
+}
+const E6B = JSON.parse(readFileSync(resolve('test/fixtures/external/E6b.json'), 'utf8')) as { vectors: ChogPage[] }
 
 beforeAll(() => initEphemeris(EPHE))
 
@@ -222,6 +233,8 @@ describe('spec panchanga §7 / §17.4 polar day (Tromsø 2025-06-21)', () => {
     expect(d.abhijit).toBeNull()
     expect(d.muhurtas).toBeNull()
     expect(d.horas).toEqual([])
+    // §16.1 (Wave 2A engine pass, 2026-12-09): a day that is not ordinary is the §16.1 record from the divisions; its
+    // choghaḍiyā is null when no half is computed (no DAY), as muhurtas, and has one empty half on a partial day.
     expect(d.choghadiya).toBeNull()
     expect(d.masa).toBeNull()
     expect(d.warnings.some((w) => w.code === 'SUNRISE_POLAR')).toBe(true)
@@ -229,7 +242,10 @@ describe('spec panchanga §7 / §17.4 polar day (Tromsø 2025-06-21)', () => {
     expect(d.tithi.length).toBeGreaterThan(0)
     const dashami = d.tithi.find((t) => t.index === 24)
     expectWithin(dashami?.end, jdAt('2025-06-21 03:49:17', CEST), 1)
-    expect(d.tithi.every((t) => !t.kshaya && !t.pastNextSunrise)).toBe(true)
+    // kṣaya needs sr0 and sr1 (§15.0.2); pastNextSunrise = end ≥ W.end on every record (§15.0.3, W = [jd0, jd0 + 1)
+    // here), so it marks the last entry only. E6a's record set it false on every polar entry; this check said so.
+    expect(d.tithi.every((t) => !t.kshaya)).toBe(true)
+    expect(d.tithi.map((t) => t.pastNextSunrise)).toEqual(d.tithi.map((_t, i) => i === d.tithi.length - 1))
   })
 })
 
@@ -350,29 +366,53 @@ describe('spec panchanga §17.9 hora and choghadiya (Delhi 2025-01-14, U)', () =
     expect(Math.abs(dsec(d.horas[12]?.end ?? NaN, jdAt('2025-01-14 18:53', IST)))).toBeLessThanOrEqual(60)
   })
 
-  it('choghadiya day and night: names and floored times', () => {
-    const DAY: [string, string, string][] = [
-      ['Rog', '07:15', '08:33'], ['Udveg', '08:33', '09:52'], ['Chal', '09:52', '11:11'], ['Labh', '11:11', '12:30'],
-      ['Amrit', '12:30', '13:49'], ['Kaal', '13:49', '15:07'], ['Shubh', '15:07', '16:26'], ['Rog', '16:26', '17:45'],
+  // §15.5 quality, hand-worked for this Tuesday: DRIK-CH prints the names (Roga, Udvega, Chara, Labha, Amrita, Kala,
+  // Shubha, Roga / Kala, Labha, Udvega, Shubha, Amrita, Chara, Roga, Kala) and Drik labels each name (DRIK-CH2: Roga
+  // Evil, Udvega Bad, Chara Neutral, Labha Gain, Amrita Best, Kala Loss, Shubha Good); §15.5 reads Best, Good, Gain as
+  // favourable, Neutral as neutral, Bad, Evil, Loss as unfavourable.
+  const F = 'favourable'
+  const N = 'neutral'
+  const X = 'unfavourable'
+  it('choghadiya day and night: names, quality and floored times', () => {
+    const DAY: [string, string, string, string][] = [
+      ['Rog', X, '07:15', '08:33'], ['Udveg', X, '08:33', '09:52'], ['Chal', N, '09:52', '11:11'], ['Labh', F, '11:11', '12:30'],
+      ['Amrit', F, '12:30', '13:49'], ['Kaal', X, '13:49', '15:07'], ['Shubh', F, '15:07', '16:26'], ['Rog', X, '16:26', '17:45'],
     ]
-    const NIGHT: [string, string, string][] = [
-      ['Kaal', '17:45', '19:26'], ['Labh', '19:26', '21:07'], ['Udveg', '21:07', '22:49'], ['Shubh', '22:49', '00:30'],
-      ['Amrit', '00:30', '02:11'], ['Chal', '02:11', '03:52'], ['Rog', '03:52', '05:33'], ['Kaal', '05:33', '07:14'],
+    const NIGHT: [string, string, string, string][] = [
+      ['Kaal', X, '17:45', '19:26'], ['Labh', F, '19:26', '21:07'], ['Udveg', X, '21:07', '22:49'], ['Shubh', F, '22:49', '00:30'],
+      ['Amrit', F, '00:30', '02:11'], ['Chal', N, '02:11', '03:52'], ['Rog', X, '03:52', '05:33'], ['Kaal', X, '05:33', '07:14'],
     ]
     const c = day('2025-01-14', DELHI, U).choghadiya
     expect(c).not.toBeNull()
-    const check = (list: { name: string; start: number; end: number }[], exp: [string, string, string][]): void => {
+    const check = (list: { name: string; quality?: string; start: number; end: number }[], exp: [string, string, string, string][]): void => {
       expect(list).toHaveLength(8)
       list.forEach((p, i) => {
         const e = exp[i]
         if (!e) throw new Error('row')
         expect(p.name).toBe(e[0])
-        expect(hhmmFloor(p.start, IST)).toBe(e[1])
-        expect(hhmmFloor(p.end, IST)).toBe(e[2])
+        expect(p.quality).toBe(e[1])
+        expect(hhmmFloor(p.start, IST)).toBe(e[2])
+        expect(hhmmFloor(p.end, IST)).toBe(e[3])
       })
     }
     check(c?.day ?? [], DAY)
     check(c?.night ?? [], NIGHT)
+  })
+
+  it('choghadiya quality on every DRIK-CH2 page (E6B-X CHOG-DEL-*): lord and quality as Drik labels each part', () => {
+    const LABEL: Readonly<Record<string, string>> = { Best: F, Good: F, Gain: F, Neutral: N, Bad: X, Evil: X, Loss: X }
+    const pages = E6B.vectors.filter((v) => v.kind === 'dayPanchanga.choghadiya')
+    expect(pages).toHaveLength(6)
+    for (const v of pages) {
+      expect(v.input.settings).toEqual([{ 'core.sunrise.definition': 'upperLimbRefracted' }])
+      const pl = v.input.place
+      const d = day(v.input.date, { name: pl.name, lat: pl.lat, lon: pl.lon, elevation: pl.elevation, tz: pl.tz }, U)
+      expect(d.vara?.index).toBe(v.expected.vara)
+      for (const part of ['day', 'night'] as const) {
+        const want = v.expected[part].map((e) => [e.lord, LABEL[e.drikLabel.split('-')[1]?.trim() ?? '']])
+        expect((d.choghadiya?.[part] ?? []).map((e) => [e.lord, e.quality]), `${v.id} ${part}`).toEqual(want)
+      }
+    }
   })
 
   it('H convention first horas: Mars 07:19–08:11, Sun 08:11–09:02, Venus 09:02–09:54', () => {
@@ -439,6 +479,27 @@ describe('spec panchanga §16 record details', () => {
     expect(d.moonRashi[0]?.index).toBe(5)
     expectWithin(d.moonRashi[0]?.end, jdAt('2024-10-31 11:15:38', IST), 1)
     expect(d.moonRashi[1]?.index).toBe(6)
+  })
+  // §16.1 / §15.13: every Moon-sign entry says since when. External vector: DRIK-DP New Delhi 2025-01-13 (E6a.json)
+  // prints "Mithuna upto 04:19 AM, Jan 14", so on 2025-01-14 the Moon has been in Karka since 04:19 IST (±2 min, the
+  // Moon-sign tolerance of that fixture), before that day's sunrise.
+  it('2025-01-14: Moon rashi Karka since 04:19 IST (Drik: Mithuna upto 04:19 AM, Jan 14); each later entry starts at the previous end', () => {
+    const d = day('2025-01-14', DELHI, U)
+    const first = d.moonRashi[0]
+    expect(first?.index).toBe(3)
+    expectWithin(first?.start, jdAt('2025-01-14 04:19:00', IST), 120)
+    expect(first?.start ?? Infinity).toBeLessThan(d.sun.sunrise ?? -Infinity)
+    // the same ingress, found from the other side: the previous day's Mithuna entry ends there (two root searches,
+    // §9.1); that day's window runs to this sunrise, so its list ends with this Karka entry, which has the same start
+    const prev = day('2025-01-13', DELHI, U).moonRashi
+    expect(prev.map((m) => m.index)).toEqual([2, 3])
+    expectWithin(first?.start, prev[0]?.end ?? NaN, 0.05)
+    expect(prev[1]?.start).toBe(prev[0]?.end)
+    for (const date of ['2024-10-31', '2025-01-14', '2025-06-21']) {
+      const l = day(date, DELHI, U).moonRashi
+      for (let i = 1; i < l.length; i++) expect(l[i]?.start, `${date} [${i}]`).toBe(l[i - 1]?.end)
+      for (const m of l) expect((m.start ?? Infinity) < m.end, date).toBe(true)
+    }
   })
   it('paksha and tithi metadata; nakshatra lords; vara lord', () => {
     const d = day('2025-01-14', DELHI, U)

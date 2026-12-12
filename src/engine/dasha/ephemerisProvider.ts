@@ -1,19 +1,20 @@
 /**
- * Swiss-Ephemeris-backed `DashaEphemeris` (Moon for `dasha.balanceMethod = "time"`, Sun for
- * `dasha.yearLength = "trueSolarSidereal"`; spec dashas preamble, §1.2, §1.3). Positions come from
- * `siderealPosition` (astro-core §2: SEFLG_SWIEPH | SEFLG_SIDEREAL, flag checked there; Moshier is a hard error).
+ * Swiss-Ephemeris-backed `DashaEphemeris` (Moon for `dasha.balanceMethod = "time"` and the seed speed, Sun for
+ * `yearLength = "trueSolarSidereal"`, Lagna for the Lagna seed's sensitivity; spec dashas preamble, §1.2, §1.3, §1.8).
+ * Positions come from `siderealPosition` (astro-core §2: SEFLG_SWIEPH | SEFLG_SIDEREAL | SEFLG_SPEED, flag checked
+ * there; Moshier is a hard error) and `lagnaPosition` (astro-core §5).
  */
 import type { CalcSettings, GeoPosition } from '@shared/types'
-import { siderealPosition } from '@engine/ephemeris'
+import { lagnaPosition, siderealPosition } from '@engine/ephemeris'
 import type { DashaEphemeris } from './common'
 
 /**
- * `geo` is used only when `core.positions.topocentric` is on, so that the Moon function matches the chart's λ_MO
- * (astro-core §2.1). Geocentric otherwise.
+ * `geo` is used for the Moon and Sun only when `core.positions.topocentric` is on, so that the Moon function matches
+ * the chart's λ_MO (astro-core §2.1); geocentric otherwise. The Lagna function needs `geo` and is absent without it.
  */
 export function seDashaEphemeris(settings: CalcSettings, geo: GeoPosition | null = null): DashaEphemeris {
   const g = settings.core.positions.topocentric ? geo : null
-  return {
+  const eph: DashaEphemeris = {
     moon: (jd) => {
       const r = siderealPosition(jd, 'Mo', settings, g)
       return { lon: r.lon, speed: r.speedLon }
@@ -23,4 +24,6 @@ export function seDashaEphemeris(settings: CalcSettings, geo: GeoPosition | null
       return { lon: r.lon, speed: r.speedLon }
     },
   }
+  if (geo !== null) eph.lagna = (jd) => lagnaPosition(jd, geo, settings).lon
+  return eph
 }

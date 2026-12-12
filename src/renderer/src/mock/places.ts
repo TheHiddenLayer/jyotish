@@ -1,5 +1,5 @@
 /** MOCK ONLY: a small offline place list (the real app searches the GeoNames-derived database in main). */
-import type { Place } from '@shared/types'
+import type { NearestPlace, Place } from '@shared/types'
 
 type Row = [string, string, string, number, number, number, string]
 
@@ -62,4 +62,22 @@ export function searchMockPlaces(query: string, limit: number): Place[] {
   const starts = MOCK_PLACES.filter((p) => fold(p.name).startsWith(q))
   const contains = MOCK_PLACES.filter((p) => !fold(p.name).startsWith(q) && fold(`${p.name} ${p.admin1 ?? ''} ${p.countryCode ?? ''}`).includes(q))
   return [...starts, ...contains].slice(0, Math.max(1, Math.min(100, limit)))
+}
+
+/**
+ * The `k` mock places nearest to a point (the `nearestPlaces` contract: great-circle distance by the haversine formula
+ * on the mean Earth radius, 6371.0088 km), nearest first.
+ */
+export function nearestMockPlaces(lat: number, lon: number, k: number): NearestPlace[] {
+  const R = 6371.0088
+  const rad = Math.PI / 180
+  const dist = (p: Place): number => {
+    const dLat = (p.lat - lat) * rad
+    const dLon = (p.lon - lon) * rad
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat * rad) * Math.cos(p.lat * rad) * Math.sin(dLon / 2) ** 2
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)))
+  }
+  return MOCK_PLACES.map((p) => ({ place: p, distanceKm: dist(p), tz: p.tz }))
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .slice(0, Math.max(1, Math.min(20, Math.floor(k))))
 }

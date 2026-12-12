@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jyotish · instruments · gallery</title>
+<script>window.__errors=[];addEventListener('error',function(e){__errors.push(e.message)});(function(){var s=new URLSearchParams(location.search).get('scheme');if(s!=='light'&&s!=='dark')s=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=s;})();</script>
+<link rel="stylesheet" href="../jyotish.css">
+<link rel="stylesheet" href="instruments.css">
+<style>
+  /* Gallery layout only (tokens from ../jyotish.css; no font shorthand, I1).
+     The view bar lists the ten instruments in surface order (the app's section digit on each); the canvas holds one
+     card per instrument, five to a row. A card is a five-track subgrid (title 22 · surface 16 · shot · question ·
+     placement), so across a row the shots, questions and placement lines align, and the two shot rows share the
+     height that is left (minmax(0, 1fr)). Nothing here takes width from content: every track is minmax(0, 1fr). */
+  .gnav { display: flex; gap: 2px; min-width: 0; }
+  a.sec { text-decoration: none; white-space: nowrap; }
+  a.sec.rv { background: var(--bg-hover); color: var(--text-1); }
+  .gnav .vdiv { align-self: center; margin: 0 6px; }
+  .ggrid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-rows: repeat(2, 22px 16px minmax(0, 1fr) auto auto); gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .gcard { grid-row: span 5; display: grid; grid-template-rows: subgrid; row-gap: 0; position: relative; min-width: 0; padding: 12px 14px;
+    background: var(--bg-surface); border-radius: var(--r-md); box-shadow: var(--e1), 0 0 0 1px var(--line);
+    transition: box-shadow var(--dur-quick) var(--ease-standard); }
+  .gcard:hover, .gcard.rv { box-shadow: var(--e1), 0 0 0 1px var(--line-strong); }
+  .gcard:has(.g-link:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .g-r1 { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; }
+  .g-t { margin: 0; display: inline-flex; align-items: baseline; min-width: 0; font-weight: 500; font-size: var(--fs-lg); line-height: 20px; font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -0.01em; color: var(--text-1); }
+  .g-t .sa { font-family: var(--font-display); }
+  .g-t .deva { font-size: 12px; line-height: 20px; margin-left: 7px; letter-spacing: 0; }
+  .g-link { color: inherit; text-decoration: none; }
+  .g-link:focus-visible { outline: none; }
+  .g-link::after { content: ''; position: absolute; inset: 0; border-radius: var(--r-md); }
+  .g-r2 { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; font-weight: 400; font-size: var(--fs-xs); line-height: 16px; font-family: var(--font-ui); color: var(--text-3); }
+  .g-r2 .g-sf { color: var(--text-2); font-weight: 500; }
+  .g-shot { position: relative; margin-top: 8px; min-height: 0; border-radius: var(--r-sm); background: var(--bg-canvas); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+  .g-shot img { position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); object-fit: contain; }
+  .g-shot .empty.err { position: absolute; inset: 1px; align-items: flex-start; border-radius: var(--r-sm); color: var(--text-2); }
+  .g-shot .empty.err .ico { color: var(--negative); margin-top: 1px; }
+  .g-q { margin: 10px 0 0; font-weight: 400; font-size: var(--fs-sm); line-height: 16px; font-family: var(--font-ui); color: var(--text-2); }
+  .g-q b { font-weight: 500; color: var(--text-1); }
+  .g-w { margin: 8px 0 0; align-self: end; font-weight: 400; font-size: var(--fs-xs); line-height: 14px; font-family: var(--font-ui); color: var(--text-3); }
+  .g-w .k { color: var(--text-2); font-weight: 500; }
+  .gscheme button { padding: 0 8px; }
+  @media (max-width: 1439px) { .gnav .kbds { display: none; } }
+</style>
+</head>
+<body data-screen="inst-gallery">
+<div id="root"></div>
+<!-- the prototype (read-only), the oracle's meta (for the Oracle check), the thumbnails' manifest (tools/thumbs.cjs),
+     the kit (shell pieces, audits), then the page -->
+<script src="../data.js"></script>
+<script src="../fixtures.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/icons.js"></script>
+<script src="../js/chart.js"></script>
+<script src="../js/components.js"></script>
+<script src="data/meta.js"></script>
+<script src="thumbs/thumbs.js"></script>
+<script src="js/kit.js"></script>
+<script src="js/gallery.js"></script>
+</body>
+</html>

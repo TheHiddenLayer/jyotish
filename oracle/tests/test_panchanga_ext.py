@@ -1,25 +1,32 @@
 """Spec test vectors for oracle/py/panchanga_ext.py (dump key "panchanga-ext"; docs/spec/panchanga.md §7, §10-§17).
 
-Runnable either with pytest or as a plain script:
-    python -I oracle/tests/test_panchanga_ext.py
+Run with pytest:
+    python -I -m pytest oracle/tests/test_panchanga_ext.py
 
 Large tables (§17.5 sankrantis, §17.7 years, §17.8 periods, §17.6 adhika list) are parsed out of panchanga.md so
 no transcription error can creep in; the small §17.4 masa columns and §17.9 / §17.10 lists are inline.
 """
 
+# Run as a script (python -I oracle/tests/test_<unit>.py [more test files, pytest options]): the same run under pytest,
+# whose conftest.py puts the oracle's modules on sys.path before the imports below. The further arguments are passed
+# on, so the glob form python -I oracle/tests/test_*.py runs every file it names, not the first alone.
+if __name__ == "__main__":
+    import sys
+
+    import pytest
+
+    raise SystemExit(pytest.main(["-q", "-p", "no:cacheprovider", __file__, *sys.argv[1:]]))
+
+import json
 import os
 import re
-import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, "..", "py"))
 
-import swisseph as swe  # noqa: E402
+import swisseph as swe
 
-import _vec  # noqa: E402
-import panchanga as p  # noqa: E402
-import panchanga_ext as x  # noqa: E402
+import _vec
+import panchanga as p
+import panchanga_ext as x
 
 SEC = 1.0 / 86400
 MIN = 60 * SEC
@@ -377,6 +384,13 @@ CHOG_DAY = ("Rog 07:15–08:33, Udveg 08:33–09:52, Chal 09:52–11:11, Labh 11
 CHOG_NIGHT = ("Kaal 17:45–19:26, Labh 19:26–21:07, Udveg 21:07–22:49, Shubh 22:49–00:30, Amrit 00:30–02:11, "
               "Chal 02:11–03:52, Rog 03:52–05:33, Kaal 05:33–07:14")
 CODE = {"Sun": "Su", "Moon": "Mo", "Mars": "Ma", "Mercury": "Me", "Jupiter": "Ju", "Venus": "Ve", "Saturn": "Sa"}
+# §15.5 quality, hand-worked for 2025-01-14: DRIK-CH prints the names (Roga, Udvega, Chara, Labha, Amrita, Kala,
+# Shubha, Roga / Kala, Labha, Udvega, Shubha, Amrita, Chara, Roga, Kala), and Drik labels each name (Roga Evil, Udvega
+# Bad, Chara Neutral, Labha Gain, Amrita Best, Kala Loss, Shubha Good: DRIK-CH2); §15.5 reads Best, Good, Gain as
+# favourable, Neutral as neutral, and Bad, Evil, Loss as unfavourable.
+CHOG_LABELS = {"day": "Evil Bad Neutral Gain Best Loss Good Evil", "night": "Loss Gain Bad Good Best Neutral Evil Loss"}
+DRIK_LABEL_QUALITY = {"Best": "favourable", "Good": "favourable", "Gain": "favourable", "Neutral": "neutral",
+                      "Bad": "unfavourable", "Evil": "unfavourable", "Loss": "unfavourable"}
 
 
 def test_17_9_hora_choghadiya():
@@ -391,8 +405,12 @@ def test_17_9_hora_choghadiya():
     c.eq("hora 25 = Wednesday lord", x.CHALDEAN[(x.CHALDEAN.index("Ma") + 24) % 7], x.WEEKDAY_LORD[3])
     for part, txt in (("day", CHOG_DAY), ("night", CHOG_NIGHT)):
         items = re.findall(r"(\w+) (\d\d:\d\d)–(\d\d:\d\d)", txt)
-        for j, ((name, a, b), e) in enumerate(zip(items, d["choghadiya"][part])):
+        labels = CHOG_LABELS[part].split()
+        c.eq("%s count" % part, (len(items), len(labels), len(d["choghadiya"][part])), (8, 8, 8))
+        for j, ((name, a, b), label, e) in enumerate(zip(items, labels, d["choghadiya"][part])):
+            c.eq("%s %d keys" % (part, j), list(e), ["lord", "quality", "start_jd", "end_jd"])
             c.eq("%s %d name" % (part, j), x.CHOGHADIYA_NAMES[e["lord"]], name)
+            c.eq("%s %d quality" % (part, j), e["quality"], DRIK_LABEL_QUALITY[label])
             c.eq("%s %d start" % (part, j), local(e["start_jd"], IST)[1], a)
             c.eq("%s %d end" % (part, j), local(e["end_jd"], IST)[1], b)
     dh = day(DELHI, "2025-01-14", H)
@@ -415,6 +433,24 @@ def test_17_9_hora_choghadiya():
     c.eq("hora contiguous", all(hs[i]["end_jd"] == hs[i + 1]["start_jd"] for i in range(23)), True)
     c.close("hora 12 end = sunset", hs[11]["end_jd"], d["sunset_jd"], 1e-9)
     c.close("hora 24 end = next sunrise", hs[23]["end_jd"], d["next_sunrise_jd"], 1e-9)
+    c.done()
+
+
+def test_choghadiya_quality_drik_ch2():
+    """§15.5 the day record's choghadiya quality against every DRIK-CH2 page (E6B-X CHOG-DEL-*): each part's lord and
+    quality as the page labels it, under the page's sunrise convention (U)."""
+    c = _vec.Checker("§15.5 choghadiya quality vs DRIK-CH2")
+    with open(os.path.join(_vec.ROOT, "test", "fixtures", "external", "E6b.json"), encoding="utf-8") as f:
+        vecs = [v for v in json.load(f)["vectors"] if v["kind"] == "dayPanchanga.choghadiya"]
+    c.eq("DRIK-CH2 pages", len(vecs), 6)
+    for v in vecs:
+        c.eq(v["id"] + " settings", v["input"]["settings"], [{"core.sunrise.definition": U}])
+        d = day((v["input"]["place"]["lat"], v["input"]["place"]["lon"]), v["input"]["date"], U)
+        c.eq(v["id"] + " vara", d["vara"], v["expected"]["vara"])
+        for part in ("day", "night"):
+            got = [(e["lord"], e["quality"]) for e in d["choghadiya"][part]]
+            want = [(e["lord"], DRIK_LABEL_QUALITY[e["drikLabel"].split("-")[1].strip()]) for e in v["expected"][part]]
+            c.eq("%s %s lord/quality" % (v["id"], part), got, want)
     c.done()
 
 
@@ -482,7 +518,3 @@ def test_dump_civil_date_and_keys():
 
 def test_zz_report_max_deviation():
     print("worst deviation of +-1 s instants: %.3f s" % (MAX_DEV[0] * 86400))
-
-
-if __name__ == "__main__":
-    _vec.run_module(dict(globals()))

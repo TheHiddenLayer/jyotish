@@ -2,12 +2,11 @@
  * Chara (Jaimini rasi) dasha (spec dashas §5). Variants `knrao` (DEFAULT, AIFAS ch. 5-8) and `bphs`
  * (BPHS 46.155-167, BPHS-S pp. 553-556). `pvr2014` and the padakrama variants are documented only (spec §5.1).
  */
-import type { CalcSettings, CharaDetails, ChartWarning, DashaPeriod, DashaTree, JdUt, PlanetId, SignIndex } from '@shared/types'
+import type { CalcSettings, CharaDetails, ChartWarning, DashaCalendarZone, DashaPeriod, DashaTree, JdUt, PlanetId, SignIndex } from '@shared/types'
 import { PLANET_IDS } from '@shared/types'
 import { EXALTATION, SIGN_LORD, SIGN_NAMES } from '@shared/constants'
 import { countSigns, mod, norm, splitLongitude } from '@engine/math'
-import { type ChildSpec, type DashaEphemeris, DashaError, expandRecursive, layoutMahadashas, makeContext } from './common'
-import { addTrueSolarWarning } from './vimshottari'
+import { type ChildSpec, type DashaEphemeris, DashaError, expandRecursive, layoutMahadashas, makeContext, yearModelWarnings } from './common'
 
 /** spec dashas §0.2: odd-footed (vishamapada) signs Ar Ta Ge Li Sc Sg (PVR §2.2.3, BPHS-S 46.155-156, AIFAS ch. 8). */
 export const ODD_FOOTED: ReadonlySet<number> = new Set([0, 1, 2, 6, 7, 8])
@@ -78,12 +77,16 @@ function isDebilitatedIn(p: PlanetId, sign: SignIndex): boolean {
   return EXALTATION[p].debilSign === sign
 }
 
+/** spec dashas §5.3 count `n` (1..12) from S to `ls`: forward iff S is odd-footed (BPHS-S 46.155-156, AIFAS ch. 8 steps 3-4). */
+function countToSign(S: SignIndex, ls: SignIndex): number {
+  return isOddFooted(S) ? countSigns(S, ls) : countSigns(ls, S)
+}
+
 /** Years before any co-lord decision: count from S to the lord's sign, forward iff S odd-footed, minus 1. */
 function rawYears(S: SignIndex, L: PlanetId, chart: CharaChart, variant: 'knrao' | 'bphs'): number {
   const ls = chart.planets[L].sign
   if (ls === S) return 12 // spec dashas §5.3: own sign → 12, no exaltation adjustment (§5.4)
-  const fwd = isOddFooted(S)
-  const n = fwd ? countSigns(S, ls) : countSigns(ls, S) // spec dashas §5.3, BPHS-S 46.155-156, AIFAS ch. 8 steps 3-4
+  const n = countToSign(S, ls) // spec dashas §5.3, BPHS-S 46.155-156, AIFAS ch. 8 steps 3-4
   let y = n - 1 // AIFAS ch. 8 step 5: "From the total deduct 1"
   if (variant === 'bphs') {
     // spec dashas §5.3 bphs: +1 if the lord is exalted, −1 if debilitated (sign level; SU..SA only).
@@ -140,11 +143,12 @@ export function resolveCharaLord(S: SignIndex, chart: CharaChart, variant: 'knra
   const ma = modalityRank(sa)
   const mb = modalityRank(sb)
   if (ma !== mb) return ma > mb ? A : B
-  // step 5: "counting should be done up to the sign with bigger number" — the co-lord giving more years.
-  const ya = rawYears(S, A, chart, 'bphs')
-  const yb = rawYears(S, B, chart, 'bphs')
-  if (ya !== yb) return ya > yb ? A : B
-  return A // final tie: the Parashari lord (MA/SA) [IMPL, by analogy with knrao]
+  // step 5: "counting should be done up to the sign with bigger number": the larger count n from S to the co-lord's
+  // sign, compared before the bphs ±1 exaltation/debilitation of the years (spec §5.3 step 5); same sign → tie.
+  const countA = countToSign(S, sa)
+  const countB = countToSign(S, sb)
+  if (countA !== countB) return countA > countB ? A : B
+  return A // step 7, final tie: the Parashari lord (MA/SA) [IMPL, as for knrao]
 }
 
 /** spec dashas §5.3 years(S): knrao 1..12, bphs 0..12. */
@@ -191,11 +195,16 @@ export interface CharaInput {
   jdBirthUt: JdUt
   lagnaLon: number
   chart: CharaChart
+  /** The chart's calendar zone; required when Chara's effective year length is "calendarYear" (dashas §1.2.2, §1.2.3). */
+  calendarZone?: DashaCalendarZone
 }
 
-/** spec dashas §5 algorithm. No balance at birth: the Lagna-sign MD starts at jdBirthUt (spec §5.2). */
+/**
+ * spec dashas §5 algorithm. No balance at birth: the Lagna-sign MD starts at jdBirthUt (spec §5.2). The year length is
+ * `chara.yearLength`, or `dasha.yearLength` when that is 'inherit' (spec §1.2.3).
+ */
 export function chara(input: CharaInput, settings: CalcSettings, eph?: DashaEphemeris, eagerLevels = 2): DashaTree {
-  const ctx = makeContext('chara', input.jdBirthUt, settings, eph)
+  const ctx = makeContext('chara', input.jdBirthUt, settings, eph, input.calendarZone)
   const warnings: ChartWarning[] = []
   validateChart(input.chart)
   const det = charaDetails(input.chart, settings)
@@ -209,8 +218,8 @@ export function chara(input: CharaInput, settings: CalcSettings, eph?: DashaEphe
     (i) => {
       const cycle = 1 + Math.floor(i / 12)
       const sign = det.sequence[i % 12] as SignIndex
-      // spec dashas §5.5: cycle 2 uses years₂. [IMPL] Cycles ≥ 3 (only reachable when maxAgeYears exceeds the
-      // two-cycle total) alternate years₁/years₂; the spec defines only two cycles.
+      // spec dashas §5.5: cycle 2 uses years₂. Cycles 3, 4, … (only reachable when maxAgeYears exceeds the two-cycle
+      // total) repeat the two-cycle pattern: odd cycles years₁, even cycles years₂ (§5.5 "Cycles 3, 4, …" [IMPL]).
       const tbl = cycle % 2 === 1 ? det.years1 : det.years2
       return { key: sign, years: tbl[sign] as number, cycle }
     },
@@ -224,7 +233,7 @@ export function chara(input: CharaInput, settings: CalcSettings, eph?: DashaEphe
       warnings.push({
         code: 'DASHA_ZERO_LENGTH',
         severity: 'info',
-        message: `Chara dasha: the ${signName(p.key as SignIndex)} mahadasha of cycle ${p.cycle ?? 1} has zero length.`,
+        message: `Cara daśā: the ${signName(p.key as SignIndex)} mahādaśā of cycle ${p.cycle ?? 1} has zero length.`,
         source: 'dashas §5.4, §5.5',
         data: { sign: p.key as SignIndex, cycle: p.cycle ?? 1 },
       })
@@ -232,20 +241,21 @@ export function chara(input: CharaInput, settings: CalcSettings, eph?: DashaEphe
   }
   const cs = settings.dasha.chara
   if (cs.variant === 'bphs') {
-    warnings.push(unverified('Chara dasha (BPHS variant): the co-lord strength and exaltation readings are UNVERIFIED.', 'dashas §5.3, §8 item 8'))
+    warnings.push(unverified('Cara daśā (BPHS variant): the co-lord strength and exaltation readings are UNVERIFIED.', 'dashas §5.3, §8 item 8'))
   }
   if (cs.ketuInSeedReverses) {
-    warnings.push(unverified('Chara dasha: Ketu-in-seed reversal of the MD order is UNVERIFIED.', 'dashas §5.9'))
+    warnings.push(unverified('Cara daśā: Ketu-in-seed reversal of the MD order is UNVERIFIED.', 'dashas §5.9'))
   }
   if (cs.secondCycle === 'repeatSame') {
-    warnings.push(unverified('Chara dasha: second cycle repeating the first-cycle years has no source (UNVERIFIED).', 'dashas §5.5'))
+    warnings.push(unverified('Cara daśā: second cycle repeating the first-cycle years has no source (UNVERIFIED).', 'dashas §5.5'))
   }
-  addTrueSolarWarning(settings, warnings, ctx)
+  yearModelWarnings(ctx, warnings)
   const first = periods[0]
   return {
     system: 'chara',
     yearDays: ctx.yearDays,
-    yearLength: settings.dasha.dasha.yearLength,
+    yearLength: ctx.yearLength, // effective (spec §1.2.3): never 'inherit'
+    ...(ctx.calendar === null ? {} : { calendarZone: { ...ctx.calendar.zone } }),
     levelsComputed: Math.min(eagerLevels, ctx.maxLevels),
     maxLevels: ctx.maxLevels,
     seedLon: norm(input.lagnaLon),
@@ -255,6 +265,7 @@ export function chara(input: CharaInput, settings: CalcSettings, eph?: DashaEphe
     chara: det,
     jdBirthUt: input.jdBirthUt,
     warnings,
+    seedSensitivity: null, // spec dashas §1.8: Chara has no balance at birth
   }
 }
 

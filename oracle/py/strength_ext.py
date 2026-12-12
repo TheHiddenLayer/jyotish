@@ -10,8 +10,9 @@ Public entry point:
 
 Sections (see ARCHITECTURE for the exact JSON contract):
     vimshopaka            V §7      4 schemes x Su..Sa
-    bhava_bala            S §B9     12 bhavas with components (null in the polar case)
-    ishta_kashta          S §B8     Su..Sa (geometric, DEFAULT)
+    bhava_bala            S §B9     12 bhavas with components (null when S §B3.0 does not hold)
+    ishta_kashta          S §B8     Su..Sa (geometric, DEFAULT; C(Sun), C(Moon) of S §B8 as revised by E7b; null
+                                    with Shadbala when S §B3.0 does not hold)
     ashtakavarga_reduced  S §A4-A6  trikona / ekadhipatya rows, rasi / graha / shodhya pindas
     vargas_all            V §2, §4  24 vargas x (Su..Ke, As), default methods
     avasthas              JM §11    baladi + jagradadi for Su..Ke
@@ -31,6 +32,13 @@ import astro
 import dignity_jaimini as dj
 import strength as S
 import vargas as V
+
+# Calc-settings variants (docs/ARCHITECTURE.md "dump_settings.calc"): the leaves of S CALC_PATHS. Bhava bala's
+# adhipati is a Shadbala total and its drishti uses the B0.3 natures and B6 weights; ishta_kashta reads
+# `strength.ishtaKashta.method`; the birth-time class reads `strength.bhavaBala.twilightMinutes`; `core.sunrise.*` also
+# moves `special_lagnas`, which reads the same sunrise settings.
+EXT_PATHS = dict(S.CALC_PATHS)
+VARIANTS = {"strength-ext": sorted(EXT_PATHS)}
 
 SEVEN = ["Su", "Mo", "Ma", "Me", "Ju", "Ve", "Sa"]
 NINE = SEVEN + ["Ra", "Ke"]
@@ -247,12 +255,10 @@ def in_span(x, start, end):
 
 
 def birth_period(jd, sunrise, sunset, next_sunrise, twilight_minutes=TWILIGHT_MINUTES):
-    """S §B9.2/B9.4: 'twilight' if within twilight_minutes (inclusive) of sunrise, sunset or next sunrise;
-    else 'day' if sunrise <= jd < sunset; else 'night'."""
-    mins = min(abs(jd - sunrise), abs(jd - sunset), abs(next_sunrise - jd)) * 1440.0
-    if mins <= twilight_minutes:
-        return "twilight"
-    return "day" if sunrise <= jd < sunset else "night"
+    """S §B9.4 birth-time class (revised by E7b): w = twilightMinutes/1440 d; 'twilight' iff |t - sr| < w or
+    |t - ss| < w or (nsr exists and |t - nsr| < w), strict and checked first; else 'day' iff t < ss; else 'night'.
+    The nsr term is skipped when there is no next sunrise (a day birth before a polar night, S §B3.0)."""
+    return S.birth_time_class(jd, sunrise, sunset, next_sunrise, twilight_minutes)
 
 
 def day_night_points(period, sign):
@@ -264,9 +270,9 @@ def day_night_points(period, sign):
     return 15.0 if sign in DUAL else 0.0
 
 
-def bhava_bala_from(madhyas, sid, asc, mc, totals, nature, period):
+def bhava_bala_from(madhyas, sid, asc, mc, totals, nature, period, jup_mer_full=True):
     """S §B9: list of 12 bhava records. madhyas[h] = Sripati madhya of bhava h+1 (Porphyry cusps);
-    totals = {Su..Sa: shadbala total in virupas}."""
+    totals = {Su..Sa: shadbala total in virupas}; jup_mer_full = S §B6 `drik.jupiterMercuryFull` (same weights)."""
     starts = sandhis(madhyas)
     out = []
     for h in range(12):
@@ -283,7 +289,7 @@ def bhava_bala_from(madhyas, sid, asc, mc, totals, nature, period):
                 occ -= 60.0
         rec = {"madhya": m, "sign": sg, "lord": lord, "dig_class": dig_class(m),
                "adhipati": totals[lord], "dig": bhava_dig(m, asc, mc),
-               "drishti": bhava_drishti(m, sid, nature), "occupation": occ,
+               "drishti": bhava_drishti(m, sid, nature, jup_mer_full), "occupation": occ,
                "day_night": day_night_points(period, sg)}
         rec["total"] = rec["adhipati"] + rec["dig"] + rec["drishti"] + rec["occupation"] + rec["day_night"]
         out.append(rec)
@@ -302,28 +308,19 @@ def porphyry_madhyas(jd, lat, lon):
 
 
 def ishta_kashta(uchcha, c, method="geometric"):
-    """S §B8. geometric (DEFAULT): Ishta = sqrt(U*C), Kashta = sqrt((60-U)(60-C)) (radicands clamped at 0, as
-    strength.py). bphsRashmi: Ishta = (U + C)/2, Kashta = 60 - Ishta."""
-    if method == "bphsRashmi":
-        i = (uchcha + c) / 2.0
-        return i, 60.0 - i
-    return math.sqrt(max(0.0, uchcha * c)), math.sqrt(max(0.0, (60.0 - uchcha) * (60.0 - c)))
+    """S §B8 (S.ishta_kashta). geometric (DEFAULT): Ishta = sqrt(U*C), Kashta = sqrt((60-U)(60-C)), no clamp
+    (U, C in [0, 60]). bphsRashmi: Ishta = (U + C)/2, Kashta = 60 - Ishta."""
+    return S.ishta_kashta(uchcha, c, method)
 
 
 def ishta_kashta_all(inp, method="geometric"):
-    """Su..Sa {ishta, kashta}; needs no sunrise. U = uchcha; C = cheshta (Ma..Sa, S §B4) and for Su/Mo:
-    geometric: Ayana (Su), Paksha by nature (Mo); bphsRashmi: fold(trop Su + 90)/3, fold(Mo - Su)/3 (S §B8)."""
+    """Su..Sa {ishta, kashta}; needs no sunrise. U = uchcha; C (S §B8, revised by E7b, the same under both methods):
+    C(Sun) = fold(sayana Sun + 90)/3, C(Moon) = fold(Mo - Su)/3 (whatever moonMode), C(Ma..Sa) = Cheshta bala."""
     sid, trop = inp["sid"], inp["trop"]
-    nature = S.natures(sid)
     out = {}
     for p in SEVEN:
         u = S.uchcha_bala(p, sid[p])
-        if p == "Su":
-            c = S.ayana_bala("Su", trop["Su"]) if method == "geometric" else fold(trop["Su"] + 90.0) / 3.0
-        elif p == "Mo":
-            c = S.paksha_bala("Mo", sid, nature) if method == "geometric" else fold(sid["Mo"] - sid["Su"]) / 3.0
-        else:
-            c = S.cheshta_kendra(p, inp["jd_tt"], trop[p]) / 3.0
+        c = S.ik_c(p, sid, trop, inp["jd_tt"])
         i, k = ishta_kashta(u, c, method)
         out[p] = {"ishta": i, "kashta": k}
     return out
@@ -367,10 +364,12 @@ def tara(nak_janma, nak_target):
 
 
 def special_lagnas(jd, lons, asc, day):
-    """JM §8.4-8.6: {varnada: sign, sree: lon, pranapada: lon}. day = astro.hindu_day(...) or None (polar:
-    varnada and pranapada null; sree needs no sunrise). S0 = Sun at the sunrise, dmin = (jd - sunrise)*1440."""
+    """JM §8.4-8.6: {varnada: sign, sree: lon, pranapada: lon}. day = the vedicDayAt record of strength.py
+    (S.vedic_day_at). JM §8.7 with ghatiUnit = civil24min: varnada and pranapada need only `day.flags.ishta` (a sunrise
+    t_sr <= jd with jd < (t_nsr ?? t_sr + 1 d)); otherwise they are null. Sree needs no sunrise.
+    S0 = Sun at the sunrise, dmin = (jd - sunrise)*1440."""
     sree = dj.sree_lagna(lons["Mo"], asc)
-    if day is None:
+    if not day["flags"]["ishta"]:
         return {"varnada": None, "sree": sree, "pranapada": None}
     s0 = astro.body(day["sunrise"], "Su")["lon"]
     dmin = (jd - day["sunrise"]) * 1440.0
@@ -384,32 +383,15 @@ def _karakas(lons, scheme):
     return {k: ("/".join(v) if v else None) for k, v in res.items()}
 
 
-def _shadbala_inputs(case):
-    """strength.chart_inputs, tolerating the polar case: returns (inp, has_day). has_day is False when there is no
-    sunrise before birth, or no sunset / next sunrise after it (AC §6.2 NONE): then base shadbala is null too."""
-    try:
-        inp = S.chart_inputs(case)
-        return inp, inp["sunset"] is not None and inp["next_sunrise"] is not None
-    except RuntimeError:
-        # Recompute the ephemeris part without the sunrise (same code path as S.chart_inputs).
-        s = S._settings(None)
-        S._init(s)
-        jd = case["jd_ut"]
-        fl_sid = swe.FLG_SWIEPH | swe.FLG_SPEED | swe.FLG_SIDEREAL
-        fl_trop = swe.FLG_SWIEPH | swe.FLG_SPEED
-        sid, trop = {}, {}
-        for p in SEVEN:
-            sid[p] = norm360(S._calc(jd, S.SE_ID[p], fl_sid)[0])
-            trop[p] = norm360(S._calc(jd, S.SE_ID[p], fl_trop)[0])
-        rahu = norm360(S._calc(jd, swe.MEAN_NODE, fl_sid)[0])
-        sid["Ra"], sid["Ke"] = rahu, norm360(rahu + 180.0)
-        _c, ascmc = swe.houses_ex(jd, case["lat"], case["lon"], b"O", swe.FLG_SIDEREAL)
-        return {"jd_ut": jd, "jd_tt": jd + swe.deltat(jd), "sid": sid, "trop": trop,
-                "asc": norm360(ascmc[0]), "mc": norm360(ascmc[1])}, False
+def ext_settings(settings=None):
+    """The strength.py settings dict for this section: explicit overrides, or the dump case's calc patch for the
+    EXT_PATHS leaves (validated by S._settings)."""
+    return S._settings(settings if settings is not None else S.settings_from_dump(EXT_PATHS))
 
 
-def strength_ext(case):
+def strength_ext(case, settings=None):
     """The "strength-ext" object for one dump case (docs/ARCHITECTURE.md "Extension: strength-ext")."""
+    s = ext_settings(settings)
     astro.init()
     jd, lat, lon = case["jd_ut"], case["lat"], case["lon"]
     _aya, bodies = astro.positions(case)
@@ -422,19 +404,22 @@ def strength_ext(case):
     out["vimshopaka"] = vimshopaka(lons)
 
     # --- shadbala-derived sections (strength.py pipeline) ---
-    inp, has_sr = _shadbala_inputs(case)
-    if has_sr:
-        comps, _derived = S.shadbala_from_inputs(inp)
+    inp = S.chart_inputs(case, s)
+    if inp["defined"]:   # S §B3.0: Bhava bala exists exactly when Shadbala does
+        comps, _derived = S.shadbala_from_inputs(inp, s)
         totals = {p: comps[p]["total"] for p in SEVEN}
-        nature = S.natures(inp["sid"])
+        nature = S.natures_for(inp["sid"], s)
         madhyas = porphyry_madhyas(jd, lat, lon)
-        period = birth_period(jd, inp["sunrise"], inp["sunset"], inp["next_sunrise"])
+        period = birth_period(jd, inp["sunrise"], inp["sunset"], inp["next_sunrise"],
+                              s["strength.bhavaBala.twilightMinutes"])
         out["bhava_bala"] = {"birth_period": period,
                              "houses": bhava_bala_from(madhyas, inp["sid"], inp["asc"], inp["mc"], totals,
-                                                       nature, period)}
+                                                       nature, period,
+                                                       s["strength.shadbala.drik.jupiterMercuryFull"])}
     else:
         out["bhava_bala"] = None
-    out["ishta_kashta"] = ishta_kashta_all(inp)
+    # S §B3.0: Ishta/Kashta are part of the Shadbala record, null with it (U and C themselves need no sunrise)
+    out["ishta_kashta"] = ishta_kashta_all(inp, s["strength.ishtaKashta.method"]) if inp["defined"] else None
 
     # --- ashtakavarga reductions (S §A4-A6) ---
     av_signs = {p: S.sign_of(inp["sid"][p]) for p in NINE}
@@ -464,7 +449,8 @@ def strength_ext(case):
     }
 
     astro.init()
-    out["special_lagnas"] = special_lagnas(jd, lons, pts["As"], astro.hindu_day(jd, lat, lon, shift=astro.date_line_shift(case.get("tz_offset_hours"), lon)))
+    # JM §8.7: the same vedicDayAt record as Shadbala (core.sunrise.* of this section's settings)
+    out["special_lagnas"] = special_lagnas(jd, lons, pts["As"], inp["day"])
 
     out["upapada"] = dj.arudhas(pts["As"], lons)["A12"]
     out["karakas"] = {sc: _karakas(lons, sc) for sc in ("eight", "sevenNoPitri", "sevenMatruPutraSame")}

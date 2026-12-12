@@ -1,46 +1,67 @@
 /**
- * Electron main process: owns the engine (Swiss Ephemeris is initialised once here, astro-core §1.1), the IPC
- * handlers (src/shared/api.ts), chart and settings storage under userData, and the offline place database.
+ * Electron main process: wiring only. It owns the engine host (src/main/engineHost.ts; the Swiss Ephemeris is
+ * initialised once, astro-core §1.1), the IPC handlers (src/main/handlers, contract src/shared/api.ts), chart and
+ * settings storage under userData, the offline place database and the window (src/main/window.ts).
  *
  * Security (GOALS constraints): contextIsolation on, nodeIntegration off, sandboxed renderer, invoke-only preload
  * bridge, CSP in the renderer's index.html, IPC accepted only from the app's own top-level page, navigation and
- * new windows blocked, every permission request denied, <webview> disallowed. No network access at runtime.
+ * new windows blocked, every permission request denied but a clipboard write from the app's own page, <webview>
+ * disallowed. No network access at runtime.
  *
  * Smoke mode (JYOTISH_SMOKE=1): runs with a throw-away userData directory and a hidden window, exercises the real
  * bridge from inside the renderer (searchPlaces → computeChart → save/list/load/delete chart), collects renderer
  * console warnings/errors, optionally saves a screenshot (JYOTISH_SMOKE_SHOT=<png path>), prints one
  * `[smoke] {...}` JSON line and exits 0 (all good) or 1.
+ *
+ * Unreadable library (hotfix H4, until the vault of plan E1): src/main/vault.ts scans the chart folder once when the
+ * library opens and gives one notice, attached to the main window once it has been shown. Under JYOTISH_SMOKE=1 or
+ * JYOTISH_E2E=1 (the e2e harness) no native modal is shown (plan D33); the notice is printed to stdout instead.
+ *
+ * Quiet e2e (JYOTISH_E2E=1 without JYOTISH_E2E_VISIBLE=1): the window is shown inactive, transparent and click-through
+ * and the app keeps no Dock icon, so test runs never cover the screen or take the focus (src/main/window.ts header).
+ *
+ * Startup order (plan C2 item 6, D25): data files (fatal if missing) → security → menu → settings (the saved theme)
+ * → IPC (the vault and the engine host are promises the handlers await) → window (hidden until its first paint,
+ * src/main/window.ts) → vault (src/main/vault.ts, with its H4 notice) → engine host (src/main/engineHost.ts,
+ * asynchronous; a Swiss Ephemeris initialisation failure, or any other rejection, is fatal: error box, exit 1) → smoke
+ * run.
  */
-import { app, BrowserWindow, dialog, safeStorage, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, Menu } from 'electron'
 import { mkdtempSync, writeFileSync } from 'node:fs'
-import { readFile, rm } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import type { AppInfo } from '@shared/api'
-import { initEphemeris, swissEphemerisVersion, tzdataVersion } from '@engine/index'
+import type { AppSettings } from '@shared/types'
+import { startEngineHost, type EngineHost } from './engineHost'
 import { createHandlers } from './handlers'
 import { registerIpc } from './ipc'
+import { buildAppMenu } from './menu'
 import { PlaceIndex } from './places'
 import { findResourcesDir, resourceCandidates } from './resources'
-import { ChartStore, SettingsStore, type ChartCipher } from './storage'
+import { enforceLaunchPolicy, hardenWebContents, rendererLocation, restrictPermissions, trustedUrlChecker, type RendererLocation } from './security'
+import { type ChartStore, SettingsStore } from './storage'
+import { openVault } from './vault'
+import { createMainWindow, type MainWindow, type ThemeSetting } from './window'
 
 const SMOKE = process.env['JYOTISH_SMOKE'] === '1'
 if (SMOKE) app.setPath('userData', mkdtempSync(join(tmpdir(), 'jyotish-smoke-')))
+/** Set by the e2e harness: no native modal dialogs (plan D33). */
+const E2E = process.env['JYOTISH_E2E'] === '1'
+/** The e2e harness's window stays out of sight unless JYOTISH_E2E_VISIBLE=1 (watching a run). */
+const QUIET = E2E && process.env['JYOTISH_E2E_VISIBLE'] !== '1'
 
-const RENDERER_DEV_URL = process.env['ELECTRON_RENDERER_URL']
-const RENDERER_INDEX = join(__dirname, '../renderer/index.html')
+/** The dev server (ELECTRON_RENDERER_URL) only in a development build and on loopback; else the built page (E2). */
+const RENDERER: RendererLocation = rendererLocation({
+  isPackaged: app.isPackaged,
+  devServerUrl: process.env['ELECTRON_RENDERER_URL'],
+  indexFile: join(__dirname, '../renderer/index.html'),
+  warn: (m) => console.warn(`[security] ${m}`),
+})
+const PRELOAD = join(__dirname, '../preload/index.js')
 
 /** Only the app's own page may call the bridge or be navigated to. */
-function isTrustedUrl(url: string): boolean {
-  try {
-    const u = new URL(url)
-    if (RENDERER_DEV_URL !== undefined) return u.origin === new URL(RENDERER_DEV_URL).origin
-    return u.protocol === 'file:' && u.pathname === new URL(pathToFileURL(RENDERER_INDEX).href).pathname
-  } catch {
-    return false
-  }
-}
+const isTrustedUrl = trustedUrlChecker(RENDERER)
 
 interface SmokeLog {
   console: { level: string; message: string; source: string }[]
@@ -48,25 +69,14 @@ interface SmokeLog {
 }
 const smokeLog: SmokeLog = { console: [], fatal: [] }
 
-function createWindow(): BrowserWindow {
-  const win = new BrowserWindow({
-    width: 1440,
-    height: 920,
-    minWidth: 1100,
-    minHeight: 720,
-    title: 'Jyotish',
-    backgroundColor: '#f6efe0',
-    show: !SMOKE,
-    webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      webSecurity: true,
-      allowRunningInsecureContent: false,
-      webviewTag: false,
-    },
-  })
+/** Open windows, so a settings save can update their background (D25). */
+const windows = new Set<MainWindow>()
+
+function createWindow(theme: ThemeSetting): MainWindow {
+  const mw = createMainWindow({ renderer: RENDERER, preload: PRELOAD, theme, smoke: SMOKE, quiet: QUIET })
+  const win = mw.win
+  windows.add(mw)
+  win.once('closed', () => windows.delete(mw))
   win.webContents.on('console-message', (e) => {
     if (SMOKE && (e.level === 'warning' || e.level === 'error')) {
       smokeLog.console.push({ level: e.level, message: e.message, source: `${e.sourceId}:${e.lineNumber}` })
@@ -80,23 +90,25 @@ function createWindow(): BrowserWindow {
     console.error(`[main] preload error in ${path}:`, err)
     smokeLog.fatal.push(`preload error: ${err.message}`)
   })
-  if (RENDERER_DEV_URL !== undefined) void win.loadURL(RENDERER_DEV_URL)
-  else void win.loadFile(RENDERER_INDEX)
-  return win
+  return mw
 }
 
-function hardenWebContents(): void {
-  app.on('web-contents-created', (_e, contents) => {
-    contents.on('will-navigate', (ev, url) => {
-      if (!isTrustedUrl(url)) ev.preventDefault()
-    })
-    contents.on('will-attach-webview', (ev) => ev.preventDefault())
-    contents.setWindowOpenHandler(({ url }) => {
-      // Only https links (e.g. GeoNames / source citations) open, and only in the system browser.
-      if (url.startsWith('https://')) void shell.openExternal(url)
-      return { action: 'deny' }
-    })
+/** A promise with its settle functions, for a dependency the handlers need before it exists. */
+function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void; reject: (e: unknown) => void } {
+  let resolve!: (v: T) => void
+  let reject!: (e: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
   })
+  promise.catch(() => undefined) // a rejection is reported where it happens; awaiting handlers still see it
+  return { promise, resolve, reject }
+}
+
+function fatal(msg: string): void {
+  console.error(`[main] cannot start: ${msg}`)
+  if (!SMOKE) dialog.showErrorBox('Jyotish cannot start', msg)
+  app.exit(1)
 }
 
 async function runSmoke(win: BrowserWindow): Promise<void> {
@@ -156,25 +168,33 @@ async function runSmoke(win: BrowserWindow): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  enforceLaunchPolicy()
   await app.whenReady()
+  if (QUIET) app.dock?.hide()
   let resources: string
   try {
     resources = findResourcesDir(resourceCandidates({ isPackaged: app.isPackaged, appPath: app.getAppPath(), resourcesPath: process.resourcesPath }))
-    initEphemeris(join(resources, 'ephe')) // astro-core §1.1, §1.3 (Moshier fallback is fatal)
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e)
-    console.error(`[main] cannot start: ${msg}`)
-    if (!SMOKE) dialog.showErrorBox('Jyotish cannot start', msg)
-    app.exit(1)
+    fatal(e instanceof Error ? e.message : String(e))
     return
   }
+  const ephePath = join(resources, 'ephe')
 
-  // Deny every permission request (camera, geolocation, notifications, ...): the app needs none.
-  session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))
-  session.defaultSession.setPermissionCheckHandler(() => false)
-  hardenWebContents()
+  restrictPermissions(isTrustedUrl)
+  hardenWebContents(isTrustedUrl)
+  Menu.setApplicationMenu(buildAppMenu({ isPackaged: app.isPackaged }))
 
   const userData = app.getPath('userData')
+  const appVersion = app.getVersion()
+  const warn = (m: string): void => console.warn(`[storage] ${m}`)
+  const settings = new SettingsStore(join(userData, 'settings.json'), { warn })
+  let theme: ThemeSetting = 'system'
+  try {
+    theme = (await settings.get()).display.theme
+  } catch (e) {
+    console.error(`[main] cannot read the settings for the window theme: ${e instanceof Error ? e.message : String(e)}`)
+  }
+
   let placesPromise: Promise<PlaceIndex> | null = null
   const places = (): Promise<PlaceIndex> => {
     placesPromise ??= readFile(join(resources, 'geo', 'places.json'), 'utf8').then((t) => PlaceIndex.fromJson(t))
@@ -184,43 +204,46 @@ async function main(): Promise<void> {
     return placesPromise
   }
   void places() // warm up in the background
-  const appVersion = app.getVersion()
-  const appInfo = (): AppInfo => ({
-    appVersion,
-    sweVersion: swissEphemerisVersion(),
-    tzdataVersion: tzdataVersion(),
-    electronVersion: process.versions.electron,
-    nodeVersion: process.versions.node,
-    ephePath: join(resources, 'ephe'),
-  })
-  const warn = (m: string): void => console.warn(`[storage] ${m}`)
-  // Chart files hold names, birth data and places: encrypt them at rest with a key kept in the macOS Keychain
-  // (Electron safeStorage). If the OS store is unavailable, files stay plaintext and this is logged.
-  const cipher: ChartCipher | undefined = (await safeStorage.isAsyncEncryptionAvailable())
-    ? {
-        alg: 'electron-safeStorage',
-        encrypt: (s) => safeStorage.encryptStringAsync(s),
-        decrypt: async (b) => (await safeStorage.decryptStringAsync(b)).result,
-      }
-    : undefined
-  if (cipher === undefined) warn('OS encryption (Keychain) unavailable: saved charts will be stored unencrypted')
-  const charts = new ChartStore(join(userData, 'charts'), {
-    appVersion,
-    ...(cipher ? { cipher } : {}),
-    // Deleted charts go to the OS trash (recoverable); smoke runs use a temp dir and remove directly.
-    remove: SMOKE ? (p) => rm(p) : (p) => shell.trashItem(p),
-    warn,
-  })
-  const settings = new SettingsStore(join(userData, 'settings.json'), { warn })
-  registerIpc(createHandlers({ appVersion, places, charts, settings, appInfo }), isTrustedUrl)
 
-  const win = createWindow()
+  const vault = deferred<ChartStore>()
+  const engine = deferred<EngineHost>()
+  const appInfo = async (): Promise<AppInfo> => {
+    const v = (await engine.promise).versions()
+    return {
+      appVersion,
+      sweVersion: v.sweVersion,
+      tzdataVersion: v.tzdataVersion,
+      electronVersion: process.versions.electron,
+      nodeVersion: process.versions.node,
+      ephePath,
+    }
+  }
+  const onSettingsSaved = (s: AppSettings): void => {
+    theme = s.display.theme
+    for (const w of windows) w.setTheme(theme)
+  }
+  registerIpc(createHandlers({ appVersion, places, charts: vault.promise, settings, engine: engine.promise, appInfo, onSettingsSaved }), isTrustedUrl)
+
+  const mw = createWindow(theme)
+  const notice = {
+    quietUnder: SMOKE ? ('JYOTISH_SMOKE' as const) : E2E ? ('JYOTISH_E2E' as const) : null,
+    window: async (): Promise<BrowserWindow | null> => ((await mw.shown) && !mw.win.isDestroyed() ? mw.win : null),
+  }
+  openVault({ dir: join(userData, 'charts'), appVersion, smoke: SMOKE, warn, notice }).then(vault.resolve, (e: unknown) => {
+    console.error(`[main] cannot open the chart library: ${e instanceof Error ? e.message : String(e)}`)
+    vault.reject(e) // the storage channels answer with the error
+  })
+  // astro-core §1.1, §1.3: the Swiss Ephemeris files must be usable (a Moshier fallback is fatal).
+  startEngineHost({ ephePath, appVersion }).then(engine.resolve, (e: unknown) => {
+    engine.reject(e)
+    fatal(e instanceof Error ? e.message : String(e))
+  })
   if (SMOKE) {
-    void runSmoke(win)
+    void runSmoke(mw.win)
     return
   }
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0) createWindow(theme)
   })
 }
 

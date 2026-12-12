@@ -2,3 +2,4 @@ pyswisseph==2.10.3.2
 skyfield==1.55
 jplephem==2.24
 numpy==2.5.5
+pytest==9.2.0

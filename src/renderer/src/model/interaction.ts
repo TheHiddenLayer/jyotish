@@ -96,3 +96,16 @@ export function spatialSouth(current: number, key: string, variant: SouthVariant
   }
   return current
 }
+
+/**
+ * Graha focus inside the keyboard house (plan-redesign §4 U2: ↑ / ↓ move between grahas): the next token id in the
+ * house's drawn order, or null for the house itself. ↓ from the house enters on the first token, ↑ on the last; past
+ * either end the focus returns to the house, so the house is always one step away. An empty house stays on the house.
+ */
+export function stepToken(ids: readonly string[], current: string | null, dir: 1 | -1): string | null {
+  if (!ids.length) return null
+  const i = current === null ? -1 : ids.indexOf(current)
+  if (i < 0) return dir === 1 ? (ids[0] as string) : (ids[ids.length - 1] as string)
+  const j = i + dir
+  return j < 0 || j >= ids.length ? null : (ids[j] as string)
+}

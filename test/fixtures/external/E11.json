@@ -1,0 +1,3696 @@
+{
+ "$comment": "External vectors for package E11 (Kuja dosha and Ashtakoota matching). Expected values are printed values or the arithmetic of a printed rule on printed (or, where marked, representative) inputs, except where a vector's kind starts with 'convention': there the distinguishing expected value is the arithmetic of an app convention (source PLAN: the plan's 10' orb; source SPEC: an [IMPL] convention of docs/spec/compatibility.md, e.g. the three-valued Kuja of an unknown birth time, §3.4 and §10 item 23), which has no external source, and any printed rule it builds on is named in the locator. None were produced by this repository's code. Two TIWARI case studies use Moon longitudes computed from the printed birth data with Swiss Ephemeris in a throwaway script (SWE); E11-KUJA-DAY-01/02 take the signs of the Lagna and the five Kuja grahas at a birth instant, and their signs over a civil day, the same way. SWE supplies inputs only and is never a vector's source: a convention vector computed from SWE inputs (E11-KUJA-DAY-01/02, E11-NEAR-02) names PLAN or SPEC as its source and SWE in its locator. Spec: docs/spec/compatibility.md. Directional tables are rows = bride, columns = groom. A 'representativeLon' is any longitude inside the printed nakshatra/pada; tests may use it directly.",
+ "package": "E11",
+ "schemaVersion": 1,
+ "accessed": "2026-12-07",
+ "sources": {
+  "MC-KDJ": "Rama Daivajna, Muhurta Chintamani, with the Piyushadhara (Sanskrit) commentary of Govinda Daivajna and the Pitambara (Hindi) commentary of Kedaradatta Joshi, Motilal Banarsidass, Delhi, 1979. Scan: archive.org item \"muhurta-chintamani-kedar-datt-joshi\", file \"Muhurta Chintamani - Kedar Datt Joshi_djvu.txt\". Read 2026-12-07: p. 306 (commentary on 6.7), pp. 320-358 (Vivaha-prakarana 6.21-6.38). The Piyushadhara quotes Daivajna-manohara (DM), Narada, Vasishtha, Kashyapa, Garga, Atri and the Jaganmohana.",
+  "MC-MAH": "Muhurta Chintamani with the Bhashatika of Mahidhara Sharma, Lakshmi Venkateshwar Press, Kalyan, 1905. Scan: archive.org item \"wopb-muhurta-chintamani-bhashatika-commentary-by-mahidh\" (djvu text). Read 2026-12-07; corroborates the MC 6.22 and 6.27-28 point divisions.",
+  "MC-SHU": "Muhurta Chintamani with the Bhasha-tika of Kalindikanta Shukla, Hanumandas Gayaprasad, Gorakhpur, 1933. Scan: archive.org item \"NAYo_muhurta-chintamani-with-bhasha-tika-by-pt.-kalindikanta-shukla-1933-hanumandasa-\" (djvu text). Searched 2026-12-07 for the Kuja verses attributed to MC (not found).",
+  "RAMAN-M": "B. V. Raman, Muhurtha or Electional Astrology, 1st edition, Bangalore, 1948 (printed at the Mir Power Printing Press). Scan: archive.org item \"in.ernet.dli.2015.128092\", file \"2015.128092.Muhurtha-Or-Electional-Astrology_djvu.txt\". Read 2026-12-07, pp. 82-100 (pp. 78-81 missing from the text layer).",
+  "TIWARI": "Prof. Basistha Tiwari, Analysis of Marriage through Astrology, Sagar Publications, New Delhi (year not printed in the scan), ch. 14 'Marriage Match-Making', pp. 146-167. Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Analysis of marriage through astrology_Basistha Tiwari_djvu.txt\". Read 2026-12-07 (OCR; the Tara and Yoni ready-reckoners are illegible, the Mercury row of the Graha Maitri table lost one cell).",
+  "TRIVEDI": "Mridula Trivedi, T. P. Trivedi and R. Asthana, An Insight into Kuja Dosha: Marital Maladies and Remedies (publisher not legible in the scan). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Kuja dosha_Trivedi_djvu.txt\". Read 2026-12-07: preface, pp. 23-24, 36-37, 103-107.",
+  "BPHS": "Brihat Parashara Hora Shastra, tr. G. C. Sharma (Sagar). Scan: archive.org item \"ParasharaHoraSastra\" (djvu text). Ch. 3 v. 55, ch. 4 vv. 6-24.",
+  "MAITREYA": "Maitreya / Saravali astrology software documentation, 'Asta Koota' pages (CC BY-SA 4.0, last modified 2017-10-30), saravali.github.io/astrology/koota_*.html, read 2026-12-07. Third-party software documentation: corroborating only.",
+  "PYJHORA": "PyJHora (AGPL), src/jhora/horoscope/match/compatibility.py, mirror github.com/alyssNitin/PyJHora commit 79acd2a (YoniArray, yoni_mappings, gana_array, VarnaArray), read 2026-12-07, never executed. Third-party software: corroborating only.",
+  "OJ": "onlinejyotish.com, Marriage matching articles: /articles/marriage-matching/english/vashya-kootam.php, yoni-kootam.php, kuja-dosha-nivarana.php, read 2026-12-07. Secondary web source: corroborating only.",
+  "SWE": "Swiss Ephemeris via pyswisseph 2.10.03 (swe.calc_ut, FLG_SWIEPH|FLG_SIDEREAL, SIDM_LAHIRI), files sepl_18/semo_18 from resources/ephe, in a throwaway script outside this repository. Used only to turn birth data into Moon longitudes, and (E11-KUJA-DAY-01/02, E11-NEAR-02) into the signs of the Lagna (swe.houses_ex, sidereal), the Moon, Mars, Venus, Jupiter and Mercury at an instant and over a civil day (sampled each minute, crossings by bisection); never this repository's code.",
+  "PLAN": "docs/plan/plan-fixes.md PF E11 item 2 (the 10' MATCH_NEAR_BOUNDARY orb is an app convention with no classical source). Listed for the convention only; the boundaries themselves are BPHS / jaimini-misc §10.1.",
+  "SPEC": "docs/spec/compatibility.md, this project's own [IMPL] conventions (no external source): §3.4, §4.3 and §10 item 23, Kuja evaluated three-valued (null = undetermined) over the birth day when a birth time is unknown, with the references that need the birth time unavailable. A vector citing SPEC checks the arithmetic of the convention; the printed rule it extends is named in its locator."
+ },
+ "vectors": [
+  {
+   "id": "E11-PROFILE-01",
+   "rule": "compatibility §1 (navamsa sign = q mod 12, navamsa lord)",
+   "kind": "printed-example",
+   "source": "RAMAN-M",
+   "locator": "pp. 87-88 (exception to Rasyadhipati kuta)",
+   "input": {
+    "bride": {
+     "nakshatra": "Magha",
+     "pada": 2,
+     "representativeLon": 125.0
+    },
+    "groom": {
+     "nakshatra": "Shatabhisha",
+     "pada": 2,
+     "representativeLon": 311.0
+    }
+   },
+   "settings": {},
+   "expected": {
+    "bride": {
+     "sign": "Le",
+     "signLord": "Su",
+     "navamsaSign": "Ta",
+     "navamsaLord": "Ve"
+    },
+    "groom": {
+     "sign": "Aq",
+     "signLord": "Sa",
+     "navamsaSign": "Cp",
+     "navamsaLord": "Sa"
+    },
+    "grahaMaitri.points": 0,
+    "navamsaLordsFriendly": true
+   },
+   "printed": "'Supposing the bride and bridegroom are born in Makha 2 (Leo) and Satabhisha 2 (Saturn). The lords will be the Sun and Saturn respectively and they are not friends ... the Moon will be in Taurus (Venus) and Capricorn (Saturn) respectively. Venus and Saturn are friends.'",
+   "how": "Printed example; representative longitudes are any value inside the printed pada (Magha 2 = [123°20', 126°40'), Shatabhisha 2 = [310°, 313°20')). Sun/Saturn enemies both ways (BPHS 3.55) give Graha Maitri 0 by the DM grading.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-VARNA-01",
+   "rule": "compatibility §1.1 varna(sign)",
+   "kind": "printed-rule",
+   "source": "MC-KDJ",
+   "locator": "MC 6.22 and Piyushadhara, p. 330; TIWARI p. 147",
+   "input": {
+    "signs": [
+     "Ar",
+     "Ta",
+     "Ge",
+     "Cn",
+     "Le",
+     "Vi",
+     "Li",
+     "Sc",
+     "Sg",
+     "Cp",
+     "Aq",
+     "Pi"
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "varna": [
+     "Kshatriya",
+     "Vaishya",
+     "Shudra",
+     "Brahmin",
+     "Kshatriya",
+     "Vaishya",
+     "Shudra",
+     "Brahmin",
+     "Kshatriya",
+     "Vaishya",
+     "Shudra",
+     "Brahmin"
+    ]
+   },
+   "how": "MC 6.22: Pi, Sc, Cn Brahmin; Ar, Le, Sg Kshatriya; Ta, Vi, Cp Vaishya; Ge, Li, Aq Shudra. TIWARI p. 147 prints the same four lists.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-VARNA-02",
+   "rule": "compatibility §2.1 varna points (varnaSame=full)",
+   "kind": "printed-table",
+   "source": "TIWARI",
+   "locator": "p. 148 'Table for ready reckoner of Varna Koota' (groom columns, bride rows); MC-KDJ p. 330 (DM)",
+   "input": {
+    "rows": "bride varna",
+    "columns": [
+     "Brahmin",
+     "Kshatriya",
+     "Vaishya",
+     "Shudra"
+    ]
+   },
+   "settings": {
+    "matching.ashtakoota.varnaSame": "full"
+   },
+   "expected": {
+    "table": {
+     "Brahmin": [
+      1,
+      0,
+      0,
+      0
+     ],
+     "Kshatriya": [
+      1,
+      1,
+      0,
+      0
+     ],
+     "Vaishya": [
+      1,
+      1,
+      1,
+      0
+     ],
+     "Shudra": [
+      1,
+      1,
+      1,
+      1
+     ]
+    }
+   },
+   "how": "Cells typed from the printed table / sentences; no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-VARNA-03",
+   "rule": "compatibility §2.1 varnaSame=half",
+   "kind": "printed-rule",
+   "source": "MC-KDJ",
+   "locator": "DM quoted under MC 6.22, p. 330: 'ke 'py ahuh sadrshe dalam'",
+   "input": {
+    "pairs": [
+     {
+      "bride": "Brahmin",
+      "groom": "Brahmin"
+     },
+     {
+      "bride": "Shudra",
+      "groom": "Shudra"
+     },
+     {
+      "bride": "Shudra",
+      "groom": "Brahmin"
+     },
+     {
+      "bride": "Brahmin",
+      "groom": "Shudra"
+     }
+    ]
+   },
+   "settings": {
+    "matching.ashtakoota.varnaSame": "half"
+   },
+   "expected": {
+    "points": [
+     0.5,
+     0.5,
+     1,
+     0
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-VASHYA-01",
+   "rule": "compatibility §2.2 vashya class incl. Sagittarius/Capricorn halves",
+   "kind": "printed-rule",
+   "source": "TIWARI",
+   "locator": "p. 148 class lists; BPHS 4.17-20 (Dhanu biped in first half, quadruped in second; Makar quadruped in first half, footless moving in water in second)",
+   "input": {
+    "moon": [
+     {
+      "sign": "Ar",
+      "degInSign": 10
+     },
+     {
+      "sign": "Ta",
+      "degInSign": 10
+     },
+     {
+      "sign": "Ge",
+      "degInSign": 10
+     },
+     {
+      "sign": "Cn",
+      "degInSign": 10
+     },
+     {
+      "sign": "Le",
+      "degInSign": 10
+     },
+     {
+      "sign": "Vi",
+      "degInSign": 10
+     },
+     {
+      "sign": "Li",
+      "degInSign": 10
+     },
+     {
+      "sign": "Sc",
+      "degInSign": 10
+     },
+     {
+      "sign": "Sg",
+      "degInSign": 10
+     },
+     {
+      "sign": "Sg",
+      "degInSign": 20
+     },
+     {
+      "sign": "Cp",
+      "degInSign": 10
+     },
+     {
+      "sign": "Cp",
+      "degInSign": 20
+     },
+     {
+      "sign": "Aq",
+      "degInSign": 10
+     },
+     {
+      "sign": "Pi",
+      "degInSign": 10
+     },
+     {
+      "sign": "Sg",
+      "degInSign": 15.0
+     },
+     {
+      "sign": "Cp",
+      "degInSign": 15.0
+     },
+     {
+      "sign": "Sg",
+      "degInSign": 14.999999
+     }
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "vashya": [
+     "Chatushpada",
+     "Chatushpada",
+     "Manava",
+     "Jalachara",
+     "Vanachara",
+     "Manava",
+     "Manava",
+     "Keeta",
+     "Manava",
+     "Chatushpada",
+     "Chatushpada",
+     "Jalachara",
+     "Manava",
+     "Jalachara",
+     "Chatushpada",
+     "Jalachara",
+     "Manava"
+    ]
+   },
+   "how": "Class lists of TIWARI p. 148 with the BPHS halves. The three boundary inputs (15.0 and 14.999999) apply the spec's [IMPL] half-open rule d < 15 = first half; they are the only non-printed part.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-VASHYA-02",
+   "rule": "compatibility §2.2 vashya points",
+   "kind": "printed-table",
+   "source": "TIWARI",
+   "locator": "p. 148: 'For Chatuspada male, Chatuspada female gets 2 ...' (five sentences, 25 cells); OJ vashya-kootam gives the same table",
+   "input": {
+    "rows": "bride class",
+    "columns": [
+     "Chatushpada",
+     "Manava",
+     "Jalachara",
+     "Vanachara",
+     "Keeta"
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "table": {
+     "Chatushpada": [
+      2,
+      1,
+      1,
+      0,
+      1
+     ],
+     "Manava": [
+      1,
+      2,
+      0.5,
+      0,
+      1
+     ],
+     "Jalachara": [
+      1,
+      0.5,
+      2,
+      1,
+      1
+     ],
+     "Vanachara": [
+      0,
+      0,
+      1,
+      2,
+      0
+     ],
+     "Keeta": [
+      1,
+      0,
+      1,
+      0,
+      2
+     ]
+    }
+   },
+   "how": "Each printed sentence 'For a <G> male, a <B> female gets n' is the cell row B, column G. Directional only for Manava/Keeta.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-TARA-01",
+   "rule": "compatibility §2.3 tara (taraDirection=both)",
+   "kind": "printed-rule",
+   "source": "MC-KDJ",
+   "locator": "MC 6.24 and DM, pp. 332-333; TIWARI p. 149",
+   "input": {
+    "pairs": [
+     {
+      "bride": "Ashvini",
+      "groom": "Krittika"
+     },
+     {
+      "bride": "Ashvini",
+      "groom": "Bharani"
+     },
+     {
+      "bride": "Ashvini",
+      "groom": "Ashvini"
+     },
+     {
+      "bride": "Ashvini",
+      "groom": "Ardra"
+     },
+     {
+      "bride": "Revati",
+      "groom": "Ashvini"
+     },
+     {
+      "bride": "Ashvini",
+      "groom": "Magha"
+     }
+    ]
+   },
+   "settings": {
+    "matching.ashtakoota.taraDirection": "both"
+   },
+   "expected": {
+    "r_bg/r_gb": [
+     "3/8",
+     "2/9",
+     "1/1",
+     "6/5",
+     "2/9",
+     "1/1"
+    ],
+    "points": [
+     1.5,
+     3,
+     3,
+     1.5,
+     3,
+     3
+    ]
+   },
+   "how": "Count inclusively both ways, remainder mod 9 (0 = 9); remainders 3, 5, 7 bad; DM: one good 1.5, both good 3. Janma (1) is not bad in MC (Piyushadhara p. 333).",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-TARA-02",
+   "rule": "compatibility §2.3 tara (taraDirection=brideToGroom)",
+   "kind": "printed-rule",
+   "source": "MC-KDJ",
+   "locator": "Kashyapa quoted under MC 6.24, p. 332: 'ganayet kanyakadhishnyad avrittya varajanmabham / janma-tri-pancha-saptarksham hitvanyarksham shubhapradam'",
+   "input": {
+    "pairs": [
+     {
+      "bride": "Ashvini",
+      "groom": "Ashvini"
+     },
+     {
+      "bride": "Ashvini",
+      "groom": "Bharani"
+     },
+     {
+      "bride": "Ashvini",
+      "groom": "Krittika"
+     },
+     {
+      "bride": "Krittika",
+      "groom": "Ashvini"
+     }
+    ]
+   },
+   "settings": {
+    "matching.ashtakoota.taraDirection": "brideToGroom"
+   },
+   "expected": {
+    "r_bg": [
+     1,
+     2,
+     3,
+     8
+    ],
+    "points": [
+     0,
+     3,
+     0,
+     3
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-YONI-01",
+   "rule": "compatibility §1.2 yoni(nakshatra)",
+   "kind": "printed-rule",
+   "source": "MC-KDJ",
+   "locator": "MC 6.25-26, pp. 333-334; TIWARI p. 150; RAMAN-M p. 83; PYJHORA yoni_mappings",
+   "input": {
+    "nakshatras": [
+     "Ashvini",
+     "Bharani",
+     "Krittika",
+     "Rohini",
+     "Mrigashira",
+     "Ardra",
+     "Punarvasu",
+     "Pushya",
+     "Ashlesha",
+     "Magha",
+     "Purva Phalguni",
+     "Uttara Phalguni",
+     "Hasta",
+     "Chitra",
+     "Swati",
+     "Vishakha",
+     "Anuradha",
+     "Jyeshtha",
+     "Mula",
+     "Purvashadha",
+     "Uttarashadha",
+     "Shravana",
+     "Dhanishtha",
+     "Shatabhisha",
+     "Purva Bhadrapada",
+     "Uttara Bhadrapada",
+     "Revati"
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "yoni": [
+     "Horse",
+     "Elephant",
+     "Sheep",
+     "Serpent",
+     "Serpent",
+     "Dog",
+     "Cat",
+     "Sheep",
+     "Cat",
+     "Rat",
+     "Rat",
+     "Cow",
+     "Buffalo",
+     "Tiger",
+     "Buffalo",
+     "Tiger",
+     "Deer",
+     "Deer",
+     "Dog",
+     "Monkey",
+     "Mongoose",
+     "Monkey",
+     "Lion",
+     "Horse",
+     "Lion",
+     "Cow",
+     "Elephant"
+    ]
+   },
+   "how": "Cells typed from the printed table / sentences; no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-YONI-02",
+   "rule": "compatibility §2.4 great-enemy pairs score 0",
+   "kind": "printed-rule",
+   "source": "MC-KDJ",
+   "locator": "MC 6.26 (one pair per pada), p. 334; DM grading p. 335",
+   "input": {
+    "pairs": [
+     {
+      "bride": "Ashvini",
+      "groom": "Hasta"
+     },
+     {
+      "bride": "Bharani",
+      "groom": "Dhanishtha"
+     },
+     {
+      "bride": "Krittika",
+      "groom": "Shravana"
+     },
+     {
+      "bride": "Rohini",
+      "groom": "Uttarashadha"
+     },
+     {
+      "bride": "Anuradha",
+      "groom": "Mula"
+     },
+     {
+      "bride": "Punarvasu",
+      "groom": "Magha"
+     },
+     {
+      "bride": "Chitra",
+      "groom": "Uttara Phalguni"
+     }
+    ],
+    "yoniPairs": [
+     "Horse-Buffalo",
+     "Elephant-Lion",
+     "Sheep-Monkey",
+     "Serpent-Mongoose",
+     "Deer-Dog",
+     "Cat-Rat",
+     "Tiger-Cow"
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "points": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-YONI-03",
+   "rule": "compatibility §2.4 same yoni scores 4",
+   "kind": "printed-rule",
+   "source": "MC-KDJ",
+   "locator": "DM grading under MC 6.26, p. 335; TIWARI p. 151",
+   "input": {
+    "pairs": [
+     {
+      "bride": "Ashvini",
+      "groom": "Shatabhisha"
+     },
+     {
+      "bride": "Swati",
+      "groom": "Swati"
+     },
+     {
+      "bride": "Hasta",
+      "groom": "Swati"
+     }
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "points": [
+     4,
+     4,
+     4
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-YONI-04",
+   "rule": "compatibility §2.4 14x14 off-enemy cells",
+   "kind": "third-party-table",
+   "source": "PYJHORA",
+   "locator": "compatibility.py YoniArray; identical cells in MAITREYA koota_yoni",
+   "input": {
+    "pairs": [
+     "Cat-Deer",
+     "Horse-Elephant",
+     "Buffalo-Tiger",
+     "Horse-Serpent",
+     "Monkey-Lion",
+     "Sheep-Cow"
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "points": [
+     3,
+     2,
+     1,
+     3,
+     2,
+     3
+    ]
+   },
+   "how": "Cells read from the two third-party tables, which agree on them; Cat-Deer 3 is also implied by TIWARI case study 24 (E11-TOTAL-02). VER-011 open: corroborating only.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-YONI-05",
+   "rule": "compatibility §2.4 the two disputed cells (symmetric default)",
+   "kind": "third-party-table",
+   "source": "PYJHORA",
+   "locator": "compatibility.py YoniArray rows Horse, Buffalo, Deer, Lion; MAITREYA koota_yoni differs",
+   "input": {
+    "pairs": [
+     {
+      "bride": "Horse",
+      "groom": "Deer"
+     },
+     {
+      "bride": "Deer",
+      "groom": "Horse"
+     },
+     {
+      "bride": "Buffalo",
+      "groom": "Lion"
+     },
+     {
+      "bride": "Lion",
+      "groom": "Buffalo"
+     }
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "points": [
+     1,
+     1,
+     1,
+     1
+    ]
+   },
+   "alternative": {
+    "MAITREYA": [
+     3,
+     1,
+     1,
+     2
+    ]
+   },
+   "how": "Default is the symmetric PyJHora table (spec §10 item 2). Maitreya's directional values are recorded for VER-011.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-MAITRI-01",
+   "rule": "compatibility §2.5 graha maitri table",
+   "kind": "printed-table",
+   "source": "TIWARI",
+   "locator": "p. 152 'Table for ready reckoner of Grahamaitri Koota' (groom columns Su..Sa, bride rows); grading MC 6.27-28 DM p. 336, MC-MAH",
+   "input": {
+    "rows": "bride Moon-sign lord",
+    "columns": [
+     "Su",
+     "Mo",
+     "Ma",
+     "Me",
+     "Ju",
+     "Ve",
+     "Sa"
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "table": {
+     "Su": [
+      5,
+      5,
+      5,
+      4,
+      5,
+      0,
+      0
+     ],
+     "Mo": [
+      5,
+      5,
+      4,
+      1,
+      4,
+      0.5,
+      0.5
+     ],
+     "Ma": [
+      5,
+      4,
+      5,
+      0.5,
+      5,
+      3,
+      0.5
+     ],
+     "Me": [
+      4,
+      1,
+      0.5,
+      null,
+      0.5,
+      null,
+      4
+     ],
+     "Ju": [
+      5,
+      4,
+      5,
+      0.5,
+      5,
+      0.5,
+      3
+     ],
+     "Ve": [
+      0,
+      0.5,
+      3,
+      5,
+      0.5,
+      5,
+      5
+     ],
+     "Sa": [
+      0,
+      0.5,
+      0.5,
+      4,
+      3,
+      5,
+      5
+     ]
+    }
+   },
+   "how": "Typed from the printed table. The OCR of the Mercury row reads '4 1 05 5 05 4' (six cells for seven): the Me-Me and Me-Ve cells are left null here; the DM rule (same lord 5; Me-Ve mutual friends 5) gives 5 for both.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-MAITRI-02",
+   "rule": "compatibility §2.5 Su-Mo",
+   "kind": "printed-table",
+   "source": "TIWARI",
+   "locator": "p. 152 (row Sun, column Moon and row Moon, column Sun); plan E11 test 'Su-Mo Maitri = 5'",
+   "input": {
+    "bride": {
+     "sign": "Le"
+    },
+    "groom": {
+     "sign": "Cn"
+    }
+   },
+   "settings": {},
+   "expected": {
+    "points": 5,
+    "basis": "Su/Mo F/F"
+   },
+   "how": "Cells typed from the printed table / sentences; no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-MAITRI-03",
+   "rule": "compatibility §2.5 Venus/Saturn",
+   "kind": "printed-example",
+   "source": "RAMAN-M",
+   "locator": "p. 87: 'In our illustration, the Janma Rasi lords are Venus and Saturn. Both are friends. Therefore Rasi Kuta is complete.'",
+   "input": {
+    "bride/groom": [
+     "Mrigashira (Taurus)",
+     "Dhanishtha (Capricorn)"
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "points": 5
+   },
+   "how": "Raman's 'Rasi Kuta' here is the lord-friendship kuta (Graha Maitri). Venus and Saturn are mutual naisargika friends: 5 by the DM grading.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-GANA-01",
+   "rule": "compatibility §1.2 gana(nakshatra)",
+   "kind": "printed-rule",
+   "source": "MC-KDJ",
+   "locator": "MC 6.29, p. 337; TIWARI p. 153",
+   "input": {
+    "nakshatras": [
+     "Ashvini",
+     "Bharani",
+     "Krittika",
+     "Rohini",
+     "Mrigashira",
+     "Ardra",
+     "Punarvasu",
+     "Pushya",
+     "Ashlesha",
+     "Magha",
+     "Purva Phalguni",
+     "Uttara Phalguni",
+     "Hasta",
+     "Chitra",
+     "Swati",
+     "Vishakha",
+     "Anuradha",
+     "Jyeshtha",
+     "Mula",
+     "Purvashadha",
+     "Uttarashadha",
+     "Shravana",
+     "Dhanishtha",
+     "Shatabhisha",
+     "Purva Bhadrapada",
+     "Uttara Bhadrapada",
+     "Revati"
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "gana": [
+     "Deva",
+     "Manushya",
+     "Rakshasa",
+     "Manushya",
+     "Deva",
+     "Manushya",
+     "Deva",
+     "Deva",
+     "Rakshasa",
+     "Rakshasa",
+     "Manushya",
+     "Manushya",
+     "Deva",
+     "Rakshasa",
+     "Deva",
+     "Rakshasa",
+     "Deva",
+     "Rakshasa",
+     "Rakshasa",
+     "Manushya",
+     "Manushya",
+     "Deva",
+     "Rakshasa",
+     "Rakshasa",
+     "Manushya",
+     "Manushya",
+     "Deva"
+    ]
+   },
+   "how": "Cells typed from the printed table / sentences; no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-GANA-02",
+   "rule": "compatibility §2.6 ganaTable=pitambara",
+   "kind": "printed-table",
+   "source": "TIWARI",
+   "locator": "p. 154 'Table for ready reckoner of Gana Koota' (groom columns, bride rows); MC-KDJ Pitambara chakra on MC 6.30, pp. 339-340",
+   "input": {
+    "rows": "bride gana",
+    "columns": [
+     "Deva",
+     "Manushya",
+     "Rakshasa"
+    ]
+   },
+   "settings": {
+    "matching.ashtakoota.ganaTable": "pitambara"
+   },
+   "expected": {
+    "table": {
+     "Deva": [
+      6,
+      5,
+      1
+     ],
+     "Manushya": [
+      6,
+      6,
+      0
+     ],
+     "Rakshasa": [
+      0,
+      0,
+      6
+     ]
+    }
+   },
+   "how": "Cells typed from the printed table / sentences; no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-GANA-03",
+   "rule": "compatibility §2.6 ganaTable=daivajnaManohara",
+   "kind": "printed-rule",
+   "source": "MC-KDJ",
+   "locator": "DM quoted under MC 6.30, p. 338; TIWARI p. 153 prose (resolves DM's '4 or 3' as 4)",
+   "input": {
+    "rows": "bride gana",
+    "columns": [
+     "Deva",
+     "Manushya",
+     "Rakshasa"
+    ]
+   },
+   "settings": {
+    "matching.ashtakoota.ganaTable": "daivajnaManohara"
+   },
+   "expected": {
+    "table": {
+     "Deva": [
+      6,
+      4,
+      2
+     ],
+     "Manushya": [
+      5,
+      6,
+      1
+     ],
+     "Rakshasa": [
+      0,
+      0,
+      6
+     ]
+    }
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-GANA-04",
+   "rule": "compatibility §2.6 ganaTable=transposed",
+   "kind": "third-party-table",
+   "source": "PYJHORA",
+   "locator": "compatibility.py gana_array[girl][boy] ('Based on saravali.de ... Transposed in V3.1.1'); MAITREYA koota_gana",
+   "input": {
+    "rows": "bride gana",
+    "columns": [
+     "Deva",
+     "Manushya",
+     "Rakshasa"
+    ]
+   },
+   "settings": {
+    "matching.ashtakoota.ganaTable": "transposed"
+   },
+   "expected": {
+    "table": {
+     "Deva": [
+      6,
+      6,
+      0
+     ],
+     "Manushya": [
+      5,
+      6,
+      0
+     ],
+     "Rakshasa": [
+      1,
+      0,
+      6
+     ]
+    }
+   },
+   "how": "Cells typed from the printed table / sentences; no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-BHAKOOT-01",
+   "rule": "compatibility §2.7 bhakoot",
+   "kind": "printed-table",
+   "source": "MC-KDJ",
+   "locator": "MC 6.31, p. 340 and the Pitambara 12x12 chakra p. 341; TIWARI p. 158 ready reckoner rows 1-4",
+   "input": {
+    "rowsSigns": [
+     "Ar",
+     "Ta",
+     "Ge",
+     "Cn"
+    ],
+    "columns": [
+     "Ar",
+     "Ta",
+     "Ge",
+     "Cn",
+     "Le",
+     "Vi",
+     "Li",
+     "Sc",
+     "Sg",
+     "Cp",
+     "Aq",
+     "Pi"
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "Ar": [
+     7,
+     0,
+     7,
+     7,
+     0,
+     0,
+     7,
+     0,
+     0,
+     7,
+     7,
+     0
+    ],
+    "Ta": [
+     0,
+     7,
+     0,
+     7,
+     7,
+     0,
+     0,
+     7,
+     0,
+     0,
+     7,
+     7
+    ],
+    "Ge": [
+     7,
+     0,
+     7,
+     0,
+     7,
+     7,
+     0,
+     0,
+     7,
+     0,
+     0,
+     7
+    ],
+    "Cn": [
+     7,
+     7,
+     0,
+     7,
+     0,
+     7,
+     7,
+     0,
+     0,
+     7,
+     0,
+     0
+    ]
+   },
+   "how": "Rows typed from TIWARI p. 158 (OCR 'fi', 'F', 'T' read as 7). The Leo row's Taurus cell (0) is not used: it contradicts the rule and his own Taurus row (spec §10 item 15).",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-NADI-01",
+   "rule": "compatibility §1.2 nadi(nakshatra)",
+   "kind": "printed-rule",
+   "source": "MC-KDJ",
+   "locator": "MC 6.34 and Piyushadhara, p. 349; TIWARI p. 158; RAMAN-M pp. 91-92",
+   "input": {
+    "nakshatras": [
+     "Ashvini",
+     "Bharani",
+     "Krittika",
+     "Rohini",
+     "Mrigashira",
+     "Ardra",
+     "Punarvasu",
+     "Pushya",
+     "Ashlesha",
+     "Magha",
+     "Purva Phalguni",
+     "Uttara Phalguni",
+     "Hasta",
+     "Chitra",
+     "Swati",
+     "Vishakha",
+     "Anuradha",
+     "Jyeshtha",
+     "Mula",
+     "Purvashadha",
+     "Uttarashadha",
+     "Shravana",
+     "Dhanishtha",
+     "Shatabhisha",
+     "Purva Bhadrapada",
+     "Uttara Bhadrapada",
+     "Revati"
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "nadi": [
+     "Adi",
+     "Madhya",
+     "Antya",
+     "Antya",
+     "Madhya",
+     "Adi",
+     "Adi",
+     "Madhya",
+     "Antya",
+     "Antya",
+     "Madhya",
+     "Adi",
+     "Adi",
+     "Madhya",
+     "Antya",
+     "Antya",
+     "Madhya",
+     "Adi",
+     "Adi",
+     "Madhya",
+     "Antya",
+     "Antya",
+     "Madhya",
+     "Adi",
+     "Adi",
+     "Madhya",
+     "Antya"
+    ]
+   },
+   "how": "Cells typed from the printed table / sentences; no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-NADI-02",
+   "rule": "compatibility §2.8 nadi",
+   "kind": "printed-example",
+   "source": "RAMAN-M",
+   "locator": "p. 92: 'both the constellations fall in the middle line and hence Nadi Kuta is completely absent'",
+   "input": {
+    "bride/groom": [
+     "Mrigashira",
+     "Dhanishtha"
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "nadi": [
+     "Madhya",
+     "Madhya"
+    ],
+    "points": 0
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-NADI-03",
+   "rule": "compatibility §2.8 nadi and §3.2 nadi-shuddhi",
+   "kind": "classical-example",
+   "source": "MC-KDJ",
+   "locator": "Piyushadhara on MC 6.32, p. 345: Ashvini and Hasta, same nadi: no marriage even with all gunas",
+   "input": {
+    "bride": {
+     "nakshatra": "Ashvini",
+     "representativeLon": 5.0
+    },
+    "groom": {
+     "nakshatra": "Hasta",
+     "representativeLon": 165.0
+    }
+   },
+   "settings": {},
+   "expected": {
+    "nadi.points": 0,
+    "bhakoot.basis": "6/8",
+    "DOSHA-NADI.present": true,
+    "DOSHA-BHAKOOT.present": true,
+    "everyBhakootException.applies": false,
+    "everyNadiException.applies": false
+   },
+   "how": "Both Adi; Ar-Vi is 6/8. Every bhakoot exception requires nadi-shuddhi, so none applies; the nadi exceptions need a shared sign or nakshatra, so none applies.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-TOTAL-01",
+   "rule": "compatibility §2 (all eight kootas), §2.3 janma tara, §3.1 padaBheda, §5.1",
+   "kind": "printed-example",
+   "source": "TIWARI",
+   "locator": "Case Study No. 23, pp. 164-165: 'Marriage match making of the above two horoscopes scores 28 points'",
+   "input": {
+    "groom": {
+     "date": "1974-06-29",
+     "time": "23:17",
+     "tz": "Asia/Kolkata",
+     "place": "Kolkata (22.5726 N, 88.3639 E; coordinates not printed)"
+    },
+    "bride": {
+     "date": "1978-08-11",
+     "time": "06:17",
+     "tz": "Asia/Kolkata",
+     "place": "Darjeeling (27.0410 N, 88.2663 E; coordinates not printed)"
+    },
+    "moonLon (SWE, Lahiri)": {
+     "groom": 199.968744,
+     "bride": 194.437281
+    },
+    "sweInstant": {
+     "$comment": "The instant and Delta T the SWE script used (added at E11 step 2, from pyswisseph 2.10.03, never this repository's code): jdUt = swe.julday(date, clock - 5.5 h), i.e. the clock read as UT1 with no UTC-to-UT1 step; deltaTDays = swe.deltat_ex(jdUt, FLG_SWIEPH). The app path (zone time, UTC-to-UT1 conversion, the app's SE 2.10.04 Delta T table) puts the Moon about 3e-5 deg away from moonLon; a test that compares Moon longitudes at the moonLon tolerance uses this instant and Delta T, as the cross-check harness fixes Delta T per case.",
+     "groom": {"jdUt": 2442228.2409722223, "deltaTDays": 0.0005206509675101878},
+     "bride": {"jdUt": 2443731.532638889, "deltaTDays": 0.000569193200307505}
+    }
+   },
+   "settings": {
+    "core.ayanamsa.mode": "LAHIRI"
+   },
+   "expected": {
+    "total": 28,
+    "kootas": {
+     "varna": 1,
+     "vashya": 2,
+     "tara": 3,
+     "yoni": 4,
+     "grahaMaitri": 5,
+     "gana": 6,
+     "bhakoot": 7,
+     "nadi": 0
+    },
+    "profiles": {
+     "groom": "Swati 4, Li",
+     "bride": "Swati 3, Li"
+    },
+    "DOSHA-NADI": {
+     "present": true,
+     "NADI-X-PADA-BHEDA": true,
+     "NADI-X-RASHI-AIKYA": false,
+     "NADI-X-NAKSHATRA-AIKYA": false
+    },
+    "warnings": [
+     {
+      "code": "MATCH_NEAR_BOUNDARY",
+      "partner": "groom",
+      "boundaryLon": 200,
+      "kind": "nakshatra",
+      "arcmin": 1.87536,
+      "moonSpeed (SWE, deg/day)": 12.728824,
+      "message": "The groom's Moon is 1.8\u2032 before the nak\u1e63atra boundary at Li 20\u00b000\u2032; a birth time about 4 minutes later would put it on the other side, which could change the k\u016b\u1e6da scores."
+     }
+    ]
+   },
+   "tolerance": {
+    "total": 0,
+    "moonLon": 1e-05,
+    "arcmin": 0.001
+   },
+   "how": "Birth data and the total are printed. The Moon longitudes were computed from the printed data with SWE (throwaway script, Lahiri, IST = UTC+5:30); the kooti breakdown is the spec rules applied by hand and sums to the printed 28. Tara 3 requires that the janma tara (1/1) is not bad (MC). Under Krishnamurti or Raman ayanamsa the groom's Moon is in Vishakha and the total would be 20, so the printed total is consistent with Lahiri only. The warning and the nadi exception are the spec's rules on these inputs (not printed); the warning's message is the compatibility §5.1 text with the time t = arcmin*24/v = 3.54 min from the groom's Moon speed v that the same SWE script gives (swe.calc_ut with FLG_SPEED: 12.728824 deg/day), shown as 'about 4 minutes'."
+  },
+  {
+   "id": "E11-TOTAL-02",
+   "rule": "compatibility §2 (all eight kootas), §2.6 ganaTable",
+   "kind": "printed-example",
+   "source": "TIWARI",
+   "locator": "Case Study No. 24, pp. 165-167: 'There is another example where Astakoota score is only 8'",
+   "input": {
+    "groom": {
+     "date": "1952-12-17",
+     "time": "03:36",
+     "tz": "Asia/Kolkata",
+     "place": "Chaibasa (22.5520 N, 85.8070 E; coordinates not printed)"
+    },
+    "bride": {
+     "date": "1957-10-16",
+     "time": "04:38",
+     "tz": "Asia/Kolkata",
+     "place": "Bhagalpur (25.2445 N, 86.9718 E; coordinates not printed)"
+    },
+    "moonLon (SWE, Lahiri)": {
+     "groom": 239.550431,
+     "bride": 81.348578
+    },
+    "sweInstant": {
+     "$comment": "As in E11-TOTAL-01: the instant and Delta T the SWE script used (pyswisseph 2.10.03).",
+     "groom": {"jdUt": 2434363.4208333334, "deltaTDays": 0.00034907754345760855},
+     "bride": {"jdUt": 2436127.4638888887, "deltaTDays": 0.0003711623890634447}
+    }
+   },
+   "settings": {
+    "core.ayanamsa.mode": "LAHIRI",
+    "matching.ashtakoota.ganaTable": "pitambara"
+   },
+   "expected": {
+    "total": 8,
+    "kootas": {
+     "varna": 1,
+     "vashya": 1,
+     "tara": 1.5,
+     "yoni": 3,
+     "grahaMaitri": 0.5,
+     "gana": 1,
+     "bhakoot": 0,
+     "nadi": 0
+    },
+    "profiles": {
+     "groom": "Jyeshtha 4, Sc (Keeta, Deer, Rakshasa, Adi)",
+     "bride": "Punarvasu 1, Ge (Manava, Cat, Deva, Adi)"
+    },
+    "totalUnderOtherGanaTables": {
+     "daivajnaManohara": 9,
+     "transposed": 7
+    }
+   },
+   "tolerance": {
+    "total": 0,
+    "moonLon": 1e-05
+   },
+   "how": "Birth data and the total are printed. Moon longitudes from the printed data with SWE (throwaway script). The breakdown is the spec rules by hand; it reproduces the printed 8 only with the pitambara gana table (bride Deva / groom Rakshasa = 1), which is the table TIWARI prints on p. 154. Groom Moon is 27' from the Mula boundary (no warning)."
+  },
+  {
+   "id": "E11-TOTAL-03",
+   "rule": "compatibility §2 maxima",
+   "kind": "printed-rule",
+   "source": "MC-KDJ",
+   "locator": "MC 6.21 and DM, p. 329: 'nadibhede guna ashtau sapta sadrashikootake shadguna ganamaitryam ca sauharde pancha khetayoh yonimaitryam ca chatvaras trayas taravaje gunah vashyatve dvau guno proktau varna ekah prakirtitah'",
+   "input": {},
+   "settings": {},
+   "expected": {
+    "max": {
+     "varna": 1,
+     "vashya": 2,
+     "tara": 3,
+     "yoni": 4,
+     "grahaMaitri": 5,
+     "gana": 6,
+     "bhakoot": 7,
+     "nadi": 8
+    },
+    "sum": 36
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-THRESH-01",
+   "rule": "compatibility §2.9 threshold 18 (convention)",
+   "kind": "printed-rule",
+   "source": "TIWARI",
+   "locator": "p. 147: 'if match-making scores up to 17 marks it should be rejected. Marks from 18 to 25 are termed as average'; MC-KDJ Pitambara p. 358 (18-20 fit for marriage)",
+   "input": {
+    "totals": [
+     17,
+     17.5,
+     18,
+     36
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "meets": [
+     false,
+     false,
+     true,
+     true
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-NADIX-01",
+   "rule": "compatibility §3.1 nadi exceptions (MC 6.37)",
+   "kind": "classical-example",
+   "source": "MC-KDJ",
+   "locator": "MC 6.37 and Piyushadhara, p. 355: 'ekasmin rashau shatataraka-purvabhadrapada-padatrayam'",
+   "input": {
+    "description": "Shatabhisha with Purva Bhadrapada padas 1-3, both Aquarius",
+    "bride": {
+     "representativeLon": 310.0,
+     "nakshatra": "Shatabhisha",
+     "pada": 2,
+     "sign": "Aq"
+    },
+    "groom": {
+     "representativeLon": 321.0,
+     "nakshatra": "Purva Bhadrapada",
+     "pada": 1,
+     "sign": "Aq"
+    }
+   },
+   "settings": {},
+   "expected": {
+    "DOSHA-NADI.present": true,
+    "nadi": "Adi",
+    "NADI-X-RASHI-AIKYA": true,
+    "NADI-X-NAKSHATRA-AIKYA": false,
+    "NADI-X-PADA-BHEDA": false
+   },
+   "how": "Classical example; representative longitudes are any value inside the printed nakshatra/pada.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-NADIX-02",
+   "rule": "compatibility §3.1 nadi exceptions (MC 6.37)",
+   "kind": "classical-example",
+   "source": "MC-KDJ",
+   "locator": "MC 6.37 and Piyushadhara, p. 355: 'purvabhadrapadayah prathamapadatrayam kumbhe chaturthacharanash cha mine'",
+   "input": {
+    "description": "Purva Bhadrapada padas 1-3 (Aquarius) with pada 4 (Pisces)",
+    "bride": {
+     "representativeLon": 324.0,
+     "nakshatra": "Purva Bhadrapada",
+     "pada": 2,
+     "sign": "Aq"
+    },
+    "groom": {
+     "representativeLon": 331.0,
+     "nakshatra": "Purva Bhadrapada",
+     "pada": 4,
+     "sign": "Pi"
+    }
+   },
+   "settings": {},
+   "expected": {
+    "DOSHA-NADI.present": true,
+    "nadi": "Adi",
+    "NADI-X-RASHI-AIKYA": false,
+    "NADI-X-NAKSHATRA-AIKYA": true,
+    "NADI-X-PADA-BHEDA": false
+   },
+   "how": "Classical example; representative longitudes are any value inside the printed nakshatra/pada.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-NADIX-03",
+   "rule": "compatibility §3.1 nadi exceptions (MC 6.37)",
+   "kind": "classical-example",
+   "source": "MC-KDJ",
+   "locator": "MC 6.37 and Piyushadhara, p. 355: 'bharanyah prathamapade pumso janma dvitiyapade striyah'",
+   "input": {
+    "description": "Bharani pada 2 (bride) with Bharani pada 1 (groom)",
+    "bride": {
+     "representativeLon": 17.0,
+     "nakshatra": "Bharani",
+     "pada": 2,
+     "sign": "Ar"
+    },
+    "groom": {
+     "representativeLon": 14.0,
+     "nakshatra": "Bharani",
+     "pada": 1,
+     "sign": "Ar"
+    }
+   },
+   "settings": {},
+   "expected": {
+    "DOSHA-NADI.present": true,
+    "nadi": "Madhya",
+    "NADI-X-RASHI-AIKYA": false,
+    "NADI-X-NAKSHATRA-AIKYA": false,
+    "NADI-X-PADA-BHEDA": true
+   },
+   "how": "Classical example; representative longitudes are any value inside the printed nakshatra/pada.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-NADIX-04",
+   "rule": "compatibility §3.1 nadi exceptions (MC 6.37) and §3.3 GANA-X-RASHI-AIKYA",
+   "kind": "classical-example",
+   "source": "MC-KDJ",
+   "locator": "MC 6.37 and Piyushadhara, p. 355: Keshavarka '... krittika-rohinivan na nadi'",
+   "input": {
+    "description": "Krittika (Taurus part) with Rohini (Keshavarka)",
+    "bride": {
+     "representativeLon": 31.0,
+     "nakshatra": "Krittika",
+     "pada": 2,
+     "sign": "Ta"
+    },
+    "groom": {
+     "representativeLon": 45.0,
+     "nakshatra": "Rohini",
+     "pada": 2,
+     "sign": "Ta"
+    }
+   },
+   "settings": {},
+   "expected": {
+    "DOSHA-NADI.present": true,
+    "nadi": "Antya",
+    "NADI-X-RASHI-AIKYA": true,
+    "NADI-X-NAKSHATRA-AIKYA": false,
+    "NADI-X-PADA-BHEDA": false,
+    "DOSHA-GANA.present": true,
+    "GANA-X-RASHI-AIKYA": true
+   },
+   "how": "Classical example; representative longitudes are any value inside the printed nakshatra/pada. Keshavarka's gloss extends the exemption to gana dosha (Krittika Rakshasa, Rohini Manushya) by upalakshana.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-NADIX-05",
+   "rule": "compatibility §3.1 nadi exceptions (MC 6.37)",
+   "kind": "classical-example",
+   "source": "MC-KDJ",
+   "locator": "MC 6.37 and Piyushadhara, Pitambara on MC 6.37, p. 355",
+   "input": {
+    "description": "Punarvasu padas 1-3 (bride) with Ardra (groom), both Gemini",
+    "bride": {
+     "representativeLon": 82.0,
+     "nakshatra": "Punarvasu",
+     "pada": 1,
+     "sign": "Ge"
+    },
+    "groom": {
+     "representativeLon": 70.0,
+     "nakshatra": "Ardra",
+     "pada": 2,
+     "sign": "Ge"
+    }
+   },
+   "settings": {},
+   "expected": {
+    "DOSHA-NADI.present": true,
+    "nadi": "Adi",
+    "NADI-X-RASHI-AIKYA": true,
+    "NADI-X-NAKSHATRA-AIKYA": false,
+    "NADI-X-PADA-BHEDA": false
+   },
+   "how": "Classical example; representative longitudes are any value inside the printed nakshatra/pada.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-BHAKX-01",
+   "rule": "compatibility §3.2 BHAKOOT-X-EKADHIPATYA",
+   "kind": "classical-example",
+   "source": "MC-KDJ",
+   "locator": "MC 6.32 and Piyushadhara p. 342: 'shashthashtake mesha-vrishchikayos tula-vrishayor va, dvirdvadashe makara-kumbhayoh, navapanchame tv ekadhipatyabhavah'; RAMAN-M p. 85",
+   "input": {
+    "pairs": [
+     [
+      "Ar",
+      "Sc"
+     ],
+     [
+      "Ta",
+      "Li"
+     ],
+     [
+      "Cp",
+      "Aq"
+     ]
+    ],
+    "bhakoot": [
+     "6/8",
+     "6/8",
+     "2/12"
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "sameLord": [
+     true,
+     true,
+     true
+    ],
+    "applies": "true when the two nadis differ (nadi-shuddhi)",
+    "fivenineSameLordPairs": 0
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code. No 5/9 pair has a common lord (checked over all 12 pairs).",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-BHAKX-02",
+   "rule": "compatibility §3.2 BHAKOOT-X-RASHISHA-MAITRI",
+   "kind": "classical-example",
+   "source": "MC-KDJ",
+   "locator": "Piyushadhara on MC 6.32, p. 342: examples 'shashthashtake mina-simhayoh, navapanchame mesha-dhanushoh, dvadashe mina-meshayoh'; TIWARI p. 157 item 1",
+   "input": {
+    "pairs": [
+     [
+      "Pi",
+      "Le"
+     ],
+     [
+      "Ar",
+      "Sg"
+     ],
+     [
+      "Pi",
+      "Ar"
+     ]
+    ],
+    "bhakoot": [
+     "6/8",
+     "5/9",
+     "2/12"
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "lords": [
+     [
+      "Ju",
+      "Su"
+     ],
+     [
+      "Ma",
+      "Ju"
+     ],
+     [
+      "Ju",
+      "Ma"
+     ]
+    ],
+    "mutualFriends": [
+     true,
+     true,
+     true
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-BHAKX-03",
+   "rule": "compatibility §3.2 BHAKOOT-X-AMSHESHA-MAITRI (and the other rows on this pair)",
+   "kind": "classical-example",
+   "source": "MC-KDJ",
+   "locator": "Piyushadhara on MC 6.32, p. 345: 'bharani-hastayoh ... rashi-navamshayoh kramena panchama-chaturthayor yau svaminau surya-bhaumau tayor maitry apy asti ... tatra vivahah shubhaphalado nigaditah'",
+   "input": {
+    "bride/groom (order not printed)": [
+     {
+      "nakshatra": "Bharani",
+      "pada": 1,
+      "representativeLon": 15.0
+     },
+     {
+      "nakshatra": "Hasta",
+      "pada": 1,
+      "representativeLon": 161.0
+     }
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "bhakoot.basis": "6/8",
+    "DOSHA-BHAKOOT.present": true,
+    "navamsaLords": [
+     "Su",
+     "Ma"
+    ],
+    "nadi": [
+     "Madhya",
+     "Adi"
+    ],
+    "BHAKOOT-X-AMSHESHA-MAITRI": true,
+    "BHAKOOT-X-EKADHIPATYA": false,
+    "BHAKOOT-X-RASHISHA-MAITRI": false,
+    "BHAKOOT-X-TARA-SHUDDHI": false,
+    "BHAKOOT-X-MITRA-SHADASHTAKA": false
+   },
+   "how": "The commentary's verdict (auspicious) rests on the navamsa lords Sun and Mars being friends with different nadis. The other rows are the spec's rules on the same pair (Ma-Me not mutual friends; tara 3/8; Ar-Vi is a vaira shadashtaka). AMSHESHA-BALA-MAITRI depends on where Sun and Mars stand in the two charts, which the example does not give.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-BHAKX-04",
+   "rule": "compatibility §3.2 mitra / vaira shadashtaka lists",
+   "kind": "classical-example",
+   "source": "MC-KDJ",
+   "locator": "Piyushadhara on MC 6.32, p. 342: Narada's vaira list and the Jaganmohana's mitra list; TIWARI p. 156",
+   "input": {
+    "mitra": [
+     [
+      "Sc",
+      "Ar"
+     ],
+     [
+      "Ta",
+      "Li"
+     ],
+     [
+      "Cn",
+      "Sg"
+     ],
+     [
+      "Pi",
+      "Le"
+     ],
+     [
+      "Cp",
+      "Ge"
+     ],
+     [
+      "Vi",
+      "Aq"
+     ]
+    ],
+    "vaira": [
+     [
+      "Ar",
+      "Vi"
+     ],
+     [
+      "Li",
+      "Pi"
+     ],
+     [
+      "Sg",
+      "Ta"
+     ],
+     [
+      "Ge",
+      "Sc"
+     ],
+     [
+      "Aq",
+      "Cn"
+     ],
+     [
+      "Le",
+      "Cp"
+     ]
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "BHAKOOT-X-MITRA-SHADASHTAKA (nadis differ)": {
+     "mitra": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+     ],
+     "vaira": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    "parityCheck": "the sign from which the other is 6th is even for every mitra pair and odd for every vaira pair"
+   },
+   "how": "Cells typed from the printed table / sentences; no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-BHAKX-05",
+   "rule": "compatibility §3.2 BHAKOOT-X-SHUBHA-DVIRDVADASHA",
+   "kind": "classical-example",
+   "source": "MC-KDJ",
+   "locator": "Vasishtha and Kashyapa in the Jaganmohana, quoted under MC 6.32, p. 343: 'dvirdvadasham shubham proktam minadau yugmarashishu, meshadau yugmarashau tu nirdhanatvam'; TIWARI p. 155 (auspicious and inauspicious lists)",
+   "input": {
+    "good": [
+     [
+      "Pi",
+      "Ar"
+     ],
+     [
+      "Ta",
+      "Ge"
+     ],
+     [
+      "Cn",
+      "Le"
+     ],
+     [
+      "Vi",
+      "Li"
+     ],
+     [
+      "Sc",
+      "Sg"
+     ],
+     [
+      "Cp",
+      "Aq"
+     ]
+    ],
+    "bad": [
+     [
+      "Ar",
+      "Ta"
+     ],
+     [
+      "Ge",
+      "Cn"
+     ],
+     [
+      "Le",
+      "Vi"
+     ],
+     [
+      "Li",
+      "Sc"
+     ],
+     [
+      "Sg",
+      "Cp"
+     ],
+     [
+      "Aq",
+      "Pi"
+     ]
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "applies (nadis differ)": {
+     "good": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+     ],
+     "bad": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    }
+   },
+   "how": "Cells typed from the printed table / sentences; no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-BHAKX-06",
+   "rule": "compatibility §3.2 BHAKOOT-X-TARA-SHUDDHI",
+   "kind": "printed-rule",
+   "source": "MC-KDJ",
+   "locator": "Piyushadhara on MC 6.32, p. 345: tara-shuddhi = mutual taras 'dvitiya-chaturtha-shashtha-ashtama-navama'; Ratnamala 'anyonya-tara-vishuddhau' p. 343; TIWARI p. 157 item 4",
+   "input": {
+    "r_bg": [
+     2,
+     9,
+     4,
+     6,
+     8,
+     1
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "r_gb": [
+     9,
+     2,
+     7,
+     5,
+     3,
+     1
+    ],
+    "taraShuddhi": [
+     true,
+     true,
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code. r_gb = 2 - r_bg (mod 9) (spec §2.3).",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-BHAKX-07",
+   "rule": "compatibility §3.2 BHAKOOT-X-RASHI-VASHYA (Tiwari reading)",
+   "kind": "printed-rule",
+   "source": "TIWARI",
+   "locator": "p. 156: 'Shadashtak dosh ... cancelled if there is planetary friendship, good Vashya Koota, Tara Sudhhi and Nadi Sudhhi'; p. 158 item 5 'Vashya Koota and Nadi Koota have proper and perfect matching'",
+   "input": {
+    "pairs": [
+     {
+      "bride": {
+       "sign": "Ge"
+      },
+      "groom": {
+       "sign": "Aq"
+      }
+     },
+     {
+      "bride": {
+       "sign": "Ar"
+      },
+      "groom": {
+       "sign": "Vi"
+      }
+     }
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "bhakoot": [
+     "5/9",
+     "6/8"
+    ],
+    "vashya.points": [
+     2,
+     1
+    ],
+    "rashiVashya": [
+     true,
+     false
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-GANAX-01",
+   "rule": "compatibility §3.3 gana exceptions",
+   "kind": "printed-rule",
+   "source": "MC-KDJ",
+   "locator": "Pitambara on MC 6.33, p. 349 and on 6.30, p. 340 (sign lords and navamsa lords friendly); Garga quoted under MC 6.30, p. 338; MC 6.37 p. 355; TIWARI p. 153",
+   "input": {
+    "bride": {
+     "nakshatra": "Krittika",
+     "pada": 1,
+     "sign": "Ar",
+     "representativeLon": 28.0
+    },
+    "groom": {
+     "nakshatra": "Ashvini",
+     "pada": 1,
+     "sign": "Ar",
+     "representativeLon": 2.0
+    }
+   },
+   "settings": {},
+   "expected": {
+    "gana": [
+     "Rakshasa",
+     "Deva"
+    ],
+    "DOSHA-GANA.present": true,
+    "signLords": [
+     "Ma",
+     "Ma"
+    ],
+    "navamsaLords": [
+     "Ju",
+     "Ma"
+    ],
+    "bhakoot.points": 7,
+    "GANA-X-LORDS-MAITRI": true,
+    "GANA-X-GARGA": true,
+    "GANA-X-RASHI-AIKYA": true
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code. Same sign lord counts as friendly (Piyushadhara p. 344: 'sakhitayam upalakshanatvad ekadhipatyam api').",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-GANAX-02",
+   "rule": "compatibility §3.3 GANA-X-LORDS-MAITRI vs GANA-X-GARGA",
+   "kind": "printed-rule",
+   "source": "MC-KDJ",
+   "locator": "Pitambara on MC 6.33, p. 349; Garga under MC 6.30, p. 338",
+   "input": {
+    "bride": {
+     "nakshatra": "Mula",
+     "pada": 1,
+     "sign": "Sg",
+     "representativeLon": 241.0
+    },
+    "groom": {
+     "nakshatra": "Purva Phalguni",
+     "pada": 1,
+     "sign": "Le",
+     "representativeLon": 134.0
+    }
+   },
+   "settings": {},
+   "expected": {
+    "gana": [
+     "Rakshasa",
+     "Manushya"
+    ],
+    "DOSHA-GANA.present": true,
+    "signLords": [
+     "Ju",
+     "Su"
+    ],
+    "navamsaLords": [
+     "Ma",
+     "Su"
+    ],
+    "bhakoot.basis": "9/5",
+    "bhakoot.points": 0,
+    "GANA-X-LORDS-MAITRI": true,
+    "GANA-X-GARGA": false,
+    "GANA-X-RASHI-AIKYA": false
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-SET-01",
+   "rule": "compatibility §4.1 houseSet=lagneVyaye",
+   "kind": "printed-rule",
+   "source": "MC-KDJ",
+   "locator": "p. 306 (Piyushadhara on MC 6.7: 'lagne vyaye cha patale jamitre chashtame kuje'); p. 358 (Pitambara: lagna, 4, 7, 8, 12); TRIVEDI p. 36 (Bhava Deepika)",
+   "input": {},
+   "settings": {
+    "matching.kuja.houseSet": "lagneVyaye"
+   },
+   "expected": {
+    "houses": [
+     1,
+     4,
+     7,
+     8,
+     12
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-SET-02",
+   "rule": "compatibility §4.1 houseSet=dhaneVyaye",
+   "kind": "printed-rule",
+   "source": "RAMAN-M",
+   "locator": "p. 98: 'dhane vyayecha pathale jamitre chashtame kuja ... If Mars is in the 2nd, 12th, 4th, 7th, and 8th houses'",
+   "input": {},
+   "settings": {
+    "matching.kuja.houseSet": "dhaneVyaye"
+   },
+   "expected": {
+    "houses": [
+     2,
+     4,
+     7,
+     8,
+     12
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-SET-03",
+   "rule": "compatibility §4.1 houseSet=union",
+   "kind": "printed-rule",
+   "source": "TRIVEDI",
+   "locator": "p. 36 (Agastya Samhita: 'dhane vyaye cha lagne turye cha patale jamitre chashtame kuje'); p. 37 ('if Mars occupies the 1st, 2nd, 4th, 7th, 8th, or the 12th house, counted from the ascendant')",
+   "input": {},
+   "settings": {
+    "matching.kuja.houseSet": "union"
+   },
+   "expected": {
+    "houses": [
+     1,
+     2,
+     4,
+     7,
+     8,
+     12
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-REF-01",
+   "rule": "compatibility §4.2-4.4 references As, Mo, Ve (whole sign)",
+   "kind": "printed-rule",
+   "source": "RAMAN-M",
+   "locator": "pp. 98-99: 'the houses have to be reckoned with reference to all the three, viz., Lagna, Moon and Venus'; exemptions pp. 99-100",
+   "input": {
+    "signs": {
+     "As": "Ar",
+     "Mo": "Cn",
+     "Ve": "Li",
+     "Ma": "Cp"
+    }
+   },
+   "settings": {
+    "matching.kuja.houseSet": "lagneVyaye",
+    "matching.kuja.houseBasis": "wholeSign"
+   },
+   "expected": {
+    "byReference": {
+     "As": {
+      "house": 10,
+      "inSet": false,
+      "cancelledBy": []
+     },
+     "Mo": {
+      "house": 7,
+      "inSet": true,
+      "cancelledBy": [
+       "KUJA-X-HOUSE-SIGN",
+       "KUJA-X-OWN-EXALT"
+      ]
+     },
+     "Ve": {
+      "house": 4,
+      "inSet": true,
+      "cancelledBy": [
+       "KUJA-X-OWN-EXALT"
+      ]
+     }
+    }
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code. Raman: the 7th in Capricorn is exempt; Capricorn is Mars's exaltation (TRIVEDI p. 103). Jupiter, Moon and Mercury are assumed elsewhere (not in Cp and not aspecting it).",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-X-01",
+   "rule": "compatibility §4.4 KUJA-X-HOUSE-SIGN",
+   "kind": "printed-example",
+   "source": "TRIVEDI",
+   "locator": "Illustration 1.35, Horoscope No. 76, p. 24: 'born in Capricorn ascendant with debilitated Mars in the 7th house ... associated with 8th lord Sun'",
+   "input": {
+    "signs": {
+     "As": "Cp",
+     "Ma": "Cn",
+     "Su": "Cn"
+    }
+   },
+   "settings": {
+    "matching.kuja.references": [
+     "As"
+    ]
+   },
+   "expected": {
+    "byReference": {
+     "As": {
+      "house": 7,
+      "inSet": true
+     }
+    },
+    "KUJA-X-HOUSE-SIGN": true,
+    "KUJA-X-LEO-AQ": false,
+    "KUJA-X-OWN-EXALT": false
+   },
+   "how": "House and signs printed; the exemption is Raman pp. 99-100 ('the 7th is other than Capricorn and Cancer'). Trivedi reports the native's marriage failed anyway: the rule is listed as a variant, not a verdict.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-X-02",
+   "rule": "compatibility §4.4 KUJA-X-OWN-EXALT and KUJA-X-JU-ME",
+   "kind": "printed-example",
+   "source": "TRIVEDI",
+   "locator": "Illustration 1.34, Horoscope No. 61, p. 23: 'Mars is placed in the 7th house in Scorpio which is aspected by Jupiter as well, that way as per various aphorisms, Kuja dosha should be cancelled'",
+   "input": {
+    "signs": {
+     "As": "Ta",
+     "Ma": "Sc"
+    },
+    "jupiterAspectsMars": true,
+    "jupiterSign": "not printed; any of Cn, Ta, Pi aspects Scorpio (jaimini-misc §4.1)"
+   },
+   "settings": {
+    "matching.kuja.references": [
+     "As"
+    ]
+   },
+   "expected": {
+    "byReference": {
+     "As": {
+      "house": 7,
+      "inSet": true
+     }
+    },
+    "KUJA-X-OWN-EXALT": true,
+    "KUJA-X-JU-ME": true,
+    "KUJA-X-HOUSE-SIGN": false
+   },
+   "how": "Printed statement that the aphorisms cancel the dosha in this chart (own sign; Jupiter's aspect). Trivedi reports early widowhood anyway.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-X-03",
+   "rule": "compatibility §4.4 KUJA-X-HOUSE-SIGN, KUJA-X-OWN-EXALT, KUJA-X-PARIJATA",
+   "kind": "printed-example",
+   "source": "TRIVEDI",
+   "locator": "Preface: 'the girl has Mars in the 7th house in the sign of exaltation i.e. Capricorn ... a girl having Mars placed in Pisces in the 8th house or in Scorpio in the 4th house should not be treated as Mangli'",
+   "input": {
+    "charts": [
+     {
+      "As": "Cn",
+      "Ma": "Cp"
+     },
+     {
+      "As": "Le",
+      "Ma": "Pi"
+     },
+     {
+      "As": "Le",
+      "Ma": "Sc"
+     }
+    ]
+   },
+   "settings": {
+    "matching.kuja.references": [
+     "As"
+    ],
+    "matching.kuja.cancellations": [
+     "houseSign",
+     "leoAquarius",
+     "ownExalt",
+     "yutiJupiterMoon",
+     "jupiterMercury",
+     "cancerLeo",
+     "parijata",
+     "pisAqMc"
+    ]
+   },
+   "expected": {
+    "house": [
+     7,
+     8,
+     4
+    ],
+    "KUJA-X-HOUSE-SIGN": [
+     true,
+     true,
+     true
+    ],
+    "KUJA-X-OWN-EXALT": [
+     true,
+     false,
+     true
+    ],
+    "KUJA-X-PARIJATA": [
+     true,
+     false,
+     true
+    ],
+    "KUJA-X-7PI-8AQ": [
+     false,
+     false,
+     false
+    ]
+   },
+   "how": "Houses and signs printed; rule outcomes are the printed rules (Raman pp. 99-100; TRIVEDI pp. 103-104) on them. Other planets assumed elsewhere.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-X-04",
+   "rule": "compatibility §4.4 KUJA-X-HOUSE-SIGN (full list) and KUJA-X-LEO-AQ",
+   "kind": "printed-rule",
+   "source": "RAMAN-M",
+   "locator": "pp. 99-100; the same as a verse TRIVEDI p. 105",
+   "input": {
+    "houseSign": [
+     [
+      2,
+      "Ge"
+     ],
+     [
+      2,
+      "Vi"
+     ],
+     [
+      12,
+      "Ta"
+     ],
+     [
+      12,
+      "Li"
+     ],
+     [
+      4,
+      "Ar"
+     ],
+     [
+      4,
+      "Sc"
+     ],
+     [
+      7,
+      "Cp"
+     ],
+     [
+      7,
+      "Cn"
+     ],
+     [
+      8,
+      "Sg"
+     ],
+     [
+      8,
+      "Pi"
+     ],
+     [
+      2,
+      "Ar"
+     ],
+     [
+      7,
+      "Pi"
+     ],
+     [
+      1,
+      "Ar"
+     ]
+    ],
+    "leoAq": [
+     "Le",
+     "Aq",
+     "Cn"
+    ]
+   },
+   "settings": {
+    "matching.kuja.houseSet": "union"
+   },
+   "expected": {
+    "KUJA-X-HOUSE-SIGN": [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     false,
+     false,
+     false
+    ],
+    "KUJA-X-LEO-AQ": [
+     true,
+     true,
+     false
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-X-05",
+   "rule": "compatibility §4.4 KUJA-X-YUTI-JU-MO",
+   "kind": "printed-rule",
+   "source": "RAMAN-M",
+   "locator": "p. 100: 'The dosha is counteracted by the conjunction of Mars and Jupiter or Mars and the Moon'; TRIVEDI p. 106 verse 5",
+   "input": {
+    "cases": [
+     {
+      "Ma": "Ge",
+      "Ju": "Ge"
+     },
+     {
+      "Ma": "Ge",
+      "Mo": "Ge"
+     },
+     {
+      "Ma": "Ge",
+      "Ju": "Cn",
+      "Mo": "Ta"
+     }
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "KUJA-X-YUTI-JU-MO": [
+     true,
+     true,
+     false
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code. Conjunction = same sign [IMPL].",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-X-06",
+   "rule": "compatibility §4.4 KUJA-X-JU-ME",
+   "kind": "printed-rule",
+   "source": "TRIVEDI",
+   "locator": "p. 104 (Kalidasa, Jataka Chandrika): 'if Mars is associated with or aspected by Jupiter or Mercury, the dosha is cancelled'",
+   "input": {
+    "cases": [
+     {
+      "Ma": "Ge",
+      "Me": "Ge"
+     },
+     {
+      "Ma": "Ge",
+      "Me": "Sg"
+     },
+     {
+      "Ma": "Ge",
+      "Ju": "Li"
+     },
+     {
+      "Ma": "Ge",
+      "Ju": "Ar"
+     },
+     {
+      "Ma": "Ge",
+      "Me": "Cn",
+      "Ju": "Cn"
+     }
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "KUJA-X-JU-ME": [
+     true,
+     true,
+     true,
+     false,
+     false
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code. Whole-sign drishti (BPHS 26.2-5, jaimini-misc §4.1): Mercury aspects the 7th; Jupiter the 5th, 7th, 9th (Libra -> Gemini is the 9th; Aries -> Gemini is the 3rd).",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-X-07",
+   "rule": "compatibility §4.4 KUJA-X-CN-LE (default off)",
+   "kind": "printed-rule",
+   "source": "TRIVEDI",
+   "locator": "p. 103: 'It is harmless in Cancer or Leo'",
+   "input": {
+    "Ma": [
+     "Cn",
+     "Le",
+     "Aq"
+    ]
+   },
+   "settings": {
+    "matching.kuja.cancellations": [
+     "cancerLeo"
+    ]
+   },
+   "expected": {
+    "KUJA-X-CN-LE": [
+     true,
+     true,
+     false
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-X-08",
+   "rule": "compatibility §4.4 KUJA-X-PARIJATA (default off)",
+   "kind": "printed-rule",
+   "source": "TRIVEDI",
+   "locator": "p. 104 (Muhurta Parijata): 'aje lagne vyaye chape patale vrishchike kuje / dyune mrige karkini chashtau bhaumadosho na vidyate'",
+   "input": {
+    "houseSign": [
+     [
+      1,
+      "Ar"
+     ],
+     [
+      12,
+      "Sg"
+     ],
+     [
+      4,
+      "Sc"
+     ],
+     [
+      7,
+      "Cp"
+     ],
+     [
+      8,
+      "Cn"
+     ],
+     [
+      1,
+      "Le"
+     ]
+    ]
+   },
+   "settings": {
+    "matching.kuja.houseSet": "union",
+    "matching.kuja.cancellations": [
+     "parijata"
+    ]
+   },
+   "expected": {
+    "KUJA-X-PARIJATA": [
+     true,
+     true,
+     true,
+     true,
+     true,
+     false
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code. 'aja' = Aries (TRIVEDI p. 107's 'Leo in lagna' is not followed, spec §10 item 17).",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-X-09",
+   "rule": "compatibility §4.4 KUJA-X-7PI-8AQ (default off)",
+   "kind": "printed-rule",
+   "source": "TRIVEDI",
+   "locator": "p. 104: 'dyune mine ghate chashtau bhaumadosho na vidyate' (attributed to MC; not found in MC-KDJ, MC-MAH, MC-SHU)",
+   "input": {
+    "houseSign": [
+     [
+      7,
+      "Pi"
+     ],
+     [
+      8,
+      "Aq"
+     ],
+     [
+      8,
+      "Pi"
+     ]
+    ]
+   },
+   "settings": {
+    "matching.kuja.cancellations": [
+     "pisAqMc"
+    ]
+   },
+   "expected": {
+    "KUJA-X-7PI-8AQ": [
+     true,
+     true,
+     false
+    ]
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-SAMYA-01",
+   "rule": "compatibility §3.4 KUJA-X-SAMYA",
+   "kind": "printed-rule",
+   "source": "RAMAN-M",
+   "locator": "p. 99: 'If Kuja Dosham obtains in the horoscopes of both the bride and bridegroom the dosham gets cancelled'",
+   "input": {
+    "bride": {
+     "inSetReferences": [
+      "As"
+     ]
+    },
+    "groom": {
+     "inSetReferences": [
+      "Mo",
+      "Ve"
+     ]
+    }
+   },
+   "settings": {},
+   "expected": {
+    "DOSHA-KUJA": {
+     "present": true,
+     "basis": "As/Mo,Ve",
+     "KUJA-X-SAMYA": true
+    }
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-SAMYA-02",
+   "rule": "compatibility §3.4 KUJA-X-SAMYA (a partner not assessed)",
+   "kind": "convention+printed-rule",
+   "source": "SPEC",
+   "locator": "compatibility §3.4 [IMPL], §10 item 23 (three-valued Kuja for an unknown birth time: the null outcomes have no external source); base rule RAMAN-M p. 99: 'If Kuja Dosham obtains in the horoscopes of both the bride and bridegroom the dosham gets cancelled'",
+   "input": {
+    "bride": {
+     "timeKnown": false,
+     "inSetReferences": [],
+     "unavailableReferences": [
+      "As"
+     ]
+    },
+    "groom": {
+     "timeKnown": true,
+     "inSetReferences": [
+      "Mo",
+      "Ve"
+     ],
+     "unavailableReferences": []
+    }
+   },
+   "settings": {},
+   "expected": {
+    "DOSHA-KUJA": {
+     "present": true,
+     "basis": "As?/Mo,Ve",
+     "KUJA-X-SAMYA": null
+    }
+   },
+   "how": "Arithmetic of the app's three-valued convention (compatibility §3.4 [IMPL]; no external source) applied to the printed rule, on representative inputs typed by hand; no repository code. The groom has the dosha (Mars in the set from the Moon and Venus), so it is present. The bride's birth time is unknown: her Lagna reference cannot be computed and Mars is in the set from none of her other references, so whether the dosha 'obtains in the horoscopes of both' is unknown; under the convention the printed condition is undetermined (null), not false. Raman assumes known charts and says nothing about this case.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-SAMYA-03",
+   "rule": "compatibility §3.4 KUJA-X-SAMYA (houseBasis chalit, a partner not assessed, the other absent)",
+   "kind": "convention+printed-rule",
+   "source": "SPEC",
+   "locator": "compatibility §3.4 [IMPL], §10 item 23 (three-valued Kuja for an unknown birth time: the null outcomes have no external source); base rule RAMAN-M p. 99: 'If Kuja Dosham obtains in the horoscopes of both the bride and bridegroom the dosham gets cancelled'",
+   "input": {
+    "bride": {
+     "timeKnown": false,
+     "inSetReferences": [],
+     "unavailableReferences": [
+      "As",
+      "Mo",
+      "Ve"
+     ]
+    },
+    "groom": {
+     "timeKnown": true,
+     "inSetReferences": [],
+     "unavailableReferences": []
+    }
+   },
+   "settings": {
+    "matching.kuja.houseBasis": "chalit"
+   },
+   "expected": {
+    "DOSHA-KUJA": {
+     "present": null,
+     "basis": "As?,Mo?,Ve?/-",
+     "KUJA-X-SAMYA": false
+    }
+   },
+   "how": "Arithmetic of the app's three-valued convention (compatibility §3.4 [IMPL]; no external source) applied to the printed rule, on representative inputs typed by hand; no repository code. In the bhava chalit every reference needs the birth time, so none of the bride's can be computed and whether she has the dosha is unknown; the groom certainly does not have it. So under the convention whether the dosha is present in the match is undetermined (null), while the printed condition for its cancellation (the dosha in both horoscopes) is certainly false. Raman assumes known charts and says nothing about this case.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-DAY-01",
+   "rule": "compatibility \u00a73.4 KUJA-X-SAMYA and KUJA-X-NATAL-CANCELLED, \u00a74.3 possibilities over the birth day, \u00a75.2 Kuja sentence (unknown birth time: the Moon changes sign during the day)",
+   "kind": "convention+computed-input",
+   "source": "SPEC",
+   "locator": "compatibility \u00a73.4 [IMPL], \u00a74.3, \u00a710 item 23 (three-valued Kuja over the birth day of an unknown birth time: the sama-dosha null has no external source). Inputs: SWE (the signs at the groom's birth instant and over the bride's civil day, throwaway script). Base rules: RAMAN-M p. 99 ('If Kuja Dosham obtains in the horoscopes of both the bride and bridegroom the dosham gets cancelled'); TRIVEDI p. 104 (Jataka Chandrika: Mars 'associated with' Mercury); RAMAN-M pp. 99-100 (the 7th in Capricorn); TRIVEDI p. 103 (exaltation).",
+   "input": {
+    "bride": {
+     "date": "1992-01-08",
+     "time": null,
+     "timeKnown": false,
+     "tz": "Asia/Kolkata",
+     "place": "Delhi (28.6100 N, 77.2100 E; coordinates not printed, any source)"
+    },
+    "groom": {
+     "date": "1990-03-15",
+     "time": "14:30",
+     "tz": "Asia/Kolkata",
+     "place": "Delhi (28.6100 N, 77.2100 E; coordinates not printed, any source)"
+    },
+    "bride day (SWE, Lahiri), 1992-01-08 00:00-24:00 IST": {
+     "Mo": [
+      "Cp",
+      "Aq"
+     ],
+     "Ma": [
+      "Sg"
+     ],
+     "Ve": [
+      "Sc"
+     ],
+     "Ju": [
+      "Le"
+     ],
+     "Me": [
+      "Sg"
+     ],
+     "moonLon00h": 293.219,
+     "moonLon24h": 305.0757,
+     "moonEntersAq": "13:45 IST",
+     "moonEntersDhanishtha": "00:14 IST",
+     "nakshatras": [
+      "Shravana",
+      "Dhanishtha"
+     ]
+    },
+    "groom (SWE, Lahiri; Lagna by swe.houses_ex)": {
+     "As": [
+      "Cn",
+      99.920176
+     ],
+     "Mo": [
+      "Li",
+      194.534075
+     ],
+     "Ma": [
+      "Cp",
+      279.025104
+     ],
+     "Ve": [
+      "Cp",
+      285.306542
+     ],
+     "Ju": [
+      "Ge",
+      67.648195
+     ],
+     "Me": [
+      "Aq",
+      327.255345
+     ]
+    }
+   },
+   "settings": {},
+   "expected": {
+    "bride": {
+     "unavailable": [
+      "As"
+     ],
+     "byReference": {
+      "As": {
+       "houses": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+       ],
+       "inSet": null,
+       "cancelledBy": [
+        "KUJA-X-JU-ME"
+       ],
+       "cancelled": true
+      },
+      "Mo": {
+       "houses": [
+        11,
+        12
+       ],
+       "inSet": null,
+       "cancelledBy": [
+        "KUJA-X-JU-ME"
+       ],
+       "cancelled": true
+      },
+      "Ve": {
+       "houses": [
+        2
+       ],
+       "inSet": false,
+       "cancelledBy": [],
+       "cancelled": false
+      }
+     },
+     "cancellations": {
+      "KUJA-X-HOUSE-SIGN": [],
+      "KUJA-X-LEO-AQ": [],
+      "KUJA-X-OWN-EXALT": [],
+      "KUJA-X-YUTI-JU-MO": [],
+      "KUJA-X-JU-ME": [
+       "As",
+       "Mo"
+      ]
+     },
+     "MATCH_TIME_UNKNOWN": "The bride's birth time is unknown; the Moon passes through 2 nak\u1e63atras and 2 signs during that day, so the k\u016b\u1e6da scores may differ. Kuja do\u1e63a from the Lagna is not assessed, and from the Moon it may change during that day."
+    },
+    "groom": {
+     "unavailable": [],
+     "byReference": {
+      "As": {
+       "houses": [
+        7
+       ],
+       "inSet": true,
+       "cancelledBy": [
+        "KUJA-X-HOUSE-SIGN",
+        "KUJA-X-OWN-EXALT"
+       ],
+       "cancelled": true
+      },
+      "Mo": {
+       "houses": [
+        4
+       ],
+       "inSet": true,
+       "cancelledBy": [
+        "KUJA-X-OWN-EXALT"
+       ],
+       "cancelled": true
+      },
+      "Ve": {
+       "houses": [
+        1
+       ],
+       "inSet": true,
+       "cancelledBy": [
+        "KUJA-X-OWN-EXALT"
+       ],
+       "cancelled": true
+      }
+     }
+    },
+    "DOSHA-KUJA": {
+     "present": true,
+     "basis": "As?,Mo?/As,Mo,Ve",
+     "KUJA-X-SAMYA": null,
+     "KUJA-X-NATAL-CANCELLED": true
+    }
+   },
+   "how": "Signs from the birth data with SWE in a throwaway script (no repository code); everything else is the printed rules by hand. Bride: Mars Sg is 12th from the Moon in Cp (in the set) until 13:45 IST and 11th from the Moon in Aq (out) after; 2nd from Venus Sc (out); the Lagna is unknown. Mercury is in Mars's sign all day, so the Jataka Chandrika rule cancels Mars in any house. So whether the bride has the dosha changes during the day: sama-dosha is undetermined (null), not true as it would be at noon; the natal cancellation holds for both whatever the time. Groom: Mars in Cp (exaltation) 7th from the Lagna Cn (Raman's Cp exemption), 4th from the Moon Li, 1st from Venus Cp. Corrected 2026-12-09 (Wave 2A close): moonLon24h was misquoted as 305.0708; pyswisseph 2.10.03 with the bundled ephemeris files (FLG_SWIEPH | FLG_SIDEREAL, SIDM_LAHIRI, swe.calc_ut at 1992-01-08 18:30 UT) gives 305.075715. No sign, nakshatra or expected value changes.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-DAY-02",
+   "rule": "compatibility \u00a73.4 DOSHA-KUJA present and KUJA-X-SAMYA, \u00a74.3 possibilities over the birth day (the Moon and Mars change sign during the day), references ['Mo','Ve']",
+   "kind": "convention+computed-input",
+   "source": "SPEC",
+   "locator": "compatibility \u00a73.4 [IMPL], \u00a74.3, \u00a710 item 23 (three-valued Kuja over the birth day of an unknown birth time: the present null has no external source). Inputs: SWE (the signs at the groom's birth instant and over the bride's civil day, throwaway script). Base rules: RAMAN-M p. 99 (sama-dosha); TRIVEDI p. 103 (own sign), RAMAN-M p. 100 (conjunction with the Moon), TRIVEDI p. 104 (with Mercury).",
+   "input": {
+    "bride": {
+     "date": "1992-01-01",
+     "time": null,
+     "timeKnown": false,
+     "tz": "Asia/Kolkata",
+     "place": "Delhi (28.6100 N, 77.2100 E; coordinates not printed, any source)"
+    },
+    "groom": {
+     "date": "1990-01-04",
+     "time": "12:00",
+     "tz": "Asia/Kolkata",
+     "place": "Delhi (28.6100 N, 77.2100 E; coordinates not printed, any source)"
+    },
+    "bride day (SWE, Lahiri), 1992-01-01 00:00-24:00 IST": {
+     "Mo": [
+      "Li",
+      "Sc"
+     ],
+     "Ma": [
+      "Sc",
+      "Sg"
+     ],
+     "Ve": [
+      "Sc"
+     ],
+     "Ju": [
+      "Le"
+     ],
+     "Me": [
+      "Sc"
+     ],
+     "moonLon00h": 209.5784,
+     "moonLon24h": 221.8511,
+     "moonEntersSc": "00:49 IST",
+     "marsEntersSg": "04:13 IST",
+     "moonEntersAnuradha": "07:18 IST",
+     "nakshatras": [
+      "Vishakha",
+      "Anuradha"
+     ]
+    },
+    "groom (SWE, Lahiri; Lagna by swe.houses_ex)": {
+     "As": [
+      "Pi",
+      348.110381
+     ],
+     "Mo": [
+      "Pi",
+      347.652112
+     ],
+     "Ma": [
+      "Sc",
+      228.231412
+     ],
+     "Ve": [
+      "Cp",
+      281.978916
+     ],
+     "Ju": [
+      "Ge",
+      71.057877
+     ],
+     "Me": [
+      "Cp",
+      270.381766
+     ]
+    }
+   },
+   "settings": {
+    "matching.kuja.references": [
+     "Mo",
+     "Ve"
+    ]
+   },
+   "expected": {
+    "bride": {
+     "unavailable": [],
+     "byReference": {
+      "Mo": {
+       "houses": [
+        1,
+        2,
+        3
+       ],
+       "inSet": null,
+       "cancelledBy": [
+        "KUJA-X-OWN-EXALT",
+        "KUJA-X-YUTI-JU-MO",
+        "KUJA-X-JU-ME"
+       ],
+       "cancelled": true
+      },
+      "Ve": {
+       "houses": [
+        1,
+        2
+       ],
+       "inSet": null,
+       "cancelledBy": [
+        "KUJA-X-OWN-EXALT",
+        "KUJA-X-JU-ME"
+       ],
+       "cancelled": true
+      }
+     },
+     "cancellations": {
+      "KUJA-X-HOUSE-SIGN": [],
+      "KUJA-X-LEO-AQ": [],
+      "KUJA-X-OWN-EXALT": [
+       "Mo",
+       "Ve"
+      ],
+      "KUJA-X-YUTI-JU-MO": [
+       "Mo"
+      ],
+      "KUJA-X-JU-ME": [
+       "Mo",
+       "Ve"
+      ]
+     },
+     "MATCH_TIME_UNKNOWN": "The bride's birth time is unknown; the Moon passes through 2 nak\u1e63atras and 2 signs during that day, so the k\u016b\u1e6da scores may differ. Kuja do\u1e63a from the Moon and Venus may change during that day."
+    },
+    "groom": {
+     "unavailable": [],
+     "byReference": {
+      "Mo": {
+       "houses": [
+        9
+       ],
+       "inSet": false,
+       "cancelledBy": [],
+       "cancelled": false
+      },
+      "Ve": {
+       "houses": [
+        11
+       ],
+       "inSet": false,
+       "cancelledBy": [],
+       "cancelled": false
+      }
+     }
+    },
+    "DOSHA-KUJA": {
+     "present": null,
+     "basis": "Mo?,Ve?/-",
+     "KUJA-X-SAMYA": false,
+     "KUJA-X-NATAL-CANCELLED": true
+    }
+   },
+   "how": "Signs from the birth data with SWE in a throwaway script (no repository code); everything else is the printed rules by hand. Bride: Mars Sc is 1st from Venus Sc (in the set) until 04:13 IST and 1st from the Moon from 00:49 to 04:13; at noon (Moon Sc, Mars Sg) Mars is 2nd from both (out). Every in-set placement has Mars in its own sign Sc with Mercury (and, from the Moon, with the Moon), so it is cancelled. So the dosha is present in the match for a birth before 04:13 and absent after: present is undetermined (null), not false as at noon; sama-dosha is false because the groom has no dosha (Mars Sc 9th from the Moon Pi, 11th from Venus Cp). Corrected 2026-12-09 (Wave 2A close): moonLon24h was misquoted as 221.846; pyswisseph 2.10.03 with the bundled ephemeris files (FLG_SWIEPH | FLG_SIDEREAL, SIDM_LAHIRI, swe.calc_ut at 1992-01-01 18:30 UT) gives 221.851124. No sign, nakshatra or expected value changes.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-DAY-03",
+   "rule": "compatibility \u00a73.4 KUJA-X-NATAL-CANCELLED with an unavailable reference, \u00a74.3 (a cancellation that holds whatever the house)",
+   "kind": "convention+printed-rule",
+   "source": "SPEC",
+   "locator": "compatibility \u00a73.4 [IMPL], \u00a74.3, \u00a710 item 23 (unavailable references and three-valued Kuja for an unknown birth time: the chalit variant's present null has no external source). Base rule: RAMAN-M p. 100: 'In Aquarius and Leo, Mars produces no dosha whatsoever' (the natal cancellation true whatever the house).",
+   "input": {
+    "bride": {
+     "timeKnown": false,
+     "daySigns": {
+      "Mo": [
+       "Ta"
+      ],
+      "Ma": [
+       "Le"
+      ],
+      "Ve": [
+       "Le"
+      ],
+      "Ju": [
+       "Cp"
+      ],
+      "Me": [
+       "Cp"
+      ]
+     }
+    },
+    "groom": {
+     "timeKnown": true,
+     "signs": {
+      "As": "Ar",
+      "Mo": "Ar",
+      "Ve": "Ar",
+      "Ma": "Ge",
+      "Ju": "Vi",
+      "Me": "Vi"
+     },
+     "chalitBhava": {
+      "Ma": 3,
+      "Mo": 1,
+      "Ve": 1
+     }
+    },
+    "chalitVariant": {
+     "settings": {
+      "matching.kuja.houseBasis": "chalit"
+     },
+     "bride": {
+      "timeKnown": false,
+      "daySigns": {
+       "Mo": [
+        "Ta"
+       ],
+       "Ma": [
+        "Aq"
+       ],
+       "Ve": [
+        "Le"
+       ],
+       "Ju": [
+        "Cp"
+       ],
+       "Me": [
+        "Cp"
+       ]
+      }
+     }
+    }
+   },
+   "settings": {},
+   "expected": {
+    "bride": {
+     "unavailable": [
+      "As"
+     ],
+     "byReference": {
+      "As": {
+       "houses": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+       ],
+       "inSet": null,
+       "cancelledBy": [
+        "KUJA-X-LEO-AQ"
+       ],
+       "cancelled": true
+      },
+      "Mo": {
+       "houses": [
+        4
+       ],
+       "inSet": true,
+       "cancelledBy": [
+        "KUJA-X-LEO-AQ"
+       ],
+       "cancelled": true
+      },
+      "Ve": {
+       "houses": [
+        1
+       ],
+       "inSet": true,
+       "cancelledBy": [
+        "KUJA-X-LEO-AQ"
+       ],
+       "cancelled": true
+      }
+     }
+    },
+    "DOSHA-KUJA": {
+     "present": true,
+     "basis": "As?,Mo,Ve/-",
+     "KUJA-X-SAMYA": false,
+     "KUJA-X-NATAL-CANCELLED": true
+    },
+    "chalitVariant": {
+     "bride": {
+      "unavailable": [
+       "As",
+       "Mo",
+       "Ve"
+      ],
+      "byReference": {
+       "As": {
+        "houses": [
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12
+        ],
+        "inSet": null,
+        "cancelledBy": [
+         "KUJA-X-LEO-AQ"
+        ],
+        "cancelled": true
+       },
+       "Mo": {
+        "houses": [
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12
+        ],
+        "inSet": null,
+        "cancelledBy": [
+         "KUJA-X-LEO-AQ"
+        ],
+        "cancelled": true
+       },
+       "Ve": {
+        "houses": [
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8,
+         9,
+         10,
+         11,
+         12
+        ],
+        "inSet": null,
+        "cancelledBy": [
+         "KUJA-X-LEO-AQ"
+        ],
+        "cancelled": true
+       }
+      }
+     },
+     "DOSHA-KUJA": {
+      "present": null,
+      "basis": "As?,Mo?,Ve?/-",
+      "KUJA-X-SAMYA": false,
+      "KUJA-X-NATAL-CANCELLED": true
+     }
+    }
+   },
+   "how": "The printed rule by hand on representative signs (no repository code). Mars in Leo (or Aquarius) is exempt in every house, so whichever house the unknown Lagna (or, in the bhava chalit, every reference) gives Mars, any dosha is cancelled: the natal cancellation is true, not undetermined. Mars in Le is 4th from the Moon Ta and 1st from Venus Le (in the set). Jupiter and Mercury in Cp neither join nor aspect Le or Aq. The groom has Mars 3rd from every reference (no dosha), so sama-dosha is false.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-DAY-04",
+   "rule": "compatibility \u00a73.4 KUJA-X-NATAL-CANCELLED with an unavailable reference, \u00a74.3 (a cancellation that holds only in some houses)",
+   "kind": "convention+printed-rule",
+   "source": "SPEC",
+   "locator": "compatibility \u00a73.4 [IMPL], \u00a74.3, \u00a710 item 23 (unavailable references and three-valued Kuja for an unknown birth time: the Lagna's cancelled null and the natal-cancelled null have no external source). Base rule: RAMAN-M pp. 99-100: 'the 7th is other than Capricorn and Cancer' (and the other house-and-sign exemptions).",
+   "input": {
+    "bride": {
+     "timeKnown": false,
+     "daySigns": {
+      "Mo": [
+       "Cp"
+      ],
+      "Ma": [
+       "Cn"
+      ],
+      "Ve": [
+       "Cp"
+      ],
+      "Ju": [
+       "Ge"
+      ],
+      "Me": [
+       "Ge"
+      ]
+     }
+    },
+    "groom": {
+     "timeKnown": true,
+     "signs": {
+      "As": "Ar",
+      "Mo": "Ar",
+      "Ve": "Ar",
+      "Ma": "Ge",
+      "Ju": "Vi",
+      "Me": "Vi"
+     }
+    }
+   },
+   "settings": {
+    "matching.kuja.cancellations": [
+     "houseSign"
+    ]
+   },
+   "expected": {
+    "bride": {
+     "unavailable": [
+      "As"
+     ],
+     "byReference": {
+      "As": {
+       "houses": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+       ],
+       "inSet": null,
+       "cancelledBy": [],
+       "cancelled": null
+      },
+      "Mo": {
+       "houses": [
+        7
+       ],
+       "inSet": true,
+       "cancelledBy": [
+        "KUJA-X-HOUSE-SIGN"
+       ],
+       "cancelled": true
+      },
+      "Ve": {
+       "houses": [
+        7
+       ],
+       "inSet": true,
+       "cancelledBy": [
+        "KUJA-X-HOUSE-SIGN"
+       ],
+       "cancelled": true
+      }
+     }
+    },
+    "DOSHA-KUJA": {
+     "present": true,
+     "basis": "As?,Mo,Ve/-",
+     "KUJA-X-SAMYA": false,
+     "KUJA-X-NATAL-CANCELLED": null
+    }
+   },
+   "how": "The printed rule by hand on representative signs (no repository code). Mars in Cancer is exempt in the 7th only (Raman's list has no Cancer exemption for the 1st, 4th, 8th or 12th), so with the Lagna unknown Mars may be in the 1st, 4th, 8th or 12th from it, uncancelled: the natal cancellation is undetermined (null). From the Moon and Venus in Cp, Mars in Cn is 7th and exempt.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-KUJA-CHALIT-01",
+   "rule": "compatibility §4.2 houseBasis=chalit",
+   "kind": "printed-rule",
+   "source": "TRIVEDI",
+   "locator": "p. 37: 'It should be judged from Bhava chart only. If Mars occupies the 9th house in Rashi chart and has shifted in the 8th house in the Bhava chart, the native should be considered a strong Mangli.'",
+   "input": {
+    "wholeSignHouseOfMars": 9,
+    "chalitBhavaOfMars": 8,
+    "reference": "As"
+   },
+   "settings": {
+    "matching.kuja.references": [
+     "As"
+    ]
+   },
+   "expected": {
+    "wholeSign": {
+     "house": 9,
+     "inSet": false
+    },
+    "chalit": {
+     "house": 8,
+     "inSet": true
+    }
+   },
+   "how": "Arithmetic of the printed rule on the inputs shown (typed by hand from the source); no repository code.",
+   "tolerance": 0
+  },
+  {
+   "id": "E11-NEAR-01",
+   "rule": "compatibility §5.1 MATCH_NEAR_BOUNDARY",
+   "kind": "convention+computed-input",
+   "source": "PLAN",
+   "locator": "PF E11 item 2 (10' orb); boundaries BPHS 3.4-6 (nakshatras of 13°20'), BPHS 4.17-20 (Vashya halves); Moon from SWE for TIWARI case 23",
+   "input": {
+    "moonLon": [
+     199.968744,
+     254.95,
+     254.8,
+     29.9,
+     119.95,
+     359.95
+    ]
+   },
+   "settings": {},
+   "expected": {
+    "fires": [
+     true,
+     true,
+     false,
+     true,
+     true,
+     true
+    ],
+    "boundaryLon": [
+     200,
+     255,
+     255,
+     30,
+     120,
+     0
+    ],
+    "kind": [
+     "nakshatra",
+     "vashyaHalf",
+     "vashyaHalf",
+     "sign",
+     "sign+nakshatra",
+     "sign+nakshatra"
+    ],
+    "arcmin": [
+     1.87536,
+     3.0,
+     12.0,
+     6.0,
+     3.0,
+     3.0
+    ]
+   },
+   "tolerance": {
+    "arcmin": 1e-06
+   },
+   "how": "Arithmetic of the spec's convention on the inputs. The 10' orb itself has no external source (app convention)."
+  },
+  {
+   "id": "E11-NEAR-02",
+   "rule": "compatibility §5.1 (no MATCH_NEAR_BOUNDARY for a partner whose birth time is unknown), §5.2 MATCH_TIME_UNKNOWN",
+   "kind": "convention+computed-input",
+   "source": "PLAN",
+   "locator": "PF E11 item 2 (the 10' orb); compatibility §5.1 [IMPL] (an unknown birth time gets no MATCH_NEAR_BOUNDARY; MATCH_TIME_UNKNOWN covers the whole day); plan E15 (the working moment: local noon); boundaries BPHS 3.4-6 (nakshatras of 13°20'). Moon and the day's signs from SWE.",
+   "input": {
+    "bride": {
+     "date": "1990-01-02",
+     "time": null,
+     "timeKnown": false,
+     "tz": "Asia/Kolkata",
+     "place": "Delhi (28.6100 N, 77.2100 E; coordinates not printed, any source)"
+    },
+    "groom": {
+     "date": "1986-11-03",
+     "time": "06:15",
+     "tz": "Asia/Kolkata",
+     "place": "Delhi (28.6100 N, 77.2100 E; coordinates not printed, any source)"
+    },
+    "bride day (SWE, Lahiri), 1990-01-02 00:00-24:00 IST": {
+     "Mo": [
+      "Aq"
+     ],
+     "Ma": [
+      "Sc"
+     ],
+     "Ve": [
+      "Cp"
+     ],
+     "Ju": [
+      "Ge"
+     ],
+     "Me": [
+      "Cp"
+     ],
+     "nakshatras": [
+      "Shatabhisha",
+      "Purva Bhadrapada"
+     ],
+     "moonLon00h": 313.2024,
+     "moonLon24h": 326.828,
+     "moonLonNoon": 319.989764,
+     "moonSpeedNoon": 13.625333,
+     "noonArcminToBoundary": 0.614,
+     "boundaryLon": 320
+    },
+    "groom (SWE, Lahiri)": {
+     "Mo": 207.325421,
+     "nearestBoundaryLon": 210,
+     "arcmin": 160.47
+    }
+   },
+   "settings": {},
+   "expected": {
+    "warnings": [
+     [
+      "MATCH_TIME_UNKNOWN",
+      "bride"
+     ]
+    ],
+    "MATCH_TIME_UNKNOWN": {
+     "data": {
+      "partner": "bride",
+      "moonSigns": 1,
+      "moonNakshatras": 2
+     },
+     "message": "The bride's birth time is unknown; the Moon passes through 2 nakṣatras during that day, so the kūṭa scores may differ. Kuja doṣa from the Lagna is not assessed."
+    },
+    "swappedWarnings": [
+     [
+      "MATCH_TIME_UNKNOWN",
+      "groom"
+     ]
+    ]
+   },
+   "tolerance": 0,
+   "how": "SWE in a throwaway script (no repository code) gives the facts: at the working moment (12:00 IST, unknown-time localNoon) the bride's Moon is 319.989764°, 0.614' before the Purva Bhadrapada boundary at Aq 20°00' (320°), inside the 10' orb, so with a known birth time MATCH_NEAR_BOUNDARY would fire. Over 1990-01-02 00:00-24:00 IST her Moon stays in Aquarius and passes from Shatabhisha into Purva Bhadrapada (1 sign, 2 nakshatras); Mars is in Sc, Venus in Cp all day. By the convention her only match warning is MATCH_TIME_UNKNOWN; its text is the §5.2 table by hand: m = 2 > 1, n = 1 gives '2 nakshatras'; Kuja: the Lagna is unassessed, Mars Sc is 10th from the Moon (Aq) and 11th from Venus (Cp) all day (out of {1,4,7,8,12}, never changing), so the sentence is the Lagna row. The groom (known time) has his Moon 160' from the nearest boundary: no warning. With the roles swapped the same holds for the groom."
+  },
+  {
+   "id": "E11-VARIES-01",
+   "rule": "compatibility §5.2.1 what the birth day changes (KootaScore.varies, MatchResult.totalVaries, threshold.meetsVaries, MatchDosha.varies and MatchException.varies of the Moon-read doshas, MoonProfile.open) and §4.5 KujaCancellation.holds, unknown birth time",
+   "kind": "convention+computed-input",
+   "source": "SPEC",
+   "locator": "compatibility §5.2.1 [IMPL] and §4.5 holds (orchestrator ruling W8, Wave 2A close 2026-12-09: a fact that varies over the birth day is marked, a fact that cannot vary never is; the determinacy has no external source). Inputs: SWE (E11-KUJA-DAY-01's birth day and groom; the day signs of the Sun, Mercury, Venus and Mars, the bride's navamsa lords, in a throwaway script). Base rules: MC 6.22-6.34 with the compatibility §2 tables (varna MC 6.22, vashya TIWARI p. 148, tara MC 6.24, yoni PYJHORA YoniArray, naisargika maitri BPHS 3.55, the Pitambara gana table, bhakoot MC 6.31, nadi MC 6.34) and the gana exceptions MC 6.33, Garga in MC 6.30, MC 6.37.",
+   "input": {
+    "bride": {
+     "date": "1992-01-08",
+     "time": null,
+     "timeKnown": false,
+     "tz": "Asia/Kolkata",
+     "place": "Delhi (28.6100 N, 77.2100 E; coordinates not printed, any source)"
+    },
+    "groom": {
+     "date": "1990-03-15",
+     "time": "14:30",
+     "tz": "Asia/Kolkata",
+     "place": "Delhi (28.6100 N, 77.2100 E; coordinates not printed, any source)"
+    },
+    "bride day (SWE, Lahiri), 1992-01-08 00:00-24:00 IST": {
+     "moonLon00h": 293.219,
+     "moonLon24h": 305.0757,
+     "moonEntersDhanishtha": "00:14 IST",
+     "moonEntersAq": "13:45 IST",
+     "Su": [
+      "Sg"
+     ],
+     "Me": [
+      "Sg"
+     ],
+     "Ve": [
+      "Sc"
+     ],
+     "Ma": [
+      "Sg"
+     ]
+    },
+    "groom (SWE, Lahiri)": {
+     "Mo": [
+      "Li",
+      194.534075
+     ],
+     "nakshatra": "Swati",
+     "pada": 3,
+     "navamsaSign": "Aq"
+    }
+   },
+   "settings": {},
+   "expected": {
+    "cells": [
+     {
+      "cell": "Cp Shravana 4",
+      "arc": [
+       293.219,
+       293.3333
+      ],
+      "varna": "Vaishya",
+      "vashya": "Jalachara",
+      "yoni": "Monkey",
+      "gana": "Deva",
+      "nadi": "Antya",
+      "navamsaLord": "Mo",
+      "points": {
+       "varna": 0,
+       "vashya": 0.5,
+       "tara": 1.5,
+       "yoni": 2,
+       "grahaMaitri": 5,
+       "gana": 6,
+       "bhakoot": 7,
+       "nadi": 0
+      },
+      "taraBasis": "3/8",
+      "bhakootBasis": "10/4",
+      "total": 22
+     },
+     {
+      "cell": "Cp Dhanishtha 1-2",
+      "arc": [
+       293.3333,
+       300
+      ],
+      "varna": "Vaishya",
+      "vashya": "Jalachara",
+      "yoni": "Lion",
+      "gana": "Rakshasa",
+      "nadi": "Madhya",
+      "navamsaLord": [
+       "Su",
+       "Me"
+      ],
+      "points": {
+       "varna": 0,
+       "vashya": 0.5,
+       "tara": 3,
+       "yoni": 1,
+       "grahaMaitri": 5,
+       "gana": 0,
+       "bhakoot": 7,
+       "nadi": 8
+      },
+      "taraBasis": "2/9",
+      "bhakootBasis": "10/4",
+      "total": 24.5
+     },
+     {
+      "cell": "Aq Dhanishtha 3-4",
+      "arc": [
+       300,
+       305.0757
+      ],
+      "varna": "Shudra",
+      "vashya": "Manava",
+      "yoni": "Lion",
+      "gana": "Rakshasa",
+      "nadi": "Madhya",
+      "navamsaLord": [
+       "Ve",
+       "Ma"
+      ],
+      "points": {
+       "varna": 1,
+       "vashya": 2,
+       "tara": 3,
+       "yoni": 1,
+       "grahaMaitri": 5,
+       "gana": 0,
+       "bhakoot": 0,
+       "nadi": 8
+      },
+      "taraBasis": "2/9",
+      "bhakootBasis": "9/5",
+      "total": 20
+     }
+    ],
+    "kootaVaries": {
+     "varna": true,
+     "vashya": true,
+     "tara": true,
+     "yoni": true,
+     "grahaMaitri": false,
+     "gana": true,
+     "bhakoot": true,
+     "nadi": true
+    },
+    "totalVaries": true,
+    "meetsVaries": false,
+    "doshaVaries": {
+     "DOSHA-NADI": true,
+     "DOSHA-BHAKOOT": true,
+     "DOSHA-GANA": true
+    },
+    "ganaExceptionVaries": {
+     "GANA-X-LORDS-MAITRI": true,
+     "GANA-X-GARGA": true,
+     "GANA-X-RASHI-AIKYA": false
+    },
+    "brideOpen": {
+     "sign": true,
+     "nakshatra": true,
+     "pada": true,
+     "navamsaSign": true,
+     "signLord": false,
+     "navamsaLord": true,
+     "varna": true,
+     "vashya": true,
+     "yoni": true,
+     "gana": true,
+     "nadi": true
+    },
+    "swappedKootaVaries": {
+     "varna": false,
+     "vashya": true,
+     "tara": true,
+     "yoni": true,
+     "grahaMaitri": false,
+     "gana": true,
+     "bhakoot": true,
+     "nadi": true
+    },
+    "brideKujaHolds": {
+     "KUJA-X-HOUSE-SIGN": "sometimes",
+     "KUJA-X-LEO-AQ": "never",
+     "KUJA-X-OWN-EXALT": "never",
+     "KUJA-X-YUTI-JU-MO": "never",
+     "KUJA-X-JU-ME": "always"
+    },
+    "groomKujaHolds": {
+     "KUJA-X-HOUSE-SIGN": "always",
+     "KUJA-X-LEO-AQ": "never",
+     "KUJA-X-OWN-EXALT": "always",
+     "KUJA-X-YUTI-JU-MO": "never",
+     "KUJA-X-JU-ME": "never"
+    }
+   },
+   "how": "The facts from SWE in a throwaway script (no repository code): over 1992-01-08 00:00-24:00 IST the bride's Moon runs 293.219° to 305.0757° (Shravana 4 in Capricorn, Dhanishtha 1-2 in Capricorn, Dhanishtha 3-4 in Aquarius from 300°); the Sun, Mercury and Mars stay in Sagittarius and Venus in Scorpio, so no navamsa lord of hers (Moon in Capricorn, Sun, Mercury, Venus, Mars) is in its own or exaltation sign. The groom's Moon 194.534075° is Libra, Swati 3, navamsa Aquarius: Shudra, Manava, Buffalo, Deva, Antya, sign lord Venus, navamsa lord Saturn. Every kuta of each bride cell against him is the §2 table by hand (rows above). Grahamaitri is 5 in every cell (Saturn rules Capricorn and Aquarius, and Saturn and Venus are mutual friends), so it alone does not vary; totals 22, 24.5, 20 all meet 18. Nadi dosha only in Shravana (Antya both), bhakoot dosha only in Aquarius (9/5), gana dosha only in Dhanishtha (Rakshasa against Deva). Over the four gana-dosha cells (navamsa lords Sun, Mercury, Venus, Mars against Saturn) lords-maitri holds for Venus only; Garga needs bhakoot 7, Capricorn only; rashi-aikya never (Capricorn, Aquarius against Libra). With the roles swapped varna is 1 in every cell (Vaishya or Shudra groom against a Shudra bride), so it does not vary. Kuja (bride, Mars in Sagittarius all day, Lagna unknown): Jupiter-Mercury holds in every house (Mercury with Mars); house-sign holds only where the Lagna gives the 8th (Sagittarius); Leo-Aquarius, own-exaltation and Jupiter-Moon conjunction never. Groom (Mars Capricorn, 7th from the Lagna Cancer, 4th from the Moon, 1st from Venus): house-sign (7th in Capricorn) and own-exaltation hold; the other three do not. Corrected 2026-12-09 (Wave 2A close): the 24:00 IST Moon was misquoted as 305.0708° (copied from E11-KUJA-DAY-01); pyswisseph 2.10.03 with the bundled ephemeris files (FLG_SWIEPH | FLG_SIDEREAL, SIDM_LAHIRI, swe.calc_ut at 1992-01-08 18:30 UT) gives 305.075715, now in moonLon24h and the last cell's arc. No cell, kuta or expected value changes.",
+   "tolerance": 0
+  }
+ ]
+}

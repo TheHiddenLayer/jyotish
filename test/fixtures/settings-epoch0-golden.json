@@ -1,0 +1,935 @@
+{
+ "$comment": "Pre-epoch reference for test/core/settings-epoch.test.ts ('no behaviour change until adopt', D21). Computed by the engine of the release before the defaults epoch (the post-H, pre-C1 tree: src/engine unchanged except settings.ts, src/shared/{types,constants}.ts as before C1) from the epoch-0 settings as stored (theme, custom; themeRaman = theme with core.ayanamsa.mode RAMAN) and as that release's SettingsStore saved them after a user change on the theme file (themeUser: core.ayanamsa.mode USER, USER parameters untouched; themeKp: core.kp.enabled on, which applied the KP preset KRISHNAMURTI + Placidus). Projection: ayanamsa, Lagna and graha sidereal longitudes, birth panchanga. Never regenerate from the current code.",
+ "cases": {
+  "theme/pune1984": {
+   "ayanamsa": {
+    "mode": "LAHIRI",
+    "seId": 1,
+    "trueDeg": 23.63676464737204,
+    "meanDeg": 23.64087010799983,
+    "displayDeg": 23.63676464737204
+   },
+   "lagnaLon": 296.7952478290402,
+   "bodyLon": {
+    "Su": 83.95538415485996,
+    "Mo": 222.35246080696157,
+    "Ma": 200.5795397173841,
+    "Me": 101.57401047800855,
+    "Ju": 253.1728692059523,
+    "Ve": 90.48356037613787,
+    "Sa": 196.0747141825747,
+    "Ra": 40.7960222225702,
+    "Ke": 220.7960222225702
+   },
+   "panchanga": {
+    "sun": {
+     "sunrise": 2445890.5263976273,
+     "sunset": 2445891.070387672,
+     "nextSunrise": 2445891.5266326163,
+     "definition": "hinduGeometric"
+    },
+    "vara": {
+     "index": 1,
+     "lord": "Mo",
+     "civilWeekday": 1,
+     "differsFromCivil": false
+    },
+    "tithi": {
+     "index": 11,
+     "start": 2445890.643905665,
+     "end": 2445891.608447577,
+     "paksha": "shukla",
+     "numberInPaksha": 12,
+     "elapsedFraction": 0.5330897210084681
+    },
+    "nakshatra": {
+     "index": 16,
+     "start": 2445890.485915209,
+     "end": 2445891.4792583836,
+     "pada": 3,
+     "lord": "Sa",
+     "elapsedFraction": 0.6764345605221173
+    },
+    "yoga": {
+     "index": 22,
+     "start": 2445890.257143761,
+     "end": 2445891.181275214,
+     "elapsedFraction": 0.973088372136614
+    },
+    "karana": {
+     "index": 23,
+     "start": 2445891.1243274463,
+     "end": 2445891.608447577,
+     "name": "Balava",
+     "elapsedFraction": 0.06617944201693622
+    },
+    "moonSign": 7,
+    "sunSign": 2,
+    "paksha": "shukla",
+    "masa": {
+     "amanta": {
+      "name": 3,
+      "adhika": false,
+      "kshayaFollows": false,
+      "start": 2445880.6378158582,
+      "end": 2445909.9939123644
+     },
+     "purnimanta": {
+      "name": 3,
+      "adhika": false
+     }
+    },
+    "year": {
+     "shaka": 1906,
+     "vsChaitradi": 2041,
+     "vsKartikadi": 2040,
+     "kali": 5085,
+     "samvatsaraSouth": 57,
+     "samvatsaraNorth": 10,
+     "samvatsaraKartikadi": 8,
+     "jovianRunning": 10
+    },
+    "ayana": "uttarayana",
+    "ritu": "Grishma",
+    "dayNight": "night"
+   }
+  },
+  "theme/delhi2023": {
+   "ayanamsa": {
+    "mode": "LAHIRI",
+    "seId": 1,
+    "trueDeg": 24.184627823882654,
+    "meanDeg": 24.186502332609507,
+    "displayDeg": 24.184627823882654
+   },
+   "lagnaLon": 185.86377303628126,
+   "bodyLon": {
+    "Su": 104.599605924243,
+    "Mo": 277.4250878777619,
+    "Ma": 139.21861660451478,
+    "Me": 130.39802346500693,
+    "Ju": 19.526229404561242,
+    "Ve": 122.74317108426787,
+    "Sa": 311.51124494432105,
+    "Ra": 4.7794712573589635,
+    "Ke": 184.77947125735898
+   },
+   "panchanga": {
+    "sun": {
+     "sunrise": 2460157.511405123,
+     "sunset": 2460158.068300425,
+     "nextSunrise": 2460158.5117900623,
+     "definition": "hinduGeometric"
+    },
+    "vara": {
+     "index": 2,
+     "lord": "Ma",
+     "civilWeekday": 2,
+     "differsFromCivil": false
+    },
+    "tithi": {
+     "index": 14,
+     "start": 2460157.432252769,
+     "end": 2460158.2719941777,
+     "paksha": "shukla",
+     "numberInPaksha": 15,
+     "elapsedFraction": 0.4021234961265729
+    },
+    "nakshatra": {
+     "index": 20,
+     "start": 2460157.061475579,
+     "end": 2460157.939658944,
+     "pada": 4,
+     "lord": "Su",
+     "elapsedFraction": 0.8068815908321397
+    },
+    "yoga": {
+     "index": 1,
+     "start": 2460157.2324225944,
+     "end": 2460158.057094638,
+     "elapsedFraction": 0.6518520351503667
+    },
+    "karana": {
+     "index": 28,
+     "start": 2460157.432252769,
+     "end": 2460157.8530278844,
+     "name": "Vishti",
+     "elapsedFraction": 0.8042469922531458
+    },
+    "moonSign": 9,
+    "sunSign": 3,
+    "paksha": "shukla",
+    "masa": {
+     "amanta": {
+      "name": 4,
+      "adhika": true,
+      "kshayaFollows": false,
+      "start": 2460143.272108559,
+      "end": 2460172.9015190047
+     },
+     "purnimanta": {
+      "name": 4,
+      "adhika": true
+     }
+    },
+    "year": {
+     "shaka": 1945,
+     "vsChaitradi": 2080,
+     "vsKartikadi": 2079,
+     "kali": 5124,
+     "samvatsaraSouth": 36,
+     "samvatsaraNorth": 49,
+     "samvatsaraKartikadi": 47,
+     "jovianRunning": 50
+    },
+    "ayana": "dakshinayana",
+    "ritu": "Varsha",
+    "dayNight": "day"
+   }
+  },
+  "custom/pune1984": {
+   "ayanamsa": {
+    "mode": "USER",
+    "seId": 255,
+    "trueDeg": 23.891203692777417,
+    "meanDeg": 23.895309153405208,
+    "displayDeg": 23.891203692777417
+   },
+   "lagnaLon": 296.5408087836348,
+   "bodyLon": {
+    "Su": 83.70094510945458,
+    "Mo": 222.09802176155617,
+    "Ma": 200.32510067197873,
+    "Me": 101.31957143260317,
+    "Ju": 252.9184301605469,
+    "Ve": 90.22912133073251,
+    "Sa": 195.82027513716932,
+    "Ra": 40.54158317716482,
+    "Ke": 220.54158317716482
+   },
+   "panchanga": {
+    "sun": {
+     "sunrise": 2445890.5263976273,
+     "sunset": 2445891.070387672,
+     "nextSunrise": 2445891.5266326163,
+     "definition": "hinduGeometric"
+    },
+    "vara": {
+     "index": 1,
+     "lord": "Mo",
+     "civilWeekday": 1,
+     "differsFromCivil": false
+    },
+    "tithi": {
+     "index": 11,
+     "start": 2445890.643905665,
+     "end": 2445891.608447577,
+     "paksha": "shukla",
+     "numberInPaksha": 12,
+     "elapsedFraction": 0.5330897210084657
+    },
+    "nakshatra": {
+     "index": 16,
+     "start": 2445890.5047358526,
+     "end": 2445891.4983567847,
+     "pada": 3,
+     "lord": "Sa",
+     "elapsedFraction": 0.6573516321167119
+    },
+    "yoga": {
+     "index": 22,
+     "start": 2445890.292199935,
+     "end": 2445891.2167791976,
+     "elapsedFraction": 0.9349225153258075
+    },
+    "karana": {
+     "index": 23,
+     "start": 2445891.1243274463,
+     "end": 2445891.608447577,
+     "name": "Balava",
+     "elapsedFraction": 0.06617944201693149
+    },
+    "moonSign": 7,
+    "sunSign": 2,
+    "paksha": "shukla",
+    "masa": {
+     "amanta": {
+      "name": 3,
+      "adhika": false,
+      "kshayaFollows": false,
+      "start": 2445880.6378158582,
+      "end": 2445909.9939123644
+     },
+     "purnimanta": {
+      "name": 3,
+      "adhika": false
+     }
+    },
+    "year": {
+     "shaka": 1906,
+     "vsChaitradi": 2041,
+     "vsKartikadi": 2040,
+     "kali": 5085,
+     "samvatsaraSouth": 57,
+     "samvatsaraNorth": 10,
+     "samvatsaraKartikadi": 8,
+     "jovianRunning": 10
+    },
+    "ayana": "uttarayana",
+    "ritu": "Grishma",
+    "dayNight": "night"
+   }
+  },
+  "custom/delhi2023": {
+   "ayanamsa": {
+    "mode": "USER",
+    "seId": 255,
+    "trueDeg": 24.439066869287974,
+    "meanDeg": 24.440941378014827,
+    "displayDeg": 24.439066869287974
+   },
+   "lagnaLon": 185.60933399087594,
+   "bodyLon": {
+    "Su": 104.34516687883767,
+    "Mo": 277.17064883235656,
+    "Ma": 138.96417755910946,
+    "Me": 130.14358441960158,
+    "Ju": 19.27179035915592,
+    "Ve": 122.48873203886255,
+    "Sa": 311.25680589891573,
+    "Ra": 4.5250322119536435,
+    "Ke": 184.52503221195366
+   },
+   "panchanga": {
+    "sun": {
+     "sunrise": 2460157.511405123,
+     "sunset": 2460158.068300425,
+     "nextSunrise": 2460158.5117900623,
+     "definition": "hinduGeometric"
+    },
+    "vara": {
+     "index": 2,
+     "lord": "Ma",
+     "civilWeekday": 2,
+     "differsFromCivil": false
+    },
+    "tithi": {
+     "index": 14,
+     "start": 2460157.432252769,
+     "end": 2460158.2719941777,
+     "paksha": "shukla",
+     "numberInPaksha": 15,
+     "elapsedFraction": 0.4021234961265729
+    },
+    "nakshatra": {
+     "index": 20,
+     "start": 2460157.078346376,
+     "end": 2460157.9563271445,
+     "pada": 4,
+     "lord": "Su",
+     "elapsedFraction": 0.7877986624267407
+    },
+    "yoga": {
+     "index": 1,
+     "start": 2460157.264058177,
+     "end": 2460158.0884378594,
+     "elapsedFraction": 0.6136861783395687
+    },
+    "karana": {
+     "index": 28,
+     "start": 2460157.432252769,
+     "end": 2460157.8530278844,
+     "name": "Vishti",
+     "elapsedFraction": 0.8042469922531458
+    },
+    "moonSign": 9,
+    "sunSign": 3,
+    "paksha": "shukla",
+    "masa": {
+     "amanta": {
+      "name": 4,
+      "adhika": true,
+      "kshayaFollows": false,
+      "start": 2460143.272108559,
+      "end": 2460172.9015190047
+     },
+     "purnimanta": {
+      "name": 4,
+      "adhika": true
+     }
+    },
+    "year": {
+     "shaka": 1945,
+     "vsChaitradi": 2080,
+     "vsKartikadi": 2079,
+     "kali": 5124,
+     "samvatsaraSouth": 36,
+     "samvatsaraNorth": 49,
+     "samvatsaraKartikadi": 47,
+     "jovianRunning": 50
+    },
+    "ayana": "dakshinayana",
+    "ritu": "Varsha",
+    "dayNight": "day"
+   }
+  },
+  "themeRaman/pune1984": {
+   "ayanamsa": {
+    "mode": "RAMAN",
+    "seId": 3,
+    "trueDeg": 22.190463314597018,
+    "meanDeg": 22.19456877522481,
+    "displayDeg": 22.190463314597018
+   },
+   "lagnaLon": 298.2415491618152,
+   "bodyLon": {
+    "Su": 85.40168548763498,
+    "Mo": 223.79876213973662,
+    "Ma": 202.0258410501592,
+    "Me": 103.02031181078357,
+    "Ju": 254.6191705387273,
+    "Ve": 91.9298617089129,
+    "Sa": 197.5210155153497,
+    "Ra": 42.24232355534523,
+    "Ke": 222.24232355534522
+   },
+   "panchanga": {
+    "sun": {
+     "sunrise": 2445890.5263976273,
+     "sunset": 2445891.070387672,
+     "nextSunrise": 2445891.5266326163,
+     "definition": "hinduGeometric"
+    },
+    "vara": {
+     "index": 1,
+     "lord": "Mo",
+     "civilWeekday": 1,
+     "differsFromCivil": false
+    },
+    "tithi": {
+     "index": 11,
+     "start": 2445890.643905665,
+     "end": 2445891.608447577,
+     "paksha": "shukla",
+     "numberInPaksha": 12,
+     "elapsedFraction": 0.5330897210084705
+    },
+    "nakshatra": {
+     "index": 16,
+     "start": 2445890.3790321006,
+     "end": 2445891.3708005203,
+     "pada": 4,
+     "lord": "Sa",
+     "elapsedFraction": 0.784907160480246
+    },
+    "yoga": {
+     "index": 23,
+     "start": 2445890.979790355,
+     "end": 2445891.9132358683,
+     "elapsedFraction": 0.19003357205286875
+    },
+    "karana": {
+     "index": 23,
+     "start": 2445891.1243274463,
+     "end": 2445891.608447577,
+     "name": "Balava",
+     "elapsedFraction": 0.06617944201694097
+    },
+    "moonSign": 7,
+    "sunSign": 2,
+    "paksha": "shukla",
+    "masa": {
+     "amanta": {
+      "name": 3,
+      "adhika": false,
+      "kshayaFollows": false,
+      "start": 2445880.6378158582,
+      "end": 2445909.9939123644
+     },
+     "purnimanta": {
+      "name": 3,
+      "adhika": false
+     }
+    },
+    "year": {
+     "shaka": 1906,
+     "vsChaitradi": 2041,
+     "vsKartikadi": 2040,
+     "kali": 5085,
+     "samvatsaraSouth": 57,
+     "samvatsaraNorth": 10,
+     "samvatsaraKartikadi": 8,
+     "jovianRunning": 10
+    },
+    "ayana": "uttarayana",
+    "ritu": "Grishma",
+    "dayNight": "night"
+   }
+  },
+  "themeRaman/delhi2023": {
+   "ayanamsa": {
+    "mode": "RAMAN",
+    "seId": 3,
+    "trueDeg": 22.738326536960717,
+    "meanDeg": 22.74020104568757,
+    "displayDeg": 22.738326536960717
+   },
+   "lagnaLon": 187.3100743232032,
+   "bodyLon": {
+    "Su": 106.04590721116493,
+    "Mo": 278.8713891646838,
+    "Ma": 140.66491789143674,
+    "Me": 131.84432475192887,
+    "Ju": 20.972530691483172,
+    "Ve": 124.18947237118982,
+    "Sa": 312.95754623124293,
+    "Ra": 6.2257725442809,
+    "Ke": 186.22577254428091
+   },
+   "panchanga": {
+    "sun": {
+     "sunrise": 2460157.511405123,
+     "sunset": 2460158.068300425,
+     "nextSunrise": 2460158.5117900623,
+     "definition": "hinduGeometric"
+    },
+    "vara": {
+     "index": 2,
+     "lord": "Ma",
+     "civilWeekday": 2,
+     "differsFromCivil": false
+    },
+    "tithi": {
+     "index": 14,
+     "start": 2460157.432252769,
+     "end": 2460158.2719941777,
+     "paksha": "shukla",
+     "numberInPaksha": 15,
+     "elapsedFraction": 0.4021234961265729
+    },
+    "nakshatra": {
+     "index": 20,
+     "start": 2460156.9654731196,
+     "end": 2460157.8448652667,
+     "pada": 4,
+     "lord": "Su",
+     "elapsedFraction": 0.9153541873512849
+    },
+    "yoga": {
+     "index": 1,
+     "start": 2460157.052281801,
+     "end": 2460157.878795449,
+     "elapsedFraction": 0.8687972281886572
+    },
+    "karana": {
+     "index": 28,
+     "start": 2460157.432252769,
+     "end": 2460157.8530278844,
+     "name": "Vishti",
+     "elapsedFraction": 0.8042469922531458
+    },
+    "moonSign": 9,
+    "sunSign": 3,
+    "paksha": "shukla",
+    "masa": {
+     "amanta": {
+      "name": 4,
+      "adhika": false,
+      "kshayaFollows": false,
+      "start": 2460143.272108559,
+      "end": 2460172.9015190047
+     },
+     "purnimanta": {
+      "name": 4,
+      "adhika": false
+     }
+    },
+    "year": {
+     "shaka": 1945,
+     "vsChaitradi": 2080,
+     "vsKartikadi": 2079,
+     "kali": 5124,
+     "samvatsaraSouth": 36,
+     "samvatsaraNorth": 49,
+     "samvatsaraKartikadi": 47,
+     "jovianRunning": 50
+    },
+    "ayana": "dakshinayana",
+    "ritu": "Varsha",
+    "dayNight": "day"
+   }
+  },
+  "themeUser/pune1984": {
+   "ayanamsa": {
+    "mode": "USER",
+    "seId": 255,
+    "trueDeg": 23.641386470777427,
+    "meanDeg": 23.645491931405218,
+    "displayDeg": 23.641386470777427
+   },
+   "lagnaLon": 296.7906260056348,
+   "bodyLon": {
+    "Su": 83.95076233145457,
+    "Mo": 222.34783898355616,
+    "Ma": 200.57491789397875,
+    "Me": 101.56938865460316,
+    "Ju": 253.16824738254692,
+    "Ve": 90.47893855273249,
+    "Sa": 196.07009235916928,
+    "Ra": 40.79140039916482,
+    "Ke": 220.79140039916481
+   },
+   "panchanga": {
+    "sun": {
+     "sunrise": 2445890.5263976273,
+     "sunset": 2445891.070387672,
+     "nextSunrise": 2445891.5266326163,
+     "definition": "hinduGeometric"
+    },
+    "vara": {
+     "index": 1,
+     "lord": "Mo",
+     "civilWeekday": 1,
+     "differsFromCivil": false
+    },
+    "tithi": {
+     "index": 11,
+     "start": 2445890.643905665,
+     "end": 2445891.608447577,
+     "paksha": "shukla",
+     "numberInPaksha": 12,
+     "elapsedFraction": 0.5330897210084657
+    },
+    "nakshatra": {
+     "index": 16,
+     "start": 2445890.486257042,
+     "end": 2445891.479605223,
+     "pada": 3,
+     "lord": "Sa",
+     "elapsedFraction": 0.6760879237667111
+    },
+    "yoga": {
+     "index": 22,
+     "start": 2445890.2577803982,
+     "end": 2445891.181920017,
+     "elapsedFraction": 0.972395098625806
+    },
+    "karana": {
+     "index": 23,
+     "start": 2445891.1243274463,
+     "end": 2445891.608447577,
+     "name": "Balava",
+     "elapsedFraction": 0.06617944201693149
+    },
+    "moonSign": 7,
+    "sunSign": 2,
+    "paksha": "shukla",
+    "masa": {
+     "amanta": {
+      "name": 3,
+      "adhika": false,
+      "kshayaFollows": false,
+      "start": 2445880.6378158582,
+      "end": 2445909.9939123644
+     },
+     "purnimanta": {
+      "name": 3,
+      "adhika": false
+     }
+    },
+    "year": {
+     "shaka": 1906,
+     "vsChaitradi": 2041,
+     "vsKartikadi": 2040,
+     "kali": 5085,
+     "samvatsaraSouth": 57,
+     "samvatsaraNorth": 10,
+     "samvatsaraKartikadi": 8,
+     "jovianRunning": 10
+    },
+    "ayana": "uttarayana",
+    "ritu": "Grishma",
+    "dayNight": "night"
+   }
+  },
+  "themeUser/delhi2023": {
+   "ayanamsa": {
+    "mode": "USER",
+    "seId": 255,
+    "trueDeg": 24.189249647287983,
+    "meanDeg": 24.191124156014837,
+    "displayDeg": 24.189249647287983
+   },
+   "lagnaLon": 185.85915121287593,
+   "bodyLon": {
+    "Su": 104.59498410083766,
+    "Mo": 277.42046605435655,
+    "Ma": 139.21399478110945,
+    "Me": 130.3934016416016,
+    "Ju": 19.52160758115591,
+    "Ve": 122.73854926086254,
+    "Sa": 311.5066231209157,
+    "Ra": 4.774849433953634,
+    "Ke": 184.77484943395365
+   },
+   "panchanga": {
+    "sun": {
+     "sunrise": 2460157.511405123,
+     "sunset": 2460158.068300425,
+     "nextSunrise": 2460158.5117900623,
+     "definition": "hinduGeometric"
+    },
+    "vara": {
+     "index": 2,
+     "lord": "Ma",
+     "civilWeekday": 2,
+     "differsFromCivil": false
+    },
+    "tithi": {
+     "index": 14,
+     "start": 2460157.432252769,
+     "end": 2460158.2719941777,
+     "paksha": "shukla",
+     "numberInPaksha": 15,
+     "elapsedFraction": 0.4021234961265729
+    },
+    "nakshatra": {
+     "index": 20,
+     "start": 2460157.0617820662,
+     "end": 2460157.9399617356,
+     "pada": 4,
+     "lord": "Su",
+     "elapsedFraction": 0.8065349540767399
+    },
+    "yoga": {
+     "index": 1,
+     "start": 2460157.232997362,
+     "end": 2460158.057664041,
+     "elapsedFraction": 0.6511587616395672
+    },
+    "karana": {
+     "index": 28,
+     "start": 2460157.432252769,
+     "end": 2460157.8530278844,
+     "name": "Vishti",
+     "elapsedFraction": 0.8042469922531458
+    },
+    "moonSign": 9,
+    "sunSign": 3,
+    "paksha": "shukla",
+    "masa": {
+     "amanta": {
+      "name": 4,
+      "adhika": true,
+      "kshayaFollows": false,
+      "start": 2460143.272108559,
+      "end": 2460172.9015190047
+     },
+     "purnimanta": {
+      "name": 4,
+      "adhika": true
+     }
+    },
+    "year": {
+     "shaka": 1945,
+     "vsChaitradi": 2080,
+     "vsKartikadi": 2079,
+     "kali": 5124,
+     "samvatsaraSouth": 36,
+     "samvatsaraNorth": 49,
+     "samvatsaraKartikadi": 47,
+     "jovianRunning": 50
+    },
+    "ayana": "dakshinayana",
+    "ritu": "Varsha",
+    "dayNight": "day"
+   }
+  },
+  "themeKp/pune1984": {
+   "ayanamsa": {
+    "mode": "KRISHNAMURTI",
+    "seId": 5,
+    "trueDeg": 23.53991231459701,
+    "meanDeg": 23.544017775224802,
+    "displayDeg": 23.53991231459701
+   },
+   "lagnaLon": 296.8921001618152,
+   "bodyLon": {
+    "Su": 84.05223648763499,
+    "Mo": 222.44931313973657,
+    "Ma": 200.67639205015914,
+    "Me": 101.67086281078358,
+    "Ju": 253.26972153872734,
+    "Ve": 90.5804127089129,
+    "Sa": 196.1715665153497,
+    "Ra": 40.89287455534523,
+    "Ke": 220.89287455534523
+   },
+   "panchanga": {
+    "sun": {
+     "sunrise": 2445890.5263976273,
+     "sunset": 2445891.070387672,
+     "nextSunrise": 2445891.5266326163,
+     "definition": "hinduGeometric"
+    },
+    "vara": {
+     "index": 1,
+     "lord": "Mo",
+     "civilWeekday": 1,
+     "differsFromCivil": false
+    },
+    "tithi": {
+     "index": 11,
+     "start": 2445890.643905665,
+     "end": 2445891.608447577,
+     "paksha": "shukla",
+     "numberInPaksha": 12,
+     "elapsedFraction": 0.5330897210084657
+    },
+    "nakshatra": {
+     "index": 16,
+     "start": 2445890.478752519,
+     "end": 2445891.471989955,
+     "pada": 3,
+     "lord": "Sa",
+     "elapsedFraction": 0.6836984854802424
+    },
+    "yoga": {
+     "index": 22,
+     "start": 2445890.243804003,
+     "end": 2445891.1677652253,
+     "elapsedFraction": 0.9876162220528684
+    },
+    "karana": {
+     "index": 23,
+     "start": 2445891.1243274463,
+     "end": 2445891.608447577,
+     "name": "Balava",
+     "elapsedFraction": 0.06617944201693149
+    },
+    "moonSign": 7,
+    "sunSign": 2,
+    "paksha": "shukla",
+    "masa": {
+     "amanta": {
+      "name": 3,
+      "adhika": false,
+      "kshayaFollows": false,
+      "start": 2445880.6378158582,
+      "end": 2445909.9939123644
+     },
+     "purnimanta": {
+      "name": 3,
+      "adhika": false
+     }
+    },
+    "year": {
+     "shaka": 1906,
+     "vsChaitradi": 2041,
+     "vsKartikadi": 2040,
+     "kali": 5085,
+     "samvatsaraSouth": 57,
+     "samvatsaraNorth": 10,
+     "samvatsaraKartikadi": 8,
+     "jovianRunning": 10
+    },
+    "ayana": "uttarayana",
+    "ritu": "Grishma",
+    "dayNight": "night"
+   }
+  },
+  "themeKp/delhi2023": {
+   "ayanamsa": {
+    "mode": "KRISHNAMURTI",
+    "seId": 5,
+    "trueDeg": 24.08777553696071,
+    "meanDeg": 24.089650045687563,
+    "displayDeg": 24.08777553696071
+   },
+   "lagnaLon": 185.9606253232032,
+   "bodyLon": {
+    "Su": 104.69645821116492,
+    "Mo": 277.5219401646839,
+    "Ma": 139.31546889143672,
+    "Me": 130.49487575192887,
+    "Ju": 19.623081691483183,
+    "Ve": 122.84002337118982,
+    "Sa": 311.608097231243,
+    "Ra": 4.876323544280907,
+    "Ke": 184.8763235442809
+   },
+   "panchanga": {
+    "sun": {
+     "sunrise": 2460157.511405123,
+     "sunset": 2460158.068300425,
+     "nextSunrise": 2460158.5117900623,
+     "definition": "hinduGeometric"
+    },
+    "vara": {
+     "index": 2,
+     "lord": "Ma",
+     "civilWeekday": 2,
+     "differsFromCivil": false
+    },
+    "tithi": {
+     "index": 14,
+     "start": 2460157.432252769,
+     "end": 2460158.2719941777,
+     "paksha": "shukla",
+     "numberInPaksha": 15,
+     "elapsedFraction": 0.40212349612658
+    },
+    "nakshatra": {
+     "index": 20,
+     "start": 2460157.0550522846,
+     "end": 2460157.9333135528,
+     "pada": 4,
+     "lord": "Su",
+     "elapsedFraction": 0.8141455123512897
+    },
+    "yoga": {
+     "index": 1,
+     "start": 2460157.2203762573,
+     "end": 2460158.0451621455,
+     "elapsedFraction": 0.6663798781886583
+    },
+    "karana": {
+     "index": 28,
+     "start": 2460157.432252769,
+     "end": 2460157.8530278844,
+     "name": "Vishti",
+     "elapsedFraction": 0.80424699225316
+    },
+    "moonSign": 9,
+    "sunSign": 3,
+    "paksha": "shukla",
+    "masa": {
+     "amanta": {
+      "name": 4,
+      "adhika": true,
+      "kshayaFollows": false,
+      "start": 2460143.272108559,
+      "end": 2460172.9015190047
+     },
+     "purnimanta": {
+      "name": 4,
+      "adhika": true
+     }
+    },
+    "year": {
+     "shaka": 1945,
+     "vsChaitradi": 2080,
+     "vsKartikadi": 2079,
+     "kali": 5124,
+     "samvatsaraSouth": 36,
+     "samvatsaraNorth": 49,
+     "samvatsaraKartikadi": 47,
+     "jovianRunning": 50
+    },
+    "ayana": "dakshinayana",
+    "ritu": "Varsha",
+    "dayNight": "day"
+   }
+  }
+ }
+}

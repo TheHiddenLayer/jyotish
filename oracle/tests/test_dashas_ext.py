@@ -4,21 +4,26 @@ Spec vectors exercised through the dump section itself: Y-08, Y-09, Y-10 (Yogini
 (Ashtottari), C-01, C-02 (Chara), V-13, V-17, V-18 (Vimshottari MDs/ADs feeding the chains). It also checks the
 contract invariants and the dump.py wiring.
 
-    python -I oracle/tests/test_dashas_ext.py
+    python -I -m pytest oracle/tests/test_dashas_ext.py
 """
 
+# Run as a script (python -I oracle/tests/test_<unit>.py [more test files, pytest options]): the same run under pytest,
+# whose conftest.py puts the oracle's modules on sys.path before the imports below. The further arguments are passed
+# on, so the glob form python -I oracle/tests/test_*.py runs every file it names, not the first alone.
+if __name__ == "__main__":
+    import sys
+
+    import pytest
+
+    raise SystemExit(pytest.main(["-q", "-p", "no:cacheprovider", __file__, *sys.argv[1:]]))
+
 import json
-import os
-import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "py"))
-sys.path.insert(0, os.path.join(HERE, ".."))
 
-import swisseph as swe  # noqa: E402
+import swisseph as swe
 
-import dashas as d  # noqa: E402
-import dashas_ext as dx  # noqa: E402
+import dashas as d
+import dashas_ext as dx
 
 SEC = 1.0 / 86400
 TOL = 0.02 * SEC  # spec values printed to 0.01 s
@@ -253,28 +258,11 @@ def test_dump_wiring():
     case = dict(CASE_AMIT, delta_t=swe.deltat(JD_AMIT))
     externals = {k: dump._resolve(k) for k in dump.EXTERNAL}
     out = dump.dump_case(case, externals)
-    assert "error" not in out and list(out)[-1] == "dashas-ext"
+    keys = list(out)  # dashas-ext is the last contract key; only the extension registry follows it
+    landed = [k for k in dump.dump_registry.EXT_KEYS  # IC §13: a key omitted until landed is absent
+              if k not in dump.dump_registry.OMIT_UNTIL_LANDED or externals[k][0] is not None]
+    assert "error" not in out and keys[keys.index("dashas-ext") + 1:] == landed
     assert out["dashas-ext"]["ashtottari"]["applicable"] is True
     assert out["dashas-ext"]["vimshottari_chains"][0]["chain"][0]["start_jd"] == out["vimshottari"][0]["start_jd"]
     bad = dict(case, dump_settings={"ashtottari_force": "yes"})
     assert dump.dump_case(bad, externals)["dashas-ext"] is None
-
-
-def _run():
-    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
-    failed = 0
-    for name, fn in tests:
-        try:
-            fn()
-            print("PASS", name)
-        except Exception as exc:  # noqa: BLE001
-            failed += 1
-            import traceback
-            traceback.print_exc()
-            print("FAIL", name, "->", repr(exc))
-    print("\n%d passed, %d failed" % (len(tests) - failed, failed))
-    return failed
-
-
-if __name__ == "__main__":
-    sys.exit(1 if _run() else 0)

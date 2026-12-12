@@ -1,4 +1,7 @@
-# macOS packaging (electron-builder). Build: npm run dist:mac -> dist/mac-arm64/Jyotish.app, .zip, and .dmg (scripts/make-dmg.sh)
+# macOS packaging (electron-builder). Build: npm run dist:mac -> dist/mac-arm64/Jyotish.app (electron-builder builds
+# only the app folder), then scripts/make-dmg.sh runs scripts/check-packaged.mjs on it and, only when every check
+# passes, writes the release artifacts dist/Jyotish-<version>-arm64-mac.zip and dist/Jyotish-<version>-arm64.dmg.
+# electron-builder.e2e.yml extends this file for the e2e artifact (dist-e2e/, plan-final D30).
 appId: app.jyotish.desktop
 productName: Jyotish
 copyright: Calculation engine uses the Swiss Ephemeris (Astrodienst AG, AGPL-3.0); place data GeoNames (CC BY 4.0)
@@ -28,15 +31,44 @@ npmRebuild: false
 mac:
   category: public.app-category.lifestyle
   icon: build/icon.png
-  # Only darwin-arm64 prebuilds ship with sweph 2.10.4.
+  # Only darwin-arm64 prebuilds ship with sweph 2.10.4. The app folder only: no artifact a user could download exists
+  # before check:packaged has passed (scripts/make-dmg.sh writes the zip and the DMG after it).
   target:
-    - target: zip
+    - target: dir
       arch: [arm64]
   # No Developer ID certificate on this machine: ad-hoc signature (runs locally; Gatekeeper on other Macs will
-  # require right-click > Open, or notarization with a Developer ID).
+  # require right-click > Open, or notarization with a Developer ID). Not notarized. An ad-hoc signature changes with
+  # every build, so after an update macOS asks again for the Keychain item that holds the library key ("Always Allow").
+  # CAUTION: electron-builder 26 reads identity "-" as a filter: it lists the code-signing identities of the default
+  # keychain and signs with the first whose line contains "-" (a hyphenated name or e-mail), and signs ad hoc only when
+  # none matches. To keep a build strictly ad hoc and off the keychain, set CSC_KEYCHAIN to a path with no keychain:
+  #   CSC_KEYCHAIN="$TMPDIR/none.keychain-db" npm run dist:mac
+  # check:packaged fails a bundle signed with a keychain identity unless RELEASE=1 asks for one.
   identity: "-"
-  hardenedRuntime: false
+  notarize: false
+  # Hardened runtime (plan E2 item 2) with exactly the exceptions in build/entitlements.mac.plist, for the app and
+  # every helper process; no entitlement automation, so the signed set is exactly that file.
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  preAutoEntitlements: false
   darkModeSupport: true
   artifactName: Jyotish-${version}-${arch}-mac.${ext}
   extendInfo:
     NSHumanReadableCopyright: "Jyotish — Vedic astrology. Swiss Ephemeris © Astrodienst AG (AGPL-3.0); GeoNames CC BY 4.0."
+# Electron fuses (plan E2 item 1), flipped in the Electron framework before signing. With the hardened runtime they
+# keep another program of the same user from running its code inside the installed, unmodified app (the code identity
+# the Keychain trusts with the library key): no ELECTRON_RUN_AS_NODE, no NODE_OPTIONS, no Node inspector switches, the
+# app only from app.asar, and app.asar checked against the hash in Info.plist. Chromium's own debugging switches have
+# no fuse; src/main/security.ts refuses them. scripts/check-packaged.mjs reads the six back from the bundle.
+# Remaining risk until a Developer ID signature with library validation exists: the ad-hoc signature needs
+# disable-library-validation (build/entitlements.mac.plist), so a program that can write to the bundle can turn the
+# fuses back on in Electron Framework and re-sign only the framework; the main executable's CDHash, which an ad-hoc
+# Keychain ACL pins, does not change (src/main/security.ts header).
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  enableCookieEncryption: true

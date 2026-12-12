@@ -1,0 +1,2168 @@
+{
+ "package": "IR-SU",
+ "spec": "docs/spec/redesign/IR-SU.md §7 (SU1 synodicCycle, SU3 CombustionInfo.orbs)",
+ "collected": "2026-12-10",
+ "policy": [
+  "No expected value was produced by this repository's code. Published vectors transcribe the source's printed values (docs/spec/redesign/IR-SU.md §7, which cites each page); where a published contrast sets SU1's value beside the source's, it names the vector that value comes from (schema 'su1') and does not restate it. Derived vectors (provenance 'derived') apply the working they state to the PAC-NL26 rows they carry, as printed (degrees, minutes, seconds at 0h TT), and the tests re-derive them from those rows, except SU1-ST-PAC, which reuses the stations E13A-X derived from PAC-NL26 and quotes E13A-X's working. Every derived vector states its working.",
+  "'check' values are the spec's independent pyswisseph 2.10.03 computation (Lahiri, geocentric, SE default ΔT), used only to size tolerances; they are never expected values.",
+  "Vectors with asserted false are contrasts (§7.7): definitions SU1 does not follow. Their tests assert the stated difference, so that nobody 'fixes' SU1 against them.",
+  "Times: 'jst' is UT+9, 'ist' UT+5:30, 'tt' Terrestrial Time (converted to UT with the engine's ΔT, as E13A-X does), 'ut' Universal Time."
+ ],
+ "schema": {
+  "published": "The instant as the source prints it, in the vector's timeScale.",
+  "tolerance.seconds": "Allowed |engine − expected| in seconds of time. NAO-PH and NAO-MP print the minute rounded, so their instants are good to ±30 s; their vectors allow 5 s more for the almanac's ephemeris and ΔT: ±35 s (IR-SU §7.1).",
+  "tolerance.window": "AM-COMB: the engine instant lies in [printed − 5 s, printed + 65 s) (the page truncates to the minute; 5 s each way for its ephemeris and ΔT).",
+  "rows": "PAC-NL26 rows as printed (d m s, 0h TT): 'lon' the graha's, 'sun' the Sun's; e_k = signedDiff(lon, sun).",
+  "working": "How the expected value follows from the rows.",
+  "ut (derived vectors), derivedUt": "The spec's rendering of the derived TT instant with pyswisseph 2.10.03's ΔT (68.80–68.88 s in 2026). The engine's ΔT is 69.05–69.14 s there, so these renderings sit 0.1–0.4 s after the engine's conversion of the same TT; the tests convert 'tt' with the engine's ΔT and do not read them.",
+  "events": "Whole-cycle vectors: each expected event names the vector (and part) its instant and tolerance come from.",
+  "su1": "Contrasts (asserted false): the SU1 side of a published record names the vector (and part) its instant and value come from, and never restates them; the test reads them from that vector, with its tolerance."
+ },
+ "sources": {
+  "SS": "Sūrya Siddhānta, tr. E. Burgess (1860), read at swaveda.com (chapters 2, 9, 10).",
+  "BPHS-S": "Bṛhat Parāśara Horā Śāstra, tr. R. Santhanam, ch. 7 vv. 28–29 with notes.",
+  "NAO-PH": {
+   "citation": "National Astronomical Observatory of Japan, Koyomi Station, Celestial Phenomena in 2026",
+   "url": "https://eco.mtk.nao.ac.jp/cgi-bin/koyomi/cande/phenomena_fy_en.cgi?year=2026",
+   "read": "2026-12-10",
+   "timeScale": "JST (UT+9), to the minute, rounded"
+  },
+  "NAO-MP": {
+   "citation": "National Astronomical Observatory of Japan, Koyomi Station, moon phases 2026",
+   "url": "https://eco.mtk.nao.ac.jp/cgi-bin/koyomi/cande/phenomena_p_en.cgi?year=2026",
+   "read": "2026-12-10",
+   "timeScale": "JST (UT+9), to the minute, rounded"
+  },
+  "NAO-FAQ": {
+   "citation": "NAO Koyomi Station, FAQ on phenomena: conjunction and opposition in ecliptic longitude; greatest elongation is the greatest angular distance; stationary points in right ascension",
+   "url": "https://eco.mtk.nao.ac.jp/koyomi/faq/phenomena.html.en",
+   "read": "2026-12-10"
+  },
+  "AM-COMB": {
+   "citation": "Astromitra, Combust planets (orbs Ju 11, Ve 10 (8 retrograde), Sa 15, Ma 17, Me 14 (12 retrograde); Sidereal, Lahiri; IST; the minute printed truncated)",
+   "url": "https://www.astromitra.com/transit/combust-planets.php",
+   "read": "2026-12-10"
+  },
+  "VM-COMB": {
+   "citation": "Vedicmarga, Venus combust 2026 (Nepal time, UT+5:45); corroboration only",
+   "url": "https://vedicmarga.com/transit/venus/combust/2026/",
+   "read": "2026-12-10"
+  },
+  "DRIK-ASTA": {
+   "citation": "Drik Panchang, Shukra asta 2025, New Delhi (timings for the observer's location); contrast only",
+   "url": "https://www.drikpanchang.com/planet/asta/shukra-asta-date-time.html?year=2025",
+   "read": "2026-12-10"
+  },
+  "PAC-NL26": {
+   "citation": "Positional Astronomy Centre (IMD Kolkata): daily nirayana longitudes for 2026 at 0h TT",
+   "see": "test/fixtures/external/E13a.json sources.PAC-NL26 (URL and SHA-256 of the PDFs)"
+  },
+  "E13A-X": {
+   "citation": "test/fixtures/external/E13a.json (transits §10): the PAC-NL26 and VAYA station vectors"
+  }
+ },
+ "vectors": [
+  {
+   "id": "SU1-NAO-01",
+   "rule": "IR-SU §2.2 item 1",
+   "source": "NAO-PH",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Me",
+   "kind": "conjSup",
+   "jst": "2026-01-22 00:49",
+   "tolerance": {
+    "seconds": 35
+   },
+   "check": {
+    "ut": "15:48:54"
+   }
+  },
+  {
+   "id": "SU1-NAO-02",
+   "rule": "IR-SU §2.2 item 1",
+   "source": "NAO-PH",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Me",
+   "kind": "conjInf",
+   "jst": "2026-03-07 20:02",
+   "tolerance": {
+    "seconds": 35
+   },
+   "check": {
+    "ut": "11:01:44"
+   }
+  },
+  {
+   "id": "SU1-NAO-03",
+   "rule": "IR-SU §2.2 item 1",
+   "source": "NAO-PH",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Me",
+   "kind": "conjSup",
+   "jst": "2026-05-14 23:24",
+   "tolerance": {
+    "seconds": 35
+   },
+   "check": {
+    "ut": "14:24:23"
+   }
+  },
+  {
+   "id": "SU1-NAO-04",
+   "rule": "IR-SU §2.2 item 1",
+   "source": "NAO-PH",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Me",
+   "kind": "conjInf",
+   "jst": "2026-07-13 10:26",
+   "tolerance": {
+    "seconds": 35
+   },
+   "check": {
+    "ut": "01:25:46"
+   }
+  },
+  {
+   "id": "SU1-NAO-05",
+   "rule": "IR-SU §2.2 item 1",
+   "source": "NAO-PH",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Me",
+   "kind": "conjSup",
+   "jst": "2026-08-28 02:04",
+   "tolerance": {
+    "seconds": 35
+   },
+   "check": {
+    "ut": "17:03:48"
+   }
+  },
+  {
+   "id": "SU1-NAO-06",
+   "rule": "IR-SU §2.2 item 1",
+   "source": "NAO-PH",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Me",
+   "kind": "conjInf",
+   "jst": "2026-11-04 23:24",
+   "tolerance": {
+    "seconds": 35
+   },
+   "check": {
+    "ut": "14:24:19"
+   }
+  },
+  {
+   "id": "SU1-NAO-07",
+   "rule": "IR-SU §2.2 item 1",
+   "source": "NAO-PH",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Ve",
+   "kind": "conjSup",
+   "jst": "2026-01-07 01:36",
+   "tolerance": {
+    "seconds": 35
+   },
+   "check": {
+    "ut": "16:36:00"
+   }
+  },
+  {
+   "id": "SU1-NAO-08",
+   "rule": "IR-SU §2.2 item 1",
+   "source": "NAO-PH",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Ve",
+   "kind": "conjInf",
+   "jst": "2026-10-24 12:44",
+   "tolerance": {
+    "seconds": 35
+   },
+   "check": {
+    "ut": "03:44:07"
+   }
+  },
+  {
+   "id": "SU1-NAO-09",
+   "rule": "IR-SU §2.2 item 1",
+   "source": "NAO-PH",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Ma",
+   "kind": "conj",
+   "jst": "2026-01-09 20:41",
+   "tolerance": {
+    "seconds": 35
+   },
+   "check": {
+    "ut": "11:41:13"
+   }
+  },
+  {
+   "id": "SU1-NAO-10",
+   "rule": "IR-SU §2.2 item 1",
+   "source": "NAO-PH",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Ju",
+   "kind": "opposition",
+   "jst": "2026-01-10 17:42",
+   "tolerance": {
+    "seconds": 35
+   },
+   "check": {
+    "ut": "08:42:10"
+   }
+  },
+  {
+   "id": "SU1-NAO-11",
+   "rule": "IR-SU §2.2 item 1",
+   "source": "NAO-PH",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Ju",
+   "kind": "conj",
+   "jst": "2026-07-29 21:18",
+   "tolerance": {
+    "seconds": 35
+   },
+   "check": {
+    "ut": "12:17:53"
+   }
+  },
+  {
+   "id": "SU1-NAO-12",
+   "rule": "IR-SU §2.2 item 1",
+   "source": "NAO-PH",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Sa",
+   "kind": "conj",
+   "jst": "2026-03-25 17:55",
+   "tolerance": {
+    "seconds": 35
+   },
+   "check": {
+    "ut": "08:55:14"
+   }
+  },
+  {
+   "id": "SU1-NAO-13",
+   "rule": "IR-SU §2.2 item 1",
+   "source": "NAO-PH",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Sa",
+   "kind": "opposition",
+   "jst": "2026-10-04 21:29",
+   "tolerance": {
+    "seconds": 35
+   },
+   "check": {
+    "ut": "12:29:14"
+   }
+  },
+  {
+   "id": "SU1-NAO-14",
+   "rule": "IR-SU §2.2 item 1 (the Moon)",
+   "source": "NAO-MP",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Mo",
+   "conj": [
+    "2026-01-19 04:52",
+    "2026-02-17 21:01",
+    "2026-03-19 10:23",
+    "2026-04-17 20:52",
+    "2026-05-17 05:01",
+    "2026-06-15 11:54",
+    "2026-07-14 18:44",
+    "2026-08-13 02:37",
+    "2026-09-11 12:27",
+    "2026-10-11 00:50",
+    "2026-11-09 16:02",
+    "2026-12-09 09:52"
+   ],
+   "opposition": [
+    "2026-01-03 19:03",
+    "2026-02-02 07:09",
+    "2026-03-03 20:38",
+    "2026-04-02 11:12",
+    "2026-05-02 02:23",
+    "2026-05-31 17:45",
+    "2026-06-30 08:57",
+    "2026-07-29 23:36",
+    "2026-08-28 13:19",
+    "2026-09-27 01:49",
+    "2026-10-26 13:12",
+    "2026-11-24 23:54",
+    "2026-12-24 10:28"
+   ],
+   "timeScale": "jst",
+   "tolerance": {
+    "seconds": 35
+   },
+   "check": {
+    "note": "the check rounds to NAO's minute in all 25",
+    "example": "2026-12-09 new moon 00:51:51.5 UT, NAO 09:52 JST"
+   }
+  },
+  {
+   "id": "SU1-ST-PAC",
+   "rule": "IR-SU §2.2 item 2",
+   "source": [
+    "PAC-NL26",
+    "E13A-X"
+   ],
+   "provenance": "derived",
+   "asserted": true,
+   "stationsFrom": {
+    "file": "test/fixtures/external/E13a.json",
+    "vectors": [
+     "PAC-ME-2026",
+     "PAC-VE-2026",
+     "PAC-JU-2026",
+     "PAC-SA-2026"
+    ]
+   },
+   "working": "PAC-NL26 prints daily longitudes, never station instants. The stations are E13A-X's, worked from those rows by the working E13a.json states for PAC-ME-2026, PAC-VE-2026, PAC-JU-2026 and PAC-SA-2026 (`obtained`), quoted: \"PAC-NL26 daily 0h TT nirayana longitudes; crossings = root of the 8-point Lagrange interpolant of the unwrapped series minus the boundary, stations = root of its derivative (bisection, 60 halvings); initial = the interpolant at startUtc + ΔT. Classes and motion by transits §2 applied to the interpolated values.\" They are reused unchanged: the instants (jdTt, tt) and the station longitudes.",
+   "note": "The sidereal stations of E13A-X (jdTt, TT), reused as SU1 stationRetro / stationDirect events with their transits §10 tolerances. By §2.2 item 2 they are also the ledger's stations.",
+   "tolerance": {
+    "seconds": {
+     "Me": 60,
+     "Ve": 60,
+     "Ju": 120,
+     "Sa": 180
+    },
+    "lonDeg": 0.0005
+   }
+  },
+  {
+   "id": "SU1-ST-VAYA",
+   "rule": "IR-SU §2.2 item 2",
+   "source": "E13A-X",
+   "provenance": "published",
+   "asserted": true,
+   "stationsFrom": {
+    "file": "test/fixtures/external/E13a.json",
+    "vectors": [
+     "VAYA-SA-STATION"
+    ]
+   },
+   "note": "VAYA's Saturn stations 2022–2030 (UTC, to the minute), reused with E13A-X's ±3 min.",
+   "tolerance": {
+    "seconds": 180
+   }
+  },
+  {
+   "id": "SU1-GE-01",
+   "rule": "IR-SU §2.2 item 3 (greatest elongation in longitude)",
+   "source": "PAC-NL26",
+   "provenance": "derived",
+   "asserted": true,
+   "body": "Me",
+   "kind": "maxElongEast",
+   "rows": [
+    {
+     "date": "2026-02-17",
+     "lon": "321 47 54.248",
+     "sun": "304 5 53.809"
+    },
+    {
+     "date": "2026-02-18",
+     "lon": "323 2 33.1046",
+     "sun": "305 6 28.3236"
+    },
+    {
+     "date": "2026-02-19",
+     "lon": "324 10 51.953",
+     "sun": "306 7 1.303"
+    },
+    {
+     "date": "2026-02-20",
+     "lon": "325 12 9.6515",
+     "sun": "307 7 32.6305"
+    },
+    {
+     "date": "2026-02-21",
+     "lon": "326 5 46.5282",
+     "sun": "308 8 2.2372"
+    },
+    {
+     "date": "2026-02-22",
+     "lon": "326 51 5.7342",
+     "sun": "309 8 30.0392"
+    },
+    {
+     "date": "2026-02-23",
+     "lon": "327 27 34.537",
+     "sun": "310 8 55.983"
+    },
+    {
+     "date": "2026-02-24",
+     "lon": "327 54 45.7826",
+     "sun": "311 9 19.9696"
+    }
+   ],
+   "working": "e_k = signedDiff(lon, sun) at each 0h TT row; the 8-point Lagrange interpolant of e through the eight rows (k0−3 … k0+4 around the row k0 of the extreme e_k); the instant is the root of its derivative in [k0 − 1, k0 + 1] (bisection, 60 halvings) and e the interpolant there. TT → UT with the engine's ΔT.",
+   "expected": {
+    "tt": "2026-02-19T14:36:29.9",
+    "ut": "2026-02-19T14:35:21.0",
+    "e": 18.086504,
+    "ek": [
+     17.700122,
+     17.934661,
+     18.064069,
+     18.07695,
+     17.962303,
+     17.709915,
+     17.310709,
+     16.75717
+    ]
+   },
+   "tolerance": {
+    "seconds": 120,
+    "e": 3e-05
+   },
+   "check": {
+    "note": "derived minus pyswisseph's zero of r",
+    "dtSeconds": 2.2,
+    "de": 2.6e-08
+   }
+  },
+  {
+   "id": "SU1-GE-02",
+   "rule": "IR-SU §2.2 item 3 (greatest elongation in longitude)",
+   "source": "PAC-NL26",
+   "provenance": "derived",
+   "asserted": true,
+   "body": "Me",
+   "kind": "maxElongWest",
+   "rows": [
+    {
+     "date": "2026-04-01",
+     "lon": "319 28 16.3626",
+     "sun": "347 2 58.7696"
+    },
+    {
+     "date": "2026-04-02",
+     "lon": "320 20 34.5835",
+     "sun": "348 2 10.3745"
+    },
+    {
+     "date": "2026-04-03",
+     "lon": "321 15 57.7508",
+     "sun": "349 1 19.9168"
+    },
+    {
+     "date": "2026-04-04",
+     "lon": "322 14 16.1929",
+     "sun": "350 0 27.4859"
+    },
+    {
+     "date": "2026-04-05",
+     "lon": "323 15 21.079",
+     "sun": "350 59 33.115"
+    },
+    {
+     "date": "2026-04-06",
+     "lon": "324 19 4.326",
+     "sun": "351 58 36.864"
+    },
+    {
+     "date": "2026-04-07",
+     "lon": "325 25 18.6054",
+     "sun": "352 57 38.7734"
+    },
+    {
+     "date": "2026-04-08",
+     "lon": "326 33 57.2288",
+     "sun": "353 56 38.8638"
+    }
+   ],
+   "working": "e_k = signedDiff(lon, sun) at each 0h TT row; the 8-point Lagrange interpolant of e through the eight rows (k0−3 … k0+4 around the row k0 of the extreme e_k); the instant is the root of its derivative in [k0 − 1, k0 + 1] (bisection, 60 halvings) and e the interpolant there. TT → UT with the engine's ΔT.",
+   "expected": {
+    "tt": "2026-04-03T18:49:35.8",
+    "ut": "2026-04-03T18:48:26.9",
+    "e": -27.770898,
+    "ek": [
+     -27.578446,
+     -27.693275,
+     -27.756157,
+     -27.769804,
+     -27.736677,
+     -27.659038,
+     -27.538936,
+     -27.378232
+    ]
+   },
+   "tolerance": {
+    "seconds": 120,
+    "e": 3e-05
+   },
+   "check": {
+    "note": "derived minus pyswisseph's zero of r",
+    "dtSeconds": -0.9,
+    "de": 1e-05
+   }
+  },
+  {
+   "id": "SU1-GE-03",
+   "rule": "IR-SU §2.2 item 3 (greatest elongation in longitude)",
+   "source": "PAC-NL26",
+   "provenance": "derived",
+   "asserted": true,
+   "body": "Me",
+   "kind": "maxElongEast",
+   "rows": [
+    {
+     "date": "2026-06-13",
+     "lon": "82 2 45.3088",
+     "sun": "57 47 36.5848"
+    },
+    {
+     "date": "2026-06-14",
+     "lon": "83 8 21.7512",
+     "sun": "58 44 57.9952"
+    },
+    {
+     "date": "2026-06-15",
+     "lon": "84 10 38.4876",
+     "sun": "59 42 18.8076"
+    },
+    {
+     "date": "2026-06-16",
+     "lon": "85 9 30.818",
+     "sun": "60 39 38.997"
+    },
+    {
+     "date": "2026-06-17",
+     "lon": "86 4 53.605",
+     "sun": "61 36 58.491"
+    },
+    {
+     "date": "2026-06-18",
+     "lon": "86 56 41.2766",
+     "sun": "62 34 17.2496"
+    },
+    {
+     "date": "2026-06-19",
+     "lon": "87 44 47.9513",
+     "sun": "63 31 35.2563"
+    },
+    {
+     "date": "2026-06-20",
+     "lon": "88 29 7.4502",
+     "sun": "64 28 52.4872"
+    }
+   ],
+   "working": "e_k = signedDiff(lon, sun) at each 0h TT row; the 8-point Lagrange interpolant of e through the eight rows (k0−3 … k0+4 around the row k0 of the extreme e_k); the instant is the root of its derivative in [k0 − 1, k0 + 1] (bisection, 60 halvings) and e the interpolant there. TT → UT with the engine's ΔT.",
+   "expected": {
+    "tt": "2026-06-15T22:41:21.0",
+    "ut": "2026-06-15T22:40:12.1",
+    "e": 24.497814,
+    "ek": [
+     24.252423,
+     24.389932,
+     24.472133,
+     24.497728,
+     24.465309,
+     24.373341,
+     24.220193,
+     24.004156
+    ]
+   },
+   "tolerance": {
+    "seconds": 120,
+    "e": 3e-05
+   },
+   "check": {
+    "note": "derived minus pyswisseph's zero of r",
+    "dtSeconds": 1.8,
+    "de": 1.5e-06
+   }
+  },
+  {
+   "id": "SU1-GE-04",
+   "rule": "IR-SU §2.2 item 3 (greatest elongation in longitude)",
+   "source": "PAC-NL26",
+   "provenance": "derived",
+   "asserted": true,
+   "body": "Me",
+   "kind": "maxElongWest",
+   "rows": [
+    {
+     "date": "2026-07-31",
+     "lon": "84 32 11.4841",
+     "sun": "103 36 3.8891"
+    },
+    {
+     "date": "2026-08-01",
+     "lon": "85 17 19.1176",
+     "sun": "104 33 25.9716"
+    },
+    {
+     "date": "2026-08-02",
+     "lon": "86 8 23.4861",
+     "sun": "105 30 49.0201"
+    },
+    {
+     "date": "2026-08-03",
+     "lon": "87 5 19.3823",
+     "sun": "106 28 13.1103"
+    },
+    {
+     "date": "2026-08-04",
+     "lon": "88 8 0.334",
+     "sun": "107 25 38.303"
+    },
+    {
+     "date": "2026-08-05",
+     "lon": "89 16 18.5481",
+     "sun": "108 23 4.6921"
+    },
+    {
+     "date": "2026-08-06",
+     "lon": "90 30 4.8356",
+     "sun": "109 20 32.3156"
+    },
+    {
+     "date": "2026-08-07",
+     "lon": "91 49 8.5342",
+     "sun": "110 18 1.2292"
+    }
+   ],
+   "working": "e_k = signedDiff(lon, sun) at each 0h TT row; the 8-point Lagrange interpolant of e through the eight rows (k0−3 … k0+4 around the row k0 of the extreme e_k); the instant is the root of its derivative in [k0 − 1, k0 + 1] (bisection, 60 halvings) and e the interpolant there. TT → UT with the engine's ΔT.",
+   "expected": {
+    "tt": "2026-08-02T13:55:47.6",
+    "ut": "2026-08-02T13:54:38.7",
+    "e": -19.390052,
+    "ek": [
+     -19.064557,
+     -19.268571,
+     -19.373759,
+     -19.381591,
+     -19.29388,
+     -19.112818,
+     -18.840967,
+     -18.481304
+    ]
+   },
+   "tolerance": {
+    "seconds": 120,
+    "e": 3e-05
+   },
+   "check": {
+    "note": "derived minus pyswisseph's zero of r",
+    "dtSeconds": 0.1,
+    "de": -1e-06
+   }
+  },
+  {
+   "id": "SU1-GE-05",
+   "rule": "IR-SU §2.2 item 3 (greatest elongation in longitude)",
+   "source": "PAC-NL26",
+   "provenance": "derived",
+   "asserted": true,
+   "body": "Me",
+   "kind": "maxElongEast",
+   "rows": [
+    {
+     "date": "2026-10-09",
+     "lon": "196 16 27.5756",
+     "sun": "171 29 10.8676"
+    },
+    {
+     "date": "2026-10-10",
+     "lon": "197 22 20.7565",
+     "sun": "172 28 27.6065"
+    },
+    {
+     "date": "2026-10-11",
+     "lon": "198 26 1.6984",
+     "sun": "173 27 46.4274"
+    },
+    {
+     "date": "2026-10-12",
+     "lon": "199 27 18.8221",
+     "sun": "174 27 7.2641"
+    },
+    {
+     "date": "2026-10-13",
+     "lon": "200 25 59.048",
+     "sun": "175 26 30.063"
+    },
+    {
+     "date": "2026-10-14",
+     "lon": "201 21 47.6801",
+     "sun": "176 25 54.7561"
+    },
+    {
+     "date": "2026-10-15",
+     "lon": "202 14 28.1535",
+     "sun": "177 25 21.3285"
+    },
+    {
+     "date": "2026-10-16",
+     "lon": "203 3 41.9908",
+     "sun": "178 24 49.7108"
+    }
+   ],
+   "working": "e_k = signedDiff(lon, sun) at each 0h TT row; the 8-point Lagrange interpolant of e through the eight rows (k0−3 … k0+4 around the row k0 of the extreme e_k); the instant is the root of its derivative in [k0 − 1, k0 + 1] (bisection, 60 halvings) and e the interpolant there. TT → UT with the engine's ΔT.",
+   "expected": {
+    "tt": "2026-10-12T05:51:25.6",
+    "ut": "2026-10-12T05:50:16.8",
+    "e": 25.004542,
+    "ek": [
+     24.787974,
+     24.898097,
+     24.970909,
+     25.003211,
+     24.991385,
+     24.931368,
+     24.818563,
+     24.647856
+    ]
+   },
+   "tolerance": {
+    "seconds": 120,
+    "e": 3e-05
+   },
+   "check": {
+    "note": "derived minus pyswisseph's zero of r",
+    "dtSeconds": -9.8,
+    "de": 1.8e-06
+   }
+  },
+  {
+   "id": "SU1-GE-06",
+   "rule": "IR-SU §2.2 item 3 (greatest elongation in longitude)",
+   "source": "PAC-NL26",
+   "provenance": "derived",
+   "asserted": true,
+   "body": "Me",
+   "kind": "maxElongWest",
+   "rows": [
+    {
+     "date": "2026-11-18",
+     "lon": "192 23 8.5497",
+     "sun": "211 25 4.2087"
+    },
+    {
+     "date": "2026-11-19",
+     "lon": "193 8 7.4552",
+     "sun": "212 25 34.2952"
+    },
+    {
+     "date": "2026-11-20",
+     "lon": "193 59 52.9454",
+     "sun": "213 26 5.6284"
+    },
+    {
+     "date": "2026-11-21",
+     "lon": "194 57 35.6176",
+     "sun": "214 26 38.2156"
+    },
+    {
+     "date": "2026-11-22",
+     "lon": "196 0 29.8068",
+     "sun": "215 27 12.0518"
+    },
+    {
+     "date": "2026-11-23",
+     "lon": "197 7 54.0611",
+     "sun": "216 27 47.1661"
+    },
+    {
+     "date": "2026-11-24",
+     "lon": "198 19 11.2038",
+     "sun": "217 28 23.5918"
+    },
+    {
+     "date": "2026-11-25",
+     "lon": "199 33 48.3389",
+     "sun": "218 29 1.3869"
+    }
+   ],
+   "working": "e_k = signedDiff(lon, sun) at each 0h TT row; the 8-point Lagrange interpolant of e through the eight rows (k0−3 … k0+4 around the row k0 of the extreme e_k); the instant is the root of its derivative in [k0 − 1, k0 + 1] (bisection, 60 halvings) and e the interpolant there. TT → UT with the engine's ΔT.",
+   "expected": {
+    "tt": "2026-11-21T00:34:57.9",
+    "ut": "2026-11-21T00:33:49.1",
+    "e": -19.48408,
+    "ek": [
+     -19.032128,
+     -19.290789,
+     -19.436856,
+     -19.484055,
+     -19.445068,
+     -19.331418,
+     -19.153441,
+     -18.920291
+    ]
+   },
+   "tolerance": {
+    "seconds": 120,
+    "e": 3e-05
+   },
+   "check": {
+    "note": "derived minus pyswisseph's zero of r",
+    "dtSeconds": 0.0,
+    "de": -2.7e-06
+   }
+  },
+  {
+   "id": "SU1-GE-07",
+   "rule": "IR-SU §2.2 item 3 (greatest elongation in longitude)",
+   "source": "PAC-NL26",
+   "provenance": "derived",
+   "asserted": true,
+   "body": "Ve",
+   "kind": "maxElongEast",
+   "rows": [
+    {
+     "date": "2026-08-12",
+     "lon": "160 56 32.5964",
+     "sun": "115 5 45.4444"
+    },
+    {
+     "date": "2026-08-13",
+     "lon": "161 55 9.1851",
+     "sun": "116 3 22.0531"
+    },
+    {
+     "date": "2026-08-14",
+     "lon": "162 53 22.6764",
+     "sun": "117 0 59.8224"
+    },
+    {
+     "date": "2026-08-15",
+     "lon": "163 51 12.1983",
+     "sun": "117 58 38.6903"
+    },
+    {
+     "date": "2026-08-16",
+     "lon": "164 48 36.8707",
+     "sun": "118 56 18.6257"
+    },
+    {
+     "date": "2026-08-17",
+     "lon": "165 45 35.7656",
+     "sun": "119 53 59.6306"
+    },
+    {
+     "date": "2026-08-18",
+     "lon": "166 42 7.8888",
+     "sun": "120 51 41.6778"
+    },
+    {
+     "date": "2026-08-19",
+     "lon": "167 38 12.2535",
+     "sun": "121 49 24.7685"
+    }
+   ],
+   "working": "e_k = signedDiff(lon, sun) at each 0h TT row; the 8-point Lagrange interpolant of e through the eight rows (k0−3 … k0+4 around the row k0 of the extreme e_k); the instant is the root of its derivative in [k0 − 1, k0 + 1] (bisection, 60 halvings) and e the interpolant there. TT → UT with the engine's ΔT.",
+   "expected": {
+    "tt": "2026-08-14T22:00:02.0",
+    "ut": "2026-08-14T21:58:53.2",
+    "e": 45.875999,
+    "ek": [
+     45.846431,
+     45.863092,
+     45.873015,
+     45.875974,
+     45.871735,
+     45.860037,
+     45.840614,
+     45.81319
+    ]
+   },
+   "tolerance": {
+    "seconds": 300,
+    "e": 3e-05
+   },
+   "check": {
+    "note": "derived minus pyswisseph's zero of r",
+    "dtSeconds": -3.3,
+    "de": -9.4e-07
+   }
+  },
+  {
+   "id": "SU1-GE-08",
+   "rule": "IR-SU §2.2 item 3 (greatest elongation in longitude)",
+   "source": "PAC-NL26",
+   "provenance": "derived",
+   "asserted": true,
+   "body": "Ve",
+   "kind": "maxElongWest",
+   "rows": [
+    {
+     "date": "2027-01-01",
+     "lon": "209 15 7.798",
+     "sun": "256 4 56.397"
+    },
+    {
+     "date": "2027-01-02",
+     "lon": "210 15 20.6826",
+     "sun": "257 6 5.8206"
+    },
+    {
+     "date": "2027-01-03",
+     "lon": "211 15 59.4069",
+     "sun": "258 7 15.5739"
+    },
+    {
+     "date": "2027-01-04",
+     "lon": "212 17 2.9972",
+     "sun": "259 8 25.5892"
+    },
+    {
+     "date": "2027-01-05",
+     "lon": "213 18 30.4644",
+     "sun": "260 9 35.7924"
+    },
+    {
+     "date": "2027-01-06",
+     "lon": "214 20 20.9089",
+     "sun": "261 10 46.0889"
+    },
+    {
+     "date": "2027-01-07",
+     "lon": "215 22 33.4594",
+     "sun": "262 11 56.4024"
+    },
+    {
+     "date": "2027-01-08",
+     "lon": "216 25 7.2715",
+     "sun": "263 13 6.6595"
+    }
+   ],
+   "working": "e_k = signedDiff(lon, sun) at each 0h TT row; the 8-point Lagrange interpolant of e through the eight rows (k0−3 … k0+4 around the row k0 of the extreme e_k); the instant is the root of its derivative in [k0 − 1, k0 + 1] (bisection, 60 halvings) and e the interpolant there. TT → UT with the engine's ΔT.",
+   "expected": {
+    "tt": "2027-01-03T18:23:13.8",
+    "ut": "2027-01-03T18:22:05.0",
+    "e": -46.856456,
+    "ek": [
+     -46.830166,
+     -46.845872,
+     -46.854491,
+     -46.856276,
+     -46.85148,
+     -46.840328,
+     -46.82304,
+     -46.79983
+    ]
+   },
+   "tolerance": {
+    "seconds": 300,
+    "e": 3e-05
+   },
+   "check": {
+    "note": "derived minus pyswisseph's zero of r",
+    "dtSeconds": -14.4,
+    "de": -2.5e-06
+   }
+  },
+  {
+   "id": "SU1-AM-01",
+   "rule": "IR-SU §2.4 (asta, udaya); §3 (SU3 orbs)",
+   "source": "AM-COMB",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Ju",
+   "orb": 11,
+   "retrograde": false,
+   "asta": {
+    "ist": "2026-07-14 18:03",
+    "check": "18:03:53"
+   },
+   "udaya": {
+    "ist": "2026-08-13 15:53",
+    "check": "15:53:06"
+   },
+   "tolerance": {
+    "window": [
+     -5,
+     65
+    ]
+   }
+  },
+  {
+   "id": "SU1-AM-02",
+   "rule": "IR-SU §2.4 (asta, udaya); §3 (SU3 orbs)",
+   "source": "AM-COMB",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Ve",
+   "orb": 10,
+   "retrograde": false,
+   "asta": {
+    "ist": "2025-11-26 11:51",
+    "check": "11:51:38"
+   },
+   "udaya": {
+    "ist": "2026-02-17 15:08",
+    "check": "15:08:19"
+   },
+   "tolerance": {
+    "window": [
+     -5,
+     65
+    ]
+   }
+  },
+  {
+   "id": "SU1-AM-03",
+   "rule": "IR-SU §2.4 (asta, udaya); §3 (SU3 orbs)",
+   "source": "AM-COMB",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Ve",
+   "orb": 8,
+   "retrograde": true,
+   "asta": {
+    "ist": "2026-10-19 08:15",
+    "check": "08:15:38"
+   },
+   "udaya": {
+    "ist": "2026-10-29 09:39",
+    "check": "09:39:58"
+   },
+   "tolerance": {
+    "window": [
+     -5,
+     65
+    ]
+   }
+  },
+  {
+   "id": "SU1-AM-04",
+   "rule": "IR-SU §2.4 (asta, udaya); §3 (SU3 orbs)",
+   "source": "AM-COMB",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Sa",
+   "orb": 15,
+   "retrograde": false,
+   "asta": {
+    "ist": "2026-03-08 09:34",
+    "check": "09:34:35"
+   },
+   "udaya": {
+    "ist": "2026-04-12 00:04",
+    "check": "00:04:59"
+   },
+   "tolerance": {
+    "window": [
+     -5,
+     65
+    ]
+   }
+  },
+  {
+   "id": "SU1-AM-05",
+   "rule": "IR-SU §2.4 (asta, udaya); §3 (SU3 orbs)",
+   "source": "AM-COMB",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Ma",
+   "orb": 17,
+   "retrograde": false,
+   "asta": {
+    "ist": "2025-11-06 23:51",
+    "check": "23:51:11"
+   },
+   "udaya": {
+    "ist": "2026-03-26 14:07",
+    "check": "14:07:06"
+   },
+   "tolerance": {
+    "window": [
+     -5,
+     65
+    ]
+   }
+  },
+  {
+   "id": "SU1-AM-06",
+   "rule": "IR-SU §2.4 (asta, udaya); §3 (SU3 orbs)",
+   "source": "AM-COMB",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Me",
+   "orb": 14,
+   "retrograde": false,
+   "asta": {
+    "ist": "2025-12-28 00:15",
+    "check": "00:15:04.5"
+   },
+   "udaya": {
+    "ist": "2026-02-10 04:16",
+    "check": "04:16:00"
+   },
+   "tolerance": {
+    "window": [
+     -5,
+     65
+    ]
+   }
+  },
+  {
+   "id": "SU1-AM-07",
+   "rule": "IR-SU §2.4 (asta, udaya); §3 (SU3 orbs)",
+   "source": "AM-COMB",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Me",
+   "orb": 12,
+   "retrograde": true,
+   "asta": {
+    "ist": "2026-02-28 22:07",
+    "check": "22:07:48"
+   },
+   "udaya": {
+    "ist": "2026-03-13 22:09",
+    "check": "22:09:58"
+   },
+   "tolerance": {
+    "window": [
+     -5,
+     65
+    ]
+   }
+  },
+  {
+   "id": "SU1-AM-08",
+   "rule": "IR-SU §2.4 (asta, udaya); §3 (SU3 orbs)",
+   "source": "AM-COMB",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Me",
+   "orb": 14,
+   "retrograde": false,
+   "asta": {
+    "ist": "2026-05-01 23:16",
+    "check": "23:16:46"
+   },
+   "udaya": {
+    "ist": "2026-05-26 23:24",
+    "check": "23:24:09"
+   },
+   "tolerance": {
+    "window": [
+     -5,
+     65
+    ]
+   }
+  },
+  {
+   "id": "SU1-AM-09",
+   "rule": "IR-SU §2.4 (asta, udaya); §3 (SU3 orbs)",
+   "source": "AM-COMB",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Me",
+   "orb": 12,
+   "retrograde": true,
+   "asta": {
+    "ist": "2026-07-05 09:12",
+    "check": "09:12:41"
+   },
+   "udaya": {
+    "ist": "2026-07-21 14:08",
+    "check": "14:08:27"
+   },
+   "tolerance": {
+    "window": [
+     -5,
+     65
+    ]
+   }
+  },
+  {
+   "id": "SU1-AM-10",
+   "rule": "IR-SU §2.4 (asta, udaya); §3 (SU3 orbs)",
+   "source": "AM-COMB",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Me",
+   "orb": 14,
+   "retrograde": false,
+   "asta": {
+    "ist": "2026-08-14 01:28",
+    "check": "01:28:26"
+   },
+   "udaya": {
+    "ist": "2026-09-13 18:35",
+    "check": "18:35:57"
+   },
+   "tolerance": {
+    "window": [
+     -5,
+     65
+    ]
+   }
+  },
+  {
+   "id": "SU1-AM-11",
+   "rule": "IR-SU §2.4 (asta, udaya); §3 (SU3 orbs)",
+   "source": "AM-COMB",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Me",
+   "orb": 12,
+   "retrograde": true,
+   "asta": {
+    "ist": "2026-10-30 06:04",
+    "check": "06:04:13"
+   },
+   "udaya": {
+    "ist": "2026-11-10 15:54",
+    "check": "15:54:10"
+   },
+   "tolerance": {
+    "window": [
+     -5,
+     65
+    ]
+   }
+  },
+  {
+   "id": "SU1-AM-12",
+   "rule": "IR-SU §2.4 (asta, udaya); §3 (SU3 orbs)",
+   "source": "AM-COMB",
+   "provenance": "published",
+   "asserted": true,
+   "body": "Me",
+   "orb": 14,
+   "retrograde": false,
+   "asta": {
+    "ist": "2026-12-07 00:55",
+    "check": "00:55:00.06"
+   },
+   "udaya": {
+    "ist": "2027-01-23 18:51",
+    "check": "18:51:45"
+   },
+   "tolerance": {
+    "window": [
+     -5,
+     65
+    ]
+   }
+  },
+  {
+   "id": "SU3-AM-ORBS",
+   "rule": "IR-SU §3 (combustionOrbs, default settings)",
+   "source": "AM-COMB",
+   "provenance": "published",
+   "asserted": true,
+   "note": "AM-COMB prints seven numbers: one orb each for Jupiter (11), Saturn (15) and Mars (17), and a direct and a retrograde orb for Venus (10, 8) and Mercury (14, 12); its retrograde periods (SU1-AM-03, -07, -09, -11) use Me 12 and Ve 8. Exactly these seven are asserted. The retrograde orbs of Mars, Jupiter and Saturn are not printed and not asserted (those grahas are retrograde only at |e| ≥ 108°, IR-SU §2.11, beyond any orb). The 24 instants of SU1-AM-01 … 12 are the evidence that these orbs are applied.",
+   "expected": {
+    "Ma": {
+     "direct": 17
+    },
+    "Me": {
+     "direct": 14,
+     "retrograde": 12
+    },
+    "Ju": {
+     "direct": 11
+    },
+    "Ve": {
+     "direct": 10,
+     "retrograde": 8
+    },
+    "Sa": {
+     "direct": 15
+    }
+   },
+   "corroboration": {
+    "source": "VM-COMB",
+    "asserted": false,
+    "note": "SU1-AM-03 in Nepal time: 2026-10-19 08:31 and 10-29 09:55 NPT (rounded); check 08:30:38 and 09:54:58 NPT"
+   }
+  },
+  {
+   "id": "SU1-SWITCH",
+   "rule": "IR-SU §2.4 item 4 (the orb switch at a station)",
+   "source": [
+    "PAC-NL26",
+    "E13A-X",
+    "AM-COMB"
+   ],
+   "provenance": "derived",
+   "asserted": true,
+   "body": "Me",
+   "settings": {
+    "core": {
+     "combustion": {
+      "orbs": {
+       "Me": {
+        "direct": 15,
+        "retrograde": 12
+       }
+      },
+      "useRetrogradeOrbs": true
+     }
+    }
+   },
+   "rows": [
+    {
+     "date": "2026-02-22",
+     "lon": "326 51 5.7342",
+     "sun": "309 8 30.0392"
+    },
+    {
+     "date": "2026-02-23",
+     "lon": "327 27 34.537",
+     "sun": "310 8 55.983"
+    },
+    {
+     "date": "2026-02-24",
+     "lon": "327 54 45.7826",
+     "sun": "311 9 19.9696"
+    },
+    {
+     "date": "2026-02-25",
+     "lon": "328 12 19.3185",
+     "sun": "312 9 41.9985"
+    },
+    {
+     "date": "2026-02-26",
+     "lon": "328 20 3.4425",
+     "sun": "313 10 2.0345"
+    },
+    {
+     "date": "2026-02-27",
+     "lon": "328 17 56.2357",
+     "sun": "314 10 20.0637"
+    },
+    {
+     "date": "2026-02-28",
+     "lon": "328 6 6.8816",
+     "sun": "315 10 36.1026"
+    },
+    {
+     "date": "2026-03-01",
+     "lon": "327 44 56.5207",
+     "sun": "316 10 50.2027"
+    }
+   ],
+   "working": "e_k = signedDiff(lon, sun) at the rows 02-22 … 03-01 (0h TT); 8-point Lagrange through them (day 0 = 02-22 0h TT). SWITCH-1: the root of the interpolant − 15 between days 2 and 4.28. SWITCH-2: the station instant is E13A-X's (PAC-ME-2026, Me R 2026-02-26T06:48:37.8 TT), e the interpolant there. SWITCH-3: the root of the interpolant − 12 between days 5 and 7; its published instant is SU1-AM-07's asta. TT → UT with the engine's ΔT.",
+   "ek": [
+    17.709915,
+    17.310709,
+    16.75717,
+    16.0437,
+    15.167058,
+    14.126714,
+    12.925216,
+    11.568422
+   ],
+   "expected": [
+    {
+     "id": "SU1-SWITCH-1",
+     "kind": "asta",
+     "tt": "2026-02-26T04:07:18.5",
+     "ut": "2026-02-26T04:06:09.6",
+     "e": 15,
+     "tolerance": {
+      "seconds": 10
+     },
+     "check": {
+      "ut": "04:06:09.9"
+     }
+    },
+    {
+     "id": "SU1-SWITCH-2",
+     "kind": "stationRetro",
+     "then": "udaya",
+     "tt": "2026-02-26T06:48:37.8",
+     "ut": "2026-02-26T06:47:28.9",
+     "e": 14.888424,
+     "tolerance": {
+      "seconds": 60,
+      "e": 0.0005
+     },
+     "check": {
+      "ut": "06:47:30.7",
+      "e": 14.888406
+     }
+    },
+    {
+     "id": "SU1-SWITCH-3",
+     "kind": "asta",
+     "tt": "2026-02-28T16:38:56.9",
+     "ut": "2026-02-28T16:37:48.0",
+     "e": 12,
+     "publishedBy": "SU1-AM-07.asta"
+    }
+   ],
+   "arcs": [
+    {
+     "kind": "asta",
+     "t0": "SU1-SWITCH-1",
+     "t1": "SU1-SWITCH-2"
+    },
+    {
+     "kind": "asta",
+     "t0": "SU1-SWITCH-3",
+     "t1": "SU1-AM-07.udaya"
+    }
+   ],
+   "defaults": "With the default orbs (Me 14/12) only SU1-SWITCH-3 and the second arc exist (14.888 ≥ 14)."
+  },
+  {
+   "id": "SU1-ME-2026A",
+   "rule": "IR-SU §2.3–§2.7 (the Mercury cycle of §2.10)",
+   "source": [
+    "NAO-PH",
+    "AM-COMB",
+    "PAC-NL26",
+    "E13A-X"
+   ],
+   "provenance": "derived",
+   "asserted": true,
+   "body": "Me",
+   "working": "Assembled from the vectors above: each instant keeps its own source and tolerance; the structure is asserted exactly.",
+   "requests": [
+    {
+     "ut": "2026-01-21T16:00:00Z",
+     "legAt": "far"
+    },
+    {
+     "ut": "2026-03-01T00:00:00Z",
+     "legAt": "near"
+    },
+    {
+     "ut": "2026-05-14T14:00:00Z",
+     "legAt": "far"
+    }
+   ],
+   "start": "SU1-NAO-01",
+   "end": "SU1-NAO-03",
+   "events": [
+    {
+     "id": "Me.2461062.conjSup.0",
+     "from": "SU1-NAO-01"
+    },
+    {
+     "id": "Me.2461062.udaya.0",
+     "from": "SU1-AM-06.udaya"
+    },
+    {
+     "id": "Me.2461062.maxElongEast.0",
+     "from": "SU1-GE-01"
+    },
+    {
+     "id": "Me.2461062.stationRetro.0",
+     "from": "SU1-ST-PAC:Me:retrograde:2026-02-26"
+    },
+    {
+     "id": "Me.2461062.asta.0",
+     "from": "SU1-AM-07.asta"
+    },
+    {
+     "id": "Me.2461062.conjInf.0",
+     "from": "SU1-NAO-02"
+    },
+    {
+     "id": "Me.2461062.udaya.1",
+     "from": "SU1-AM-07.udaya"
+    },
+    {
+     "id": "Me.2461062.stationDirect.0",
+     "from": "SU1-ST-PAC:Me:direct:2026-03-20"
+    },
+    {
+     "id": "Me.2461062.maxElongWest.0",
+     "from": "SU1-GE-02"
+    },
+    {
+     "id": "Me.2461062.asta.1",
+     "from": "SU1-AM-08.asta"
+    }
+   ],
+   "legs": [
+    {
+     "leg": "far",
+     "sense": "east",
+     "sweep": 18.0865
+    },
+    {
+     "leg": "near",
+     "sense": "west",
+     "sweep": -45.8574
+    },
+    {
+     "leg": "far",
+     "sense": "east",
+     "sweep": 27.7709
+    }
+   ],
+   "sweepTolerance": 0.0001,
+   "arcs": [
+    {
+     "kind": "asta",
+     "t0": "start",
+     "t1": "SU1-AM-06.udaya",
+     "clipStart": true,
+     "clipEnd": false
+    },
+    {
+     "kind": "vakra",
+     "t0": "SU1-ST-PAC:Me:retrograde:2026-02-26",
+     "t1": "SU1-ST-PAC:Me:direct:2026-03-20",
+     "clipStart": false,
+     "clipEnd": false
+    },
+    {
+     "kind": "asta",
+     "t0": "SU1-AM-07.asta",
+     "t1": "SU1-AM-07.udaya",
+     "clipStart": false,
+     "clipEnd": false
+    },
+    {
+     "kind": "asta",
+     "t0": "SU1-AM-08.asta",
+     "t1": "end",
+     "clipStart": false,
+     "clipEnd": true
+    }
+   ]
+  },
+  {
+   "id": "SU1-VE-2026",
+   "rule": "IR-SU §2.3–§2.7 (prefix of the Venus cycle from SU1-NAO-07)",
+   "source": [
+    "NAO-PH",
+    "AM-COMB",
+    "PAC-NL26",
+    "E13A-X"
+   ],
+   "provenance": "derived",
+   "asserted": true,
+   "body": "Ve",
+   "working": "Assembled from the vectors above. The cycle ends in August 2027, beyond the published tables, so its end is not asserted.",
+   "start": "SU1-NAO-07",
+   "events": [
+    {
+     "kind": "conjSup",
+     "from": "SU1-NAO-07"
+    },
+    {
+     "kind": "udaya",
+     "from": "SU1-AM-02.udaya"
+    },
+    {
+     "kind": "maxElongEast",
+     "from": "SU1-GE-07"
+    },
+    {
+     "kind": "stationRetro",
+     "from": "SU1-ST-PAC:Ve:retrograde:2026-10-03"
+    },
+    {
+     "kind": "asta",
+     "from": "SU1-AM-03.asta"
+    },
+    {
+     "kind": "conjInf",
+     "from": "SU1-NAO-08"
+    },
+    {
+     "kind": "udaya",
+     "from": "SU1-AM-03.udaya"
+    },
+    {
+     "kind": "stationDirect",
+     "from": "SU1-ST-PAC:Ve:direct:2026-11-14"
+    },
+    {
+     "kind": "maxElongWest",
+     "from": "SU1-GE-08"
+    }
+   ],
+   "firstArc": {
+    "kind": "asta",
+    "t0": "start",
+    "t1": "SU1-AM-02.udaya",
+    "clipStart": true,
+    "clipEnd": false
+   }
+  },
+  {
+   "id": "SU1-MO-2026-11",
+   "rule": "IR-SU §2.3–§2.7 (the lunation from the new moon of 2026-11-09)",
+   "source": [
+    "NAO-MP",
+    "PAC-NL26"
+   ],
+   "provenance": "derived",
+   "asserted": true,
+   "body": "Mo",
+   "start": {
+    "jst": "2026-11-09 16:02",
+    "from": "SU1-NAO-14",
+    "derivedUt": "2026-11-09T07:02:06.9"
+   },
+   "udaya": {
+    "tt": "2026-11-10T08:31:46.0",
+    "ut": "2026-11-10T08:30:37.2",
+    "e": 12,
+    "rows": [
+     {
+      "date": "2026-11-06",
+      "lon": "160 50 11.6829",
+      "sun": "199 20 56.5677"
+     },
+     {
+      "date": "2026-11-07",
+      "lon": "173 44 11.5071",
+      "sun": "200 21 7.9343"
+     },
+     {
+      "date": "2026-11-08",
+      "lon": "186 27 28.9887",
+      "sun": "201 21 21.2203"
+     },
+     {
+      "date": "2026-11-09",
+      "lon": "199 0 7.4446",
+      "sun": "202 21 36.3462"
+     },
+     {
+      "date": "2026-11-10",
+      "lon": "211 22 7.9126",
+      "sun": "203 21 53.2414"
+     },
+     {
+      "date": "2026-11-11",
+      "lon": "223 33 48.5498",
+      "sun": "204 22 11.8196"
+     },
+     {
+      "date": "2026-11-12",
+      "lon": "235 36 2.5862",
+      "sun": "205 22 32.0393"
+     },
+     {
+      "date": "2026-11-13",
+      "lon": "247 30 31.3985",
+      "sun": "206 22 53.815"
+     }
+    ],
+    "working": "e_k = signedDiff(lon, sun) at the eight rows (0h TT); 8-point Lagrange through them (day 0 = the first row); the instant is the root of the interpolant − target (bisection, 60 halvings) in the row interval where e_k − target changes sign. TT → UT with the engine's ΔT.",
+    "tolerance": {
+     "seconds": 10
+    }
+   },
+   "opposition": {
+    "jst": "2026-11-24 23:54",
+    "from": "SU1-NAO-14"
+   },
+   "asta": {
+    "tt": "2026-12-07T22:44:12.4",
+    "ut": "2026-12-07T22:43:03.5",
+    "e": -12,
+    "rows": [
+     {
+      "date": "2026-12-05",
+      "lon": "183 21 52.3955",
+      "sun": "228 36 41.2211"
+     },
+     {
+      "date": "2026-12-06",
+      "lon": "195 48 24.0748",
+      "sun": "229 37 35.109"
+     },
+     {
+      "date": "2026-12-07",
+      "lon": "208 5 29.3881",
+      "sun": "230 38 30.1837"
+     },
+     {
+      "date": "2026-12-08",
+      "lon": "220 14 24.6902",
+      "sun": "231 39 26.3956"
+     },
+     {
+      "date": "2026-12-09",
+      "lon": "232 16 11.785",
+      "sun": "232 40 23.63"
+     },
+     {
+      "date": "2026-12-10",
+      "lon": "244 11 53.5501",
+      "sun": "233 41 21.8317"
+     },
+     {
+      "date": "2026-12-11",
+      "lon": "256 2 50.0111",
+      "sun": "234 42 20.914"
+     },
+     {
+      "date": "2026-12-12",
+      "lon": "267 50 52.2619",
+      "sun": "235 43 20.7742"
+     }
+    ],
+    "working": "e_k = signedDiff(lon, sun) at the eight rows (0h TT); 8-point Lagrange through them (day 0 = the first row); the instant is the root of the interpolant − target (bisection, 60 halvings) in the row interval where e_k − target changes sign. TT → UT with the engine's ΔT.",
+    "tolerance": {
+     "seconds": 10
+    }
+   },
+   "end": {
+    "jst": "2026-12-09 09:52",
+    "from": "SU1-NAO-14"
+   },
+   "legs": [
+    {
+     "leg": null,
+     "sense": "east",
+     "sweep": 360
+    }
+   ],
+   "sweepTolerance": 1e-06,
+   "legAt": null,
+   "arcs": [
+    {
+     "kind": "asta",
+     "t0": "start",
+     "t1": "udaya",
+     "clipStart": true,
+     "clipEnd": false
+    },
+    {
+     "kind": "asta",
+     "t0": "asta",
+     "t1": "end",
+     "clipStart": false,
+     "clipEnd": true
+    }
+   ]
+  },
+  {
+   "id": "SU1-JU-2026",
+   "rule": "IR-SU §2.3–§2.7 (the Jupiter cycle ending at SU1-NAO-11)",
+   "source": [
+    "NAO-PH",
+    "AM-COMB",
+    "E13A-X"
+   ],
+   "provenance": "derived",
+   "asserted": true,
+   "body": "Ju",
+   "working": "Assembled from the vectors above; the 2025 start is not asserted.",
+   "eventsFrom2026": [
+    {
+     "kind": "opposition",
+     "from": "SU1-NAO-10"
+    },
+    {
+     "kind": "stationDirect",
+     "from": "SU1-ST-PAC:Ju:direct:2026-03-11"
+    },
+    {
+     "kind": "asta",
+     "from": "SU1-AM-01.asta"
+    }
+   ],
+   "end": "SU1-NAO-11",
+   "lastArc": {
+    "kind": "asta",
+    "t0": "SU1-AM-01.asta",
+    "t1": "end",
+    "clipStart": false,
+    "clipEnd": true
+   },
+   "leg": null,
+   "sense": "west"
+  },
+  {
+   "id": "SU1-SA-2026",
+   "rule": "IR-SU §2.3–§2.7 (the Saturn cycle starting at SU1-NAO-12)",
+   "source": [
+    "NAO-PH",
+    "AM-COMB",
+    "E13A-X"
+   ],
+   "provenance": "derived",
+   "asserted": true,
+   "body": "Sa",
+   "working": "Assembled from the vectors above; the 2027 end is not asserted.",
+   "events": [
+    {
+     "kind": "conj",
+     "from": "SU1-NAO-12"
+    },
+    {
+     "kind": "udaya",
+     "from": "SU1-AM-04.udaya"
+    },
+    {
+     "kind": "stationRetro",
+     "from": "SU1-ST-PAC:Sa:retrograde:2026-07-26"
+    },
+    {
+     "kind": "opposition",
+     "from": "SU1-NAO-13"
+    },
+    {
+     "kind": "stationDirect",
+     "from": "SU1-ST-PAC:Sa:direct:2026-12-11"
+    }
+   ],
+   "previousCycle": {
+    "end": "SU1-NAO-12",
+    "lastEvent": {
+     "kind": "asta",
+     "from": "SU1-AM-04.asta"
+    }
+   },
+   "leg": null,
+   "sense": "west"
+  },
+  {
+   "id": "SU1-MA-2026",
+   "rule": "IR-SU §2.3–§2.7 (the Mars cycles meeting at SU1-NAO-09)",
+   "source": [
+    "NAO-PH",
+    "AM-COMB"
+   ],
+   "provenance": "derived",
+   "asserted": true,
+   "body": "Ma",
+   "working": "Assembled from the vectors above.",
+   "cycleFrom": "SU1-NAO-09",
+   "secondEvent": {
+    "kind": "udaya",
+    "from": "SU1-AM-05.udaya"
+   },
+   "previousCycle": {
+    "end": "SU1-NAO-09",
+    "lastEvent": {
+     "kind": "asta",
+     "from": "SU1-AM-05.asta"
+    },
+    "lastArc": {
+     "kind": "asta",
+     "t0": "SU1-AM-05.asta",
+     "t1": "end",
+     "clipStart": false,
+     "clipEnd": true
+    }
+   },
+   "leg": null,
+   "sense": "west"
+  },
+  {
+   "id": "SU1-CX-NAO-GE",
+   "rule": "IR-SU §2.2 item 3 [CONVENTION]: greatest elongation in longitude, not angular",
+   "source": "NAO-PH",
+   "provenance": "published",
+   "asserted": false,
+   "stated": "The angular distance includes the latitude, so its extremum differs from SU1's by up to about 8 h and 0.16° (NAO prints the hour).",
+   "items": [
+    {
+     "body": "Me",
+     "kind": "maxElongEast",
+     "nao": {
+      "jst": "2026-02-20 03h",
+      "value": "18°07′"
+     },
+     "su1": {
+      "from": "SU1-GE-01"
+     }
+    },
+    {
+     "body": "Me",
+     "kind": "maxElongWest",
+     "nao": {
+      "jst": "2026-04-04 07h",
+      "value": "27°49′"
+     },
+     "su1": {
+      "from": "SU1-GE-02"
+     }
+    },
+    {
+     "body": "Me",
+     "kind": "maxElongEast",
+     "nao": {
+      "jst": "2026-06-16 05h",
+      "value": "24°31′"
+     },
+     "su1": {
+      "from": "SU1-GE-03"
+     }
+    },
+    {
+     "body": "Me",
+     "kind": "maxElongWest",
+     "nao": {
+      "jst": "2026-08-02 17h",
+      "value": "19°28′"
+     },
+     "su1": {
+      "from": "SU1-GE-04"
+     }
+    },
+    {
+     "body": "Me",
+     "kind": "maxElongEast",
+     "nao": {
+      "jst": "2026-10-12 19h",
+      "value": "25°10′"
+     },
+     "su1": {
+      "from": "SU1-GE-05"
+     }
+    },
+    {
+     "body": "Me",
+     "kind": "maxElongWest",
+     "nao": {
+      "jst": "2026-11-21 08h",
+      "value": "19°37′"
+     },
+     "su1": {
+      "from": "SU1-GE-06"
+     }
+    },
+    {
+     "body": "Ve",
+     "kind": "maxElongEast",
+     "nao": {
+      "jst": "2026-08-15 15h",
+      "value": "45°53′"
+     },
+     "su1": {
+      "from": "SU1-GE-07"
+     }
+    }
+   ]
+  },
+  {
+   "id": "SU1-CX-NAO-RA",
+   "rule": "IR-SU §0.3: stations are sidereal-longitude stations, not stations in right ascension",
+   "source": [
+    "NAO-PH",
+    "E13A-X"
+   ],
+   "provenance": "published",
+   "asserted": false,
+   "items": [
+    {
+     "body": "Me",
+     "kind": "stationRetro",
+     "nao": {
+      "jst": "2026-02-26 01:46"
+     },
+     "su1": {
+      "from": "SU1-ST-PAC:Me:retrograde:2026-02-26"
+     }
+    },
+    {
+     "body": "Sa",
+     "kind": "stationRetro",
+     "nao": {
+      "jst": "2026-07-28 08:09"
+     },
+     "su1": {
+      "from": "SU1-ST-PAC:Sa:retrograde:2026-07-26"
+     }
+    }
+   ]
+  },
+  {
+   "id": "SU1-CX-DRIK",
+   "rule": "IR-SU §2.4: asta and udaya are SS's distances applied to |e|, not observed heliacal settings and risings",
+   "source": "DRIK-ASTA",
+   "provenance": "published",
+   "asserted": false,
+   "stated": "At Drik's instants |e| is 5.6°, 0.05°, 6.4° and 6.2° (check), not the 8° or 10° of the rule: the page computes visibility for an observer. SU1's are AM-COMB's (2025-11-26 to 2026-02-17).",
+   "items": [
+    {
+     "kind": "asta",
+     "ist": "2025-03-19 19:00"
+    },
+    {
+     "kind": "udaya",
+     "ist": "2025-03-23 05:52"
+    },
+    {
+     "kind": "asta",
+     "ist": "2025-12-11 06:35"
+    },
+    {
+     "kind": "udaya",
+     "ist": "2026-02-01 18:27"
+    }
+   ],
+   "su1": {
+    "asta": "SU1-AM-02.asta",
+    "udaya": "SU1-AM-02.udaya"
+   },
+   "check": {
+    "absE": [
+     5.6,
+     0.05,
+     6.4,
+     6.2
+    ],
+    "note": "pyswisseph 2.10.03 |e| at Drik's four instants, as IR-SU §7.7 states them; not asserted. The test asserts only the published instants: |e| more than 1° inside Venus's orb there, and SU1's asta span containing Drik's with no SU1 asta or udaya within a day."
+   }
+  },
+  {
+   "id": "SU1-UT-1",
+   "rule": "IR-SU §4 (the birth-day window: one request)",
+   "source": [
+    "E13A-X",
+    "PAC-NL26"
+   ],
+   "provenance": "derived",
+   "asserted": true,
+   "birth": {
+    "date": "2026-02-26",
+    "tz": "Asia/Kolkata",
+    "place": "any place in Asia/Kolkata (geocentric default settings: the place does not change e)"
+   },
+   "body": "Me",
+   "working": "The window of the date is [D 00:00 IST, D+1 00:00 IST) (unknown-time UT-3), so U0 = 2026-02-25 18:30 UT. A = the cycle of SU1-ME-2026A, whose end (2026-05-14) is after U1: one request.",
+   "requests": 1,
+   "changes": [
+    {
+     "kind": "stationRetro",
+     "from": "SU1-ST-PAC:Me:retrograde:2026-02-26"
+    }
+   ],
+   "check": {
+    "eU0": 15.3817,
+    "eU1": 14.3786,
+    "note": "C is false all day: above the direct orb 14 before the station, above the retrograde orb 12 after it"
+   },
+   "withSwitchOrbs": {
+    "settings": {
+     "core": {
+      "combustion": {
+       "orbs": {
+        "Me": {
+         "direct": 15,
+         "retrograde": 12
+        }
+       }
+      }
+     }
+    },
+    "changes": [
+     {
+      "kind": "asta",
+      "from": "SU1-SWITCH-1"
+     },
+     {
+      "kind": "stationRetro",
+      "from": "SU1-ST-PAC:Me:retrograde:2026-02-26"
+     },
+     {
+      "kind": "udaya",
+      "from": "SU1-SWITCH-2"
+     }
+    ]
+   },
+   "lanes": {
+    "atU0": {
+     "leg": "near",
+     "sense": "west"
+    },
+    "changes": []
+   }
+  },
+  {
+   "id": "SU1-UT-2",
+   "rule": "IR-SU §4 (the birth-day window: two requests)",
+   "source": [
+    "NAO-MP",
+    "PAC-NL26"
+   ],
+   "provenance": "derived",
+   "asserted": true,
+   "birth": {
+    "date": "2026-12-09",
+    "tz": "Asia/Kolkata",
+    "place": "any place in Asia/Kolkata (geocentric default settings: the place does not change e)"
+   },
+   "body": "Mo",
+   "working": "U0 = 2026-12-08 18:30 UT. A = the lunation ending at the new moon 2026-12-09 00:52 UT (NAO-MP, 06:22 IST), inside the window, so S16 asks again at U1; B is the lunation from A.end. A's last asta (2026-12-07 22:43:03.5 UT, SU1-MO-2026-11) is before U0 and B's first udaya (2026-12-10 03:16:33 UT, e = +12, check only) after U1.",
+   "requests": 2,
+   "aEnd": {
+    "jst": "2026-12-09 09:52",
+    "from": "SU1-NAO-14"
+   },
+   "changes": [],
+   "check": {
+    "eU0": -2.9089,
+    "eU1": 8.0247,
+    "bFirstUdayaUt": "2026-12-10T03:16:33",
+    "note": "C reads combust all day; a new synodic cycle begins in the day"
+   },
+   "lanes": {
+    "atU0": {
+     "leg": null,
+     "sense": "east"
+    },
+    "changes": []
+   }
+  },
+  {
+   "id": "SU1-UT-3",
+   "rule": "IR-SU §4 item 4 (the birth-day window: a lane and chevron change)",
+   "source": [
+    "PAC-NL26",
+    "E13A-X"
+   ],
+   "provenance": "derived",
+   "asserted": true,
+   "birth": {
+    "date": "2026-02-19",
+    "tz": "Asia/Kolkata",
+    "place": "any place in Asia/Kolkata (geocentric default settings: the place does not change e)"
+   },
+   "body": "Me",
+   "working": "The window of the date is [D 00:00 IST, D+1 00:00 IST) (unknown-time UT-3), so U0 = 2026-02-18 18:30 UT and U1 = 2026-02-19 18:30 UT. A = the cycle of SU1-ME-2026A, whose end (2026-05-14) is after U1: one request. GE-01 (derived from PAC-NL26, IR-SU §7.3: 2026-02-19 14:36:29.9 TT, about 20:05 IST) lies inside the window, so the far leg (sense east) holds until it and the near leg (sense west) from it (§2.6); A.legAt at U0 is far. Mercury stations on 2026-02-26 (E13A-X, SU1-ST-PAC), so it is direct all day, and e stays above the direct orb 14 all day (check), so the window holds no C/R change.",
+   "requests": 1,
+   "changes": [],
+   "lanes": {
+    "atU0": {
+     "leg": "far",
+     "sense": "east"
+    },
+    "changes": [
+     {
+      "kind": "maxElongEast",
+      "from": "SU1-GE-01",
+      "to": {
+       "leg": "near",
+       "sense": "west"
+      }
+     }
+    ]
+   },
+   "check": {
+    "eU0": 18.0444,
+    "eGe": 18.0865,
+    "eU1": 18.0849,
+    "note": "pyswisseph 2.10.03, Lahiri, geocentric, SE default ΔT (irsu-fix1/ut3/ut3_check.py): C false all day, R direct all day"
+   }
+  }
+ ]
+}

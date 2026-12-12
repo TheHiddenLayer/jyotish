@@ -16,17 +16,19 @@
     "geo:build": "node scripts/build-geo.mjs",
     "e2e": "npm run build && node test/e2e/e2e.mjs",
     "dist:mac": "npm run build && electron-builder --mac && bash scripts/make-dmg.sh",
-    "e2e:packaged": "JYOTISH_APP=\"dist/mac-arm64/Jyotish.app/Contents/MacOS/Jyotish\" node test/e2e/e2e.mjs"
+    "dist:e2e": "npm run build && electron-builder --mac --config electron-builder.e2e.yml",
+    "e2e:packaged": "JYOTISH_APP=\"dist-e2e/mac-arm64/Jyotish.app/Contents/MacOS/Jyotish\" node test/e2e/e2e.mjs",
+    "check:packaged": "node scripts/check-packaged.mjs",
+    "oracle:sweep": "${PYTHON:-python3} -I oracle/variants/run.py",
+    "bench:host": "npm run build && node scripts/bench-host.mjs"
   },
   "dependencies": {
     "luxon": "3.7.2",
     "sweph": "2.10.4"
   },
   "devDependencies": {
+    "@electron/fuses": "1.8.0",
     "@eslint/js": "10.0.1",
-    "@fontsource/noto-sans": "5.3.1",
-    "@fontsource/noto-serif": "5.3.1",
-    "@fontsource/noto-serif-devanagari": "5.3.1",
     "@types/luxon": "3.7.6",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",

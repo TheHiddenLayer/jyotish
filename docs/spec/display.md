@@ -19,7 +19,7 @@ Implement them as documented defaults behind a setting, and never present them a
 | BPHS | Brihat Parashara Hora Shastra, English ebook with "Addition Santhanam" notes, archive.org item `ParasharaHoraSastra` (`BrihatParasharaHoraSastraVedicAstrologyEbook_djvu.txt`) | Ch.3 v.49-54 (exaltation/debilitation/mulatrikona), Ch.4 v.3 (sign names), Ch.8 v.1-9 (rasi drishti + square/circle drishti diagram), Ch.26 v.2-5 (graha drishti, quarter grades, special aspects), Ch.32 v.1-17 (chara karakas), Ch.36 v.38-39 note (vargottama definition), Ch.45 v.3-10 (avasthas), Ch.46 v.12-15 (Vimshottari lords/years), Ch.66 v.13-15 (rekha/bindu), Ch.72 v.1-5 (SAV in a rasi kundali, thresholds) | Downloaded the full text and read each verse (grep plus manual reading). Chapter numbers are as printed in this edition. They match Santhanam's chapter titles for Ch.26 ("Evaluation of Drishtis of Grahas") and Ch.66 to Ch.72 (Ashtakavarga), but other chapters were not cross-checked against the Santhanam print, so cite as "BPHS (this edition) Ch.x v.y". |
 | SE-PRG | Swiss Ephemeris Programmer's Documentation, https://www.astro.com/swisseph/swephprg.htm §17.6.6 `swe_split_deg()` | Flags `SE_SPLIT_DEG_ZODIACAL`, `ROUND_SEC`, `KEEP_SIGN`, and truncation by default | Downloaded and read the section text |
 | SE-SRC | Swiss Ephemeris C source `swephlib.c`, `swe_split_deg` (github.com/aloistr/swisseph master) | The exact arithmetic that §4 ports | Downloaded and read. Python port compared to `pyswisseph.split_deg` on 300,055 values: 0 mismatches (§4.6) |
-| SS | Surya Siddhanta, Burgess tr. (1860), Ch.1 (time units: 6 prana = 1 vinadi (pala), 60 vinadi = 1 nadi (ghati), 60 nadi = 1 day) | Ghati/pala formatting | Web reproduction (swaveda.com/texts/surya-siddhanta/1/). Verse number 1.11 could not be confirmed from the OCR, so the number is UNVERIFIED and the content is verified. |
+| SS | Sūrya Siddhānta, tr. E. Burgess (1860), Ch.1 (time units: 6 prana = 1 vinadi (pala), 60 vinadi = 1 nadi (ghati), 60 nadi = 1 day) | Ghati/pala formatting | Web reproduction (swaveda.com/texts/surya-siddhanta/1/). Verse number 1.11 could not be confirmed from the OCR, so the number is UNVERIFIED and the content is verified. |
 | PYJH | PyJHora 5.0.6 (PyPI wheel `pyjhora-5.0.6-py3-none-any.whl`), a Python implementation following Jagannatha Hora / PVR Narasimha Rao: `jhora/ui/chart_styles.py`, `jhora/utils.py::_convert_1d_house_data_to_2d`, `jhora/const.py`, `jhora/lang/list_values_{en,hi}.txt` | East Indian cell map and diagonals, South Indian "regular"/"irregular" maps, North Indian house order, English/Hindi abbreviations, BAV tables (totals) | Downloaded the wheel and read the source. This is a secondary source: it reflects JH conventions as re-implemented, not JH itself. |
 | WIKI-K | Wikipedia "Kundali (astrology)" (cites Tripathi 2008 pp.264-267, Behari 1991 pp.115-117, Narasimha Rao 2001 p.8) | South (Aries 2nd cell of top row, clockwise; lagna by diagonal line or the word "Lagna"), East (Aries top-centre, anticlockwise), North (house 1 top diamond, counter-clockwise) | Fetched 2026-12-06 |
 | BANGLA | Banglapedia "Horoscope" (en.banglapedia.org) | Bengali chart: Aries always on top, lagna moves | Fetched 2026-12-06 |
@@ -28,7 +28,7 @@ Implement them as documented defaults behind a setting, and never present them a
 | DRIK | drikpanchang.com day panchang page (New Delhi, 2026-12-07) | Panchanga block order and "upto HH:MM AM, Mon DD" end-time convention, "Panchang day runs from sunrise to sunrise" | Fetched 2026-12-06 |
 | WCAG | W3C WCAG 2.2, https://www.w3.org/TR/WCAG22/ | SC 1.1.1, 1.3.1, 1.4.1, 1.4.3, 1.4.6, 1.4.11, 2.1.1, 2.4.7, 2.4.11, 2.5.8, 3.1.2, 2.3.3 | Thresholds stated from the standard. Contrast formula implemented and computed (§11.4). |
 | APG | W3C WAI-ARIA Authoring Practices, keyboard interface / roving tabindex, https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/ | Composite-widget keyboard model | Not re-fetched in this session: UNVERIFIED wording, standard practice |
-| FONTS | `@fontsource/noto-sans` 5.3.1, `@fontsource/noto-serif` 5.3.1, `@fontsource/noto-serif-devanagari` 5.3.1 (already in `package.json`), all SIL OFL 1.1 | Glyph coverage | Parsed the WOFF `cmap` tables of the installed files (§11.5) |
+| FONTS | The bundled woff2 faces of DESIGN.md §2.2: Inter 4.001 (latin face patched for `tnum`), Source Serif 4 4.004, Noto Sans Devanagari 2.007; all SIL OFL 1.1 (`src/renderer/src/assets/fonts/OFL.txt`) | Glyph coverage | Parsed the woff2 `cmap` tables of the shipped files and shaped the app's Devanagari with HarfBuzz (§11.5; re-measured 2026-12-09, when this row still named the `@fontsource` Noto packages, which the app does not ship) |
 
 Research scripts (throwaway, reproducible) live in `$SCRATCH/research/display/`:
 `geom.py` (North polygons, areas, centroids), `layout.py` + `layout2.py` (label layout, §7), `east.py` (East geometry),
@@ -73,12 +73,17 @@ string in §2.1 to §2.3). Font coverage of every Devanagari codepoint used belo
 | Ju | Jupiter | Guru (Bṛhaspati) | गुरु | Ju | गु | बृ (PYJH uses बृ) | Task brief / PYJH. Setting `display.labels.hiJupiter` |
 | Ve | Venus | Śukra | शुक्र | Ve | शु | — | PYJH |
 | Sa | Saturn | Śani | शनि | Sa | श | — | PYJH |
-| Ra | Rahu | Rāhu | राहु | Ra | रा | — | PYJH |
+| Ra | Rāhu | Rāhu | राहु | Ra | रा | — | PYJH |
 | Ke | Ketu | Ketu | केतु | Ke | के | — | PYJH |
 | As | Ascendant | Lagna | लग्न | As | ल | — | Task brief. PYJH uses "L"/"Asc" in English. UNVERIFIED as a JH convention. |
 
+Rāhu and Ketu have no English name: their English column is their IAST, so English mode writes `Rāhu` and `Ketu`
+beside `Rāhu kāla` and the Daśā tree's `Rāhu`, never the ASCII `Rahu` (2026-12-09, QA cohesion; it read `Rahu`, the
+IAST without its macron, a third spelling on screens that write the IAST).
+
 Full names in BPHS (this edition) Ch.3 use Surya, Candr, Mangal, Budh, Guru, Sukr, Sani, Rahu, Ketu. The IAST above is
-the standard Sanskrit form.
+the standard Sanskrit form. The Devanagari abbreviations follow the rule under §2.2 (the shortest akṣara run that no
+other graha's name begins with, a nasal before a stop written as the anusvāra), which reproduces PYJH's letters.
 
 ### 2.2 Signs (rāśi). Order per BPHS Ch.4 v.3 ("Mesh, Vrishabh, Mithun, Kark, Simh, Kanya, Tula, Vrischik, Dhanu, Makar, Kumbh and Meen")
 
@@ -97,7 +102,24 @@ the standard Sanskrit form.
 | 11 | Kumbha | कुम्भ | Aquarius | Aq | कुं | odd | U+2652 |
 | 12 | Mīna | मीन | Pisces | Pi | मी | even | U+2653 |
 
-The English abbreviations match PYJH `RAASI_SHORT_LIST` and the Hindi abbreviations match PYJH `RAASI_SHORT_LIST` (hi).
+The English abbreviations match PYJH `RAASI_SHORT_LIST`.
+
+**Devanagari abbreviation rule** (signs here, grahas in §2.1). The abbreviation is the shortest run of whole akṣaras
+from the start of the name that begins no other name of its table. A nasal joined to the stop after it (`म्भ`, `न्द्र`,
+`ङ्ग`) is written as the anusvāra on the akṣara before it, as the kuṇḍalī's graha letters have always written it
+(`चं` for चन्द्र, `मं` for मङ्गल). A sign's abbreviation is also never a graha letter of §2.1 with or without its
+anusvāra: the kuṇḍalī and the graha tables print sign and graha letters side by side (a Rāśi cell beside a Lord cell),
+where the anusvāra's dot alone would tell `म` from `मं`. The graha letters are the older, fixed set, so the sign
+lengthens. So: मे (मे|ष), वृष and वृश्चि (both begin वृ), मि, कर्क and कन्या (both begin क), सिं (the anusvāra is the
+name's own), तु, ध, मक (म is मं, Maṅgala, without its dot), कुं (कु|म्भ), मी: all twelve are PYJH's. The same rule
+applied to the graha names of §2.1 gives exactly the traditional letters सू चं मं बु गु शु श रा के ल, and बृ from
+बृहस्पति. A name of two akṣaras can be its own abbreviation (कर्क, कन्या).
+- Changed 2026-12-09 (QA: the set mixed forms, कुं beside वृश्चि and सिं, with no stated rule): Makara is `म`, which
+  the rule gives; it was PYJH's `मक`, the only one of the twelve longer than the rule needs. The other eleven are
+  PYJH's and the rule's alike. `test/core/display-names-spec.test.ts` derives every abbreviation from its name.
+- Changed 2026-12-09, second QA (Wave 2A close): Makara is `मक` again. `म` sat one dot from Mars `मं` in the same
+  row of the planet table (Rāśi `म मकर` beside Lord `मं`); the rule gains the graha-letter clause above, which gives
+  PYJH's `मक` and changes no other sign and no graha letter.
 The zodiac symbols U+2648..2653 are **not** in the bundled fonts (§11.5), so they MUST NOT be used unless a
 symbol font is added and passes the coverage test.
 
@@ -142,14 +164,24 @@ script (`fmt.py`: `lord == order[(n−1) mod 9]` for all 27).
 Short English labels for cramped cells (PYJH `NAKSHATRA_SHORT_LIST`): `Asw Bha Kri Roh Mrig Ardr Puna Push Asre Magh PPha UPha Hast Chit Swat Visa Anu Jye Mool PSha USha Srav Dhan Sat PBha UBha Rev Abhi`.
 Short Hindi labels (PYJH hi): `अश्वि भर कृत्त रोहि मृग आर्द्र पुनर्व पुष्य आश्ले मघा पू.फ उ.फ हस्त चित्रा स्वा विशा अनु ज्ये मूल पू.षा उ.षा श्रव धनि शत पू.भा उ.भा रेव अभि`.
 
-Setting `display.nakshatra.nameStyle`: `iast` (default) | `simple` | `devanagari` | `short`. Default is IAST, because it is
-unambiguous and round-trips to Devanagari. The "Simple English" column is the search alias in the UI.
+Setting `display.nakshatra.nameStyle`: `iast` (default) | `devanagari` | `short`. Default is IAST, because it is
+unambiguous and round-trips to Devanagari. The "Simple English" column is a search alias only: no label mode shows it.
+A nakṣatra is a Sanskrit proper name, so the English label mode writes it in IAST too (names.ts `sanskritMode`); that
+mode is stored as `nameStyle = 'simple'`, a settings id kept for stored settings, which writes IAST exactly as `iast`.
+- Changed 2026-12-09: this listed `simple` as a fourth style showing the "Simple English" spellings (`Dhanishtha`), a
+  third spelling beside IAST and Devanagari that the app never shows (QA cohesion ruling: one transliteration of a
+  Sanskrit word in the whole app).
 
 ### 2.4 Panchanga names (display strings only; the index semantics belong to the panchanga spec)
 
-Devanagari was cross-checked against PYJH `list_values_hi.txt` (identical unless a variant is noted).
+Devanagari was cross-checked against PYJH `list_values_hi.txt`. Where the two differ, this table writes the spelling that
+agrees letter for letter with its IAST (a nasal as the IAST writes it, a long vowel, a doubled consonant or a final
+virāma in both or neither). `src/shared/constants/labels.ts` copies this table (`test/core/display-names-spec.test.ts`).
+PYJH's five differing forms: मंगलवार (Maṃgalavāra), अमावस्या (Amāvasyā), आयुष्मान, ब्रह्म (Brahma), कार्तिक (Kārtika).
+- Changed 2026-12-09: those five spellings were still written here after `labels.ts` had moved to the IAST-faithful
+  forms, which this table now writes: मङ्गलवार, अमावास्या, आयुष्मान्, ब्रह्मा, कार्त्तिक.
 
-**Vāra** (index 0 = Sunday): Ravivāra रविवार, Somavāra सोमवार, Maṅgalavāra मंगलवार, Budhavāra बुधवार, Guruvāra गुरुवार, Śukravāra शुक्रवार, Śanivāra शनिवार.
+**Vāra** (index 0 = Sunday): Ravivāra रविवार, Somavāra सोमवार, Maṅgalavāra मङ्गलवार, Budhavāra बुधवार, Guruvāra गुरुवार, Śukravāra शुक्रवार, Śanivāra शनिवार.
 
 **Pakṣa**: Śukla शुक्ल (tithi 1-15), Kṛṣṇa कृष्ण (tithi 16-30).
 
@@ -172,12 +204,12 @@ Devanagari was cross-checked against PYJH `list_values_hi.txt` (identical unless
 | 13 | 28 | Trayodaśī | त्रयोदशी |
 | 14 | 29 | Caturdaśī | चतुर्दशी |
 | 15 | — | Pūrṇimā | पूर्णिमा |
-| — | 30 | Amāvāsyā | अमावस्या (PYJH spelling; अमावास्या is the Sanskrit variant) |
+| — | 30 | Amāvāsyā | अमावास्या (PYJH spells it अमावस्या, which reads Amāvasyā) |
 
-**Yoga** (y = 1..27): 1 Viṣkambha विष्कम्भ, 2 Prīti प्रीति, 3 Āyuṣmān आयुष्मान, 4 Saubhāgya सौभाग्य, 5 Śobhana शोभन,
+**Yoga** (y = 1..27): 1 Viṣkambha विष्कम्भ, 2 Prīti प्रीति, 3 Āyuṣmān आयुष्मान्, 4 Saubhāgya सौभाग्य, 5 Śobhana शोभन,
 6 Atigaṇḍa अतिगण्ड, 7 Sukarmā सुकर्मा, 8 Dhṛti धृति, 9 Śūla शूल, 10 Gaṇḍa गण्ड, 11 Vṛddhi वृद्धि, 12 Dhruva ध्रुव,
 13 Vyāghāta व्याघात, 14 Harṣaṇa हर्षण, 15 Vajra वज्र, 16 Siddhi सिद्धि, 17 Vyatīpāta व्यतीपात, 18 Varīyān वरीयान्,
-19 Parigha परिघ, 20 Śiva शिव, 21 Siddha सिद्ध, 22 Sādhya साध्य, 23 Śubha शुभ, 24 Śukla शुक्ल, 25 Brahmā ब्रह्म,
+19 Parigha परिघ, 20 Śiva शिव, 21 Siddha सिद्ध, 22 Sādhya साध्य, 23 Śubha शुभ, 24 Śukla शुक्ल, 25 Brahmā ब्रह्मा,
 26 Indra इन्द्र, 27 Vaidhṛti वैधृति.
 
 **Karaṇa** (k = 1..60 half-tithi slots; display name from slot):
@@ -199,7 +231,7 @@ Devanagari was cross-checked against PYJH `list_values_hi.txt` (identical unless
 (The slot table reproduces PYJH `KARANA_LIST`, which has 60 entries. Which slot is current is decided by the panchanga spec.)
 
 **Lunar month** (1..12): Caitra चैत्र, Vaiśākha वैशाख, Jyeṣṭha ज्येष्ठ, Āṣāḍha आषाढ, Śrāvaṇa श्रावण, Bhādrapada भाद्रपद,
-Āśvina आश्विन, Kārttika कार्तिक, Mārgaśīrṣa मार्गशीर्ष, Pauṣa पौष, Māgha माघ, Phālguna फाल्गुन. An adhika (intercalary) month is
+Āśvina आश्विन, Kārttika कार्त्तिक, Mārgaśīrṣa मार्गशीर्ष, Pauṣa पौष, Māgha माघ, Phālguna फाल्गुन. An adhika (intercalary) month is
 prefixed with "Adhika अधिक", and the amānta/pūrṇimānta label comes from the panchanga setting.
 
 ### 2.5 Dignity, avastha, karaka, special-point labels
@@ -226,10 +258,14 @@ prefixed with "Adhika अधिक", and the amānta/pūrṇimānta label comes 
 | jagradadi | BPHS Ch.45 v.5 | Jāgrat जाग्रत्, Svapna स्वप्न, Suṣupti सुषुप्ति |
 | deeptadi | BPHS Ch.45 v.7-10 | Dīpta दीप्त, Svastha स्वस्थ, Pramudita प्रमुदित, Śānta शान्त, Dīna दीन, Vikala विकल, Duḥkhita दुःखित, Khala खल, Kopa कोप |
 
-Labels MUST be looked up by the engine's value key (e.g. `VIKALA`), never by list index: translations differ in order (this
-edition lists Dipt, Swasth, Pramudit, Shanta, Din, Vikal, Duhkhit, Khal, Kop). jaimini-misc.md §11 states "Deeptadi and the other
-avasthas (BPHS 45.7-18) are out of scope", so no engine value exists yet: the `deeptadi` choice of `display.avastha.kind` MUST
-be hidden (not offered) until an engine spec defines it. Only `baladi` and `jagradadi` are computed today.
+Labels MUST be looked up by the engine's value key (e.g. `vikala`), never by list index: translations differ in order (this
+edition lists Dipt, Swasth, Pramudit, Shanta, Din, Vikal, Duhkhit, Khal, Kop). The Dīptādi states are now defined by
+jaimini-misc.md §11.3 (package E7c, setting `jaimini.avastha.deeptadiScheme`), and `computeChart` always sets
+`ChartResult.avasthas.deeptadi`, so the `deeptadi` choice of `display.avastha.kind` is offered. The scheme decides the state
+set (`bphs45`: the nine BPHS ch. 45 names above; `phaladeepika3`: the eleven of PD 3.18–20, jaimini-misc §11.3.5), so a
+Dīptādi label is the engine's `DeeptadiState.iast` / `.devanagari`, never a lookup in this table. A graha the engine leaves
+without a state (the nodes: `null`) shows none, and a result without `avasthas.deeptadi` (one built without the Dīptādi
+seam) leads with Bālādi.
 
 **Chara kārakas** (BPHS Ch.32 v.13-17; whether the scheme has 7 or 8 karakas is set by the Jaimini spec, BPHS Ch.32 v.1-2 notes both views):
 
@@ -250,8 +286,8 @@ be hidden (not offered) until an engine spec defines it. Only `baladi` and `jagr
 | code | name | shown in chart by default | note |
 |---|---|---|---|
 | AL | Ārūḍha Lagna (A1) | no | `AL` and `UL` are PVR Narasimha Rao's usage: UNVERIFIED (page not checked) |
-| UL | Upapada (A12) | no | |
-| A2..A11 | Bhāva padas | no | |
+| UL | Upapada (A12, or A2 per `jaimini.arudha.upapadaHouse`) | no | The engine reports which pada is the Upapada (`arudhas.ulHouse`): A12 under `twelfth` (default), A2 under `byLagnaParity` with an even lagna. That pada is drawn as UL. |
+| A2..A12 | Bhāva padas | no | Every pada except A1 (AL) and the Upapada (UL) keeps its own code, so A12 is drawn as A12 when the Upapada is A2. |
 | HL | Horā Lagna | no | |
 | GL | Ghaṭī Lagna | no | |
 | BL | Bhāva Lagna | no | |
@@ -278,7 +314,7 @@ settings, because display settings never change computed values).
 | `display.fixedSign.showSignLabels` | bool | `false` | Traditional South/East charts do not write sign names (WIKI-K figures, PYJH draws optional symbols). Learners enable it. |
 | `display.north.signNumberPosition` | `inner` \| `outer` | `inner` | Common printed practice: UNVERIFIED (PYJH draws its zodiac label near the outer apex, see §5.2). |
 | `display.east.frame` | bool | `true` | PYJH `EAST_INDIAN_WITH_FRAME` / `NO_FRAME` |
-| `display.labels.script` | `en` \| `hi` | `en` | |
+| `display.labels.script` | `en` \| `hi` | `en` | `hi` is the stored id of the Devanagari label mode; its text is Sanskrit and is tagged `sa-Deva` (§11.2), never `hi`. |
 | `display.labels.hiJupiter` | `गु` \| `बृ` | `गु` | Task brief. PYJH uses बृ. |
 | `display.labels.planetStyle` | `abbr` \| `full` | `abbr` | |
 | `display.labels.chartDegrees` | `none` \| `deg` \| `dm` \| `dms` | `none` | Traditional charts list grahas without degrees (degrees go in the table). §7 vectors show `deg` and `dms` still fit. |
@@ -313,7 +349,7 @@ settings, because display settings never change computed values).
 | `display.a11y.chartArrowMode` | `sequential` \| `spatial` | `sequential` | §9.7 |
 | `display.a11y.reducedMotion` | `system` \| `on` \| `off` | `system` | WCAG 2.3.3 |
 | `display.avastha.kind` | `baladi` \| `jagradadi` \| `deeptadi` | `baladi` | |
-| `display.nakshatra.nameStyle` | `iast` \| `simple` \| `devanagari` \| `short` | `iast` | |
+| `display.nakshatra.nameStyle` | `iast` \| `devanagari` \| `short` (and the stored `simple`, §2.3) | `iast` | `simple` is the English label mode's id; it writes IAST (§2.3). |
 | `display.table.showKpSubLord` | bool | `false` | Optional column. The sub-lord is computed by the dasha spec. |
 
 ---
@@ -338,7 +374,7 @@ settings, because display settings never change computed values).
    sign, and astro-core.md §1.4 mandates it ("Display formatting MUST truncate (floor) … never round"). The
    `round-sec-keep-sign` option is a non-default user preference only; all tables, tests and exports use truncation.
 4. Prime characters: degree `°` U+00B0, minute `′` U+2032 PRIME, second `″` U+2033 DOUBLE PRIME. The ASCII `'` and `"`
-   are used only in CSV/clipboard export. All three glyphs are in Noto Sans latin (§11.5).
+   are used only in CSV/clipboard export. All three glyphs are in the Inter and Source Serif 4 latin faces (§11.5).
 5. Minutes and seconds are always two digits. Degrees within sign are two digits in `sign-dms` and unpadded in `jh` style.
 
 ### 4.2 Normalisation
@@ -612,8 +648,8 @@ Rules:
   - exalted: `M5 1 L9 9 L1 9 Z`, fill `color.exalt`
   - debilitated: `M1 1 L9 1 L5 9 Z`, fill `color.debil`
   - vargottama: `M1.5 1.5 H8.5 V8.5 H1.5 Z`, stroke `color.ink`, width 1.2 (unscaled), no fill
-  Shapes are used because ↑ ↓ ▲ ▼ □ are **not** in the bundled fonts (§11.5). That rules out font glyphs, and
-  system-font fallback would break offline/deterministic rendering.
+  Shapes are used because ▲ ▼ □ are **not** in the bundled fonts (§11.5), and system-font fallback would break
+  offline/deterministic rendering. ↑ and ↓ are in the Latin faces, but the marks stay shapes by rule (plan-final D26).
 - Rahu and Ketu are shown with **no** retrograde marker by default when `markers.retrograde` is on and the node type is
   mean, because mean nodes are always retrograde and the marker carries no information. Setting
   `display.markers.nodesRetro` (default `false`) shows it. With true nodes, the engine's `retro` flag is shown as for
@@ -628,7 +664,8 @@ Rules:
 ### 6.2 Which bodies go in a chart
 
 Default: `As Su Mo Ma Me Ju Ve Sa Ra Ke` (up to 10 labels per cell, if all are in one sign). Optional groups (each a toggle,
-all off by default): special lagnas (HL GL BL), arudhas (AL UL A2..A11), upagrahas (Md Gk Dh Vy Pv IC UK), and outer planets
+all off by default): special lagnas (HL GL BL), arudhas (AL, UL and the other ten padas: A2..A11 by default, A3..A12 when the
+Upapada is A2, §2.5), upagrahas (Md Gk Dh Vy Pv IC UK), and outer planets
 (**never**: Vedic only, GOALS.md). Optional groups are appended after the 9 grahas in the order listed. They are the first to
 go into the overflow (§7.4).
 
@@ -949,13 +986,12 @@ needed, step outward by 12 units, at most 2 steps). The true-position tick alway
   the nearest edge says "now" with an SVG chevron path (U+2192 `→` is not in the bundled fonts, §11.5).
 - Bar label: lord abbr (and full name if the width is ≥ 60 px). The tooltip gives start/end/duration.
 - Zoom and pan: mouse wheel or pinch, and keyboard `+`/`−`/`←`/`→`. Zoom snaps to the levels. `Home` jumps to "now".
-- **Duration formatting** (y m d) with year length Y from the dasha settings (the engine reports which Y it used):
-  `y = floor(D/Y); r1 = D − y·Y; m = floor(r1/(Y/12)); r2 = r1 − m·Y/12; d = floor(r2)` (civil days, truncated).
-  Vectors: D = 4000.5, Y = 365.25 → `10y 11m 13d`. D = 4000.5, Y = 360 → `11y 1m 10d`. Splitting into "months" like this is a
-  display convention (UNVERIFIED as a classical rule). The exact start/end instants are authoritative.
+- **Durations, calendar differences, countdowns, time left, elapsed share** (dasha durations in y m d, `3m 9d` on the
+  calendar, `in 99 d`, `in 2h 36m`): §9.6.0 – §9.6.5 below. One implementation of each, in `src/shared/format.ts`;
+  every view (timeline, Daśā tree, inspector, time bar, Home) calls it, so one period never reads two ways.
 - **Ghaṭī/pala** (SS Ch.1, Burgess: 60 vinadi (pala) = 1 nadi (ghaṭī), 60 nadi = 1 day, so 1 ghaṭī = 24 min and 1 pala = 24 s of
   a 24-h day): from integer seconds S = floor(elapsed seconds): `gh = floor(S/1440)`, `pa = floor((S mod 1440)/24)`, and
-  `vipala = floor((S mod 24)/0.4)` (optional). Vector: elapsed 3 h 10 m 0 s (S = 11400) → `7 gh 55 pa`. (The Surya Siddhanta's
+  `vipala = floor((S mod 24)/0.4)` (optional). Vector: elapsed 3 h 10 m 0 s (S = 11400) → `7 gh 55 pa`. (The Sūrya Siddhānta's
   units are sidereal-day based, while panchanga practice applies them to civil time from sunrise. The ghaṭī value shown is the
   civil 24-min convention: UNVERIFIED that every panchanga does this.)
 
@@ -970,6 +1006,330 @@ Time formatting vectors (`clock = 24h` unless stated; truncation):
 | 00:05:00 | same day | 12h | 12:05 AM |
 | 12:00:00 | same day | 12h | 12:00 PM |
 | 23:59:59.999 | same day | HH:MM:SS | 23:59:59 |
+
+Plan E14 (2026-12-07) replaced the H2 duration bullets of this section with §9.6.0 – §9.6.4. The H2 behaviour is kept
+(whole years print `Ny 0m 0d`; periods under a day print in clock units), with one epsilon instead of three, durations from
+the nominal length in years, the compact form of DESIGN §2, and the calendar/countdown rules the design added. External
+vectors: `test/fixtures/external/E14.json`. Notation: ε = 10⁻⁶ d (0.0864 s); `floor` is toward −∞; float64 throughout,
+evaluated in the order written; every output string goes through `toNumerals` (digits only, unit letters stay Latin).
+Sources used only in §9.6 (read 2026-12-07): **JT** = Java SE 21 API documentation, `java.time.LocalDate` (`until`,
+`plusMonths`, `plusYears`) and `java.time.ZonedDateTime` (`plusYears`), docs.oracle.com, plus the OpenJDK `LocalDate.java`
+source of `until`; **HTDIJ** = howtodoinjava.com "Java Period" (`/java/date-time/java8-period`), worked `Period.between`
+examples (secondary; each agrees with JT's algorithm). PVR, BPHS-S and AIFAS are as in dashas §0.1.
+
+#### 9.6.0 Wall time of an instant
+
+```
+ms    = floor((jdUt − 2440587.5) × 86400000 + 0.5)            // nearest millisecond
+offMs = round(60000 × zoneOffsetMinutes(zone, ms))            // IANA zone, via src/shared/tz
+        round(60000 × offsetMinutes)                          // fixed offset (LMT, user offset)
+        offMs of clockSegmentAt(segments, ms)                 // birthplace clock: its segment at ms, read as above
+wall  = ms + offMs  →  year, month, day, hour, minute, second, millisecond (proleptic Gregorian, UTC-encoded)
+```
+Each field is then truncated to the displayed unit (display §8.2 truncation rule; the time formatting table of §9.6).
+Every date, time, civil-day count and calendar difference in this section uses these wall parts, in the zone the view
+displays (the Daśā views: `dasha.displayTimeZone`, dashas §1.6).
+
+Implementation (`src/shared/format.ts`): `wallPartsAt(jdUt, zone)` (zone `{kind: 'iana', zone} | {kind: 'fixed',
+offsetMinutes} | {kind: 'clock', segments}`), `wallDateAt`, `civilDays(jdA, jdB, zone)`, `instantMs`, and
+`chartWallZone(input, time)`, the chart's own wall zone (the rule of dashas §1.2.2 `Z`, so that the engine's calendar
+zone and a view's chart zone cannot differ; the renderer's model/time.ts `chartZone` still has its own copy, dashas
+§1.2.2 "Renderer under drift"). Both read an iṣṭakāla whose offset came from the zone's rules (`iana`, `iana-choice`,
+`iana-zoneLmt`) as a zone chart, its sunrise and later dates on the zone, never on the birth's one offset (SCOPE ruling
+13, 2026-12-08; dashas §1.2.2 `Z`).
+
+A birthplace clock (SCOPE rulings 9 and 11, 2026-12-08; astro-core §4.4 LM-10 "Display of other dates") is the
+`TimeResolution.birthplaceClock` the engine sets on a chart entered in zone mode (a clock time in an IANA zone, an
+iṣṭakāla, an unknown time) whose clock over time is not simply its IANA zone: an LMT-era birth, a birthplace in a
+territory of LM-10 (every Irish birthplace, Alsace-Moselle), or a birth whose shown instants, from the look-back bound
+of SCOPE ruling 13 on, reach the LMT era: an unknown time's window, an iṣṭakāla's sunrise, a daśā period begun before
+the birth (LM-10 "Which charts"; the bound, the longest period any offered daśā can have begun before the birth, is
+dashas §1.4 `MAX_PRE_BIRTH_PERIOD_DAYS`). Its segments are in time order, the first from the
+beginning (`fromUtcMs` null); each is the zone (`{kind: 'zone', zone}`) or a fixed offset (`{kind: 'fixed',
+offsetMinutes}`: a mean time, a legal time, or the birth's own offset). An instant reads the last segment whose start
+is null or at or before its `ms` (`clockSegmentAt`, src/shared/types/time.ts). `chartWallZone` returns `{kind: 'clock',
+segments}` when the time carries one and the birth is resolved (`offsetMinutes` not null) and the chart is not on a
+fixed offset or in LMT mode (those keep one clock: the user chose it); then the drift and IANA rules as before. A
+pinned saved birth keeps its pinned offset at the birth itself: the engine's clock has a fixed segment at that offset
+over the second on either side of the birth, so the birth reads its entered wall time (`BIRTH_SEGMENT_MS` = 1000,
+src/shared/format.ts, the engine's `birthplaceClockOf`). That segment is the engine's device for "the birth keeps its
+pinned offset", no clock the birthplace kept (SCOPE ruling 13, last bullet): `keptClockSegments(segments, birthUtcMs)`
+drops a `fixed` segment from `birthUtcMs − 1000` followed by one from `birthUtcMs + 1000` (`birthUtcMs` =
+`Date.parse(utcIso)`) and merges its neighbours when they read the same clock, for naming a chart's clocks and for
+deciding whether a span crosses a change of clock; an instant is still read on the full clock. The renderer's `chartZone`
+follows the same rule (`ZoneSpec` `{kind: 'clock', segments, label}`, the label the birth's offset); it reads an
+instant with `zoneAt(z, ms)`, the segment as a plain zone, and a span (a daśā tree and today) with `spanZone`, a plain
+zone when one segment of the kept clock holds both ends (given the birth's ms, a pinned birth's own second inside the
+span is no change). The Daśā "Times" title names the kept clocks (`clockNames`, `birthplaceClockTitle`): pinned Belfast
+1900-06-01 12:00 at +0:00 reads `Each date is shown on the clock the birthplace kept at that date: UTC−00:23:42,
+UTC−00:25:21, UTC+00:34:39, then Europe/London`, as the unpinned chart, not `…, UTC−00:25:21, UTC+00:00, UTC−00:25:21,
+…` (test/regression/chart-zone-lmt.test.ts). Every reader of a clock (`wallParts`, `spanZone` at both ends, `zoneAbbr`, the
+time bar's zone) passes the `ms` above (`instantMs`), never the raw `(jdUt − 2440587.5) × 86400000`: a JD converts
+back up to one ulp (about 40 µs) below its instant, so at a segment start the raw value picked the previous segment
+while the date was shown on the next (Strasbourg 1900's clock at 1916-04-30T22:00Z, zdump -v Europe/Berlin `CEST
+gmtoff=7200`: the instant read 1916-05-01 00:00 on +2 while `spanZone` of a span ending there gave `UTC+01:00`; fixed
+2026-12-08, test/regression/chart-zone-lmt.test.ts).
+`jdUtToWallPartsFixed(jdUt, offsetMinutes)` is `wallPartsAt(jdUt, {kind: 'fixed', offsetMinutes})` since E14 fix
+round 3. `jdUtToWallParts(jdUt, zone)`, the pre-E14 floor rule for IANA zones, was removed on 2026-12-09, after the
+renderer's `wallParts` (model/time.ts) moved to `wallPartsAt` (2026-12-08). Every wall-time reader now uses this rule.
+`test/core/tz-seam.test.ts` (C2) pins `wallPartsAt` and the renderer's `wallParts` on IANA zones to luxon read at the
+nearest millisecond, bit for bit. [Changed 2026-12-09: the floor-rule reader was kept, deprecated, only for that test.]
+
+`jdUt` is read as UTC: the engine's JD UT is UT1 (astro-core §4.1, `swe_utc_to_jd`), and converting it is not part of
+this rule. |UT1 − UTC| is 0 before 1972 and under 0.9 s while Swiss Ephemeris has measured values (at most 0.81 s,
+sampled twice a month 1972–2025). After the last of them SE extrapolates ΔT, so the difference grows until it reaches
+about 1 s and then drops to 0 (SE reads UTC as UT1 from there on): with the bundled SE 2.10.04, −0.98 s in July 2030 and
+at most 1.0007 s on 2030-08-07, 0 from 2030-08-08; with pyswisseph 2.10.03 (the oracle), at most 1.000 s on 2033-09-16
+(dashas §8 item 20).
+
+The instants that are defined as wall times, the `calendarYear` anniversaries (dashas §1.2.2), are anchored by the
+engine to the birth's UTC millisecond, so this rule reads them as exactly the birth wall time (vector E14-CY-10). The
+floor rule does not: it often reads 1 ms early, so a whole minute reads as the previous minute and a midnight as the
+previous date. Measured in E14 fix round 3: through `jdUtToWallParts` (the floor rule, since removed), 1948 of 4000 such anniversaries (random
+whole-minute births 1972–2021 at Delhi, Asia/Kolkata, n = 1 … 60), and 40 of 287 birth instants at local midnight
+1900–1971 (Asia/Kolkata, four dates a year) on the previous date; through the renderer's fixed-offset reader (LMT, user
+offsets) before fix round 3, 927 of 1800 anniversaries of births before 1970 and 618 of 1200 after (200 LMT longitudes;
+births 1900-03-01 00:00, 1955-06-15 15:00, 1965-01-01 00:00, 1985-03-01 00:00, 2005-06-15 15:00; n = 1, 5, 30), with
+927 of the 1800 anniversaries of the three midnight births on the previous date. Through `wallPartsAt`, 0 in each.
+
+Why the nearest millisecond: a JD near 2.4·10⁶ resolves about 40 µs (one ulp = 4.66·10⁻¹⁰ d), so an instant entered at a
+whole second converts back up to that much below itself. The previous rule floored at the millisecond, which showed the
+previous second for 48.9% of whole-second instants (200,000 random instants, 1800–2400) and the previous date for every
+local midnight at +05:45 (all 15,000 days from 1990-01-01 tested).
+Rounding recovers the entered instant (the noise is under 0.05 ms) and moves no instant by more than 0.5 ms. astro-core's
+wall-time echo uses the same rounding (`floor(utcMs + offset + 0.5)`).
+
+Vectors (E14-WALL-01) [DERIVED: the expected value is the entered time itself]:
+
+| entered | jdUt (float64 of `ms/86400000 + 2440587.5`) | wall (this rule) | old floor rule |
+|---|---|---|---|
+| 2026-12-07 10:30:47 UTC | 2461381.9380439813 | 2026-12-07 10:30:47 | 10:30:46 |
+| 2000-01-01 00:00:01 UTC | 2451544.500011574 | 2000-01-01 00:00:01 | 00:00:00 |
+| 1990-01-01 00:00:00 Asia/Kathmandu (+05:45) | 2447892.2604166665 | 1990-01-01 00:00:00 | 1989-12-31 23:59:59 |
+
+#### 9.6.1 Period durations (daśā years)
+
+Inputs: `L` = the nominal length in years: `endYearsFromBirth − startYearsFromBirth` for a period, `balanceYears` for the
+balance at birth (never a JD difference; dashas §1.7). `Y` = `DashaTree.yearDays` (the engine reports it; `calendarYear`
+365.2425, `trueSolarSidereal` 365.256363004). `E` = actual elapsed days `endJdUt − startJdUt` (periods only).
+
+```
+ymdFromYears(L, Y):
+  Lp = L + ε / Y
+  y  = floor(Lp)
+  r  = (Lp − y) × 12
+  m  = floor(r)
+  f  = (r − m) × (Y / 12)
+  d  = floor(f)
+  → { years: y, months: m, days: d, dayFraction: f − d }
+ymdFromDays(D, Y) = ymdFromYears(D / Y, Y)                    // days input, e.g. the legacy durationYmd(days, Y)
+```
+`Lp − y` and `r − m` are exact in float64 (Sterbenz) and below 1, so 0 ≤ m ≤ 11 and 0 ≤ d < Y/12 hold without clamps.
+The single ε absorbs both float error sources: a year-offset difference (≲ 10⁻¹³ y) and a JD difference (≲ 10⁻⁹ d). It is
+far below one displayed day, so a genuinely shorter period is never rounded up. It replaces H2's two 10⁻⁹ quotient
+epsilons and clamps. DESIGN §2's prototype used a ½-minute epsilon with a carry; that would print a period 29 s short of a
+month as the whole month, so the float-noise-sized ε is kept (§9.6.5 item 1).
+
+Forms:
+- **compact** (DEFAULT wherever a duration is shown; DESIGN §2): leading zero units are omitted, inner zeros kept:
+  `y > 0` → `{y}y {m}m {d}d`; else `m > 0` → `{m}m {d}d`; else `{d}d`. Examples: `20y 0m 0d`, `3y 0m 4d`, `10m 0d`,
+  `4m 16d`, `27d`.
+- **full**: always `{y}y {m}m {d}d` (`0y 10m 0d`), for aligned columns and exports (`formatDurationYmd`).
+- **Under one day** (`y = m = d = 0`): clock units from the actual elapsed time `E` (for a bare length without instants,
+  such as a balance, `E = L × Y`): `S = floor((E + ε) × 86400)`, `H = floor(S / 3600)`, `M = floor((S mod 3600) / 60)`,
+  `s = S mod 60`; `S ≥ 3600` → `{H}h {MM}m`; `S ≥ 60` → `{M}m {SS}s`; else `{s}s`. `MM` and `SS` are zero-padded to two
+  digits and the leading unit is not (the prototype's `fHM`). Never `0d` or `0y 0m 0d`. Under the two non-linear year
+  lengths a nominally sub-day period can last slightly more than a day and then reads, for example, `24h 14m`.
+- Optional ghaṭī/pala split of `dayFraction` under `savana`: dashas §1.7.
+- Implementation (`src/shared/format.ts`): `ymdFromYears(L, Y)` / `ymdFromDays(D, Y)` (RangeError unless L ≥ 0 and Y > 0
+  are finite), `formatYmd(v, {form})`, `formatClockDuration(E)`, and `formatDashaDuration(L, Y, {form, elapsedDays})`,
+  the one call for a balance (`formatDashaDuration(tree.balanceYears, tree.yearDays)`), and
+  `formatDashaPeriodDuration(p, Y, {form, numerals})`, the one call for a period: it reads `L = p.endYearsFromBirth −
+  p.startYearsFromBirth` and `elapsedDays = p.endJdUt − p.startJdUt` from the period itself, so a view cannot pass a JD
+  difference as the length. The days-input helpers `durationYmd(D, Y)`, `formatDurationYmd(D, Y)` (full form) and
+  `formatPeriodDuration(D, Y)` (compact) are deprecated for daśā periods: a JD difference is not a whole number of daśā
+  years under `calendarYear` or `trueSolarSidereal`, where they print a 20-year MD as `19y 11m 30d` (E14 fix round 1:
+  every caller in the renderer still used `formatPeriodDuration`; measured on a New York chart, `calendarYear`: Ve
+  `19y 11m 30d`, Ke `6y 11m 29d`; `trueSolarSidereal`: Ra `17y 11m 30d`).
+
+Whole numbers snap: every MD of every system prints `Ny 0m 0d`, and Mo/Mo `10m 0d`, Ra/Ve `3y 0m 0d`, Ra/Mo and Mo/Ra
+`1y 6m 0d`, Su/Mo `6m 0d`, under all nine year lengths (the H2 property, now also for `calendarYear`,
+`trueSolarSidereal` and `suryaSiddhanta`, because L is nominal).
+
+Vectors:
+
+| ID | L (years) | Y | Output | Source |
+|---|---|---|---|---|
+| E14-DUR-01 | Ve MD ADs: 20·20/120, 20·6/120, 20·10/120, 20·7/120 | each of sidereal, julian, gregorian, tropical, savana, suryaSiddhanta | `3y 4m 0d`, `1y 0m 0d`, `1y 8m 0d`, `1y 2m 0d` | PUBLISHED [PVR §16.3: "3 years 4 months", "1 year", "1 year 8 months", "1 year 2 months"] |
+| E14-DUR-02 | Aṣṭottarī Su MD ADs: 6·15/108, 6·8/108, 6·17/108 | each of the six above | `10m 0d`, `5m 10d`, `11m 10d` | PUBLISHED [PVR §17.2.2: "10 months", "5 months 10 days", "11 months 10 days"] |
+| E14-DUR-03 | balance 2.24875 | 360 | `2y 2m 29d`; dayFraction 0.550001 → 33 gh 0 pa | PUBLISHED [PVR §16.2 Ex. 50: "2 years 2 months 29 days 33 ghatis"] |
+| E14-DUR-04 | balance 0.14897787734528142; expired 6.851022122654719 | 360 | `1m 23d` (full `0y 1m 23d`), 37 gh 55 pa; `6y 10m 6d`, 22 gh 4 pa | PUBLISHED [BPHS-S 46.16: "0/1/23/37/55"; "6/10/6/22/5", whose last unit is rounded: 4.67 pa] |
+| E14-DUR-05 | Chara AD of an 11-y MD: 11/12; its PD: 11/144 | 360 | `11m 0d`; `27d` with dayFraction 0.5 | PUBLISHED [AIFAS ch. 8: "11 Month"; "27.5d=27d-12hr"] |
+| E14-DUR-06 | Su⁴ 6·(6/120)³ = 7.5·10⁻⁴; Su⁵ 3.75·10⁻⁵; Ke⁵ 7⁵/120⁴ | 365.256363004 | `6h 34m`; `19m 43s`; `42m 37s` | DERIVED (H2 vectors kept) |
+| E14-DUR-07 | days input D = 4000.5 | 365.25; 360 | `10y 11m 13d`; `11y 1m 10d` | DERIVED (H2 vectors kept) |
+
+#### 9.6.2 Calendar differences (time left, age)
+
+On wall dates (§9.6.0), proleptic Gregorian. This is java.time `LocalDate.until` / `Period.between` [JT; OpenJDK
+`LocalDate.java`], for a ≤ b:
+```
+calDiff(a, b):
+  totalMonths = (b.y × 12 + b.m − 1) − (a.y × 12 + a.m − 1)
+  days        = b.d − a.d
+  if totalMonths > 0 and days < 0:
+      totalMonths = totalMonths − 1
+      days        = dayIndex(b) − dayIndex(plusMonths(a, totalMonths))
+  → { years: floor(totalMonths / 12), months: totalMonths mod 12, days }
+plusMonths(a, k): t = a.y × 12 + a.m − 1 + k;  y = floor(t / 12);  m = (t mod 12) + 1;  d = min(a.d, daysInMonth(y, m))
+civilDays(a, b) = dayIndex(date of b) − dayIndex(date of a)             // exact integer, may be negative
+```
+Callers never pass a > b (past instants are handled before); `calDiff` throws a RangeError if they do. Output uses the
+compact or full form of §9.6.1: `1y 10m 19d`, `3m 9d`, `9d`.
+
+`calendarAge(birthDate, date)` = `calDiff(birthDate, date)`, except: birth on 29 Feb and `date` = 28 Feb of a common year →
+`{years: date.y − birth.y, months: 0, days: 0}`. This agrees with the `calendarYear` anniversary (dashas §1.2.2: an MD
+starting at a leapling's anniversary is at age `Ny 0m 0d`) and keeps age monotone. A period that starts at the birth
+instant must take `date` from the birth wall time, not from its JD (§9.6.5 item 6).
+
+Vectors:
+- E14-CAL-01 [PUBLISHED, JT `LocalDate.until`]: 2010-01-15 → 2011-03-18 = `1y 2m 3d` ("1 year, 2 months and 3 days").
+- E14-CAL-02 [PUBLISHED, HTDIJ]: 1990-05-14 → 2026-10-10 = `36y 4m 26d` (P36Y4M26D); 2020-03-12 → 2020-07-20 = `4m 8d`
+  (P4M8D); 2026-01-31 → 2026-03-01 = `1m 1d` (P1M1D; the prototype's `calDiff` gave 1m −1d); 2023-11-20 → 2026-03-14 =
+  `2y 3m 22d` (P2Y3M22D); 2024-02-29 → 2025-02-28 = `11m 30d` (P11M30D).
+- E14-CAL-03 [PUBLISHED, JT]: plusMonths(2007-03-31, 1) = 2007-04-30; plusYears(2008-02-29, 1) = 2009-02-28.
+- E14-AGE-01 [DERIVED]: birth 2024-02-29: on 2025-02-27 `11m 29d`; 2025-02-28 `1y 0m 0d` (java.time: 11m 30d);
+  2025-03-01 `1y 0m 1d`; 2028-02-28 `3y 11m 30d` (leap year, no exception); 2028-02-29 `4y 0m 0d`.
+
+#### 9.6.3 Countdowns and time left
+
+`Δ = target − now` (days); `S = floor((|Δ| + ε) × 86400)`; `c = civilDays(now, target)` in the view's zone;
+`clock` = `{H}h {MM}m` if S ≥ 3600, `{M}m` if 60 ≤ S < 3600, `<1m` if S < 60 (truncated; H, M as in §9.6.1).
+
+`formatCountdown(now, target, zone, {yearsMonths = false})` → `{ text, exact }`:
+
+| Case | text |
+|---|---|
+| Δ > 0, S ≥ 86400, c ≥ 1 | `in {c} d` |
+| Δ > 0, S ≥ 86400, c ≥ 1, `yearsMonths`, `calDiff(now date, target date).years ≥ 1` | `in {y}y {m}m` (days dropped) |
+| Δ > 0, S < 86400 or c ≤ 0 | `in {clock}` |
+| Δ ≤ 0, S ≥ 86400, c ≤ −1 | `{−c} d ago` |
+| Δ ≤ 0, S ≥ 86400, c ≤ −1, `yearsMonths`, `calDiff(target date, now date).years ≥ 1` | `{y}y {m}m ago` |
+| Δ ≤ 0, S < 86400 or c ≥ 0 | `{clock} ago` |
+
+`exact` = `{D}d {H}h {MM}m {SS}s from now` (Δ > 0) or `… ago` (Δ ≤ 0), with D = floor(S / 86400), H = floor((S mod 86400)
+/ 3600) and MM, SS zero-padded. The renderer prefixes the target's date, time and zone in the `title` (DESIGN §2).
+
+Elapsed time decides between the two forms, civil days count the long one (SCOPE ruling 12, 2026-12-08; §9.6.5 item
+8). DESIGN §2: "At one civil day or more, show `in 99 d` (civil days in the chart zone). Under one day, show `in 2h 36m`
+(truncated)." The ruling reads "under one day" as elapsed time: under 24 h (S < 86400) the clock form, across a
+midnight too (at 10:48, 00:30 tomorrow reads `in 13h 42m` and 23:59 yesterday `10h 49m ago`; `in 1 d` for an event
+31 minutes away misinforms); from 24 h on, the civil days in the view's zone (47 h ahead can read `in 2 d`). The
+prototype (`docs/plan/design/prototype/js/components.js` `countdown`: `days >= 1 ? in ${days} d : in ${fHM(mins)}`,
+`days` = civil days in the zone) lets the civil date decide alone; E14 fix round 3 had followed it, ruling 12 returns
+to fix round 1's rule. [IMPL] When `c` has the other sign than Δ (a clock set back across midnight, so a later instant
+shows an earlier date), the clock form is used whatever S is (`in 25h 00m`); the prototype would print `−1 d ago` there.
+`yearsMonths` (Home "Coming up", Daśā tree status column) switches at one calendar year (`years ≥ 1`); the prototype
+switched at 365 civil days, which across a 29 February printed `in 0y 11m`.
+The civil days are those of the chart's clock, a birthplace clock included (SCOPE rulings 11 and 12): from
+1916-09-30T23:10Z to 1916-10-01T23:20Z (24 h 10 min) Belfast's clock reads 23:44:39 on 30 Sep (Irish summer time,
++0:34:39) and 23:20 on 1 Oct (Europe/London, GMT), `in 1 d`, time left `1d`; its IANA zone Europe/London reads 00:10 on
+1 Oct (BST) and 23:20 on 1 Oct, `in 24h 10m`, time left `24h 10m` [DERIVED by hand from zdump -v Europe/Dublin and
+Europe/London; test/dasha/e14-external.test.ts, oracle/tests/test_dasha_format.py].
+
+`formatLeft(now, end, zone)` (time left of a running period, "on the calendar"; the prototype's `leftCal =
+fCal(calDiff(wall(NOW), wall(end)))`): `null` if end ≤ now; if S ≥ 86400 and the end's date is after now's date,
+compact `calDiff(now date, end date)` (`3m 9d`, `1y 10m 19d`, `1d`); otherwise `clock` (`2h 36m`, `49m`, `<1m`, and
+`13h 42m` for an end 13 h 42 m ahead after midnight, as its countdown `in 13h 42m`, SCOPE ruling 12), where the
+prototype prints `0d` on the same date (§9.6.5 item 9) and `1d` across midnight.
+
+Vectors (E14-CD-01) [DERIVED from the rules above and DESIGN §2's copy; re-derived by hand for SCOPE ruling 12 on
+2026-12-08 (rows 6 to 8 changed); the text and formatLeft columns were checked against the prototype's own `countdown`
+and `leftCal`, run unchanged in a Node VM on 2026-12-07; the last column lists where the prototype prints otherwise],
+now = 2026-12-07 10:48:00 Asia/Kolkata:
+
+| target (IST) | text | exact | formatLeft | prototype |
+|---|---|---|---|---|
+| 2027-03-16 00:00 | `in 99 d` | `98d 13h 12m 00s from now` | `3m 9d` | same |
+| 2026-12-07 13:24 | `in 2h 36m` | `0d 2h 36m 00s from now` | `2h 36m` | left `0d` (item 9) |
+| 2026-12-07 11:37:30 | `in 49m` | `0d 0h 49m 30s from now` | `49m` | left `0d` |
+| 2026-12-07 10:48:30 | `in <1m` | `0d 0h 00m 30s from now` | `<1m` | `in 0m`, left `0d` (item 4); exact `…29s` (item 10) |
+| 2026-12-07 08:42 | `2h 06m ago` | `0d 2h 06m 00s ago` | null | `2h 05m ago`, exact `…05m 59s` (item 10) |
+| 2026-12-06 23:59 | `10h 49m ago` | `0d 10h 49m 00s ago` | null | `1 d ago` (civil date, item 8); exact `…48m 59s` (item 10) |
+| 2026-12-08 00:30 | `in 13h 42m` | `0d 13h 42m 00s from now` | `13h 42m` | `in 1 d`, left `1d` (item 8); exact `…41m 59s` (item 10) |
+| 2026-12-08 10:47:59 | `in 23h 59m` | `0d 23h 59m 59s from now` | `23h 59m` | `in 1 d`, left `1d` (item 8) |
+| 2026-12-08 10:48 | `in 1 d` | `1d 0h 00m 00s from now` | `1d` | same |
+| 2026-12-06 10:48 | `1 d ago` | `1d 0h 00m 00s ago` | null | same |
+| 2027-12-06 10:48 (`yearsMonths`) | `in 364 d` | | | |
+| 2027-12-07 10:48 (`yearsMonths`) | `in 1y 0m` | | | |
+| 2028-02-20 09:00 (`yearsMonths`) | `in 1y 2m` | | | |
+| now 2023-03-01, target 2024-02-29 (`yearsMonths`) | `in 365 d` (11m 28d) | | | |
+
+#### 9.6.4 Elapsed share and decimal days
+
+- `elapsedFraction(now, start, end)` = clamp((now − start) / (end − start), 0, 1); `null` for a zero-length period.
+  Percent text with k decimals, truncated: `floor(100 × f × 10^k + 10⁻⁹) / 10^k`, printed with exactly k decimals and `%`.
+  k = 0 for a period's "% elapsed"; k = 2 for the seed's elapsed share (`DashaTree.elapsedAtBirth`, DESIGN "Seed Āśleṣā
+  16.60% elapsed"). Vectors [DERIVED]: f = 0.29, k = 0 → `29%` and k = 2 → `29.00%` (without the 10⁻⁹ the float product
+  28.999999999999996 prints `28%` / `28.99%`); f = 0.57, k = 0 → `57%`; f = 0.166, k = 2 → `16.60%`.
+- Domains [IMPL]: `formatPercent(f, k)` needs 0 ≤ f ≤ 1 (what `elapsedFraction` returns), `formatDays(D, k)` a finite
+  D ≥ 0, and k an integer 0 … 9; anything else is a RangeError, never a clamped string.
+- `formatDays(D, k = 2)` = `floor((D + ε) × 10^k) / 10^k`, printed with k decimals and ` d`. Vectors [DERIVED, DESIGN
+  period-inspector derivation]: Me AD in a Ve MD, sidereal: 20·17/120 × 365.256363004 = 1034.89302… d → `1034.89 d`; the
+  Ju PD in it, × 16/120 = 137.98573… d → `137.98 d` (rounding would print 137.99).
+
+#### 9.6.5 Open items (E14)
+
+1. **Duration epsilon.** ε = 10⁻⁶ d (H2's value) rather than the prototype's ½ minute: ε only has to absorb float noise
+   (≤ 10⁻⁹ d); a ½-minute epsilon would print a period up to 30 s short of a unit as the whole unit, against the
+   truncation rule (display §4.1, §8.2).
+2. **Compact form.** H2 printed the full form everywhere (`0y 10m 0d`); DESIGN §2 prints `10m 0d`. The compact form is the
+   display default and the full form stays available (`formatDurationYmd`, aligned columns, exports).
+3. **Nominal vs elapsed.** Durations come from the nominal length in years. Under `calendarYear` and `trueSolarSidereal`
+   the actual span in days differs (e.g. a 20-year MD is 7304 or 7305 civil days); the start and end instants show it.
+   The sub-day clock form uses the actual elapsed time, which is what a user can check against the start/end times.
+4. **`<1m`.** The prototype's `fHM` printed `in 0m` for under a minute; `in <1m` is used so that a future instant never
+   reads as zero.
+5. **Leapling age.** `calendarAge` deviates from java.time on 28 Feb of a common year only (`1y 0m 0d` against P11M30D),
+   to agree with the 28 February anniversary (dashas §1.2.2, §8 item 17).
+6. **UT1 read as UTC.** §9.6.0 reads the engine's JD UT (UT1) as UTC. For the `calendarYear` anniversaries n ≠ 0 this is
+   exact: they are anchored to the birth's UTC millisecond (dashas §1.2.2 `B`, E14 fix round 1). Before that fix the
+   effect was not "up to 0.9 s at midnight" but the displayed minute: 30 of 54 post-1972 births at 15:00 showed their
+   anniversaries at 14:59, and a midnight birth showed every one on the previous date. Other UT1 instants
+   (linear-mode boundaries) read up to |UT1 − UTC| off (§9.6.0), which no displayed unit above a second shows except by
+   crossing a minute.
+   **Periods that start at the birth** are not handled by the renderer (E14 fix round 3 corrects fix round 1, which said
+   model/time.ts already does: it does so for the birth itself only, `birthWallParts`). The first Chara MD starts at
+   `A(0) = jdBirthUt` under every year length, and so do its first AD and (`chara.levels = 3`) that AD's first PD;
+   their start is the birth's UT1, which reads 1981-02-28 23:59:59.673 for a birth entered as 1981-03-01 00:00 IST. The Daśā tree computes
+   a row's age as `calendarAge(birth wall date, start wall date)`, and for those rows that is `calDiff(1981-03-01,
+   1981-02-28)`, a RangeError (measured on that chart, Chara MD 1 and AD 1, under `sidereal` and `calendarYear`).
+   Every Chara tree of a birth entered at local midnight after 1971 on a date with UT1 − UTC < 0 is affected, under
+   every year length, the default (`sidereal`) included, and the whole Chara tree then falls to the error boundary.
+   E14 fix round 4 re-measured it on three more births with default settings (vector E14-BIRTH-01): 2005-01-01 00:00
+   America/New_York (UT1 − UTC −504 ms, MD 1 reads 2004-12-31 23:59:59.496), 1998-07-01 00:00 Asia/Tokyo (−52 ms,
+   1998-06-30 23:59:59.948) and 2012-03-01 00:00 LMT at 72.8777° E (−465 ms, 2012-02-29 23:59:59.535). The
+   engine sets these starts to `jdBirthUt` itself, so `startJdUt === tree.jdBirthUt` (exact) identifies them, and no
+   other period of the tree starts there (E14-BIRTH-01 checks both); no engine marker is added.
+   Request S4/U4 (components/Dasha.tsx): show such a start with the birth wall time (`birthWallParts`) and take its age
+   from it. A view-level ΔUT1 correction was not added: it would move the UTC-anchored anniversaries off the birth wall
+   time. `calendarAge` is not made lenient either: §9.6.2 defines it for date ≥ birth, and returning `0y 0m 0d` (or
+   anything) for an earlier date would hide this very defect instead of fixing the row.
+7. **`yearsMonths` threshold.** One calendar year, not 365 civil days (DESIGN's table says "≥ 365 d"); they differ only
+   across a 29 February, where the prototype printed `in 0y 11m`.
+8. **Countdown across midnight (ruled: SCOPE ruling 12, 2026-12-08).** DESIGN §2 has two clauses, "At one civil day or
+   more, show `in 99 d` (civil days in the chart zone)" and "Under one day, show `in 2h 36m`". E14 fix round 1 read
+   "under one day" as elapsed time (S < 86400 → clock), so 13 h 42 m across midnight read `in 13h 42m`. Fix round 3
+   (review R2 #12) restored the prototype's reading, where the civil date decides (`in 1 d`). Ruling 12 returns to fix
+   round 1's rule: under 24 h of elapsed time the clock form, at 24 h or more the civil days in the chart's clock
+   ("`in 1 d` for an event 31 minutes away misinforms"). Landed 2026-12-08: in `formatCountdown` the clock-form
+   condition is `S < 86_400 || c === 0 || c > 0 !== future`; in `formatLeft` the calendar form also needs
+   `S >= 86_400`; the same two changes are in `oracle/py/dasha_format.py` (`format_countdown`, `format_left`); the
+   CD-01 rows 2026-12-06 23:59, 2026-12-08 00:30 and 2026-12-08 10:47:59 read `10h 49m ago`, `in 13h 42m` / `13h 42m`
+   and `in 23h 59m` / `23h 59m` (§9.6.3).
+9. **Time left on the same date.** The prototype's `leftCal` prints `0d` for a period that ends later today;
+   `formatLeft` prints the clock (`2h 36m`), so a running period never shows zero time left (as item 4).
+10. **Whole minutes.** The prototype counts `(jd − NOW) × 1440` minutes and truncates, so float noise prints 08:42 as
+    `2h 05m ago` and its `title` as `2h 05m 59s`; ε (§9.6.1) recovers the entered whole minute (`2h 06m ago`).
 
 ### 9.7 Keyboard navigation (WCAG 2.1.1, 2.4.7; APG roving tabindex)
 
@@ -1062,17 +1422,29 @@ South/East (the centre is otherwise empty there, matching common practice).
 
 ### 11.2 Typography
 
-| role | family (bundled, offline) | size (css px) | notes |
-|---|---|---|---|
-| UI Latin + IAST | "Noto Sans" (`@fontsource/noto-sans` subsets `latin`, `latin-ext`) | 13 body, 12 table, 11 min | IAST diacritics are in latin-ext (§11.5) |
-| UI Devanagari | "Noto Sans" `devanagari` subset (same package; `unicode-range` U+0900-097F …) | ×1.1 of the Latin size | Devanagari body text uses `line-height: 1.5` (recommendation: matras need vertical room) |
-| Headings / parchment titles | "Noto Serif" (Latin), "Noto Serif Devanagari" | 16-20 | |
-| Chart labels | "Noto Sans" (+ Devanagari subset) | §7 font sizes are in **viewBox units** | `font-kerning: normal`, no synthetic bold |
-| Numerals | tabular (`font-variant-numeric: tabular-nums`) | | |
+The bundled faces are DESIGN.md §2.2's: woff2 files in `src/renderer/src/assets/fonts/` (SIL OFL 1.1, `OFL.txt`),
+declared with `@font-face` in `src/renderer/src/styles/base.css` and split by `unicode-range` into latin and latin-ext
+faces (Inter, Source Serif 4) or one Devanagari subset per weight (Noto Sans Devanagari).
 
-Fonts are imported in the renderer bundle (`@fontsource/... /400.css`, `/600.css`), so they are served from the app (`file:`/`app:`)
-with no network (GOALS: offline; CSP `font-src 'self'`). Devanagari spans carry `lang="hi"` (or `lang="sa"` for Sanskrit terms)
-and IAST spans carry `lang="sa-Latn"` (WCAG 3.1.2).
+| role | family stack (CSS token) | faces and weights | notes |
+|---|---|---|---|
+| UI, data and chart labels (Latin, IAST, figures) | `--font-ui`: Inter, Noto Sans Devanagari, `system-ui`, `sans-serif` | Inter variable (`opsz` 14–32, `wght` 100–900; 400 / 500 / 600 used): `inter-latin-opsz-normal-tnumfix.woff2`, `inter-latin-ext-opsz-normal.woff2` | The latin face is patched so that tabular figures leave the hyphen proportional (DESIGN.md §2.2, `tools/patch-inter.py`). The IAST letters other than ñ are in the latin-ext face (§11.5). |
+| Display (names, dates, titles) | `--font-display`: Source Serif 4, Inter, Noto Sans Devanagari, `serif` | Source Serif 4 variable (`opsz` 8–60, `wght` 200–900; 400 / 500 used): `source-serif-4-latin-opsz-normal.woff2`, `source-serif-4-latin-ext-opsz-normal.woff2` | `font-optical-sizing: auto` (`.display`) |
+| Devanagari | `--font-deva`: Noto Sans Devanagari, Inter, `sans-serif` | `noto-sans-devanagari-devanagari-{400,500,600}-normal.woff2` (static faces) | `[lang='sa-Deva']` sets it at 1.1em on a 1.5 line (matras need vertical room); inside SVG the size is inherited. |
+| Numerals | tabular (`font-variant-numeric: tabular-nums` on `body`, inherited by SVG text) | | |
+
+Sizes follow DESIGN.md §2.2 (data text never under 10 px, SCOPE I4); the chart label sizes of §7 are in viewBox units.
+`font-kerning: normal`; no synthetic bold (`font-synthesis-weight: none`: every weight in use has a face); synthetic
+oblique stays on (`font-synthesis-style: auto`: no italic face is bundled, and italic is a deliberate cue, §9.4).
+
+The faces load from the app with no network (GOALS: offline; CSP `font-src 'self'`; `font-display: block`, so text waits
+for its face and is laid out once). Every Devanagari label is a Sanskrit term, so Devanagari spans carry
+`lang="sa-Deva"` and IAST spans carry `lang="sa-Latn"` (WCAG 3.1.2; DESIGN I8). English text is untagged (the document's
+language). Changed 2026-12-09: this said `lang="hi"` (or `lang="sa"`), which the app no longer writes (`names.ts`
+`langOf`).
+- Changed 2026-12-09 (Wave 2A engine QA): this section named Noto Sans and Noto Serif (`@fontsource` packages) as the UI,
+  heading and chart fonts. The app ships Inter, Source Serif 4 and Noto Sans Devanagari (DESIGN.md §2.2) and no Noto
+  Sans or Noto Serif face.
 
 ### 11.3 Strokes, spacing, z-order
 
@@ -1145,22 +1517,48 @@ parchment palettes): minimum 5.29 (parchment-light transit), so AA holds there t
 Formula (WCAG 2.x): channel c' = c/255, lin = c' ≤ 0.04045 ? c'/12.92 : ((c'+0.055)/1.055)^2.4, L = 0.2126R + 0.7152G + 0.0722B,
 ratio = (L_hi + 0.05)/(L_lo + 0.05).
 
-### 11.5 Glyph coverage (vectors from parsing the installed WOFF cmaps, weight 400)
+### 11.5 Glyph coverage (vectors from the shipped woff2 cmaps)
 
-| font file | contains | does NOT contain |
+Measured 2026-12-09 on the files in `src/renderer/src/assets/fonts/` (fontTools 4.69.1 `getBestCmap`; conjuncts shaped
+with HarfBuzz 13.2.1 `hb-shape`). At run time the e2e reads the same cmaps straight from the woff2 files
+(`test/e2e/lib/fonts.mjs` `woff2Cmap`).
+
+| font file (code points in its cmap) | contains | does NOT contain |
 |---|---|---|
-| noto-sans-latin-400-normal.woff | ° ′ ″ • · – — − × … ñ and ASCII | ↑ ↓ → ← ≥ ≤ │ ℞ ◆ ★ □ ○ ● △ ▲ ▼ (even though the CSS `unicode-range` lists U+2191/2193), IAST letters |
-| noto-sans-latin-ext-400-normal.woff | ā ī ū ṛ ś ṣ ṇ ṭ ḍ ṅ ṃ ḥ Ā Ś Ṛ ʳ ᴿ | ° ′ ″ (they are in the latin subset) |
-| noto-sans-devanagari-400-normal.woff | all 55 Devanagari codepoints used in §2 (incl. ० – ९, ।, ॥, ऽ) | Latin |
-| noto-serif-devanagari-devanagari-400-normal.woff | all 55 Devanagari codepoints used in §2 | Latin |
-| noto-serif-math-400-normal.woff | ′ ″ ℞ ⁺ ⁻ − × | ° |
+| `inter-latin-opsz-normal-tnumfix.woff2` (230) | ASCII; ° ′ ″ · • – — − × ± ¼ ½ ¾ … ‘ ’ “ ” › ↑ ↓; ñ Ñ | the other IAST letters (latin-ext face); → ← ≥ ≤ ≠ ⇧ Δ │ ℞ ◆ ★ □ ○ ● △ ▲ ▼ ᴿ ⁺ ⁻; the zodiac symbols U+2648–2653; Devanagari |
+| `inter-latin-ext-opsz-normal.woff2` (733) | ā ī ū ṛ ṝ ḷ ḹ ṅ ṭ ḍ ṇ ś ṣ ṃ ḥ and their capitals; ʳ | ñ and the punctuation and figures of the latin face; the symbols listed there |
+| `source-serif-4-latin-opsz-normal.woff2` (231) | as the Inter latin face | as the Inter latin face |
+| `source-serif-4-latin-ext-opsz-normal.woff2` (276) | as the Inter latin-ext face | as the Inter latin-ext face |
+| `noto-sans-devanagari-devanagari-{400,500,600}-normal.woff2` (229 each, 128 of them in U+0900–097F) | all 61 Devanagari code points of the app's strings (अ … ह, the vowel signs, ं ः ़ ्, ० – ९), and । ॥ ऽ ॐ, U+200C, U+200D, U+25CC | Latin letters and figures (its only ASCII code point is the space), IAST, every symbol above |
+
+Conjuncts: each of the 519 distinct Devanagari runs in the app's strings (string literals and JSX text of
+`src/renderer/src`, `src/shared` and `src/engine`) shapes in all three weights with no `.notdef` and no dotted circle.
+ङ्ग (मङ्गल, पिङ्गल), त्त (कृत्तिका, उत्तर, विंशोत्तरी), क्र (संक्रान्ति), ब्र and ह्म (ब्राह्म) are single conjunct glyphs
+(`uni0919094D0917`, `uni0924094D0924`, `uni0915094D0930`, `uni092C094D0930`, `uni0939094D092E`); न्त (संक्रान्ति) is the half
+form of न before त, and र्त (मुहूर्त) a reph. One run sets a visible virama inside the word: षड्बल, as ड् + ब, because the
+face has no half form of ड and no ड्ब ligature; that is the usual printed form.
 
 Consequences (normative):
-- Markers ▲ ▼ □ are SVG paths (§6.1), not text. ℞ is not used (it is only in the math subset, and using it would need that
-  subset loaded for one glyph). Retrograde is the letter "R".
-- Build-time test: extract every string the UI can render (constants + format templates), and assert that each code point is in the
-  cmap of a bundled font subset whose CSS `unicode-range` also includes it. This catches both missing glyphs and range/cmap mismatches
-  like the arrows above.
+- Markers ▲ ▼ □ are SVG paths (§6.1). ↑ and ↓ are in the Latin faces, but the dignity marks are still drawn as SVG
+  symbols (plan-final D26), by rule rather than for want of a glyph. ℞ is in no bundled face; retrograde is the letter
+  "R".
+- → ← ≥ ≤ ≠ ⇧ Δ and the zodiac symbols are in no bundled face, so drawn text never uses them: it uses words or an SVG
+  icon (the key caps' `arrowl` and `arrowr`). A character outside the cmaps would be drawn by a system face, which
+  breaks offline, deterministic rendering. `NOT_IN_CMAP` in `test/e2e/lib/fonts.mjs` lists the ones that must never be
+  drawn.
+- Test: every code point of every rendered text is in the cmap of the bundled face the browser picks for it, walking
+  the element's font-family stack and the faces' `unicode-range`s as the browser does (`verifyFonts`, run on every
+  view, panel and dialog the e2e renders); the IAST set renders from the bundled UI and display faces (`verifyIast`).
+  That covers what the e2e renders, not every string the UI can render.
+- Strings that hold a code point of no bundled face, measured 2026-12-09 (string literals as above): engine and format
+  invariant messages (`≥`, `≤`, `≠`, `Δ`, `←`: `src/shared/format.ts`, `src/shared/astro/kakshya.ts`,
+  `src/engine/{ephemeris,ashtakavarga,jaimini}.ts`, `src/engine/dasha/expand.ts`), which report a programming error
+  and are not view text; key-cap labels (`⇧ a week`, read as `aria-label` and tooltip); and three drawn strings,
+  each a request to its owner: the unknown-time arcs `Cn 16°28′ → Cn 28°23′` (`BirthForm.tsx`, `planetFacts.ts`
+  `arcText`) and a settings source note (`settingsMeta/points.ts`, `Rohiṇī → Āśleṣā`).
+- Changed 2026-12-09 (Wave 2A engine QA): this section verified `noto-sans-*`, `noto-serif-devanagari-*` and
+  `noto-serif-math-*` `.woff` files, which the app does not ship, and claimed ᴿ in the latin-ext face (no bundled face
+  has it).
 
 ---
 
@@ -1186,7 +1584,7 @@ Consequences (normative):
 Provenance labels: **[pub]** published or primary source. **[comp: script]** computed by me with the named research script.
 **[derived]** follows directly from a rule in this spec (hand-checkable).
 
-### 13.1 Formatting — §4.5 (19 rows) [comp: fmt2.py, cross-checked with pyswisseph.split_deg]. §9.6 time table (7 rows), durations (2), ghaṭī (1) [derived].
+### 13.1 Formatting — §4.5 (19 rows) [comp: fmt2.py, cross-checked with pyswisseph.split_deg]. §9.6 time table (7 rows), durations (2; E14-DUR-07, §9.6.1), sub-day durations (2; E14-DUR-06, §9.6.1), ghaṭī (1) [derived]; the E14 vectors of §9.6.0 – §9.6.4 (E14-WALL, -DUR, -CAL, -AGE, -CD, -DAYS; `test/fixtures/external/E14.json`); the duration tolerance set (every MD of four systems and five AD cases under five year lengths) is checked on engine output.
 
 ### 13.2 Geometry and mapping
 
@@ -1268,9 +1666,9 @@ h10 [Ve], h11 [Me], h12 [Su, Ju]. (Saturn is in its own sign, Capricorn. The own
 4. Hindi marker letters व (vakrī) and अ (asta) (§6.1). Hindi abbreviations for special points (§2.5).
 5. JH's exact table/longitude text format (`jh` style) and special-point abbreviations Md/Gk (§2.5, §4.4).
 6. "End = next start − 1 day" practice in other software (§8.2). `extended-24h` panchanga time convention (§3).
-7. Surya Siddhanta verse number for the time units (content verified, number not).
+7. Sūrya Siddhānta verse number for the time units (content verified, number not).
 8. BPHS chapter numbers are from the archive.org English edition. Santhanam's print numbering was checked only for Ch.26 and Ch.66-72 titles.
-9. Duration y-m-d decomposition (§9.6) is a display convention.
+9. Duration y-m-d decomposition (§9.6.1) is a display convention.
 10. Software-layout norms (Jagannatha Hora, Parashara's Light, Kala): no first-party documentation could be fetched. Conventions
     are taken from PYJH (a JH-following implementation) and a JH fan site. Parashara's Light and Kala marker conventions could not be
     verified at all, so no feature here depends on them.
@@ -1343,6 +1741,10 @@ Adversarial review, 2026-12-06. Reviewer scripts are in `$SCRATCH/research/rev_d
     pre-standard-time births, astro-core §4.4) and `fixedOffset`, they are shown at the resolved fixed offset,
     labelled with the offset ("LMT +05:08:50" for LMT). Before this change, Delhi 1850-03-10 06:00 was displayed as 06:44:32. The
     day panchanga uses `DayPanchanga.civilOffset` in the same way (panchanga Review log R1).
+    For `territoryLegal` see astro-core §4.4 LM-10 "Display of other dates" (orchestrator ruling R9, 2026-12-08): a
+    chart's later dates are shown on the clock the birthplace kept then, which the engine gives as
+    `TimeResolution.birthplaceClock`; the renderer only formats it. Landed 2026-12-08 (item 21), and widened by
+    ruling 11 to every zone-mode chart whose clock over time is not simply its IANA zone (LMT-era births included).
 13. Reopening a saved chart. The input is recomputed with the current settings. If the settings differ from the
     saved snapshot, `SAVED_SETTINGS_DIFFER` lists the differing leaf paths. If the time resolution differs from
     `SavedChartFile.resolved` (instant, offset or offset source), `SAVED_RESOLUTION_DIFFERS` is shown. Neither
@@ -1352,3 +1754,75 @@ Adversarial review, 2026-12-06. Reviewer scripts are in `$SCRATCH/research/rev_d
     from blanking the window. Day navigation uses validated civil-date arithmetic (`shiftCivilDate`) and refuses a
     malformed or impossible date.
 
+**Hotfix review (2026-12-07)**
+15. Duration tolerance (§9.6). The exact floors printed engine durations one unit short: a 7-year Ketu MD showed
+    `6y 11m 30d`, because D is a difference of two JDs and comes out as 6.999999999999624 years under the sidereal year.
+    Under the sidereal, Gregorian and tropical years this hit many rows (4 of the 10 Vimśottarī MD rows of the Delhi 2000
+    test chart under the sidereal year); the Julian and sāvana years happened to be exact. D now gets ε = 10⁻⁶ d and each
+    quotient 10⁻⁹, with the remainders clamped, and periods under one day print in clock units instead of `0y 0m 0d`.
+16. Upapada label (§2.5, §6.2). The overlay always labelled A12 as UL. Under `jaimini.arudha.upapadaHouse = byLagnaParity`
+    with an even lagna the engine's Upapada is A2, so the chart marked the wrong pada as UL and disagreed with the Jaimini
+    view. The UL code now follows the engine's `arudhas.ulHouse`, and the other pada keeps its own code (A12 is in the
+    label set); the Jaimini pada table marks the Upapada row "(UL)".
+
+**Integration leftovers (2026-12-08)**
+17. §2.5 avasthas: item 8's condition is met. jaimini-misc.md §11.3 (E7c) defines the Dīptādi states and the engine always
+    computes `ChartResult.avasthas.deeptadi`, so the text no longer says the `deeptadi` choice MUST be hidden; it is offered,
+    and its labels are the engine's `DeeptadiState` names, because `jaimini.avastha.deeptadiScheme` decides the state set.
+18. Dasha citations: `display §9.6.0` / `§9.6.1` in src/engine/dasha/calendarYear.ts, src/engine/dasha/common.ts and
+    src/shared/types/dashas.ts now name this file's §9.6 (Dasha timeline) and say that the numbered subsections are plan
+    E14's delta for it, kept in docs/spec/redesign/E14.md until it is merged here (as src/shared/format.ts already did).
+19. §2.5 avasthas, the code side of item 17 (recorded so that the gap is visible): the settings catalogue
+    (`src/renderer/src/model/settingsMeta/display.ts`, `avastha.kind`) offered only `baladi` and `jagradadi`, and
+    the comment on `avastha` in `src/shared/types/display.ts` said that `deeptadi` MUST be hidden. Both were requested
+    from their owners: the catalogue gains the option `deeptadi`, label "Dīptādi", after `jagradadi`; the comment
+    becomes "display §2.5: offered; labels are the engine's DeeptadiState names (jaimini-misc §11.3)". Both halves
+    landed 2026-12-08: the settings catalogue offers `deeptadi`, "Dīptādi", after `jagradadi`, and the comment on
+    `avastha` in `src/shared/types/display.ts` was reworded as above.
+
+**Integration leftovers, round 3 (2026-12-08, orchestrator)**
+20. §9.6: plan E14's delta (`docs/spec/redesign/E14.md`, "Delta for display.md §9.6") is merged as its "Merge
+    instructions" say. The three H2 duration bullets of §9.6 ("Duration formatting", "Tolerance", "Periods shorter
+    than one day"; item 15) are replaced by the single "Durations, calendar differences, countdowns, time left, elapsed
+    share" bullet, and §9.6.0 – §9.6.5 follow the time formatting vectors, with their numbers, verbatim. The H2 vectors
+    are kept as E14-DUR-07 (days input D = 4000.5) and E14-DUR-06 (sub-day periods), which §13.1 now names; the H2
+    epsilon rule is superseded by §9.6.1's single ε (§9.6.5 item 1). So every `display §9.6.x` citation in `src/`,
+    `test/`, `oracle/` and the specs now resolves in this file; E14.md keeps a pointer and its "Not for merge"
+    requests. §14 item 9 now points at §9.6.1. Open: §9.6.5 item 8 (countdown across midnight) still asks for an
+    orchestrator ruling; the code comments that still say "kept in docs/spec/redesign/E14.md until INT merges it"
+    remain true as a pointer (E14.md says where the text went) and are left to their owners.
+
+**Orchestrator rulings 9, 11 and 12 (2026-12-08)**
+21. §9.6.0, §9.6.3, §9.6.5 item 8 (SCOPE rulings 9, 11 and 12):
+    - A birthplace clock is a third wall zone, `{kind: 'clock', segments}` (`TimeResolution.birthplaceClock`, set by
+      the engine on a zone-mode chart whose clock over time is not simply its IANA zone). `chartWallZone` and the
+      renderer's `chartZone` take it first, before the drift and IANA rules. An instant reads its segment
+      (`clockSegmentAt`). fixedOffset and LMT-mode charts keep one clock. The renderer's model/time.ts gains `zoneAt`
+      (the segment at an instant as a plain zone) and `spanZone` (a plain zone when one segment holds a whole span).
+      `wallParts`, `birthWallParts` and `zoneAbbr` read the segment. The TimeBar shows the zone of the segment at the
+      instant. The Daśā "Times" fact names that zone when the tree and today lie in one segment; otherwise it reads
+      "Times on the birthplace clock" and lists the clocks in its title.
+    - The daśā calendar zone follows the same clock (dashas §1.2.2, vector E14-CY-12).
+    - Countdowns: under 24 h of elapsed time the clock form, from 24 h the civil days. E14-CD-01 rows 6 to 8 were
+      re-derived (§9.6.3), and item 8 is ruled.
+    - The code comments that said "kept in docs/spec/redesign/E14.md until INT merges it" now cite this file's §9.6.x.
+      They are in src/shared/format.ts, src/shared/types/dashas.ts, src/engine/dasha/common.ts,
+      src/engine/dasha/calendarYear.ts, oracle/py/dasha_format.py, oracle/tests/test_dasha_format.py,
+      test/dasha/e14-external.test.ts and the E14.json `$comment`. Item 18's wording is superseded.
+    - Review of 2026-12-08: `spanZone`, `zoneAbbr` and the time bar's zone took a clock's segment at the raw millisecond,
+      `wallParts` at the nearest one, so within one ulp of a segment start they could disagree. All read it at the
+      nearest millisecond now (§9.6.0); E14-CD-01's derivation note now gives row 6 as S = 38 940 s (10 h 49 min).
+
+**Orchestrator rulings 12 and 13 (2026-12-08)**
+22. §9.6.0, §9.6.3 (SCOPE rulings 12 and 13):
+    - An iṣṭakāla whose offset came from the zone's rules is a zone chart: `chartWallZone` and the renderer's
+      `chartZone` give it the IANA zone, so its sunrise and later dates follow the clock the place kept, as the IK-8 note
+      reads them. Before, the views read the sunrise on the birth's offset: Omaha 1883-11-18 + 20 ghaṭī (`zoneLmt`)
+      07:20:21 for the note's 07:29:45, Niort 1911-03-10 + 59 ghaṭī 06:31:33 for 06:40:54 (regression cases).
+    - The birthplace-clock passage names the third case of LM-10 "Which charts" with ruling 13's look-back: a birth
+      whose shown instants, from the look-back bound on, reach the LMT era (dashas §1.4 `MAX_PRE_BIRTH_PERIOD_DAYS`).
+    - A pinned birth's own second (`BIRTH_SEGMENT_MS`) is no clock the birthplace kept: `keptClockSegments` leaves it
+      out for the Daśā "Times" title (`clockNames`, `birthplaceClockTitle` in model/time.ts) and for `spanZone`'s
+      one-segment test. The pinned Belfast clock's title is pinned in test/regression/chart-zone-lmt.test.ts.
+    - §9.6.3: the civil days of a countdown are the chart clock's; a committed pair (Belfast's clock against
+      Europe/London across the end of Irish summer time 1916) in TS and the oracle.

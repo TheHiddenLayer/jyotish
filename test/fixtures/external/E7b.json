@@ -1,0 +1,1448 @@
+{
+ "$comment": "External vectors for package E7b (Shadbala: Moon pakṣa, Ishta/Kashta C, hora clamp, polar context, yuddha consumption, Mercury). Expected values are printed values or the arithmetic of a printed rule on printed or almanac inputs; none were produced by this repository's code. Spec: docs/spec/strength.md §B0.3, §B0.4, §B3.0, §B3.2, §B3.4, §B3.6, §B6, §B8, §B12.5.",
+ "package": "E7b",
+ "schemaVersion": 1,
+ "accessed": "2026-12-07",
+ "sources": {
+  "RAMAN": "B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency.",
+  "AIFAS-SB": "Er. Anil Kumar Jain and B. R. Tamar, A Text Book on Shadbala, 2nd edition 2008, All India Federation of Astrologers' Societies, New Delhi. Scan: archive.org item \"AIFASBooks\", file \"Shadbala Eng AIFAS.pdf\" (https://archive.org/details/AIFASBooks). Text layer read 2026-12-07. Example horoscope: 16:40 IST, 22 January 2000, New Delhi.",
+  "VPJ-via-PYJ": "V. P. Jain, Shadbala and Bhavabala (Sagar Publications), not accessed; values as transcribed in PyJHora 5.0.6 (PyPI wheel pyjhora-5.0.6-py3-none-any.whl, AGPL), jhora/tests/pvr_tests.py::shadbala_VPJainBook_tests (chart 1981-09-13 01:30 IST, 28°39′ N 77°13′ E). Whether the expected values are printed book values or PyJHora output is not established: corroborating only.",
+  "TAD": "timeanddate.com sunrise/sunset tables (upper limb, standard refraction), accessed 2026-12-07: https://www.timeanddate.com/sun/uk/london?month=10&year=2024 and https://www.timeanddate.com/sun/norway/tromso?month=11&year=2025",
+  "SWE": "Swiss Ephemeris via pyswisseph 2.10.03 (swe.rise_trans, SE files sepl_18/semo_18 from resources/ephe), P = 1013.25 hPa, T = 15 °C, altitude 0. Independent of this repository's TypeScript and Python code."
+ },
+ "vectors": [
+  {
+   "id": "E7b-PK-01",
+   "rule": "strength §B3.2 (x, 60 − x, Moon doubled); §B0.3 natures",
+   "kind": "printed-example",
+   "source": "RAMAN",
+   "locator": "§55 rules (a)–(c) and Example 18, p. 39 (Standard Horoscope)",
+   "input": {
+    "moonSid": "311°17′",
+    "sunSid": "180°54′",
+    "e_deg": 130.383333,
+    "natures": {
+     "Su": "malefic",
+     "Mo": "benefic",
+     "Ma": "malefic",
+     "Me": "malefic",
+     "Ju": "benefic",
+     "Ve": "benefic",
+     "Sa": "malefic"
+    }
+   },
+   "settings": {
+    "strength.shadbala.sunMoonCheshta": "raman",
+    "strength.shadbala.paksha.moonMode": [
+     "ramanAshtami",
+     "byNature",
+     "alwaysBenefic"
+    ]
+   },
+   "expected": {
+    "paksha": {
+     "Su": 16.54,
+     "Mo": 86.92,
+     "Ma": 16.54,
+     "Me": 16.54,
+     "Ju": 43.46,
+     "Ve": 43.46,
+     "Sa": 16.54
+    },
+    "exactFromPrintedInputs": {
+     "x": 43.461111,
+     "60-x": 16.538889,
+     "MoDoubled": 86.922222
+    }
+   },
+   "tolerance": {
+    "abs": 0.01,
+    "why": "printed to 2 decimals; exact values from the printed longitudes differ by < 0.006"
+   },
+   "howObtained": "Printed values copied from the book; exact values = (311°17′ − 180°54′)/3 evaluated by hand-check script.",
+   "discriminates": "Formula, fold and doubling only: e = 130°23′ is benefic under all three moonMode values (waxing, and inside [84, 264)).",
+   "notes": "Under sunMoonCheshta = bphs the Moon's Kala paksha is the single 43.46 and Cheshta(Moon) = 43.46; totals identical (B12.3).",
+   "citation": "B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-PK-02",
+   "rule": "strength §B3.2 moonMode (D1′ waning-Moon gate)",
+   "kind": "printed-example",
+   "source": "AIFAS-SB+SWE",
+   "locator": "pp. 18–19 (Paksha bala, Moon 115°18′, Sun 277°52′, \"Moon is benefic while Mercury is malefic\"); Table XV p. 25 (Paksha column); Table XXXII p. 42 (Shadbala totals), Table XXXIV p. 46 (Bhavadhipati bala: lord and rūpas per bhava), Table XXXVI p. 50 (Bhava bala: adhipati, dig, drishti, total; the book titles it \"Bhava Digbala\")",
+   "input": {
+    "moonSid": "115°18′",
+    "sunSid": "277°52′",
+    "e_deg": 197.4333,
+    "tithiAtBirth": 17,
+    "paksha": "krishna (waning, Dvitiya)",
+    "chart": {
+     "date": "2000-01-22",
+     "time": "16:40",
+     "zone": "UTC+05:30",
+     "place": "New Delhi",
+     "lat": 28.6139,
+     "lon": 77.209
+    },
+    "swissEphemerisCheck": {
+     "jdUt": 2451565.96527778,
+     "utc": "2000-01-22T11:10:00Z",
+     "ayanamsa": "LAHIRI",
+     "sunSid": 277.8743,
+     "moonSid": 115.3405,
+     "e_deg": 197.4662,
+     "tithi": 17
+    }
+   },
+   "settings": {
+    "strength.shadbala.paksha.moonMode": [
+     "ramanAshtami",
+     "alwaysBenefic",
+     "byNature"
+    ]
+   },
+   "expected": {
+    "printed": {
+     "benefics": 54.2,
+     "malefics": 5.8,
+     "MoDoubled_TableXV": 108.4,
+     "MoDoubled_text_p19": 108.5,
+     "Su": 5.8,
+     "Ma": 5.8,
+     "Me": 5.8,
+     "Ju": 54.2,
+     "Ve": 54.2
+    },
+    "exactFromPrintedInputs": {
+     "x": 54.188889,
+     "60-x": 5.811111,
+     "MoDoubled": 108.377778
+    },
+    "perMode": {
+     "ramanAshtami": {
+      "MoSingle": 54.188889,
+      "MoDoubled": 108.377778
+     },
+     "alwaysBenefic": {
+      "MoSingle": 54.188889,
+      "MoDoubled": 108.377778
+     },
+     "byNature": {
+      "MoSingle": 5.811111,
+      "MoDoubled": 11.622222,
+      "contradictsPrint": true
+     }
+    },
+    "printedBhavaII": {
+     "TableXXXII_p42_MoTotal": 496.63,
+     "TableXXXIV_p46": {
+      "bhava": 2,
+      "madhya": "3 S 19°03′",
+      "madhyaSign": 3,
+      "lord": "Mo",
+      "rupas": 8.28
+     },
+     "TableXXXVI_p50": {
+      "bhava": 2,
+      "adhipati": 496.63,
+      "dig": 40,
+      "drishti": -17.66,
+      "total": 518.67,
+      "rupas": 8.64
+     }
+    }
+   },
+   "tolerance": {
+    "abs": 0.05,
+    "why": "printed to 1 decimal; the text's 108.5 is a rounding slip (2 × 54.19 = 108.38), Table XV prints 108.4"
+   },
+   "howObtained": "Printed values copied from the book. Exact values from the printed longitudes. Swiss Ephemeris check (pyswisseph, Lahiri, 11:10 UT) confirms the instant is waning: e = 197.4662°, tithi 17.",
+   "discriminates": "Refutes byNature (would give 5.81, doubled 11.62). Consistent with alwaysBenefic (the DEFAULT) and ramanAshtami. This is the recorded external waning-Moon vector of plan D1′.",
+   "notes": "Saturn's Paksha cell in Table XV (54.2) is inconsistent with the book's own rule (Saturn is malefic, 5.8) and with its row total; excluded. AIFAS also treats this Moon as benefic in Drik bala, where strength §B0.3 keeps the waxing test (DISPUTED): see E7b-DR-01. Bhava bala (strength §B9.2, the D21 rationale): Table XXXIV (p. 46) puts bhava II's madhya at 3 S 19°03′ (Cancer) with the Moon as lord, 8.28 rūpas (496.63 / 60 = 8.277); Table XXXVI (p. 50) gives bhava II the Moon's Table XXXII total, 496.63, as its adhipati bala. Its printed total, 518.67, is 0.30 short of its own row sum 496.63 + 40 − 17.66 = 518.97 (a print slip; rows I and III add up). Table XXXV (p. 48) is the Bhava Digbala table and has no adhipati values. The book's Moon total itself is not an expected value for this spec (strength Review log, implementer notes: AIFAS counts her Pakṣa value four times).",
+   "citation": "Er. Anil Kumar Jain and B. R. Tamar, A Text Book on Shadbala, 2nd edition 2008, All India Federation of Astrologers' Societies, New Delhi. Scan: archive.org item \"AIFASBooks\", file \"Shadbala Eng AIFAS.pdf\" (https://archive.org/details/AIFASBooks). Text layer read 2026-12-07. Example horoscope: 16:40 IST, 22 January 2000, New Delhi. | Swiss Ephemeris via pyswisseph 2.10.03 (swe.rise_trans, SE files sepl_18/semo_18 from resources/ephe), P = 1013.25 hPa, T = 15 °C, altitude 0. Independent of this repository's TypeScript and Python code."
+  },
+  {
+   "id": "E7b-PK-03",
+   "rule": "strength §B3.2 ramanAshtami boundaries (half-open [84, 264))",
+   "kind": "printed-rule",
+   "source": "RAMAN",
+   "locator": "§53 p. 38 (benefic from the 8th day of the bright half to the 8th day of the dark half, malefic otherwise); §55 (a)–(b) p. 39 (Subhas x, Papas 60 − x). Boundary reading confirmed by Raman, Hindu Predictive Astrology, as quoted in the PyJHora benefics_and_malefics docstring (strong from Sukla 8th day, weak from Krishna 8th day).",
+   "input": {
+    "e_deg": [
+     300,
+     30,
+     84,
+     83.999,
+     264,
+     263.999,
+     180,
+     0,
+     90,
+     270
+    ]
+   },
+   "settings": {
+    "strength.shadbala.paksha.moonMode": [
+     "ramanAshtami",
+     "byNature",
+     "alwaysBenefic"
+    ]
+   },
+   "expected": {
+    "MoSingle": {
+     "ramanAshtami": [
+      40.0,
+      50.0,
+      28.0,
+      32.000333,
+      28.0,
+      32.000333,
+      60.0,
+      60.0,
+      30.0,
+      30.0
+     ],
+     "byNature": [
+      40.0,
+      10.0,
+      28.0,
+      27.999667,
+      28.0,
+      27.999667,
+      0.0,
+      0.0,
+      30.0,
+      30.0
+     ],
+     "alwaysBenefic": [
+      20.0,
+      10.0,
+      28.0,
+      27.999667,
+      32.0,
+      32.000333,
+      60.0,
+      0.0,
+      30.0,
+      30.0
+     ]
+    }
+   },
+   "tolerance": {
+    "abs": 1e-06,
+    "why": "exact arithmetic of the stated rule"
+   },
+   "howObtained": "Rule text applied by hand-check script to chosen elongations; tithi n begins at e = 12(n − 1), so Sukla Ashtami (tithi 8) begins at 84° and Krishna Ashtami (tithi 23) at 264°.",
+   "discriminates": "All three modes; the −4 step at 84 and 264 under ramanAshtami (32.000333 → 28) and the continuity at 0 and 180.",
+   "notes": "The byNature row is that mode's B3.2 definition. The alwaysBenefic row is also the rule of the same book's ch. XI Summary, p. 106, which contradicts §53 (E7b-PK-05). No worked example has e in [264, 360) or [0, 84), where ramanAshtami and alwaysBenefic differ: this vector is rule text only.",
+   "citation": "B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-PK-04",
+   "rule": "strength §B3.2 (x, 60 − x, Moon doubled)",
+   "kind": "transcription",
+   "source": "VPJ-via-PYJ",
+   "locator": "pvr_tests.py shadbala_VPJainBook_tests, _paksha_bala expected list",
+   "input": {
+    "printedBeneficValue": 54.38,
+    "transcribedLongitudes": {
+     "Su": "146°37′19″",
+     "Mo": "309°50′"
+    },
+    "e_deg_fromTranscribedLongitudes": 163.2114,
+    "natures": {
+     "Su": "malefic",
+     "Mo": "benefic (waxing)",
+     "Ma": "malefic",
+     "Me": "benefic (tie, nearest = Jupiter)",
+     "Ju": "benefic",
+     "Ve": "benefic",
+     "Sa": "malefic"
+    }
+   },
+   "settings": {
+    "strength.shadbala.sunMoonCheshta": "raman"
+   },
+   "expected": {
+    "paksha": {
+     "Su": 5.62,
+     "Mo": 108.76,
+     "Ma": 5.62,
+     "Me": 54.38,
+     "Ju": 54.38,
+     "Ve": 54.38,
+     "Sa": 5.62
+    }
+   },
+   "tolerance": {
+    "abs": 0.005,
+    "why": "structural check from the printed benefic value 54.38: 60 − 54.38 = 5.62, 2 × 54.38 = 108.76"
+   },
+   "howObtained": "Copied from the PyJHora transcription.",
+   "discriminates": "Corroborating only (waxing Moon, e ≈ 163.2°: all modes agree). The transcribed longitudes give x = 54.40, not 54.38; the source's own longitudes are unknown, so only the structure is asserted.",
+   "notes": "",
+   "citation": "V. P. Jain, Shadbala and Bhavabala (Sagar Publications), not accessed; values as transcribed in PyJHora 5.0.6 (PyPI wheel pyjhora-5.0.6-py3-none-any.whl, AGPL), jhora/tests/pvr_tests.py::shadbala_VPJainBook_tests (chart 1981-09-13 01:30 IST, 28°39′ N 77°13′ E). Whether the expected values are printed book values or PyJHora output is not established: corroborating only."
+  },
+  {
+   "id": "E7b-PK-05",
+   "rule": "strength §B3.2 alwaysBenefic (the Moon takes x = fold(e)/3 in every phase)",
+   "kind": "printed-rule",
+   "source": "RAMAN",
+   "locator": "ch. XI Summary, p. 106, III Kalabala (ii) Pakshabala: the Sun-to-Moon distance when waxing, the Moon-to-Sun distance when waning, divided by 3, \"is the Pakshabala\"; the Moon, Jupiter, Venus and Mercury are \"strong in Sukla Paksha\" and the others in Krishna Paksha, with no phase condition on the Moon. Contrast in the same book: §53 p. 38 (E7b-PK-03).",
+   "input": {
+    "e_deg": [
+     0,
+     30,
+     60,
+     83.999,
+     264,
+     300,
+     330,
+     359.999,
+     120,
+     200
+    ]
+   },
+   "settings": {
+    "strength.shadbala.paksha.moonMode": [
+     "alwaysBenefic",
+     "ramanAshtami"
+    ]
+   },
+   "expected": {
+    "MoSingle": {
+     "alwaysBenefic": [
+      0.0,
+      10.0,
+      20.0,
+      27.999667,
+      32.0,
+      20.0,
+      10.0,
+      0.000333,
+      40.0,
+      53.333333
+     ],
+     "ramanAshtami": [
+      60.0,
+      50.0,
+      40.0,
+      32.000333,
+      28.0,
+      40.0,
+      50.0,
+      59.999667,
+      40.0,
+      53.333333
+     ]
+    }
+   },
+   "tolerance": {
+    "abs": 1e-06,
+    "why": "exact arithmetic of the stated rule"
+   },
+   "howObtained": "Rule text applied by hand to chosen elongations: the Moon is in the Summary's benefic group in every phase, so she takes x = (e if e < 180 else 360 − e)/3. The ramanAshtami row is §53/§55's rule on the same inputs (benefic iff 84 ≤ e < 264, else 60 − x), the in-book contrast.",
+   "discriminates": "alwaysBenefic vs ramanAshtami as rule text only: the Summary (alwaysBenefic row) and §53 (ramanAshtami row) of the same book disagree on e in [264, 360) ∪ [0, 84). e = 120 and 200 are controls where the two agree. Every waning e here (200 and above) also contradicts byNature for the Summary.",
+   "notes": "The Summary is a compressed restatement of the book's chapters. The same sentence lists Mercury without §53's condition (\"well-associated Budha\"), the item omits §55(c)'s doubling of the Moon's value, and its Drekkana item (p. 105) gives 60 where §36 and Ex. 12 give 15 (strength §B1.5). It may therefore abbreviate §53 rather than state a second rule; read as written, it is alwaysBenefic. No worked example in the book has e in [264, 360) or [0, 84).",
+   "citation": "B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-BB-01",
+   "rule": "strength §B3.2 D21 rationale with §B9.1–§B9.2: adopting moonMode alwaysBenefic (from byNature) moves the Bhāva bala of every house whose Śrīpati madhya lies in Cancer by the Moon's own change; at high latitudes that is three or four houses",
+   "kind": "ephemeris+rule",
+   "source": "SWE",
+   "locator": "pyswisseph 2.10.03: houses_ex(jdUt, lat, lon, b'O', FLG_SIDEREAL) and calc_ut(jdUt, SUN | MOON, FLG_SWIEPH | FLG_SIDEREAL | FLG_SPEED), SIDM_LAHIRI, SE files from resources/ephe",
+   "input": {
+    "charts": [
+     {
+      "place": "Oslo, Norway",
+      "lat": 59.91,
+      "lon": 10.75,
+      "utc": "2025-01-20T12:58:00Z",
+      "jdUt": 2460696.0402777777
+     },
+     {
+      "place": "66.3 N 25.7 E (Finnish Lapland)",
+      "lat": 66.3,
+      "lon": 25.7,
+      "utc": "2025-01-20T11:59:00Z",
+      "jdUt": 2460695.9993055556
+     }
+    ]
+   },
+   "settings": {
+    "strength.shadbala.paksha.moonMode": [
+     "alwaysBenefic",
+     "byNature"
+    ]
+   },
+   "expected": {
+    "charts": [
+     {
+      "madhyaSigns": [
+       2,
+       3,
+       3,
+       3,
+       5,
+       7,
+       8,
+       9,
+       9,
+       9,
+       11,
+       1
+      ],
+      "cancerBhavas": [
+       2,
+       3,
+       4
+      ],
+      "quadrantArc1to4": 41.6973,
+      "nearestSignEdgeDeg": 1.065,
+      "elongation": 255.819658,
+      "x": 34.726781,
+      "moonTotalChange": 18.907123
+     },
+     {
+      "madhyaSigns": [
+       3,
+       3,
+       3,
+       3,
+       5,
+       7,
+       9,
+       9,
+       9,
+       9,
+       11,
+       1
+      ],
+      "cancerBhavas": [
+       1,
+       2,
+       3,
+       4
+      ],
+      "quadrantArc1to4": 28.0773,
+      "nearestSignEdgeDeg": 0.95,
+      "elongation": 255.377277,
+      "x": 34.874241,
+      "moonTotalChange": 19.496964
+     }
+    ]
+   },
+   "tolerance": {
+    "abs": 0.001,
+    "why": "moonTotalChange = 4x − 120 (virupas). pyswisseph 2.10.03 and the app's sweph 2.10.04 have different ΔT tables, which moves the Moon by up to 1.5e-4° (docs/ARCHITECTURE.md, cross-check dump), i.e. x by 5e-5 and the change by 2e-4. Signs are exact: every madhya is at least 0.95° from a sign edge."
+   },
+   "howObtained": "Śrīpati madhyas = the Porphyry cusps of houses_ex with 'O' and FLG_SIDEREAL (Lahiri), §B9.1; the sign of each is floor(madhya/30). e = norm360(λMo − λSu) from calc_ut; both Moons are waning (e ≥ 180), so §B3.2 gives the Moon x = fold(e)/3 under alwaysBenefic and 60 − x under byNature, each counted twice in her Ṣaḍbala total: a change of 4x − 120. By §B9.2 the Bhāvādhipati bala of a house is the Ṣaḍbala total of the lord of its madhya's sign, so every house in Cancer (lord the Moon) moves by that amount and no other house changes. Script: $SCRATCH/g-strength-settings/cancer_bhavas.py (pyswisseph only, no repository code).",
+   "discriminates": "The count in the §B3.2 Bhāva-bala note: a Porphyry quadrant shorter than 45° puts three madhyas in one sign (Oslo: 41.70°, bhavas 2–4), and one shorter than 30° can put four there (66.3 N: 28.08°, bhavas 1–4). The earlier text said 0, 1 or 2 houses.",
+   "notes": "Found by the E7b round-5 adversarial review (scratchpad advrev-e7b-r5v). Helsinki (60.17 N, JD 2460677.0524) and Fairbanks (64.84 N, JD 2460676.5231) also have bhavas 2–4 in Cancer, but their Moon waxes (e < 180), so moonMode changes nothing there; they are not vectors.",
+   "citation": "Swiss Ephemeris via pyswisseph 2.10.03 (swe.houses_ex with 'O' and FLG_SIDEREAL, swe.calc_ut; SIDM_LAHIRI; SE files sepl_18/semo_18 from resources/ephe). Independent of this repository's TypeScript and Python code."
+  },
+  {
+   "id": "E7b-DR-01",
+   "rule": "strength §B0.3 Moon's nature for aspects (DISPUTED), §B0.4 aspect values, §B6 Drik bala",
+   "kind": "contrast",
+   "source": "AIFAS-SB",
+   "locator": "p. 18 (\"As far as Moon is concerned it is benefic from 8th day of bright half to 8th day of dark half\"); p. 38 (\"In the example horoscope Moon is benefic while Mercury is malefic. The Drishti Pinda will be calculated as under\"); Table XXIX p. 39 (aspect angles), Table XXX p. 40 (Drishti Pinda), Table XXXI p. 41 (Drik bala = Drishti Pinda / 4)",
+   "input": {
+    "longitudesPrinted": {
+     "Su": "277°52′",
+     "Mo": "115°18′",
+     "Ma": "320°21′",
+     "Me": "282°08′",
+     "Ju": "2°58′",
+     "Ve": "243°15′",
+     "Sa": "16°32′"
+    },
+    "e_deg": 197.433333,
+    "naturesPrinted": {
+     "Su": "malefic",
+     "Mo": "benefic",
+     "Ma": "malefic",
+     "Me": "malefic",
+     "Ju": "benefic",
+     "Ve": "benefic",
+     "Sa": "malefic"
+    },
+    "anglesPrintedTableXXIX": {
+     "Ve->Ma": "76°06′",
+     "Me->Ma": "37°13′",
+     "Sa->Me": "265°16′"
+    },
+    "anglesFromPrintedLongitudes": {
+     "Ve->Ma": "77°06′",
+     "Me->Ma": "38°13′",
+     "Sa->Me": "265°36′"
+    }
+   },
+   "settings": {
+    "strength.drishti.specialModel": "bphsAdditive",
+    "strength.shadbala.drik.jupiterMercuryFull": false
+   },
+   "expected": {
+    "printedTableXXXI": {
+     "Su": 0.45,
+     "Mo": -21.85,
+     "Ma": 17.18,
+     "Me": 7.79,
+     "Ju": -12.42,
+     "Ve": 8.06,
+     "Sa": -16.33
+    },
+    "discriminatingCells": [
+     "Ma",
+     "Me"
+    ],
+    "ruleFromPrintedLongitudes": {
+     "moonBenefic": {
+      "Su": 5.164583,
+      "Mo": -21.852083,
+      "Ma": 17.30625,
+      "Me": 7.83125,
+      "Ju": -6.483333,
+      "Ve": 9.179167,
+      "Sa": -15.114583
+     },
+     "moonMalefic": {
+      "Su": -7.402083,
+      "Mo": -21.852083,
+      "Ma": -6.43125,
+      "Me": -9.002083,
+      "Ju": -19.566667,
+      "Ve": -1.845833,
+      "Sa": -24.80625
+     }
+    },
+    "ruleWithPrintedAnglesMoonBenefic": {
+     "Ma": 17.18125,
+     "Me": 7.789583
+    },
+    "strengthB03MoonNature": "malefic"
+   },
+   "tolerance": {
+    "abs": 0.15,
+    "ruleAbs": 1e-06,
+    "why": "Printed Ma and Me against the rule from the printed longitudes with the Moon benefic: AIFAS's own angle slips in Table XXIX (Ve->Ma 76°06′ and Me->Ma 37°13′ cost Ma 0.125; Sa->Me 265°16′ costs Me 0.042). With the printed angles the rule gives 17.18125 and 7.789583, the print to 0.005. ruleAbs: exact arithmetic of the rule."
+   },
+   "howObtained": "Printed values copied from the book. Rule values: strength §B0.4 (bphsAdditive) with every aspect weighted 1/4 (AIFAS p. 41: Drik bala is 1/4 of the Drishti Pinda), evaluated by a hand-check script on the printed longitudes (no repository code), once with the Moon benefic and once malefic. The printed Table XXIX angles were transcribed where they differ from the printed longitudes.",
+   "discriminates": "The Moon's nature for aspects. With the Moon benefic (AIFAS, the Aṣṭamī rule) Mars and Mercury get 17.31 and 7.83 (17.18 and 7.79 with the printed angles); with the Moon malefic (strength §B0.3, the waxing test: e = 197°26′ is waning) they get -6.43 and -9.00. The print sides with the benefic Moon.",
+   "notes": "kind contrast: the expected values belong to a reading this spec does not adopt (strength §B0.3 DISPUTED; C.7a). Under the DEFAULT settings this chart's Moon is malefic for aspects, so the engine's Drik bala for Mars and Mercury is the moonMalefic row (with jupiterMercuryFull = false), not the print. Su, Ju, Ve and Sa also carry other slips of the book (e.g. Moon->Su (162°34′ − 150)/2 = 6.28 where the rule gives 2 × 12°34′ = 25.13), so they are not used to judge the Moon.",
+   "citation": "Er. Anil Kumar Jain and B. R. Tamar, A Text Book on Shadbala, 2nd edition 2008, All India Federation of Astrologers' Societies, New Delhi. Scan: archive.org item \"AIFASBooks\", file \"Shadbala Eng AIFAS.pdf\" (https://archive.org/details/AIFASBooks). Text layer read 2026-12-07. Example horoscope: 16:40 IST, 22 January 2000, New Delhi."
+  },
+  {
+   "id": "E7b-DK-01",
+   "rule": "strength §B6 Drik bala weights (strength.shadbala.drik.jupiterMercuryFull, DISPUTED)",
+   "kind": "printed-example",
+   "source": "RAMAN",
+   "locator": "§119 and Ex. 54 (pp. 86–88, Drishti Pindas of the Standard Horoscope; the Budha column is on p. 88); §120 and Ex. 55 (p. 88: \"The Drik Bala of a Graha is one-fourth of the Drishti Pinda on it\")",
+   "input": {
+    "chart": "Raman's Standard Horoscope, the chart of E7b-YD-01 (book longitudes as transcribed there)",
+    "naturesPrinted": {
+     "Su": "malefic",
+     "Mo": "benefic",
+     "Ma": "malefic",
+     "Me": "malefic (Ex. 54 note: very closely associated with the Sun)",
+     "Ju": "benefic",
+     "Ve": "benefic",
+     "Sa": "malefic"
+    },
+    "drishtiPindaPrinted_Ex55": {
+     "Su": 63.45,
+     "Mo": -86.93,
+     "Ma": 3.81,
+     "Me": 62.57,
+     "Ju": -64.14,
+     "Ve": 73.88,
+     "Sa": 28.82
+    },
+    "aspectsOnPrinted_Ex54": {
+     "Su": {
+      "Ju": 41.5,
+      "Mo": 35.2,
+      "Sa": -13.25
+     },
+     "Me": {
+      "Ju": 41.25,
+      "Mo": 34.88,
+      "Sa": -13.56
+     }
+    }
+   },
+   "settings": {
+    "strength.shadbala.drik.jupiterMercuryFull": false,
+    "strength.drishti.specialModel": "bphsAdditive"
+   },
+   "expected": {
+    "drikPrinted_Ex55": {
+     "Su": 15.86,
+     "Mo": -21.73,
+     "Ma": 0.95,
+     "Me": 15.64,
+     "Ju": -16.04,
+     "Ve": 18.47,
+     "Sa": 7.21
+    },
+    "discriminatingCells": [
+     "Su",
+     "Me"
+    ],
+    "jupiterMercuryFullReading": {
+     "Su": 46.9875,
+     "Me": 46.58
+    }
+   },
+   "tolerance": {
+    "abs": 0.005,
+    "engineAbs": 0.03,
+    "why": "abs: the print rounds pinda/4 to 0.01. engineAbs: the engine computes each aspect from the book's arc-second longitudes; Raman rounds each aspect to 0.01 and up to six aspects enter a pinda (B12.4: within 0.02)."
+   },
+   "howObtained": "Copied from the book. The two Ex. 54 columns are those of Ravi and Budha: Subha Guru + Chandra (76.70, 76.13), Asubha Sani (13.25, 13.56); Budha casts no aspect on either (he is 0°38′ from Ravi, and does not aspect himself). jupiterMercuryFullReading is hand arithmetic of those printed aspects with Jupiter's in full and the others' at a quarter: 41.50 + (35.20 − 13.25)/4 and 41.25 + (34.88 − 13.56)/4.",
+   "discriminates": "jupiterMercuryFull: false (every aspect ¼; Raman §120, AIFAS-SB p. 41, PyJHora) reproduces the print; true (Jupiter and Mercury in full, BPHS 27.19) gives Ravi 46.99 and Budha 46.58 where Raman prints 15.86 and 15.64.",
+   "notes": "For bhāvas Raman takes Guru's and Budha's aspects in full (§132, pp. 96–97), so this vector concerns the Drik bala of planets only. The Ex. 54 nett row reads −86.23 for Chandra in the text layer; the column sums (46.25 − 133.18) and Ex. 55 give −86.93.",
+   "citation": "B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-IK-01",
+   "rule": "strength §B8 C(Sun) = fold(sayana Sun + 90)/3",
+   "kind": "printed-example",
+   "source": "RAMAN",
+   "locator": "§136 and Example 60, p. 102",
+   "input": {
+    "sunSayana": "202°10′"
+   },
+   "settings": {
+    "strength.ishtaKashta.method": [
+     "geometric",
+     "bphsRashmi"
+    ]
+   },
+   "expected": {
+    "C_Sun": 22.611111,
+    "printed": 22.66,
+    "notTheAyanaBala": {
+     "RamanAyanaSingle_Ex33": 19.06
+    }
+   },
+   "tolerance": {
+    "abs": 0.0001,
+    "why": "exact arithmetic of the printed rule on the printed input"
+   },
+   "howObtained": "292°10′ > 180° so 360° − 292°10′ = 67°50′; 67°50′/3 = 22.6111. The book prints 22.66 (slip of 0.049) and carries 22.66 into Ex. 62–63.",
+   "discriminates": "Refutes the pre-E7b geometric C(Sun) = single Ayana bala (Raman Ex. 33 gives the Sun 19.06 single, 38.12 doubled).",
+   "notes": "",
+   "citation": "B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-IK-02",
+   "rule": "strength §B8 C(Moon) = fold(Mo − Su)/3",
+   "kind": "printed-example",
+   "source": "RAMAN",
+   "locator": "§137 and Example 61, p. 102",
+   "input": {
+    "moonSid": "311°17′",
+    "sunSid": "180°54′"
+   },
+   "settings": {
+    "strength.ishtaKashta.method": [
+     "geometric",
+     "bphsRashmi"
+    ]
+   },
+   "expected": {
+    "C_Moon": 43.461111,
+    "printed": 43.46
+   },
+   "tolerance": {
+    "abs": 0.005,
+    "why": "printed to 2 decimals"
+   },
+   "howObtained": "Copied; exact 130°23′/3 = 43.4611.",
+   "discriminates": "Formula only (this Moon is waxing, so the old single-Paksha C would also be 43.46). The waning case follows from the rule text (no fold-back to 60 − x).",
+   "notes": "",
+   "citation": "B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-IK-03",
+   "rule": "strength §B8 geometric Ishta = √(U·C)",
+   "kind": "printed-example",
+   "source": "RAMAN",
+   "locator": "§138 and Example 62, p. 103",
+   "input": {
+    "U": {
+     "Su": 3.0,
+     "Mo": 32.75,
+     "Ma": 37.06,
+     "Me": 54.5,
+     "Ju": 56.33
+    },
+    "C": {
+     "Su": 22.66,
+     "Mo": 43.46,
+     "Ma": 22.23,
+     "Me": 2.3,
+     "Ju": 35.26
+    }
+   },
+   "settings": {
+    "strength.ishtaKashta.method": "geometric"
+   },
+   "expected": {
+    "ishta": {
+     "Su": 8.25,
+     "Mo": 37.73,
+     "Ma": 28.7,
+     "Me": 11.2,
+     "Ju": 44.57
+    },
+    "exactFromPrintedInputs": {
+     "Su": 8.245,
+     "Mo": 37.7268,
+     "Ma": 28.7027,
+     "Me": 11.196,
+     "Ju": 44.5668
+    }
+   },
+   "tolerance": {
+    "abs": {
+     "Su": 0.013,
+     "Mo": 0.011,
+     "Ma": 0.011,
+     "Me": 0.018,
+     "Ju": 0.011
+    },
+    "why": "per planet: 0.005 output rounding plus the propagated ±0.005 rounding of the printed U and C"
+   },
+   "howObtained": "Copied. Mars C printed \"22.0J\" (OCR) in Ex. 62 and 22.23 in Ex. 63; 22.23 used.",
+   "discriminates": "Formula; with IK-01 it fixes C(Sun).",
+   "notes": "Excluded: Venus 3.49 (√(1.95 × 5.95) = 3.41) and Saturn 27.00 (√(34.80 × 21.14) = 27.12) are print slips.",
+   "citation": "B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-IK-04",
+   "rule": "strength §B8 geometric Kashta = √((60 − U)(60 − C))",
+   "kind": "printed-example",
+   "source": "RAMAN",
+   "locator": "§139 and Example 63, p. 103",
+   "input": {
+    "U": {
+     "Su": 3.0,
+     "Mo": 32.75,
+     "Ma": 37.06
+    },
+    "C": {
+     "Su": 22.66,
+     "Mo": 43.46,
+     "Ma": 22.23
+    }
+   },
+   "settings": {
+    "strength.ishtaKashta.method": "geometric"
+   },
+   "expected": {
+    "kashta": {
+     "Su": 46.13,
+     "Mo": 21.23,
+     "Ma": 29.44
+    },
+    "exactFromPrintedInputs": {
+     "Su": 46.1344,
+     "Mo": 21.23,
+     "Ma": 29.4354
+    }
+   },
+   "tolerance": {
+    "abs": {
+     "Su": 0.011,
+     "Mo": 0.011,
+     "Ma": 0.011
+    },
+    "why": "as E7b-IK-03"
+   },
+   "howObtained": "Copied.",
+   "discriminates": "Formula.",
+   "notes": "Excluded as inconsistent with the book's own formula: Mercury 49.16 (17.81), Jupiter 13.19 (9.53), Venus 56.00 (56.01, outside the rounding bound 0.010), Saturn 31.80 (31.29).",
+   "citation": "B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-HR-01",
+   "rule": "strength §B3.4 equal horas, k = floor((t − sr)·24)",
+   "kind": "printed-example",
+   "source": "RAMAN",
+   "locator": "§70 Rule 2 and Example 31, p. 53; table pp. 51–52",
+   "input": {
+    "vara": "Wednesday",
+    "varaLord": "Me",
+    "elapsedSinceSunrise": "20 gh 16 vig = 8 h 06 m"
+   },
+   "settings": {
+    "strength.shadbala.hora.mode": "equal"
+   },
+   "expected": {
+    "k": 8,
+    "horaNumber": 9,
+    "horaLord": "Mo",
+    "horaBala": {
+     "Mo": 60
+    }
+   },
+   "tolerance": {
+    "exact": true
+   },
+   "howObtained": "Copied.",
+   "discriminates": "Chaldean sequence and index origin (k = 0 is the first hora).",
+   "notes": "",
+   "citation": "B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-HR-02",
+   "rule": "strength §B3.4 equal horas",
+   "kind": "printed-example",
+   "source": "AIFAS-SB",
+   "locator": "p. 20 (Hora bala of the example horoscope)",
+   "input": {
+    "vara": "Saturday",
+    "varaLord": "Sa",
+    "sunrise": "07:17",
+    "birth": "16:40",
+    "elapsed": "9 h 23 m"
+   },
+   "settings": {
+    "strength.shadbala.hora.mode": "equal"
+   },
+   "expected": {
+    "k": 9,
+    "horaNumber": 10,
+    "horaLord": "Ma"
+   },
+   "tolerance": {
+    "exact": true
+   },
+   "howObtained": "Copied.",
+   "discriminates": "Sequence; independent second source.",
+   "notes": "",
+   "citation": "Er. Anil Kumar Jain and B. R. Tamar, A Text Book on Shadbala, 2nd edition 2008, All India Federation of Astrologers' Societies, New Delhi. Scan: archive.org item \"AIFASBooks\", file \"Shadbala Eng AIFAS.pdf\" (https://archive.org/details/AIFASBooks). Text layer read 2026-12-07. Example horoscope: 16:40 IST, 22 January 2000, New Delhi."
+  },
+  {
+   "id": "E7b-HR-03",
+   "rule": "strength §B3.4 hora clamp k = min(23, floor((t − sr)·24))",
+   "kind": "almanac+printed-rule",
+   "source": "TAD+SWE+RAMAN",
+   "locator": "Raman §69 p. 49 (the last hora is the hour before the next sunrise), p. 50 and table pp. 51–52 (row 24, Sunday = Budha)",
+   "input": {
+    "place": "London (51.5074 N, 0.1278 W), Sunday 2024-10-06",
+    "lat": 51.5074,
+    "lon": -0.1278,
+    "vara": "Sunday",
+    "varaLord": "Su",
+    "sunriseJdUt": 2460589.76073631,
+    "nextSunriseJdUt": 2460590.76189673,
+    "vedicDayLength": "24 h 01 m 40.26 s",
+    "t": "nextSunrise − 30 s",
+    "tJdUt": 2460590.76154951
+   },
+   "settings": {
+    "core.sunrise.definition": "hinduGeometric",
+    "strength.shadbala.hora.mode": "equal"
+   },
+   "expected": {
+    "horaIndex": 23,
+    "horaLord": "Me",
+    "horaBala": {
+     "Me": 60
+    },
+    "unclampedWouldGive": {
+     "k": 24,
+     "horaLord": "Mo"
+    }
+   },
+   "tolerance": {
+    "exact": true,
+    "why": "t lies 30 s before the next sunrise and more than 20 s after sr + 24 h; the sunrise instants of the engine agree with pyswisseph to < 0.2 s (astro-core Review log 7)"
+   },
+   "howObtained": "Sunrise instants: pyswisseph rise_trans with SE_BIT_HINDU_RISING (the DEFAULT definition). Under upperLimbRefracted the day is also longer than 24 h (London 24 h 01 m 39.72 s; 51.5 N 18 E 24 h 01 m 38.37 s; Delhi 24 h 00 m 31.70 s) and the result is the same. Expected lord from Raman's table row 24.",
+   "discriminates": "Clamp vs PyJHora's unclamped int(hours) (k = 24, next day's first-hora lord).",
+   "notes": "London 6 Oct 2024 sunrise 07:10, 7 Oct 07:11 BST (TAD): the day exceeds 24 h by about a minute",
+   "citation": "timeanddate.com sunrise/sunset tables (upper limb, standard refraction), accessed 2026-12-07: https://www.timeanddate.com/sun/uk/london?month=10&year=2024 and https://www.timeanddate.com/sun/norway/tromso?month=11&year=2025 | Swiss Ephemeris via pyswisseph 2.10.03 (swe.rise_trans, SE files sepl_18/semo_18 from resources/ephe), P = 1013.25 hPa, T = 15 °C, altitude 0. Independent of this repository's TypeScript and Python code. | B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-HR-04",
+   "rule": "strength §B3.4 hora clamp k = min(23, floor((t − sr)·24))",
+   "kind": "almanac+printed-rule",
+   "source": "SWE+RAMAN",
+   "locator": "Raman §69 p. 49 (the last hora is the hour before the next sunrise), p. 50 and table pp. 51–52 (row 24, Tuesday = Sukra)",
+   "input": {
+    "place": "51.5 N 18.0 E, Tuesday 2024-10-01 (plan-fixes E7 hora test)",
+    "lat": 51.5,
+    "lon": 18.0,
+    "vara": "Tuesday",
+    "varaLord": "Ma",
+    "sunriseJdUt": 2460584.70457109,
+    "nextSunriseJdUt": 2460585.70571362,
+    "vedicDayLength": "24 h 01 m 38.71 s",
+    "t": "nextSunrise − 30 s",
+    "tJdUt": 2460585.7053664
+   },
+   "settings": {
+    "core.sunrise.definition": "hinduGeometric",
+    "strength.shadbala.hora.mode": "equal"
+   },
+   "expected": {
+    "horaIndex": 23,
+    "horaLord": "Ve",
+    "horaBala": {
+     "Ve": 60
+    },
+    "unclampedWouldGive": {
+     "k": 24,
+     "horaLord": "Me"
+    }
+   },
+   "tolerance": {
+    "exact": true,
+    "why": "t lies 30 s before the next sunrise and more than 20 s after sr + 24 h; the sunrise instants of the engine agree with pyswisseph to < 0.2 s (astro-core Review log 7)"
+   },
+   "howObtained": "Sunrise instants: pyswisseph rise_trans with SE_BIT_HINDU_RISING (the DEFAULT definition). Under upperLimbRefracted the day is also longer than 24 h (London 24 h 01 m 39.72 s; 51.5 N 18 E 24 h 01 m 38.37 s; Delhi 24 h 00 m 31.70 s) and the result is the same. Expected lord from Raman's table row 24.",
+   "discriminates": "Clamp vs PyJHora's unclamped int(hours) (k = 24, next day's first-hora lord).",
+   "notes": "",
+   "citation": "Swiss Ephemeris via pyswisseph 2.10.03 (swe.rise_trans, SE files sepl_18/semo_18 from resources/ephe), P = 1013.25 hPa, T = 15 °C, altitude 0. Independent of this repository's TypeScript and Python code. | B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-HR-05",
+   "rule": "strength §B3.4 hora clamp k = min(23, floor((t − sr)·24))",
+   "kind": "almanac+printed-rule",
+   "source": "SWE+RAMAN",
+   "locator": "Raman §69 p. 49 (the last hora is the hour before the next sunrise), p. 50 and table pp. 51–52 (row 24, Tuesday = Sukra)",
+   "input": {
+    "place": "New Delhi (28.6139 N, 77.2090 E), Tuesday 2024-10-01",
+    "lat": 28.6139,
+    "lon": 77.209,
+    "vara": "Tuesday",
+    "varaLord": "Ma",
+    "sunriseJdUt": 2460584.53335122,
+    "nextSunriseJdUt": 2460585.53371967,
+    "vedicDayLength": "24 h 00 m 31.83 s",
+    "t": "nextSunrise − 10 s",
+    "tJdUt": 2460585.53360393
+   },
+   "settings": {
+    "core.sunrise.definition": "hinduGeometric",
+    "strength.shadbala.hora.mode": "equal"
+   },
+   "expected": {
+    "horaIndex": 23,
+    "horaLord": "Ve",
+    "horaBala": {
+     "Ve": 60
+    },
+    "unclampedWouldGive": {
+     "k": 24,
+     "horaLord": "Me"
+    }
+   },
+   "tolerance": {
+    "exact": true,
+    "why": "t lies 10 s before the next sunrise and more than 20 s after sr + 24 h; the sunrise instants of the engine agree with pyswisseph to < 0.2 s (astro-core Review log 7)"
+   },
+   "howObtained": "Sunrise instants: pyswisseph rise_trans with SE_BIT_HINDU_RISING (the DEFAULT definition). Under upperLimbRefracted the day is also longer than 24 h (London 24 h 01 m 39.72 s; 51.5 N 18 E 24 h 01 m 38.37 s; Delhi 24 h 00 m 31.70 s) and the result is the same. Expected lord from Raman's table row 24.",
+   "discriminates": "Clamp vs PyJHora's unclamped int(hours) (k = 24, next day's first-hora lord).",
+   "notes": "window [sr + 24 h, nsr) is only 31.8 s; t is 21.8 s inside it",
+   "citation": "Swiss Ephemeris via pyswisseph 2.10.03 (swe.rise_trans, SE files sepl_18/semo_18 from resources/ephe), P = 1013.25 hPa, T = 15 °C, altitude 0. Independent of this repository's TypeScript and Python code. | B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-HR-06",
+   "rule": "strength §B3.4 hora clamp k = min(23, floor((t − sr)·24)) on a polar-circle Vedic day; the day length quoted in §B3.4 and C.14",
+   "kind": "almanac+printed-rule",
+   "source": "SWE+RAMAN",
+   "locator": "Raman §69 p. 49 (the last hora is the hour before the next sunrise), p. 50 and table pp. 51–52 (row 24, Friday = Chandra)",
+   "input": {
+    "place": "Murmansk (68.97 N, 33.08 E), the first Vedic day after the 2025 midnight sun: sunrise 2025-07-17 21:57:06.81 UT = 2025-07-18 00:57 Moscow time (UTC+3), 00:09 local mean time, a Friday",
+    "lat": 68.97,
+    "lon": 33.08,
+    "vara": "Friday",
+    "varaLord": "Ve",
+    "sunriseJdUt": 2460874.4146621,
+    "nextSunriseJdUt": 2460875.43453376,
+    "vedicDayLength": "24 h 28 m 36.91 s",
+    "t": "sunrise + 24 h 14 min (2025-07-18 22:11:06.81 UT), 14.6 min before the next sunrise",
+    "tJdUt": 2460875.42438433,
+    "latitudeSensitivity": {
+     "lat": 68.96,
+     "lon": 33.08,
+     "sunriseJdUt": 2460874.4181842,
+     "nextSunriseJdUt": 2460875.43512713,
+     "vedicDayLength": "24 h 24 m 23.87 s",
+     "at68.98N": "no sunrise between 2025-07-17 12:00 UT and 2025-07-18 22:24:50.98 UT: the midnight sun lasts one day longer"
+    }
+   },
+   "settings": {
+    "core.sunrise.definition": "hinduGeometric",
+    "strength.shadbala.hora.mode": "equal"
+   },
+   "expected": {
+    "horaIndex": 23,
+    "horaLord": "Mo",
+    "horaBala": {
+     "Mo": 60
+    },
+    "unclampedWouldGive": {
+     "k": 24,
+     "horaLord": "Sa"
+    },
+    "dayLengthMinusDayMinutes": 28.6152,
+    "twentyFourthHoraMinutes": 88.6152
+   },
+   "tolerance": {
+    "exact": true,
+    "why": "t lies 14 min after sr + 24 h and 14.6 min before the next sunrise; the sunrise instants of the engine agree with pyswisseph to < 0.2 s (astro-core Review log 7). Day lengths: 0.01 min (0.6 s)."
+   },
+   "howObtained": "Sunrise instants: pyswisseph 2.10.03 rise_trans(jd, SUN, CALC_RISE | BIT_HINDU_RISING, (lon, lat, 0), 1013.25, 15, FLG_SWIEPH), searched from 2025-07-17 12:00 UT; a search started one day before the sunrise finds the same sunrise, so it is the first after the midnight sun. The weekday is the civil date's (2025-07-18, Friday) under the clock, the local mean time and UT + 3 alike. Expected lord from Raman's table row 24 (Friday: Chandra); the 25th hora (Saturday's first) is Sani.",
+   "discriminates": "Clamp vs PyJHora's unclamped int(hours) (k = 24, the next day's first-hora lord) on a day 28.6 min longer than 24 h, where the clamped 24th hora lasts 1 h 28.6 min; the latitude sensitivity of the polar-circle day length (4.2 min for 0.01° here).",
+   "notes": "Coordinates are part of the vector: at 68.96 N the same night's day lasts 24 h 24.40 min, and at 68.98 N there is no sunrise that night.",
+   "citation": "Swiss Ephemeris via pyswisseph 2.10.03 (swe.rise_trans, SE files sepl_18/semo_18 from resources/ephe), P = 1013.25 hPa, T = 15 °C, altitude 0. Independent of this repository's TypeScript and Python code. | B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-HR-07",
+   "rule": "strength §B3.4 hora clamp k = min(23, floor((t − sr)·24)) on the first Vedic day after the midnight sun at 78.22 N; the day length, and the move of the boundary before the 24th hora under ahoratra/24, quoted in §B3.4 and C.14 as an example, not a bound",
+   "kind": "almanac+printed-rule",
+   "source": "SWE+RAMAN",
+   "locator": "Raman §69 p. 49 (the last hora is the hour before the next sunrise), p. 50 and table pp. 51–52 (row 24, Friday = Chandra)",
+   "input": {
+    "place": "Longyearbyen, Svalbard (78.22 N, 15.65 E), the first Vedic day after the 2025 midnight sun: sunrise 2025-08-21 23:08:29.06 UT = 2025-08-22 01:08 Norwegian summer time (UTC+2), 00:11 local mean time, a Friday",
+    "lat": 78.22,
+    "lon": 15.65,
+    "vara": "Friday",
+    "varaLord": "Ve",
+    "sunriseJdUt": 2460909.46422526,
+    "nextSunriseJdUt": 2460910.49819572,
+    "vedicDayLength": "24 h 48 m 55.05 s",
+    "t": "sunrise + 24 h 30 min (2025-08-22 23:38:29.06 UT), 18.9 min before the next sunrise",
+    "tJdUt": 2460910.48505859,
+    "latitudeSensitivity": {
+     "lat": 78.21,
+     "lon": 15.65,
+     "sunriseJdUt": 2460909.46758967,
+     "nextSunriseJdUt": 2460910.49874632,
+     "vedicDayLength": "24 h 44 m 51.93 s",
+     "at78.23N": "no sunrise between 2025-08-21 00:00 UT and 2025-08-22 23:56:35.79 UT; that sunrise's day lasts 24 h 23.29 min"
+    }
+   },
+   "settings": {
+    "core.sunrise.definition": "hinduGeometric",
+    "strength.shadbala.hora.mode": "equal"
+   },
+   "expected": {
+    "horaIndex": 23,
+    "horaLord": "Mo",
+    "horaBala": {
+     "Mo": 60
+    },
+    "unclampedWouldGive": {
+     "k": 24,
+     "horaLord": "Sa"
+    },
+    "dayLengthMinusDayMinutes": 48.9175,
+    "twentyFourthHoraMinutes": 108.9175,
+    "ahoratraBoundaryMoveMinutes": 46.8793,
+    "exceedsMinutes": {
+     "murmanskMoveE7bHR06": 27.4229,
+     "formerCap": 27
+    }
+   },
+   "tolerance": {
+    "exact": true,
+    "why": "t lies 30 min after sr + 24 h and 18.9 min before the next sunrise; the engine's sunrise instants agree with pyswisseph to < 0.2 s (astro-core Review log 7). Day lengths and moves: 0.01 min (0.6 s)."
+   },
+   "howObtained": "Sunrise instants: pyswisseph 2.10.03 rise_trans(jd, SUN, CALC_RISE | BIT_HINDU_RISING, (lon, lat, 0), 1013.25, 15, FLG_SWIEPH), searched from 2025-08-21 00:00 UT; the next sunrise searched from sunrise + 1e-4 d. A search started one day before the sunrise finds the same sunrise (0.007 s), and searches from 2, 3, 5 and 10 days before return −2 (the Sun does not set), so it is the first after the midnight sun. Searches started at 18:00 local mean time of the evening before (the engine's canonical window start, astro-core §6.2) agree within 0.01 s. The weekday is the civil date's (2025-08-22, Friday) under the clock and under local mean time; the UT date is a Thursday. Expected lord from Raman's table row 24 (Friday: Chandra); the 25th hora (Saturday's first) is Sani. Boundary move = 23/24 × (L − 24 h) (strength §B3.4). Murmansk's move is 23/24 × 28.6152 (E7b-HR-06).",
+   "discriminates": "Clamp vs PyJHora's unclamped int(hours) (k = 24, the next day's first-hora lord) on a day 48.9 min longer than 24 h, where the clamped 24th hora lasts 1 h 48.9 min. Refutes C.14's former \"up to about 27 min\": ahoratra/24 moves the boundary before the 24th hora by 46.9 min here.",
+   "notes": "Coordinates are part of the vector: at 78.21 N the same night's day lasts 24 h 44.87 min, and at 78.23 N the first sunrise is a day later. Added by E7b fix round 4 (strength §D.5).",
+   "citation": "Swiss Ephemeris via pyswisseph 2.10.03 (swe.rise_trans, SE files sepl_18/semo_18 from resources/ephe), P = 1013.25 hPa, T = 15 °C, altitude 0. Independent of this repository's TypeScript and Python code. | B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-PO-01",
+   "rule": "strength §B3.0 day birth on the last day before polar night (no next sunrise)",
+   "kind": "almanac+rule",
+   "source": "TAD+SWE",
+   "locator": "TAD Tromsø November 2025: 26 Nov sunrise 11:01, sunset 12:01 CET; 27 Nov onward the Sun does not rise",
+   "input": {
+    "place": "Tromsø, Norway",
+    "lat": 69.6492,
+    "lon": 18.9553,
+    "local": "2025-11-26 11:30 CET (UTC+01:00), Wednesday",
+    "tJdUt": 2461005.9375,
+    "sunriseJdUt": 2461005.91786336,
+    "sunsetJdUt": 2461005.95875309,
+    "nextSunriseJdUt": null,
+    "minutes": {
+     "t-sr": 28.277,
+     "ss-t": 30.604,
+     "ss-sr": 58.881
+    }
+   },
+   "settings": {
+    "core.sunrise.definition": "upperLimbRefracted",
+    "strength.bhavaBala.twilightMinutes": 24
+   },
+   "expected": {
+    "shadbalaDefined": true,
+    "warnings": "no SUNRISE_POLAR",
+    "context": {
+     "tribhaga": {
+      "period": "day",
+      "part": 1
+     },
+     "varaLord": "Me",
+     "horaIndex": 0,
+     "horaLord": "Me",
+     "birthTimeClass": "day"
+    },
+    "tribhagaBala": {
+     "Su": 60,
+     "Ju": 60,
+     "others": 0
+    },
+    "varaBala": {
+     "Me": 45
+    },
+    "horaBala": {
+     "Me": 60
+    }
+   },
+   "tolerance": {
+    "exact": true,
+    "why": "every boundary is at least 4 minutes away"
+   },
+   "howObtained": "pyswisseph rise_trans (upper limb, refraction; matches TAD to the minute: 11:01:43 and 12:00:36 CET); rise_trans returns -2 (circumpolar) for 27–30 Nov; next rise 2026-01-15. Weekday Wednesday. Tribhaga part floor(3 × 28.277/58.881) = 1 (Sun); hora k = 0 (vara lord Mercury).",
+   "discriminates": "E7b behaviour change: before E7b any missing event made Shadbala null.",
+   "notes": "Under the DEFAULT hinduGeometric (and discCentreRefracted) the Sun does not rise on 26 Nov at Tromsø, so this instant is undefined there; the vector pins upperLimbRefracted.",
+   "citation": "timeanddate.com sunrise/sunset tables (upper limb, standard refraction), accessed 2026-12-07: https://www.timeanddate.com/sun/uk/london?month=10&year=2024 and https://www.timeanddate.com/sun/norway/tromso?month=11&year=2025 | Swiss Ephemeris via pyswisseph 2.10.03 (swe.rise_trans, SE files sepl_18/semo_18 from resources/ephe), P = 1013.25 hPa, T = 15 °C, altitude 0. Independent of this repository's TypeScript and Python code."
+  },
+  {
+   "id": "E7b-PO-02",
+   "rule": "strength §B3.0 night birth with no next sunrise",
+   "kind": "almanac+rule",
+   "source": "TAD+SWE",
+   "locator": "as E7b-PO-01",
+   "input": {
+    "place": "Tromsø, Norway",
+    "lat": 69.6492,
+    "lon": 18.9553,
+    "local": "2025-11-26 20:00 CET",
+    "tJdUt": 2461006.29166667
+   },
+   "settings": {
+    "core.sunrise.definition": "upperLimbRefracted"
+   },
+   "expected": {
+    "shadbala": null,
+    "bhavaBala": null,
+    "context": null,
+    "warnings": [
+     {
+      "code": "SUNRISE_POLAR",
+      "severity": "warning",
+      "source": "strength §B3.0",
+      "data": {
+       "missing": "nextSunrise",
+       "period": "night"
+      },
+      "message": "Ṣaḍbala and Bhāva bala are not computed: this Vedic day has no next sunrise at this place (the night thirds of Tribhāga bala need it)."
+     }
+    ]
+   },
+   "tolerance": {
+    "exact": true
+   },
+   "howObtained": "As E7b-PO-01 (t ≥ sunset, next sunrise missing).",
+   "discriminates": "Night half of the polar predicate.",
+   "notes": "Revised by E7b fix round 1: the parenthetical names what needs the missing next sunrise (strength §B3.0 <needs>, hora.mode = equal). Vāra and an equal horā need only the sunrise.",
+   "citation": "timeanddate.com sunrise/sunset tables (upper limb, standard refraction), accessed 2026-12-07: https://www.timeanddate.com/sun/uk/london?month=10&year=2024 and https://www.timeanddate.com/sun/norway/tromso?month=11&year=2025 | Swiss Ephemeris via pyswisseph 2.10.03 (swe.rise_trans, SE files sepl_18/semo_18 from resources/ephe), P = 1013.25 hPa, T = 15 °C, altitude 0. Independent of this repository's TypeScript and Python code."
+  },
+  {
+   "id": "E7b-PO-03",
+   "rule": "strength §B3.0 no sunrise in the look-back",
+   "kind": "almanac+rule",
+   "source": "TAD+SWE",
+   "locator": "as E7b-PO-01",
+   "input": {
+    "place": "Tromsø, Norway",
+    "lat": 69.6492,
+    "lon": 18.9553,
+    "local": "2025-11-28 12:00 CET",
+    "tJdUt": 2461007.95833333
+   },
+   "settings": {
+    "core.sunrise.definition": "upperLimbRefracted"
+   },
+   "expected": {
+    "shadbala": null,
+    "bhavaBala": null,
+    "context": null,
+    "warnings": [
+     {
+      "code": "SUNRISE_POLAR",
+      "severity": "warning",
+      "source": "strength §B3.0",
+      "data": {
+       "missing": "equals day.missing joined with \",\" (first entry \"sunrise\")",
+       "period": null
+      }
+     }
+    ]
+   },
+   "tolerance": {
+    "exact": true
+   },
+   "howObtained": "The last sunrise (26 Nov 11:01:43 CET) is more than 2 days before t, so sunriseBefore is NONE (astro-core Review log 7).",
+   "discriminates": "Missing-sunrise branch.",
+   "notes": "",
+   "citation": "timeanddate.com sunrise/sunset tables (upper limb, standard refraction), accessed 2026-12-07: https://www.timeanddate.com/sun/uk/london?month=10&year=2024 and https://www.timeanddate.com/sun/norway/tromso?month=11&year=2025 | Swiss Ephemeris via pyswisseph 2.10.03 (swe.rise_trans, SE files sepl_18/semo_18 from resources/ephe), P = 1013.25 hPa, T = 15 °C, altitude 0. Independent of this repository's TypeScript and Python code."
+  },
+  {
+   "id": "E7b-YD-01",
+   "rule": "strength §B3.6 pairs from DignityResult.yuddha (none in this chart)",
+   "kind": "printed-example",
+   "source": "RAMAN",
+   "locator": "Example 34, p. 62 (\"No two planets are in the same longitude ... no Yuddhabala\")",
+   "input": {
+    "longitudesTranscribed": {
+     "Ma": "229°30′34″",
+     "Me": "181°31′34″",
+     "Ju": "84°00′49″",
+     "Ve": "171°09′56″",
+     "Sa": "124°22′41″"
+    },
+    "chart": "1918-10-16 14:22:16 IST, 13°00′ N 77°35′ E (Raman Standard Horoscope)"
+   },
+   "settings": {
+    "core.grahaYuddha.maxSeparationDeg": 1.0
+   },
+   "expected": {
+    "yuddhaBala": {
+     "Su": 0,
+     "Mo": 0,
+     "Ma": 0,
+     "Me": 0,
+     "Ju": 0,
+     "Ve": 0,
+     "Sa": 0
+    },
+    "contextYuddha": []
+   },
+   "tolerance": {
+    "exact": true
+   },
+   "howObtained": "Copied; the smallest separation among Ma, Me, Ju, Ve, Sa is Me–Ve 10°21′38″.",
+   "discriminates": "Refutes the PyJHora transcription's Me −0.80 / Ju +0.80 (pair 97° apart).",
+   "notes": "",
+   "citation": "B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-YD-02",
+   "rule": "strength §B3.6 (no war)",
+   "kind": "printed-example",
+   "source": "AIFAS-SB",
+   "locator": "p. 24 (Yuddha bala: \"none of the planet is at war\"); Table XV p. 25 Yuddha column empty",
+   "input": {
+    "longitudesPrinted_TableI": {
+     "Ma": "320°21′",
+     "Me": "282°08′",
+     "Ju": "2°58′",
+     "Ve": "243°15′",
+     "Sa": "16°32′"
+    }
+   },
+   "settings": {
+    "core.grahaYuddha.maxSeparationDeg": 1.0
+   },
+   "expected": {
+    "yuddhaBala": {
+     "Su": 0,
+     "Mo": 0,
+     "Ma": 0,
+     "Me": 0,
+     "Ju": 0,
+     "Ve": 0,
+     "Sa": 0
+    },
+    "contextYuddha": []
+   },
+   "tolerance": {
+    "exact": true
+   },
+   "howObtained": "Copied.",
+   "discriminates": "Second source; the same page restates Raman §76 (Kala bala \"upto Horabala\").",
+   "notes": "",
+   "citation": "Er. Anil Kumar Jain and B. R. Tamar, A Text Book on Shadbala, 2nd edition 2008, All India Federation of Astrologers' Societies, New Delhi. Scan: archive.org item \"AIFASBooks\", file \"Shadbala Eng AIFAS.pdf\" (https://archive.org/details/AIFASBooks). Text layer read 2026-12-07. Example horoscope: 16:40 IST, 22 January 2000, New Delhi."
+  },
+  {
+   "id": "E7b-YD-03",
+   "rule": "strength §B3.6 ramanDiameter Δ = |P_a − P_b| / |D_a − D_b|, P includes Abda, Masa, Vara",
+   "kind": "printed-rule",
+   "source": "RAMAN",
+   "locator": "§76 pp. 60–61 (aggregate of Sthana, Dik and Kala bala up to Hora bala; difference ÷ difference of disc diameters; victor = lesser longitude); §77 p. 61 (Bimba parimanas: Kuja 9.4, Budha 6.6, Guru 190.4, Sukra 16.6, Sani 158.0)",
+   "input": {
+    "diameters": {
+     "Ma": 9.4,
+     "Me": 6.6,
+     "Ju": 190.4,
+     "Ve": 16.6,
+     "Sa": 158.0
+    },
+    "cases": [
+     {
+      "pair": [
+       "Ma",
+       "Sa"
+      ],
+      "P_a_minus_P_b": 100.0
+     },
+     {
+      "pair": [
+       "Me",
+       "Ju"
+      ],
+      "components": "identical except Vara bala (Me 45, Ju 0)",
+      "P_a_minus_P_b": 45.0
+     }
+    ]
+   },
+   "settings": {
+    "strength.shadbala.yuddha.method": "ramanDiameter"
+   },
+   "expected": {
+    "amounts": [
+     0.672948,
+     0.244831
+    ],
+    "pyjhoraWouldGiveForSecondCase": 0.0
+   },
+   "tolerance": {
+    "abs": 1e-06,
+    "why": "exact arithmetic of the printed rule"
+   },
+   "howObtained": "Rule arithmetic: 100/148.6 and 45/183.8.",
+   "discriminates": "Diameter table (North Star VER-004) and the inclusion of Abda/Masa/Vara in P (PyJHora omits them).",
+   "notes": "",
+   "citation": "B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-ME-01",
+   "rule": "strength §B0.3 Mercury nature (majority and anyMalefic agree)",
+   "kind": "printed-example",
+   "source": "RAMAN",
+   "locator": "Example 18 p. 39 (Budha Papa); Example 55 note p. 88 (malefic, closely associated with the Sun or combust)",
+   "input": {
+    "mercurySign": "Libra",
+    "coTenants": [
+     "Su"
+    ],
+    "MeSid": "181°31′34″ (transcription)",
+    "SuSid": "180°53′55″ (transcription)"
+   },
+   "settings": {
+    "strength.common.mercuryRule": [
+     "majority",
+     "anyMalefic"
+    ]
+   },
+   "expected": {
+    "mercury": "malefic",
+    "pakshaMe": 16.54
+   },
+   "tolerance": {
+    "abs": 0.005
+   },
+   "howObtained": "Copied.",
+   "discriminates": "None between the two rules (both malefic); guards the co-tenant test with the Sun.",
+   "notes": "",
+   "citation": "B. V. Raman, Graha and Bhava Balas, 13th edition, UBS Publishers' Distributors, New Delhi (preface dated 1 February 1992). Scan: archive.org item \"1050-jyotish-books-with-siderial-zodiac\", file \"Bhava and Graha Balas_B.V.Raman 1996.pdf\" (https://archive.org/details/1050-jyotish-books-with-siderial-zodiac). Text layer (OCR) read 2026-12-07; numbers checked for arithmetic consistency."
+  },
+  {
+   "id": "E7b-ME-02",
+   "rule": "strength §B0.3 Mercury nature",
+   "kind": "printed-example",
+   "source": "AIFAS-SB",
+   "locator": "p. 19 (\"Mercury is malefic\"); Table XV p. 25 (Mercury Paksha 5.8)",
+   "input": {
+    "mercurySign": "Capricorn",
+    "coTenants": [
+     "Su",
+     "Ke"
+    ],
+    "MeSid": "282°08′",
+    "SuSid": "277°52′",
+    "KeSid_swissEphemerisMeanNode": 280.0765
+   },
+   "settings": {
+    "strength.common.mercuryRule": [
+     "majority",
+     "anyMalefic"
+    ],
+    "strength.common.nodesCountForMercury": [
+     true,
+     false
+    ]
+   },
+   "expected": {
+    "mercury": "malefic",
+    "pakshaMe": 5.8
+   },
+   "tolerance": {
+    "abs": 0.05
+   },
+   "howObtained": "Copied; Ketu from pyswisseph mean node (book node not printed in the pages read).",
+   "discriminates": "None between the rules; second source.",
+   "notes": "",
+   "citation": "Er. Anil Kumar Jain and B. R. Tamar, A Text Book on Shadbala, 2nd edition 2008, All India Federation of Astrologers' Societies, New Delhi. Scan: archive.org item \"AIFASBooks\", file \"Shadbala Eng AIFAS.pdf\" (https://archive.org/details/AIFASBooks). Text layer read 2026-12-07. Example horoscope: 16:40 IST, 22 January 2000, New Delhi."
+  },
+  {
+   "id": "E7b-ME-03",
+   "rule": "strength §B0.3 mercuryTieRule = nearest",
+   "kind": "transcription",
+   "source": "VPJ-via-PYJ",
+   "locator": "pvr_tests.py shadbala_VPJainBook_tests: rasi positions and _paksha_bala (Mercury 54.38 = benefic value)",
+   "input": {
+    "mercurySign": "Virgo",
+    "MeSid": "170°53′",
+    "coTenants": {
+     "Ju": "170°45′",
+     "Sa": "166°43′"
+    },
+    "counts": {
+     "benefic": 1,
+     "malefic": 1
+    },
+    "distances": {
+     "Ju": "0°08′",
+     "Sa": "4°10′"
+    }
+   },
+   "settings": {
+    "strength.common.mercuryRule": "majority",
+    "strength.common.mercuryTieRule": [
+     "nearest",
+     "benefic",
+     "malefic"
+    ]
+   },
+   "expected": {
+    "nearest": "benefic",
+    "benefic": "benefic",
+    "malefic": "malefic",
+    "anyMalefic": "malefic",
+    "pakshaMe_nearest": 54.38
+   },
+   "tolerance": {
+    "exact": true
+   },
+   "howObtained": "Copied from the transcription; tie resolution by the stated rule.",
+   "discriminates": "nearest/benefic vs malefic tie rules, and majority vs anyMalefic.",
+   "notes": "Corroborating only (VPJ not accessed).",
+   "citation": "V. P. Jain, Shadbala and Bhavabala (Sagar Publications), not accessed; values as transcribed in PyJHora 5.0.6 (PyPI wheel pyjhora-5.0.6-py3-none-any.whl, AGPL), jhora/tests/pvr_tests.py::shadbala_VPJainBook_tests (chart 1981-09-13 01:30 IST, 28°39′ N 77°13′ E). Whether the expected values are printed book values or PyJHora output is not established: corroborating only."
+  }
+ ]
+}

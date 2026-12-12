@@ -84,19 +84,6 @@ export const DRISHTI_OFFSETS: readonly string[] = [
   "| RA, KE (`drishti.nodes`) | `seventhOnly` (**default**): 7. `none`: no aspects. `jupiterLike`: 5, 7, 9 | +6 / – / +4, +6, +8 |",
 ]
 
-export const SPUTA_GENERAL: readonly string[] = [
-  "| δ range | value |",
-  "|---|---|",
-  "| [0, 30] | 0 |",
-  "| (30, 60] | (δ − 30)/2 |",
-  "| (60, 90] | (δ − 60) + 15 |",
-  "| (90, 120] | (120 − δ)/2 + 30 |",
-  "| (120, 150] | 150 − δ |",
-  "| (150, 180] | 2(δ − 150) |",
-  "| (180, 300] | (300 − δ)/2 |",
-  "| (300, 360) | 0 |",
-]
-
 export const RASI: readonly string[] = [
   "| Sign | Aspects |",
   "|---|---|",

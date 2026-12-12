@@ -1,0 +1,4777 @@
+{
+ "$comment": "External test vectors of plan package E13a (transit ledger, Saturn cycle, gochara, kakshya). Spec: docs/spec/transits.md (cited there as E13A-X). Expected values are published values (PAC tables, VAYA, Drik Panchang, AstroSage, HinduPad, Wikipedia, classical texts) or the hand application of a printed rule to printed inputs; none were produced by this repository's code. 'check' fields are an independent pyswisseph 2.10.03 computation used only to size tolerances; 'contrast' and 'published' blocks with asserted false document other authors and are never expected values. Indices: sign 0 = Aries … 11 = Pisces; nakshatra 0 = Ashvini … 26 = Revati; houses 1..12; planet ids as src/shared/types/core.ts, 'As' = Lagna kakshya. 'chart': 'ANY' means the vector does not depend on the birth data under geocentric settings. Settings are patches over the defaults.",
+ "package": "E13a",
+ "spec": "docs/spec/transits.md",
+ "schemaVersion": 1,
+ "accessed": "2026-12-07",
+ "matching": {
+  "events": "Each expected event matches exactly one engine event with the same body, kind and from/to/motion/contrary (or station), within the tolerance. completeKinds lists the kinds for which the engine must emit no other event of the vector's bodies in the window. Tolerances: an expected event's own `minutes` (a number) overrides the vector's `tolerance.minutes` for that event only.",
+  "initial": "TransitLedger.initial rows of the vector bodies: sign, nakshatra, retrograde exact; lon within initialLonDeg.",
+  "saturn": "raw and merged lists are compared in order and must have the same length; an edge is either a UTC instant ('…Z', within instantMinutes) or {dateIst} (the engine instant + 05:30 falls on that civil date); house, sign, phase and open flags exact. '…Date' fields (printed civil dates) use the vector's own date tolerance."
+ },
+ "sources": {
+  "PAC-NL26": {
+   "citation": "Positional Astronomy Centre, India Meteorological Department (Kolkata): Sidereal (Nirayana) Longitude of Sun, Moon and all planets, daily at 0h TT, 2025-12-29 … 2027-01-11 (Moon … 2027-02-02), 0.0001″",
+   "url": "https://packolkata.imd.gov.in/download/nirlon/nlongitude.htm",
+   "files": {
+    "Sun.pdf": "865c2b4fbafc510bfde0b4c0a96a6e135415392f475fc91eda72bdf0a9bfbc32",
+    "Moon.pdf": "c64aa2bd43d50c8c204130fd8128a66c5a7ebde57cec16d441bdc32accea57dd",
+    "Mercury.pdf": "52985afbd43e944949ebd863c14810b1e632682bc24a1603c4a8afd66158fd2c",
+    "Venus.pdf": "ba012448354079180cfefdfa002adbb19191c1645fb78f508e9c7b19bec25c17",
+    "Mars.pdf": "5878c1275a8b9f5db43d3f5a996612f6446d92da8d8e6ea5f3960c53ad43d93e",
+    "Jupiter.pdf": "2a64a64539ae2223a1833fac028fe91cf1f3335fa21ad1b116b860caade8480f",
+    "Saturn.pdf": "15b547d9b8cd20a82b4c645ed6d696c3a858efff6b601828f3a16a406425b2c8"
+   },
+   "note": "SHA-256 of the PDFs as downloaded 2026-12-07. The TT basis was confirmed by fit (pyswisseph LAHIRI at 0h TT minus PAC: Sa −0.226″, Ju −0.017″, Me −0.004″, Ve +0.012″, Ma +0.002″, Mo −0.196″ mean; 0.5″–6.3″ worse at 0h UT)."
+  },
+  "VAYA": {
+   "citation": "vaya.so transit archive; states sidereal positions from NASA JPL data; ayanamsa not named",
+   "url": "https://vaya.so/astrology/transits/<year>/<body>"
+  },
+  "DRIK-TR": {
+   "citation": "Drik Panchang planetary transit, nakshatra transit and retrograde pages, New Delhi, IST",
+   "url": "https://www.drikpanchang.com/planet/transit/"
+  },
+  "DRIK-SS": {
+   "citation": "Drik Panchang, About Shani Sadesati",
+   "url": "https://www.drikpanchang.com/jyotisha/sadesati/info/about-shani-sadesati.html"
+  },
+  "AS-SS": {
+   "citation": "AstroSage Sade Sati tables (Pisces, Leo)",
+   "url": "https://astrosage.com/sadesati/pisces.asp"
+  },
+  "HP-SS": {
+   "citation": "HinduPad, Sadesati for Meena Rashi",
+   "url": "https://hindupad.com/sadesati-meena-rashi/"
+  },
+  "WP-SS": {
+   "citation": "Wikipedia, Sade Sati (the 45° passage is uncited there)",
+   "url": "https://en.wikipedia.org/wiki/Sade_Sati"
+  },
+  "PD": {
+   "citation": "Mantreswara, Phaladeepika, tr. V. Subrahmanya Sastri, 2nd ed. (1950): ch. 1 p. 46, ch. 23 pp. 300–302, ch. 26 pp. 321–323 in wisdomlib's page numbering (OCR on wisdomlib), which is not the printed page. Printed pages, from the running heads of the archive.org scan of the same edition (item Phaladeepika2ndEd.1950ByVSubrahmanyaSastri, read 2026-12-08): ch. 1 sloka 17 p. 9; ch. 23 slokas 16-19 pp. 263–265; ch. 26 slokas 1-2 p. 286, slokas 3-5 p. 287, the end of sloka 5 and slokas 6-8 p. 288",
+   "url": "https://www.wisdomlib.org/hinduism/book/phaladeepika-by-mantreswara-text-and-translation/d/doc1621598.html"
+  },
+  "PD-SKT": {
+   "citation": "Phaladeepika Sanskrit text, siva.sh reader (only the Sanskrit is relied on)",
+   "url": "https://www.siva.sh/phaladeepika/26/1-5"
+  },
+  "SS": {
+   "citation": "Sūrya Siddhānta, tr. E. Burgess (1860), 12.31",
+   "url": "https://www.swaveda.com/texts/surya-siddhanta/12/"
+  },
+  "DEKHO": {
+   "citation": "dekhopanchang.com, Ashtakavarga lesson, kakshya table",
+   "url": "https://dekhopanchang.com/en/learn/ashtakavarga"
+  },
+  "PVR-C6": {
+   "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach, Chart 6 (BAV, SAV, prastara), as verified in docs/spec/strength.md §A8.1"
+  }
+ },
+ "vectors": [
+  {
+   "id": "PAC-SU-2026",
+   "rule": "transits §3.2–§3.6: Sun sign and nakshatra crossings (incl. Mesha sankranti 2026-04-14, sign+nakshatra at 0°, 120°, 240°)",
+   "source": [
+    "PAC-NL26"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "startUtc": "2026-01-01T00:00:00Z",
+    "endUtc": "2027-01-01T00:00:00Z",
+    "bodies": [
+     "Su"
+    ]
+   },
+   "expected": {
+    "completeKinds": [
+     "station",
+     "sign",
+     "nakshatra"
+    ],
+    "initial": [
+     {
+      "body": "Su",
+      "sign": 8,
+      "nakshatra": 19,
+      "retrograde": false,
+      "lon": 256.3468
+     }
+    ],
+    "events": [
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 19,
+      "to": 20,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461051.630117,
+      "tt": "2026-01-11T03:07:22.1"
+     },
+     {
+      "body": "Su",
+      "kind": "sign",
+      "from": 8,
+      "to": 9,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461054.901722,
+      "tt": "2026-01-14T09:38:28.8"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 20,
+      "to": 21,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461064.723288,
+      "tt": "2026-01-24T05:21:32.1"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 21,
+      "to": 22,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461077.858513,
+      "tt": "2026-02-06T08:36:15.5"
+     },
+     {
+      "body": "Su",
+      "kind": "sign",
+      "from": 9,
+      "to": 10,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461084.444534,
+      "tt": "2026-02-12T22:40:07.7"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 22,
+      "to": 23,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461091.044839,
+      "tt": "2026-02-19T13:04:34.1"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 23,
+      "to": 24,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461104.309248,
+      "tt": "2026-03-04T19:25:19.0"
+     },
+     {
+      "body": "Su",
+      "kind": "sign",
+      "from": 10,
+      "to": 11,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461114.315421,
+      "tt": "2026-03-14T19:34:12.4"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 24,
+      "to": 25,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461117.661382,
+      "tt": "2026-03-18T03:52:23.4"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 25,
+      "to": 26,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461131.111946,
+      "tt": "2026-03-31T14:41:12.1"
+     },
+     {
+      "body": "Su",
+      "kind": "sign",
+      "from": 11,
+      "to": 0,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461144.669311,
+      "tt": "2026-04-14T04:03:48.5"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 26,
+      "to": 0,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461144.669311,
+      "tt": "2026-04-14T04:03:48.5"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 0,
+      "to": 1,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461158.325802,
+      "tt": "2026-04-27T19:49:09.3"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 1,
+      "to": 2,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461172.084983,
+      "tt": "2026-05-11T14:02:22.5"
+     },
+     {
+      "body": "Su",
+      "kind": "sign",
+      "from": 0,
+      "to": 1,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461175.536939,
+      "tt": "2026-05-15T00:53:11.5"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 2,
+      "to": 3,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461185.92294,
+      "tt": "2026-05-25T10:09:02.0"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 3,
+      "to": 4,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461199.836273,
+      "tt": "2026-06-08T08:04:14.0"
+     },
+     {
+      "body": "Su",
+      "kind": "sign",
+      "from": 1,
+      "to": 2,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461206.808449,
+      "tt": "2026-06-15T07:24:10.0"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 4,
+      "to": 5,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461213.789738,
+      "tt": "2026-06-22T06:57:13.4"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 5,
+      "to": 6,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461227.774136,
+      "tt": "2026-07-06T06:34:45.3"
+     },
+     {
+      "body": "Su",
+      "kind": "sign",
+      "from": 2,
+      "to": 3,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461238.257313,
+      "tt": "2026-07-16T18:10:31.8"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 6,
+      "to": 7,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461241.749669,
+      "tt": "2026-07-20T05:59:31.4"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 7,
+      "to": 8,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461255.705208,
+      "tt": "2026-08-03T04:55:30.0"
+     },
+     {
+      "body": "Su",
+      "kind": "sign",
+      "from": 3,
+      "to": 4,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461269.604105,
+      "tt": "2026-08-17T02:29:54.7"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 8,
+      "to": 9,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461269.604105,
+      "tt": "2026-08-17T02:29:54.7"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 9,
+      "to": 10,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461283.437747,
+      "tt": "2026-08-30T22:30:21.3"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 10,
+      "to": 11,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461297.179907,
+      "tt": "2026-09-13T16:19:03.9"
+     },
+     {
+      "body": "Su",
+      "kind": "sign",
+      "from": 4,
+      "to": 5,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461300.600077,
+      "tt": "2026-09-17T02:24:06.6"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 11,
+      "to": 12,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461310.827068,
+      "tt": "2026-09-27T07:50:58.7"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 12,
+      "to": 13,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461324.36897,
+      "tt": "2026-10-10T20:51:19.0"
+     },
+     {
+      "body": "Su",
+      "kind": "sign",
+      "from": 5,
+      "to": 6,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461331.0992,
+      "tt": "2026-10-17T14:22:50.8"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 13,
+      "to": 14,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461337.80687,
+      "tt": "2026-10-24T07:21:53.6"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 14,
+      "to": 15,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461351.148966,
+      "tt": "2026-11-06T15:34:30.7"
+     },
+     {
+      "body": "Su",
+      "kind": "sign",
+      "from": 6,
+      "to": 7,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461361.093309,
+      "tt": "2026-11-16T14:14:21.9"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 15,
+      "to": 16,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461364.399328,
+      "tt": "2026-11-19T21:35:02.0"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 16,
+      "to": 17,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461377.582891,
+      "tt": "2026-12-03T01:59:21.8"
+     },
+     {
+      "body": "Su",
+      "kind": "sign",
+      "from": 7,
+      "to": 8,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461390.705688,
+      "tt": "2026-12-16T04:56:11.4"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 17,
+      "to": 18,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461390.705688,
+      "tt": "2026-12-16T04:56:11.4"
+     },
+     {
+      "body": "Su",
+      "kind": "nakshatra",
+      "from": 18,
+      "to": 19,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461403.802433,
+      "tt": "2026-12-29T07:15:30.2"
+     }
+    ]
+   },
+   "tolerance": {
+    "events": {
+     "Su": {
+      "crossingSeconds": 10
+     }
+    },
+    "initialLonDeg": 0.001,
+    "timeScale": "jdTt/tt are TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes; crossings = root of the 8-point Lagrange interpolant of the unwrapped series minus the boundary, stations = root of its derivative (bisection, 60 halvings); initial = the interpolant at startUtc + ΔT. Classes and motion by transits §2 applied to the interpolated values.",
+   "check": {
+    "what": "informational: |pyswisseph 2.10.03 LAHIRI (TT) − expected| in seconds, worst per body and event type (tolerance sizing only)",
+    "worstSeconds": {
+     "Su crossing": 0.6
+    }
+   }
+  },
+  {
+   "id": "PAC-MO-0110",
+   "rule": "transits §3.2–§3.6: Moon crossings (h_Mo = 0.5 d); window holds exactly two",
+   "source": [
+    "PAC-NL26"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "startUtc": "2026-01-10T00:00:00Z",
+    "endUtc": "2026-01-11T00:00:00Z",
+    "bodies": [
+     "Mo"
+    ]
+   },
+   "expected": {
+    "completeKinds": [
+     "station",
+     "sign",
+     "nakshatra"
+    ],
+    "initial": [
+     {
+      "body": "Mo",
+      "sign": 5,
+      "nakshatra": 12,
+      "retrograde": false,
+      "lon": 168.1555
+     }
+    ],
+    "events": [
+     {
+      "body": "Mo",
+      "kind": "nakshatra",
+      "from": 12,
+      "to": 13,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461050.924407,
+      "tt": "2026-01-10T10:11:08.8"
+     },
+     {
+      "body": "Mo",
+      "kind": "sign",
+      "from": 5,
+      "to": 6,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461051.474909,
+      "tt": "2026-01-10T23:23:52.1"
+     }
+    ]
+   },
+   "tolerance": {
+    "events": {
+     "Mo": {
+      "crossingSeconds": 10
+     }
+    },
+    "initialLonDeg": 0.001,
+    "timeScale": "jdTt/tt are TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes; crossings = root of the 8-point Lagrange interpolant of the unwrapped series minus the boundary, stations = root of its derivative (bisection, 60 halvings); initial = the interpolant at startUtc + ΔT. Classes and motion by transits §2 applied to the interpolated values.",
+   "check": {
+    "what": "informational: |pyswisseph 2.10.03 LAHIRI (TT) − expected| in seconds, worst per body and event type (tolerance sizing only)",
+    "worstSeconds": {
+     "Mo crossing": 0.4
+    }
+   }
+  },
+  {
+   "id": "PAC-MO-0116",
+   "rule": "transits §3.4: sign 7→8 and nakshatra 17→18 at the same instant (240°)",
+   "source": [
+    "PAC-NL26"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "startUtc": "2026-01-15T12:00:00Z",
+    "endUtc": "2026-01-16T12:00:00Z",
+    "bodies": [
+     "Mo"
+    ]
+   },
+   "expected": {
+    "completeKinds": [
+     "station",
+     "sign",
+     "nakshatra"
+    ],
+    "initial": [
+     {
+      "body": "Mo",
+      "sign": 7,
+      "nakshatra": 17,
+      "retrograde": false,
+      "lon": 233.8483
+     }
+    ],
+    "events": [
+     {
+      "body": "Mo",
+      "kind": "sign",
+      "from": 7,
+      "to": 8,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461056.513241,
+      "tt": "2026-01-16T00:19:04.0"
+     },
+     {
+      "body": "Mo",
+      "kind": "nakshatra",
+      "from": 17,
+      "to": 18,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461056.513241,
+      "tt": "2026-01-16T00:19:04.0"
+     }
+    ]
+   },
+   "tolerance": {
+    "events": {
+     "Mo": {
+      "crossingSeconds": 10
+     }
+    },
+    "initialLonDeg": 0.001,
+    "timeScale": "jdTt/tt are TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes; crossings = root of the 8-point Lagrange interpolant of the unwrapped series minus the boundary, stations = root of its derivative (bisection, 60 halvings); initial = the interpolant at startUtc + ΔT. Classes and motion by transits §2 applied to the interpolated values.",
+   "check": {
+    "what": "informational: |pyswisseph 2.10.03 LAHIRI (TT) − expected| in seconds, worst per body and event type (tolerance sizing only)",
+    "worstSeconds": {
+     "Mo crossing": 0.4
+    }
+   }
+  },
+  {
+   "id": "PAC-MA-2026",
+   "rule": "transits §3.4: Mars crossings, incl. the 360° wrap (sign 11→0 and nakshatra 26→0 at one instant)",
+   "source": [
+    "PAC-NL26"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "startUtc": "2026-01-01T00:00:00Z",
+    "endUtc": "2027-01-01T00:00:00Z",
+    "bodies": [
+     "Ma"
+    ]
+   },
+   "expected": {
+    "completeKinds": [
+     "station",
+     "sign",
+     "nakshatra"
+    ],
+    "initial": [
+     {
+      "body": "Ma",
+      "sign": 8,
+      "nakshatra": 19,
+      "retrograde": false,
+      "lon": 258.4664
+     }
+    ],
+    "events": [
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 19,
+      "to": 20,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461052.15401,
+      "tt": "2026-01-11T15:41:46.5"
+     },
+     {
+      "body": "Ma",
+      "kind": "sign",
+      "from": 8,
+      "to": 9,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461056.458139,
+      "tt": "2026-01-15T22:59:43.2"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 20,
+      "to": 21,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461069.298578,
+      "tt": "2026-01-28T19:09:57.1"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 21,
+      "to": 22,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461086.298247,
+      "tt": "2026-02-14T19:09:28.5"
+     },
+     {
+      "body": "Ma",
+      "kind": "sign",
+      "from": 9,
+      "to": 10,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461094.76496,
+      "tt": "2026-02-23T06:21:32.5"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 22,
+      "to": 23,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461103.226353,
+      "tt": "2026-03-03T17:25:56.9"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 23,
+      "to": 24,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461120.161748,
+      "tt": "2026-03-20T15:52:55.1"
+     },
+     {
+      "body": "Ma",
+      "kind": "sign",
+      "from": 10,
+      "to": 11,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461132.917204,
+      "tt": "2026-04-02T10:00:46.4"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 24,
+      "to": 25,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461137.185788,
+      "tt": "2026-04-06T16:27:32.1"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 25,
+      "to": 26,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461154.370231,
+      "tt": "2026-04-23T20:53:07.9"
+     },
+     {
+      "body": "Ma",
+      "kind": "sign",
+      "from": 11,
+      "to": 0,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461171.798506,
+      "tt": "2026-05-11T07:09:51.0"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 26,
+      "to": 0,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461171.798506,
+      "tt": "2026-05-11T07:09:51.0"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 0,
+      "to": 1,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461189.539401,
+      "tt": "2026-05-29T00:56:44.2"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 1,
+      "to": 2,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461207.669309,
+      "tt": "2026-06-16T04:03:48.3"
+     },
+     {
+      "body": "Ma",
+      "kind": "sign",
+      "from": 0,
+      "to": 1,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461212.271364,
+      "tt": "2026-06-20T18:30:45.8"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 2,
+      "to": 3,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461226.267514,
+      "tt": "2026-07-04T18:25:13.2"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 3,
+      "to": 4,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461245.411686,
+      "tt": "2026-07-23T21:52:49.6"
+     },
+     {
+      "body": "Ma",
+      "kind": "sign",
+      "from": 1,
+      "to": 2,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461255.224074,
+      "tt": "2026-08-02T17:22:40.0"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 4,
+      "to": 5,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461265.212162,
+      "tt": "2026-08-12T17:05:30.8"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 5,
+      "to": 6,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461285.824805,
+      "tt": "2026-09-02T07:47:43.2"
+     },
+     {
+      "body": "Ma",
+      "kind": "sign",
+      "from": 2,
+      "to": 3,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461301.963039,
+      "tt": "2026-09-18T11:06:46.5"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 6,
+      "to": 7,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461307.508702,
+      "tt": "2026-09-24T00:12:31.8"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 7,
+      "to": 8,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461330.803825,
+      "tt": "2026-10-17T07:17:30.5"
+     },
+     {
+      "body": "Ma",
+      "kind": "sign",
+      "from": 3,
+      "to": 4,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461357.117878,
+      "tt": "2026-11-12T14:49:44.7"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 8,
+      "to": 9,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461357.117878,
+      "tt": "2026-11-12T14:49:44.7"
+     },
+     {
+      "body": "Ma",
+      "kind": "nakshatra",
+      "from": 9,
+      "to": 10,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461393.702751,
+      "tt": "2026-12-19T04:51:57.7"
+     }
+    ]
+   },
+   "tolerance": {
+    "events": {
+     "Ma": {
+      "crossingSeconds": 10,
+      "stationSeconds": 60,
+      "stationLonDeg": 0.0005
+     }
+    },
+    "initialLonDeg": 0.001,
+    "timeScale": "jdTt/tt are TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes; crossings = root of the 8-point Lagrange interpolant of the unwrapped series minus the boundary, stations = root of its derivative (bisection, 60 halvings); initial = the interpolant at startUtc + ΔT. Classes and motion by transits §2 applied to the interpolated values.",
+   "check": {
+    "what": "informational: |pyswisseph 2.10.03 LAHIRI (TT) − expected| in seconds, worst per body and event type (tolerance sizing only)",
+    "worstSeconds": {
+     "Ma crossing": 1.0
+    }
+   }
+  },
+  {
+   "id": "PAC-ME-2026",
+   "rule": "transits §3.3–§3.4: Mercury crossings and three retrograde loops (sign loop at 90°, nakshatra loops at 320° and 200°)",
+   "source": [
+    "PAC-NL26"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "startUtc": "2026-01-01T00:00:00Z",
+    "endUtc": "2027-01-01T00:00:00Z",
+    "bodies": [
+     "Me"
+    ]
+   },
+   "expected": {
+    "completeKinds": [
+     "station",
+     "sign",
+     "nakshatra"
+    ],
+    "initial": [
+     {
+      "body": "Me",
+      "sign": 8,
+      "nakshatra": 18,
+      "retrograde": false,
+      "lon": 244.4298
+     }
+    ],
+    "events": [
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 18,
+      "to": 19,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461047.272684,
+      "tt": "2026-01-06T18:32:39.9"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 19,
+      "to": 20,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461055.660391,
+      "tt": "2026-01-15T03:50:57.7"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 8,
+      "to": 9,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461057.705024,
+      "tt": "2026-01-17T04:55:14.1"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 20,
+      "to": 21,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461063.705561,
+      "tt": "2026-01-23T04:56:00.5"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 21,
+      "to": 22,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461071.413921,
+      "tt": "2026-01-30T21:56:02.8"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 9,
+      "to": 10,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461075.18277,
+      "tt": "2026-02-03T16:23:11.3"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 22,
+      "to": 23,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461078.958744,
+      "tt": "2026-02-07T11:00:35.4"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 23,
+      "to": 24,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461087.170008,
+      "tt": "2026-02-15T16:04:48.7"
+     },
+     {
+      "body": "Me",
+      "kind": "station",
+      "station": "retrograde",
+      "lon": 328.340904,
+      "jdTt": 2461097.78377,
+      "tt": "2026-02-26T06:48:37.8"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 24,
+      "to": 23,
+      "motion": "retrograde",
+      "contrary": true,
+      "jdTt": 2461109.601909,
+      "tt": "2026-03-10T02:26:44.9"
+     },
+     {
+      "body": "Me",
+      "kind": "station",
+      "station": "direct",
+      "lon": 314.265718,
+      "jdTt": 2461120.315351,
+      "tt": "2026-03-20T19:34:06.3"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 23,
+      "to": 24,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461132.11376,
+      "tt": "2026-04-01T14:43:48.8"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 10,
+      "to": 11,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461141.32448,
+      "tt": "2026-04-10T19:47:15.1"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 24,
+      "to": 25,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461143.870631,
+      "tt": "2026-04-13T08:53:42.6"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 25,
+      "to": 26,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461152.839516,
+      "tt": "2026-04-22T08:08:54.2"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 11,
+      "to": 0,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461160.558139,
+      "tt": "2026-04-30T01:23:43.2"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 26,
+      "to": 0,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461160.558139,
+      "tt": "2026-04-30T01:23:43.2"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 0,
+      "to": 1,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461167.437692,
+      "tt": "2026-05-06T22:30:16.6"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 1,
+      "to": 2,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461173.761456,
+      "tt": "2026-05-13T06:16:29.8"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 0,
+      "to": 1,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461175.29392,
+      "tt": "2026-05-14T19:03:14.7"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 2,
+      "to": 3,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461179.879143,
+      "tt": "2026-05-19T09:05:58.0"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 3,
+      "to": 4,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461186.262642,
+      "tt": "2026-05-25T18:18:12.3"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 1,
+      "to": 2,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461189.738244,
+      "tt": "2026-05-29T05:43:04.3"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 4,
+      "to": 5,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461193.529319,
+      "tt": "2026-06-02T00:42:13.1"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 5,
+      "to": 6,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461202.748024,
+      "tt": "2026-06-11T05:57:09.2"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 2,
+      "to": 3,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461213.917936,
+      "tt": "2026-06-22T10:01:49.7"
+     },
+     {
+      "body": "Me",
+      "kind": "station",
+      "station": "retrograde",
+      "lon": 92.027914,
+      "jdTt": 2461221.233087,
+      "tt": "2026-06-29T17:35:38.7"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 3,
+      "to": 2,
+      "motion": "retrograde",
+      "contrary": true,
+      "jdTt": 2461228.720483,
+      "tt": "2026-07-07T05:17:29.7"
+     },
+     {
+      "body": "Me",
+      "kind": "station",
+      "station": "direct",
+      "lon": 82.085927,
+      "jdTt": 2461245.458254,
+      "tt": "2026-07-23T22:59:53.2"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 2,
+      "to": 3,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461258.100987,
+      "tt": "2026-08-05T14:25:25.3"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 6,
+      "to": 7,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461260.577323,
+      "tt": "2026-08-08T01:51:20.7"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 7,
+      "to": 8,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461268.367032,
+      "tt": "2026-08-15T20:48:31.6"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 3,
+      "to": 4,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461275.085425,
+      "tt": "2026-08-22T14:03:00.7"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 8,
+      "to": 9,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461275.085425,
+      "tt": "2026-08-22T14:03:00.7"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 9,
+      "to": 10,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461281.811019,
+      "tt": "2026-08-29T07:27:52.0"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 10,
+      "to": 11,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461288.958492,
+      "tt": "2026-09-05T11:00:13.7"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 4,
+      "to": 5,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461290.83617,
+      "tt": "2026-09-07T08:04:05.1"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 11,
+      "to": 12,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461296.719518,
+      "tt": "2026-09-13T05:16:06.3"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 12,
+      "to": 13,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461305.217799,
+      "tt": "2026-09-21T17:13:37.8"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 5,
+      "to": 6,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461309.79842,
+      "tt": "2026-09-26T07:09:43.5"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 13,
+      "to": 14,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461314.667359,
+      "tt": "2026-10-01T04:00:59.8"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 14,
+      "to": 15,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461326.051349,
+      "tt": "2026-10-12T13:13:56.6"
+     },
+     {
+      "body": "Me",
+      "kind": "station",
+      "station": "retrograde",
+      "lon": 206.74517,
+      "jdTt": 2461337.801248,
+      "tt": "2026-10-24T07:13:47.8"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 15,
+      "to": 14,
+      "motion": "retrograde",
+      "contrary": true,
+      "jdTt": 2461347.52101,
+      "tt": "2026-11-03T00:30:15.3"
+     },
+     {
+      "body": "Me",
+      "kind": "station",
+      "station": "direct",
+      "lon": 190.798781,
+      "jdTt": 2461358.163577,
+      "tt": "2026-11-13T15:55:33.1"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 14,
+      "to": 15,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461369.841976,
+      "tt": "2026-11-25T08:12:26.7"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 6,
+      "to": 7,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461376.999081,
+      "tt": "2026-12-02T11:58:40.6"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 15,
+      "to": 16,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461379.241711,
+      "tt": "2026-12-04T17:48:03.9"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 16,
+      "to": 17,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461387.992639,
+      "tt": "2026-12-13T11:49:24.0"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 7,
+      "to": 8,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461396.590869,
+      "tt": "2026-12-22T02:10:51.1"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 17,
+      "to": 18,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461396.590869,
+      "tt": "2026-12-22T02:10:51.1"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 18,
+      "to": 19,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461405.043397,
+      "tt": "2026-12-30T13:02:29.5"
+     }
+    ]
+   },
+   "tolerance": {
+    "events": {
+     "Me": {
+      "crossingSeconds": 10,
+      "stationSeconds": 60,
+      "stationLonDeg": 0.0005
+     }
+    },
+    "initialLonDeg": 0.001,
+    "timeScale": "jdTt/tt are TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes; crossings = root of the 8-point Lagrange interpolant of the unwrapped series minus the boundary, stations = root of its derivative (bisection, 60 halvings); initial = the interpolant at startUtc + ΔT. Classes and motion by transits §2 applied to the interpolated values.",
+   "check": {
+    "what": "informational: |pyswisseph 2.10.03 LAHIRI (TT) − expected| in seconds, worst per body and event type (tolerance sizing only)",
+    "worstSeconds": {
+     "Me crossing": 1.9,
+     "Me station": 1.8
+    }
+   }
+  },
+  {
+   "id": "PAC-VE-2026",
+   "rule": "transits §3.3–§3.4: Venus crossings and the 2026 retrograde loop (sign loop at 180°, nakshatra loop at 186°40′)",
+   "source": [
+    "PAC-NL26"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "startUtc": "2026-01-01T00:00:00Z",
+    "endUtc": "2027-01-01T00:00:00Z",
+    "bodies": [
+     "Ve"
+    ]
+   },
+   "expected": {
+    "completeKinds": [
+     "station",
+     "sign",
+     "nakshatra"
+    ],
+    "initial": [
+     {
+      "body": "Ve",
+      "sign": 8,
+      "nakshatra": 19,
+      "retrograde": false,
+      "lon": 254.9847
+     }
+    ],
+    "events": [
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 19,
+      "to": 20,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461050.786804,
+      "tt": "2026-01-10T06:52:59.9"
+     },
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 8,
+      "to": 9,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461053.436957,
+      "tt": "2026-01-12T22:29:13.1"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 20,
+      "to": 21,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461061.389885,
+      "tt": "2026-01-20T21:21:26.1"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 21,
+      "to": 22,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461072.006111,
+      "tt": "2026-01-31T12:08:48.0"
+     },
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 9,
+      "to": 10,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461077.32138,
+      "tt": "2026-02-05T19:42:47.2"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 22,
+      "to": 23,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461082.641244,
+      "tt": "2026-02-11T03:23:23.5"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 23,
+      "to": 24,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461093.297755,
+      "tt": "2026-02-21T19:08:46.0"
+     },
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 10,
+      "to": 11,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461101.311266,
+      "tt": "2026-03-01T19:28:13.4"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 24,
+      "to": 25,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461103.987261,
+      "tt": "2026-03-04T11:41:39.4"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 25,
+      "to": 26,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461114.715336,
+      "tt": "2026-03-15T05:10:05.0"
+     },
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 11,
+      "to": 0,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461125.486438,
+      "tt": "2026-03-25T23:40:28.2"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 26,
+      "to": 0,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461125.486438,
+      "tt": "2026-03-25T23:40:28.2"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 0,
+      "to": 1,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461136.313006,
+      "tt": "2026-04-05T19:30:43.7"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 1,
+      "to": 2,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461147.1983,
+      "tt": "2026-04-16T16:45:33.1"
+     },
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 0,
+      "to": 1,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461149.929205,
+      "tt": "2026-04-19T10:18:03.3"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 2,
+      "to": 3,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461158.149129,
+      "tt": "2026-04-27T15:34:44.8"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 3,
+      "to": 4,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461169.17934,
+      "tt": "2026-05-08T16:18:15.0"
+     },
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 1,
+      "to": 2,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461174.725657,
+      "tt": "2026-05-14T05:24:56.7"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 4,
+      "to": 5,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461180.294257,
+      "tt": "2026-05-19T19:03:43.8"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 5,
+      "to": 6,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461191.512763,
+      "tt": "2026-05-31T00:18:22.7"
+     },
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 2,
+      "to": 3,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461200.009837,
+      "tt": "2026-06-08T12:14:09.9"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 6,
+      "to": 7,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461202.859606,
+      "tt": "2026-06-11T08:37:49.9"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 7,
+      "to": 8,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461214.360455,
+      "tt": "2026-06-22T20:39:03.3"
+     },
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 3,
+      "to": 4,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461226.072984,
+      "tt": "2026-07-04T13:45:05.8"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 8,
+      "to": 9,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461226.072984,
+      "tt": "2026-07-04T13:45:05.8"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 9,
+      "to": 10,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461238.068445,
+      "tt": "2026-07-16T13:38:33.6"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 10,
+      "to": 11,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461250.474504,
+      "tt": "2026-07-28T23:23:17.2"
+     },
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 4,
+      "to": 5,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461253.666296,
+      "tt": "2026-08-01T03:59:28.0"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 11,
+      "to": 12,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461263.541211,
+      "tt": "2026-08-11T00:59:20.7"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 12,
+      "to": 13,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461277.806173,
+      "tt": "2026-08-25T07:20:53.4"
+     },
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 5,
+      "to": 6,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461285.844222,
+      "tt": "2026-09-02T08:15:40.8"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 13,
+      "to": 14,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461295.236989,
+      "tt": "2026-09-11T17:41:15.9"
+     },
+     {
+      "body": "Ve",
+      "kind": "station",
+      "station": "retrograde",
+      "lon": 194.25795,
+      "jdTt": 2461316.801772,
+      "tt": "2026-10-03T07:14:33.1"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 14,
+      "to": 13,
+      "motion": "retrograde",
+      "contrary": true,
+      "jdTt": 2461337.411966,
+      "tt": "2026-10-23T21:53:13.8"
+     },
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 6,
+      "to": 5,
+      "motion": "retrograde",
+      "contrary": true,
+      "jdTt": 2461350.316309,
+      "tt": "2026-11-05T19:35:29.1"
+     },
+     {
+      "body": "Ve",
+      "kind": "station",
+      "station": "direct",
+      "lon": 178.628926,
+      "jdTt": 2461358.521446,
+      "tt": "2026-11-14T00:30:53.0"
+     },
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 5,
+      "to": 6,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461366.994658,
+      "tt": "2026-11-22T11:52:18.5"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 13,
+      "to": 14,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461380.229198,
+      "tt": "2026-12-05T17:30:02.7"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 14,
+      "to": 15,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461396.851041,
+      "tt": "2026-12-22T08:25:30.0"
+     }
+    ]
+   },
+   "tolerance": {
+    "events": {
+     "Ve": {
+      "crossingSeconds": 10,
+      "stationSeconds": 60,
+      "stationLonDeg": 0.0005
+     }
+    },
+    "initialLonDeg": 0.001,
+    "timeScale": "jdTt/tt are TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes; crossings = root of the 8-point Lagrange interpolant of the unwrapped series minus the boundary, stations = root of its derivative (bisection, 60 halvings); initial = the interpolant at startUtc + ΔT. Classes and motion by transits §2 applied to the interpolated values.",
+   "check": {
+    "what": "informational: |pyswisseph 2.10.03 LAHIRI (TT) − expected| in seconds, worst per body and event type (tolerance sizing only)",
+    "worstSeconds": {
+     "Ve crossing": 0.9,
+     "Ve station": 5.6
+    }
+   }
+  },
+  {
+   "id": "PAC-JU-2026",
+   "rule": "transits §3.3–§3.4: Jupiter stations; sign 2→3; sign 3→4 with nakshatra 8→9 at 120°",
+   "source": [
+    "PAC-NL26"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "startUtc": "2026-01-01T00:00:00Z",
+    "endUtc": "2027-01-01T00:00:00Z",
+    "bodies": [
+     "Ju"
+    ]
+   },
+   "expected": {
+    "completeKinds": [
+     "station",
+     "sign",
+     "nakshatra"
+    ],
+    "initial": [
+     {
+      "body": "Ju",
+      "sign": 2,
+      "nakshatra": 6,
+      "retrograde": true,
+      "lon": 87.1359
+     }
+    ],
+    "events": [
+     {
+      "body": "Ju",
+      "kind": "station",
+      "station": "direct",
+      "lon": 80.862547,
+      "jdTt": 2461110.662549,
+      "tt": "2026-03-11T03:54:04.2"
+     },
+     {
+      "body": "Ju",
+      "kind": "sign",
+      "from": 2,
+      "to": 3,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461193.347964,
+      "tt": "2026-06-01T20:21:04.1"
+     },
+     {
+      "body": "Ju",
+      "kind": "nakshatra",
+      "from": 6,
+      "to": 7,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461210.147895,
+      "tt": "2026-06-18T15:32:58.1"
+     },
+     {
+      "body": "Ju",
+      "kind": "nakshatra",
+      "from": 7,
+      "to": 8,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461271.404911,
+      "tt": "2026-08-18T21:43:04.3"
+     },
+     {
+      "body": "Ju",
+      "kind": "sign",
+      "from": 3,
+      "to": 4,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461344.773052,
+      "tt": "2026-10-31T06:33:11.7"
+     },
+     {
+      "body": "Ju",
+      "kind": "nakshatra",
+      "from": 8,
+      "to": 9,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461344.773052,
+      "tt": "2026-10-31T06:33:11.7"
+     },
+     {
+      "body": "Ju",
+      "kind": "station",
+      "station": "retrograde",
+      "lon": 122.788448,
+      "jdTt": 2461387.521889,
+      "tt": "2026-12-13T00:31:31.2"
+     }
+    ]
+   },
+   "tolerance": {
+    "events": {
+     "Ju": {
+      "crossingSeconds": 120,
+      "stationSeconds": 120,
+      "stationLonDeg": 0.0005
+     }
+    },
+    "initialLonDeg": 0.001,
+    "timeScale": "jdTt/tt are TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes; crossings = root of the 8-point Lagrange interpolant of the unwrapped series minus the boundary, stations = root of its derivative (bisection, 60 halvings); initial = the interpolant at startUtc + ΔT. Classes and motion by transits §2 applied to the interpolated values.",
+   "check": {
+    "what": "informational: |pyswisseph 2.10.03 LAHIRI (TT) − expected| in seconds, worst per body and event type (tolerance sizing only)",
+    "worstSeconds": {
+     "Ju station": 34.7,
+     "Ju crossing": 40.7
+    }
+   }
+  },
+  {
+   "id": "PAC-SA-2026",
+   "rule": "transits §3.3–§3.4: Saturn stations and nakshatra crossings, incl. the contrary 26→25",
+   "source": [
+    "PAC-NL26"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "startUtc": "2026-01-01T00:00:00Z",
+    "endUtc": "2027-01-01T00:00:00Z",
+    "bodies": [
+     "Sa"
+    ]
+   },
+   "expected": {
+    "completeKinds": [
+     "station",
+     "sign",
+     "nakshatra"
+    ],
+    "initial": [
+     {
+      "body": "Sa",
+      "sign": 11,
+      "nakshatra": 24,
+      "retrograde": false,
+      "lon": 331.9455
+     }
+    ],
+    "events": [
+     {
+      "body": "Sa",
+      "kind": "nakshatra",
+      "from": 24,
+      "to": 25,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461060.724591,
+      "tt": "2026-01-20T05:23:24.7"
+     },
+     {
+      "body": "Sa",
+      "kind": "nakshatra",
+      "from": 25,
+      "to": 26,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461177.880371,
+      "tt": "2026-05-17T09:07:44.0"
+     },
+     {
+      "body": "Sa",
+      "kind": "station",
+      "station": "retrograde",
+      "lon": 350.519223,
+      "jdTt": 2461248.291102,
+      "tt": "2026-07-26T18:59:11.2"
+     },
+     {
+      "body": "Sa",
+      "kind": "nakshatra",
+      "from": 26,
+      "to": 25,
+      "motion": "retrograde",
+      "contrary": true,
+      "jdTt": 2461323.141745,
+      "tt": "2026-10-09T15:24:06.8"
+     },
+     {
+      "body": "Sa",
+      "kind": "station",
+      "station": "direct",
+      "lon": 343.695008,
+      "jdTt": 2461385.52259,
+      "tt": "2026-12-11T00:32:31.8"
+     }
+    ]
+   },
+   "tolerance": {
+    "events": {
+     "Sa": {
+      "crossingSeconds": 180,
+      "stationSeconds": 180,
+      "stationLonDeg": 0.0005
+     }
+    },
+    "initialLonDeg": 0.001,
+    "timeScale": "jdTt/tt are TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes; crossings = root of the 8-point Lagrange interpolant of the unwrapped series minus the boundary, stations = root of its derivative (bisection, 60 halvings); initial = the interpolant at startUtc + ΔT. Classes and motion by transits §2 applied to the interpolated values.",
+   "check": {
+    "what": "informational: |pyswisseph 2.10.03 LAHIRI (TT) − expected| in seconds, worst per body and event type (tolerance sizing only)",
+    "worstSeconds": {
+     "Sa crossing": 70.7,
+     "Sa station": 78.8
+    }
+   }
+  },
+  {
+   "id": "PAC-ME-LOOP-90",
+   "rule": "transits §3.4, §7 INV-042: full 3-crossing sign loop (2→3, 3→2 contrary, 2→3) between two stations",
+   "source": [
+    "PAC-NL26"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "startUtc": "2026-06-20T00:00:00Z",
+    "endUtc": "2026-08-10T00:00:00Z",
+    "bodies": [
+     "Me"
+    ]
+   },
+   "expected": {
+    "completeKinds": [
+     "station",
+     "sign",
+     "nakshatra"
+    ],
+    "initial": [
+     {
+      "body": "Me",
+      "sign": 2,
+      "nakshatra": 6,
+      "retrograde": false,
+      "lon": 88.486
+     }
+    ],
+    "events": [
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 2,
+      "to": 3,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461213.917936,
+      "tt": "2026-06-22T10:01:49.7"
+     },
+     {
+      "body": "Me",
+      "kind": "station",
+      "station": "retrograde",
+      "lon": 92.027914,
+      "jdTt": 2461221.233087,
+      "tt": "2026-06-29T17:35:38.7"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 3,
+      "to": 2,
+      "motion": "retrograde",
+      "contrary": true,
+      "jdTt": 2461228.720483,
+      "tt": "2026-07-07T05:17:29.7"
+     },
+     {
+      "body": "Me",
+      "kind": "station",
+      "station": "direct",
+      "lon": 82.085927,
+      "jdTt": 2461245.458254,
+      "tt": "2026-07-23T22:59:53.2"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 2,
+      "to": 3,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461258.100987,
+      "tt": "2026-08-05T14:25:25.3"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 6,
+      "to": 7,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461260.577323,
+      "tt": "2026-08-08T01:51:20.7"
+     }
+    ]
+   },
+   "tolerance": {
+    "events": {
+     "Me": {
+      "crossingSeconds": 10,
+      "stationSeconds": 60,
+      "stationLonDeg": 0.0005
+     }
+    },
+    "initialLonDeg": 0.001,
+    "timeScale": "jdTt/tt are TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes; crossings = root of the 8-point Lagrange interpolant of the unwrapped series minus the boundary, stations = root of its derivative (bisection, 60 halvings); initial = the interpolant at startUtc + ΔT. Classes and motion by transits §2 applied to the interpolated values.",
+   "check": {
+    "what": "informational: |pyswisseph 2.10.03 LAHIRI (TT) − expected| in seconds, worst per body and event type (tolerance sizing only)",
+    "worstSeconds": {
+     "Me crossing": 1.0,
+     "Me station": 0.7
+    }
+   }
+  },
+  {
+   "id": "PAC-ME-LOOP-90-CUT",
+   "rule": "transits §3.6, §7 INV-042: window cuts the loop to 2 sign crossings; initial state retrograde",
+   "source": [
+    "PAC-NL26"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "startUtc": "2026-07-01T00:00:00Z",
+    "endUtc": "2026-08-10T00:00:00Z",
+    "bodies": [
+     "Me"
+    ]
+   },
+   "expected": {
+    "completeKinds": [
+     "station",
+     "sign",
+     "nakshatra"
+    ],
+    "initial": [
+     {
+      "body": "Me",
+      "sign": 3,
+      "nakshatra": 6,
+      "retrograde": true,
+      "lon": 91.9663
+     }
+    ],
+    "events": [
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 3,
+      "to": 2,
+      "motion": "retrograde",
+      "contrary": true,
+      "jdTt": 2461228.720483,
+      "tt": "2026-07-07T05:17:29.7"
+     },
+     {
+      "body": "Me",
+      "kind": "station",
+      "station": "direct",
+      "lon": 82.085927,
+      "jdTt": 2461245.458254,
+      "tt": "2026-07-23T22:59:53.2"
+     },
+     {
+      "body": "Me",
+      "kind": "sign",
+      "from": 2,
+      "to": 3,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461258.100987,
+      "tt": "2026-08-05T14:25:25.3"
+     },
+     {
+      "body": "Me",
+      "kind": "nakshatra",
+      "from": 6,
+      "to": 7,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461260.577323,
+      "tt": "2026-08-08T01:51:20.7"
+     }
+    ]
+   },
+   "tolerance": {
+    "events": {
+     "Me": {
+      "crossingSeconds": 10,
+      "stationSeconds": 60,
+      "stationLonDeg": 0.0005
+     }
+    },
+    "initialLonDeg": 0.001,
+    "timeScale": "jdTt/tt are TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes; crossings = root of the 8-point Lagrange interpolant of the unwrapped series minus the boundary, stations = root of its derivative (bisection, 60 halvings); initial = the interpolant at startUtc + ΔT. Classes and motion by transits §2 applied to the interpolated values.",
+   "check": {
+    "what": "informational: |pyswisseph 2.10.03 LAHIRI (TT) − expected| in seconds, worst per body and event type (tolerance sizing only)",
+    "worstSeconds": {
+     "Me crossing": 1.0,
+     "Me station": 0.1
+    }
+   }
+  },
+  {
+   "id": "PAC-VE-LOOP-180",
+   "rule": "transits §3.4, §7 INV-042: 3-crossing sign loop at 180° and 3-crossing nakshatra loop at 186°40′",
+   "source": [
+    "PAC-NL26"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "startUtc": "2026-08-30T00:00:00Z",
+    "endUtc": "2026-12-10T00:00:00Z",
+    "bodies": [
+     "Ve"
+    ]
+   },
+   "expected": {
+    "completeKinds": [
+     "station",
+     "sign",
+     "nakshatra"
+    ],
+    "initial": [
+     {
+      "body": "Ve",
+      "sign": 5,
+      "nakshatra": 13,
+      "retrograde": false,
+      "lon": 177.3189
+     }
+    ],
+    "events": [
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 5,
+      "to": 6,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461285.844222,
+      "tt": "2026-09-02T08:15:40.8"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 13,
+      "to": 14,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461295.236989,
+      "tt": "2026-09-11T17:41:15.9"
+     },
+     {
+      "body": "Ve",
+      "kind": "station",
+      "station": "retrograde",
+      "lon": 194.25795,
+      "jdTt": 2461316.801772,
+      "tt": "2026-10-03T07:14:33.1"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 14,
+      "to": 13,
+      "motion": "retrograde",
+      "contrary": true,
+      "jdTt": 2461337.411966,
+      "tt": "2026-10-23T21:53:13.8"
+     },
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 6,
+      "to": 5,
+      "motion": "retrograde",
+      "contrary": true,
+      "jdTt": 2461350.316309,
+      "tt": "2026-11-05T19:35:29.1"
+     },
+     {
+      "body": "Ve",
+      "kind": "station",
+      "station": "direct",
+      "lon": 178.628926,
+      "jdTt": 2461358.521446,
+      "tt": "2026-11-14T00:30:53.0"
+     },
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 5,
+      "to": 6,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461366.994658,
+      "tt": "2026-11-22T11:52:18.5"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 13,
+      "to": 14,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461380.229198,
+      "tt": "2026-12-05T17:30:02.7"
+     }
+    ]
+   },
+   "tolerance": {
+    "events": {
+     "Ve": {
+      "crossingSeconds": 10,
+      "stationSeconds": 60,
+      "stationLonDeg": 0.0005
+     }
+    },
+    "initialLonDeg": 0.001,
+    "timeScale": "jdTt/tt are TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes; crossings = root of the 8-point Lagrange interpolant of the unwrapped series minus the boundary, stations = root of its derivative (bisection, 60 halvings); initial = the interpolant at startUtc + ΔT. Classes and motion by transits §2 applied to the interpolated values.",
+   "check": {
+    "what": "informational: |pyswisseph 2.10.03 LAHIRI (TT) − expected| in seconds, worst per body and event type (tolerance sizing only)",
+    "worstSeconds": {
+     "Ve crossing": 0.9,
+     "Ve station": 5.6
+    }
+   }
+  },
+  {
+   "id": "PAC-VE-LOOP-180-CUT",
+   "rule": "transits §3.6, §7 INV-042: window cuts both loops to 2 crossings each; initial state retrograde",
+   "source": [
+    "PAC-NL26"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "startUtc": "2026-10-10T00:00:00Z",
+    "endUtc": "2026-12-10T00:00:00Z",
+    "bodies": [
+     "Ve"
+    ]
+   },
+   "expected": {
+    "completeKinds": [
+     "station",
+     "sign",
+     "nakshatra"
+    ],
+    "initial": [
+     {
+      "body": "Ve",
+      "sign": 6,
+      "nakshatra": 14,
+      "retrograde": true,
+      "lon": 193.3731
+     }
+    ],
+    "events": [
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 14,
+      "to": 13,
+      "motion": "retrograde",
+      "contrary": true,
+      "jdTt": 2461337.411966,
+      "tt": "2026-10-23T21:53:13.8"
+     },
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 6,
+      "to": 5,
+      "motion": "retrograde",
+      "contrary": true,
+      "jdTt": 2461350.316309,
+      "tt": "2026-11-05T19:35:29.1"
+     },
+     {
+      "body": "Ve",
+      "kind": "station",
+      "station": "direct",
+      "lon": 178.628926,
+      "jdTt": 2461358.521446,
+      "tt": "2026-11-14T00:30:53.0"
+     },
+     {
+      "body": "Ve",
+      "kind": "sign",
+      "from": 5,
+      "to": 6,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461366.994658,
+      "tt": "2026-11-22T11:52:18.5"
+     },
+     {
+      "body": "Ve",
+      "kind": "nakshatra",
+      "from": 13,
+      "to": 14,
+      "motion": "direct",
+      "contrary": false,
+      "jdTt": 2461380.229198,
+      "tt": "2026-12-05T17:30:02.7"
+     }
+    ]
+   },
+   "tolerance": {
+    "events": {
+     "Ve": {
+      "crossingSeconds": 10,
+      "stationSeconds": 60,
+      "stationLonDeg": 0.0005
+     }
+    },
+    "initialLonDeg": 0.001,
+    "timeScale": "jdTt/tt are TT: convert to UT with the engine ΔT before comparing"
+   },
+   "obtained": "PAC-NL26 daily 0h TT nirayana longitudes; crossings = root of the 8-point Lagrange interpolant of the unwrapped series minus the boundary, stations = root of its derivative (bisection, 60 halvings); initial = the interpolant at startUtc + ΔT. Classes and motion by transits §2 applied to the interpolated values.",
+   "check": {
+    "what": "informational: |pyswisseph 2.10.03 LAHIRI (TT) − expected| in seconds, worst per body and event type (tolerance sizing only)",
+    "worstSeconds": {
+     "Ve crossing": 0.9,
+     "Ve station": 2.4
+    }
+   }
+  },
+  {
+   "id": "VAYA-SA-SIGN",
+   "rule": "transits §3.4: Saturn sign crossings 2022–2034, incl. contrary re-entries (2022-07-12, 2027-10-20, 2029-10-05)",
+   "source": [
+    "VAYA"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "window": "any window that contains each event by more than 1 day",
+    "bodies": [
+     "Sa"
+    ]
+   },
+   "expected": {
+    "completeKinds": [],
+    "events": [
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 9,
+      "to": 10,
+      "motion": "direct",
+      "contrary": false,
+      "utc": "2022-04-29T02:24Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 10,
+      "to": 9,
+      "motion": "retrograde",
+      "contrary": true,
+      "utc": "2022-07-12T09:17Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 9,
+      "to": 10,
+      "motion": "direct",
+      "contrary": false,
+      "utc": "2023-01-17T12:34Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 10,
+      "to": 11,
+      "motion": "direct",
+      "contrary": false,
+      "utc": "2025-03-29T16:15Z",
+      "minutes": 2,
+      "note": "Saturn enters Pisces (plan-fixes E13 external vector, ±2 min)"
+     },
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 0,
+      "to": 11,
+      "motion": "retrograde",
+      "contrary": true,
+      "utc": "2027-10-20T01:43Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 11,
+      "to": 0,
+      "motion": "direct",
+      "contrary": false,
+      "utc": "2028-02-23T13:54Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 0,
+      "to": 1,
+      "motion": "direct",
+      "contrary": false,
+      "utc": "2029-08-08T07:04Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 1,
+      "to": 0,
+      "motion": "retrograde",
+      "contrary": true,
+      "utc": "2029-10-05T11:21Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 0,
+      "to": 1,
+      "motion": "direct",
+      "contrary": false,
+      "utc": "2030-04-17T03:39Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 1,
+      "to": 2,
+      "motion": "direct",
+      "contrary": false,
+      "utc": "2032-05-30T21:31Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 2,
+      "to": 3,
+      "motion": "direct",
+      "contrary": false,
+      "utc": "2034-07-12T22:54Z"
+     }
+    ]
+   },
+   "tolerance": {
+    "minutes": 3,
+    "timeScale": "UTC as displayed by VAYA (= UT to < 1 s)",
+    "eventMinutes": "The two plan-fixes E13 instants are checked to ±2 min (their `minutes`): Saturn into Pisces 2025-03-29T16:15Z here and Jupiter into Gemini 2025-05-14T17:06Z in VAYA-JU-2025. The others keep ±3 min: VAYA's Saturn into Taurus 2029-08-08T07:04Z is 2.0 min after SE LAHIRI (07:01:59.8Z, pyswisseph 2.10.03, SE default ΔT; the engine −2.01 min), beyond ±2 min."
+   },
+   "obtained": "Transcribed from https://vaya.so/astrology/transits/2022/saturn, https://vaya.so/astrology/transits/2023/saturn, https://vaya.so/astrology/transits/2025/saturn, https://vaya.so/astrology/transits/2027/saturn, https://vaya.so/astrology/transits/2028/saturn, https://vaya.so/astrology/transits/2029/saturn, https://vaya.so/astrology/transits/2030/saturn, https://vaya.so/astrology/transits/2032/saturn, https://vaya.so/astrology/transits/2034/saturn (times displayed in UTC for the fetch, to the minute). Entries shown as exactly '12:00 AM' were dropped (§11.2). from/to/motion from the page's sign or nakshatra names and its R mark. Saturn → Aries 2027-06-03 is shown as 12:00 AM on VAYA and is excluded here; DRIK-SA-SIGN-DATES and HP-SS give its civil date.",
+   "check": {
+    "what": "informational: worst |pyswisseph 2.10.03 LAHIRI − VAYA| in minutes",
+    "worstMinutes": 2.0
+   }
+  },
+  {
+   "id": "VAYA-SA-STATION",
+   "rule": "transits §2 (sidereal-speed station), §3.3: Saturn stations 2022–2030",
+   "source": [
+    "VAYA"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "window": "any window that contains each event by more than 1 day",
+    "bodies": [
+     "Sa"
+    ]
+   },
+   "expected": {
+    "completeKinds": [],
+    "events": [
+     {
+      "body": "Sa",
+      "kind": "station",
+      "station": "retrograde",
+      "utc": "2022-06-04T21:01Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "station",
+      "station": "direct",
+      "utc": "2022-10-23T04:09Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "station",
+      "station": "retrograde",
+      "utc": "2023-06-17T16:19Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "station",
+      "station": "direct",
+      "utc": "2023-11-04T07:47Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "station",
+      "station": "retrograde",
+      "utc": "2025-07-13T03:28Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "station",
+      "station": "direct",
+      "utc": "2025-11-28T04:15Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "station",
+      "station": "retrograde",
+      "utc": "2027-08-09T17:25Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "station",
+      "station": "direct",
+      "utc": "2027-12-24T03:35Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "station",
+      "station": "retrograde",
+      "utc": "2028-08-22T22:15Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "station",
+      "station": "direct",
+      "utc": "2029-01-05T12:55Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "station",
+      "station": "retrograde",
+      "utc": "2029-09-06T08:15Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "station",
+      "station": "direct",
+      "utc": "2030-01-19T04:40Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "station",
+      "station": "retrograde",
+      "utc": "2030-09-20T20:56Z"
+     }
+    ]
+   },
+   "tolerance": {
+    "minutes": 3,
+    "timeScale": "UTC as displayed by VAYA (= UT to < 1 s)"
+   },
+   "obtained": "Transcribed from https://vaya.so/astrology/transits/2022/saturn, https://vaya.so/astrology/transits/2023/saturn, https://vaya.so/astrology/transits/2025/saturn, https://vaya.so/astrology/transits/2027/saturn, https://vaya.so/astrology/transits/2028/saturn, https://vaya.so/astrology/transits/2029/saturn, https://vaya.so/astrology/transits/2030/saturn (times displayed in UTC for the fetch, to the minute). Entries shown as exactly '12:00 AM' were dropped (§11.2). from/to/motion from the page's sign or nakshatra names and its R mark. station = the motion after the station. These agree with roots of the sidereal speed and differ from roots of the tropical speed by 2–70 min (open question 1, DRIK-SA-STATION-2025).",
+   "check": {
+    "what": "informational: worst |pyswisseph 2.10.03 LAHIRI − VAYA| in minutes",
+    "worstMinutes": 0.73
+   }
+  },
+  {
+   "id": "VAYA-SA-NAK-2025",
+   "rule": "transits §3.4: Saturn nakshatra 24→25 (Uttara Bhadrapada) and the contrary 25→24 (Purva Bhadrapada)",
+   "source": [
+    "VAYA"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "window": "any window that contains each event by more than 1 day",
+    "bodies": [
+     "Sa"
+    ]
+   },
+   "expected": {
+    "completeKinds": [],
+    "events": [
+     {
+      "body": "Sa",
+      "kind": "nakshatra",
+      "from": 24,
+      "to": 25,
+      "motion": "direct",
+      "contrary": false,
+      "utc": "2025-04-28T00:50Z"
+     },
+     {
+      "body": "Sa",
+      "kind": "nakshatra",
+      "from": 25,
+      "to": 24,
+      "motion": "retrograde",
+      "contrary": true,
+      "utc": "2025-10-03T18:12Z"
+     }
+    ]
+   },
+   "tolerance": {
+    "minutes": 3,
+    "timeScale": "UTC as displayed by VAYA (= UT to < 1 s)"
+   },
+   "obtained": "Transcribed from https://vaya.so/astrology/transits/2025/saturn (times displayed in UTC for the fetch, to the minute). Entries shown as exactly '12:00 AM' were dropped (§11.2). from/to/motion from the page's sign or nakshatra names and its R mark.",
+   "check": {
+    "what": "informational: worst |pyswisseph 2.10.03 LAHIRI − VAYA| in minutes",
+    "worstMinutes": 1.09
+   }
+  },
+  {
+   "id": "VAYA-JU-2025",
+   "rule": "transits §3.3–§3.4: Jupiter 2025 stations, sign and nakshatra crossings, incl. contrary 3→2",
+   "source": [
+    "VAYA"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "window": "any window that contains each event by more than 1 day",
+    "bodies": [
+     "Ju"
+    ]
+   },
+   "expected": {
+    "completeKinds": [],
+    "events": [
+     {
+      "body": "Ju",
+      "kind": "station",
+      "station": "direct",
+      "utc": "2025-02-04T09:54Z"
+     },
+     {
+      "body": "Ju",
+      "kind": "nakshatra",
+      "from": 3,
+      "to": 4,
+      "motion": "direct",
+      "contrary": false,
+      "utc": "2025-04-10T13:26Z"
+     },
+     {
+      "body": "Ju",
+      "kind": "sign",
+      "from": 1,
+      "to": 2,
+      "motion": "direct",
+      "contrary": false,
+      "utc": "2025-05-14T17:06Z",
+      "minutes": 2,
+      "note": "Jupiter enters Gemini (plan-fixes E13 external vector, ±2 min)"
+     },
+     {
+      "body": "Ju",
+      "kind": "nakshatra",
+      "from": 4,
+      "to": 5,
+      "motion": "direct",
+      "contrary": false,
+      "utc": "2025-06-13T17:59Z"
+     },
+     {
+      "body": "Ju",
+      "kind": "sign",
+      "from": 2,
+      "to": 3,
+      "motion": "direct",
+      "contrary": false,
+      "utc": "2025-10-18T14:18Z"
+     },
+     {
+      "body": "Ju",
+      "kind": "station",
+      "station": "retrograde",
+      "utc": "2025-11-11T16:21Z"
+     },
+     {
+      "body": "Ju",
+      "kind": "sign",
+      "from": 3,
+      "to": 2,
+      "motion": "retrograde",
+      "contrary": true,
+      "utc": "2025-12-05T11:56Z"
+     }
+    ]
+   },
+   "tolerance": {
+    "minutes": 3,
+    "timeScale": "UTC as displayed by VAYA (= UT to < 1 s)",
+    "eventMinutes": "Jupiter into Gemini 2025-05-14T17:06Z (a plan-fixes E13 instant) is checked to ±2 min (its `minutes`); the other events keep ±3 min, as every VAYA vector."
+   },
+   "obtained": "Transcribed from https://vaya.so/astrology/transits/2025/jupiter (times displayed in UTC for the fetch, to the minute). Entries shown as exactly '12:00 AM' were dropped (§11.2). from/to/motion from the page's sign or nakshatra names and its R mark. Jupiter → Punarvasu 2025-08-13 is shown as 12:00 AM and is excluded.",
+   "check": {
+    "what": "informational: worst |pyswisseph 2.10.03 LAHIRI − VAYA| in minutes",
+    "worstMinutes": 1.22
+   }
+  },
+  {
+   "id": "VAYA-RA-2025",
+   "rule": "transits §3.4: mean Rahu crossings (retrograde = mean direction, contrary false)",
+   "source": [
+    "VAYA"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {
+     "core.nodes.type": "mean",
+     "core.nodes.alwaysRetrograde": true
+    },
+    "window": "any window that contains each event by more than 1 day",
+    "bodies": [
+     "Ra"
+    ]
+   },
+   "expected": {
+    "completeKinds": [],
+    "events": [
+     {
+      "body": "Ra",
+      "kind": "nakshatra",
+      "from": 25,
+      "to": 24,
+      "motion": "retrograde",
+      "contrary": false,
+      "utc": "2025-03-16T16:25Z"
+     },
+     {
+      "body": "Ra",
+      "kind": "sign",
+      "from": 11,
+      "to": 10,
+      "motion": "retrograde",
+      "contrary": false,
+      "utc": "2025-05-18T14:04Z"
+     },
+     {
+      "body": "Ra",
+      "kind": "nakshatra",
+      "from": 24,
+      "to": 23,
+      "motion": "retrograde",
+      "contrary": false,
+      "utc": "2025-11-23T07:04Z"
+     }
+    ]
+   },
+   "tolerance": {
+    "minutes": 3,
+    "timeScale": "UTC as displayed by VAYA (= UT to < 1 s)"
+   },
+   "obtained": "Transcribed from https://vaya.so/astrology/transits/2025/rahu (times displayed in UTC for the fetch, to the minute). Entries shown as exactly '12:00 AM' were dropped (§11.2). from/to/motion from the page's sign or nakshatra names and its R mark.",
+   "check": {
+    "what": "informational: worst |pyswisseph 2.10.03 LAHIRI − VAYA| in minutes",
+    "worstMinutes": 0.56
+   }
+  },
+  {
+   "id": "VAYA-KE-2025",
+   "rule": "transits §3.4, INV-T9: mean Ketu = Rahu + 180°; its sign crossing coincides with Rahu's, its nakshatra crossing does not",
+   "source": [
+    "VAYA"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {
+     "core.nodes.type": "mean",
+     "core.nodes.alwaysRetrograde": true
+    },
+    "window": "any window that contains each event by more than 1 day",
+    "bodies": [
+     "Ke"
+    ]
+   },
+   "expected": {
+    "completeKinds": [],
+    "events": [
+     {
+      "body": "Ke",
+      "kind": "sign",
+      "from": 5,
+      "to": 4,
+      "motion": "retrograde",
+      "contrary": false,
+      "utc": "2025-05-18T14:04Z"
+     },
+     {
+      "body": "Ke",
+      "kind": "nakshatra",
+      "from": 11,
+      "to": 10,
+      "motion": "retrograde",
+      "contrary": false,
+      "utc": "2025-07-20T11:45Z"
+     }
+    ]
+   },
+   "tolerance": {
+    "minutes": 3,
+    "timeScale": "UTC as displayed by VAYA (= UT to < 1 s)"
+   },
+   "obtained": "Transcribed from https://vaya.so/astrology/transits/2025/ketu (times displayed in UTC for the fetch, to the minute). Entries shown as exactly '12:00 AM' were dropped (§11.2). from/to/motion from the page's sign or nakshatra names and its R mark.",
+   "check": {
+    "what": "informational: worst |pyswisseph 2.10.03 LAHIRI − VAYA| in minutes",
+    "worstMinutes": 0.71
+   }
+  },
+  {
+   "id": "DRIK-SA-SIGN-DATES",
+   "rule": "transits §3.4: Saturn sign crossings 2022–2027 (civil date)",
+   "source": [
+    "DRIK-TR"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "window": "any window that contains each event by more than 1 day",
+    "bodies": [
+     "Sa"
+    ]
+   },
+   "expected": {
+    "completeKinds": [],
+    "events": [
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 9,
+      "to": 10,
+      "motion": "direct",
+      "contrary": false,
+      "dateIst": "2022-04-29",
+      "timeIst": "12:17"
+     },
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 10,
+      "to": 9,
+      "motion": "retrograde",
+      "contrary": true,
+      "dateIst": "2022-07-12",
+      "timeIst": "10:27"
+     },
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 9,
+      "to": 10,
+      "motion": "direct",
+      "contrary": false,
+      "dateIst": "2023-01-17",
+      "timeIst": "20:02"
+     },
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 10,
+      "to": 11,
+      "motion": "direct",
+      "contrary": false,
+      "dateIst": "2025-03-29",
+      "timeIst": "23:01"
+     },
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 11,
+      "to": 0,
+      "motion": "direct",
+      "contrary": false,
+      "dateIst": "2027-06-03",
+      "timeIst": "06:23"
+     },
+     {
+      "body": "Sa",
+      "kind": "sign",
+      "from": 0,
+      "to": 11,
+      "motion": "retrograde",
+      "contrary": true,
+      "dateIst": "2027-10-20",
+      "timeIst": "06:05"
+     }
+    ]
+   },
+   "tolerance": {
+    "civilDate": "the engine instant + 05:30 (IST) falls on dateIst",
+    "timeIst": "reference only, not asserted (Drik ayanamsa differs from LAHIRI; open question 2)"
+   },
+   "obtained": "Transcribed from https://www.drikpanchang.com/planet/transit/shani-transit-date-time.html?year=2022, https://www.drikpanchang.com/planet/transit/shani-transit-date-time.html?year=2023, https://www.drikpanchang.com/planet/transit/shani-transit-date-time.html?year=2025, https://www.drikpanchang.com/planet/transit/shani-transit-date-time.html?year=2027 (New Delhi, IST). Only the civil date is asserted. Smallest margin of the LAHIRI instant (VAYA, or HP-SS for 2027-06-03) to an IST midnight: 2027-06-03, about 5.5 h."
+  },
+  {
+   "id": "DRIK-JU-SIGN-2025-DATES",
+   "rule": "transits §3.4: Jupiter sign crossings 2025 (civil date)",
+   "source": [
+    "DRIK-TR"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "window": "any window that contains each event by more than 1 day",
+    "bodies": [
+     "Ju"
+    ]
+   },
+   "expected": {
+    "completeKinds": [],
+    "events": [
+     {
+      "body": "Ju",
+      "kind": "sign",
+      "from": 1,
+      "to": 2,
+      "motion": "direct",
+      "contrary": false,
+      "dateIst": "2025-05-14",
+      "timeIst": "23:20"
+     },
+     {
+      "body": "Ju",
+      "kind": "sign",
+      "from": 2,
+      "to": 3,
+      "motion": "direct",
+      "contrary": false,
+      "dateIst": "2025-10-18",
+      "timeIst": "21:39"
+     },
+     {
+      "body": "Ju",
+      "kind": "sign",
+      "from": 3,
+      "to": 2,
+      "motion": "retrograde",
+      "contrary": true,
+      "dateIst": "2025-12-05",
+      "timeIst": "15:38"
+     }
+    ]
+   },
+   "tolerance": {
+    "civilDate": "the engine instant + 05:30 (IST) falls on dateIst",
+    "timeIst": "reference only, not asserted (Drik ayanamsa differs from LAHIRI; open question 2)"
+   },
+   "obtained": "Transcribed from https://www.drikpanchang.com/planet/transit/guru-transit-date-time.html?year=2025 (New Delhi, IST). Only the civil date is asserted. Smallest margin of the VAYA instant to an IST midnight: 2025-05-14 22:36 IST, 1 h 24 min."
+  },
+  {
+   "id": "DRIK-SA-NAK-2025-DATES",
+   "rule": "transits §3.4: Saturn nakshatra crossings 2025 (civil date)",
+   "source": [
+    "DRIK-TR"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "transitLedger",
+    "chart": "ANY",
+    "settings": {},
+    "window": "any window that contains each event by more than 1 day",
+    "bodies": [
+     "Sa"
+    ]
+   },
+   "expected": {
+    "completeKinds": [],
+    "events": [
+     {
+      "body": "Sa",
+      "kind": "nakshatra",
+      "from": 24,
+      "to": 25,
+      "motion": "direct",
+      "contrary": false,
+      "dateIst": "2025-04-28",
+      "timeIst": "07:52"
+     },
+     {
+      "body": "Sa",
+      "kind": "nakshatra",
+      "from": 25,
+      "to": 24,
+      "motion": "retrograde",
+      "contrary": true,
+      "dateIst": "2025-10-03",
+      "timeIst": "21:49"
+     }
+    ]
+   },
+   "tolerance": {
+    "civilDate": "the engine instant + 05:30 (IST) falls on dateIst",
+    "timeIst": "reference only, not asserted (Drik ayanamsa differs from LAHIRI; open question 2)"
+   },
+   "obtained": "Transcribed from https://www.drikpanchang.com/planet/transit/nakshatra/shani-nakshatra-transit-date-time.html?year=2025 (New Delhi, IST). Only the civil date is asserted. Smallest margin: the VAYA instant 2025-10-03 23:42 IST is 18 min before IST midnight."
+  },
+  {
+   "id": "DRIK-SA-STATION-2025",
+   "rule": "transits §2 station frame (open question 1)",
+   "source": [
+    "DRIK-TR"
+   ],
+   "asserted": false,
+   "reason": "Drik Panchang times Saturn stations by the tropical speed (or with an ayanamsa rate that matches it); the spec uses the sidereal speed. Kept as the documented disagreement; VAYA-SA-STATION asserts the sidereal instants.",
+   "input": {
+    "body": "Sa",
+    "year": 2025
+   },
+   "published": [
+    {
+     "station": "retrograde",
+     "dateIst": "2025-07-13",
+     "timeIst": "09:36"
+    },
+    {
+     "station": "direct",
+     "dateIst": "2025-11-28",
+     "timeIst": "09:20"
+    }
+   ],
+   "contrast": {
+    "VAYA (sidereal)": [
+     "2025-07-13 08:58 IST",
+     "2025-11-28 09:45 IST"
+    ],
+    "pyswisseph tropical-speed roots (informational)": [
+     "2025-07-13 09:37 IST",
+     "2025-11-28 09:21 IST"
+    ]
+   },
+   "obtained": "Transcribed from https://www.drikpanchang.com/planet/retrograde/shani-retrograde-date-time.html?year=2025 (New Delhi)."
+  },
+  {
+   "id": "SADE-PI-VAYA",
+   "rule": "transits §4.2–§4.3 (sign basis): raw intervals, same-edge passage merge, merged span and phases; natal Moon in Pisces",
+   "source": [
+    "VAYA",
+    "DRIK-TR",
+    "HP-SS"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "saturnCycle",
+    "natal": {
+     "moonSign": 11,
+     "moonLon": 345.0,
+     "lagnaSign": 0
+    },
+    "settings": {
+     "transits.sadeSati.basis": "sign"
+    },
+    "startUtc": "2026-01-01T00:00:00Z",
+    "endUtc": "2027-01-01T00:00:00Z"
+   },
+   "expected": {
+    "sadeSati": {
+     "raw": [
+      {
+       "start": "2022-04-29T02:24Z",
+       "end": "2022-07-12T09:17Z",
+       "openStart": false,
+       "openEnd": false,
+       "sign": 10,
+       "house": 12,
+       "phase": 1
+      },
+      {
+       "start": "2023-01-17T12:34Z",
+       "end": "2025-03-29T16:15Z",
+       "openStart": false,
+       "openEnd": false,
+       "sign": 10,
+       "house": 12,
+       "phase": 1
+      },
+      {
+       "start": "2025-03-29T16:15Z",
+       "end": {
+        "dateIst": "2027-06-03"
+       },
+       "openStart": false,
+       "openEnd": false,
+       "sign": 11,
+       "house": 1,
+       "phase": 2
+      },
+      {
+       "start": {
+        "dateIst": "2027-06-03"
+       },
+       "end": "2027-10-20T01:43Z",
+       "openStart": false,
+       "openEnd": false,
+       "sign": 0,
+       "house": 2,
+       "phase": 3
+      },
+      {
+       "start": "2027-10-20T01:43Z",
+       "end": "2028-02-23T13:54Z",
+       "openStart": false,
+       "openEnd": false,
+       "sign": 11,
+       "house": 1,
+       "phase": 2
+      },
+      {
+       "start": "2028-02-23T13:54Z",
+       "end": "2029-08-08T07:04Z",
+       "openStart": false,
+       "openEnd": false,
+       "sign": 0,
+       "house": 2,
+       "phase": 3
+      },
+      {
+       "start": "2029-10-05T11:21Z",
+       "end": "2030-04-17T03:39Z",
+       "openStart": false,
+       "openEnd": false,
+       "sign": 0,
+       "house": 2,
+       "phase": 3
+      }
+     ],
+     "merged": [
+      {
+       "start": "2022-04-29T02:24Z",
+       "end": "2030-04-17T03:39Z",
+       "openStart": false,
+       "openEnd": false,
+       "phases": [
+        {
+         "phase": 1,
+         "start": "2022-04-29T02:24Z",
+         "end": "2025-03-29T16:15Z"
+        },
+        {
+         "phase": 2,
+         "start": "2025-03-29T16:15Z",
+         "end": {
+          "dateIst": "2027-06-03"
+         }
+        },
+        {
+         "phase": 3,
+         "start": {
+          "dateIst": "2027-06-03"
+         },
+         "end": "2030-04-17T03:39Z"
+        }
+       ]
+      }
+     ]
+    },
+    "ashtama": {
+     "raw": [],
+     "merged": []
+    },
+    "kantaka": {
+     "raw": [],
+     "merged": []
+    },
+    "dhaiya": {
+     "raw": [],
+     "merged": []
+    }
+   },
+   "tolerance": {
+    "instantMinutes": 3,
+    "civilDate": "an edge given as {dateIst}: the engine instant + 05:30 falls on that date",
+    "flags": "exact",
+    "counts": "exact (raw lists are complete for the search range)"
+   },
+   "obtained": "Edges are the VAYA Saturn sign-crossing instants of VAYA-SA-SIGN; the 2027-06-03 edge is the IST date from DRIK-TR (06:23 IST) and HP-SS. Zone membership (12th, 1st, 2nd from Pisces = signs 10, 11, 0) is DRIK-SS / AS-SS; the passage merge, the merged span and its phases apply transits §4.2–§4.3 to those instants. The 2022-07-12 exit and 2023-01-17 re-entry are through the same (near) edge, the 2029-08-08 exit and 2029-10-05 re-entry through the same (far) edge, so one passage. ashtama/kantaka/dhaiya are empty: Saturn stays in Pisces for the whole window (VAYA), which is not in or next to any of their zones (signs 6; 2, 5, 8; 2, 6)."
+  },
+  {
+   "id": "SADE-PI-AS",
+   "rule": "transits §4.3: Sade Sati raw intervals and phases (rising / peak / setting), Moon in Pisces",
+   "source": [
+    "AS-SS"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "saturnCycle",
+    "natal": {
+     "moonSign": 11,
+     "moonLon": 345.0,
+     "lagnaSign": 0
+    },
+    "settings": {
+     "transits.sadeSati.basis": "sign"
+    },
+    "startUtc": "2026-01-01T00:00:00Z",
+    "endUtc": "2027-01-01T00:00:00Z"
+   },
+   "expected": {
+    "sadeSati": {
+     "raw": [
+      {
+       "startDate": "2022-04-29",
+       "endDate": "2022-07-12",
+       "sign": 10,
+       "phase": 1,
+       "printed": "Aquarius, Rising (row 7)"
+      },
+      {
+       "startDate": "2023-01-18",
+       "endDate": "2025-03-29",
+       "sign": 10,
+       "phase": 1,
+       "printed": "Aquarius, Rising (row 8)"
+      },
+      {
+       "startDate": "2025-03-30",
+       "endDate": "2027-06-02",
+       "sign": 11,
+       "phase": 2,
+       "printed": "Pisces, Peak (row 9)"
+      },
+      {
+       "startDate": "2027-06-03",
+       "endDate": "2027-10-19",
+       "sign": 0,
+       "phase": 3,
+       "printed": "Aries, Setting (row 10)"
+      },
+      {
+       "startDate": "2027-10-20",
+       "endDate": "2028-02-23",
+       "sign": 11,
+       "phase": 2,
+       "printed": "Pisces, Peak (row 11)"
+      },
+      {
+       "startDate": "2028-02-24",
+       "endDate": "2029-08-07",
+       "sign": 0,
+       "phase": 3,
+       "printed": "Aries, Setting (row 12)"
+      },
+      {
+       "startDate": "2029-10-06",
+       "endDate": "2030-04-16",
+       "sign": 0,
+       "phase": 3,
+       "printed": "Aries, Setting (row 13)"
+      }
+     ]
+    }
+   },
+   "tolerance": {
+    "days": 1,
+    "rule": "the IST civil date of each engine edge is within 1 day of the printed date (AS-SS does not state its date convention; its dates match \"the sign Saturn occupies at 12:00 IST\" for 15 of 16 edges, measured)"
+   },
+   "obtained": "Transcribed from https://astrosage.com/sadesati/pisces.asp (rows 7–13 of the table; columns Saturn sign, start, end, phase). AS-SS counts the 2022 stint (row 7) as Sade Sati, as this spec does (open question 5)."
+  },
+  {
+   "id": "SADE-PI-HP",
+   "rule": "transits §4.3: Sade Sati raw intervals by phase, Moon in Pisces (IST civil dates)",
+   "source": [
+    "HP-SS"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "saturnCycle",
+    "natal": {
+     "moonSign": 11,
+     "moonLon": 345.0,
+     "lagnaSign": 0
+    },
+    "settings": {
+     "transits.sadeSati.basis": "sign"
+    },
+    "startUtc": "2026-01-01T00:00:00Z",
+    "endUtc": "2027-01-01T00:00:00Z"
+   },
+   "expected": {
+    "sadeSati": {
+     "rawSubset": [
+      {
+       "startDate": "2023-01-17",
+       "endDate": "2025-03-29",
+       "phase": 1
+      },
+      {
+       "startDate": "2025-03-29",
+       "endDate": "2027-06-03",
+       "phase": 2
+      },
+      {
+       "startDate": "2027-06-03",
+       "endDate": "2027-10-20",
+       "phase": 3
+      },
+      {
+       "startDate": "2027-10-20",
+       "endDate": "2028-02-23",
+       "phase": 2
+      },
+      {
+       "startDate": "2028-02-23",
+       "endDate": "2029-08-08",
+       "phase": 3
+      },
+      {
+       "startDate": "2029-10-05",
+       "endDate": "2030-04-17",
+       "phase": 3
+      }
+     ]
+    }
+   },
+   "tolerance": {
+    "civilDate": "start and end of the matching engine raw interval, + 05:30, fall on the printed dates"
+   },
+   "obtained": "Transcribed from https://hindupad.com/sadesati-meena-rashi/ (phase lists). HP-SS omits the 2022-04-29 … 2022-07-12 stint; the engine lists it (SADE-PI-VAYA, SADE-PI-AS), so this vector asserts a subset (open question 5)."
+  },
+  {
+   "id": "DHAIYA-LE-8",
+   "rule": "transits §4.4: ashtama and dhaiya (8th from the Moon), two raw intervals joined through the far edge; natal Moon in Leo",
+   "source": [
+    "AS-SS",
+    "VAYA",
+    "DRIK-TR"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "saturnCycle",
+    "natal": {
+     "moonSign": 4,
+     "moonLon": 125.0,
+     "lagnaSign": 0
+    },
+    "settings": {},
+    "startUtc": "2026-01-01T00:00:00Z",
+    "endUtc": "2027-01-01T00:00:00Z"
+   },
+   "expected": {
+    "ashtama": {
+     "raw": [
+      {
+       "start": "2025-03-29T16:15Z",
+       "end": {
+        "dateIst": "2027-06-03"
+       },
+       "openStart": false,
+       "openEnd": false,
+       "sign": 11,
+       "house": 8,
+       "phase": null
+      },
+      {
+       "start": "2027-10-20T01:43Z",
+       "end": "2028-02-23T13:54Z",
+       "openStart": false,
+       "openEnd": false,
+       "sign": 11,
+       "house": 8,
+       "phase": null
+      }
+     ],
+     "merged": [
+      {
+       "start": "2025-03-29T16:15Z",
+       "end": "2028-02-23T13:54Z",
+       "openStart": false,
+       "openEnd": false,
+       "phases": []
+      }
+     ]
+    },
+    "dhaiya": {
+     "raw": "same as ashtama (house 8)",
+     "merged": "same as ashtama"
+    },
+    "kantaka": {
+     "raw": [],
+     "merged": []
+    },
+    "sadeSati": {
+     "raw": [],
+     "merged": []
+    },
+    "printed": {
+     "AS-SS leo.asp": [
+      "Small Panoti, Saturn in Pisces, 2025-03-30 … 2027-06-02",
+      "Small Panoti, Saturn in Pisces, 2027-10-20 … 2028-02-23"
+     ]
+    }
+   },
+   "tolerance": {
+    "instantMinutes": 3,
+    "civilDate": "an edge given as {dateIst}: the engine instant + 05:30 falls on that date",
+    "printedDays": 1,
+    "flags": "exact"
+   },
+   "obtained": "Zone: 8th from Leo = Pisces (AS-SS calls it Small Panoti; DRIK-SS, WP-SS: dhaiya / ashtama). Instants from VAYA-SA-SIGN; dates from https://astrosage.com/sadesati/leo.asp. kantaka (Scorpio, Aquarius, Taurus) and Sade Sati (Cancer, Leo, Virgo) have no passage that meets 2026: Saturn is in Pisces all year (VAYA and PAC-NL26 show no Saturn sign crossing in 2026), so the Aquarius passage ended at 2025-03-29T16:15Z."
+  },
+  {
+   "id": "DHAIYA-PI-4",
+   "rule": "transits §4.4: dhaiya and kantaka house 4 from the Moon (Small Panoti), Moon in Pisces",
+   "source": [
+    "AS-SS",
+    "VAYA"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "saturnCycle",
+    "natal": {
+     "moonSign": 11,
+     "moonLon": 345.0,
+     "lagnaSign": 0
+    },
+    "settings": {},
+    "startUtc": "2033-01-01T00:00:00Z",
+    "endUtc": "2034-01-01T00:00:00Z"
+   },
+   "expected": {
+    "dhaiya": {
+     "raw": [
+      {
+       "start": "2032-05-30T21:31Z",
+       "end": "2034-07-12T22:54Z",
+       "openStart": false,
+       "openEnd": false,
+       "sign": 2,
+       "house": 4,
+       "phase": null
+      }
+     ],
+     "merged": [
+      {
+       "start": "2032-05-30T21:31Z",
+       "end": "2034-07-12T22:54Z",
+       "openStart": false,
+       "openEnd": false,
+       "phases": []
+      }
+     ]
+    },
+    "kantaka": {
+     "raw": [
+      {
+       "start": "2032-05-30T21:31Z",
+       "end": "2034-07-12T22:54Z",
+       "openStart": false,
+       "openEnd": false,
+       "sign": 2,
+       "house": 4,
+       "phase": null
+      }
+     ],
+     "merged": [
+      {
+       "start": "2032-05-30T21:31Z",
+       "end": "2034-07-12T22:54Z",
+       "openStart": false,
+       "openEnd": false,
+       "phases": []
+      }
+     ]
+    },
+    "printed": {
+     "AS-SS pisces.asp row 14": "Gemini, Small Panoti, 2032-05-31 … 2034-07-12"
+    }
+   },
+   "tolerance": {
+    "instantMinutes": 3,
+    "printedDays": 1,
+    "flags": "exact"
+   },
+   "obtained": "Instants from VAYA-SA-SIGN (2032 and 2034 pages); AS-SS row 14 gives one uninterrupted interval. 4th from Pisces = Gemini."
+  },
+  {
+   "id": "KANTAKA-PD117",
+   "rule": "transits §4.4: kantaka houses",
+   "source": [
+    "PD"
+   ],
+   "asserted": true,
+   "input": {
+    "definition": "kantaka zones counted from the reference sign: the natal Moon sign (transits.kantaka.reference = moon, default) or the Lagna sign (lagna)"
+   },
+   "expected": {
+    "kantakaHouses": [
+     4,
+     7,
+     10
+    ],
+    "kantakaHousesFromLagna": [
+     1,
+     4,
+     7,
+     10
+    ]
+   },
+   "tolerance": "exact",
+   "obtained": "PD 1.17 (Sastri p. 46 in wisdomlib's numbering; printed p. 9): houses 1, 10, 7 and 4 are called kendra, kantaka and catustaya. From the natal Moon the 1st is the Sade Sati peak (reported as Sade Sati), so the kantaka output lists 4, 7, 10 (open question 4). From the Lagna no other output reports the 1st, so all four kendras are listed (fix round 1).",
+   "contrast": {
+    "DRIK-SS": [
+     4,
+     8,
+     10
+    ],
+    "WP-SS": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "SADE-DEG-WP",
+   "rule": "transits §4.3 degreeWindow: the window is [λMo − 45°, λMo + 45°)",
+   "source": [
+    "WP-SS"
+   ],
+   "asserted": true,
+   "input": {
+    "natalMoonLon": 33.0,
+    "settings": {
+     "transits.sadeSati.basis": "degreeWindow"
+    }
+   },
+   "expected": {
+    "windowStartLon": 348.0,
+    "windowEndLon": 78.0,
+    "inZone": [
+     {
+      "saturnLon": 347.9999,
+      "in": false
+     },
+     {
+      "saturnLon": 348.0,
+      "in": true
+     },
+     {
+      "saturnLon": 77.9999,
+      "in": true
+     },
+     {
+      "saturnLon": 78.0,
+      "in": false
+     }
+    ]
+   },
+   "tolerance": "exact",
+   "obtained": "WP-SS worked example: Moon at 3° Taurus; Sade Sati starts with Saturn at 18° Pisces and ends at 18° Gemini. Half-open membership is the boundary rule of transits §0.1. The thirds inside the window are a [CONVENTION] and are not asserted here."
+  },
+  {
+   "id": "PD26-FAV",
+   "rule": "transits §5.1–§5.2: favourable houses from the natal Moon",
+   "source": [
+    "PD",
+    "PD-SKT"
+   ],
+   "asserted": true,
+   "input": {
+    "settings": {
+     "transits.gochara.nodes": "asSun"
+    }
+   },
+   "expected": {
+    "favourableHouses": {
+     "Su": [
+      3,
+      6,
+      10,
+      11
+     ],
+     "Mo": [
+      1,
+      3,
+      6,
+      7,
+      10,
+      11
+     ],
+     "Ma": [
+      3,
+      6,
+      11
+     ],
+     "Me": [
+      2,
+      4,
+      6,
+      8,
+      10,
+      11
+     ],
+     "Ju": [
+      2,
+      5,
+      7,
+      9,
+      11
+     ],
+     "Ve": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      8,
+      9,
+      11,
+      12
+     ],
+     "Sa": [
+      3,
+      6,
+      11
+     ],
+     "Ra": [
+      3,
+      6,
+      10,
+      11
+     ],
+     "Ke": [
+      3,
+      6,
+      10,
+      11
+     ]
+    }
+   },
+   "tolerance": "exact",
+   "obtained": "PD ch. 26, Sastri pp. 321–323 in wisdomlib's numbering (printed pp. 286–288 in the archive.org 1950 scan); Sanskrit read on PD-SKT. 26.1: count from the Moon. 26.2: Sun 3, 6, 10; Moon 1, 3, 6, 7, 10; Jupiter 2, 5, 7, 9; Mars and Saturn 3, 6; Mercury 2, 4, 6, 8, 10; every graha 11 (upanta); Venus all but 6, 7, 10 (kha, asta, ripu); the nodes like the Sun (tigmamsuvad bhoginau).",
+   "contrast": {
+    "NORTH-STAR §2.23 (before this spec)": {
+     "Ra": [
+      3,
+      6,
+      11
+     ],
+     "Ke": [
+      3,
+      6,
+      11
+     ]
+    }
+   }
+  },
+  {
+   "id": "PD26-VEDHA-SU",
+   "rule": "transits §5.3: vedha pairs (favourable house → obstructing house)",
+   "source": [
+    "PD",
+    "PD-SKT"
+   ],
+   "asserted": true,
+   "input": {
+    "verse": "PD 26.3"
+   },
+   "expected": {
+    "pairs": {
+     "Su": {
+      "11": 5,
+      "3": 9,
+      "10": 4,
+      "6": 12
+     }
+    },
+    "exemption": {
+     "Su": "not obstructed by Saturn"
+    }
+   },
+   "tolerance": "exact",
+   "obtained": "PD ch. 26, Sastri pp. 321–323 in wisdomlib's numbering (printed pp. 286–288 in the archive.org 1950 scan); Sanskrit read on PD-SKT, v. 26.3."
+  },
+  {
+   "id": "PD26-VEDHA-MO",
+   "rule": "transits §5.3: vedha pairs (favourable house → obstructing house)",
+   "source": [
+    "PD",
+    "PD-SKT"
+   ],
+   "asserted": true,
+   "input": {
+    "verse": "PD 26.4"
+   },
+   "expected": {
+    "pairs": {
+     "Mo": {
+      "7": 2,
+      "1": 5,
+      "6": 12,
+      "11": 8,
+      "10": 4,
+      "3": 9
+     }
+    },
+    "exemption": {
+     "Mo": "not obstructed by Mercury"
+    }
+   },
+   "tolerance": "exact",
+   "obtained": "PD ch. 26, Sastri pp. 321–323 in wisdomlib's numbering (printed pp. 286–288 in the archive.org 1950 scan); Sanskrit read on PD-SKT, v. 26.4."
+  },
+  {
+   "id": "PD26-VEDHA-MA-SA",
+   "rule": "transits §5.3: vedha pairs (favourable house → obstructing house)",
+   "source": [
+    "PD",
+    "PD-SKT"
+   ],
+   "asserted": true,
+   "input": {
+    "verse": "PD 26.5"
+   },
+   "expected": {
+    "pairs": {
+     "Ma": {
+      "3": 12,
+      "11": 5,
+      "6": 9
+     },
+     "Sa": {
+      "3": 12,
+      "11": 5,
+      "6": 9
+     }
+    },
+    "exemption": {
+     "Ma": "none",
+     "Sa": "not obstructed by the Sun"
+    }
+   },
+   "tolerance": "exact",
+   "obtained": "PD ch. 26, Sastri pp. 321–323 in wisdomlib's numbering (printed pp. 286–288 in the archive.org 1950 scan); Sanskrit read on PD-SKT, v. 26.5. 26.5 gives the same pairs for Saturn and exempts Saturn (not Mars) from the Sun."
+  },
+  {
+   "id": "PD26-VEDHA-ME",
+   "rule": "transits §5.3: vedha pairs (favourable house → obstructing house)",
+   "source": [
+    "PD",
+    "PD-SKT"
+   ],
+   "asserted": true,
+   "input": {
+    "verse": "PD 26.6"
+   },
+   "expected": {
+    "pairs": {
+     "Me": {
+      "2": 5,
+      "4": 3,
+      "6": 9,
+      "8": 1,
+      "10": 8,
+      "11": 12
+     }
+    },
+    "exemption": {
+     "Me": "not obstructed by the Moon"
+    }
+   },
+   "tolerance": "exact",
+   "obtained": "PD ch. 26, Sastri pp. 321–323 in wisdomlib's numbering (printed pp. 286–288 in the archive.org 1950 scan); Sanskrit read on PD-SKT, v. 26.6."
+  },
+  {
+   "id": "PD26-VEDHA-JU",
+   "rule": "transits §5.3: vedha pairs (favourable house → obstructing house)",
+   "source": [
+    "PD",
+    "PD-SKT"
+   ],
+   "asserted": true,
+   "input": {
+    "verse": "PD 26.7"
+   },
+   "expected": {
+    "pairs": {
+     "Ju": {
+      "2": 12,
+      "11": 8,
+      "9": 10,
+      "5": 4,
+      "7": 3
+     }
+    },
+    "exemption": {
+     "Ju": "none"
+    }
+   },
+   "tolerance": "exact",
+   "obtained": "PD ch. 26, Sastri pp. 321–323 in wisdomlib's numbering (printed pp. 286–288 in the archive.org 1950 scan); Sanskrit read on PD-SKT, v. 26.7."
+  },
+  {
+   "id": "PD26-VEDHA-VE",
+   "rule": "transits §5.3: vedha pairs (favourable house → obstructing house)",
+   "source": [
+    "PD",
+    "PD-SKT"
+   ],
+   "asserted": true,
+   "input": {
+    "verse": "PD 26.8"
+   },
+   "expected": {
+    "pairs": {
+     "Ve": {
+      "1": 8,
+      "2": 7,
+      "3": 1,
+      "4": 10,
+      "5": 9,
+      "8": 5,
+      "9": 11,
+      "12": 6,
+      "11": 3
+     }
+    },
+    "exemption": {
+     "Ve": "none"
+    }
+   },
+   "tolerance": "exact",
+   "obtained": "PD ch. 26, Sastri pp. 321–323 in wisdomlib's numbering (printed pp. 286–288 in the archive.org 1950 scan); Sanskrit read on PD-SKT, v. 26.8. PD-SKT 26.8 lists the Venus houses a-suta, astama, tapas, vyaya, aya (1–5, 8, 9, 12, 11) and the vedha houses naidhana, asta, tanu, karma, dharma, dhi, labha, ari, sahaja (8, 7, 1, 10, 9, 5, 11, 6, 3) in order; so 12→6 and 11→3.",
+   "contrast": {
+    "NORTH-STAR §2.23 (before this spec)": {
+     "11": 6,
+     "12": 3
+    }
+   }
+  },
+  {
+   "id": "PD26-CASE-1",
+   "rule": "transits §5.4: composed case (default settings: nodes as the Sun, PD 26.2): Su–Sa exemption, Mo–Me exemption, nodes neither cause nor receive vedha, node in the 10th favourable as the Sun",
+   "source": [
+    "PD",
+    "PD-SKT"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "gochara",
+    "natal": {
+     "moonSign": 0,
+     "lagnaSign": 4
+    },
+    "transitSigns": {
+     "Su": 2,
+     "Mo": 5,
+     "Ma": 8,
+     "Me": 11,
+     "Ju": 4,
+     "Ve": 3,
+     "Sa": 8,
+     "Ra": 9,
+     "Ke": 3
+    },
+    "settings": {}
+   },
+   "expected": {
+    "rows": [
+     {
+      "body": "Su",
+      "sign": 2,
+      "houseFromMoon": 3,
+      "houseFromLagna": 11,
+      "favourable": true,
+      "vedhaHouse": 9,
+      "vedhaBy": [
+       "Ma"
+      ],
+      "obstructed": true
+     },
+     {
+      "body": "Mo",
+      "sign": 5,
+      "houseFromMoon": 6,
+      "houseFromLagna": 2,
+      "favourable": true,
+      "vedhaHouse": 12,
+      "vedhaBy": [],
+      "obstructed": false
+     },
+     {
+      "body": "Ma",
+      "sign": 8,
+      "houseFromMoon": 9,
+      "houseFromLagna": 5,
+      "favourable": false,
+      "vedhaHouse": null,
+      "vedhaBy": [],
+      "obstructed": false
+     },
+     {
+      "body": "Me",
+      "sign": 11,
+      "houseFromMoon": 12,
+      "houseFromLagna": 8,
+      "favourable": false,
+      "vedhaHouse": null,
+      "vedhaBy": [],
+      "obstructed": false
+     },
+     {
+      "body": "Ju",
+      "sign": 4,
+      "houseFromMoon": 5,
+      "houseFromLagna": 1,
+      "favourable": true,
+      "vedhaHouse": 4,
+      "vedhaBy": [
+       "Ve"
+      ],
+      "obstructed": true
+     },
+     {
+      "body": "Ve",
+      "sign": 3,
+      "houseFromMoon": 4,
+      "houseFromLagna": 12,
+      "favourable": true,
+      "vedhaHouse": 10,
+      "vedhaBy": [],
+      "obstructed": false
+     },
+     {
+      "body": "Sa",
+      "sign": 8,
+      "houseFromMoon": 9,
+      "houseFromLagna": 5,
+      "favourable": false,
+      "vedhaHouse": null,
+      "vedhaBy": [],
+      "obstructed": false
+     },
+     {
+      "body": "Ra",
+      "sign": 9,
+      "houseFromMoon": 10,
+      "houseFromLagna": 6,
+      "favourable": true,
+      "vedhaHouse": null,
+      "vedhaBy": [],
+      "obstructed": false
+     },
+     {
+      "body": "Ke",
+      "sign": 3,
+      "houseFromMoon": 4,
+      "houseFromLagna": 12,
+      "favourable": false,
+      "vedhaHouse": null,
+      "vedhaBy": [],
+      "obstructed": false
+     }
+    ]
+   },
+   "tolerance": "exact",
+   "obtained": "Hand application of PD 26.2–26.8 (PD26-FAV, PD26-VEDHA-*) to the constructed input. Su in 3rd: vedha house 9 holds Ma and Sa; Sa is exempt (26.3). Mo in 6th: vedha house 12 holds Me, exempt (26.4). Ju in 5th: vedha house 4 holds Ve (obstructs) and Ke (the nodes are outside 26.3–26.8). Ve in 4th: vedha house 10 holds only Ra. Ra in 10th: favourable as the Sun (26.2). Re-verified by hand on 2026-12-08, when docs/plan/SCOPE.md ruling 1 made asSun the DEFAULT again, against the Sastri translation (2nd ed. 1950, Adhyaya XXVI slokas 2-8, printed pp. 286–288 in the archive.org scan; sloka 2, printed p. 286: \"Rahu and Ketu are similar to the Sun\"): all nine rows hold. Under the DISPUTED asSaturn only Ra changes (the 10th is not in Saturn's row: favourable false)."
+  },
+  {
+   "id": "PD26-CASE-2",
+   "rule": "transits §5.4: composed case (default settings: nodes as the Sun, PD 26.2): exemptions in the other direction (Sa not by Su, 26.5; Me not by Mo, 26.6)",
+   "source": [
+    "PD",
+    "PD-SKT"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "gochara",
+    "natal": {
+     "moonSign": 3,
+     "lagnaSign": 3
+    },
+    "transitSigns": {
+     "Su": 2,
+     "Mo": 7,
+     "Ma": 1,
+     "Me": 4,
+     "Ju": 9,
+     "Ve": 10,
+     "Sa": 5,
+     "Ra": 1,
+     "Ke": 7
+    },
+    "settings": {}
+   },
+   "expected": {
+    "rows": [
+     {
+      "body": "Su",
+      "sign": 2,
+      "houseFromMoon": 12,
+      "houseFromLagna": 12,
+      "favourable": false,
+      "vedhaHouse": null,
+      "vedhaBy": [],
+      "obstructed": false
+     },
+     {
+      "body": "Mo",
+      "sign": 7,
+      "houseFromMoon": 5,
+      "houseFromLagna": 5,
+      "favourable": false,
+      "vedhaHouse": null,
+      "vedhaBy": [],
+      "obstructed": false
+     },
+     {
+      "body": "Ma",
+      "sign": 1,
+      "houseFromMoon": 11,
+      "houseFromLagna": 11,
+      "favourable": true,
+      "vedhaHouse": 5,
+      "vedhaBy": [
+       "Mo"
+      ],
+      "obstructed": true
+     },
+     {
+      "body": "Me",
+      "sign": 4,
+      "houseFromMoon": 2,
+      "houseFromLagna": 2,
+      "favourable": true,
+      "vedhaHouse": 5,
+      "vedhaBy": [],
+      "obstructed": false
+     },
+     {
+      "body": "Ju",
+      "sign": 9,
+      "houseFromMoon": 7,
+      "houseFromLagna": 7,
+      "favourable": true,
+      "vedhaHouse": 3,
+      "vedhaBy": [
+       "Sa"
+      ],
+      "obstructed": true
+     },
+     {
+      "body": "Ve",
+      "sign": 10,
+      "houseFromMoon": 8,
+      "houseFromLagna": 8,
+      "favourable": true,
+      "vedhaHouse": 5,
+      "vedhaBy": [
+       "Mo"
+      ],
+      "obstructed": true
+     },
+     {
+      "body": "Sa",
+      "sign": 5,
+      "houseFromMoon": 3,
+      "houseFromLagna": 3,
+      "favourable": true,
+      "vedhaHouse": 12,
+      "vedhaBy": [],
+      "obstructed": false
+     },
+     {
+      "body": "Ra",
+      "sign": 1,
+      "houseFromMoon": 11,
+      "houseFromLagna": 11,
+      "favourable": true,
+      "vedhaHouse": null,
+      "vedhaBy": [],
+      "obstructed": false
+     },
+     {
+      "body": "Ke",
+      "sign": 7,
+      "houseFromMoon": 5,
+      "houseFromLagna": 5,
+      "favourable": false,
+      "vedhaHouse": null,
+      "vedhaBy": [],
+      "obstructed": false
+     }
+    ]
+   },
+   "tolerance": "exact",
+   "obtained": "Hand application of PD 26.2–26.8. Sa in 3rd: vedha house 12 holds Su, exempt (26.5). Me in 2nd: vedha house 5 holds Mo, exempt (26.6), and Ke (no node vedha). Ma in 11th and Ve in 8th: vedha house 5 holds Mo, which obstructs both. Ju in 7th: vedha house 3 holds Sa. Re-verified by hand on 2026-12-08, when docs/plan/SCOPE.md ruling 1 made asSun the DEFAULT again, against the Sastri translation (2nd ed. 1950, Adhyaya XXVI slokas 2-8, printed pp. 286–288 in the archive.org scan): all nine rows hold; Ra in 11th (favourable) and Ke in 5th (not favourable) read the same under the DISPUTED asSaturn."
+  },
+  {
+   "id": "KAK-ORDER",
+   "rule": "transits §6.1: kakshya lords in order, 3°45′ each",
+   "source": [
+    "PD",
+    "SS",
+    "DEKHO"
+   ],
+   "asserted": true,
+   "input": {
+    "degInSign": [
+     1.875,
+     5.625,
+     9.375,
+     13.125,
+     16.875,
+     20.625,
+     24.375,
+     28.125
+    ]
+   },
+   "expected": {
+    "index": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "lord": [
+     "Sa",
+     "Ju",
+     "Ma",
+     "Su",
+     "Ve",
+     "Me",
+     "Mo",
+     "As"
+    ]
+   },
+   "tolerance": "exact",
+   "obtained": "PD 23.16–23.19 (Sastri pp. 300–302 in wisdomlib's numbering; printed pp. 263–265): eight equal parts of a sign, the first to Saturn, the second to Jupiter, then by orbit, the last to the Lagna; SS 12.31 (Burgess) gives the orbit order Saturn, Jupiter, Mars, Sun, Venus, Mercury, Moon. Inputs are the midpoints of the parts."
+  },
+  {
+   "id": "KAK-DEKHO-RANGES",
+   "rule": "transits §6.1: kakshya ranges",
+   "source": [
+    "DEKHO"
+   ],
+   "asserted": true,
+   "input": {
+    "table": "kakshya ranges within a sign"
+   },
+   "expected": {
+    "ranges": [
+     {
+      "lord": "Sa",
+      "fromDeg": 0.0,
+      "toDeg": 3.75
+     },
+     {
+      "lord": "Ju",
+      "fromDeg": 3.75,
+      "toDeg": 7.5
+     },
+     {
+      "lord": "Ma",
+      "fromDeg": 7.5,
+      "toDeg": 11.25
+     },
+     {
+      "lord": "Su",
+      "fromDeg": 11.25,
+      "toDeg": 15.0
+     },
+     {
+      "lord": "Ve",
+      "fromDeg": 15.0,
+      "toDeg": 18.75
+     },
+     {
+      "lord": "Me",
+      "fromDeg": 18.75,
+      "toDeg": 22.5
+     },
+     {
+      "lord": "Mo",
+      "fromDeg": 22.5,
+      "toDeg": 26.25
+     },
+     {
+      "lord": "As",
+      "fromDeg": 26.25,
+      "toDeg": 30.0
+     }
+    ]
+   },
+   "tolerance": "exact (fromDeg inclusive, toDeg exclusive by transits §0.1; the source prints closed ranges such as 0°–3°45′)",
+   "obtained": "Transcribed from https://dekhopanchang.com/en/learn/ashtakavarga (Saturn 0°–3°45′, Jupiter 3°45′–7°30′, Mars 7°30′–11°15′, Sun 11°15′–15°, Venus 15°–18°45′, Mercury 18°45′–22°30′, Moon 22°30′–26°15′, Lagna 26°15′–30°)."
+  },
+  {
+   "id": "KAK-PVR-C6",
+   "rule": "transits §6.2–§6.3: bindu of the kakshya lord from the natal prastara; Σ over the 8 kakshyas = BAV",
+   "source": [
+    "PVR-C6",
+    "PD",
+    "SS"
+   ],
+   "asserted": true,
+   "input": {
+    "call": "kakshyaRow",
+    "av": "the Ashtakavarga of PVR Chart 6 (default bavVariant), built from contributorSigns; strength §A8.1 shows the engine reproduces the printed tables",
+    "contributorSigns": {
+     "Su": 2,
+     "Mo": 11,
+     "Ma": 2,
+     "Me": 2,
+     "Ju": 4,
+     "Ve": 0,
+     "Sa": 4,
+     "La": 5
+    },
+    "printedColumns": {
+     "Sun's prastara, Aries (contributor order Su Mo Ma Me Ju Ve Sa La)": [
+      1,
+      0,
+      1,
+      1,
+      1,
+      0,
+      1,
+      0
+     ],
+     "Mercury's prastara, Gemini": [
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    "cases": [
+     {
+      "body": "Su",
+      "lon": 1.875
+     },
+     {
+      "body": "Su",
+      "lon": 5.625
+     },
+     {
+      "body": "Su",
+      "lon": 9.375
+     },
+     {
+      "body": "Su",
+      "lon": 13.125
+     },
+     {
+      "body": "Su",
+      "lon": 16.875
+     },
+     {
+      "body": "Su",
+      "lon": 20.625
+     },
+     {
+      "body": "Su",
+      "lon": 24.375
+     },
+     {
+      "body": "Su",
+      "lon": 28.125
+     },
+     {
+      "body": "Me",
+      "lon": 61.875
+     },
+     {
+      "body": "Me",
+      "lon": 65.625
+     },
+     {
+      "body": "Me",
+      "lon": 69.375
+     },
+     {
+      "body": "Me",
+      "lon": 73.125
+     },
+     {
+      "body": "Me",
+      "lon": 76.875
+     },
+     {
+      "body": "Me",
+      "lon": 80.625
+     },
+     {
+      "body": "Me",
+      "lon": 84.375
+     },
+     {
+      "body": "Me",
+      "lon": 88.125
+     }
+    ]
+   },
+   "expected": {
+    "rows": [
+     {
+      "body": "Su",
+      "sign": 0,
+      "index": 0,
+      "lord": "Sa",
+      "bindu": 1,
+      "bav": 5,
+      "sav": 34
+     },
+     {
+      "body": "Su",
+      "sign": 0,
+      "index": 1,
+      "lord": "Ju",
+      "bindu": 1,
+      "bav": 5,
+      "sav": 34
+     },
+     {
+      "body": "Su",
+      "sign": 0,
+      "index": 2,
+      "lord": "Ma",
+      "bindu": 1,
+      "bav": 5,
+      "sav": 34
+     },
+     {
+      "body": "Su",
+      "sign": 0,
+      "index": 3,
+      "lord": "Su",
+      "bindu": 1,
+      "bav": 5,
+      "sav": 34
+     },
+     {
+      "body": "Su",
+      "sign": 0,
+      "index": 4,
+      "lord": "Ve",
+      "bindu": 0,
+      "bav": 5,
+      "sav": 34
+     },
+     {
+      "body": "Su",
+      "sign": 0,
+      "index": 5,
+      "lord": "Me",
+      "bindu": 1,
+      "bav": 5,
+      "sav": 34
+     },
+     {
+      "body": "Su",
+      "sign": 0,
+      "index": 6,
+      "lord": "Mo",
+      "bindu": 0,
+      "bav": 5,
+      "sav": 34
+     },
+     {
+      "body": "Su",
+      "sign": 0,
+      "index": 7,
+      "lord": "As",
+      "bindu": 0,
+      "bav": 5,
+      "sav": 34
+     },
+     {
+      "body": "Me",
+      "sign": 2,
+      "index": 0,
+      "lord": "Sa",
+      "bindu": 1,
+      "bav": 7,
+      "sav": 34
+     },
+     {
+      "body": "Me",
+      "sign": 2,
+      "index": 1,
+      "lord": "Ju",
+      "bindu": 1,
+      "bav": 7,
+      "sav": 34
+     },
+     {
+      "body": "Me",
+      "sign": 2,
+      "index": 2,
+      "lord": "Ma",
+      "bindu": 1,
+      "bav": 7,
+      "sav": 34
+     },
+     {
+      "body": "Me",
+      "sign": 2,
+      "index": 3,
+      "lord": "Su",
+      "bindu": 0,
+      "bav": 7,
+      "sav": 34
+     },
+     {
+      "body": "Me",
+      "sign": 2,
+      "index": 4,
+      "lord": "Ve",
+      "bindu": 1,
+      "bav": 7,
+      "sav": 34
+     },
+     {
+      "body": "Me",
+      "sign": 2,
+      "index": 5,
+      "lord": "Me",
+      "bindu": 1,
+      "bav": 7,
+      "sav": 34
+     },
+     {
+      "body": "Me",
+      "sign": 2,
+      "index": 6,
+      "lord": "Mo",
+      "bindu": 1,
+      "bav": 7,
+      "sav": 34
+     },
+     {
+      "body": "Me",
+      "sign": 2,
+      "index": 7,
+      "lord": "As",
+      "bindu": 1,
+      "bav": 7,
+      "sav": 34
+     }
+    ]
+   },
+   "tolerance": "exact",
+   "obtained": "PVR Chart 6 published Sun's prastara, Aries column (contributor order Su 1, Mo 0, Ma 1, Me 1, Ju 1, Ve 0, Sa 1, La 0) and Mercury's prastara, Gemini column (Su 0, Mo 1, Ma 1, Me 1, Ju 1, Ve 1, Sa 1, La 1), re-read in kakshya order; BAV Su Ar = 5, BAV Me Ge = 7, SAV Ar = 34, SAV Ge = 34 as printed (strength §A8.1)."
+  }
+ ]
+}

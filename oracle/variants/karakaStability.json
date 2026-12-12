@@ -1,0 +1,13 @@
+{
+ "$comment": "IR-JA variant sweep (docs/spec/redesign/IR-JA.md §8): the karaka-stability-ext section under the two seven-graha schemes (sevenMatruPutraSame with arcsecond ties), arcsecond ties, the true node, topocentric positions (the Moon's rate 6.4-21.1°/d), the true node under topocentric positions (Rahu's geocentric speed, IR-JA §1 Speeds) and the RAMAN ayanamsa. oracle/py/karaka_stability.py VARIANTS declares exactly these leaves for the section.",
+ "sections": ["karaka-stability-ext"],
+ "patches": [
+  {"jaimini": {"karaka": {"scheme": "sevenNoPitri"}}},
+  {"jaimini": {"karaka": {"scheme": "sevenMatruPutraSame", "tiePrecision": "arcsecond"}}},
+  {"jaimini": {"karaka": {"tiePrecision": "arcsecond"}}},
+  {"core": {"nodes": {"type": "true"}}},
+  {"core": {"positions": {"topocentric": true}}},
+  {"core": {"nodes": {"type": "true"}, "positions": {"topocentric": true}}},
+  {"core": {"ayanamsa": {"mode": "RAMAN"}}}
+ ]
+}

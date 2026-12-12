@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jyotish · instruments · 07 Kāraka Ladder</title>
+<script>window.__errors=[];addEventListener('error',function(e){__errors.push(e.message)});(function(){var s=new URLSearchParams(location.search).get('scheme');if(s!=='light'&&s!=='dark')s=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=s;})();</script>
+<link rel="stylesheet" href="../jyotish.css">
+<link rel="stylesheet" href="instruments.css">
+<style>
+  /* T1-07 layout (I1: tradition first). The top row holds the traditional Cara kāraka table (268 wide: Kāraka 72 ·
+     Graha 96 · Advanced 100, in a panel with the 16 px insets of every panel, so its track is 284) and, beside it, the
+     Kāraka Ladder card on the same rows: the table's header sits on the card's title row, so its 28 px header and rank
+     rows are the ladder's (header 28, NMAX rows × 28, kārakāṃśa 28, axis 20; the page sets both heights once, so a
+     scheme change never resizes them). Collapsing the card leaves the table as it is (its track holds). Below: the
+     Observatory's lower panel, its graha table at the canvas width (24 px rows, header 28; 22 / 24 under the D22
+     banners), its bottom on the canvas's; the D1 and D9 charts are not on this surface (DESIGN's chart card does not
+     fit the ~300 px row: I1, they leave rather than shrink). A test vector shows its own graha table beside its facts;
+     birth time unknown, the kit's shorter graha table keeps its track and the day's changes of holder sit beside it. */
+  .kl-canvas { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; }
+  .irow.kl-top { flex: none; grid-template-columns: 284px minmax(0, 1fr); }
+  /* collapsed (a 48 px rail): the table keeps its designed 268 px + its 16 px insets (the kit's row would stretch it) */
+  .irow.kl-top.ic-has-collapsed > .panel.kl-trad { flex: none !important; width: 284px !important; }
+  .icard.kl-card { min-width: 0; }
+  .icard.kl-card:not(.ic-collapsed) { padding-left: var(--inset, 17px); padding-right: var(--inset, 17px); }   /* the canvas inset (17 px), as the panels beside and below; collapsed, the kit's strip */
+  .kl-card .ic-b { overflow: visible; }                    /* the selection band bleeds 8 px into the card padding */
+  .kl-card .ic-h .ctl { height: 24px; }                    /* title-row controls are 24 high (§1.3) */
+  .kl-card .ic-h .ctl[aria-pressed='true'] { background: var(--accent-wash); }
+  .kl-card .ic-h .ctl[aria-pressed='true'] .lbl { color: var(--accent); }
+  .kl-card .ic-h .h-note .cau { color: var(--caution); }
+  .kl-card .ic-h .h-note .sep { color: var(--text-4); margin: 0 5px; }
+  /* the verdict: the instrument's answer (ranks hold ✓ in text-1, as the rule line's checks; may swap in caution), then
+     the nearest change, keyed by the split line's own ◆ */
+  .kl-card .ic-h .h-note .kl-ok { color: var(--text-1); font-weight: 500; }
+  .kl-card .ic-h .h-note .kl-ok .ico { margin-left: 3px; vertical-align: -1px; color: var(--text-2); }
+  .kl-card .ic-h .h-note .kl-near { color: var(--text-2); }
+  svg.klx { display: inline-block; overflow: visible; }
+  svg.klx.kl-dmd { vertical-align: -0.5px; margin-right: 4px; }
+  /* the ±U legend: drawn with the marks' own classes, in the form the ruler draws it; its width is always reserved */
+  .kl-card .ic-h .h-note .kl-swh { display: inline-block; }
+  svg.klx.kl-sw { vertical-align: middle; margin: -3px 4px -2px 0; }   /* the band at its drawn height (16 px), kept off the line height */
+  /* the traditional table: a panel on the card's grid (12 px top, a 28 px title row on the card's) */
+  .panel.kl-trad { display: flex; flex-direction: column; padding: 12px var(--inset, 17px); min-width: 0; }   /* the canvas inset (17), as .lower and the card */
+  .kl-trad > .kl-th { flex: none; display: flex; align-items: center; gap: 8px; height: 28px; white-space: nowrap; min-width: 0; }
+  .kl-trad > .kl-th .h-note { margin-left: auto; color: var(--text-3); font-weight: 400; font-size: var(--fs-xs); line-height: 14px; font-family: var(--font-ui); overflow: hidden; text-overflow: clip; }
+  .kl-trad > .kl-th.nodeva .deva { display: none; }
+  .kl-trad > .kl-tb { position: relative; flex: none; }
+  .kl-tb > .ktable { margin: 0 -8px; width: calc(100% + 16px); }
+  .kl-tb > .ktable.kl-ghost { position: absolute; left: 0; pointer-events: none; }
+  /* The lower row: the Observatory's lower panel (the graha table at the canvas width, its header row the panel's top);
+     a test vector's grahas (Graha 120 · Rāśi 100 · Longitude 96 + the 16 px insets) beside its facts */
+  .irow.kl-low { grid-template-columns: minmax(0, 1fr); }
+  .irow.kl-low.tv { grid-template-columns: 348px minmax(0, 1fr); }
+  /* birth time unknown: the graha table at its designed track (the kit's columns + the day ranges and the Kāraka
+     column), the day's changes of holder beside it on the same row grid */
+  .irow.kl-low.ud { grid-template-columns: 514px minmax(0, 1fr); }
+  @media (min-width: 1440px) { .irow.kl-low.ud { grid-template-columns: 594px minmax(0, 1fr); } }
+  .kl-low > .panel.kl-ud { display: flex; flex-direction: column; padding: 0 var(--inset, 17px); overflow: hidden; }
+  .kl-ud .kl-dt td { color: var(--text-2); }
+  .kl-ud .kl-dt .kl-ds { color: var(--text-3); }
+  .kl-ud .kl-dn { margin: 8px 0 0; font-size: var(--fs-xs); line-height: 16px; color: var(--text-3); }
+  .kl-lower td.kl-kc .cau { color: var(--caution); }
+  .kl-low > .panel.kl-tv { align-self: start; }
+  .kl-low > .panel.kl-lower { overflow: hidden; }   /* its bottom meets the canvas's, level with the inspector's (the Observatory's) */
+  .kl-low .panel.kl-tv { padding: 12px var(--inset, 17px) 14px; }
+  .kl-tv .kl-tvh { display: flex; align-items: baseline; gap: 6px; margin: 0 0 10px; font-weight: 600; font-size: var(--fs-md); line-height: 18px; color: var(--text-1); }
+  .kl-tv .kl-tvh .h-note { color: var(--text-3); font-weight: 400; font-size: var(--fs-xs); }
+  .kl-tv .kv dd .t2 { margin-left: 0; color: var(--text-2); }
+  /* Show how's caption and key hint take the rule-line slot (cross-faded against the rule line's own content) */
+  .kl-card .ic-rule { position: relative; }
+  .kl-card .ic-rule .tag.unv { box-shadow: none; outline: 1px dashed var(--line-strong); outline-offset: -1px; }   /* an UNVERIFIED scheme (§1.9): its tag dashed, apart from a convention's solid one (kit request: a distinct unv style) */
+  .kl-card .ic-rule .kl-cap { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; align-items: center; gap: 6px; pointer-events: none; }
+  .kl-cap .kl-cap-st { display: inline-grid; min-width: 0; }
+  .kl-cap .kl-cap-e { grid-area: 1 / 1; font-weight: 400; font-size: 11px; line-height: 18px; color: var(--text-2); white-space: nowrap; }
+  .kl-cap .kl-cap-e b { color: var(--text-1); font-weight: 600; }
+  .kl-cap .kl-cap-n { color: var(--text-2); font-weight: 500; margin: 0 6px; font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; }
+  .kl-cap .kl-cap-k { flex: none; color: var(--text-3); font-weight: 400; font-size: 10px; }
+
+  /* The ladder: the card's own table (Margin and the split line, aria-hidden: the drawing and its spoken list carry
+     them) and the drawing share one measured body and the traditional table's rows. Layers, bottom up: the table, the
+     selection band (the focus row's wash, on the rows the traditional table selects), the drawing. */
+  .kl-body { position: absolute; inset: 0; }
+  .kl-body > .ktable { position: absolute; left: -8px; top: 0; margin: 0; }
+  .kl-under, .kl-ov-host { position: absolute; left: 0; top: 0; }
+  .kl-under > svg, .kl-ov-host > svg { position: absolute; left: 0; top: 0; display: block; overflow: visible; pointer-events: none; }
+  .kl-ov-host > svg .hit { pointer-events: all; cursor: default; }
+  .kl-selband { position: absolute; left: -8px; height: 28px; background: var(--accent-wash); box-shadow: inset 2px 0 0 var(--accent); pointer-events: none; display: none; }
+  .kl-tb > .kl-selband { width: calc(100% + 16px); }
+  .shifting > .kl-selband { display: block; }
+  .shifting > .ktable tr.sel td { background: transparent; box-shadow: none; }   /* the band carries the wash and the bar while rows ride */
+  .ktable th { height: 28px; }
+  .ktable td { height: 28px; }
+  .ktable .gname { display: inline; }                       /* the compact tier keeps the names here: the column is 96 at both widths */
+  .ktable td.key { color: var(--text-2); font-weight: 500; }
+  .ktable tr.ak td.key { color: var(--text-1); font-weight: 600; }   /* AK row key bold */
+  .ktable td.key .kl-e.cau { color: var(--caution); }      /* birth time unknown: a graha that can hold several kārakas */
+  .ktable td.dl { color: var(--text-2); }
+  /* a cell's content as a stack: during SHIFT the outgoing and incoming values share the cell, one after the other */
+  .ktable .kl-st { display: inline-grid; vertical-align: middle; }
+  .ktable td.r .kl-st { justify-items: end; }
+  .ktable .kl-st > .kl-e { grid-area: 1 / 1; }
+  .ktable .kl-e.cau { color: var(--caution); font-weight: 500; }
+  .ktable tr.gap td { border-bottom-color: transparent; }  /* a 7-kāraka scheme's spare slot: no rules, no guides */
+  /* the split column's header: “Changes”; its ends (−6h / +6h, or the birth day's 0h / 24h) are on its own axis */
+  .ktable th.tlh { padding-left: 7px; }      /* “Changes” starts where the split lines do */
+  .ktable td.tl { border-bottom-color: transparent; }     /* the split column draws its own rules */
+  .kl-body > .ktable tbody tr:not(.gap) td:not(.tl) { border-bottom-color: color-mix(in srgb, var(--line-faint) calc(var(--kl-rule-a, 1) * 100%), transparent); }  /* Show how: the rules leave with the rows (tableState) */
+  .ktable tr.vac td { color: var(--text-3); }
+  .ktable tr.kk td { color: var(--text-2); }
+  .ktable tr.kk .kk-k { color: var(--text-3); }
+  .ktable tr.kk b { color: var(--text-1); font-weight: 600; }
+  .ktable tr .sep { color: var(--text-4); margin: 0 5px; }
+  .ktable tr.kk td.kkr .kl-e { color: var(--text-3); }
+  .ktable tr.axis td { height: 20px; padding: 0; border-bottom: 0; }
+  /* the traditional table's keyboard row: a 2 px accent ring inside the row (outline does not draw on a table row) */
+  .ktable.kl-tt tbody tr[tabindex] { outline: none; }
+  .ktable.kl-tt tbody tr[tabindex]:focus-visible > td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+  .ktable.kl-tt tbody tr[tabindex]:focus-visible > td:first-child { box-shadow: inset 2px 0 0 var(--accent), inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+  .ktable.kl-tt tbody tr[tabindex]:focus-visible > td:last-child { box-shadow: inset -2px 0 0 var(--accent), inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+  /* SHIFT: a leaving row (Rāhu between the 8- and 7-kāraka schemes) rides in its own one-row table at its old place */
+  .kl-body > .ktable.kl-ghost { pointer-events: none; }
+  .ktable.kl-ghost td { border-bottom-color: transparent; background: transparent; }
+  .kl-held { position: absolute; display: flex; }
+  .ktable.held td.dl, .ktable.held td.tl, .ktable.held tr.kk td.kkr, .ktable.held th:nth-last-child(-n+2) { visibility: hidden; }   /* fail closed: Margin and the split lines are derived */
+  .kl-held > .empty.err { flex: 1 1 auto; align-items: center; justify-content: center; border-radius: 0; color: var(--text-2); }
+  .kl-held > .empty.err > span { max-width: 640px; }
+  .kl-held > .empty.err .ico { color: var(--negative); }
+  .kl-held > .empty.err b { color: var(--text-1); font-weight: 500; }
+
+  /* Drawing (one meaning per token, §1.5): ink = the fact; text-3 = the margin staircase; chart-line / line-faint =
+     furniture; caution = birth-time uncertainty only (±U, or the birth day when the time is unknown); accent only
+     through the shared row selection. .klx: the header's keys, drawn with the marks' own classes */
+  :is(.inst, .klx) .kl-tk { stroke: var(--text-1); stroke-width: 2; }
+  .inst .kl-mg { stroke: var(--text-3); stroke-width: 1; }
+  .inst .kl-gd { stroke: var(--line-faint); stroke-width: 1; }
+  /* the under-layer (fills only: the ±U washes under the table's row washes) dims with the drawing on a REVEAL */
+  .klx .rv { transition: opacity var(--dur-quick) var(--ease-exit); }
+  .klx.revealing .rv { opacity: .38; transition: opacity var(--dur-fast) var(--ease-enter); }
+  .klx.revealing .rv.rv-on { opacity: 1; }
+  .inst .kl-ax { stroke: var(--chart-line); stroke-width: 1; }
+  .inst .kl-ax1 { stroke: var(--line-strong); stroke-width: 1; }    /* 1° ticks: lighter than the baseline and 5° ticks */
+  .inst .kl-ax-t { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .kl-ra { fill: none; stroke: var(--text-1); stroke-width: 1; }
+  .inst .kl-ra-t { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .kl-cons { fill: none; stroke: var(--chart-line); stroke-width: 1; stroke-dasharray: 2 2; }
+  .inst .kl-arw { fill: var(--chart-line); stroke: none; }
+  .inst .kl-mir.rv, .inst.revealing .kl-mir.rv { opacity: 0; }          /* the 15° mirror tick: Rāhu's REVEAL only */
+  .inst.revealing .kl-mir.rv.rv-on { opacity: 1; }
+  /* not revealed = not drawn (visibility follows the fade out, so no invisible stroke stays in the drawing) */
+  .inst :is(.kl-mir, .kl-ptr).rv { visibility: hidden; transition: opacity var(--dur-quick) var(--ease-exit), visibility 0s linear var(--dur-quick); }
+  .inst.revealing :is(.kl-mir, .kl-ptr).rv.rv-on { visibility: visible; transition: opacity var(--dur-fast) var(--ease-enter), visibility 0s; }
+  :is(.inst, .klx) .kl-band { fill: var(--caution-wash); }  /* the token, unblended: under the guides */
+  :is(.inst, .klx) .kl-band-e { stroke: var(--caution); stroke-width: 1; }
+  .inst .kl-nv { stroke: var(--line-strong); stroke-width: 1; }  /* the kārakāṃśa strip: frameless, its ninths faint */
+  .inst .kl-nv-on { fill: var(--strata-fill); }
+  .inst .kl-nv-t { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .kl-nv-t.on { fill: var(--text-1); font-weight: 600; }
+  .inst .kl-ix { stroke: var(--text-1); stroke-width: 2; }
+  .inst .kl-ptr { stroke: var(--chart-line); stroke-width: 1; }
+  .inst .kl-ptr.rv, .inst.revealing .kl-ptr.rv { opacity: 0; }          /* the AK → kārakāṃśa pointer: hover / ↑↓ only */
+  .inst.revealing .kl-ptr.rv.rv-on { opacity: 1; }
+  .inst .kl-lp { fill: none; stroke: var(--line-strong); stroke-width: 1; }   /* --r-xs corners; fill and frame one path */
+  .inst .kl-lp-bg { fill: var(--bg-surface); }
+  .inst .kl-lp-t { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .kl-lp-t.v { fill: var(--text-2); font-weight: 500; }
+  .inst .kl-cell { fill: none; stroke: var(--chart-line); stroke-width: 1; }
+  .inst .kl-gl { fill: var(--text-1); font-weight: 600; font-size: 11px; line-height: normal; }
+  .inst .kl-gl2 { fill: var(--text-1); font-weight: 600; font-size: 10px; line-height: normal; }
+  .inst .kl-sg { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .kl-mi { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  /* the gutter: each rank row's kāraka (the AK bold) and graha, so the drawing reads alone (I8) */
+  .inst .kl-gk { fill: var(--text-3); font-weight: 500; font-size: 10px; line-height: normal; }
+  .inst .kl-gk.ak { fill: var(--text-1); font-weight: 600; }
+  .inst .kl-gk.kk { font-weight: 400; }
+  .inst .kl-gg { fill: var(--text-1); font-weight: 600; font-size: 11px; line-height: normal; }
+  .inst .kl-hs .kl-hs-a { fill: var(--text-3); font-weight: 400; font-size: 10px; }   /* “then”, between a kāraka's holders in turn */
+  /* the split column: a hairline per kāraka boundary on its row boundary (per graha row on its centre when the birth
+     time is unknown); the birth rule and the ±U zone once for the column; a diamond per change (caution inside ±U) */
+  .inst .kl-tl { stroke: var(--line-strong); stroke-width: 1; }
+  .inst .kl-tl0 { stroke: var(--text-3); stroke-width: 1; }
+  .inst .kl-tlc { stroke: var(--text-3); stroke-width: 1; }
+  :is(.inst, .klx) .kl-ev { fill: var(--text-2); }
+  :is(.inst, .klx) .kl-ev.cau { fill: var(--caution); }
+  .inst .kl-evt { fill: var(--text-2); font-weight: 500; font-size: 10px; line-height: normal; }   /* the nearest ◆'s offset and passer */
+  .inst .kl-evt.cau { fill: var(--caution); }
+  .inst .kl-tlh-t { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }  /* “birth ±U” at the head of the birth rule */
+  .inst .kl-vac { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }   /* a vacant kāraka's row */
+  /* Increase Contrast (I6): the strip's ninths, the 1° ticks, the split hairlines and the magnifier frame step up to the
+     frame ink with the rest of the drawing's furniture (≥ 3:1 on --chart-fill) */
+  @media (prefers-contrast: more) {
+    .inst .kl-ax1, .inst .kl-nv, .inst .kl-tl, .inst .kl-lp { stroke: var(--chart-frame); }
+    .klx { --caution-wash: color-mix(in srgb, var(--caution) 18%, var(--chart-fill)); }
+    .klx.revealing .rv { opacity: .62; }
+  }
+</style>
+</head>
+<body data-screen="inst-07-karaka-ladder">
+<div id="root"></div>
+<script src="../data.js"></script>
+<script src="../fixtures.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/icons.js"></script>
+<script src="../js/chart.js"></script>
+<script src="../js/components.js"></script>
+<script src="data/meta.js"></script>
+<script src="data/sens.js"></script>
+<script src="data/07-karaka-ladder.js"></script>
+<script>/* the gate states' own data (tools/gen_07-karaka-ladder.py), loaded only for the state asked: K.state.page('karaka') */
+(function () { var k = new URLSearchParams(location.search).get('chart'); var f = { c2: 'c2', polar: 'polar', unknown: 'unknown' }[k];
+  if (f) document.write('<script src="data/07-karaka-ladder-' + f + '.js"><\/script>'); })();</script>
+<script src="js/kit.js"></script>
+<script src="js/07-karaka-ladder.js"></script>
+</body>
+</html>

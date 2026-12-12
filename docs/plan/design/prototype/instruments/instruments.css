@@ -1,0 +1,192 @@
+/* =============================================================================================
+   JYOTISH · INSTRUMENTS — styles on top of ../jyotish.css (load after it). INSTRUMENTS.md §1, DESIGN.md §2.
+   Only tokens; no raw colours except the three new A3–A5 tokens (INSTRUMENTS §1.13), which are written per theme
+   (not light-dark(): the prototype's dark root declares `color-scheme: dark light`, so light-dark() would follow the
+   OS preference instead of data-theme).
+   I1: no `font` shorthand anywhere; every text rule spells weight / size / line-height / family.
+   ============================================================================================= */
+
+/* A2 motion tokens (§1.6). Reduced motion zeroes them with the existing four (jyotish.css). */
+:root { --dur-shift: 320ms; --dur-morph: 480ms; --dur-explain: 480ms; }
+@media (prefers-reduced-motion: reduce) { :root { --dur-shift: 0ms; --dur-morph: 0ms; --dur-explain: 0ms; } }
+/* A3–A5 colour tokens */
+:root, [data-theme='dark'] { --link-solid: #A9B3C7; --link-tint: #3A4560; --strata-fill: #1A2234; }
+[data-theme='light'] { --link-solid: #434D61; --link-tint: #B9C2D2; --strata-fill: #DDE3EC; }
+
+/* ---------------------------------------------------------------------------------------------
+   Canvas rows. An instrument page lays its cards on a grid that never takes width from a drawing
+   (DESIGN §2.3 Shell): fixed tracks for measured cards, minmax(0, 1fr) for the rest.
+   --------------------------------------------------------------------------------------------- */
+.irow { display: grid; gap: 10px; min-height: 0; flex: 1 1 auto; }
+.irow > * { min-width: 0; min-height: 0; }
+.icol { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+.icol > * { flex: none; }
+.icol > .grow-y { flex: 1 1 auto; min-height: 0; }
+
+/* ---------------------------------------------------------------------------------------------
+   Instrument card (§1.3): surface, 1 px line, 16 px sides, 12 px top and bottom.
+   Title row 28 · body (card − 76) · gap 6 · rule line 18.
+   --------------------------------------------------------------------------------------------- */
+.icard { display: flex; flex-direction: column; padding: 12px 16px; background: var(--bg-surface); border-radius: var(--r-md); box-shadow: var(--e1), 0 0 0 1px var(--line); min-width: 0; min-height: 0; }
+.icard > .ic-h, .icard > .ic-rule { flex: none; }
+.ic-h { display: flex; align-items: center; gap: 8px; height: 28px; min-width: 0; white-space: nowrap; }
+.ic-t { display: inline-flex; align-items: baseline; gap: 0; font-weight: 600; font-size: 13px; line-height: 18px; font-family: var(--font-ui); color: var(--text-1); white-space: nowrap; }
+.ic-t .deva { font-weight: 400; font-size: 12px; line-height: 18px; color: var(--text-3); margin-left: 7px; }
+.ic-h .h-note { overflow: hidden; text-overflow: clip; min-width: 0; }      /* never an ellipsis (DESIGN §2.2): a cut note is a 'clipped' audit error */
+.ic-h .seg button { height: 20px; }                                  /* segmented control 24 high (2 + 20 + 2) */
+.ic-b { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; }
+.ic-b > svg { display: block; position: absolute; left: 0; top: 0; overflow: visible; }
+.ic-rule { display: flex; align-items: center; gap: 6px; height: 18px; margin-top: 6px; min-width: 0; font-weight: 400; font-size: 10px; line-height: 18px; font-family: var(--font-ui); color: var(--text-3); white-space: nowrap; }
+.ic-rule .rl-what { min-width: 0; overflow: hidden; text-overflow: clip; }
+.ic-rule .rl-k { color: var(--text-2); font-weight: 500; }
+.ic-rule .rl-dot { color: var(--text-4); margin: 0 4px; }
+.ic-rule .tag.conv, .ic-rule .tag.unv { color: var(--text-3); box-shadow: inset 0 0 0 1px var(--line-strong); background: transparent; }
+.ic-rule .rl-checks { display: inline-flex; align-items: center; gap: 0; color: var(--text-3); flex: none; }
+.ic-rule .rl-chk { display: inline-flex; align-items: center; gap: 3px; }
+.ic-rule .rl-chk + .rl-chk::before { content: '·'; color: var(--text-4); margin: 0 6px; }
+.ic-rule .rl-chk b { color: var(--text-2); font-weight: 500; }
+.ic-rule .rl-chk.fail, .ic-rule .rl-chk.fail b { color: var(--negative); }
+.ico.s10 { width: 10px; height: 10px; stroke-width: 1.3; }
+
+/* Fail closed (§1.9): the drawing is replaced by the DESIGN error empty state; the companion stays. */
+.ic-b > .empty.err { position: absolute; left: 0; right: 0; top: 0; align-items: flex-start; color: var(--text-2); }
+.ic-b > .empty.err .ico { color: var(--negative); margin-top: 1px; }
+.ic-b > .empty.err b { color: var(--text-1); font-weight: 500; }
+
+/* ---------------------------------------------------------------------------------------------
+   Companion panel (K.companion.panel): the chart card + the classical graha table, linked to the instrument
+   --------------------------------------------------------------------------------------------- */
+.ctab { margin-top: 6px; }
+/* beside an instrument card, the chart card's title row sits on the instrument's (12 + 28 / 2 = 26 = 15 + 22 / 2) */
+.irow .panel.slot { padding-top: 15px; }
+.ctable tr { cursor: default; }
+.ctable tr.rv td { background: var(--bg-hover); }
+.ctable tr.sel.rv td { background: var(--accent-wash); }
+
+/* ---------------------------------------------------------------------------------------------
+   Instrument SVG (class .inst on the <svg>). Text sizes in CSS px; geometry scales, text does not (§1.3).
+   One meaning per token (§1.5): --text-1 / --chart-frame = fact; --chart-line = furniture; accent = selection,
+   focus, now and the view instant; --lagna = the Lagna only; --caution = birth-time uncertainty; --hatch = avoid.
+   --------------------------------------------------------------------------------------------- */
+.inst { display: block; font-family: var(--font-ui); }
+.inst text { font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
+.inst .bf-a { fill: var(--chart-fill); } .inst .bf-b { fill: var(--seg-b); }
+.inst .fr { fill: none; stroke: var(--chart-frame); stroke-width: 1; }
+.inst .fu { fill: none; stroke: var(--chart-line); stroke-width: 1; }
+.inst .sgn-t { fill: var(--text-2); font-weight: 500; font-size: 10px; line-height: normal; }
+.inst .sgn-t.lg { fill: var(--lagna); font-weight: 600; }
+.inst .nak-t { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+.inst .pada-t { fill: var(--chart-num); font-weight: 400; font-size: 10px; line-height: normal; }
+.inst .h-t { fill: var(--chart-num); font-weight: 400; font-size: 10px; line-height: normal; }
+.inst .h-t.on { fill: var(--text-1); font-weight: 600; }
+.inst .h-wash { fill: var(--accent-wash-2); }
+.inst .gk { fill: var(--text-1); font-weight: 600; font-size: 12px; line-height: normal; }
+.inst .gk.as { fill: var(--lagna); }
+.inst .gk .mk { fill: var(--text-2); font-weight: 600; font-size: 10px; }
+.inst .gk.dim { fill: var(--text-3); }
+.inst .tk { stroke: var(--text-1); stroke-width: 1; }
+.inst .ld { fill: none; stroke: var(--chart-line); stroke-width: 1; }
+.inst .lg-l { stroke: var(--lagna); stroke-width: 1; }
+.inst .pill { fill: var(--accent-wash); stroke: var(--accent); stroke-width: 1; }
+.inst .vi-m { fill: var(--accent); }
+.inst .vi-t { fill: var(--accent); font-weight: 600; font-size: 10px; line-height: normal; }
+.inst .cap-t { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+.inst .ro-n { fill: var(--text-1); font-weight: 600; font-size: 13px; line-height: normal; }      /* centre readout: name */
+.inst .ro-n.as { fill: var(--lagna); }
+.inst .ro-d { fill: var(--text-2); font-weight: 400; font-size: 11px; line-height: normal; }      /* centre readout: value */
+.inst .ro-k { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }      /* centre readout: key */
+.inst .n-wash { fill: var(--accent-wash-2); }
+.inst .cap-t .vi-k { fill: var(--accent); font-weight: 600; }                                                     /* the focus graha's nakṣatra / pāda */
+.inst .hit { fill: transparent; stroke: none; }
+.inst .hit:focus-visible { outline: none; }
+.inst .hit.kr:focus-visible { stroke: var(--accent); stroke-width: 2; }          /* K.Scene.hit: the kit's keyboard ring (a page that draws its own .kring uses a plain .hit) */
+.inst .kring { fill: none; stroke: var(--accent); stroke-width: 2; }
+/* textures (§1.5): one meaning each */
+.inst .tx-dot { stroke-dasharray: 0.001 3; stroke-linecap: round; }                     /* conditional (1 on 2, round caps): a 1 px dot every 3 px */
+.inst .tx-vakra { stroke-dasharray: 4 3; }                                              /* vakra stretch */
+.inst .tx-cons { stroke-dasharray: 2 2; stroke: var(--text-2); }                         /* construction: pins, pointers, staff lines */
+.inst .tx-node { stroke-width: 0.75; }                                                   /* each of the double hairline's two lines */
+.inst .tx-ol { fill: none; stroke: var(--text-2); stroke-width: 1.2; }                   /* outline only: a favourable / named window */
+.inst .tx-hatch { fill: url(#k-hatch); }                                                 /* avoid / veto / outside life */
+.inst .hatch-l { stroke: var(--hatch); stroke-width: 1; }
+.inst .cau { fill: var(--caution-wash); } .inst .cau-l { stroke: var(--caution); }
+/* REVEAL (§1.6): opacity only, 120 ms in (ease-enter) / 80 ms out (ease-exit) */
+.inst .rv { transition: opacity var(--dur-quick) var(--ease-exit); }
+.inst.revealing .rv { opacity: .38; transition: opacity var(--dur-fast) var(--ease-enter); }
+.inst.revealing .rv.rv-on { opacity: 1; }
+
+/* compact tier: the reference cards step down; drawings re-measure at mount (never CSS-scaled) */
+@media (max-width: 1439px) {
+  .ic-h .seg button { padding: 0 8px; }
+  .ctable .gname { display: none; }   /* the abbreviation stays; the row's title names the graha */
+}
+
+/* The workspace's own ellipsis rules, overridden on instrument pages (never an ellipsis; a cut caption is an audit error) */
+.slot-h .r1 .h-note, .slot-h .r2 .cap { text-overflow: clip; }
+
+/* ---------------------------------------------------------------------------------------------
+   Card controls (I1 collapse, I6 Copy as text) and event steppers (I5). Every pointer target is 24 × 24 px.
+   --------------------------------------------------------------------------------------------- */
+.ic-btn, .ic-step button { flex: none; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; color: var(--text-3); }
+.ic-btn:hover, .ic-step button:hover { background: var(--bg-hover); color: var(--text-1); }
+.ic-btn.ic-col { margin-left: -6px; margin-right: -4px; }
+.ic-ctl { display: contents; }
+.ic-step { display: inline-flex; align-items: center; gap: 2px; height: 24px; flex: none; }
+.ic-step .lbl { padding: 0 3px; color: var(--text-2); font-weight: 500; font-size: var(--fs-sm); line-height: 16px; font-family: var(--font-ui); white-space: nowrap; }
+.ic-step .kbds { margin-left: 4px; }
+.ic-sr { flex: none; height: 0; }
+
+/* I1: a collapsed card is a 48 px rail (its controls and its name, set vertically); the row gives its companion the
+   room, at full height (a page may override per layout) */
+.icard.ic-collapsed { flex: none !important; width: 48px !important; min-width: 48px; padding: 10px 12px; }
+.icard.ic-collapsed > .ic-b, .icard.ic-collapsed > .ic-rule, .icard.ic-collapsed .ic-ctl, .icard.ic-collapsed .ic-h .h-note, .icard.ic-collapsed .ic-h .grow { display: none; }
+.icard.ic-collapsed .ic-h { flex-direction: column; align-items: center; height: auto; gap: 8px; }
+.icard.ic-collapsed .ic-btn.ic-col { margin: 0; }
+.icard.ic-collapsed .ic-t { writing-mode: vertical-rl; }
+.icard.ic-collapsed .ic-t .deva { margin: 7px 0 0; }
+.irow.ic-has-collapsed { display: flex !important; flex-direction: row; }
+.irow.ic-has-collapsed > :not(.ic-collapsed) { flex: 1 1 0; min-width: 0; width: auto !important; max-width: none !important; }
+/* I1: where the instrument and its companion do not both fit, one at a time behind a segment (Traditional first) */
+.irow.ic-solo { display: flex !important; flex-direction: column; }
+.irow.ic-solo > * { flex: 1 1 0; min-height: 0; width: auto !important; max-width: none !important; }
+.irow.ic-solo > .ic-solobar { flex: none; display: flex; align-items: center; gap: 12px; height: 28px; }
+.irow.ic-solo[data-solo='trad'] > .icard, .irow.ic-solo[data-solo='inst'] > :not(.icard):not(.ic-solobar) { display: none !important; }
+
+/* ---------------------------------------------------------------------------------------------
+   States: D22 banners under the header (polar, unknown), the unknown-time time bar, greyed undetermined rows,
+   the cursor pill at a view instant (I5)
+   --------------------------------------------------------------------------------------------- */
+.ic-banners { display: flex; flex-direction: column; gap: 6px; padding: 8px 16px; border-top: 1px solid var(--line-faint); }
+.ic-banners .callout { margin-top: 0; padding: 6px 12px; }
+.chain.tb-unk { gap: 6px; font-weight: 400; font-size: var(--fs-sm); line-height: 16px; font-family: var(--font-ui); color: var(--text-2); white-space: nowrap; }
+.chain.tb-unk b { color: var(--text-1); font-weight: 600; }
+.tb-ribbon.tb-unk { display: flex; align-items: center; }
+.tb-note { font-weight: 400; font-size: var(--fs-sm); line-height: 16px; font-family: var(--font-ui); color: var(--text-3); white-space: nowrap; }
+.cursor-pill .t3 { color: var(--text-3); }
+.ctable tr.indet td { color: var(--text-3); }
+.ctable tr.indet td:first-child { box-shadow: inset 2px 0 0 var(--caution); }
+.ctable td.indet-c { color: var(--text-3); }
+/* I4 in the inspector: the workspace pāda ruler's labels are 9 px in ../jyotish.css; on instrument pages they are 10 px
+   (the kit's inspectorGraha patch measures them at 10 px, so the label ladder still clears every marker by 3 px) */
+.why-step .pr-t { font-size: 10px; }
+
+/* ---------------------------------------------------------------------------------------------
+   ?bare=1 (T-COMP blind reads, I8): the instrument alone. Legends, captions, the rule line, the companions and the
+   inspector are hidden without moving anything (visibility, so the drawing is the same drawing).
+   --------------------------------------------------------------------------------------------- */
+html[data-bare='1'] .ic-rule, html[data-bare='1'] .ic-h .h-note, html[data-bare='1'] [data-role='legend'], html[data-bare='1'] [data-role='caption'],
+html[data-bare='1'] .inst .cap-t, html[data-bare='1'] .irow > :not(.icard):not(.ic-solobar), html[data-bare='1'] .inspector, html[data-bare='1'] .ic-solobar { visibility: hidden; }
+
+/* ---------------------------------------------------------------------------------------------
+   Increase Contrast (I6), mirroring jyotish.css:69 for the tokens instruments add or lean on: quiet text and
+   furniture step up one level, washes and reveal dimming get stronger.
+   --------------------------------------------------------------------------------------------- */
+@media (prefers-contrast: more) {
+  :root, [data-theme] { --text-4: var(--text-2); --link-tint: var(--link-solid); --accent-wash-2: color-mix(in srgb, var(--accent) 16%, transparent); --hatch: var(--chart-line); --line-faint: var(--line-strong); }
+  /* inside a drawing every faint token an instrument strokes or bands with steps up: --line-faint (kakṣyā slot ticks,
+     caption rules) to the frame ink (≥ 3:1 on --chart-fill, gate "contrast"), --seg-b bands to --seg-a (safe now that
+     --chart-line is --chart-frame), and the caution wash to a visible tint */
+  .inst { --line-faint: var(--chart-frame); --seg-b: var(--seg-a); --caution-wash: color-mix(in srgb, var(--caution) 18%, var(--chart-fill)); }
+  .inst.revealing .rv { opacity: .62; }
+  .ctable tr.indet td { color: var(--text-2); }
+}

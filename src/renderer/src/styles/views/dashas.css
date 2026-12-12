@@ -1,0 +1,1444 @@
+/* =============================================================================================
+   View: dashas (DESIGN §5 Daśā explorer; the prototype's "Daśā explorer" and "period inspector" rules).
+   Every selector is scoped under .view-dashas (test/ui/css-scope.test.ts): the view root, its view-bar slot
+   (.dx-vb) and the inspector's period section (.dx-ins) each carry the class.
+   State rules (§2.1): segments are a neutral lane fill; the current period is an accent outline and an accent key;
+   the accent otherwise marks only selection, focus and now.
+   ============================================================================================= */
+
+/* ------------------------------------------------------------------ helpers */
+
+.view-dashas .grow {
+  flex: 1 1 auto;
+}
+
+.view-dashas .t3 {
+  color: var(--text-3);
+}
+
+.view-dashas .nowtag {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: var(--r-xs);
+  font-weight: 600;
+  font-size: 10px;
+  line-height: 1;
+  font-family: var(--font-ui);
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.view-dashas .h-note {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-dashas .src {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.view-dashas .src.d {
+  color: var(--text-2);
+}
+
+/* ------------------------------------------------------------------ view bar slot */
+
+.view-dashas.dx-vb {
+  display: flex;
+  align-items: center;
+  /* The prototype's view bar puts 2 px between every item (.viewbar { gap: 2px }); the slot is one item of it. */
+  gap: 2px;
+}
+
+.view-dashas.dx-vb .segmented label {
+  font-weight: 500;
+}
+
+.view-dashas .ctl .lbl {
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+.view-dashas .ctl-keys:hover {
+  background: transparent;
+}
+
+/* A keycap that is a button: a 24 × 24 hit area with the 17 px cap against its inner edge, so the ← → pair reads as
+   the reference's two caps 2 px apart and sits 6 px after its label. */
+.view-dashas .kcap-btn {
+  display: inline-flex;
+  align-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  flex: none;
+}
+
+.view-dashas .kcap-btn.l {
+  justify-content: flex-end;
+  margin-left: -7px;
+}
+
+.view-dashas .kcap-btn.r {
+  justify-content: flex-start;
+  margin-left: -4px;
+  margin-right: -7px;
+}
+
+.view-dashas .kcap-btn kbd.kc-ico {
+  padding: 0 3px;
+}
+
+.view-dashas .kcap-btn:hover kbd {
+  color: var(--text-1);
+  background: var(--bg-hover);
+}
+
+/* The Sibling group sits 0.5 px further from Level than the slot's gap (the reference's ink, measured at 2×); the
+   half pixel is taken from its left, so the system control and the rule before it keep their places. */
+.view-dashas .ctl-keys.sib {
+  margin-right: 0.5px;
+  margin-left: -0.5px;
+}
+
+/* Focus rings the cap itself (the hit area around it is wider than the cap and off-centre): the ring takes the cap's
+   own 1 px edge and 1 px outside it, so it keeps the cap's radius, never touches the neighbouring cap (2 px away) or
+   the label, and is never cut by the next button drawn over the hit area. */
+.view-dashas .kcap-btn:focus-visible {
+  outline: none;
+}
+
+.view-dashas .kcap-btn:focus-visible kbd {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.view-dashas .dx-now > .ico {
+  color: var(--text-3);
+}
+
+/* ------------------------------------------------------------------ layout */
+
+.view-dashas.dx-root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  min-width: 0;
+}
+
+.view-dashas .panel {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.view-dashas .panel.lanes {
+  flex: none;
+  padding: 10px 14px 8px;
+}
+
+/* Flush with the content region's bottom; the tree's whole rows end at least 4 px above its border (the reference's
+   surface under the last row). Dashas.tsx sets a remainder under 8 px as this padding; a larger one is the tree's own
+   band (.tree-end), where the next row fades out. */
+.view-dashas .panel.tree {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 4px;
+}
+
+/* ------------------------------------------------------------------ lanes header + fact line */
+
+.view-dashas .dx-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 0 0 6px;
+  min-width: 0;
+}
+
+.view-dashas .dx-head h2 {
+  /* Holds its visually hidden space (between the name and the gloss) inside the title, not against the window. */
+  position: relative;
+  margin: 0;
+  flex: none;
+  font-weight: 500;
+  font-size: 19px;
+  line-height: 24px;
+  font-family: var(--font-display);
+  letter-spacing: -0.012em;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+/* The system name is IAST in the UI face (the prototype's `.sa`); the display face is the chart name's. */
+.view-dashas .dx-head h2 > [lang='sa-Latn'] {
+  font-family: var(--font-ui);
+}
+
+.view-dashas .dx-head h2 .deva-gloss {
+  font-size: 13px;
+}
+
+/* Chips 29 px apart with a 1 px rule at the middle of the gap (each chip's ::before, 15 px to its left). The rule of a
+   chip that starts a line (the first, or one wrapped in a zoomed window) falls outside the line and is clipped. */
+.view-dashas .factline {
+  position: relative;
+  display: flex;
+  column-gap: 29px;
+  row-gap: 5px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: clip;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-dashas .factline .f {
+  position: relative;
+}
+
+.view-dashas .factline .f::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -15px;
+  border-left: 1px solid var(--line);
+}
+
+/* A chip with a value in the varies mark (the Seed chip's nakṣatra under a seed whose span holds more than one, W16; the
+   elapsed share and the Birth balance under a seed whose first mahādaśā's end moves over its span, W14): its box
+   reaches 3 px further down, to the foot of the mark's dotted rule (base.css: 3 px under the baseline, 1 px thick; the
+   line's 0.42em where a mark on it holds Devanagari, 6 px at 12 px: the line is one `.vy-line`), which ran 2 px past
+   the line's 1-high box under `Aśvinī` and 0.7 px under `अश्विनी` (W18; e2e `seedChipChecks`, lib/varies `inLine`). The
+   negative margin keeps the line's height (the panel moves nothing when a value is marked), and the rule left of the
+   chip keeps the other chips' length. */
+.view-dashas .factline .f:has(> b > .vy, > .vy) {
+  padding-bottom: 3px;
+  margin-bottom: -3px;
+}
+
+.view-dashas .factline .f:has(> b > .vy, > .vy)::before {
+  bottom: 3px;
+}
+
+/* One baseline across the chips when the line holds a Devanagari name (`Seed अश्विनी`, `Birth balance रा`): base.css I8
+   gives it a 1.5 line at 1.1em, which made those chips' line boxes 4.6 px taller than a Latin chip's 1-high one, and the
+   row (stretched to the tallest) drew the Latin chips' text 2.3 px higher (`Birth +1 min`, `Times in IST` above `Seed`;
+   w2r reqU4-f2b shot 92). Every chip then carries the same empty Devanagari inline box, so each line box, and its
+   baseline, is the same; the row's height, which the Devanagari chips set, does not change. */
+.view-dashas .factline:has(:is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva'])) > .f::after {
+  content: '';
+  font-family: var(--font-deva);
+  font-size: 1.1em;
+  line-height: 1.5;
+}
+
+.view-dashas .factline .f.gone {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+}
+
+/* A zoomed window (150–200 %): when the chips left still do not fit beside the title, the line takes its own row under
+   it and wraps (DESIGN I6: text never clips; nothing runs past the panel). */
+.view-dashas .dx-head.wrap {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.view-dashas .dx-head.wrap .grow {
+  display: none;
+}
+
+.view-dashas .dx-head.wrap .factline {
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  line-height: 15px;
+}
+
+.view-dashas .factline b {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+/* A signed number (`−1.98`): no tracking, so Inter's contextual alternates stay on and raise the − and + to the
+   figures' middle (Chromium turns calt off under letter-spacing, and the sign then sits on the baseline's math axis). */
+.view-dashas .factline b.num {
+  letter-spacing: 0;
+}
+
+/* The sensitivity chip's `→` (an icon: the bundled faces have no arrow glyph), in the line (the shell draws `.ico`
+   as a block) and on the text's x-height. */
+.view-dashas .factline .rel {
+  display: inline-block;
+  vertical-align: -1px;
+  color: var(--text-3);
+}
+
+.view-dashas .dx-notes {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+.view-dashas .dx-notes li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  /* A note that wraps never leaves one word on its last line (the picked seed's note at 1280). */
+  text-wrap: pretty;
+}
+
+/* A note with a value in the varies mark (the Aṣṭottarī applicability's `applies` under an unknown time, W16): the
+   shared rule (base.css, W18) is drawn from the mark's padding, its foot `--vy-offset` + 1 px under the baseline, 4 px
+   for Latin text, while an 11 px line of 16 px (Inter) ends 4.0 px under its baseline, so the foot stood 0.2 px past the
+   note's last line box (e2e `ashNoteChecks`, lib/varies `inLine`; under Devanagari the line is taller and holds it).
+   The note's box reaches 1 px further down to contain it; the negative margin keeps every note and the lanes where
+   they were (the tree's fit, U4 §2, reads the panel's height). */
+.view-dashas .dx-notes li:has(.vy) {
+  padding-bottom: 1px;
+  margin-bottom: -1px;
+}
+
+/* The icon centres on the first line of a note (16 px lines), so a note that wraps keeps it at its start. */
+.view-dashas .dx-notes .ico {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-3);
+}
+
+.view-dashas .dx-notes li.warn .ico {
+  color: var(--caution);
+}
+
+/* A daśā rule the engine flags unverified (W6; components/Dasha.tsx UnverifiedTail): the shared Unverified tag
+   (controls.css `.badge`) after the statement, in the notes and on the Derivation's year line. The tag and the
+   statement's last word never part, so the tag never starts a line alone. 5 px from the word, as every aside (the
+   Overview's special points): Inter's 2.95 px word space at 11 px + 2. Its 17 px box overhangs the 16 px line by its
+   negative block margins instead of growing the line, on the line's baseline. */
+.view-dashas .uv-tail {
+  white-space: nowrap;
+}
+
+.view-dashas .uv-tail .badge {
+  margin: -2px 0 -2px 2px;
+  vertical-align: baseline;
+}
+
+/* ------------------------------------------------------------------ lanes drawing (sizes match LANE_FONT) */
+
+.view-dashas .lanes-draw {
+  width: 100%;
+  min-width: 0;
+}
+
+.view-dashas .tl .lane-l {
+  fill: var(--text-2);
+  font-weight: 600;
+  font-size: 10.5px;
+  font-family: var(--font-ui);
+}
+
+.view-dashas .tl .lane-s {
+  fill: var(--text-3);
+  font-weight: 400;
+  font-size: 10px;
+  font-family: var(--font-ui);
+}
+
+.view-dashas .tl .seg-t {
+  font-weight: 600;
+  font-size: 10.5px;
+  font-family: var(--font-ui);
+}
+
+.view-dashas .tl .seg-d {
+  fill: var(--text-3);
+  font-weight: 400;
+  font-size: 10px;
+  font-family: var(--font-ui);
+}
+
+.view-dashas .tl .tick-t {
+  font-size: 10px;
+  font-family: var(--font-ui);
+}
+
+.view-dashas .tl .now-t {
+  font-weight: 600;
+  font-size: 10px;
+  font-family: var(--font-ui);
+}
+
+.view-dashas .tl .seg-o,
+.view-dashas .tl .cur-o,
+.view-dashas .tl .tick,
+.view-dashas .tl .birth {
+  shape-rendering: crispEdges;
+}
+
+.view-dashas .tl .pre,
+.view-dashas .tl .pin-ko {
+  stroke: none;
+}
+
+.view-dashas .tl .zoom {
+  fill: var(--accent-wash-2);
+}
+
+/* The focused chain's period in each lane (LaneSpec.selected): the tree's selected-row treatment turned to the lane,
+   the surface and the accent wash (DESIGN §2.1 selected; its key in the accent reads ≥ 4.5:1 on it in both schemes),
+   and a 2 px accent bar on the lane's bottom edge, a shape distinct from the current segment's 1 px outline and pin. */
+.view-dashas .tl .seg-sel {
+  fill: var(--bg-surface);
+}
+
+.view-dashas .tl .sel-w {
+  fill: var(--accent-wash);
+}
+
+.view-dashas .tl .sel-bar {
+  fill: var(--accent);
+  shape-rendering: crispEdges;
+}
+
+.view-dashas .tl .seg-t.sel {
+  fill: var(--accent);
+}
+
+.view-dashas .tl .zoom-l {
+  fill: none;
+  stroke: var(--accent-line);
+  stroke-width: 1;
+}
+
+/* ------------------------------------------------------------------ tree grid */
+
+/* The band under the last whole row (DashaTreeGrid `band`, 8 … 23 px, model/dasha.ts treeRows): sticky on the box's
+   bottom edge over the visible width, it fades the next row out into the panel's surface from its top to its bottom,
+   so the part of the row it shows is visibly fading at every band height and the list visibly continues (a fade over
+   only its last 12 px left the text of a tall band's row untouched, QA: Tree panel bottom); at the list's end it lies
+   under the last row on the bare surface. Never takes a click; the pinned rows and the header stay above it. */
+.view-dashas .tree-end {
+  position: sticky;
+  left: 0;
+  bottom: 0;
+  z-index: 1;
+  width: var(--tree-w, 100%);
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--bg-surface));
+}
+
+/* position: the containing block of the rows' visually hidden text (the Within parent words), so it scrolls and clips
+   with the rows instead of growing the content region's scroll height. `--tree-w` (Dasha.tsx) is its clientWidth, the
+   visible width without the scrollbar: a row's focus ring is that wide. */
+.view-dashas .tree-scroll {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  scroll-snap-type: y mandatory;
+  scroll-padding-top: var(--pins, 76px);
+  overscroll-behavior: contain;
+}
+
+/* The tree's scroll bars are the app's thin bar drawn in a gutter (the palette's and the planet table's: 6 px, a 3 px
+   line-strong thumb; ::-webkit-scrollbar applies only while scrollbar-width and scrollbar-color are auto), never the
+   system's overlay bar: an overlay thumb is drawn over the rows' right edge for a second after every scroll, where it
+   hid the right side of the keyboard focus ring on the last row at 150 % and 200 % (QA). In its gutter the bar lies
+   outside the box's clientWidth, so `--tree-w`, the ring and the band stop short of it; the reference draws the tree's
+   bar too. */
+.view-dashas .tree-scroll {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.view-dashas .tree-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.view-dashas .tree-scroll::-webkit-scrollbar-track,
+.view-dashas .tree-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.view-dashas .tree-scroll::-webkit-scrollbar-thumb {
+  border: 1.5px solid transparent;
+  border-radius: 3px;
+  background: var(--line-strong) padding-box;
+}
+
+/* The tree is never narrower than its grid (the columns' minimum widths, gaps and padding: 150 + 732 + 9 × 12 + 28),
+   so in a zoomed window it scrolls sideways with every row, the sticky header and the pinned rows full width (their
+   backgrounds cover what passes beneath, and the row rules run to the end). */
+.view-dashas .dasha-tree {
+  display: block;
+  width: 100%;
+  min-width: 1018px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.view-dashas .dasha-tree thead {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+.view-dashas .dasha-tree tbody {
+  display: block;
+}
+
+.view-dashas .trow {
+  --row-pad: 14px;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) 36px 70px 114px 114px 82px 96px 74px 96px 50px;
+  align-items: center;
+  column-gap: 12px;
+  height: 24px;
+  padding: 0 var(--row-pad);
+  border-bottom: 1px solid var(--line-faint);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  scroll-snap-align: start;
+  white-space: nowrap;
+  outline: none;
+  cursor: default;
+}
+
+.view-dashas .trow > td,
+.view-dashas .trow > th {
+  display: block;
+  grid-row: 1;
+  padding: 0;
+  min-width: 0;
+  text-align: left;
+}
+
+/* Each cell in its own column, so the focus ring (a grid item over the whole row) never moves a cell to a new row. */
+.view-dashas .trow > :nth-child(1) {
+  grid-column: 1;
+}
+
+.view-dashas .trow > :nth-child(2) {
+  grid-column: 2;
+}
+
+.view-dashas .trow > :nth-child(3) {
+  grid-column: 3;
+}
+
+.view-dashas .trow > :nth-child(4) {
+  grid-column: 4;
+}
+
+.view-dashas .trow > :nth-child(5) {
+  grid-column: 5;
+}
+
+.view-dashas .trow > :nth-child(6) {
+  grid-column: 6;
+}
+
+.view-dashas .trow > :nth-child(7) {
+  grid-column: 7;
+}
+
+.view-dashas .trow > :nth-child(8) {
+  grid-column: 8;
+}
+
+.view-dashas .trow > :nth-child(9) {
+  grid-column: 9;
+}
+
+.view-dashas .trow > :nth-child(10) {
+  grid-column: 10;
+}
+
+
+.view-dashas .trow.h {
+  height: 28px;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  color: var(--text-3);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-surface);
+}
+
+.view-dashas .trow.h > th {
+  font-weight: 500;
+}
+
+.view-dashas .trow .num {
+  color: var(--text-1);
+}
+
+.view-dashas .trow .t3 {
+  color: var(--text-3);
+}
+
+.view-dashas .trow .lordc {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.view-dashas .trow .lordc b {
+  flex: none;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* The gloss beside a row's key (`Mercury`) is drawn only where it fits whole: a level where it does not steps down
+   (Dasha.tsx useGlossRungs: without the cycle, without the years, then the key alone), so this box never cuts it. The
+   ellipsis is kept so that a gloss cut by a future change shows the mark the e2e's clipping check (verifyNoClipping)
+   looks for, never a silently cut name. */
+.view-dashas .trow .lordc .path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 18px;
+  color: var(--text-3);
+}
+
+.view-dashas .trow .lordc .path .num {
+  color: inherit;
+}
+
+/* The parts of a gloss its rung leaves out (` · 6 y`, ` · cycle 2`), off screen for a screen reader and for
+   useGlossRungs, which measures each part at its own width: set pre, so the leading space keeps its width. */
+.view-dashas .trow .lordc .gl-off {
+  white-space: pre;
+}
+
+/* The twisty draws in the prototype's 14 px column and takes a 24 × 24 hit area (negative margins). */
+.view-dashas .twisty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: -5px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.view-dashas .twisty:hover {
+  color: var(--text-1);
+  background: var(--bg-hover);
+}
+
+/* A row whose sub-periods the engine could not return: the caution mark in place of the chevron (a click retries). */
+.view-dashas .twisty.failed,
+.view-dashas .twisty.failed:hover {
+  color: var(--caution);
+}
+
+.view-dashas .twisty-sp {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+}
+
+.view-dashas .trow.past .num,
+.view-dashas .trow.past .lordc b,
+.view-dashas .trow.past .lordc .path {
+  color: var(--text-3);
+}
+
+.view-dashas .trow.cur:not(.sel) .lordc b,
+.view-dashas .trow.sel .lordc b {
+  color: var(--accent);
+}
+
+.view-dashas .trow:not(.h):hover {
+  background: var(--bg-hover);
+}
+
+.view-dashas .trow.sel,
+.view-dashas .trow.sel:hover {
+  background: var(--accent-wash);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* The keyboard focus ring: 2 px accent, 1 px inside the row (clear of the rows above and below, of the tree's edges
+   and of the panel's border and rounded corners), drawn over the tree's visible width and kept there as the tree
+   scrolls sideways (sticky: its left edge 1 px from the box's left; border-box, its width the box's visible width,
+   `--tree-w`, less 2 px), so it is closed on all four sides at every zoom, also on a row wider than the box. Its grid
+   area is the row's content box; the negative margins reach into the row's padding. */
+.view-dashas .trow:focus-visible {
+  outline: none;
+  border-radius: 0;
+}
+
+.view-dashas .trow:focus-visible::after {
+  content: '';
+  grid-row: 1;
+  grid-column: 1 / -1;
+  align-self: stretch;
+  justify-self: start;
+  position: sticky;
+  left: 1px;
+  box-sizing: border-box;
+  width: calc(var(--tree-w, 100%) - 2px);
+  margin: 1px calc(1px - var(--row-pad)) 0;
+  border: 2px solid var(--accent);
+  border-radius: var(--r-xs);
+  pointer-events: none;
+}
+
+/* Pinned: the running MD (top 28) and, while open, the running AD (top 52). Opaque, so rows pass beneath. */
+.view-dashas .trow.pin {
+  position: sticky;
+  z-index: 2;
+  background: var(--bg-surface);
+}
+
+.view-dashas .trow.pin.sel,
+.view-dashas .trow.pin.sel:hover {
+  background: linear-gradient(var(--accent-wash), var(--accent-wash)), var(--bg-surface);
+}
+
+.view-dashas .trow.pin:not(.sel):hover {
+  background: linear-gradient(var(--bg-hover), var(--bg-hover)), var(--bg-surface);
+}
+
+.view-dashas .trow.pin1 {
+  top: 28px;
+}
+
+.view-dashas .trow.pin2 {
+  top: 52px;
+  box-shadow:
+    0 1px 0 var(--line),
+    0 6px 10px -8px light-dark(color-mix(in srgb, var(--text-1) 25%, transparent), color-mix(in srgb, var(--bg-void) 45%, transparent));
+}
+
+.view-dashas .trow.pin2.sel {
+  box-shadow:
+    inset 2px 0 0 var(--accent),
+    0 1px 0 var(--line),
+    0 6px 10px -8px light-dark(color-mix(in srgb, var(--text-1) 25%, transparent), color-mix(in srgb, var(--bg-void) 45%, transparent));
+}
+
+.view-dashas .stt {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.view-dashas .trow .stt.num {
+  color: var(--text-3);
+}
+
+.view-dashas .stt.run {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+.view-dashas .span-bar {
+  position: relative;
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--seg-a);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.view-dashas .span-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: var(--text-3);
+}
+
+.view-dashas .trow.cur .span-bar i,
+.view-dashas .trow.sel .span-bar i {
+  background: var(--accent);
+}
+
+.view-dashas .span-bar b {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--accent);
+}
+
+/* ------------------------------------------------------------------ period inspector (.dx-ins) */
+
+/* The containing block of the section's visually hidden texts (the state tags' words): without it they are placed
+   against the window, outside the inspector's scroller, and the whole document scrolls by the inspector's height. */
+.view-dashas.dx-ins {
+  position: relative;
+}
+
+.view-dashas.dx-ins .ptitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+}
+
+.view-dashas.dx-ins .ptitle .nowtag {
+  flex: none;
+}
+
+/* A path the row cannot hold on one line (a yoginī path of names): it wraps between keys, never inside one; each
+   ancestor keeps its `›` after it, so no line starts with one, and NOW stays with the focused key on the last line. */
+.view-dashas.dx-ins .ptitle.wrap .pp {
+  max-width: 100%;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.view-dashas.dx-ins .ptitle .pp {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 28px;
+  font-family: var(--font-ui);
+  letter-spacing: -0.02em;
+  color: var(--text-1);
+}
+
+.view-dashas.dx-ins .ptitle .pp > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.view-dashas.dx-ins .ptitle .sepk {
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+/* The focused key and its NOW tag: the tag centred on the key's line, 10 px after it (the reference's title gap). */
+.view-dashas.dx-ins .ptitle .pp > .pend {
+  align-items: center;
+  gap: 10px;
+}
+
+.view-dashas.dx-ins .ptitle .acc {
+  color: var(--accent);
+}
+
+.view-dashas.dx-ins .ins-sub {
+  margin-top: 2px;
+}
+
+/* An unknown birth time: whose birth the period's dates assume (SeedLine), as the lanes' notes write a warning: the
+   caution icon on the first of its 16 px lines, the text in the second ink, never one word alone on its last line. */
+.view-dashas.dx-ins .ins-seed {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 0 0;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+
+.view-dashas.dx-ins .ins-seed .ico {
+  flex: none;
+  margin-top: 2px;
+  color: var(--caution);
+}
+
+/* The prototype's period `.kv`: a 10 px gutter and 16 px lines (the shared inspector list sets neither). */
+.view-dashas.dx-ins .ins-kv {
+  column-gap: 10px;
+  line-height: 16px;
+}
+
+.view-dashas.dx-ins .ins-kv dd .t3 {
+  margin-left: 5px;
+}
+
+/* The Ends countdown sits 6 px off its date (the prototype's inline margin). */
+.view-dashas.dx-ins .ins-kv dd .t3.cd {
+  margin-left: 6px;
+}
+
+.view-dashas.dx-ins .mbar {
+  height: 4px;
+  margin-top: 10px;
+  border-radius: 2px;
+  background: var(--line-strong);
+  overflow: hidden;
+}
+
+.view-dashas.dx-ins .mbar i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.view-dashas.dx-ins .ins-h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-weight: 600;
+  font-size: var(--fs-md);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+}
+
+.view-dashas.dx-ins .why {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The step's column is minmax(0, 1fr), not 1fr (whose auto minimum let an unbreakable equation widen the column past
+   the inspector, where it was cut: `… → 1973-04-22 22:21 = 12h` for `12h 10m`). */
+.view-dashas.dx-ins .why-step {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  column-gap: 8px;
+}
+
+.view-dashas.dx-ins .why-step .n {
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-dashas.dx-ins .why-step .q {
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+.view-dashas.dx-ins .why-step .q b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-dashas.dx-ins .why-step .eq {
+  margin-top: 2px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+}
+
+/* An equation breaks only between its terms (EqTerms): an operand travels with the operator before it, the result
+   with its =. The space before an operator is the previous term's trailing margin, so a wrapped line starts flush with
+   its operator and never ends on one (Overview's derivation, the same grammar). */
+.view-dashas.dx-ins .why-step .tm {
+  white-space: nowrap;
+}
+
+.view-dashas.dx-ins .why-step .tm:not(:last-child) {
+  margin-right: 3px;
+}
+
+.view-dashas.dx-ins .why-step .tm > .op:first-child,
+.view-dashas.dx-ins .why-step .tm > .op-ico:first-child {
+  margin-left: 0;
+}
+
+/* A shared date and the start time after it (InstantsEq) are one word apart, as in one instant (`1973-04-22 10:10`):
+   the space between them is the break, not a term's margin. */
+.view-dashas.dx-ins .why-step .tm.w:not(:last-child) {
+  margin-right: 0;
+}
+
+/* The notes under a share line render in text-1 in the reference (the prototype's `.why-step .eq` outranks `.t3`). */
+.view-dashas.dx-ins .why-step .eq.note {
+  font-size: 11px;
+  color: var(--text-1);
+}
+
+.view-dashas.dx-ins .why-step .op {
+  margin: 0 3px;
+  color: var(--text-3);
+}
+
+.view-dashas.dx-ins .why-step .op-ico {
+  display: inline-block;
+  margin: 0 3px;
+  vertical-align: -1px;
+  color: var(--text-3);
+}
+
+.view-dashas.dx-ins .why-step .res {
+  font-weight: 600;
+}
+
+.view-dashas.dx-ins .pair {
+  padding: 8px 0;
+  border-top: 1px solid var(--line-faint);
+}
+
+.view-dashas.dx-ins .pair:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.view-dashas.dx-ins .pr-h {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-weight: 400;
+  font-size: var(--fs-md);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+.view-dashas.dx-ins .pr-h b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-dashas.dx-ins .pr-nm {
+  margin-left: 2px;
+  padding: 0 5px;
+  border-radius: var(--r-xs);
+  font-weight: 600;
+  color: var(--text-1);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* A 62 px label column; a value too long for one line wraps inside its own column, between its halves only (Halves). */
+.view-dashas.dx-ins .pr-r {
+  display: grid;
+  /* The prototype's 62 px label and the space after it. */
+  grid-template-columns: 62px minmax(0, 1fr);
+  column-gap: 3px;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+.view-dashas.dx-ins .pr-r > .t3:first-child {
+  color: var(--text-3);
+}
+
+.view-dashas.dx-ins .pr-r .op-ico {
+  display: inline-block;
+  vertical-align: -1px;
+}
+
+/* Halves: the value's column clips on its left only (`overflow-x: clip` leaves the glyphs' ink above and below the
+   line alone); the list of halves starts one separator's width (--sep) left of it, and each half carries its separator
+   before it, so the separator of a half that starts a line lies in the clipped strip: on one line the value reads
+   `a · b` as the reference does, wrapped `a` over `b` with no dot at a line's end or start. */
+.view-dashas.dx-ins .pr-r .halves {
+  --sep: 9px;
+  display: block;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+.view-dashas.dx-ins .pr-r .hv {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: calc(-1 * var(--sep));
+}
+
+.view-dashas.dx-ins .pr-r .hv > .nw::before {
+  content: '·' / '';
+  display: inline-block;
+  width: var(--sep);
+  text-align: center;
+}
+
+/* Text that keeps together: a name with its graha (`Siddhā (Śukra)`), a half of a Between-the-lords value. */
+.view-dashas.dx-ins .nw {
+  white-space: nowrap;
+}
+
+/* A half whose marked value holds Devanagari (`चं in अश्विनी (के)`, open under an unknown birth time): base.css sets
+   its dotted rule 0.42em under the baseline (W18: 4.62 px at the row's 11 px, drawn at 4.5 on a 2x screen and 5 on a
+   1x one), so its foot is up to 6 px under it, past the half's line box, which ends 5.15 px under it (measured; the
+   Devanagari face's box, as the chart header's sub line). The half grows 1 px under its line to hold the rule (shell.css
+   `.id-name .sub` does the same), so it never reaches the half wrapped under it or the pair below (e2e
+   `checkDevaRules`: at 2 px the rule's foot stood 1.95 px inside the half, so 1 px leaves 0.95 on a 2x screen and
+   0.15 on a 1x one). */
+.view-dashas.dx-ins .pr-r .hv > .nw:has(> .vy:is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']), > .vy :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva'])) {
+  padding-bottom: 1px;
+}
+
+/* Next changes: the rows share their columns (a subgrid), so every date and countdown lines up and the countdown
+   column is as wide as its longest (at least 62 px): `in 41 d` beside `in 103y 11m` (one level shown: MD changes only).
+   The path gives way (it wraps between keys: usePathFit); the date and countdown never break. */
+.view-dashas.dx-ins .nx-list {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto minmax(62px, max-content);
+  column-gap: 8px;
+}
+
+.view-dashas.dx-ins .nx-r {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  height: 24px;
+  white-space: nowrap;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+}
+
+.view-dashas.dx-ins .nx-r > :last-child {
+  text-align: right;
+}
+
+.view-dashas.dx-ins .nx-list.wrap .nx-r {
+  height: auto;
+  min-height: 24px;
+  padding: 3px 0;
+  line-height: 16px;
+}
+
+/* The keys are flex items, so the path breaks between them (`Bhadrikā ›` | `Maṅgalā ›` | `Siddhā`), never inside one. */
+.view-dashas.dx-ins .nx-list.wrap .dpath {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+
+/* Level and state tags (the prototype's `.tag`): a 17 px sunken box. */
+.view-dashas.dx-ins .tag {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-weight: 600;
+  font-size: 10.5px;
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.view-dashas.dx-ins .tag + .tag {
+  margin-left: 3px;
+}
+
+.view-dashas.dx-ins .tag .sub {
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.view-dashas.dx-ins .dpath .t3 {
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.view-dashas.dx-ins .dpath .pth {
+  margin: 0 3px;
+  color: var(--text-4);
+}
+
+.view-dashas.dx-ins .dpath b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* Lords in the natal chart (the prototype's `.lord-r`): level tag, lord, sign degree · house, owns, state tags. The
+   text cells (the lord, the position, the houses owned) are each one 24 px line on the row's 12 px strut, so they share
+   one baseline whatever their script: centred line boxes put the position's baseline about 1 px under the houses
+   owned once a Devanagari sign (its 1.5 line) grew its box, and the two varies rules of one line 3 px apart (QA w2r
+   U4-q1, 84; W18). The houses owned keep their smaller type inside (`.ow`, line-height 1, so its box stays inside the
+   strut's). The tags are their own centred boxes. */
+.view-dashas.dx-ins .lord-r {
+  display: grid;
+  grid-template-columns: 30px 22px auto 1fr auto;
+  align-items: center;
+  column-gap: 6px;
+  height: 24px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 24px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.view-dashas.dx-ins .lord-r b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-dashas.dx-ins .lord-r .t3 {
+  color: var(--text-3);
+}
+
+.view-dashas.dx-ins .lord-r .ow {
+  font-size: var(--fs-xs);
+  line-height: 1;
+}
+
+.view-dashas.dx-ins .lord-r .rt {
+  display: inline-flex;
+}
+
+/* A state that may gain a tag at another birth time carries the Grahas table's words in its title (DashaInspector
+   `NatalLords`): its box is the row's height and at least 24 px wide (I6's pointer target), so a pointer finds the
+   words where the tags are, even when the row shows none; its tags stay at the row's right edge. */
+.view-dashas.dx-ins .lord-r .rt[title] {
+  align-self: stretch;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 24px;
+}
+
+/* An unknown birth time (unknown-time UT-7; the Overview's grammar, overview.css `td.vy`): a natal fact the birth time
+   decides (in the inspector a lord's sign and degree, bhāva, houses owned and state; a count or compound relationship
+   over an open sign; a star lord of an open nakṣatra; in the tree an open Lord natal sign) is the working chart's value,
+   or the picked seed's birth's, greyed over a dotted underline and said so (`, varies with birth time`), so grey is never
+   the only signal. The rule's depth is the shared one (W18, `--vy-offset`: 3 px, 0.42em where the mark's line holds
+   Devanagari, base.css); no rule here sets it. A Lords row is one `.vy-line`, so the depth comes from the line: base.css
+   computes 0.42em once at the row's 12 px (5.04 px; tokens.css registers the variable as a length, so it inherits as
+   px) and the 11 px houses owned beside the position draw at that one depth (e2e `checkDevaRules`: 0 px apart), so
+   under मे, कुं or वृश्चि skip-ink never cuts it around a matra; the rows hold it (a Lords row and a tree row are 24 px,
+   the rule's foot 6 px under a 12 px line's baseline; e2e `checkDevaRules`, `checkTreeRules`).
+   A marked state tag (`.tag.vy`, Lords in the natal chart) takes its mark from base.css alone (W18: no view draws a copy
+   of it), so this rule leaves it out (`:not(.tag)`): at base's own weight and later in the cascade it would underline the
+   tag's inline-flex box, whose decoration runs on into its code at the line's depth, a second rule 2.75 px under the
+   baseline on the g's tail (measured: e2e dashas, Candra's Vg 0 px clear of the letters with only the interim copy
+   gone; 0.5 px clear, its one rule 3.25 px under, with this). */
+.view-dashas .vy,
+.view-dashas .vy b,
+.view-dashas .vy .pr-nm {
+  color: var(--text-3);
+}
+
+.view-dashas .vy:not(.tag) {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+/* The count and its name keep the header's 6 px gap when they are marked together, open (`.vy`) or certain under a
+   seed with the seed in their title (`.fx`). */
+.view-dashas.dx-ins .pr-h > .vy,
+.view-dashas.dx-ins .pr-h > .fx {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+/* ------------------------------------------------------------------ the running-period list (CurrentDasha) */
+
+.view-dashas .current-dasha {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.view-dashas .current-dasha li {
+  padding: 3px 0;
+}
+
+/* ------------------------------------------------------------------ unknown-time seed chooser (S4; UX-011)
+   No lanes and no tree until a seed is picked: the system's candidates, one button each (key, lord and years, the
+   Moon's nakṣatras over its span, the first mahādaśā's end over that span, the working-moment tag). */
+
+.view-dashas .panel.dx-choose {
+  flex: none;
+  padding: 10px 14px 12px;
+}
+
+.view-dashas .dx-why {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 10px;
+  /* The reason wraps at 1280 (`… Pick one to draw its` over `periods.`): never one word alone on its last line. */
+  text-wrap: pretty;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+.view-dashas .dx-why .ico {
+  flex: none;
+  margin-top: 2px;
+  color: var(--caution);
+}
+
+.view-dashas .dx-cands .dx-why {
+  margin: 4px 0 0;
+}
+
+.view-dashas .dx-cands {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* One template for the header row and every seed (fixed columns, so they align): key, lord and years, the Moon's
+   nakṣatras and span (what is left: 252 px at 1280 holds Aṣṭottarī's two names and a range), the first mahādaśā's
+   end range, the tag. */
+.view-dashas .dx-cands-h,
+.view-dashas .dx-cand {
+  display: grid;
+  grid-template-columns: 28px 180px minmax(0, 1fr) 200px 120px;
+  column-gap: 14px;
+  align-items: center;
+  padding: 0 12px;
+}
+
+.view-dashas .dx-cands-h {
+  margin: 0 0 4px;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-dashas .dx-cand {
+  width: 100%;
+  min-height: 36px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: transparent;
+  color: var(--text-1);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.view-dashas .dx-cand:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.view-dashas .dx-cand:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.view-dashas .dx-cand:disabled {
+  cursor: progress;
+}
+
+.view-dashas .dx-cand .k {
+  font-weight: 600;
+}
+
+.view-dashas .dx-cand > * {
+  white-space: nowrap;
+}
+
+.view-dashas .dx-cand .tag {
+  justify-self: end;
+}
+
+/* The view bar's way back to the chooser once a seed is picked: `Seed Ra`. */
+.view-dashas .dx-seed .lbl {
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+/* ------------------------------------------------------------------ compact tier (1280–1439)
+   (The fact line leaves out chips by measurement in Dashas.tsx: Year, then the source levels in this tier; the source
+   levels first at 1440 and up, so Year stays there as DESIGN shows it. model/dasha.ts FACT_DROPS.) */
+
+@media (max-width: 1439px) {
+  .view-dashas .trow {
+    /* Age 86 holds a three-figure age (`123y 11m 10d`, 84.8 px); Within gives the 10 px back (its bar is a proportion). */
+    grid-template-columns: minmax(140px, 1fr) 32px 60px 112px 112px 70px 86px 64px 70px 44px;
+    column-gap: 10px;
+  }
+
+  /* 140 + 650 + 9 × 10 + 28 */
+  .view-dashas .dasha-tree {
+    min-width: 908px;
+  }
+}

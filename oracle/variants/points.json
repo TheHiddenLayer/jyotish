@@ -1,0 +1,15 @@
+{
+ "$comment": "E9 variant sweep of the points-ext section (docs/spec/points.md §9; acceptance: 0 diffs in every patch). Patches: §3.3 points.avayogi sixthNakshatra; §7.4 Ketu reversal, both-node reversal, and rahuReversal without ketuReversal (both sides must ignore it); §2/§7 core.nodes.type true (moves Rahu/Ketu: Bhrigu Bindu, argala occupants, reversal, AL co-lords); §7.3 strength.common.mercuryRule anyMalefic, mercuryTieRule benefic and malefic, nodesCountForMercury false (every strength.common leaf of Mercury's nature, which the vipareeta count reads).",
+ "sections": ["points-ext"],
+ "patches": [
+  {"points": {"avayogi": "sixthNakshatra"}},
+  {"points": {"argala": {"ketuReversal": true}}},
+  {"points": {"argala": {"ketuReversal": true, "rahuReversal": true}}},
+  {"points": {"argala": {"rahuReversal": true}}},
+  {"core": {"nodes": {"type": "true"}}},
+  {"strength": {"common": {"mercuryRule": "anyMalefic"}}},
+  {"strength": {"common": {"mercuryTieRule": "benefic"}}},
+  {"strength": {"common": {"mercuryTieRule": "malefic"}}},
+  {"strength": {"common": {"nodesCountForMercury": false}}}
+ ]
+}

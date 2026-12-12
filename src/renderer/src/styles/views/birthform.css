@@ -1,0 +1,1566 @@
+/* =============================================================================================
+   View: birthform, the intake sheet (DESIGN.md §5 Intake sheet; port of prototype jyotish.css `.sheet`, `.field`,
+   `.input`, `.echo`, `.callout`, `.results`, `.side`, `.resolved`, `.sens`). Every selector is scoped under
+   .view-birthform (test/ui/css-scope.test.ts): the sheet is portalled to <body>, its root carries the class.
+
+   Geometry (DESIGN §5): 1140 wide, top 52, r 14, over the scrim (no blur, P11); body `minmax(0,1fr) 440px`; 112 px
+   label column; inputs 32 high on a --line-control ring, focus = accent ring + 3 px wash; header and footer 56.
+   The sheet is as tall as its columns (the prototype's), at least the reference 801 px so it does not jump while the
+   side fills, and at most the window less its top and a 24 px margin; only then does a column scroll, on its own. A
+   scrolling column keeps its width: its quiet 6 px scroll bar (a 3 px line-strong thumb, the palette's, drawn only while
+   the column scrolls or the pointer is on it) sits in a gutter that is always kept and taken out of the column's right
+   padding, so no field moves when a column starts to scroll;
+   a 12 px fade at its top and bottom edges (over the padding while at rest) keeps a row from being cut hard under the
+   header or the footer, and a focused field scrolls fully into view, its ring clear of the fades.
+   Narrower than 1164 CSS px (View ▸ Zoom In, a small window) the sheet keeps 12 px from each side; below 1040 the side
+   panel goes under the form and the body scrolls as one column; below 640 high the sheet rises to 16 px from the top.
+   Header, label column and footer are always inside the window (new-chart.mjs zoom step).
+   ============================================================================================= */
+
+.view-birthform.bf-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sheet);
+}
+
+.view-birthform .bf-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+}
+
+/* No transform: a dialog over the sheet (its .dialog-backdrop is fixed) stays placed against the window. */
+.view-birthform .bf-sheet {
+  position: absolute;
+  top: 52px;
+  left: max(12px, calc(50% - 570px));
+  width: min(1140px, calc(100% - 24px));
+  min-height: min(801px, calc(100% - 76px));
+  max-height: calc(100% - 76px);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-xl);
+  background: var(--bg-overlay);
+  box-shadow: var(--e4);
+  overflow: hidden;
+  color: var(--text-1);
+}
+
+.view-birthform .grow {
+  flex: 1 1 auto;
+}
+
+.view-birthform .t3 {
+  color: var(--text-3);
+}
+
+.view-birthform .nowrap {
+  white-space: nowrap;
+}
+
+.view-birthform .h-note {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-birthform .ico.ok {
+  color: var(--positive);
+}
+
+.view-birthform .ico.caution {
+  color: var(--caution);
+}
+
+.view-birthform .ico.error {
+  color: var(--negative);
+}
+
+.view-birthform .ico.info {
+  color: var(--text-3);
+}
+
+/* ------------------------------------------------------------------ header and footer */
+
+.view-birthform .bf-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 16px 0 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.view-birthform .bf-head > .ico {
+  color: var(--text-1);
+}
+
+.view-birthform .bf-head .ttl {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
+.view-birthform .bf-head .ttl .h-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.view-birthform .bf-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 22px;
+  line-height: 1;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+}
+
+.view-birthform .bf-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  /* 1 px below for the rule above: the 28 px controls centre on whole pixels (13 + 28 + 13), not 13.5 */
+  padding: 0 16px 1px 24px;
+  border-top: 1px solid var(--line);
+  background: var(--bg-surface);
+}
+
+.view-birthform .bf-foot .note {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-birthform .bf-foot .note .txt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The footer's Undo after Clear keeps its left padding out in the open: the focus ring (2 px wide, 2 px out) then
+   stands 3 px clear of `Form cleared` (with the link's −4 px it overlapped the `d` by 1 px). */
+.view-birthform .bf-foot .note .bf-btn.link {
+  margin-left: 0;
+}
+
+.view-birthform .bf-foot .foot-err {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--negative);
+}
+
+.view-birthform .bf-foot .foot-err .ico {
+  flex: none;
+}
+
+.view-birthform .bf-foot > .bf-btn {
+  flex: none;
+}
+
+/* Buttons (prototype `.btn`): 28 high, padding 0 10, r 5, 500 13; ghost and primary. */
+.view-birthform .bf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  font: inherit;
+  font-weight: 500;
+  font-size: var(--fs-md);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-birthform .bf-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.view-birthform .bf-btn.ghost {
+  background: transparent;
+  color: var(--text-2);
+}
+
+.view-birthform .bf-btn.ghost:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.view-birthform .bf-btn.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.view-birthform .bf-btn.primary:hover:not(:disabled) {
+  background: var(--accent-hi);
+}
+
+.view-birthform .bf-btn.primary kbd {
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent-ink) 18%, transparent);
+  box-shadow: none;
+}
+
+/* Boxes with a fill or a ring are a whole number of pixels wide (their text is not), so no edge after them lands on a
+   fraction and blurs at 1x: a button, a key cap, a tag chip, a segment (calc-size rounds the content size up). */
+.view-birthform .bf-btn,
+.view-birthform kbd,
+.view-birthform .bf-tag .tag-v,
+.view-birthform .bf-seg .segmented label {
+  width: calc-size(auto, round(up, size, 1px));
+}
+
+/* A button's key caps sit against its right padding, so they stand on the button's whole-pixel edge: the fraction the
+   rounding adds goes between the label and the caps, not into the caps' edges. A 17 px cap centred in the 28 px button
+   would sit on a half pixel: 1 px below it lifts the cap to 5 px from the top (its lower-case and arrow ink sits low). */
+.view-birthform .bf-btn .kbds {
+  margin-left: auto;
+  margin-bottom: 1px;
+}
+
+/* An inline text button (the details toggle, a callout's fixes): 24 high, its text on the line. */
+.view-birthform .bf-btn.link {
+  height: 24px;
+  padding: 0 4px;
+  margin: -3px -4px;
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--fs-sm);
+}
+
+.view-birthform .bf-btn.link:hover {
+  background: var(--accent-wash-2);
+}
+
+/* ------------------------------------------------------------------ body and the field rows */
+
+.view-birthform .bf-body {
+  --bf-sbw: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* The two columns' scrolling (see the head of this file). ::-webkit-scrollbar applies only while scrollbar-width and
+   scrollbar-color are auto (base.css sets thin, which Chromium draws as an 11 px gutter on a classic-scroll-bar Mac). */
+.view-birthform .bf-form,
+.view-birthform .bf-side {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.view-birthform .bf-form::-webkit-scrollbar,
+.view-birthform .bf-side::-webkit-scrollbar {
+  width: var(--bf-sbw);
+}
+
+.view-birthform .bf-form::-webkit-scrollbar-track,
+.view-birthform .bf-side::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* An overlay bar's manners (the reference shows none at rest): the thumb is drawn only while its column scrolls
+   (BirthForm sets data-scrolling until the column has been still for a moment) or while the pointer is on it, so no
+   grey line rests beside the column rule. Its gutter is kept and inside the padding, so nothing moves either way. */
+.view-birthform .bf-form::-webkit-scrollbar-thumb,
+.view-birthform .bf-side::-webkit-scrollbar-thumb {
+  border: 1.5px solid transparent;
+  border-radius: 3px;
+  background: transparent padding-box;
+}
+
+.view-birthform .bf-form[data-scrolling]::-webkit-scrollbar-thumb,
+.view-birthform .bf-side[data-scrolling]::-webkit-scrollbar-thumb,
+.view-birthform .bf-body[data-scrolling]::-webkit-scrollbar-thumb,
+.view-birthform .bf-form::-webkit-scrollbar-thumb:hover,
+.view-birthform .bf-side::-webkit-scrollbar-thumb:hover,
+.view-birthform .bf-body::-webkit-scrollbar-thumb:hover {
+  background: var(--line-strong) padding-box;
+}
+
+/* The form's padding: 18 above, 16 below (at least the 3 px focus halo and 4 px of air under the Note), 24 left and
+   right, the gutter taken out of the right. Focus scrolls a field 20 px clear of each edge: past the fade, its halo whole. */
+.view-birthform .bf-form {
+  --bf-pad-t: 18px;
+  --bf-pad-b: 16px;
+  --bf-pad-x: 24px;
+  scroll-padding-block: 20px;
+  padding: var(--bf-pad-t) calc(var(--bf-pad-x) - var(--bf-sbw)) var(--bf-pad-b) var(--bf-pad-x);
+  display: flex;
+  flex-direction: column;
+}
+
+/* The edge fades: in the column's own padding while it rests at either end, held at the edge (sticky) while rows pass
+   under it. Drawn over the rows, never taking a click. A sticky box is held inside the column's padding, so each inset
+   is the padding's negative, which holds it at the very edge. The bottom one starts where the rows end (a negative
+   margin-top there would add to the scroll height: Chromium ends a column's scrollable overflow no higher than the top
+   of its last box, plus the padding). */
+.view-birthform .bf-form::before,
+.view-birthform .bf-form::after,
+.view-birthform .bf-side::before,
+.view-birthform .bf-side::after {
+  content: '';
+  position: sticky;
+  z-index: 1;
+  flex: none;
+  display: block;
+  height: 12px;
+  pointer-events: none;
+}
+
+.view-birthform .bf-form::before {
+  top: calc(-1 * var(--bf-pad-t));
+  margin: calc(-1 * var(--bf-pad-t)) calc(var(--bf-sbw) - var(--bf-pad-x)) calc(var(--bf-pad-t) - 12px) calc(-1 * var(--bf-pad-x));
+  background: linear-gradient(to bottom, var(--bg-overlay), transparent);
+}
+
+.view-birthform .bf-form::after {
+  bottom: calc(-1 * var(--bf-pad-b));
+  margin: 0 calc(var(--bf-sbw) - var(--bf-pad-x)) -12px calc(-1 * var(--bf-pad-x));
+  background: linear-gradient(to top, var(--bg-overlay), transparent);
+}
+
+.view-birthform .bf-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  column-gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-faint);
+}
+
+.view-birthform .bf-row:last-child {
+  border-bottom: 0;
+}
+
+.view-birthform .bf-lab {
+  padding-top: 7px;
+}
+
+.view-birthform .bf-lab label {
+  display: block;
+  font-weight: 500;
+  font-size: var(--fs-md);
+  line-height: 18px;
+  color: var(--text-1);
+}
+
+/* Hints and asides are prose: proportional figures (DESIGN §2.2), tabular only in a `.num` span. */
+.view-birthform .bf-lab .hint {
+  display: block;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  font-variant-numeric: normal;
+  color: var(--text-3);
+  margin-top: 2px;
+}
+
+.view-birthform .bf-lab .hint + .hint {
+  margin-top: 0;
+}
+
+.view-birthform .bf-ctl {
+  min-width: 0;
+}
+
+/* The input box (prototype `.input`): the ring is the box's, the <input> inside is bare. */
+.view-birthform .bf-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--line-control);
+  font-weight: 400;
+  font-size: var(--fs-md);
+  line-height: 1;
+  color: var(--text-1);
+}
+
+.view-birthform .bf-input:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 0 0 3px var(--accent-wash);
+}
+
+.view-birthform .bf-input.invalid {
+  box-shadow: inset 0 0 0 1px var(--negative);
+}
+
+.view-birthform .bf-input.invalid:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--negative),
+    0 0 0 3px var(--accent-wash);
+}
+
+/* A tag chip with the focus rings itself; the Tags box keeps its resting ring (one focus target, one ring). */
+.view-birthform .bf-input.tags:focus-within:has(.bf-tag:focus) {
+  box-shadow: inset 0 0 0 1px var(--line-control);
+}
+
+.view-birthform .bf-input.tags.invalid:focus-within:has(.bf-tag:focus) {
+  box-shadow: inset 0 0 0 1px var(--negative);
+}
+
+.view-birthform .bf-input input,
+.view-birthform .bf-input textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+}
+
+/* The value's baseline is the row label's. An 18 px line centred in the 32 px box starts 7 down, as the label's line
+   does, yet Chromium sets the text of a field's inner editor half a pixel lower than the same 18 px line in a block
+   (measured at 2x on every row: the value's ink 0.5 CSS px below the label's). One pixel of bottom padding centres
+   the line in 31 px instead, half a pixel higher, and the two baselines meet on one device row. */
+.view-birthform .bf-input input {
+  line-height: 18px;
+  padding-bottom: 1px;
+}
+
+.view-birthform .bf-input input:focus-visible,
+.view-birthform .bf-input textarea:focus-visible {
+  outline: none;
+}
+
+.view-birthform .bf-input input::placeholder,
+.view-birthform .bf-input textarea::placeholder {
+  color: var(--text-3);
+  opacity: 1;
+}
+
+.view-birthform .bf-input > .ico {
+  flex: none;
+  color: var(--text-2);
+}
+
+/* Prototype `.input .aside`: one line of text, its icon an inline glyph on the text's baseline (`<svg> no duplicate
+   found`), the line box centred in the 32 px box. */
+.view-birthform .bf-input .aside {
+  margin-left: auto;
+  flex: none;
+  display: block;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  font-variant-numeric: normal;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* The icon is followed by the prototype's word space (`<svg> no duplicate found`): 4 px. */
+.view-birthform .bf-input .aside .ico {
+  display: inline;
+  vertical-align: baseline;
+  margin-right: 4px;
+  color: var(--text-3);
+}
+
+.view-birthform .bf-input .aside.caution,
+.view-birthform .bf-input .aside.caution .ico {
+  color: var(--caution);
+}
+
+.view-birthform .row2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.view-birthform .bf-input.time {
+  flex: none;
+  width: 112px;
+}
+
+/* A time kept in the field while `unknown` is chosen does not count: it reads as set aside. */
+.view-birthform .bf-input.time.unknown input {
+  color: var(--text-3);
+}
+
+/* The ghaṭī is a whole count, 0 to 59: two digits (16 px at 13 px) beside its unit (25 px) need 69 px with the padding
+   and gap, so 76 (it was 104, then 84, and stood half empty). What it spares goes to the vighaṭī; the uncertainty chips
+   (`exact ±5 min … ±60 min`, 304 px) keep the fields' line (with both fields at 104 the row needed 532 px of the 524 it
+   has, and the chips wrapped under the fields). */
+.view-birthform .bf-input.ik.gh {
+  flex: none;
+  width: 76px;
+}
+
+/* The vighaṭī holds a fraction, so it takes whatever the line leaves beside the chips (at least 104 px; 124 on the
+   524 px row): `45.6542`, a vighaṭī to 1e-4 (2.4 ms), shows whole (measured: at 116 px only `45.654` did). Its count has
+   no bound on decimals, so no width holds every entry: a longer one shows its head and an ellipsis once the field is
+   left (never the tail the caret scrolled to, which read `42347 vighaṭī` for 45.6542347), and the time echo restates the
+   count in full. */
+.view-birthform .bf-input.ik.vg {
+  flex: 1 1 104px;
+  min-width: 104px;
+}
+
+.view-birthform .bf-input.ik input {
+  text-overflow: ellipsis;
+}
+
+.view-birthform .bf-input .unit {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+/* Prototype: 56 high. The textarea keeps 18 px lines for a longer note; its first line starts 7 px down, as the row
+   label's does, so the placeholder's first baseline is the label's. */
+.view-birthform .bf-input.note {
+  height: 56px;
+  align-items: stretch;
+  padding: 7px 10px 8px;
+}
+
+.view-birthform .bf-input.note textarea {
+  resize: none;
+  line-height: 18px;
+}
+
+/* Tags (prototype: a `.chip` 20 high inside the input, the input's own padding and gap). Each chip is a button that
+   removes its tag: the button is the 24 px target, the chip inside it the 20 px mark; hovering strikes the tag out. */
+.view-birthform .bf-input.tags {
+  height: auto;
+  min-height: 32px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 0 10px;
+}
+
+.view-birthform .bf-input.tags input {
+  height: 30px;
+  min-width: 96px;
+}
+
+.view-birthform .bf-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.view-birthform .bf-tag .tag-v {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.view-birthform .bf-tag:hover .tag-v {
+  color: var(--text-1);
+  text-decoration-line: line-through;
+}
+
+.view-birthform .bf-tag:focus-visible {
+  outline: none;
+}
+
+.view-birthform .bf-tag:focus-visible .tag-v {
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 0 0 2px var(--accent-wash);
+  color: var(--text-1);
+  text-decoration-line: line-through;
+}
+
+/* Uncertainty and clock (DESIGN Segmented control: 28 high inside a form row, padding 0 9, 500 12); in the time row
+   the prototype's own rule wins (`.row2 .seg button { height: 28px; padding: 0 8px }`). */
+/* An option is one unbroken label (`±15 min`: the figure never parts from its unit). */
+.view-birthform .bf-seg .segmented label {
+  min-height: 28px;
+  padding: 0 9px;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.view-birthform .row2 .bf-seg .segmented label {
+  padding: 0 8px;
+}
+
+/* The Clock row of the details is a sub-panel row: 28 high in all, as its 28 px fields (DESIGN: 24 px options). */
+.view-birthform .bf-sub .bf-seg .segmented label {
+  min-height: 24px;
+}
+
+/* ------------------------------------------------------------------ echoes and callouts */
+
+.view-birthform .bf-echo {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 7px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+  color: var(--text-2);
+}
+
+.view-birthform .bf-echo > .ico {
+  flex: none;
+  margin-top: 2px;
+}
+
+.view-birthform .bf-echo b {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+/* An error fills the field's width line by line, as any text does (plain greedy wrapping: a line takes every word that
+   fits). It was `balance`, which set a two-line message as two half-width lines ("…, or enter" / "its coordinates
+   under …", QA converge-2 final #9), and then `pretty`, which still left a quarter of the field empty: it moved "under"
+   down so that the unbreakable "Coordinates, zone and clock." did not end the message alone (QA W2A item 6). */
+.view-birthform .bf-echo.error .txt {
+  color: var(--text-1);
+}
+
+/* Parts of a line set apart by ` · ` (BirthForm `Parts`): a flex row of unbreakable parts, each with its dot in a
+   10 px gap before it (the prototype's ` · ` at 12 px Inter). The row starts 10 px left of the line, so the gap of each part that starts
+   a line, dot and all, lies outside the line's left edge, where the wrapper clips it (only that edge: a focus ring may
+   still reach above or below). A `.prose` part may break inside itself. */
+.view-birthform .pw {
+  display: block;
+  min-width: 0;
+  clip-path: inset(-8px -8px -8px 0);
+}
+
+.view-birthform .parts {
+  --sep: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-left: calc(-1 * var(--sep));
+}
+
+.view-birthform .parts > .p {
+  position: relative;
+  min-width: 0;
+  margin-left: var(--sep);
+  white-space: nowrap;
+}
+
+.view-birthform .parts > .p.prose {
+  white-space: normal;
+}
+
+.view-birthform .parts > .p > .dot {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  width: var(--sep);
+  text-align: center;
+  color: var(--text-3);
+}
+
+/* The time's source: its chosen label and chevron as text on the echo line, one word space after `source` (the
+   prototype's), the native select laid over them (transparent, exactly as wide) and its 24 px target hanging over the
+   17 px line. */
+.view-birthform .bf-select {
+  position: relative;
+  display: inline-flex;
+  vertical-align: top;
+}
+
+.view-birthform .bf-select .sel-v {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-2);
+}
+
+.view-birthform .bf-select .sel-v .ico {
+  color: var(--text-2);
+}
+
+.view-birthform .bf-select:hover .sel-v,
+.view-birthform .bf-select:hover .sel-v .ico {
+  color: var(--text-1);
+}
+
+.view-birthform .bf-select select {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  /* the label's box and the chevron's bearing taken back above: as wide as the text and a 16 px arrow (controls.css
+     caps a select at its container's width) */
+  width: calc(100% + 2px);
+  max-width: none;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  appearance: none;
+  background: transparent;
+  font: inherit;
+  color: var(--text-1);
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* The chevron's own 3 px of side bearing taken back to 1.5 px, so the box ends about as far past the chevron's ink as
+   it starts before the label's first letter (1.3 px and 0.8 px). */
+.view-birthform .bf-select .sel-v .ico {
+  margin-right: -1.5px;
+}
+
+/* Keyboard focus: the shared ring (2 px of accent; base.css) on a layer of its own, so focus never moves the line. The
+   label sits one word space after `source` (DESIGN §5): 4.5 px of paper between the two inks at the echo's 12 px, too
+   little for the shared 2 px offset on that side. So the ring's left band lies inside the word space, 0.5 px off the
+   box, and its right band 0 px off it: at 2x it clears `source` by 1 px, the label's first letter and the chevron by
+   1.5 px (the O of `Other` by 1 px). Above and below it keeps the shared 2 px off the 17 px line: the height of the
+   select's 24 px target. */
+.view-birthform .bf-select:has(select:focus-visible)::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0 -2px -0.5px;
+  border-radius: calc(var(--r-xs) + 2px);
+  outline: 2px solid var(--accent);
+  pointer-events: none;
+}
+
+.view-birthform .bf-callout {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: var(--r-md);
+  background: var(--caution-wash);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--caution) 35%, transparent);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+  color: var(--text-1);
+}
+
+.view-birthform .bf-callout > .ico {
+  flex: none;
+  margin-top: 1px;
+  color: var(--caution);
+}
+
+.view-birthform .bf-callout b {
+  font-weight: 600;
+}
+
+.view-birthform .bf-callout .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 6px;
+}
+
+.view-birthform .bf-callout .acts .bf-btn.link {
+  margin: 0 -4px;
+}
+
+/* An engine-backed note while a newer reading is computed: it stays, dimmed as the side sections are. */
+.view-birthform .bf-callout {
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+
+.view-birthform .bf-callout.stale {
+  opacity: 0.55;
+}
+
+/* A field's echo (and the date's "read as", a coordinate's reading) while the field is typed in and does not read yet:
+   its last reading stays, dimmed as the side sections are, so the rows below do not move under the pointer. */
+.view-birthform .bf-echo,
+.view-birthform .bf-input .aside,
+.view-birthform .bf-sub .sub-echo {
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+
+.view-birthform .bf-echo.stale,
+.view-birthform .bf-input .aside.stale,
+.view-birthform .bf-sub .sub-echo.stale {
+  opacity: 0.55;
+}
+
+/* Text in the line: its 4 px padding taken back each side, so a link that starts a wrapped line aligns with the text. */
+.view-birthform .bf-echo .bf-btn.link {
+  margin: -3px -4px;
+}
+
+/* ------------------------------------------------------------------ place: gazetteer, echo, details */
+
+.view-birthform .bf-results {
+  position: relative;
+  margin-top: 6px;
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  box-shadow: var(--e2);
+  overflow: hidden;
+}
+
+/* Three rows show; more scroll (the field's aside says how many there are). The scroll bar is drawn over the rows'
+   right padding (.res-thumb), so no gutter narrows them, and like an overlay bar it shows only while the list is
+   pointed at or scrolls (PlaceSearch sets data-scrolling), never resting beside a row's figures. */
+.view-birthform .bf-res-list {
+  max-height: 138px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.view-birthform .res-thumb {
+  position: absolute;
+  right: 0;
+  width: 6px;
+  cursor: default;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+
+.view-birthform .bf-results:hover .res-thumb,
+.view-birthform .bf-results[data-scrolling] .res-thumb,
+.view-birthform .res-thumb[data-drag] {
+  opacity: 1;
+}
+
+.view-birthform .res-thumb::before {
+  content: '';
+  position: absolute;
+  inset: 0 1.5px;
+  border-radius: 1.5px;
+  background: var(--line-strong);
+}
+
+/* Two lines, each its two parts on one baseline (the name with the coordinates, the region with the elevation: a grid
+   row each, baseline-aligned), the pair centred on a whole pixel in the row's 45 px above its rule (18 + 15: 6 each side). */
+.view-birthform .pres {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: baseline;
+  column-gap: 12px;
+  height: 46px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line-faint);
+  cursor: pointer;
+}
+
+.view-birthform .pres[aria-selected='true'] {
+  background: var(--accent-wash);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.view-birthform .pres > * {
+  min-width: 0;
+}
+
+.view-birthform .pres .nm {
+  grid-area: 1 / 1;
+  font-weight: 500;
+  font-size: var(--fs-md);
+  line-height: 18px;
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.view-birthform .pres .nm u {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--text-2);
+}
+
+.view-birthform .pres .nm .alt {
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.view-birthform .pres .sub {
+  grid-area: 2 / 1;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.view-birthform .pres .co {
+  grid-area: 1 / 2;
+  text-align: right;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.view-birthform .pres .co.elev {
+  grid-area: 2 / 2;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  color: var(--text-3);
+}
+
+.view-birthform .res-empty {
+  padding: 12px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+  color: var(--text-2);
+  border-bottom: 1px solid var(--line-faint);
+}
+
+.view-birthform .res-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  color: var(--text-2);
+  background: var(--bg-sunken);
+}
+
+.view-birthform .res-foot .ico {
+  color: var(--text-2);
+}
+
+/* ↑ ↓ ↵ as the prototype spaces its caps: the row's 8 px and a cap's own 2 px. */
+.view-birthform .res-foot .kbds + .kbds {
+  margin-left: 2px;
+}
+
+.view-birthform .pres[aria-disabled='true'] {
+  cursor: default;
+}
+
+.view-birthform .bf-more {
+  margin-top: 4px;
+}
+
+.view-birthform .bf-more .bf-btn.link {
+  margin: 0 -4px;
+  color: var(--text-2);
+}
+
+.view-birthform .bf-more .bf-btn.link:hover {
+  color: var(--text-1);
+  background: var(--bg-hover);
+}
+
+.view-birthform .bf-more .ico.up {
+  transform: rotate(180deg);
+}
+
+.view-birthform .bf-sub {
+  display: grid;
+  grid-template-columns: 84px 168px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-faint);
+}
+
+.view-birthform .bf-sub > label,
+.view-birthform .bf-sub > .lab {
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  color: var(--text-2);
+}
+
+.view-birthform .bf-sub .bf-input.sm {
+  height: 28px;
+}
+
+.view-birthform .bf-sub .sub-echo {
+  min-width: 0;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  color: var(--text-3);
+}
+
+.view-birthform .bf-sub .sub-echo.error {
+  color: var(--negative);
+}
+
+.view-birthform .bf-sub .bf-seg.clock {
+  grid-column: 2 / -1;
+}
+
+/* ------------------------------------------------------------------ side panel */
+
+/* 16 above and below, 20 left and right, the gutter taken out of the right (the scrolling rules are with the form's). */
+.view-birthform .bf-side {
+  --bf-pad-y: 16px;
+  --bf-pad-x: 20px;
+  scroll-padding-block: 20px;
+  border-left: 1px solid var(--line);
+  background: var(--bg-surface);
+  padding: var(--bf-pad-y) calc(var(--bf-pad-x) - var(--bf-sbw)) var(--bf-pad-y) var(--bf-pad-x);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* A column focused to scroll it by keys (Chromium makes a scroller focusable) rings inside its own edges: outside, the
+   sheet's overflow and the footer cut the ring on the right and below (1280 × 800). Its fades would hide the ring's top
+   and bottom, so they give way while it shows. */
+.view-birthform .bf-form:focus-visible,
+.view-birthform .bf-side:focus-visible {
+  outline-offset: -2px;
+  border-radius: 0;
+}
+
+.view-birthform .bf-form:focus-visible::before,
+.view-birthform .bf-form:focus-visible::after,
+.view-birthform .bf-side:focus-visible::before,
+.view-birthform .bf-side:focus-visible::after {
+  visibility: hidden;
+}
+
+/* Its fades as the form's (the column's 14 px gap is cancelled for them). */
+.view-birthform .bf-side::before {
+  top: calc(-1 * var(--bf-pad-y));
+  margin: calc(-1 * var(--bf-pad-y)) calc(var(--bf-sbw) - var(--bf-pad-x)) calc(var(--bf-pad-y) - 12px - 14px) calc(-1 * var(--bf-pad-x));
+  background: linear-gradient(to bottom, var(--bg-surface), transparent);
+}
+
+.view-birthform .bf-side::after {
+  bottom: calc(-1 * var(--bf-pad-y));
+  margin: -14px calc(var(--bf-sbw) - var(--bf-pad-x)) -12px calc(-1 * var(--bf-pad-x));
+  background: linear-gradient(to top, var(--bg-surface), transparent);
+}
+
+.view-birthform .side-sec {
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+
+.view-birthform .side-sec.stale {
+  opacity: 0.55;
+}
+
+.view-birthform .bf-side h4 {
+  margin: 0 0 8px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: var(--fs-md);
+  line-height: 18px;
+  color: var(--text-1);
+}
+
+.view-birthform .bf-side h4 .h-note {
+  margin-left: auto;
+}
+
+/* A section's empty, waiting or unknown state (DESIGN §5 Empty state, shell.css `.empty-well`): a sunken well with a
+   faint ring, a 14 px icon and one sentence, centred in the space of what it stands in for: the Resolved rows (four
+   rows and the checks, 102), the chart square with its facts (206), the chart square alone (an unknown time: its facts
+   stay beside it), the strip (three 24 px lanes, the 8 px tick band, a change row and the window, 18 each: 116). The
+   icon stands over the sentence and both are centred, so the pair is centred on its ink however the sentence breaks; a
+   sentence too long for one line breaks into balanced lines, never leaving a word or two alone. An error: its icon and
+   text in --negative. */
+.view-birthform .bf-well {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 16px;
+  text-align: center;
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-faint);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  color: var(--text-3);
+}
+
+.view-birthform .bf-well p {
+  margin: 0;
+  max-width: 320px;
+  min-width: 0;
+  text-wrap: balance;
+}
+
+.view-birthform .bf-well > .ico {
+  flex: none;
+  color: var(--text-3);
+}
+
+.view-birthform .bf-well.well-resolved {
+  min-height: 102px;
+}
+
+.view-birthform .bf-well.well-chart {
+  min-height: 206px;
+}
+
+.view-birthform .bf-well.well-square {
+  width: 206px;
+  height: 206px;
+}
+
+.view-birthform .bf-well.well-strip {
+  min-height: 116px;
+}
+
+.view-birthform .bf-well.error,
+.view-birthform .bf-well.error > .ico {
+  color: var(--negative);
+}
+
+.view-birthform .resolved {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  row-gap: 5px;
+  column-gap: 10px;
+  margin: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+}
+
+.view-birthform .resolved dt {
+  color: var(--text-3);
+}
+
+.view-birthform .resolved dd {
+  margin: 0;
+  color: var(--text-1);
+}
+
+.view-birthform .resolved dd .t3 {
+  margin-left: 6px;
+}
+
+/* In a row of parts the dot sets the parts apart; inside one, a value's note keeps its 6 px. */
+.view-birthform .resolved dd .parts .t3 {
+  margin-left: 0;
+}
+
+.view-birthform .resolved dd .parts .t3.gap {
+  margin-left: 6px;
+}
+
+/* A line of its own in a value: each of a wall time's two readings, the saved choice, what to do. */
+.view-birthform .resolved dd .ln {
+  display: block;
+  white-space: nowrap;
+}
+
+.view-birthform .resolved dd .t3.ln,
+.view-birthform .resolved dd .t3.lead {
+  margin-left: 0;
+}
+
+.view-birthform .checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  color: var(--text-2);
+}
+
+.view-birthform .checks span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.view-birthform .prev {
+  display: grid;
+  grid-template-columns: 206px minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: start;
+}
+
+.view-birthform .prev .pic {
+  width: 206px;
+  min-height: 0;
+}
+
+/* An unknown time draws no chart: its well is narrower, so a graha's range over the day (`Cn 16°28′ → Cn 28°23′`)
+   keeps one line beside it. It keeps the square's height, so the section does not move when the time becomes known. */
+.view-birthform .prev.unknown {
+  grid-template-columns: 148px minmax(0, 1fr);
+}
+
+.view-birthform .prev.unknown .pic {
+  width: 148px;
+}
+
+.view-birthform .prev.unknown .bf-well.well-square {
+  width: 148px;
+}
+
+/* A chart that does not draw every graha at 204 is drawn at the next edge where it does (BirthForm `usePreviewEdge`,
+   model/intakeView `PREVIEW_EDGES`; QA W2A item 3: a "+2" chip at 204), up to the column's whole width: too wide for
+   its values beside it, so they go under it. The drawing's box is its edge and the 1 px pad each side (`--prev-edge`). */
+.view-birthform .prev.wide {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 12px;
+}
+
+.view-birthform .prev.wide .pic {
+  width: var(--prev-edge);
+  max-width: 100%;
+}
+
+/* Under a grown chart the values take two columns (the Lagna, D9 and Moon; the Sun, tithi and daśā): four lines, not
+   seven, so the side column grows by the chart's extra edge and little more, and at 900 px of window height the strip's
+   window row stays above the footer's fade (QA W2A: it sat under it). Each column is 191.5 px of the side's 399, so its
+   value column (40 px keys, 8 px gap) is 143.5 px: the longest daśā balance (129) holds one line. */
+.view-birthform .prev .kv-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  align-items: start;
+}
+
+
+/* The prototype's `.kv2` as the intake's Live preview sets it (screens.js: `grid-template-columns: 48px 1fr;
+   font-size: 11.5px` on this list), on the type scale: 12 px (--fs-sm, the Resolved rows' size above it; 11.5 px sat
+   between two steps, SCOPE I4), 3 px between rows, one 17 px line box for key and value alike, so every value's
+   baseline is its key's, on a whole pixel. The key column is 40 px (its longest key, `Lagna`, is 34 px at 12 px), so
+   the value column is 129 px and holds the longest Daśā balance (`Ve 19y 11m 29d left`) on one line. */
+.view-birthform .kv2 {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  row-gap: 3px;
+  column-gap: 8px;
+  margin: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+}
+
+.view-birthform .kv2 dt {
+  color: var(--text-3);
+}
+
+/* A value is never cut: each holds together (`.nowrap`: a sign and its degrees, a range, a duration, the Daśā balance
+   with its `left`) and a value too long for the column wraps between them (an unknown time's ranges). */
+.view-birthform .kv2 dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--text-1);
+}
+
+.view-birthform .kv2 b {
+  font-weight: 600;
+}
+
+.view-birthform .kv2 b.lg {
+  color: var(--lagna);
+}
+
+/* A value an unknown birth time decides (BirthForm `Varies`: `Lagna varies`, `D9 varies`, `varies over the day`) carries
+   the shared varies mark (ruling W16), as the chart header's and Home's `Lagna varies` do (shell.css `.id-name .sub .vy`):
+   the third ink, a 1 px dotted underline and a title; the words say it, so colour is never the only signal. The depth
+   is the shared one and set in one place (W18): tokens.css `--vy-offset`, 3 px under Latin, which base.css raises to
+   0.42em where a mark holds Devanagari (these marks' words are Latin). From the baseline at 12.5 px of the 17 px row,
+   the 1 px rule ends at 16.5 px, inside the row's line box (e2e new-chart, the unknown-time preview's marks). */
+.view-birthform .kv2 .vy {
+  color: var(--text-3);
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+/* A range's or a sequence's arrow (BirthForm `RangeArrow`, the shared SVG `arrowr`; no bundled face has U+2192): in the
+   line (the shell draws `.ico` as a block), its shaft on the middle of the text's x-height, in the third ink. */
+.view-birthform .kv2 .arw .ico {
+  display: inline-block;
+  vertical-align: -1px;
+}
+
+/* Sensitivity strip (prototype `renderSens`). A lane's row is 24 high, its 18 px lane 3 px in, its name centred on the
+   lane; a lane with a label under it (a stretch too narrow for one inside, Sensitivity.tsx) is a 13 px line taller,
+   its name still on the lane. */
+.view-birthform .sens-row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  align-items: start;
+  column-gap: 10px;
+  min-height: 24px;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 24px;
+  color: var(--text-3);
+}
+
+.view-birthform .sens-row > svg {
+  margin: 3px 0;
+}
+
+/* The axis (a row per lagna that changes, then the window row) is one drawing beside its row names, so a change tick
+   runs from under the lanes, across the band Sensitivity.tsx keeps above the axis as its top padding, to its own label;
+   no tick reaches the window row under them. Lines are 18 apart (AX_ROW); a change row's name is centred on its one or
+   two lines, with `+n more` under it. */
+.view-birthform .sens-axis {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  grid-auto-rows: 18px;
+  align-items: center;
+  column-gap: 10px;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  color: var(--text-3);
+}
+
+.view-birthform .sens-axis > span {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.view-birthform .sens-axis > svg {
+  grid-column: 2;
+  align-self: start;
+}
+
+/* `+2 more` under a change row's name: changes drawn as a stub, without room for a label (each named in its title). */
+.view-birthform .sens-axis span.more {
+  font-size: var(--fs-2xs);
+  color: var(--text-3);
+  cursor: default;
+}
+
+.view-birthform .sens-row svg,
+.view-birthform .sens-axis svg {
+  overflow: visible;
+}
+
+.view-birthform .sens .s-a {
+  fill: var(--seg-a);
+  stroke: var(--line-strong);
+}
+
+.view-birthform .sens .s-c {
+  fill: var(--accent-wash);
+  stroke: var(--accent-line);
+}
+
+.view-birthform .sens .s-t {
+  fill: var(--text-2);
+  font-weight: 500;
+  font-size: 10.5px;
+}
+
+.view-birthform .sens .s-ct {
+  fill: var(--text-1);
+  font-weight: 600;
+  font-size: 10.5px;
+}
+
+/* The lane label's second rung: a stretch too narrow for 10.5 px with its 3 px of air (a sign entered a few seconds
+   before the window ends) still says its value, at 10 px with 2 px of air, the data-text floor (SCOPE I4; it was 9 px,
+   under the floor) (Sensitivity.tsx LANE_RUNGS); so does a label under its lane. */
+.view-birthform .sens .s-t.sm,
+.view-birthform .sens .s-ct.sm {
+  font-size: var(--fs-2xs);
+}
+
+.view-birthform .sens .birth {
+  stroke: var(--accent);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.view-birthform .sens .chg {
+  stroke: var(--caution);
+  stroke-width: 1.5;
+  shape-rendering: crispEdges;
+}
+
+/* Axis labels: no halo, and no tick crosses one (DESIGN §4.7 rules 1 and 3): a change tick ends 2 px above its own
+   label's box, and the window row lies under every change row, where no tick reaches (Sensitivity.tsx). */
+.view-birthform .sens .tt {
+  fill: var(--text-3);
+  font-weight: 400;
+  font-size: 10px;
+}
+
+.view-birthform .sens .tt.b {
+  fill: var(--text-1);
+  font-weight: 600;
+}
+
+.view-birthform .sens .tt.c {
+  fill: var(--caution);
+  font-weight: 600;
+}
+
+.view-birthform .sens-say {
+  margin: 8px 0 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+  color: var(--text-2);
+}
+
+.view-birthform .sens-say b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* ------------------------------------------------------------------ narrow and short windows */
+
+@media (max-width: 1039.98px) {
+  .view-birthform .bf-body {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .view-birthform .bf-form,
+  .view-birthform .bf-side {
+    overflow: visible;
+  }
+
+  /* One column, scrolled as one: no gutters of their own; the body's bar is the columns' own (6 px, drawn while it
+     scrolls), and its edges fade as theirs do, so a row passing under the header or the footer is never cut hard (a
+     mask: the columns' sticky fades cannot stick to a box that does not scroll them). */
+  .view-birthform .bf-body {
+    --bf-sbw: 0px;
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+    mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+  }
+
+  .view-birthform .bf-body::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .view-birthform .bf-body::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .view-birthform .bf-body::-webkit-scrollbar-thumb {
+    border: 1.5px solid transparent;
+    border-radius: 3px;
+    background: transparent padding-box;
+  }
+
+  .view-birthform .bf-form::before,
+  .view-birthform .bf-form::after,
+  .view-birthform .bf-side::before,
+  .view-birthform .bf-side::after {
+    display: none;
+  }
+
+  .view-birthform .bf-side {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+/* The close note goes, and its key with it (a key cap alone says nothing; Cancel in the footer keeps its esc). */
+@media (max-width: 759.98px) {
+  .view-birthform .bf-head .close-note,
+  .view-birthform .bf-head > .kbds {
+    display: none;
+  }
+}
+
+@media (max-height: 639.98px) {
+  .view-birthform .bf-sheet {
+    top: 16px;
+    min-height: 0;
+    max-height: calc(100% - 32px);
+  }
+}
+
+/* ------------------------------------------------------------------ the sheet's dialogs */
+
+/* The dialog body's 16 px is its whole margin: a first paragraph's own top margin (and a last one's bottom) would
+   double it under the title rule. */
+.view-birthform .bf-dialog .dialog-body > :first-child {
+  margin-top: 0;
+}
+
+.view-birthform .bf-dialog .dialog-body > :last-child {
+  margin-bottom: 0;
+}
+
+/* The saved choice shows as chosen however the dialog was opened (a click gives its focus no ring): accent ring, wash. */
+.view-birthform .bf-dialog .btn.choice.on {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}

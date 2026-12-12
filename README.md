@@ -60,7 +60,8 @@ used during research (its scripts are not part of the repository).
 python -I oracle/gen_cases.py 500 cases.json --seed 4242
 node scripts/dump-ts.mjs cases.json ts.json
 python -I oracle/dump.py cases.json py.json
-python -I oracle/compare.py py.json ts.json --stats        # expect "OK: no mismatches"
+python -I oracle/compare.py py.json ts.json --stats --require-match-pairs
+#   expect "OK: no mismatches" and "match pairs: N pairs, 0 mismatches"
 python -I oracle/jpl_check.py                                # JPL DE440 + published ayanamsa values
 ```
 
@@ -121,9 +122,9 @@ Notes:
   Also combustion, graha yuddha (planetary war) and avasthās.
 - **Bhāvas.** Bhāva (Śrīpati) and Chalit houses.
 - **Vargas.** D1–D12, D16, D20, D24, D27, D30, D40, D45, D60, D81, D108, D144, plus D150 (experimental). The
-  Ṣoḍaśavarga, vargottama and Viṁśopaka bala.
+  Ṣoḍaśavarga, vargottama and Viṃśopaka bala.
 - **Daśās.**
-  - Viṁśottarī to 5 levels (MD, AD, PD, SD, PrD).
+  - Viṃśottarī to 5 levels (MD, AD, PD, SD, PrD).
   - Yoginī.
   - Aṣṭottarī, with an applicability check.
   - Chara (Jaimini; K.N. Rao or BPHS variant).
@@ -143,7 +144,7 @@ Notes:
   - Rāśi dṛṣṭi.
   - Special lagnas: horā, ghaṭī, bhāva, śrī, prāṇapada and varṇada.
   - Upagrahas: Gulika, Māndi, Dhūma, Vyatīpāta, Pariveṣa, Indracāpa and Upaketu.
-- **Transits.** Gochara chart for any instant, which you can step by 1 or 30 days.
+- **Transits.** Gocara chart for any instant, which you can step by 1 or 30 days.
 
 **Settings and files**
 - **Settings.** Every calculation convention where traditions differ is a setting. Each setting cites its spec
@@ -159,15 +160,15 @@ silently. Specs are cited as `<spec> §<section>`. The full rule text and citati
 | Quantity | Default | Source | Alternatives (setting) |
 |---|---|---|---|
 | Ephemeris | Swiss Ephemeris 2.10.04 files, 1800–2400 CE (no Moshier fallback) | astro-core §1.3, SE docs | none |
-| Zodiac / ayanāṁśa | **Lahiri** (Chitrapaksha, as in the Indian Astronomical Ephemeris and Rashtriya Panchang) | astro-core §2.3, Calendar Reform Committee 1955 | LAHIRI_ICRC, LAHIRI_1940, LAHIRI_VP285, TRUE_CITRA, KRISHNAMURTI (+VP291), RAMAN, YUKTESHWAR, TRUE_PUSHYA, TRUE_REVATI, SURYASIDDHANTA, SS_CITRA, USER (`core.ayanamsa.mode`) |
+| Zodiac / ayanāṃśa | **Lahiri** (Chitrapaksha, as in the Indian Astronomical Ephemeris and Rashtriya Panchang) | astro-core §2.3, Calendar Reform Committee 1955 | LAHIRI_ICRC, LAHIRI_1940, LAHIRI_VP285, TRUE_CITRA, KRISHNAMURTI (+VP291), RAMAN, YUKTESHWAR, TRUE_PUSHYA, TRUE_REVATI, SURYASIDDHANTA, SS_CITRA, USER (`core.ayanamsa.mode`) |
 | Positions | Geocentric apparent longitude of date | astro-core §2.1 | topocentric (`core.positions.topocentric`) |
 | Lunar nodes | **Mean** Rāhu; Ketu = Rāhu + 180°; always retrograde | astro-core §3.2 (Sūrya Siddhānta mean motion) | true/osculating (`core.nodes.type`) |
 | Houses | Whole-sign rāśi chart; Śrīpati bhāvas | astro-core §5.2–5.3 | equal-from-madhya, Placidus, Porphyry; KP preset (`core.kp.enabled`) |
 | Sunrise | **Hindu geometric**: disc centre on the true horizon, no refraction | astro-core §6.1 (Sūrya Siddhānta practice; SE `BIT_HINDU_RISING`) | disc centre refracted, upper limb refracted (Drik "edge") (`core.sunrise.definition`) |
 | Day | Sunrise to sunrise | astro-core §6.2, SS 1.36 | none |
-| Combustion orbs | Mo 12°, Ma 17°, Me 14°/12° (retro), Ju 11°, Ve 10°/8°, Sa 15° | astro-core §7.2 (SS 9.6–9.9) | kālāṁśa measure, Saturn 16° |
+| Combustion orbs | Mo 12°, Ma 17°, Me 14°/12° (retro), Ju 11°, Ve 10°/8°, Sa 15° | astro-core §7.2 (SS 9.6–9.9) | kālāṃśa measure, Saturn 16° |
 | Vargas | Parāśara schemes (D2 Parāśara horā, D3 Parāśara drekkāṇa, D60 counted from the sign) | vargas §3 (BPHS ch. 6) | Parivṛtti, Jagannātha, Somanātha, Kāśīnātha, … (`vargas.*`) |
-| Viṁśottarī | Moon seed; balance by longitude; **sidereal year 365.256363004 d** | dashas §1 (BPHS ch. 46) | Julian, Gregorian, tropical, sāvana (360 d), true solar, custom year; balance by time |
+| Viṃśottarī | Moon seed; balance by longitude; **sidereal year 365.256363004 d** | dashas §1 (BPHS ch. 46) | Julian, Gregorian, tropical, sāvana (360 d), true solar, custom year; balance by time |
 | Yoginī / Aṣṭottarī / Chara | Proportional sub-periods; Aṣṭottarī applies when Rāhu, not in the lagna, is in a kendra or koṇa from the lagna lord (BPHS 46.17–20); Chara as K.N. Rao | dashas §2–5 (BPHS 46, 51; AIFAS) | equal split; other applicability rules; BPHS Chara |
 | Ayana / ṛtu | Sidereal ayana; lunar ṛtu | panchanga §2.1 | tropical ayana; solar (sidereal or tropical) ṛtu |
 | Horā | Unequal (day/12, night/12) | panchanga §15.4 | equal 60-minute horās |
@@ -214,7 +215,9 @@ third-party data and fonts keep their own licences.
 - **JPL DE440** (`oracle/de440s.bsp`) is a US-government work and is public domain. It is used **only in tests** and
   in the verification oracle. It is not bundled into the app and the app never reads it.
 - **IANA time zone database** (public domain), through luxon and the ICU data in Electron.
-- **Fonts.** Noto Sans, Noto Serif and Noto Serif Devanagari (SIL Open Font License 1.1), via `@fontsource`.
+- **Fonts.** Inter, Source Serif 4 and Noto Sans Devanagari (SIL Open Font License 1.1), bundled as woff2 subsets in
+  `src/renderer/src/assets/fonts/` with their licence (`OFL.txt`); the Inter latin subset is a Modified Version (its
+  `tnum` lookups), as `OFL.txt` records.
 - Other npm dependencies, such as luxon (MIT) and React (MIT), are under their own licences in `node_modules/`.
 
 ## Limitations

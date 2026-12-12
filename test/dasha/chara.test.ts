@@ -257,6 +257,13 @@ describe('§6.4 CE-01 … CE-14 constructed edge cases', () => {
     const c = chartOf(Ar, { Sa: [Ge, 5], Ju: [Ge, 6], Ra: [Cn, 5], Mo: [Cn, 6], Ve: [Cn, 7] }, [Li, 10])
     expect(charaYears(Aq, c, 'knrao')).toEqual({ years: 7, lord: 'Ra' })
   })
+  it('bphs step 5 compares counts, not adjusted years: SA (debilitated) and RA both in Ar → tie → SA, 11 − 1 − 1 = 9', () => {
+    // spec §5.3 bphs step 5 (E14 reconciliation): both co-lords in one sign give equal counts (Aq → Ar backward = 11),
+    // so step 7's final tie picks the Parashari lord even though SA is debilitated there (RA would give 10).
+    const c = chartOf(Ge, { Sa: [Ar, 11.3], Ra: [Ar, 20], Ke: [Li, 20] }, [Li, 10])
+    expect(charaYears(Aq, c, 'bphs')).toEqual({ years: 9, lord: 'Sa' })
+    expect(charaYears(Aq, c, 'knrao')).toEqual({ years: 10, lord: 'Ra' }) // knrao: 1 companion each, RA 20° > SA 11.3°
+  })
 })
 
 describe('§5 settings and structure', () => {
@@ -280,10 +287,15 @@ describe('§5 settings and structure', () => {
     const bad = chartOf(Aq, { Su: [12, 0] })
     expect(() => run(bad)).toThrow(/invalid placement/)
   })
-  it('maxAgeYears beyond the two-cycle total continues alternating cycles [IMPL]', () => {
+  it('maxAgeYears beyond the two-cycle total continues alternating cycles (spec §5.5 "Cycles 3, 4, …" [IMPL])', () => {
     const t = run(AMI_CHART, S({ dasha: { dasha: { maxAgeYears: 250 } } }))
     expect((t.periods.at(-1) as DashaPeriod).endYearsFromBirth).toBeGreaterThanOrEqual(250)
     expect(t.periods.at(-1)?.cycle).toBe(4) // 97 + 47 + 97 = 241 < 250 → cycle 4 (years₂)
     expect(yearsOf(t.periods[24] as DashaPeriod)).toBe(9) // cycle 3 uses years₁
+    // maxAgeYears 200: cycle 3 = Aq 9 Pi 8 Ar 5 Ta 4 Ge 3 Cn 9 Le 11 Vi 12 and stops at 205 ≥ 200 (Cn ends at 182)
+    const u = run(AMI_CHART, S({ dasha: { dasha: { maxAgeYears: 200 } } }))
+    const c3 = u.periods.filter((p) => p.cycle === 3).map((p) => [NAMES[p.key as number], yearsOf(p)])
+    expect(c3).toEqual([['Aq', 9], ['Pi', 8], ['Ar', 5], ['Ta', 4], ['Ge', 3], ['Cn', 9], ['Le', 11], ['Vi', 12]])
+    expect(u.periods.at(-1)?.endYearsFromBirth).toBe(205)
   })
 })

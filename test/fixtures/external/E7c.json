@@ -1,0 +1,625 @@
+{
+  "package": "E7c",
+  "spec": "docs/spec/jaimini-misc.md §11.3 (Dīptādi avasthās, jaimini.avastha.deeptadiScheme)",
+  "collected": "2026-12-07",
+  "policy": [
+    "No expected value was produced by this repository's code. Text-clause vectors take the state straight from the verse clause; the input is built so that exactly the named clause (and nothing else) holds, unless the vector is about precedence.",
+    "Published-example vectors copy the state a third party printed for a stated placement; their inputs are only what that source states, plus explicit assumptions in 'assumptions'.",
+    "handWorked charts are NOT external: positions come from pyswisseph 2.10.03 (independent of the TypeScript engine), the states were applied by hand from §11.3 and re-checked with a throwaway script written from the spec text only. They are kept here so the TS tests and the +O oracle share one table.",
+    "Where a vector depends on an [IMPL] choice of §11.3 (grade precedence, Q1–Q11), 'basis' says so; such a vector checks the spec, not the classical text."
+  ],
+  "schema": {
+    "input.planet": "Subject graha id (Su Mo Ma Me Ju Ve Sa Ra Ke).",
+    "input.lon": "Subject's D1 sidereal longitude in degrees (sign and degree via vargas.md §1.2 splitLongitude).",
+    "input.others": "Sidereal longitudes of the other bodies that decide rel / malCo / war (for traceability; tests may recompute rel and malCo from them).",
+    "input.relationshipMode": "jaimini.dignity.relationshipMode used for rel (default 'panchadha').",
+    "input.rel": "Relation of the subject to the lord of its D1 sign (§11.3.2), or null when the scheme never reaches a relation clause.",
+    "input.malCo": "Natural-malefic co-tenants of the subject's D1 sign (§11.3.2), in the order Su Mo Ma Me Ju Ve Sa Ra Ke.",
+    "input.combust / retro / defeated": "§11.3.2 flags, given directly.",
+    "input.natures": "Natural natures (strength §B0.3) of varga lords whose nature is chart-dependent (Mo, Me); only where the PD varga test is reached.",
+    "expected.<scheme>": "{ key, ruleId, conditions } per §11.3.3; 'conditionsInclude' when the source only supports part of the list; null for UNDEFINED.",
+    "expected.<scheme>.B": "PD benefic-varga weight (§11.3.5), exact multiple of 0.5, only when the neutral case is reached.",
+    "basis": "Per scheme: 'text' (verse clause only), 'text+IMPL:<Q>' (also needs a §11.3.9 choice), 'published' (third-party worked example).",
+    "tolerance": "All outputs are categorical: exact equality. B is exact (multiple of 0.5)."
+  },
+  "sources": {
+    "BPHS-Skt-45": "Bṛhat Parāśara Horā Śāstra ch. 45 vv. 7–10, Devanagari with glosses, enjoylearningsanskrit.com: https://enjoylearningsanskrit.com/scriptures/parashara/chapter-45/verse-7 ; …/verse-8/ ; …/verse-9 ; …/verse-10 (read 2026-12-07). v.8 'svoccasthaḥ khecaro dīptaḥ svarkṣe svastho 'dhimitrabhe / mudito mitrabhe śāntaḥ samabhe dīna ucyate'; v.9 'śatrubhe duḥkhitaḥ prokto vikalaḥ pāpasaṃyutaḥ / khalaḥ khalagṛhe jñeyaḥ kopī syād arkasaṃyutaḥ'.",
+    "BPHS-G-45": "BPHS English e-text (G.C. Sharma rendering), archive.org item ParasharaHoraSastra, file BrihatParasharaHoraSastraVedicAstrologyEbook_djvu.txt, ch. 45 vv. 7 and 8-10 (great friend's Rasi Pramudit … great enemy's Rasi Khal; eclipsed by Surya Kop).",
+    "BPHS-S-45": "R. Santhanam (tr.), Brihat Parasara Hora Sastra vol. 1 (Ranjan, 1984), ch. 45 vv. 7, 8-10, printed p. 450; errata table entry p. 450 l. 10 ('Vikala' → 'Dukkhita, Vikala'). archive.org item BPHSEnglish, file 'BPHS - 1 RSanthanam_djvu.txt'.",
+    "PVR": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach, §15.4.3 'State Related to Attitude and Mood', printed p. 164 (free PDF by the author: https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf).",
+    "PD": "Mantreśvara, Phaladīpikā, tr. V. Subrahmanya Sastri, 2nd ed. 1950: 1.7 (MT portions, p. 4), 3.18–3.20 (pp. 32–33), 4.2, 4.4 (pp. 34–35). archive.org item Phaladeepika2ndEd.1950ByVSubrahmanyaSastri (djvu text); same translation at https://www.wisdomlib.org/hinduism/book/phaladeepika-by-mantreswara-text-and-translation/d/doc1621575.html .",
+    "PD-Skt": "Phaladīpikā Devanagari text, sanskritdocuments.org: https://sanskritdocuments.org/doc_z_misc_sociology_astrology/phaladIpika.html — 1.7 '…jñendvos tūccalavān nakhoḍvinaśarair digbhūtakṛtyaṃśakaiḥ' (20, 27, 12, 5, 10, 5, 20); 3.18 'svocce pradīptaḥ sukhitas trikoṇe svasthaḥ svagehe muditaḥ suhṛdbhe / śāntas tu saumyagrahavargayuktaḥ śakto mato 'sau sphuṭaraśmijālaḥ'; 3.19 'grahābhibhūtaḥ sa nipīḍitaḥ syāt khalas tu pāpagrahavargayātaḥ / suduḥkhitaḥ śatrugṛhe grahendro nīce 'tibhīto vikalo 'stayātaḥ'.",
+    "VR": "Vālmīki Rāmāyaṇa 1.18.8–9 (Rāma's birth: Caitra, navamī tithi, Punarvasu, 'svoccasaṃstheṣu pañcasu grahesu', Cancer lagna, Jupiter with the Moon), with the Sreenivasa Aiyangar (1910) note naming Sun, Mars, Jupiter, Venus, Saturn as the exalted five: https://www.valmikiramayan.net/utf8/baala/sarga18/balasans18.htm (read 2026-12-07).",
+    "MED": "'Deeptadi Avasthas of the Grahas', medium.com/thoughts-on-jyotish: https://medium.com/thoughts-on-jyotish/deeptadi-avasthas-of-the-grahas-a2eca62a5360 — under Dīpta: 'Ref to the Horoscope of Purushottama Sri Rama.'",
+    "DEKHO": "dekhopanchang.com learning module 18-4 (Aditya Jha, updated 2026-08-30): https://dekhopanchang.com/hi/learn/modules/18-4 — 'Mars at 28° Capricorn: Mars is exalted in Capricorn, so its Deeptadi state is Deepta (brilliant).'",
+    "VJ": "'States of Dignities of Planets', Gochara (BAVA) April 2014, reposted https://vijayajyoti.com/states-of-dignities-of-planets/ (2017-03-13); Deeptadi table from BPHS (Sharma); Dominique Strauss-Kahn case: Cancer lagna, Moon in 9th, exalted Sun with Mars and Rahu in Aries (10th), Jupiter debilitated in 7th; states given: Sun Deepta, Moon Deena, Rahu Dukhita, Vikala and Kopa.",
+    "SWE": "pyswisseph 2.10.03 with SE files resources/ephe, SIDM_LAHIRI, FLG_SWIEPH|FLG_SIDEREAL|FLG_SPEED, mean node (independent of the TypeScript engine)."
+  },
+  "vectors": [
+    {
+      "id": "E7c-B01", "rule": "bphs45 Dīpta (exaltation sign)", "tier": "text-clause",
+      "input": { "planet": "Ju", "lon": 95.0, "rel": null, "malCo": [], "combust": false, "retro": false, "defeated": false },
+      "expected": {
+        "bphs45": { "key": "dipta", "ruleId": "BPHS45.8/svocca", "conditions": ["BPHS45.8/svocca"] },
+        "phaladeepika3": { "key": "pradipta", "ruleId": "PD3.18/svocca", "conditions": ["PD3.18/svocca"] }
+      },
+      "basis": { "bphs45": "text", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "BPHS-Skt-45 v.8 'svoccasthaḥ khecaro dīptaḥ'; BPHS-G-45 vv.8-10; BPHS-S-45 vv.8-10; PVR §15.4.3 (1); PD-Skt 3.18 'svocce pradīptaḥ'.",
+      "obtained": "Jupiter at Cn 5° (its exaltation sign, BPHS 3.49) with no co-tenant, not combust, direct, no war: only the exaltation clause holds."
+    },
+    {
+      "id": "E7c-B02", "rule": "Dīpta / Pradīpta, published example", "tier": "published-example",
+      "input": { "planet": "Ma", "lon": 298.0, "rel": null, "malCo": [], "combust": false, "retro": false, "defeated": false },
+      "assumptions": ["The page gives only 'Mars at 28° Capricorn' with Aries lagna; no co-tenant, combustion or retrogression is mentioned, so all are false."],
+      "expected": {
+        "bphs45": { "key": "dipta", "ruleId": "BPHS45.8/svocca", "conditions": ["BPHS45.8/svocca"] },
+        "phaladeepika3": { "key": "pradipta", "ruleId": "PD3.18/svocca", "conditions": ["PD3.18/svocca"] }
+      },
+      "basis": { "bphs45": "published", "phaladeepika3": "published" },
+      "tolerance": "exact",
+      "source": "DEKHO: 'Mars at 28° Capricorn: Mars is exalted in Capricorn, so its Deeptadi state is Deepta (brilliant).'",
+      "obtained": "Copied from the page's worked example (read 2026-12-07). The page's own scheme is a third list, but it agrees with both of ours on exaltation."
+    },
+    {
+      "id": "E7c-B03", "rule": "Dīpta / Pradīpta and Svastha in a classical chart (Rāma)", "tier": "published-example",
+      "input": {
+        "chartBySign": { "Su": "Ar", "Mo": "Cn", "Ma": "Cp", "Ju": "Cn", "Ve": "Pi", "Sa": "Li" },
+        "lonUsedForTests": { "Su": 15.0, "Mo": 105.0, "Ma": 285.0, "Ju": 106.0, "Ve": 345.0, "Sa": 195.0 },
+        "malCo": { "Su": [], "Mo": [], "Ma": [], "Ju": [], "Ve": [], "Sa": [] },
+        "combust": { "Su": false, "Mo": false, "Ma": false, "Ju": false, "Ve": false, "Sa": false },
+        "retro": { "Su": false, "Mo": false, "Ma": false, "Ju": false, "Ve": false, "Sa": false },
+        "defeated": { "Su": false, "Mo": false, "Ma": false, "Ju": false, "Ve": false, "Sa": false }
+      },
+      "assumptions": [
+        "Degrees are not given by the text; the five exaltations are whole-sign for these grahas in both schemes, so any degree inside the sign gives the same state. lonUsedForTests are mid-sign values chosen to avoid boundaries.",
+        "The Moon is waxing (Caitra śukla navamī), hence benefic, so Jupiter's co-tenant is not malefic.",
+        "No other co-tenancy, combustion, retrogression or war is stated; all are taken as false (Venus's distance from the Sun is not given)."
+      ],
+      "expected": {
+        "bphs45": { "Su": "dipta", "Ma": "dipta", "Ju": "dipta", "Ve": "dipta", "Sa": "dipta", "Mo": "svastha" },
+        "phaladeepika3": { "Su": "pradipta", "Ma": "pradipta", "Ju": "pradipta", "Ve": "pradipta", "Sa": "pradipta", "Mo": "svastha" }
+      },
+      "basis": { "bphs45": "text", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "VR 1.18.9 'svoccasaṃstheṣu pañcasu' (the five in their exaltation) with Aiyangar's note naming Su, Ma, Ju, Ve, Sa; MED cites Rāma's chart as the example of Dīpta; Moon in its own sign Cancer: BPHS-Skt-45 v.8 'svarkṣe svasthaḥ', PD-Skt 3.18 'svasthaḥ svagehe'.",
+      "obtained": "Placements copied from the verse and its commentary; the state read from the clause each placement satisfies."
+    },
+    {
+      "id": "E7c-B04", "rule": "bphs45 exaltation is sign-level; PD Moon MT portion", "tier": "text-clause",
+      "input": { "planet": "Mo", "lon": 45.0, "rel": null, "malCo": [], "combust": false, "retro": false, "defeated": false },
+      "expected": {
+        "bphs45": { "key": "dipta", "ruleId": "BPHS45.8/svocca", "conditions": ["BPHS45.8/svocca"] },
+        "phaladeepika3": { "key": "sukhita", "ruleId": "PD3.18/trikona", "conditions": ["PD3.18/trikona"] }
+      },
+      "basis": { "bphs45": "text", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "BPHS-G-45 and PVR §15.4.3 (1) both say 'exaltation Rasi/rasi' (sign-level); PD-Skt 1.7 'jñendvos tūccalavān … uḍu' (the Moon's MT is the 27° after the exaltation degree 3°) with PD-Skt 3.18 'sukhitas trikoṇe'.",
+      "obtained": "Moon at Ta 15°: in its exaltation sign (BPHS reading) and inside PD 1.7's MT portion Ta [3, 30)."
+    },
+    {
+      "id": "E7c-B05", "rule": "Mercury in Virgo 25°: BPHS sign-level exaltation; PD own portion", "tier": "text-clause",
+      "input": { "planet": "Me", "lon": 175.0, "rel": null, "malCo": [], "combust": false, "retro": false, "defeated": false },
+      "expected": {
+        "bphs45": { "key": "dipta", "ruleId": "BPHS45.8/svocca", "conditions": ["BPHS45.8/svocca"] },
+        "phaladeepika3": { "key": "svastha", "ruleId": "PD3.18/svagriha", "conditions": ["PD3.18/svagriha"] }
+      },
+      "basis": { "bphs45": "text", "phaladeepika3": "text+IMPL:PD Me Vi[20,30) own (BPHS 3.53)" },
+      "tolerance": "exact",
+      "source": "BPHS-G-45/PVR (exaltation Rasi; Virgo is Mercury's exaltation sign, BPHS 3.49); PD-Skt 1.7 (Mercury's MT is the 5° after 15°) and BPHS 3.53 for Vi [20,30) as own.",
+      "obtained": "Mercury at Vi 25°, alone, not combust."
+    },
+    {
+      "id": "E7c-B06", "rule": "Svastha (own sign)", "tier": "text-clause",
+      "input": { "planet": "Sa", "lon": 325.0, "rel": null, "malCo": [], "combust": false, "retro": false, "defeated": false },
+      "expected": {
+        "bphs45": { "key": "svastha", "ruleId": "BPHS45.8/svarksha", "conditions": ["BPHS45.8/svarksha"] },
+        "phaladeepika3": { "key": "svastha", "ruleId": "PD3.18/svagriha", "conditions": ["PD3.18/svagriha"] }
+      },
+      "basis": { "bphs45": "text", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "BPHS-Skt-45 v.8 'svarkṣe svasthaḥ'; PVR §15.4.3 (2); PD-Skt 3.18 'svasthaḥ svagehe'; PD-Skt 1.7 (Saturn's MT is Aq first 20°, so Aq 25° is own).",
+      "obtained": "Saturn at Aq 25°, alone, not combust, direct."
+    },
+    {
+      "id": "E7c-B07", "rule": "Pramudita (BPHS) / Mudita (PD): great friend's sign", "tier": "text-clause",
+      "input": { "planet": "Su", "lon": 255.0, "others": { "Ju": 340.0 }, "relationshipMode": "panchadha", "rel": "greatFriend", "malCo": [], "combust": false, "retro": false, "defeated": false },
+      "expected": {
+        "bphs45": { "key": "pramudita", "ruleId": "BPHS45.8/adhimitra", "conditions": ["BPHS45.8/adhimitra"] },
+        "phaladeepika3": { "key": "mudita", "ruleId": "PD3.18/suhrid", "conditions": ["PD3.18/suhrid"] }
+      },
+      "basis": { "bphs45": "text", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "BPHS-Skt-45 v.8 'svastho 'dhimitrabhe / mudito' (adhimitrabhe muditaḥ); BPHS-G-45 ('great friend's Rasi … Pramudit'); PD-Skt 3.18 'muditaḥ suhṛdbhe'. Relations: BPHS 3.55 (Su→Ju friend), 3.56 (Pi is 4th from Sg: temporal friend), 3.57 (adhimitra).",
+      "obtained": "Sun at Sg 15°, Jupiter (its lord) in Pisces."
+    },
+    {
+      "id": "E7c-B08", "rule": "Śānta (BPHS) / Mudita (PD): friend's sign", "tier": "text-clause",
+      "input": { "planet": "Mo", "lon": 255.0, "others": { "Ju": 340.0 }, "relationshipMode": "panchadha", "rel": "friend", "malCo": [], "combust": false, "retro": false, "defeated": false },
+      "expected": {
+        "bphs45": { "key": "shanta", "ruleId": "BPHS45.8/mitra", "conditions": ["BPHS45.8/mitra"] },
+        "phaladeepika3": { "key": "mudita", "ruleId": "PD3.18/suhrid", "conditions": ["PD3.18/suhrid"] }
+      },
+      "basis": { "bphs45": "text", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "BPHS-Skt-45 v.8 'mitrabhe śāntaḥ'; PVR §15.4.3 (4); PD-Skt 3.18 'muditaḥ suhṛdbhe'. Relations: BPHS 3.55 Mo→Ju neutral, 3.56 temporal friend (4th), compound mitra.",
+      "obtained": "Moon at Sg 15°, Jupiter in Pisces; Moon not combust (no Sun given within 12°)."
+    },
+    {
+      "id": "E7c-B09", "rule": "Dīna (BPHS) / Śānta via benefic vargas (PD): neutral's sign", "tier": "text-clause",
+      "input": { "planet": "Ju", "lon": 45.0, "others": { "Ve": 340.0 }, "relationshipMode": "panchadha", "rel": "neutral", "malCo": [], "combust": false, "retro": false, "defeated": false, "natures": { "Me": "benefic" } },
+      "expected": {
+        "bphs45": { "key": "dina", "ruleId": "BPHS45.8/sama", "conditions": ["BPHS45.8/sama"] },
+        "phaladeepika3": { "key": "shanta", "ruleId": "PD3.18/saumya-varga", "conditions": ["PD3.18/saumya-varga"], "B": 2.5, "vargaLords": { "D1": "Ve", "D2": "Su", "D3": "Me", "D9": "Ve", "D12": "Ma", "D30": "Ju" } }
+      },
+      "basis": { "bphs45": "text", "phaladeepika3": "text+IMPL:Q6 (weighted ṣaḍvarga)" },
+      "tolerance": "exact",
+      "source": "BPHS-Skt-45 v.8 'samabhe dīnaḥ'; PVR §15.4.3 (5); PD-Skt 3.18 'śāntas tu saumyagrahavargayuktaḥ' with PD 3.2-3.4 (ṣaḍvarga, weights, lords). Relations: Ju→Ve natural enemy (BPHS 3.55), Pi 11th from Ta temporal friend → sama.",
+      "obtained": "Jupiter at Ta 15°, Venus in Pisces. Varga signs by vargas.md §2 defaults: D2 Ta second half → Sun; D3 part 1 → Vi; D9 partIndex(15, 9) = 4 from Cp (vargas §9, fixed sign: s+8) → Ta; D12 part 6 → Sc; D30 even [12,20) → Jupiter. B = 1 + 0.5 (Me) + 0.5 (Ve) + 0.5 (Ju) = 2.5 > 1.75 (2.0 if Mercury were malefic: same state)."
+    },
+    {
+      "id": "E7c-B10", "rule": "Duḥkhita (BPHS) / Suduḥkhita (PD): enemy's sign", "tier": "text-clause",
+      "input": { "planet": "Mo", "lon": 255.0, "others": { "Ju": 45.0 }, "relationshipMode": "panchadha", "rel": "enemy", "malCo": [], "combust": false, "retro": false, "defeated": false },
+      "expected": {
+        "bphs45": { "key": "duhkhita", "ruleId": "BPHS45.9/shatru", "conditions": ["BPHS45.9/shatru"] },
+        "phaladeepika3": { "key": "suduhkhita", "ruleId": "PD3.19/shatru-griha", "conditions": ["PD3.19/shatru-griha"] }
+      },
+      "basis": { "bphs45": "text", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "BPHS-Skt-45 v.9 'śatrubhe duḥkhitaḥ'; BPHS-G-45 ('enemy's Rasi … Duhkhit'); PVR §15.4.3 (6); PD-Skt 3.19 'suduḥkhitaḥ śatrugṛhe'. Relations: Mo→Ju neutral, Ta is 6th from Sg (temporal enemy) → śatru.",
+      "obtained": "Moon at Sg 15°, Jupiter in Taurus."
+    },
+    {
+      "id": "E7c-B11", "rule": "bphs45 Vikala (malefic company)", "tier": "text-clause",
+      "input": { "planet": "Ju", "lon": 345.0, "others": { "Sa": 350.0 }, "rel": null, "malCo": ["Sa"], "combust": false, "retro": false, "defeated": false },
+      "expected": {
+        "bphs45": { "key": "vikala", "ruleId": "BPHS45.9/papa-samyuta", "conditions": ["BPHS45.8/svarksha", "BPHS45.9/papa-samyuta"] },
+        "phaladeepika3": { "key": "svastha", "ruleId": "PD3.18/svagriha", "conditions": ["PD3.18/svagriha"] }
+      },
+      "basis": { "bphs45": "text+IMPL:Q7 (grade precedence: Vikala 7 over Svastha 2)", "phaladeepika3": "text (PD has no malefic-company state)" },
+      "tolerance": "exact",
+      "source": "BPHS-Skt-45 v.9 'vikalaḥ pāpasaṃyutaḥ'; BPHS-G-45 ('yuti with a malefic … Vikal'); PVR §15.4.3 (7).",
+      "obtained": "Jupiter in its own sign Pisces with Saturn (natural malefic) in the same sign, 5° apart (no war)."
+    },
+    {
+      "id": "E7c-B12", "rule": "bphs45 Khala (great enemy's sign, Q1 reading)", "tier": "text-clause",
+      "input": { "planet": "Sa", "lon": 135.0, "others": { "Su": 10.0 }, "relationshipMode": "panchadha", "rel": "greatEnemy", "malCo": [], "combust": false, "retro": false, "defeated": false },
+      "expected": {
+        "bphs45": { "key": "khala", "ruleId": "BPHS45.9/khala-griha", "conditions": ["BPHS45.9/khala-griha"] },
+        "phaladeepika3": { "key": "suduhkhita", "ruleId": "PD3.19/shatru-griha", "conditions": ["PD3.19/shatru-griha"] }
+      },
+      "basis": { "bphs45": "text+IMPL:Q1 (BPHS-G reading 'great enemy'; PVR would also give Khala here because Le is a malefic's sign)", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "BPHS-Skt-45 v.9 'khalaḥ khalagṛhe'; BPHS-G-45 ('great enemy's Rasi … Khal'); PVR §15.4.3 (8) ('a malefic planet's rasi'). Relations: Sa→Su natural enemy, Ar is 9th from Le (temporal enemy) → adhiśatru.",
+      "obtained": "Saturn at Le 15°, Sun in Aries (125° away: not combust)."
+    },
+    {
+      "id": "E7c-B13", "rule": "bphs45 Kopa (combust) over Vikala; PD Vikala (combust)", "tier": "text-clause",
+      "input": { "planet": "Me", "lon": 70.0, "others": { "Su": 65.0 }, "rel": null, "malCo": ["Su"], "combust": true, "retro": false, "defeated": false },
+      "expected": {
+        "bphs45": { "key": "kopa", "ruleId": "BPHS45.9/arka-samyuta", "conditions": ["BPHS45.8/svarksha", "BPHS45.9/papa-samyuta", "BPHS45.9/arka-samyuta"] },
+        "phaladeepika3": { "key": "vikala", "ruleId": "PD3.19/asta", "conditions": ["PD3.18/svagriha", "PD3.19/asta"] }
+      },
+      "basis": { "bphs45": "text (combust overrides: plan E7 item 6)", "phaladeepika3": "text (PD 4.4: eclipsed rays weaken even own/exalted)" },
+      "tolerance": "exact",
+      "source": "BPHS-Skt-45 v.9 'kopī syād arkasaṃyutaḥ'; BPHS-G-45 ('eclipsed by Surya … Kop'); BPHS-S-45 ('eclipsed by the Sun— Kopa'); PVR §15.4.3 (9); PD-Skt 3.19 'vikalo 'stayātaḥ'; PD 4.4. Combustion orb Mercury direct 14° (astro-core §7.2).",
+      "obtained": "Mercury at Ge 10° (own), Sun at Ge 5°: 5° < 14°, same sign."
+    },
+    {
+      "id": "E7c-B14", "rule": "bphs45 Kopa across a sign boundary (combust, not same sign)", "tier": "text-clause",
+      "input": { "planet": "Me", "lon": 61.0, "others": { "Su": 58.0 }, "rel": null, "malCo": [], "combust": true, "retro": false, "defeated": false },
+      "expected": {
+        "bphs45": { "key": "kopa", "ruleId": "BPHS45.9/arka-samyuta", "conditions": ["BPHS45.8/svarksha", "BPHS45.9/arka-samyuta"] },
+        "phaladeepika3": { "key": "vikala", "ruleId": "PD3.19/asta", "conditions": ["PD3.18/svagriha", "PD3.19/asta"] }
+      },
+      "basis": { "bphs45": "text+IMPL:Q3 (translations' 'eclipsed by the Sun'; the literal 'arkasaṃyuta' would not apply across signs)", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "BPHS-G-45, BPHS-S-45 ('eclipsed by the Sun'), PVR ('joined closely by Sun'); PD-Skt 3.19 'astayātaḥ'.",
+      "obtained": "Mercury at Ge 1°, Sun at Ta 28°: 3° apart, combust, different signs, so no malefic co-tenant."
+    },
+    {
+      "id": "E7c-B15", "rule": "bphs45 precedence: Khala (8) is not replaced by Vikala (7)", "tier": "text-clause",
+      "input": { "planet": "Sa", "lon": 135.0, "others": { "Su": 10.0, "Ma": 140.0 }, "relationshipMode": "panchadha", "rel": "greatEnemy", "malCo": ["Ma"], "combust": false, "retro": false, "defeated": false },
+      "expected": {
+        "bphs45": { "key": "khala", "ruleId": "BPHS45.9/khala-griha", "conditions": ["BPHS45.9/papa-samyuta", "BPHS45.9/khala-griha"] }
+      },
+      "basis": { "bphs45": "text+IMPL:Q7 (BPHS v.7 order as grade)" },
+      "tolerance": "exact",
+      "source": "BPHS-Skt-45 v.7 order (… duḥkhita, vikala, khala, kopī) = BPHS-S-45 v.7 with errata = PVR §15.4.3 order; clauses v.9.",
+      "obtained": "E7c-B12 plus Mars (malefic) in Leo 5° from Saturn (no war)."
+    },
+    {
+      "id": "E7c-B16", "rule": "bphs45 debilitation has no clause (literal reading, Q2)", "tier": "text-clause",
+      "input": { "planet": "Ma", "lon": 105.0, "others": { "Mo": 135.0 }, "relationshipMode": "panchadha", "rel": "greatFriend", "malCo": [], "combust": false, "retro": false, "defeated": false },
+      "expected": {
+        "bphs45": { "key": "pramudita", "ruleId": "BPHS45.8/adhimitra", "conditions": ["BPHS45.8/adhimitra"] },
+        "phaladeepika3": { "key": "atibhita", "ruleId": "PD3.19/nicha", "conditions": ["PD3.19/nicha"] }
+      },
+      "basis": { "bphs45": "text+IMPL:Q2", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "BPHS-Skt-45 vv.8-9, BPHS-G-45, BPHS-S-45, PVR §15.4.3: no debilitation clause in any; PD-Skt 3.19 'nīce 'tibhītaḥ'. Relations: Ma→Mo natural friend, Le is 2nd from Cn (temporal friend) → adhimitra.",
+      "obtained": "Mars at Cn 15° (debilitation sign), Moon in Leo."
+    },
+    {
+      "id": "E7c-B17", "rule": "Exalted graha in malefic company", "tier": "text-clause",
+      "input": { "planet": "Su", "lon": 10.0, "others": { "Ma": 15.0 }, "rel": null, "malCo": ["Ma"], "combust": false, "retro": false, "defeated": false },
+      "expected": {
+        "bphs45": { "key": "vikala", "ruleId": "BPHS45.9/papa-samyuta", "conditions": ["BPHS45.8/svocca", "BPHS45.9/papa-samyuta"] },
+        "phaladeepika3": { "key": "pradipta", "ruleId": "PD3.18/svocca", "conditions": ["PD3.18/svocca"] }
+      },
+      "basis": { "bphs45": "text+IMPL:Q7", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "BPHS-Skt-45 vv.8-9 (both clauses hold); PD-Skt 3.18.",
+      "obtained": "Sun at Ar 10° with Mars at Ar 15°."
+    },
+    {
+      "id": "E7c-B18", "rule": "Published practitioner reading (DSK chart): relation mode and multi-state listing", "tier": "published-example",
+      "input": {
+        "chartBySign": { "Su": "Ar", "Ma": "Ar", "Ra": "Ar", "Mo": "Pi", "Ju": "Cp" },
+        "lonUsedForTests": { "Su": 11.0, "Ma": 20.0, "Ra": 5.0, "Mo": 345.0, "Ju": 285.0 },
+        "relationshipMode": "naisargika",
+        "rel": { "Mo": "neutral" },
+        "malCo": { "Su": ["Ma", "Ra"], "Mo": [] },
+        "combust": { "Su": false, "Mo": false },
+        "retro": { "Su": false, "Mo": false },
+        "defeated": { "Su": false, "Mo": false }
+      },
+      "assumptions": [
+        "Only signs are stated (Cancer lagna; Moon 9th = Pisces; Sun exalted in the 10th = Aries with Mars and Rahu; Jupiter debilitated in the 7th = Capricorn). lonUsedForTests are in-sign values chosen to avoid boundaries.",
+        "The Moon is taken as alone in Pisces and not combust (the article states no co-tenant)."
+      ],
+      "expected": {
+        "bphs45": {
+          "Mo": { "key": "dina", "ruleId": "BPHS45.8/sama" },
+          "Su": { "conditionsInclude": ["BPHS45.8/svocca"] },
+          "Ra": null
+        }
+      },
+      "disagreements": [
+        "Moon: the article's 'Deena' matches only relationshipMode = naisargika (Mo→Ju natural neutral). Under the default panchadha mode, Capricorn is 11th from Pisces (temporal friend) → mitra → Śānta (§11.3.9 Q9).",
+        "Sun: the article names 'Deepta'; §11.3 lists Dīpta among the conditions but the primary state is Vikala (Mars and Rahu in the sign; grade rule Q7).",
+        "Rahu: the article gives 'Dukhita, Vikala and Kopa'; §11.3.6 gives the nodes no state (Q8)."
+      ],
+      "basis": { "bphs45": "published" },
+      "tolerance": "exact",
+      "source": "VJ (Gochara/BAVA April 2014; vijayajyoti.com 2017-03-13), Dominique Strauss-Kahn case study.",
+      "obtained": "Placements and states copied from the article's text (its chart images were not read)."
+    },
+    {
+      "id": "E7c-B19", "rule": "Nodes are UNDEFINED", "tier": "text-clause",
+      "input": { "planet": "Ra", "lon": 40.0 },
+      "expected": { "bphs45": null, "phaladeepika3": null },
+      "basis": { "bphs45": "text+IMPL:Q8", "phaladeepika3": "text+IMPL:Q8" },
+      "tolerance": "exact",
+      "source": "BPHS 3.55 relations defined for the seven grahas only (jaimini-misc §2.3); nodes never combust (astro-core §7.2, Santhanam's note to BPHS 7.28-29) and never in war (astro-core §7.4); plan-fixes E7 item 6 'Nodes are UNDEFINED'.",
+      "obtained": "Rahu in Taurus (its bphs47 exaltation sign): still null."
+    },
+    {
+      "id": "E7c-P01", "rule": "PD Sukhita (moolatrikona portion)", "tier": "text-clause",
+      "input": { "planet": "Su", "lon": 130.0, "rel": null, "malCo": [], "combust": false, "retro": false, "defeated": false },
+      "expected": {
+        "bphs45": { "key": "svastha", "ruleId": "BPHS45.8/svarksha", "conditions": ["BPHS45.8/svarksha"] },
+        "phaladeepika3": { "key": "sukhita", "ruleId": "PD3.18/trikona", "conditions": ["PD3.18/trikona"] }
+      },
+      "basis": { "bphs45": "text", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "PD-Skt 3.18 'sukhitas trikoṇe'; PD-Skt 1.7 (Sun: first 20° of Leo, 'nakha' = 20); BPHS-Skt-45 v.8 'svarkṣe svasthaḥ' (BPHS 45 has no MT state).",
+      "obtained": "Sun at Le 10°."
+    },
+    {
+      "id": "E7c-P02", "rule": "PD 1.7 Venus MT = Li [0, 5)", "tier": "text-clause",
+      "cases": [
+        { "input": { "planet": "Ve", "lon": 183.0 }, "expected": { "phaladeepika3": { "key": "sukhita", "ruleId": "PD3.18/trikona" } } },
+        { "input": { "planet": "Ve", "lon": 185.0 }, "expected": { "phaladeepika3": { "key": "svastha", "ruleId": "PD3.18/svagriha" } }, "note": "boundary: half-open [0,5), 5.0° belongs to the own portion (jaimini-misc §0.2)" },
+        { "input": { "planet": "Ve", "lon": 190.0 }, "expected": { "phaladeepika3": { "key": "svastha", "ruleId": "PD3.18/svagriha" } }, "note": "BPHS 3.53 would call Li 10° moolatrikona; PD 1.7 does not" }
+      ],
+      "commonInput": { "rel": null, "malCo": [], "combust": false, "retro": false, "defeated": false },
+      "basis": { "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "PD-Skt 1.7 'digbhūtakṛtyaṃśakaiḥ' (Ju 10, Ve 5 = bhūta, Sa 20); Sastri: 'the first five degrees in Tula'.",
+      "obtained": "Venus alone in Libra at 3°, 5°, 10°."
+    },
+    {
+      "id": "E7c-P03", "rule": "PD Moon and Mercury exaltation / MT / own boundaries", "tier": "text-clause",
+      "cases": [
+        { "input": { "planet": "Mo", "lon": 32.999 }, "expected": { "phaladeepika3": { "key": "pradipta", "ruleId": "PD3.18/svocca" } } },
+        { "input": { "planet": "Mo", "lon": 33.0 }, "expected": { "phaladeepika3": { "key": "sukhita", "ruleId": "PD3.18/trikona" } } },
+        { "input": { "planet": "Me", "lon": 164.999 }, "expected": { "phaladeepika3": { "key": "pradipta", "ruleId": "PD3.18/svocca" } } },
+        { "input": { "planet": "Me", "lon": 165.0 }, "expected": { "phaladeepika3": { "key": "sukhita", "ruleId": "PD3.18/trikona" } }, "note": "Sastri glosses '16° to 20°'; the half-open convention (§0.2) puts 15.0° in the MT portion" },
+        { "input": { "planet": "Me", "lon": 170.0 }, "expected": { "phaladeepika3": { "key": "svastha", "ruleId": "PD3.18/svagriha" } }, "note": "[IMPL] Vi [20,30) own, from BPHS 3.53" }
+      ],
+      "commonInput": { "rel": null, "malCo": [], "combust": false, "retro": false, "defeated": false },
+      "basis": { "phaladeepika3": "text (+IMPL for Vi 20°)" },
+      "tolerance": "exact",
+      "source": "PD-Skt 1.7 'jñendvos tūccalavān … uḍu … śara' (Moon 27° and Mercury 5° counted from the exaltation degrees 3° and 15°); PD 1.6 exaltation degrees; jaimini-misc §0.2 half-open rule.",
+      "obtained": "Single graha, no other condition."
+    },
+    {
+      "id": "E7c-P04", "rule": "PD Śakta raises a debilitated graha (retrograde)", "tier": "text-clause",
+      "input": { "planet": "Sa", "lon": 15.0, "rel": null, "malCo": [], "combust": false, "retro": true, "defeated": false },
+      "expected": {
+        "phaladeepika3": { "key": "shakta", "ruleId": "PD3.18/sphuta-rashmi", "conditions": ["PD3.18/sphuta-rashmi", "PD3.19/nicha"] }
+      },
+      "basis": { "phaladeepika3": "text+IMPL:Q5 (Śakta = retrograde; DISPUTED: PD 3.18 defines Śakta by bright rays) and Q7 (raise only)" },
+      "tolerance": "exact",
+      "source": "PD-Skt 3.18 'śakto mato 'sau sphuṭaraśmijālaḥ'; PD 4.4 (Sastri): strong 'when he is retrograde or when his rays are full and brilliant, though posited in a depression or inimical Rasi or Amsa'; JSD 26 gloss (Śakta: often retrograde).",
+      "obtained": "Saturn at Ar 15° (debilitation sign), retrograde, alone, far from the Sun."
+    },
+    {
+      "id": "E7c-P05", "rule": "PD Śakta never lowers a better placement", "tier": "text-clause",
+      "cases": [
+        { "input": { "planet": "Sa", "lon": 200.0, "retro": true }, "expected": { "phaladeepika3": { "key": "pradipta", "ruleId": "PD3.18/svocca", "conditions": ["PD3.18/svocca", "PD3.18/sphuta-rashmi"] } } }
+      ],
+      "commonInput": { "rel": null, "malCo": [], "combust": false, "defeated": false },
+      "basis": { "phaladeepika3": "text+IMPL:Q7" },
+      "tolerance": "exact",
+      "source": "PD 3.20 (graded list: Pradīpta full, Vikala nil, proportional in between, in order); PD 4.4.",
+      "obtained": "Saturn at Li 20° (its exaltation), retrograde."
+    },
+    {
+      "id": "E7c-P06", "rule": "PD Atibhīta (debilitation)", "tier": "text-clause",
+      "input": { "planet": "Ju", "lon": 280.0, "rel": null, "malCo": [], "combust": false, "retro": false, "defeated": false },
+      "expected": {
+        "phaladeepika3": { "key": "atibhita", "ruleId": "PD3.19/nicha", "conditions": ["PD3.19/nicha"] }
+      },
+      "basis": { "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "PD-Skt 3.19 'nīce 'tibhītaḥ'; Sastri: 'greatly afraid when he is in his depression'.",
+      "obtained": "Jupiter at Cp 10°, direct, alone, far from the Sun."
+    },
+    {
+      "id": "E7c-P07", "rule": "PD Nipīḍita (defeated in graha yuddha), real sky", "tier": "text-clause",
+      "input": {
+        "instantUT": "2023-03-02T05:00:00Z", "planet": "Ju", "lon": 347.962096,
+        "others": { "Ve": 347.937237, "Su": 317.162705 },
+        "lat": { "Ju": -1.1076, "Ve": -0.6191 },
+        "rel": null, "malCo": [], "combust": false, "retro": false, "defeated": true
+      },
+      "expected": {
+        "bphs45": { "key": "svastha", "ruleId": "BPHS45.8/svarksha", "conditions": ["BPHS45.8/svarksha"] },
+        "phaladeepika3": { "key": "nipidita", "ruleId": "PD3.19/graha-abhibhuta", "conditions": ["PD3.18/svagriha", "PD3.19/graha-abhibhuta"] }
+      },
+      "basis": { "bphs45": "text", "phaladeepika3": "text+IMPL:Q7 (lower only)" },
+      "tolerance": "exact",
+      "source": "PD-Skt 3.19 'grahābhibhūtaḥ sa nipīḍitaḥ syāt'; PD 4.4 ('though occupying … his own Rasi … becomes weak, should his rays be overpowered'); positions SWE; war per astro-core §7.4 (separation < 1°, the northern planet wins: Venus −0.619° vs Jupiter −1.108°; Venus also wins under lesserLongitude (0.025° behind Jupiter), brightness and venusAlwaysWins).",
+      "obtained": "Jupiter in its own sign Pisces 36 min before the 2023-03-02 Venus–Jupiter conjunction (05:35:54 UT), Venus 0.025° behind it; Venus (benefic) is the only co-tenant; 30.8° from the Sun (not combust). Moved from the conjunction instant, where the two were 3e-6° apart and a ΔT change of 0.3 s would reverse their longitude order."
+    },
+    {
+      "id": "E7c-P08", "rule": "PD Vikala (combust) over Pradīpta and Śakta, real sky", "tier": "text-clause",
+      "input": {
+        "instantUT": "2025-03-23T00:00:00Z", "planet": "Ve", "lon": 338.471648,
+        "others": { "Su": 338.395609, "Me": 341.76155, "Ra": 332.998631 },
+        "lat": { "Ve": 8.4145 },
+        "rel": null, "malCo": ["Su", "Me", "Ra"], "combust": true, "retro": true, "defeated": false
+      },
+      "expected": {
+        "bphs45": { "key": "kopa", "ruleId": "BPHS45.9/arka-samyuta", "conditions": ["BPHS45.8/svocca", "BPHS45.9/papa-samyuta", "BPHS45.9/arka-samyuta"] },
+        "phaladeepika3": { "key": "vikala", "ruleId": "PD3.19/asta", "conditions": ["PD3.18/svocca", "PD3.18/sphuta-rashmi", "PD3.19/asta"] }
+      },
+      "basis": { "bphs45": "text", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "PD-Skt 3.19 'vikalo 'stayātaḥ'; PD 4.4 ('though occupying an exaltation … becomes weak, should his rays be … eclipsed'); BPHS-Skt-45 v.9; positions SWE; Venus retrograde orb 8° (astro-core §7.2), distance 0.076°; Mercury malefic by majority of its co-tenants (Su, Ra vs Ve; strength §B0.3).",
+      "obtained": "Venus exalted in Pisces at its 2025-03-23 inferior conjunction.",
+      "note": "Not a case of 'astayāta' in the verse's sense: Venus was 8.4145° north of the ecliptic, so its angular separation from the Sun was 8.415°, more than the 8° retrograde orb, and it was visible. It is combust only because astro-core §7.2 reads the orb in ecliptic longitude (the default, 0.0760°); in kālāṃśa it is combust at New Delhi too (oblique ascension 7.573°, descension 0.965°), but not at every latitude (51.5° N: ascension 13.200°). The vector checks the clause as the spec implements it. E7c-P10 is the exemplar whose combustion does not depend on the measure (also H1's Mercury, 3.366° in longitude, 4.780° on the sky)."
+    },
+    {
+      "id": "E7c-P09", "rule": "PD Khala (malefic vargas, neutral's sign), real sky", "tier": "text-clause",
+      "input": {
+        "instantUT": "2025-03-23T00:00:00Z", "planet": "Ma", "lon": 86.712989,
+        "others": { "Me": 341.76155, "Su": 338.395609, "Mo": 254.444897 },
+        "relationshipMode": "panchadha", "rel": "neutral", "malCo": [], "combust": false, "retro": false, "defeated": false,
+        "natures": { "Mo": "malefic", "Me": "malefic" }
+      },
+      "expected": {
+        "bphs45": { "key": "dina", "ruleId": "BPHS45.8/sama", "conditions": ["BPHS45.8/sama"] },
+        "phaladeepika3": { "key": "khala", "ruleId": "PD3.19/papa-varga", "conditions": ["PD3.19/papa-varga"], "B": 0.5, "vargaLords": { "D1": "Me", "D2": "Mo", "D3": "Sa", "D9": "Me", "D12": "Ma", "D30": "Ve" } }
+      },
+      "basis": { "bphs45": "text", "phaladeepika3": "text+IMPL:Q6" },
+      "tolerance": "exact",
+      "source": "PD-Skt 3.19 'khalas tu pāpagrahavargayātaḥ' with PD 3.2-3.4; BPHS-Skt-45 v.8 'samabhe dīnaḥ'; positions SWE. Relations: Ma→Me natural enemy; Me in Pi is 10th from Ge (temporal friend) → sama. Moon waning (elongation 276.05°); Mercury malefic (co-tenants Su, Ra vs Ve).",
+      "obtained": "Mars at Ge 26.713°. Varga signs: D2 Ge second half → Moon; D3 part 2 → Aq; D9 partIndex(26.712989, 9) = 8 from Li (vargas §9, dual sign: s+4) → Ge; D12 part 10 → Ar; D30 odd [25,30) → Venus. Only D30 is benefic: B = 0.5."
+    },
+    {
+      "id": "E7c-P10", "rule": "PD Vikala (combust) over Pradīpta, real sky, combust under every measure", "tier": "text-clause",
+      "input": {
+        "instantUT": "2014-07-25T00:00:00Z", "planet": "Ju", "lon": 97.839766,
+        "others": { "Su": 97.9398, "Mo": 76.523505, "Me": 82.433047, "Ra": 179.349448, "Ke": 359.349448 },
+        "lat": { "Ju": 0.3963 },
+        "rel": null, "malCo": ["Su"], "combust": true, "retro": false, "defeated": false
+      },
+      "expected": {
+        "bphs45": { "key": "kopa", "ruleId": "BPHS45.9/arka-samyuta", "conditions": ["BPHS45.8/svocca", "BPHS45.9/papa-samyuta", "BPHS45.9/arka-samyuta"] },
+        "phaladeepika3": { "key": "vikala", "ruleId": "PD3.19/asta", "conditions": ["PD3.18/svocca", "PD3.19/asta"] }
+      },
+      "measures": {
+        "$comment": "Jupiter–Sun distance under each astro-core §7.2 reading, all against Jupiter's 11° orb: ecliptic longitude (the default), the angular separation on the sky, and kālāṃśa (|OA_Ju − OA_Su| and |OD_Ju − OD_Su|, OA = RA − asin(tan φ tan δ), OD = RA + asin(tan φ tan δ)) at the latitudes listed. Raw pyswisseph 2.10.03 (true equator of date for RA and δ).",
+        "longitude": 0.1000,
+        "angularSeparation": 0.4088,
+        "kalamsha": { "0": [0.0093, 0.0093], "28.6139": [0.2666, 0.248], "51.5": [0.6623, 0.6436], "-33.9": [0.311, 0.3297], "60": [1.0379, 1.0193], "66": [1.7964, 1.7778] }
+      },
+      "basis": { "bphs45": "text+IMPL:Q3", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "PD-Skt 3.19 'vikalo 'stayātaḥ'; PD 4.4 ('though occupying an exaltation … becomes weak, should his rays be … eclipsed'); BPHS-Skt-45 vv. 8–9; positions SWE; Jupiter orb 11° (astro-core §7.2).",
+      "obtained": "Jupiter exalted in Cancer, direct, 0.10° behind the Sun in longitude (0.41° on the sky) one day after its 2014-07-24 conjunction: set in the Sun's rays by every measure. The Sun is its only co-tenant in Cancer (the Moon, Mercury and Venus are in Gemini, Rāhu in Virgo, Ketu in Pisces); no other graha within 1°, so no war."
+    },
+    {
+      "id": "E7c-B20", "rule": "bphs45 Kopa across a sign boundary, real sky (Q3, DISPUTED)", "tier": "text-clause",
+      "input": {
+        "instantUT": "2023-04-16T00:00:00Z", "planet": "Ju", "lon": 358.558334,
+        "others": { "Su": 1.572238, "Mo": 306.451975, "Ke": 190.463966 },
+        "rel": null, "malCo": [], "combust": true, "retro": false, "defeated": false
+      },
+      "expected": {
+        "bphs45": { "key": "kopa", "ruleId": "BPHS45.9/arka-samyuta", "conditions": ["BPHS45.8/svarksha", "BPHS45.9/arka-samyuta"] },
+        "phaladeepika3": { "key": "vikala", "ruleId": "PD3.19/asta", "conditions": ["PD3.18/svagriha", "PD3.19/asta"] }
+      },
+      "byKopaReading": {
+        "$comment": "jaimini-misc §11.3.9 Q3. The default reads arkasaṃyuta as combustion; the literal reading (no setting) makes a graha Kopa when it is in the Sun's sign, read like pāpasaṃyuta in the same verse. Applied by hand: the combust flag of the bphs45 clause is replaced by 'in the Sun's sign'.",
+        "literal": { "sameSignAsSun": false, "bphs45": { "key": "svastha", "ruleId": "BPHS45.8/svarksha", "conditions": ["BPHS45.8/svarksha"] } }
+      },
+      "basis": { "bphs45": "text+IMPL:Q3", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "BPHS-Skt-45 v.8 'svarkṣe svasthaḥ', v.9 'kopī syād arkasaṃyutaḥ' (BPHS-G 'eclipsed by Surya'; BPHS-S 'eclipsed by the Sun'; PVR §15.4.3 'joined closely by Sun'); PD-Skt 3.18 'svasthaḥ svagehe', 3.19 'vikalo 'stayātaḥ'; positions SWE; Jupiter orb 11° (astro-core §7.2), distance 3.0139°.",
+      "obtained": "Jupiter in its own sign Pisces at 28.5583°, alone there, 3.0139° behind the Sun at Ar 1.5722°: combust across the sign boundary, so Kopa by the orb and not Kopa by the sign."
+    },
+    {
+      "id": "E7c-B21", "rule": "bphs45 Vikala, not Kopa, in the Sun's sign outside the orb, real sky (Q3, DISPUTED)", "tier": "text-clause",
+      "input": {
+        "instantUT": "2023-04-16T00:00:00Z", "planet": "Me", "lon": 19.983742,
+        "others": { "Su": 1.572238, "Ra": 10.463966, "Ma": 76.731905 },
+        "relationshipMode": "panchadha", "rel": "friend", "malCo": ["Su", "Ra"], "combust": false, "retro": false, "defeated": false
+      },
+      "expected": {
+        "bphs45": { "key": "vikala", "ruleId": "BPHS45.9/papa-samyuta", "conditions": ["BPHS45.8/mitra", "BPHS45.9/papa-samyuta"] },
+        "phaladeepika3": { "key": "mudita", "ruleId": "PD3.18/suhrid", "conditions": ["PD3.18/suhrid"] }
+      },
+      "byKopaReading": {
+        "$comment": "jaimini-misc §11.3.9 Q3, as for E7c-B20: under the literal reading (no setting) Mercury, in the Sun's sign, is Kopa 9 although it is outside the orb.",
+        "literal": { "sameSignAsSun": true, "bphs45": { "key": "kopa", "ruleId": "BPHS45.9/arka-samyuta", "conditions": ["BPHS45.8/mitra", "BPHS45.9/papa-samyuta", "BPHS45.9/arka-samyuta"] } }
+      },
+      "basis": { "bphs45": "text+IMPL:Q3", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "BPHS-Skt-45 v.8 'mitrabhe śāntaḥ', v.9 'vikalaḥ pāpasaṃyutaḥ', 'kopī syād arkasaṃyutaḥ'; PD-Skt 3.18 'muditaḥ suhṛdbhe'; positions SWE. Relation (§3.3): Me→Ma natural neutral; Mars in Gemini is 3rd from Aries (temporal friend) → mitra. Mercury direct, orb 14° (astro-core §7.2), distance 18.4115°.",
+      "obtained": "Mercury at Ar 19.9837° with the Sun (Ar 1.5722°) and mean Rāhu (Ar 10.4640°), both natural malefics: Vikala by the malefic company, not combust, so not Kopa by the orb; Kopa by the sign."
+    },
+    {
+      "id": "E7c-B22", "rule": "bphs45 Khala, not Vikala, in the Sun's sign outside the orb when the sign's lord is a great enemy, real sky (Q3, DISPUTED)", "tier": "text-clause",
+      "input": {
+        "instantUT": "2029-04-15T00:00:00Z", "planet": "Sa", "lon": 17.726722,
+        "others": { "Su": 1.045053, "Mo": 13.020309, "Me": 19.152996, "Ve": 6.703715, "Ma": 153.4517 },
+        "relationshipMode": "panchadha", "rel": "greatEnemy", "malCo": ["Su", "Me"], "combust": false, "retro": false, "defeated": false,
+        "natures": { "Mo": "benefic", "Me": "malefic" }
+      },
+      "expected": {
+        "bphs45": { "key": "khala", "ruleId": "BPHS45.9/khala-griha", "conditions": ["BPHS45.9/papa-samyuta", "BPHS45.9/khala-griha"] },
+        "phaladeepika3": { "key": "atibhita", "ruleId": "PD3.19/nicha", "conditions": ["PD3.19/nicha"] }
+      },
+      "byKopaReading": {
+        "$comment": "jaimini-misc §11.3.9 Q3, as for E7c-B20: under the literal reading (no setting) Saturn, in the Sun's sign, is Kopa 9 although it is outside the orb. Under the default the Sun's company meets the Vikala clause, but the great enemy's sign is Khala 8, which outranks Vikala 7: a same-sign, not-combust graha is at least Vikala, not always Vikala.",
+        "literal": { "sameSignAsSun": true, "bphs45": { "key": "kopa", "ruleId": "BPHS45.9/arka-samyuta", "conditions": ["BPHS45.9/papa-samyuta", "BPHS45.9/khala-griha", "BPHS45.9/arka-samyuta"] } }
+      },
+      "basis": { "bphs45": "text+IMPL:Q1 (Khala = great enemy's sign), Q2 (Saturn is debilitated in Aries: the relation decides), Q3 and Q7 (Khala 8 over Vikala 7)", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "BPHS-Skt-45 v.9 'vikalaḥ pāpasaṃyutaḥ', 'khalaḥ khalagṛhe' (BPHS-G: great enemy's sign), 'kopī syād arkasaṃyutaḥ'; PD-Skt 3.19 'nīce 'tibhītaḥ'; positions SWE (pyswisseph 2.10.03, Lahiri, mean node). Relation (§3.1–3.3): Sa→Ma natural enemy (§3.1 table); Mars in Virgo is 6th from Aries (temporal enemy, BPHS 3.56) → great enemy. Saturn direct, orb 15° (astro-core §7.2), distance 16.6817°. Natures (strength §B0.3 defaults): the Moon waxing (elongation 11.9753°) → benefic; Mercury's co-tenants in Aries are Su, Sa (malefic) and Mo, Ve (benefic), a tie, and the nearest is Saturn (1.4263° against Mo 6.1327°, Ve 12.4493°, Su 18.1079°) → malefic (BPHS 3.11's any-malefic rule gives malefic too). No pair of Ma, Me, Ju, Ve, Sa within 1° (Me–Sa 1.4263°), so no war.",
+      "obtained": "Saturn at Ar 17.7267° (its debilitation sign) with the Sun (Ar 1.0451°), the waxing Moon (Ar 13.0203°), Mercury (Ar 19.1530°) and Venus (Ar 6.7037°); Mars, Aries' lord, retrograde at Vi 3.4517°. The Sun and Mercury meet the Vikala clause, the great enemy's sign gives Khala, and Khala 8 > Vikala 7. It is the counterexample to the earlier §11.3.4 wording 'a same-sign, not-combust graha is Vikala'."
+    },
+    {
+      "id": "E7c-B23", "rule": "bphs45 Kopa across a sign boundary with the Vikala clause met by another malefic co-tenant, real sky (Q3, DISPUTED)", "tier": "text-clause",
+      "input": {
+        "instantUT": "2023-10-10T00:00:00Z", "planet": "Ma", "lon": 184.349114,
+        "others": { "Su": 172.242513, "Ke": 181.084384, "Ve": 126.629022 },
+        "relationshipMode": "panchadha", "rel": "friend", "malCo": ["Ke"], "combust": true, "retro": false, "defeated": false
+      },
+      "expected": {
+        "bphs45": { "key": "kopa", "ruleId": "BPHS45.9/arka-samyuta", "conditions": ["BPHS45.8/mitra", "BPHS45.9/papa-samyuta", "BPHS45.9/arka-samyuta"] },
+        "phaladeepika3": { "key": "vikala", "ruleId": "PD3.19/asta", "conditions": ["PD3.18/suhrid", "PD3.19/asta"] }
+      },
+      "byKopaReading": {
+        "$comment": "jaimini-misc §11.3.9 Q3, as for E7c-B20: under the literal reading (no setting) Mars, outside the Sun's sign, is not Kopa; Ketu in Libra still meets the Vikala clause, so Mars is Vikala there. Combustion across a sign boundary removes only the Sun's own Vikala.",
+        "literal": { "sameSignAsSun": false, "bphs45": { "key": "vikala", "ruleId": "BPHS45.9/papa-samyuta", "conditions": ["BPHS45.8/mitra", "BPHS45.9/papa-samyuta"] } }
+      },
+      "basis": { "bphs45": "text+IMPL:Q3 and Q7 (Kopa 9 over Vikala 7)", "phaladeepika3": "text" },
+      "tolerance": "exact",
+      "source": "BPHS-Skt-45 v.8 'mitrabhe śāntaḥ', v.9 'vikalaḥ pāpasaṃyutaḥ', 'kopī syād arkasaṃyutaḥ' (BPHS-G 'eclipsed by Surya'); PD-Skt 3.18 'muditaḥ suhṛdbhe', 3.19 'vikalo 'stayātaḥ'; positions SWE (pyswisseph 2.10.03, Lahiri, mean node). Relation (§3.1–3.3): Ma→Ve natural neutral; Venus in Leo is 11th from Libra (temporal friend) → mitra. Mars direct, orb 17° (astro-core §7.2), distance 12.1066°. Ketu is always malefic (§11.3.2); no Moon or Mercury in Libra, so no chart-dependent nature is read. No other graha within 1° of Mars, so no war.",
+      "obtained": "Mars at Li 4.3491° with mean Ketu (Li 1.0844°), 12.1066° ahead of the Sun at Vi 22.2425°: combust across the sign boundary, so Kopa by the orb, and Vikala by Ketu's company under either reading."
+    }
+  ],
+  "handWorked": [
+    {
+      "id": "E7c-H1", "instantUT": "2025-03-23T00:00:00Z", "external": false,
+      "positions": { "Su": 338.395609, "Mo": 254.444897, "Ma": 86.712989, "Me": 341.76155, "Ju": 50.457638, "Ve": 338.471648, "Sa": 329.187438, "Ra": 332.998631, "Ke": 152.998631 },
+      "flags": { "retro": ["Me", "Ve"], "combust": ["Me", "Ve", "Sa"], "warPairs": [], "natures": { "Mo": "malefic", "Me": "malefic" } },
+      "expected": {
+        "bphs45": { "Su": "vikala", "Mo": "duhkhita", "Ma": "dina", "Me": "kopa", "Ju": "dina", "Ve": "kopa", "Sa": "kopa", "Ra": null, "Ke": null },
+        "phaladeepika3": { "Su": "mudita", "Mo": "suduhkhita", "Ma": "khala", "Me": "vikala", "Ju": "khala", "Ve": "vikala", "Sa": "vikala", "Ra": null, "Ke": null },
+        "B": { "Ma": 0.5, "Ju": 1.0 }
+      },
+      "source": "SWE positions; states applied by hand from jaimini-misc §11.3; re-checked with a throwaway script written from the spec only."
+    },
+    {
+      "id": "E7c-H2", "instantUT": "2023-03-02T05:00:00Z", "external": false,
+      "positions": { "Su": 317.162705, "Mo": 78.899576, "Ma": 55.416072, "Me": 304.559667, "Ju": 347.962096, "Ve": 347.937237, "Sa": 305.187022, "Ra": 12.837566, "Ke": 192.837566 },
+      "latitudes": { "Me": -2.1462, "Ju": -1.1076, "Ve": -0.6191, "Sa": -1.2758 },
+      "flags": { "retro": [], "combust": ["Me", "Sa"], "warPairs": [{ "a": "Me", "b": "Sa", "winner": "Sa", "loser": "Me", "note": "both combust; a war only while core.grahaYuddha.excludeCombust is false (default); no effect on any state" }, { "a": "Ju", "b": "Ve", "winner": "Ve", "loser": "Ju" }], "natures": { "Mo": "benefic", "Me": "malefic" } },
+      "magnitudes": { "Me": -0.6601, "Ju": -2.0939, "Ve": -3.9423, "Sa": 0.8914 },
+      "byVictorRule": {
+        "$comment": "astro-core §7.4.4 chains (E7a) applied by hand to the positions, latitudes and magnitudes above (pyswisseph 2.10.03 swe_pheno_ut attribute 4). Pairs in STAR order (a before b). Ju−Ve: signedDiff(λJu, λVe) = +0.0249° (Venus lesser, Jupiter higher; the instant is 36 min before the 05:35:54 UT conjunction, so this order is 36 min of relative motion from a tie and does not depend on ΔT), Venus north (−0.6191 > −1.1076), Venus brighter (−3.94 < −2.09). Me−Sa: Mercury lesser (304.56 < 305.19), Saturn north (−1.2758 > −2.1462), Mercury brighter (−0.66 < 0.89). Only phaladeepika3 reads the war (Nipīḍita, grade 7): Ju's placement is own sign Pi (Svastha 3), Ve's is exaltation Pi (Pradīpta 1); Me and Sa are combust (Vikala 11) whoever wins. bphs45 never reads a war.",
+        "northernLatitude": { "wars": [["Me", "Sa", "Sa"], ["Ju", "Ve", "Ve"]], "phaladeepika3": { "Me": "vikala", "Ju": "nipidita", "Ve": "pradipta", "Sa": "vikala" } },
+        "lesserLongitude": { "wars": [["Me", "Sa", "Me"], ["Ju", "Ve", "Ve"]], "phaladeepika3": { "Me": "vikala", "Ju": "nipidita", "Ve": "pradipta", "Sa": "vikala" } },
+        "higherLongitude": { "wars": [["Me", "Sa", "Sa"], ["Ju", "Ve", "Ju"]], "phaladeepika3": { "Me": "vikala", "Ju": "svastha", "Ve": "nipidita", "Sa": "vikala" } },
+        "brightness": { "wars": [["Me", "Sa", "Me"], ["Ju", "Ve", "Ve"]], "phaladeepika3": { "Me": "vikala", "Ju": "nipidita", "Ve": "pradipta", "Sa": "vikala" } }
+      },
+      "excludeCombust": { "$comment": "astro-core §7.4.3: the Me−Sa pair has a combust member, so it is an exclusion, not a war; Ju−Ve stays a war. No state changes.", "wars": [["Ju", "Ve", "Ve"]], "excluded": [["Me", "Sa", "combust"]] },
+      "expected": {
+        "bphs45": { "Su": "khala", "Mo": "dina", "Ma": "shanta", "Me": "kopa", "Ju": "svastha", "Ve": "dipta", "Sa": "kopa", "Ra": null, "Ke": null },
+        "phaladeepika3": { "Su": "suduhkhita", "Mo": "khala", "Ma": "mudita", "Me": "vikala", "Ju": "nipidita", "Ve": "pradipta", "Sa": "vikala", "Ra": null, "Ke": null },
+        "B": { "Mo": 1.5 },
+        "conditions": { "bphs45.Su": ["BPHS45.9/papa-samyuta", "BPHS45.9/khala-griha"] }
+      },
+      "source": "SWE positions; states applied by hand from jaimini-misc §11.3; re-checked with a throwaway script written from the spec only."
+    },
+    {
+      "id": "E7c-H3", "instantUT": "1998-10-01T00:00:00Z", "external": false, "only": ["Ju", "Sa", "Mo"],
+      "positions": { "Su": 163.780559, "Mo": 278.987453, "Ma": 122.157697, "Me": 167.832274, "Ju": 327.29165, "Ve": 156.203442, "Sa": 8.057945, "Ra": 125.431269, "Ke": 305.431269 },
+      "flags": { "retro": ["Ju", "Sa"], "combust": ["Me", "Ve"], "warPairs": [] },
+      "expected": {
+        "bphs45": { "Mo": "shanta", "Ju": "vikala", "Sa": "khala" },
+        "phaladeepika3": { "Mo": "mudita", "Ju": "mudita", "Sa": "shakta" }
+      },
+      "note": "Other grahas omitted: the Sun's state depends on Mercury's nature, which here is decided by the UNVERIFIED 'nearest' tie-break (strength §B0.3).",
+      "source": "SWE positions; states applied by hand from jaimini-misc §11.3; re-checked with a throwaway script written from the spec only."
+    },
+    {
+      "id": "E7c-H4", "instantUT": "1916-04-08T12:00:00Z", "external": false,
+      "positions": { "Su": 355.629177, "Mo": 62.772402, "Ma": 109.42945, "Me": 348.830746, "Ju": 350.50103, "Ve": 40.460203, "Sa": 77.565198, "Ra": 281.843361, "Ke": 101.843361 },
+      "flags": { "retro": [], "combust": ["Me", "Ju"], "warPairs": [], "natures": { "Mo": "benefic", "Me": "benefic" } },
+      "expected": {
+        "bphs45": { "Su": "dina", "Mo": "vikala", "Ma": "vikala", "Me": "kopa", "Ju": "kopa", "Ve": "svastha", "Sa": "pramudita", "Ra": null, "Ke": null },
+        "phaladeepika3": { "Su": "khala", "Mo": "mudita", "Ma": "atibhita", "Me": "vikala", "Ju": "vikala", "Ve": "svastha", "Sa": "mudita", "Ra": null, "Ke": null },
+        "B": { "Su": 1.0 },
+        "conditions": { "bphs45.Su": ["BPHS45.8/sama"], "bphs45.Ma": ["BPHS45.8/adhimitra", "BPHS45.9/papa-samyuta"] }
+      },
+      "byMercuryRule": {
+        "$comment": "jaimini-misc §11.3.9 Q10 (DISPUTED): Mercury's natural nature (strength §B0.3 under strength.common.*) feeds bphs45 Vikala through malCo. Mercury's co-tenants in Pisces are Su (malefic) and Ju (benefic): under 'majority' a tie, which 'nearest' gives to Jupiter (1.6703° against 6.7984°), so Mercury is benefic and the Sun (neutral's sign, Dīna 5) has no malefic co-tenant. BPHS 3.11 'krūraḥ krūrayuto budhaḥ' (and PD 2.27 'sapāpaś ca vit') make Mercury malefic when joined with any malefic: mercuryRule 'anyMalefic'; the tie rule 'malefic' gives the same here. Then malCo(Su) = [Me] and the Sun is Vikala 7. No node is in Pisces, so nodesCountForMercury changes nothing. No other state of either scheme changes (Jupiter gains Me in malCo but is Kopa 9 either way; the Sun's B lords Ju, Su, Ma, Sa, Sa, Ma include no Mercury).",
+        "cases": [
+          { "common": { "mercuryRule": "majority", "mercuryTieRule": "nearest", "nodesCountForMercury": true }, "Me": "benefic", "Su": { "malCo": [], "bphs45": "dina", "conditions": ["BPHS45.8/sama"] } },
+          { "common": { "mercuryRule": "majority", "mercuryTieRule": "benefic" }, "Me": "benefic", "Su": { "malCo": [], "bphs45": "dina", "conditions": ["BPHS45.8/sama"] } },
+          { "common": { "mercuryRule": "majority", "mercuryTieRule": "malefic" }, "Me": "malefic", "Su": { "malCo": ["Me"], "bphs45": "vikala", "conditions": ["BPHS45.8/sama", "BPHS45.9/papa-samyuta"] } },
+          { "common": { "mercuryRule": "anyMalefic" }, "Me": "malefic", "Su": { "malCo": ["Me"], "bphs45": "vikala", "conditions": ["BPHS45.8/sama", "BPHS45.9/papa-samyuta"] } },
+          { "common": { "mercuryRule": "anyMalefic", "nodesCountForMercury": false }, "Me": "malefic", "Su": { "malCo": ["Me"], "bphs45": "vikala", "conditions": ["BPHS45.8/sama", "BPHS45.9/papa-samyuta"] } }
+        ]
+      },
+      "byMoonNature": {
+        "$comment": "jaimini-misc §11.3.9 Q11 (DISPUTED): the Moon's natural nature. The default is the strength §B0.3 pakṣa split (benefic for e < 180); the Aṣṭamī reading (Raman §53, AIFAS-SB p. 18: benefic for 84 ≤ e < 264) has no setting, so this record is applied by hand to the §11.3.2 inputs. Here e = norm360(λMo − λSu) = 67.1432 (Moon Ge 2.7724, Sun Pi 25.6292): benefic by pakṣa, malefic by Aṣṭamī. Mercury's co-tenants in Pisces (Su, Ju) do not include the Moon, so Mercury stays benefic. Saturn, the Moon's only co-tenant in Gemini, gains Mo in malCo: Pramudita 3 → Vikala 7. Nothing else changes: the Moon is in no other graha's sign, and the only graha whose Phaladīpikā placement reaches a neutral's sign (the Sun, B lords Ju, Su, Ma, Sa, Sa, Ma) has no Moon-ruled varga.",
+        "ashtami": {
+          "e": 67.1432,
+          "natures": { "Mo": "malefic", "Me": "benefic" },
+          "malCo": { "Sa": ["Mo"] },
+          "bphs45": { "Sa": "vikala" },
+          "conditions": { "bphs45.Sa": ["BPHS45.8/adhimitra", "BPHS45.9/papa-samyuta"] }
+        }
+      },
+      "note": "Variant vector for the DISPUTED Mercury nature in BPHS Vikala (jaimini-misc §11.3.4, §11.3.9 Q10). The default result (Sun Dīna) also rests on the UNVERIFIED 'nearest' tie-break (strength §B0.3). Mars is debilitated in Cancer and takes its relation to the Moon (§11.3.9 Q2).",
+      "source": "SWE positions; states applied by hand from jaimini-misc §11.3; re-checked with a throwaway script written from the spec only."
+    },
+    {
+      "id": "E7c-H5", "instantUT": "2024-04-20T00:00:00Z", "external": false, "only": ["Me"],
+      "positions": { "Su": 6.211841, "Mo": 142.454173, "Ma": 327.576572, "Me": 353.052413, "Ju": 27.382623, "Ve": 354.118711, "Sa": 321.41933, "Ra": 350.856931, "Ke": 170.856931 },
+      "flags": { "retro": ["Me"], "combust": [], "warPairs": [], "natures": { "Mo": "benefic", "Me": "benefic" } },
+      "expected": {
+        "bphs45": { "Me": "vikala" },
+        "phaladeepika3": { "Me": "shakta" },
+        "conditions": { "bphs45.Me": ["BPHS45.8/mitra", "BPHS45.9/papa-samyuta"], "phaladeepika3.Me": ["PD3.18/sphuta-rashmi", "PD3.19/nicha"] }
+      },
+      "note": "The DISPUTED Śakta reading at work (jaimini-misc §11.3.5, §11.3.9 Q5): Mercury retrograde in Pisces (debilitation, Atibhīta 10) at 23.05°, 13.159° from the Sun (retrograde orb 12, not combust), magnitude +3.00 (swe_pheno_ut), near its faintest; Śakta raises it to 6. PD 3.18 defines Śakta by bright rays, so the text would not call this Mercury Śakta; no setting reproduces that reading. Mercury and Venus are 1.066° apart: no war. BPHS: relation to Jupiter (Aries, 2nd from Pisces) natural neutral, temporal friend → friend (Śānta 4), lowered to Vikala 7 by Rāhu in Pisces.",
+      "source": "SWE positions; states applied by hand from jaimini-misc §11.3; re-checked with a throwaway script written from the spec only."
+    }
+  ],
+  "notUsed": [
+    "PyJHora (5.x source read in the session scratchpad): no Dīptādi implementation (only Tājaka 'deeptāṃśa' orbs).",
+    "JHora: not inspectable; PVR's textbook (by the JHora author) gives the definitions but no worked Dīptādi example.",
+    "Yenbeeyes, Avasthas of Planets (2009): drawn from Santhanam, but its table gives Khala in the great enemy's sign (Sharma's reading), not Santhanam's printed enemy's sign (BPHS-S 45.8-10; §11.3.9 Q1); no chart example.",
+    "sanatanveda.com and astrocalcpro.com lists: mix BPHS and Phaladīpikā states with extra conditions (kartari, 22nd drekkana) and cite no verse.",
+    "Jātaka Sāra Dīpa ch. 26 (nine states with Śakta, Prapīḍita, Bhīta): a third scheme, not offered; used only for the Śakta gloss."
+  ]
+}

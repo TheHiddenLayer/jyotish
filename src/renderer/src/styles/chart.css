@@ -1,0 +1,1200 @@
+/* =============================================================================================
+   Charts (DESIGN.md §4, §5 Chart card / Legend, §6), owned by U2. Port of the prototype's chart rules
+   (docs/plan/design/prototype/jyotish.css "Chart SVG", "Chart slots", legend) on the DESIGN §2.1 tokens only.
+
+   The chart is drawn at its measured edge and never CSS-scaled (ChartView sets the <svg>'s width and height inline).
+   Every child of the <svg> takes no pointer events: one delegated listener hit-tests token boxes, then the house
+   polygons, and writes data-hover-sign / data-hover-point on the <svg>; the generated rules at the end of this sheet
+   paint the hovered house, token and dṛṣṭi hatch from those attributes, so hover never re-renders React.
+
+   States never look alike (I3): hover is a shape, the house's own lines drawn 2 px in --chart-frame over the 1 px
+   --chart-line (issue U2-cq2: an outline 1 px inside the lines crowded the tokens and, in East, read as the lagna's own
+   inner edge in another colour; issue U2-cf1: a --bg-hover fill sat ΔE 2.9 / 3.5 from the focus wash), every token box
+   and numeral 1 px clear of it, the focus bhāva a fill (--accent-wash-2), the focused
+   graha a pill (--accent-wash, 1 px --accent), full dṛṣṭi a 45° hatch (--hatch) that leaves the ground between its
+   strokes; each layer is its own shape, so a hatched, focused or lagna house still shows hover. The lagna is marked by shape (North
+   bars, South corner slash, East 1.5 px inner edge), never by a fill. Font longhands only; figures tabular.
+   ============================================================================================= */
+
+/* ------------------------------------------------------------------ figure, stage, pairs */
+
+.chart-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--sp-6);
+  margin-bottom: var(--sp-6);
+}
+
+.chart {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-ui);
+}
+
+.chart-stage {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+/* the palette picture: the frame's outer edge is the box's edge (ChartView pulls the drawing up and left by the frame's
+   inset), so the stage must not centre the 2 px wider drawing */
+.chart-stage.is-picture {
+  justify-content: flex-start;
+}
+
+.chart-svg {
+  display: block;
+  flex: none;
+  max-width: none;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.chart-svg[role='img'] {
+  cursor: default;
+}
+
+.chart-svg * {
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ ground, lines, frame */
+
+.chart-svg .chart-bg {
+  fill: var(--chart-fill);
+}
+
+.chart-svg .frame {
+  fill: none;
+  stroke: var(--chart-frame);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-svg .ln {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-svg .ortho {
+  shape-rendering: crispEdges;
+}
+
+.chart-svg .diag {
+  shape-rendering: geometricPrecision;
+}
+
+/* ------------------------------------------------------------------ house states */
+
+.chart-svg .h-rel,
+.chart-svg .h-lit {
+  fill: var(--accent-wash-2);
+}
+
+/* each cell's marker in the fills layer (ChartView: the AV view's e2e finds a cell's band through it); never drawn */
+.chart-svg .hv {
+  display: none;
+}
+
+/* the hover (SceneCell.hover): the house's lines on the device grid, drawn only on the hovered house by the generated
+   rules at the end of this sheet; round joins, so an acute North or East corner never spikes past the lines */
+.chart-svg .hvl {
+  fill: none;
+  stroke: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-svg .hatch-l {
+  stroke: var(--hatch);
+  stroke-width: 1;
+}
+
+/* the hover hatch: one per house that some graha's dṛṣṭi reaches, shown by the generated rules below */
+.chart-svg .hh {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ marks: lagna, Moon ring, keyboard ring */
+
+.chart-svg .lagna-mark {
+  stroke: var(--lagna);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chart-south .lagna-mark {
+  shape-rendering: geometricPrecision;
+}
+
+/* 3 px centred on the cell edge, clipped to the cell: a 1.5 px inner edge */
+.chart-svg .lagna-edge {
+  fill: none;
+  stroke: var(--lagna);
+  stroke-width: 3;
+}
+
+.chart-svg .cring {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1;
+}
+
+/* 4 px centred on the cell edge, clipped to the cell: a 2 px accent ring inside the focused house */
+.chart-svg .kring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 4;
+}
+
+.chart-svg .cell-hit {
+  fill: transparent;
+  outline: none;
+}
+
+/* ------------------------------------------------------------------ numerals, furniture, centre caption */
+
+.chart-svg .snum {
+  fill: var(--chart-num);
+  font-weight: 400;
+}
+
+.chart-svg .sabbr {
+  fill: var(--text-3);
+  font-weight: 400;
+}
+
+.chart-svg .bnum {
+  fill: var(--chart-num);
+  font-weight: 400;
+}
+
+.chart-svg .ctr-key {
+  fill: var(--text-2);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+
+.chart-svg .ctr-name {
+  fill: var(--text-1);
+  font-family: var(--font-display);
+  font-weight: 500;
+}
+
+.chart-svg .ctr-deva {
+  fill: var(--text-3);
+  font-family: var(--font-deva);
+  font-weight: 400;
+}
+
+.chart-svg .ctr-l {
+  fill: var(--lagna);
+  font-weight: 500;
+}
+
+/* the transit band's dashed separator (D26), in the chart's line colour (3:1 on the chart ground; --line-strong was
+   1.5:1, issue U2-cf1) */
+.chart-svg .tsep {
+  stroke: var(--chart-line);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  shape-rendering: crispEdges;
+}
+
+/* ------------------------------------------------------------------ tokens */
+
+.chart-svg .hit {
+  fill: none;
+}
+
+.chart-svg .tk {
+  fill: var(--text-1);
+  font-weight: 600;
+}
+
+.chart-svg .tk.as {
+  fill: var(--lagna);
+}
+
+/* D26: transit tokens weight 500 in --text-2, prefixed t, in their own band under the dashed separator. Upright: only
+   the upright Inter is bundled, and a browser-slanted Inter is a faux italic whose marker stayed upright beside it
+   (issue U2-qa2-13); the prefix, the weight, the grey and the band already tell them apart. */
+.chart-svg .tk.transit {
+  fill: var(--text-2);
+  font-weight: 500;
+}
+
+.chart-svg .tk.sec {
+  fill: var(--text-2);
+  font-weight: 500;
+}
+
+.chart-svg .mk {
+  fill: var(--text-2);
+  font-weight: 600;
+}
+
+.chart-svg .dg {
+  fill: var(--text-2);
+  font-weight: 400;
+}
+
+.chart-svg .tk.dim,
+.chart-svg .mk.dim,
+.chart-svg .dg.dim {
+  fill: var(--text-3);
+}
+
+/* the dignity mark is a shape in neutral ink, never red / green */
+.chart-svg .arw {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-svg .arw.dim {
+  stroke: var(--text-3);
+}
+
+.chart-svg .ll {
+  stroke: var(--lagna);
+  stroke-width: 1.5;
+}
+
+.chart-svg .pill-sel {
+  fill: var(--accent-wash);
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+/* The Yoga Figures overlay's rings (docs/spec/redesign/IN-yoga.md §2, §11): every ring-able graha carries its ring, a
+   1.5 px accent stroke (chartScene RING_W, T1-09 Figure), shown where it takes part (`.lbl.sel`) and at no opacity
+   elsewhere, so a change of yoga cross-fades the rings over --dur-fast (T1-09 Motion REVEAL) and the dimming with them,
+   the tokens standing still. Under reduced motion every duration is 0 (tokens.css) and base.css removes the
+   transitions: the change lands in one frame. */
+.chart-svg .pill-sel.ring {
+  stroke-width: 1.5;
+}
+
+.chart-svg .pill-sel.ring,
+.chart-svg .halo.ring {
+  transition: opacity var(--dur-fast) linear;
+}
+
+.chart-svg .lbl:not(.sel) > .pill-sel.ring,
+.chart-svg .halo.ring:not(.on) {
+  opacity: 0;
+}
+
+figure.chart[data-figure] .chart-svg :is(.tk, .mk, .dg) {
+  transition: fill var(--dur-fast) linear;
+}
+
+figure.chart[data-figure] .chart-svg .arw {
+  transition: stroke var(--dur-fast) linear;
+}
+
+/* Unknown birth time (unknown-time UT-7; the Vargas view's own marks, U8): a fact the engine leaves open is grey. A token
+   whose sign is open greys whole over a dotted underline in the lagna lord's rule slot (the packer reserves it like that
+   rule); an open arrow, R or C greys alone over a dotted rule of its own (`.mu`, chartScene `SceneToken.mu`); while the
+   lagna is open its lord's rule is dotted, the lagna mark (North bars, South slash, East edge) dashed, and the centre
+   caption's lagna grey over a dotted rule under its value (`.ctr-vu`). Grey is never the only signal: Increase
+   Contrast sets --text-3 to --text-2, where the dots alone say it. */
+.chart-svg .tk.vy,
+.chart-svg .mk.vy,
+.chart-svg .mk .vy,
+.chart-svg .dg.vy,
+.chart-svg .ctr-l.vy {
+  fill: var(--text-3);
+}
+
+.chart-svg .arw.vy {
+  stroke: var(--text-3);
+}
+
+/* On the focused graha's pill (--accent-wash, darker than the chart fill) --text-3 falls under 4.5:1, so open text
+   greys at --text-2 there (4.5:1, tokens.test.ts). An open token's abbreviation still reads lighter than the plain
+   --text-1, and its dotted underline says the sign is open; its marks and degree keep their own ink (`.mk`, `.dg` are
+   --text-2). An open R or C on a fixed sign keeps the mark's ink too: on the pill only its dotted rule (`.mu`) marks
+   it, as under Increase Contrast. An open arrow, a shape at 3:1, stays --text-3 over its rule. */
+.chart-svg .lbl.sel .tk.vy,
+.chart-svg .lbl.sel .mk.vy,
+.chart-svg .lbl.sel .mk .vy,
+.chart-svg .lbl.sel .dg.vy {
+  fill: var(--text-2);
+}
+
+/* the sign's dotted underline and an open mark's dotted rule (Wave 2A U2-f3 item 2: an open C on a fixed sign was told
+   from a fixed one by a 1.4:1 fill alone, and by nothing under Increase Contrast or on the pill); the legend's sample
+   draws the chart's own */
+.chart-svg .vu,
+.chart-svg .mu,
+.chart-svg .ctr-vu,
+.chart-legend .lg-vu,
+.chart-legend .lg-mu {
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 1 1.5;
+}
+
+/* the legend's samples share the chart's dashes (chartSymbols `chartLegendKeys`: the sample is what the chart draws) */
+.chart-svg .ll.vy,
+.chart-legend .lg-ll.vy {
+  stroke-dasharray: 1.5 1.5;
+}
+
+.chart-svg .lagna-mark.vy,
+.chart-legend .lg-slash.vy {
+  stroke-dasharray: 2 2;
+}
+
+.chart-svg .lagna-edge.vy,
+.chart-legend .lg-edge.vy {
+  stroke-dasharray: 4 3;
+}
+
+/* the Moon's-sign ring where the engine leaves the Moon's sign open (Wave 2A close, ruling W8: the ring drew it fixed
+   beside an open Moon token): grey and dashed as the lagna mark is, its dash near 2 px and closing the circle in whole
+   periods (chartScene `ringDash`, set on the element); the dashes stay under Increase Contrast */
+.chart-svg .cring.vy,
+.chart-legend .lg-ring.vy {
+  stroke: var(--text-3);
+  stroke-dasharray: var(--ring-dash) var(--ring-dash);
+}
+
+/* The knock-out (DESIGN §4.1 numerals, tokens on a hatch) is a mask on the hatch layer, not a stroke on the text: the
+   hatch stops 1.5–1.75 px short of every glyph, chip and rule on whatever ground lies under it (the chart fill, the
+   focus wash, the hover layer, an AV band), and no glyph carries a stroke (ChartView `KoEl`, Scene.ko). */
+
+/* the graha under the keyboard's ↑ / ↓ focus: a 1.5 px accent ring around its token */
+.chart-svg .tring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+/* the focused graha's halo: dark themes only */
+.chart-svg .halo {
+  display: none;
+}
+
+:root[data-theme='dark'] .chart-svg .halo {
+  display: inline;
+}
+
+.chart-svg .halo-s0 {
+  stop-color: var(--accent);
+  stop-opacity: 0.3;
+}
+
+.chart-svg .halo-s1 {
+  stop-color: var(--accent);
+  stop-opacity: 0.09;
+}
+
+.chart-svg .halo-s2 {
+  stop-color: var(--accent);
+  stop-opacity: 0;
+}
+
+/* the overflow chip (a verify() failure: DESIGN §4.6 reports every chart that needs one) */
+.chart-svg .more {
+  fill: var(--bg-sunken);
+  stroke: var(--line-strong);
+}
+
+.chart-svg .more-t {
+  fill: var(--text-2);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------------ aṣṭakavarga chart form (display §8.4c) */
+
+.chart-svg .av-num {
+  fill: var(--text-1);
+  font-weight: 600;
+}
+
+/* A number the engine leaves open (unknown time, W14: its own key, `ashtakavarga.sav.<s>` or `.bav.<P>.<s>`; ChartView
+   `numbersVaries`): the shared varies mark, grey over a dotted rule of whole dashes under its ink (chartScene
+   `SceneAvNumber.vu`, `avRuleDepth`), the house's title and spoken words saying so. The grey is --text-2, not the
+   tokens' --text-3: the number stands on the bands, where --text-3 falls to 3.31:1 (dark, band A under the focus wash;
+   3.84 light), and --text-2 keeps 5.04 or more on every band and wash (test/ui/chartScene.test.ts), as on the focused
+   graha's pill. The rule is in the figure's own ink, as the grid's dotted underline is (ashtakavarga.css), so it holds
+   3:1 on every ground too; colour is never the only signal (the dots stay under Increase Contrast). */
+.chart-svg .av-num.vy {
+  fill: var(--text-2);
+}
+
+.chart-svg .av-vu {
+  stroke: var(--text-2);
+  stroke-width: 1;
+  stroke-dasharray: 1 1.5;
+}
+
+.fill-band-A {
+  fill: var(--ink-2);
+}
+
+/* The form's numerals and furniture stand on the bands, darker than any house state: --text-2 keeps 4.5:1 on band A
+   under the focus wash, where --chart-num and --text-3 fell to 3.3 (tokens.test.ts). */
+.chart-svg.chart-av .snum,
+.chart-svg.chart-av .sabbr,
+.chart-svg.chart-av .bnum {
+  fill: var(--text-2);
+}
+
+.fill-band-B {
+  fill: var(--ink-1);
+}
+
+.fill-band-C {
+  fill: none;
+}
+
+.pat-line {
+  stroke: var(--hatch);
+  stroke-width: 1;
+}
+
+.pat-dot {
+  fill: var(--text-3);
+}
+
+.defs-only {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* ------------------------------------------------------------------ card heading (DESIGN §5 Chart card r1 / r2) */
+
+.chart-h {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  box-sizing: border-box;
+  width: var(--chart-w, 100%);
+  max-width: 100%;
+  margin: 0 auto 7px;
+}
+
+.chart-h .r1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 24px;
+}
+
+.chart-h .vname {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  color: var(--text-1);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.chart-h .vname b {
+  font-weight: 600;
+}
+
+/* a Devanagari key (the Candra lagna's चं) keeps base.css's 1.1em but takes no line box of its own (a zero
+   line-height): the heading's box is its name's and its gloss's, the same box as a Latin key gives, so the Candra card
+   centres exactly as `D1 Rāśi राशि` beside it. At line-height 1 the 1.1em box (Noto Sans Devanagari: ascent 0.896,
+   descent 0.408 em) hung 3.66 px under the baseline, 0.6 px past the gloss's 3.07, and so lifted that heading 0.3 px
+   (issue U2-cq1 heads; the e2e holds headings in one row to 0.05 px). */
+.chart-h .vname b[lang='sa-Deva'] {
+  line-height: 0;
+}
+
+/* The Devanagari gloss's line box (12 px Noto Sans Devanagari on base.css's 1.5 line, set here so the strut below cannot
+   drift from it) hangs below the Latin name's, and the name's box with it is what centres the heading on the reference
+   renders' baseline (DESIGN 02 / 03 / 07, D1 ink at device rows 297–315 at 1440 and 1280). */
+.chart-h .vname .deva {
+  margin-left: 4px;
+  color: var(--text-3);
+  font-family: var(--font-deva);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+/* A name that has a gloss carries the gloss's line box itself: an empty inline in the gloss's face, size and line
+   height, which adds no width and no text. So the heading's box, and the centre r1 sets it on, is the same whether the
+   gloss is drawn or not: the compact tier's chips-mode `Navāṃśa` drops its gloss for room (overview.css) and stood
+   0.5 CSS px, a device row at 2x, under `D1 Rāśi` and `Candra lagna` beside it (issue U2-cq1 heads; QA coh-q2: device
+   rows 298–316 against 297–315). No host has to keep a hidden gloss's box. */
+.chart-h .vname span[lang='sa-Latn']:has(+ .deva)::after {
+  content: '';
+  font-family: var(--font-deva);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.chart-h .grow {
+  flex: 1 1 auto;
+}
+
+.chart-h .h-note {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.chart-h .r2 {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 15px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.chart-h .r2 .cap {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chart-h .r2 b {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+.chart-h .r2 .lg {
+  color: var(--lagna);
+  font-weight: 600;
+}
+
+.chart-h .r2 .sep {
+  margin: 0 5px;
+  color: var(--text-4);
+}
+
+/* Unknown birth time: the lagna, its lord and the house counts the caption names follow the working chart, each the
+   shared varies mark (W16: the dotted rule and the unknown-time title) at the shared depth (W18, `--vy-offset`:
+   tokens.css's 3 px under Latin, base.css's 0.42em where a mark of the line holds Devanagari, `लग्न मि`, `बु`, `कुं`,
+   so skip-ink never cuts the rule round ु / ू / ृ into a stray dot). The caption is one `.vy-line` (CaptionLine): its
+   marks are of two sizes (a Devanagari mark 1.1em, a Latin house count 11 px), so the depth is the caption's 0.42em,
+   4.62 px for every mark, and its rules lie on one device row. */
+.chart-h .r2 .vy,
+.chart-h .r2 .lg.vy {
+  color: var(--text-3);
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+/* The caption's line box holds the rule's foot (`--vy-offset` and its 1 px stroke under the baseline): `.cap` clips its
+   overflow for the ellipsis, and its line ended 3.5 px under the baseline (5.15 where a Devanagari mark's 1.5 line
+   box sets it), so the Latin rule (3-4 px under it) lost its lower half and the Devanagari one (0.42em of the 12.1 px
+   mark: 4.57-5.57 px at DPR 2, to 6.1 at DPR 1) all but a faint line. The box grows 2 px under the line and gives them
+   back below, as the header's sub line does (shell.css), into the heading's 7 px margin: the caption, the heading and
+   the chart under it keep their places (useChartEdge measures the same wrap), and nothing is drawn there. The line's
+   one depth (above) is now the caption's 0.42em, 4.62 px, its foot 5.62 px under the baseline, inside the 7.15. */
+.chart-h .r2 .cap:has(.vy) {
+  margin-bottom: -2px;
+  padding-bottom: 2px;
+}
+
+/* ------------------------------------------------------------------ "Show as table" (24 × 24, DESIGN §6) */
+
+.chart-tt {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.chart-tt:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.chart-tt[aria-pressed='true'] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.chart-tt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* without a heading the toggle is revealed on keyboard focus (and while the table shows), outside the drawing, never
+   over its line work (issue U2-qa2-7): beside the frame's top right where the stage has the room (ChartView
+   `data-side`), else 4 px above that corner. It follows the drawing in the tab order, so a dialog's first focus lands
+   on the chart, and whenever it is focused it shows its ring: it is only ever seen focused or pressed. */
+.chart-tt-float {
+  position: absolute;
+  z-index: 2;
+  padding: 2px;
+  border-radius: var(--r-md);
+  background: var(--bg-overlay);
+  box-shadow: var(--e2);
+}
+
+.chart-tt-float[data-side='right'] {
+  top: 0;
+  left: calc(50% + var(--chart-w, 100%) / 2 + 6px);
+}
+
+.chart-tt-float[data-side='above'] {
+  top: -32px;
+  right: calc(50% - var(--chart-w, 100%) / 2);
+}
+
+.chart-tt-float .chart-tt:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* the chart's width, at least its height: the rows share the square, a wrapping house grows the box (never a scrollbar) */
+.chart-table {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: var(--chart-fill);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.chart-table table {
+  flex: 1 0 auto;
+  width: 100%;
+}
+
+.chart-table tbody th,
+.chart-table tbody td {
+  vertical-align: middle;
+}
+
+/* One row height whatever a row holds (Wave 2B U2 item 1): a Devanagari abbreviation's line (base.css sa-Deva, 1.1em at
+   line-height 1.5) is 24.97 px tall, past the compact table's 24 px cell, so under the Devanagari labels with Latin
+   numerals the rows that hold a graha stood 32.06 px and the empty ones 31.02 (the table spreads the chart's height over
+   its rows by their own heights; e2e, 16 Mar 1980, enlarged D1 at 400). A 26 px cell holds every row's line, Latin or
+   Devanagari, so the rows share the height again (31.29 px each in both scripts, measured at DPR 2). */
+.chart-table .data-table.compact tbody th,
+.chart-table .data-table.compact tbody td {
+  height: 26px;
+}
+
+.chart-table .ct-tok b {
+  font-weight: 600;
+}
+
+.chart-table .ct-tok.as b {
+  color: var(--lagna);
+}
+
+.chart-table .ct-tok.transit {
+  color: var(--text-2);
+}
+
+.chart-table .ct-tok.transit b {
+  font-weight: 500;
+}
+
+/* the marker run is tracked MK_LS (0.6 px) wherever it is set: the chart, the chip's list and the table; at the 10 px
+   floor (SCOPE I4), as the chart draws it, and led off its abbreviation by MK_LEAD_SUP (1 px), as the chart leads it
+   (DESIGN §4.3 `1 + tw(mk)`). With no lead an open letter's first dot met the abbreviation's ink, 0-1 device px at DPR 2
+   after every Latin abbreviation (a CSS underline starts at the letter's box; the chart's rule starts at its ink). */
+.chart-table .ct-tok sup,
+.chart-popover .ct-tok sup {
+  margin-left: 1px;
+  color: var(--text-2);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  line-height: 0;
+  vertical-align: 0.5em;
+}
+
+/* A Devanagari run (व, अ) stands 2 px off: under the Devanagari table's 5.04 px depth its rule lies level with the foot
+   of सू's ू and शु's ु, which reach their advance's edge, and at 1 px the foot touched or met the first dot (0-1 device px
+   after सू, बु, गु, शु: one stroke with the rule). At 2 px every Devanagari graha's ink
+   stands at least 3 device px clear of the first dot, more than the dots' own 2 px gap (static render at DPR 2, w2r
+   reqU2-f1-tools); a Latin run keeps the chart's 1 px (2-3 device px clear, beside its letters' stems). */
+.chart-table .ct-tok sup:has(> [lang]),
+.chart-popover .ct-tok sup:has(> [lang]) {
+  margin-left: 2px;
+}
+
+/* A Devanagari letter of the run (व, अ) carries its own `lang` (ChartView TokenCell), so an open one is a mark that holds
+   Devanagari and base.css gives its rule W18's depth; it takes the Devanagari face from base.css and keeps the run's
+   10 px and zero line-height, as when the `lang` sat on the <sup> (whose 10 px outranked base.css's 1.1em): never 11 px,
+   and never a 15 px line box raised into the row's. */
+.chart-table .ct-tok sup [lang],
+.chart-popover .ct-tok sup [lang] {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.chart-table .ct-arw {
+  margin: 0 1px;
+  color: var(--text-2);
+}
+
+.chart-table .ct-arw path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Unknown birth time: an open sign in the table and the chip's list, as on the chart and in the Vargas matrix. The token
+   greys whole, its marks, arrow and degree with it (the drawing's `.tk.vy`, `.mk.vy`, `.dg.vy`), over the dotted rule
+   under its abbreviation (titled there), at the shared depth (W18). The table's body is one `.vy-line` (ChartTable),
+   and so is the chip's list: an open sign's `चं`, an open degree in the next token and an open superscript letter are
+   marks in different parents and at different sizes, so the table (the list) takes the depth once, 5.04 px where any
+   mark in it holds Devanagari, else 3 px, and every rule in it lies at that one depth (each row's on one device row). */
+.chart-table .ct-tok.vy,
+.chart-popover .ct-tok.vy,
+.chart-table .ct-tok.vy sup,
+.chart-popover .ct-tok.vy sup,
+.chart-table .ct-tok.vy .ct-arw,
+.chart-popover .ct-tok.vy .ct-arw,
+.chart-popover .pop-deg.sv {
+  color: var(--text-3);
+}
+
+.chart-table .ct-tok.vy b,
+.chart-popover .ct-tok.vy b,
+.chart-table .ct-tok.as.vy b,
+.chart-popover .ct-tok.as.vy b {
+  color: var(--text-3);
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+/* An open R or C, and an open degree, on a fixed sign in the table and the chip's list greys alone, dotted as the Grahas
+   table's State tags and longitudes are (overview.css `.ptable td.vy`), so colour is never the only signal (ruling W8:
+   an open fact is marked wherever it is stated), at the shared depth (W18); its title and its visually hidden words say
+   so. An open lagna marks every row's Rāśi (`.ct-rasi.vy`, ChartTable) and the chip's list's heading sign (`.pop-sign`,
+   already in the quiet ink): each house's sign, and so the house of each body it lists, changes with the birth time,
+   as the drawing's `House N (varies with birth time)` says; each takes the shared depth (no depth of its own). The
+   aṣṭakavarga form's points the engine leaves open (`.ct-pts.vy`, W14: by their own key) are marked the same way. */
+.chart-table .ct-tok sup .vy,
+.chart-popover .ct-tok sup .vy,
+.chart-table .ct-tok .num.vy,
+.chart-table .ct-rasi.vy,
+.chart-table .ct-pts.vy,
+.chart-popover .pop-sign.vy,
+.chart-popover .pop-deg .vy {
+  color: var(--text-3);
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+/* an open arrow on a fixed sign likewise (an inline <svg> takes no text decoration): grey over a 1 px dotted border 2 px
+   under its foot, the box lowered by what it adds so the arrow stands where an arrow certain all day stands */
+.chart-table .ct-arw.vy,
+.chart-popover .ct-arw.vy {
+  padding-bottom: 2px;
+  border-bottom: 1px dotted currentColor;
+  color: var(--text-3);
+  vertical-align: -3px;
+}
+
+/* a house with no bodies (W15): the one empty value, `—` in the quiet ink, spoken "none" */
+.chart-table .ct-none {
+  color: var(--text-3);
+}
+
+/* ------------------------------------------------------------------ chip popover, missing varga */
+
+/* Its own width: an absolute box shrinks to fit its containing block, the stage, and a narrow tile's stage held the list
+   at its 180 px floor, where Ju's row wrapped ("JuR" over "18°34′"). max-content takes the widest row; the cap only
+   stops a long name running past the viewport (the placement keeps POP_INSET = 8 px from every edge). */
+.chart-popover {
+  position: absolute;
+  z-index: 20;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 180px;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--r-md);
+  background: var(--bg-overlay);
+  box-shadow: var(--e3);
+}
+
+.chart-popover .pop-h {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: var(--sp-3);
+  color: var(--text-1);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.chart-popover .pop-sign {
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+/* One grid for the whole list (token · degrees · name), shared by every row through its subgrid: each li keeps its box
+   (the listitem and its spoken aria-label) while its cells sit in the list's columns, so every name starts at one x and
+   every degree ends at one x. A flex row per li set each name after its own token, up to 17 px apart. The list sets the
+   rows' size itself: it is the varies line (`.vy-line`), whose 0.42em is taken at its own size, the rows' 12 px. */
+.chart-popover ul {
+  display: grid;
+  grid-template-columns: max-content max-content max-content;
+  column-gap: 6px;
+  margin: 0 0 var(--sp-4);
+  padding: 0;
+  font-size: var(--fs-sm);
+  list-style: none;
+}
+
+.chart-popover li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  min-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* no cell of a row breaks: a token, its degrees and its name are each one run (review item 5: Ju's row wrapped `Guru
+   (Bṛhaspati)` onto a second line). The dialog takes the widest row (max-content); the longest name, Guru (Bṛhaspati),
+   with JuRC↑ and 29°59′, is inside its 320 px cap */
+.chart-popover .ct-tok,
+.chart-popover .pop-deg,
+.chart-popover .pop-nm {
+  white-space: nowrap;
+}
+
+/* degrees right-aligned on tabular figures: the degree signs and minutes stand in one column (` 8°47′` under `18°34′`) */
+.chart-popover .pop-deg {
+  justify-self: end;
+}
+
+.chart-popover .pop-deg.transit {
+  color: var(--text-2);
+}
+
+.chart-popover .ct-tok b {
+  font-weight: 600;
+}
+
+.chart-popover .ct-tok.as b {
+  color: var(--lagna);
+}
+
+.chart-popover .ct-tok.transit {
+  color: var(--text-2);
+}
+
+.chart-popover .ct-arw path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* the name stands 12 px off the degrees (the column gap and this), apart from the position it glosses */
+.chart-popover .pop-nm {
+  padding-left: 6px;
+  color: var(--text-3);
+}
+
+/* the empty chart: ChartView draws its ground and frame in an <svg> exactly where a drawn chart has them (the frame's
+   snapped centre lines, --chart-frame), and the sentence over it */
+.chart-missing-box {
+  display: flex;
+  position: relative;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  padding: 0 var(--sp-6);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: var(--lh-sm);
+  text-align: center;
+}
+
+.chart-missing-svg {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.chart-missing-svg .chart-bg {
+  fill: var(--chart-fill);
+}
+
+/* the drawn chart's frame (.chart-svg .frame), on the same snapped centre lines */
+.chart-missing-svg .frame {
+  fill: none;
+  stroke: var(--chart-frame);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-missing-box p {
+  position: relative;
+  max-width: 24ch;
+  margin: 0;
+  text-wrap: balance;
+}
+
+/* ------------------------------------------------------------------ legend (DESIGN §5 Legend)
+   chartSymbols `ChartLegend`, the one drawn legend (issue U2-w2r-7): each key a drawn sample 14 px high and its words
+   in 11 px / 400 text-3, 6 px apart; keys 16 px apart on a line, no separator glyph. A legend wider than its box is
+   broken into balanced lines at key boundaries before paint (`legendLines`), 6 px apart. The box takes its row's room
+   (a flex item grows into it and shrinks below its one line), so the room it measures is its container's. Every font
+   longhand is set: the shell's time-bar level key shares the class name `.lk` (shell.css, 9.5 px / 500 tracked). */
+
+.chart-legend {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  row-gap: 6px;
+  min-width: 0;
+  color: var(--text-3);
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+  letter-spacing: 0;
+}
+
+.chart-legend .lg-line {
+  display: flex;
+  align-items: center;
+  column-gap: 16px;
+  height: 14px;
+  white-space: nowrap;
+}
+
+.chart-legend .lk {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+  letter-spacing: 0;
+}
+
+/* the marker key's sample ends in a letter its words start with (`MaR` · `R retrograde`): more ground between them,
+   so the line never reads `MaR R` (issue U2-qa2-17) */
+.chart-legend .lk-markers {
+  gap: 10px;
+}
+
+/* a Devanagari marker (व, अ) keeps the base size but not its taller line box: the line stays 14 */
+.chart-legend [lang='sa-Deva'] {
+  line-height: 1;
+}
+
+.chart-legend svg {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.chart-legend svg text {
+  font-family: var(--font-ui);
+}
+
+/* the samples draw what the charts draw: an abbreviation 600 11 px in text-1 (the Lagna's in --lagna), a transit
+   token 500 in text-2 (D26), the marker run 600 in text-2 at the charts' own size and tracking (set on the element) */
+.chart-legend .lg-ab {
+  fill: var(--text-1);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.chart-legend .lg-ab.as {
+  fill: var(--lagna);
+}
+
+.chart-legend .lg-ab.tr {
+  fill: var(--text-2);
+  font-weight: 500;
+}
+
+.chart-legend .lg-mk {
+  fill: var(--text-2);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+}
+
+/* an open letter in the marker key's sample, as the chart draws it (`.chart-svg .mk .vy`) over its dotted rule; a sample
+   token whose sign is open (the Lagna's As, a lord or a marked graha), grey whole over its dotted underline (`.lg-vu`)
+   as the chart draws it (`.chart-svg .tk.vy`, `.mk.vy`): never the saffron As of a fixed lagna (Wave 2A close, QA U2-q1
+   item 2) */
+.chart-legend .lg-mk .vy,
+.chart-legend .lg-mk.vy,
+.chart-legend .lg-ab.vy {
+  fill: var(--text-3);
+}
+
+.chart-legend .lg-dg {
+  fill: var(--text-2);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.chart-legend .lg-num {
+  fill: var(--chart-num);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.chart-legend .lg-ll {
+  stroke: var(--lagna);
+  stroke-width: 1.5;
+}
+
+.chart-legend .lg-arw {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-legend .lg-arw.vy {
+  stroke: var(--text-3);
+}
+
+.chart-legend .lg-focus {
+  fill: var(--accent-wash);
+  stroke: var(--accent-line);
+}
+
+.chart-legend .lg-ring {
+  fill: none;
+  stroke: var(--text-2);
+}
+
+/* South / East: the lagna's own mark on a cell of the chart's line */
+.chart-legend .lg-cell {
+  fill: var(--chart-fill);
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+.chart-legend .lg-slash {
+  fill: none;
+  stroke: var(--lagna);
+  stroke-width: 1;
+}
+
+.chart-legend .lg-edge {
+  fill: none;
+  stroke: var(--lagna);
+  stroke-width: 1.5;
+}
+
+/* the transit band's dashed separator (`.tsep`) */
+.chart-legend .lg-tsep {
+  stroke: var(--chart-line);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.chart-legend .lg-hatch {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 12px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(135deg, var(--hatch) 0 1px, transparent 1px 3.5px);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.chart-legend b {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------------ hover, painted from the <svg>'s data attributes
+   (generated: the twelve signs, As and the nine grahas). The house's lines, the hovered token in the accent's hover
+   shade, and the hovered graha's dṛṣṭi hatch (the hatch layer's mask keeps it off every glyph). */
+
+.chart-svg[data-hover-sign='1'] .hvl[data-sign='1'],
+.chart-svg[data-hover-sign='2'] .hvl[data-sign='2'],
+.chart-svg[data-hover-sign='3'] .hvl[data-sign='3'],
+.chart-svg[data-hover-sign='4'] .hvl[data-sign='4'],
+.chart-svg[data-hover-sign='5'] .hvl[data-sign='5'],
+.chart-svg[data-hover-sign='6'] .hvl[data-sign='6'],
+.chart-svg[data-hover-sign='7'] .hvl[data-sign='7'],
+.chart-svg[data-hover-sign='8'] .hvl[data-sign='8'],
+.chart-svg[data-hover-sign='9'] .hvl[data-sign='9'],
+.chart-svg[data-hover-sign='10'] .hvl[data-sign='10'],
+.chart-svg[data-hover-sign='11'] .hvl[data-sign='11'],
+.chart-svg[data-hover-sign='12'] .hvl[data-sign='12'] {
+  stroke: var(--chart-frame);
+}
+
+.chart-svg[data-hover-point='As'] .lbl[data-kind='natal'][data-point='As'] .tk,
+.chart-svg[data-hover-point='Su'] .lbl[data-kind='natal'][data-point='Su'] .tk,
+.chart-svg[data-hover-point='Mo'] .lbl[data-kind='natal'][data-point='Mo'] .tk,
+.chart-svg[data-hover-point='Ma'] .lbl[data-kind='natal'][data-point='Ma'] .tk,
+.chart-svg[data-hover-point='Me'] .lbl[data-kind='natal'][data-point='Me'] .tk,
+.chart-svg[data-hover-point='Ju'] .lbl[data-kind='natal'][data-point='Ju'] .tk,
+.chart-svg[data-hover-point='Ve'] .lbl[data-kind='natal'][data-point='Ve'] .tk,
+.chart-svg[data-hover-point='Sa'] .lbl[data-kind='natal'][data-point='Sa'] .tk,
+.chart-svg[data-hover-point='Ra'] .lbl[data-kind='natal'][data-point='Ra'] .tk,
+.chart-svg[data-hover-point='Ke'] .lbl[data-kind='natal'][data-point='Ke'] .tk {
+  fill: var(--accent-hi);
+}
+
+.chart-svg[data-hover-point='Su'] .hh[data-from~='Su'],
+.chart-svg[data-hover-point='Mo'] .hh[data-from~='Mo'],
+.chart-svg[data-hover-point='Ma'] .hh[data-from~='Ma'],
+.chart-svg[data-hover-point='Me'] .hh[data-from~='Me'],
+.chart-svg[data-hover-point='Ju'] .hh[data-from~='Ju'],
+.chart-svg[data-hover-point='Ve'] .hh[data-from~='Ve'],
+.chart-svg[data-hover-point='Sa'] .hh[data-from~='Sa'],
+.chart-svg[data-hover-point='Ra'] .hh[data-from~='Ra'],
+.chart-svg[data-hover-point='Ke'] .hh[data-from~='Ke'] {
+  display: inline;
+}

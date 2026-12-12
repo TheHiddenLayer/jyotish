@@ -1,0 +1,2113 @@
+{
+ "$comment": "External test vectors of plan package E8 (Māndi conventions, kārakāṃśa, polar special lagnas and upagrahas, varga ārūḍhas). Spec: docs/spec/jaimini-misc.md §6.1, §6.2, §7.3, §7.4, §8.7, §9.3, §9.4 (cited there as E8-*). Expected values come from published sources (PVR's textbook and its Jagannatha Hora printouts, Phaladeepika, Prasna Marga, JHora printouts in a 2023 study, timeanddate.com, NASA/JPL Horizons via E5.json, and two secondary web sources), never from this repository's code. 'script' blocks are independent pyswisseph results that only show agreement or discrimination; tests must not use them as expected values. Sign indices are 0-based (0 = Aries); planet ids Su Mo Ma Me Ju Ve Sa Ra Ke; longitudes in decimal degrees ('deg', exact from the printed degrees and minutes). Settings are patches over the defaults (after E8: gulikaPoint start, mandiPoint middle). Local clock times are in the place's zone.",
+ "package": "E8",
+ "accessed": "2026-12-07",
+ "sources": {
+  "PVR-JH": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; free PDF by the author, 2010), https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf ; chart figures are Jagannatha Hora printouts. Printed page numbers.",
+  "PD": "Mantreswara, Phaladeepika, tr. V. Subrahmanya Sastri, 2nd ed. 1950, Adhyaya XXV sloka 2, p. 278, https://archive.org/download/Phaladeepika2ndEd.1950ByVSubrahmanyaSastri/Phaladeepika%202nd%20Ed.%201950%20by%20V%20Subrahmanya%20Sastri_djvu.txt",
+  "PM": "Prasna Marga Part I, tr. B.V. Raman, ch. V, notes to stanzas 14-16 ('Mandi', 'Gulika'), pp. 77-78, https://archive.org/download/PrasnaMargaBVR/Prasna%20Marga%201_djvu.txt",
+  "BVB": "A. Writer, Bharatiya Vidya Bhavan notes on Gulika and Mandi, https://www.slideshare.net/ProfAnthonyWriter/calculation-and-interpretation-of-gulika-and-mandi",
+  "JHC": "jagannathahora.com Mandi calculator, https://jagannathahora.com/mandi-calculator (secondary)",
+  "MS": "U.S. Bhadoriya and B. Joshi, 'Astrological study of Mandi, part 1', Saptarishis Astrology, Jan 2023, Examples 1-3 with Jagannatha Hora printouts, https://saptarishisastrology.com/wp-content/uploads/2023/01/astrological-study-of-mandi-part-1-by-upendra-singh-bhadoriya-and-bhavika-joshi.pdf",
+  "TAD": "timeanddate.com Tromsø sun tables, Nov and Dec 2026",
+  "IDV": "IndiaDivine forum, 'Mandi calculation in Jhora-correct?', Aug 2009 (informational)",
+  "PYJH": "PyJHora source mirrors (informational)",
+  "JPL-HZ": "NASA/JPL Horizons observer tables (Sun, airless, topocentric), https://ssd.jpl.nasa.gov/horizons/ ; the Vorkuta queries and instants as recorded in test/fixtures/external/E5.json E5-VD-13"
+ },
+ "vectors": [
+  {
+   "id": "E8-KK-01",
+   "rule": "jaimini-misc §6.2 (kārakāṃśa = D9 sign of the AK; candidates in SU..RA order)",
+   "kind": "karakamshaFromLongitudes",
+   "title": "PVR Chart 28 (\"A lady\", 12 Sep 1971, 8:25 am IST, 80E23 16N13): kārakāṃśa",
+   "input": {
+    "d1": {
+     "Asc": {
+      "printed": "0 Li 12",
+      "deg": 180.2
+     },
+     "Su": {
+      "printed": "25 Le 14",
+      "deg": 145.2333333333
+     },
+     "Mo": {
+      "printed": "29 Ta 39",
+      "deg": 59.65
+     },
+     "Ma": {
+      "printed": "18 Cp 28",
+      "deg": 288.4666666667
+     },
+     "Me": {
+      "printed": "7 Le 18",
+      "deg": 127.3
+     },
+     "Ju": {
+      "printed": "6 Sc 36",
+      "deg": 216.6
+     },
+     "Ve": {
+      "printed": "29 Le 25",
+      "deg": 149.4166666667
+     },
+     "Sa": {
+      "printed": "13 Ta 01",
+      "deg": 43.0166666667
+     },
+     "Ra": {
+      "printed": "19 Cp 02",
+      "deg": 289.0333333333
+     },
+     "Ke": {
+      "printed": "19 Cn 02",
+      "deg": 109.0333333333
+     }
+    },
+    "settings": {
+     "note": "default calc settings unless listed (jaimini.karaka.scheme eight, tiePrecision full, arudha.exceptions bphs, coLord pvrStrength, upapadaHouse twelfth; vargas defaults)"
+    }
+   },
+   "expected": {
+    "atmakaraka": [
+     "Mo"
+    ],
+    "karakamsha": {
+     "candidates": [
+      [
+       "Mo",
+       5
+      ]
+     ],
+     "candidateSignNames": [
+      "Vi"
+     ],
+     "ambiguous": false,
+     "ruleId": "jaimini.karakamsha.rath-pvr"
+    }
+   },
+   "published": {
+    "charaKarakas": {
+     "Mo": "AK",
+     "Ve": "AmK",
+     "Su": "BK",
+     "Ma": "MK",
+     "Sa": "PiK",
+     "Ra": "PK",
+     "Me": "GK",
+     "Ju": "DK"
+    },
+    "navamsaSignOfAK": "Vi"
+   },
+   "tolerance": {
+    "signs": "exact"
+   },
+   "source": {
+    "key": "PVR-JH",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), Chart 28, navamsa printout, printed p. 248",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the Jagannatha Hora printout reproduced in the book (figure extracted from the PDF and viewed as an image): the D1 longitude table (degrees and minutes as printed, with the chara karaka of each graha) and the varga diagram (AL/UL labels and graha positions). Inputs are the printed D1 longitudes; the varga signs follow from vargas §2. Every asserted value was checked unchanged under a -0.5', +0.5' and +0.99' shift of any one printed longitude. The printed chara karakas also match jaimini-misc §6.1 for every graha (smallest advancement gap 14')."
+  },
+  {
+   "id": "E8-KK-02",
+   "rule": "jaimini-misc §6.2 (kārakāṃśa = D9 sign of the AK; candidates in SU..RA order)",
+   "kind": "karakamshaFromLongitudes",
+   "title": "PVR Chart 29 (\"A lady\", 8 Jul 1969, 10:47 am IST, 82E15 16N57): kārakāṃśa",
+   "input": {
+    "d1": {
+     "Asc": {
+      "printed": "4 Vi 08",
+      "deg": 154.1333333333
+     },
+     "Su": {
+      "printed": "22 Ge 26",
+      "deg": 82.4333333333
+     },
+     "Mo": {
+      "printed": "11 Ar 59",
+      "deg": 11.9833333333
+     },
+     "Ma": {
+      "printed": "8 Sc 16",
+      "deg": 218.2666666667
+     },
+     "Me": {
+      "printed": "6 Ge 40",
+      "deg": 66.6666666667
+     },
+     "Ju": {
+      "printed": "5 Vi 37",
+      "deg": 155.6166666667
+     },
+     "Ve": {
+      "printed": "7 Ta 57",
+      "deg": 37.95
+     },
+     "Sa": {
+      "printed": "13 Ar 53",
+      "deg": 13.8833333333
+     },
+     "Ra": {
+      "printed": "1 Pi 12",
+      "deg": 331.2
+     },
+     "Ke": {
+      "printed": "1 Vi 12",
+      "deg": 151.2
+     }
+    },
+    "settings": {
+     "note": "default calc settings unless listed (jaimini.karaka.scheme eight, tiePrecision full, arudha.exceptions bphs, coLord pvrStrength, upapadaHouse twelfth; vargas defaults)"
+    }
+   },
+   "expected": {
+    "atmakaraka": [
+     "Ra"
+    ],
+    "karakamsha": {
+     "candidates": [
+      [
+       "Ra",
+       3
+      ]
+     ],
+     "candidateSignNames": [
+      "Cn"
+     ],
+     "ambiguous": false,
+     "ruleId": "jaimini.karakamsha.rath-pvr"
+    }
+   },
+   "published": {
+    "charaKarakas": {
+     "Ra": "AK",
+     "Su": "AmK",
+     "Sa": "BK",
+     "Mo": "MK",
+     "Ma": "PiK",
+     "Ve": "PK",
+     "Me": "GK",
+     "Ju": "DK"
+    },
+    "navamsaSignOfAK": "Cn",
+    "note": "AK Rahu is placed in D9 by its actual longitude (1 Pi 12 -> Cn). Placing it by 30 - d (28 deg 48' of Pi) would give Pi; the printout shows Rahu in Cn."
+   },
+   "tolerance": {
+    "signs": "exact"
+   },
+   "source": {
+    "key": "PVR-JH",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), Chart 29, navamsa printout, printed p. 249",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the Jagannatha Hora printout reproduced in the book (figure extracted from the PDF and viewed as an image): the D1 longitude table (degrees and minutes as printed, with the chara karaka of each graha) and the varga diagram (AL/UL labels and graha positions). Inputs are the printed D1 longitudes; the varga signs follow from vargas §2. Every asserted value was checked unchanged under a -0.5', +0.5' and +0.99' shift of any one printed longitude. The printed chara karakas also match jaimini-misc §6.1 for every graha (smallest advancement gap 14')."
+  },
+  {
+   "id": "E8-KK-03",
+   "rule": "jaimini-misc §6.2 (kārakāṃśa = D9 sign of the AK; candidates in SU..RA order)",
+   "kind": "karakamshaFromLongitudes",
+   "title": "PVR Chart 46 (\"A male\", 9 May 1971, 9:22 am IST, 81E12 16N15): kārakāṃśa",
+   "input": {
+    "d1": {
+     "Asc": {
+      "printed": "18 Ge 07",
+      "deg": 78.1166666667
+     },
+     "Su": {
+      "printed": "24 Ar 26",
+      "deg": 24.4333333333
+     },
+     "Mo": {
+      "printed": "9 Li 29",
+      "deg": 189.4833333333
+     },
+     "Ma": {
+      "printed": "9 Cp 14",
+      "deg": 279.2333333333
+     },
+     "Me": {
+      "printed": "0 Ar 58",
+      "deg": 0.9666666667
+     },
+     "Ju": {
+      "printed": "9 Sc 53",
+      "deg": 219.8833333333
+     },
+     "Ve": {
+      "printed": "25 Pi 13",
+      "deg": 355.2166666667
+     },
+     "Sa": {
+      "printed": "1 Ta 24",
+      "deg": 31.4
+     },
+     "Ra": {
+      "printed": "25 Cp 42",
+      "deg": 295.7
+     },
+     "Ke": {
+      "printed": "25 Cn 42",
+      "deg": 115.7
+     }
+    },
+    "settings": {
+     "note": "default calc settings unless listed (jaimini.karaka.scheme eight, tiePrecision full, arudha.exceptions bphs, coLord pvrStrength, upapadaHouse twelfth; vargas defaults)"
+    }
+   },
+   "expected": {
+    "atmakaraka": [
+     "Ve"
+    ],
+    "karakamsha": {
+     "candidates": [
+      [
+       "Ve",
+       10
+      ]
+     ],
+     "candidateSignNames": [
+      "Aq"
+     ],
+     "ambiguous": false,
+     "ruleId": "jaimini.karakamsha.rath-pvr"
+    }
+   },
+   "published": {
+    "charaKarakas": {
+     "Ve": "AK",
+     "Su": "AmK",
+     "Ju": "BK",
+     "Mo": "MK",
+     "Ma": "PiK",
+     "Ra": "PK",
+     "Sa": "GK",
+     "Me": "DK"
+    },
+    "navamsaSignOfAK": "Aq",
+    "note": "The text of Example 98 (p. 299) also says Venus is in Aq in navamsa."
+   },
+   "tolerance": {
+    "signs": "exact"
+   },
+   "source": {
+    "key": "PVR-JH",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), Chart 46, navamsa printout, printed p. 300",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the Jagannatha Hora printout reproduced in the book (figure extracted from the PDF and viewed as an image): the D1 longitude table (degrees and minutes as printed, with the chara karaka of each graha) and the varga diagram (AL/UL labels and graha positions). Inputs are the printed D1 longitudes; the varga signs follow from vargas §2. Every asserted value was checked unchanged under a -0.5', +0.5' and +0.99' shift of any one printed longitude. The printed chara karakas also match jaimini-misc §6.1 for every graha (smallest advancement gap 14')."
+  },
+  {
+   "id": "E8-KK-04",
+   "rule": "jaimini-misc §6.2 (kārakāṃśa = D9 sign of the AK; candidates in SU..RA order)",
+   "kind": "karakamshaFromLongitudes",
+   "title": "PVR Chart 75 (Rectification Example 1, 30 Nov 1966, 10:36 am IST, 77E47 11N19): kārakāṃśa",
+   "input": {
+    "d1": {
+     "Asc": {
+      "printed": "13 Cp 15",
+      "deg": 283.25
+     },
+     "Su": {
+      "printed": "14 Sc 09",
+      "deg": 224.15
+     },
+     "Mo": {
+      "printed": "9 Ge 32",
+      "deg": 69.5333333333
+     },
+     "Ma": {
+      "printed": "4 Vi 32",
+      "deg": 154.5333333333
+     },
+     "Me": {
+      "printed": "24 Li 43",
+      "deg": 204.7166666667
+     },
+     "Ju": {
+      "printed": "10 Cn 57",
+      "deg": 100.95
+     },
+     "Ve": {
+      "printed": "19 Sc 23",
+      "deg": 229.3833333333
+     },
+     "Sa": {
+      "printed": "29 Aq 32",
+      "deg": 329.5333333333
+     },
+     "Ra": {
+      "printed": "21 Ar 36",
+      "deg": 21.6
+     },
+     "Ke": {
+      "printed": "21 Li 36",
+      "deg": 201.6
+     }
+    },
+    "settings": {
+     "note": "default calc settings unless listed (jaimini.karaka.scheme eight, tiePrecision full, arudha.exceptions bphs, coLord pvrStrength, upapadaHouse twelfth; vargas defaults)"
+    }
+   },
+   "expected": {
+    "atmakaraka": [
+     "Sa"
+    ],
+    "karakamsha": {
+     "candidates": [
+      [
+       "Sa",
+       2
+      ]
+     ],
+     "candidateSignNames": [
+      "Ge"
+     ],
+     "ambiguous": false,
+     "ruleId": "jaimini.karakamsha.rath-pvr"
+    }
+   },
+   "published": {
+    "charaKarakas": {
+     "Sa": "AK",
+     "Me": "AmK",
+     "Ve": "BK",
+     "Su": "MK",
+     "Ju": "PiK",
+     "Mo": "PK",
+     "Ra": "GK",
+     "Ma": "DK"
+    },
+    "navamsaSignOfAK": "Ge"
+   },
+   "tolerance": {
+    "signs": "exact"
+   },
+   "source": {
+    "key": "PVR-JH",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), Chart 75, navamsa printout, printed p. 429",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the Jagannatha Hora printout reproduced in the book (figure extracted from the PDF and viewed as an image): the D1 longitude table (degrees and minutes as printed, with the chara karaka of each graha) and the varga diagram (AL/UL labels and graha positions). Inputs are the printed D1 longitudes; the varga signs follow from vargas §2. Every asserted value was checked unchanged under a -0.5', +0.5' and +0.99' shift of any one printed longitude. The printed chara karakas also match jaimini-misc §6.1 for every graha (smallest advancement gap 14')."
+  },
+  {
+   "id": "E8-KK-06",
+   "rule": "jaimini-misc §6.1 tie rule and KARAKA_TIE, §6.2 ambiguous kārakāṃśa",
+   "kind": "karakamshaFromLongitudes",
+   "inputConstructed": true,
+   "title": "AK tie: both tied grahas share AK, AmK is vacant, both are kārakāṃśa candidates (rule text from PVR §8.2 and BPHS 32.13-17; numeric input constructed, = spec T-KK KK-06)",
+   "input": {
+    "d1": {
+     "Su": {
+      "deg": 25.5
+     },
+     "Mo": {
+      "deg": 200.0
+     },
+     "Ma": {
+      "deg": 10.0
+     },
+     "Me": {
+      "deg": 52.0
+     },
+     "Ju": {
+      "deg": 130.25
+     },
+     "Ve": {
+      "deg": 115.5
+     },
+     "Sa": {
+      "deg": 245.0
+     },
+     "Ra": {
+      "deg": 345.0
+     }
+    },
+    "settings": {
+     "note": "default calc settings unless listed (jaimini.karaka.scheme eight, tiePrecision full, arudha.exceptions bphs, coLord pvrStrength, upapadaHouse twelfth; vargas defaults)"
+    }
+   },
+   "expected": {
+    "assignments": {
+     "AK": [
+      "Su",
+      "Ve"
+     ],
+     "AmK": null,
+     "BK": [
+      "Me"
+     ],
+     "MK": [
+      "Mo"
+     ],
+     "PiK": [
+      "Ra"
+     ],
+     "PK": [
+      "Ju"
+     ],
+     "GK": [
+      "Ma"
+     ],
+     "DK": [
+      "Sa"
+     ]
+    },
+    "karakamsha": {
+     "candidates": [
+      [
+       "Su",
+       7
+      ],
+      [
+       "Ve",
+       10
+      ]
+     ],
+     "candidateSignNames": [
+      "Sc",
+      "Aq"
+     ],
+     "ambiguous": true,
+     "ruleId": "jaimini.karakamsha.rath-pvr"
+    },
+    "warnings": [
+     {
+      "code": "KARAKA_TIE",
+      "severity": "warning",
+      "data": {
+       "karaka": "AK",
+       "planets": "Su,Ve",
+       "vacant": "AmK",
+       "tiePrecision": "full"
+      }
+     }
+    ]
+   },
+   "tolerance": {
+    "signs": "exact",
+    "warnings": "exact code, severity and data"
+   },
+   "source": {
+    "key": "PVR",
+    "citation": "PVR §8.2 (tied grahas hold one karakatwa together, the next has no ruler, use the sthira karaka); BPHS 32.13-17, Sharma tr. (two grahas with the same longitude become the same karaka, one karaka is then missing, use the constant significator). The numbers are a constructed input: no published chart with an AK tie was found. The warning fields are this app's format (jaimini-misc §6.1), not a published value.",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "alsoUrl": "https://archive.org/download/ParasharaHoraSastra/BrihatParasharaHoraSastraVedicAstrologyEbook_djvu.txt",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Rule text read in both sources. Advancements: Su and Ve exactly 25.5 (binary-exact), then Me 22, Mo 20, Ra 30-15 = 15, Ju 10.25, Ma 10, Sa 5. D9: Ar 25.5 -> part 7 -> Sc; Cn 25.5 -> part 7 -> Aq (vargas §2). Hand-checked."
+  },
+  {
+   "id": "E8-VA-01",
+   "rule": "jaimini-misc §7.4 (arudhas from varga lagna and varga positions; co-lords §7.3 on varga positions)",
+   "kind": "vargaArudhasFromLongitudes",
+   "title": "PVR Exercise 12: all twelve arudha padas of Chart 2 (\"Arudha exercise\", D-16; 9 Apr 2000, 5:55 pm, zone 5:00 West, 71W12 42N30)",
+   "input": {
+    "d1": {
+     "Asc": {
+      "printed": "22 Vi 41",
+      "deg": 172.6833333333
+     },
+     "Su": {
+      "printed": "26 Pi 32",
+      "deg": 356.5333333333
+     },
+     "Mo": {
+      "printed": "5 Ge 21",
+      "deg": 65.35
+     },
+     "Ma": {
+      "printed": "19 Ar 11",
+      "deg": 19.1833333333
+     },
+     "Me": {
+      "printed": "1 Pi 39",
+      "deg": 331.65
+     },
+     "Ju": {
+      "printed": "17 Ar 22",
+      "deg": 17.3666666667
+     },
+     "Ve": {
+      "printed": "10 Pi 04",
+      "deg": 340.0666666667
+     },
+     "Sa": {
+      "printed": "22 Ar 42",
+      "deg": 22.7
+     },
+     "Ra": {
+      "printed": "5 Cn 55",
+      "deg": 95.9166666667
+     },
+     "Ke": {
+      "printed": "5 Cp 55",
+      "deg": 275.9166666667
+     }
+    },
+    "varga": "D16",
+    "settings": {
+     "note": "default calc settings unless listed (jaimini.karaka.scheme eight, tiePrecision full, arudha.exceptions bphs, coLord pvrStrength, upapadaHouse twelfth; vargas defaults)"
+    }
+   },
+   "expected": {
+    "lagnaSign": 8,
+    "padas": [
+     10,
+     0,
+     8,
+     7,
+     8,
+     10,
+     11,
+     5,
+     1,
+     8,
+     8,
+     10
+    ],
+    "padaNames": [
+     "Aq",
+     "Ar",
+     "Sg",
+     "Sc",
+     "Sg",
+     "Aq",
+     "Pi",
+     "Vi",
+     "Ta",
+     "Sg",
+     "Sg",
+     "Aq"
+    ],
+    "ul": 10,
+    "ulHouse": 12,
+    "coLords": {
+     "scorpio": [
+      "Ma",
+      1
+     ],
+     "aquarius": [
+      "Ra",
+      1
+     ]
+    }
+   },
+   "published": {
+    "answer": "AL in Aq, A2 in Ar, A3 in Sg, A4 in Sc, A5 in Sg, A6 in Aq, A7 in Pi, A8 in Vi, A9 in Ta, A10 in Sg, A11 in Sg, UL in Aq"
+   },
+   "tolerance": {
+    "signs": "exact"
+   },
+   "source": {
+    "key": "PVR-JH",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), Exercise 12 (p. 89) and its answer (p. 99): AL Aq, A2 Ar, A3 Sg, A4 Sc, A5 Sg, A6 Aq, A7 Pi, A8 Vi, A9 Ta, A10 Sg, A11 Sg, UL Aq; Chart 2 printout, printed p. 99",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the Jagannatha Hora printout reproduced in the book (figure extracted from the PDF and viewed as an image): the D1 longitude table (degrees and minutes as printed, with the chara karaka of each graha) and the varga diagram (AL/UL labels and graha positions). Inputs are the printed D1 longitudes; the varga signs follow from vargas §2. Every asserted value was checked unchanged under a -0.5', +0.5' and +0.99' shift of any one printed longitude. The co-lord rules are not printed with the answer; rule 1 decides both (D16: MA with SU and MO in Aq vs KE with RA in Cn; SA alone in Ar vs RA with KE), which is spec CL-07 (the exercise hint)."
+  },
+  {
+   "id": "E8-VA-02",
+   "rule": "jaimini-misc §7.4 (arudhas from varga lagna and varga positions; co-lords §7.3 on varga positions)",
+   "kind": "vargaArudhasFromLongitudes",
+   "title": "PVR Chart 15, Satyam Gaur (4 Nov 1970, 4:06 pm IST, 76E53 30N44): D-24 AL",
+   "input": {
+    "d1": {
+     "Asc": {
+      "printed": "19 Pi 54",
+      "deg": 349.9
+     },
+     "Su": {
+      "printed": "18 Li 09",
+      "deg": 198.15
+     },
+     "Mo": {
+      "printed": "21 Sg 18",
+      "deg": 261.3
+     },
+     "Ma": {
+      "printed": "16 Vi 04",
+      "deg": 166.0666666667
+     },
+     "Me": {
+      "printed": "23 Li 07",
+      "deg": 203.1166666667
+     },
+     "Ju": {
+      "printed": "21 Li 57",
+      "deg": 201.95
+     },
+     "Ve": {
+      "printed": "27 Li 32",
+      "deg": 207.5333333333
+     },
+     "Sa": {
+      "printed": "26 Ar 16",
+      "deg": 26.2666666667
+     },
+     "Ra": {
+      "printed": "5 Aq 33",
+      "deg": 305.55
+     },
+     "Ke": {
+      "printed": "5 Le 33",
+      "deg": 125.55
+     }
+    },
+    "varga": "D24",
+    "settings": {
+     "note": "default calc settings unless listed (jaimini.karaka.scheme eight, tiePrecision full, arudha.exceptions bphs, coLord pvrStrength, upapadaHouse twelfth; vargas defaults)"
+    }
+   },
+   "expected": {
+    "lagnaSign": 6,
+    "al": 10,
+    "alName": "Aq"
+   },
+   "published": {},
+   "tolerance": {
+    "signs": "exact"
+   },
+   "source": {
+    "key": "PVR-JH",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), Example 46 and Chart 15 (D-24 printout of the twins), printed p. 176",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the Jagannatha Hora printout reproduced in the book (figure extracted from the PDF and viewed as an image): the D1 longitude table (degrees and minutes as printed, with the chara karaka of each graha) and the varga diagram (AL/UL labels and graha positions). Inputs are the printed D1 longitudes; the varga signs follow from vargas §2. Every asserted value was checked unchanged under a -0.5', +0.5' and +0.99' shift of any one printed longitude."
+  },
+  {
+   "id": "E8-VA-03",
+   "rule": "jaimini-misc §7.4 (arudhas from varga lagna and varga positions; co-lords §7.3 on varga positions)",
+   "kind": "vargaArudhasFromLongitudes",
+   "title": "PVR Chart 15, Shivam Gaur (4 Nov 1970, 4:08 pm IST, 76E53 30N44): D-24 AL (Scorpio co-lord Ketu by rule 1, counting Rahu)",
+   "input": {
+    "d1": {
+     "Asc": {
+      "printed": "20 Pi 37",
+      "deg": 350.6166666667
+     },
+     "Su": {
+      "printed": "18 Li 09",
+      "deg": 198.15
+     },
+     "Mo": {
+      "printed": "21 Sg 19",
+      "deg": 261.3166666667
+     },
+     "Ma": {
+      "printed": "16 Vi 04",
+      "deg": 166.0666666667
+     },
+     "Me": {
+      "printed": "23 Li 07",
+      "deg": 203.1166666667
+     },
+     "Ju": {
+      "printed": "21 Li 57",
+      "deg": 201.95
+     },
+     "Ve": {
+      "printed": "27 Li 32",
+      "deg": 207.5333333333
+     },
+     "Sa": {
+      "printed": "26 Ar 16",
+      "deg": 26.2666666667
+     },
+     "Ra": {
+      "printed": "5 Aq 33",
+      "deg": 305.55
+     },
+     "Ke": {
+      "printed": "5 Le 33",
+      "deg": 125.55
+     }
+    },
+    "varga": "D24",
+    "settings": {
+     "note": "default calc settings unless listed (jaimini.karaka.scheme eight, tiePrecision full, arudha.exceptions bphs, coLord pvrStrength, upapadaHouse twelfth; vargas defaults)"
+    }
+   },
+   "expected": {
+    "lagnaSign": 7,
+    "al": 9,
+    "alName": "Cp",
+    "coLords": {
+     "scorpio": [
+      "Ke",
+      1
+     ]
+    }
+   },
+   "published": {},
+   "tolerance": {
+    "signs": "exact"
+   },
+   "source": {
+    "key": "PVR-JH",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), Example 46 and Chart 15 (D-24 printout of the twins), printed p. 176",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the Jagannatha Hora printout reproduced in the book (figure extracted from the PDF and viewed as an image): the D1 longitude table (degrees and minutes as printed, with the chara karaka of each graha) and the varga diagram (AL/UL labels and graha positions). Inputs are the printed D1 longitudes; the varga signs follow from vargas §2. Every asserted value was checked unchanged under a -0.5', +0.5' and +0.99' shift of any one printed longitude. AL Cp needs lord KE. In D24 KE and RA are both in Sg and MA is alone in Cn: KE wins rule 1 only if RA counts as a conjoined graha. Contrast (hand-derived): parashariSingle gives AL Pi; not counting the nodes sends the choice to rule 2, which picks MA (aspected by ME from Aq), also AL Pi."
+  },
+  {
+   "id": "E8-VA-04",
+   "rule": "jaimini-misc §7.4 (arudhas from varga lagna and varga positions; co-lords §7.3 on varga positions)",
+   "kind": "vargaArudhasFromLongitudes",
+   "title": "PVR Charts 75-76 (Rectification Example 1, 30 Nov 1966, 10:36 am IST, 77E47 11N19): AL in D-4, D-9, D-10 and D-24",
+   "input": {
+    "d1": {
+     "Asc": {
+      "printed": "13 Cp 15",
+      "deg": 283.25
+     },
+     "Su": {
+      "printed": "14 Sc 09",
+      "deg": 224.15
+     },
+     "Mo": {
+      "printed": "9 Ge 32",
+      "deg": 69.5333333333
+     },
+     "Ma": {
+      "printed": "4 Vi 32",
+      "deg": 154.5333333333
+     },
+     "Me": {
+      "printed": "24 Li 43",
+      "deg": 204.7166666667
+     },
+     "Ju": {
+      "printed": "10 Cn 57",
+      "deg": 100.95
+     },
+     "Ve": {
+      "printed": "19 Sc 23",
+      "deg": 229.3833333333
+     },
+     "Sa": {
+      "printed": "29 Aq 32",
+      "deg": 329.5333333333
+     },
+     "Ra": {
+      "printed": "21 Ar 36",
+      "deg": 21.6
+     },
+     "Ke": {
+      "printed": "21 Li 36",
+      "deg": 201.6
+     }
+    },
+    "varga": [
+     "D4",
+     "D9",
+     "D10",
+     "D24"
+    ],
+    "settings": {
+     "note": "default calc settings unless listed (jaimini.karaka.scheme eight, tiePrecision full, arudha.exceptions bphs, coLord pvrStrength, upapadaHouse twelfth; vargas defaults)"
+    }
+   },
+   "expected": {
+    "D4": {
+     "lagnaSign": 0,
+     "al": 10
+    },
+    "D9": {
+     "lagnaSign": 0,
+     "al": 8
+    },
+    "D10": {
+     "lagnaSign": 9,
+     "al": 5
+    },
+    "D24": {
+     "lagnaSign": 1,
+     "al": 11
+    },
+    "names": {
+     "D4": "lagna Ar, AL Aq",
+     "D9": "lagna Ar, AL Sg",
+     "D10": "lagna Cp, AL Vi",
+     "D24": "lagna Ta, AL Pi"
+    }
+   },
+   "published": {},
+   "tolerance": {
+    "signs": "exact"
+   },
+   "source": {
+    "key": "PVR-JH",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), Example 130 (§32.4, pp. 428-431), Charts 75 (D-4, D-9, p. 429) and 76 (D-10, D-24, p. 430), printed p. 429",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the Jagannatha Hora printout reproduced in the book (figure extracted from the PDF and viewed as an image): the D1 longitude table (degrees and minutes as printed, with the chara karaka of each graha) and the varga diagram (AL/UL labels and graha positions). Inputs are the printed D1 longitudes; the varga signs follow from vargas §2. Every asserted value was checked unchanged under a -0.5', +0.5' and +0.99' shift of any one printed longitude. The text also states the D-10 AL is in Virgo (p. 430) and the navamsa lagna is Ar for the reported time (p. 428)."
+  },
+  {
+   "id": "E8-VA-05",
+   "rule": "jaimini-misc §7.4 (arudhas from varga lagna and varga positions; co-lords §7.3 on varga positions)",
+   "kind": "vargaArudhasFromLongitudes",
+   "title": "PVR Chart 28 (\"A lady\"): navamsa AL",
+   "input": {
+    "d1": {
+     "Asc": {
+      "printed": "0 Li 12",
+      "deg": 180.2
+     },
+     "Su": {
+      "printed": "25 Le 14",
+      "deg": 145.2333333333
+     },
+     "Mo": {
+      "printed": "29 Ta 39",
+      "deg": 59.65
+     },
+     "Ma": {
+      "printed": "18 Cp 28",
+      "deg": 288.4666666667
+     },
+     "Me": {
+      "printed": "7 Le 18",
+      "deg": 127.3
+     },
+     "Ju": {
+      "printed": "6 Sc 36",
+      "deg": 216.6
+     },
+     "Ve": {
+      "printed": "29 Le 25",
+      "deg": 149.4166666667
+     },
+     "Sa": {
+      "printed": "13 Ta 01",
+      "deg": 43.0166666667
+     },
+     "Ra": {
+      "printed": "19 Cp 02",
+      "deg": 289.0333333333
+     },
+     "Ke": {
+      "printed": "19 Cn 02",
+      "deg": 109.0333333333
+     }
+    },
+    "varga": "D9",
+    "settings": {
+     "note": "default calc settings unless listed (jaimini.karaka.scheme eight, tiePrecision full, arudha.exceptions bphs, coLord pvrStrength, upapadaHouse twelfth; vargas defaults)"
+    }
+   },
+   "expected": {
+    "lagnaSign": 6,
+    "al": 10,
+    "alName": "Aq"
+   },
+   "published": {},
+   "tolerance": {
+    "signs": "exact"
+   },
+   "source": {
+    "key": "PVR-JH",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), Example 72, Chart 28 (navamsa printout), printed p. 248",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the Jagannatha Hora printout reproduced in the book (figure extracted from the PDF and viewed as an image): the D1 longitude table (degrees and minutes as printed, with the chara karaka of each graha) and the varga diagram (AL/UL labels and graha positions). Inputs are the printed D1 longitudes; the varga signs follow from vargas §2. Every asserted value was checked unchanged under a -0.5', +0.5' and +0.99' shift of any one printed longitude."
+  },
+  {
+   "id": "E8-VA-06",
+   "rule": "jaimini-misc §7.4 (arudhas from varga lagna and varga positions; co-lords §7.3 on varga positions)",
+   "kind": "vargaArudhasFromLongitudes",
+   "title": "PVR Chart 29 (\"A lady\"): navamsa AL, UL and the Scorpio co-lord by rule 2",
+   "input": {
+    "d1": {
+     "Asc": {
+      "printed": "4 Vi 08",
+      "deg": 154.1333333333
+     },
+     "Su": {
+      "printed": "22 Ge 26",
+      "deg": 82.4333333333
+     },
+     "Mo": {
+      "printed": "11 Ar 59",
+      "deg": 11.9833333333
+     },
+     "Ma": {
+      "printed": "8 Sc 16",
+      "deg": 218.2666666667
+     },
+     "Me": {
+      "printed": "6 Ge 40",
+      "deg": 66.6666666667
+     },
+     "Ju": {
+      "printed": "5 Vi 37",
+      "deg": 155.6166666667
+     },
+     "Ve": {
+      "printed": "7 Ta 57",
+      "deg": 37.95
+     },
+     "Sa": {
+      "printed": "13 Ar 53",
+      "deg": 13.8833333333
+     },
+     "Ra": {
+      "printed": "1 Pi 12",
+      "deg": 331.2
+     },
+     "Ke": {
+      "printed": "1 Vi 12",
+      "deg": 151.2
+     }
+    },
+    "varga": "D9",
+    "settings": {
+     "note": "default calc settings unless listed (jaimini.karaka.scheme eight, tiePrecision full, arudha.exceptions bphs, coLord pvrStrength, upapadaHouse twelfth; vargas defaults)"
+    }
+   },
+   "expected": {
+    "lagnaSign": 10,
+    "al": 8,
+    "alName": "Sg",
+    "ul": 11,
+    "ulName": "Pi",
+    "ulHouse": 12,
+    "coLords": {
+     "scorpio": [
+      "Ma",
+      2
+     ],
+     "aquarius": [
+      "Ra",
+      1
+     ]
+    },
+    "notAsserted": [
+     "A5",
+     "A8",
+     "A10"
+    ]
+   },
+   "published": {},
+   "tolerance": {
+    "signs": "exact"
+   },
+   "source": {
+    "key": "PVR-JH",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), Example 73 (pp. 249-250) and Chart 29 (navamsa printout), printed p. 249",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the Jagannatha Hora printout reproduced in the book (figure extracted from the PDF and viewed as an image): the D1 longitude table (degrees and minutes as printed, with the chara karaka of each graha) and the varga diagram (AL/UL labels and graha positions). Inputs are the printed D1 longitudes; the varga signs follow from vargas §2. Every asserted value was checked unchanged under a -0.5', +0.5' and +0.99' shift of any one printed longitude. Example 73 says Mars is the stronger lord of Sc because Mercury and his dispositor (Mercury again) aspect him, a count of 2 against Ketu's 1 (rule 2); it also places UL in Pi. The printed ME 6 Ge 40 lies exactly on a navamsa boundary (the printout shows ME in Sg); A5, A8 and A10 depend on it and are not asserted. Contrast: parashariSingle gives AL Sc."
+  },
+  {
+   "id": "E8-VA-07",
+   "rule": "jaimini-misc §7.4 (arudhas from varga lagna and varga positions; co-lords §7.3 on varga positions)",
+   "kind": "vargaArudhasFromLongitudes",
+   "title": "PVR Chart 46 (\"A male\"): navamsa AL through the 10th-from exception",
+   "input": {
+    "d1": {
+     "Asc": {
+      "printed": "18 Ge 07",
+      "deg": 78.1166666667
+     },
+     "Su": {
+      "printed": "24 Ar 26",
+      "deg": 24.4333333333
+     },
+     "Mo": {
+      "printed": "9 Li 29",
+      "deg": 189.4833333333
+     },
+     "Ma": {
+      "printed": "9 Cp 14",
+      "deg": 279.2333333333
+     },
+     "Me": {
+      "printed": "0 Ar 58",
+      "deg": 0.9666666667
+     },
+     "Ju": {
+      "printed": "9 Sc 53",
+      "deg": 219.8833333333
+     },
+     "Ve": {
+      "printed": "25 Pi 13",
+      "deg": 355.2166666667
+     },
+     "Sa": {
+      "printed": "1 Ta 24",
+      "deg": 31.4
+     },
+     "Ra": {
+      "printed": "25 Cp 42",
+      "deg": 295.7
+     },
+     "Ke": {
+      "printed": "25 Cn 42",
+      "deg": 115.7
+     }
+    },
+    "varga": "D9",
+    "settings": {
+     "note": "default calc settings unless listed (jaimini.karaka.scheme eight, tiePrecision full, arudha.exceptions bphs, coLord pvrStrength, upapadaHouse twelfth; vargas defaults)"
+    }
+   },
+   "expected": {
+    "lagnaSign": 11,
+    "al": 8,
+    "alName": "Sg"
+   },
+   "published": {},
+   "tolerance": {
+    "signs": "exact"
+   },
+   "source": {
+    "key": "PVR-JH",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), Example 98 (§24.4) and Chart 46 (navamsa printout), printed p. 300",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the Jagannatha Hora printout reproduced in the book (figure extracted from the PDF and viewed as an image): the D1 longitude table (degrees and minutes as printed, with the chara karaka of each graha) and the varga diagram (AL/UL labels and graha positions). Inputs are the printed D1 longitudes; the varga signs follow from vargas §2. Every asserted value was checked unchanged under a -0.5', +0.5' and +0.99' shift of any one printed longitude. Lagna Pi, lord JU in Vi: the raw pada is Pi itself, so the 10th from it (Sg) is taken (BPHS 29.4-5)."
+  },
+  {
+   "id": "E8-MD-01",
+   "rule": "jaimini-misc §9.3.1 keralaGhatiTable",
+   "kind": "keralaTable",
+   "title": "Kerala Māndi ghaṭikā table, day and night",
+   "input": {
+    "weekdays": "Sun=0 .. Sat=6"
+   },
+   "expected": {
+    "T_DAY": [
+     26,
+     22,
+     18,
+     14,
+     10,
+     6,
+     2
+    ],
+    "T_NIGHT": [
+     10,
+     6,
+     2,
+     26,
+     22,
+     18,
+     14
+    ],
+    "identity": "T_NIGHT[w] == T_DAY[(w+4) % 7]"
+   },
+   "tolerance": {
+    "values": "exact"
+   },
+   "source": {
+    "key": "PD",
+    "citation": "Mantreswara, Phaladeepika, tr. V. Subrahmanya Sastri, 2nd ed. 1950, Adhyaya XXV sloka 2, p. 278",
+    "url": "https://archive.org/download/Phaladeepika2ndEd.1950ByVSubrahmanyaSastri/Phaladeepika%202nd%20Ed.%201950%20by%20V%20Subrahmanya%20Sastri_djvu.txt",
+    "accessed": "2026-12-07"
+   },
+   "alsoIn": {
+    "key": "PM",
+    "citation": "Prasna Marga Part I, tr. B.V. Raman, ch. V, notes to stanzas 14-16 ('Mandi', 'Gulika'), pp. 77-78",
+    "url": "https://archive.org/download/PrasnaMargaBVR/Prasna%20Marga%201_djvu.txt",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read in both texts. PD XXV.2: Māndi at the end of 26, 22, 18, 14, 10, 6, 2 ghatikas by day from Sunday for a 30-ghatika day, scaled proportionately; at night the lords start from the 5th weekday and the figures are 10, 6, 2, 26, 22, 18, 14. PM gives the same two rows."
+  },
+  {
+   "id": "E8-MD-02",
+   "rule": "jaimini-misc §9.3.1 (instant formulas)",
+   "kind": "upagrahaInstant",
+   "title": "Prasna Marga: Sunday day of 32 ghaṭīs (sunrise 05:40)",
+   "input": {
+    "weekday": 0,
+    "night": false,
+    "start": "05:40:00",
+    "end": "18:28:00",
+    "lengthGhati": 32,
+    "point": "keralaGhatiTable"
+   },
+   "expected": {
+    "ghatiAfterStart": 27.733333333333334,
+    "published": "27.73",
+    "instantLocal": "16:45:36"
+   },
+   "tolerance": {
+    "ghatiAfterStart": "abs <= 0.005 against the printed 27.73; instant exact to 1 ms"
+   },
+   "source": {
+    "key": "PM",
+    "citation": "Prasna Marga Part I, tr. B.V. Raman, ch. V, notes to stanzas 14-16 ('Mandi', 'Gulika'), pp. 77-78",
+    "url": "https://archive.org/download/PrasnaMargaBVR/Prasna%20Marga%201_djvu.txt",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read: a 32-ghati Sunday with sunrise at 5-40 a.m. puts Māndi at the rising degree at the end of 27.73 ghatis after sunrise. 26*32/30 = 27.7333 (the book rounds to 2 decimals). The end time is 05:40 + 32*24 min = 18:28 (1 ghati = 24 min of a 60-ghati day here, as in the book's 30-ghati day of 12 h); instant = 05:40 + 26*768/30 min = 05:40 + 11 h 05 m 36 s."
+  },
+  {
+   "id": "E8-MD-03",
+   "rule": "jaimini-misc §9.3.1 (instant formulas)",
+   "kind": "upagrahaInstant",
+   "title": "Prasna Marga: Saturday night of 34 ghaṭīs",
+   "input": {
+    "weekday": 6,
+    "night": true,
+    "lengthGhati": 34,
+    "point": "keralaGhatiTable"
+   },
+   "expected": {
+    "ghatiAfterStart": 15.866666666666667,
+    "published": "15.86",
+    "offsetAfterSunset": "6 h 20 m 48 s"
+   },
+   "tolerance": {
+    "ghatiAfterStart": "printed value = floor(x*100)/100; abs <= 0.01"
+   },
+   "source": {
+    "key": "PM",
+    "citation": "Prasna Marga Part I, tr. B.V. Raman, ch. V, notes to stanzas 14-16 ('Mandi', 'Gulika'), pp. 77-78",
+    "url": "https://archive.org/download/PrasnaMargaBVR/Prasna%20Marga%201_djvu.txt",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read: on a Saturday with a 34-ghati night Māndi corresponds to the rising degree at 15.86 ghatis after sunset. 14*34/30 = 15.8667 (the book truncates)."
+  },
+  {
+   "id": "E8-MD-04",
+   "rule": "jaimini-misc §9.3.1 (instant formulas)",
+   "kind": "upagrahaInstant",
+   "title": "Prasna Marga: Friday day of 30 ghaṭīs, sunrise 06:00 (Māndi table 6 ghaṭīs; Gulika at the end of Saturn's part, 7½ ghaṭīs)",
+   "input": {
+    "weekday": 5,
+    "night": false,
+    "start": "06:00:00",
+    "end": "18:00:00"
+   },
+   "expected": {
+    "mandi_keralaGhatiTable": {
+     "ghatiAfterStart": 6,
+     "instantLocal": "08:24:00",
+     "portion": 2
+    },
+    "gulika_end": {
+     "ghatiAfterStart": 7.5,
+     "instantLocal": "09:00:00",
+     "portion": 2
+    },
+    "derived_not_published": {
+     "gulika_start": "07:30:00",
+     "middle": "08:15:00"
+    }
+   },
+   "tolerance": {
+    "instants": "exact to 1 ms"
+   },
+   "source": {
+    "key": "PM",
+    "citation": "Prasna Marga Part I, tr. B.V. Raman, ch. V, notes to stanzas 14-16 ('Mandi', 'Gulika'), pp. 77-78",
+    "url": "https://archive.org/download/PrasnaMargaBVR/Prasna%20Marga%201_djvu.txt",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read: on Friday Māndi is at 6 ghatis after sunrise; each part is 3 3/4 ghatis, the second part (up to 7 1/2 ghatis) is Saturn's, and Gulika is the rising degree at 7 1/2 ghatis. Start and middle are §9.3.1 arithmetic on the same inputs."
+  },
+  {
+   "id": "E8-MD-05",
+   "rule": "jaimini-misc §9.3.1 (instant formulas)",
+   "kind": "upagrahaInstant",
+   "title": "Bhavan notes: Mumbai, Sunday 11 May 2014, day birth; sunrise 06:20, sunset 19:16 (12 h 56 m)",
+   "input": {
+    "weekday": 0,
+    "night": false,
+    "start": "06:20:00",
+    "end": "19:16:00",
+    "place": "Mumbai (19 N; longitude not printed)"
+   },
+   "expected": {
+    "mandi_keralaGhatiTable": {
+     "instantLocal": "17:32:32",
+     "offset": "11:12:32 (= 28 ghati 01 pala 20 vipala)"
+    },
+    "gulika_start": {
+     "instantLocal": "16:02:00",
+     "portion": 7
+    }
+   },
+   "tolerance": {
+    "instants": "exact to 1 ms"
+   },
+   "source": {
+    "key": "BVB",
+    "citation": "A. Writer, 'Calculation and interpretation of Gulika and Mandi', notes for students of Jyotisha Bharati, Bharatiya Vidya Bhavan, Mumbai (after K.S. Charak, Essentials of Medical Astrology)",
+    "url": "https://www.slideshare.net/ProfAnthonyWriter/calculation-and-interpretation-of-gulika-and-mandi",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read: dinmaan 12 h 56 m = 32 ghatis 20 palas; Māndi = (32g20p x 26)/30 = 28g 01p 20v = 11:12:32 after sunrise -> 17:32:32; Gulika = 06:20 + 6 x 1 h 37 m = 16:02. The notes' longitudes (Raphael tables, ayanamsa 24°03') are not used: their sign glyphs are garbled in the text."
+  },
+  {
+   "id": "E8-MD-06",
+   "rule": "jaimini-misc §9.3.2-§9.3.3 defaults (jhora preset: Gulika start, Māndi middle)",
+   "kind": "upagrahaChart",
+   "title": "jagannathahora.com calculator: Chennai, Monday 1 Jan 1990, 12:00 IST (default settings)",
+   "input": {
+    "dateTime": "1990-01-01T12:00:00",
+    "tz": "Asia/Kolkata",
+    "place": {
+     "lat": 13.0827,
+     "lon": 80.2707,
+     "elevation": 0
+    },
+    "settings": "defaults (core.sunrise.definition hinduGeometric, Lahiri, gulikaPoint start, mandiPoint middle)"
+   },
+   "expected": {
+    "sunriseLocal": "06:34:55",
+    "sunsetLocal": "17:49:48",
+    "saturnPart": {
+     "portion": 6,
+     "startLocal": "13:36:43",
+     "middleLocal": "14:18:54",
+     "endLocal": "15:01:05"
+    },
+    "gulika": {
+     "printed": "Aries 14°43'",
+     "lonArcminFloor": 883
+    },
+    "mandi": {
+     "printed": "Aries 26°13'",
+     "lonArcminFloor": 1573
+    },
+    "gulikaEqualsMandi": false
+   },
+   "tolerance": {
+    "instants": "±2 s (the page prints whole seconds)",
+    "longitudes": "the page truncates to the arcminute: |engine - (printed + 0.5')| <= 1.0'"
+   },
+   "source": {
+    "key": "JHC",
+    "citation": "jagannathahora.com, 'Mandi calculator' worked example (secondary; not PVR's site; the page does not say its numbers come from the JHora program)",
+    "url": "https://jagannathahora.com/mandi-calculator",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the page, which presents Gulika at the start and Māndi at the middle of Saturn's part as the Jagannatha Hora convention and calls its sample an invented birth: sunrise 06:34:55, sunset 17:49:48, daytime 11 h 14 m 53 s, part 1 h 24 m 21.6 s, Saturn's part 13:36:43 / 14:18:54 / 15:01:05, Gulika Aries 14°43', Maandi Aries 26°13'.",
+   "script": {
+    "note": "independent pyswisseph 2.10.03, SIDM_LAHIRI, rise_trans with BIT_DISC_CENTER|BIT_NO_REFRACTION (= hinduGeometric); not an expected value",
+    "sunrise": "06:34:55.57",
+    "sunset": "17:49:47.65",
+    "gulika": "Ar 14°43′42.6″ (13:36:43.12)",
+    "mandi": "Ar 26°13′49.3″ (14:18:53.88)",
+    "otherSunriseDefinitions": {
+     "discCentreRefracted": "Gulika Ar 14°54′32″",
+     "upperLimbRefracted": "Gulika Ar 14°59′36″"
+    }
+   }
+  },
+  {
+   "id": "E8-MD-07",
+   "rule": "jaimini-misc §9.3.2 (Gulika at the start of Saturn's part, default; sunrise per core.sunrise.definition = hinduGeometric)",
+   "kind": "upagrahaChart",
+   "title": "Mandi study, Ahmedabad 2023-01-26T14:00:00 IST: Jagannatha Hora Gulika",
+   "input": {
+    "dateTime": "2023-01-26T14:00:00",
+    "tz": "Asia/Kolkata",
+    "place": {
+     "lat": 23.016666666666666,
+     "lon": 72.61666666666666,
+     "elevation": 0,
+     "note": "coordinates not printed; 23°01' N 72°37' E reproduces the printed JHora birth lagnas to within 20\" (Ahmedabad city 23.0225 N 72.5714 E gives 1-3' lagna differences)"
+    },
+    "settings": "defaults"
+   },
+   "expected": {
+    "gulika": {
+     "printed": "2 Pi 28' 59.81\"",
+     "night": false
+    }
+   },
+   "tolerance": {
+    "gulika": "±1.0′ (place inferred; JHora's sunrise and ayanamsa details unknown)"
+   },
+   "source": {
+    "key": "MS",
+    "citation": "U.S. Bhadoriya and B. Joshi, 'Astrological study of Mandi, part 1', Saptarishis Astrology, Jan 2023, Examples 1-3 with Jagannatha Hora printouts",
+    "url": "https://saptarishisastrology.com/wp-content/uploads/2023/01/astrological-study-of-mandi-part-1-by-upendra-singh-bhadoriya-and-bhavika-joshi.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the JHora printout in the PDF ('Status as per Jagannath Hora Software'). Thursday day: Saturn is the 3rd part. The 14:00 table prints Lagna 12 Ta 46' 22.86\" and Gulika 2 Pi 28' 59.81\" (SE at the inferred place: lagna Ta 12°46′03″); the article's table for the start of the part prints Gulika 2 Pi 28' 59.83\".",
+   "script": {
+    "note": "independent pyswisseph at 23°01' N 72°37' E, hinduGeometric sunrise; not an expected value",
+    "start": "Pi 02°28′27.4″ (start 10:08:37)",
+    "discriminates": "middle of Saturn's part is 11-14° away; discCentreRefracted and upperLimbRefracted sunrises move Gulika by 8'-66'"
+   }
+  },
+  {
+   "id": "E8-MD-08",
+   "rule": "jaimini-misc §9.3.2 (Gulika at the start of Saturn's part, default; sunrise per core.sunrise.definition = hinduGeometric)",
+   "kind": "upagrahaChart",
+   "title": "Mandi study, Ahmedabad 2023-01-26T20:00:00 IST: Jagannatha Hora Gulika",
+   "input": {
+    "dateTime": "2023-01-26T20:00:00",
+    "tz": "Asia/Kolkata",
+    "place": {
+     "lat": 23.016666666666666,
+     "lon": 72.61666666666666,
+     "elevation": 0,
+     "note": "coordinates not printed; 23°01' N 72°37' E reproduces the printed JHora birth lagnas to within 20\" (Ahmedabad city 23.0225 N 72.5714 E gives 1-3' lagna differences)"
+    },
+    "settings": "defaults"
+   },
+   "expected": {
+    "gulika": {
+     "printed": "2 Sc 59' 34.61\"",
+     "night": true
+    }
+   },
+   "tolerance": {
+    "gulika": "±1.0′ (place inferred; JHora's sunrise and ayanamsa details unknown)"
+   },
+   "source": {
+    "key": "MS",
+    "citation": "U.S. Bhadoriya and B. Joshi, 'Astrological study of Mandi, part 1', Saptarishis Astrology, Jan 2023, Examples 1-3 with Jagannatha Hora printouts",
+    "url": "https://saptarishisastrology.com/wp-content/uploads/2023/01/astrological-study-of-mandi-part-1-by-upendra-singh-bhadoriya-and-bhavika-joshi.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the JHora printout in the PDF ('Status as per Jagannath Hora Software'). Thursday night: Saturn is the 6th night part (night lords start from the 5th weekday, Monday). The 20:00 table prints Lagna 4 Le 33' 52.15\" and Gulika 2 Sc 59' 34.61\" (SE lagna Le 04°33′48″); the start-of-part table prints Gulika 2 Sc 59' 34.66\".",
+   "script": {
+    "note": "independent pyswisseph at 23°01' N 72°37' E, hinduGeometric sunrise; not an expected value",
+    "start": "Sc 02°59′42.5″ (start 02:30:10 next morning)",
+    "discriminates": "middle of Saturn's part is 11-14° away; discCentreRefracted and upperLimbRefracted sunrises move Gulika by 8'-66'"
+   }
+  },
+  {
+   "id": "E8-MD-09",
+   "rule": "jaimini-misc §9.3.2 (Gulika at the start of Saturn's part, default; sunrise per core.sunrise.definition = hinduGeometric)",
+   "kind": "upagrahaChart",
+   "title": "Mandi study, Ahmedabad 2023-01-28T15:00:00 IST: Jagannatha Hora Gulika",
+   "input": {
+    "dateTime": "2023-01-28T15:00:00",
+    "tz": "Asia/Kolkata",
+    "place": {
+     "lat": 23.016666666666666,
+     "lon": 72.61666666666666,
+     "elevation": 0,
+     "note": "coordinates not printed; 23°01' N 72°37' E reproduces the printed JHora birth lagnas to within 20\" (Ahmedabad city 23.0225 N 72.5714 E gives 1-3' lagna differences)"
+    },
+    "settings": "defaults"
+   },
+   "expected": {
+    "gulika": {
+     "printed": "13 Cp 41' 23.86\"",
+     "night": false
+    }
+   },
+   "tolerance": {
+    "gulika": "±1.0′ (place inferred; JHora's sunrise and ayanamsa details unknown)"
+   },
+   "source": {
+    "key": "MS",
+    "citation": "U.S. Bhadoriya and B. Joshi, 'Astrological study of Mandi, part 1', Saptarishis Astrology, Jan 2023, Examples 1-3 with Jagannatha Hora printouts",
+    "url": "https://saptarishisastrology.com/wp-content/uploads/2023/01/astrological-study-of-mandi-part-1-by-upendra-singh-bhadoriya-and-bhavika-joshi.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the JHora printout in the PDF ('Status as per Jagannath Hora Software'). Saturday: Saturn is the 1st part, so Gulika is the lagna at sunrise. The 15:00 table prints Lagna 29 Ta 26' 23.68\" and Gulika 13 Cp 41' 23.86\" (SE lagna Ta 29°26′04″); the start-of-part table prints Gulika 13 Cp 41' 23.82\".",
+   "script": {
+    "note": "independent pyswisseph at 23°01' N 72°37' E, hinduGeometric sunrise; not an expected value",
+    "start": "Cp 13°41′11.8″ (start = sunrise 07:24:38)",
+    "discriminates": "middle of Saturn's part is 11-14° away; discCentreRefracted and upperLimbRefracted sunrises move Gulika by 8'-66'"
+   }
+  },
+  {
+   "id": "E8-PO-01",
+   "rule": "jaimini-misc §8.7 and §9.4 (availability from vedicDayAt flags)",
+   "kind": "polarAvailability",
+   "title": "Tromsø 2026-12-07T12:00:00 local",
+   "input": {
+    "dateTime": "2026-12-07T12:00:00",
+    "place": {
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo"
+    },
+    "settings": [
+     {
+      "core.sunrise.definition": "upperLimbRefracted"
+     },
+     {}
+    ],
+    "settingsNote": "each patch in the list is a separate run; the expected values hold for every run"
+   },
+   "expected": {
+    "specialLagnas": {
+     "null": [
+      "sunriseJdUt",
+      "elapsedMinutes",
+      "ghatis",
+      "bhava",
+      "hora",
+      "ghati",
+      "varnadaSign",
+      "pranapada"
+     ],
+     "number": [
+      "sree"
+     ]
+    },
+    "upagrahas": {
+     "null": [
+      "gulika",
+      "mandi",
+      "kaala",
+      "mrityu",
+      "ardhaprahara",
+      "yamaghantaka"
+     ],
+     "number": [
+      "dhuma",
+      "vyatipata",
+      "parivesha",
+      "indrachapa",
+      "upaketu"
+     ],
+     "gulikaEqualsMandi": false
+    },
+    "vedicDay": {
+     "sunrise": null,
+     "missing": [
+      "sunrise"
+     ],
+     "note": "astro-core §6.4.3: no sunrise in this window or the previous one"
+    },
+    "warnings": {
+     "present": [
+      {
+       "code": "SUNRISE_POLAR",
+       "severity": "warning",
+       "data": {
+        "scope": "specialLagnas",
+        "missing": "sunrise",
+        "ghatiUnit": "civil24min"
+       }
+      },
+      {
+       "code": "SUNRISE_POLAR",
+       "severity": "warning",
+       "data": {
+        "scope": "upagrahas",
+        "missing": "sunrise",
+        "period": null
+       }
+      }
+     ],
+     "absent": [
+      "UPAGRAHA_CONVENTION"
+     ]
+    }
+   },
+   "tolerance": {
+    "nullness_and_warnings": "exact"
+   },
+   "source": {
+    "key": "TAD",
+    "citation": "timeanddate.com, Sunrise and sunset times in Tromsø, November and December 2026 (upper limb, refraction; whole minutes)",
+    "url": [
+     "https://www.timeanddate.com/sun/norway/tromso?month=11&year=2026",
+     "https://www.timeanddate.com/sun/norway/tromso?month=12&year=2026"
+    ],
+    "accessed": "2026-12-07",
+    "values": {
+     "2026-11-26": {
+      "sunrise": "10:56",
+      "sunset": "12:05"
+     },
+     "2026-11-27": {
+      "sunrise": "11:20",
+      "sunset": "11:42",
+      "dayLength": "0:22:03"
+     },
+     "2026-11-28..2026-12-31": "Down, doesn't rise"
+    }
+   },
+   "howObtained": "TAD: 'Down, doesn't rise' every day of December 2026 (and from 28 Nov). Holds for both settings listed (under the default hinduGeometric there is no sunrise from 26 Nov either)."
+  },
+  {
+   "id": "E8-PO-02",
+   "rule": "jaimini-misc §8.7 and §9.4 (availability from vedicDayAt flags)",
+   "kind": "polarAvailability",
+   "title": "Tromsø 2026-11-27T11:30:00 local",
+   "input": {
+    "dateTime": "2026-11-27T11:30:00",
+    "place": {
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo"
+    },
+    "settings": [
+     {
+      "core.sunrise.definition": "upperLimbRefracted"
+     }
+    ],
+    "settingsNote": "each patch in the list is a separate run; the expected values hold for every run"
+   },
+   "expected": {
+    "vedicWeekday": 5,
+    "dayBirth": true,
+    "specialLagnas": {
+     "number": [
+      "elapsedMinutes",
+      "ghatis",
+      "bhava",
+      "hora",
+      "ghati",
+      "varnadaSign",
+      "pranapada",
+      "sree"
+     ]
+    },
+    "upagrahas": {
+     "number": [
+      "gulika",
+      "mandi",
+      "kaala",
+      "mrityu",
+      "ardhaprahara",
+      "yamaghantaka",
+      "dhuma",
+      "vyatipata",
+      "parivesha",
+      "indrachapa",
+      "upaketu"
+     ],
+     "night": false,
+     "saturnPortion": 2
+    },
+    "warnings": {
+     "present": [
+      {
+       "code": "UPAGRAHA_CONVENTION",
+       "severity": "info",
+       "data": {
+        "gulikaPoint": "start",
+        "mandiPoint": "middle",
+        "preset": "jhora"
+       }
+      }
+     ],
+     "absent": [
+      "SUNRISE_POLAR"
+     ]
+    }
+   },
+   "tolerance": {
+    "nullness_and_warnings": "exact"
+   },
+   "source": {
+    "key": "TAD",
+    "citation": "timeanddate.com, Sunrise and sunset times in Tromsø, November and December 2026 (upper limb, refraction; whole minutes)",
+    "url": [
+     "https://www.timeanddate.com/sun/norway/tromso?month=11&year=2026",
+     "https://www.timeanddate.com/sun/norway/tromso?month=12&year=2026"
+    ],
+    "accessed": "2026-12-07",
+    "values": {
+     "2026-11-26": {
+      "sunrise": "10:56",
+      "sunset": "12:05"
+     },
+     "2026-11-27": {
+      "sunrise": "11:20",
+      "sunset": "11:42",
+      "dayLength": "0:22:03"
+     },
+     "2026-11-28..2026-12-31": "Down, doesn't rise"
+    }
+   },
+   "howObtained": "TAD: sunrise 11:20, sunset 11:42 on Friday 27 Nov 2026 and no sunrise after it in 2026, so 11:30 is a day birth whose Vedic day has no next sunrise. (SE upperLimbRefracted: 11:17:59 / 11:44:50, the same classification.)"
+  },
+  {
+   "id": "E8-PO-03",
+   "rule": "jaimini-misc §8.7 and §9.4 (availability from vedicDayAt flags)",
+   "kind": "polarAvailability",
+   "title": "Tromsø 2026-11-27T12:00:00 local",
+   "input": {
+    "dateTime": "2026-11-27T12:00:00",
+    "place": {
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo"
+    },
+    "settings": [
+     {
+      "core.sunrise.definition": "upperLimbRefracted"
+     }
+    ],
+    "settingsNote": "each patch in the list is a separate run; the expected values hold for every run"
+   },
+   "expected": {
+    "specialLagnas": {
+     "number": [
+      "sunriseJdUt",
+      "elapsedMinutes",
+      "ghatis",
+      "bhava",
+      "hora",
+      "ghati",
+      "varnadaSign",
+      "pranapada",
+      "sree"
+     ]
+    },
+    "upagrahas": {
+     "null": [
+      "gulika",
+      "mandi",
+      "kaala",
+      "mrityu",
+      "ardhaprahara",
+      "yamaghantaka"
+     ],
+     "number": [
+      "dhuma",
+      "vyatipata",
+      "parivesha",
+      "indrachapa",
+      "upaketu"
+     ]
+    },
+    "warnings": {
+     "present": [
+      {
+       "code": "SUNRISE_POLAR",
+       "severity": "warning",
+       "data": {
+        "scope": "upagrahas",
+        "missing": "nextSunrise",
+        "period": "night"
+       }
+      }
+     ],
+     "absent": [
+      "UPAGRAHA_CONVENTION",
+      "SUNRISE_POLAR with data.scope specialLagnas"
+     ]
+    }
+   },
+   "tolerance": {
+    "nullness_and_warnings": "exact"
+   },
+   "source": {
+    "key": "TAD",
+    "citation": "timeanddate.com, Sunrise and sunset times in Tromsø, November and December 2026 (upper limb, refraction; whole minutes)",
+    "url": [
+     "https://www.timeanddate.com/sun/norway/tromso?month=11&year=2026",
+     "https://www.timeanddate.com/sun/norway/tromso?month=12&year=2026"
+    ],
+    "accessed": "2026-12-07",
+    "values": {
+     "2026-11-26": {
+      "sunrise": "10:56",
+      "sunset": "12:05"
+     },
+     "2026-11-27": {
+      "sunrise": "11:20",
+      "sunset": "11:42",
+      "dayLength": "0:22:03"
+     },
+     "2026-11-28..2026-12-31": "Down, doesn't rise"
+    }
+   },
+   "howObtained": "TAD as above: 12:00 is after the 11:42 sunset and there is no next sunrise. Special lagnas need only the sunrise under civil24min (ishta: t < sunrise + 1 d)."
+  },
+  {
+   "id": "E8-PO-04",
+   "rule": "jaimini-misc §8.7 and §9.4 (availability from vedicDayAt flags)",
+   "kind": "polarAvailability",
+   "title": "Tromsø 2026-11-27T12:00:00 local",
+   "input": {
+    "dateTime": "2026-11-27T12:00:00",
+    "place": {
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo"
+    },
+    "settings": [
+     {
+      "core.sunrise.definition": "upperLimbRefracted",
+      "jaimini.specialLagna.ghatiUnit": "vedicDay"
+     }
+    ],
+    "settingsNote": "each patch in the list is a separate run; the expected values hold for every run"
+   },
+   "expected": {
+    "specialLagnas": {
+     "number": [
+      "sunriseJdUt",
+      "elapsedMinutes",
+      "sree"
+     ],
+     "null": [
+      "ghatis",
+      "bhava",
+      "hora",
+      "ghati",
+      "varnadaSign",
+      "pranapada"
+     ]
+    },
+    "upagrahas": {
+     "null": [
+      "gulika",
+      "mandi",
+      "kaala",
+      "mrityu",
+      "ardhaprahara",
+      "yamaghantaka"
+     ],
+     "number": [
+      "dhuma",
+      "vyatipata",
+      "parivesha",
+      "indrachapa",
+      "upaketu"
+     ]
+    },
+    "warnings": {
+     "present": [
+      {
+       "code": "SUNRISE_POLAR",
+       "severity": "warning",
+       "data": {
+        "scope": "specialLagnas",
+        "missing": "nextSunrise",
+        "ghatiUnit": "vedicDay"
+       }
+      },
+      {
+       "code": "SUNRISE_POLAR",
+       "severity": "warning",
+       "data": {
+        "scope": "upagrahas",
+        "missing": "nextSunrise",
+        "period": "night"
+       }
+      }
+     ]
+    }
+   },
+   "tolerance": {
+    "nullness_and_warnings": "exact"
+   },
+   "source": {
+    "key": "TAD",
+    "citation": "timeanddate.com, Sunrise and sunset times in Tromsø, November and December 2026 (upper limb, refraction; whole minutes)",
+    "url": [
+     "https://www.timeanddate.com/sun/norway/tromso?month=11&year=2026",
+     "https://www.timeanddate.com/sun/norway/tromso?month=12&year=2026"
+    ],
+    "accessed": "2026-12-07",
+    "values": {
+     "2026-11-26": {
+      "sunrise": "10:56",
+      "sunset": "12:05"
+     },
+     "2026-11-27": {
+      "sunrise": "11:20",
+      "sunset": "11:42",
+      "dayLength": "0:22:03"
+     },
+     "2026-11-28..2026-12-31": "Down, doesn't rise"
+    }
+   },
+   "howObtained": "As E8-PO-03; the vedicDay ghati needs the next sunrise."
+  },
+  {
+   "id": "E8-PO-05",
+   "rule": "jaimini-misc §9.2 and §9.4 with astro-core §6.4.3 G6 (clock frame): the upagraha weekday is the Vedic day's vara, which can be the civil weekday + 1",
+   "kind": "polarAvailability",
+   "title": "Vorkuta 2020-07-07T23:30:00 local (Tuesday on the clock; Wednesday's Vedic day)",
+   "input": {
+    "dateTime": "2020-07-07T23:30:00",
+    "place": {
+     "lat": 67.4974,
+     "lon": 64.0611,
+     "elevation": 0,
+     "tz": "Europe/Moscow"
+    },
+    "settings": [
+     {}
+    ],
+    "settingsNote": "each patch in the list is a separate run; the expected values hold for every run"
+   },
+   "expected": {
+    "vedicWeekday": 3,
+    "civilWeekday": 2,
+    "dayBirth": true,
+    "specialLagnas": {
+     "number": [
+      "sunriseJdUt",
+      "elapsedMinutes",
+      "ghatis",
+      "bhava",
+      "hora",
+      "ghati",
+      "varnadaSign",
+      "pranapada",
+      "sree"
+     ]
+    },
+    "upagrahas": {
+     "number": [
+      "gulika",
+      "mandi",
+      "kaala",
+      "mrityu",
+      "ardhaprahara",
+      "yamaghantaka",
+      "dhuma",
+      "vyatipata",
+      "parivesha",
+      "indrachapa",
+      "upaketu"
+     ],
+     "night": false,
+     "saturnPortion": 4,
+     "gulikaEqualsMandi": false
+    },
+    "warnings": {
+     "present": [
+      {
+       "code": "UPAGRAHA_CONVENTION",
+       "severity": "info",
+       "data": {
+        "gulikaPoint": "start",
+        "mandiPoint": "middle",
+        "preset": "jhora"
+       }
+      }
+     ],
+     "absent": [
+      "SUNRISE_POLAR"
+     ]
+    },
+    "elapsedMinutes": 25.977,
+    "instants": {
+     "portions": {
+      "gulika": 4,
+      "mandi": 4,
+      "kaala": 5,
+      "mrityu": 7,
+      "ardhaprahara": 1,
+      "yamaghantaka": 2
+     },
+     "utc": {
+      "gulika": "2020-07-08T04:47:38.4Z",
+      "mandi": "2020-07-08T06:14:54.6Z",
+      "kaala": "2020-07-08T09:09:27.0Z",
+      "mrityu": "2020-07-08T14:58:31.7Z",
+      "ardhaprahara": "2020-07-07T21:31:17.6Z",
+      "yamaghantaka": "2020-07-08T00:25:49.9Z"
+     },
+     "jdUt": {
+      "gulika": 2459038.6997505,
+      "mandi": 2459038.7603544,
+      "kaala": 2459038.8815622,
+      "mrityu": 2459039.1239778,
+      "ardhaprahara": 2459038.396731,
+      "yamaghantaka": 2459038.5179388
+     },
+     "dinamanaMinutes": 1396.3139,
+     "notCivilWeekday": "with Tuesday's lords (Ma Me Ju Ve Sa ...) Saturn would be the 5th part and Gulika (start) 2020-07-08T07:42:10.8Z, 2 h 54.5 min later"
+    }
+   },
+   "tolerance": {
+    "instants": "60 s",
+    "elapsedMinutes": "1 min",
+    "rest": "exact"
+   },
+   "source": {
+    "key": "JPL-HZ",
+    "citation": "NASA/JPL Horizons observer table for the Sun at Vorkuta (airless, centre crossing = hinduGeometric up to the solar parallax), as recorded in test/fixtures/external/E5.json E5-VD-13",
+    "via": "test/fixtures/external/E5.json E5-VD-13",
+    "values": {
+     "sunrise": {
+      "utc": "2020-07-07T20:04:01.3Z",
+      "jdUt": 2459038.3361271
+     },
+     "sunset": {
+      "utc": "2020-07-08T19:20:20.2Z",
+      "jdUt": 2459039.3057895
+     },
+     "nextSunrise": {
+      "utc": "2020-07-08T20:18:03.2Z",
+      "jdUt": 2459039.3458705
+     },
+     "calendar": "2020-07-07 is a Tuesday, 2020-07-08 a Wednesday"
+    },
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "JPL-HZ (E5-VD-13): the Sun rises at 2020-07-07 20:04:01.3 UT = 23:04 MSK on Tuesday, ending the midnight sun; by local mean time (UT + 4 h 16 min) that is 00:20 on Wednesday, so the Vedic day is Wednesday's (astro-core §6.4.3 G6, varaCivilShift +1). Sunset 2020-07-08 19:20:20.2 UT, next sunrise 20:18:03.2 UT: 23:30 MSK is a day birth with all three events. BPHS 3.66-69 (jaimini-misc §9.2, bphsEighth): Wednesday's day parts run Me Ju Ve Sa Su Mo Ma, the 8th lordless; the part length is (sunset - sunrise)/8. Instants = sunrise + (part - 1 + 0 for start, 0.5 for middle) x part length, with the defaults Gulika start, Māndi middle, kalaVelaPoint middle. Hand arithmetic on the JPL instants; SE hinduGeometric is geocentric (sunrise 26.7 s earlier, sunset 13.4 s later than the topocentric JPL crossing), hence 60 s. elapsedMinutes = 20:30:00 - 20:04:01.3 UT."
+  },
+  {
+   "id": "E8-PO-06",
+   "rule": "jaimini-misc §8.7 and §9.4 (availability from vedicDayAt flags): no Vedic day before the sunrise that ends the midnight sun",
+   "kind": "polarAvailability",
+   "title": "Vorkuta 2020-07-07T23:00:00 local",
+   "input": {
+    "dateTime": "2020-07-07T23:00:00",
+    "place": {
+     "lat": 67.4974,
+     "lon": 64.0611,
+     "elevation": 0,
+     "tz": "Europe/Moscow"
+    },
+    "settings": [
+     {}
+    ],
+    "settingsNote": "each patch in the list is a separate run; the expected values hold for every run"
+   },
+   "expected": {
+    "specialLagnas": {
+     "null": [
+      "sunriseJdUt",
+      "elapsedMinutes",
+      "ghatis",
+      "bhava",
+      "hora",
+      "ghati",
+      "varnadaSign",
+      "pranapada"
+     ],
+     "number": [
+      "sree"
+     ]
+    },
+    "upagrahas": {
+     "null": [
+      "gulika",
+      "mandi",
+      "kaala",
+      "mrityu",
+      "ardhaprahara",
+      "yamaghantaka"
+     ],
+     "number": [
+      "dhuma",
+      "vyatipata",
+      "parivesha",
+      "indrachapa",
+      "upaketu"
+     ],
+     "gulikaEqualsMandi": false
+    },
+    "vedicDay": {
+     "sunrise": null,
+     "missing": [
+      "sunrise"
+     ],
+     "note": "astro-core §6.4.2: the sunrise of window w(t) (20:04 UT) is after t and window w - 1 has none (midnight sun), so vedicDayIndex(t) is NONE"
+    },
+    "warnings": {
+     "present": [
+      {
+       "code": "SUNRISE_POLAR",
+       "severity": "warning",
+       "data": {
+        "scope": "specialLagnas",
+        "missing": "sunrise",
+        "ghatiUnit": "civil24min"
+       }
+      },
+      {
+       "code": "SUNRISE_POLAR",
+       "severity": "warning",
+       "data": {
+        "scope": "upagrahas",
+        "missing": "sunrise",
+        "period": null
+       }
+      }
+     ],
+     "absent": [
+      "UPAGRAHA_CONVENTION"
+     ]
+    }
+   },
+   "tolerance": {
+    "nullness_and_warnings": "exact"
+   },
+   "source": {
+    "key": "JPL-HZ",
+    "citation": "NASA/JPL Horizons observer table for the Sun at Vorkuta (airless, centre crossing = hinduGeometric up to the solar parallax), as recorded in test/fixtures/external/E5.json E5-VD-13",
+    "via": "test/fixtures/external/E5.json E5-VD-13",
+    "values": {
+     "sunrise": {
+      "utc": "2020-07-07T20:04:01.3Z",
+      "jdUt": 2459038.3361271
+     },
+     "sunset": {
+      "utc": "2020-07-08T19:20:20.2Z",
+      "jdUt": 2459039.3057895
+     },
+     "nextSunrise": {
+      "utc": "2020-07-08T20:18:03.2Z",
+      "jdUt": 2459039.3458705
+     },
+     "calendar": "2020-07-07 is a Tuesday, 2020-07-08 a Wednesday"
+    },
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "JPL-HZ (E5-VD-13, \"beforeSunrise\"): 23:00 MSK = 20:00 UT is 4 min before the 20:04:01.3 UT sunrise that ends the midnight sun, and the previous sunrise is more than 1 d earlier, so the instant lies in no Vedic day (E5.json expected.beforeSunrise)."
+  }
+ ],
+ "informational": [
+  {
+   "id": "E8-INFO-01",
+   "assert": false,
+   "title": "IndiaDivine 2009, Vishnu's Delhi example (date not stated; a Wednesday)",
+   "published": {
+    "sunrise": "05:59:26",
+    "sunset": "18:46:38",
+    "handTableMandi": "11:57:26, Li 26°56'",
+    "jhoraStart": "Li 11°45'",
+    "jhoraMiddle": "Li 22°07'",
+    "jhoraEnd": "Sc 2°19'"
+   },
+   "source": {
+    "key": "IDV",
+    "url": [
+     "https://www.indiadivine.org/content/topic/1423520-fw-mandi-calculation-in-jhora-correct/",
+     "https://www.indiadivine.org/content/topic/1516171-mandi-calculation-in-jhora-correct/"
+    ],
+    "accessed": "2026-12-07"
+   },
+   "why": "Not reproducible: the date is not given. 2009-08-26 (a Wednesday) matches the hand value (Li 26°56.6') but the reported JHora values are off by +8', +3' and +4.5' with no single explanation. Kept only as evidence that JHora offers start, middle and end for Māndi; PVR's reply in the same thread (IDV) says JHora divides day and night into 8 equal parts and that start or middle is the open choice."
+  },
+  {
+   "id": "E8-INFO-02",
+   "assert": false,
+   "title": "PyJHora source: Gulika at 'begin', Māndi at 'middle'; lord-less part after Saturn",
+   "published": {
+    "drik.py": "gulika_longitude(..., upagraha_part='begin') with comment '(Book says middle)'; maandi_longitude(..., upagraha_part='middle') with comment '(Book says start)'",
+    "const.py": "day_rulers / night_rulers put -1 (lord-less) right after Saturn (6)"
+   },
+   "source": {
+    "key": "PYJH",
+    "url": [
+     "https://github.com/hardikbansal07/PyJHora-hb/blob/6efcfc65eefe88d8863362c76dd4fade53bc7d3e/src/jhora/panchanga/drik.py",
+     "https://github.com/hardikbansal07/PyJHora-hb/blob/6efcfc65eefe88d8863362c76dd4fade53bc7d3e/src/jhora/const.py"
+    ],
+    "accessed": "2026-12-07"
+   },
+   "why": "Secondary evidence for the 'Jagannātha Horā convention' label (§9.3.2). Source read, never executed."
+  }
+ ]
+}

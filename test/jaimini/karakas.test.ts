@@ -1,9 +1,19 @@
-// spec jaimini-misc §6, test vectors T-CK-01..04 (CK-05..10 are end-to-end in charts.test.ts)
+// spec jaimini-misc §6, test vectors T-CK-01..04 (CK-05..10 are end-to-end in charts.test.ts), the KARAKA_TIE
+// warning (§6.1) and the kārakāṃśa (§6.2, T-KK KK-06..08; the published KK rows are in e8-external.test.ts)
 import { describe, expect, it } from 'vitest'
-import type { KarakaCode, KarakasResult, PlanetId } from '@shared/types'
-import { charaKarakas, karakaAdvancement, karakasFromAdvancement, karakaNames } from '@engine/jaimini'
+import type { ChartWarning, KarakaCode, KarakasResult, PlanetId } from '@shared/types'
+import {
+  KARAKAMSHA_RULE_ID,
+  charaKarakas,
+  computeKarakas,
+  karakaAdvancement,
+  karakaNames,
+  karakaTieWarnings,
+  karakasFromAdvancement,
+} from '@engine/jaimini'
 import { mergeCalcSettings } from '@engine/settings'
-import { cpt } from './helpers'
+import { vargaSign } from '@engine/vargas'
+import { cpt, sg } from './helpers'
 
 const S8 = mergeCalcSettings({})
 const S7 = mergeCalcSettings({ jaimini: { karaka: { scheme: 'sevenNoPitri' } } })
@@ -118,5 +128,147 @@ describe('T-CK chara karakas (BPHS 32, PVR §8.2)', () => {
     const { Ra: _ra, ...noRahu } = CK01
     expect(() => charaKarakas(noRahu, S8)).toThrow(RangeError)
     expect(() => charaKarakas(noRahu, S7)).not.toThrow()
+  })
+})
+
+// KK-06 input (T-KK): Sun and Venus both exactly 25°30′ into their signs
+const KK06: Record<PlanetId, number> = { Su: 25.5, Mo: 200.0, Ma: 10.0, Me: 52.0, Ju: 130.25, Ve: 115.5, Sa: 245.0, Ra: 345.0, Ke: 165.0 }
+const CK04: Record<PlanetId, number> = { Su: 10.5, Mo: 40.5, Ma: 75.0, Me: 100.0, Ju: 130.25, Ve: 200.1, Sa: 250.0, Ra: 330.0, Ke: 150.0 }
+
+describe('T-KK kārakāṃśa and KARAKA_TIE (§6.1, §6.2)', () => {
+  it('KK-06: SU+VE share AK, AmK vacant; candidates [SU Sc, VE Aq], ambiguous; one KARAKA_TIE (warning)', () => {
+    const w: ChartWarning[] = []
+    const r = computeKarakas(KK06, S8, w)
+    expect(view(r)).toEqual([
+      ['AK', 'Su+Ve'],
+      ['AmK', ''],
+      ['BK', 'Me'],
+      ['MK', 'Mo'],
+      ['PiK', 'Ra'],
+      ['PK', 'Ju'],
+      ['GK', 'Ma'],
+      ['DK', 'Sa'],
+    ])
+    expect(r.karakamsha).toEqual({
+      candidates: [
+        { planet: 'Su', d9Sign: sg('Sc') },
+        { planet: 'Ve', d9Sign: sg('Aq') },
+      ],
+      ambiguous: true,
+      ruleId: 'jaimini.karakamsha.rath-pvr',
+    })
+    expect(w).toEqual([
+      {
+        code: 'KARAKA_TIE',
+        severity: 'warning',
+        message: 'Sun and Venus have the same advancement (25°30′00″): both are AK; AmK has no graha (use the sthira kāraka).',
+        source: 'jaimini-misc §6.1',
+        data: { karaka: 'AK', planets: 'Su,Ve', vacant: 'AmK', tiePrecision: 'full' },
+      },
+    ])
+  })
+
+  it('KK-07: SU half an arcsecond ahead: full separates them; arcsecond ties them as KK-06', () => {
+    const lons = { ...KK06, Su: 25.5 + 0.5 / 3600 }
+    const w: ChartWarning[] = []
+    const full = computeKarakas(lons, S8, w)
+    expect(full.byPlanet).toMatchObject({ Su: 'AK', Ve: 'AmK' })
+    expect(full.karakamsha).toEqual({ candidates: [{ planet: 'Su', d9Sign: sg('Sc') }], ambiguous: false, ruleId: KARAKAMSHA_RULE_ID })
+    expect(w).toEqual([])
+    const arc = computeKarakas(lons, SARC, w)
+    expect(view(arc)[0]).toEqual(['AK', 'Su+Ve'])
+    expect(view(arc)[1]).toEqual(['AmK', ''])
+    expect(arc.karakamsha?.candidates.map((c) => [c.planet, c.d9Sign])).toEqual([
+      ['Su', sg('Sc')],
+      ['Ve', sg('Aq')],
+    ])
+    expect(arc.karakamsha?.ambiguous).toBe(true)
+    expect(w.map((x) => [x.severity, x.data, x.message])).toEqual([
+      [
+        'warning',
+        { karaka: 'AK', planets: 'Su,Ve', vacant: 'AmK', tiePrecision: 'arcsecond' },
+        'Sun and Venus have the same advancement (25°30′00″): both are AK; AmK has no graha (use the sthira kāraka).',
+      ],
+    ])
+  })
+
+  it('KK-08 (CK-04 input): candidates [RA Cn] from the actual longitude; two info ties, MK then GK', () => {
+    const w: ChartWarning[] = []
+    const r = computeKarakas(CK04, S8, w)
+    // Rahu at 0° Pi: 30 − d = 30 ranks him AK; his navamsa is from 330° itself (Cn), not 30 − d (which would be Pi)
+    expect(r.karakamsha).toEqual({ candidates: [{ planet: 'Ra', d9Sign: sg('Cn') }], ambiguous: false, ruleId: KARAKAMSHA_RULE_ID })
+    expect(w).toEqual([
+      {
+        code: 'KARAKA_TIE',
+        severity: 'info',
+        message: 'Sun and Moon have the same advancement (10°30′00″): both are MK; PiK has no graha (use the sthira kāraka).',
+        source: 'jaimini-misc §6.1',
+        data: { karaka: 'MK', planets: 'Su,Mo', vacant: 'PiK', tiePrecision: 'full' },
+      },
+      {
+        code: 'KARAKA_TIE',
+        severity: 'info',
+        message: 'Mercury and Saturn have the same advancement (10°00′00″): both are GK; DK has no graha (use the sthira kāraka).',
+        source: 'jaimini-misc §6.1',
+        data: { karaka: 'GK', planets: 'Me,Sa', vacant: 'DK', tiePrecision: 'full' },
+      },
+    ])
+  })
+
+  it('three-way tie: "all", "have", vacant names joined "A and B"; planets in Su..Ra order', () => {
+    // Me 15 (AK); Ma, Su, Mo all exactly 10 (AmK; BK and MK vacant); Ra 9, Ve 8, Ju 5, Sa 3
+    const lons: Record<PlanetId, number> = { Ma: 70, Su: 10, Mo: 40, Me: 105, Ju: 125, Ve: 158, Sa: 243, Ra: 351, Ke: 171 }
+    const r = charaKarakas(lons, S8)
+    const w = karakaTieWarnings(r, 'full')
+    expect(w.map((x) => [x.severity, x.data, x.message])).toEqual([
+      [
+        'info',
+        { karaka: 'AmK', planets: 'Su,Mo,Ma', vacant: 'BK,MK', tiePrecision: 'full' },
+        'Sun, Moon and Mars have the same advancement (10°00′00″): all are AmK; BK and MK have no graha (use the sthira kāraka).',
+      ],
+    ])
+    expect(r.karakamsha?.candidates).toEqual([{ planet: 'Me', d9Sign: vargaSign(105, 'D9', S8) }])
+  })
+
+  it('a tie with Rāhu names him in IAST, Rāhu (jaimini-misc §6.1; strings pass)', () => {
+    // Me 15 (AK); Su 10 and Ra at 350° (30 − 20 = 10, measured from the end of his sign) tie at AmK, BK vacant;
+    // Mo 8 (MK), Ma 6 (PiK), Ju 5 (PK), Ve 4 (GK), Sa 3 (DK)
+    const lons: Record<PlanetId, number> = { Su: 10, Mo: 38, Ma: 66, Me: 105, Ju: 125, Ve: 154, Sa: 243, Ra: 350, Ke: 170 }
+    const w = karakaTieWarnings(charaKarakas(lons, S8), 'full')
+    expect(w.map((x) => [x.severity, x.data, x.message])).toEqual([
+      [
+        'info',
+        { karaka: 'AmK', planets: 'Su,Ra', vacant: 'BK', tiePrecision: 'full' },
+        'Sun and R\u0101hu have the same advancement (10°00′00″): both are AmK; BK has no graha (use the sthira kāraka).',
+      ],
+    ])
+    expect(w[0]?.message).not.toMatch(/\bRahu\b/)
+  })
+
+  it('sevenMatruPutraSame: a tie at the combined slot is reported as MK/PK', () => {
+    const lons: Record<PlanetId, number> = { Su: 25, Mo: 50, Ma: 78, Me: 105, Ju: 135, Ve: 160, Sa: 245, Ra: 0, Ke: 180 }
+    const w = karakaTieWarnings(charaKarakas(lons, S7MP), 'full')
+    expect(w.map((x) => x.data)).toEqual([{ karaka: 'MK/PK', planets: 'Me,Ju', vacant: 'PiK', tiePrecision: 'full' }])
+    expect(w[0]?.message).toBe('Mercury and Jupiter have the same advancement (15°00′00″): both are MK/PK; PiK has no graha (use the sthira kāraka).')
+  })
+
+  it('no ties: no warning; kārakāṃśa is the AK alone and matches the D9 sign of the vargas module', () => {
+    const w: ChartWarning[] = []
+    const r = computeKarakas(CK01, S8, w)
+    expect(w).toEqual([])
+    expect(r.karakamsha).toEqual({ candidates: [{ planet: 'Me', d9Sign: vargaSign(CK01.Me, 'D9', S8) }], ambiguous: false, ruleId: KARAKAMSHA_RULE_ID })
+    // 21 Sc 00 is in the 7th navamsa of Scorpio (20°00′–23°20′); fixed sign, counted from the 9th (Cn): Cp
+    expect(r.karakamsha?.candidates[0]?.d9Sign).toBe(sg('Cp'))
+  })
+
+  it('kārakāṃśa ignores vargas.parivrittiOverride (the cyclic D9 equals the BPHS navamsa, §6.2)', () => {
+    const s = mergeCalcSettings({ vargas: { parivrittiOverride: ['D9'] } })
+    for (const lons of [CK01, KK06, CK04]) expect(charaKarakas(lons, s).karakamsha).toEqual(charaKarakas(lons, S8).karakamsha)
+  })
+
+  it('Rahu as AK under a seven-graha scheme cannot happen; Rahu is not a candidate there', () => {
+    const r = charaKarakas(CK04, S7)
+    expect(r.karakamsha?.candidates.map((c) => c.planet)).not.toContain('Ra')
+    expect(r.karakamsha?.candidates.length).toBeGreaterThan(0)
   })
 })

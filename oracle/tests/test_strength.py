@@ -1,23 +1,30 @@
 """Tests for oracle/py/strength.py against the test vectors in docs/spec/strength.md.
 
-Runnable either with pytest (`python -I -m pytest oracle/tests/test_strength.py`) or as a plain
-script (`python -I oracle/tests/test_strength.py`), which prints a pass/fail summary.
+Run: python -I -m pytest oracle/tests/test_strength.py
 
 Large vector tables (B12.1 drishti/ayana, B12.2 V1-V5, A8.7 AV-V1/V2, A1 matrix) are parsed
 directly out of strength.md so no hand transcription error can creep in; small tables are inline.
 """
 
-import math
+# Run as a script (python -I oracle/tests/test_<unit>.py [more test files, pytest options]): the same run under pytest,
+# whose conftest.py puts the oracle's modules on sys.path before the imports below. The further arguments are passed
+# on, so the glob form python -I oracle/tests/test_*.py runs every file it names, not the first alone.
+if __name__ == "__main__":
+    import sys
+
+    import pytest
+
+    raise SystemExit(pytest.main(["-q", "-p", "no:cacheprovider", __file__, *sys.argv[1:]]))
+
 import os
 import re
-import sys
+
+
+import swisseph as swe
+import strength as S
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
-sys.path.insert(0, os.path.join(ROOT, "oracle", "py"))
-
-import swisseph as swe  # noqa: E402
-import strength as S    # noqa: E402
 
 SPEC = os.path.join(ROOT, "docs", "spec", "strength.md")
 with open(SPEC, encoding="utf-8") as fh:
@@ -378,6 +385,71 @@ def parse_full_chart(tag):
     return case, inputs, comps, derived, sv
 
 
+def parse_stale_cells():
+    """strength.md B12.2 "Stale cells after E7b": ({chart: (e, C(Sun), C(Moon))},
+    [(chart, row, planet, printed before E7b, after E7b)], [(chart, bhava, column, printed, after)]).
+    The two 5-column tables are told apart by their header rows (Row/Planet vs Bhava/Column)."""
+    lines = section(r"^\*\*Stale cells after E7b\.\*\*", r"^#### V1 ")
+    ctab, changed, bhava, table = {}, [], [], None
+    for ln in lines:
+        c = cells(ln)
+        if c[:3] == ["Chart", "Row", "Planet"]:
+            table = changed
+        elif c[:3] == ["Chart", "Bhava", "Column"]:
+            table = bhava
+        elif len(c) == 4 and re.fullmatch(r"V\d", c[0]):
+            ctab[c[0]] = tuple(float(x) for x in c[1:])
+        elif len(c) == 5 and re.fullmatch(r"V\d", c[0]):
+            assert table is not None, ln
+            key = int(c[1]) if table is bhava else c[1]
+            table.append((c[0], key, c[2], float(c[3]), float(c[4])))
+    assert sorted(ctab) == ["V1", "V2", "V3", "V4", "V5"], ctab
+    assert len(changed) == 26, changed
+    assert len(bhava) == 4, bhava
+    return ctab, changed, bhava
+
+
+STALE_C, STALE_CELLS, STALE_BHAVA = parse_stale_cells()
+# strength.md B12.2: "In a chart test pinned to the pre-E7b default (moonMode = byNature), only the 14 Ishta and
+# Kashta rows change. The Paksha, Kala, Cheshta, total, rupas and ratio rows, and the Bhava-bala cells, keep their
+# printed values."
+PRE_E7B_MOON = {"strength.shadbala.paksha.moonMode": "byNature"}
+RAMAN_ASHTAMI = {"strength.shadbala.paksha.moonMode": "ramanAshtami"}
+
+
+def expected_cells(tag, comps, pre_e7b_moon):
+    """The printed component table of `tag` with the stale cells replaced: all of them under the DEFAULT settings,
+    only the Ishta/Kashta ones with moonMode = byNature. Each replaced cell's printed value is checked first."""
+    out = {row: list(vals) for row, vals in comps.items()}
+    for chart, row, p, before, after in STALE_CELLS:
+        if chart != tag:
+            continue
+        i = S.PLANETS.index(p)
+        assert out[row][i] == before, (tag, row, p, out[row][i], before)
+        if not pre_e7b_moon or row in ("ishta", "kashta"):
+            out[row][i] = after
+    return out
+
+
+BHAVA_COLUMN = {"adhipati": 4, "dig": 5, "drishti": 6, "occupation": 7, "day_night": 8, "total": 9}
+
+
+def expected_bhava_rows(tag, rows, pre_e7b_moon):
+    """The printed Bhava-bala rows of `tag` (cells as text, column 0 the bhava number) with the changed cells of
+    B12.2 replaced under the DEFAULT settings; none replaced with moonMode = byNature. Each printed value is checked
+    first."""
+    out = [list(r) for r in rows]
+    for chart, bhava, col, before, after in STALE_BHAVA:
+        if chart != tag:
+            continue
+        (r,) = [r for r in out if int(r[0]) == bhava]
+        j = BHAVA_COLUMN[col]
+        assert float(r[j].replace("+", "")) == before, (tag, bhava, col, r[j], before)
+        if not pre_e7b_moon:
+            r[j] = "%.2f" % after
+    return out
+
+
 REQUIRED = {"Su": 390, "Mo": 360, "Ma": 300, "Me": 420, "Ju": 390, "Ve": 330, "Sa": 300}
 ROW_KEY = {"uchcha": "uchcha", "saptavargaja": "saptavargaja", "ojayugma": "ojayugma",
            "kendradi": "kendradi", "drekkana": "drekkana", "sthana": "sthana", "dig": "dig",
@@ -387,8 +459,10 @@ ROW_KEY = {"uchcha": "uchcha", "saptavargaja": "saptavargaja", "ojayugma": "ojay
            "total": "total", "rupas": "rupas", "ishta": "ishta", "kashta": "kashta"}
 
 
-def check_full_chart(tag):
+def check_full_chart(tag, pre_e7b_moon=False):
     case, inputs, comps, derived, sv = parse_full_chart(tag)
+    comps = expected_cells(tag, comps, pre_e7b_moon)
+    settings = PRE_E7B_MOON if pre_e7b_moon else None
     inp = S.chart_inputs(case, VECTOR_SETTINGS)
     # Inputs (printed to 6 decimals; H to 4)
     assert close(inp["asc"], float(inputs["Asc (sid)"]), 2e-6), tag
@@ -402,7 +476,20 @@ def check_full_chart(tag):
         sid, trop, lat = [float(x) for x in inputs["%s sid / trop / lat" % p].split("/")]
         assert close(inp["sid"][p], sid, 2e-6) and close(inp["trop"][p], trop, 2e-6), (tag, p)
         assert close(inp["latb"][p], lat, 2e-6), (tag, p)
-    out, der = S.shadbala_from_inputs(inp, None)
+    out, der = S.shadbala_from_inputs(inp, settings)
+    # Stale-cells table: e, C(Sun), C(Moon) (printed to 4 decimals)
+    e_exp, c_sun, c_moon = STALE_C[tag]
+    assert close(S.norm360(inp["sid"]["Mo"] - inp["sid"]["Su"]), e_exp, 6e-5), tag
+    assert close(out["Su"]["ik_c"], c_sun, 6e-5), (tag, out["Su"]["ik_c"])
+    assert close(out["Mo"]["ik_c"], c_moon, 6e-5), (tag, out["Mo"]["ik_c"])
+    # B3.2: the Moon's Paksha benefic flag (context) and value
+    e = S.norm360(inp["sid"]["Mo"] - inp["sid"]["Su"])
+    mode = "byNature" if pre_e7b_moon else "alwaysBenefic"
+    benefic = (e < 180.0) if pre_e7b_moon else True
+    ctx = der["context"]
+    assert ctx["moonPakshaMode"] == mode and ctx["moonPakshaBenefic"] == benefic, (tag, ctx)
+    x = S.fold(e) / 3.0
+    assert close(out["Mo"]["paksha"], x if benefic else 60.0 - x, 1e-12), tag
     # Derived line
     nat = dict(re.findall(r"(Su|Mo|Ma|Me|Ju|Ve|Sa) ([+-]1)", derived))
     for p in S.PLANETS:
@@ -415,10 +502,18 @@ def check_full_chart(tag):
     assert (der["hora"], der["hora_index"]) == (hl, int(hi)), tag
     if "yuddha none" in derived:
         assert der["yuddha"] == [], tag
+        assert ctx["yuddha"] == [], tag
     else:
         w, l, amt = re.search(r"yuddha (\w\w) beats (\w\w) by (\d+\.\d+)", derived).groups()
         assert der["yuddha"] == [(w, l)], tag
         assert close(out[w]["yuddha"], float(amt), 0.01), tag
+        assert close(out[l]["yuddha"], -float(amt), 0.01), tag
+        # astro-core 7.4 DEFAULT victorRule northernLatitude: the winner has the larger printed latitude
+        lat_w, lat_l = [float(inputs["%s sid / trop / lat" % q].split("/")[2]) for q in (w, l)]
+        assert lat_w > lat_l, (tag, lat_w, lat_l)
+        (entry,) = ctx["yuddha"]
+        assert (entry["victor"], entry["loser"], entry["rule"]) == (w, l, "northernLatitude"), (tag, entry)
+        assert close(entry["amount"], float(amt), 0.01), tag
     # Component table, tolerance 0.01 virupa (strength.md B12 "full-chart vectors")
     fails = []
     for row, vals in comps.items():
@@ -460,6 +555,65 @@ def test_B12_2_V4():
 
 def test_B12_2_V5():
     check_full_chart("V5")
+
+
+def test_B12_2_pinned_pre_e7b_moon_mode():
+    """B12.2: with moonMode = byNature the printed tables hold except the Ishta/Kashta stale cells."""
+    for tag in ("V1", "V2", "V3", "V4", "V5"):
+        check_full_chart(tag, pre_e7b_moon=True)
+
+
+def _moon_diff(new, old, rows):
+    """Every key of every planet equal in `new` and `old`, except the Moon's `rows`."""
+    for p in S.PLANETS:
+        for k, v in new[p].items():
+            if p == "Mo" and k in rows:
+                continue
+            assert old[p][k] == v, (p, k, old[p][k], v)
+
+
+MOON_ROWS = {"paksha", "paksha_in_kala", "cheshta", "kala", "kala_wo_yuddha", "total", "rupas", "ratio"}
+
+
+def test_B12_2_moon_mode_deltas():
+    """B12.2 notes. DEFAULT alwaysBenefic against the pre-E7b byNature: V1 and V2 (waning Moon) change by
+    x - (60 - x) = 2x - 60 in the Moon's Paksha, Kala and Cheshta, and twice that in her total; V3-V5 (waxing) do not
+    change. Under ramanAshtami V1-V4 equal byNature (the printed Moon rows) and V5's Moon takes 60 - x: +29.3089 single,
+    +58.6178 total, total 512.18392."""
+    single = {"V1": -43.9964, "V2": -21.9698}           # strength.md B12.2 notes (hand: e7b-fix1/hand_moon.py)
+    total = {"V1": -87.9927, "V2": -43.9397}
+    for tag in ("V1", "V2", "V3", "V4", "V5"):
+        inp = S.chart_inputs(parse_full_chart(tag)[0], VECTOR_SETTINGS)
+        new, der = S.shadbala_from_inputs(inp, None)
+        old, _ = S.shadbala_from_inputs(inp, PRE_E7B_MOON)
+        ram, _ = S.shadbala_from_inputs(inp, RAMAN_ASHTAMI)
+        x = STALE_C[tag][2]
+        assert der["context"]["moonPakshaBenefic"] is True, tag
+        assert close(new["Mo"]["paksha"], x, 6e-5), tag
+        if tag in single:
+            assert close(2.0 * x - 60.0, single[tag], 1.2e-4), tag
+            for k in ("paksha", "cheshta", "kala"):
+                assert close(new["Mo"][k] - old["Mo"][k], single[tag], 1e-4), (tag, k)
+            assert close(new["Mo"]["total"] - old["Mo"]["total"], total[tag], 1e-4), tag
+            assert close(new["Mo"]["ratio"] - old["Mo"]["ratio"], total[tag] / 360.0, 1e-6), tag
+            _moon_diff(new, old, MOON_ROWS)
+        else:
+            _moon_diff(new, old, set())
+        if tag != "V5":
+            _moon_diff(ram, old, set())
+    inp = S.chart_inputs(parse_full_chart("V5")[0], VECTOR_SETTINGS)
+    new, _ = S.shadbala_from_inputs(inp, None)
+    ram, der = S.shadbala_from_inputs(inp, RAMAN_ASHTAMI)
+    assert der["context"]["moonPakshaBenefic"] is False
+    for k in ("paksha", "cheshta", "kala"):
+        assert close(ram["Mo"][k] - new["Mo"][k], 29.3089, 1e-4), k
+    assert close(ram["Mo"]["paksha"], 44.6544, 1e-4)
+    assert close(ram["Mo"]["total"] - new["Mo"]["total"], 58.6178, 1e-4)
+    assert close(ram["Mo"]["total"], 512.18392, 1e-5)
+    assert "%.2f" % ram["Mo"]["total"] == "512.18"
+    assert "%.2f %.2f %.2f" % (ram["Mo"]["kala"], ram["Mo"]["total"] / 60.0, ram["Mo"]["total"] / 360.0) == \
+        "78.76 8.54 1.42"
+    _moon_diff(ram, new, MOON_ROWS)
 
 
 def test_B12_3_sun_moon_cheshta_invariant():
@@ -564,7 +718,8 @@ def test_public_api_shape():
 
 def default_vs_vector_settings_report():
     """Not an assertion: how much the astro-core DEFAULT (mean node, hinduGeometric sunrise)
-    moves the V1..V5 dump values relative to the spec's vector settings."""
+    moves the V1..V5 dump values relative to the spec's vector settings (printed by
+    test_default_vs_vector_settings_report, visible with pytest -s)."""
     lines = []
     for tag in ("V1", "V2", "V3", "V4", "V5"):
         case = parse_full_chart(tag)[0]
@@ -576,17 +731,8 @@ def default_vs_vector_settings_report():
     return lines
 
 
-if __name__ == "__main__":
-    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
-    passed = failed = 0
-    for name, fn in tests:
-        try:
-            fn()
-            passed += 1
-            print("PASS", name)
-        except Exception as exc:  # noqa: BLE001
-            failed += 1
-            print("FAIL", name, repr(exc)[:2000])
-    print("\n".join(default_vs_vector_settings_report()))
-    print("%d passed, %d failed" % (passed, failed))
-    sys.exit(1 if failed else 0)
+def test_default_vs_vector_settings_report():
+    """Informational: the report above, for the five vectors (only its coverage is asserted)."""
+    lines = default_vs_vector_settings_report()
+    print("\n".join(lines))
+    assert [ln.split(":")[0] for ln in lines] == ["V1", "V2", "V3", "V4", "V5"]

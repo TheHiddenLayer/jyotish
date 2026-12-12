@@ -1,26 +1,30 @@
 /**
  * Common dasha machinery (docs/spec/dashas.md §0.2, §1). Pure: no Swiss Ephemeris import. Ephemeris-dependent
- * options (`dasha.balanceMethod = "time"`, `dasha.yearLength = "trueSolarSidereal"`) receive their Moon/Sun
- * functions through the injected `DashaEphemeris` interface (see ./ephemerisProvider.ts for the SE-backed one).
+ * options (`dasha.balanceMethod = "time"`, `dasha.yearLength = "trueSolarSidereal"`, the Lagna seed's sensitivity)
+ * receive their Moon/Sun/Lagna functions through the injected `DashaEphemeris` interface (see ./ephemerisProvider.ts
+ * for the SE-backed one).
  */
-import type { CalcSettings, ChartWarning, DashaKey, DashaPeriod, DashaSystem, JdUt } from '@shared/types'
-import { dashaYearDays } from '@engine/settings'
+import type {
+  CalcSettings,
+  ChartWarning,
+  DashaCalendarZone,
+  DashaKey,
+  DashaPeriod,
+  DashaSystem,
+  DashaYearLength,
+  JdUt,
+} from '@shared/types'
+import { effectiveYearLength, yearDaysOf } from '@shared/settings/dasha'
 import { JD_UT_MAX, JD_UT_MIN } from '@shared/constants'
 import { norm, signedDiff } from '@engine/math'
+import { DashaError } from './errors'
+import { type CalendarYearModel, makeCalendarYearModel } from './calendarYear'
+
+export { DashaError }
 
 // ---------------------------------------------------------------------------------------------------
-// Errors, injected ephemeris
+// Injected ephemeris
 // ---------------------------------------------------------------------------------------------------
-
-export class DashaError extends Error {
-  constructor(
-    readonly code: 'INVALID_INPUT' | 'INTERNAL',
-    message: string,
-  ) {
-    super(message)
-    this.name = 'DashaError'
-  }
-}
 
 /** Sidereal longitude (deg) and longitude speed (deg/day) of a body at an instant. */
 export interface LonSpeed {
@@ -35,6 +39,11 @@ export interface LonSpeed {
 export interface DashaEphemeris {
   moon(jdUt: JdUt): LonSpeed
   sun(jdUt: JdUt): LonSpeed
+  /**
+   * Sidereal Lagna longitude (deg) at an instant for the chart's observer; used only for the Lagna seed's sensitivity
+   * (dashas §1.8). Absent when no observer position is known (the sensitivity is then null for that seed).
+   */
+  lagna?(jdUt: JdUt): number
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -71,14 +80,22 @@ export interface DashaContext {
   system: DashaSystem
   jdBirthUt: JdUt
   settings: CalcSettings
-  /** Days per year (spec dashas §1.2; the sidereal mean for trueSolarSidereal). */
+  /** The system's effective year length (dashas §1.2.3: `chara.yearLength` for Chara, else `dasha.yearLength`). */
+  yearLength: DashaYearLength
+  /**
+   * Days per year (spec dashas §1.2 table): the boundary step of the linear lengths; for trueSolarSidereal the sidereal
+   * mean and for calendarYear the Gregorian mean (display only, §1.7).
+   */
   yearDays: number
   /**
-   * `trueSolarSidereal` only: maps an offset of Y years from birth to the instant at which the sidereal Sun has
-   * advanced 360·Y degrees since birth (spec dashas §1.2); `null` result = the instant lies outside the usable
-   * ephemeris range (dashas §1.2 Review log R1). `null` for the linear year models.
+   * The non-linear year lengths (dashas §1.2 "Year offsets"): maps an offset of Y years from birth to an instant.
+   * `trueSolarSidereal`: the instant at which the sidereal Sun has advanced 360·Y degrees since birth (§1.2.1); a
+   * `null` result = the instant lies outside the usable ephemeris range (Review log R1). `calendarYear`: §1.2.2,
+   * never null. `null` (no function) for the linear year models.
    */
   instant: ((yearsFromBirth: number) => JdUt | null) | null
+  /** `calendarYear` only: the anniversary model (§1.2.2); null otherwise. */
+  calendar: CalendarYearModel | null
   /** MDs omitted by layoutMahadashas because a boundary is outside the ephemeris range (before / after birth). */
   omitted: { before: number; after: number }
   /** Configured maximum levels for this system. */
@@ -125,24 +142,46 @@ export function makeTrueSolarInstant(jdBirthUt: JdUt, eph: DashaEphemeris): (y: 
 /** Half-width of the span around jdBirthUt + Y·365.256363004 that the true-solar Newton iteration may evaluate. */
 export const TRUE_SOLAR_MARGIN_DAYS = 10
 
-/** Builds the per-system context (year length, boundary model, level limit). */
+/**
+ * Builds the per-system context (effective year length, boundary model, level limit). `calendarZone` is required when
+ * the system's effective year length is `calendarYear` (dashas §1.2.2) and ignored otherwise.
+ */
 export function makeContext(
   system: DashaSystem,
   jdBirthUt: JdUt,
   settings: CalcSettings,
   eph: DashaEphemeris | undefined,
+  calendarZone?: DashaCalendarZone,
 ): DashaContext {
   if (!Number.isFinite(jdBirthUt)) throw new DashaError('INVALID_INPUT', `jdBirthUt must be finite, got ${jdBirthUt}`)
-  const yearDays = dashaYearDays(settings) // spec dashas §1.2
+  const yearLength = effectiveYearLength(settings, system) // spec dashas §1.2.3
+  const yearDays = yearDaysOf(yearLength, settings.dasha.dasha.customYearDays) // spec dashas §1.2
   if (!(yearDays > 0) || !Number.isFinite(yearDays)) throw new DashaError('INVALID_INPUT', `invalid dasha year length ${yearDays}`)
   let instant: DashaContext['instant'] = null
-  if (settings.dasha.dasha.yearLength === 'trueSolarSidereal') {
+  let calendar: CalendarYearModel | null = null
+  if (yearLength === 'trueSolarSidereal') {
     if (eph === undefined) {
       throw new DashaError('INVALID_INPUT', 'dasha.yearLength = trueSolarSidereal needs the Sun ephemeris (DashaEphemeris)')
     }
     instant = makeTrueSolarInstant(jdBirthUt, eph)
+  } else if (yearLength === 'calendarYear') {
+    if (calendarZone === undefined) {
+      throw new DashaError('INVALID_INPUT', `${system}: yearLength = calendarYear needs the chart's calendar zone (dashas §1.2.2)`)
+    }
+    calendar = makeCalendarYearModel(jdBirthUt, calendarZone)
+    instant = calendar.instant
   }
-  return { system, jdBirthUt, settings, yearDays, instant, maxLevels: maxLevelsOf(system, settings), omitted: { before: 0, after: 0 } }
+  return {
+    system,
+    jdBirthUt,
+    settings,
+    yearLength,
+    yearDays,
+    instant,
+    calendar,
+    maxLevels: maxLevelsOf(system, settings),
+    omitted: { before: 0, after: 0 },
+  }
 }
 
 /** Configured maximum levels per system (spec dashas §0.3). */
@@ -223,7 +262,7 @@ export function rangeLimitedWarning(ctx: DashaContext): ChartWarning | null {
   return {
     code: 'DASHA_RANGE_LIMITED',
     severity: 'warning',
-    message: `True solar (sidereal) dasha years need the Sun ephemeris at every boundary; ${parts.join(' and ')} mahadasha(s) fall outside the ephemeris range and are not shown. Choose another dasha year length for the full timeline.`,
+    message: `True solar (sidereal) daśā years need the Sun ephemeris at every boundary; ${parts.join(' and ')} mahādaśā(s) fall outside the ephemeris range and are not shown. Choose another daśā year length for the full timeline.`,
     source: 'dashas §1.2; astro-core §1.3',
   }
 }
@@ -359,12 +398,44 @@ export function expandRecursive(
 }
 
 // ---------------------------------------------------------------------------------------------------
+// Warnings shared by the systems
+// ---------------------------------------------------------------------------------------------------
+
+/**
+ * Year-model warnings of a tree: DASHA_RANGE_LIMITED (trueSolarSidereal MDs omitted, Review log R1) and the UNVERIFIED
+ * sub-year rule of the two non-linear year lengths (dashas §8 items 3 and 15).
+ */
+export function yearModelWarnings(ctx: DashaContext, warnings: ChartWarning[]): void {
+  const limited = rangeLimitedWarning(ctx)
+  if (limited !== null) warnings.push(limited)
+  if (ctx.yearLength === 'trueSolarSidereal') {
+    warnings.push({
+      code: 'UNVERIFIED_RULE',
+      severity: 'info',
+      message: 'True solar (sidereal) daśā years: sub-period boundaries use Sun-longitude proportional subdivision (UNVERIFIED).',
+      source: 'dashas §1.2',
+    })
+  }
+  if (ctx.yearLength === 'calendarYear') {
+    warnings.push({
+      code: 'UNVERIFIED_RULE',
+      severity: 'info',
+      message:
+        'Calendar-year daśā years: whole years fall on the birth anniversary; boundaries inside a year are linear fractions of that civil year (UNVERIFIED).',
+      source: 'dashas §1.2.2, §8 item 15',
+    })
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------
 // Duration display helper (spec dashas §1.7)
 // ---------------------------------------------------------------------------------------------------
 
 /**
  * spec dashas §1.7 [IMPL]: Y = floor(B); r = (B − Y) × 12; M = floor(r); D = (r − M) × (yearDays / 12) (fractional
- * days). With savana (360) this is the classical 12 × 30-day convention.
+ * days), without the display epsilon. With savana (360) this is the classical 12 × 30-day convention. Display uses
+ * `ymdFromYears` (src/shared/format.ts), which adds the epsilon and truncates the days: display §9.6.1 "Period
+ * durations (daśā years)".
  */
 export function yearsToYmd(years: number, yearDays: number): { years: number; months: number; days: number } {
   const Y = Math.floor(years)

@@ -1,8 +1,18 @@
 """Oracle tests for oracle/py/strength_ext.py ("strength-ext" dump section) against the spec test vectors.
 
 Sources: docs/spec/strength.md (S), docs/spec/vargas.md (V), docs/spec/jaimini-misc.md (JM).
-Run: python -I oracle/tests/test_strength_ext.py   (or under pytest)
+Run: python -I -m pytest oracle/tests/test_strength_ext.py
 """
+
+# Run as a script (python -I oracle/tests/test_<unit>.py [more test files, pytest options]): the same run under pytest,
+# whose conftest.py puts the oracle's modules on sys.path before the imports below. The further arguments are passed
+# on, so the glob form python -I oracle/tests/test_*.py runs every file it names, not the first alone.
+if __name__ == "__main__":
+    import sys
+
+    import pytest
+
+    raise SystemExit(pytest.main(["-q", "-p", "no:cacheprovider", __file__, *sys.argv[1:]]))
 
 import json
 import os
@@ -11,16 +21,16 @@ import subprocess
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import _vec  # noqa: E402
-from _vec import Checker, SIGNS, sign_dms, compact  # noqa: E402
+import _vec
+from _vec import Checker, SIGNS, sign_dms
 
-import swisseph as swe  # noqa: E402
-import astro  # noqa: E402
-import dignity_jaimini as dj  # noqa: E402
-import strength as S  # noqa: E402
-import strength_ext as X  # noqa: E402
-import test_strength as TS  # noqa: E402  (spec parsers + VECTOR_SETTINGS of the B12.2 vectors)
+import swisseph as swe
+import astro
+import compare
+import dignity_jaimini as dj
+import strength as S
+import strength_ext as X
+import test_strength as TS  # spec parsers + VECTOR_SETTINGS of the B12.2 vectors
 
 SPEC_S = _vec.read_spec("strength.md")
 SPEC_V = _vec.read_spec("vargas.md")
@@ -51,10 +61,10 @@ def _bhava_table(tag):
     return period, rows
 
 
-def _bhava_for(tag, settings):
+def _bhava_for(tag, settings, shadbala_settings=None):
     case = TS.parse_full_chart(tag)[0]
     inp = S.chart_inputs(case, settings)
-    comps, _ = S.shadbala_from_inputs(inp, None)
+    comps, _ = S.shadbala_from_inputs(inp, shadbala_settings)
     totals = {p: comps[p]["total"] for p in SEVEN}
     period = X.birth_period(case["jd_ut"], inp["sunrise"], inp["sunset"], inp["next_sunrise"])
     madhyas = X.porphyry_madhyas(case["jd_ut"], case["lat"], case["lon"])
@@ -63,11 +73,15 @@ def _bhava_for(tag, settings):
 
 
 def test_B12_2_bhava_bala_V1_V2():
+    """Printed rows with the B12.2 changed Bhava-bala cells replaced (DEFAULT moonMode alwaysBenefic); with
+    moonMode = byNature (the pre-E7b default) the printed rows hold unchanged."""
     c = Checker("S B12.2 bhava bala V1/V2")
     for tag in ("V1", "V2"):
-        exp_period, rows = _bhava_table(tag)
-        for settings, label in ((TS.VECTOR_SETTINGS, "vector settings"), (None, "DEFAULT")):
-            period, got = _bhava_for(tag, settings)
+        exp_period, printed = _bhava_table(tag)
+        for settings, sb, label in ((TS.VECTOR_SETTINGS, None, "vector settings"), (None, None, "DEFAULT"),
+                                    (TS.VECTOR_SETTINGS, TS.PRE_E7B_MOON, "byNature")):
+            rows = TS.expected_bhava_rows(tag, printed, sb is not None)
+            period, got = _bhava_for(tag, settings, sb)
             c.eq("%s %s birth period" % (tag, label), period, exp_period)
             for r, g in zip(rows, got):
                 h = "%s %s bhava %s" % (tag, label, r[0])
@@ -91,12 +105,16 @@ def test_bhava_helpers():
     c.eq("span wrap in", X.in_span(1.0, 350.0, 20.0), True)
     c.eq("span start inclusive", X.in_span(350.0, 350.0, 20.0), True)
     c.eq("span end exclusive", X.in_span(20.0, 350.0, 20.0), False)
+    # B9.4 (E7b): |t - event| < twilightMinutes (strict); no test against a missing next sunrise
     sr, ss, nsr = 100.0, 100.5, 101.0
     m = 1.0 / 1440.0
-    for t, e in ((sr, "twilight"), (sr + 24 * m, "twilight"), (sr + 25 * m, "day"), (ss - 25 * m, "day"),
-                 (ss - 24 * m, "twilight"), (ss + 24 * m, "twilight"), (ss + 25 * m, "night"),
-                 (nsr - 25 * m, "night"), (nsr - 24 * m, "twilight")):
-        c.eq("period %+.0f min" % ((t - sr) * 1440), X.birth_period(t, sr, ss, nsr), e)
+    for t, e in ((sr, "twilight"), (sr + 23.99 * m, "twilight"), (sr + 24.01 * m, "day"), (ss - 24.01 * m, "day"),
+                 (ss - 23.99 * m, "twilight"), (ss + 23.99 * m, "twilight"), (ss + 24.01 * m, "night"),
+                 (nsr - 24.01 * m, "night"), (nsr - 23.99 * m, "twilight")):
+        c.eq("period %+.2f min" % ((t - sr) * 1440), X.birth_period(t, sr, ss, nsr, 24), e)
+    c.eq("exactly 24 min after sunrise is not twilight", X.birth_period(24 * m, 0.0, 0.5, 1.0, 24), "day")
+    c.eq("no next sunrise: not tested", X.birth_period(nsr - 23.99 * m, sr, ss, None, 24), "night")
+    c.eq("twilightMinutes 60", X.birth_period(sr + 59.99 * m, sr, ss, nsr, 60), "twilight")
     for per, sg, e in (("day", 2, 15.0), ("day", 0, 0.0), ("night", 0, 15.0), ("night", 11, 0.0),
                        ("day", 11, 0.0), ("twilight", 11, 15.0), ("twilight", 6, 0.0), ("twilight", 8, 15.0)):
         c.eq("day/night %s %d" % (per, sg), X.day_night_points(per, sg), e)
@@ -112,6 +130,7 @@ def test_B8_ishta_kashta():
     c = Checker("S B8 ishta/kashta V1-V5 + bphsRashmi")
     for tag in ("V1", "V2", "V3", "V4", "V5"):
         case, _inputs, comps, _d, _sv = TS.parse_full_chart(tag)
+        comps = TS.expected_cells(tag, comps, False)
         for settings, label in ((TS.VECTOR_SETTINGS, "vector"), (None, "DEFAULT")):
             got = X.ishta_kashta_all(S.chart_inputs(case, settings))
             for i, p in enumerate(SEVEN):
@@ -125,6 +144,8 @@ def test_B8_ishta_kashta():
         got = X.ishta_kashta_all(inp, "bphsRashmi")
         c.close(tag + " C(Sun)", X.fold(inp["trop"]["Su"] + 90.0) / 3.0, float(r[1]), 1e-4)
         c.close(tag + " C(Moon)", X.fold(inp["sid"]["Mo"] - inp["sid"]["Su"]) / 3.0, float(r[2]), 1e-4)
+        c.close(tag + " C(Sun) = stale table", float(r[1]), TS.STALE_C[tag][1], 1e-4)
+        c.close(tag + " C(Moon) = stale table", float(r[2]), TS.STALE_C[tag][2], 1e-4)
         for k, col in (("ishta", 3), ("kashta", 4)):
             for p, v in zip(SEVEN, r[col].split()):
                 c.close("%s rashmi %s %s" % (tag, p, k), got[p][k], float(v), 0.0051)
@@ -353,7 +374,8 @@ def test_tara():
 # JM §8 special lagnas (composition), §7 upapada, §6 karakas, V §11.2 vargas_all
 # =============================================================================================
 
-UPPER10 = astro.SunOpts("upperLimbRefracted", 1013.25, 10.0)  # JM §13 end-to-end convention
+UPPER10 = S._settings({"sunrise.definition": "upperLimbRefracted", "sunrise.pressureHPa": 1013.25,
+                       "sunrise.temperatureC": 10.0})   # JM §13 end-to-end convention
 CHARTS = {
     "C-A": (swe.julday(1947, 8, 14, 18.5), 28.6139, 77.2090),
     "C-B": (swe.julday(1990, 6, 15, 5.0), 19.0760, 72.8777),
@@ -374,7 +396,7 @@ def test_special_lagnas_upapada_karakas_end_to_end():
         astro.init()
         lons = {p: astro.body(jd, p)["lon"] for p in X.NINE}
         asc = astro.lagna(jd, lat, lon)
-        sl = X.special_lagnas(jd, lons, asc, astro.hindu_day(jd, lat, lon, UPPER10))
+        sl = X.special_lagnas(jd, lons, asc, S.vedic_day_at(jd, lat, lon, UPPER10))
         vl, sree, pp = exp_sl[name]
         c.eq(name + " varnada", SIGNS[sl["varnada"]], vl)
         c.close(name + " sree", sl["sree"], sign_dms(sree), 2 * ARCSEC, angle=True)
@@ -397,6 +419,27 @@ def test_special_lagnas_upapada_karakas_end_to_end():
         # UL = A12 of AR-02 / AR-04 / AR-05 (printed for parashariSingle; the DEFAULT pvrStrength co-lord
         # gives the same padas for these three charts)
         c.eq(name + " UL (twelfth)", SIGNS[ext["upapada"]], {"C-A": "Le", "C-B": "Ar", "C-C": "Ta"}[name])
+    c.done()
+
+
+def test_special_lagnas_polar_availability():
+    """JM §8.7 (ghatiUnit civil24min): varnada and pranapada need only day.flags.ishta (a sunrise, and the birth
+    before the next sunrise or sunrise + 1 d), not a sunset or next sunrise. Instants: E7b.json PO-01..03 (Tromsø)."""
+    c = Checker("JM §8.7 special lagnas availability (ext)")
+    with open(os.path.join(_vec.ROOT, "test", "fixtures", "external", "E7b.json"), encoding="utf-8") as f:
+        vec = {v["id"]: v for v in json.load(f)["vectors"]}
+    ul = {"sunrise.definition": "upperLimbRefracted"}
+    for vid, sets, defined in (("E7b-PO-01", ul, True), ("E7b-PO-02", ul, True), ("E7b-PO-03", ul, False),
+                               ("E7b-PO-01", None, False)):
+        i = vec[vid]["input"]
+        case = {"id": vid, "jd_ut": i["tJdUt"], "lat": i["lat"], "lon": i["lon"], "alt": 0.0, "tz_offset_hours": 1.0}
+        sl = X.strength_ext(case, sets)["special_lagnas"]
+        label = "%s %s" % (vid, "upperLimb" if sets else "DEFAULT")
+        c.eq(label + " varnada defined", sl["varnada"] is not None, defined)
+        c.eq(label + " pranapada defined", sl["pranapada"] is not None, defined)
+        c.eq(label + " sree always", sl["sree"] is not None, True)
+        day = S.vedic_day_at(i["tJdUt"], i["lat"], i["lon"], S._settings(sets), 0)
+        c.eq(label + " = day.flags.ishta", day["flags"]["ishta"], defined)
     c.done()
 
 
@@ -438,7 +481,13 @@ def test_shape_and_dump_wiring():
     c = Checker("strength-ext shape / dump / compare")
     cases = [_case(swe.julday(1947, 8, 14, 18.5), 28.6139, 77.2090, "C-A"),
              _case(swe.julday(2000, 1, 1, 12.0), 23.1765, 75.7885, "V2"),
-             _case(swe.julday(2021, 6, 21, 0.0), 78.2, 15.6, "polar")]   # Svalbard midsummer: no sunrise
+             _case(swe.julday(2021, 6, 21, 0.0), 78.2, 15.6, "polar"),   # Svalbard midsummer: no sunrise
+             _case(swe.julday(2022, 4, 5, 6.0), 51.5074, -0.1278, "V5")]
+    by_nature = dict(cases[3], id="V5#ramanAshtami",
+                     dump_settings={"calc": {"strength": {"shadbala": {"paksha": {"moonMode": "ramanAshtami"}}}}})
+    unimplemented = dict(cases[3], id="V5#bhavaSystem",
+                         dump_settings={"calc": {"strength": {"bhavaBala": {"bhavaSystem": "wholeSign"}}}})
+    cases += [by_nature, unimplemented]
     tmp = tempfile.mkdtemp()
     cf, of = os.path.join(tmp, "cases.json"), os.path.join(tmp, "py.json")
     with open(cf, "w") as f:
@@ -448,7 +497,24 @@ def test_shape_and_dump_wiring():
     c.eq("dump exit", r.returncode, 0)
     with open(of) as f:
         dumps = json.load(f)
+    byid = {d["id"]: d for d in dumps}
+    c.eq("unimplemented leaf: strength-ext null", byid["V5#bhavaSystem"]["strength-ext"], None)
+    c.eq("unimplemented leaf: shadbala null", byid["V5#bhavaSystem"]["shadbala"], None)
+    c.eq("polar shadbala null", byid["polar"]["shadbala"], None)
+    # strength.md B12.2 V5: under ramanAshtami (e = 46.04 < 84, malefic) the Moon's total is 58.6178 virupas higher
+    # than under the DEFAULT alwaysBenefic (Kala and Cheshta 29.3089 each)
+    c.close("ramanAshtami patch: V5 Mo total", (byid["V5#ramanAshtami"]["shadbala"]["Mo"]["total_rupas"]
+                                                - byid["V5"]["shadbala"]["Mo"]["total_rupas"]) * 60.0,
+            58.6178, 1e-4)
+    for p in SEVEN:
+        if p != "Mo":
+            c.eq("ramanAshtami patch: V5 %s unchanged" % p, byid["V5#ramanAshtami"]["shadbala"][p],
+                 byid["V5"]["shadbala"][p])
+    c.eq("ramanAshtami patch: V5 ishta unchanged", byid["V5#ramanAshtami"]["strength-ext"]["ishta_kashta"],
+         byid["V5"]["strength-ext"]["ishta_kashta"])
     for d in dumps:
+        if d["id"] == "V5#bhavaSystem":
+            continue
         se = d.get("strength-ext")
         c.eq(d["id"] + " has strength-ext", isinstance(se, dict), True)
         c.eq(d["id"] + " keys", list(se), ["vimshopaka", "bhava_bala", "ishta_kashta", "ashtakavarga_reduced",
@@ -465,7 +531,7 @@ def test_shape_and_dump_wiring():
             c.eq("polar bhava_bala null", se["bhava_bala"], None)
             c.eq("polar varnada/pranapada null", (se["special_lagnas"]["varnada"], se["special_lagnas"]["pranapada"]),
                  (None, None))
-            c.eq("polar ishta present", sorted(se["ishta_kashta"]), sorted(SEVEN))
+            c.eq("polar ishta null with shadbala (S §B3.0)", se["ishta_kashta"], None)
         else:
             c.eq(d["id"] + " 12 bhavas", len(se["bhava_bala"]["houses"]), 12)
             # dump section == direct call (with the case's delta_t fixed) and bhava adhipati == shadbala total
@@ -475,8 +541,6 @@ def test_shape_and_dump_wiring():
     # compare.py: self-compare clean; perturbations hit the documented tolerance classes
     r = subprocess.run([PY, "-I", os.path.join(oracle, "compare.py"), of, of], capture_output=True, text=True)
     c.eq("self compare exit", r.returncode, 0)
-    sys.path.insert(0, oracle)
-    import compare  # noqa: E402
     tol = compare.tolerance
     c.eq("tol madhya", tol(["strength-ext", "bhava_bala", "houses", 0, "madhya"]), (1e-6, True))
     c.eq("tol bhava total", tol(["strength-ext", "bhava_bala", "houses", 3, "total"]), (0.01, False))
@@ -498,7 +562,3 @@ def test_shape_and_dump_wiring():
          sorted(["strength-ext.bhava_bala.houses[*].total", "strength-ext.drishti_virupas.Sa.As",
                  "strength-ext.vargas_all.D150.As"]))
     c.done()
-
-
-if __name__ == "__main__":
-    _vec.run_module(globals())

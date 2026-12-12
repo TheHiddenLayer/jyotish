@@ -2,16 +2,27 @@
  * Panchanga engine (spec docs/spec/panchanga.md; sunrise/vara from astro-core §6).
  *
  * - Element functions (spec panchanga §2.2): tithi/karana from E = norm(λM − λS), nakshatra/pada/Moon rashi from λM,
- *   yoga from Y = norm(λM + λS), sankranti from λS. Sidereal, geocentric, chart ayanamsa (panchanga conventions).
+ *   yoga from Y = norm(λM + λS), sankranti from λS. Sidereal and geocentric (panchanga conventions).
+ * - Two ayanamsa bases (spec panchanga §2.5): `chartGeoSettings` (the chart ayanamsa) and `calendarSettings` (the
+ *   calendar ayanamsa `panchanga.calendarAyanamsa`). The named calendar functions (§10 `nextSankranti`,
+ *   `sankrantisBetween`, `sankrantiWithin60s`; §12 masa; §13 years; §14 ayana and ṛtu) resolve `calendarSettings`
+ *   themselves, whoever calls them (§2.5.3). The generic element functions (`elementIndexAt`, `elementSpanAt`,
+ *   `elementsInWindow`, `angleCrossingAfter/Before`, …) use the ayanamsa of the settings they are given, the
+ *   `sunRashi` element included: pass `calendarSettings(s)` for the calendar basis. The birth record mixes the two
+ *   bases per limb and says so in `basis` (D5′); the day record is wholly on the calendar basis.
+ * - The topocentric dual of the birth limbs (§8.2) is the only topocentric output.
  * - Transition instants (§9.1) use the bracket + bisection solver of `math.ts` (tolerance 0.01 s); they are
  *   place-independent (§2.3).
- * - Day records (§16) use the global `core.sunrise.definition` (§2.3); polar days leave every sunrise-dependent
- *   value `null` with a SUNRISE_POLAR warning (§7).
+ * - Day records (§16) use the global `core.sunrise.definition` (§2.3); a polar or partly polar day is assembled from
+ *   the §15 divisions, where each value is `null` exactly when the events it needs are missing, with one SUNRISE_POLAR
+ *   warning that names them (§7, §15.0.2, §16.2).
  *
  * Every rule below cites its spec section. "UNVERIFIED" items of the spec are implemented as specified and flagged
  * where the spec asks for it.
  */
 import type {
+  AyanamsaBasis,
+  AyanamsaMode,
   BirthPanchanga,
   CalcSettings,
   ChartWarning,
@@ -29,12 +40,39 @@ import type {
   SevenPlanetId,
   SunTimes,
   TimeSpan,
+  TopocentricPanchanga,
   YearInfo,
 } from '@shared/types'
-import { JD_UT_MIN, VARA_LORDS, VIMSHOTTARI_ORDER } from '@shared/constants'
-import { dateLineShift, gregorianToJd, jdToGregorian, mod, norm, transitionAfter, transitionBefore, varaOfSunrise, weekdayAt, wrap180 } from './math'
-import { EphemerisError, siderealLongitude, sunriseBefore, sunriseOnCivilDate, sunTimesFromSunrise, trueAyanamsaUt } from './ephemeris'
+import {
+  CHATUSHPADA_NAME,
+  JD_UT_MIN,
+  KIMSTUGHNA_NAME,
+  MOVABLE_KARANA_NAMES,
+  NAGA_NAME,
+  NAKSHATRA_NAMES,
+  PAKSHA_NAMES,
+  SHAKUNI_NAME,
+  SIGN_NAMES,
+  tithiName,
+  VARA_LORDS,
+  VIMSHOTTARI_ORDER,
+  YOGA_NAMES,
+} from '@shared/constants'
+import { effectiveCalendarAyanamsa } from '@shared/settings'
+import { dateLineShift, gregorianToJd, jdToGregorian, mod, norm, placeGeo, transitionAfter, transitionBefore, varaOfSunrise, weekdayAt, wrap180 } from './math'
+import { EphemerisError, siderealLongitude, siderealPosition, sunriseBefore, sunriseOnCivilDate, sunTimesFromSunrise, trueAyanamsaUt } from './ephemeris'
 import { assertCivilDateInRange, civilNoonOffset, TimeError } from './time'
+import {
+  choghadiyaSlot,
+  clockDay,
+  dayDivisions,
+  dayMoonEvents,
+  dayRecordFromDivisions,
+  localMeanMidnight,
+  panchangaPeriods,
+  type DayRecordBase,
+  type PanchangaDayContext,
+} from './panchangaPeriods'
 
 // ---------------------------------------------------------------------------------------------------
 // Element definitions (spec panchanga §2.2, §9.1 step table)
@@ -118,17 +156,32 @@ function boundaryAngle(el: PanchangaElement, i: number): number {
 // ---------------------------------------------------------------------------------------------------
 
 /**
- * Panchanga positions are geocentric (spec panchanga conventions; §2.3 "Element transition instants do not depend
- * on sunrise or place"). If the chart uses topocentric positions, panchanga still evaluates geocentrically.
+ * spec panchanga §2.5.1 chartGeo(s): `s` with `core.positions.topocentric := false`. Panchanga positions are
+ * geocentric (conventions; §2.3 "Element transition instants do not depend on sunrise or place"); the only
+ * topocentric values are the birth dual of §8.2.
  */
-function geocentricSettings(s: CalcSettings): CalcSettings {
+export function chartGeoSettings(s: CalcSettings): CalcSettings {
   if (!s.core.positions.topocentric) return s
   return { ...s, core: { ...s.core, positions: { ...s.core.positions, topocentric: false } } }
 }
 
-/** Sidereal λS and λM at one instant (spec panchanga conventions). */
+/**
+ * spec panchanga §2.5.1 calSettings(s): chartGeo(s) with `core.ayanamsa.mode := calA(s)`, calA =
+ * `effectiveCalendarAyanamsa(s)` ('chart' resolved to the chart's mode). Every other key, the USER-mode parameters
+ * included, is the one in `s` (one set of USER parameters). When calA equals the chart mode this is chartGeo(s)
+ * itself, so 'chart' and the chart's mode named explicitly compute bit-identical values (§2.5.3 P1). Idempotent:
+ * calendarSettings(calendarSettings(s)) computes what calendarSettings(s) does.
+ */
+export function calendarSettings(s: CalcSettings): CalcSettings {
+  const g = chartGeoSettings(s)
+  const calA = effectiveCalendarAyanamsa(s)
+  if (calA === g.core.ayanamsa.mode) return g
+  return { ...g, core: { ...g.core, ayanamsa: { ...g.core.ayanamsa, mode: calA } } }
+}
+
+/** Sidereal geocentric λS and λM at one instant under the ayanamsa of `settings` (spec panchanga conventions). */
 export function sunMoonAt(jdUt: number, settings: CalcSettings): { sun: number; moon: number } {
-  const s = geocentricSettings(settings)
+  const s = chartGeoSettings(settings)
   return { sun: siderealLongitude(jdUt, 'Su', s), moon: siderealLongitude(jdUt, 'Mo', s) }
 }
 
@@ -142,8 +195,14 @@ export function yogaAngle(lonSun: number, lonMoon: number): number {
   return norm(norm(lonMoon) + norm(lonSun))
 }
 
+/**
+ * The angle function f(t) of an element kind under `settings`, geocentric (chartGeo). Basis: every kind (E, Y, λM and
+ * λS) uses the ayanamsa of `settings` as given; the caller picks chartGeo or calSettings (spec panchanga §2.5.3). So
+ * `elementIndexAt('sunRashi', t, chartGeoSettings(s))` is the chart-basis Sun sign (unknown-time §7.2 relies on it),
+ * and the saṃkrānti functions of §10 pass calSettings themselves (`nextSankranti`, `sankrantisBetween`).
+ */
 function angleFn(kind: AngleKind, settings: CalcSettings): (t: number) => number {
-  const s = geocentricSettings(settings)
+  const s = chartGeoSettings(settings)
   switch (kind) {
     // spec panchanga §2.2: E and Y are recomputed from λM, λS at the same instant.
     case 'E':
@@ -157,12 +216,16 @@ function angleFn(kind: AngleKind, settings: CalcSettings): (t: number) => number
   }
 }
 
-/** Angle function value f(t) of an element (spec panchanga §2.2). */
+/** Angle function value f(t) of an element (spec panchanga §2.2), under the ayanamsa of `settings` (§2.5.3). */
 export function elementAngle(el: PanchangaElement, jdUt: number, settings: CalcSettings): number {
   return angleFn(ELEMENTS[el].angle, settings)(jdUt)
 }
 
-/** Element index at an instant (spec panchanga §2.2, §8). */
+/**
+ * Element index at an instant (spec panchanga §2.2, §8), under the ayanamsa of `settings` as given (geocentric), for
+ * every element, `sunRashi` included (§2.5.3): pass `chartGeoSettings(s)` for the chart basis and
+ * `calendarSettings(s)` for the calendar basis.
+ */
 export function elementIndexAt(el: PanchangaElement, jdUt: number, settings: CalcSettings): number {
   return elementIndexFromAngle(el, elementAngle(el, jdUt, settings))
 }
@@ -376,14 +439,17 @@ export function elementsInWindow(el: PanchangaElement, w0: number, w1: number, s
   throw new Error(`elementsInWindow(${el}): too many elements in window`)
 }
 
-/** spec panchanga §9.2–9.3: day list with pastNextSunrise and kshaya flags. */
-function dayElementList(el: PanchangaElement, sr0: number, sr1: number, settings: CalcSettings, polar: boolean): DayElementSpan[] {
+/**
+ * spec panchanga §9.2–9.3: the list of an ordinary day (sr0 < ss0 < sr1) with its pastNextSunrise and kshaya flags. A
+ * day that is not ordinary takes its lists and tags from the §15 divisions (§15.0.3, `dayRecordFromDivisions`).
+ */
+function dayElementList(el: PanchangaElement, sr0: number, sr1: number, settings: CalcSettings): DayElementSpan[] {
   return elementsInWindow(el, sr0, sr1, settings).map((e) => ({
     ...e,
-    // spec panchanga §9.2: pastNextSunrise = end >= sr1 (undefined → false when there is no sunrise, §7).
-    pastNextSunrise: !polar && e.end >= sr1,
+    // spec panchanga §9.2: pastNextSunrise = end >= sr1.
+    pastNextSunrise: e.end >= sr1,
     // spec panchanga §9.3 (review log change 2): kshaya iff start > sr0 ∧ end ≤ sr1.
-    kshaya: !polar && e.start > sr0 && e.end <= sr1,
+    kshaya: e.start > sr0 && e.end <= sr1,
   }))
 }
 
@@ -417,16 +483,23 @@ export function nextLunarPhase(phaseDeg: 0 | 90 | 180 | 270, jdUt: number, setti
   return angleCrossingAfter('tithi', phaseDeg, jdUt, settings)
 }
 
-/** spec panchanga §10: next sankranti (λS = 30k) after jdUt; `sign` restricts to one rashi entry. */
+/**
+ * spec panchanga §10: next sankranti (λS = 30k) after jdUt; `sign` restricts to one rashi entry. Calendar basis
+ * (§2.5.3): it resolves calSettings(settings) itself, whoever calls it.
+ */
 export function nextSankranti(jdUt: number, settings: CalcSettings, sign?: number): { sign: number; jdUt: number } {
-  const target = sign === undefined ? (elementIndexAt('sunRashi', jdUt, settings) + 1) * 30 : mod(sign, 12) * 30
-  const t = angleCrossingAfter('sunRashi', target, jdUt, settings)
+  const s = calendarSettings(settings)
+  const target = sign === undefined ? (elementIndexAt('sunRashi', jdUt, s) + 1) * 30 : mod(sign, 12) * 30
+  const t = angleCrossingAfter('sunRashi', target, jdUt, s)
   return { sign: mod(Math.round(target / 30), 12), jdUt: t }
 }
 
-/** All sankrantis in [t0, t1) (spec panchanga §10). */
+/**
+ * All sankrantis in [t0, t1) (spec panchanga §10). Calendar basis (§2.5.3): it resolves calSettings(settings)
+ * itself, whoever calls it.
+ */
 export function sankrantisBetween(t0: number, t1: number, settings: CalcSettings): { sign: number; jdUt: number }[] {
-  return elementsInWindow('sunRashi', t0, t1, settings)
+  return elementsInWindow('sunRashi', t0, t1, calendarSettings(settings))
     .filter((e) => e.start >= t0 && e.start < t1)
     .map((e) => ({ sign: e.index, jdUt: e.start }))
 }
@@ -449,13 +522,20 @@ export interface AmantaMonth extends MasaInfo {
   nearBoundary: boolean
 }
 
-/** True if a sankranti lies within 60 s of the instant `jdUt` (spec panchanga §12.2 near-boundary test). */
+/**
+ * True if a sankranti lies within 60 s of the instant `jdUt` (spec panchanga §12.2 near-boundary test), on the
+ * calendar basis (§2.5.3).
+ */
 export function sankrantiWithin60s(jdUt: number, settings: CalcSettings): boolean {
-  const s = geocentricSettings(settings)
+  const s = calendarSettings(settings)
   return sankrantiNearInstant(jdUt, siderealLongitude(jdUt, 'Su', s), s)
 }
 
-/** True if a sankranti lies within 60 s of the new moon `nm` (spec panchanga §12.2 near-boundary flag). */
+/**
+ * True if a sankranti lies within 60 s of the new moon `nm` (spec panchanga §12.2 near-boundary flag). `settings`
+ * must be calSettings: the caller's λS is on the calendar basis, and the `sunRashi` crossings below are evaluated
+ * under the settings given (§2.5.3).
+ */
 function sankrantiNearInstant(nm: number, lonSunAtNm: number, settings: CalcSettings): boolean {
   const r = elementIndexFromAngle('sunRashi', lonSunAtNm)
   const past = norm(lonSunAtNm) - r * 30 // degrees since the last sankranti
@@ -476,10 +556,11 @@ function sankrantiNearInstant(nm: number, lonSunAtNm: number, settings: CalcSett
 /**
  * spec panchanga §12.2 amantaMonth(t): new moon to new moon. name = (r1 + 1) mod 12 where r1 = sidereal Sun rashi
  * at the starting new moon (CC formulation); adhika iff no sankranti inside (nm1, nm2]; kshayaFollows iff two.
- * The rashi is evaluated at the exact new-moon instant with the half-open rule.
+ * The rashi is evaluated at the exact new-moon instant with the half-open rule. Calendar basis (§2.5.3, §12.2): E,
+ * λS and the new moons are evaluated under calSettings, whoever calls it.
  */
 export function amantaMonth(jdUt: number, settings: CalcSettings): AmantaMonth {
-  const s = geocentricSettings(settings)
+  const s = calendarSettings(settings)
   const nm1 = newMoonAtOrBefore(jdUt, s)
   const nm2 = nextNewMoon(jdUt, s)
   const l1 = siderealLongitude(nm1, 'Su', s)
@@ -503,14 +584,16 @@ export function amantaMonth(jdUt: number, settings: CalcSettings): AmantaMonth {
  * spec panchanga §12.3 purnimantaMonth(t): an adhika amanta month keeps its (adhika) label in both pakshas; Shukla
  * paksha has the amanta name; Krishna paksha takes the name of the next amanta month, without "adhika".
  * Purnimanta handling around a kshaya masa is UNVERIFIED (§12.3); start/end are not reported because the purnimanta
- * month around an adhika month has no single full-moon-to-full-moon extent.
+ * month around an adhika month has no single full-moon-to-full-moon extent. Calendar basis (§2.5.3); `amanta`, when
+ * given, must be `amantaMonth(jdUt, settings)`.
  */
 export function purnimantaMonth(jdUt: number, settings: CalcSettings, amanta?: AmantaMonth): MasaInfo {
-  const A = amanta ?? amantaMonth(jdUt, settings)
+  const s = calendarSettings(settings)
+  const A = amanta ?? amantaMonth(jdUt, s)
   if (A.adhika) return { name: A.name, adhika: true }
-  const E = elementAngle('tithi', jdUt, settings)
+  const E = elementAngle('tithi', jdUt, s)
   if (E < 180) return { name: A.name, adhika: false } // Shukla paksha: same as amanta
-  const N = amantaMonth(A.end + 1e-6, settings) // the next amanta month
+  const N = amantaMonth(A.end + 1e-6, s) // the next amanta month
   return { name: N.name, adhika: false }
 }
 
@@ -520,10 +603,11 @@ export function purnimantaMonth(jdUt: number, settings: CalcSettings, amanta?: A
 
 /**
  * Starts of the amanta months named Chaitra in Gregorian year G: the new moons at which the sidereal Sun is in Meena
- * (r1 = 11 ⇒ name Chaitra, §12.2). Two such new moons ⇔ the first starts Adhika Chaitra.
+ * (r1 = 11 ⇒ name Chaitra, §12.2). Two such new moons ⇔ the first starts Adhika Chaitra. Calendar basis (§2.5.3,
+ * §13.1).
  */
 export function chaitraStarts(gregorianYear: number, settings: CalcSettings): number[] {
-  const s = geocentricSettings(settings)
+  const s = calendarSettings(settings)
   // The search starts at Jan 1 0h UT, but never before the usable ephemeris start (astro-core §1.3): 1800-01-01 0h UT
   // is JD 2378496.5 < JD_UT_MIN. The Meena sankranti is in March, so the 1 h 8 min later start finds the same one.
   const from = Math.max(gregorianToJd(gregorianYear, 1, 1), JD_UT_MIN + 1e-3)
@@ -580,9 +664,9 @@ export function jovianYearSpan(jdUt: number): { index: number; start: number; en
   return { index: mod(n + 26, 60), start: jovianYearChange(n), end: jovianYearChange(n + 1) }
 }
 
-/** Mesha sankranti (λS = 0°) in April of Gregorian year G (spec panchanga §13.4). */
+/** Mesha sankranti (λS = 0°) in April of Gregorian year G (spec panchanga §13.4), on the calendar basis (§13.1). */
 export function meshaSankranti(gregorianYear: number, settings: CalcSettings): number {
-  return angleCrossingAfter('sunRashi', 0, gregorianToJd(gregorianYear, 3, 1), geocentricSettings(settings))
+  return angleCrossingAfter('sunRashi', 0, gregorianToJd(gregorianYear, 3, 1), calendarSettings(settings))
 }
 
 /**
@@ -608,7 +692,7 @@ export function jovianAtMeshaSankranti(gregorianYear: number, settings: CalcSett
   if (candidates.size !== 1 || only === undefined) {
     throw new EphemerisError(
       'DATE_OUT_OF_RANGE',
-      `North samvatsara of ${gregorianYear}: Mesha sankranti is before the ephemeris range and its Jovian year is ambiguous`,
+      `North saṃvatsara of ${gregorianYear}: Meṣa saṃkrānti is before the ephemeris range and its Jovian year is ambiguous`,
     )
   }
   return only
@@ -626,24 +710,27 @@ export interface YearDetail extends YearInfo {
  * - South samvatsara = (Shaka + 11) mod 60; Kartikadi name = (VS_Kartikadi + 8) mod 60 (§13.3).
  * - North: `jovianAtMeshaSankranti` = jovianIdx(MeshaSankranti(G)) with G the Gregorian year the VS year begins
  *   (DEFAULT); `fixedOffset` = (VS + 9) mod 60 (§13.4).
+ * - Calendar basis (§2.5.3, §13.1): the year start, the amanta month and MeshaSankranti(G) use calSettings. `amanta`,
+ *   when given, must be `amantaMonth(jdUt, settings)`.
  */
 export function yearInfoAt(jdUt: number, settings: CalcSettings, amanta?: AmantaMonth): YearDetail {
+  const s = calendarSettings(settings)
   const G = jdToGregorian(jdUt).year // year starts fall in March/April, so the UT calendar year is unambiguous
   // The previous year's start itself is never needed (and for G = 1800 lies outside the ephemeris, astro-core §1.3).
-  const startG = jdUt >= yearStart(G, settings) ? G : G - 1
+  const startG = jdUt >= yearStart(G, s) ? G : G - 1
   const shaka = startG - 78
   const vsChaitradi = shaka + 135
   const kali = shaka + 3179
-  const A = amanta ?? amantaMonth(jdUt, settings)
+  const A = amanta ?? amantaMonth(jdUt, s)
   // §13.1 Kartikadi: months Kartika (7) .. Phalguna (11) lie after the amanta Kartika start. An Adhika Chaitra that
   // does not start the year (startsAtAdhikaChaitra = false) is the last month of the previous year, also after
   // Kartika. Behaviour around an adhika/kshaya Kartika is UNVERIFIED.
-  const afterKartika = A.name >= 7 || (A.name === 0 && A.adhika && !settings.panchanga.year.startsAtAdhikaChaitra)
+  const afterKartika = A.name >= 7 || (A.name === 0 && A.adhika && !s.panchanga.year.startsAtAdhikaChaitra)
   const vsKartikadi = afterKartika ? shaka + 135 : shaka + 134
   const north =
-    settings.panchanga.samvatsara.north === 'fixedOffset'
+    s.panchanga.samvatsara.north === 'fixedOffset'
       ? mod(vsChaitradi + 9, 60)
-      : jovianAtMeshaSankranti(startG, settings)
+      : jovianAtMeshaSankranti(startG, s)
   return {
     shaka,
     vsChaitradi,
@@ -674,9 +761,12 @@ function toYearInfo(d: YearDetail): YearInfo {
 // Ayana and ritu (spec panchanga §14)
 // ---------------------------------------------------------------------------------------------------
 
-/** Tropical Sun = sidereal + true ayanamsa (astro-core §2.2). Internal only (GOALS: no tropical output). */
+/**
+ * Tropical Sun = sidereal + true ayanamsa (astro-core §2.2) under calSettings (spec panchanga §14.3; mathematically
+ * independent of the ayanamsa). Internal only (GOALS: no tropical output).
+ */
 function tropicalSunLongitude(jdUt: number, settings: CalcSettings): number {
-  const s = geocentricSettings(settings)
+  const s = calendarSettings(settings)
   return norm(siderealLongitude(jdUt, 'Su', s) + trueAyanamsaUt(jdUt, s))
 }
 
@@ -686,12 +776,13 @@ export function ayanaOfLongitude(lonSun: number): 'uttarayana' | 'dakshinayana' 
   return l >= 270 || l < 90 ? 'uttarayana' : 'dakshinayana'
 }
 
-/** spec panchanga §14.1 with `panchanga.ayana.system` (sidereal DEFAULT; tropical = Drik "Drik Ayana"). */
+/**
+ * spec panchanga §14.1 with `panchanga.ayana.system` (sidereal DEFAULT; tropical = Drik "Drik Ayana"). Calendar
+ * basis (§14.3): the sidereal λS is the calSettings one.
+ */
 export function ayanaAt(jdUt: number, settings: CalcSettings): 'uttarayana' | 'dakshinayana' {
-  const lon =
-    settings.panchanga.ayana.system === 'tropical'
-      ? tropicalSunLongitude(jdUt, settings)
-      : siderealLongitude(jdUt, 'Su', geocentricSettings(settings))
+  const s = calendarSettings(settings)
+  const lon = s.panchanga.ayana.system === 'tropical' ? tropicalSunLongitude(jdUt, s) : siderealLongitude(jdUt, 'Su', s)
   return ayanaOfLongitude(lon)
 }
 
@@ -709,15 +800,19 @@ export function rituOfSunSign(sign: number): Ritu {
   return r
 }
 
-/** spec panchanga §14.2 with `panchanga.ritu.system`. */
+/**
+ * spec panchanga §14.2 with `panchanga.ritu.system`. Calendar basis (§14.3): the lunar ṛtu uses the calendar-basis
+ * amanta month (`amanta`, when given, must be `amantaMonth(jdUt, settings)`), the solar sidereal ṛtu the calendar λS.
+ */
 export function rituAt(jdUt: number, settings: CalcSettings, amanta?: AmantaMonth): Ritu {
-  switch (settings.panchanga.ritu.system) {
+  const s = calendarSettings(settings)
+  switch (s.panchanga.ritu.system) {
     case 'lunar':
-      return rituOfMasa((amanta ?? amantaMonth(jdUt, settings)).name)
+      return rituOfMasa((amanta ?? amantaMonth(jdUt, s)).name)
     case 'solarSidereal':
-      return rituOfSunSign(elementIndexAt('sunRashi', jdUt, settings))
+      return rituOfSunSign(elementIndexAt('sunRashi', jdUt, s))
     case 'solarTropical':
-      return rituOfSunSign(elementIndexFromAngle('sunRashi', tropicalSunLongitude(jdUt, settings)))
+      return rituOfSunSign(elementIndexFromAngle('sunRashi', tropicalSunLongitude(jdUt, s)))
   }
 }
 
@@ -809,20 +904,10 @@ export function horas(vara: number, sr0: number, ss0: number, sr1: number, syste
   return out
 }
 
-/** spec panchanga §15.5 choghadiya names by planet. */
-const CHOGHADIYA_NAME: Readonly<Record<SevenPlanetId, ChoghadiyaSpan['name']>> = {
-  Su: 'Udveg',
-  Mo: 'Amrit',
-  Ma: 'Rog',
-  Me: 'Labh',
-  Ju: 'Shubh',
-  Ve: 'Chal',
-  Sa: 'Kaal',
-}
-
 /**
  * spec panchanga §15.5 choghadiya: day part j lord = WEEKDAY_LORD[(vara + 5j) mod 7], night part j lord =
- * WEEKDAY_LORD[(vara + 4 + 4j) mod 7]; day and night each in 8 equal parts.
+ * WEEKDAY_LORD[(vara + 4 + 4j) mod 7]; day and night each in 8 equal parts. Each span carries its name and quality
+ * from the one table of panchangaPeriods.ts (`choghadiyaSlot`, `CHOGHADIYA`).
  */
 export function choghadiya(vara: number, sr0: number, ss0: number, sr1: number): { day: ChoghadiyaSpan[]; night: ChoghadiyaSpan[] } {
   const D = ss0 - sr0
@@ -830,10 +915,8 @@ export function choghadiya(vara: number, sr0: number, ss0: number, sr1: number):
   const day: ChoghadiyaSpan[] = []
   const night: ChoghadiyaSpan[] = []
   for (let j = 0; j < 8; j++) {
-    const dl = varaLord(vara + 5 * j)
-    const nl = varaLord(vara + 4 + 4 * j)
-    day.push({ lord: dl, name: CHOGHADIYA_NAME[dl], start: sr0 + (j * D) / 8, end: sr0 + ((j + 1) * D) / 8 })
-    night.push({ lord: nl, name: CHOGHADIYA_NAME[nl], start: ss0 + (j * N) / 8, end: ss0 + ((j + 1) * N) / 8 })
+    day.push(choghadiyaSlot(varaLord(vara + 5 * j), sr0 + (j * D) / 8, sr0 + ((j + 1) * D) / 8))
+    night.push(choghadiyaSlot(varaLord(vara + 4 + 4 * j), ss0 + (j * N) / 8, ss0 + ((j + 1) * N) / 8))
   }
   return { day, night }
 }
@@ -842,12 +925,24 @@ export function choghadiya(vara: number, sr0: number, ss0: number, sr1: number):
 // Warnings
 // ---------------------------------------------------------------------------------------------------
 
-function polarWarning(what: string): ChartWarning {
+/**
+ * spec panchanga §7 `<L>`: what a Vedic day without its sunrise does not compute, in the names of the §15.0.2 table (the
+ * IAST of the display labels: `the vāra`, `the values at sunrise`, `the kṣaya/vṛddhi tags`, `Abhijit`; `the kālas`,
+ * `horās` and `Choghaḍiyā` group its kāla, horā and Choghaḍiyā rows). No name contains "and".
+ */
+const POLAR_NOT_COMPUTED = 'the vāra, the values at sunrise, the kṣaya/vṛddhi tags, the kālas, horās, Choghaḍiyā and Abhijit'
+
+/**
+ * spec panchanga §7: the birth chart's `SUNRISE_POLAR` (the birth instant lies in no Vedic day, so only the sunrise is
+ * missing, astro-core §6.4.3), in the form of the chart's other polar notes (jaimini-misc §8.7, §9.4, strength §B3.0).
+ */
+function birthPolarWarning(): ChartWarning {
   return {
     code: 'SUNRISE_POLAR',
     severity: 'warning',
-    message: `No sunrise/sunset at this place (${what}): vara, udaya elements, kshaya/vriddhi, Rahu kalam, hora, choghadiya and Abhijit are undefined.`,
+    message: `${POLAR_NOT_COMPUTED.charAt(0).toUpperCase()}${POLAR_NOT_COMPUTED.slice(1)} are not computed: this Vedic day has no sunrise at this place.`,
     source: 'panchanga §7; astro-core §6.2',
+    data: { missing: 'sunrise' },
   }
 }
 
@@ -855,8 +950,143 @@ function masaNearWarning(): ChartWarning {
   return {
     code: 'MASA_NEAR_BOUNDARY',
     severity: 'warning',
-    message: 'A sankranti falls within 60 s of a new moon bounding this lunar month; the month name/adhika status may differ between ephemerides.',
+    message: 'A saṃkrānti falls within 60 s of a new moon bounding this lunar month; the month name/adhika status may differ between ephemerides.',
     source: 'panchanga §12.2',
+  }
+}
+
+/**
+ * The Settings display names of the ayanamsa modes (spec panchanga §2.5.5 table): the labels of the chart-ayanāṃśa
+ * list in Settings (astro-core §2.4, §2.4.2: Fagan-Bradley carries "(Western sidereal)"), without the calendar-role
+ * suffix " (approximation)" of §2.5.6. test/panchanga/calendar-ayanamsa.test.ts keeps them equal to the Settings
+ * option labels (the engine cannot import the renderer).
+ */
+export const AYANAMSA_DISPLAY_NAMES: Readonly<Record<AyanamsaMode, string>> = {
+  LAHIRI: 'Lahiri',
+  LAHIRI_ICRC: 'Lahiri (ICRC)',
+  LAHIRI_1940: 'Lahiri (1940)',
+  LAHIRI_VP285: 'Lahiri (VP285)',
+  TRUE_CITRA: 'True Citrā',
+  KRISHNAMURTI: 'Krishnamurti',
+  KRISHNAMURTI_VP291: 'Krishnamurti (VP291)',
+  RAMAN: 'Raman',
+  YUKTESHWAR: 'Yukteshwar',
+  TRUE_PUSHYA: 'True Puṣya',
+  TRUE_REVATI: 'True Revatī',
+  SURYASIDDHANTA: 'Sūrya Siddhānta',
+  SS_CITRA: 'Sūrya Siddhānta (Citrā)',
+  FAGAN_BRADLEY: 'Fagan-Bradley (Western sidereal)',
+  USHA_SHASHI: 'Usha-Shashi',
+  USER: 'User-defined',
+}
+
+/**
+ * spec panchanga §2.5.5 note PANCHANGA_CALENDAR_AYANAMSA (info): emitted iff calA ≠ chartA or calA ≠ LAHIRI, else
+ * null. `record` picks the wording of item 1: the birth record mixes the two bases (and its yoga need not be the one
+ * the chart's Yogī point implies, §2.5.2), the day record is wholly on the calendar basis (§2.5.3).
+ */
+export function calendarAyanamsaNote(settings: CalcSettings, record: 'birth' | 'day'): ChartWarning | null {
+  const chartA = settings.core.ayanamsa.mode
+  const calA = effectiveCalendarAyanamsa(settings)
+  const setting = settings.panchanga.calendarAyanamsa
+  if (calA === chartA && calA === 'LAHIRI') return null
+  const cal = AYANAMSA_DISPLAY_NAMES[calA]
+  const chart = AYANAMSA_DISPLAY_NAMES[chartA]
+  const sentences: string[] = []
+  if (calA !== chartA) {
+    sentences.push(
+      record === 'birth'
+        ? `The calendar elements (lunar month, year, saṃvatsara, saṃkrāntis, sidereal ayana and ṛtu, and the yoga) use ${cal}; the nakṣatra, pāda and the Sun and Moon signs use the chart's ${chart}. The Yogī and Avayogī also use the chart's ${chart}, so they can differ from those of the yoga shown.`
+        : `This day's nakṣatra, yoga, Sun and Moon signs, saṃkrānti, lunar month, year, saṃvatsara, sidereal ayana and ṛtu use ${cal}, not the chart's ${chart}.`,
+    )
+  }
+  if (setting === 'chart' && calA !== 'LAHIRI') sentences.push(`The calendar follows the chart ayanāṃśa ${chart} (setting "Same as the chart").`)
+  if (calA !== 'LAHIRI') sentences.push('The Rāṣṭrīya Pañcāṅga and Drik Panchang use Lahiri, so the lunar month, year and saṃvatsara can differ from theirs.')
+  if (calA === 'SURYASIDDHANTA') {
+    sentences.push(
+      'Here the Sūrya Siddhānta ayanāṃśa is an approximation: modern positions with the Sūrya Siddhānta zero point (499 CE), not the Sūrya Siddhānta\'s own calendar.',
+    )
+  }
+  return {
+    code: 'PANCHANGA_CALENDAR_AYANAMSA',
+    severity: 'info',
+    message: sentences.join(' '),
+    source: 'panchanga §2.5',
+    data: { calendar: calA, chart: chartA, setting },
+  }
+}
+
+/** The limbs of the topocentric dual in the fixed order of spec panchanga §8.2 (the `data.limbs` order). */
+export const TOPOCENTRIC_LIMBS = ['nakshatra', 'pada', 'moonSign', 'tithi', 'karana', 'yoga', 'paksha'] as const
+
+/** Display name of karana k (display §2.4 IAST) under `panchanga.karana.fixedOrder` (spec panchanga §6). */
+function karanaIast(k: number, fixedOrder: CalcSettings['panchanga']['karana']['fixedOrder']): string {
+  const n = karanaName(k, fixedOrder)
+  if (n === 'Kimstughna') return KIMSTUGHNA_NAME.iast
+  if (n === 'Shakuni') return SHAKUNI_NAME.iast
+  if (n === 'Chatushpada') return CHATUSHPADA_NAME.iast
+  if (n === 'Naga') return NAGA_NAME.iast
+  const m = MOVABLE_KARANA_NAMES[MOVABLE_KARANAS.indexOf(n)]
+  if (m === undefined) throw new Error(`unreachable: karana name ${n}`)
+  return m.iast
+}
+
+/** Tithi 0..29 by name (display §2.4): "Pūrṇimā", "Amāvāsyā", else "<paksha> <name>" (e.g. "Kṛṣṇa Pratipadā"). */
+function tithiIast(idx: number): string {
+  const number = idx + 1
+  if (number === 15 || number === 30) return tithiName(number).iast
+  return `${PAKSHA_NAMES[pakshaOfTithi(idx).paksha].iast} ${tithiName(number).iast}`
+}
+
+function nameAt(list: readonly { iast: string }[], i: number, what: string): string {
+  const n = list[i]
+  if (n === undefined) throw new Error(`unreachable: ${what} ${i}`)
+  return n.iast
+}
+
+/**
+ * spec panchanga §8.2 warning PANCHANGA_TOPOCENTRIC_DIFFERS (CAN-058 `topo.momentFactDiffers`): the limbs, in the
+ * fixed order, whose topocentric value differs from the geocentric birth value, each named "<label> geocentric <g>,
+ * topocentric <t>" (no U+2192 arrow: it is in no bundled font, display §11.5); null when none differs.
+ */
+function topocentricWarning(
+  geo: TopocentricPanchanga,
+  topo: TopocentricPanchanga,
+  fixedOrder: CalcSettings['panchanga']['karana']['fixedOrder'],
+): ChartWarning | null {
+  const differs = TOPOCENTRIC_LIMBS.filter((l) => geo[l] !== topo[l])
+  if (differs.length === 0) return null
+  const pair = (a: string, b: string): string => `geocentric ${a}, topocentric ${b}`
+  const parts = differs.map((l) => {
+    switch (l) {
+      case 'nakshatra':
+        return `nakṣatra ${pair(nameAt(NAKSHATRA_NAMES, geo.nakshatra, l), nameAt(NAKSHATRA_NAMES, topo.nakshatra, l))}`
+      case 'pada':
+        return `pāda ${pair(String(geo.pada), String(topo.pada))}`
+      case 'moonSign':
+        return `Moon sign ${pair(nameAt(SIGN_NAMES, geo.moonSign, l), nameAt(SIGN_NAMES, topo.moonSign, l))}`
+      case 'tithi':
+        return `tithi ${pair(tithiIast(geo.tithi), tithiIast(topo.tithi))}`
+      case 'karana':
+        return `karaṇa ${pair(karanaIast(geo.karana, fixedOrder), karanaIast(topo.karana, fixedOrder))}`
+      case 'yoga':
+        return `yoga ${pair(nameAt(YOGA_NAMES, geo.yoga, l), nameAt(YOGA_NAMES, topo.yoga, l))}`
+      case 'paksha':
+        return `pakṣa ${pair(PAKSHA_NAMES[geo.paksha].iast, PAKSHA_NAMES[topo.paksha].iast)}`
+    }
+  })
+  let message =
+    `With topocentric positions these birth pañcāṅga limbs differ from the geocentric ones: ${parts.join('; ')}. ` +
+    'The pañcāṅga shows the geocentric values (almanac convention); the planet table, the daśā seed, the daśā pakṣa and the tārās use the topocentric Moon.'
+  if (differs.includes('nakshatra')) {
+    message += ' The janma nakṣatra, and with it the Viṃśottarī lord and the tārā count, differ from a geocentric reading.'
+  }
+  return {
+    code: 'PANCHANGA_TOPOCENTRIC_DIFFERS',
+    severity: 'warning',
+    message,
+    source: 'panchanga §8.2; astro-core §2.1',
+    data: { limbs: differs.join(',') },
   }
 }
 
@@ -869,13 +1099,13 @@ function settingWarnings(settings: CalcSettings, vara: number | null): ChartWarn
   const w: ChartWarning[] = []
   const p = settings.panchanga
   if (p.hora.system === 'equal60') {
-    w.push(unverifiedWarning('Hora system "equal60" (24 one-hour horas) is UNVERIFIED as a tradition.', 'panchanga §15.4'))
+    w.push(unverifiedWarning('Horā system "equal60" (24 one-hour horās) is UNVERIFIED as a tradition.', 'panchanga §15.4'))
   }
   if (p.samvatsara.north === 'fixedOffset') {
-    w.push(unverifiedWarning('Northern samvatsara "fixedOffset" ((VS + 9) mod 60) ignores Jovian expunction and is correct only until 2027.', 'panchanga §13.4'))
+    w.push(unverifiedWarning('Northern saṃvatsara "fixedOffset" ((VS + 9) mod 60) ignores Jovian expunction and is correct only until 2027.', 'panchanga §13.4'))
   }
   if (p.abhijit.wednesday === 'show' && vara === 3) {
-    w.push(unverifiedWarning('Abhijit muhurta shown on Wednesday; mainstream almanacs print "None" (classical source UNVERIFIED).', 'panchanga §15.3'))
+    w.push(unverifiedWarning('Abhijit muhūrta shown on Wednesday; mainstream almanacs print "None" (classical source UNVERIFIED).', 'panchanga §15.3'))
   }
   return w
 }
@@ -894,6 +1124,12 @@ export function civilWeekday(date: Pick<LocalDateTime, 'year' | 'month' | 'day'>
  * fraction, plus vara (weekday of sunriseBefore, astro-core §6.2), masa, year, ayana and ritu at the instant.
  * `civilDate` is the civil (wall-clock) date of the instant, used only to report whether the vara differs from the
  * civil weekday (display §8.3). Polar: vara/dayNight are null and a SUNRISE_POLAR warning is pushed.
+ *
+ * Bases (spec panchanga §2.5.3, §8): tithi, karana, paksha, nakshatra (with pada and lord), moonSign and sunSign use
+ * chartGeo; the yoga, masa, year, ayana and ritu use calSettings. Echoes (§2.5.4, §8.1): `calendarAyanamsa`, the
+ * constant `basis`, `ayanaSystem`, `rituSystem`; `topocentric` is the §8.2 dual (null when positions are geocentric).
+ * Warnings, in this order after any SUNRISE_POLAR: MASA_NEAR_BOUNDARY, PANCHANGA_CALENDAR_AYANAMSA (§2.5.5),
+ * PANCHANGA_TOPOCENTRIC_DIFFERS (§8.2). `geo` must be the chart's observer (its topocentric bodies are the dual's).
  */
 export function birthPanchanga(
   jdUt: number,
@@ -902,13 +1138,15 @@ export function birthPanchanga(
   civilDate: Pick<LocalDateTime, 'year' | 'month' | 'day'>,
   warnings: ChartWarning[] = [],
 ): BirthPanchanga {
+  const G = chartGeoSettings(settings) // spec panchanga §2.5.1: chart basis, geocentric
+  const C = calendarSettings(settings) // calendar basis, geocentric
   const sr = panchangaSunriseBefore(jdUt, geo, settings)
   const sun: SunTimes = panchangaSunTimes(sr, geo, settings)
   const cw = civilWeekday(civilDate)
   let vara: BirthPanchanga['vara'] = null
   let dayNight: BirthPanchanga['dayNight'] = null
   if (sr === null) {
-    warnings.push(polarWarning('birth day'))
+    warnings.push(birthPolarWarning())
   } else {
     const idx = varaOfSunrise(sr, geo.lon, geo.dateLineShift) // spec panchanga §7 / astro-core §6.2 Review log 10
     vara = { index: idx, lord: varaLord(idx), civilWeekday: cw, differsFromCivil: idx !== cw }
@@ -916,19 +1154,38 @@ export function birthPanchanga(
     if (sun.sunset !== null) dayNight = jdUt < sun.sunset ? 'day' : 'night'
   }
 
-  const t = elementSpanAt('tithi', jdUt, settings)
-  const n = elementSpanAt('nakshatra', jdUt, settings)
-  const y = elementSpanAt('yoga', jdUt, settings)
-  const k = elementSpanAt('karana', jdUt, settings)
-  const { sun: lS, moon: lM } = sunMoonAt(jdUt, settings)
-  const idx = panchangaIndices(lS, lM, settings.panchanga.karana.fixedOrder)
+  const fixedOrder = settings.panchanga.karana.fixedOrder
+  const t = elementSpanAt('tithi', jdUt, G)
+  const n = elementSpanAt('nakshatra', jdUt, G)
+  const y = elementSpanAt('yoga', jdUt, C) // spec panchanga §2.5.2 (D5): the birth yoga is a calendar limb
+  const k = elementSpanAt('karana', jdUt, G)
+  const { sun: lS, moon: lM } = sunMoonAt(jdUt, G)
+  const idx = panchangaIndices(lS, lM, fixedOrder) // chart basis: pada, moonSign, sunSign
   const lord = VIMSHOTTARI_ORDER[n.index % 9] // spec panchanga §4: BPHS 46.12, Ashwini → Ketu
   if (lord === undefined) throw new Error('unreachable: nakshatra lord')
+  const paksha = pakshaOfTithi(t.index).paksha // spec panchanga §11: Shukla iff E < 180°
 
-  const amanta = amantaMonth(jdUt, settings)
+  const amanta = amantaMonth(jdUt, C)
   if (amanta.nearBoundary) warnings.push(masaNearWarning())
-  const purnimanta = purnimantaMonth(jdUt, settings, amanta)
-  const year = toYearInfo(yearInfoAt(jdUt, settings, amanta))
+  const purnimanta = purnimantaMonth(jdUt, C, amanta)
+  const year = toYearInfo(yearInfoAt(jdUt, C, amanta))
+
+  const note = calendarAyanamsaNote(settings, 'birth')
+  if (note !== null) warnings.push(note)
+  const geocentricLimbs: TopocentricPanchanga = {
+    nakshatra: n.index,
+    pada: idx.pada,
+    moonSign: idx.moonRashi,
+    tithi: t.index,
+    karana: k.index,
+    yoga: y.index,
+    paksha,
+  }
+  const topocentric = topocentricDual(jdUt, geo, settings)
+  if (topocentric !== null) {
+    const w = topocentricWarning(geocentricLimbs, topocentric, fixedOrder)
+    if (w !== null) warnings.push(w)
+  }
 
   return {
     sun,
@@ -940,17 +1197,63 @@ export function birthPanchanga(
       index: k.index,
       start: k.start,
       end: k.end,
-      name: karanaName(k.index, settings.panchanga.karana.fixedOrder),
+      name: karanaName(k.index, fixedOrder),
       elapsedFraction: k.elapsedFraction,
     },
     moonSign: idx.moonRashi,
     sunSign: idx.sunRashi,
-    paksha: pakshaOfTithi(t.index).paksha, // spec panchanga §11: Shukla iff E < 180°
+    paksha,
     masa: { amanta: stripAmanta(amanta), purnimanta },
     year,
-    ayana: ayanaAt(jdUt, settings),
-    ritu: rituAt(jdUt, settings, amanta),
+    ayana: ayanaAt(jdUt, C),
+    ritu: rituAt(jdUt, C, amanta),
     dayNight,
+    calendarAyanamsa: effectiveCalendarAyanamsa(settings),
+    basis: { ...BIRTH_PANCHANGA_BASIS },
+    topocentric,
+    ayanaSystem: settings.panchanga.ayana.system,
+    rituSystem: settings.panchanga.ritu.system,
+  }
+}
+
+/**
+ * spec panchanga §2.5.4 (D5′): the basis of each ayanamsa-dependent birth limb. Constant: it states which setting a
+ * limb follows, not whether the two settings currently differ; `nakshatra` covers the pada and the lord.
+ */
+export const BIRTH_PANCHANGA_BASIS: Readonly<Record<'nakshatra' | 'yoga' | 'moonSign' | 'sunSign', AyanamsaBasis>> = {
+  nakshatra: 'chart',
+  yoga: 'calendar',
+  moonSign: 'chart',
+  sunSign: 'chart',
+}
+
+/**
+ * spec panchanga §8.2 topocentric dual: the birth limbs from the chart's own topocentric Sun and Moon (SEFLG_TOPOCTR
+ * with set_topo at the chart's observer `geo`, astro-core §2.1), so λS′ and λM′ are the chart's bodies Su and Mo bit
+ * for bit. Each limb keeps the basis of its geocentric counterpart: the yoga uses the topocentric Sun and Moon under
+ * the calendar ayanamsa (re-evaluated only when calA ≠ chartA), the others the chart ayanamsa. Indices only (§2.2
+ * expressions and clamps); null when `core.positions.topocentric` is off.
+ */
+export function topocentricDual(jdUt: number, geo: GeoPosition, settings: CalcSettings): TopocentricPanchanga | null {
+  if (!settings.core.positions.topocentric) return null
+  const fixedOrder = settings.panchanga.karana.fixedOrder
+  const lS = siderealPosition(jdUt, 'Su', settings, geo).lon
+  const lM = siderealPosition(jdUt, 'Mo', settings, geo).lon
+  const chart = panchangaIndices(lS, lM, fixedOrder)
+  const calA = effectiveCalendarAyanamsa(settings)
+  let yoga = chart.yoga
+  if (calA !== settings.core.ayanamsa.mode) {
+    const topoCal: CalcSettings = { ...settings, core: { ...settings.core, ayanamsa: { ...settings.core.ayanamsa, mode: calA } } }
+    yoga = panchangaIndices(siderealPosition(jdUt, 'Su', topoCal, geo).lon, siderealPosition(jdUt, 'Mo', topoCal, geo).lon, fixedOrder).yoga
+  }
+  return {
+    nakshatra: chart.nakshatra,
+    pada: chart.pada,
+    moonSign: chart.moonRashi,
+    tithi: chart.tithi,
+    karana: chart.karana,
+    yoga,
+    paksha: pakshaOfTithi(chart.tithi).paksha, // E′ < 180° (§8.2), the same test as the geocentric paksha (§11)
   }
 }
 
@@ -984,8 +1287,11 @@ export function parseCivilDate(date: string): { year: number; month: number; day
  * - Element lists touch [sr0, sr1) (§9.2); udaya = element at sr0; kshaya/vriddhi per §9.3; near-boundary per §9.4
  *   (checked at sr0 and, for the kshaya/vriddhi status, at sr1).
  * - Masa/paksha/year/ayana/ritu are evaluated at sr0 (§12.4, §13.1, §14.2).
- * - Polar (no sunrise/sunset, §7): element lists cover the local-mean civil day [jd0, jd0 + 1) (astro-core §6.2
- *   jd0 = julday(Y,M,D,0) − lon/360) and every sunrise-dependent value is null.
+ * - A day that is not ordinary (sr0, ss0 or sr1 NONE, or not in that order: polar and partly polar days, §7, §16.2) is
+ *   the §16.1 record assembled from the §15 divisions on the date's own clock (`dayRecordFromDivisions`, §15.0.5
+ *   `clockDay`): one rule, §15.0.2, so each item is null exactly when its events are missing (astro-core §6.4.3: the
+ *   vāra needs only the sunrise, the day parts the sunrise and the sunset), and its one SUNRISE_POLAR names what is
+ *   missing. It is the record `dayPanchangaFull` gives for the date.
  * - `date` is a civil date of the clock in use at the place. By default that is the place's zone at local noon
  *   (time.lmtPolicy applied, astro-core §4.4); a caller whose clock is a fixed UTC offset (a fixed-offset chart, a
  *   cross-check case) passes it as `fixedOffsetMinutes`. The offset gives the date-line shift (astro-core §6.2
@@ -998,88 +1304,76 @@ export function dayPanchanga(date: string, place: Place, settings: CalcSettings,
       ? civilNoonOffset(place, { year, month, day }, settings)
       : { minutes: fixedOffsetMinutes, birthplaceLmt: false }
   const shift = dateLineShift(civilOffset.minutes, place.lon)
-  const geo: GeoPosition = { lat: place.lat, lon: place.lon, elevation: place.elevation, dateLineShift: shift }
+  const geo: GeoPosition = placeGeo(place, shift)
   const sr0 = panchangaSunriseOnCivilDate(year, month, day, geo, settings)
   const sun = panchangaSunTimes(sr0, geo, settings)
-  const warnings: ChartWarning[] = []
-  const nearBoundary: string[] = []
   const ss0 = sun.sunset
   const sr1 = sun.nextSunrise
-  const polar = sr0 === null || ss0 === null || sr1 === null || !(sr0 < ss0 && ss0 < sr1)
-
-  let w0: number
-  let w1: number
-  if (polar || sr0 === null || sr1 === null || ss0 === null) {
-    warnings.push(polarWarning(date))
-    w0 = gregorianToJd(year, month, day) - shift - place.lon / 360
-    w1 = w0 + 1
-  } else {
-    w0 = sr0
-    w1 = sr1
+  const echo = {
+    calendarAyanamsa: effectiveCalendarAyanamsa(settings),
+    ayanaSystem: settings.panchanga.ayana.system,
+    rituSystem: settings.panchanga.ritu.system,
+  }
+  // spec panchanga §2.5.5: the calendar-ayanamsa note is the last entry of the day's warnings, polar days included.
+  const calendarNote = (): ChartWarning[] => {
+    const note = calendarAyanamsaNote(settings, 'day')
+    return note === null ? [] : [note]
   }
 
+  if (sr0 === null || ss0 === null || sr1 === null || !(sr0 < ss0 && ss0 < sr1)) {
+    // spec panchanga §7, §16.1 "Assembly", §16.2: a day that is not ordinary is assembled from the §15 divisions of
+    // the date on its own clock. The base carries what does not depend on the sunrise: the setting notes (the
+    // Wednesday Abhijit note is the assembly's, with the vāra) and the calendar note last.
+    const base: DayRecordBase = {
+      date,
+      place,
+      civilOffset,
+      sunriseDefinition: settings.core.sunrise.definition,
+      ayanamsaMode: settings.core.ayanamsa.mode,
+      sun: { definition: sun.definition },
+      warnings: [...settingWarnings(settings, null), ...calendarNote()],
+      ...echo,
+    }
+    const dd = dayDivisions({
+      date,
+      geo,
+      settings,
+      sunrise: sr0,
+      jd0: localMeanMidnight(date, geo),
+      clock: clockDay(date, place, settings, fixedOffsetMinutes),
+    })
+    return dayRecordFromDivisions(base, dd, settings)
+  }
+
+  const warnings: ChartWarning[] = []
+  const nearBoundary: string[] = []
+  // spec panchanga §2.5.3: every ayanamsa-dependent field of the day record is on the calendar basis (calSettings);
+  // sunrise, sunset, vara, kalams, muhurtas, horas and choghadiya do not depend on an ayanamsa.
+  const C = calendarSettings(settings)
   const fixedOrder = settings.panchanga.karana.fixedOrder
-  const tithi = dayElementList('tithi', w0, w1, settings, polar).map((e) => ({ ...e, ...pakshaOfTithi(e.index) }))
-  const nakshatra = dayElementList('nakshatra', w0, w1, settings, polar).map((e) => {
+  const tithi = dayElementList('tithi', sr0, sr1, C).map((e) => ({ ...e, ...pakshaOfTithi(e.index) }))
+  const nakshatra = dayElementList('nakshatra', sr0, sr1, C).map((e) => {
     const lord = VIMSHOTTARI_ORDER[e.index % 9] // spec panchanga §4 (BPHS 46.12)
     if (lord === undefined) throw new Error('unreachable: nakshatra lord')
-    return { ...e, lord, padaEnds: padaEnds(e, settings) }
+    return { ...e, lord, padaEnds: padaEnds(e, C) }
   })
-  const yoga = dayElementList('yoga', w0, w1, settings, polar)
-  const karana = dayElementList('karana', w0, w1, settings, polar).map((e) => ({ ...e, name: karanaName(e.index, fixedOrder) }))
-  const moonRashiList = elementsInWindow('moonRashi', w0, w1, settings)
-  const moonRashi = moonRashiList.map((e) => ({ index: e.index, end: e.end }))
-  const sunRashiList = elementsInWindow('sunRashi', w0, w1, settings)
+  const yoga = dayElementList('yoga', sr0, sr1, C)
+  const karana = dayElementList('karana', sr0, sr1, C).map((e) => ({ ...e, name: karanaName(e.index, fixedOrder) }))
+  const moonRashiList = elementsInWindow('moonRashi', sr0, sr1, C)
+  // spec panchanga §16.1 / §15.13: each Moon sign with its start (the first entry's is its true ingress before sr0, the
+  // others the previous entry's end), so a reader can say since when the Moon is in it.
+  const moonRashi = moonRashiList.map((e) => ({ index: e.index, start: e.start, end: e.end }))
+  const sunRashiList = elementsInWindow('sunRashi', sr0, sr1, C)
   const firstSun = sunRashiList[0]
   if (firstSun === undefined) throw new Error('unreachable: sun rashi list')
   const secondSun = sunRashiList[1]
-  // spec panchanga §16 sunRashi {idx, sankrantiInstantIfToday}: idx at the day start, sankranti inside [w0, w1).
+  // spec panchanga §16 sunRashi {idx, sankrantiInstantIfToday}: idx at the day start, sankranti inside [sr0, sr1).
   const sunRashi = { index: firstSun.index, sankrantiToday: secondSun !== undefined ? secondSun.start : null }
 
   const firstOf = <T extends ElementSpan>(l: readonly T[]): T => {
     const f = l[0]
     if (f === undefined) throw new Error('unreachable: empty element list')
     return f
-  }
-
-  if (polar || sr0 === null || sr1 === null || ss0 === null) {
-    warnings.push(...settingWarnings(settings, null))
-    return {
-      date,
-      place,
-      civilOffset,
-      sunriseDefinition: settings.core.sunrise.definition,
-      ayanamsaMode: settings.core.ayanamsa.mode,
-      sun,
-      moonSignAtSunrise: null,
-      sunSignAtSunrise: null,
-      vara: null,
-      tithi,
-      udayaTithi: null,
-      tithiVriddhi: false,
-      nakshatra,
-      udayaNakshatra: null,
-      nakshatraVriddhi: false,
-      yoga,
-      udayaYoga: null,
-      karana,
-      moonRashi,
-      sunRashi,
-      masa: null,
-      paksha: null,
-      year: null,
-      ayana: null,
-      ritu: null,
-      rahuKalam: null,
-      yamaganda: null,
-      gulikaKalam: null,
-      abhijit: null,
-      muhurtas: null,
-      horas: [],
-      choghadiya: null,
-      flags: { nearBoundary, polarUndefined: true },
-      warnings,
-    }
   }
 
   // spec panchanga §9.4: near-boundary if any transition is within nearBoundarySeconds of sr0 (udaya value) or of
@@ -1098,7 +1392,7 @@ export function dayPanchanga(date: string, place: Place, settings: CalcSettings,
   checkNear('sunRashi', sunRashiList)
 
   const varaIdx = varaOfSunrise(sr0, place.lon, shift) // spec panchanga §7 / astro-core §6.2 Review log 10
-  const amanta = amantaMonth(sr0, settings) // spec panchanga §12.4: day-level masa at sr0
+  const amanta = amantaMonth(sr0, C) // spec panchanga §12.4: day-level masa at sr0
   if (amanta.nearBoundary) {
     nearBoundary.push('masa')
     warnings.push(masaNearWarning())
@@ -1107,23 +1401,24 @@ export function dayPanchanga(date: string, place: Place, settings: CalcSettings,
     warnings.push({
       code: 'PANCHANGA_NEAR_BOUNDARY',
       severity: 'warning',
-      message: `An element transition is within ${thr} s of sunrise (${nearBoundary.join(', ')}); a different sunrise definition, coordinates or ephemeris can change the udaya value or kshaya/vriddhi status.`,
+      message: `An element transition is within ${thr} s of sunrise (${nearBoundary.join(', ')}); a different sunrise definition, coordinates or ephemeris can change the udaya value or kṣaya/vṛddhi status.`,
       source: 'panchanga §9.4',
     })
   }
   warnings.push(...settingWarnings(settings, varaIdx))
 
-  const sunrise = sunMoonAt(sr0, settings)
+  const sunrise = sunMoonAt(sr0, C)
   const k = kalams(varaIdx, sr0, ss0)
   // spec panchanga §15.3: Abhijit on Wednesday is "None" under the DEFAULT `abhijit.wednesday = none`.
   const abhijit = varaIdx === 3 && settings.panchanga.abhijit.wednesday === 'none' ? null : abhijitSpan(sr0, ss0)
 
-  return {
+  const out: DayPanchanga = {
     date,
     place,
     civilOffset,
     sunriseDefinition: settings.core.sunrise.definition,
     ayanamsaMode: settings.core.ayanamsa.mode,
+    window: { start: sr0, end: sr1 }, // spec panchanga §15.0.3: W = [sr0, sr1) on an ordinary day
     sun,
     moonSignAtSunrise: elementIndexFromAngle('moonRashi', sunrise.moon),
     sunSignAtSunrise: elementIndexFromAngle('sunRashi', sunrise.sun),
@@ -1136,14 +1431,15 @@ export function dayPanchanga(date: string, place: Place, settings: CalcSettings,
     nakshatraVriddhi: isVriddhi(nakshatra, sr1),
     yoga,
     udayaYoga: firstOf(yoga).index,
+    yogaVriddhi: isVriddhi(yoga, sr1), // IR-PA §4 (PA5): the yoga at sr0 still holds at sr1
     karana,
     moonRashi,
     sunRashi,
-    masa: { amanta: stripAmanta(amanta), purnimanta: purnimantaMonth(sr0, settings, amanta) },
+    masa: { amanta: stripAmanta(amanta), purnimanta: purnimantaMonth(sr0, C, amanta) },
     paksha: pakshaOfTithi(firstOf(tithi).index).paksha,
-    year: toYearInfo(yearInfoAt(sr0, settings, amanta)),
-    ayana: ayanaAt(sr0, settings),
-    ritu: rituAt(sr0, settings, amanta),
+    year: toYearInfo(yearInfoAt(sr0, C, amanta)),
+    ayana: ayanaAt(sr0, C),
+    ritu: rituAt(sr0, C, amanta),
     rahuKalam: k.rahuKalam,
     yamaganda: k.yamaganda,
     gulikaKalam: k.gulikaKalam,
@@ -1153,7 +1449,24 @@ export function dayPanchanga(date: string, place: Place, settings: CalcSettings,
     choghadiya: settings.panchanga.choghadiya.enabled ? choghadiya(varaIdx, sr0, ss0, sr1) : null,
     flags: { nearBoundary, polarUndefined: false },
     warnings,
+    ...echo,
   }
+  // plan E6 item 6 seams (panchangaPeriods.ts): absent until their package lands.
+  const periodsDay: PanchangaDayContext = { date, geo, settings, sunrise: sr0, sunset: ss0, nextSunrise: sr1, vara: varaIdx, nakshatra }
+  const periods = panchangaPeriods(periodsDay)
+  if (periods !== undefined) out.periods = periods
+  const moonEvents = dayMoonEvents(periodsDay)
+  if (moonEvents !== undefined) out.moonEvents = moonEvents
+  warnings.push(...calendarNote()) // last (spec panchanga §2.5.5)
+  return out
+}
+
+/**
+ * spec panchanga §8.3: the paksha the dashas use (Ashtottari `pakshaDayNight`, dashas §4.4) follows the same Moon as
+ * the dasha seed (D6): the topocentric dual's paksha when positions are topocentric, else the birth paksha.
+ */
+export function pakshaForDashas(p: Pick<BirthPanchanga, 'paksha' | 'topocentric'>): BirthPanchanga['paksha'] {
+  return p.topocentric != null ? p.topocentric.paksha : p.paksha
 }
 
 /**

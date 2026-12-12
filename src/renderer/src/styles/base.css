@@ -1,0 +1,456 @@
+/* =============================================================================================
+   Base: bundled faces, element defaults and the typographic invariants (DESIGN.md §1 I1, I8; §2.2).
+
+   Fonts are local OFL woff2 files (assets/fonts, copied from the reference prototype); nothing is fetched from the
+   network. The Inter latin face is the patched one whose tabular figures leave the hyphen proportional
+   (docs/plan/design/prototype/tools/patch-inter.py). font-display: block, because the files are local: text waits
+   for its face instead of being laid out twice, so nothing shifts after the first frame.
+
+   I1: the `font` shorthand is banned (Chromium's shorthand resets font-variant-numeric); write the longhands
+   font-weight, font-size, line-height and font-family. Form controls take `font: inherit`, the one allowed use.
+   test/ui/css-scope.test.ts lints every stylesheet for it.
+   ============================================================================================= */
+
+@font-face { font-family: Inter; src: url('../assets/fonts/inter-latin-opsz-normal-tnumfix.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: Inter; src: url('../assets/fonts/inter-latin-ext-opsz-normal.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Source Serif 4'; src: url('../assets/fonts/source-serif-4-latin-opsz-normal.woff2') format('woff2'); font-weight: 200 900; font-style: normal; font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Source Serif 4'; src: url('../assets/fonts/source-serif-4-latin-ext-opsz-normal.woff2') format('woff2'); font-weight: 200 900; font-style: normal; font-display: block;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+/* The Devanagari digits (U+0966-096F, the Devanagari numerals setting: display §4.4) in a face of their own, 117 % of
+   the em, so their ink reaches the height of the Latin figures they replace at the same font size (SCOPE I4: data text
+   >= 10 px as read). Measured in the bundled faces (canvas actualBoundingBoxAscent at 100 px): Inter's figures rise
+   72.75 (flat) / 73.93 (round) units, Noto Sans Devanagari's digits 62.1-63.2 (the round १ २ ३ ६ ९ at 63.2), so a
+   10 px axis tick in Devanagari numerals drew like an 8.6 px Latin one; at 117 % they rise 7.27-7.39 px at 10 px
+   against Inter's 7.28-7.39, and their advance (6.08 px) stays inside Inter's tabular figure (6.31 px), so a column
+   sized for Latin figures still holds them. The letters keep the face below: only the digits are scaled.
+   test/ui/tokens.test.ts holds the split and the factor. */
+@font-face { font-family: 'Noto Sans Devanagari'; src: url('../assets/fonts/noto-sans-devanagari-devanagari-400-normal.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: block; size-adjust: 117%;
+  unicode-range: U+0966-096F; }
+@font-face { font-family: 'Noto Sans Devanagari'; src: url('../assets/fonts/noto-sans-devanagari-devanagari-500-normal.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: block; size-adjust: 117%;
+  unicode-range: U+0966-096F; }
+@font-face { font-family: 'Noto Sans Devanagari'; src: url('../assets/fonts/noto-sans-devanagari-devanagari-600-normal.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: block; size-adjust: 117%;
+  unicode-range: U+0966-096F; }
+@font-face { font-family: 'Noto Sans Devanagari'; src: url('../assets/fonts/noto-sans-devanagari-devanagari-400-normal.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: block;
+  unicode-range: U+0900-0965, U+0970-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF; }
+@font-face { font-family: 'Noto Sans Devanagari'; src: url('../assets/fonts/noto-sans-devanagari-devanagari-500-normal.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: block;
+  unicode-range: U+0900-0965, U+0970-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF; }
+@font-face { font-family: 'Noto Sans Devanagari'; src: url('../assets/fonts/noto-sans-devanagari-devanagari-600-normal.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: block;
+  unicode-range: U+0900-0965, U+0970-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF; }
+
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+/* No faux bold (every weight in use, 400/500/600, has a real face), but faux italic stays on: no italic face is bundled,
+   and italic is a deliberate cue (transit labels, display §9.4), so `font-style: italic` gets Chromium's synthetic
+   oblique instead of silently rendering upright. The e2e type audit fails any italic text that would render upright. */
+html {
+  font-kerning: normal;
+  font-synthesis-weight: none;
+  font-synthesis-style: auto;
+  font-synthesis-small-caps: none;
+  text-rendering: optimizeLegibility;
+}
+
+/* The canvas is painted only once theme.ts has applied the theme (data-theme on <html>, before the first React render).
+   Before that, html and body are transparent on a light root (tokens.css), so the first frames of a cold start or a
+   reload show the window's own background, which main sets from the saved theme: never the other scheme's canvas.
+   e2e steps/theme-boot.mjs records every compositor frame of a reload and of a cold start to hold this. */
+:root[data-theme],
+:root[data-theme] body {
+  background: var(--bg-canvas);
+}
+
+/* I1: tabular figures everywhere, inherited from body (SVG text included). */
+body {
+  color: var(--text-1);
+  font-weight: 400;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+/* §2.2: weights 400/500/600 only. The UA gives <b>, <strong> and <th> `bolder` / bold, which the variable Inter draws
+   as a true 700. Numbers in prose use <b> at 600 (DESIGN.md §2.2 "Numbers"). */
+b,
+strong,
+th {
+  font-weight: 600;
+}
+
+/* §2.2 has no monospace face: code, keys and samples take the UI face (a UA `monospace` would be a system font). */
+code,
+kbd,
+samp,
+pre {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  margin: 0 0 var(--sp-4);
+}
+
+h1 {
+  font-size: var(--fs-2xl);
+  line-height: var(--lh-2xl);
+}
+
+h2 {
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+}
+
+h3 {
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+}
+
+/* A subsection heading inside a dialog or sheet (Help's Credits, the shortcut sheet's groups, the intake's Indian
+   historical time): the app's one subsection style, Inter 600 13 in text-1, as the inspector's `.ins-h3` and the
+   Settings `.st-h` write theirs. Only a dialog's title keeps the display serif (QA cohesion: these fell through to the
+   serif h3 rule, the only Source Serif subsection headings in the app). */
+.h-small {
+  margin-top: var(--sp-5);
+  font-weight: 600;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  font-family: var(--font-ui);
+  color: var(--text-1);
+}
+
+/* I8: Devanagari gets its own face and a line box ≥ 1.35 × font size, so marks above the headline are never cut.
+   Two cases (docs/spec/redesign/U1.md §Devanagari): a LABEL in Devanagari label mode (`lang` / `.deva`) is never
+   smaller than its Latin neighbours (1.1em); a GLOSS after an IAST name (`.deva-gloss`, the prototype's `.deva`) is
+   the quiet .86em / 1.6 in text-3. */
+.deva,
+[lang='hi'],
+[lang='sa'],
+[lang='sa-Deva'] {
+  font-family: var(--font-deva);
+  font-size: 1.1em;
+  line-height: 1.5;
+}
+
+[lang].deva-gloss,
+.deva-gloss {
+  font-family: var(--font-deva);
+  font-size: 0.86em;
+  line-height: 1.6;
+  font-weight: 400;
+  color: var(--text-3);
+  margin-left: 0.38em;
+}
+
+svg .deva,
+svg [lang='hi'],
+svg [lang='sa'],
+svg [lang='sa-Deva'] {
+  font-size: inherit;
+}
+
+/* The varies mark (`.vy`: the dotted rule and the unknown-time title, W16) over Devanagari (W18: this is the one place
+   the depth is set; every varies rule writes `text-underline-offset: var(--vy-offset)`, tokens.css's 3 px). At 3 px the
+   rule ran through the ु / ू / ृ, the subscript र and the halant (Noto Sans Devanagari at a label's 1.1em reaches
+   0.27-0.29 of its em under the baseline: 3.5-3.8 px in a 12 px cell), and skip-ink broke it around them, so under
+   सुषुप्ति, कुमार or शतभिषज् the cue that is not colour came out as stray dots (U6 QA; the chart header's sub line,
+   finU6-q2 73). 0.42em of the text's size (4.62 px at 11 px, 5.04 at 12) clears the deepest of them by about 0.1em
+   (1.2 px at 12, scaling with the text), so the line is whole from the word's first letter to its last; Latin keeps
+   3 px. Every mark beside such a mark (the same parent: the header's `लग्न varies · Moon धनिष्ठा or शतभिषज्`) takes the
+   depth at its own size, so sibling marks of one size draw their rules at one height. The exception is a mark that is
+   itself Devanagari-sized (`lang` or `.deva` on the mark: base.css's 1.1em above): its 0.42em resolves at its own
+   size, 1.1 times its Latin siblings' (at 11 px, 5.08 px beside 4.62), so a line that mixes such a mark with Latin ones
+   names itself `.vy-line` (below; the chart card's caption, ChartView `CaptionLine`). The rule's foot is then 0.42em +
+   1 px under the baseline: a one-line box that holds such a mark grows to contain it (overview.css: the kv values, the
+   hero's position line and its subline, the Related note). e2e steps/shell.mjs (lib/varies.mjs) measures the rule
+   whole, clear of the matras and inside its line; strength.mjs `checkVariesRule` whole and clear.
+   A line whose marks are not siblings, or not of one size (a Daśā inspector's Lords row: `मे 6°35′ · H5` at the row's
+   12 px and the `8` of `owns 8` at 11 px sit in different parents), names itself `.vy-line`, and the line itself takes
+   the depth when any mark in it holds Devanagari: 0.42em of the LINE's size, computed to px once there (tokens.css
+   registers `--vy-offset` as an inheriting `<length>`) and inherited as px by every mark in it, so the line draws its
+   rules at one height (5.04 px for a 12 px Lords row, its 11 px houses owned included; QA w2r U4-q1, 84 and U4-f2b:
+   per mark, 4.62 against 5.04 px, a device pixel apart at 2x). A mark inside a `.vy-line` never declares a depth of its
+   own (`:not(.vy-line .vy)`), so the line's one depth is never redeclared at a mark's size. One declaration for both;
+   e2e steps/shell.mjs reads the computed depths off a fixture of the four cases in the app's own sheets. */
+.vy-line:has(.vy:is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']), .vy :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva'])),
+:has(> .vy:is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']), > .vy :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva'])) > .vy:not(.vy-line .vy) {
+  --vy-offset: 0.42em;
+}
+
+/* The varies mark's dotted rule, drawn from the mark's own box (W18; residue QA: the Chromium dot-pattern restart).
+   Chromium paints a text decoration once per text fragment, and a dotted one with a dot at each end of the fragment (its
+   dash gap is chosen per fragment so the fragment begins and ends on a dot), so wherever two fragments of one mark meet
+   (an element edge: `<Nm>राज</Nm> <Nm>सूर्य</Nm>–<Nm>मङ्गल</Nm>`, a key beside its figure) the last dot of one and the
+   first of the next touch as one 2 px dash, and the gaps between are uneven (1.25 px beside 0.8): finU6-q2 136 and
+   final 812 and 225 at 3x and 8x showed the dashes in the Yogas list and the Roles chips. Measured on every view of an
+   unknown-time chart (15 Mar 1980, Chennai), 126 marks drew such dashes. The rule is therefore one background on the
+   mark's own inline box, one phase from its first letter to its last whatever the mark holds: 1 px dots 1 px apart
+   (`2px 1px` tiles of the mark's ink, the colour the decoration took), the first dot at the mark's left edge.
+   Its depth is the decoration's: the mark's content box ends at its alphabetic baseline (`text-box-edge: text
+   alphabetic`, trimmed at the end), and its padding reaches `--vy-offset` + 0.75 px under it, where the 1 px row is
+   drawn, so the rule lies on the device rows `text-underline-offset: var(--vy-offset)` laid it on (3 px Latin, 0.42em
+   over Devanagari, the line's depth in a `.vy-line`: the rules above). Chromium draws an underline from the device row
+   its offset falls in (rounded down), and a background's box ends on the nearest row; so the box ends 0.25 px (half a
+   device pixel at 2x) short of the offset + 1 px, and its last two rows are the underline's at every phase of the
+   baseline (at + 1 px the rule fell half a pixel lower at some phases, its foot 0.2 px into the next row's box in the
+   palette's positions: e2e steps/shell.mjs W18, the old rules read 4.2-5.2 px under the baseline, these 4.7-5.7). An inline box's padding and its
+   content box take no part in line layout, so nothing moves: the line boxes, the text and a wrapped mark's lines
+   (`box-decoration-break: slice`, each line ruled under its own baseline) are where they were.
+   The rule takes the place of every view's own: a view's decoration on an inline mark (or on an element inside one,
+   an inline block such as an abbreviation that a mark's decoration does not reach) is drawn in no ink
+   (`text-decoration-color: transparent`), so a view that still declares one draws nothing over this rule, and a mark
+   inside a mark draws no second rule. It applies to text-level marks (the elements below) laid out inline. A mark that
+   is a box is not one: a block or a table cell (`dd.vy`, `td.vy`, not in the list), and a text-level element a view
+   lays out as a box, which no selector can tell from an inline one (a flex or grid item is blockified; an inline block
+   or a flex container is one by its view's rule). Its content box is not its text's line (trimmed, a flex item's box
+   ends at its baseline and its height and its place in its row change, 1-2 px in the Related chips' and the Jaimini
+   values' centred rows; a 22 px graha cell or a 20 px ring would carry the rule across its whole box), so the boxes the
+   views lay out today are named below, each its owner's until the owner marks the text inside it as an inline mark
+   (Requests, INT-R residue: the Overview's graha cell, hero position and Related chips, the Vargas hora tokens and
+   Matrix ring, the Jaimini values); a box mark keeps its view's decoration. So does a chart token (`.ct-tok.vy`, the
+   chart's table and the chip's list, a grid item there), which greys whole but draws its rule under its abbreviation
+   alone, where its title is (chart.css `.ct-tok.vy b`): the mark is the abbreviation's, until its owner moves it there.
+   Read on the views of an unknown-time chart (15 Mar 1980, Chennai: each inspector focus, the Vargas Matrix, the D1
+   table), Home and the intake, in IAST and Devanagari: no other mark this rule draws is laid out as a box or had no rule
+   of its own. Measured on every view of that chart (IAST and Devanagari, 1440): no text moved by 0.01 px, and of the
+   126 marks that drew dashes the 38 text-level ones draw none (the Yogas list's `राज बुध–गुरु`, the inspector's values,
+   the Strength and Jaimini lines); of the 88 read as dashed, 81 are box marks (`td.vy`, `dd.vy`, the Role chips inside a
+   marked `dd`) and 7 lay under the time bar at the window's foot (their crops show the bar). A state tag or a badge
+   draws its rule inside its frame (below). e2e steps/shell.mjs and lib/varies.mjs `ruleFaults` (`continuous`) read the
+   dots from device pixels: no dot longer than one dot, no gap narrower or wider than one gap.
+   The tile is snapped to whole device pixels (INT-R residue f2: the View menu's zoom). ⌘+ and ⌘− step the zoom level
+   by 0.5, a factor of 1.2^n (109.5 %, 120 %, 131.5 %, 91.3 %, …), where a 2 px tile is a fraction of device pixels
+   (4.38 at 109.5 % of a 2x display) and its dots came out 1 to 3 device px wide, its gaps 2 and 3 in turn (w2r
+   finINT-R-q1-probe: at 109.5 % dots {1: 15, 2: 104}, gaps {2: 59, 3: 59}; Chromium's dotted decoration stayed
+   2/2 there). So the tile is the whole number of device pixels nearest 2 px, in steps of two (one dot, one gap), and
+   its row the whole number nearest 1 px: `--dpx` is one device pixel in CSS px (tokens.css, 0.5 px until
+   shell/devicePixel.ts `trackDevicePixel` sets it to 1 / devicePixelRatio, which it keeps across zoom and a move to
+   another display; unregistered, so it is resolved in full precision here), and never less than one device pixel (a
+   zoom under 50 % of a 1x display). Measured in Electron at 2x (w2r finINT-R-f2-probe, zoom levels −1 to +3, 83.3 % to
+   172.8 %, a mark at a fractional left edge and a mark of Devanagari fragments included): every dot and every gap one
+   width at each zoom (2/2 device px to 120 %, 3/3 from 131.5 %), as the decoration draws them, and no part-covered
+   pixel; at 100 % of a 1x or a 2x display the tile is the 2 × 1 px it was. e2e steps/shell.mjs reads it at the menu's
+   109.5 % and 120 %. */
+:where(span, b, strong, i, em, abbr, small, sup, sub, a, q, time, data, bdi, kbd, code, label, mark, u, s, var, cite, dfn).vy:not(.tag, .badge, :where(.view-overview .ptable .gab, .view-overview .hero .pos > *, .view-overview .rchip > *, .view-vargas .vg-hora .tk, .view-vargas .vmatrix .vm-s, .view-jaimini .jm-kv dd > *, .chart-table .ct-tok, .chart-popover .ct-tok)) {
+  text-box-trim: trim-end;
+  text-box-edge: text alphabetic;
+  padding-bottom: calc(var(--vy-offset) + 0.75px);
+  background-image: linear-gradient(to right, currentColor 50%, transparent 50%);
+  background-size: max(calc(2 * var(--dpx)), round(nearest, 2px, calc(2 * var(--dpx)))) max(var(--dpx), round(nearest, 1px, var(--dpx)));
+  background-repeat: repeat-x;
+  background-position: 0 100%;
+  text-decoration-color: transparent;
+}
+
+.vy :where(span, b, strong, i, em, abbr, small, sup, sub, a, q, time, data, bdi, kbd, code, label, mark, u, s, var, cite, dfn).vy {
+  background-image: none;
+}
+
+:where(span, b, strong, i, em, abbr, small, sup, sub, a, q, time, data, bdi, kbd, code, label, mark, u, s, var, cite, dfn).vy:not(.tag, .badge, :where(.view-overview .ptable .gab, .view-overview .hero .pos > *, .view-overview .rchip > *, .view-vargas .vg-hora .tk, .view-vargas .vmatrix .vm-s, .view-jaimini .jm-kv dd > *, .chart-table .ct-tok, .chart-popover .ct-tok)) * {
+  text-decoration-color: transparent;
+}
+
+/* The varies mark on a state tag (`.tag.vy`: PlanetTable StateTags `varies`, in the Overview's State cell and the Daśā
+   inspector's Lords in the natal chart; W14, W16): one rule for every view, which draws no copy of it. A decoration
+   stops at the tag's box (an inline-block in the Overview, an inline-flex in the Daśā inspector) and the tag sets its
+   own ink, so the tag greys and dots its own code; a tag certain all day beside it keeps its ink and no rule.
+   The rule clears the letters and stays inside the tag's 17 px frame: the g of `Vg` (Inter 600 at 10.5 px) reaches
+   2.75 px under the baseline, antialiased, so the rule is drawn 3.5 px under it and never cut (skip-ink off: at the
+   default it broke the rule round the g's tail, and drawn whole at 2 px it fused with it; QA w2r U4-q1, 6x crops of
+   73 and 77). The frame's inside is 3.68 px under the code's baseline, so the marked code is lifted 1 px inside its
+   frame (a relative offset, which moves the paint and not the line: the frame's inside is then 4.68 px under the
+   code's baseline) and the frame stays level with the tags beside it, whichever box model the view gives its tags (the
+   Overview's inline-block on the line's baseline, the Daśā inspector's inline-flex tags in a row); no view sets a
+   padding, line-height or vertical-align of its own for it, and a view's own `.vy` rule leaves the tag out
+   (`.vy:not(.tag)`), or it draws a second rule over this one. Measured at 2x: one or two clear device rows (0.5-1 px)
+   between the g's lowest ink and the rule, the rule's two rows, one clear row, the frame.
+   A Devanagari code (वर्गो, व, अ: `lang` or `.deva` on the code, PlanetTable StateTags) has no ink under its baseline,
+   so it needs no lift, and lifted it put the reph and the ो of वर्गो on the frame's top ring (QA reqU3-f3 289, ink on
+   the ring's second device row; 0 clear rows in the inline-flex model). It stays on the baseline of a certain
+   Devanagari tag beside it (`top: 0`) and its rule is drawn 2.5 px under it: the rule's two device rows sit where a
+   lifted Latin code's do in the same frame (its 3.5 px from a baseline 1 px higher), so a Devanagari-script row's
+   marked वर्गो and marked Yd draw one rule line. Measured at 2x (w2r reqINT-R-f2, both themes, 1440 and 1280): 2.5 px
+   (inline-block) and 2 px (inline-flex) clear under the letters, one clear device row to the bottom ring, and one
+   (inline-block) and two (inline-flex) between the ो's top and the top ring. The Devanagari codes keep this depth, not the
+   shared 0.42em one (base.css above), which would cross the frame. e2e steps/shell.mjs (lib/varies.mjs `tagMarks`,
+   `readTagRule`) reads all of it from device pixels in both box models, light and dark, at 1440 and 1280.
+   A figure (`.num`: Compare's `CountBox`, the only marked frame whose code is a figure, S3 §3.6) is not lifted either:
+   it has no ink under its baseline but a slash's foot (1.5 px at 12 px), and lifted it stood 1 px over the words of its
+   row and top-heavy in its frame (QA finS3-q1). It takes the Devanagari code's place and depth (e2e compare.mjs
+   `boxRules` and its row audit hold it on its frame's and its row's baseline, the rule clear of the slash's foot).
+   A badge (ui.tsx `Badge`, controls.css `.badge`: the tag's 17 px frame in the inline-flex model) whose word the birth
+   time decides is marked the same way, on the badge (`.badge.vy`, its word the `aria-hidden` child), so no view draws
+   a rule of its own inside a tag or a badge (css-scope.test.ts guards it; the Yogas view's Notes column drew its own
+   2 px rule, skip-ink on, inside its tags and its Disputed badge, QA S2-q3 52). */
+:is(.tag, .badge).vy {
+  text-decoration-line: none;
+}
+
+:is(.tag, .badge).vy > [aria-hidden='true'] {
+  position: relative;
+  top: -1px;
+  color: var(--text-3);
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3.5px;
+}
+
+:is(.tag, .badge).vy > [aria-hidden='true']:is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva'], .num) {
+  top: 0;
+  text-underline-offset: 2.5px;
+}
+
+:is(.tag, .badge).vy .sub {
+  color: var(--text-3);
+}
+
+.display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  letter-spacing: -0.01em;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.005em;
+}
+
+/* Links: the accent, never the UA blue (the skip link included). */
+a {
+  color: var(--accent);
+}
+
+a:hover {
+  color: var(--accent-hi);
+}
+
+/* The UA placeholder grey (#757575) is 4.13:1 on the dark inputs; text-3 keeps ≥ 4.5:1 on every input background. */
+::placeholder {
+  color: var(--text-3);
+  opacity: 1;
+}
+
+.muted {
+  color: var(--text-2);
+}
+
+.small {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+
+.error {
+  color: var(--negative);
+}
+
+.center {
+  text-align: center;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.row {
+  display: flex;
+  gap: var(--sp-4);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* Keep a date-time reading on one line inside running text (e.g. the DST gap dialog). */
+.nowrap {
+  white-space: nowrap;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Words for screen readers that stand in for glyphs shown beside them (ui.tsx SrText: `16 degrees 20 minutes` for
+   `16°20′`, `Command-K` for ⌘ K): left out of a mouse selection, so a copy holds what is seen. */
+.sr-text {
+  user-select: none;
+}
+
+/* Shown on focus at top 6, left 98: clear of the macOS traffic lights (x 16–76, main/window.ts), with
+   room above and to the left for its 2 px focus ring and 2 px offset. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 6px;
+  z-index: var(--z-sheet);
+  background: var(--bg-surface);
+  color: var(--accent);
+  padding: var(--sp-4);
+  border-radius: var(--r-sm);
+  box-shadow: var(--e3);
+}
+
+.skip-link:focus {
+  left: 98px;
+}
+
+/* Keyboard focus is always visible and never the selection colour's job alone (DESIGN.md §6). */
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-xs);
+}
+
+/* ------------------------------------------------------------------ motion (§2.3): instant under reduced motion */
+
+html[data-reduced-motion='true'] * {
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-reduced-motion='false']) * {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

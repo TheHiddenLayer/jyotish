@@ -15,8 +15,13 @@ Conventions
   element.
 - Instants are `jdUt` (UT1 JD; SE's built-in ΔT, astro-core §4). Local times in tables are civil time of the
   stated zone; `→ MM-DD hh:mm:ss` means "ends at".
-- Sidereal longitudes: `calc_ut(jdUt, body, SEFLG_SWIEPH|SEFLG_SIDEREAL|SEFLG_SPEED)` with the chart ayanamsa
-  (default `LAHIRI`, astro-core §2.3). `λS` = sidereal Sun, `λM` = sidereal Moon.
+- Sidereal longitudes: `calc_ut(jdUt, body, SEFLG_SWIEPH|SEFLG_SIDEREAL|SEFLG_SPEED)` (astro-core §2.2),
+  **geocentric**: no `SEFLG_TOPOCTR`, whatever `core.positions.topocentric` says. The only topocentric values in
+  this spec are the birth "topocentric dual" of §8.2. `λS` = sidereal Sun, `λM` = sidereal Moon.
+- Two ayanamsa **bases** (§2.5). The **chart** basis uses `core.ayanamsa.mode` (default `LAHIRI`, astro-core
+  §2.3). The **calendar** basis uses the calendar ayanamsa `calA` = `panchanga.calendarAyanamsa`, with `'chart'`
+  resolved to `core.ayanamsa.mode`. §2.5.3 fixes the basis of every ayanamsa-dependent output; a section below
+  that says "sidereal" without naming a basis uses the basis §2.5.3 gives for that output.
 - "COMPUTED" = produced by the author with pyswisseph 2.10.03 (same C core as sweph 2.10.04) using the scripts
   in §18; "PUBLISHED" = transcribed from the cited publication; "UNVERIFIED" = not confirmed against a primary
   source or by experiment.
@@ -25,7 +30,7 @@ Conventions
 
 | Key | Source |
 |---|---|
-| SS | Surya Siddhanta, tr. E. Burgess (1860), `https://www.swaveda.com/texts/surya-siddhanta/<ch>/`. Chapter.verse. |
+| SS | Sūrya Siddhānta, tr. E. Burgess (1860), `https://www.swaveda.com/texts/surya-siddhanta/<ch>/`. Chapter.verse. |
 | BPHS | Brihat Parashara Hora Shastra. 46.12 (Vimshottari lord sequence beginning from Krittika) as given word-by-word at `https://enjoylearningsanskrit.com/scriptures/parashara/chapter-46/verse-12`. |
 | BS | Varahamihira, Brihat Samhita ch. 98 "Nakshatra-karmaguna", vv. 4–5 (table of presiding deities), tr. N. Chidambaram Iyer (1884), `https://www.wisdomlib.org/hinduism/book/brihat-samhita/d/doc229361.html`. |
 | SE-PRG | Swiss Ephemeris Programmer's Documentation `https://www.astro.com/swisseph/swephprg.htm`: §7.12 `swe_rise_trans()`, §7.12.1 "Sunrise in Astronomy and in Hindu Astrology", ch. 3 "Functions to find crossings of planets over positions" (`swe_solcross_ut`, `swe_mooncross_ut`; "precision is 1 milliarcsecond"). |
@@ -40,6 +45,10 @@ Conventions
 | WP-KAR | Wikipedia "Karana (pancanga)" (secondary; table of karana by paksha/tithi/half). |
 | SD | R. Sewell & S.B. Dikshit, *The Indian Calendar* (1896), sections on true/mean sankrantis and adhika/kshaya masas. Article numbers UNVERIFIED (book not read directly; rule cross-checked empirically, §12.6). |
 | CC | E.M. Reingold & N. Dershowitz, *Calendrical Calculations*, "Modern Hindu calendars" chapter (lunisolar month = sign of the Sun at the preceding new moon + 1; leap month when unchanged). Chapter/page UNVERIFIED (from memory; rule verified empirically, §12.6). |
+| SE-GEN | Swiss Ephemeris General Documentation, 2.10.04 (revision 28-nov-2026), `https://www.astro.com/swisseph/swisseph.htm`: §2.8.4 "Suryasiddhanta and Aryabhata", §2.8.5 "The Spica/Citra tradition and the Lahiri ayanamsha". Accessed 2026-12-07. |
+| JPL-HZ | NASA/JPL Horizons API (DE441), `https://ssd.jpl.nasa.gov/api/horizons.api`, observer table, `QUANTITIES='31'` (`ObsEcLon`/`ObsEcLat`: "Observer-centered IAU76/80 ecliptic-of-date longitude and latitude of the target centers' apparent position, with light-time, gravitational deflection of light, and stellar aberrations"); geocentric `CENTER='500@399'`, topocentric `CENTER='coord@399'`, `COORD_TYPE='GEODETIC'`, `SITE_COORD='E-lon,lat,alt-km'`; `TIME_TYPE='UT'` (UTC after 1962); `EXTRA_PREC='YES'`. Queried 2026-12-07; raw values in `test/fixtures/external/E6a.json`. |
+| E6A-X | `test/fixtures/external/E6a.json`: the external vectors of §2.5 and §8.2 (input, expected, tolerance, source, how obtained). |
+| PYJH | PyJHora release notes, `https://pypi.org/project/PyJHora/` (third-party Python port of Jagannatha Hora; secondary evidence only; the same key as astro-core). Accessed 2026-12-07. |
 
 ---
 
@@ -91,6 +100,27 @@ a free fit of the time basis gave an offset of 61–69 s = ΔT). SE `calc(jdTt, 
 - Consequently DRIK values are *cross-checks with tolerance*, not regression oracles. PAC-consistent SE values
   are the regression oracle.
 
+### 1.5 Which ayanamsa the Rashtriya Panchang and Drik Panchang use (basis of the §2.5 default)
+
+- SE-GEN §2.8.5: the Lahiri ayanamsa "was introduced by the Indian Calendar Reform Committee (ICRC)" in 1955,
+  when the Spica-based ayanamsa was "declared the Indian standard", and it was used thereafter "for sidereal
+  ephemerides and calendars published in India".
+- PAC-NL, the producer of the Rashtriya Panchang, tabulates nirayana Sun and Moon equal to SE `LAHIRI` within
+  0.03″ (Sun) and 0.28″ (Moon) (§1.1).
+- DRIK-DP names lunar months, years and saṃvatsaras exactly as the Lahiri calendar does, including on dates where
+  a Raman, Krishnamurti or Sūrya Siddhānta calendar gives a different month, adhika status, year or ayana. The
+  dates are 2021-03-20, 2021-04-14, 2023-08-01, 2025-01-13, 2025-01-14, 2026-06-20, 2029-03-20 and 2029-04-20
+  (E6A-X `CAL-*`; table in §2.5.9).
+- PyJHora 5.0.2 reset its default ayanamsa to `LAHIRI` "to align with regular calendars" (astro-core §2.3, PYJH).
+
+Conclusion: in the drik (modern-ephemeris) almanacs evidenced above, the Rashtriya Panchang and Drik Panchang, the
+calendar elements (masa, adhika status, year, saṃvatsara, saṃkrānti, ayana, ṛtu) are Lahiri facts. A chart drawn
+with another ayanamsa does not change them. §2.5 makes this the default.
+
+Scope of the claim. It covers those almanacs only. Almanacs computed by the traditional vākya or Sūrya Siddhānta
+(ārṣa) methods, such as the Tamil vākya pañcāṅgams, use their own tables and mean motions and no modern ayanāṃśa. No
+calendar ayanāṃśa setting reproduces them (§2.5.6), and none of their dates is a vector here.
+
 ---
 
 ## 2. Inputs, settings, global rules
@@ -111,6 +141,8 @@ a free fit of the time basis gave an offset of 61–69 s = ΔT). SE `calc(jdTt, 
 | `panchanga.abhijit.wednesday` | `none` | `show` | 15.3 |
 | `panchanga.choghadiya.enabled` | `true` | `false` | 15.5 |
 | `panchanga.nearBoundarySeconds` | `60` | any ≥ 0 | 9.4 |
+| `panchanga.calendarAyanamsa` | `LAHIRI` for new settings; `chart` for settings written before defaults epoch 1 (D21, §2.5.7) | `chart`; any selectable `ayanamsa.mode` (astro-core §2.4, `SELECTABLE_AYANAMSA_MODES`) | 2.5 |
+| `positions.topocentric` (astro-core §2.1) | `false` | `true` (adds the topocentric dual of §8.2; the panchanga itself stays geocentric) | 8.2 |
 
 ### 2.2 Element functions (all strictly increasing in time)
 
@@ -160,6 +192,276 @@ Each output instant is converted to local civil time individually with the IANA 
 Display: times after local midnight are suffixed with the next date; an element that is still running at the
 next sunrise is shown with its actual end date/time (Drik prints "Full Night"; app shows the time and a
 "past next sunrise" marker).
+
+### 2.5 Calendar ayanamsa (D5, D5′; plan E6 items 1 and 3)
+
+#### 2.5.1 Resolution
+
+```
+chartA(s)      = s.core.ayanamsa.mode
+calA(s)        = (s.panchanga.calendarAyanamsa == 'chart') ? chartA(s) : s.panchanga.calendarAyanamsa
+chartGeo(s)    = s with core.positions.topocentric := false
+calSettings(s) = chartGeo(s) with core.ayanamsa.mode := calA(s)
+```
+
+- Every other key of `calSettings` is the one in `s`. In particular, the USER parameters (`core.ayanamsa.userT0JdTt`,
+  `userAyanT0Deg`, `userAyanT0Kind`, astro-core §2.4) apply to a calendar ayanamsa of `USER` exactly as they apply to
+  a chart ayanamsa of `USER`: there is only one set of USER parameters.
+- `calA` is never `'chart'`. The two bases **differ** iff `calA ≠ chartA` (string comparison of the resolved modes).
+- Identity: if `calA == chartA`, then `calSettings ≡ chartGeo`. So `'chart'` and the chart's own mode named
+  explicitly give bit-identical output. Both reproduce the release before defaults epoch 1, which computed every
+  limb with `chartGeo` (plan E6 acceptance: "`calendarAyanamsa='chart'` reproduces today's outputs exactly").
+- `effectiveCalendarAyanamsa(s)` in `src/shared/settings/panchanga.ts` is `calA`.
+
+#### 2.5.2 Rule
+
+- **Calendar basis** (D5): the lunar month (amanta and purnimanta, with the adhika and kshaya flags), the year
+  numbers and the three saṃvatsaras, the saṃkrānti instants and the Sun-sign spans, ayana and ṛtu (every system),
+  and the **birth yoga** (a DISPUTED convention, see below). Every ayanamsa-dependent field of the day panchanga is
+  also on this basis (§2.5.3).
+- **Chart basis**: the birth nakshatra and pada (the janma nakshatra, which seeds the daśās and the tārās), and the
+  birth Sun and Moon signs. These must agree with the chart's planet table.
+- Reason: the calendar elements of the Lahiri almanacs (the Rashtriya Panchang and Drik Panchang) are Lahiri facts
+  (§1.5). If they followed a non-Lahiri chart ayanamsa, they would contradict those almanacs. Example: under RAMAN,
+  New Delhi 2021-03-20 would be Adhika Chaitra, Shaka 1943 Plava, where DRIK-DP prints Phalguna, Shaka 1942
+  Sharvari (E6A-X `CAL-01`).
+- **Birth yoga: DISPUTED (convention).** D5 puts it on the calendar basis, so that it is the almanac's yoga at the
+  moment of birth (DRIK-DP, E6A-X `BIRTH-01`). It is the one birth limb whose basis is "calendar" while its
+  neighbours are "chart", which is why every ayanamsa-dependent limb carries `basis` (D5′, §2.5.4). The convention
+  is disputed because the chart does use the yoga, through the Yogī:
+  - The Yogī point is `λS + λM + 93°20′` (points §3.1, JHora-verified, E9-X `YG-01`). 93°20′ is exactly 7
+    nakṣatras of 13°20′, so the Yogī nakṣatra is `(nitya-yoga index + 7) mod 27`, and the Yogī graha, its lord, is
+    the traditional Yogī of the birth yoga (Viṣkambha → Puṣya → Śani). The Avayogī follows from the Yogī
+    (points §3.3).
+  - The Yogī and Avayogī use the chart ayanāṃśa (points §3). With `calA ≠ chartA`, the yoga shown and the chart's
+    Yogī can therefore belong to different yogas. In `BIRTH-01` (chart RAMAN, calendar LAHIRI) the yoga shown is
+    Vaidhṛti (index 26, LAHIRI `Y` = 359.0047°), whose Yogī would be Punarvasu (Guru). The chart's Yogī point is at
+    95.231° in Puṣya (Śani), the Yogī of Viṣkambha, which is the RAMAN yoga (`Y` = 1.8973°). These values were
+    COMPUTED with pyswisseph 2.10.03, independently of the engine.
+  - How often this happens: for births at 12:00 IST on every day of 2024 at New Delhi (RAMAN chart, LAHIRI
+    calendar), 79 of 366 (21.6%) have `(calendar yoga + 7) mod 27 ≠` the chart's Yogī nakṣatra (COMPUTED,
+    pyswisseph). RAMAN − LAHIRI = −1.4463° moves `Y` by 2.89°, about 22% of a 13°20′ yoga.
+  - JHora and PyJHora use one ayanāṃśa for the whole chart, pañcāṅga included: since PyJHora 4.5.5 the
+    "ayanamsa_mode argument has been removed as an argument from all functions" (PYJH release notes; one global
+    mode). The birth yoga and the Yogī never disagree there. That JHora computes its birth pañcāṅga with the chart
+    ayanāṃśa is UNVERIFIED: JHora itself was not run.
+  - The alternative convention puts the birth yoga on the chart basis. Every birth limb would then use the chart
+    ayanāṃśa, and the calendar basis would hold the masa, year, saṃkrānti, ayana and ṛtu. Which convention to adopt
+    is open (§2.5.10 item 3). Until it is decided, the engine keeps D5, and the §2.5.5 note (item 1) says that the
+    Yogī and Avayogī use the chart ayanāṃśa.
+- Tithi, karana and paksha depend only on `λM − λS`, so they are ayanamsa-invariant (§3). The birth values are
+  computed with `chartGeo`, which keeps them bit-identical to the earlier release.
+
+#### 2.5.3 Basis of every output
+
+Birth panchanga (§8):
+
+| Output fields | Settings used | Basis |
+|---|---|---|
+| `tithi` (index, start, end, paksha, numberInPaksha, elapsedFraction), `karana` (index, start, end, name, elapsedFraction), `paksha` | `chartGeo` | chart (invariant) |
+| `nakshatra` (index, start, end, pada, lord, elapsedFraction), `moonSign`, `sunSign` | `chartGeo` | **chart** |
+| `yoga` (index, start, end, elapsedFraction) | `calSettings` | **calendar** |
+| `masa` (amanta with its `start`/`end` new moons; purnimanta) and the `MASA_NEAR_BOUNDARY` test (§12.2) | `calSettings` | calendar |
+| `year` (every field, §13) | `calSettings` | calendar |
+| `ayana` (§14.1, both systems), `ritu` (§14.2, every system) | `calSettings` | calendar |
+| `sun`, `vara`, `dayNight` | astro-core §6 | none (sunrise) |
+| `topocentric` | §8.2 | each limb as its geocentric field |
+
+Day panchanga (the §16 record; that section belongs to plan E6b, but the basis is fixed here). Every
+ayanamsa-dependent field is computed with `calSettings`. These are:
+- the `tithi`, `nakshatra` (with `padaEnds`), `yoga`, `karana`, `moonRashi` and `sunRashi` lists;
+- `moonSignAtSunrise` and `sunSignAtSunrise`;
+- the udaya values, kshaya and vriddhi (§9.3) and the near-boundary checks (§9.4);
+- `masa`, `paksha`, `year`, `ayana` and `ritu`.
+
+Tithi and karana are ayanamsa-invariant. They are computed with `calSettings` only so that one day record has one
+basis. With `calA ≠ chartA`, their instants agree with chart-basis instants to within the root finder's 0.01 s
+(§9.1). Sunrise, sunset, vara, kalams, muhurtas, horas and choghadiya do not depend on an ayanamsa.
+
+The calendar functions themselves (§10 saṃkrānti, §12 masa, §13 years, §14 ayana and ṛtu) are defined on the
+calendar basis. Whichever module calls them, they resolve `calSettings` from the settings they are given and
+evaluate every `λS`, `λM` and `E` inside them with it. This includes:
+- the saṃkrānti functions of §10: the next saṃkrānti after an instant, the saṃkrāntis in a window, and the
+  saṃkrānti-within-60-s test;
+- the new moons `nm1`/`nm2` and the near-boundary refinement;
+- `chaitraStarts`, `yearStart` and `MeshaSankranti(G)`;
+- the north-saṃvatsara bracket of Review log R2.
+
+The element functions of §2.2 are different. All seven of them (tithi, karana, nakshatra, pada, yoga, Moon rashi and
+Sun rashi) use the ayanāṃśa of the settings they are given, with topocentric positions off. They resolve nothing.
+- The birth panchanga passes `chartGeo` or `calSettings` per the table above, and the day panchanga passes
+  `calSettings`.
+- The Sun-rashi element (whose crossings are the saṃkrāntis) is no exception. Under `chartGeo(s)` it gives the
+  chart-basis Sun sign and its span, as unknown-time §7.2 requires for the birth `panchanga.sunSign` row ("the
+  `sunRashi` index on chartGeo"). Under `calSettings(s)` it gives the calendar Sun-sign span and the saṃkrāntis.
+- So any reader of a calendar quantity through an element function must pass `calSettings` itself. Examples are the
+  day record's `sunRashi` list and the `solar_month` saṃkrānti instants of the `panchanga-ext` dump (§16.4).
+- The birth `sunSign` is the chart-basis index `floor(λS/30)` at the instant. It has no span.
+
+Test properties (each bit-exact):
+- **P1.** For every mode X, `{core.ayanamsa.mode: X, calendarAyanamsa: 'chart'}` and
+  `{core.ayanamsa.mode: X, calendarAyanamsa: X}` give identical output. The one exception is the §2.5.5 note when
+  `X ≠ 'LAHIRI'`: it reports the raw setting, so its `data.setting` (`'chart'` vs `X`) and its sentence 2 (present
+  only for `'chart'`) differ. Every computed field, and the note's `code`, `severity`, `source`, `data.calendar`
+  and `data.chart`, are identical.
+- **P2.** For a fixed `calA`, every calendar-basis field above is independent of `core.ayanamsa.mode` and of
+  `core.positions.topocentric`.
+- **P3.** Every chart-basis field is independent of `panchanga.calendarAyanamsa`.
+- **P4.** `calendarAyanamsa = 'chart'` reproduces the stored values of `test/fixtures/settings-epoch0-golden.json`,
+  including the cases `themeRaman` (RAMAN) and `themeKp` (KRISHNAMURTI + Placidus). That fixture's birth-panchanga
+  projection was computed by the release before C1, and it is never regenerated.
+
+#### 2.5.4 Echo fields (D5′; plan E6 item 3)
+
+The engine always emits these fields. They keep the optional `?` of the C1 seam in
+`src/shared/types/panchanga.ts` only until the renderer's mock engine emits them too; consumers may rely on them
+for engine output.
+- `BirthPanchanga.calendarAyanamsa` and `DayPanchanga.calendarAyanamsa` = `calA` (a mode, never `'chart'`).
+- `BirthPanchanga.basis = {nakshatra: 'chart', yoga: 'calendar', moonSign: 'chart', sunSign: 'chart'}`.
+  - The value is constant. It states which setting each limb follows, not whether the two settings currently
+    differ.
+  - `nakshatra` covers the pada and the lord.
+- `DayPanchanga.ayanamsaMode = chartA`, with its meaning unchanged.
+  - The day record has no per-limb `basis`, because every ayanamsa-dependent field in it is calendar-basis
+    (§2.5.3).
+  - The UI compares `calendarAyanamsa` with `ayanamsaMode`.
+- `ayanaSystem = panchanga.ayana.system` and `rituSystem = panchanga.ritu.system`, in both records (§14).
+- UI contract (D5′):
+  - When `calA ≠ chartA`, each ayanamsa-dependent limb is labelled with the ayanamsa of its basis, e.g.
+    "Yoga · Lahiri" next to "Nakṣatra · Raman".
+  - When the two are equal, no basis labels are shown.
+  - Ayana and ṛtu always show their system (§14).
+
+#### 2.5.5 Note `PANCHANGA_CALENDAR_AYANAMSA` (severity `info`, D22)
+
+- **When.** Emitted iff `calA ≠ chartA` or `calA ≠ 'LAHIRI'`.
+  - Once per birth panchanga, into the chart's warnings, after `SUNRISE_POLAR` and `MASA_NEAR_BOUNDARY` and
+    before `PANCHANGA_TOPOCENTRIC_DIFFERS` (§8.2).
+  - Once per day panchanga, as the last entry of its `warnings`. Polar days included: their element lists are
+    still calendar-basis.
+- **Fields.** `source = 'panchanga §2.5'`.
+  `data = {calendar: calA, chart: chartA, setting: <raw panchanga.calendarAyanamsa value>}`.
+- **Message.** The sentences below, in this order, each only when its condition holds, joined by one space.
+  Ayanamsas are named by their Settings display names: the labels of the chart-ayanāṃśa list (astro-core §2.4,
+  §2.4.2). The calendar-role suffix " (approximation)" of §2.5.6 is not part of the name; sentence 4 says it.
+
+  | Mode | Name | Mode | Name |
+  |---|---|---|---|
+  | `LAHIRI` | Lahiri | `YUKTESHWAR` | Yukteshwar |
+  | `LAHIRI_ICRC` | Lahiri (ICRC) | `TRUE_PUSHYA` | True Puṣya |
+  | `LAHIRI_1940` | Lahiri (1940) | `TRUE_REVATI` | True Revatī |
+  | `LAHIRI_VP285` | Lahiri (VP285) | `SURYASIDDHANTA` | Sūrya Siddhānta |
+  | `TRUE_CITRA` | True Citrā | `SS_CITRA` | Sūrya Siddhānta (Citrā) |
+  | `KRISHNAMURTI` | Krishnamurti | `FAGAN_BRADLEY` | Fagan-Bradley (Western sidereal) |
+  | `KRISHNAMURTI_VP291` | Krishnamurti (VP291) | `USHA_SHASHI` | Usha-Shashi |
+  | `RAMAN` | Raman | `USER` | User-defined |
+
+  1. `calA ≠ chartA`:
+     - birth panchanga (two sentences; the second is there because the birth yoga and the chart's Yogī can
+       disagree, §2.5.2): "The calendar elements (lunar month, year, saṃvatsara, saṃkrāntis, sidereal ayana and
+       ṛtu, and the yoga) use <calA>; the nakṣatra, pāda and the Sun and Moon signs use the chart's <chartA>. The
+       Yogī and Avayogī also use the chart's <chartA>, so they can differ from those of the yoga shown."
+     - day panchanga, where every ayanamsa-dependent field is calendar-basis: "This day's nakṣatra, yoga, Sun and
+       Moon signs, saṃkrānti, lunar month, year, saṃvatsara, sidereal ayana and ṛtu use <calA>, not the chart's
+       <chartA>."
+     - (Strings pass, 2026-12-08, SCOPE ruling 14: *saṃkrānti* with the anusvāra ṃ, संक्रान्ति, in both sentences;
+       they wrote "saṅkrānti".)
+  2. `setting == 'chart'` and `calA ≠ 'LAHIRI'`: "The calendar follows the chart ayanāṃśa <chartA> (setting
+     "Same as the chart")."
+  3. `calA ≠ 'LAHIRI'`: "The Rāṣṭrīya Pañcāṅga and Drik Panchang use Lahiri, so the lunar month, year and
+     saṃvatsara can differ from theirs." It names the two Lahiri almanacs of §1.5, not every Indian almanac:
+     vākya and Sūrya Siddhānta almanacs use no modern ayanāṃśa (§1.5). (Strings pass, 2026-12-08: it began "The
+     Rashtriya Panchang"; the government almanac's name is IAST, as the Settings screen writes it, and "Drik
+     Panchang", a website's brand name, stays as it is.)
+  4. `calA == 'SURYASIDDHANTA'`: the sentence of §2.5.6.
+
+Sentence 2 is what keeps an upgraded non-Lahiri user's calendar from silently following the chart ayanamsa
+(§2.5.7).
+
+#### 2.5.6 `SURYASIDDHANTA` as a calendar ayanamsa is an approximation
+
+- **Definition.** SE `SE_SIDM_SURYASIDDHANTA` (21) is defined in SE-GEN §2.8.4:
+  - ayanamsa 0 at 499-03-21 7:30:31.57 UT, the ingress of the mean Sun into Aries "at point of mean equinox of
+    date";
+  - the mean Sun is taken from modern algorithms (Simon et al. 1994).
+
+  A calendar computed with it is therefore the modern true Sun and Moon minus that ayanamsa.
+- **Why it is only an approximation.** That calendar reproduces neither the Sūrya Siddhānta's own calendar nor
+  the Lahiri almanacs.
+  - The Sūrya Siddhānta's calendar uses its own mean motions and equation of centre. Its sidereal year is
+    1 577 917 828 / 4 320 000 = 365.258756 days (§13.4 constants).
+  - Example (COMPUTED contrast, pyswisseph 2.10.03): with this ayanamsa, Meṣa saṃkrānti 2025 is 2025-04-11
+    02:50 IST. With Lahiri it is 2025-04-14 03:21 IST (DRIK-SK 03:30), and Puthandu and Vishu were observed on
+    14 April 2025 (E6A-X `SS-01`).
+- **Labelling.**
+  - As a calendar ayanamsa, Settings labels it with its display name plus " (approximation)":
+    "Sūrya Siddhānta (approximation)".
+  - The §2.5.5 note adds: "Here the Sūrya Siddhānta ayanāṃśa is an approximation: modern positions with the
+    Sūrya Siddhānta zero point (499 CE), not the Sūrya Siddhānta's own calendar." The ayanamsa's display name
+    (§2.5.5) and the text's name are now the same, "Sūrya Siddhānta" (two words, ruling W5, Wave 2A close,
+    2026-12-09; the display name was the one word "Sūryasiddhānta" before).
+  - As a chart ayanamsa it is unchanged (astro-core §2.4).
+
+#### 2.5.7 Defaults and upgrade (D21)
+
+- New settings (a fresh install, or reset to defaults) get `LAHIRI`.
+- Settings and chart snapshots written before defaults epoch 1 have no `calendarAyanamsa` key. The upgrade
+  (`UPGRADES[1]` in `src/shared/settings/panchanga.ts`) fills in `'chart'`, the behaviour-preserving value,
+  whatever their ayanamsa.
+- `DEFAULT_CHANGES` holds `{key: 'panchanga.calendarAyanamsa', from: 'chart', to: 'LAHIRI', epoch: 1}`, with
+  `source` = `'panchanga §2.5'`.
+  - A stored `'chart'` therefore appears in the one-time notice.
+  - Adopting it changes output only when `chartA ≠ 'LAHIRI'` (by P1).
+- Saved-chart snapshots are never rewritten.
+- The KP preset (astro-core §5.3) sets `core.ayanamsa.mode` and never touches `calendarAyanamsa`.
+  - A new KP user's calendar stays on Lahiri.
+  - An upgraded KP user's calendar (`'chart'`) follows KRISHNAMURTI until they adopt the change. The §2.5.5 note
+    (sentences 2 and 3) says so.
+
+#### 2.5.8 Boundaries
+
+This section adds no boundary rule. The §2.2 index rules, the half-open intervals, the §9.1 root finder
+(10 ms) and the §12.2 near-boundary rule all apply unchanged; only the ayanamsa used for `λS` and `λM` changes.
+
+Consequence: a birth can have a masa built from calendar-basis new moons and a tithi built from the chart-basis
+elongation. Both are ayanamsa-invariant to floating-point noise, and their instants agree to within the root
+finder's 0.01 s.
+
+#### 2.5.9 External vectors (E6A-X; New Delhi 28.63576 N, 77.22445 E, IST)
+
+"Contrast" values are what the chart ayanamsa alone would give (`calendarAyanamsa = 'chart'`). They were
+COMPUTED with an independent pyswisseph 2.10.03 script, not with this engine. They only show that the vector
+discriminates between the two rules.
+
+| ID | Input | Settings | Expected (source) | Contrast |
+|---|---|---|---|---|
+| CAL-01 | day 2021-03-20 | core RAMAN, cal LAHIRI | amanta and purnimanta Phalguna (not adhika); Shaka 1942 Sharvari; VS 2077 Pramadicha; Kartikadi VS 2077 Paridhavi; lunar ṛtu Shishira (DRIK-DP) | Adhika Chaitra; Shaka 1943 Plava; Vasanta |
+| CAL-02 | day 2021-04-14 | core ∈ {LAHIRI, RAMAN, KRISHNAMURTI, TRUE_CITRA, YUKTESHWAR, TRUE_PUSHYA}, cal LAHIRI | Chaitra (both systems); Shaka 1943 Plava; VS 2078 Ananda; Sun sign Mesha (DRIK-DP) | cal SURYASIDDHANTA: Vaishakha |
+| CAL-03 | day 2023-08-01 | core RAMAN, cal LAHIRI | Adhika Shravana (both); Shaka 1945 Shobhakrit; VS 2080 Nala (DRIK-DP) | nija Shravana |
+| CAL-04 | day 2026-06-20 | core RAMAN, cal LAHIRI | nija Jyeshtha (both); Shaka 1948 Parabhava; VS 2083 Siddharthi (DRIK-DP) | Adhika Ashadha |
+| CAL-05 | day 2025-01-13 | core RAMAN, cal LAHIRI | Sun Dhanu at sunrise, no saṃkrānti; sidereal ayana Dakshinayana; lunar ṛtu Hemanta; Ardra ends 10:38; Vaidhriti ends 01-14 04:39; Moon in Mithuna until 01-14 04:19 (DRIK-DP) | Sun Makara; Uttarayana; Ardra ends 08:05:50; Vaidhriti ends 23:51:47; Mithuna until 01:44:59 |
+| CAL-06 | day 2025-01-14 | core RAMAN, cal LAHIRI | Sun Dhanu at sunrise, Makara saṃkrānti today (DRIK 09:03; SE-Lahiri 08:55:42, DRIK expected 5–12 min later, §1.4); Vishkambha ends 01-15 02:59; amanta Pausha / purnimanta Magha (Krishna paksha); Dakshinayana; Hemanta (DRIK-DP) | Sun Makara, no saṃkrānti today; Vishkambha ends 22:05:23; Uttarayana |
+| CAL-07 | days 2029-03-20 and 2029-04-20 | core KRISHNAMURTI, cal LAHIRI | Adhika Chaitra (both), then nija Chaitra (both); Shaka 1951 Saumya; VS 2086 Rudhirodgari (DRIK-DP) | Chaitra, then Adhika Vaishakha (KP Meṣa saṃkrānti 01:31:53, before the 03:10:11 new moon) |
+| AYR-01 | day 2025-01-13 | `ayana.system`, `ritu.system` swept | sidereal Dakshinayana, tropical Uttarayana; lunar Hemanta, solarTropical Shishira (DRIK-DP "Vedic"/"Drik" labels); echoes equal the settings | — |
+| BIRTH-01 | birth 2025-01-14 03:00 IST | core RAMAN, cal LAHIRI | yoga Vaidhriti (calendar basis, a DISPUTED convention, §2.5.2: the chart's Yogī point, 95.231° in Pushya, is Vishkambha's; DRIK-DP "Vaidhriti upto 04:39 AM, Jan 14"); tithi Purnima; masa Pausha (both); Dakshinayana; chart basis: Moon Karka, Punarvasu pada 4, Sun Makara (DRIK-DP Lahiri: Moon enters Karka 04:19, Sun Makara 09:03; RAMAN − LAHIRI = −1.4463°; every margin ≥ 0.70°) | yoga Vishkambha; Uttarayana |
+| SS-01 | Meṣa saṃkrānti 2025 | cal SURYASIDDHANTA vs LAHIRI | almanac: 2025-04-14 (DRIK-SK 03:30; Puthandu, Vishu 14 April) | SURYASIDDHANTA 2025-04-11 02:50:24 |
+
+Tolerances: indices, booleans and years are exact. Against DRIK end times: nakshatra and Moon sign ±2 min, yoga
+±3 min, saṃkrānti DRIK − engine ∈ [+5, +12] min (§1.4, §17 intro). Sunrise-dependent values use the app default
+`hinduGeometric`; no listed value lies within 10 min of either sunrise convention.
+
+#### 2.5.10 Open items
+
+1. `SS_CITRA` (SE 26, Spica at polar 180° in 499 CE) is the same kind of modern SE construction from Sūrya
+   Siddhānta star data, but the plan names only `SURYASIDDHANTA`. It gets no "approximation" label until a
+   source is found that settles it.
+2. Tara and Chandra bala of a day against a natal chart (plan E6 item 6, §15–§16) compare the day's
+   calendar-basis Moon with the natal chart-basis janma nakshatra. When `calA ≠ chartA`, the transit Moon should
+   be evaluated on the chart basis. This is a request to E6b.
+3. The basis of the birth yoga is DISPUTED (§2.5.2). D5 keeps it on the calendar basis. The alternative puts it on
+   the chart basis, so that every birth limb uses the chart ayanāṃśa and agrees with the chart's Yogī, as in
+   JHora and PyJHora. Moving it would change `basis.yoga` to `'chart'`, the birth `yoga` fields, the topocentric
+   dual's yoga (§8.2), item 1 of the §2.5.5 note, and `BIRTH-01`. The day panchanga would not change.
 
 ---
 
@@ -260,6 +562,9 @@ Abhijit (optional 28-nakshatra scheme, display only, OFF by default): `[276°40�
 Uttara Ashadha plus the first 4/60 of Shravana; deity Brahma (BS 98.4–5 lists Abhijit with Brahma). The
 interval bounds are the commonly used ones and are UNVERIFIED against a primary text.
 
+Basis (§2.5.3): the birth nakshatra and pada (the janma nakshatra) are on the **chart** ayanamsa. The day
+panchanga's nakshatra spans are on the **calendar** ayanamsa.
+
 ---
 
 ## 5. Yoga
@@ -300,7 +605,10 @@ The names were confirmed for idx 0, 1, 3, 8, 9, 10, 19, 20, 24, 25, 26 against D
 list in this order is the standard one; its classical verse source is UNVERIFIED (SS 2.65 defines yogas but the
 Burgess text consulted does not list names).
 
-Yoga depends on the ayanamsa twice (`Y = λM,trop + λS,trop − 2·ayanamsa`).
+Yoga depends on the ayanamsa twice (`Y = λM,trop + λS,trop − 2·ayanamsa`). Between RAMAN and LAHIRI the
+difference is 2 × 1.4463° = 2.89° (2025), about 5 hours of yoga motion.
+
+Basis (§2.5.3, D5): the birth yoga and the day panchanga's yoga spans are on the **calendar** ayanamsa.
 
 ---
 
@@ -422,24 +730,228 @@ day" (with SS 12.31 order Saturn, Jupiter, Mars, Sun, Venus, Mercury, Moon); con
 
 Polar: if `sr0` is NONE (astro-core §6.2 flag −2), vara, udaya elements, kshaya/vriddhi, Rahu kalam etc., hora,
 choghadiya and Abhijit are UNDEFINED and must be reported as such (DRIK-DP refuses: "High Latitudes are not
-entertained" for Tromsø 2025-06-21). Element transition instants (§9) are still computed.
+entertained" for Tromsø 2025-06-21). Element transition instants (§9) are still computed. A day can be partly defined
+(§15.0.2): the vara needs only the sunrise (astro-core §6.4.3), the kalams, Abhijit and the day muhurtas, horas and
+choghadiya need the sunrise and the sunset, and the night parts the next sunrise too.
+
+The report is one `SUNRISE_POLAR` warning (severity `warning`):
+- Birth chart (§8: `sunriseBefore(t)` is NONE, so `t` lies in no Vedic day), source `panchanga §7; astro-core §6.2`:
+  `<L>` with a capital, then ` are not computed: this Vedic day has no sunrise at this place.`, `data: {missing:
+  'sunrise'}` (astro-core §6.4.3: only the sunrise is missing). `<L>` = `the vāra, the values at sunrise, the
+  kṣaya/vṛddhi tags, the kālas, horās, Choghaḍiyā and Abhijit`, in the names of §15.0.2's table (the IAST of the
+  display labels: `the vāra`, `the values at sunrise`, `the kṣaya/vṛddhi tags` and `Abhijit` are its rows' names;
+  `the kālas`, `horās` and `Choghaḍiyā` group its kāla, horā and Choghaḍiyā rows). The message is therefore `The vāra,
+  the values at sunrise, the kṣaya/vṛddhi tags, the kālas, horās, Choghaḍiyā and Abhijit are not computed: this Vedic
+  day has no sunrise at this place.` This is the form and the `data.missing` of a chart's other `SUNRISE_POLAR` notes
+  (jaimini-misc §8.7, §9.4, strength §B3.0: `<what> … not computed: this Vedic day has no <missing> at this place.`),
+  so a list of them can state the shared cause once.
+- Day record (§16): a day that is not ordinary (sr0, ss0 or sr1 NONE, or not in that order) is the §16.1 record
+  assembled from the §15 divisions of the date on its own clock (§16.1 "Assembly", §16.2), the record the
+  `dayPanchanga` channel serves. Each item is null exactly when its events are missing (§15.0.2), and its one
+  `SUNRISE_POLAR` is §15.0.2's (source `panchanga §15.0.2; astro-core §6.4`), which names only the missing events and
+  the items not computed. Vector: Tromsø 2025-11-22 under the defaults (`hinduGeometric`, the last sunrise before the
+  polar night: sunrise 10:03:40 UT, sunset 10:56:12 UT, no next sunrise): vāra 6 (a Saturday), Rāhu kāla from
+  sr0 + 2·D/8 = JD 2461001.9283365 (Saturday's third eighth, §15.1; by hand, D = 52.5 min), Abhijit, 15 day muhūrtas,
+  12 day horās from Saturn, 8 day Choghaḍiyā, and `No next sunrise at this place for 2025-11-22: the night muhūrtas,
+  the night horās, the night Choghaḍiyā, Niśītha, the night length, the next day's first horā, the next day's first
+  Choghaḍiyā and the kṣaya/vṛddhi tags are not computed.` (test/panchanga/polar-note.test.ts, through the channel;
+  oracle/tests/test_panchanga_cal.py `test_polar_note`).
+
+Changed in the Wave 2A engine pass (2026-12-09):
+- The day-record bullet read `Day record (§16: sr0, ss0 or sr1 NONE, or not in that order): <L> with a capital, then
+  are not computed for <date>: the Sun does not rise and set as usual at this place on that date.`, and E6a's record
+  nulled the vāra, the values at sunrise, the kālas, Abhijit, the horās and the choghaḍiyā on every such day. That
+  contradicted astro-core §6.4.3, §15.0.2 ("A day can be partly defined") and §16.2, and the record is what the
+  `dayPanchanga` channel serves: at Tromsø on 2025-11-22 (defaults) the Sun rose at 11:03 and set at 11:56 CET, yet the
+  view received no vāra, kālas, Abhijit or horās, and a note saying none was computed. The day record now has one
+  rule, §15.0.2's, and one note, §15.0.2's.
+- `<L>` read `the vāra, the values at sunrise, kṣaya and vṛddhi, the kālas, horās, choghaḍiyā and Abhijit` and called
+  itself "the words of the Pañcāṅga view's own polar note". The view's note says "the elements at sunrise", and the
+  day record's note (§15.0.2) writes `Choghaḍiyā` (the display label) and `the kṣaya/vṛddhi tags` (fix round 1 of
+  §15.0.2: "kshaya and vriddhi" inside a list read as two items). `<L>` now uses §15.0.2's names, so the engine's two
+  polar notes write each term one way.
+
+Changed in the engine cohesion pass (2026-12-09): the message read `No sunrise/sunset at this place (<birth day or
+date>): vāra, udaya elements, kṣaya/vṛddhi, Rāhu kāla, horā, choghaḍiyā and Abhijit are undefined.` "Undefined" is a
+developer's word (the e2e check of developer strings failed on it); the head "No sunrise/sunset at this place" was its
+own wording of the cause, so the chart's warning banner, which states the shared cause of its `SUNRISE_POLAR` notes
+once, repeated it under that head; and "No sunrise/sunset" claimed both events were missing for every case. Vectors:
+Tromsø 2026-12-07 12:00 (Europe/Oslo, defaults; timeanddate: polar night 2026-11-27 … 2027-01-15) gives the birth-chart
+text; New Delhi 2025-11-27 gives none (test/panchanga/polar-note.test.ts).
 
 ---
 
 ## 8. Panchanga at an instant (birth chart)
 
 ```
-panchangaAt(jdUt, place):
-  λS, λM = sidereal longitudes at jdUt
-  E = norm(λM − λS); Y = norm(λM + λS)
+panchangaAt(jdUt, place, s):
+  G = chartGeo(s); C = calSettings(s)                       // §2.5.1
+  λS, λM   = sidereal longitudes at jdUt under G             // chart basis, geocentric
+  λS°, λM° = sidereal longitudes at jdUt under C             // calendar basis, geocentric (= λS, λM if calA == chartA)
+  E = norm(λM − λS); Y = norm(λM° + λS°)
   tithi = floor(E/12); karana = floor(E/6); nak = floor(λM*3/40); pada = floor(λM*3/10) mod 4 + 1
+  moonSign = floor(λM/30); sunSign = floor(λS/30)            // §2.2 clamps apply to every index
   yoga = floor(Y*3/40); vara = weekday(sunriseBefore(jdUt), lon)
   for each element: start = transitionBefore(f, idx*S, jdUt); end = transitionAfter(f, (idx+1)*S, jdUt)
+     // f evaluated under G for tithi, karana, nakshatra; under C for yoga
   elapsedFraction = (f(jdUt) − idx*S) / S       // angular fraction, used by other modules (e.g. dasha balance)
+  masa, year, ayana, ritu at jdUt under C                    // §12–§14
 ```
 
 The angular fraction (not the time fraction) is the classical measure; the time fraction `(jdUt−start)/(end−start)`
 may be shown for information only.
+
+### 8.1 Echoes and notes of the birth panchanga
+
+- `calendarAyanamsa`, `basis`, `ayanaSystem` and `rituSystem` follow §2.5.4.
+- The note `PANCHANGA_CALENDAR_AYANAMSA` follows §2.5.5.
+- The topocentric dual and its warning follow §8.2, and the paksha handed to the daśās follows §8.3.
+
+### 8.2 Topocentric dual values (D6; North Star §2.2, CAN-058)
+
+The panchanga stays geocentric when `core.positions.topocentric` is on. The reasons:
+- element instants are place-independent (§2.3);
+- PAC and DRIK publish geocentric values: DRIK-DP has New Delhi 2025-02-12 "Purnima upto 07:22 PM", the
+  geocentric full moon, while for an observer in New Delhi the topocentric elongation passed 180° before 18:35
+  (E6A-X `TOPO-03`).
+
+The chart's own positions are topocentric, though: its planet table, the daśā seed and the tārās all use them. So
+the birth panchanga also reports the limbs that the chart's topocentric Sun and Moon give.
+
+```
+if s.core.positions.topocentric:
+  set_topo(place.lon, place.lat, place.elevation_m)   // astro-core §2.1: exactly the chart's observer
+  flags = SEFLG_SWIEPH | SEFLG_SIDEREAL | SEFLG_SPEED | SEFLG_TOPOCTR
+  λS', λM'   = calc_ut(jdUt, Sun|Moon, flags) under chartA      // = the chart's bodies Su and Mo, bit for bit
+  λS'', λM'' = calc_ut(jdUt, Sun|Moon, flags) under calA        // only if calA ≠ chartA; else (λS', λM')
+  E' = norm(λM' − λS');  Y'' = norm(λM'' + λS'')
+  topocentric = {
+    nakshatra: floor(λM'·3/40), pada: floor(λM'·3/10) mod 4 + 1, moonSign: floor(λM'/30),
+    tithi: floor(E'/12), karana: floor(E'/6), yoga: floor(Y''·3/40),
+    paksha: E' < 180 ? 'shukla' : 'krishna' }                 // §2.2 index expressions and clamps
+else:
+  topocentric = null
+```
+
+- **Same basis as the geocentric limb.** Each topocentric limb has the basis of its geocentric counterpart
+  (§2.5.3). So the dual differs from the geocentric value only by parallax, never by an ayanamsa difference.
+- **Sun included.** "The topocentric Moon" (plan E6 item 2) means the chart's topocentric positions. The Sun is
+  topocentric too (CAN-058: one flag applied in every module). Its parallax is at most 8.8″ in λS, so it changes a
+  limb only in a case within about 9″ of a boundary.
+- **Elevation.** The observer elevation is the place's elevation in metres (0 if absent), the same as the chart
+  positions. `core.sunrise.useElevation` plays no part here.
+- **Polar births.** The dual is computed there too, because it depends only on the instant.
+- **Indices.** The fields are indices only, 0-based like their geocentric counterparts, with pada 1..4. The
+  nakshatra lord follows from the index (§4).
+
+**Warning `PANCHANGA_TOPOCENTRIC_DIFFERS`** (severity `warning`, D22; this is CAN-058's `topo.momentFactDiffers`):
+- **Condition.** `topocentric ≠ null` and the set `D` is non-empty. `D` holds the limbs, in the fixed order
+  `nakshatra, pada, moonSign, tithi, karana, yoga, paksha`, whose topocentric value differs from the geocentric
+  birth value (`nakshatra.index`, `nakshatra.pada`, `moonSign`, `tithi.index`, `karana.index`, `yoga.index`,
+  `paksha`).
+- **Fields.** `source = 'panchanga §8.2; astro-core §2.1'`. `data = {limbs: D joined with ','}`.
+- **Message.** It names each limb in `D` with its geocentric and topocentric values, then says:
+  - the pañcāṅga shows the geocentric values (almanac convention);
+  - the planet table, the daśā seed, the daśā pakṣa (§8.3) and the tārās use the topocentric Moon.
+
+  When `nakshatra` is in `D`, the message also says that the janma nakṣatra, and with it the Viṃśottarī lord and
+  the tārā count (jaimini-misc §10.2), differ from a geocentric reading.
+
+  Exact text: "With topocentric positions these birth pañcāṅga limbs differ from the geocentric ones: `<L>`. The
+  pañcāṅga shows the geocentric values (almanac convention); the planet table, the daśā seed, the daśā pakṣa and
+  the tārās use the topocentric Moon." When `nakshatra` ∈ `D`, it continues: " The janma nakṣatra, and with it the
+  Viṃśottarī lord and the tārā count, differ from a geocentric reading."
+
+  `<L>` is one item per limb of `D`, in the order of `D`, joined with "; ". Each item reads
+  `<label> geocentric <g>, topocentric <t>`.
+  - The labels are nakṣatra, pāda, Moon sign, tithi, karaṇa, yoga and pakṣa: IAST, as the screens write them (the
+    limb id in `D` and `data.limbs` stays `pada`; strings pass, 2026-12-08: the label was "pada").
+  - The values are the IAST names of display §2.2–§2.4. A nakṣatra or sign is named by its index + 1; a pāda by its
+    number 1..4. A tithi is "<Pakṣa> <Tithi>" (display §8.3), e.g. "Kṛṣṇa Pratipadā", except that tithis 15 and 30
+    (indices 14 and 29) are named alone: "Pūrṇimā", "Amāvāsyā". A karaṇa is the IAST of the name §6 gives under
+    `panchanga.karana.fixedOrder` (Kiṃstughna, Bava, Bālava, Kaulava, Taitila, Gara, Vaṇija, Viṣṭi (Bhadrā),
+    Śakuni, Catuṣpada, Nāga). A pakṣa is Śukla or Kṛṣṇa.
+  - No arrow: U+2192 "→" is in no bundled font (display §11.5; `NOT_IN_CMAP` of `test/e2e/lib/fonts.mjs`), and
+    the warning is UI text (a D22 banner).
+
+  Example (TOPO-04): "With topocentric positions these birth pañcāṅga limbs differ from the geocentric ones: yoga
+  geocentric Vajra, topocentric Siddhi. The pañcāṅga shows …".
+- **Order.** It is the last panchanga entry in the chart's warnings (after the §2.5.5 note).
+
+Why the warning and not two pañcāṅgas: North Star §2.2 says "both are reported", and "other facts are not
+doubled". So masa, year and the day panchanga have no dual.
+
+External vectors (E6A-X `TOPO-*`; JPL-HZ DE441):
+- **Observer and settings.** New Delhi 28.63576 N, 77.22445 E, altitude 0; settings `core.positions.topocentric =
+  true`, LAHIRI for both bases.
+- **Ayanamsa.** Sidereal = Horizons `ObsEcLon` − LAHIRI true ayanamsa (SE_SIDM_LAHIRI, astro-core §2.3).
+- **Precision.** Horizons and SE agree to ≤ 0.1″ on every value. Every margin to a boundary is at least 0.27°.
+
+| ID | Instant (UT) | Geocentric limbs | Topocentric limbs | `D` / `pakshaForDashas` |
+|---|---|---|---|---|
+| TOPO-01 | 2024-01-01 03:40 | λM 133.6105°: P.Phalguni p1, Simha, tithi 19, karana 39, yoga 2, Krishna (DRIK-DP: Magha upto 08:36 IST) | λM 133.0482°: **Magha p4** | `nakshatra,pada` / krishna |
+| TOPO-02 | 2024-02-14 04:40 | λM 359.6698°: Revati p4, Meena, tithi 4, karana 9, yoga 22 (DRIK-DP: Revati and Meena upto 10:43 IST) | λM 0.3086°: **Ashwini p1, Mesha** | `nakshatra,pada,moonSign` / shukla |
+| TOPO-03 | 2025-02-12 13:05 | E 179.6082°: Purnima (14), karana 29 Bava, Shukla; λM 119.4670°: Ashlesha p4, Karka; yoga 4 (DRIK-DP: Purnima and Bava upto 19:22, Ashlesha and Karka upto 19:35 IST) | E 180.5273°: **K. Pratipada (15), karana 30 Balava, Krishna**; λM 120.3837°: **Magha p1, Simha** | `nakshatra,pada,moonSign,tithi,karana,paksha` / **krishna** (shukla with topocentric off) |
+| TOPO-04 | 2025-04-14 16:20 | Y 199.5721°: yoga 14 Vajra; Swati p4, Tula, tithi 16, karana 33 (DRIK-DP: Vajra upto 22:39 IST) | Y 200.3570°: **yoga 15 Siddhi** | `yoga` / krishna |
+
+Internal regression vector (COMPUTED, not external): the Chennai topocentric birth of plan-fixes E6 "Tests" (the
+instant is kept out of this published spec because it may be a real person's birth data). The geocentric
+nakshatra is index 22 (Dhanishta) pada 4; the topocentric one is index 23 (Shatabhisha) pada 1. The plan's
+"23/1 vs 22/4" uses 0-based indices. For the same reason the test does not use that instant either: it uses a
+synthetic Chennai instant with the same property, 2024-09-16 15:53 IST (13.08778 N, 80.27833 E, altitude 0,
+LAHIRI). COMPUTED with pyswisseph 2.10.03, independently of the engine: geocentric λM 306.2528° (Dhanishta p4),
+topocentric λM 307.0901° (Shatabhisha p1), boundary 306.6667°; tithi 13, karana 26, yoga 7, Kumbha and Shukla
+both ways, so `D = nakshatra,pada`.
+
+### 8.3 The paksha handed to the daśās
+
+`pakshaForDashas(p) = (p.topocentric ≠ null) ? p.topocentric.paksha : p.paksha`.
+
+- D6: "The dasha paksha follows the same Moon as the dasha seed." The seed is the chart's Moon, which is
+  topocentric when the setting is on.
+- Its consumer is Ashtottarī `pakshaDayNight` (dashas §4.4). The day/night half of that rule is sunrise-based
+  and unchanged.
+- **Behaviour change for existing topocentric charts.** For a birth within about 2 h of a new or full moon, the
+  paksha can change (TOPO-03), and with it Ashtottarī applicability under `ashtottari.applicability =
+  'pakshaDayNight'`. Before this change the daśās used the geocentric paksha while the seed used the topocentric
+  Moon. This is a correction, not a settings default, so it has no D21 entry; the release notes must list it.
+- The tārās (jaimini-misc §10.2) already use the chart's Moon and are unchanged. §8.2 warns when they differ
+  from a geocentric reading.
+
+### 8.4 Cross-check record `panchanga-birth-ext`
+
+The `panchanga` dump key holds only the five limbs' indices and ends, and `panchanga-ext` holds the day record at
+sunrise. Neither covers what §2.5 and §8.1–§8.3 add to the birth record, so this key does. It is computed from the
+case chart's birth panchanga (default settings plus the case's `dump_settings.calc`; the observer is the case's
+place at its altitude). Keys in this order; instants are `*_jd` (1e-5 d), everything else is exact:
+
+```
+"panchanga-birth-ext": {
+  "calendar_ayanamsa": calA,                                  // §2.5.4
+  "basis": { "nakshatra", "yoga", "moon_sign", "sun_sign" },   // §2.5.4, 'chart' | 'calendar'
+  "ayana_system", "ritu_system",                               // §14.3
+  "nakshatra": { "index", "pada" },                            // chart basis
+  "yoga": { "index", "start_jd", "end_jd" },                   // calendar basis (§2.5.2)
+  "moon_sign", "sun_sign",                                     // chart basis
+  "paksha": "shukla" | "krishna",
+  "masa": { "amanta", "amanta_adhika", "kshaya_follows", "amanta_start_jd", "amanta_end_jd",
+            "purnimanta", "purnimanta_adhika" },               // calendar basis, at the birth instant
+  "year": { "shaka", "vs_chaitradi", "vs_kartikadi", "kali", "samvatsara_south", "samvatsara_north",
+            "samvatsara_kartikadi", "jovian_running" },
+  "ayana": "uttarayana" | "dakshinayana", "ritu": Ritu name,
+  "topocentric": null | { "nakshatra", "pada", "moon_sign", "tithi", "karana", "yoga", "paksha" },   // §8.2
+  "paksha_for_dashas": "shukla" | "krishna",                   // §8.3
+  "notes": [ { "code", "severity", "source", "message", "data" } ]
+            // PANCHANGA_CALENDAR_AYANAMSA (§2.5.5) then PANCHANGA_TOPOCENTRIC_DIFFERS (§8.2), when emitted
+}
+```
+
+- Settings leaves the oracle implements: the basis leaves (`core.ayanamsa.userT0JdTt`, `userAyanT0Deg`,
+  `userAyanT0Kind`, `core.positions.topocentric`, `panchanga.calendarAyanamsa`), `panchanga.ayana.system`,
+  `panchanga.ritu.system` and `panchanga.karana.fixedOrder` (karaṇa names appear in the §8.2 message).
+- Implementations: `src/engine/dumpExt/panchangaBirth.ts` and `panchanga_birth_ext` in `oracle/py/panchanga_ext.py`.
+  The key enters the registry (`dumpExt/index.ts`, `oracle/py/dump_registry.py`, `oracle/dump.py`,
+  `test/integration/dump.test.ts`) when the registry's owner adds it. Until then it is null on both sides.
 
 ---
 
@@ -538,6 +1050,10 @@ If `|sr0 − t_transition| < panchanga.nearBoundarySeconds` (default 60 s) for a
   months "commencing with Aries".
 - Festival-day assignment (which civil day observes a sankranti), punya-kala windows (SS 14.11 gives a rule in
   nadis; regional dharmashastra rules differ) are OUT OF SCOPE; the engine reports the instant only.
+- Basis (§2.5.3): sankranti instants and the day panchanga's Sun and Moon rashi spans are on the **calendar**
+  ayanamsa. The birth `sunSign` and `moonSign` (§8) are on the **chart** ayanamsa. With RAMAN as the chart
+  ayanamsa, a saṃkrānti comes about 1.4 days earlier than with Lahiri (2025 Makara: 2025-01-12 22:50 IST against
+  2025-01-14 08:55 IST, E6A-X `CAL-06`).
 
 ---
 
@@ -582,6 +1098,11 @@ amantaMonth(t):
   return {name, adhika, kshayaFollows, start: nm1, end: nm2}
 ```
 
+- Basis (§2.5.3): `E`, `λS` and the new moons are evaluated with `calSettings` (calendar ayanamsa), whoever calls
+  `amantaMonth`. Another ayanamsa A moves every saṃkrānti by about `(A − A_LAHIRI) / λ̇S`, earlier when A is
+  smaller. If a saṃkrānti lies within that shift of a new moon, the month names and the adhika month change.
+  KRISHNAMURTI is 5.8′ below Lahiri, about 2.4 h of solar motion. In 2029, Lahiri gives Adhika Chaitra and then
+  nija Chaitra; KRISHNAMURTI gives nija Chaitra and then Adhika Vaishakha (E6A-X `CAL-07`).
 - Rule sources: the adhika rule "a lunar month in which no sankranti occurs is adhika and takes the name of the
   following month" (SD; CC; Wikipedia "Adhika masa" secondary) — chapter/verse references UNVERIFIED; the rule is
   confirmed empirically against DRIK-DP for Adhika Jyeshtha 2026 and Adhika Chaitra 2029 (§17.6). The month name
@@ -591,6 +1112,10 @@ amantaMonth(t):
   the new-moon instant counts as having occurred (`λS` already in the new sign). If `|sankranti − new moon| <
   60 s`, flag the month "near boundary" (no such case 1900–2100 in COMPUTED scan; the closest 1900–2100 is
   33 min, 1926-03-14, edge vector in §17.6; the 2029 Adhika Chaitra case in §17.6 is 44 min).
+  - The flag raises `MASA_NEAR_BOUNDARY` (severity `warning`, `source` "panchanga §12.2") on the birth record and
+    the day record, with the message "A saṃkrānti falls within 60 s of a new moon bounding this lunar month; the
+    month name/adhika status may differ between ephemerides." (Strings pass, 2026-12-08: the text is now stated
+    here; the engine wrote "saṅkrānti", SCOPE ruling 14 sets ṃ.)
 - Kshaya masa naming (which name is dropped and how the remaining month is labelled) differs among almanacs; the
   engine labels the two-sankranti month with `name` and marks `name+1` as kshaya. Traditional double-name labels
   (e.g. "Margashirsha–Pausha") are UNVERIFIED.
@@ -621,6 +1146,10 @@ The masa/paksha shown for a civil day = values at `sr0` (sunrise rule; DRIK-DP 2
 ## 13. Years and samvatsara
 
 ### 13.1 Year numbers
+
+Basis (§2.5.3): every quantity of §13 is on the **calendar** ayanamsa. That covers the year start (through
+`amantaMonth` and `chaitraStarts`), the three saṃvatsaras, and `MeshaSankranti(G)` of §13.4 together with its
+Review log R2 bracket. `jovianIdx` is ayanamsa-free, because it is a mean-Jupiter count from Kali.
 
 Year start ("Chaitradi") = start (`nm1`) of the first amanta month named Chaitra; with
 `panchanga.year.startsAtAdhikaChaitra = true` (DEFAULT) an Adhika Chaitra starts the year (DRIK-DP 2029-03-20,
@@ -781,15 +1310,280 @@ internal only (GOALS.md); label the output "Drik (tropical) ayana".
   Hemant, 2025-04-29 (≈ 39°) Grishma — all consistent with the pairing above applied to tropical signs.
 - Day-level ayana/ritu are evaluated at `sr0`.
 
+### 14.3 Basis and system echo (plan E6 item 3)
+
+- Basis (§2.5.3): ayana and ṛtu are evaluated with `calSettings`.
+  - `sidereal` ayana and `solarSidereal` ṛtu use the calendar-basis `λS`.
+  - `lunar` ṛtu uses the calendar-basis amanta month.
+  - `tropical` ayana and `solarTropical` ṛtu use `λS + A_true` under `calSettings`, which is the tropical Sun.
+    Mathematically it does not depend on the ayanamsa.
+- `BirthPanchanga` and `DayPanchanga` always carry `ayanaSystem` = `panchanga.ayana.system` and
+  `rituSystem` = `panchanga.ritu.system`.
+- The UI names the system next to every ayana and ṛtu value, as Drik does with "Vedic Ayana" and "Drik Ayana"
+  (§17.10):
+  - `sidereal` ayana: "sidereal (Makara/Karka saṃkrānti)";
+  - `tropical` ayana: "tropical (solstices)";
+  - `lunar` ṛtu: "lunar months";
+  - `solarSidereal` ṛtu: "sidereal Sun";
+  - `solarTropical` ṛtu: "tropical Sun".
+- Vector (E6A-X `AYR-01`, DRIK-DP 2025-01-13 New Delhi): "Drik Ayana: Uttarayana", "Vedic Ayana: Dakshinayana",
+  "Drik Ritu: Shishir", "Vedic Ritu: Hemant".
+  - `sidereal` ayana gives Dakshinayana; `tropical` gives Uttarayana.
+  - `lunar` ṛtu gives Hemanta (Pausha); `solarTropical` gives Shishira; `solarSidereal` gives Hemanta (Sun in
+    Dhanu, SS 14.10).
+  - With RAMAN as the calendar ayanamsa the sidereal ayana would be Uttarayana: Makara saṃkrānti RAMAN
+    2025-01-12 22:50 IST.
+
 ---
 
-## 15. Day divisions (muhurta periods)
+## 15. Day divisions and day periods (plan E6b)
 
-`D = ss0 − sr0` (day length), `N = sr1 − ss0` (night length), using the configured sunrise definition (§2.3).
+This section owns everything on the day record (§16) that hangs on sunrise, sunset or the day's nakshatra list:
+the kalams, muhurtas, Abhijit, horas, choghadiya, durmuhurta, Nishita, Brāhma muhūrta, Varjyam, Amrita kala,
+Bhadra, moonrise/moonset, the natal tara/chandra bala of the day, and the data the Home "Today · Pañcāṅga" panel
+needs (DESIGN.md, Home → Today). Element instants (§9), udaya/kshaya/vriddhi (§9.3), years (§13) and ayana/ritu
+(§14) are defined elsewhere and are only referenced. External vectors: `test/fixtures/external/E6b.json` (E6B-X,
+§15.16). Every rule below names its vectors there.
+
+### 15.0 Day events, availability, the day window, arithmetic
+
+#### 15.0.1 Day events
+
+The day events come from astro-core §6.4 (E5), the only polar predicate: the day record does not search for sunrises
+itself, so its events and availability are those of every other consumer (shadbala, special lagnas, iṣṭakāla).
+`core.sunrise.definition` (§2.3) selects the definition. `w(t)`, `A(n)`, `R(n)` and `k` (date-line shift) are as in
+astro-core §6.4 (notation).
+
+```
+sr0 = sunriseOnCivilDate(date)          // astro-core §6.4.1: R(n) of the date's own window n if ≥ jd0; else NONE
+v   = vedicDayAt(sr0)                   // astro-core §6.4.3; G4: v.sunrise = sr0 bit for bit
+ss0 = v.sunset                          // nextSet(sr0) if it falls before the day's end (sr1, else sr0 + 1); else NONE
+sr1 = v.nextSunrise                     // R(n + 1); NONE if window n + 1 has no sunrise (no further look-ahead)
+srP = R(n − 1), n = w(sr0)              // the sunrise of the previous Vedic day; NONE if window n − 1 has none
+ssP = vedicDayAt(srP).sunset            // that day's sunset (its next sunrise is R(n) = sr0); NONE if srP is NONE
+D  = ss0 − sr0        dinamana (day length), days
+N  = sr1 − ss0        ratrimana (night length), days
+NP = sr0 − ssP        length of the previous night, days
+```
+
+`srP` is defined by the windows, not by `sunriseBefore(sr0 − ε)`, so that no ε appears. Every event is a canonical
+search (astro-core §6.2 Review log change 7), so the previous date's record has `sr0 = srP` and `ss0 = ssP` bit for
+bit, and a record's `sr1` is the next date's `sr0` whenever both exist.
+
+Change at implementation (E6b, 2026-12-07): the first text took `ss0 = nextSet(sr0)` without the day-end bound, `sr1`
+from windows w + 1 and w + 2, and `srP` from windows w − 1 and w − 2 (Review log change 7). astro-core §6.4.2 (E5)
+replaced those rules for every consumer: R(n + 1) only, and a sunset only before the day's end. When window n − 1 has
+no sunrise, day n − 2 ends by its 1-day fallback before sr0 (astro-core §6.4.2), so no night of a Vedic day ends at
+sr0; the old w − 2 look-back would have taken a "previous night" of more than a day.
+
+#### 15.0.2 Availability
+
+```
+DAY        = sr0 ≠ NONE ∧ ss0 ≠ NONE           // = vedicDayAt(sr0).flags.dayParts (E5); sr0 < ss0 by construction
+NIGHT      = DAY ∧ sr1 ≠ NONE                  // = vedicDayAt(sr0).flags.night (E5); ss0 < sr1 by construction
+PREV_NIGHT = srP ≠ NONE ∧ ssP ≠ NONE           // srP < ssP < sr0 by construction (§15.0.1)
+```
+
+The engine also checks the orders `sr0 < ss0 < sr1` and `srP < ssP < sr0` as guards; E5 guarantees them.
+
+| Record fields (§16) | Defined iff | Otherwise | Key in `flags.unavailable` |
+|---|---|---|---|
+| `vara` | sr0 ≠ NONE (astro-core §6.4.3: the vara needs only the sunrise) | null | `vara` |
+| `rahuKalam`, `yamaganda`, `gulikaKalam` | DAY | null | `rahuKalam`, `yamaganda`, `gulikaKalam` |
+| `abhijit` | DAY (and the Wednesday rule, §15.3) | null | `abhijit` (only when DAY is false, never for the Wednesday rule) |
+| `muhurtas.day` (15) | DAY | `[]` (`muhurtas` is null when neither half is, §16.1) | `dayMuhurtas` |
+| `muhurtas.night` (15) | NIGHT | `[]` | `nightMuhurtas` |
+| `horas[0..11]` (unequal) | DAY | absent | `dayHoras` |
+| `horas[12..23]` (unequal) | NIGHT | absent | `nightHoras` |
+| `horas[0..23]` (equal60) | DAY | `[]` | `dayHoras` |
+| `choghadiya.day` (8) | DAY | `[]` (`choghadiya` is null when neither half is, §16.1) | `dayChoghadiya` (only when `choghadiya.enabled`) |
+| `choghadiya.night` (8) | NIGHT | `[]` | `nightChoghadiya` (only when `choghadiya.enabled`) |
+| `periods.durmuhurta` day spans / night span | DAY / NIGHT | span omitted | `durmuhurta` (if any span of the vara's row, or the vara itself, is missing) |
+| `periods.nishita` | NIGHT | null | `nishita` |
+| `periods.brahmaMuhurta` | PREV_NIGHT | null | `brahmaMuhurta` |
+| `dinamana` | DAY | null | `dinamana` |
+| `ratrimana` | NIGHT | null | `ratrimana` |
+| `horaFollowing` | NIGHT (unequal) / DAY (equal60) | null | `horaFollowing` |
+| `choghadiyaFollowing` | NIGHT and `choghadiya.enabled` | null | `choghadiyaFollowing` (only when enabled) |
+| values at sunrise: `udayaTithi`, `udayaNakshatra`, `udayaYoga` (§9.3), `moonSignAtSunrise`, `sunSignAtSunrise`, `masa` (§12), `paksha`, `year` (§13), `ayana`, `ritu` (§14), each at sr0 | sr0 ≠ NONE (the `vedicDayAt` flag rules of E5) | null | `udaya` |
+| kshaya, vriddhi, the element near-boundary flags (§9.3–§9.4) | sr0 and sr1 exist (E5 `flags.night`) | false / `[]` | `kshayaVriddhi` |
+| element lists, `following`, `moonRashi`, `sunRashi`, `periods.varjyam`, `periods.amritaKala`, `periods.bhadra`, `moonEvents`, `natal` | always, over the day window W (§15.0.3) | — | — |
+
+`flags.unavailable` lists the keys of the last column whose condition is false, in the order of the table (a key
+that appears on two rows, `dayHoras`, is listed once, at its first row). `flags.polarUndefined =
+(flags.unavailable.length > 0)`. The masa's own near-boundary flag (`'masa'` in `flags.nearBoundary` with
+`MASA_NEAR_BOUNDARY`, §12.2) belongs to the masa: it needs sr0 only. The element flags (§9.4: an element transition
+within `nearBoundarySeconds` of sr0 or sr1) need both. The `SUNRISE_POLAR` warning is emitted exactly when
+`polarUndefined` is true:
+
+- `missing` is `['sunrise']` when sr0 is NONE (the later events are then undefined, not missing, as in astro-core
+  §6.4.3). Otherwise it lists `sunset` if ss0 is NONE, `nextSunrise` if sr1 is NONE, then `previousSunrise` if srP is
+  NONE, else `previousSunset` if ssP is NONE.
+- `data = {missing, unavailable}`, each the comma-joined list (`ChartWarning.data` holds scalars only), for example
+  `{missing: 'nextSunrise', unavailable: 'nightMuhurtas,nightHoras,…'}`. When sr0 is NONE but the Sun rises during
+  the date on the record's clock (§15.0.5 `clockSunrise` ≠ null), `data` also has `clockSunrise` (the JD UT of that
+  sunrise) and `clockSunriseKind` (`'startsNextDay'` or `'beforeLocalMeanMidnight'`). Otherwise, when sr0 is NONE on
+  the record of a date that has a sunrise (§15.14 second branch: the instant lies before it, in no Vedic day),
+  `data` has `dateSunrise` (the JD UT of the date's sunrise) instead.
+- `message`: "No <missing events> at this place for <date>: <unavailable items> are not computed." ("Polar day or
+  night" when `missing` is empty; "is not computed" when one item is unavailable, as in every message below);
+  `source`: "panchanga §15.0.2; astro-core §6.4"; severity `warning`. The message carries no section reference
+  (`source` does). The missing events are `sunrise`, `sunset`, `next sunrise`, `previous sunrise` and `previous sunset`
+  (for `sunrise` … `previousSunset`), joined as the items are ("No sunset and next sunrise"). Items are named in the
+  IAST of the display labels, joined with ", " and a final " and "; no name contains "and":
+
+  | Key | Name | Key | Name |
+  |---|---|---|---|
+  | `vara` | the vāra | `durmuhurta` | Durmuhūrta |
+  | `rahuKalam` | Rāhu kāla | `nishita` | Niśītha |
+  | `yamaganda` | Yamagaṇḍa | `brahmaMuhurta` | Brāhma muhūrta |
+  | `gulikaKalam` | Gulika kāla | `dinamana` | the day length |
+  | `abhijit` | Abhijit | `ratrimana` | the night length |
+  | `dayMuhurtas` | the day muhūrtas | `horaFollowing` | the next day's first horā |
+  | `nightMuhurtas` | the night muhūrtas | `choghadiyaFollowing` | the next day's first Choghaḍiyā |
+  | `dayHoras` | the day horās | `udaya` | the values at sunrise |
+  | `nightHoras` | the night horās | `kshayaVriddhi` | the kṣaya/vṛddhi tags |
+  | `dayChoghadiya` | the day Choghaḍiyā | | |
+  | `nightChoghadiya` | the night Choghaḍiyā | | |
+
+  Example: "No next sunrise at this place for 2025-11-26: the night muhūrtas, the night horās, the night Choghaḍiyā,
+  Niśītha, the night length, the next day's first horā, the next day's first Choghaḍiyā and the kṣaya/vṛddhi tags
+  are not computed."
+  - With a `clockSunrise` the date is not one on which "the Sun does not rise" (astro-core §6.4.1, consumer duty), so
+    the message names the reason instead of "No sunrise":
+    - kind (a): "The Sun rises during <date> at this place, but that sunrise starts the next date's Vedic day:
+      <unavailable items> are not computed."
+    - kind (b): "The Sun rises during <date> at this place, but before local mean midnight, so it is not this
+      date's sunrise: <unavailable items> are not computed."
+  - With a `dateSunrise`: "At this place no Vedic day is running at this instant, which is before the sunrise that
+    begins the Vedic day of <date>: <unavailable items> are not computed."
+
+A day can be partly defined. The last sunrise before the polar night (DAY ∧ ¬NIGHT) keeps the vara, the kalams,
+Abhijit, the 15 day muhurtas, the 12 day horas and the 8 day choghadiya. A sunrise without a sunset (start of the
+midnight sun) keeps its vara (astro-core §6.4.3) and its Brāhma muhūrta when the previous night exists; its day
+parts are undefined. Vectors: POL-TRO-2025-05-16, -05-17, -11-26, -11-27 (timeanddate, Tromsø).
+
+Change at implementation (E6b, 2026-12-07): the vara needed DAY in the first text. E5 settled that the vara needs only
+the sunrise (astro-core §6.4.3, "Conflict resolved", vector E5-VD-05); the day record follows it, and
+POL-TRO-2025-05-17 now expects vara 6 (Saturday).
+
+Changes at fix round 1 (E6b, 2026-12-07):
+- The `udaya` row names every value at sunrise. The first text named only the §9.3 udaya elements and left the other
+  values to E6a's record, which nulls them on every day that is not ordinary (sr0 < ss0 < sr1). A day with a sunrise
+  keeps them (POL-TRO-2025-05-17: masa and year equal New Delhi's on the same date, test/panchanga-periods/
+  record.test.ts).
+- The near-boundary rule above. It splits the old "near-boundary" cell between the element flags and the masa flag.
+- The message texts: IAST names, no section reference in the message, and "the kṣaya/vṛddhi tags" for the old
+  "kshaya and vriddhi", which read as two list items. The `dateSunrise` case is new (§15.14).
+
+Change in the engine cohesion pass (2026-12-09): every message ended "… are undefined." ("is undefined" for one item).
+"Undefined" is a developer's word, flagged by the e2e check of developer strings; the messages now end "… are not
+computed." ("is not computed"), the verb of every other `SUNRISE_POLAR` note (§7, jaimini-misc §8.7, §9.4, strength
+§B3.0). The causes and the item names are unchanged (test/panchanga-periods/units.test.ts, record.test.ts).
+
+#### 15.0.3 The day window W and the current item
+
+```
+W = [sr0, sr1)                 if sr0 ≠ NONE and sr1 ≠ NONE
+    [sr0, sr0 + 1)             if sr0 ≠ NONE and sr1 = NONE                 // same fallback as E5 flags.ishta
+    [jd0, jd0 + 1)             if sr0 = NONE,  jd0 = julday(Y,M,D,0) − k − λ/360   // local-mean midnight, astro-core §6.2 change 10
+```
+
+The element lists of the day (§9.2) are computed over W: `dayElements(element, W.start, W.end)`, calendar basis.
+`record.window = {start: W.start, end: W.end}`. Their §9.3 tags follow the §15.0.2 availability over these lists:
+udaya = the first entry of each list (iff sr0 ≠ NONE, else null); vriddhi = `list[0].end > sr1` and kshaya =
+`start > sr0 ∧ end ≤ sr1` (iff sr0 and sr1 exist, else false); `pastNextSunrise = end ≥ W.end` on every record (with
+sr1 = NONE or sr0 = NONE too, where W.end is sr0 + 1 or jd0 + 1), so it is true on the last entry of each list only.
+
+Two records find a shared element's transitions from different search starts (§9.1), so the same occurrence can
+differ between consecutive records by up to the §9.1 root tolerance (0.01 s; measured ≤ 5 ms over 60 days at four
+places). Everything derived from it (varjyam, amrita kala, Bhadra ends, `following`) inherits that tolerance.
+
+An item X (any span of this section or of the element lists) is **current** at instant t iff `X.start ≤ t < X.end`.
+The **next** item of a list is the item whose `start` equals the current item's `end`: the list successor, else
+`following[0]` (§15.13), `horaFollowing` (§15.4) or `choghadiyaFollowing` (§15.5).
+
+#### 15.0.4 Arithmetic, units, display
+
+- Instants are JD UT doubles. `D`, `N`, `NP` and nakshatra lengths `L` are in days.
+- Every formula is evaluated in IEEE double exactly as written: integer multipliers are exact doubles, the product
+  comes first, then the division, then the addition. Example: `sr0 + ((k − 1) * D) / 15`, never `sr0 + (k − 1) * (D/15)`.
+  The end of part k uses the same expression with `k`, so consecutive parts share their boundary bit for bit. This is
+  what makes the TypeScript engine and the Python oracle bit-identical (sunrise searches are bit-identical by
+  astro-core §6.2 change 7). The last part ends at `sr0 + (15 * D) / 15`, which may differ from `ss0` by one ulp;
+  tests compare it with `ss0` to 1e-9 d.
+- Display floors every instant to the minute (§9.1) and day lengths to the second (`h:mm:ss`). Drik Panchang rounds
+  to the nearest minute: over the E6B-X day pages the residual SE − Drik of every sunrise-anchored endpoint is
+  symmetric within [−0.58, +0.63] min. Tests against Drik therefore use ±1 min and compare raw instants, never
+  floored ones.
+
+#### 15.0.5 The record's clock: a sunrise on another civil date (astro-core §6.4.1 "two frames")
+
+Added at integration with E5's final output (E6b step 3b, 2026-12-07). sr0 reads the date as a local-mean-time date
+(astro-core §6.4.1). A record shows a date of a **clock**: the place's zone under `time.lmtPolicy`, a fixed-offset
+chart's offset, or local mean time. Within the day the clock differs from local mean time by δ = offset − 4λ − 1440·k
+minutes (|δ| ≤ 12 h). On that clock:
+- sr0 can fall on the **previous** civil date. Vorkuta (67.4974 N 64.0611 E) keeps Moscow time, 76 min behind local
+  mean time; the sunrise of Wednesday 2020-07-08 is Tuesday 23:04 MSK (E5-VD-13).
+- sr0 can be NONE although the Sun rises during the date. Kind (a): that sunrise starts the next date's Vedic day
+  (Vorkuta, Tuesday 2020-07-07, E5-VD-12). Kind (b): it starts the date's own Vedic day but falls before local mean
+  midnight, which the bound `r ≥ jd0` of astro-core §6.4.1 rejects (Norilsk, Saturday 2031-05-24 01:07 KRAT,
+  E5-VD-15).
+
+The record does not re-derive these facts. It carries E5's flag (`civilDaySunrise`, astro-core §6.4.1 "The flag"):
+
+```
+clock        = [c0, c1)                        // the date on the record's clock: UT of its starting and ending midnight
+sunriseClock = civilDaySunrise(date, clock)    // {sunrise, sunriseClockDate, clockSunrise}
+  r = R(n)                                     // n = J + 0.5 and jd0 as in astro-core §6.4.1
+  if r ≠ NONE and r ≥ jd0:   {sunrise: r, sunriseClockDate: 'previous' if r < c0, 'next' if r ≥ c1, else 'same',
+                              clockSunrise: null}
+  elif r ≠ NONE and r ≥ c0:  {sunrise: NONE, sunriseClockDate: null, clockSunrise: {at: r, kind: 'beforeLocalMeanMidnight'}}
+  elif R(n + 1) ≠ NONE and c0 ≤ R(n + 1) < c1:
+                             {sunrise: NONE, sunriseClockDate: null, clockSunrise: {at: R(n + 1), kind: 'startsNextDay'}}
+  else:                      {sunrise: NONE, sunriseClockDate: null, clockSunrise: null}
+```
+
+The clock's two midnights:
+- **Zone:** c0 is the first UT instant at which the zone clock (the effective offset of astro-core §4.4 under
+  `time.lmtPolicy`) reads the date. When local midnight occurs twice, that is the earlier reading. When it lies in a
+  gap, it is the instant of the jump. c1 is the same instant for the next date. So a day with a clock change lasts
+  23 or 25 h. The UTC instants become JD UT through `core.time.jdConversion`, as every clock time does (astro-core
+  §4.1).
+  - Example of the earlier reading: America/Havana ends summer time on Sunday 2025-11-02 at 00:00 standard time
+    (tzdb Rule Cuba, Nov Sun>=1 0:00s), so 00:00 is read at 04:00 and 05:00 UTC; the date runs from 04:00 UTC to
+    2025-11-03 05:00 UTC, 25 h.
+  - A date the zone clock skips has c1 = c0: no clock day, no record (TimeError INVALID_INPUT). Example:
+    Pacific/Apia went from −10 to +14 at 2011-12-29 24:00 (tzdb), so 2011-12-30 does not exist there; the records of
+    2011-12-29 and 2011-12-31 are contiguous (W.end of one is W.start of the other).
+- **Fixed offset** o minutes: c0 = julday(Y, M, D, 0h) − o/1440 and c1 = c0 + 1.
+- **Local mean time:** c0 = jd0 and c1 = jd0 + 1 (§15.0.3). On this clock `sunriseClockDate` is always `'same'`, and
+  only kind (a) can occur.
+
+`sunriseClock.sunrise = sr0` bit for bit on every record of a civil date. (The two polar-edge records of §15.14 keep
+the flag of their date, whose sunrise is not their sr0: the kind (b) clock sunrise that begins their Vedic day, or the
+date's sunrise later than the instant.) The record meets the consumer
+duty of astro-core §6.4.1 as follows:
+- A sr0 on another clock date keeps every field of the Vedic day named for the date. Its vara is the date's weekday
+  (G1). The display labels the sunrise from `sunriseClockDate`, for example "23:04, on the previous civil date".
+- A NONE sr0 with a `clockSunrise` is not "no sunrise". The `SUNRISE_POLAR` message says why the date has no sunrise
+  of its own (§15.0.2), and `data` carries the instant and the kind.
+
+Vectors: E5-VD-12..16 (`test/fixtures/external/E5.json`, JPL Horizons airless Sun-centre crossings) checked on the
+day record: Vorkuta 2020-07-07 (kind (a)), 2020-07-08 and 2020-07-09 (`'previous'`); Norilsk 2031-05-24 (kind (b));
+the §15.14 records at Vorkuta 2020-07-07 23:00 MSK and Norilsk 2031-05-24 01:30 KRAT (E5-VD-16).
+
+Cross-check of the clock branches (fix round 1): `clock_frame_cases` in `oracle/py/panchanga_periods.py` generates
+312 cases (Vorkuta UTC+3, Norilsk UTC+7, Naryan-Mar UTC+3, Nuuk UTC−2; local noon on 2020, 2026 and 2031 May 18–31 and
+July 3–14) that reach `'previous'`, kind (a) and kind (b) on the dump's fixed-offset clock: `python -I
+oracle/tools/clock_cases.py OUT.json`, then the usual `dump-ts.mjs` / `dump.py` / `compare.py`. The
+subset of the E5-VD dates and their neighbours (Vorkuta 2020-07-06…09, Norilsk 2031-05-23…25, the same command with
+`--subset`) is committed as `test/panchanga-periods/clock-frame-cases.json`. `test_clock_frame_cross_check` (oracle
+tests, in the gate) compares "panchanga2-ext" on it through both engines; `clock.test.ts` checks the branches.
 
 ### 15.1 Rahu kalam, Yamaganda, Gulika kalam
 
-Daytime divided into 8 equal parts; part `p` (1-based) = `[sr0 + (p−1)·D/8, sr0 + p·D/8)`.
+Daytime divided into 8 equal parts; part `p` (1-based) = `[sr0 + ((p − 1) * D) / 8, sr0 + (p * D) / 8)`. Requires DAY.
 
 | Vara | Rahu kalam part | Yamaganda part | Gulika kalam part |
 |---|---|---|---|
@@ -802,21 +1596,53 @@ Daytime divided into 8 equal parts; part `p` (1-based) = `[sr0 + (p−1)·D/8, s
 | Saturday | 3 | 6 | 1 |
 
 Sources: no classical verse located (UNVERIFIED; the scheme is South-Indian practice). Every cell of this table
-was verified against DRIK-DP (Sun 2026-07-05, Mon 2025-10-20, Tue 2025-01-14, Wed 2025-01-15, Thu 2024-10-31,
-Fri 2024-11-01, Sat Trondheim 2025-06-21; §17.8). Gulika *kalam* (this period) is unrelated to the upagraha
-Gulika/Mandi longitude (see the upagraha spec). Night variants are out of scope.
+was verified against DRIK-DP (§17.8) and again against DRIK-DP2 (E6B-X `DAY-*`: New Delhi 34 days, 204 endpoints
+within [−0.58, +0.46] min; Chennai 7 days, 42 endpoints; Trondheim 9 days, 24 endpoints, all within ±0.63 min).
+Gulika *kalam* (this period) is unrelated to the upagraha Gulika/Mandi longitude (see the upagraha spec). Night
+variants are out of scope.
 
 ### 15.2 Muhurtas
 
-15 day muhurtas of length `D/15` and 15 night muhurtas of length `N/15`. No other muhurta lists are required.
+```
+dayMuh(k)   = [sr0 + ((k − 1) * D) / 15, sr0 + (k * D) / 15)        k = 1..15     requires DAY
+nightMuh(k) = [ss0 + ((k − 1) * N) / 15, ss0 + (k * N) / 15)        k = 1..15     requires NIGHT
+muhurtas.day[k − 1] = dayMuh(k);  muhurtas.night[k − 1] = nightMuh(k)
+```
+
+The muhurta is 1/15 of the actual day or night, not a fixed 48 min. The deities of the muhurtas (NP, ch. 56) are
+given for reference, because the durmuhurta and Brāhma muhūrta rules below name them. They are not displayed by
+default.
+
+| k | Day muhurta (NP) | Night muhurta (NP) |
+|---|---|---|
+| 1 | Rudra | Īśa (Śiva) |
+| 2 | Ahi (Āśleṣā's deity, "Bhujaṅga") | Aja Ekapād |
+| 3 | Mitra | Ahirbudhnya |
+| 4 | Pitṛ | Pūṣan |
+| 5 | Vasu | Aśvins |
+| 6 | Varuṇa (Udaka) | Yama |
+| 7 | Viśvedevas | Agni (Āgneya) |
+| 8 | Vidhātṛ = **Abhijit** | Dhātṛ |
+| 9 | Brahmā | Indra |
+| 10 | Indra | Aditi |
+| 11 | Indrāgnī | Ijya (Bṛhaspati) |
+| 12 | Rākṣasa/Nirṛti (the translation's list is garbled here; the weekday verse calls it Rākṣasa) | Viṣṇu |
+| 13 | Varuṇa (Toyapa) | Arka |
+| 14 | Aryamā | Tvaṣṭṛ |
+| 15 | Bhaga | Vāyu |
 
 ### 15.3 Abhijit muhurta
 
-`Abhijit = [sr0 + 7·D/15, sr0 + 8·D/15)` — the 8th of the 15 day muhurtas, centred on apparent local noon.
-Length is `D/15` (not a fixed 48 min): DRIK-DP 2025-01-14 12:09–12:51 (42 min) and 2026-06-05 11:52–12:48 (56 min)
-match `D/15` (§17.8). Wednesday: DRIK-DP prints "None" (2025-01-15). DEFAULT `panchanga.abhijit.wednesday =
-none` (follow mainstream almanac display); `show` gives the computed interval with a note. Classical source for
-both the muhurta position and the Wednesday exclusion UNVERIFIED.
+`abhijit = dayMuh(8) = [sr0 + (7 * D) / 15, sr0 + (8 * D) / 15)`. Requires DAY. It is the 8th of the 15 day muhurtas
+(NP: Vidhātṛ), centred on apparent local noon. Its length is `D/15`, not a fixed 48 min: DRIK-DP 2025-01-14
+12:09–12:51 (42 min) and 2026-06-05 11:52–12:48 (56 min) match `D/15` (§17.8); DRIK-DP2 58 Delhi endpoints within
+[−0.56, +0.45] min.
+
+Wednesday: Drik prints "None" on every Wednesday in E6B-X (New Delhi 2025-01-15, -22, -29, 02-05, 02-12; Chennai
+2025-01-15), while it prints the same muhurta as Wednesday's durmuhurta (§15.6). DEFAULT
+`panchanga.abhijit.wednesday = none` gives `abhijit = null` on Wednesday (not listed in `flags.unavailable`); `show`
+gives `dayMuh(8)` with a note. Classical source for the Wednesday exclusion UNVERIFIED; NP ch. 56 names Abhijit as
+Wednesday's muhurta to avoid, which is consistent with it.
 
 ### 15.4 Hora (planetary hours)
 
@@ -824,60 +1650,682 @@ both the muhurta position and the Wednesday exclusion UNVERIFIED.
 CHALDEAN = [Saturn, Jupiter, Mars, Sun, Venus, Mercury, Moon]     // SS 12.31 descending order
 k0 = position in CHALDEAN of the vara lord
 hora i (i = 0..23): lord = CHALDEAN[(k0 + i) mod 7]
-unequal (DEFAULT): i < 12: [sr0 + i·D/12, sr0 + (i+1)·D/12);  i >= 12: [ss0 + (i−12)·N/12, ss0 + (i−11)·N/12)
-equal60:           [sr0 + i·1h, sr0 + (i+1)·1h)   (hora 24 is truncated at sr1 or extends past it; display as is)
+unequal (DEFAULT): i < 12: [sr0 + (i * D) / 12, sr0 + ((i + 1) * D) / 12)
+                   i ≥ 12: [ss0 + ((i − 12) * N) / 12, ss0 + ((i − 11) * N) / 12)
+equal60:           [sr0 + i / 24, sr0 + (i + 1) / 24)    (hora 24 ends at sr0 + 24/24, before or after sr1; shown as is)
+horaFollowing = {lord: CHALDEAN[(k0 + 24) mod 7], start: horas[23].end}
 ```
 
+Availability (§15.0.2): under `unequal` the 12 day horas need DAY and the 12 night horas need NIGHT. Under
+`equal60` all 24 need DAY. `horaFollowing` is the first hora of the next Hindu day. Its lord is always the next vara
+lord, because 24 ≡ 3 (mod 7) steps down CHALDEAN is one weekday forward. It needs NIGHT (unequal) or DAY (equal60).
+The current hora at t follows §15.0.3. Under `equal60`, t ≥ `horas[23].end` has no current hora; the panel then
+shows `horaFollowing` as next.
+
 Source: SS 12.79 "the regents of the Hours (hora) ... occur in downward order from Saturn"; first hora = vara
-lord (BPHS-G ch. 27 quoted in astro-core §6.2). `unequal` reproduces DRIK-HO exactly (§17.9). `equal60` is
-UNVERIFIED as a tradition and provided only as an option.
+lord (BPHS-G ch. 27 quoted in astro-core §6.2). `unequal` reproduces DRIK-HO exactly (§17.9) and DRIK-HO2
+(E6B-X `HORA-DEL-2025-01-14`, `-15`: 48 rows; 2025-01-14 ends with Venus 06:08–07:15, 2025-01-15 starts with
+Mercury 07:15, the next vara lord). `equal60` is UNVERIFIED as a tradition and provided only as an option.
 
-### 15.5 Choghadiya (optional)
+### 15.5 Choghadiya
 
-Day and night each divided into 8 equal parts (`D/8`, `N/8`). Names by planet:
+Day and night each divided into 8 equal parts (`D/8`, `N/8`). Names, lords and quality:
 
-| Planet | Choghadiya | Drik spelling |
-|---|---|---|
-| Sun | Udveg | Udvega |
-| Moon | Amrit | Amrita |
-| Mars | Rog | Roga |
-| Mercury | Labh | Labha |
-| Jupiter | Shubh | Shubha |
-| Venus | Chal | Chara |
-| Saturn | Kaal | Kala |
+| Planet | Choghadiya | Drik spelling | Drik label | `quality` |
+|---|---|---|---|---|
+| Sun | Udveg | Udvega | Bad | unfavourable |
+| Moon | Amrit | Amrita | Best | favourable |
+| Mars | Rog | Roga | Evil | unfavourable |
+| Mercury | Labh | Labha | Gain | favourable |
+| Jupiter | Shubh | Shubha | Good | favourable |
+| Venus | Chal | Chara | Neutral | neutral |
+| Saturn | Kaal | Kala | Loss | unfavourable |
 
 ```
 WEEKDAY_LORD = [Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn]      // index = vara (0 = Sunday)
-day part j (0..7):   lord = WEEKDAY_LORD[(vara + 5·j) mod 7]          // = CHALDEAN order starting at vara lord
-night part j (0..7): lord = WEEKDAY_LORD[(vara + 4 + 4·j) mod 7]
+day part j (0..7):   lord = WEEKDAY_LORD[(vara + 5·j) mod 7],      [sr0 + (j * D) / 8, sr0 + ((j + 1) * D) / 8)
+night part j (0..7): lord = WEEKDAY_LORD[(vara + 4 + 4·j) mod 7],  [ss0 + (j * N) / 8, ss0 + ((j + 1) * N) / 8)
+choghadiyaFollowing = {lord: WEEKDAY_LORD[(vara + 1) mod 7], name, quality, start: night[7].end}
 ```
 
-Resulting first parts: day Sun Udveg, Mon Amrit, Tue Rog, Wed Labh, Thu Shubh, Fri Chal, Sat Kaal; night Sun
-Shubh, Mon Chal, Tue Kaal, Wed Udveg, Thu Amrit, Fri Rog, Sat Labh. The day and night sequences for Tuesday were
-verified against DRIK-CH (§17.9); other weekdays follow from the formula (UNVERIFIED individually). No classical
-source; Gujarati/North-Indian practice (UNVERIFIED).
+The day sequence is the CHALDEAN order starting at the vara lord. `choghadiyaFollowing` is the next day's first day
+part. It equals night part j = 8 of the same formula, since (vara + 4 + 32) ≡ vara + 1 (mod 7). Resulting first
+parts: day Sun Udveg, Mon Amrit, Tue Rog, Wed Labh, Thu Shubh, Fri Chal, Sat Kaal; night Sun Shubh, Mon Chal, Tue
+Kaal, Wed Udveg, Thu Amrit, Fri Rog, Sat Labh.
+
+Every weekday's day and night sequence, the quality labels and the times were verified against DRIK-CH2 (E6B-X
+`CHOG-DEL-2025-01-12` … `-18`, with 2025-01-14 in §17.9). The Today panel's classes (DESIGN.md: Amṛta, Śubha,
+Lābha favour; Cala neutral; Roga, Kāla, Udvega avoid) are the `quality` column. No classical source;
+Gujarati/North-Indian practice (UNVERIFIED). `panchanga.choghadiya.enabled` (DEFAULT true) = false gives
+`choghadiya = null` and `choghadiyaFollowing = null`. `choghadiya` is null too when neither half is computed (no DAY,
+§15.0.2; §16.1).
+
+Quality on every record (strings pass, 2026-12-08). Every choghadiya span of every day record carries `quality`:
+E6a's `dayPanchanga`, the record the app's day view receives, as well as the full records of §16.1
+(`ChoghadiyaSpan.quality`, src/shared/types/panchanga.ts). `quality` is a function of the lord alone, so both records
+build their spans from one table (`CHOGHADIYA` and `choghadiyaSlot` in src/engine/panchangaPeriods.ts; the oracle's
+one table is `panchanga_ext.CHOGHADIYA`, which `panchanga_periods.py` reuses). The table's source is DRIK-CH2, whose
+pages label every part with its quality: Amrita "Best", Shubha "Good", Labha "Gain" are `favourable`; Chara "Neutral"
+is `neutral`; Udvega "Bad", Roga "Evil", Kala "Loss" are `unfavourable`. The cross-check carries it in `panchanga-ext`
+(`choghadiya` entries `{lord, quality, start_jd, end_jd}`, ARCHITECTURE "Extension: panchanga-ext") as well as in
+`panchanga2-ext` (§16.4). Vectors: §17.9 hand-worked from the DRIK-CH names of 2025-01-14 and Drik's label of each
+name (day: unfavourable, unfavourable, neutral, favourable, favourable, unfavourable, favourable, unfavourable; night:
+unfavourable, favourable, unfavourable, favourable, favourable, neutral, unfavourable, unfavourable), and the six
+DRIK-CH2 pages for the day record (test/panchanga/day.test.ts; oracle/tests/test_panchanga_ext.py).
+
+### 15.6 Durmuhurta
+
+| Vara | Spans (part, muhurta number) | NP ch. 56 (deity of the muhurta to avoid) |
+|---|---|---|
+| 0 Sunday | day 14 | Aryamā (day 14) |
+| 1 Monday | day 9, day 12 | Brahmā (day 9), Rākṣasa (day 12) |
+| 2 Tuesday | day 4, night 7 | Pitṛ (day 4), Āgneya (night 7) |
+| 3 Wednesday | day 8 | Abhijit (day 8) |
+| 4 Thursday | day 6, day 12 | Rākṣasa (day 12) only |
+| 5 Friday | day 4, day 9 | Brahmā (day 9), Pitṛ (day 4) |
+| 6 Saturday | day 1, day 2 | Āśleṣā/Bhujaṅga = Ahi (day 2) only |
+
+```
+periods.durmuhurta = [ {part, muhurta: k, start, end} for each (part, k) of the vara's row, in time order ]
+   with [start, end) = dayMuh(k) for part "day", nightMuh(k) for part "night"
+```
+
+- A day span needs DAY, the night span needs NIGHT. A span that is not available is omitted, and `durmuhurta` is
+  listed in `flags.unavailable`.
+- Saturday gives two adjacent entries (day 1 and day 2), not merged, as Drik prints them.
+- Wednesday's durmuhurta is `dayMuh(8)`, the Abhijit interval. It is listed whatever `panchanga.abhijit.wednesday`
+  says; Drik prints both "Abhijit None" and the Dur Muhurtam on Wednesdays.
+- Always computed, no setting. The plan's VERIFY gate is met by the external evidence below.
+
+Sources and choice. DRIK-DP2 matches the table on every weekday (E6B-X `DAY-*`, `TAB-DUR`): 116 New Delhi
+endpoints within [−0.58, +0.47] min, 24 Chennai endpoints within [−0.54, +0.38] min, 14 Trondheim endpoints within
+±0.63 min. NP ch. 56 (vv. 227b–228) names the avoided muhurtas by deity; mapped through the §15.2 table they give
+the same spans except that Thursday lacks day 6 and Saturday lacks day 1. The Drik table is often attributed to
+Muhurta Chintamani, but the verse was not located (UNVERIFIED). JJ (secondary) gives an hours-after-sunrise
+schedule that disagrees with both (its Tuesday night value is the 8th night muhurta). **Choice:** the Drik table,
+because it is what users compare with every day, and NP's list is a subset of it. The two extra spans only add
+caution.
+
+### 15.7 Nishita muhurta
+
+`periods.nishita = nightMuh(8) = [ss0 + (7 * N) / 15, ss0 + (8 * N) / 15)`. Requires NIGHT. It always contains the
+night's midpoint `ss0 + N/2` (7/15 < 1/2 < 8/15). It is not the civil midnight.
+
+Sources: DRIK-DP2 "Nishita Muhurta" (E6B-X `DAY-*`: 68 New Delhi endpoints within [−0.56, +0.42] min; Chennai 14
+within [−0.53, +0.30]; Trondheim 8 within ±0.44). Classical definition of Nishita as the 8th night muhurta
+UNVERIFIED (no verse located); the measured agreement fixes the convention.
+
+### 15.8 Brāhma muhūrta
+
+```
+periods.brahmaMuhurta = [ssP + (13 * NP) / 15, ssP + (14 * NP) / 15)       requires PREV_NIGHT
+```
+
+This is the 14th muhurta of the night that ends at this day's sunrise. It ends one previous-night muhurta (`NP/15`)
+before `sr0` and lies before `sr0`, in the early morning of the civil date. It is proportional to the night, not a
+fixed 96 min before sunrise. It is bit-identical to `nightMuh(14)` of the previous day's record, because `srP` and
+`ssP` are that record's `sr0` and `ss0` (§15.0.1).
+
+Name: *Brāhma muhūrta* (ब्राह्म मुहूर्त), with the vṛddhi adjective *brāhma*, "of Brahman", as in Manusmṛti 4.92
+*brāhme muhūrte budhyeta* (one should wake in the brāhma muhūrta). The display label, the `SUNRISE_POLAR` item name
+(§15.0.2) and the engine's strings write it so (SCOPE ruling 14; strings pass, 2026-12-08: they wrote "Brahma
+muhūrta", the almanac form ब्रह्म मुहूर्त). The key stays `brahmaMuhurta`.
+
+Sources: the name, Manusmṛti 4.92 (G. Bühler tr., *The Laws of Manu*, Sacred Books of the East 25, Oxford 1886,
+IV.92); the verse names the time, not its span. The span: WP-MUH lists it as muhurta 29 of 30 (the 14th of the
+night). DRIK-DP2: 68 New Delhi endpoints within [−0.49, +0.47] min, Chennai 14 within [−0.56, +0.37],
+Trondheim 2025-06-21 02:35–02:49 (a 3 h 20 min night).
+
+### 15.9 Varjyam (tyajya) and Amrita kala
+
+Each nakshatra has a fixed offset g in ghatis (1/60 of the nakshatra's own duration) for its varjyam window and
+for its amrita-kala window; each window lasts 4 ghatis.
+
+| idx | Nakshatra | Varjyam g | Amrita g | | idx | Nakshatra | Varjyam g | Amrita g |
+|---|---|---|---|---|---|---|---|---|
+| 0 | Ashwini | 50 | 42 | | 14 | Swati | 14 | 38 |
+| 1 | Bharani | 24 | 48 | | 15 | Vishakha | 14 | 38 |
+| 2 | Krittika | 30 | 54 | | 16 | Anuradha | 10 | 34 |
+| 3 | Rohini | 40 | 52 | | 17 | Jyeshtha | 14 | 38 |
+| 4 | Mrigashira | 14 | 38 | | 18 | Mula | **20 and 56** | 44 |
+| 5 | Ardra | 21 | 35 | | 19 | Purva Ashadha | 24 | 48 |
+| 6 | Punarvasu | 30 | 54 | | 20 | Uttara Ashadha | 20 | 44 |
+| 7 | Pushya | 20 | 44 | | 21 | Shravana | 10 | 34 |
+| 8 | Ashlesha | 32 | 56 | | 22 | Dhanishtha | 10 | 34 |
+| 9 | Magha | 30 | 54 | | 23 | Shatabhisha | 18 | 42 |
+| 10 | Purva Phalguni | 20 | 44 | | 24 | Purva Bhadrapada | 16 | 40 |
+| 11 | Uttara Phalguni | 18 | 42 | | 25 | Uttara Bhadrapada | 24 | 48 |
+| 12 | Hasta | 21 | 45 | | 26 | Revati | 30 | 54 |
+| 13 | Chitra | 20 | 44 | | | | | |
+
+```
+for each entry e of the day's nakshatra list (§9.2 over W; e.start and e.end are the true instants, also for the
+first and the last entry):
+   L = e.end − e.start
+   for g in VARJYAM_GHATI[e.idx]:   s = e.start + (g * L) / 60;  t = e.start + ((g + 4) * L) / 60
+                                    emit {nakshatra: e.idx, ghati: g, start: s, end: t}  if W.start ≤ s < W.end
+   the same with AMRITA_GHATI[e.idx] into periods.amritaKala
+both lists ordered by start
+```
+
+- **Scaling.** The scale is a time fraction of the nakshatra's actual duration L. It is not a longitude fraction:
+  against Drik the time fraction gives SE − Drik in [−0.24, +0.99] min over 136 window endpoints, the longitude
+  fraction up to ±5.7 min. Since g + 4 ≤ 60, every window lies inside its nakshatra.
+- **Assignment.** A window belongs to the day whose W contains its start. It is listed unclipped, even when it ends
+  after W.end, and the next day does not repeat it (Drik: 2025-02-04 lists Bharani 06:55–08:26 Feb 05; 2025-02-05
+  does not). Over consecutive days every window therefore appears exactly once, up to the §15.0.3 transition
+  tolerance: a window whose start lies within 0.01 s of the sunrise between two records could be listed by both or
+  by neither (INV-P7).
+- Always computed (polar days use the fallback W). Basis: calendar, because the nakshatra list is (§2.5.3).
+- The ghati offsets are 0-based. Drik's tutorial prints 1-based ranges ("51 to 54" for g = 50).
+
+Sources and choice. Every cell, including Mula's second window, was re-derived from DRIK-DP2. Each printed window
+was located inside the nakshatra bracketed by Drik's own printed nakshatra ends. The derived offsets lie within
+0.035 ghati of the table, and the lengths within 0.1 ghati of 4 (E6B-X `TAB-VARJ-AMRITA`, with all evidence; worked
+example New Delhi 2025-01-14: Pushya 10:17 Jan 14 → 10:28 Jan 15, L = 1451 min, varjyam 18:20–19:57, amrita
+04:01–05:38 Jan 15). The text tables disagree with each other on a few rows:
+
+| Row | Drik (chosen) | Other readings |
+|---|---|---|
+| Varjyam Ardra | 21 | 11 (Praśnamārga, PM-WL) |
+| Varjyam Hasta | 21 | 22 (Kālaprakāśikā, Kumārasvāmīyam, Praśnamārga); 21 (Kāla Vidhāna Paddhati) — SAPT-KUM, PM-WL |
+| Varjyam Mula | 20 and 56 (daily pages) | 20 only (Praśnamārga, Kālaprakāśikā, KVP); 56 only (DRIK-TY tutorial, ASH); 20 & 56 (Kumārasvāmīyam) |
+| Amrita Anuradha | 34 | 28 (Praśnamārga as transcribed by PM-WL) |
+
+The Mādhavīyam amrita column in PM-WL follows a different scheme and is not used. **Choice:** Drik's daily
+values. They are the only table verified instant by instant, the text tables disagree among themselves, and for
+Mula listing both windows shows a user of either tradition the window they expect. No setting.
+
+### 15.10 Bhadra (Vishti karana)
+
+```
+karana entry e: bhadra = (1 ≤ e.idx ≤ 56 ∧ e.idx mod 7 == 0)            // the movable karana Vishti (§6)
+periods.bhadra = [ [max(e.start, W.start), min(e.end, W.end)) for each Vishti entry e of the day's karana list,
+                   if max(...) < min(...) ]                               // clipped to W, ordered by start
+```
+
+The same `bhadra` flag is set on `following.karana` entries. Always computed. DRIK-BV: "Bhadra is also known as
+Vishti Karana." Drik clips to the Hindu day. 2025-01-12 prints 05:03–07:15 Jan 13 (the next sunrise), 2025-01-13
+prints 07:15–16:26, and 2025-02-12 prints 07:02–07:05 (E6B-X `DAY-*`: Bhadra on 16 New Delhi, 2 Chennai and 6 Trondheim
+pages, e.g. Trondheim 2025-06-21 03:02–03:48). Bhadra-vasa (the loka of Bhadra by Moon sign) is out of scope.
+
+### 15.11 Moonrise and moonset
+
+Definition (fixed; independent of `core.sunrise.definition`): the topocentric apparent **centre** of the Moon at
+true altitude 0, **without refraction**. In SE terms this is
+`rise_trans(t, SE_MOON, SE_CALC_RISE|SE_BIT_DISC_CENTER|SE_BIT_NO_REFRACTION, SEFLG_SWIEPH, [λ, φ, 0], 1013.25, 15)`
+(set: `SE_CALC_SET`). Pressure and temperature have no effect. The geopos altitude is 0 whatever
+`sunrise.useElevation` says. SE's Moon rise/set includes parallax and ecliptic latitude unless
+`SE_BIT_GEOCTR_NO_ECL_LAT` is given, and it is not given here.
+
+The search is E5's (astro-core §6.5), not a loop of its own: the canonical windows with chained 10-minute restarts,
+so every event is query-independent and bit-identical for every caller. In astro-core §6.5 terms the fixed
+definition is the `hinduGeometric` family (rsmi bits 768 = `SE_BIT_DISC_CENTER | SE_BIT_NO_REFRACTION`) with
+`useElevation = false` (geopos altitude 0); P, T and the other settings do not matter.
+
+```
+M = the settings with core.sunrise.definition = hinduGeometric and core.sunrise.useElevation = false
+events = moonEventsBetween(W.start, W.end, geo, M)       // astro-core §6.5: every event e with W.start ≤ e < W.end, sorted
+record.moonEvents = {rises: [e.jdUt of kind rise], sets: [e.jdUt of kind set],
+                     moonrise: rises[0] ?? null, moonset: sets[0] ?? null}
+```
+
+- **Window.** W, the same window Drik uses. 2025-01-12 New Delhi prints moonset "06:46 AM, Jan 13", before the next
+  sunrise at 07:15. "No Moonrise" and "No Moonset" mean an empty list (2025-01-28; 2025-01-13, 2025-02-12).
+  astro-core §6.5 "Consumers" defers this window to here (its "civil midnight" wording predates §15.0.3).
+- **Several events.** At high latitude a list can hold two events of one kind. Trondheim: 2025-01-23 sets at 09:28
+  and 08:53 Jan 24; 2025-02-06 rises at 08:54 and 08:12 Feb 7. Drik prints only the first; the record lists all.
+- **Completeness.** A plain "stop at the first −2" loop misses almost every event at 63–70° N (it found 10 of 278
+  rises at Trondheim in 2025). E5's windowed search was validated against a brute-force altitude scan (astro-core
+  §6.5 "Validation"). The first text of this section specified its own loop (on flag −2 step the start by 0.25 d;
+  restart 1e-4 d after an event), which matched a brute-force 2-min scan for the whole of 2025 at New Delhi,
+  Trondheim and Tromsø (none missing, none spurious, max |Δ| 0.02 s). Change at implementation (E6b, 2026-12-07):
+  the record consumes E5's search instead, so that one Moon search exists. Over 500 cross-check cases (1000 places,
+  half at 64–72°) the two searches found the same 1718 events; all but one agree within 4.2e-6 d (0.4 s); one rise
+  at φ = −58.6° (case R0134) differs by 1.28e-5 d (1.1 s), where the first text's loop lands closer to the horizon
+  (true altitude 0.00001° against 0.0013°). Both are far inside the ±1 min of the external vectors.
+- **Grazing events** are kept (no minimum-duration filter). Trondheim 2025-02-07 07:31 is a 41-min dip of the
+  centre to −0.087°. Drik prints "No Moonset" there; the record lists the set (E6B-X `DAY-TRD-2025-02-06`
+  `knownDifference`).
+
+Sources and choice. Against DRIK-DP2 the definition above reproduces every first event and every "No …" except the
+grazing case. That is 65 New Delhi events within [−0.46, +0.45] min, 14 Chennai within [−0.12, +0.43] and 9
+Trondheim within [−0.42, +0.37], and 11 of 12 printed nulls. The other candidates fail: SE's default upper limb with
+refraction is off by up to ±5 min, and `SE_BIT_HINDU_RISING` (geocentric, no ecliptic latitude) by up to 21.7 min at
+Delhi and 105 min at Trondheim (E6B-X `MOON-DEF`). **Choice:** topocentric centre without refraction for every
+sunrise definition. It is the definition the published almanac uses, and the Moon's 1° parallax makes any
+geocentric variant wrong by tens of minutes. The plan's "same definition family as the Sun" holds only for
+`hinduGeometric` (centre, no refraction), minus its geocentric simplification.
+
+### 15.12 Tara bala and Chandra bala of the day (natal)
+
+Present when the request names a natal chart. Inputs: the chart's janma nakshatra `nJ` and natal Moon sign `mJ`,
+as the chart's planet table shows them: the chart ayanamsa, and the **topocentric** Moon when
+`core.positions.topocentric` is on (§8.2: "the planet table, the daśā seed and the tārās" use it; the birth
+pañcāṅga's geocentric nakshatra is not used here). The transit Moon's nakshatra and sign spans over W are computed with
+`chartGeo` (chart ayanamsa, geocentric), not `calSettings`. This is an exception to §2.5.3 and settles §2.5.10 open
+item 2: both sides of the comparison must use one zodiac. When `calA = chartA` (the default) the spans equal the day
+record's lists. External vector for the natal input: E6A-X `TOPO-02` (New Delhi 2024-02-14 04:40 UT; geocentric
+Revati / Mīna, topocentric Aśvinī / Meṣa, so every tārā count moves by one).
+
+Clarified at reconciliation (E6b step 3, 2026-12-07): the first text said "as the chart shows them (**chart** basis)",
+which the oracle read as `chartGeo`. With topocentric positions that took the geocentric Moon, and the variant sweep
+found 5 of 100 cases whose natal nakshatra or sign, and with it every tārā and candra row, differed from the chart's.
+
+```
+natal.tara    = for each transit nakshatra span e over W:
+                 {start: max(e.start, W.start), end: min(e.end, W.end), nakshatra: e.idx,
+                  tara: {count: c, tara: r, name}, favourable: r ∈ {2, 4, 6, 8, 9}}
+                 c = ((e.idx − nJ) mod 27) + 1,  r = ((c − 1) mod 9) + 1     // jaimini-misc §10.2
+natal.chandra = for each transit Moon-sign span m over W:
+                 {start, end (clipped as above), sign: m.idx, houseFromNatalMoon: h = ((m.idx − mJ) mod 12) + 1,
+                  favourable: h ∈ {1, 3, 6, 7, 10, 11}, ashtama: h == 8}
+```
+
+The spans tile W: the first starts at `W.start`, the last ends at `W.end`, and they are contiguous. Janma (r = 1) is
+not favourable. Sources: DRIK-DP2 "Tarabalam … Good" and "Chandrabalam" lists (E6B-X `BALA-DEL-2025-01-14`,
+`-01-17`: every list equals the rule; `BALA-DEL-SHUKLA`: the candra houses are the same in Śukla pakṣa, so the
+variant that also admits 2, 5, 9 in Śukla pakṣa is not used). Classical verse UNVERIFIED (muhurta tradition).
+
+### 15.13 Today-panel data: lengths, following elements, current pada, tags
+
+- `dinamana = D` if DAY else null; `ratrimana = N` if NIGHT else null (days; display `h:mm:ss`, floored). DRIK-DP2
+  prints both to the second. Tolerance ±10 s for |φ| < 35°, ±60 s otherwise (observed SE − Drik: −3.7 … −2.3 s
+  and +3.1 … +4.8 s at Delhi/Chennai, up to ∓32 s at Trondheim in June).
+- `following.{tithi, nakshatra, yoga, karana}`: the two elements after the last entry of each day list, each
+  `{index, start, end}`. Element 1 has `index = (last.idx + 1) mod n`, `start = last.end` and
+  `end = transitionAfter(f, (index + 1)·S, start)` (§9.1). Element 2 follows from element 1 in the same way. Extra
+  fields: tithi `paksha`, `numberInPaksha`; nakshatra `lord`; karana `name` (§6, under `karana.fixedOrder`) and
+  `bhadra`. Basis: calendar (§2.5.3). "Next" for the item current at t is the list successor or `following[0]`
+  (§15.0.3).
+- The previous element's end is `list[0].start` (for example "the previous yoga ended at …"), so no field is needed.
+- `moonRashi` entries gain `start`. The first entry's start is the true ingress
+  (`transitionBefore(λM, idx·30, W.start)`); the others are the previous entry's end. The Today line "Moon since"
+  reads it.
+- Pada ends of nakshatra entry e (calendar basis): `padaEnds[p − 1] = transitionAfter(λM, ((4·e.idx + p)·10)/3,
+  e.start)` for p = 1..3 (§9.1; pada boundaries at multiples of 10/3°, §2.2), and `padaEnds[3] = e.end`.
+  Current pada at t: the p ∈ 1..4 with `[p == 1 ? e.start : e.padaEnds[p − 2], e.padaEnds[p − 1])` containing t.
+  Example from E6B-X `TODAY-DEL-2025-01-15T14:00`: Ashlesha pada 1 runs 10:28–16:36; its pada ends 16:36, 22:47,
+  05:00 and 11:16 Jan 16 (Drik).
+- Kshaya/vriddhi tags (§9.3) are shown for tithi, nakshatra and yoga. **Karana entries carry `kshaya = false`.** The
+  §9.3 position rule would mark a karana lying wholly inside the day almost every day: 2025-01-11 Delhi prints
+  Kaulava and Taitila both inside the day, untagged. No almanac tags karana kshaya.
+- Years, masa, paksha, ritu and ayana: §12–§14, unchanged.
+
+### 15.14 The day containing an instant: `vedicDayPanchanga(t, place, settings)`
+
+The Today panel and "Sky now" need the record of the Hindu day that contains "now", which before sunrise is the
+previous civil date's record.
+
+```
+v    = vedicDayAt(t, geo, settings)                               // E5
+k(x) = dateLineShift(offsetAt(x), λ)                              // astro-core §6.2 change 10, effective offset at x
+if v.sunrise ≠ NONE and v.flags.ishta:
+    sr0    = v.sunrise
+    date   = gregorian(w(sr0) + k(sr0))                           // the clock in force at the Hindu day's sunrise
+    record = the day record of §15–§16 of date with this sr0
+else:
+    date   = gregorian(floor(t + 0.5 + λ/360) + k(t))             // local-mean civil date of t
+    record = the day record of date with sr0 treated as NONE: W = [jd0, jd0 + 1) of §15.0.3
+gregorian(n) = the proleptic Gregorian date whose noon is JD n
+```
+
+Properties:
+- W contains t.
+- In the first branch `record.sun.sunrise == v.sunrise` bit for bit.
+- For an ordinary date and any t in `[sr0, sr1)`, `vedicDayPanchanga(t)` deep-equals `dayPanchanga(date)`.
+- They can differ only near the polar circles. There, a sunrise in the last 16.5 min before local-mean midnight
+  (astro-core change 10) is not the `sunriseOnCivilDate` of any date, or a polar-night date still has a sunrise later
+  than t. `vedicDayPanchanga` follows the sunrises and never skips a Hindu day.
+- The record is built with its own date's clock: k from the civil offset at local noon (as `dayPanchanga`), and
+  `clock` from the date's two midnights on the place's zone or the fixed offset (§15.0.5). `k` above only selects
+  the date. It is read at the sunrise, not at t: a zone that changes its date-line shift inside a Hindu day would
+  otherwise name the day after the clock's new date. Example (tzdb: Pacific/Apia went from −10 to +14 at
+  2011-12-29 24:00, skipping 2011-12-30): at 2011-12-30 12:00 UTC (Saturday 02:00 by the clock) the Hindu day is the
+  one that began at Thursday's sunrise on the −10 clock, k = 0 there, so the record is Thursday 2011-12-29's; k at t
+  (+14, k = 1) would name 2011-12-30, which has no record. At 20:00 UTC, after Saturday's sunrise on the +14 clock,
+  the record is Saturday 2011-12-31's.
+- The record keeps its date's clock flag (§15.0.5) also where its sr0 is not the date's sunrise. The second branch
+  names the date's later sunrise in the SUNRISE_POLAR data (`dateSunrise`, §15.0.2).
+- The record of a Vedic day that began before the clock midnight is the record of the date it is named for. Example
+  (E5-VD-13): at Vorkuta on Tuesday 2020-07-07 23:30 MSK the record is that of Wednesday 2020-07-08, with
+  `sunriseClock.sunriseClockDate = 'previous'`.
+
+Implementation (E6b fix round 1, 2026-12-07): `vedicDayPanchanga(t, place, settings)` and
+`dayPanchangaFull(date, place, settings)` return a record on every date the clock has (§16.1, §16.2). On an ordinary
+day (E6a's record has sr0 < ss0 < sr1 and its sun events are the divisions') `applyDayDivisions` overlays the §15
+fields on `dayPanchanga(date)`. Every other record is assembled from the §15 divisions over W
+(`dayRecordFromDivisions`): partly polar days, days without a sunrise, the record of a Hindu day whose sunrise is not
+its date's `sunriseOnCivilDate` (Norilsk 2031-05-24 01:30 KRAT, E5-VD-16), and the second-branch record (Vorkuta
+2020-07-07 23:00 MSK: the record of 2020-07-08 without a sunrise). On ordinary days the two assemblies are equal field
+for field (test/panchanga-periods/record.test.ts). The first version threw `NotImplementedError` on the non-ordinary
+cases while waiting for E6a (Request R1).
+
+Change at fix round 1 (E6b, 2026-12-07): k was taken at t. That is the same on every clock without a date-line jump
+inside a Hindu day; Pacific/Apia 2011-12-30 (above) is the case where it differs.
+
+The `dayPanchanga` channel: a request with `instant` (JD UT) returns `vedicDayPanchanga(instant, place, settings)`,
+the record whose W contains the instant, whatever date it is named for (`date` is not read then); a request without
+it returns the record of `date` (§16.1 "Assembly"). A reader that asks for "now" sends the instant, since near the
+polar circles the record of today's civil date need not contain it. Vector (the defaults, `hinduGeometric`): Tromsø
+2027-01-18 has no sunrise and 2027-01-19's is at 11:44:43 CET (pyswisseph `rise_trans`, disc centre without
+refraction: 11:45:21), so from 2027-01-18 23:44:10.8 CET (local mean midnight) to that sunrise no Hindu day contains
+"now". The record of the date 2027-01-19 has W = [sunrise, next sunrise), which does not contain 03:00 CET; the
+instant 2027-01-19 03:00 CET gets the second-branch record of 2027-01-19, sr0 treated as NONE, W = [2027-01-18
+23:44:10.8, 2027-01-19 23:44:10.8) CET (jd0 = julday(2027, 1, 19, 0) − λ/360). From the sunrise on, the instant's
+record deep-equals `dayPanchangaFull('2027-01-19')` (test/panchanga/window-instant.test.ts).
+- Changed 2026-12-09 (Wave 2A close): the channel took only `date`, so the Today panel at Tromsø on 2027-01-19 before
+  11:44 showed a record whose window did not contain "now".
+
+### 15.15 Invariants (property tests; bit-exact unless stated)
+
+- **INV-P1** Contiguity: `dayMuh(k).end == dayMuh(k + 1).start`; likewise night muhurtas, kalam parts, horas and
+  choghadiya parts.
+- **INV-P2** `abhijit`, when not null, equals `dayMuh(8)`.
+- **INV-P3** Wednesday's durmuhurta equals `dayMuh(8)` under both `abhijit.wednesday` values.
+- **INV-P4** `nishita.start ≤ ss0 + N/2 < nishita.end`.
+- **INV-P5** `brahmaMuhurta` equals `nightMuh(14)` of the record with `sr0 = srP`, and `brahmaMuhurta.end < sr0`.
+- **INV-P6** Every varjyam/amrita window lies in `[e.start, e.end]` of its nakshatra.
+- **INV-P7** Over consecutive dates with defined sunrises, every window appears in exactly one record (matched to
+  the §9.1 root tolerance, 0.01 s: consecutive records find shared transitions from different starts, §15.0.3).
+- **INV-P8** Every `periods.bhadra` span lies within W and within one Vishti karana.
+- **INV-P9** `horaFollowing.lord == WEEKDAY_LORD[(vara + 1) mod 7] ==` next record's `horas[0].lord`;
+  `choghadiyaFollowing.lord ==` next record's `choghadiya.day[0].lord`.
+- **INV-P10** `following[0].start == last.end`, `following[1].start == following[0].end`, and the indices are
+  consecutive mod n.
+- **INV-P11** `moonEvents.rises` and `.sets` are strictly increasing and inside W.
+- **INV-P12** `flags.polarUndefined ⇔ flags.unavailable ≠ [] ⇔` a `SUNRISE_POLAR` warning is present.
+- **INV-P13** `natal.tara` and `natal.chandra` each tile W.
+- **INV-P14** `vedicDayPanchanga(t).window` contains t.
+
+### 15.16 Sources, external vectors, open questions
+
+Citation keys of §15 (in addition to §0):
+
+| Key | Source |
+|---|---|
+| DRIK-DP2 | Drik Panchang day pages, `https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=<id>&date=DD/MM/YYYY`: New Delhi 1261481, 2025-01-10 … 2025-02-12 (34 days); Chennai 1264527, 2025-01-13 … 23 (11 days); Trondheim 3133880, 2025-01-22/23/24, 01-27/28, 02-05 … 08, 06-21, 06-23/24, 12-21 (13 days). Site default "Edge" sunrise (= `upperLimbRefracted`). Accessed 2026-12-07. Drik gives no page for polar latitudes (Tromsø: "High Latitudes are not entertained"). |
+| DRIK-CH2 | Drik Panchang Choghadiya, `https://www.drikpanchang.com/muhurat/choghadiya.html?geoname-id=1261481&date=DD/MM/YYYY`, 2025-01-12, 13, 15, 16, 17, 18. Accessed 2026-12-07. |
+| DRIK-HO2 | Drik Panchang Hora, `https://www.drikpanchang.com/muhurat/hora.html?geoname-id=1261481&date=DD/MM/YYYY`, 2025-01-14 and 15. Accessed 2026-12-07. |
+| DRIK-TY | Drik Panchang tutorial "Nakshatra Thyajyam", `https://www.drikpanchang.com/tutorials/panchang-utilities/nakshatra-thyajyam.html` (1-based ghati ranges). |
+| DRIK-BV | Drik Panchang "Bhadravasa", `https://www.drikpanchang.com/panchang/info/bhadravasa/bhadravasa.html`. |
+| NP | Nārada Purāṇa, tr. G. V. Tagare, Pūrvabhāga ch. 56 "Description of the Muhūrtas", vv. 227b–228 and the muhurta lists, `https://www.wisdomlib.org/hinduism/book/narada-purana-english/d/doc1597817.html`. |
+| SAPT-KUM | V. Padmanabhan, "Kumaraswamiyam – 4" (2023), visha-ghati tables of Kālaprakāśikā ch. 32, Kāla Vidhāna Paddhati and Kumārasvāmīyam II(5), `https://saptarishisastrology.com/?p=4080` (secondary). |
+| PM-WL | Radhakrishnan (2017), "Significance of the Moon in ancient civilizations", §11, Table 5.6 (amrita ghatika per Mādhavīyam and Praśnamārga; visha ghatika), `https://www.wisdomlib.org/hinduism/essay/significance-of-the-moon-in-ancient-civilizations/d/doc1187665.html` (secondary). |
+| ASH | astroshastra.com "Blemishes in Muhurta", `https://www.astroshastra.com/Muhurta/blemishesmuhurta.php` (secondary). |
+| JJ | Jeevanjali, durmuhurta article (2026-09-28), `https://www.jeevanjali.com/dharm/dur-muhurat-kya-hota-hai-janiye-is-samay-kya-kare-kya-na-kare-2026-09-28` (secondary; not used). |
+| TAD | timeanddate.com, Tromsø sunrise/sunset, `https://www.timeanddate.com/sun/norway/tromso?month=11&year=2025` and `?month=5&year=2025`. Accessed 2026-12-07. |
+| WP-MUH | Wikipedia "Muhurta", `https://en.wikipedia.org/wiki/Muhurta` (secondary). |
+| E6B-X | `test/fixtures/external/E6b.json`: the external vectors of §15–§16 (input, expected, tolerance, source, how obtained). |
+| E5-VD | `test/fixtures/external/E5.json` vectors E5-VD-12..16 (E5's; JPL Horizons airless Sun-centre crossings at Vorkuta and Norilsk on their zone clocks). §15.0.5 checks the day record against them; they are not copied into E6B-X. |
+
+E6B-X holds 77 vectors.
+- 58 `DAY-*` day records (New Delhi 34, Chennai 11, Trondheim 13). Each checks the kalams, Abhijit, durmuhurta,
+  Nishita, Brāhma muhūrta, varjyam, amrita kala, Bhadra, the first moonrise/moonset, the day/night lengths, the limb
+  lists and the kshaya/vriddhi cases.
+- 6 `CHOG-*` and 2 `HORA-*` vectors.
+- 4 `POL-*` polar vectors.
+- 3 `BALA-*` vectors.
+- `TAB-VARJ-AMRITA`, `TAB-DUR`, `MOON-DEF` and the aggregate `TODAY-DEL-2025-01-15T14:00`.
+
+Corrections at implementation (E6b, 2026-12-07), each recorded in the vector's `correction` field and derived from
+the published text or from this spec's rules, never from engine output:
+- `CHOG-*` night rows 5–8 and `HORA-*` rows 19–24 after civil midnight carried the page's base date. Drik prints the
+  date suffix only at the end of a row ("12:30 AM to 01:38 AM, Jan 15"), so each start is the previous row's end.
+- `DAY-TRD-2025-02-07` and `-02-08` Nishita start: Drik prints "12:00 PM to 01:04 AM, Feb 08" for a 64-minute span
+  that ends after midnight. The start is 00:00 of the end's date, not noon.
+- `POL-TRO-2025-05-17`: vara 6 (§15.0.2 change); `POL-TRO-2025-11-27` and `-05-17`: `unavailable` in table order.
+- `HORA-DEL-2025-01-15`: the `horaFollowing` note had been copied from the 2025-01-14 vector.
+- The DAY tolerance text named a non-existent vector id (now `DAY-TRD-2025-02-06`); the file comment now defines
+  `kshayaVriddhiNearSunrise`, and "upto Full Night" limb ends are read as "past the next sunrise".
+
+Additions at fix round 1 (E6b, 2026-12-07), from new captures of the same Drik pages:
+- 8 `DAY-*` pages: Chennai 2025-01-13, 01-21, 01-22, 01-23; Trondheim 2025-01-27 (Monday), 01-28 (Tuesday), 06-23
+  (Monday), 06-24 (Tuesday).
+- `DAY-CHE-2025-01-23` is a boundary page, marked `karanaNearNextSunrise` (defined in the file comment). Drik prints
+  Vanija "upto 06:36 AM, Jan 24", the next sunrise at 06:36, then Vishti with a Bhadra span "06:36 AM, Jan 24 to
+  06:36 AM, Jan 24". Within the ±2 min karana tolerance, Vishti can begin on either side of the next sunrise. So the
+  page asserts Vanija's end (±2 min of the printed end and of sr1) and the two consistent outcomes, not the Vishti
+  entry or the Bhadra span.
+- `MOON-DEF` covers the 58 pages. A second independent pyswisseph script reproduces its 50-page figures exactly and
+  gives the new ones (its `correction` field).
+
+Coverage against the plan's acceptance "Drik cross-check, 10 dates × 3 cities": New Delhi 34 dates, Chennai 11 (10
+fully asserted plus the boundary page), Trondheim 13: 58 day pages, every weekday at each city. Drik refuses polar
+latitudes, so the polar records are checked against timeanddate.com (POL-TRO-*); their values at sunrise are checked
+against New Delhi's record of the same date, where no month, sankranti or paksha boundary lies between the two
+sunrises (test/panchanga-periods/record.test.ts).
+
+All use `core.sunrise.definition = upperLimbRefracted`. Tolerances:
+- ±1 min for sunrise-anchored periods and moon events.
+- ±2 min for varjyam/amrita and for tithi, karana and nakshatra ends; ±3 min for yoga ends (§17 intro).
+- ±10 s / ±60 s for day lengths.
+- ±3 min for the polar rows, where the Sun crosses the horizon at a grazing angle.
+
+Open questions where the sources disagree, with the choice made:
+
+| # | Question | Choice | Why |
+|---|---|---|---|
+| 1 | Durmuhurta on Thursday and Saturday: Drik (day 6 + 12; day 1 + 2) vs NP (day 12; day 2) | Drik table, no setting | Verified on every weekday; NP's spans are a subset; MC verse not located |
+| 2 | Varjyam Ardra (21/11), Hasta (21/22), Mula (20/56/both); Amrita Anuradha (34/28) | Drik daily values, Mula both | Only table verified instant by instant; texts disagree among themselves |
+| 3 | Moonrise definition: upper limb refracted / Hindu rising / topocentric centre unrefracted | Topocentric centre, no refraction, for every sunrise setting | Reproduces all Drik events (±0.46 min); the others err by 5–105 min |
+| 4 | Several or grazing moon events in one day (Drik shows the first; misses a 41-min grazing set) | List all, keep grazing events; `moonrise`/`moonset` = first | Any filter threshold would be arbitrary; the first-event fields still match Drik |
+| 5 | Karana kshaya tag (DESIGN shows one; Drik never does) | `kshaya = false` on karanas | The position rule fires almost daily; not an almanac fact |
+| 6 | Basis of tara/chandra bala (calendar per §2.5.3 vs chart; §2.5.10 item 2) | Chart basis for both natal and transit | One zodiac per comparison; equals the record lists under default settings |
+| 7 | Polar days: all-or-nothing (old §16 `polarUndefined`) vs per item | Per item (DAY, NIGHT, PREV_NIGHT) with `flags.unavailable` | A day without a night still has a vara, kalams and day horas (Tromsø 2025-11-26) |
+| 8 | Chandra bala in Śukla pakṣa (some texts add houses 2, 5, 9) | Same six houses in both pakṣas | Drik Śukla-pakṣa pages show the same six houses |
+| 9 | Nishita and Brāhma muhūrta: fixed clock spans (popular "midnight ± 24 min", "96 min before sunrise") vs muhurtas | 8th night muhurta; 14th muhurta of the previous night | Matches Drik to the minute at 13°–63° N; WP-MUH numbering |
 
 ---
 
 ## 16. Output record (per civil day)
 
+### 16.1 Record
+
+Fields marked ★ are added or changed by §15 (plan E6b). The others are unchanged.
+
 ```
 DayPanchanga {
-  date, place, tz, sunriseDefinition, ayanamsaMode,
-  sunrise, sunset, nextSunrise, moonSignAtSunrise, sunSignAtSunrise,
-  vara {idx, name, lord},
-  tithi[]     {idx, name, paksha, start, end, pastNextSunrise, kshaya},   udayaTithi, tithiVriddhi
-  nakshatra[] {idx, name, lord, deity, start, end, padaEnds[4], kshaya}, udayaNakshatra, nakshatraVriddhi
-  yoga[]      {idx, name, start, end, kshaya},                             udayaYoga
-  karana[]    {k, name, start, end},
-  moonRashi[] {idx, end}, sunRashi {idx, sankrantiInstantIfToday},
-  masa {amanta {name, adhika, kshayaFollows}, purnimanta {name, adhika}}, paksha,
-  year {shaka, vsChaitradi, vsKartikadi, kali, samvatsaraSouth, samvatsaraNorth, jovianRunning},
-  ayana, ritu,
-  rahuKalam, yamaganda, gulikaKalam, abhijit | null, horas[24], choghadiya {day[8], night[8]},
-  flags {nearBoundary[], polarUndefined}
+  date, place, civilOffset, sunriseDefinition, ayanamsaMode, calendarAyanamsa, ayanaSystem, rituSystem,
+  ★ window {start, end},                                            // W, §15.0.3
+  sun {sunrise, sunset, nextSunrise, definition},                  // sr0, ss0, sr1 (null = NONE)
+  ★ clock {start, end},                                             // the date on the record's clock, §15.0.5
+  ★ sunriseClock {sunrise, sunriseClockDate, clockSunrise {at, kind} | null},   // §15.0.5 (E5 CivilDaySunrise)
+  ★ dinamana | null, ratrimana | null,                             // days, §15.13
+  moonSignAtSunrise, sunSignAtSunrise,                             // ★ null iff sr0 = NONE (§15.0.2 `udaya`)
+  vara {index, lord} | null,
+  tithi[]     {index, paksha, numberInPaksha, start, end, pastNextSunrise, kshaya},  udayaTithi, tithiVriddhi
+  nakshatra[] {index, lord, start, end, padaEnds[4], pastNextSunrise, kshaya},       udayaNakshatra, nakshatraVriddhi
+  yoga[]      {index, start, end, pastNextSunrise, kshaya},                          udayaYoga
+  karana[]    {index, name, start, end, pastNextSunrise, ★ kshaya = false, ★ bhadra},
+  ★ following {tithi[2] {index, paksha, numberInPaksha, start, end}, nakshatra[2] {index, lord, start, end},
+               yoga[2] {index, start, end}, karana[2] {index, name, bhadra, start, end}},
+  moonRashi[] {index, ★ start, end}, sunRashi {index, sankrantiToday},
+  masa {amanta, purnimanta}, paksha, year {...}, ayana, ritu,      // ★ at sr0; null iff sr0 = NONE (§15.0.2 `udaya`)
+  rahuKalam, yamaganda, gulikaKalam, abhijit,                      // TimeSpan | null
+  muhurtas {day[15], night[15]} | null,                            // ★ a list is [] when its half is unavailable
+  horas[]  {lord, start, end},                                     // ★ 24, or 12 (DAY ∧ ¬NIGHT), or 0
+  ★ horaFollowing {lord, start} | null,
+  choghadiya {day[8], night[8]} {lord, name, ★ quality, start, end} | null,     // null when disabled or no half is computed
+  ★ choghadiyaFollowing {lord, name, quality, start} | null,
+  ★ periods {
+      durmuhurta[]  {part: 'day' | 'night', muhurta: 1..15, start, end},
+      nishita       {start, end} | null,
+      brahmaMuhurta {start, end} | null,
+      varjyam[]     {nakshatra, ghati, start, end},
+      amritaKala[]  {nakshatra, ghati, start, end},
+      bhadra[]      {start, end} },
+  ★ moonEvents {rises[], sets[], moonrise | null, moonset | null},
+  ★ natal {tara[] {start, end, nakshatra, tara {count, tara, name}, favourable},
+           chandra[] {start, end, sign, houseFromNatalMoon, favourable, ashtama}} | null | absent,
+  flags {nearBoundary[], polarUndefined, ★ unavailable[]},
+  warnings[]
 }
 ```
+
+All instants are JD UT. `muhurtas` is null only when both halves are unavailable; `choghadiya` likewise (and when
+`choghadiya.enabled` is false), so on a day without DAY both are null, never `{day: [], night: []}`. `periods` and
+`moonEvents` are present on every record, polar days included; their lists are empty or their fields null as §15.0.2
+says. Changed in the Wave 2A engine pass (2026-12-09): `choghadiya` was `{day: [], night: []}` on a day without DAY,
+which a view that tests the field for null showed as an empty Choghaḍiyā panel (Tromsø 2026-12-20); it now follows
+the `muhurtas` rule.
+
+`moonRashi[].start` is on every record, including E6a's own record (`dayPanchanga`, the record the `dayPanchanga`
+channel returns): the first entry's start is the true ingress before the window, `transitionBefore(λM, idx·30,
+W.start)`, and each later entry's start is the previous entry's end (§15.13). `applyDayDivisions` requires E6a's list
+and the §15 list to agree on every index, start and end. Vector: New Delhi 2025-01-14, Karka since 04:19 IST (DRIK-DP
+2025-01-13 prints "Mithuna upto 04:19 AM, Jan 14"; ±2 min), in `test/panchanga/day.test.ts` and the oracle's
+`test_panchanga_cal.py` `test_moon_rashi_start`.
+- Changed 2026-12-09 (Wave 2A engine pass): E6a's record dropped `start` (it mapped the list to `{index, end}`), so
+  the renderer could not say since when the Moon was in its sign on an ordinary day, while the §15 record had it.
+
+`window` is on every record, including E6a's own: on an ordinary day it is W = [sr0, sr1) (§15.0.3), the span its
+lists are computed over. Vectors (Tromsø 69.6489° N, 18.95508° E, Europe/Oslo, the defaults: `hinduGeometric`):
+2025-11-22 has a sunrise (11:03:40 CET; pyswisseph `rise_trans`, disc centre without refraction: 11:03:57) and no
+next sunrise, so W = [sunrise, sunrise + 1 d); 2026-12-20 has no sunrise, so W is local mean midnight to local mean
+midnight, jd0 = julday(2026, 12, 20, 0) − λ/360, i.e. [2026-12-19 23:44:10.8, 2026-12-20 23:44:10.8) CET (λ/360 d =
+1 h 15 min 49.2 s); an ordinary day's W equals [sun.sunrise, sun.nextSunrise) exactly
+(`test/panchanga/window-instant.test.ts`).
+- Changed 2026-12-09 (Wave 2A close): E6a's record had no `window`, so a reader of an ordinary day took W from the sun
+  times while a polar day's record carried it; one field now says it on every record.
+`natal` is absent when no chart was named, and null when the named chart has no usable Moon.
+
+Assembly (E6b fix round 1). On an ordinary day (E6a's `dayPanchanga` has sr0 < ss0 < sr1, and its sun events are
+those of the divisions) the record is E6a's with the ★ fields of the divisions overlaid (`applyDayDivisions`). Every
+other record is assembled from the divisions (`dayRecordFromDivisions`). Element lists and their tags come from the
+lists over W (§15.0.3), and `sun` and `sunRashi` (over W) from the divisions. The values at sunrise come from E6a's
+calendar functions at sr0 (§9.3, §12, §13, §14). E6a's record supplies only what does not depend on the sunrise:
+date, place, civil offset, sunrise definition, the setting echoes and its setting notes (`DayRecordBase`); nothing
+else of it is copied. On ordinary days both assemblies give the same record.
+- E6a's `dayPanchanga` returns that assembly itself for a day that is not ordinary (§7, §16.2): it builds the base
+  (identity, echoes, the UNVERIFIED setting notes without the Wednesday Abhijit note, the calendar-ayanamsa note) and
+  assembles it with the divisions of the date on its own clock (§15.0.5 `clockDay`). So the `dayPanchanga` channel
+  serves the §15.0.2 record on polar and partly polar days, and it equals `dayPanchangaFull` of the date there
+  (test/panchanga/polar-note.test.ts, test/panchanga-periods/record.test.ts). On an ordinary day the channel serves
+  E6a's record (with `periods` and `moonEvents`).
+- Changed 2026-12-09 (Wave 2A engine pass, fix round): E6a's record kept the all-or-nothing rule that §16.2 replaced,
+  and the channel served it (§7 "Changed"). `dayRecordFromDivisions` spread E6a's whole record under its own fields;
+  it now copies only the base, so a record passed again (an assembled record of a day that is not ordinary) lends
+  nothing that hangs on its own sunrise.
+
+### 16.2 Polar and partial days
+
+There is one rule, §15.0.2. The old all-or-nothing behaviour is replaced: `polarUndefined = !(sr0 < ss0 < sr1)`,
+with every sunrise-dependent field nulled. It is replaced in E6a's `dayPanchanga`, the record the `dayPanchanga`
+channel serves, too (2026-12-09, §7 and §16.1 "Assembly"; before, that record still nulled the vāra and the day parts
+of a day with its sunrise and sunset, Tromsø 2025-11-22 under the defaults). Element lists, `following`, `moonRashi`,
+varjyam, amrita kala, Bhadra, moon events and natal bala are computed over W on every day. The values at sunrise are computed whenever sr0 exists,
+so a sunrise without a sunset or without a next sunrise keeps its vara, masa, paksha, year, ayana and ritu. Every
+date the clock has gets a record (§15.0.5; a date the clock skips has none). Vectors: E6B-X `POL-TRO-*`, at record
+level in test/panchanga-periods/record.test.ts with the hinduGeometric dates of the same transitions (Tromsø
+2025-05-21, 2025-11-22).
+
+### 16.3 Warnings
+
+`SUNRISE_POLAR` (astro-core §6.2, §6.4.3) with `data {missing, unavailable}`, each a comma-joined string (§15.0.2),
+plus `clockSunrise` and `clockSunriseKind` when the Sun rises during a date that has no sunrise of its own
+(§15.0.5), or `dateSunrise` on the second-branch record of §15.14, and only that; it replaces any `SUNRISE_POLAR` the
+E6a record had. A sunrise on the previous civil date is not a warning: the record's
+`sunriseClock.sunriseClockDate` carries it (§15.0.5). The Varjyam table and the karana-kshaya rule are not UNVERIFIED
+warnings, because the external vectors verify them. `hora.system = equal60` keeps its UNVERIFIED warning (§15.4).
+
+A record assembled from the divisions (§16.1) recomputes E6a's warnings that depend on the sunrise from its own sr0
+and sr1, with E6a's texts. They are `MASA_NEAR_BOUNDARY` (with the masa, §12.2), `PANCHANGA_NEAR_BOUNDARY` (with the
+element flags, §9.4) and the §15.3 UNVERIFIED note, which is emitted only when an Abhijit is shown on a Wednesday.
+E6a's other warnings are kept. The order is E6a's: `SUNRISE_POLAR`, `MASA_NEAR_BOUNDARY`,
+`PANCHANGA_NEAR_BOUNDARY`, the UNVERIFIED setting notes, then `PANCHANGA_CALENDAR_AYANAMSA`.
+
+### 16.4 Oracle and dump
+
+The periods dump is the cross-check section `"panchanga2-ext"` (`src/engine/dumpExt/panchangaPeriods.ts`
+`panchanga2ExtDump`; oracle `oracle/py/panchanga_periods.py` `panchanga2_ext`). Per case, with the case's calc
+settings and ΔT:
+
+- **Civil date** (as `panchanga-ext`): `N = floor(jd_ut + tz_offset_hours/24 + 0.5)`; `date` = the Gregorian date of
+  N. `k = dateLineShift(tz_offset_hours·60, λ)`.
+- **Places** (as `sky-ext`, astro-core §6.6): P0 at the case latitude and altitude, and P1 at
+  `φ1 = s·(64 + (|φ0| mod 8))` (s = +1 if φ0 ≥ 0, else −1) and a fixed elevation of 1000 m, both with the case's
+  longitude and k. P1 makes polar and partial days frequent; its elevation matters only under
+  `core.sunrise.useElevation` (Review log change 11's dip at the polar edge; the Moon of §15.11 always uses altitude 0).
+- **Clock**: the case's fixed offset, `c0 = julday(Y, M, D, 0h) − tz_offset_hours/24`, `c1 = c0 + 1` (§15.0.5).
+- **Natal**: the case chart's own Moon (`bodies.Mo.nakshatra.index`, `bodies.Mo.sign`: chart ayanamsa, topocentric
+  at the case place when `core.positions.topocentric` is on; §15.12), for both places.
+- **Vedic day**: §15.14 at `jd_ut` and P0 (date, sunrise, and W of that day).
+
+```
+"panchanga2-ext": {
+  "date": "YYYY-MM-DD",
+  "places": [ place(P0), place(P1) ],
+  "vedic_day": { "date", "sunrise_jd" | null, "window": span }
+}
+place = {
+  "lat",
+  "sun": { "sunrise_jd", "sunset_jd", "next_sunrise_jd", "previous_sunrise_jd", "previous_sunset_jd" },  // or null
+  "clock": span,                                                    // [c0, c1), §15.0.5
+  "sunrise_clock_date": "previous" | "same" | "next" | null,        // sunriseClock.sunriseClockDate
+  "clock_sunrise": { "at_jd", "kind" } | null,                      // sunriseClock.clockSunrise
+  "window": span,                                                   // W
+  "day", "night", "prev_night": bool,                               // DAY, NIGHT, PREV_NIGHT
+  "vara": 0..6 | null,
+  "dinamana", "ratrimana": days | null,
+  "elements": { "tithi" | "nakshatra" | "yoga" | "karana" | "moon_rashi": [ { "index", "start_jd", "end_jd", "kshaya" } ] },
+               // nakshatra entries add "pada_ends_jd": [4 × { "at_jd" }]; karana entries add "bhadra" and carry
+               // kshaya = false; moon_rashi entries have no "kshaya"
+  "udaya": { "tithi", "nakshatra", "yoga" } | null,
+  "vriddhi": { "tithi", "nakshatra", "yoga" },                      // false when kshayaVriddhi is unavailable
+  "following": { "tithi" | "nakshatra" | "yoga" | "karana": [ 2 × { "index", "start_jd", "end_jd" } ] },  // karana: + "bhadra"
+  "rahu_kalam", "yamaganda", "gulika_kalam", "abhijit": span | null,
+  "muhurtas": { "day": [ span ], "night": [ span ] } | null,
+  "horas": [ { "lord", "start_jd", "end_jd" } ],
+  "hora_following": { "lord", "start_jd" } | null,
+  "choghadiya": { "day": [ { "lord", "quality", "start_jd", "end_jd" } ], "night": [ … ] } | null,
+  "choghadiya_following": { "lord", "quality", "start_jd" } | null,
+  "periods": { "durmuhurta": [ { "part", "muhurta", "start_jd", "end_jd" } ], "nishita": span | null,
+               "brahma_muhurta": span | null, "varjyam": [ { "nakshatra", "ghati", "start_jd", "end_jd" } ],
+               "amrita_kala": [ … ], "bhadra": [ span ] },
+  "moon_events": { "rises": [ { "at_jd" } ], "sets": [ { "at_jd" } ], "moonrise_jd" | null, "moonset_jd" | null },
+  "natal": { "moon_nakshatra", "moon_sign",
+             "tara": [ { "nakshatra", "count", "tara", "favourable", "start_jd", "end_jd" } ],
+             "chandra": [ { "sign", "house", "favourable", "ashtama", "start_jd", "end_jd" } ] },
+  "unavailable": [ key ],                                           // §15.0.2, table order
+  "missing": [ event ],                                             // §15.0.2 SUNRISE_POLAR data.missing
+  "polar_undefined": bool
+}
+span = { "start_jd", "end_jd" }
+```
+
+Lords are the planet codes `Su Mo Ma Me Ju Ve Sa`; `quality` is `favourable | neutral | unfavourable`; `part` is
+`day | night`. Every instant is a `*_jd` key, so `compare.py`'s generic rule applies (1e-5 d; no TOLERANCE hook); the
+two lengths are compared at 1e-9 (they are differences of bit-identical sunrise searches); ints, bools, strings,
+nulls and list lengths exactly. The E6B-X vectors are compared separately, with their stated tolerances.
+
+Reconciliation (E6b step 3, 2026-12-07; 500 cases of `gen_cases.py 500 --seed 4242`, 112 of 1000 places partly or
+wholly polar, plus the sweep `oracle/variants/panchangaPeriods.json`: 100 cases × 10 patches):
+- Before: 1002 leaf differences, all on the oracle side, which had been written from the first text of §15: (a) no
+  `missing` key (1000 places) and (b) the first text's own Moon loop (§15.11), one rise 1.28e-5 d off (case R0134,
+  φ = −58.6°). The oracle also read §15.0.1's first text (two-window look-ahead and look-back, unbounded sunset); that
+  changed no leaf. The sweep found two more oracle defects: (c) pada ends evaluated outside the calendar basis
+  (§15.13), up to 0.12 d off under `calendarAyanamsa` RAMAN and USER (200 cases); (d) a geocentric natal Moon under
+  `core.positions.topocentric` (§15.12, clarified above; 5 cases).
+- After the oracle fixes: 0 mismatches in both runs, and every one of the 97 numeric key patterns is bit-identical
+  (max |diff| 0), moon events included, because both sides now use astro-core §6.5's search.
+
+Integration with E5's and E6a's final output (E6b step 3b, 2026-12-07):
+- Unchanged values. With the final `vedicDayAt`, `sunriseOnCivilDate`, `moonEventsBetween` and E6a's element
+  functions, the TypeScript dump of the 500 cases was byte-identical to the step-3 dump, and it still matched the oracle
+  with 0 mismatches.
+- New keys `clock`, `sunrise_clock_date` and `clock_sunrise` (§15.0.5), and P1 at 1000 m. The 500 cases give 0
+  mismatches; every numeric key is bit-identical; apart from the new keys the default dump is unchanged.
+- Clock frame. The 500 cases have clocks within 15 min of local mean time, so they show no clock-frame case. A
+  dedicated run covers it: 312 cases at Vorkuta and Naryan-Mar (Moscow time), Norilsk (Krasnoyarsk time) and Nuuk
+  (UTC−2), 2020, 2026 and 2031, in May and July. Its 624 places include 70 sunrises on the previous civil date, 12
+  dates of kind (a) and 2 of kind (b). 0 mismatches.
+- Sweep. `oracle/variants/panchangaPeriods.json` now has 12 patches: `discCentreRefracted` with `useElevation`, and
+  `useElevation` under `hinduGeometric`, are added. 1200 cases, 0 mismatches.
+  - P1's elevation moved every one of the 69 P1 sunrises under the `discCentreRefracted` dip patch, and none under
+    `hinduGeometric`.
+  - The batch is run in two halves. A single TypeScript dump of all sections for 1200 cases exceeds the JavaScript
+    string limit (Request to INT).
 
 ---
 
@@ -1300,6 +2748,17 @@ These entries override the sections they name.
     candidate. Otherwise the result is `DATE_OUT_OF_RANGE`. For 1800 the bracket gives one name.
   - Implementation: `chaitraStarts`, `jovianAtMeshaSankranti` and `yearInfoAt` in `src/engine/panchanga.ts`.
     Test: `test/regression/year-info-range-start.test.ts`.
+- **R3 (xcheck+perf fix round 6, 2026-12-08). `panchanga-ext` `solar_month` on the calendar basis (§2.5.3).** The dump
+  read the saṃkrāntis with `elementSpanAt('sunRashi', sr0, r.settings)`. Since the element functions take the
+  ayanāṃśa they are given (§2.5.3), that was the chart-basis Sun span, while `sun_sign` (the day record's `sunRashi`)
+  is on `calSettings`. Under a calendar ayanāṃśa other than the chart's (`panchanga.json` patches 1–6), `sankranti_jd`
+  and `next_sankranti_jd` were about 1.5 d early (RAMAN against Lahiri, every case), and a case whose Sun sign at
+  sunrise differs between the two bases threw "Sun rashi at sunrise … != day record …" (the section became null:
+  3 of the 20 edge cases of `gen_cases.py 100 --seed 4242` under RAMAN). Rule (already §2.5.3's): the dump passes
+  `calendarSettings(s)`. The default settings (calendar LAHIRI = chart LAHIRI) are unaffected: the 500-case gate dump
+  (seed 4242) is byte-identical before and after. Implementation: `panchangaExtDump` in `src/engine/dump.ts`. Tests:
+  `test/integration/dump.test.ts` "panchanga-ext under a calendar ayanāṃśa other than the chart's" (three oracle
+  vectors, and each saṃkrānti checked as a RAMAN-sidereal Sun crossing with Swiss Ephemeris).
 
 ### Not changed, still open
 - Drik-derived values (Rahu, Abhijit, hora, choghadiya, samvatsara names, Adhika Chaitra year start) could not be

@@ -1,0 +1,20 @@
+{
+ "$comment": "IR-DA variant sweep (docs/spec/redesign/IR-DA.md §3 the boundary envelope and its pieces, §4 the window, §7.2 the section and its patch list): the year lengths savana (linear), calendarYear (E_cal edges, docs/spec/dashas.md §1.2.2) and trueSolarSidereal (the solar-return model at each trial instant), the time balance method, the Vimshottari lagna seed (lagna-seeded: polar refusal, and at U 21600 the trial tree's first MD passing a boundary's MD, s_b and its jumps in J_b) and start star 4, the Ashtottari bphs28Abhijit scheme (28-part seed class), the bphs Chara variant (no knrao booleans in E_struct), the Chara second cycle repeatSame, ketuInSeedReverses and the Chara year lengths savana and custom 360.25, Yogini equal subdivision, and core.nodes.type true (the only setting under which Rahu and Ketu have stations, so the only one that splits Chara's edge search at a node's station). oracle/py/dasha_window.py VARIANTS declares the leaves it honours: oracle/py/dashas.py DUMP_LEAVES and core.nodes.type.",
+ "sections": ["dasha-window-ext"],
+ "patches": [
+  {"dasha": {"dasha": {"yearLength": "savana"}}},
+  {"dasha": {"dasha": {"yearLength": "calendarYear"}}},
+  {"dasha": {"dasha": {"yearLength": "trueSolarSidereal"}}},
+  {"dasha": {"dasha": {"balanceMethod": "time"}}},
+  {"dasha": {"vimshottari": {"seed": "lagna"}}},
+  {"dasha": {"vimshottari": {"startStar": 4}}},
+  {"dasha": {"ashtottari": {"nakshatraScheme": "bphs28Abhijit"}}},
+  {"dasha": {"chara": {"variant": "bphs"}}},
+  {"dasha": {"chara": {"secondCycle": "repeatSame"}}},
+  {"dasha": {"chara": {"ketuInSeedReverses": true}}},
+  {"dasha": {"chara": {"yearLength": "savana"}}},
+  {"dasha": {"chara": {"yearLength": "custom"}, "dasha": {"customYearDays": 360.25}}},
+  {"dasha": {"yogini": {"subdivision": "equal"}}},
+  {"core": {"nodes": {"type": "true"}}}
+ ]
+}

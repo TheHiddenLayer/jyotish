@@ -1,0 +1,13 @@
+{
+ "$comment": "E10b variant sweep (yogas §9.5): the Gajakesari and Kemadruma rule variants, singly and together, and the upstream settings that change yoga facts (Mercury's natural nature, the relationship mode and the exaltation scope of the dignity label), compared on yogas-ext.",
+ "sections": ["yogas-ext"],
+ "patches": [
+  {"yogas": {"gajakesari": "moon-kendra"}},
+  {"yogas": {"kemadruma": "bj-13.3"}},
+  {"yogas": {"gajakesari": "moon-kendra", "kemadruma": "bj-13.3"}},
+  {"strength": {"common": {"mercuryRule": "anyMalefic"}}},
+  {"strength": {"common": {"nodesCountForMercury": false}}},
+  {"jaimini": {"dignity": {"relationshipMode": "naisargika"}}},
+  {"jaimini": {"dignity": {"exaltationScope": "wholeSign"}}}
+ ]
+}

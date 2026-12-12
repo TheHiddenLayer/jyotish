@@ -3,6 +3,7 @@
  * is deterministic, never resolves an ambiguous / nonexistent time silently (astro-core §4.3), degrades to explicit
  * nulls + SUNRISE_POLAR warnings when the Sun does not rise (astro-core §6.2), and validates its settings.
  */
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { CalcSettings, ChartInput, DeepPartial } from '@shared/types'
@@ -107,6 +108,71 @@ describe('time resolution is never silent (astro-core §4.3)', () => {
   })
 })
 
+describe('iṣṭakāla input: the chart echoes the resolved clock time (unknown-time §10.4, UT-10.1)', () => {
+  // E15-V21 (test/fixtures/external/E15.json; E4c-P2 from Drik Panchang's Vedic Time page and PVR-TB p47): at New
+  // Delhi, 52 ghaṭī 28 1/12 vighaṭī of 24 min after the upper-limb refracted sunrise of 2026-12-07 (07:00:46 IST) is
+  // 2026-12-08 04:00:00 IST (±10 s), before that day's sunrise (07:01:28 IST). So the vāra is still Monday (index 1,
+  // lord the Moon), while the civil date 2026-12-08 is a Tuesday (index 2) by the Gregorian calendar.
+  const NEW_DELHI = { name: 'New Delhi', lat: 28.635555555555555, lon: 77.22444444444444, elevation: 216, tz: 'Asia/Kolkata' }
+  const placeholder = { year: 2026, month: 12, day: 7, hour: 12, minute: 0, second: 0 } // the intake's vedicDayDate at noon (IK-7)
+  const input: ChartInput = {
+    name: 'iṣṭakāla',
+    dateTime: placeholder,
+    place: NEW_DELHI,
+    timeMode: 'ishtakala',
+    ishtakala: { vedicDayDate: { year: 2026, month: 12, day: 7 }, ghati: 52, vighati: 28 + 1 / 12 },
+  }
+  const s = S({ core: { sunrise: { definition: 'upperLimbRefracted' }, time: { ishtakalaGhatiUnit: 'mean24min' } } })
+  const c = computeChart(input, s)
+
+  it('input.dateTime is the echo (2026-12-08 04:00:00 IST ± 10 s), not the placeholder', () => {
+    expect(c.input.dateTime).toEqual(c.time.ishtakala?.wall)
+    const dt = c.input.dateTime
+    const got = Date.UTC(dt.year, dt.month - 1, dt.day, dt.hour, dt.minute, dt.second)
+    expect(Math.abs(got - Date.UTC(2026, 11, 8, 4, 0, 0)) / 1000).toBeLessThanOrEqual(10)
+    expect({ ...c.input, dateTime: placeholder }).toEqual(input) // nothing else of the input changes
+  })
+
+  it('the civil weekday follows the echo date: vāra Monday, civil Tuesday, differsFromCivil', () => {
+    expect(c.panchanga.vara).toEqual({ index: 1, lord: 'Mo', civilWeekday: 2, differsFromCivil: true })
+  })
+
+  it('the echo entered as a clock time gives the same instant (to the truncated second) and the same vāra', () => {
+    const z = computeChart({ name: 'clock time', dateTime: c.input.dateTime, place: NEW_DELHI, timeMode: 'zone' }, s)
+    expect(z.time.status).toBe('ok')
+    expect(Math.abs(z.time.jdUt - c.time.jdUt) * 86400).toBeLessThan(1)
+    expect(z.panchanga.vara).toEqual(c.panchanga.vara)
+  })
+})
+
+describe('the vāra takes the date-line shift of the clock at the Vedic day’s sunrise (unknown-time UT-10.7)', () => {
+  // E4c-C1 and E4c-C2 (test/fixtures/external/E4c.json, read only; TZ-ZDUMP): Pacific/Apia 2011-12-31 03:00 on the
+  // +14:00 clock is 2011-12-30T13:00Z, before that date's sunrise. The Vedic day began at the sunrise of Thursday
+  // 2011-12-29 on the −10:00 clock, so the vāra is Thursday (4); the civil date 2011-12-31 is a Saturday (6). C2 is
+  // the same birth entered as an iṣṭakāla of 50 ghaṭī from the 2011-12-29 sunrise. Until E15 fix round 4 the chart
+  // took the shift of the birth offset (k = 1 on +14:00) and said Friday, a weekday Samoa skipped.
+  interface ChartVector {
+    id: string
+    input: Omit<ChartInput, 'name' | 'place'> & { place: Omit<ChartInput['place'], 'name'>; settings: DeepPartial<CalcSettings> }
+    expected: { vara: { index: number; civilWeekday: number; differsFromCivil: boolean }; echoDate?: string }
+  }
+  const e4c = JSON.parse(readFileSync(resolve('test/fixtures/external/E4c.json'), 'utf8')) as { vectors: ChartVector[] }
+  for (const id of ['E4c-C1', 'E4c-C2']) {
+    it(`${id}: vāra Thursday, civil Saturday`, () => {
+      const v = e4c.vectors.find((x) => x.id === id)
+      if (v === undefined) throw new Error(`${id} not in E4c.json`)
+      const { settings, place, ...rest } = v.input
+      const c = computeChart({ ...rest, name: id, place: { name: 'Apia', ...place } }, S(settings))
+      expect(c.panchanga.vara).toMatchObject(v.expected.vara)
+      expect(c.panchanga.vara?.lord).toBe('Ju')
+      if (v.expected.echoDate !== undefined) {
+        const d = c.input.dateTime
+        expect(`${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`).toBe(v.expected.echoDate)
+      }
+    })
+  }
+})
+
 describe('polar day (astro-core §6.2: undefined, not extrapolated)', () => {
   it('Tromsø at the winter solstice: sunrise-dependent values are null with SUNRISE_POLAR warnings', () => {
     const c = computeChart(
@@ -141,7 +207,7 @@ describe('settings', () => {
     // 2020-12-21 18:22 UT: Jupiter–Saturn great conjunction (separation ≈ 0.1°)
     const c = computeChart(
       { ...DELHI, dateTime: { year: 2020, month: 12, day: 21, hour: 23, minute: 52, second: 0 } },
-      S({ jaimini: { yuddha: { winnerRule: 'brightness' } } }),
+      S({ core: { grahaYuddha: { victorRule: 'brightness' } } }),
     )
     const pair = c.dignity.yuddha.find((y) => [y.a, y.b].includes('Ju') && [y.a, y.b].includes('Sa'))
     expect(pair).toBeDefined()
@@ -157,6 +223,61 @@ describe('settings', () => {
   })
 })
 
+describe('place input in every clock time mode (astro-core §4.1 PL-1 … PL-3)', () => {
+  const modes: Pick<ChartInput, 'timeMode' | 'fixedOffsetMinutes'>[] = [
+    { timeMode: 'zone' },
+    { timeMode: 'fixedOffset', fixedOffsetMinutes: 330 },
+    { timeMode: 'lmt' },
+  ]
+  const at = (mode: (typeof modes)[number], place: Partial<ChartInput['place']>): ChartInput => {
+    const { fixedOffsetMinutes: _f, ...base } = DELHI
+    return { ...base, ...mode, place: { ...DELHI.place, ...place } }
+  }
+  it.each(modes)('$timeMode: the texts of PL-1 … PL-3', (mode) => {
+    expect(() => computeChart({ ...at(mode, {}), place: null as unknown as ChartInput['place'] }, DEFAULT_CALC_SETTINGS)).toThrow(
+      'input.place must be an object',
+    )
+    expect(() => computeChart(at(mode, { lat: 90.5 }), DEFAULT_CALC_SETTINGS)).toThrow('latitude 90.5 out of range')
+    expect(() => computeChart(at(mode, { lon: -180.5 }), DEFAULT_CALC_SETTINGS)).toThrow('longitude -180.5 out of range')
+    expect(() => computeChart(at(mode, { tz: 5 as unknown as string }), DEFAULT_CALC_SETTINGS)).toThrow(
+      'input.place.tz must be an IANA zone id string',
+    )
+    // the zone is looked up only where its offsets are read: zone mode; a fixed offset or LMT reads no zone rules
+    const unknownZone = (): unknown => computeChart(at(mode, { tz: 'Nowhere/Atlantis' }), DEFAULT_CALC_SETTINGS)
+    if (mode.timeMode === 'zone') expect(unknownZone).toThrow('Unknown IANA time zone "Nowhere/Atlantis"')
+    else expect(unknownZone).not.toThrow()
+    // PL-3: a finite number of metres or null, in every mode
+    expect(() => computeChart(at(mode, { elevation: Number.NaN }), DEFAULT_CALC_SETTINGS)).toThrow(
+      'input.place.elevation must be a finite number (metres) or null',
+    )
+    expect(computeChart(at(mode, { elevation: null }), DEFAULT_CALC_SETTINGS).input.place.elevation).toBeNull()
+    // the bounds themselves are valid
+    expect(computeChart(at(mode, { lat: -90 + 1e-9, lon: 180 }), DEFAULT_CALC_SETTINGS).input.place.lon).toBe(180)
+  })
+})
+
+describe('an unknown elevation (astro-core §4.1 PL-3, 2026-12-09)', () => {
+  // null is "not known" (a gazetteer row with none); every computation reads it as 0 m, also where the elevation counts:
+  // useElevation with a refracted sunrise and topocentric positions, where Delhi's real 216 m moves the result.
+  const atElevation = (elevation: number | null): ChartInput => ({ ...DELHI, place: { ...DELHI.place, elevation } })
+  const s = S({ core: { sunrise: { useElevation: true, definition: 'discCentreRefracted' }, positions: { topocentric: true } } })
+  const unknown = computeChart(atElevation(null), s)
+  const zero = computeChart(atElevation(0), s)
+  const real = computeChart(atElevation(216), s)
+
+  it('computes exactly as 0 m, and the chart echoes null, not 0', () => {
+    expect(unknown.panchanga.sun.sunrise).toBe(zero.panchanga.sun.sunrise)
+    expect(unknown.bodies.Mo.lon).toBe(zero.bodies.Mo.lon)
+    expect(unknown.input.place.elevation).toBeNull()
+    expect(real.panchanga.sun.sunrise).not.toBe(zero.panchanga.sun.sunrise)
+    expect(real.bodies.Mo.lon).not.toBe(zero.bodies.Mo.lon)
+  })
+
+  it('a non-finite elevation is still invalid input', () => {
+    expect(() => computeChart(atElevation(Number.NaN), s)).toThrow(/elevation must be a finite number \(metres\) or null/)
+  })
+})
+
 describe('instant entry point (cross-check harness)', () => {
   it('wallTimeAt: JD + offset → civil wall time', () => {
     expect(wallTimeAt(2451545.0, 330)).toEqual({ year: 2000, month: 1, day: 1, hour: 17, minute: 30, second: 0 })
@@ -166,7 +287,7 @@ describe('instant entry point (cross-check harness)', () => {
   it('computeChartForInstant agrees with computeChart at the same instant', () => {
     const a = computeChart(DELHI, DEFAULT_CALC_SETTINGS)
     const b = computeChartForInstant(
-      { id: 'x', jd_ut: a.time.jdUt, lat: DELHI.place.lat, lon: DELHI.place.lon, alt: DELHI.place.elevation, tz_offset_hours: 5.5 },
+      { id: 'x', jd_ut: a.time.jdUt, lat: DELHI.place.lat, lon: DELHI.place.lon, alt: DELHI.place.elevation ?? 0, tz_offset_hours: 5.5 },
       DEFAULT_CALC_SETTINGS,
       sweDeltaTSeconds,
     )

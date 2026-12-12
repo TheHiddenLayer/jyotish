@@ -1,0 +1,1386 @@
+/* =============================================================================================
+   View: panchanga (plan-redesign §3.4; DESIGN §5 Today; docs/spec/redesign/U5.md). Every selector is scoped under
+   .view-panchanga (test/ui/css-scope.test.ts). Two roots carry the class: the view (.pv-root) and the Home "Today ·
+   Pañcāṅga" panel (aside.today), which shares the day scroll, the limb list, the kāla grid, the choghaḍiyā and the
+   calendar lines with the view.
+   State grammar: segments are a neutral lane fill; the element holding now is the accent wash with an accent edge;
+   avoid periods are hatched, favour periods outlined (the pattern carries the meaning, the initials repeat it); the
+   accent otherwise marks only now, focus and links.
+   ============================================================================================= */
+
+/* ------------------------------------------------------------------ helpers */
+
+.view-panchanga .grow {
+  flex: 1 1 auto;
+}
+
+.view-panchanga .t2 {
+  color: var(--text-2);
+}
+
+.view-panchanga .t3 {
+  color: var(--text-3);
+}
+
+.view-panchanga .sm {
+  font-size: var(--fs-xs);
+}
+
+.view-panchanga .h-note {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-family: var(--font-ui);
+  letter-spacing: 0;
+  color: var(--text-3);
+  margin-left: 4px;
+}
+
+.view-panchanga .updating {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* A text button that reads as a link: the accent ink, a 24 px hit height. */
+.view-panchanga .linkbtn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 4px;
+  margin: 0 -4px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--accent);
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-panchanga .linkbtn:hover {
+  color: var(--accent-hi);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.view-panchanga .linkbtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+/* An outlined word chip: Bhadrā, Kṣaya, Vṛddhi; flags (adhika, kṣaya follows, near sunrise) take the caution tone. Its
+   word at the 10 px floor (SCOPE I4; was 9.5). */
+.view-panchanga .ltag {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: var(--r-xs);
+  font-weight: 600;
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  background: var(--bg-sunken);
+  white-space: nowrap;
+}
+
+.view-panchanga .ltag.caution {
+  color: var(--caution);
+  box-shadow: inset 0 0 0 1px var(--caution);
+  background: var(--caution-wash);
+}
+
+/* A chip after a word stands a word space and 3 px from its ink, about the prototype's 6 px flex gap in every line (U5
+   q1: the Vṛddhi chip, written without a space, touched the Devanagari gloss at 0 px; a word space alone is 2.75 px on
+   the 11 px second line). A chip that leads its item (the flag line's) takes none. */
+.view-panchanga :is(.limb, .calline, .kv dd) .ltag {
+  margin-left: 3px;
+}
+
+/* ------------------------------------------------------------------ the vāra line */
+
+/* Never an ellipsis (VaraLine's ladder: the whole line, then without the sunrise definition, then wrapped at item
+   boundaries). Each item after the first opens with its separator, a box as wide as the design's `0 6px` margins
+   around the dot; the row starts one separator to the left, so the first item's text sits on the line's left edge and
+   the separator of an item that starts a wrapped line falls outside the line's box, clipped. */
+.view-panchanga .vara {
+  --vsep: 15.5px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  margin-top: 1px;
+  overflow: hidden;
+}
+
+.view-panchanga .vara-in {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  margin-left: calc(-1 * var(--vsep));
+  white-space: nowrap;
+}
+
+.view-panchanga .vara.wrap .vara-in {
+  flex-wrap: wrap;
+}
+
+.view-panchanga .vara .vi {
+  flex: none;
+}
+
+.view-panchanga .vara .vi:first-child {
+  padding-left: var(--vsep);
+}
+
+/* Wrapped: a place longer than the whole line breaks at its own spaces. */
+.view-panchanga .vara.wrap .vi.place {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: normal;
+}
+
+.view-panchanga .vara .vsep {
+  display: inline-block;
+  width: var(--vsep);
+  text-align: center;
+  color: var(--text-4);
+}
+
+/* The vāra's name leads in text-1 and its Devanagari follows as the quiet gloss, the limbs' order and treatment
+   (`Viśākhā विशाखा`; cohesion review: the line had led with the Devanagari). */
+.view-panchanga .vara .vn {
+  color: var(--text-1);
+}
+
+.view-panchanga .vara .deva-v {
+  margin: 0 0 0 5px;
+  font-weight: 400;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-3);
+}
+
+/* The note under the vāra line when the day shown is not now's civil date, or no Vedic day holds now (DayShiftNote). */
+.view-panchanga .hday {
+  margin: 2px 0 0;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+/* The Devanagari never sets the vāra line's height (U5 QA #4, in the Pañcāṅga head): its taller face moved the line,
+   and the zone line's baseline with it, by a fraction of a pixel per label mode; the 18 px line box is the strut's.
+   On Home too (U5 q1: the 1.1 em `बुधवार` made the line 19.8 px in Devanagari mode, the gloss 18.09 in IAST, so the
+   head's height changed with the label mode). */
+.view-panchanga .vara .deva-v,
+.view-panchanga .vara :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 0;
+}
+
+.view-panchanga .vara b {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+/* ------------------------------------------------------------------ day scroll (SVG) */
+
+.view-panchanga .dayscroll {
+  min-width: 0;
+}
+
+.view-panchanga .dayscroll svg,
+.view-panchanga .chog-s svg {
+  display: block;
+  overflow: visible;
+}
+
+.view-panchanga .ds .lane-n {
+  fill: var(--text-3);
+  font-weight: 500;
+  font-size: var(--fs-2xs);
+  font-family: var(--font-ui);
+}
+
+.view-panchanga .ds .bgl {
+  fill: var(--seg-b);
+}
+
+.view-panchanga .ds .seg {
+  fill: var(--seg-a);
+  stroke: var(--line-strong);
+  shape-rendering: crispEdges;
+}
+
+.view-panchanga .ds .seg.cur {
+  fill: var(--accent-wash-2);
+  stroke: var(--accent-line);
+}
+
+/* A segment under 3 px (an element that ends minutes after sunrise or begins just before the next): a hairline tick,
+   named by its title and in the limb list. */
+.view-panchanga .ds .seg-hair {
+  stroke: var(--text-3);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.view-panchanga .ds .seg-hair.cur {
+  stroke: var(--accent-line);
+}
+
+.view-panchanga .ds .seg-t {
+  fill: var(--text-1);
+  font-weight: 500;
+  font-size: var(--fs-2xs);
+  font-family: var(--font-ui);
+}
+
+.view-panchanga .ds .seg-t.prev {
+  fill: var(--text-3);
+}
+
+.view-panchanga .ds .tag-r {
+  fill: var(--bg-sunken);
+  stroke: var(--line-strong);
+}
+
+.view-panchanga .ds .tag-t {
+  fill: var(--text-2);
+  font-weight: 600;
+  font-size: var(--fs-2xs);
+  font-family: var(--font-ui);
+}
+
+/* The hatch fill comes from the element's own pattern (one per instance); only the outline is set here. */
+.view-panchanga .ds .kal {
+  stroke: var(--text-3);
+  shape-rendering: crispEdges;
+}
+
+.view-panchanga .ds .hatch-l {
+  stroke: var(--text-3);
+}
+
+.view-panchanga .ds .fav {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.2;
+  shape-rendering: crispEdges;
+}
+
+.view-panchanga .ds .k-t {
+  fill: var(--text-2);
+  font-weight: 500;
+  font-size: var(--fs-2xs);
+  font-family: var(--font-ui);
+}
+
+.view-panchanga .ds .k-t.prev {
+  fill: var(--text-3);
+}
+
+.view-panchanga .ds .k-t.now {
+  fill: var(--text-1);
+  font-weight: 600;
+}
+
+.view-panchanga .ds .k-s {
+  fill: var(--text-3);
+  font-weight: 400;
+  font-size: var(--fs-2xs);
+  font-family: var(--font-ui);
+}
+
+/* An avoid block's or cell's text knocked out of the hatch (KNOCK_PLATE, U5 cf2 #6, #10): a solid plate in the ground
+   1 px round the ink box where hatch still shows 3 px either side of it; else each glyph on its own halo (a 3 px
+   stroke in the ground under the fill, 1.5 px outside the ink, round joins), so the hatch shows round and between the
+   glyphs. The day scroll's lanes lie on --seg-b; the strip's cells on the panel surface. */
+.view-panchanga .ds .k-plate {
+  fill: var(--seg-b);
+  stroke: none;
+}
+
+.view-panchanga .ds .k-plate.ch {
+  fill: var(--bg-surface);
+}
+
+.view-panchanga .ds .k-t.halo,
+.view-panchanga .ds .k-s.halo {
+  paint-order: stroke;
+  stroke: var(--seg-b);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.view-panchanga .ds .k-t.halo.ch,
+.view-panchanga .ds .k-s.halo.ch {
+  stroke: var(--bg-surface);
+}
+
+.view-panchanga .ds .cur-o {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.view-panchanga .ds .chog-i path {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.view-panchanga .ds .night {
+  fill: var(--night-band);
+}
+
+.view-panchanga .ds .tick {
+  stroke: var(--line-strong);
+  shape-rendering: crispEdges;
+}
+
+.view-panchanga .ds .tick-t {
+  fill: var(--text-3);
+  font-weight: 400;
+  font-size: var(--fs-2xs);
+  font-family: var(--font-ui);
+}
+
+.view-panchanga .ds .tick-t.b {
+  fill: var(--text-2);
+  font-weight: 500;
+}
+
+.view-panchanga .ds line.now {
+  stroke: var(--accent);
+  shape-rendering: crispEdges;
+}
+
+.view-panchanga .ds .now-t {
+  fill: var(--accent);
+  font-weight: 600;
+  font-size: var(--fs-2xs);
+  font-family: var(--font-ui);
+}
+
+/* ------------------------------------------------------------------ limbs */
+
+.view-panchanga .limbs {
+  display: flex;
+  flex-direction: column;
+}
+
+.view-panchanga .limb {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: start;
+  padding: 6px 0;
+  border-top: 1px solid var(--line-faint);
+}
+
+.view-panchanga .limb .k {
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+/* One line grid in every label mode, on Home and in the view alike (U5 QA #4; U5 q1: Home's main line was a flex row,
+   so each Devanagari name became a flex item with base.css's 1.5 × 1.1 em line, 21.45 px, and the `hi` panel grew
+   23 px and scrolled at 1280 × 800): each line of the limb list is an 18 px box (15 px for the limb's second line)
+   whatever the script, so the rows keep their height and their baselines when the mode changes. The main line is
+   inline text (not flex items), so the name, its gloss, its chips and the lord share one baseline; a Devanagari run
+   (the `hi` names at 1.1 em, the gloss) takes no line height of its own (below), and a chip's box stays inside the
+   line. */
+.view-panchanga .limb .v .main {
+  font-weight: 500;
+  font-size: var(--fs-md);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+  display: block;
+}
+
+.view-panchanga .limb .v .main .deva-gloss {
+  margin: 0 0 0 6px;
+  font-size: var(--fs-xs);
+}
+
+/* The lord after the name (`· lord Mo`): secondary words, so 400 in the third ink at the small size. Its line box is
+   14 px, never collapsed (a wrapped lord would overlap the name), and short enough that its baseline-aligned box sits
+   inside the name's 18 px line in either script, so the row stays a whole number of pixels. It wraps whole (`lord`
+   never parts from its graha on a narrow Home column). Its own class: the shell's `.lord` is the TimeBar's 600
+   dasha-lord run. Its separator keeps the shell's 6 px margins. */
+.view-panchanga .limb .v .main .dp-lord {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-panchanga .limb .v .next {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-panchanga .limb .v .next b {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.view-panchanga .limb .end {
+  text-align: right;
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.view-panchanga .limb .end > span {
+  display: block;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+/* A limb end the record does not have (the Vāra without a next sunrise): the Sun panel's words in the time's place, on
+   its line, muted as the panel's `none`, with no `ends` under them (U5 f2 item 1: a bare dash stood there). */
+.view-panchanga .limb .end > .end-none {
+  display: inline;
+  font-weight: 400;
+  font-size: inherit;
+  line-height: inherit;
+  color: var(--text-3);
+}
+
+/* ------------------------------------------------------------------ kālas */
+
+.view-panchanga .kalams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-faint);
+}
+
+.view-panchanga .kalams .kal {
+  min-width: 0;
+}
+
+.view-panchanga .kalams .kal .k {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-panchanga .kalams .kal .k i {
+  width: 10px;
+  height: 8px;
+  border-radius: 1px;
+  flex: none;
+}
+
+.view-panchanga .kalams .kal .k i.av {
+  background: repeating-linear-gradient(135deg, var(--text-3) 0 1px, transparent 1px 3px);
+  box-shadow: inset 0 0 0 1px var(--text-3);
+}
+
+.view-panchanga .kalams .kal .k i.fv {
+  box-shadow: inset 0 0 0 1.2px var(--text-2);
+}
+
+.view-panchanga .kalams .kal .v {
+  display: block;
+  font-weight: 500;
+  font-size: var(--fs-md);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.view-panchanga .kalams .kal .v .t3 {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+}
+
+.view-panchanga .kalams .kal .state {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  margin-left: 6px;
+}
+
+.view-panchanga .kalams .kal .state.now,
+.view-panchanga .periods .state.now {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------------ choghaḍiyā and horās */
+
+.view-panchanga .chog {
+  padding-top: 10px;
+  border-top: 1px solid var(--line-faint);
+}
+
+.view-panchanga .chog-h {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* What holds now (the Home header and the view's Choghaḍiyā title): the name in text-1, the rest quiet. */
+.view-panchanga .chog-now {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-panchanga .chog-now b {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+/* The line grid holds here too (U5 q1): a Devanagari name (`अमृत`) takes no line height of its own, so the header keeps
+   its 15 px line in every label mode (base.css's 1.5 × 1.1 em made it 18.15 px). */
+.view-panchanga .chog-now :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 0;
+}
+
+/* ------------------------------------------------------------------ calendar lines */
+
+.view-panchanga .calline {
+  display: grid;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-faint);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 19px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+.view-panchanga .calline > div {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Each calendar line keeps its 19 px box in every label mode (U5 q1): a Devanagari run (`मार्गशीर्ष`, `वृश्चिक`) takes no
+   line height of its own (base.css's 1.5 × 1.1 em made each line 20 px). */
+.view-panchanga .calline :is([lang='hi'], [lang='sa-Deva']):not(.ltag) {
+  line-height: 0;
+}
+
+.view-panchanga .calline > div > span + span::before {
+  content: '·';
+  margin: 0 7px;
+  color: var(--text-4);
+}
+
+.view-panchanga .calline b {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+/* ------------------------------------------------------------------ Home: Today · Pañcāṅga (404 px column) */
+
+.view-panchanga.today {
+  background: var(--bg-surface);
+  border-left: 1px solid var(--line);
+  padding: 16px 20px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  /* Below the designed 900 px window the panel scrolls rather than cut its last lines (the window's floor is 720). */
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  min-width: 0;
+}
+
+.view-panchanga.today > * {
+  flex: none;
+}
+
+/* A day without its scroll (no sunrise, or no next sunrise: polar days) has fewer and shorter sections than the
+   column was designed for: they pack from the top at the panel's gap and the spare height stays below the last (U5 f4:
+   shared out, it floated the limb list between voids of 220–270 px at Tromsø 2026-12-20). */
+.view-panchanga.today.nosun {
+  justify-content: flex-start;
+}
+
+/* Short windows (DESIGN designs 1440 × 900 and 1280 × 900): the panel sheds 53 px of air (gaps 12 → 8, limb rows
+   6 → 4 px, section rules 10 → 7 px), so at 800 px the whole day still fits without scrolling. */
+@media (max-height: 899px) {
+  .view-panchanga.today {
+    gap: 8px;
+  }
+
+  .view-panchanga.today .today-h .date {
+    margin-top: 4px;
+  }
+
+  .view-panchanga.today .limb {
+    padding: 4px 0;
+  }
+
+  .view-panchanga.today .kalams {
+    row-gap: 6px;
+    padding-top: 7px;
+  }
+
+  .view-panchanga.today .chog,
+  .view-panchanga.today .calline {
+    padding-top: 7px;
+  }
+
+  /* With the note under the vāra line (before sunrise, after local mean midnight, before a polar sunrise) the head has
+     its line too (16 px more): the gaps give 2 px each and the note and the date sit closer, so at 800 px the whole
+     day still fits without scrolling. */
+  .view-panchanga.today.before-sr {
+    gap: 6px;
+  }
+
+  .view-panchanga.today.before-sr .today-h .date {
+    margin-top: 2px;
+  }
+
+  .view-panchanga.today.before-sr .hday {
+    margin-top: 0;
+    line-height: 14px;
+  }
+}
+
+.view-panchanga .today-h .top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-panchanga .today-h .top .now {
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  font-family: var(--font-ui);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The Home notes button (D22): an icon and a count in the header's 12 px line; a caution when a warning is among them.
+   The hit area reaches 24 px through ::before without moving the line. */
+.view-panchanga .today-note {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+  cursor: pointer;
+}
+
+.view-panchanga .today-note::before {
+  content: '';
+  position: absolute;
+  inset: -6px -4px;
+}
+
+.view-panchanga .today-note.warn {
+  color: var(--caution);
+}
+
+.view-panchanga .today-note:hover {
+  color: var(--text-1);
+}
+
+.view-panchanga .today-note.warn:hover {
+  color: var(--caution);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.view-panchanga .today-note:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-xs);
+}
+
+.view-panchanga .today-notes {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  list-style: none;
+  border-radius: var(--r-sm);
+  background: var(--bg-sunken);
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+.view-panchanga .today-notes li + li {
+  margin-top: 4px;
+}
+
+.view-panchanga .today-notes li.warning,
+.view-panchanga .today-notes li.error {
+  color: var(--text-1);
+}
+
+.view-panchanga .today-h .date {
+  font-weight: 500;
+  font-size: 24px;
+  line-height: 30px;
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+  color: var(--text-1);
+  margin-top: 6px;
+}
+
+.view-panchanga .today-h .updating {
+  display: block;
+  margin-top: 2px;
+}
+
+/* A failed day (U5 cf2 #16): the error well and its "Try again" stand right under the head, as in the Pañcāṅga view,
+   never pushed to the foot of the stretched column by `space-between`. */
+.view-panchanga.today.failed {
+  justify-content: flex-start;
+}
+
+/* No home place yet: the prompt and the picker stand centred in the panel's height under the header. */
+.view-panchanga.today.noplace {
+  justify-content: flex-start;
+}
+
+.view-panchanga.today .today-set {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.view-panchanga.today.noplace .today-set {
+  margin: auto 0;
+  padding-bottom: 48px;
+}
+
+/* The panel's title takes the focus after a home place is picked in it (tabIndex −1: never a tab stop). */
+.view-panchanga .today-title {
+  border-radius: var(--r-xs);
+}
+
+.view-panchanga .today-title:focus {
+  outline: none;
+}
+
+.view-panchanga .today-title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.view-panchanga.today .today-set p {
+  margin: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+}
+
+/* The prompt in the DESIGN Empty state well (shell.css `.empty-well`): the icon on the first line's centre. */
+.view-panchanga.today .today-set .empty-well {
+  align-items: flex-start;
+}
+
+.view-panchanga.today .today-set .empty-well > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--text-3);
+}
+
+.view-panchanga.today.stale > :not(.today-h) {
+  opacity: 0.6;
+}
+
+/* ------------------------------------------------------------------ the view: control row */
+
+/* The bar, the head and the foot share the panels' text column (the panels' 14 px padding): the bar's first control
+   carries 8 px of its own padding, so the bar starts 6 px in; its last item (a link) ends on the column's edge. */
+.view-panchanga .pv-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 0 14px 0 6px;
+}
+
+.view-panchanga .pv-keys {
+  display: flex;
+  align-items: center;
+}
+
+.view-panchanga .ctl .lbl {
+  color: var(--text-3);
+  font-weight: 400;
+}
+
+.view-panchanga .ctl-keys:hover {
+  background: transparent;
+}
+
+/* A keycap that is a button (the U4 grammar): a 24 × 24 hit area with the 17 px cap against its inner edge. */
+.view-panchanga .kcap-btn {
+  display: inline-flex;
+  align-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  flex: none;
+}
+
+/* Each 17 px cap is centred in its 24 px hit area (3.5 px of air each side): the first cap starts 7.5 px after the
+   label (the control's 6 px gap − 2 + 3.5), the two caps sit 2 px apart (their hit areas overlap by 5 px), and the
+   last cap ends 7.5 px inside the control's edge. */
+.view-panchanga .kcap-btn {
+  justify-content: center;
+}
+
+.view-panchanga .kcap-btn.l {
+  margin-left: -2px;
+}
+
+.view-panchanga .kcap-btn.r {
+  margin-left: -11px;
+  margin-right: -4px;
+}
+
+.view-panchanga .kcap-btn kbd.kc-ico {
+  padding: 0 3px;
+}
+
+.view-panchanga .kcap-btn:hover kbd {
+  color: var(--text-1);
+  background: var(--bg-hover);
+}
+
+/* The ring is the cap's own (the U4 Daśā grammar): drawn on the kbd inside its 2 px gap, never over the label or the
+   other cap. */
+.view-panchanga .kcap-btn:focus-visible {
+  outline: none;
+}
+
+.view-panchanga .kcap-btn:focus-visible kbd {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.view-panchanga .pv-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 8px 0 10px;
+}
+
+.view-panchanga .pv-date input {
+  width: 100px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 7px;
+  font-weight: 400;
+  font-size: var(--fs-md);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+  background: var(--bg-surface);
+  border: 1px solid var(--line-control);
+  border-radius: var(--r-sm);
+}
+
+.view-panchanga .pv-date input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.view-panchanga .pv-date input.bad {
+  border: 2px solid var(--negative);
+  padding: 0 6px;
+}
+
+.view-panchanga .pv-place {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.view-panchanga .pv-place .combo {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.view-panchanga .pv-place .combo label {
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text-3);
+}
+
+.view-panchanga .pv-place .combo input {
+  width: 240px;
+  height: 28px;
+}
+
+.view-panchanga .place-src {
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  border-radius: var(--r-xs);
+}
+
+/* It takes the focus after "Use home place" removes itself: no ring for a programmatic focus, one for the keyboard. */
+.view-panchanga .place-src:focus {
+  outline: none;
+}
+
+.view-panchanga .place-src:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ the view: layout */
+
+.view-panchanga.pv-root {
+  /* One key column for the limb list and the key–value panels, so their values start at one x (the longest key,
+     "Vikrama saṃvat" or "Brāhma muhūrta", is 86 px at 12 px). */
+  --pv-key: 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.view-panchanga.pv-root .limb {
+  grid-template-columns: var(--pv-key) minmax(0, 1fr) auto;
+  align-items: first baseline;
+}
+
+/* The key and the end time share the main line's 13 px strut (the same 18 px box and baseline), their 12 px text
+   taking no line height of its own, so the row's baselines meet without a fractional shift and its height stays whole. */
+.view-panchanga.pv-root .limb .k,
+.view-panchanga.pv-root .limb .end {
+  font-size: var(--fs-md);
+}
+
+.view-panchanga.pv-root .limb .k > *,
+.view-panchanga.pv-root .limb .end > b,
+.view-panchanga.pv-root .limb .end > .end-none {
+  font-size: var(--fs-sm);
+  line-height: 0;
+}
+
+/* The line grid (the limb list above, on Home and in the view; the view's key–value panels): a Devanagari run, and the
+   horā's smaller `3 of 24`, take no line height of their own, and a chip's or a badge's box stays inside its line (U5
+   q1: the 11 px count on the 18 px line hung 0.5 px under the strut, so the Horā row was 46.5 px against 46). */
+.view-panchanga .limb .v :is([lang='hi'], [lang='sa-Deva']):not(.ltag),
+.view-panchanga .limb .v .deva-gloss,
+.view-panchanga .limb .v .main .sm,
+.view-panchanga.pv-root .kv dd :is([lang='hi'], [lang='sa-Deva']):not(.ltag),
+.view-panchanga.pv-root .kv dd .deva-gloss,
+.view-panchanga.pv-root .pv-flag :is([lang='hi'], [lang='sa-Deva']):not(.ltag) {
+  line-height: 0;
+}
+
+.view-panchanga .limb .v .main .ltag,
+.view-panchanga.pv-root .kv dd .ltag {
+  margin-top: -1px;
+  margin-bottom: -1px;
+  vertical-align: baseline;
+}
+
+.view-panchanga.pv-root .kv dd .badge,
+.view-panchanga .limb .badge {
+  margin-top: -3px;
+  margin-bottom: -3px;
+  vertical-align: baseline;
+}
+
+.view-panchanga.pv-root .kv {
+  align-items: first baseline;
+}
+
+.view-panchanga .pv-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 2px 14px;
+}
+
+/* The day takes the head's spare width (not its text's), so the vāra line's ladder measures the room it has. */
+.view-panchanga .pv-day {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.view-panchanga .pv-day .date {
+  font-weight: 500;
+  font-size: 24px;
+  line-height: 30px;
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+  color: var(--text-1);
+  margin: 0;
+}
+
+.view-panchanga .pv-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+}
+
+.view-panchanga .pv-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  transition: opacity var(--dur-quick) var(--ease-standard);
+}
+
+.view-panchanga .pv-body.stale {
+  opacity: 0.6;
+}
+
+.view-panchanga .panel {
+  margin: 0;
+  padding: 12px 14px;
+  min-width: 0;
+}
+
+/* DESIGN §2.2 card title: 500 15/20, one face for the whole title (U5 QA2 #5: the UI face, as the prototype's
+   `.vname`), its lead (`D1`) 600; the Devanagari gloss after it at 13 px on a zero line-height, so the title's line box
+   is the 20 px of its own line and two titles side by side share one baseline (QA2 #8, #9); the English note in text-3
+   on the same baseline. */
+.view-panchanga .panel-h {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 0 0 8px;
+  min-width: 0;
+}
+
+.view-panchanga .panel-h h3 {
+  margin: 0;
+  flex: none;
+  font-weight: 500;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  font-family: var(--font-ui);
+  letter-spacing: -0.005em;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.view-panchanga .panel-h h3 > b {
+  font-weight: 600;
+}
+
+.view-panchanga .panel-h h3 .deva-gloss {
+  font-size: 13px;
+  line-height: 0;
+}
+
+.view-panchanga .panel-h .h-note {
+  margin-left: 0;
+  min-width: 0;
+}
+
+.view-panchanga .panel-h .badge {
+  margin: 0;
+  align-self: center;
+}
+
+.view-panchanga .panel-h .chog-now {
+  flex: 0 1 auto;
+}
+
+.view-panchanga .kal .k .badge {
+  margin: 0 0 0 2px;
+}
+
+.view-panchanga .panel.pv-scroll {
+  padding: 12px 14px 10px;
+}
+
+.view-panchanga .pv-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.view-panchanga .pv-strips {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The strip panels are .chog for the strip styles; the Home section rule above them does not apply to a panel. */
+.view-panchanga .panel.chog {
+  padding-top: 12px;
+  border-top: 0;
+}
+
+/* Key–value rows inside the panels: the limb grammar (key in text-3, ruled rows). The rule runs unbroken across the
+   row: no column gap, the key's 10 px of air is its own padding, so the values start where the limb values do. */
+.view-panchanga .kv {
+  display: grid;
+  grid-template-columns: calc(var(--pv-key) + 10px) minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+}
+
+.view-panchanga .kv-r {
+  display: contents;
+}
+
+.view-panchanga .kv dt,
+.view-panchanga .kv dd {
+  padding: 6px 0;
+  border-top: 1px solid var(--line-faint);
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+}
+
+.view-panchanga .kv dt {
+  padding-right: 10px;
+  font-weight: 400;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-panchanga .kv dd .badge {
+  margin: 0 0 0 6px;
+}
+
+.view-panchanga .kv dd {
+  margin: 0;
+  font-weight: 400;
+  color: var(--text-1);
+  min-width: 0;
+}
+
+.view-panchanga .kv dd b {
+  font-weight: 500;
+}
+
+/* An item of a listed value (a saṃvatsara name and its qualifier) stays on one line; the list breaks between items. */
+.view-panchanga .kv dd .it {
+  white-space: nowrap;
+}
+
+.view-panchanga .kv.periods {
+  margin-top: 10px;
+}
+
+/* A span and what follows it stay on one line; the separator (`.sep`) ends the span before the next. */
+.view-panchanga .kv.periods .span {
+  white-space: nowrap;
+}
+
+/* The day-level kṣaya / vṛddhi line under the limbs: each flag is its chip, the limb word and the element's name. */
+.view-panchanga .pv-flag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-faint);
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+
+.view-panchanga .limb .next .ltag {
+  height: 14px;
+  padding: 0 4px;
+  vertical-align: 1px;
+}
+
+/* The warning tier inline (D22): a caution wash with an inset bar and the icon; an error in the negative ink. */
+/* DESIGN §5 Callouts (U5 QA2 #15): the caution wash in a 1 px ring of the caution hue at 35 %, the icon in caution,
+   one or two sentences in text-1; an error in the negative ink. */
+.view-panchanga .pv-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--caution-wash);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--caution) 35%, transparent);
+  color: var(--text-1);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+}
+
+.view-panchanga .pv-warn > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--caution);
+}
+
+.view-panchanga .pv-warn ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.view-panchanga .pv-warn li + li {
+  margin-top: 4px;
+}
+
+.view-panchanga .pv-warn.error {
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--negative) 35%, transparent);
+}
+
+.view-panchanga .pv-warn.error > svg {
+  color: var(--negative);
+}
+
+/* DESIGN §5 Empty state, errors (U5 QA2 #16; `ErrorWell`): a sunken well with a faint ring, the warning icon and the
+   sentence in --negative, then "Try again". */
+.view-panchanga .err-well {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-faint);
+  color: var(--negative);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+}
+
+.view-panchanga .err-well > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--negative);
+}
+
+.view-panchanga .err-well p {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--negative);
+}
+
+.view-panchanga .err-well .linkbtn {
+  flex: none;
+  min-height: 18px;
+  margin: 0 -4px 0 0;
+}
+
+.view-panchanga .pv-foot {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0 14px 4px;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-panchanga .pv-foot > span {
+  white-space: nowrap;
+}

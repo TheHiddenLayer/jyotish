@@ -1,0 +1,240 @@
+/* =============================================================================================
+   Design tokens ("Observatory", docs/plan/DESIGN.md §2). Mirrored value for value by model/tokens.ts and checked by
+   test/ui/tokens.test.ts; edit both together. No other stylesheet may contain a raw colour literal.
+
+   Colour: every token is light-dark(<light>, <dark>). `color-scheme` picks the side: theme.ts sets data-theme on <html>
+   before the first React render. Until then (the first frames of a cold start or a reload: the entry script is a
+   deferred module, so Chromium may paint before it runs) the root is `light` and base.css paints no canvas, so the
+   window's own background shows, which main sets from the saved theme (src/main/window.ts, D25). A `light dark` root
+   would let that first frame paint the OS scheme's canvas instead: one frame of the wrong scheme.
+   ============================================================================================= */
+
+/* The varies mark's depth (`--vy-offset`, W18) is a registered length: a declaration in em is computed to px on the
+   element that declares it and inherits as px, so a `.vy-line` (base.css) resolves its depth once at its own size and
+   every mark inside it, an 11 px one in a 12 px line included, draws its rule at that one depth. Unregistered, the
+   0.42em was resolved again on each mark at the mark's own size. The initial value is :root's 3 px below. */
+@property --vy-offset {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 3px;
+}
+
+:root {
+  color-scheme: light;
+
+  /* ------------------------------------------------------------------ type (§2.2) */
+  --font-ui: Inter, 'Noto Sans Devanagari', system-ui, sans-serif;
+  --font-display: 'Source Serif 4', Inter, 'Noto Sans Devanagari', serif;
+  --font-deva: 'Noto Sans Devanagari', Inter, sans-serif;
+  --fs-2xs: 10px; --fs-xs: 11px; --fs-sm: 12px; --fs-md: 13px; --fs-lg: 15px; --fs-xl: 17px; --fs-2xl: 20px; --fs-3xl: 26px;
+  --lh-2xs: 12px; --lh-xs: 14px; --lh-sm: 16px; --lh-md: 18px; --lh-lg: 20px; --lh-xl: 22px; --lh-2xl: 26px; --lh-3xl: 32px;
+
+  /* ------------------------------------------------------------------ space, shape, motion, layout (§2.3) */
+  --sp-1: 2px; --sp-2: 4px; --sp-3: 6px; --sp-4: 8px; --sp-5: 12px; --sp-6: 16px; --sp-7: 20px; --sp-8: 24px; --sp-9: 32px; --sp-10: 40px;
+  --r-xs: 3px; --r-sm: 5px; --r-md: 8px; --r-lg: 12px; --r-xl: 14px;
+  --ease-standard: cubic-bezier(.2, 0, 0, 1); --ease-enter: cubic-bezier(.16, 1, .3, 1); --ease-exit: cubic-bezier(.4, 0, 1, 1);
+  --dur-quick: 80ms; --dur-fast: 120ms; --dur-base: 180ms; --dur-slow: 240ms;
+  /* Instrument motion (INSTRUMENTS §1.13 A2, §1.6): SHIFT, MORPH and each DERIVE step. */
+  --dur-shift: 320ms; --dur-morph: 480ms; --dur-explain: 480ms;
+  --h-toolbar: 44px; --h-id: 44px; --h-viewbar: 36px; --h-timebar: 48px; --h-status: 24px; --w-inspector: 320px;
+  --z-sticky: 2; --z-toast: 200; --z-scrim: 290; --z-sheet: 300;
+  /* The varies mark's dotted rule under the baseline (every `text-underline-offset` of a varies rule reads it): 3 px
+     under Latin, whose descenders end above it; base.css raises it to 0.42em where the mark's line holds Devanagari.
+     Registered above (`@property`, a `<length>`), so it always inherits as px. */
+  --vy-offset: 3px;
+  /* One device pixel in CSS px: base.css snaps the varies mark's dotted tile to it, so its dots and gaps are whole
+     device pixels at every zoom. shell/devicePixel.ts `trackDevicePixel` sets it on the root to 1 / devicePixelRatio and keeps
+     it there across the View menu's zoom steps and a move to another display; until it runs (the first frames) this is
+     a 2x display's half pixel, which at 100 % of a 1x or a 2x display gives the same 2 × 1 px tile. It is NOT a
+     registered length: a registered one is computed and kept in single precision (1 / 2.19089 as 0.4564355 px), the
+     tile it snaps fell a hair short of 4 device pixels at 109.5 %, and its dots crept across the device grid (dots 1
+     and 2 px, gaps 2 and 3, 181 part-covered pixels over 170 dots); left unregistered, the root's text is resolved
+     where the tile is computed and every dot and gap is whole (w2r finINT-R-f2-probe, zoom levels −1 to +3). */
+  --dpx: 0.5px;
+
+  /* ------------------------------------------------------------------ colour (§2.1): light-dark(light, dark) */
+  --bg-void: light-dark(#E8EBF1, #05070C);
+  --bg-canvas: light-dark(#F2F4F8, #080B12);
+  --bg-surface: light-dark(#FFFFFF, #0C1019);
+  --bg-raised: light-dark(#F7F8FB, #121827);
+  --bg-sunken: light-dark(#F3F5F8, #070910);
+  --bg-overlay: light-dark(#FFFFFF, #141A28);
+  --bg-hover: light-dark(rgba(18, 23, 34, .045), rgba(230, 236, 248, .055));
+  --bg-active: light-dark(rgba(18, 23, 34, .08), rgba(230, 236, 248, .09));
+  --line-faint: light-dark(#EEF0F4, #131926);
+  --line: light-dark(#E1E5EC, #1C2331);
+  --line-strong: light-dark(#CBD1DC, #2A3346);
+  --line-control: light-dark(#7D879C, #5B6884);
+  --text-1: light-dark(#121722, #E6EAF2);
+  --text-2: light-dark(#434D61, #A9B3C7);
+  --text-3: light-dark(#5A6478, #8590A6);
+  --text-4: light-dark(#A9B0BE, #4E586D);
+  --accent: light-dark(#0A64D8, #6CB6FF);
+  --accent-hi: light-dark(#0956BB, #93C9FF);
+  --accent-ink: light-dark(#FFFFFF, #03101F);
+  --accent-wash: light-dark(rgba(10, 100, 216, .09), rgba(108, 182, 255, .13));
+  --accent-wash-2: light-dark(rgba(10, 100, 216, .045), rgba(108, 182, 255, .065));
+  --accent-line: light-dark(rgba(10, 100, 216, .6), rgba(108, 182, 255, .6));
+  --lagna: light-dark(#A84D0A, #F3A35C);
+  --lagna-wash: light-dark(rgba(168, 77, 10, .08), rgba(243, 163, 92, .12));
+  --positive: light-dark(#13794F, #52D19C);
+  --negative: light-dark(#B42318, #FF8577);
+  --caution: light-dark(#6E6400, #E2CF63);
+  --caution-wash: light-dark(oklch(0.975 0.028 100), oklch(0.262 0.042 100));
+  --night-band: light-dark(#D3D9E3, #05070C);
+  --chart-fill: light-dark(#FFFFFF, #0B0F18);
+  --chart-frame: light-dark(#3B4558, #8D9AB5);
+  --chart-line: light-dark(#848FA5, #56647F);
+  --chart-num: light-dark(#5E687C, #8290A8);
+  --hatch: light-dark(rgba(70, 82, 104, .40), rgba(164, 174, 195, .44));
+  --seg-a: light-dark(#EEF1F6, #111726);
+  --seg-b: light-dark(#F7F8FB, #0D121D);
+  --scrim: light-dark(rgba(214, 219, 230, .72), rgba(2, 4, 9, .72));
+  --palette-bg: light-dark(rgba(255, 255, 255, .96), rgba(20, 26, 40, .94));
+  --dial-fill: light-dark(#E9EDF3, #0A0E17);
+  --moon-unlit: light-dark(#C5CCD8, #0A0E17);
+  --moon-lit: light-dark(#FFFFFF, #EEF1F6);
+  --moon-rim: light-dark(#8590A6, rgba(143, 163, 200, .28));
+  /* Instrument colour (INSTRUMENTS §1.13): A3 a link that holds (Bhāva river "rules / occupies"), A4 a link that aspects
+     (its tier carried by a 1 px --link-solid top rule; the fill only reinforces it), A5 the Varga strata's fill. */
+  --link-solid: light-dark(#434D61, #A9B3C7);
+  --link-tint: light-dark(#B9C2D2, #3A4560);
+  --strata-fill: light-dark(#DDE3EC, #1A2234);
+
+  /* Data-ink ramp (plan-final D27): text-1 at .10 .18 .28 .40 .52 .64 .78 .90 over surface, as opaque composites.
+     Steps 1–5 are fills. Bars, aṣṭakavarga values and bands use the ramp, never the accent, positive or negative. */
+  --ink-1: light-dark(#E7E8E9, #22262F);
+  --ink-2: light-dark(#D4D5D7, #333740);
+  --ink-3: light-dark(#BDBEC1, #494D56);
+  --ink-4: light-dark(#A0A2A7, #636770);
+  --ink-5: light-dark(#84868C, #7D818A);
+  --ink-6: light-dark(#676B72, #989CA4);
+  --ink-7: light-dark(#464A53, #B6BAC2);
+  --ink-8: light-dark(#2A2E38, #D0D4DC);
+  /* Text on ramp step N (≥ 4.5:1 in both schemes): text-1 where it reaches that, otherwise bg-canvas. */
+  --ink-on-1: light-dark(#121722, #E6EAF2);
+  --ink-on-2: light-dark(#121722, #E6EAF2);
+  --ink-on-3: light-dark(#121722, #E6EAF2);
+  --ink-on-4: light-dark(#121722, #E6EAF2);
+  --ink-on-5: light-dark(#121722, #080B12);
+  --ink-on-6: light-dark(#F2F4F8, #080B12);
+  --ink-on-7: light-dark(#F2F4F8, #080B12);
+  --ink-on-8: light-dark(#F2F4F8, #080B12);
+
+  /* ------------------------------------------------------------------ elevation (§2.3), light; dark below */
+  --e1: 0 0 0 1px var(--line);
+  --e2: 0 0 0 1px rgba(20, 24, 36, .08), 0 1px 2px rgba(20, 24, 36, .06), 0 2px 8px rgba(20, 24, 36, .06);
+  --e3: 0 0 0 1px rgba(20, 24, 36, .08), 0 4px 12px rgba(20, 24, 36, .08), 0 12px 32px rgba(20, 24, 36, .10);
+  --e4: 0 0 0 1px rgba(20, 24, 36, .08), 0 8px 24px rgba(20, 24, 36, .12), 0 24px 64px rgba(20, 24, 36, .16);
+
+  /* ------------------------------------------------------------------ legacy aliases (one release; INT deletes them).
+     Only the per-view and chart sheets may still use these; their owners replace them when they restyle. */
+  --c-bg: var(--bg-canvas);
+  --c-surface: var(--bg-surface);
+  --c-ink: var(--text-1);
+  --c-ink-muted: var(--text-2);
+  --c-line: var(--chart-line);
+  --c-accent: var(--accent);
+  --c-sign-num: var(--chart-num);
+  --c-exalt: var(--positive);
+  --c-debil: var(--negative);
+  --c-retro: var(--text-2);
+  --c-combust: var(--caution);
+  --c-select: var(--accent);
+  --c-transit: var(--text-2);
+  --c-hl: var(--bg-hover);
+  --c-lagna-fill: var(--lagna-wash);
+  --font-head: var(--font-display);
+  --s1: var(--sp-2);
+  --s2: var(--sp-4);
+  --s3: var(--sp-5);
+  --s4: var(--sp-6);
+  --s5: var(--sp-8);
+  --s6: var(--sp-9);
+}
+
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+/* Elevation is not a colour, so it cannot use light-dark(): the dark theme replaces the light shadows of :root. */
+:root[data-theme='dark'] {
+  --e1: inset 0 1px 0 rgba(255, 255, 255, .03);
+  --e2: inset 0 1px 0 rgba(255, 255, 255, .04), 0 0 0 1px rgba(255, 255, 255, .06), 0 2px 8px rgba(0, 0, 0, .4);
+  --e3: inset 0 1px 0 rgba(255, 255, 255, .05), 0 0 0 1px rgba(255, 255, 255, .08), 0 12px 32px rgba(0, 0, 0, .5);
+  --e4: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px rgba(255, 255, 255, .09), 0 12px 32px rgba(0, 0, 0, .5), 0 24px 64px rgba(0, 0, 0, .6);
+}
+
+/* High contrast: the OS preference, or a High contrast theme (data-contrast="more"); both blocks are identical and
+   mirror CONTRAST_MORE_REF / CONTRAST_MORE_COLOR in model/tokens.ts. DESIGN.md §2.1 gives the first four overrides
+   (text-3, chart-line, line, accent-wash); the rest lift every text token to ≥ 7:1 on every background, washes
+   included (plan-redesign §1.2), at each token's own hue. Backgrounds and the data-ink ramp keep their values; text on
+   the ramp turns pure black or white (ink-on-N). The references are declared on the same element, so they resolve to
+   the high-contrast values. */
+@media (prefers-contrast: more) {
+  :root {
+    --text-1: light-dark(#000000, #FFFFFF);
+    --text-2: light-dark(#232C3F, #CDD8EC);
+    --accent: light-dark(#003A87, #87C3FF);
+    --accent-hi: light-dark(#003071, #A4D2FF);
+    --accent-ink: light-dark(#FFFFFF, #000000);
+    --lagna: light-dark(#682C00, #FCAC65);
+    --positive: light-dark(#00472C, #55D49E);
+    --negative: light-dark(#820200, #FFA79B);
+    --caution: light-dark(#453E00, #E2CF63);
+    --line-faint: light-dark(#CBD1DC, #2A3346);
+    --line-strong: light-dark(#6C727B, #737D93);
+    --line-control: light-dark(#4F596C, #8C9AB8);
+    --ink-on-1: light-dark(#000000, #FFFFFF);
+    --ink-on-2: light-dark(#000000, #FFFFFF);
+    --ink-on-3: light-dark(#000000, #FFFFFF);
+    --ink-on-4: light-dark(#000000, #FFFFFF);
+    --ink-on-5: light-dark(#000000, #000000);
+    --ink-on-6: light-dark(#FFFFFF, #000000);
+    --ink-on-7: light-dark(#FFFFFF, #000000);
+    --ink-on-8: light-dark(#FFFFFF, #000000);
+    --text-3: var(--text-2);
+    --chart-line: var(--chart-frame);
+    --line: var(--line-strong);
+    --chart-num: var(--text-2);
+    --chart-frame: var(--text-1);
+    --accent-line: var(--accent);
+    --link-tint: var(--link-solid);
+    --accent-wash: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+}
+:root[data-contrast='more'] {
+  --text-1: light-dark(#000000, #FFFFFF);
+  --text-2: light-dark(#232C3F, #CDD8EC);
+  --accent: light-dark(#003A87, #87C3FF);
+  --accent-hi: light-dark(#003071, #A4D2FF);
+  --accent-ink: light-dark(#FFFFFF, #000000);
+  --lagna: light-dark(#682C00, #FCAC65);
+  --positive: light-dark(#00472C, #55D49E);
+  --negative: light-dark(#820200, #FFA79B);
+  --caution: light-dark(#453E00, #E2CF63);
+  --line-faint: light-dark(#CBD1DC, #2A3346);
+  --line-strong: light-dark(#6C727B, #737D93);
+  --line-control: light-dark(#4F596C, #8C9AB8);
+  --ink-on-1: light-dark(#000000, #FFFFFF);
+  --ink-on-2: light-dark(#000000, #FFFFFF);
+  --ink-on-3: light-dark(#000000, #FFFFFF);
+  --ink-on-4: light-dark(#000000, #FFFFFF);
+  --ink-on-5: light-dark(#000000, #000000);
+  --ink-on-6: light-dark(#FFFFFF, #000000);
+  --ink-on-7: light-dark(#FFFFFF, #000000);
+  --ink-on-8: light-dark(#FFFFFF, #000000);
+  --text-3: var(--text-2);
+  --chart-line: var(--chart-frame);
+  --line: var(--line-strong);
+  --chart-num: var(--text-2);
+  --chart-frame: var(--text-1);
+  --accent-line: var(--accent);
+  --link-tint: var(--link-solid);
+  --accent-wash: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* Reduced motion: the OS preference unless the a11y setting says off (data-reduced-motion="false"), or the setting. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-reduced-motion='false']) { --dur-quick: 0ms; --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; --dur-shift: 0ms; --dur-morph: 0ms; --dur-explain: 0ms; }
+}
+:root[data-reduced-motion='true'] { --dur-quick: 0ms; --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; --dur-shift: 0ms; --dur-morph: 0ms; --dur-explain: 0ms; }

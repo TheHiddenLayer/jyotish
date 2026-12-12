@@ -1,0 +1,23 @@
+# The e2e artifact (plan-final D30): the release app of electron-builder.yml, packaged for `npm run e2e:packaged`
+# only. Build: npm run dist:e2e -> dist-e2e/mac-arm64/Jyotish.app (an app folder, no zip or DMG). Never distribute it.
+#
+# - No fuses: Playwright launches Electron with --inspect=0 --remote-debugging-port=0 and drives the main process
+#   through the Node inspector, which the release fuses turn off.
+# - `jyotishE2E: true` in the packaged package.json (inside app.asar): the only thing that lets a packaged build start
+#   with those switches (src/main/security.ts). A release build cannot gain it, because its app.asar is
+#   integrity-checked; scripts/check-packaged.mjs also fails a release bundle that carries it.
+# - The artifact never uses the user's Keychain (Chromium's test keychain) and, started without --user-data-dir, runs
+#   on a fresh temporary folder instead of the installed app's library (src/main/security.ts).
+# - Its own bundle id: LaunchServices, Spotlight and `open -b app.jyotish.desktop` never take it for the installed app
+#   (which would open on an empty temporary library). The name and paths stay those of the release, which
+#   `npm run e2e:packaged` launches by path.
+# Everything else (files, asar, hardened runtime, entitlements, ad-hoc signature) is the release configuration.
+extends: electron-builder.yml
+appId: app.jyotish.desktop.e2e
+directories:
+  output: dist-e2e
+electronFuses: null
+extraMetadata:
+  jyotishE2E: true
+mac:
+  target: dir

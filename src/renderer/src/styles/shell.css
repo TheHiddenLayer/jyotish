@@ -1,0 +1,2307 @@
+/* =============================================================================================
+   Shell (U1b; DESIGN.md §2.3 grid and §5 Toolbar, Chart header, View bar, Time bar, Inspector, Command palette,
+   Small parts; port of the prototype's jyotish.css shell rules). No track is ever sized by its content: every column
+   is minmax(0, 1fr) or fixed, and the time-bar strips are contain: inline-size, so the window never scrolls sideways.
+   Window fit: only the content region (.workspace) scrolls; the toolbar, view bar, time bar and status bar never do.
+   P11: no backdrop-filter; motion is opacity / transform only.
+   I8: one-line text that may be cut short (a tab name, the chart name, a palette title) is cut sideways only
+   (`overflow-x: clip` + ellipsis, `overflow-y` stays visible), so no IAST mark above a capital, no descender and no
+   underline is ever shaved off, whatever the line box; those line boxes are also ≥ 1.35 × their font size where the
+   row's height allows (the chart name's 24 px box in the 44 px identity row does not, and needs no vertical clip).
+   ============================================================================================= */
+
+.boot {
+  height: 100vh;
+}
+
+.boot.error {
+  padding: var(--sp-9);
+  background: var(--bg-canvas);
+}
+
+/* ------------------------------------------------------------------ grid */
+
+.app {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--h-toolbar) auto auto minmax(0, 1fr) var(--h-timebar) var(--h-status);
+  grid-template-areas: 'toolbar' 'chead' 'notice' 'main' 'timebar' 'status';
+  height: 100vh;
+  /* Clipped, not hidden: a hidden box is still a scroll container, and zoomed to a fraction (110 %, 150 %) its rows
+     overrun it by a device pixel, so focusing a control on the bottom row (the status bar's "+n") scrolled the whole
+     shell up by that pixel. A clipped box never scrolls: only the content region does (window fit, DESIGN §2.3). */
+  overflow: clip;
+  background: var(--bg-canvas);
+}
+
+/* Home, Settings and the intake have no time bar. */
+.app.app-route {
+  grid-template-rows: var(--h-toolbar) auto auto minmax(0, 1fr) 0 var(--h-status);
+}
+
+.app-toolbar {
+  grid-area: toolbar;
+}
+
+.chead {
+  grid-area: chead;
+}
+
+.defaults-notice {
+  grid-area: notice;
+}
+
+.main {
+  grid-area: main;
+}
+
+.timebar {
+  grid-area: timebar;
+}
+
+.status-bar {
+  grid-area: status;
+}
+
+/* ------------------------------------------------------------------ small parts shared by the shell */
+
+/* The Moon porthole (components/MoonDisc.tsx; DESIGN §5 Inspector): the lit part is the brightest thing in the glyph in
+   both themes, on an unlit disc with a 1 px rim; the lit path is never stroked. */
+.orb {
+  display: block;
+  flex: none;
+}
+
+.orb .mdisc {
+  fill: var(--moon-unlit);
+  stroke: var(--moon-rim);
+  stroke-width: 1;
+}
+
+.orb .lit {
+  fill: var(--moon-lit);
+  stroke: none;
+}
+
+.ico {
+  flex: none;
+  display: block;
+}
+
+.sp {
+  flex: 1 1 auto;
+}
+
+.kbds {
+  display: inline-flex;
+  gap: 2px;
+  flex: none;
+}
+
+.kbds kbd + kbd {
+  margin-left: 0;
+}
+
+.kbds kbd.kc-ico {
+  padding: 0 3px;
+}
+
+.sep {
+  color: var(--text-4);
+  margin: 0 6px;
+}
+
+/* DESIGN §5 Empty state, the prototype's `.empty`: a sunken well with a faint ring, a 14 px icon and one sentence.
+   (Named apart from the views' older `p.empty` placeholder, which their owners restyle.) */
+.empty-well {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-faint);
+  color: var(--text-3);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+}
+
+.empty-well p {
+  margin: 0;
+}
+
+.empty-well > .ico {
+  color: var(--text-3);
+}
+
+/* ------------------------------------------------------------------ toolbar (44, --bg-void; D25 drag region) */
+
+.app-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 12px 0 16px;
+  background: var(--bg-void);
+  border-bottom: 1px solid var(--line);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.app-toolbar button {
+  -webkit-app-region: no-drag;
+}
+
+/* The traffic lights (src/main/window.ts `trafficLightPosition`: three 14 pt buttons 23 pt apart at x 16, y 15, so
+   60 × 14 centred on the 44 px row; measured on macOS 26.7) and the prototype's 14 px gap after them. The space is
+   pinned to y 15, where AppKit draws them: centring it in the row's 43 px content box (the 1 px rule is below) would
+   put it at 14.5. */
+.traffic-space {
+  flex: none;
+  align-self: flex-start;
+  width: 60px;
+  height: 14px;
+  margin: 15px 14px 0 0;
+}
+
+.ctabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+}
+
+/* The tabs shrink by their names only (`.tab-t`); a tab never goes below its porthole, sign pair, time chip and ×. When
+   even those do not fit (many tabs, or a 200 % window), the strip scrolls sideways rather than laying a tab over its
+   neighbour (q3 final-check: at 200 % the × sat on `Aq` and the name was gone); its scrollbar is hidden, a focused tab
+   scrolls itself into view, and the 3 px inline padding (taken back by the margin) keeps the selected tab's shadow. */
+.ctab-list {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 0 1 auto;
+  height: 100%;
+  margin: 0 -3px;
+  padding: 0 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.ctab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  flex: 0 1 auto;
+  padding: 0 10px 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-2);
+  font-weight: 500;
+  font-size: var(--fs-md);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+  transition: background-color var(--dur-quick) var(--ease-standard);
+}
+
+.ctab:hover {
+  background: var(--bg-hover);
+}
+
+.ctab[aria-selected='true'] {
+  background: var(--bg-surface);
+  color: var(--text-1);
+  box-shadow: var(--e2);
+}
+
+.ctab.home {
+  flex: none;
+  width: 34px;
+  padding: 0;
+  justify-content: center;
+}
+
+/* The tab's text row: the name, the lagna · Moon meta and the ±time chip share one baseline (each centred on its own
+   line box, the 11 px meta sat half a pixel above the 13 px name). It is centred in the tab like the porthole and ×.
+   A grid whose name column is minmax(2.5em, max-content): the row's least width (and so the tab's, its automatic
+   minimum) holds 2.5 em of the name, never the whole, so a crowded strip takes width from the name alone, which
+   ellipsizes but keeps its first letters; the sign pair and the time chip keep theirs. */
+.tab-t {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: minmax(2.5em, max-content);
+  grid-auto-columns: max-content;
+  align-items: baseline;
+  column-gap: 8px;
+  flex: 0 1 auto;
+}
+
+.tab-name {
+  min-width: 0;
+  max-width: 280px;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  line-height: 18px;
+}
+
+.tab-meta {
+  flex: none;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.tab-conf {
+  flex: none;
+  font-weight: 500;
+  font-size: var(--fs-2xs);
+  color: var(--caution);
+}
+
+/* The porthole of a chart whose Moon phase the unknown birth time decides (Toolbar, identity.ts `portholePhase`): the
+   library row's dashed ring (library.css `.orb-ph.varies`) at the tab's 16 px, never a disc, which would read as a
+   phase. A picture: the tab's description says it in words. */
+.tab-ph {
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 1px dashed var(--text-4);
+  border-radius: 50%;
+}
+
+/* The close glyph's box is the prototype's 12 × 12; `::after` widens the hit area by 4 px on every side (20 × 20). */
+.tab-x {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  margin-left: 4px;
+  border-radius: 3px;
+  color: var(--text-3);
+}
+
+.tab-x::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 5px;
+}
+
+.tab-x:hover {
+  color: var(--text-1);
+}
+
+.tab-x:hover::after {
+  background: color-mix(in srgb, var(--bg-active) 70%, transparent);
+}
+
+.tab-sep {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 6px;
+  background: var(--line-strong);
+}
+
+.tab-new {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-3);
+}
+
+.tab-new:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+/* 340 px wide (240 under 1280 px). In a crowded toolbar (a 200 % window) it gives way before the tab names (flex
+   shrink 12 against the tabs' 1), down to its icon and ⌘K: the placeholder's column is minmax(0, 1fr), so its least
+   width leaves the words out; they ellipsize, and hide whole when the column cannot hold a word (`.cmdk-t` below). */
+.cmdk {
+  flex: 0 12 340px;
+  display: inline-grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-3);
+  font-weight: 400;
+  font-size: var(--fs-md);
+  line-height: 1;
+}
+
+.cmdk:hover {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* The placeholder's column is a size container; the words inside it clip and ellipsize. The ellipsis must belong to
+   the words' own box (`.cmdk-t > span`), never to the column: an ellipsis is painted in the style of the box whose
+   overflow it marks, so on the column it stayed drawn when the query below hid the words, a lone `…` or `‥` between
+   the search icon and ⌘K (INT-R q3: two chart tabs at 167 % and 175 % of 1280 × 800, and at 200 % of 1460–1560 px). */
+.cmdk-t {
+  min-width: 0;
+  line-height: 18px;
+  text-align: left;
+  container-type: inline-size;
+}
+
+.cmdk-t > span {
+  display: block;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A column that cannot hold the placeholder's first word and its ellipsis (`Charts…`, 51.8 px of Inter at 13 px, about
+   4em; the query keeps half an em to spare) shows no placeholder at all, its ellipsis with it: Chromium cannot fit an
+   ellipsis into a column under its width and clips the text instead, so a column under 1 px (two chart tabs at 200 %)
+   showed a sliver of the `C` between the search icon and ⌘ (INT-R q2), and a narrow one a lone `…`. The column is
+   minmax(0, 1fr) already, so the size containment changes no track size. */
+@container (max-width: 4.5em) {
+  .cmdk-t > span {
+    visibility: hidden;
+  }
+}
+
+/* ------------------------------------------------------------------ chart header: identity row (44) + view bar (36) */
+
+.chead {
+  min-width: 0;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--line);
+}
+
+/* The name and Born, then the sub line and Place, read as two lines across the row: the name column and the Born /
+   Place list align on their first baselines (the flex row's baseline group) and the list's row gap (1.5 px) makes its
+   second baseline 17.5 px below the first, as the sub line's is below the name's. The chips are centred. */
+.idrow {
+  display: flex;
+  align-items: baseline;
+  gap: 22px;
+  min-width: 0;
+  height: var(--h-id);
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line-faint);
+}
+
+.id-name {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: none;
+  min-width: 0;
+}
+
+/* The landing point focus returns to when a route, dialog or layer closes and its opener is gone (tabindex −1, never
+   a Tab stop): a screen reader hears the chart's name and the next Tab continues from it. It is not a control, so it
+   draws no ring (DESIGN §6's ring marks where keyboard input goes; the resting workspace shows none, and above and
+   below the 24 px line box there is no room for one: the toolbar's edge and the sub line). */
+.chart-name {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-weight: 500;
+  font-size: 21px;
+  line-height: 24px;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  color: var(--text-1);
+}
+
+.chart-name:focus-visible {
+  outline: none;
+}
+
+/* The sub line's own line box (18 px) puts its baseline 17.5 px under the name's, level with Place, in every label
+   mode: it was the Devanagari gloss's taller box that set it, so the English sub line, which has no gloss, sat 1.5 px
+   high. */
+.id-name .sub {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+}
+
+/* The Devanagari lagna (the gloss after `Lagna Karka`, or the lagna itself in Devanagari mode): 12 px on a 1.5 line box
+   (I8: at least 1.35 × its size, so no mark is cut), the sub line's own 18 px; name 24 + sub 18 sit inside the 44 row.
+   On the type scale (QA cohesion: the prototype's `.deva` gloss was an off-scale 11.5 on a 1.6 box). */
+.id-name .sub [lang='sa-Deva'].deva-label {
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+/* An unknown birth time (ChartHeader, shell/identity.ts): what the birth time decides (`Lagna varies`, `pāda varies`)
+   carries the shared varies mark, greyed here, its dotted rule drawn by base.css alone (W18: no copy of it here), and a
+   title; the words say it, so colour is never the only signal. Home's Lagna · Moon cell (Library's lagna line and `MoonLine`) writes the same words
+   with the same mark, one vocabulary for what the birth time decides (it wrote `Lagna unknown` and `Puṣya/Āśleṣā` in
+   plain grey). The birth date's nakṣatras (`Puṣya or Āśleṣā`) are a stated day-range, true at every birth time, and
+   stay plain with their title (identity.ts), so no mark on either line holds Devanagari: the rule's depth is the
+   shared Latin one (base.css `.vy`, 3 px), and 3 px and its 1 px stroke end 1 px inside the sub line's 18 px box
+   (baseline at 13) and inside the row's 17 px lines. */
+.id-name .sub .vy,
+.view-library .lrow .lm .vy {
+  color: var(--text-3);
+}
+
+/* The labels' column is as wide as its longest label and the values' takes the rest: with `auto auto`, a list wider than
+   its content (the folded row's Born / Place under the row, a full-width block) shared the free width out to both
+   tracks, and the values stood far right of their labels (130 px at 200 %, INT-R q1). */
+.id-meta {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 1.5px;
+  flex: none;
+  margin: 0;
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.id-meta dt {
+  color: var(--text-3);
+}
+
+.id-meta dd {
+  margin: 0;
+  min-width: 0;
+}
+
+/* The vāra in Devanagari (base.css `[lang='sa-Deva']`: 1.1em on a 1.5 line) would make the Born row 4 px taller than
+   with the IAST name, and move the Place row down with it. Its line box is left out of the row's height (line-height 0,
+   a point at its glyphs' middle, inside the row's 16 px line), so both rows keep their pitch in every label mode; the
+   glyphs keep their size and every mark (nothing in the row clips vertically). */
+.id-meta [lang='sa-Deva'] {
+  line-height: 0;
+}
+
+/* A row that does not fit on one line stacks (ChartHeader useRowFit): name, Born / Place and the chips wrap onto lines
+   of their own, and Born / Place wrap their text; nothing is ellipsized. */
+.idrow.stacked {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: var(--h-id);
+  row-gap: 6px;
+  column-gap: 16px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+
+.idrow.stacked .id-name,
+.idrow.stacked .id-meta {
+  max-width: 100%;
+}
+
+.idrow.stacked .id-meta {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-left: 0;
+  border-left: 0;
+  white-space: normal;
+}
+
+.idrow.stacked .id-chips {
+  margin-left: 0;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.id-meta b {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+/* Pushed to the row's end by its auto margin (not a spacer item, which would cost the one-line width another gap);
+   centred in the row while the name and Born / Place share baselines. */
+.id-chips {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  flex: none;
+  margin-left: auto;
+}
+
+/* A one-line row whose full line does not fit (ChartHeader useRowFit, measured, not a breakpoint: the reference chart
+   at 1280): the chips drop their keycaps and Edit is the pencil alone (its name and chord stay in aria-label,
+   aria-keyshortcuts and the tooltip). A folded, tight or stacked row does the same. */
+.idrow:is(.compact, .folded, .stacked) .hchip .kbds,
+.idrow:is(.compact, .folded, .stacked) .hchip.edit .hchip-t {
+  display: none;
+}
+
+.idrow:is(.compact, .folded, .stacked) .hchip.edit {
+  width: 24px;
+  padding: 0;
+  justify-content: center;
+}
+
+/* A tight row (folded, and still too wide) and a stacked one: the Time chip keeps its clock and value (its word stays
+   in the tooltip). */
+.idrow:is(.tight, .stacked) .hchip.acc .hchip-t {
+  display: none;
+}
+
+/* The saved-chart chip (SavedChartChip: the dialog button among the chips) says `Saved with other settings 2`; in a
+   terse row (ChartHeader `terse`, and the `bare` and stacked rows after it) a settings chip says its count and noun as
+   one phrase, `⚠ 2 settings`: its long words stay in its accessible name and the banner under the row says them in
+   full. It never draws a bare `⚠ 2` (QA cohesion: beside `ⓘ 4`, with no tooltip, it read as two warnings). */
+.id-chips .hchip .sc-short {
+  display: none;
+}
+
+.idrow:is(.terse, .stacked) .id-chips .hchip .sc-long {
+  display: none;
+}
+
+.idrow:is(.terse, .stacked) .id-chips .hchip .sc-short {
+  display: inline;
+}
+
+/* The tight line also closes up (INT-R f3: with the chips at their sign and count, a 1280 px window at 200 % with the
+   saved-chart chip still needed about 650 of its 640 px): the row's gaps 22 to 12 px, the chips' 6 to 4 px, the chips'
+   side padding 8 to 6 px (Edit keeps its 24 px square), and the IAST sub line's Devanagari gloss gives way (it glosses
+   the sign the line already names; ChartHeader `.gloss`). About 45 px back in English, 90 in IAST. The `brief`, `lean`
+   and `bare` lines are tight lines too. */
+.idrow.tight {
+  gap: 12px;
+}
+
+.idrow.tight .id-chips {
+  gap: 4px;
+}
+
+.idrow.tight .id-chips .hchip:not(.edit) {
+  padding: 0 6px;
+}
+
+.idrow.tight .id-name .sub .gloss {
+  display: none;
+}
+
+/* A folded row (useRowFit: neither wider one-line form fits, a narrow or zoomed window): one 44 px line still, Born /
+   Place behind the `Born ⌄` disclosure (opened, they take lines of their own under the row and wrap). On the `brief`
+   line the calculation chip is the profile's one word (`Default`, `Custom`), from the `lean` line on its sliders icon
+   and chevron, its full name kept for assistive technology (ChartHeader `CalcMenu` `name`: the shared
+   .visually-hidden, never display: none). */
+
+.id-disc {
+  align-self: center;
+  flex: none;
+}
+
+.id-disc .ico {
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+.id-disc[aria-expanded='true'] {
+  color: var(--text-1);
+}
+
+.id-disc[aria-expanded='true'] .ico {
+  transform: rotate(180deg);
+}
+
+.id-fold {
+  padding: 6px 16px 8px;
+  border-bottom: 1px solid var(--line-faint);
+}
+
+.id-fold[hidden] {
+  display: none;
+}
+
+.id-fold .id-meta {
+  padding-left: 0;
+  border-left: 0;
+  white-space: normal;
+}
+
+/* Header chip (DESIGN §5 Small parts: 24 high, r 5, raised, 1 px line). */
+.hchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-2);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+button.hchip:hover {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--text-1);
+}
+
+.hchip b {
+  color: var(--text-1);
+  font-weight: 500;
+}
+
+.hchip.profile {
+  gap: 7px;
+}
+
+.hchip .kbds {
+  margin-left: 2px;
+}
+
+.pop-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: var(--z-scrim);
+  min-width: 240px;
+  max-width: 420px;
+  padding: 6px;
+  border-radius: var(--r-md);
+  background: var(--bg-overlay);
+  box-shadow: var(--e3);
+  color: var(--text-1);
+  font-size: var(--fs-sm);
+  line-height: 17px;
+  white-space: normal;
+}
+
+.pop-list {
+  margin: 0;
+  padding: 4px 8px 4px 22px;
+}
+
+.pop-list li + li {
+  margin-top: 6px;
+}
+
+/* A note under a popover's list, not one of its items (SavedChartChip: the birth moment's note under the settings the
+   chip counts, `Saved with other settings 2` over two bullets; it was a third bullet). No bullet; its text starts where
+   the bullets do, as the menu's labels (6 + 10 px). After a list a rule parts it from the items (`--line`, the palette's
+   rule on the same overlay: `--line-faint` is darker than the dark overlay and vanished), and it is set in the secondary
+   text colour; alone it is the popover's one statement. */
+.pop-note {
+  margin: 0;
+  padding: 4px 8px 4px 10px;
+}
+
+.pop-note.after {
+  margin-top: 6px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.menu-i {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 30px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-1);
+  font-weight: 400;
+  font-size: var(--fs-md);
+  white-space: nowrap;
+  text-align: left;
+}
+
+.menu-i > span:first-child {
+  flex: 1 1 auto;
+}
+
+.menu-i:hover,
+.menu-i:focus-visible {
+  background: var(--accent-wash);
+}
+
+/* Warning banner (D22): caution or negative callout under the identity row. The first text line (17 px) and the icon
+   (14 px) are centred on the 24 px Dismiss button's middle line: text 3.5 px down, icon 5 px down. */
+.wbanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--line-faint);
+  background: var(--caution-wash);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--caution) 35%, transparent);
+  color: var(--text-1);
+  font-size: var(--fs-sm);
+  line-height: 17px;
+}
+
+.wbanner > .ico {
+  color: var(--caution);
+  margin-top: 5px;
+}
+
+.wbanner.error {
+  background: color-mix(in srgb, var(--negative) 9%, var(--bg-surface));
+  box-shadow: inset 3px 0 0 var(--negative);
+}
+
+.wbanner.error > .ico {
+  color: var(--negative);
+}
+
+.wb-list {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 3.5px 0 0;
+  list-style: none;
+}
+
+.wbanner .btn {
+  flex: none;
+}
+
+/* A short window (WarningBanner, media.ts SHORT_QUERY): one line, the first warning cut sideways at the line's end
+   (overflow-x only, I8: no mark above or below the line is shaved), the rest behind the `n more ⌄` disclosure. */
+.wbanner.clamped .wb-list > li:first-child {
+  white-space: nowrap;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+}
+
+.wbanner.clamped .wb-list > li + li,
+.wbanner.clamped .wb-list > li:first-child .wb-notes {
+  display: none;
+}
+
+/* One entry per warning code (WarningBanner, warningText.ts groupWarnings): what the notes share and their count, then
+   the notes under it, bulleted, on the banner's 17 px line rhythm. */
+.wb-head {
+  font-weight: 500;
+}
+
+.wb-count {
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.wb-notes {
+  margin: 0;
+  padding: 0 0 0 14px;
+  list-style: disc outside;
+}
+
+.wb-notes > li::marker {
+  color: var(--text-3);
+}
+
+.wbanner .wb-more {
+  gap: 4px;
+}
+
+/* A note whose rule the engine flags unverified (WarningBanner `NoteText`, W6): the shared Unverified tag after the
+   statement, in the banner and in the ⓘ popover, as the Daśā view's notes set it (dashas.css `.uv-tail`). The tag and
+   the statement's last word never part, so the tag never starts a line alone; 5 px from the word (the word space +
+   2); its 17 px box overhangs the 17 px line by its negative block margins instead of growing it, on the baseline. */
+.wbanner .uv-tail,
+.popover .uv-tail {
+  white-space: nowrap;
+}
+
+.wbanner .uv-tail .badge,
+.popover .uv-tail .badge {
+  margin: -2px 0 -2px 2px;
+  vertical-align: baseline;
+}
+
+.wbanner .wb-more .ico {
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+.wbanner .wb-more[aria-expanded='true'] .ico {
+  transform: rotate(180deg);
+}
+
+/* View bar (36). When the sections and the right side do not fit on one line (a zoomed-in window), the right side
+   wraps under the sections (and the sections wrap among themselves) instead of overlapping them. */
+.viewbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 2px;
+  min-width: 0;
+  min-height: var(--h-viewbar);
+  padding: 4px 10px;
+}
+
+.secs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.viewbar > .vb-end {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  max-width: 100%;
+}
+
+.sec {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 9px 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  font-weight: 500;
+  font-size: var(--fs-md);
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color var(--dur-quick) var(--ease-standard);
+}
+
+.sec:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.sec kbd {
+  min-width: 16px;
+  height: 16px;
+  padding: 0;
+  font-size: var(--fs-2xs);
+}
+
+.sec[aria-selected='true'] {
+  color: var(--text-1);
+  background: var(--bg-active);
+}
+
+.sec[aria-selected='true'] kbd {
+  color: var(--accent);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.vdiv {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 8px;
+  background: var(--line);
+}
+
+.vb-right,
+.vb-slot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.vb-right {
+  gap: 0;
+}
+
+.vb-slot[hidden],
+.vb-slot:empty {
+  display: none;
+}
+
+.ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-1);
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  white-space: nowrap;
+  flex: none;
+}
+
+.ctl:hover {
+  background: var(--bg-hover);
+}
+
+.ctl.on {
+  background: var(--bg-active);
+}
+
+.ctl > .ico {
+  color: var(--text-3);
+}
+
+.ctl.on > .ico {
+  color: var(--accent);
+}
+
+/* The view bar's segmented controls take the prototype's 12 px icons and gap 5. */
+.viewbar .segmented span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ------------------------------------------------------------------ main: canvas + inspector (320) */
+
+.main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+}
+
+.app.with-inspector .main {
+  grid-template-columns: minmax(0, 1fr) var(--w-inspector);
+}
+
+/* The only scroll container (window fit: below the reference height the canvas scrolls inside itself). */
+.workspace {
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-padding-block: 8px;
+  padding: 10px;
+  background: var(--bg-canvas);
+  contain: layout paint;
+}
+
+.workspace:focus-visible {
+  outline-offset: -2px;
+}
+
+.boot-note {
+  color: var(--text-3);
+  padding: var(--sp-8);
+}
+
+.inspector {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-surface);
+  border-left: 1px solid var(--line);
+}
+
+/* Below 1280 CSS px (zoomed in) the inspector overlays the canvas from the right, between the toolbar and the time
+   bar: the time bar's ← → buttons, which step the period shown in it, stay reachable. The drawer reaches 1px into the
+   time bar and draws that bar's top rule itself: at a fractional zoom the two edges snap to different device pixels,
+   and a hairline of the canvas showed between them. */
+.inspector.drawer {
+  position: fixed;
+  top: var(--h-toolbar);
+  right: 0;
+  bottom: calc(var(--h-timebar) + var(--h-status) - 1px);
+  border-bottom: 1px solid var(--line);
+  width: var(--w-inspector);
+  max-width: 100vw;
+  z-index: calc(var(--z-scrim) - 1);
+  box-shadow: var(--e3);
+}
+
+/* Under the drawer: the content it covers is inert; a click here closes it. Same span as the drawer, below it. */
+.drawer-scrim {
+  position: fixed;
+  top: var(--h-toolbar);
+  right: 0;
+  bottom: calc(var(--h-timebar) + var(--h-status));
+  left: 0;
+  z-index: calc(var(--z-scrim) - 2);
+  background: var(--scrim);
+  opacity: 0.5;
+}
+
+.ins-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 36px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line-faint);
+}
+
+/* Focus lands here when the focus object is cleared from inside the inspector (Inspector keepInspectorFocus). */
+.ins-h:focus-visible {
+  outline-offset: -2px;
+}
+
+.ins-h .k {
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.ins-h .v {
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  color: var(--text-1);
+}
+
+.ins-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 4px 0 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.ins-clear:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.ins-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scroll-padding-block: 8px;
+}
+
+.ins-sec {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line-faint);
+}
+
+.ins-title {
+  margin: 0;
+  font-size: var(--fs-xl);
+  line-height: var(--lh-xl);
+}
+
+.ins-sub {
+  margin: 2px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  line-height: 15px;
+}
+
+.ins-kv {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  row-gap: 5px;
+  margin: 10px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+}
+
+.ins-kv dt {
+  color: var(--text-3);
+}
+
+.ins-kv dd {
+  margin: 0;
+  color: var(--text-1);
+}
+
+/* ------------------------------------------------------------------ time bar (48) */
+
+.timebar {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--h-timebar);
+  padding: 0 10px;
+  overflow: hidden;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--line);
+}
+
+.chain {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 100%;
+  padding-right: 10px;
+  border-right: 1px solid var(--line-faint);
+  white-space: nowrap;
+}
+
+.lvl {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 30px;
+  padding: 0 10px;
+}
+
+.lvl + .lvl {
+  border-left: 1px solid var(--line-faint);
+}
+
+/* Before the first or after the last Mahādaśā. */
+.lvl.chain-none {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  color: var(--text-3);
+}
+
+.lvl.chain-none b {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+/* An unknown birth time (TimeBar UnknownChain): no lord or date, two lines saying why; with seeds the block is the
+   button to them (the Daśā view's chooser), its second line's action in the accent. Its own height in both tiers (two
+   14 px lines 3 px apart: 31 px, centred in the bar), so its baselines are the rows the strips' sentences take
+   (timeline.ts UNK_ROW): the bar reads as two rows across the chain and both strips. */
+.lvl.chain-unk {
+  align-items: flex-start;
+  height: auto;
+  gap: 3px;
+  margin: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--text-3);
+  text-align: left;
+}
+
+button.lvl.chain-unk:hover {
+  background: var(--bg-hover);
+}
+
+.lvl.chain-unk .cu-1 {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.lvl.chain-unk .cu-go {
+  font-weight: 500;
+  color: var(--accent);
+}
+
+/* The picked seed's key, set as the view bar's Seed button sets it (`Seed Me`: the key over its quieter label). */
+.lvl.chain-unk .cu-key {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+/* One width whichever second line is shown (U4 owner note: the column was 231 px with the invitation and 212 px once a
+   seed was picked, so the strips beside it jumped 19 px left at 1280): every second line this chart's chain can show
+   (TimeBar `data-lines`: the invitation and each seed's picked line) is laid out invisibly under the shown one at the
+   line's heavier weight, one per row, no height and no gap (the column's 3 px gap taken back), so the column is as wide
+   as the widest of them in either state. Generated content: no text node, accessible name or reading order has it. */
+.lvl.chain-unk[data-lines]::after {
+  content: attr(data-lines);
+  height: 0;
+  margin-top: -3px;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre;
+  font-weight: 500;
+}
+
+.tb-nav button[aria-disabled='true'] {
+  color: var(--text-4);
+  box-shadow: inset 0 0 0 1px var(--line-faint);
+}
+
+.tb-nav button[aria-disabled='true']:hover {
+  background: transparent;
+  color: var(--text-4);
+}
+
+.lvl .row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+/* The time bar's level key, lord and end date. Scoped to the level (`.lvl`): the class names are common (a chart
+   legend's key is `.lk`, a view's lord `.lord`), and an unscoped rule here set their font too. */
+.lvl .lk {
+  font-weight: 500;
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  letter-spacing: 0.03em;
+  color: var(--text-3);
+}
+
+.lvl .lord {
+  font-weight: 600;
+  font-size: var(--fs-md);
+  line-height: 1;
+  color: var(--text-1);
+}
+
+.lvl .until {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  color: var(--text-3);
+}
+
+.lvl .until b {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.el {
+  height: 2px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: var(--line-strong);
+}
+
+.el i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.tb-ribbon,
+.tb-events {
+  align-self: stretch;
+  min-width: 0;
+  padding: 0 12px;
+  contain: inline-size;
+}
+
+.tb-ribbon {
+  flex: 1.35 1 0;
+}
+
+.tb-events {
+  flex: 1 1 0;
+  border-left: 1px solid var(--line-faint);
+}
+
+.tl {
+  display: block;
+  overflow: visible;
+}
+
+.tl .seg-a {
+  fill: var(--seg-a);
+}
+
+.tl .seg-b {
+  fill: var(--seg-b);
+}
+
+.tl .seg-o {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+/* The ribbon's keys and marks: 10 px (timeline.ts RIBBON_FS, set inline where they are laid out; SCOPE I4 over the
+   prototype's 10.5 → 9 ladder, DESIGN §4.7 rule 8). */
+.tl .seg-t {
+  fill: var(--text-2);
+  font-weight: 500;
+  font-size: var(--fs-2xs);
+}
+
+.tl .seg-t.past {
+  fill: var(--text-3);
+}
+
+.tl .seg-t.cur {
+  fill: var(--accent);
+  font-weight: 600;
+}
+
+.tl .cur-o {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.tl .hatch {
+  stroke: var(--hatch);
+}
+
+.tl .tick,
+.tl .axis {
+  stroke: var(--line-strong);
+}
+
+/* The strips' year and month labels and their captions: 10 px, the data-text floor (SCOPE I4, over the prototype's 9.5
+   and 9); a caption says less where its strip is narrow (timeline.ts `fitCaption`). */
+.tl .tick-t {
+  fill: var(--text-3);
+  font-weight: 400;
+  font-size: var(--fs-2xs);
+}
+
+.tl .now-pin,
+.tl .now-c {
+  fill: var(--accent);
+}
+
+.tl .now-t {
+  fill: var(--accent);
+  font-weight: 600;
+  font-size: var(--fs-2xs);
+}
+
+.tl .birth {
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+
+.tl .ev {
+  fill: var(--bg-surface);
+  stroke: var(--text-2);
+  stroke-width: 1.2;
+}
+
+.tl .ev.ad {
+  fill: var(--text-2);
+}
+
+.tl .ev.md {
+  fill: var(--text-1);
+  stroke: var(--text-1);
+}
+
+.tl .mk-stack {
+  fill: var(--bg-surface);
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+
+.tl .mkg.sel .ev {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.tl .ev-t {
+  fill: var(--text-2);
+  font-weight: 500;
+  font-size: var(--fs-2xs);
+}
+
+.tl .ev-t .b {
+  fill: var(--text-1);
+  font-weight: 600;
+}
+
+/* the 24-month strip's sentence after the last Mahādaśā (no changes to mark: the daśās have ended) */
+.tl .none-t {
+  fill: var(--text-2);
+  font-weight: 400;
+  font-size: var(--fs-2xs);
+}
+
+.cursor-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 30px;
+  margin-left: 10px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.cursor-pill b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.nowdot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+
+.tb-nav {
+  display: flex;
+  gap: 2px;
+  flex: none;
+  margin-left: 8px;
+}
+
+.tb-nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-2);
+}
+
+.tb-nav button:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+/* ------------------------------------------------------------------ status bar (24) */
+
+/* Chrome prose without digits sets proportional figures (the tabular hyphen in "Whole-sign"); numbers stay tabular. */
+.status-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--h-status);
+  padding: 0 8px;
+  background: var(--bg-void);
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  color: var(--text-3);
+  white-space: nowrap;
+  font-variant-numeric: normal;
+}
+
+.status-bar b,
+.status-bar .num {
+  font-variant-numeric: tabular-nums;
+}
+
+.st {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 100%;
+  padding: 0 9px;
+}
+
+.st + .st {
+  box-shadow: -1px 0 0 var(--line);
+}
+
+/* An item that gave way (StatusBar useFit): still laid out, at its natural width, out of flow and invisible (so it
+   is measured without a second render); "+n" lists it. */
+.status-bar .st-out {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.st-more-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 100%;
+  padding-left: 6px;
+}
+
+/* The button is the bar's full 24 px high (DESIGN §6: no hit target under 24 × 24), its bottom on the window's bottom
+   edge and its top over the bar's 1 px top border, so nothing of it is below the window (a box past the window's edge
+   is scrolled into view when it takes the focus). Its text sits 1 px down, centred in the bar's 23 px below the border
+   as every other status item's; the chip it draws (`::before`, 19 px) is centred on it, 2 px clear of the border and
+   of the window's edge, and carries the focus ring. */
+.st-more {
+  position: relative;
+  align-self: flex-end;
+  height: 24px;
+  padding: 1px 6px 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-weight: 500;
+}
+
+.st-more::before {
+  content: '';
+  position: absolute;
+  inset: 3px 0 2px;
+  border-radius: var(--r-xs);
+  box-shadow: inset 0 0 0 1px var(--line);
+  pointer-events: none;
+}
+
+.st-more:hover {
+  color: var(--text-1);
+}
+
+.st-more:hover::before {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* The focus ring is drawn on the chip's edge (19 + 2 × 2 = 23 px), inside the bar and the window's bottom edge: the
+   2 px accent ring of base.css, as a shadow of the chip. */
+.st-more:focus-visible {
+  outline: none;
+}
+
+.st-more:focus-visible::before {
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    0 0 0 2px var(--accent);
+}
+
+.popover.st-pop {
+  top: auto;
+  bottom: calc(100% + 6px);
+  right: 0;
+  white-space: nowrap;
+  max-width: none;
+}
+
+.st b {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.vault {
+  display: inline-flex;
+}
+
+.vault.ok {
+  color: var(--positive);
+}
+
+.vault.bad {
+  color: var(--caution);
+}
+
+/* ------------------------------------------------------------------ changed-defaults notice (D21) */
+
+.defaults-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  line-height: 17px;
+}
+
+/* Neutral (I3: the accent marks interaction, selection and now; the notice's one accent is its primary button). */
+.defaults-notice > .ico {
+  color: var(--text-3);
+  margin-top: 1px;
+}
+
+.dn-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dn-title {
+  margin: 0 0 2px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* The list text starts under the heading; the bullets hang in the gap to the icon. */
+.dn-list {
+  margin: 0;
+  padding-left: 0;
+  list-style-position: outside;
+  color: var(--text-2);
+}
+
+.dn-tech {
+  margin-top: 4px;
+  color: var(--text-3);
+}
+
+.dn-tech > summary {
+  width: fit-content;
+  color: var(--text-2);
+  cursor: default;
+}
+
+/* Setting and source in two columns, no colon (a label may hold one of its own: `Pakṣa bala: Moon`). */
+.dn-tech dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 16px;
+  margin: 2px 0 0;
+}
+
+.dn-tech dl > div {
+  display: contents;
+}
+
+.dn-tech dt {
+  color: var(--text-2);
+}
+
+.dn-tech dd {
+  margin: 0;
+}
+
+.dn-note {
+  margin: 2px 0 0;
+  color: var(--text-3);
+}
+
+.dn-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+/* ------------------------------------------------------------------ routes: Settings (Home is library.css) */
+
+/* The header is on the body's grid (settings.css `.view-settings.st-root`: a 200 px rail, a gap of --sp-8, the
+   settings column), so the title starts where the settings do, whatever the Back label's width, and shares its
+   baseline. A Back label longer than the rail is cut with an ellipsis (its button's title gives it whole). */
+.settings-route .route-h {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  column-gap: var(--sp-8);
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+
+/* The button's baseline is its label's (`.back-t` takes part in baseline alignment), not the arrow icon's bottom edge,
+   the first flex item's synthesized baseline, which stood 2 px below the label's and the title's (INT-R w2a: measured
+   77 and 79 at 1440 once the title was 26 / 32). 3 px of padding makes the line box the label's 16 px (24 px less the
+   padding and the border), so the label, set at the line's start, stays centred as before. */
+.settings-route .route-h .back {
+  justify-self: start;
+  max-width: 100%;
+  min-width: 0;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+.settings-route .route-h .back-t {
+  align-self: baseline;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 899px) {
+  .settings-route .route-h {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--sp-4);
+  }
+}
+
+/* The one route title of the shell's routes, Home (Library) and Settings (DESIGN §5 Home: the prototype's `.lib-top h2`
+   26 / 32 display; INT-R w2a item 6: Settings' `h1` fell to base.css 20 / 26 while Home's was 26 / 32). The scale's
+   `--fs-3xl` / `--lh-3xl`, never a literal. */
+.route-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-weight: 500;
+  font-size: var(--fs-3xl);
+  line-height: var(--lh-3xl);
+  letter-spacing: -0.015em;
+  color: var(--text-1);
+}
+
+/* A grid or flex child of the route: without min-width 0 a long option text (a select's widest option) widens the
+   body past the canvas instead of the select shrinking (controls.css: select max-width 100%). */
+.settings-route,
+.settings-route .route-body {
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------------ toasts (DESIGN §5: bottom-right of the canvas,
+   18 px above the time bar, clear of the inspector (docked or the drawer); overlay + e3. DESIGN §2.3 Z order: toast 200
+   lies under the scrim 290, so an open palette, sheet or dialog dims a toast like the rest of the workspace) */
+
+.toasts {
+  position: fixed;
+  right: 24px;
+  bottom: calc(var(--h-timebar) + var(--h-status) + 18px);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.app.with-inspector .toasts,
+.app.with-drawer .toasts {
+  right: calc(var(--w-inspector) + 24px);
+}
+
+.app.app-route .toasts {
+  bottom: calc(var(--h-status) + 18px);
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 38px;
+  max-width: 560px;
+  padding: 0 8px 0 14px;
+  border-radius: 10px;
+  background: var(--bg-overlay);
+  box-shadow: var(--e3);
+  color: var(--text-1);
+  font-weight: 400;
+  font-size: var(--fs-md);
+  line-height: 17px;
+  pointer-events: auto;
+}
+
+.toast > .ico {
+  color: var(--positive);
+}
+
+.toast-info > .ico {
+  color: var(--text-3);
+}
+
+.toast-error > .ico {
+  color: var(--negative);
+}
+
+.toast-msg {
+  padding: 10px 6px 10px 0;
+}
+
+.toast-msg b {
+  font-weight: 600;
+}
+
+.toast-act {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* ------------------------------------------------------------------ command palette (⌘K) */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-scrim);
+  background: var(--scrim);
+}
+
+.palette {
+  position: fixed;
+  top: 92px;
+  left: 50%;
+  z-index: var(--z-sheet);
+  display: flex;
+  flex-direction: column;
+  width: min(800px, calc(100vw - 48px));
+  max-height: calc(100vh - 140px);
+  overflow: hidden;
+  transform: translateX(-50%);
+  border-radius: var(--r-lg);
+  /* Opaque: the reference's translucent --palette-bg pairs with an 18 px backdrop blur, which P11 drops; without the
+     blur the content behind showed through the list as noise. --bg-overlay is the same colour at full alpha. */
+  background: var(--bg-overlay);
+  box-shadow: var(--e4);
+}
+
+.pal-in {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 52px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-3);
+}
+
+.pal-in > .ico {
+  width: 18px;
+  height: 18px;
+}
+
+.pal-in input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-1);
+  font-weight: 400;
+  font-size: 18px;
+}
+
+.pal-in input:focus-visible {
+  outline: none;
+}
+
+/* One height whatever row is selected: the body is a fixed 470 px (the reference palette's 560.5 less the 52 px field
+   and the 38 px footer), the height of a chart preview, so arrowing from a view's one-line blurb to a chart does not
+   move the footer. It gives way only to a window too short for it (the palette's max-height). */
+.pal-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 0 1 470px;
+  min-height: 0;
+}
+
+/* The list scrolls inside the body. Its scroll bar is the thin line-strong bar of every scroller, drawn here as a 6 px
+   gutter (a 3 px thumb in it) that stays whether or not the list scrolls: it is the row's right inset, so a selected
+   row sits 6 px from the panel's edge and 6 px from the divider, and the keycaps 16 px from the divider (row padding
+   10), scrolling or not. (Chromium's own thin bar is an 11 px gutter on a classic-scroll-bar Mac, which pushed the
+   selection off centre; ::-webkit-scrollbar applies only while scrollbar-width and scrollbar-color are auto.) */
+.pal-list {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+  scroll-padding-block: 8px;
+  padding: 6px 0 6px 6px;
+  border-right: 1px solid var(--line);
+}
+
+.pal-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.pal-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pal-list::-webkit-scrollbar-thumb {
+  border: 1.5px solid transparent;
+  border-radius: 3px;
+  background: var(--line-strong) padding-box;
+}
+
+.pal-g {
+  padding: 10px 10px 4px;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  color: var(--text-3);
+}
+
+.pal-i {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 7px;
+  color: var(--text-3);
+  cursor: default;
+}
+
+.pal-i[aria-selected='true'] {
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.pal-i[aria-selected='true'] > .ico {
+  color: var(--accent);
+}
+
+.pal-i .d {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  font-weight: 500;
+  font-size: var(--fs-md);
+  line-height: 1;
+  color: var(--text-1);
+}
+
+/* The title keeps its whole width (the prototype: only the detail is cut); a title wider than the row (a long chart
+   name) is the one exception, cut at the row's edge. Only sideways: the match underline (3 px under the baseline,
+   1.5 px thick) and the descenders hang below the line box and must never be clipped, so the title has an 18 px line
+   box (I8: ≥ 1.35 × 13) and no vertical clip. */
+.pal-i .d > .m {
+  flex: none;
+  max-width: 100%;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  line-height: 18px;
+}
+
+.pal-i .t3 {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--text-3);
+}
+
+.pal-i u {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.pal-empty {
+  margin: 0;
+  padding: 14px 10px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.pal-prev {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 14px 16px;
+}
+
+.pal-prev .pt {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 600;
+  font-size: var(--fs-md);
+  line-height: 1;
+  color: var(--text-1);
+}
+
+.pal-prev .rule {
+  margin: 0;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--text-2);
+}
+
+/* An unknown birth time's `time unknown` and `working 12:00 IST` each stay on one line (the rule broke between `time`
+   and `unknown` in the 266 px column). */
+.pal-prev .rule .nw {
+  white-space: nowrap;
+}
+
+.pal-prev .lg {
+  color: var(--lagna);
+  font-weight: 600;
+}
+
+.pal-prev .facts {
+  margin: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text-2);
+}
+
+/* The preview's chart is the prototype's s = 266 (DESIGN §5 Command palette), its outer frame flush with the title,
+   the rule and the facts: the 266 px box is the frame's outer edge. ChartView draws the frame (a 2 px non-scaling
+   stroke) on 10…390 of a 0…400 view box, so the drawing is scaled until the frame's centre lines are 264 px apart
+   (1 px in from each edge of the box) and shifted by its 10-unit margin; the margin outside the frame is clipped. The
+   caption is not shown (the row already names the chart). */
+.pal-chart {
+  flex: none;
+  width: 266px;
+  height: 266px;
+  overflow: hidden;
+}
+
+.pal-chart .chart.compact .chart-svg {
+  width: calc(264px * 400 / 380);
+  max-width: none;
+  margin: calc(1px - 264px * 10 / 380);
+}
+
+.pal-chart .chart-caption {
+  display: none;
+}
+
+.pgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(5, auto);
+  grid-auto-flow: column;
+  row-gap: 2px;
+  column-gap: 16px;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.pgrid b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* Devanagari keys and signs (CommandPalette PositionsGrid, `ल मी 8°38′`): base.css sets them 1.1em on a 1.5 line,
+   which would make each of the five rows 3 px taller and push the last one under the footer. Their line box is left
+   out of the row's (line-height 0, as the header's Born row does), so the grid keeps its 15 px rows in every label
+   mode; the glyphs keep their size and sit on the row's baseline. */
+.pgrid [lang='sa-Deva'] {
+  line-height: 0;
+}
+
+/* An unknown birth time (CommandPalette ChartPreview, shell/identity.ts): what the birth time decides, the Lagna's
+   `varies`, `pāda varies`, and each part of a position whose text can change over the birth date (PositionsGrid, W14:
+   a graha's sign by its own key, its degrees by the day's range written at both ends, its key never), is greyed and
+   titled, its dotted rule base.css's (W18). The positions grid is one varies line (`.pgrid.vy-line`, base.css W18):
+   where any of its marks holds Devanagari (a sign, `सिं`) every rule in it lies 0.42em of the grid's 11 px under its
+   baseline (4.62 px), so the Devanagari signs and the Latin degrees beside them, in one cell or the next, draw one
+   depth; its foot ends in the grid's 2 px row gap, above the next row's box (e2e steps/shell.mjs). The facts line's
+   marks are Latin words (`varies`; the birth date's nakṣatras are a stated day-range, plain), at the Latin 3 px. */
+.pal-prev .facts .vy,
+.pgrid .vy {
+  color: var(--text-3);
+}
+
+.pal-foot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+  height: 38px;
+  padding: 0 14px;
+  border-top: 1px solid var(--line);
+  background: var(--bg-sunken);
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.pal-foot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pal-foot code {
+  padding: 2px 5px;
+  border-radius: var(--r-xs);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-1);
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  font-family: var(--font-ui);
+}
+
+/* ------------------------------------------------------------------ dialogs owned by the shell */
+
+.shortcuts.dialog {
+  width: min(860px, 94vw);
+}
+
+/* Two balanced columns (each group whole in one): eight groups paired row by row left the shorter of each pair a hole
+   and the sheet taller than a 1280 × 800 window. */
+.sc-grid {
+  columns: 2;
+  column-gap: 28px;
+}
+
+/* The heading's space above is padding, not its margin: a column break truncates a margin, so the second column's first
+   heading would sit higher than the first column's. */
+.sc-group {
+  break-inside: avoid;
+  padding-top: var(--sp-5);
+  padding-bottom: 4px;
+}
+
+.sc-group > .h-small {
+  margin-top: 0;
+}
+
+.sc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+}
+
+.sc-table th,
+.sc-table td {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line-strong);
+  text-align: left;
+  vertical-align: middle;
+  font-weight: 400;
+}
+
+.sc-table th {
+  width: 40%;
+  padding-right: 12px;
+}
+
+.sc-table tr.off td {
+  color: var(--text-3);
+}
+
+.chords {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* A cap and the comma after it (`1 … 5, 7, 8`): one unit, so the comma never starts a line or floats free of its key. */
+.chords .cap-comma {
+  white-space: nowrap;
+}
+
+.credits li + li {
+  margin-top: 4px;
+}
+
+/* ------------------------------------------------------------------ compact tier (1280–1439 CSS px, DESIGN §2.3) */
+
+@media (max-width: 1439px) {
+  .sec {
+    padding: 0 9px;
+  }
+
+  .sec kbd {
+    display: none;
+  }
+
+  .lvl {
+    height: 36px;
+    padding: 0 9px;
+  }
+
+  /* The prototype's compact chain: key and lord on the first line, `until …` under them; `1fr` takes the width the
+     spanning `until` line adds, so the lord stays beside its key. */
+  .lvl .row {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 6px;
+    row-gap: 5px;
+  }
+
+  .lvl .until {
+    grid-column: 1 / -1;
+  }
+
+  .lvl .el {
+    margin-top: 6px;
+  }
+
+  .tb-ribbon {
+    flex-grow: 1.5;
+  }
+
+  .ins-toggle > span,
+  .ins-toggle > .kbds {
+    display: none;
+  }
+}
+
+/* Below 1280 CSS px (window zoomed in): the inspector is a drawer (AppShell), the ⌘K field narrows and the Now pill
+   goes. The identity row stacks when it does not fit (ChartHeader), the view bar wraps, the status bar drops whole
+   items behind "+n" (StatusBar). */
+@media (max-width: 1279px) {
+  .cmdk {
+    flex-basis: 240px;
+  }
+
+  .cursor-pill {
+    display: none;
+  }
+}
+
+/* A short window (under 600 CSS px high, the app zoomed in; media.ts SHORT_QUERY): the chart header (identity row,
+   banner, view bar) is the first thing in the content region and scrolls with it (AppShell `chead-flow`), so only the
+   toolbar, the time bar and the status bar stay pinned. It reaches through the region's 10 px padding to its edges and
+   keeps the 10 px gutter below it that the content had above. */
+.chead.chead-flow {
+  margin: -10px -10px 10px;
+}

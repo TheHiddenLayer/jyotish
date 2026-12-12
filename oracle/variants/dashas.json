@@ -1,0 +1,23 @@
+{
+ "$comment": "E14 variant sweep (docs/spec/dashas.md §0.3, §1.2, §1.2.2, §1.2.3, §1.5, §2.6, §3, §4, §5.3, §5.5, §5.9): the dasha year lengths (every linear one, custom, calendarYear), the Chara-only year length, ketuInSeedReverses, the balance method, maxAgeYears (Chara cycle 3 at 250), the Vimshottari lagna seed and start star, Yogini equal subdivision, the Ashtottari scheme and antardasha start, the bphs Chara variant with repeatSame, and one combined patch. trueSolarSidereal is left out: §1.2.1 excludes it from the zero-mismatch gate (oracle/tests/test_dashas_e14.py checks it against an independent root finder instead). The level counts are not swept: the dump fixes the vimshottari / dashas-ext depths. calendarYear uses the case calendar zone (oracle/py/dashas.py case_calendar_zone: case.calendar_zone, else fixed tz_offset_hours * 60). oracle/py/dashas.py DUMP_LEAVES (the VARIANTS of both swept sections) declares exactly these leaves.",
+ "sections": ["dashas-ext", "vimshottari"],
+ "patches": [
+  {"dasha": {"dasha": {"yearLength": "julian"}}},
+  {"dasha": {"dasha": {"yearLength": "gregorian"}}},
+  {"dasha": {"dasha": {"yearLength": "tropical"}}},
+  {"dasha": {"dasha": {"yearLength": "savana"}}},
+  {"dasha": {"dasha": {"yearLength": "suryaSiddhanta"}}},
+  {"dasha": {"dasha": {"yearLength": "custom", "customYearDays": 365.0}}},
+  {"dasha": {"dasha": {"yearLength": "calendarYear"}}},
+  {"dasha": {"chara": {"yearLength": "calendarYear"}}},
+  {"dasha": {"chara": {"yearLength": "suryaSiddhanta"}}},
+  {"dasha": {"chara": {"ketuInSeedReverses": true}}},
+  {"dasha": {"dasha": {"balanceMethod": "time"}}},
+  {"dasha": {"dasha": {"maxAgeYears": 250}, "chara": {"secondCycle": "repeatSame"}}},
+  {"dasha": {"chara": {"variant": "bphs"}}},
+  {"dasha": {"vimshottari": {"seed": "lagna", "startStar": 5}}},
+  {"dasha": {"vimshottari": {"startStar": 8}}},
+  {"dasha": {"yogini": {"subdivision": "equal"}, "ashtottari": {"nakshatraScheme": "bphs28Abhijit", "antardashaStart": "nextLord"}}},
+  {"dasha": {"dasha": {"yearLength": "calendarYear", "balanceMethod": "time", "maxAgeYears": 150}, "chara": {"variant": "bphs", "secondCycle": "repeatSame", "ketuInSeedReverses": true}}}
+ ]
+}

@@ -28,6 +28,8 @@ Out of scope: interpretation, conditional-dasha selection advice, and the rarer 
 | KNR | K.N. Rao, *Predicting Through Jaimini's Chara Dasha* | **Not read.** Every "K.N. Rao" claim rests on AIFAS. Any claim that AIFAS equals K.N. Rao's own text is UNVERIFIED. |
 | PYJH | PyJHora (Python port that claims to match JHora), source files `const.py`, `vimsottari.py`, `ashtottari.py`, `yogini.py`, `chara.py`, read from GitHub mirror `alyssNitin/PyJHora` (main branch, fetched 2026-12-06) | Secondary evidence for JHora behaviour only. Never authoritative. |
 | JHora | Jagannatha Hora software defaults | **Not inspectable here.** A "JHora default" claim is UNVERIFIED unless PVR states it. |
+| SSB | E. Burgess (tr.), *Translation of the Sûrya-Siddhânta, a Text-book of Hindu Astronomy* (1860) | OCR read: archive.org item `in.ernet.dli.2015.96668`, file `2015.96668.Translation-Of-The-Surya-siddhanta_djvu.txt` (accessed 2026-12-07). Ch. I v. 29, 34, 37 and the comparative table of sidereal revolutions. |
+| JT | Java SE 21 API documentation, `java.time.LocalDate` (`until`, `plusMonths`, `plusYears`) and `java.time.ZonedDateTime` (`plusYears`), docs.oracle.com; OpenJDK `LocalDate.java` source (`until`) | Read 2026-12-07. Used as the published reference for civil-calendar arithmetic (anniversaries, calendar differences, DST gap/overlap). Not astrology. |
 | SCRIPT | Values computed by this spec's author | pyswisseph 2.10.03 (same SE 2.10 algorithms as npm `sweph` 2.10.4), SE files `resources/ephe`, `SIDM_LAHIRI`, `FLG_SWIEPH|FLG_SIDEREAL`, mean node. Scripts are in `$SCRATCH/research/dasha/`: `vim.py`, `vim2.py`, `run5.py` (Vimshottari), `ay.py`, `tl.py` (Ashtottari, Yogini, timelines), `chara.py`, `chara_test.py` (Chara), `tables.py` (tables in this file). These are throwaway files. The independent N-version implementation must re-derive them from this spec. |
 
 Labels:
@@ -58,18 +60,18 @@ Labels:
   [VERIFIED BPHS-S 46.155-156: "every three signs from Aries etc. have four padas. For the odd (1,3) padas … For the even padas (2,4)"]
   [VERIFIED AIFAS ch. 8: "Vishampada (Direct order) group has Aries-Taurus-Gemini and Libra-Scorpio-Sagittarius"]
   Do not confuse these with odd/even **signs** (Ar Ge Le Li Sg Aq).
-- **Time base.** All dasha arithmetic uses Julian Day numbers in **UT** as float64 days: `jdEnd = jdStart + years × yearDays`. Local civil time is applied only for display (§1.6). **[IMPL]** Classical texts count in civil days. UT days are mean solar days, which is the closest modern equivalent. TT would differ by the ΔT drift (about 66 s from 1900 to 2000; up to a few minutes over 120-year spans into the future), which is negligible against the dasha's sensitivity to Moon longitude (§1.3) but is avoided for clarity.
+- **Time base.** All dasha arithmetic uses Julian Day numbers in **UT** as float64 days: `jdEnd = jdStart + years × yearDays` for the linear year lengths. The two non-linear year lengths (`trueSolarSidereal`, §1.2.1; `calendarYear`, §1.2.2) map each boundary's offset in years from birth to an instant through `instant(Y)`. Local civil time is applied only for display (§1.6), and, under `calendarYear`, to find the birth anniversaries (§1.2.2). **[IMPL]** Classical texts count in civil days. UT days are mean solar days, which is the closest modern equivalent. TT would differ by the ΔT drift (about 66 s from 1900 to 2000; up to a few minutes over 120-year spans into the future), which is negligible against the dasha's sensitivity to Moon longitude (§1.3) but is avoided for clarity.
 - All intervals are half-open `[start, end)`. At an exact boundary instant, the later period is running. **[IMPL]**
 
 ### 0.3 Settings introduced by this spec
 
 | Key | Values (default first) | Section |
 |---|---|---|
-| `dasha.yearLength` | `"sidereal"` \| `"julian"` \| `"gregorian"` \| `"tropical"` \| `"savana"` \| `"trueSolarSidereal"` \| `"custom"` | §1.2 |
-| `dasha.customYearDays` | number > 0 (default 365.256363004), used only with `"custom"` | §1.2 |
+| `dasha.yearLength` | `"sidereal"` \| `"julian"` \| `"gregorian"` \| `"tropical"` \| `"savana"` \| `"suryaSiddhanta"` \| `"calendarYear"` \| `"trueSolarSidereal"` \| `"custom"` | §1.2 |
+| `dasha.customYearDays` | number 300 … 400 (default 365.256363004), used only with `"custom"` (by any system whose effective year length is `"custom"`) | §1.2 |
 | `dasha.balanceMethod` | `"longitude"` \| `"time"` | §1.3 |
 | `dasha.displayTimeZone` | `"birthPlace"` \| `"system"` \| `"utc"` | §1.6 |
-| `dasha.maxAgeYears` | number (default 120) | §1.5 |
+| `dasha.maxAgeYears` | integer 1 … 250 (default 120) | §1.5, §5.5 |
 | `vimshottari.levels` | integer 1..6 (default 5; 6 = deha) | §2.4 |
 | `vimshottari.seed` | `"moon"` \| `"lagna"` | §2.6 |
 | `vimshottari.startStar` | `1` \| `4` \| `5` \| `8` | §2.6 |
@@ -83,6 +85,9 @@ Labels:
 | `chara.secondCycle` | `"twelveMinusFirst"` \| `"repeatSame"` | §5.5 |
 | `chara.ketuInSeedReverses` | `false` \| `true` | §5.9 |
 | `chara.levels` | 1..3 (default 2) | §5.6 |
+| `chara.yearLength` | `"inherit"` \| any `dasha.yearLength` value | §1.2.3, §5.8 |
+
+Adding the values `suryaSiddhanta` and `calendarYear`, and the non-`inherit` values of `chara.yearLength`, changes no default and no stored value, so no settings upgrade or default-change notice is needed (settings `epochs.ts` rules: only added keys and changed defaults are recorded).
 
 ### 0.4 Level names
 
@@ -153,13 +158,15 @@ BPHS ch. 46 gives dasha periods only as "years" and never defines the year. [VER
 | `gregorian` | 365.2425 | Gregorian mean year | [VERIFIED PVR §16.2 Controversy] names "the normal solar year, i.e. 365.2425 days". A JHora options list on a Scribd copy mentions 365.2425 (UNVERIFIED). |
 | `tropical` | 365.24219 | Mean tropical year | [VERIFIED PVR-CD] "True tropical solar years are recommended in dasa calculations" (PVR, 2014, for his Chara dasa). PYJH: `tropical_year = 365.242190 # JHora value`. |
 | `savana` | 360 | Savana year: 12 months × 30 days | [VERIFIED PVR §16.2] "this author prefers savana years based on the teachings of his father. Savana years will be used with nakshatra dasas in all the calculations given in this book. This is not meant to be a recommendation." [VERIFIED AIFAS ch. 8] "Normally 1 yr. is taken as 360 days for Dashas" (for antar/pratyantar arithmetic). |
+| `suryaSiddhanta` | 365.2587564814815 = 1577917828 / 4320000 (exact ratio, evaluated as that float64 division) | Sūrya Siddhānta sidereal year: civil days in a Mahāyuga divided by the Sun's revolutions in a Mahāyuga = 365 d 15 ghaṭī 31 pala 31 vipala 24 prativipala exactly (1 ghaṭī = 60 pala, also called vighaṭī or vināḍī; 1 pala = 60 vipala; 1 vipala = 60 prativipala) = 365 d 6 h 12 m 36.56 s | [VERIFIED SSB I.29] the revolutions of the Sun in an Age "are four million, three hundred and twenty thousand"; [VERIFIED SSB I.37] civil days in an Age: "one billion, five hundred and seventy-seven million, nine hundred and seventeen thousand, eight hundred and twenty-eight" (the OCR labels the verse "87"; the translator's cross-references place it at 37). Burgess's comparative table gives 365 d 6 h 12 m 36.6 s (OCR; the exact ratio is 36.56 s) and his note says "the sidereal year is about three minutes and a half too long". Plan text (PF E14) quoted 365.258756, a rounding of this ratio (0.0416 s per year, 4.99 s over 120 years); the exact ratio is used (§8 item 16). |
+| `calendarYear` | civil: 365 or 366 d. `DashaTree.yearDays` reports 365.2425, used only to express fractions of a month as days (§1.7); it is not the length of a daśā year, so a surface that states the year length prints "civil calendar years" (`dashaYearModel`, src/shared/settings/dasha.ts), never 365.2425 d | One daśā year is one civil year in the chart's calendar zone: whole years from birth land on the birth anniversary at the birth wall time (29 Feb → 28 Feb in common years); a fraction of a year is scaled by the civil year that follows the last whole anniversary | [VERIFIED AIFAS Examples 1 and 3 and "Example Lata Mangeshkar"]: every printed Chara MD date is a calendar anniversary of the birth date ("11 10 1942 … 11 10 1951 … 11 10 1959 …"); NORTH-STAR §2.17. Algorithm §1.2.2. Of the year lengths, only this one reproduces all 34 printed dates of the three AIFAS examples (E14-CY-01..03, §5.8). |
 | `custom` | `dasha.customYearDays` | user-defined | |
 
 **Why sidereal is the default.** PD XIX.4 is the only classical statement found, and it defines the nakshatra-dasha year as the Sun's return to its natal sidereal position. The mean value of that return is the sidereal year. The available evidence (PYJH) says JHora uses the same constant. The mean year is chosen over the literal true return so that every implementation is a pure linear function of `jdBirthUt` and `λ_MO`. The literal true return is available as `trueSolarSidereal`. Its offset from the mean comes mainly from the Sun's equation of centre at the boundary minus that at birth (amplitude about 1.92° each, so up to about 3.8°). It is up to about ±3.9 days at sub-year boundaries [COMPUTED by reviewer: max 3.86 d over 20 random births × 30 years at 1/16-year steps]. Whole-year anniversaries differ from the mean by only minutes.
 
-Over 120 years the alternatives move boundaries relative to `sidereal`: `gregorian` −1.67 d, `julian` −0.76 d, `tropical` −1.70 d, `savana` −630.8 d (about 1.73 years). The savana shift accumulates as `(yearDays − 365.256363) × elapsed years`.
+Over 120 years the alternatives move boundaries relative to `sidereal`: `gregorian` −1.67 d, `julian` −0.76 d, `tropical` −1.70 d, `suryaSiddhanta` +0.287 d, `savana` −630.8 d (about 1.73 years). The linear shifts accumulate as `(yearDays − 365.256363004) × elapsed years`. `calendarYear` is not linear: the N-th birthday (N ≤ 120, births 1800–2400) lies between 3.51 d before and 0.74 d after the `sidereal` boundary of the same N, and between 1.95 d before and 1.63 d after the `gregorian` one [COMPUTED: daily sweep of all birth dates 1800-01-01..2400-12-31 × N = 1..120, `$SCRATCH/e14/greg_miss_daily.py`].
 
-**`trueSolarSidereal` algorithm [IMPL]:**
+#### 1.2.1 `trueSolarSidereal` algorithm [IMPL]
 ```
 A(t) = unwrapped sidereal Sun longitude advance since birth
      = Σ signedDiff steps of λ_SU(t), a continuous function with A(jdBirthUt) = 0   (Sun never retrogrades)
@@ -167,6 +174,94 @@ instant(Y years relative to birth, Y may be negative) = the t with A(t) = 360 * 
   solve by Newton: t ← t − (A(t) − 360Y) / λ̇_SU(t), start t0 = jdBirthUt + Y*365.256363004, stop |Δt| < 1e-7 d
 ```
 In this mode every period boundary is an instant `instant(Y_b)`, where `Y_b` is that boundary's offset in years from birth under the linear model. Compute `Y_b` as in §1.1 in "years" units, then map each boundary through `instant()`. This mode is excluded from the N-version zero-mismatch gate. It is cross-checked only against an independent root finder, with tolerance 1e-5 d.
+
+**Year offsets (both non-linear modes).** `Y_b` is computed exactly as the engine records it in `startYearsFromBirth` / `endYearsFromBirth`: the first MD starts at `Y = −(elapsed × years[L0])` for the nakshatra dashas (§1.4) and at `Y = 0` for Chara (§5.2); each MD ends at `startY + years` (running sum, §1.5); a child boundary is `parentStartY + (DY × cum) / total` with `DY = parentEndY − parentStartY` and `cum` the integer cumulative sum of §1.1 (Chara: `cum = i`, `total = 12`); the last child's end is the parent's end, and every boundary of a zero-length parent is the parent's start (§5.4). Only the mapping `Y → instant` differs between the modes.
+
+#### 1.2.2 `calendarYear` algorithm [IMPL; rule from AIFAS, NORTH-STAR §2.17, PF E14 item 1]
+
+A whole number of daśā years after birth is the birth wall time on the same calendar date (the birth anniversary) in the chart's calendar zone. A fraction of a year is a linear fraction of the civil year that follows the last whole anniversary ("scaled by the following civil year").
+
+**Calendar zone `Z`.** The chart's civil zone, the zone `dasha.displayTimeZone = "birthPlace"` displays in (§1.6). One implementation, `chartWallZone(input, time)` in `src/shared/format.ts` (E14 fix round 3), which `dashaCalendarZone` uses; the renderer does not use it yet (see "Renderer under drift" below):
+- the birthplace's clock `{kind: 'clock', segments}` (SCOPE rulings 9 and 11, 2026-12-08: "The daśā calendar-year boundaries of such charts follow the same clock") when the time resolution carries `birthplaceClock` (astro-core §4.4 LM-10 "Display of other dates": a chart entered in zone mode, a clock time, an iṣṭakāla or an unknown time, whose clock over time is not simply its IANA zone, i.e. an LMT-era birth, a birth at a territory birthplace (every Irish birthplace and Alsace-Moselle), or a birth whose shown instants, from the look-back bound of SCOPE ruling 13 on, reach the LMT era: an unknown time's window, an iṣṭakāla's sunrise, a daśā period begun before the birth (astro-core §4.4 LM-10 "Which charts"; the bound is the longest period any offered daśā can have begun before the birth, §1.4, exported as `MAX_PRE_BIRTH_PERIOD_YEARS` and `MAX_PRE_BIRTH_PERIOD_DAYS` from `src/engine/dasha/lookBack.ts`), the birth is resolved (`offsetMinutes` not null) and `input.timeMode` is neither `fixedOffset` nor `lmt` (those keep one clock for every instant: the user chose it). The segments (display §9.6.0) are read with `clockSegmentAt`: an instant takes the last segment whose start is null or at or before it. The engine's clock reads the offset used at birth at the birth itself (a pinned saved birth keeps its pinned offset, a reading chosen in a gap its offset: a fixed segment over the second on either side of the birth, astro-core §4.4 LM-10), so `o0` below is that offset and `A(n)` is the birth wall time on the anniversary date on the clock in force then. This case comes before the two below, the drift rule included: a drifted pin on such a chart is its birth segment. Vector E14-CY-12;
+- the birth place's IANA zone (`place.tz`) when the chart is a zone chart, `input.timeMode` = `"zone"` or `"ishtakala"` (SCOPE ruling 13, 2026-12-08: an iṣṭakāla whose offset comes from the zone is a zone chart for rulings 9 and 11, its sunrise and later dates on the birthplace's clock, never the birth's one offset; Omaha 1883-11-18 under `zoneLmt` and Niort 1911-03-10, whose clocks changed between the sunrise and the birth, in `test/regression/chart-zone-lmt.test.ts`), the offset actually used at birth came from that zone's rules (time-resolution `offsetSource` ∈ {`iana`, `iana-choice`, `iana-zoneLmt`}) and, for a reopened chart with a pinned resolution (astro-core §4.7 ZR-4), today's zone rules still give that offset (`unpinned.drift` is not true);
+- otherwise the fixed offset actually used at birth (`offsetMinutes` of the time resolution: birthplace LMT under `lmtPolicy = birthplaceLongitude`, LMT mode, a user/war-time-corrected offset, or a pinned offset that today's zone rules no longer give).
+
+Why the drift case is fixed [IMPL, E14 fix round 1]: under drift the IANA zone reads the birth instant at another wall time than the one entered, and every anniversary moves with it. Measured: 1943-06-15 23:45 Kolkata pinned at +05:30 while the runtime's tzdata gives +06:30 for that date; with the IANA zone the Chara MDs started on 16 June at 00:45, a date after the entered birthday. With the pinned fixed offset they start on 15 June at 23:45. A gap birth resolved by the user's choice (`iana-choice`) also has an offset that differs from the zone's offset at its own instant, but it is not drift (`unpinned` absent, or present with `drift = false` when the pin repeats the choice); it keeps the IANA zone, whose reading of the instant is what clocks showed (02:30 EST in a spring-forward gap = 03:30 EDT).
+
+Renderer under drift [E14 fix round 3; R2 #1]: the Daśā views take their `birthPlace` zone from the renderer's own copy of this rule (`src/renderer/src/model/time.ts` `chartZone`, owned by INT/U1), which has no drift clause, so under drift a view reads the engine's anniversaries in the IANA zone instead of `Z`. Measured: 1943-06-15 23:45 Kolkata pinned at +05:30 (the zone's rules give +06:30, war time 1942-09-01 – 1945-10-15) shows its first Chara MD start at 1943-06-16 00:45 instead of 1943-06-15 23:45; 2009-07-01 23:30 Dhaka pinned at +06:00 (rules +07:00, the 2009 DST of 2009-06-19 – 2009-12-31) shows 2009-07-02 00:30 instead of 2009-07-01 23:30. E14 fix round 4 adds a third case (the round-3 verifier's): 2015-07-04 23:30 America/New_York pinned at −05:00 while the rules give EDT, where every Chara MD start reads 23:30 on 4 July in `Z` and 00:30 on 5 July in the renderer (vector E14-ZONE-01). Anniversaries outside the war time or DST read the same in both zones. Until `chartZone` is built on `chartWallZone` (request to INT/U1, `docs/spec/redesign/E14.md` "Not for merge" item 4) the displayed start of these periods differs from §1.2.2 under drift; the engine's instants are unaffected. A chart with a birthplace clock is not affected: `chartZone` takes the clock first, as `chartWallZone` does (display §9.6.0, 2026-12-08). An iṣṭakāla whose offset came from the zone's rules is a zone chart in both copies (SCOPE ruling 13, 2026-12-08).
+
+**`Z.birthUtcMs`** (optional; set when the time resolution has a `utcIso`): the birth's UTC millisecond, chosen so that its wall reading under the offset used at birth is exactly the entered wall time [IMPL, E14 fix round 2]:
+- an entered clock time (`timeMode` ≠ `"ishtakala"`, `timeKnown` not false) whose `dateTime` is the wall time the resolution resolved: `birthUtcMs = wallMs(dateTime) − round(60000 × offsetMinutes)`, with `wallMs(dateTime)` the entered date and time as UTC-encoded ms (`dayIndex(y, m, d) × MS + ((h × 60 + min) × 60 + s) × 1000`) and `offsetMinutes` the time resolution's. `utcIso` is `wall − 60000 × offsetMinutes` cut to a whole millisecond (truncated or rounded), so for the resolved wall time the two never differ by more than 1 ms; "is the resolved wall time" is tested as exactly that, |`birthUtcMs` − ms of `utcIso`| ≤ 1;
+- otherwise the millisecond of `utcIso`: an iṣṭakāla birth (its wall time is derived from the iṣṭakāla), an unknown time (its clock fields are ignored), and a resolution passed with an input whose `dateTime` is not its wall time. The last is legitimate: `computeChartAt(input, time)` needs only the civil date in `input.dateTime` (the cross-check runner, which has no `utcIso`; unknown-time candidate charts, whose `dateTime` is the date `D` with the candidate's time of day cut to the second).
+
+Why not simply the millisecond of `utcIso`: an offset that is not a whole number of milliseconds (LMT at 4 min per degree, a user offset such as +05:21:10.3) makes `wall − offset` fall between two milliseconds, and `utcIso` cuts it. Read back with the offset rounded to whole ms (`offMs`, display §9.6.0) it gave the entered wall time ± 1 ms: after 1970 Date truncation reads 1 ms early, which the truncating display shows as the previous second, minute and, for a midnight birth, date. Measured (E14 fix round 2): 1990-06-15 15:00 LMT at 70.2469882° E (offset 280.9879528 min = 16 859 277.168 ms, `utcIso` …10:19:00.722Z) showed every Chara MD at 14:59:59; 1981-03-01 00:00 LMT at the same place showed every one on 28 Feb at 23:59:59 (on 28 Feb also in leap years); in the test sweep (`test/dasha/calendarYear.test.ts`: 120 longitudes 68–97.5° E, 8 LMT births and one birthplace-LMT birth) 186 of the 360 charts whose UTC instant is after 1970 were 1 ms early and 342 of the 720 earlier ones 1 ms late (Date truncates toward zero, i.e. up before 1970: harmless to the eye, wrong to the millisecond). For an offset in whole seconds (every IANA offset) the two definitions give the same number. For an iṣṭakāla birth the derived wall time has no entered millisecond; `utcIso` is rounded to the nearest ms (astro-core IK-8), so its anniversaries read the derived wall time within 1 ms (§8 item 20).
+
+`Z` does not depend on `dasha.displayTimeZone` or `display.format.timeZone`. Dates are proleptic Gregorian (the app's only input calendar; Julian-calendar input is deferred, SCOPE). Zone offsets come through the tz seam (`src/shared/tz`, `zoneOffsetMinutes`). For instants after the zone rules' last explicit transition, the zone's current rules apply (as in §1.6). The mode never needs the ephemeris, so `instant(Y)` is never undefined (R1 does not apply).
+
+```
+MS = 86400000                                       // ms per day
+offMs(u)      = offset of Z at the UTC instant u (integer ms since 1970-01-01T00:00Z), integer ms east of UTC:
+                IANA:  round(60000 × zoneOffsetMinutes(zone, u))     // tz offsets are whole seconds; round removes float noise
+                fixed: round(60000 × offsetMinutes)                  // constant
+                clock: offMs of clockSegmentAt(segments, u)         // its segment at u: a zone (IANA) or a fixed offset
+dayIndex(y,m,d) = days from 1970-01-01 to (y,m,d), proleptic Gregorian, integer (e.g. Hinnant's days_from_civil)
+civil(D)        = the inverse of dayIndex
+leap(y)         = (y mod 4 = 0 and y mod 100 ≠ 0) or y mod 400 = 0
+
+// Birth wall time, computed once per tree
+uJ = floor((jdBirthUt − 2440587.5) × MS + 0.5)     // nearest ms: removes the ~40 µs float noise of a JD near 2.4e6
+u0 = Z.birthUtcMs if Z carries it, else uJ          // the birth's UTC millisecond (Z.birthUtcMs above; "UT1 and UTC" below)
+     INVALID_INPUT if |u0 − uJ| > 2000              // different births: |UT1 − UTC| stays under about 1 s (below)
+o0 = offMs(u0)
+w0 = u0 + o0                                        // wall time as UTC-encoded ms
+D0 = floor(w0 / MS);  t0 = w0 − D0 × MS             // wall day index; ms into the wall day (0 ≤ t0 < MS)
+(y0, m0, d0) = civil(D0)
+B  = 2440587.5 + Z.birthUtcMs / MS  if Z carries it  // the birth's UTC millisecond as a JD (one division, one addition)
+     jdBirthUt                      otherwise
+
+// Anniversary n (integer, any sign; n < 0 = before birth, needed for the first nakshatra-dasha MD)
+A(0) = jdBirthUt                                    // exactly, never recomputed
+for n ≠ 0:
+   y = y0 + n;  m = m0;  d = d0
+   if m = 2 and d = 29 and not leap(y): d = 28      // 29 Feb birth: 28 Feb in common years
+   Dn = dayIndex(y, m, d)
+   L  = Dn × MS + t0                                // the birth wall time on that date, UTC-encoded
+   O  = { offMs(L + k × 3600000) : k = −36 … 36 }    // every offset in force within ±36 h of L
+   V  = [ o ∈ O : offMs(L − o) = o ]                // offsets under which the wall time L exists
+   if V is not empty:                               // 1 element normally; 2 in a DST overlap
+        oStar = o0 if o0 ∈ V else max(V)            // overlap: keep the birth offset if possible, else the earlier offset
+   else:                                            // L falls in a DST gap
+        oStar = offMs(L − max(O))                   // the offset before the transition: the wall time moves forward by the gap
+   A(n) = (B + (Dn − D0)) + (o0 − oStar) / MS     // evaluate in this order, float64
+
+instant(Y):  n = floor(Y);  f = Y − n
+             return A(n)                                if f = 0
+             return A(n) + f × (A(n + 1) − A(n))        otherwise   // evaluate exactly in this form
+```
+
+Notes [IMPL]:
+- **Overlap and gap.** The rule is java.time's `ZonedDateTime.plusYears`: "if the local date-time is in an overlap, then the offset will be retained if possible, otherwise the earlier offset will be used. If in a gap, the local date-time will be adjusted forward by the length of the gap" [VERIFIED JT, `ZonedDateTime.plusYears`]. In an overlap the earlier offset is the larger one (the offset before the clocks went back), hence `max(V)`. In a gap `L − max(O)` is an instant before the transition, so `oStar` is the pre-transition offset and the instant `L − oStar` reads, after the transition, as the birth wall time plus the gap. Vectors E14-CY-04 (gap), E14-CY-05 (overlap).
+- **29 February** follows java.time `LocalDate.plusYears`: "2008-02-29 (leap year) plus one year would result in the invalid date 2009-02-29 (standard year). Instead of returning an invalid result, the last valid day of the month, 2009-02-28, is selected instead" [VERIFIED JT] and NORTH-STAR §2.17 (★ 28 Feb). Some jurisdictions use 1 March as a leapling's legal birthday (§8 item 17). Vector E14-CY-07.
+- **Birthplace clock.** A clock is read like an IANA zone (its `O`, `V` and `oStar` from `offMs`); a clock change between the birth and an anniversary moves the anniversary's UTC instant by the offset difference, so that its wall time on the clock then is the birth wall time. Belfast 1900-03-10 06:00 (Dublin Mean Time −0:25:21, 06:25:21Z): `A(20)` = 1920-03-10 06:00 GMT = 06:00:00Z, where the birth's fixed offset gave 06:25:21Z; Strasbourg 1900-06-01 12:00 (German time +1:00): `A(17)` = 1917-06-01 12:00 CEST = 10:00Z, `A(25)` = 1925-06-01 12:00 WEST (Europe/Paris) = 11:00Z [zdump -v Europe/Dublin, Europe/London, Europe/Berlin, Europe/Paris]. Vector E14-CY-12.
+- **Fixed zones** give `oStar = o0`, so `A(n) = B + (Dn − D0)` exactly (an integer number of days after `B`; `B = jdBirthUt` when Z carries no `birthUtcMs`), bit-identical across float64 implementations.
+- **Monotone.** Consecutive anniversaries are 365 or 366 civil days apart, offsets differ by far less than a day and `B − A(0)` is under 2 s, so `A` is strictly increasing and the boundaries of §1.1 keep their order; children still tile their parent exactly (the last child's end is the parent's end).
+- **Display.** With the default display zone (§1.6 `birthPlace` = `Z`) and the display rule of display §9.6.0 (nearest millisecond, the JD read as UTC), every boundary at a whole-year offset n ≠ 0 prints on the birth date's anniversary at exactly the birth wall time, to the millisecond (moved forward by the gap length in a DST gap), when Z carries `birthUtcMs`: `instantMs(A(n)) + offMs = birthUtcMs + (Dn − D0) × MS + o0 = w0 + (Dn − D0) × MS`, and `w0` is the entered wall time by the definition of `birthUtcMs`, also for an offset with a fraction of a millisecond (LMT). Chara MD boundaries are always at whole years. The first Chara MD starts at `A(0) = jdBirthUt`, the birth instant itself, and so do its first AD and, with `chara.levels = 3`, the first PD of that AD (under every year length). That instant is UT1 and reads up to |UT1 − UTC| off as UTC (1981-03-01 00:00 IST reads 1981-02-28 23:59:59.673), so a view must show such a start from the entered wall time; `startJdUt === jdBirthUt` (exact) identifies it. The renderer does not do this yet (display §9.6.5 item 6, request to S4/U4).
+- **UT1 and UTC [IMPL, E14 implementation; anchoring changed in E14 fix round 1].** The engine's `jdBirthUt` is UT1 (SE `swe_utc_to_jd`, astro-core §4.1), while every view reads a JD as UTC (display §9.6.0). |UT1 − UTC| is 0 before 1972 and under 0.9 s while SE has measured values (at most 0.81 s, sampled twice a month 1972–2025); after the last of them SE extrapolates ΔT, so the difference grows until it reaches about 1 s and then drops to 0, as SE then reads UTC as UT1 (bundled SE 2.10.04: −0.98 s in July 2030, at most 1.0007 s on 2030-08-07, 0 from 2030-08-08; pyswisseph 2.10.03: at most 1.000 s on 2033-09-16) [E14 fix round 3, measured; R2 #3]. The 2000 ms guard on |u0 − uJ| above leaves about 1 s for that. Two consequences, both fixed by the birth's UTC millisecond `birthUtcMs` (from the entered wall time and the offset used, else the time resolution's `utcIso`; see `Z.birthUtcMs` above), which the calendar zone carries:
+  - *The birth date.* Reading the birth wall date from UT1 puts a birth entered within |UT1 − UTC| after local midnight on the previous date, and every anniversary moves with it: 1981-03-01 00:00:00 IST has UT1 − UTC = −0.33 s, its UT1 reads 1981-02-28 23:59:59.67, and `A(3)` would fall on 28 Feb 1984 instead of 1 Mar 1984. Hence `u0 = birthUtcMs`.
+  - *The displayed wall time.* With `A(n) = jdBirthUt + whole days`, an anniversary carries the birth's UT1 − UTC into the UTC reading: 30 of 54 births at 15:00:00 IST on 15 June 1972–2025 displayed their anniversaries at 14:59 (e.g. 2015, UT1 − UTC = −0.657 s: 2020-06-15 14:59:59.343), and the midnight birth above displayed every MD start on 28 or 29 February at 23:59:59.673. Hence `B`: for n ≠ 0 the anniversary is based on the birth's UTC millisecond, so its UTC reading is exactly the birth wall time. An anniversary is a civil instant ("the birth time on the birthday"), so its UTC reading is the one that must be exact; as a UT1 instant it is off by that date's UT1 − UTC (up to about 1 s), which no boundary depends on.
+  `A(0)` stays `jdBirthUt`, so the birth instant lies in the first period and a lookup at the birth instant finds it. A JD of `instant(Y)` for 0 < Y < 1 interpolates between the two frames (a sub-second difference across a year). Cases without `utcIso` (the fixed-offset cross-check cases, unknown-time working moments) carry no `birthUtcMs`; for them `B = jdBirthUt` and nothing changes. Vectors: E14-CY-08 (date), E14-CY-10 (wall time, three post-1972 births with UT1 − UTC −0.33 s, −0.66 s and +0.54 s).
+- **Where `Z` comes from at run time.** `dashaCalendarZone(input, time)` (`src/engine/dasha/calendarYear.ts`) builds it from the chart input and its time resolution by the rule above (`chartWallZone`, including the pinned-drift case; `INVALID_INPUT` when the time is not resolved), adding `birthUtcMs` by the rule above when `utcIso` is set (the oracle's `chart_calendar_zone` in `oracle/py/dashas.py` is the same rule). The tree records `calendarZone` (`{kind: 'iana', zone, birthUtcMs?} | {kind: 'fixed', offsetMinutes, birthUtcMs?} | {kind: 'clock', segments, birthUtcMs?}`) when its effective year length is `calendarYear`, and only then; lazy expansion (§2.4: `ExpandDashaRequest.calendarZone`) and `dashaAt` (§2.5) take it from there, so a lazily generated child is bit-identical to an eager one. Building a `calendarYear` tree without `Z`, with an unknown IANA zone, or with a fixed offset that is not finite or not under 24 h is `INVALID_INPUT`; so is a clock with no segment or more than 256 (`MAX_CLOCK_SEGMENTS`), whose first segment does not start at null or whose later starts are not safe integers in non-decreasing order, or with a segment that is not a known IANA zone or a fixed offset under 24 h (the main process's request validator checks each segment's shape, the engine the order and the zones).
+- **Warning.** Every `calendarYear` tree carries the info warning `UNVERIFIED_RULE` (source `dashas §1.2.2, §8 item 15`): its whole-year boundaries are verified against AIFAS, its sub-year boundaries are not.
+- **N-version check.** The oracle receives `Z` as a case input: a fixed offset, or the IANA zone's offset history over the span needed (an initial offset plus `[utcMs, offsetMs]` transitions, exported from the same zone rules the TS side uses), so that the two sides never compare two different tzdata versions; a clock as its segments, each zone segment with that history. Gate: bit-identical for fixed zones; |Δ| ≤ 1e-6 d otherwise (expected 0).
+- `DashaTree.yearDays` is reported as 365.2425 (the mean Gregorian year) for display (§1.7) only; no boundary uses it.
+
+Vectors: E14-CY-01..12 (§6.6).
+
+#### 1.2.3 Per-system year length for Chara (`chara.yearLength`)
+
+`chara.yearLength = "inherit"` (DEFAULT) uses `dasha.yearLength`; any other value replaces it for Chara dasha only (Vimśottarī, Yoginī and Aṣṭottarī always use `dasha.yearLength`). `"custom"` uses `dasha.customYearDays`; `"trueSolarSidereal"` follows §1.2.1 including R1; `"calendarYear"` follows §1.2.2. The Chara tree reports the effective `yearLength` and `yearDays`, never `"inherit"`.
+
+Why a separate key: practitioners pair different year lengths with different dasha families. PVR uses savana years "with nakshatra dasas" [VERIFIED PVR §16.2] but recommends "True tropical solar years" for his Chara dasa [VERIFIED PVR-CD], and the AIFAS (K.N. Rao school) Chara tables run on calendar anniversaries [VERIFIED AIFAS Examples 1, 3, Lata] while the same book does AD/PD arithmetic in 360-day years (§5.8). The default stays `"inherit"`, so existing charts are unchanged. Vector E14-YL-02.
 
 ### 1.3 Balance at birth for nakshatra dashas (`dasha.balanceMethod`)
 
@@ -199,30 +294,85 @@ mdNominalStart = jdBirthUt − elapsed × years[firstLord] × yearDays
 ```
 The first MD is generated at full length from `mdNominalStart`. Sub-periods that end on or before `jdBirthUt` are flagged `beforeBirth` and are greyed out in the UI, not dropped.
 
+**Look-back bound (SCOPE ruling 13, 2026-12-08) [IMPL].** Since `elapsed < 1`, no first MD of a nakṣatra daśā starts more than its lord's full years before the birth, and Chara starts at the birth (§5.2), so no period of any offered daśā begins more than the longest MD of the three tables before the birth: Aṣṭottarī's Venus, 21 years (Vimśottarī's longest is Venus 20, Yoginī's Saṅkaṭā 8). `src/engine/dasha/lookBack.ts` derives it from the tables (`VIM_YEARS`, `YOGINI`, `ASH_YEARS`), never as a typed literal: `MAX_PRE_BIRTH_PERIOD_YEARS` = 21 daśā years, and `MAX_PRE_BIRTH_PERIOD_DAYS` = that times the longest year any `dasha.yearLength` can have, whatever the chart's settings: `custom` at the schema's 400 days (§0.3; a leap civil year of `calendarYear` has 366, a true solar return the sidereal year within `TRUE_SOLAR_MARGIN_DAYS`), 8400 days, about 23 Gregorian years. The presence test of a chart's birthplace clock (astro-core §4.4 LM-10 "Which charts"; `withBirthplaceClock` / `shownSpan` in `src/engine/time/birthplaceClock.ts`, called by `resolveChartTime` in `src/engine/chart.ts`; it imports `MAX_PRE_BIRTH_PERIOD_DAYS`, so there is one derivation) reaches back this far before the birth, which also covers the birth day's sunrise and the start of its tithi and nakṣatra (about 27 h at most). Vectors: `test/dasha/lookBack.test.ts` (the tables' values; every first period of the four systems under four year lengths, the Moon every half degree, starts within the bound, and Aṣṭottarī under the 400-day year comes within 2 % of it).
+
 ### 1.5 How many periods to generate
 
 The timeline is generated until `endJdUt ≥ jdBirthUt + dasha.maxAgeYears × yearDays` (default 120). Cycles repeat as needed. **[IMPL]** BPHS 46.14 ties the 120-year total to the Kali-yuga lifespan, so 120 is the natural default.
 
-**Evaluating the stop test (Review log, cross-check clarification C1).** The test is evaluated on the period's end offset in years from birth, not on the float JD sum: stop after the first MD with `endYears ≥ dasha.maxAgeYears`, where `endYears = startYears + Σ years` is a running sum in years. `startYears = −(elapsed × years[first])` for the nakshatra dashas (§1.4, §2.2) and `0` for Chara (§5.2). For Chara (integer years from birth) and for nakshatra dashas with `elapsed == 0` this sum is exact. A period whose exact end is age `maxAgeYears` therefore stops the list. No further period is emitted that would start at exactly age `maxAgeYears`, i.e. outside the half-open window `[birth, birth + maxAgeYears)`. The float JD running sum `start + years × yd` misses `jdBirthUt + maxAgeYears × yd` by a few ulp in either direction (for Chara it lands below in about 99.5% of charts), so a JD comparison would add a spurious period depending on the chart. JD boundaries are still computed as the running float sum. Only the stop decision uses years. The same rule applies to the Chara cycle-2 gate in §5.5: cycle 2 is generated iff `Σ years₁ < maxAgeYears`.
+**Evaluating the stop test (Review log, cross-check clarification C1).** The test is evaluated on the period's end offset in years from birth, not on the float JD sum: stop after the first MD with `endYears ≥ dasha.maxAgeYears`, where `endYears = startYears + Σ years` is a running sum in years. `startYears = −(elapsed × years[first])` for the nakshatra dashas (§1.4, §2.2) and `0` for Chara (§5.2). For Chara (integer years from birth) and for nakshatra dashas with `elapsed == 0` this sum is exact. A period whose exact end is age `maxAgeYears` therefore stops the list. No further period is emitted that would start at exactly age `maxAgeYears`, i.e. outside the half-open window `[birth, birth + maxAgeYears)`. The float JD running sum `start + years × yd` misses `jdBirthUt + maxAgeYears × yd` by a few ulp in either direction (for Chara it lands below in about 99.5% of charts), so a JD comparison would add a spurious period depending on the chart. JD boundaries are still computed as the running float sum. Only the stop decision uses years. The same rule applies to the Chara cycle gates in §5.5: cycle 2 is generated iff `Σ years₁ < maxAgeYears`, and each further cycle iff the previous cycle ended before `maxAgeYears`.
 
 | System | Periods generated with defaults |
 |---|---|
 | Vimshottari | 10 MDs: the 9 lords from `mdNominalStart`, then the first lord again, because its pre-birth `elapsed` part is needed to reach age 120 (exactly 9 MDs when `elapsed == 0`, since the 9th then ends exactly at the limit) |
 | Yogini | 36-year cycles repeated |
 | Ashtottari | 108-year cycle plus repeats |
-| Chara | cycle 1, then cycle 2 per §5.5 |
+| Chara | cycle 1, then cycle 2 per §5.5 (cycles 3, 4, … only when `maxAgeYears` exceeds the first two cycles, §5.5) |
 
 ### 1.6 Display time zone
 
-Boundaries are stored as JD UT. For display they are converted with the astro-core §4 pipeline (UT → civil time via IANA tz history) to the zone selected by `dasha.displayTimeZone`. The default `"birthPlace"` uses the birth place's IANA zone at each boundary instant, so DST is applied per instant. Future instants beyond the tzdb's last rule use the zone's current rules. [IMPL]
+Boundaries are stored as JD UT. For display they are converted with the astro-core §4 pipeline (UT → civil time via IANA tz history) to the zone selected by `dasha.displayTimeZone`. The default `"birthPlace"` uses the chart's civil zone (the calendar zone `Z` of §1.2.2): the birthplace's clock when the chart carries one (SCOPE rulings 9, 11 and 13: a chart entered in zone mode, a clock time, an iṣṭakāla or an unknown time, that is an LMT-era birth, a territory birthplace, or a birth whose shown instants, from the look-back bound of SCOPE ruling 13 on, reach the LMT era: an unknown time's window, an iṣṭakāla's sunrise, a daśā period begun before the birth; each instant shown on the clock the birthplace kept then, display §9.6.0); else, for a clock time or an iṣṭakāla in zone mode (SCOPE ruling 13), the birth place's IANA zone when the birth offset came from that zone's rules (offset source `iana`, `iana-choice`, `iana-zoneLmt`) and is not a pinned offset that today's rules no longer give (`unpinned.drift`), with DST applied per instant; otherwise the fixed offset the birth time was resolved with (LMT, user offset, drifted pin). `"system"` uses the computer's zone and `"utc"` UTC. Future instants beyond the tzdb's last rule use the zone's current rules. Wall times are taken from the instant rounded to the nearest millisecond, then truncated to the displayed unit (display §9.6.0). [IMPL; the rule is `chartWallZone` in `src/shared/format.ts`. The renderer's `dashaZone` (components/Dasha.tsx, through model/time.ts `chartZone`) has its own copy without the drift clause (§1.2.2 "Renderer under drift"); E14 fix round 3 corrected the earlier claim that it already does this. It takes the birthplace clock first, as `chartWallZone` does (2026-12-08); the Daśā view's "Times" fact names the clock's zone when the tree and today lie in one segment, else reads "Times on the birthplace clock", its clocks in the title. A pinned saved birth's own second on its pinned offset (the engine's birth segment, astro-core §4.4 LM-10, `BIRTH_SEGMENT_MS`) is no clock the birthplace kept: the title leaves it out and merges its neighbours, and the one-segment test does not count it as a change of clock (SCOPE ruling 13; `keptClockSegments`, display §9.6.0)]
 
 ### 1.7 Duration display (Y-M-D)
 
-[IMPL] Show the balance at birth as both decimal years and `Y y M m D d`:
+[IMPL] Every daśā duration (a period's length, the balance at birth) is shown in **daśā years** of the tree's year length, split into years, months of `Y/12` days and days, by display §9.6.1 (`ymdFromYears`). The input is the **nominal length in years**, never a JD difference:
+- a period: `L = endYearsFromBirth − startYearsFromBirth` (the engine's own year offsets, §1.2 "Year offsets");
+- the balance at birth: `L = balanceYears`;
+- `Y = DashaTree.yearDays` (for `calendarYear` 365.2425, for `trueSolarSidereal` 365.256363004: under these two modes `Y` only converts the fraction of a month to days).
+
+The one call for a period is `formatDashaPeriodDuration(p, tree.yearDays)` (display §9.6.1), which reads `L` and the elapsed days from the period itself; the days-based helpers (`formatPeriodDuration`, `formatDurationYmd`, `durationYmd`) are deprecated for daśā periods. So a period of a whole number of years prints `Ny 0m 0d` under every year length, including the two non-linear ones, whose actual spans in days vary (an MD of 20 calendar years is 7304 or 7305 civil days). The exact start and end instants are authoritative and are always shown alongside. Periods under one day switch to clock units from the actual elapsed time (display §9.6.1).
+
 ```
-Y = floor(B); r = (B − Y) × 12; M = floor(r); D = (r − M) × (yearDays / 12)     // days, fractional
+Lp = L + 1e-6 / Y;  y = floor(Lp);  r = (Lp − y) × 12;  m = floor(r);  f = (r − m) × (Y / 12);  d = floor(f);  fd = f − d
 ```
-With `savana` this reduces to the classical 12 × 30-day convention. Check: PVR Ex. 50, B = 2.24875, gives `2 y 2 m 29.55 d`, which PVR prints as "2 years 2 months 29 days 33 ghatis" (0.55 d = 33 ghatis). Optionally, when `yearLength = savana`, also show days split into ghatis (1/60 day) and palas (1/60 ghati). Period start and end are always shown as calendar dates. Date strings are truncated (floor), never rounded.
+With `savana` this is the classical 12 × 30-day convention. Optionally, under `savana`, the day fraction `fd` is also shown as ghaṭī (1/60 day) and pala (1/60 ghaṭī), truncated: `gh = floor(fd × 60)`, `pa = floor((fd × 60 − gh) × 60)`.
+Checks [PUBLISHED, E14-DUR-03/04]: PVR Ex. 50, B = 2.24875 → `2y 2m 29d`, fd = 0.550001 → 33 gh 0 pa; PVR prints "2 years 2 months 29 days 33 ghatis". BPHS-S 46.16 balance 0.14897787734528142 y → `0y 1m 23d 37 gh 55 pa`, printed "0/1/23/37/55". The same source's expired part 6.851022122654719 y → `6y 10m 6d 22 gh 4 pa` (4.67 truncated); Santhanam prints "6/10/6/22/5", rounding the last unit. This spec truncates, like every other displayed value. Period start and end are always shown as calendar dates. Date strings are truncated (floor), never rounded.
+
+### 1.8 Seed sensitivity (`dashaSeedSensitivity`)
+
+How far the dasha dates move per minute of birth time, from the true balance span of the seed (plan E14, D24: one engine implementation; the renderer only formats it). Reported as `DashaTree.seedSensitivity` for Vimśottarī, Yoginī and Aṣṭottarī; `null` for Chara (its MDs start at birth and depend on signs, not on a balance).
+
+[VERIFIED PVR §32.2.2, p. 425] "Moon stays in the nakshatra for about 24x60 minutes (24 hours) and the error in the fraction of Moon's constellation that is yet to be traversed is m/(24x60). The error in the number of days of dasa left is nx360xm/(24x60) = (n x m)/4. If we add m minutes to the birthtime, we should subtract (n x m)/4 days from dasa dates and vice versa." [VERIFIED PVR §16.7] "an error of 5 minutes in the birthtime results in an error of 5x20/4 = 25 days in dasas (this is approximate)". PVR's rule assumes a 24-hour nakshatra and savana years. This spec uses the chart's own seed speed and span and the tree's own year model:
+
+```
+E    = endJdUt of the MD that contains jdBirthUt (the first MD); Y_E = its endYearsFromBirth = (1 − elapsed) × n
+n    = full years of the first lord (VIM_YEARS[L0], the Yogini's years, ASH_YEARS[L])
+edot = d(elapsed)/d(birth time), per day:
+       balanceMethod = longitude (and every lagna seed):  edot = λdot / spanDeg
+          vimshottari, yogini:                       spanDeg = 40/3                       basis 'nakshatra'
+          ashtottari arc27, and bphs28Abhijit outside the Saturn group:
+                                                     spanDeg = c × 40/3  (c = 3 or 4)      basis 'ashtottariGroup'
+          ashtottari bphs28Abhijit, Saturn group:    spanDeg = 4 × (b[j+1] − b[j])         basis 'abhijitPart'
+       balanceMethod = time (Moon seed):               edot = 1 / spanDays
+          vimshottari, yogini:                       spanDays = egress − ingress (bhabhog, §1.3)    basis 'nakshatra'
+          ashtottari arc27 (and outside the Saturn group): spanDays = c × bhabhog                    basis 'ashtottariGroup'
+          ashtottari bphs28Abhijit, Saturn group:    spanDays = 4 × (part egress − part ingress)   basis 'abhijitPart'
+λdot = seed speed, degrees per day:
+          Moon seed:  the sidereal Moon longitude speed at birth from the same SE call that gave λ_MO
+                      (SEFLG_SPEED; topocentric when core.positions.topocentric is on)
+          Lagna seed: signedDiff(λ_LAGNA(jdBirthUt + 60 s), λ_LAGNA(jdBirthUt − 60 s)) / (120 / 86400)
+(a, ydEff) from the effective year length:
+          linear (sidereal, julian, gregorian, tropical, savana, suryaSiddhanta, custom):  a = 1,  ydEff = yearDays
+          calendarYear (§1.2.2):  k = ceil(Y_E) − 1;  a = 1,  ydEff = A(k + 1) − A(k)
+          trueSolarSidereal (§1.2.1):  a = λdot_SU(jdBirthUt) / λdot_SU(E),  ydEff = 360 / λdot_SU(E)
+daysPerMinute = (a − edot × n × ydEff) / 1440      // signed: negative = a later birth time moves the dates earlier
+```
+
+Derivation: in the linear modes `E = jdBirthUt + (1 − elapsed) × n × yd`, so `dE/dt = 1 − edot × n × yd` per day of birth-time shift. Every other boundary of a linear tree is `E` plus a constant, so the whole timeline moves by the same amount. Under `calendarYear` the anniversaries move with the birth instant (`a = 1`) and the year offset `Y_E` moves at `−edot × n` years per day across the civil year that contains the boundary approached from below (`k = ceil(Y_E) − 1`, the side a later birth moves it to). Under `trueSolarSidereal` the boundary satisfies `λ_SU(E) − λ_SU(birth) = 360 × Y_E`. In the two non-linear modes the shift of other boundaries differs slightly; only the first-MD end is reported.
+
+`null` also when `E` is undefined (`trueSolarSidereal`, R1: the first MD is omitted), and when the seed speed is unavailable: the engine was given no ephemeris, or the Lagna seed has no observer position (no Lagna function). The engine passes both when it builds a chart (`seDashaEphemeris(settings, geo)`), so a chart's nakshatra-dasha trees always carry the value. Under the Lagna seed the balance is always by longitude (§2.6), so `method` is `longitude` there.
+
+Output (`DashaSeedSensitivity`, replacing the free-text `basis`):
+```
+{ system, daysPerMinute, basis: 'nakshatra' | 'ashtottariGroup' | 'abhijitPart', method: 'longitude' | 'time',
+  seed: 'moon' | 'lagna', spanDeg: number | null (longitude method), spanDays: number | null (time method),
+  seedSpeedDegPerDay: λdot (Moon or Lagna speed, reported for both methods), firstLordYears: n, yearDaysEff: ydEff,
+  measuredAt: E }
+```
+
+Check against PVR [E14-SENS-01, PUBLISHED]: with PVR's assumptions (a 24-hour nakshatra, so `edot = 1` per day; savana `ydEff = 360`) the formula gives `(1 − 360n)/1440` days per minute: n = 20 → −4.99931 (PVR: subtract 5 days per minute, "10 days" for 2 minutes); n = 10 → −2.49931 (PVR: "10x2/4 = 5 days" for 2 minutes). The `+1/1440` term is the birth instant's own shift, which PVR's approximation omits. For a real chart the Moon's sidereal speed (11.760° to 15.395° per day over 1900–2100 [COMPUTED, SE, 6-hour steps]) makes the true rate differ from PVR's `n/4` by −11.8% to +15.5% (savana).
+
+Test [IMPL, plan E14]: for each of the three nakshatra systems, both balance methods, the Moon and Lagna seeds and every year length, build the tree at `jdBirthUt ± 60 s` with all other inputs equal; the finite difference `(E(+60 s) − E(−60 s)) / 2` (days per minute) must be within 2% of `daysPerMinute`. Skip a chart when the seed changes nakshatra, Aṣṭottarī group or Abhijit part within ±60 s, or (calendarYear) when the birth wall date or zone offset changes within ±60 s.
 
 ---------------------------------------------------------------------------------------------------
 
@@ -308,9 +458,41 @@ Closed form [COMPUTED identity]. The duration in years of the level-n period on 
 
 `vimshottari.levels` default 5 (MD..Prana), as required by GOALS. Level 6 (Deha) is optional; it uses the same rule and source PVR §16.1. The UI computes deep levels lazily, only for the expanded node and the "running now" path. A full 5-level tree has 9⁵ = 59049 nodes per 120 years. That is cheap, but lazy generation keeps IPC payloads small. [IMPL]
 
-### 2.5 Running-period lookup
+### 2.5 Running-period lookup (`dashaAt`, all four systems)
 
-`running(jd)` descends from level 1, picking at each level the child with `start ≤ jd < end` (§0.2 half-open).
+The engine's single implementation of "which periods run at instant t" (plan E14; D24: the renderer never searches the tree itself). It applies to every system's tree, Vimśottarī, Yoginī, Aṣṭottarī and Chara alike.
+
+```
+dashaAt(tree, t, { depth, side }) → { system, jdUt: t, side, depth, status, chain }
+  depth: integer, default min(3, tree.maxLevels) (MD / AD / PD); clamped to 1 … tree.maxLevels
+         tree.maxLevels = the system's configured level count (§0.3: vimshottari.levels, yogini.levels,
+         ashtottari.levels, chara.levels), not the system's largest possible depth (6 / 5 / 5 / 3); lazy
+         expansion (§2.4) also stops there, so no chain is deeper than the levels the user configured
+  side:  'right' (DEFAULT): a period matches iff start ≤ t < end        // §0.2 half-open: the period running at t
+         'left':            a period matches iff start < t ≤ end        // the period running just before t
+  A zero-length period (start = end, §5.4) never matches.
+
+  list = tree.periods; chain = []
+  for level = 1 … depth:
+     p = the period of `list` that matches t             // at most one: siblings tile their parent exactly (§1.1, §5.6)
+     if none: stop
+     append p to chain, without its children (all other fields as in §0.5)
+     if level < depth: list = p.children if the tree has them, else the children of p from the system's child
+                        rule (§1.1 / §3 / §4.3 / §5.6) through lazy expansion (§2.4), bit-identical to an eager tree
+  status = 'noTimeline'     if tree.periods is empty (e.g. every MD omitted under R1)
+           'running'        if chain is not empty
+           'beforeTimeline' if t < first MD start ('right') or t ≤ first MD start ('left')
+           'afterTimeline'  otherwise
+```
+
+Properties (NORTH-STAR INV-032, INV-059):
+- For `side = 'right'` and any t inside the timeline, the chain has exactly `depth` entries. A non-zero-length parent is tiled by its children, so one child always matches, and a zero-length child is never needed.
+- At an exact boundary `b`: `dashaAt(b, right)` gives the later period and `dashaAt(b, left)` the earlier one. `dashaAt(b − 1 ms)` gives the earlier period. A JD near 2.4e6 resolves about 40 µs, so `b − 1 ms` is a distinct instant.
+- **Next change** after t (side right): `chain[last].endJdUt`. That is the earliest boundary strictly after t at any level ≤ depth, because every ancestor ends at or after its child's end. **Previous change** strictly before t: `chain[last].startJdUt` if it is `< t`, else `dashaAt(t, left).chain[last].startJdUt`. These drive the time bar's ← / → (SCOPE: select the previous / next change). [IMPL] Both are `null` when the chain they read is empty: no next change at or after the timeline's end, no previous change at or before its start (`nextDashaChange`, `previousDashaChange`).
+- [IMPL] `t` must be finite and `depth` an integer (before clamping); otherwise `INVALID_INPUT`. The chain entries are copies; the tree is not modified.
+- The lookup needs the same context as lazy expansion: settings, the ephemeris and observer (`trueSolarSidereal`, `balanceMethod = time`), and `tree.calendarZone` (`calendarYear`).
+
+Engine home: `src/engine/dasha/at.ts`. `runningPath` (used by the dump) is `dashaAt(tree, t, {depth: levels, side: 'right'}).chain`. Vectors E14-AT-01..06 (published running periods) and E14-AT-07 (boundary semantics).
 
 ### 2.6 Variations (settings)
 
@@ -477,6 +659,7 @@ Implementation details [IMPL]:
 - LL = single Parashari lord of the Lagna sign (Sc → MA, Aq → SA; co-lords not used).
 - "count" is the inclusive count from §0.2, so Rahu conjunct the LL (count 1) qualifies if it is not in the Lagna.
 - Day/night uses the panchanga sunrise/sunset of the birth date. Paksha comes from the tithi: Shukla = tithis 1-15, Krishna = 16-30. Both are defined in the panchanga spec.
+- Under `pakshaDayNight`, a birth without a day or night (polar, astro-core §6.4.3) or without a pakṣa gives `applicable: null` and one `UNVERIFIED_RULE` warning (source `dashas §4.4`): "Aṣṭottarī applicability (pakṣa and a day or night birth) is not determined: the birth's day or night, or its pakṣa, is not known." Until 2026-12-09 it read "… is undefined: day/night or pakṣa of the birth is unavailable."; "undefined" is a developer's word in a message.
 
 ---------------------------------------------------------------------------------------------------
 
@@ -564,8 +747,9 @@ EXALT sign: SU Ar, MO Ta, MA Cp, ME Vi, JU Cn, VE Pi, SA Li. DEBIL = EXALT + 6 (
 2. One in own sign → count to the other ("from the above first sign to the other").
 3. Otherwise compare the **signs occupied by** A and B: "The sign which has a planet posited in it is considered more powerful … the one with more planets would be considered more powerful". Count grahas SU..KE in that sign, including the co-lord itself [IMPL].
 4. Then modality: "the fixed sign is considered stronger than the movable one and the dual sign is considered more powerful than the fixed sign" (dual > fixed > movable).
-5. Then "counting should be done up to the sign with bigger number" (the co-lord giving more years).
+5. Then "counting should be done up to the sign with bigger number": the co-lord whose count `n` (§5.3 pseudo-code, from S to the co-lord's sign, 2..12) is larger. The count is compared **before** the `bphs` exaltation/debilitation ±1 of the years, because the text compares the signs, not the resulting years [IMPL, E14 reconciliation: the earlier gloss "the co-lord giving more years" was read both ways]. Two co-lords in the same sign therefore tie here (equal counts) and go to the final tie, even when one of them is debilitated there.
 6. The special clause "If one sign be occupied by a planet in exaltation, the counting should be done up to that sign only" is applied **before** step 3: if exactly one of the two lords' signs contains any exalted graha, choose that lord [IMPL reading].
+7. Final tie (equal after steps 6, 3, 4 and 5): the Parashari lord (MA/SA) [IMPL, as for `knrao`].
 
 This interpretation is UNVERIFIED against any worked BPHS example. The co-lord rules of jaimini-misc (`pvrStrength`, for arudhas) are **not** used here. They come from a different source and purpose.
 
@@ -585,6 +769,8 @@ After the 12 first-cycle MDs, the same 12-sign sequence restarts.
 | `repeatSame` | years₂(S) = years₁(S) | no source found (UNVERIFIED) |
 
 The 12−first rule makes the two cycles total exactly 144 years, which always covers `maxAgeYears = 120`. Generation stops when §1.5 is met. If the first cycle already exceeds `maxAgeYears`, cycle 2 is still generated until §1.5 is satisfied, which is a no-op.
+
+**Cycles 3, 4, … [IMPL, E14 reconciliation].** `dasha.maxAgeYears` may be up to 250, beyond the two cycles (144 years under `twelveMinusFirst`; `2 × Σ years₁` under `repeatSame`, which can be under 120). No source describes a third cycle. While the previous cycle ended before `maxAgeYears`, the two-cycle pattern repeats: odd cycles (1, 3, 5, …) use `years₁`, even cycles (2, 4, …) use `years₂`, in the same 12-sign sequence, each stopping by §1.5. Under `repeatSame` every cycle therefore repeats `years₁`. Rationale: PVR's Narayana-dasa rule makes cycles 1 + 2 one 144-year whole, so repeating that whole assumes the least. The default `maxAgeYears = 120` never reaches cycle 3 under `twelveMinusFirst`.
 
 ### 5.6 Antardasha and pratyantar
 
@@ -611,7 +797,21 @@ D1 signs of Lagna and the nine grahas. Use the sidereal settings of astro-core: 
 
 ### 5.8 Chara years and year length
 
-Chara uses the same `dasha.yearLength`. AIFAS prints MD dates as calendar anniversaries of the birth date (e.g. "11 10 1951" after 9 years) and uses 360-day years for AD/PD arithmetic. Those are hand-calculation conventions. With `yearLength = gregorian`, our MD starts fall within ±1 day of such anniversaries [COMPUTED §6.4 C-01].
+Chara uses `chara.yearLength` (§1.2.3; DEFAULT `"inherit"` = `dasha.yearLength`). AIFAS prints MD dates as calendar anniversaries of the birth date (e.g. "11 10 1951" after 9 years) and does AD/PD arithmetic in 360-day years ("Normally 1 yr. is taken as 360 days for Dashas"; "330d Divided by 12 PDS = 27.5d=27d-12hr"). `calendarYear` (§1.2.2) reproduces the printed MD dates exactly, by construction: all 34 dates of the three AIFAS examples (E14-CY-01..03). Linear years miss some of them, measured on the same birth instants [COMPUTED, `$SCRATCH/e14/aifas_check.py`; date in the chart zone]:
+
+| Year length | Ex. 3 (13 dates) | Lata (11) | Ex. 1 (10) | Missed |
+|---|---|---|---|---|
+| `calendarYear` | all | all | all | 0 |
+| `julian` | all | misses 1938, 1958, 1959, 1975 (+1 date) | all | 4 |
+| `gregorian` | misses 1976, 2026 (−1) | misses 1938, 1959, 1975 (+1) | misses 1976 (−1) | 6 |
+| `tropical` | misses 1976, 2026 (−1) | misses 1938, 1959, 1975 (+1), 2020 (−1) | misses 1976 (−1) | 7 |
+| `sidereal` | misses 1987–2039, 8 dates (+1) | misses 8 dates (+1) | misses 1987, 1995, 2007 (+1) | 19 |
+| `suryaSiddhanta` | misses 9 (+1) | misses 9 (+1) | misses 4 (+1) | 22 |
+| `savana` | misses every date after birth | misses all | misses every date after birth | 32 |
+
+**Correction (plan E14 item 4).** The earlier sentence here, "With `yearLength = gregorian`, our MD starts fall within ±1 day of such anniversaries", held for C-01 only. In general a `gregorian` boundary N years after birth lies between 1.63 d before and 1.95 d after the N-th calendar anniversary (births 1800–2400, N ≤ 120; extremes at birth 1903-03-01, N = 117 and birth 2096-02-29, N = 107) [COMPUTED, daily sweep], so its date can miss the anniversary by **two** dates. Example (PF E14): birth 1980-01-13, N = 53: the calendar anniversary is 19359 d after birth, the gregorian boundary 53 × 365.2425 = 19357.8525 d, 1.1475 d (1 d 3 h 32 min 24 s) early, so a birth before 03:32:24 local time prints two dates early (2033-01-11 instead of 2033-01-13).
+
+Under `calendarYear` the Chara AD and PD boundaries are linear fractions of the civil year (§1.2.2), not AIFAS's 30-day months (§8 item 15).
 
 ### 5.9 Possible Ketu reversal (`chara.ketuInSeedReverses`, default `false`)
 
@@ -713,7 +913,7 @@ Applicability (`rahuFromLagnaLord`). Placements are given as signs. The vectors 
 | ID | Input | Expected | Provenance |
 |---|---|---|---|
 | C-01 | Amitabh chart (V-17). D1: Lagna Aq 1.9°, SU Vi 24.4°, MO Li 10.3°, MA Vi 22.6°, ME Vi 23.7°, JU Cn 0.5°, VE Vi 15.2°, SA Ta 19.2°, RA Le 8.8°, KE Aq 8.8° | Years: Aq 9 (co-lord SA: SA and RA each have 0 companions, so the tie goes to the higher degree, 19.2° > 8.8°), Pi 8, Ar 5, Ta 4, Ge 3, Cn 9, Le 11, Vi 12 (ME own sign), Li 11, Sc 10 (co-lord MA: 3 companions vs KE 0), Sg 7, Cp 8. Sum 97 | **PUBLISHED** [AIFAS Example 3 table: "Aquarius 9 upto Saturn … Capricorn 8 … Sagittarius 7 … Scorpio 10 upto Mars … Libra 11 … Virgo 12 … Leo 11 … Cancer 9 … Gemini 3 … Taurus 4 … Aries 5 … Pisces 8"]. All 12 match the SCRIPT. Three of them discriminate against `bphs`: Ge 3 (ME exalted, bphs 4), Pi/Sg 8/7 (JU exalted, bphs 9/8), Ta/Li 4/11 (VE debilitated, bphs 3/10). The Lagna is 1.9° into Aq. At 14:00 IST it would be Cp 14°, so the AIFAS "3 PM" is consistent only with 15:00 IST. |
-| C-02 | C-01, MD order | `knrao` rule §5.2: Lagna Aq → 9th Li odd-footed → **forward**: Aq Pi Ar Ta Ge Cn Le Vi Li Sc Sg Cp. MD starts (gregorian year, local IST): Aq 1942-10-11, Pi 1951-10-11, Ar 1959-10-11, Ta 1964-10-10, Ge 1968-10-10, Cn 1971-10-11, Le 1980-10-10, Vi 1991-10-11, Li 2003-10-11, Sc 2014-10-11, Sg 2024-10-10, Cp 2031-10-11, cycle-1 end 2039-10-11 03:32 IST. With sid: … Cp 2031-10-12, end 2039-10-12 11:48 IST | COMPUTED. **Source conflict:** AIFAS prints the backward sequence (Aq 1942, Cp 1951, Sg 1959, Sc 1966, Li 1976, Vi 1987, Le 1999, Cn 2010, Ge 2019, Ta 2022, Ar 2026, Pi 2031-2039) while its text states "Direct order" (see §5.9). With `chara.ketuInSeedReverses = true` (KE in Aq), the engine must reproduce the printed AIFAS order and calendar-anniversary dates to ±1 day using `gregorian` years. |
+| C-02 | C-01, MD order | `knrao` rule §5.2: Lagna Aq → 9th Li odd-footed → **forward**: Aq Pi Ar Ta Ge Cn Le Vi Li Sc Sg Cp. MD starts (gregorian year, local IST): Aq 1942-10-11, Pi 1951-10-11, Ar 1959-10-11, Ta 1964-10-10, Ge 1968-10-10, Cn 1971-10-11, Le 1980-10-10, Vi 1991-10-11, Li 2003-10-11, Sc 2014-10-11, Sg 2024-10-10, Cp 2031-10-11, cycle-1 end 2039-10-11 03:32 IST. With sid: … Cp 2031-10-12, end 2039-10-12 11:48 IST | COMPUTED. **Source conflict:** AIFAS prints the backward sequence (Aq 1942, Cp 1951, Sg 1959, Sc 1966, Li 1976, Vi 1987, Le 1999, Cn 2010, Ge 2019, Ta 2022, Ar 2026, Pi 2031-2039) while its text states "Direct order" (see §5.9). With `chara.ketuInSeedReverses = true` (KE in Aq), the engine must reproduce the printed AIFAS order; with `calendarYear` (dasha or chara year length) it reproduces all 13 printed dates exactly (E14-CY-01), and with `gregorian` it misses 1976 and 2026 by one date (§5.8). |
 | C-03 | Second cycle for C-01 (`twelveMinusFirst`) | Aq 3, Pi 4, Ar 7, Ta 8, Ge 9, Cn 3, Le 1, Vi 0 (zeroLength), Li 1, Sc 2, Sg 5, Cp 4. Sum 47; total 144 | COMPUTED |
 | C-04 | C-01 with `variant = bphs` | Aq 9, Pi 9, Ar 5, Ta 3, Ge 4, Cn 9, Le 11, Vi 12, Li 10, Sc 10, Sg 8, Cp 8 | COMPUTED |
 | C-05 | MD direction for each Lagna | table §5.2 | PUBLISHED [AIFAS ch. 6 Rules 1-2] |
@@ -746,7 +946,40 @@ Constructed edge cases (both variants unless noted; COMPUTED from §5.3):
 
 ### 6.5 Vector count
 
-Vimshottari 24 (incl. V-08b), Yogini 10, Ashtottari 13 + 12 applicability, Chara 12 (incl. C-12) + 14 edge cases. Total 85.
+Vimshottari 24 (incl. V-08b), Yogini 10, Ashtottari 13 + 12 applicability, Chara 12 (incl. C-12) + 14 edge cases. Total 85. Plus the 25 E14 rule vectors of §6.6 (E14-CY-01..12, E14-YL-01..03, E14-SENS-01, E14-AT-01..07, E14-ZONE-01, E14-BIRTH-01), total 110. The 14 E14 formatting vectors (E14-DUR, -CAL, -AGE, -CD, -WALL, -DAYS) are listed in display §9.6.0 – §9.6.4. All 39 are in `test/fixtures/external/E14.json` (20 of them PUBLISHED).
+
+### 6.6 Year modes, seed sensitivity, running lookup (plan E14)
+
+Full records (inputs, expected values, tolerance, citation, how obtained) are in `test/fixtures/external/E14.json`. **[PUBLISHED]** rows are the external vectors; **[DERIVED]** rows follow from a rule whose source is cited, with the arithmetic done by hand or by an independent script from this spec's text (never from the TS code).
+
+| ID | Rule | Input (summary) | Expected (summary) | Provenance |
+|---|---|---|---|---|
+| E14-CY-01 | §1.2.2, §5.8 | AIFAS Example 3 (V-17/C-01 chart: 1942-10-11 09:30 UT, Allahabad; entered as 15:00 at fixed +05:30, or 16:00 in Asia/Kolkata, whose 1942 war-time offset was +06:30), Chara `knrao`, `ketuInSeedReverses = true`, `calendarYear` | MD order Aq Cp Sg Sc Li Vi Le Cn Ge Ta Ar Pi, years 9 8 7 10 11 12 11 9 3 4 5 8; MD starts on 11 Oct of 1942, 1951, 1959, 1966, 1976, 1987, 1999, 2010, 2019, 2022, 2026, 2031, cycle-1 end 2039 (local date) | PUBLISHED [AIFAS Ex. 3 table] |
+| E14-CY-02 | §1.2.2, §5.8 | AIFAS "Example Lata Mangeshkar" (C-12 chart: 1929-09-28 22:44:59 IST, Indore), `knrao`, `calendarYear` | MD ends on 28 Sep of 1932, 1938, 1948, 1958, 1959, 1964, 1975, 1985, 1997, 2008, 2020 | PUBLISHED [AIFAS] |
+| E14-CY-03 | §1.2.2 | AIFAS Example 1: 1947-10-26 20:00 America/Chicago (CST), boundary offsets Y = 0, 4, 9, 12, 16, 23, 29, 40, 48, 60 years | `instant(Y)` local dates: 26 Oct of 1947, 1951, 1956, 1959, 1963, 1970, 1976, 1987, 1995, 2007, all at 20:00 local (CDT years included) | PUBLISHED [AIFAS Ex. 1 table; chart not OCR-readable, so a boundary-map vector] |
+| E14-CY-04 | §1.2.2 gap | 2015-03-13 02:30 America/New_York (EDT, 06:30Z), Y = 1 | 2016-03-13 07:30Z = 03:30 EDT (02:30 does not exist that day) | DERIVED [JT `ZonedDateTime.plusYears`] |
+| E14-CY-05 | §1.2.2 overlap | 2015-11-01 01:30 EDT (05:30Z) / 01:30 EST (06:30Z), America/New_York; Y = 5 and 4.5 | EDT birth: Y 5 → 2020-11-01 05:30Z (EDT kept). EST birth: Y 5 → 2020-11-01 06:30Z (EST kept); Y 4.5 → 2020-05-02 06:00Z (A(4) = 2019-11-01 05:30Z, EST invalid that day, + 0.5 × 366 d 1 h) | DERIVED [JT] |
+| E14-CY-06 | §1.2.2 fraction | 2000-01-01 00:00 UTC (fixed 0) | Y 0.5 → 2000-07-02 00:00Z (183 d of a 366-d year); 1.5 → 2001-07-02 12:00Z; −0.5 → 1999-07-02 12:00Z; −1.25 → 1998-10-01 18:00Z | DERIVED |
+| E14-CY-07 | §1.2.2 29 Feb | 2000-02-29 10:00 Asia/Kolkata | Y 1, 2, 3 → 28 Feb 10:00 IST of 2001, 2002, 2003; 4 → 2004-02-29; 3.5 → 2003-08-30 10:00 (half of 366 d after 2003-02-28); −1 → 1999-02-28 | DERIVED [JT `LocalDate.plusYears`, NORTH-STAR §2.17] |
+| E14-CY-08 | §1.2.2 midnight | 1981-03-01 00:00:00 IST; 1981-02-28 23:59:59 IST (Asia/Kolkata) | Y 3 → 1984-03-01 00:00:00 IST (not 29 Feb); Y 3 → 1984-02-28 23:59:59 IST | DERIVED |
+| E14-CY-09 | §1.2.2 fixed zone | 1890-06-15 23:30 at fixed LMT +05:21:10 | Y 10 → jdBirthUt + 3652 exactly (1900-06-15 23:30 LMT; 1900 is not a leap year); Y 10.5 → 1900-12-15 11:30 LMT | DERIVED |
+| E14-CY-10 | §1.2.2 `B` and `Z.birthUtcMs`, display §9.6.0 | Post-1972 births in Asia/Kolkata with `birthUtcMs` and the UT1 `jdUt` of pyswisseph `utc_to_jd`: 1981-03-01 00:00:00 IST (UT1 − UTC −0.33 s), 2015-06-15 15:00:00 IST (−0.66 s), 1999-06-15 15:00:00 IST (+0.54 s). LMT births (`lmtCases`, chart inputs, `timeMode = "lmt"`, offset 4 × longitude with a fraction of a ms): 1981-03-01 00:00:00 and 1990-06-15 15:00:00 at 70.2469882° E (280.9879528 min), 1955-06-15 15:00:00 at 70.24699° E (280.98796 min) | `wallPartsAt(instant(Y))` = the entered wall time on each anniversary date to the millisecond: 00:00:00.000 on 1 March of 1979 … 2100; 15:00:00.000 on 15 June of 1995 … 2135 and 2000 … 2100. LMT: 00:00:00.000 on 1 March of 1979 … 2100, 15:00:00.000 on 15 June of 1985 … 2100 and of 1954 … 2055 (with `birthUtcMs` from `utcIso`: 1 ms early for the first two, 1 ms late for the third) | DERIVED [round trip of the entered time; JT `LocalDate.plusYears`] |
+| E14-CY-11 | §1.2.2, §8 item 22 | AIFAS Example 3 (1942-10-11 09:30 UT) entered as 15:00 at fixed +05:30 and as 16:00 in Asia/Kolkata (+06:30 war time until 1945-10-15) | Each keeps its wall time: anniversaries n = 1, 2, 3 (1943–1945) both 09:30 UT; n = 4, 9, 20 (1946, 1951, 1962): fixed 09:30 UT, Asia/Kolkata 10:30 UT | DERIVED [IANA tzdata `asia`; AIFAS "War time Corrected"; JT `ZonedDateTime.plusYears`] |
+| E14-CY-12 | §1.2.2 Z (birthplace clock; SCOPE rulings 9, 11) | Zone-mode births at territory birthplaces on their legal clock: Belfast (GN 2655984, Europe/London) 1900-03-10 06:00 and 1900-06-01 12:00 on Dublin Mean Time (−0:25:21); Strasbourg (GN 2973783, Europe/Paris) 1900-03-10 06:00 and 1900-06-01 12:00 on German time (+1:00); the birthplace clocks written by hand (mean time before From, the legal clock, the zone after the territory's end) | Anniversaries at the entered wall time on the clock in force: Belfast A(20) 1920-03-10 06:00:00Z (GMT; the birth's fixed offset gives 06:25:21Z), A(16) 1916-06-01 11:25:21Z (Irish summer time), A(20) 1920-06-01 11:00Z (BST); Strasbourg A(21) 1921-03-10 06:00Z (WET), A(17) 1917-06-01 10:00Z (CEST), A(25) 1925-06-01 11:00Z (WEST); the engine's chart carries the same clock and its Chara MD starts read the entered wall time | DERIVED [zdump -v Europe/Dublin, Europe/London, Europe/Berlin, Europe/Paris; Time (Ireland) Act 1916; JT `ZonedDateTime.plusYears`] |
+| E14-YL-01 | §1.2 | `suryaSiddhanta` | yearDays = 1577917828 / 4320000 = 365.2587564814815; = 365 d 6 h 12 m 36.56 s; +0.2872 d vs `sidereal` over 120 y | PUBLISHED [SSB I.29, I.37] |
+| E14-YL-02 | §1.2.3 | Lata chart, `dasha.yearLength = sidereal`, `chara.yearLength = calendarYear` | Chara tree as E14-CY-02 (effective yearLength `calendarYear`); Vimśottarī tree unchanged (`sidereal`) | PUBLISHED dates + DERIVED setting semantics |
+| E14-YL-03 | §5.8 | gregorian vs calendar anniversary | range −1.6275 … +1.9475 d (linear − calendar); 1980-01-13, N = 53: 19359 vs 19357.8525 d | COMPUTED (pure date arithmetic) |
+| E14-SENS-01 | §1.8 | PVR's assumptions: edot = 1/d, ydEff = 360, n = 20 and 10 | daysPerMinute = (1 − 360n)/1440 = −4.999306 and −2.499306; PVR: 5 and 2.5 days per minute, subtracted for a later birth (tolerance 1/1440 d) | PUBLISHED [PVR §32.2.2, §16.7] |
+| E14-AT-01 | §2.5 | PVR Chart 20 ("an engineer in USA": 1954-11-12 07:52 IST, 78E50 12N30; Moon 17°12′ Ta), Moon star, at 1995-12-15 | MD Ju, AD Mo (every year length; savana: Ju 1984-01-12..1999-10-20, Mo 1995-03-15..1996-07-07) | PUBLISHED ["Jupiter-Moon antardasa … at the end of 1995"] |
+| E14-AT-02 | §2.5, §2.6 | Chart 20, `startStar = 5` (Pushya; first dasa Saturn), `savana` | Ve MD 1987-02-12 19:27 UT .. 2006-10-30 19:27 UT (= 2006-10-31 00:57 IST); PVR: "February 1987 to October 2006". `sidereal` gives Aug 1987 .. Aug 2007, so this binds the year length. Month-level check only: the end is 0.96 d before 1 Nov IST, i.e. 6.7″ of Moon longitude at 0.1425 d per arcsecond; PVR's printed Moon (17°12′, 40″ below SE) would give 5 Nov | PUBLISHED [PVR §16.6, Chart 20] |
+| E14-AT-03 | §2.5 | PVR Chart 21 (J.F. Kennedy Jr.: 1960-11-25 00:22, UTC−5, 77W02 38N54; Moon 4°06′ Aq), at 1999-07-17 01:40Z (night of 16 July, EDT) | MD Sa, AD Me (every year length) | PUBLISHED [PVR Ex. 56] |
+| E14-AT-04 | §2.5, §2.6 | PVR Chart 22 (1954-12-07 02:13, UTC−6, 93W15 44N58; Moon 13°29′ Ar), `startStar = 4`, at 1988-04-06 12:00Z | first MD lord Ma; MD Ju, AD Ve (every year length) | PUBLISHED [PVR Ex. 57] |
+| E14-AT-05 | §2.5, §2.6 | PVR Chart 23 (B.V. Raman: 1912-08-08 19:38 IST, 77E35 13N00; Moon 23°38′ Ta), at 1998-12-20 06:00Z | Moon star, `savana`: MD Ve, AD Su (`sidereal` gives Ve-Ve); `startStar = 8`: MD Me, AD Ra (every year length) | PUBLISHED [PVR Ex. 58] |
+| E14-AT-06 | §2.5 | AIFAS Indira Gandhi: 1917-11-19 23:11 IST, Allahabad, at 1984-10-31 10:00 IST | MD Sa, AD Ra (sidereal, julian, gregorian, savana) | PUBLISHED [AIFAS: "Dasha at her death was Saturn Rahu"] |
+| E14-AT-07 | §2.5 | Any tree; b = an MD boundary | `dashaAt(b, right)` = later MD; `dashaAt(b, left)` and `dashaAt(b − 1 ms)` = earlier MD; next change of `dashaAt(t)` = `chain[last].end`; zero-length Chara MDs never returned | DERIVED [NORTH-STAR INV-032, INV-059] |
+| E14-ZONE-01 | §1.2.2 Z | 1943-06-15 23:45 Kolkata pinned +05:30 (rules +06:30); 2009-07-01 23:30 Dhaka pinned +06:00 (rules +07:00, 2009 DST); 2015-07-04 23:30 New York pinned −05:00 (rules −04:00, EDT; a synthetic pin, E14 fix round 4); time resolutions with `unpinned.drift = true` | Z fixed +05:30 / +06:00 / −05:00 (engine and `chartWallZone`); first anniversary 1944-06-15 18:15 UT / 2010-07-01 17:30 UT / 2016-07-05 04:30 UT; without the pin, Z = the IANA zone | DERIVED [rule text; IANA tzdata `asia`, `northamerica`] |
+| E14-BIRTH-01 | §1.2.2 A(0), §1.1, §5.6; display §9.6.0, §9.6.2, §9.6.5 item 6 | Local-midnight births with UT1 − UTC < 0: 2005-01-01 00:00 America/New_York, 1998-07-01 00:00 Asia/Tokyo, 2012-03-01 00:00 LMT at 72.8777° E; Chara `levels = 3`, `chara.yearLength` inherit (sidereal) and `calendarYear` | Exactly MD 1, its AD 1 and that AD's PD 1 start at `jdBirthUt`, all later periods after it; read as UTC that instant is 23:59:59 on 2004-12-31 / 1998-06-30 / 2012-02-29 (UT1 − UTC −503.9 / −52.4 / −465.3 ms), so the row age from that date is calDiff(a, b) with a > b; from the entered date it is `0y 0m 0d` | DERIVED [rules; IERS leap seconds and ΔT, pyswisseph `utc_to_jd`] |
+| E14-DUR-01..05 | §1.7, display §9.6.1 | Published period lengths (PVR §16.3, §17.2.2, Ex. 50; BPHS-S 46.16; AIFAS ch. 8) | see display §9.6.1 (cross-reference; counted there) | PUBLISHED |
 
 ---------------------------------------------------------------------------------------------------
 
@@ -778,6 +1011,16 @@ A complete spec would need PVR ch. 24 (pp. 289-312, "Kalachakra Dasa", full tabl
 12. Kalachakra deferred (§7).
 13. Yogini AD split: PYJH splits equally at the AD level and below, while this spec defaults to proportional (BPHS 51.1 by extension). Exposed as `yogini.subdivision`. JHora behaviour UNVERIFIED.
 14. Node exaltation/debilitation in the `bphs` Chara variant (DISPUTED, §5.3): JHora's "Parasara's chara dasa" reportedly adjusts for Ketu; this spec does not.
+15. `calendarYear` sub-year boundaries (§1.2.2) are linear fractions of the civil year that follows the last anniversary (PF E14). AIFAS does AD/PD arithmetic in 30-day months and 360-day years, and a "calendar months" reading (each Chara AD = N calendar months) would land up to about 2 days away. No published AIFAS AD date was available to decide; the linear rule is kept and flagged UNVERIFIED for sub-year boundaries. MD dates are verified (E14-CY-01..03).
+16. `suryaSiddhanta` uses the exact ratio 1577917828/4320000 = 365.2587564814815 (SSB I.29, I.37). The plan text's 365.258756 is a rounding (0.0416 s per year, 4.99 s over 120 years). Chosen: the exact ratio, because it is the text's own definition and the rounding has no source.
+17. 29 February births: anniversaries on 28 February in common years (NORTH-STAR §2.17 ★; java.time `plusYears`). The UK, Hong Kong and Taiwan treat 1 March as a leapling's legal birthday (Wikipedia "Leap year", section "Birthdays", read 2026-12-07). No astrological source was found either way. Kept 28 Feb (the anniversary stays inside the birth month, and calendar age agrees with it, display §9.6.2).
+18. DST overlap on an anniversary: the birth offset is kept when valid, otherwise the earlier (pre-transition) offset; in a gap the wall time moves forward by the gap (java.time `ZonedDateTime.plusYears`). This rule has no astrological source; it is the published java.time convention. ECMAScript Temporal's `ZonedDateTime.add` differs in the overlap only: its "compatible" disambiguation always takes the earlier offset. The two conventions give different instants only for a birth in the later (standard-time) half of an overlap whose anniversary falls in an overlap again (one hour apart, same wall time). Chosen: keep the birth offset, so the anniversary is the same wall time under the same offset whenever that exists.
+19. Seed sensitivity (§1.8) is reported at the first-MD end only. Under `calendarYear` and `trueSolarSidereal` other boundaries move by slightly different amounts (a, ydEff vary per boundary).
+20. UT1 and UTC (§1.2.2). The anniversary date is taken from the birth's UTC millisecond (`birthUtcMs`), and since E14 fix round 1 every anniversary n ≠ 0 is anchored to it (`B`), so a view that reads a JD as UTC (display §9.6.0) shows it at exactly the birth wall time: before, 30 of 54 post-1972 test births showed their anniversaries one minute early, and a midnight birth showed every one on the previous date. Since E14 fix round 2 `birthUtcMs` is the entered wall time minus the offset in whole ms (§1.2.2 `Z.birthUtcMs`), so this also holds for an offset with a fraction of a millisecond (LMT), where the cut `utcIso` read 1 ms early after 1970 (every MD at 14:59:59 for a 15:00 birth). Remaining: other engine instants (the birth itself, linear-mode boundaries, `A(0)` as the start of the first Chara MD and of its first AD and PD) are UT1 and read up to |UT1 − UTC| off as UTC: 0 before 1972, under 0.9 s while SE has measured values (at most 0.81 s over 1972–2025), up to about 1 s where SE extrapolates (1.0007 s in August 2030 with SE 2.10.04; §1.2.2 "UT1 and UTC"; restated in E14 fix round 3, which measured the extrapolated range). The 2000 ms guard of §1.2.2 stays. None of these instants is defined as a wall time except the birth and the periods that start at it: the renderer shows the birth from the entered wall time, but not yet those periods, whose Daśā-tree age throws for a local-midnight birth after 1971 with UT1 − UTC < 0, under every year length including the default, so the Chara tree falls to the error boundary (display §9.6.5 item 6, request to S4/U4; vector E14-BIRTH-01, which also checks that `startJdUt === tree.jdBirthUt` picks out exactly those three periods). An iṣṭakāla birth has no entered wall time: its anniversaries read the derived wall time within 1 ms (`utcIso` and `offMs` each rounded to whole ms), so their truncated seconds can differ from the echo's (astro-core IK-8) by one second when the derived time lies within 1 ms of a whole second.
+
+21. Chara cycles 3, 4, … (§5.5) and the `bphs` co-lord step 5 (§5.3) are [IMPL] readings fixed during the E14 TS/oracle reconciliation; neither has a source beyond the quoted text.
+22. Wall time across a war-time or standard-offset change [IMPL, E14 fix round 3; R2 #5]. A `calendarYear` anniversary keeps the entered wall time in `Z` (java.time `ZonedDateTime.plusYears` keeps the local date-time, §1.2.2), so the same birth instant entered two ways can have anniversaries an offset difference apart. AIFAS Example 3 records "TOB 3 PM (War time Corrected)" (V-17), i.e. standard time: entered as 15:00 at a fixed +05:30 its anniversaries are at 15:00 +05:30 (09:30 UT); entered as 16:00 in Asia/Kolkata, whose rules give +06:30 from 1942-09-01 to 1945-10-15 (IANA tzdata, war time), they are at 16:00 local, the same instant on 11 Oct 1943, 1944 and 1945 and one hour later (10:30 UT) from 1946 on. AIFAS prints dates only, which both modes reproduce (E14-CY-01); the hour is not sourced either way. Rule kept: the entered wall time, in the zone it was entered in (vector E14-CY-11). A user who wants AIFAS's standard-time reading enters the war-time-corrected time with a fixed offset.
+23. `calendarYear` is offered in Settings again [hidden in E14 fix round 3; R2 #10; restated 2026-12-09]. The three paths a calendar-year tree takes in the app all work as of 2026-12-08. (1) Works: a level the app expands on demand needs the tree's `calendarZone` (§2.4), and the main-process validator keeps it. `src/main/validate/engine.ts` `expandDashaRequest` reads an optional `calendarZone` through `dashaCalendarZone`, which accepts all three kinds: `{kind: 'iana', zone}` with an IANA zone id (the engine checks that the zone exists, §1.2.2); `{kind: 'fixed', offsetMinutes}` with a finite |offsetMinutes| < 1440; and `{kind: 'clock', segments}` with 1 to `MAX_CLOCK_SEGMENTS` (256) birthplace-clock segments, each `{fromUtcMs, kind: 'zone', zone}` or `{fromUtcMs, kind: 'fixed', offsetMinutes}` (SCOPE rulings 9 and 11; the engine checks their order and zones). Each kind takes an optional safe-integer `birthUtcMs`. (2) Works: the workspace's period restore (`src/renderer/src/shell/workspace.tsx` `refocusPeriod`) builds its request with `src/renderer/src/model/dasha.ts` `expandRequest`, which carries the tree's `calendarZone`. (3) Works: the renderer's shared wall-time reader (`src/renderer/src/model/time.ts` `wallParts`, INT/U1) reads an IANA zone, and a birthplace-clock segment that names one, through `wallPartsAt` (display §9.6.0, the nearest millisecond), so a Chara MD that starts on a later anniversary shows the entered birth time. Until 2026-12-08 it read them through the floor rule `jdUtToWallParts` (removed 2026-12-09), which read many anniversaries a fraction of a millisecond early: of the Chara MDs that start on a later anniversary, all 19 of 1985-06-15 15:00 America/New_York (the test's 40.71 N, 74.01 W) showed 14:59 and none of the 21 of 1990-06-15 15:00 Asia/Kolkata (28.61 N, 77.21 E) did (measured 2026-12-08, with `dasha.dasha.yearLength` = `calendarYear` and Chara inheriting it; New York has 20 MDs, starting at years 0, 3, 9, 16, 17, 20, 24, 26, 28, 39, 51, 53, 55, 64, 70, 75, 86, 95, 103 and 113 from birth). `dasha.dasha.yearLength` and `dasha.chara.yearLength` offer the value, and the AIFAS position in the `dasha.chara.yearLength` DISPUTED list no longer ends with "Not offered yet" [the clause was E14 fix round 4's]. `test/dasha/settings-meta.test.ts` checks the three paths (a cloned request through the validator into `expandDasha`; `refocusPeriod` of a PD through the same path; `wallParts` on the Chara anniversaries of a Delhi and a New York birth, expected at the entered 15:00:00). It fails if the option is offered while one path is broken, or hidden (or the clause back) while all three work [E14 fix round 4; round 3 watched the validator only, so fixing it alone would have brought the option back with the other two broken]. An e2e step that expands an AD to its PDs under calendar years is requested with it.
 
 ---------------------------------------------------------------------------------------------------
 
@@ -838,5 +1081,167 @@ Adversarial review, 2026-12-06. Reviewer scripts are in `$SCRATCH/research/dashr
   handler threw INTERNAL and no period below the eager levels could be opened. A geocentric fallback would not
   nest inside the eager periods either. `ExpandDashaRequest` now carries the chart's `geo`, and the lazy
   boundaries are bit-identical to an eager computation. It is required when topocentric is on, and the main process validates it. Implementation:
-  `src/main/validate.ts`, `src/main/handlers.ts` and `src/renderer/src/components/Dasha.tsx`. Test:
+  `src/main/validate/engine.ts` (`expandDashaRequest`), `src/main/handlers/engine.ts` and
+  `src/renderer/src/components/Dasha.tsx` (`expandRequest`). Before C2 split the main process into per-domain files,
+  the first two were single `validate` and `handlers` modules in `src/main/`. Test:
   `test/regression/expand-dasha-topocentric.test.ts`.
+
+**E14 changes (plan E14, 2026-12-07).** Spec delta written before code; external vectors in
+`test/fixtures/external/E14.json` (§6.6, display §9.6.0 – §9.6.4).
+
+1. **Year lengths `suryaSiddhanta` and `calendarYear`** (§0.3, §1.2, §1.2.2). `suryaSiddhanta` is the exact Sūrya Siddhānta
+   ratio 1577917828/4320000 d (SSB I.29, I.37). `calendarYear` puts whole years on the birth anniversary at the birth
+   wall time in the chart's calendar zone (29 Feb → 28 Feb; DST gap and overlap by java.time `ZonedDateTime.plusYears`),
+   and scales fractions by the following civil year. It reproduces all 34 printed MD dates of AIFAS Examples 1 and 3 and
+   the Lata Mangeshkar example; no linear year length does (§5.8 table).
+2. **`chara.yearLength`** (§1.2.3): `inherit` (default, unchanged results) or any year length, for Chara only. PVR uses
+   savana years for nakshatra dasas and recommends tropical years for Chara; AIFAS dates Chara on calendar anniversaries.
+3. **§5.8 corrected.** "Within ±1 day with gregorian" was true for C-01 only; gregorian boundaries lie 1.63 d before to
+   1.95 d after the calendar anniversary (births 1800–2400, N ≤ 120), so a printed date can be missed by two dates
+   (PF example 1980-01-13, N = 53).
+4. **§1.6** states the `birthPlace` display zone as the chart's civil zone (IANA when the birth offset came from the
+   zone's rules, else the fixed offset used), which is what the renderer already did; wall times from the nearest ms.
+5. **§1.7** durations come from the nominal length in years (`endYearsFromBirth − startYearsFromBirth`), not from JD
+   differences, so whole-year periods print `Ny 0m 0d` under the non-linear year lengths too; the formula and its single
+   epsilon are in display §9.6.1. The ghaṭī split is truncated (BPHS-S rounds its last unit; noted).
+6. **§1.8 seed sensitivity** (new): signed days of boundary shift per minute of birth time, from the seed speed, the true
+   balance span (13°20′, the Aṣṭottarī group, or the Abhijit part; bhabhog under the time method) and the year model;
+   null for Chara. Checked against PVR §32.2.2's `(n × m)/4` rule.
+7. **§2.5 `dashaAt`** (rewritten, all systems): MD/AD/PD chain at an instant with half-open matching, a left-side
+   variant for "the period just before", status outside the timeline, and next/previous change.
+8. **§0.1** sources SSB and JT added; §6.6 vectors and §8 items 15–19 added.
+
+**E14 implementation (2026-12-07).** Code: `src/engine/dasha/{calendarYear,sensitivity,at,expand}.ts`, the four system
+builders, `src/shared/format.ts` §9.6 functions. Tests: `test/dasha/{e14-external,calendarYear,sensitivity,at}.test.ts`
+(all 34 E14 vectors; the PF tests; the §1.8 finite difference: 810 trees measured, none skipped, worst 0.79%).
+Spec corrections found while implementing:
+
+1. **§1.2.2 UT1 vs UTC (spec defect).** `u0` was derived from `jdBirthUt`, which is UT1. For a birth entered within
+   |UT1 − UTC| (< 0.9 s) after local midnight this read the previous date, so every anniversary moved by a day in leap
+   years (measured: 1981-03-01 00:00:00 IST, UT1 − UTC = −0.327 s, A(3) − A(0) = 1095 d instead of 1096 d). Fixed by
+   `Z.birthUtcMs` (the time resolution's `utcIso`) with a 2 s consistency guard; `dashaCalendarZone(input, time)`
+   builds `Z`. Fixed-offset cross-check cases (no `utcIso`) are unchanged. §8 item 20 records the remaining
+   display-layer sub-second difference.
+2. **§2.5** next/previous change are `null` outside the timeline; `t` finite and `depth` integer are validated.
+3. **§1.8** the seed sensitivity is also `null` without an ephemeris or (Lagna seed) without an observer.
+4. **§1.2.2** the calendar zone is validated (`INVALID_INPUT`) and every `calendarYear` tree carries the §8 item 15
+   info warning.
+5. **display §9.6.3** a civil day count whose sign disagrees with Δ (a clock set back across midnight) reads in the
+   clock form; **§9.6.4** domains of `formatPercent` / `formatDays` stated (RangeError outside).
+
+**E14 TS/oracle reconciliation (2026-12-07).** The `dashas-ext`/`vimshottari` variant sweep (`oracle/variants/dashas.json`)
+had 0 diffs with its first 10 patches (year lengths, incl. `calendarYear` for all four systems). The oracle dump then
+honoured only those leaves, so it was widened to every §0.3 leaf except the level counts (`oracle/py/dashas.py`
+`DUMP_LEAVES`) and the sweep to 17 patches (balance method, maxAgeYears 250 with Chara cycles to 6, lagna seed, start
+stars, Yoginī equal, Ashtottarī scheme/AD start, `bphs`, and a combined patch): 100 cases × 17 patches, 0 diffs. A wider
+differential run (2,000 random charts × random settings of every §0.3 key, half in IANA DST zones with the offset
+history exported from the TS zone rules; 296,000 `dashaAt`/next/previous probes at random instants and at exact
+boundaries ± 1 ms; every §1.8 field) found three spec ambiguities, now resolved here and on both sides:
+1. **§2.5 `tree.maxLevels`** was undefined. The TS engine clamped `depth` to the configured `*.levels`, the oracle to the
+   system's largest depth (6/5/5/3), so e.g. `dashaAt(depth 5)` on a default Yoginī tree gave 3 vs 5 levels. Resolved:
+   the configured level count (the shared type's definition, and where lazy expansion already stopped). Oracle changed.
+2. **§5.5 cycles beyond two.** With `maxAgeYears` above the two-cycle total (allowed up to 250), the TS engine went on
+   alternating years₁/years₂, the oracle stopped after cycle 2. Resolved: the two-cycle pattern repeats (TS behaviour).
+   Oracle changed; vector in `oracle/tests/test_chara.py` C-03 and `test/dasha/chara.test.ts` (max age 200 → cycle 3 Aq 9
+   … Vi 12, end 205 y).
+3. **§5.3 `bphs` step 5.** "The sign with bigger number" was compared on the dignity-adjusted years in TS and on the
+   count in the oracle; they differ when both co-lords share a sign and one is exalted/debilitated there (e.g. SA and RA
+   in Ar: TS chose RA, 10 y; oracle SA, 9 y). Resolved: the count, before the ±1 (the text compares signs). TS changed.
+Also: the oracle's `calendarYear` now reads `Z.birthUtcMs` (§1.2.2 "UT1 and UTC"; it was TS-only), tested with the
+1981 UT1 birth of "E14 implementation" item 1 (A(3) − A(0) = 1096 d with it, 1095 d without). Formatting (display
+§9.6.0–9.6.4): 85,536 random inputs, TS and oracle strings identical.
+
+**E14 fix round 1 (adversarial review, 2026-12-07).** Each finding was reproduced with the reviewer's probe before the
+change; TS and the oracle changed together, and the cross-check was re-run (`dashas-ext` and the calendarYear variants).
+
+1. **§1.2.2 anniversaries read one minute early (spec defect).** `A(n) = jdBirthUt + whole days` carried the birth's
+   UT1 − UTC into every anniversary, and views read a JD as UTC: 30 of 54 births at 15:00 IST on 15 June 1972–2025
+   showed 14:59; the 1981-03-01 00:00 IST birth showed every Chara MD on 28/29 Feb at 23:59:59.673. Fixed by the base
+   `B` (the birth's UTC millisecond as a JD) for n ≠ 0; `A(0)` stays `jdBirthUt`. No change without `birthUtcMs` (the
+   cross-check cases, unknown-time working moments). New vector E14-CY-10 (three post-1972 births, both signs of
+   UT1 − UTC, `wallPartsAt` read-back) and tests over the 54 births. §1.2.2 "Display", "UT1 and UTC", §8 item 20 and
+   display §9.6.0 / §9.6.5 item 6 rewritten (they understated the effect as 0.9 s at midnight only).
+2. **§1.2.2 calendar zone under a pinned resolution with tzdata drift.** The IANA zone was taken whenever the pinned
+   offset's source was a zone source, although today's rules read the birth at another wall time (1943-06-15 23:45
+   Kolkata pinned at +05:30, today +06:30: Chara MDs on 16 June 00:45). `unpinned.drift` now selects the pinned fixed
+   offset (§1.2.2 `Z`, §1.6). Test with that chart.
+3. **§1.2 Sūrya Siddhānta units.** "31 vighaṭī 31.4 pala" named one unit twice (vighaṭī = pala = 1/60 ghaṭī); the year
+   is 365 d 15 ghaṭī 31 pala 31 vipala 24 prativipala exactly (the fraction 1117828/4320000 d × 60⁴ = 3353484 = 15·60³ + 31·60² + 31·60 + 24).
+4. **§0.3** states the schema bounds (`customYearDays` 300 … 400; `maxAgeYears` integer 1 … 250, which §5.5 relies on).
+5. **§1.2, §1.7** `yearDays` of the two non-linear modes is not a year length (`dashaYearModel` for surfaces), and the
+   duration of a period has one call, `formatDashaPeriodDuration`; the days-based helpers are deprecated for periods.
+Rejected: none. Not changed here (other packages' files): the expand-dasha IPC validator drops `calendarZone`, the
+renderer still formats durations with the days-based helper and reads wall times with the floor rule, and the engine
+lookup `dashaAt` is not yet exported or reachable over IPC; filed as requests.
+
+**E14 fix round 2 (adversarial review, 2026-12-07).** Reproduced with the reviewer's probes first (LMT mode at
+70.2469882° E through `computeChart`); TS and the oracle changed together.
+
+1. **§1.2.2 `birthUtcMs` for an offset with a fraction of a millisecond (spec defect).** `birthUtcMs` was the
+   millisecond of `utcIso`, which cuts `wall − offset` (Date truncation in the clock path). An LMT offset (4 ×
+   longitude) is not a whole number of ms, so `u0 + round(o)` was the entered wall time ± 1 ms and, after 1970, 1 ms
+   early: 1990-06-15 15:00 LMT showed every Chara MD at 14:59:59, 1981-03-01 00:00 LMT on 28 Feb at 23:59:59 (two
+   dates early in leap years). The round-1 claim "to the millisecond" therefore held only for whole-ms offsets. Now
+   `birthUtcMs = wallMs(dateTime) − round(60000 × offsetMinutes)` for an entered clock time, with a 1 ms consistency
+   test against `utcIso` (further apart, `dateTime` is not the resolved wall time and the `utcIso` millisecond is
+   kept, as for iṣṭakāla and unknown-time births). A first version raised `INVALID_INPUT` beyond 1 ms; the full suite
+   showed that `computeChartAt` legitimately receives such inputs (27 unknown-time property tests failed), hence the
+   fallback. TS `dashaCalendarZone` (now reads `dateTime` and `timeKnown`), oracle `chart_calendar_zone` (new; the
+   oracle's model already took `Z` as an input). The anniversary formula is unchanged. Tests: E14-CY-10 `lmtCases`
+   (three LMT births, both directions of the old error; TS through `resolveChartTime`, the oracle from `4 × lon` and
+   pyswisseph `utc_to_jd` with `utcIso` truncated, floored and rounded), a longitude sweep (1080 charts, every
+   anniversary `.000`), two charts through `computeChart`, `utcIso` .722/.723/.724 vs .721/.725, and the iṣṭakāla /
+   unknown-time / drift cases. The dump cross-check cases carry no `utcIso` and are unaffected (re-run: 0 diffs).
+
+**E14 fix round 4 (adversarial review of fix round 3, 2026-12-07).** No engine rule changed; the findings concern the
+surfaces and the requests. Reproduced first with the verifier's probes.
+
+1. **Settings tripwire (§8 item 23).** Round 3 hid `calendarYear` and made `test/dasha/settings-meta.test.ts` demand it
+   back as soon as the IPC validator keeps `calendarZone`. The workspace's period restore and the renderer's
+   wall-time reader are broken too, so a validator-only fix would have brought the option back with two defects. The
+   test now requires all three paths (cloned request → validator → `expandDasha`; `refocusPeriod` of a PD through a
+   fake api that does the same; `model/time.ts` `wallParts` at the Chara anniversaries of 1990-06-15 15:00 Delhi and
+   1985-06-15 15:00 New York, expected at 15:00:00, the entered time). Each path was checked to be detected: with
+   each fix simulated in a scratch copy the test reports it working, and with all three it fails until the option
+   returns.
+2. **DISPUTED chip names an option that cannot be picked.** The AIFAS position of `dasha.chara.yearLength` now ends
+   with "Not offered yet: sub-periods loaded on demand cannot use calendar years (dashas §8 item 23)"; the same test
+   requires the clause exactly while the option is hidden.
+3. **Periods that start at the birth (§8 item 20).** New vector E14-BIRTH-01 (three local-midnight births with
+   UT1 − UTC < 0, default and calendar years, TS and oracle): exactly MD 1, its AD 1 and that AD's PD 1 start at
+   `jdBirthUt`, which is what request 6 (S4/U4) keys on; read as UTC they fall on the previous date, where the Daśā
+   tree's row age throws today.
+4. **Renderer zone under drift (§1.2.2).** A third E14-ZONE-01 case, 2015-07-04 23:30 New York pinned at −05:00
+   (rules −04:00); engine and oracle agree on `Z`. The renderer's copy stays a request (INT/U1).
+5. **display.md.** The three duration bullets E14 had replaced there (HEAD's "Duration formatting" and H2's
+   "Tolerance" and "Periods shorter than one day") are back, so display.md holds no E14 edit; the replacement bullet
+   and the merge steps are in `docs/spec/redesign/E14.md` ("Merge instructions").
+
+**Orchestrator rulings 12 and 13 (2026-12-08, zone group).**
+
+1. **An iṣṭakāla is a zone chart (§1.2.2 `Z`, §1.6; SCOPE ruling 13).** An iṣṭakāla whose offset came from the zone's
+   rules (`iana`, `iana-choice`, `iana-zoneLmt`) now gets the IANA zone in `chartWallZone` (src/shared/format.ts, so
+   `dashaCalendarZone` too) and in the renderer's `chartZone`; before, it fell through to the birth's fixed offset, so
+   where the clock changed between the sunrise and the birth the views read the sunrise on another clock than the
+   iṣṭakāla note (IK-8): Omaha 1883-11-18 + 20 ghaṭī under `zoneLmt` showed 07:20:21 for the note's 07:29:45 (LMT
+   −5:50:36), Niort 1911-03-10 + 59 ghaṭī 06:31:33 for 06:40:54 (PMT +0:09:21). Both are regression cases now
+   (`test/regression/chart-zone-lmt.test.ts`, expected offsets from zdump -v); `test/dasha/calendarYear.test.ts` checks
+   the three sources and an engine-resolved Ujjain iṣṭakāla, and its iṣṭakāla `birthUtcMs` case now carries the
+   realistic `birthplaceLmt` (fixed). The oracle's `chart_calendar_zone` (oracle/py/dashas.py) needs the same change;
+   requested from its owner.
+2. **Look-back bound (§1.4; SCOPE ruling 13).** `MAX_PRE_BIRTH_PERIOD_YEARS` (21) and `MAX_PRE_BIRTH_PERIOD_DAYS`
+   (8400) are exported from `src/engine/dasha/lookBack.ts`, derived from the tables and the settings schema, for the
+   presence test of a chart's birthplace clock (astro-core §4.4 LM-10 "Which charts", `resolveChartTime`). The time
+   group had derived the same 8400 days in `src/engine/chart.ts` as a local constant in the same pass; it now imports
+   `MAX_PRE_BIRTH_PERIOD_DAYS` from `./dasha` (`shownSpan`) and the local copy is gone, so there is one derivation
+   (`test/core/time.test.ts` "ruling 13: the look-back bound L" checks it at 8400 against hand arithmetic, 21 × 400).
+3. **Descriptor passages (§1.2.2, §1.6).** They named only an LMT-era birth or a territory birthplace; they now add a
+   birth whose shown instants, from the look-back bound on, reach the LMT era.
+4. **Times title (§1.6; SCOPE ruling 13, last bullet).** The Daśā "Times" title and the one-segment test leave out a
+   pinned birth's own second (display §9.6.0 `keptClockSegments`): pinned Belfast 1900-06-01 12:00 at +0:00 named
+   `UTC−00:23:42, UTC−00:25:21, UTC+00:00, UTC−00:25:21, UTC+00:34:39, then Europe/London` and now names the
+   unpinned clocks, `UTC−00:23:42, UTC−00:25:21, UTC+00:34:39, then Europe/London`.
+5. **Civil days on the chart's clock (display §9.6.3; SCOPE ruling 12).** A committed pair: 1916-09-30T23:10Z to
+   1916-10-01T23:20Z reads `in 1 d` / `1d` on Belfast's clock (IST, then Europe/London's GMT) and `in 24h 10m` /
+   `24h 10m` on Europe/London (BST, then GMT); `test/dasha/e14-external.test.ts` and
+   `oracle/tests/test_dasha_format.py`, both clocks written by hand from zdump -v.

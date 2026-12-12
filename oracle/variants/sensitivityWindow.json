@@ -1,0 +1,23 @@
+{
+ "$comment": "IR-BT variant sweep (docs/spec/redesign/IR-BT.md §9): the sensitivity-window-ext section under the uncertainty U (0, 3600 = W and 21600 > W), D150 (vargas.experimental: BT1's cap and VA1's longest lists), the topocentric frame and the true node (VA1 stations, VA2 arcs), the D2 method (suprajarama: its halves merge only at Vi 0° and Pi 0°, parashara's at every sign start; BT1's D2 Lagna, VA1's D2 cells and VA2's D2 viśvas), the D3 method (D3 names absent) and the D60 count (D60 signs move, names do not), the Shashtiamsa name order (phaladeepika), the five vimshopaka settings of VA2, the sunrise definition (the vara changes) and the RAMAN ayanamsa. oracle/py/sensitivity.py VARIANTS declares exactly these leaves for the section.",
+ "sections": ["sensitivity-window-ext"],
+ "patches": [
+  {"core": {"birthTimeUncertaintySec": 0}},
+  {"core": {"birthTimeUncertaintySec": 3600}},
+  {"core": {"birthTimeUncertaintySec": 21600}},
+  {"vargas": {"experimental": true}},
+  {"core": {"positions": {"topocentric": true}}},
+  {"core": {"nodes": {"type": "true"}}},
+  {"vargas": {"d2": {"method": "suprajarama"}}},
+  {"vargas": {"d3": {"method": "jagannatha"}}},
+  {"vargas": {"d60": {"countFrom": "aries"}}},
+  {"vargas": {"shashtiamsa": {"natureSource": "phaladeepika"}}},
+  {"vargas": {"vimshopaka": {"saptavargaWeights": "chapter6Order"}}},
+  {"vargas": {"vimshopaka": {"includeNodes": true}}},
+  {"vargas": {"vimshopaka": {"dignityMode": "exaltMtOwnFull"}}},
+  {"vargas": {"vimshopaka": {"horaSpecial": true}}},
+  {"vargas": {"vimshopaka": {"grading": "santhanam8"}}},
+  {"core": {"sunrise": {"definition": "upperLimbRefracted"}}},
+  {"core": {"ayanamsa": {"mode": "RAMAN"}}}
+ ]
+}

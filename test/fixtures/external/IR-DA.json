@@ -1,0 +1,2079 @@
+{
+ "package": "IR-DA",
+ "spec": "docs/spec/redesign/IR-DA.md §8 (DA1 bhavaLinks, DA2 dashaBoundaryEnvelope, DA3 expandDashaWindow); rules §2-§4",
+ "collected": "2026-12-11",
+ "policy": [
+  "No expected value was produced by this repository's code. Every expected value is the one docs/spec/redesign/IR-DA.md §8 states, transcribed field by field; the spec shows the working for each derived value, and 'working' repeats it.",
+  "Published vectors (provenance 'published', DA1-P-*) take their charts from test/fixtures/external/E10b.json ('positionsFrom'): the test computes each chart from the vector's printed birth data (birth.jdUt, place, ayanamsa; mean nodes) and checks that the engine reproduces E10b's recorded signs before reading the table. The entries a publication states are listed in 'published' (the spec's [P] marks); every other entry is derived from the chart's positions by IR-DA §2.",
+  "Text vectors (provenance 'text') apply a published rule (PVR §32.2.2, PVR §16.3, DS §5.4) to a stated chart.",
+  "Derived vectors (provenance 'derived') are worked in IR-DA §8.2-§8.4 with pyswisseph 2.10.03 and resources/ephe (Lahiri, mean node, geocentric) in the session scratchpad, independent of the TypeScript engine: the instrument-state charts of test/fixtures/instrument-states.json ('chart'), a stated ChartInput ('chartInput'), or a cross-check case ('dumpCase')."
+ ],
+ "schema": {
+  "rows": "{x: row} of houses[x - 1] of the table with 'reference'; each row's fields complete as listed. 'lords' maps each graha with a link to its true flags (rules, occupies, nodeWithLord, aspects, conjunctLx, aspectsLx) and 'd6' | 'd8' | 'd12' for rulesDusthanaFromX; it is complete (a graha not listed has no entry). 'matterVarga' is null or {varga, refSign, xSign, lord, lordSign, house} (its source string is §5's).",
+  "byReference": "{reference: rows} for a vector with rows under both references.",
+  "lordsOf": "{x: {graha: flags}}: single entries of a row (the rest of the row is not stated).",
+  "signsOf": "{x: sign} of those rows.",
+  "moonEqualsLagna": "The Moon is in the Lagna sign: the 'moon' table equals the 'lagna' table but for reference, source and the reasons' {R}.",
+  "reasonExamples": "{x: [text, ...]}: reason texts §5 quotes for that row.",
+  "published": "'<x>.<field>' or '<x>.lords.<graha>.<flag>': the entries the publication states.",
+  "refused": "The error code the request answers.",
+  "window": "DA2/DA3: 'firstMd' (T0's first MD), {fromBirthDays: [a, b]} (days from the chart's jdUt), {fromBirthYears: [a, b]} (the tree's year offsets mapped through its linear year), or {jdUt: [a, b]}.",
+  "expected (DA2)": "Per depth: edgesMs (E_struct), count (boundaries), paths, jdUt (boundary instants, informative to 1e-6 d), the envelope pair shared by every boundary (shiftMinusDays, shiftPlusDays) or per-boundary 'shifts' [[minus, plus], ...] with 'keys' (each boundary's period key) and 'years' ([y_b, y_b(e)]); 'endsOnly' the pair from the samples at -U, 0 and +U alone (§10 Q8); 'pieces' per boundary, §3.4's [[lo, hi], ...] in ascending order (absent: one piece per boundary, equal to its pair); 'uncertaintySec' an entry's own U (the vector's otherwise).",
+  "quotedLongitudes": "Seed longitudes the working quotes at trial offsets (ms): the test compares the engine's longitude at jdUt + k / 86400000 within 1e-6 deg.",
+  "deltaT": "'heldAtBirth': the vector is worked, and tested, with SE's ΔT fixed at ΔT(jdUt) (the dump's and the oracle's convention); absent: SE's own ΔT model.",
+  "dumpCase": "A cross-check case (docs/ARCHITECTURE.md 'Cross-check canonical dump' input: id, jd_ut, lat, lon, alt, tz_offset_hours, delta_t in days): the chart at jd_ut itself, with SE's ΔT fixed at delta_t, as both dumps compute it.",
+  "expected (DA3)": "The window's periods in tree order: key, span (days or years from birth, or UTC 'YYYY-MM-DD HH:MM:SS.ss'), children, zeroLength.",
+  "calEdgesMs": "DA2 under calendarYear: the E_cal edges (§3.5) the working names, at which the recomputed check also reads the trial trees (k - 1 and k).",
+  "calendarZone": "DA2-O-DST: a synthetic calendar zone, written as a birthplace clock of fixed segments (DashaCalendarZone 'clock', DS §1.2.2); the TypeScript test recomputes the vector's tree under it from the chart's own longitudes and asks the envelope on that tree (the chart's own zone is not used).",
+  "oracleTest": "The oracle test that states the same vector (oracle/tests/test_dasha_window.py); DA2-O-DST is the oracle's vector, recorded here with its working."
+ },
+ "da1": [
+  {
+   "id": "DA1-P-R20",
+   "provenance": "published",
+   "source": "B.V. Raman, Three Hundred Important Combinations, Chart 20; E10b-P-R20 (Raman ayanamsa)",
+   "publishedClaim": "Raman: 'the disposition of Jupiter in his own sign in 10th from Lagna'; 'Jupiter is in conjunction with lords of Lagna, 5th and 9th' (as quoted in IR-OV §8.1)",
+   "working": "IR-DA §8.1. Lagna Ge; Su Ar, Mo Ar, Ma Ge, Me Pi, Ju Pi, Ve Pi, Sa Pi, Ra Sg, Ke Ge. Pisces is the 10th; its lord Jupiter is in it. Mercury, Venus and Saturn rule the Lagna (Ge), the 5th (Li) and the 9th (Aq) and stand with Jupiter in Pisces: the claim is exactly their conjunctLx. Su rules Le, the 6th from Pi; Ve rules Li, the 8th; Sa rules Aq, the 12th. Mars in Ge: Pi is its 10th, a quarter dṛṣṭi. D10 (derived): the Lagna's Daśāṃśa sign Sc, its 10th Le, lord Su in D10 Ar, the 6th from Sc.",
+   "positionsFrom": "E10b-P-R20",
+   "reference": "lagna",
+   "rows": {
+    "10": {
+     "sign": 11,
+     "lord": "Ju",
+     "lordSign": 11,
+     "lordHouse": 10,
+     "houseFromLagna": 10,
+     "occupants": [
+      "Ve",
+      "Me",
+      "Ju",
+      "Sa"
+     ],
+     "fullDrishti": [],
+     "partialDrishti": [
+      "Ma"
+     ],
+     "lords": {
+      "Su": [
+       "d6"
+      ],
+      "Me": [
+       "occupies",
+       "conjunctLx"
+      ],
+      "Ju": [
+       "rules",
+       "occupies"
+      ],
+      "Ve": [
+       "occupies",
+       "conjunctLx",
+       "d8"
+      ],
+      "Sa": [
+       "occupies",
+       "conjunctLx",
+       "d12"
+      ]
+     },
+     "matterVarga": {
+      "varga": "D10",
+      "refSign": 7,
+      "xSign": 4,
+      "lord": "Su",
+      "lordSign": 0,
+      "house": 6
+     }
+    }
+   },
+   "published": [
+    "10.lord",
+    "10.lordHouse",
+    "10.lords.Ju.rules",
+    "10.lords.Ju.occupies",
+    "10.lords.Me.conjunctLx",
+    "10.lords.Ve.conjunctLx",
+    "10.lords.Sa.conjunctLx"
+   ]
+  },
+  {
+   "id": "DA1-P-SAN",
+   "provenance": "published",
+   "source": "R. Santhanam, BPHS vol. 1, note to 36.5-6 (Amala example); E10b-P-SAN, Lahiri",
+   "publishedClaim": "Santhanam: 'Amala Yoga caused by Mercury in the 10th from ascendant'; 'there is an exchange between Mars and Mercury' (as quoted in IR-OV §8.1)",
+   "working": "IR-DA §8.1. Lagna Cn; Su Ta, Mo Le, Ma Ge, Me Ar, Ju Sc, Ve Ge, Sa Sg, Ra Vi, Ke Pi. x = 10 is Aries: Mercury occupies it; its lord Mars is in Gemini, the 12th, and Mercury, lord of Gemini, is in Aries: the stated exchange. From Aries: Ma rules Sc, the 8th; Me rules Vi, the 6th; Ju rules Pi, the 12th; Ve is with Mars in Ge; Sa in Sg aspects Ge (the 7th). Moon in Le: Aries is its 9th (half); Saturn in Sg: Aries is its 5th (half). x = 12 is Gemini (Ve 72.97, Ma 87.29): Sa in Sg aspects it (7th); Me in Ar (3rd, quarter) and Ju in Sc (8th, three quarters) partially; Ma rules Sc, the 6th from Ge; Ve rules Ta, the 12th; Sa rules Cp, the 8th. D10 (derived): the Lagna's Daśāṃśa sign Ar, its 10th Cp, lord Sa in D10 Ar, the 1st.",
+   "positionsFrom": "E10b-P-SAN",
+   "reference": "lagna",
+   "rows": {
+    "10": {
+     "sign": 0,
+     "lord": "Ma",
+     "lordSign": 2,
+     "lordHouse": 12,
+     "houseFromLagna": 10,
+     "occupants": [
+      "Me"
+     ],
+     "fullDrishti": [],
+     "partialDrishti": [
+      "Mo",
+      "Sa"
+     ],
+     "lords": {
+      "Ma": [
+       "rules",
+       "d8"
+      ],
+      "Me": [
+       "occupies",
+       "d6"
+      ],
+      "Ju": [
+       "d12"
+      ],
+      "Ve": [
+       "conjunctLx"
+      ],
+      "Sa": [
+       "aspectsLx"
+      ]
+     },
+     "matterVarga": {
+      "varga": "D10",
+      "refSign": 0,
+      "xSign": 9,
+      "lord": "Sa",
+      "lordSign": 0,
+      "house": 1
+     }
+    },
+    "12": {
+     "sign": 2,
+     "lord": "Me",
+     "lordSign": 0,
+     "lordHouse": 10,
+     "houseFromLagna": 12,
+     "occupants": [
+      "Ve",
+      "Ma"
+     ],
+     "fullDrishti": [
+      "Sa"
+     ],
+     "partialDrishti": [
+      "Me",
+      "Ju"
+     ],
+     "lords": {
+      "Ma": [
+       "occupies",
+       "d6"
+      ],
+      "Me": [
+       "rules"
+      ],
+      "Ve": [
+       "occupies",
+       "d12"
+      ],
+      "Sa": [
+       "aspects",
+       "d8"
+      ]
+     },
+     "matterVarga": null
+    }
+   },
+   "published": [
+    "10.lordSign",
+    "10.occupants",
+    "10.lords.Me.occupies",
+    "12.lordHouse"
+   ]
+  },
+  {
+   "id": "DA1-P-R10",
+   "provenance": "published",
+   "source": "B.V. Raman, Three Hundred Important Combinations, Chart 10; E10b-P-R10 (Raman ayanamsa)",
+   "publishedClaim": "Raman: 'In the above chart Chandra Mangala Yoga has taken place in Scorpio the 9th from Lagna.'; 'Mars is in his own house and the Moon is in debilitation' (as quoted in IR-OV §8.1)",
+   "working": "IR-DA §8.1. Lagna Pi; Su Le, Mo Sc, Ma Sc, Me Vi, Ju Cp, Ve Vi, Sa Le, Ra Ta, Ke Sc. x = 9 is Scorpio (Ma 231.83, Mo 234.19, Ke 239.18): its lord Mars is in it with the Moon; Ketu is with Mars (BPHS 34.16) and in Scorpio; Rahu in Ta aspects Scorpio and Mars (the 7th). Ma rules Ar, the 6th from Sc; Me rules Ge, the 8th; Ve rules Li, the 12th. Su and Sa in Le (4th, three quarters), Me and Ve in Vi (3rd, quarter). x = 2 is Aries, empty; its lord Mars is in Sc with the Moon (conjunctLx) and Ketu (nodeWithLord, without occupies); Rahu aspects Mars. From Aries: Ma rules Sc, the 8th; Me rules Vi, the 6th; Ju rules Pi, the 12th.",
+   "positionsFrom": "E10b-P-R10",
+   "reference": "lagna",
+   "rows": {
+    "9": {
+     "sign": 7,
+     "lord": "Ma",
+     "lordSign": 7,
+     "lordHouse": 9,
+     "houseFromLagna": 9,
+     "occupants": [
+      "Ma",
+      "Mo",
+      "Ke"
+     ],
+     "fullDrishti": [
+      "Ra"
+     ],
+     "partialDrishti": [
+      "Su",
+      "Me",
+      "Ve",
+      "Sa"
+     ],
+     "lords": {
+      "Mo": [
+       "occupies",
+       "conjunctLx"
+      ],
+      "Ma": [
+       "rules",
+       "occupies",
+       "d6"
+      ],
+      "Me": [
+       "d8"
+      ],
+      "Ve": [
+       "d12"
+      ],
+      "Ra": [
+       "aspects",
+       "aspectsLx"
+      ],
+      "Ke": [
+       "occupies",
+       "nodeWithLord"
+      ]
+     },
+     "matterVarga": null
+    },
+    "2": {
+     "sign": 0,
+     "lord": "Ma",
+     "lordSign": 7,
+     "lordHouse": 9,
+     "houseFromLagna": 2,
+     "occupants": [],
+     "fullDrishti": [],
+     "partialDrishti": [
+      "Su",
+      "Me",
+      "Ju",
+      "Ve",
+      "Sa"
+     ],
+     "lords": {
+      "Mo": [
+       "conjunctLx"
+      ],
+      "Ma": [
+       "rules",
+       "d8"
+      ],
+      "Me": [
+       "d6"
+      ],
+      "Ju": [
+       "d12"
+      ],
+      "Ra": [
+       "aspectsLx"
+      ],
+      "Ke": [
+       "nodeWithLord"
+      ]
+     },
+     "matterVarga": null
+    }
+   },
+   "published": [
+    "9.lordSign",
+    "9.lordHouse",
+    "9.lords.Mo.occupies",
+    "9.lords.Mo.conjunctLx",
+    "9.lords.Ma.rules",
+    "9.lords.Ma.occupies"
+   ]
+  },
+  {
+   "id": "DA1-P-R11",
+   "provenance": "published",
+   "source": "B.V. Raman, Three Hundred Important Combinations, Chart 11; E10b-P-R11 (Raman ayanamsa)",
+   "publishedClaim": "Raman: 'Jupiter is exalted in the 7th and Mercury is in the 8th from the Moon' (as quoted in IR-OV §8.1)",
+   "working": "IR-DA §8.1, from the Moon (Cp). Lagna Li; Su Vi, Mo Cp, Ma Sc, Me Le, Ju Cn, Ve Vi, Sa Sg, Ra Ge, Ke Sg. x = 7 is Cancer (the 10th from the Lagna): Jupiter occupies it; its lord the Moon in Cp aspects it (7th) and is aspected by Jupiter; Ju rules Sg, the 6th from Cn; Me rules Ge, the 12th; Sa rules Aq, the 8th; Ma in Sc (9th, half) and Sa in Sg (8th, three quarters). x = 8 is Leo (the 11th from the Lagna): Mercury occupies it; its lord the Sun is in Vi with Venus; Sa in Sg aspects Vi (its 10th); Mo rules Cn, the 12th from Le; Ju rules Pi, the 8th; Sa rules Cp, the 6th. D9 (derived): the Moon's Navāṃśa sign Ar, its 7th Li, lord Ve in D9 Ta, the 2nd.",
+   "positionsFrom": "E10b-P-R11",
+   "reference": "moon",
+   "rows": {
+    "7": {
+     "sign": 3,
+     "lord": "Mo",
+     "lordSign": 9,
+     "lordHouse": 1,
+     "houseFromLagna": 10,
+     "occupants": [
+      "Ju"
+     ],
+     "fullDrishti": [
+      "Mo"
+     ],
+     "partialDrishti": [
+      "Ma",
+      "Sa"
+     ],
+     "lords": {
+      "Mo": [
+       "rules",
+       "aspects"
+      ],
+      "Me": [
+       "d12"
+      ],
+      "Ju": [
+       "occupies",
+       "aspectsLx",
+       "d6"
+      ],
+      "Sa": [
+       "d8"
+      ]
+     },
+     "matterVarga": {
+      "varga": "D9",
+      "refSign": 0,
+      "xSign": 6,
+      "lord": "Ve",
+      "lordSign": 1,
+      "house": 2
+     }
+    },
+    "8": {
+     "sign": 4,
+     "lord": "Su",
+     "lordSign": 5,
+     "lordHouse": 9,
+     "houseFromLagna": 11,
+     "occupants": [
+      "Me"
+     ],
+     "fullDrishti": [],
+     "partialDrishti": [
+      "Mo",
+      "Ma",
+      "Sa"
+     ],
+     "lords": {
+      "Su": [
+       "rules"
+      ],
+      "Mo": [
+       "d12"
+      ],
+      "Me": [
+       "occupies"
+      ],
+      "Ju": [
+       "d8"
+      ],
+      "Ve": [
+       "conjunctLx"
+      ],
+      "Sa": [
+       "aspectsLx",
+       "d6"
+      ]
+     },
+     "matterVarga": null
+    }
+   },
+   "published": [
+    "7.occupants",
+    "7.lords.Ju.occupies",
+    "8.occupants",
+    "8.lords.Me.occupies"
+   ]
+  },
+  {
+   "id": "DA1-D-01",
+   "provenance": "derived",
+   "source": "IR-DA §8.2: the instrument state 'reference' (Chennai 1987-08-23 04:52 IST), SWE positions",
+   "working": "Lagna Cn 109.40; Su Le 125.64, Mo Cn 108.88, Ma Le 126.40, Me Le 128.42, Ju Ar 6.03, Ve Le 125.56, Sa Sc 230.85, Ra Pi 340.42, Ke Vi 160.42 (truncated). D9: Lagna Sg (floor(109.40 x 9 / 30) = 32, 32 mod 12 = 8), Moon Sg; D10: Lagna Vi (Cn is even: from its 9th, Pi, plus floor(19.40 / 3) = 6), Moon Vi. x = 10 Ar: lord Ma in Le (the 2nd); Ju in Ar aspects Le (its 5th) and Sa in Sc aspects Le (its 10th); Su, Me, Ve are with Mars; Ma rules Sc, the 8th from Ar; Me rules Vi, the 6th; Ju rules Pi, the 12th. D10: the 10th from Vi is Ge, lord Me, D10 sign Li (Le is odd: from itself, plus floor(8.42 / 3) = 2), the 2nd. x = 7 Cp: lord Sa in Sc (the 5th); Mo in Cn and Sa in Sc aspect Cp (7th and 3rd); Ma in Le aspects Sc (its 4th); Su rules Le, the 8th from Cp; Me rules Ge, the 6th; Ju rules Sg, the 12th. D9: the 7th from Sg is Ge, lord Me, D9 sign Ge (floor(128.42 x 9 / 30) = 38, 38 mod 12 = 2), the 7th. x = 5 Sc: Mars rules it, aspects it (Le to Sc, its 4th) and rules Ar, the 6th from Sc. x = 2 Le: Jupiter in Ar aspects Le and the lord Su (its 5th) and rules Pi, the 8th from Le. The Moon is in Cn, the Lagna sign: the 'moon' table is the 'lagna' table but for reference, source and the reasons' {R}.",
+   "chart": "reference",
+   "reference": "lagna",
+   "moonEqualsLagna": true,
+   "rows": {
+    "10": {
+     "sign": 0,
+     "lord": "Ma",
+     "lordSign": 4,
+     "lordHouse": 2,
+     "houseFromLagna": 10,
+     "occupants": [
+      "Ju"
+     ],
+     "fullDrishti": [],
+     "partialDrishti": [
+      "Su",
+      "Mo",
+      "Ma",
+      "Me",
+      "Ve"
+     ],
+     "lords": {
+      "Su": [
+       "conjunctLx"
+      ],
+      "Ma": [
+       "rules",
+       "d8"
+      ],
+      "Me": [
+       "conjunctLx",
+       "d6"
+      ],
+      "Ju": [
+       "occupies",
+       "aspectsLx",
+       "d12"
+      ],
+      "Ve": [
+       "conjunctLx"
+      ],
+      "Sa": [
+       "aspectsLx"
+      ]
+     },
+     "matterVarga": {
+      "varga": "D10",
+      "refSign": 5,
+      "xSign": 2,
+      "lord": "Me",
+      "lordSign": 6,
+      "house": 2
+     }
+    },
+    "7": {
+     "sign": 9,
+     "lord": "Sa",
+     "lordSign": 7,
+     "lordHouse": 5,
+     "houseFromLagna": 7,
+     "occupants": [],
+     "fullDrishti": [
+      "Mo",
+      "Sa"
+     ],
+     "partialDrishti": [
+      "Ju"
+     ],
+     "lords": {
+      "Su": [
+       "d8"
+      ],
+      "Mo": [
+       "aspects"
+      ],
+      "Ma": [
+       "aspectsLx"
+      ],
+      "Me": [
+       "d6"
+      ],
+      "Ju": [
+       "d12"
+      ],
+      "Sa": [
+       "rules",
+       "aspects"
+      ]
+     },
+     "matterVarga": {
+      "varga": "D9",
+      "refSign": 8,
+      "xSign": 2,
+      "lord": "Me",
+      "lordSign": 2,
+      "house": 7
+     }
+    }
+   },
+   "lordsOf": {
+    "5": {
+     "Ma": [
+      "rules",
+      "aspects",
+      "d6"
+     ]
+    },
+    "2": {
+     "Ju": [
+      "aspects",
+      "aspectsLx",
+      "d8"
+     ]
+    }
+   },
+   "signsOf": {
+    "5": 7,
+    "2": 4
+   },
+   "reasonExamples": {
+    "10": [
+     "Jupiter occupies house 10 from the Lagna",
+     "Jupiter aspects Mars, lord of house 10 from the Lagna",
+     "Jupiter rules the 12th from house 10"
+    ]
+   },
+   "published": []
+  },
+  {
+   "id": "DA1-D-02",
+   "provenance": "derived",
+   "source": "IR-DA §8.2: the instrument state 'secondChart' (New Delhi 2000-01-01 17:30 IST), SWE positions",
+   "working": "Lagna Ge 76.33; Su Sg 256.51, Mo Li, Ma Aq, Me Sg 248.03, Ju Ar 1.39, Ve Sc, Sa Ar 16.54, Ra Cn, Ke Cp. From the Moon (Li), x = 10 is Cn (the 2nd from the Lagna): Rahu occupies it, Ketu in Cp aspects it (7th); its lord the Moon sits alone in Li (the 1st); Ju and Sa in Ar aspect Li (7th); Ju rules Sg, the 6th from Cn; Sa rules Aq, the 8th; Me rules Ge, the 12th. D10 {Ar, Cp, Sa, Vi, 6}. From the Lagna (Ge), x = 10 is Pi, empty; its lord Jupiter is in Ar (the 11th) with Saturn; the Moon in Li aspects Ar (7th); Su rules Le, the 6th from Pi; Ve rules Li, the 8th; Sa rules Aq, the 12th. D10 {Sc, Le, Su, Ta, 7}.",
+   "chart": "secondChart",
+   "byReference": {
+    "moon": {
+     "10": {
+      "sign": 3,
+      "lord": "Mo",
+      "lordSign": 6,
+      "lordHouse": 1,
+      "houseFromLagna": 2,
+      "occupants": [
+       "Ra"
+      ],
+      "fullDrishti": [
+       "Ke"
+      ],
+      "partialDrishti": [
+       "Su",
+       "Mo",
+       "Me",
+       "Ju",
+       "Ve",
+       "Sa"
+      ],
+      "lords": {
+       "Mo": [
+        "rules"
+       ],
+       "Me": [
+        "d12"
+       ],
+       "Ju": [
+        "aspectsLx",
+        "d6"
+       ],
+       "Sa": [
+        "aspectsLx",
+        "d8"
+       ],
+       "Ra": [
+        "occupies"
+       ],
+       "Ke": [
+        "aspects"
+       ]
+      },
+      "matterVarga": {
+       "varga": "D10",
+       "refSign": 0,
+       "xSign": 9,
+       "lord": "Sa",
+       "lordSign": 5,
+       "house": 6
+      }
+     }
+    },
+    "lagna": {
+     "10": {
+      "sign": 11,
+      "lord": "Ju",
+      "lordSign": 0,
+      "lordHouse": 11,
+      "houseFromLagna": 10,
+      "occupants": [],
+      "fullDrishti": [],
+      "partialDrishti": [
+       "Su",
+       "Me",
+       "Ve"
+      ],
+      "lords": {
+       "Su": [
+        "d6"
+       ],
+       "Mo": [
+        "aspectsLx"
+       ],
+       "Ju": [
+        "rules"
+       ],
+       "Ve": [
+        "d8"
+       ],
+       "Sa": [
+        "conjunctLx",
+        "d12"
+       ]
+      },
+      "matterVarga": {
+       "varga": "D10",
+       "refSign": 7,
+       "xSign": 4,
+       "lord": "Su",
+       "lordSign": 1,
+       "house": 7
+      }
+     }
+    }
+   },
+   "published": []
+  },
+  {
+   "id": "DA1-D-03",
+   "provenance": "derived",
+   "source": "IR-DA §8.2: the instrument state 'polar' (Tromsø 1995-06-21 03:30 CEST), SWE positions; computed (§2.1 item 2)",
+   "working": "Lagna Cn 96.13; Su Ge, Mo Pi, Ma Le, Me Ta, Ju Sc, Ve Ta, Sa Pi, Ra Li, Ke Ar. x = 10 is Ar: Ketu occupies it, Rahu in Li aspects it (7th); its lord Mars is in Le (the 2nd), and Ar is the 9th from Le (Mars's half dṛṣṭi). Ma rules Sc, the 8th from Ar; Me rules Vi, the 6th; Ju rules Pi, the 12th. D10 {Ta, Aq, Sa, Sc, 7}.",
+   "chart": "polar",
+   "byReference": {
+    "lagna": {
+     "10": {
+      "sign": 0,
+      "lord": "Ma",
+      "lordSign": 4,
+      "lordHouse": 2,
+      "houseFromLagna": 10,
+      "occupants": [
+       "Ke"
+      ],
+      "fullDrishti": [
+       "Ra"
+      ],
+      "partialDrishti": [
+       "Ma"
+      ],
+      "lords": {
+       "Ma": [
+        "rules",
+        "d8"
+       ],
+       "Me": [
+        "d6"
+       ],
+       "Ju": [
+        "d12"
+       ],
+       "Ra": [
+        "aspects"
+       ],
+       "Ke": [
+        "occupies"
+       ]
+      },
+      "matterVarga": {
+       "varga": "D10",
+       "refSign": 1,
+       "xSign": 10,
+       "lord": "Sa",
+       "lordSign": 7,
+       "house": 7
+      }
+     }
+    }
+   },
+   "published": []
+  },
+  {
+   "id": "DA1-D-04",
+   "provenance": "derived",
+   "source": "IR-DA §8.2, §2.1 item 1: the instrument state 'unknownTime'",
+   "chart": "unknownTime",
+   "refused": "INVALID_INPUT",
+   "published": []
+  }
+ ],
+ "da2": [
+  {
+   "id": "DA2-D-01",
+   "provenance": "derived",
+   "source": "IR-DA §8.3: the instrument state 'reference', Viṃśottarī defaults (Moon seed, longitude balance, sidereal year 365.256363004 d), U = 300 s, the window = T0's first MD (Mercury)",
+   "working": "SWE Moon at k = -U, 0, +U: 108.83960284428007, 108.88090717866561, 108.92221236150140 (Āśleṣā, 106.667..120; lord Me, 17 years); elapsed 0.16297021332, 0.16606803840, 0.16916592711; no edge. Θ(-U) = 17 x (0.16297021332 - 0.16606803840) = -0.05266302634156261; Θ(+U) = +0.05266410811562139. shift(+U) = 0.0034722... - 0.05266410811562139 x 365.256363004 = -19.232428368939086; shift(-U) = -0.0034722... + 0.05266302634156261 x 365.256363004 = 19.232033244080785. Depth 3: 1 MD, 9 ADs, 81 PDs, each the same pair (§3.4). SWE's MD is [2445999.297674647, 2452208.655845715) (informative; the test uses T0's own bounds).",
+   "chart": "reference",
+   "system": "vimshottari",
+   "uncertaintySec": 300,
+   "window": "firstMd",
+   "quotedLongitudes": {
+    "body": "Mo",
+    "atMs": [
+     -300000,
+     0,
+     300000
+    ],
+    "lon": [
+     108.83960284428007,
+     108.88090717866561,
+     108.9222123615014
+    ]
+   },
+   "expected": [
+    {
+     "depth": 1,
+     "edgesMs": [],
+     "count": 1,
+     "paths": [
+      [
+       0
+      ]
+     ],
+     "shiftMinusDays": -19.232428368939086,
+     "shiftPlusDays": 19.232033244080785,
+     "maxDevDays": 19.232428368939086
+    },
+    {
+     "depth": 3,
+     "edgesMs": [],
+     "count": 91,
+     "shiftMinusDays": -19.232428368939086,
+     "shiftPlusDays": 19.232033244080785,
+     "maxDevDays": 19.232428368939086
+    }
+   ],
+   "toleranceDays": 1e-09
+  },
+  {
+   "id": "DA2-T-01",
+   "provenance": "text",
+   "source": "IR-DA §8.3: PVR §32.2.2's rule ('If we add m minutes to the birthtime, we should subtract (n x m)/4 days from dasa dates') with the true nakṣatra length; the state 'reference', balanceMethod 'time', U = 300 s, the first MD; ΔT held at ΔT(jdUt)",
+   "working": "Āśleṣā's ingress and egress (TT) 2447030.2880321303 and 2447031.4065157706, bhabhog = 1.1184836402535439 d. PVR's rule, n = 17, m = 5: n·m/4 = 21.25 days for a 24-hour nakṣatra, so 21.25 / 1.1184836402535439 = 18.998936806 days for this one, less the birth's own shift m/1440 = 0.003472222: 18.995464584 (savana years). With sidereal years and the time method: 19.27286821887001. The working holds ΔT at ΔT(jdUt), as the dump and the oracle do, so bhabhog is the same in UT and TT; under SE's own ΔT model (the app) the shifts are 3.0e-7 d larger (18.995464884603116, 19.27286852383545).",
+   "chart": "reference",
+   "system": "vimshottari",
+   "uncertaintySec": 300,
+   "window": "firstMd",
+   "deltaT": "heldAtBirth",
+   "runs": [
+    {
+     "settings": {
+      "dasha": {
+       "dasha": {
+        "balanceMethod": "time",
+        "yearLength": "savana"
+       }
+      }
+     },
+     "depth": 1,
+     "shiftMinusDays": -18.995464584026404,
+     "shiftPlusDays": 18.995464584026404
+    },
+    {
+     "settings": {
+      "dasha": {
+       "dasha": {
+        "balanceMethod": "time",
+        "yearLength": "sidereal"
+       }
+      }
+     },
+     "depth": 1,
+     "shiftMinusDays": -19.27286821887001,
+     "shiftPlusDays": 19.27286821887001
+    }
+   ],
+   "toleranceDays": 1e-09
+  },
+  {
+   "id": "DA2-D-03",
+   "provenance": "derived",
+   "source": "IR-DA §8.3: Yoginī across the Revatī/Aśvinī jump; Chennai 1987-09-10 17:19:40 IST; defaults; U = 300 s",
+   "working": "The Moon is in Revatī, elapsed 0.9985526403070977; Revatī -> Ulkā (6 years), balance 0.008684158157413968 years. The Moon reaches 360 deg at e = 121125 ms (the first ms in Aśvinī). φ at k = -U, 0, e - 1, e, +U: 20.969805492321065, 20.991315841842585, 20.999999978532134, 6.000000033762465, 6.008549309523305 (Aśvinī -> Bhrāmarī, cum = 1 + 2 + 3 = 6). Θ: -0.02151034952152031, 0, 0.008684136689549149, -14.99131580808012 (wrap(6.0000000 - 20.9999999) = -15.0), -14.98276653231928. shift: 7.853319810953118, 0, -3.17053428490617, 5475.674890613438, 5472.554283555216. Envelope of both boundaries [-3.17053428490617, 5475.674890613438]; the samples at ±U and 0 alone give [0, 5472.554283555216]. One ms of the edge moves the values by about 2.4e-5 d, hence the tolerance. Pieces (§3.4): the edge is Revatī -> Aśvinī, so J_b = {e}; the stretch [-U, e - 1] gives [-3.17053428490617, 7.853319810953118] (7.853... at -U, -3.170... at e - 1) and [e, U] gives [5472.554283555216, 5475.674890613438] (5475.67... at e, 5472.55... at +U): both boundaries have these two pieces, 15 years apart.",
+   "chartInput": {
+    "name": "DA2-D-03 Chennai 1987-09-10",
+    "dateTime": {
+     "year": 1987,
+     "month": 9,
+     "day": 10,
+     "hour": 17,
+     "minute": 19,
+     "second": 40
+    },
+    "place": {
+     "name": "Chennai",
+     "lat": 13.0878,
+     "lon": 80.2785,
+     "elevation": 6,
+     "tz": "Asia/Kolkata",
+     "countryCode": "IN",
+     "admin1": "Tamil Nadu"
+    },
+    "timeMode": "zone",
+    "offsetChoice": null
+   },
+   "jdUt": 2447048.992818507,
+   "system": "yogini",
+   "uncertaintySec": 300,
+   "window": {
+    "fromBirthDays": [
+     -2556.75,
+     2556.75
+    ]
+   },
+   "expected": [
+    {
+     "depth": 1,
+     "edgesMs": [
+      121125
+     ],
+     "count": 2,
+     "paths": [
+      [
+       0
+      ],
+      [
+       1
+      ]
+     ],
+     "jdUt": [
+      2444860.626584507,
+      2447052.1647625314
+     ],
+     "shiftMinusDays": -3.17053428490617,
+     "shiftPlusDays": 5475.674890613438,
+     "maxDevDays": 5475.674890613438,
+     "endsOnly": [
+      0,
+      5472.554283555216
+     ],
+     "pieces": [
+      [
+       [
+        -3.17053428490617,
+        7.853319810953118
+       ],
+       [
+        5472.554283555216,
+        5475.674890613438
+       ]
+      ],
+      [
+       [
+        -3.17053428490617,
+        7.853319810953118
+       ],
+       [
+        5472.554283555216,
+        5475.674890613438
+       ]
+      ]
+     ]
+    }
+   ],
+   "toleranceDays": 0.0001
+  },
+  {
+   "id": "DA2-D-04",
+   "provenance": "derived",
+   "source": "IR-DA §8.3: Chara knrao across the Lagna's Cn/Le edge; Chennai 1987-08-23 05:34:56 IST; U = 300 s; the window [birth, birth + 40 x 365.25 d)",
+   "working": "Signs over ±U: Su Le, Mo Cn, Ma Le, Me Le, Ju Ar, Ve Le, Sa Sc, Ra Pi, Ke Vi. The Lagna is 119.5182 deg at k = 0 and reaches 120 deg at e = 121448 (119.99999723 at e - 1, 120.00000106 at e). Sc's lord Ma (three companions) over Ke (none); Aq's lord: Sa and Ra each alone, the degrees decide (Sa 20.86, Ra 10.42): no degree edge. Years (independent of the Lagna): Cn 12, Ge 2, Ta 3, Ar 4, Pi 11, Aq 3, Cp 2, Sg 4, Sc 9, Li 10, Vi 1, Le 12. T0 (Lagna Cn, backward): Cn Ge Ta Ar Pi Aq Cp Sg at 0, 12, 14, 17, 21, 32, 35, 37 years. T(e) (Lagna Le, forward): Le 0, Vi 12, Li 13, Sc 23, Sg 32, Cp 36, Aq 38, Pi 41, Ar 52, Ta 56, Ge 59, Cn 61. shift = k / 86400000 + (y_b(k) - y_b) x 365.256363004. Pieces (§3.4): every boundary's counterpart moves at e (y_b(e) != y_b(e - 1)), so J_b = {e}: the stretch [-U, e - 1] gives [-0.003472222222222222, 0.0014056365740740741] (shift = k / 86400000) and [e, U] gives [e / 86400000 + D x yd, U / 86400000 + D x yd] with D = y_b(e) - y_b (Sg's is the lesser, so first).",
+   "chartInput": {
+    "name": "DA2-D-04 Chennai 1987-08-23 05:34:56",
+    "dateTime": {
+     "year": 1987,
+     "month": 8,
+     "day": 23,
+     "hour": 5,
+     "minute": 34,
+     "second": 56
+    },
+    "place": {
+     "name": "Chennai",
+     "lat": 13.0878,
+     "lon": 80.2785,
+     "elevation": 6,
+     "tz": "Asia/Kolkata",
+     "countryCode": "IN",
+     "admin1": "Tamil Nadu"
+    },
+    "timeMode": "zone",
+    "offsetChoice": null
+   },
+   "jdUt": 2447030.5034206533,
+   "system": "chara",
+   "uncertaintySec": 300,
+   "window": {
+    "fromBirthDays": [
+     0,
+     14610
+    ]
+   },
+   "expected": [
+    {
+     "depth": 1,
+     "edgesMs": [
+      121448
+     ],
+     "count": 8,
+     "keys": [
+      3,
+      2,
+      1,
+      0,
+      11,
+      10,
+      9,
+      8
+     ],
+     "years": [
+      [
+       0,
+       61
+      ],
+      [
+       12,
+       59
+      ],
+      [
+       14,
+       56
+      ],
+      [
+       17,
+       52
+      ],
+      [
+       21,
+       41
+      ],
+      [
+       32,
+       38
+      ],
+      [
+       35,
+       36
+      ],
+      [
+       37,
+       32
+      ]
+     ],
+     "shifts": [
+      [
+       -0.003472222222222222,
+       22280.641615466222
+      ],
+      [
+       -0.003472222222222222,
+       17167.05253341022
+      ],
+      [
+       -0.003472222222222222,
+       15340.770718390222
+      ],
+      [
+       -0.003472222222222222,
+       12783.976177362221
+      ],
+      [
+       -0.003472222222222222,
+       7305.130732302222
+      ],
+      [
+       -0.003472222222222222,
+       2191.541650246222
+      ],
+      [
+       -0.003472222222222222,
+       365.2598352262222
+      ],
+      [
+       -1826.2804093718516,
+       0.0014056365740740741
+      ]
+     ],
+     "pieces": [
+      [
+       [
+        -0.003472222222222222,
+        0.0014056365740740741
+       ],
+       [
+        22280.639548892148,
+        22280.641615466222
+       ]
+      ],
+      [
+       [
+        -0.003472222222222222,
+        0.0014056365740740741
+       ],
+       [
+        17167.050466836146,
+        17167.05253341022
+       ]
+      ],
+      [
+       [
+        -0.003472222222222222,
+        0.0014056365740740741
+       ],
+       [
+        15340.768651816148,
+        15340.770718390222
+       ]
+      ],
+      [
+       [
+        -0.003472222222222222,
+        0.0014056365740740741
+       ],
+       [
+        12783.974110788147,
+        12783.976177362221
+       ]
+      ],
+      [
+       [
+        -0.003472222222222222,
+        0.0014056365740740741
+       ],
+       [
+        7305.128665728147,
+        7305.130732302222
+       ]
+      ],
+      [
+       [
+        -0.003472222222222222,
+        0.0014056365740740741
+       ],
+       [
+        2191.539583672148,
+        2191.541650246222
+       ]
+      ],
+      [
+       [
+        -0.003472222222222222,
+        0.0014056365740740741
+       ],
+       [
+        365.2577686521481,
+        365.2598352262222
+       ]
+      ],
+      [
+       [
+        -1826.2804093718516,
+        -1826.2783427977777
+       ],
+       [
+        -0.003472222222222222,
+        0.0014056365740740741
+       ]
+      ]
+     ]
+    }
+   ],
+   "toleranceDays": 1e-09
+  },
+  {
+   "id": "DA2-D-05",
+   "provenance": "derived",
+   "source": "IR-DA §8.3: Chara under calendarYear across a wall midnight into 29 February; Chennai, Asia/Kolkata (no DST), 2000-02-28 23:58:00 IST; U = 300 s; the window [birth, birth + 3 x 365.25 d)",
+   "working": "Lagna Sc 218.3816 (217.2413 at -U, 219.5204 at +U: no sign edge); Su Aq, Mo Sg, Ma Pi, Me Aq, Ju Ar, Ve Cp, Sa Ar, Ra Cn, Ke Cp. MD order backward from Sc: Sc 2 years (co-lord Ke, with Venus, over Ma, alone; Sc counts forward to Cp: 3, less 1), Li 3, Vi 7. E_cal: the wall time 23:58:00 + k reaches 29 February 00:00:00 at e = 120000; for k >= e the birthday is 29 February, which DS §1.2.2 moves to 28 February in common years, so D_n - D_0 falls by one day. Sc start (y = 0, A(0) = jd(k)): [-0.003472222222222222, 0.003472222222222222]. Li start (y = 2, 2002-02-28): shift = k / 86400000 for k < e and k / 86400000 - 1 for k >= e; envelope [-0.9986111111111111 (e), 0.0013888773148148148 (e - 1)]; SWE's JD arithmetic gives -0.998611110728234 and 0.0013888776302337646 (within 1e-9). The samples at ±U and 0 alone give [-0.9965277777777778, 0]. Pieces: no edge of E_struct, so one stretch and one piece per boundary, equal to its pair (the day's step at e lies inside it).",
+   "chartInput": {
+    "name": "DA2-D-05 Chennai 2000-02-28 23:58",
+    "dateTime": {
+     "year": 2000,
+     "month": 2,
+     "day": 28,
+     "hour": 23,
+     "minute": 58,
+     "second": 0
+    },
+    "place": {
+     "name": "Chennai",
+     "lat": 13.0878,
+     "lon": 80.2785,
+     "elevation": 6,
+     "tz": "Asia/Kolkata",
+     "countryCode": "IN",
+     "admin1": "Tamil Nadu"
+    },
+    "timeMode": "zone",
+    "offsetChoice": null
+   },
+   "jdUt": 2451603.2694480084,
+   "settings": {
+    "dasha": {
+     "dasha": {
+      "yearLength": "calendarYear"
+     }
+    }
+   },
+   "system": "chara",
+   "uncertaintySec": 300,
+   "window": {
+    "fromBirthDays": [
+     0,
+     1095.75
+    ]
+   },
+   "calEdgesMs": [
+    120000
+   ],
+   "expected": [
+    {
+     "depth": 1,
+     "edgesMs": [],
+     "count": 2,
+     "keys": [
+      7,
+      6
+     ],
+     "shifts": [
+      [
+       -0.003472222222222222,
+       0.003472222222222222
+      ],
+      [
+       -0.9986111111111111,
+       0.0013888773148148148
+      ]
+     ],
+     "endsOnly": [
+      [
+       -0.003472222222222222,
+       0.003472222222222222
+      ],
+      [
+       -0.9965277777777778,
+       0
+      ]
+     ]
+    }
+   ],
+   "toleranceDays": 1e-06
+  },
+  {
+   "id": "DA2-D-06",
+   "provenance": "derived",
+   "source": "IR-DA §8.3: the state 'reference', vimshottari.seed = 'lagna'; U = 300 s; the first MD",
+   "working": "SWE Lagna 108.23770967030711, 109.40313598126671, 110.57109640628785 at k = -U, 0, +U (Āśleṣā, Me; 336 deg/day); Θ(-U) = -1.485918546473485, Θ(+U) = 1.489149541901952; envelope [-543.9178734219576, 542.7377317828731].",
+   "chart": "reference",
+   "settings": {
+    "dasha": {
+     "vimshottari": {
+      "seed": "lagna"
+     }
+    }
+   },
+   "system": "vimshottari",
+   "uncertaintySec": 300,
+   "window": "firstMd",
+   "quotedLongitudes": {
+    "body": "As",
+    "atMs": [
+     -300000,
+     0,
+     300000
+    ],
+    "lon": [
+     108.23770967030711,
+     109.40313598126671,
+     110.57109640628785
+    ]
+   },
+   "expected": [
+    {
+     "depth": 1,
+     "edgesMs": [],
+     "count": 1,
+     "paths": [
+      [
+       0
+      ]
+     ],
+     "shiftMinusDays": -543.9178734219576,
+     "shiftPlusDays": 542.7377317828731,
+     "maxDevDays": 543.9178734219576
+    }
+   ],
+   "toleranceDays": 1e-09
+  },
+  {
+   "id": "DA2-D-07",
+   "provenance": "derived",
+   "source": "IR-DA §8.3: the state 'polar' (Tromsø, 69.6489 N); Moon seed computed, Lagna seed and Chara refused (AC §1.4.4)",
+   "working": "SWE Moon 348.77000476939486, 348.8131790036759, 348.8563495087903 at k = -U, 0, +U (Revatī, Me); envelope [-20.1011124288698, 20.102849108715976]. Lagna seed and Chara: 69.6489 + 23.44 = 93.09 >= 89.99, INVALID_INPUT.",
+   "chart": "polar",
+   "system": "vimshottari",
+   "uncertaintySec": 300,
+   "window": "firstMd",
+   "quotedLongitudes": {
+    "body": "Mo",
+    "atMs": [
+     -300000,
+     0,
+     300000
+    ],
+    "lon": [
+     348.77000476939486,
+     348.8131790036759,
+     348.8563495087903
+    ]
+   },
+   "expected": [
+    {
+     "depth": 1,
+     "edgesMs": [],
+     "count": 1,
+     "paths": [
+      [
+       0
+      ]
+     ],
+     "shiftMinusDays": -20.1011124288698,
+     "shiftPlusDays": 20.102849108715976,
+     "maxDevDays": 20.102849108715976
+    }
+   ],
+   "refusedRuns": [
+    {
+     "settings": {
+      "dasha": {
+       "vimshottari": {
+        "seed": "lagna"
+       }
+      }
+     },
+     "system": "vimshottari",
+     "refused": "INVALID_INPUT"
+    },
+    {
+     "settings": {},
+     "system": "chara",
+     "refused": "INVALID_INPUT"
+    }
+   ],
+   "toleranceDays": 1e-09
+  },
+  {
+   "id": "DA2-D-08",
+   "provenance": "derived",
+   "source": "IR-DA §8.3, §3.4: the state 'reference', U = 0: every boundary {0, 0}",
+   "chart": "reference",
+   "system": "vimshottari",
+   "uncertaintySec": 0,
+   "window": "firstMd",
+   "expected": [
+    {
+     "depth": 3,
+     "edgesMs": [],
+     "count": 91,
+     "shiftMinusDays": 0,
+     "shiftPlusDays": 0,
+     "maxDevDays": 0
+    }
+   ],
+   "toleranceDays": 0
+  },
+  {
+   "id": "DA2-D-09",
+   "provenance": "derived",
+   "source": "IR-DA §8.3, §3.1 item 1: the state 'unknownTime'",
+   "chart": "unknownTime",
+   "system": "vimshottari",
+   "uncertaintySec": 300,
+   "refused": "INVALID_INPUT"
+  },
+  {
+   "id": "DA2-D-10",
+   "provenance": "derived",
+   "source": "IR-DA §8.3, §3.5 (an anchor's elapsed is DS §1.3's quotient as computed): the time method at an anchor whose egress root rounds onto jd(e - 1); the cross-check case R0022 of oracle/gen_cases.py, seed 4242; balanceMethod 'time', sidereal years; U = 21600 s; depth 1",
+   "working": "The Moon leaves Dhaniṣṭhā (Mars, 7 years) for Śatabhiṣā (Rāhu, 18 years) at e = -20525360 ms: 306.6666666662927 deg at e - 1, 306.66666680484116 deg at e. Run of 0 (Śatabhiṣā), anchor 0: elapsed 0.21132290547568816, bhabhog 1.1241661105304956 d. Run below the edge (Dhaniṣṭhā), anchor e - 1, jd(e - 1) = 2474968.0474335533: ingress 2474966.9321844615, egress root 2474968.0474335533 (the same double), so elapsed = 1.0, bhabhog 1.115249091759324 d. φ (cum(Ma) = 43, cum(Ra) = 50) at k = -U, e - 1, e, 0, +U: 49.92193164705037, 50.0, 50.000000186979726, 53.803812298562384, 57.80677943824643. Θ: -3.881880651512013, -3.8038122985623843, -3.8038121115826584, 0, 4.002967139684046. shift = k / 86400000 - Θ(k) x 365.256363004: 1417.6316083868758, 1389.1290836741707, 1389.12901539021, 0, -1461.8592186655192. Seven boundaries, each with the pair [-1461.8592186655192, 1417.6316083868758]. One ulp of a root (4.7e-10 d) moves the shift by about n x yd x ulp / bhabhog, 1.1e-6 d here, and two Newton iterations may stop an ulp or two apart: tolerance 1e-5 d, the cross-check's (IR-DA §7.2).",
+   "dumpCase": {
+    "id": "R0022",
+    "jd_ut": 2474968.284995602,
+    "lat": 39.950042810769546,
+    "lon": -89.1033168659466,
+    "alt": 0.0,
+    "tz_offset_hours": -6.0,
+    "delta_t": 0.0009218955301240456
+   },
+   "settings": {
+    "dasha": {
+     "dasha": {
+      "balanceMethod": "time"
+     }
+    }
+   },
+   "system": "vimshottari",
+   "uncertaintySec": 21600,
+   "window": {
+    "fromBirthDays": [
+     -7670.25,
+     36159.75
+    ]
+   },
+   "deltaT": "heldAtBirth",
+   "expected": [
+    {
+     "depth": 1,
+     "edgesMs": [
+      -20525360
+     ],
+     "count": 7,
+     "paths": [
+      [
+       0
+      ],
+      [
+       1
+      ],
+      [
+       2
+      ],
+      [
+       3
+      ],
+      [
+       4
+      ],
+      [
+       5
+      ],
+      [
+       6
+      ]
+     ],
+     "shiftMinusDays": -1461.8592186655192,
+     "shiftPlusDays": 1417.6316083868758,
+     "maxDevDays": 1461.8592186655192
+    }
+   ],
+   "toleranceDays": 1e-05
+  },
+  {
+   "id": "DA2-O-DST",
+   "provenance": "derived",
+   "source": "IR-DA §8.3, §3.6: the oracle's vector (oracle/tests/test_dasha_window.py test_da2_o_dst_gap), DS §1.2.2's oStar rule on a synthetic DST gap; Chara under calendarYear, Chennai's place, birth 2001-03-10 01:58:00 wall time at offset 0; U = 300 s; the window [birth, birth + 11 x 365.25 d)",
+   "oracleTest": "test_da2_o_dst_gap",
+   "working": "The zone is at offset 0, springs forward to +1 h at tau = 01:00 UTC on 2011-03-10 (1299718800000 ms) and back 200 days later. The first MD (Pi) has 10 years, so the second boundary (Ar) is the 10th anniversary, 2011-03-10, at the wall time 01:58 + k. For k < 120000 that wall time lies in the gap [01:00, 02:00) (off(L) = +1 h but L - 1 h reads +0, so V is empty): oStar = off(L - max(O)) = 0 = o0, the instant is the UTC reading 01:58 + k (T0's Ar start, JD 2440587.5 + (15043 x 86400000 + 118 x 60000) / 86400000 = 2455630.581944444), and shift = k / 86400000. From k = 120000 (wall 02:00) off(L - 1 h) = +1 h, so V = {+1 h} and oStar = +1 h: A(10) = B + (D10 - D0) + (0 - 1 h) / 86400000 d, one hour earlier, and shift = k / 86400000 - 1/24. Ar: [120000 / 86400000 - 1/24, 119999 / 86400000] = [-0.04027777777777778, 0.0013888773148148148]; the samples at -U, 0, +U alone give [300000 / 86400000 - 1/24, 0] = [-0.03819444444444445, 0]. Pi (A(0) = jd(k)): [-U, +U] / 86400000. One piece each. jdUt from swe.utc_to_jd(2001, 3, 10, 1, 58, 0).",
+   "chartInput": {
+    "name": "DA2-O-DST Chennai 2001-03-10 01:58 UTC",
+    "dateTime": {
+     "year": 2001,
+     "month": 3,
+     "day": 10,
+     "hour": 1,
+     "minute": 58,
+     "second": 0
+    },
+    "place": {
+     "name": "Chennai",
+     "lat": 13.0878,
+     "lon": 80.2785,
+     "elevation": 6,
+     "tz": "Asia/Kolkata",
+     "countryCode": "IN",
+     "admin1": "Tamil Nadu"
+    },
+    "timeMode": "fixedOffset",
+    "fixedOffsetMinutes": 0,
+    "offsetChoice": null
+   },
+   "jdUt": 2451978.581945033,
+   "calendarZone": {
+    "kind": "clock",
+    "segments": [
+     {
+      "fromUtcMs": null,
+      "kind": "fixed",
+      "offsetMinutes": 0
+     },
+     {
+      "fromUtcMs": 1299718800000,
+      "kind": "fixed",
+      "offsetMinutes": 60
+     },
+     {
+      "fromUtcMs": 1316998800000,
+      "kind": "fixed",
+      "offsetMinutes": 0
+     }
+    ],
+    "birthUtcMs": 984189480000
+   },
+   "settings": {
+    "dasha": {
+     "dasha": {
+      "yearLength": "calendarYear"
+     }
+    }
+   },
+   "system": "chara",
+   "uncertaintySec": 300,
+   "window": {
+    "fromBirthDays": [
+     0,
+     4017.75
+    ]
+   },
+   "calEdgesMs": [
+    120000
+   ],
+   "expected": [
+    {
+     "depth": 1,
+     "edgesMs": [],
+     "count": 2,
+     "keys": [
+      11,
+      0
+     ],
+     "jdUt": [
+      2451978.581945033,
+      2455630.581944444
+     ],
+     "shifts": [
+      [
+       -0.003472222222222222,
+       0.003472222222222222
+      ],
+      [
+       -0.04027777777777778,
+       0.0013888773148148148
+      ]
+     ],
+     "endsOnly": [
+      [
+       -0.003472222222222222,
+       0.003472222222222222
+      ],
+      [
+       -0.03819444444444445,
+       0
+      ]
+     ]
+    }
+   ],
+   "toleranceDays": 1e-06
+  },
+  {
+   "id": "DA2-D-11",
+   "provenance": "derived",
+   "source": "IR-DA §8.3, §3.6: a DST gap at an anniversary, New York; Chara knrao under calendarYear; birth 2005-03-13 02:58:00 EST; U = 300 s; the window [birth, birth + 12 x 365.25 d)",
+   "working": "SWE (pyswisseph, Lahiri, mean node) at k = -U, 0, +U: Lagna Sg (259.0239, 260.3178, 261.6280 deg), Su Aq, Mo Ar, Ma Cp, Me Pi, Ju Vi, Ve Aq, Sa Ge, Ra Ar, Ke Li; the two knrao comparisons true throughout: E_struct = {}. The MDs run backward from Sg (DS §5.2: the 9th from Sg is Le, not odd-footed): Sg, Sc, Li, ... The years (DS §5.3, knrao; Sg, Sc and Li are odd-footed, so each counts forward to its lord, inclusive, less 1): Sg to Ju in Vi, Sg Cp Aq Pi Ar Ta Ge Cn Le Vi, 10 - 1 = 9; Sc's co-lords Ma (Cp) and Ke (Li) are each alone in their sign, so the degrees decide (step 4: Ma 0.7245 > Ke 0.6175 deg at k = 0, 0.7220 > 0.6177 at -U, 0.7270 > 0.6173 at +U), Sc to Ma in Cp, Sc Sg Cp, 3 - 1 = 2; Li to Ve in Aq, Li Sc Sg Cp Aq, 5 - 1 = 4; the window ends before Vi (y = 15). Boundaries: Sg (y = 0), Sc (y = 9), Li (y = 11). Zone offsets from the IANA database through Python's zoneinfo; DS §1.2.2 worked by hand on them. birthUtcMs 1110700680000 (07:58:00 UTC). Li, the 11th anniversary: 2016-03-13 02:58 + k wall time; New York springs forward at 07:00 UTC that day (02:00 EST to 03:00 EDT). k < 120000: V empty (L + 5 h reads EDT, L + 4 h reads EST), oStar = off(L - max(O)) = off(L + 4 h) = EST = o0, A(11) = 07:58:00 UTC + k (T0's start, JD 2457460.831944444). k >= 120000 (wall 03:00): V = {EDT}, oStar = EDT, A(11) one hour earlier, 07:00:00 UTC + (k - 120000). Shift k / 86400000, then k / 86400000 - 1/24: [-0.04027777777777778 (e), 0.0013888773148148148 (e - 1)]; one piece; the samples at -U, 0, +U alone give [-0.03819444444444445, 0]. Sg [-U, +U] / 86400000 (A(0) = jd(k)); Sc, 2014-03-13, after that year's 9 March change: EDT at every k, V = {EDT}, oStar = EDT, T0's start 06:58 UTC (JD 2456729.7902777777), [-U, +U] / 86400000. Tolerance 1e-6 d (JD arithmetic).",
+   "chartInput": {
+    "name": "DA2-D-11 New York 2005-03-13 02:58",
+    "dateTime": {
+     "year": 2005,
+     "month": 3,
+     "day": 13,
+     "hour": 2,
+     "minute": 58,
+     "second": 0
+    },
+    "place": {
+     "name": "New York",
+     "lat": 40.7128,
+     "lon": -74.006,
+     "elevation": 10,
+     "tz": "America/New_York",
+     "countryCode": "US",
+     "admin1": "New York"
+    },
+    "timeMode": "zone",
+    "offsetChoice": null
+   },
+   "jdUt": 2453442.8319383455,
+   "birthUtcMs": 1110700680000,
+   "settings": {
+    "dasha": {
+     "dasha": {
+      "yearLength": "calendarYear"
+     }
+    }
+   },
+   "system": "chara",
+   "uncertaintySec": 300,
+   "window": {
+    "fromBirthDays": [
+     0,
+     4383
+    ]
+   },
+   "calEdgesMs": [
+    120000
+   ],
+   "expected": [
+    {
+     "depth": 1,
+     "edgesMs": [],
+     "count": 3,
+     "keys": [
+      8,
+      7,
+      6
+     ],
+     "jdUt": [
+      2453442.8319383455,
+      2456729.7902777777,
+      2457460.831944444
+     ],
+     "shifts": [
+      [
+       -0.003472222222222222,
+       0.003472222222222222
+      ],
+      [
+       -0.003472222222222222,
+       0.003472222222222222
+      ],
+      [
+       -0.04027777777777778,
+       0.0013888773148148148
+      ]
+     ],
+     "endsOnly": [
+      [
+       -0.003472222222222222,
+       0.003472222222222222
+      ],
+      [
+       -0.003472222222222222,
+       0.003472222222222222
+      ],
+      [
+       -0.03819444444444445,
+       0
+      ]
+     ]
+    }
+   ],
+   "toleranceDays": 1e-06
+  },
+  {
+   "id": "DA2-D-12",
+   "provenance": "derived",
+   "source": "IR-DA §8.3, §3.6: a DST overlap at an anniversary, New York (the overlap twin of DA2-O-DST and D-11); Chara knrao under calendarYear; birth 2010-11-01 01:58:00 EDT; U = 300 s; the window [birth, birth + 11 x 365.25 d)",
+   "working": "SWE (pyswisseph, Lahiri, mean node) at k = -U, 0, +U: Lagna Le (128.0521, 129.0364, 130.0213 deg), Su Li, Mo Le, Ma Sc, Me Li, Ju Pi, Ve Li, Sa Vi, Ra Sg, Ke Ge; knrao comparisons (false, true) throughout: E_struct = {}. Le counts forward: Le 10, Vi 11, ...; boundaries Le (y = 0), Vi (y = 10). Zone offsets from the IANA database through Python's zoneinfo; DS §1.2.2 worked by hand on them. birthUtcMs 1288591080000 (05:58:00 UTC). Vi, the 10th anniversary: 2020-11-01 01:58 + k wall time; New York falls back at 06:00 UTC that day (02:00 EDT to 01:00 EST), so 01:00-02:00 occurs twice. k < 120000: V = {EDT, EST} holds the birth's offset EDT, so oStar = EDT and A(10) = 05:58:00 UTC + k (the first occurrence; T0's start, JD 2459154.748611111). k >= 120000 (wall 02:00, EST only): V = {EST}, oStar = EST, A(10) = 07:00:00 UTC + (k - 120000), an hour later. Shift k / 86400000, then k / 86400000 + 1/24: [-0.003472222222222222 (-U), 0.04513888888888889 (+U)]; one piece. Under the other reading of the overlap (the later occurrence) T0's start would be 06:58 UTC and every shift k / 86400000: [-U, +U] / 86400000, so the vector tells the two apart. Le [-U, +U] / 86400000. Tolerance 1e-6 d.",
+   "chartInput": {
+    "name": "DA2-D-12 New York 2010-11-01 01:58",
+    "dateTime": {
+     "year": 2010,
+     "month": 11,
+     "day": 1,
+     "hour": 1,
+     "minute": 58,
+     "second": 0
+    },
+    "place": {
+     "name": "New York",
+     "lat": 40.7128,
+     "lon": -74.006,
+     "elevation": 10,
+     "tz": "America/New_York",
+     "countryCode": "US",
+     "admin1": "New York"
+    },
+    "timeMode": "zone",
+    "offsetChoice": null
+   },
+   "jdUt": 2455501.748609971,
+   "birthUtcMs": 1288591080000,
+   "settings": {
+    "dasha": {
+     "dasha": {
+      "yearLength": "calendarYear"
+     }
+    }
+   },
+   "system": "chara",
+   "uncertaintySec": 300,
+   "window": {
+    "fromBirthDays": [
+     0,
+     4017.75
+    ]
+   },
+   "calEdgesMs": [
+    120000
+   ],
+   "expected": [
+    {
+     "depth": 1,
+     "edgesMs": [],
+     "count": 2,
+     "keys": [
+      4,
+      5
+     ],
+     "jdUt": [
+      2455501.748609971,
+      2459154.748611111
+     ],
+     "shifts": [
+      [
+       -0.003472222222222222,
+       0.003472222222222222
+      ],
+      [
+       -0.003472222222222222,
+       0.04513888888888889
+      ]
+     ]
+    }
+   ],
+   "toleranceDays": 1e-06
+  },
+  {
+   "id": "DA2-D-13",
+   "provenance": "derived",
+   "source": "IR-DA §8.3, §3.3: the counterpart by MD cycle and key path under the Lagna seed; the state 'reference', vimshottari.seed = 'lagna'; U = 14400 s and 21600 s; the first MD (Mercury); depth 1",
+   "working": "SWE's sidereal Lagna (Placidus ascendant, Lahiri) at jd(k), edges bisected on integer ms; DA2-D-06's three Lagna longitudes reproduced. The first MD is Mercury, y_b = -3.488998376115055, r_b = 0 (T0's first MD); C = 120, yd = 365.256363004; g(k) the trial tree's first MD counted in MDs from Mercury (+1 at each edge); s_b = ceil((g - r_b) / 9); shift = k / 86400000 + (-Theta + 120 s_b) x yd. U = 14400: the Lagna moves from 54.33674264277366 to 167.85250087440625 deg; E_struct (8 nakshatra edges) with Theta continuous across each (-56.489, -38.489, -22.489, -3.489, 13.511, 20.511, 40.511, 46.511 years there); g = -4 (Mars first) at -U, 0 on [-705425, 2697447], 1 (Ketu) from 2697448, 4 (Moon) at +U; s_b 0 up to 2697447, 1 from 2697448 (the Lagna leaves Aslesha, 119.99999739132573 -> 120.00000138330176 deg): J_b = {2697448}. Shifts, each the start of the Mercury MD of cycle 1 summed from that trial tree's own first MD: -U 22997.18061260045 (Theta -62.96220848865888; Mars first, Mercury from 59.473 years); e - 1 -4934.946878365498 (Theta 13.510998297825253; Mercury from -16.99999667394031); e 38895.81520200023 (Theta 13.511002350118375, s_b 1; Ketu first, Mercury from 102.99999927376658); 0, 0; +U 24691.359001929795 (Theta 52.400377279689636; Moon first, Mercury from 64.11062434419532). Hull [-4934.946878365498, 38895.81520200023]; pieces [[-4934.946878365498, 22997.18061260045], [24691.359001929795, 38895.81520200023]]. U = 21600: the Lagna from 24.153360677006518 to 196.91555637828662 deg; E_struct adds 3 edges below and 2 above; g from -7 (Venus first) to 6 (Rahu); J_b = {2697448}. Shifts: -U 30410.6139530398 (Theta -83.25895736060528), +U 15579.528652389827 (Theta 77.3470027345719). Stretch pieces [-4934.946878365498, 30410.6139530398] and [15579.528652389827, 38895.81520200023] overlap and merge into one, the hull [-4934.946878365498, 38895.81520200023]. Fix round 1's nearest recurrence (withdrawn, §10 Q9) gave at U = 14400 [[-21915.531317947443, -20833.58294787955], [-19139.404558550203, 21915.23152236075]], none of whose ends is a trial tree's Mercury MD start.",
+   "chart": "reference",
+   "settings": {
+    "dasha": {
+     "vimshottari": {
+      "seed": "lagna"
+     }
+    }
+   },
+   "system": "vimshottari",
+   "uncertaintySec": 14400,
+   "window": "firstMd",
+   "quotedLongitudes": {
+    "body": "As",
+    "atMs": [
+     -21600000,
+     -14400000,
+     0,
+     2697447,
+     2697448,
+     14400000,
+     21600000
+    ],
+    "lon": [
+     24.153360677006518,
+     54.33674264277366,
+     109.40313598126671,
+     119.99999739132573,
+     120.00000138330176,
+     167.85250087440625,
+     196.91555637828662
+    ]
+   },
+   "expected": [
+    {
+     "depth": 1,
+     "uncertaintySec": 14400,
+     "edgesMs": [
+      -11227516,
+      -7715207,
+      -4187679,
+      -705425,
+      2697448,
+      6016598,
+      9271724,
+      12497507
+     ],
+     "count": 1,
+     "paths": [
+      [
+       0
+      ]
+     ],
+     "shiftMinusDays": -4934.946878365498,
+     "shiftPlusDays": 38895.81520200023,
+     "maxDevDays": 38895.81520200023,
+     "pieces": [
+      [
+       [
+        -4934.946878365498,
+        22997.18061260045
+       ],
+       [
+        24691.359001929795,
+        38895.81520200023
+       ]
+      ]
+     ]
+    },
+    {
+     "depth": 1,
+     "uncertaintySec": 21600,
+     "edgesMs": [
+      -21035356,
+      -17932910,
+      -14653324,
+      -11227516,
+      -7715207,
+      -4187679,
+      -705425,
+      2697448,
+      6016598,
+      9271724,
+      12497507,
+      15734663,
+      19021628
+     ],
+     "count": 1,
+     "paths": [
+      [
+       0
+      ]
+     ],
+     "shiftMinusDays": -4934.946878365498,
+     "shiftPlusDays": 38895.81520200023,
+     "maxDevDays": 38895.81520200023,
+     "pieces": [
+      [
+       [
+        -4934.946878365498,
+        38895.81520200023
+       ]
+      ]
+     ]
+    }
+   ],
+   "toleranceDays": 1e-09
+  },
+  {
+   "id": "DA2-D-14",
+   "provenance": "derived",
+   "source": "IR-DA §8.3, §3.3: the Moon seed passing P_b's MD lord; DA2-D-03's chart and instant (Chennai 1987-09-10 17:19:40 IST) under Viṃśottarī defaults (longitude balance, sidereal year); U = 300 s; the window [jdUt - 1095.75, jdUt + 365.25); depth 2",
+   "working": "SWE's sidereal Moon (Lahiri) at jd(k), the edge bisected on integer ms. At k = -U, 0, e - 1, e, +U the Moon is at 359.9329010940468, 359.9807018707613, 359.99999995229365, 1.1254154504118004e-07, 0.028497698411016376 deg: Revati (Mercury, 17 years) until e = 121125 (DA2-D-03's edge), then Asvini (Ketu, 7 years); elapsed 0.9949675820535105, 0.9985526403070977, 0.9999999964220222, 8.440615878088503e-09, 0.0021373273808262283. phi (cum(Me) = 103, cum(Ke) = 0): 119.91444889490968, 119.97539488522065, 119.99999993917437, 5.9084311146619515e-08, 0.014961291665783598; Theta -0.06094599031096948, 0, 0.024605053953720812, 0.024605173863662344, 0.039566406445134795 (wrap(phi(e) - phi(e - 1), 120) = 1.2e-7); g 0 up to e - 1, then 1 (wrap(0 - 8, 9) = 1). T0: Mercury MD from y = -16.97539488522066, Ketu MD from 0.02460511477934091. Boundaries in pre-order: [0, 8] Mercury-Saturn (y_b -2.6670615518873255, r_b 0), [1] Ketu and [1, 0] Ketu-Ketu (y_b 0.02460511477934091), [1, 1] Ketu-Venus (y_b 0.43293844811267423), r_b 1. s_b = ceil((g - r_b) / 9): 0 then 1 for Mercury-Saturn (J_b = {e}), 0 throughout for the Ketu boundaries. shift = k / 86400000 + (-Theta + 120 s_b) x 365.256363004. Ketu boundaries: 22.257438538439512 (-U), 0, -8.985750620505106 (e - 1), -8.985794406800164 (e), -14.448409493065737 (+U; Ketu-Venus -14.448409493065746); one piece, the hull. Mercury-Saturn: the same to e - 1, then 43821.777766073195 (e) and 43816.31515098693 (+U): from e the trial tree begins with Ketu and its Mercury-Saturn lies in its own Mercury MD 103 years on. Pieces [[-8.985750620505106, 22.257438538439512], [43816.31515098693, 43821.777766073195]]; maxDevDays 43821.777766073195.",
+   "chartInput": {
+    "name": "DA2-D-14 Chennai 1987-09-10 (DA2-D-03's chart)",
+    "dateTime": {
+     "year": 1987,
+     "month": 9,
+     "day": 10,
+     "hour": 17,
+     "minute": 19,
+     "second": 40
+    },
+    "place": {
+     "name": "Chennai",
+     "lat": 13.0878,
+     "lon": 80.2785,
+     "elevation": 6,
+     "tz": "Asia/Kolkata",
+     "countryCode": "IN",
+     "admin1": "Tamil Nadu"
+    },
+    "timeMode": "zone",
+    "offsetChoice": null
+   },
+   "jdUt": 2447048.992818507,
+   "system": "vimshottari",
+   "uncertaintySec": 300,
+   "window": {
+    "fromBirthDays": [
+     -1095.75,
+     365.25
+    ]
+   },
+   "quotedLongitudes": {
+    "body": "Mo",
+    "atMs": [
+     -300000,
+     0,
+     121124,
+     121125,
+     300000
+    ],
+    "lon": [
+     359.9329010940468,
+     359.9807018707613,
+     359.99999995229365,
+     1.1254154504118004e-07,
+     0.028497698411016376
+    ]
+   },
+   "expected": [
+    {
+     "depth": 2,
+     "edgesMs": [
+      121125
+     ],
+     "count": 4,
+     "paths": [
+      [
+       0,
+       8
+      ],
+      [
+       1
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "jdUt": [
+      2446074.8316161567,
+      2447057.9799932423,
+      2447057.9799932423,
+      2447207.126341469
+     ],
+     "keys": [
+      "Sa",
+      "Ke",
+      "Ke",
+      "Ve"
+     ],
+     "shifts": [
+      [
+       -8.985750620505106,
+       43821.777766073195
+      ],
+      [
+       -14.448409493065737,
+       22.257438538439512
+      ],
+      [
+       -14.448409493065737,
+       22.257438538439512
+      ],
+      [
+       -14.448409493065746,
+       22.257438538439512
+      ]
+     ],
+     "maxDevDays": 43821.777766073195,
+     "pieces": [
+      [
+       [
+        -8.985750620505106,
+        22.257438538439512
+       ],
+       [
+        43816.31515098693,
+        43821.777766073195
+       ]
+      ],
+      [
+       [
+        -14.448409493065737,
+        22.257438538439512
+       ]
+      ],
+      [
+       [
+        -14.448409493065737,
+        22.257438538439512
+       ]
+      ],
+      [
+       [
+        -14.448409493065746,
+        22.257438538439512
+       ]
+      ]
+     ]
+    }
+   ],
+   "toleranceDays": 1e-09
+  }
+ ],
+ "da3": [
+  {
+   "id": "DA3-T-01",
+   "provenance": "text",
+   "source": "IR-DA §8.4: PVR §16.3's antardaśā lengths (DS V-12); the pure seam windowOf on a tree of computeDashas with the Moon at 13.333333333333334 deg (Bharaṇī at its start: Venus MD, elapsed 0), savana years",
+   "working": "Venus MD of 20 years = 7200 d from J. ADs: VE 20 x 20 / 120 x 360 = 1200 d, SU 6 x 20 / 120 x 360 = 360 d, MO 10 x 20 / 120 x 360 = 600 d. The window [J + 1150, J + 1600) meets VE [J, J + 1200), SU [J + 1200, J + 1560) and MO [J + 1560, J + 2160).",
+   "moonLon": 13.333333333333334,
+   "settings": {
+    "dasha": {
+     "dasha": {
+      "yearLength": "savana"
+     }
+    }
+   },
+   "system": "vimshottari",
+   "window": {
+    "fromBirthDays": [
+     1150,
+     1600
+    ]
+   },
+   "depth": 2,
+   "expected": [
+    {
+     "key": "Ve",
+     "fromBirthDays": [
+      0,
+      7200
+     ],
+     "children": [
+      {
+       "key": "Ve",
+       "fromBirthDays": [
+        0,
+        1200
+       ]
+      },
+      {
+       "key": "Su",
+       "fromBirthDays": [
+        1200,
+        1560
+       ]
+      },
+      {
+       "key": "Mo",
+       "fromBirthDays": [
+        1560,
+        2160
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "DA3-D-01",
+   "provenance": "derived",
+   "source": "IR-DA §8.4, derived from DS V-13/V-14 (Ex50: jdBirthUt 2451662.909722222, λ_MO 302.38761203488144, sidereal year); window 2000-01-01 to 2000-07-01 UT, depth 2",
+   "working": "The Mars MD (1995-07-28 03:57:31.29 -> 2002-07-27 23:01:39.63) is the only MD that meets the window. MA-SA ends 1999-01-26, before the window; MA-ME (1999-01-26 13:29:35.46 -> 2000-01-23 18:35:40.64), MA-KE (-> 2000-06-20 22:06:25.13) and MA-VE (-> 2001-08-21 01:17:06.52) meet it; MA-SU starts 2001-08-21, after it.",
+   "jdBirthUt": 2451662.909722222,
+   "moonLon": 302.38761203488144,
+   "settings": {},
+   "system": "vimshottari",
+   "window": {
+    "jdUt": [
+     2451544.5,
+     2451726.5
+    ]
+   },
+   "depth": 2,
+   "expected": [
+    {
+     "key": "Ma",
+     "utc": [
+      "1995-07-28 03:57:31.29",
+      "2002-07-27 23:01:39.63"
+     ],
+     "children": [
+      {
+       "key": "Me",
+       "utc": [
+        "1999-01-26 13:29:35.46",
+        "2000-01-23 18:35:40.64"
+       ]
+      },
+      {
+       "key": "Ke",
+       "utc": [
+        "2000-01-23 18:35:40.64",
+        "2000-06-20 22:06:25.13"
+       ]
+      },
+      {
+       "key": "Ve",
+       "utc": [
+        "2000-06-20 22:06:25.13",
+        "2001-08-21 01:17:06.52"
+       ]
+      }
+     ]
+    }
+   ],
+   "toleranceSeconds": 0.006
+  },
+  {
+   "id": "DA3-T-02",
+   "provenance": "text",
+   "source": "IR-DA §8.4: the zero-length rule (DS §5.4) on the Amitabh chart (DS C-01's published years Aq 9 Pi 8 Ar 5 Ta 4 Ge 3 Cn 9 Le 11 Vi 12 Li 11 Sc 10 Sg 7 Cp 8, a first cycle of 97 years; C-03's second cycle Aq 3, Pi 4, Ar 7, Ta 8, Ge 9, Cn 3, Le 1, Vi 0, Li 1, Sc 2, Sg 5, Cp 4); Chara knrao, dasha.maxAgeYears 150",
+   "working": "Cycle 2 from 97 years: Aq 97-100, Pi 100-104, Ar 104-111, Ta 111-119, Ge 119-128, Cn 128-131, Le 131-132, Vi 132-132 (zero length), Li 132-133. The window [inst(131.5), inst(132.5)) meets Le, Vi (its instant 132 is in the window) and Li; Cn ends at 131, before it.",
+   "charaChart": {
+    "lagnaSign": 10,
+    "planets": {
+     "Su": [
+      5,
+      24.4
+     ],
+     "Mo": [
+      6,
+      10.3
+     ],
+     "Ma": [
+      5,
+      22.6
+     ],
+     "Me": [
+      5,
+      23.7
+     ],
+     "Ju": [
+      3,
+      0.5
+     ],
+     "Ve": [
+      5,
+      15.2
+     ],
+     "Sa": [
+      1,
+      19.2
+     ],
+     "Ra": [
+      4,
+      8.8
+     ],
+     "Ke": [
+      10,
+      8.8
+     ]
+    }
+   },
+   "jdBirthUt": 2430643.8958333335,
+   "settings": {
+    "dasha": {
+     "dasha": {
+      "maxAgeYears": 150
+     }
+    }
+   },
+   "system": "chara",
+   "window": {
+    "fromBirthYears": [
+     131.5,
+     132.5
+    ]
+   },
+   "depth": 1,
+   "expected": [
+    {
+     "key": 4,
+     "years": [
+      131,
+      132
+     ]
+    },
+    {
+     "key": 5,
+     "years": [
+      132,
+      132
+     ],
+     "zeroLength": true
+    },
+    {
+     "key": 6,
+     "years": [
+      132,
+      133
+     ]
+    }
+   ]
+  }
+ ]
+}

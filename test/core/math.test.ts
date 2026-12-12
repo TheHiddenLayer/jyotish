@@ -6,7 +6,6 @@ import {
   findRoot,
   findRootsInRange,
   gregorianToJd,
-  houseOfSign,
   isOddSign,
   isOddSignIndex,
   jdToGregorian,
@@ -170,14 +169,6 @@ describe('sign/house counting (jaimini-misc §0.2, display §5.2)', () => {
     for (const [L, signs] of table) {
       expect(Array.from({ length: 12 }, (_, i) => signOfHouse(i + 1, L))).toEqual(signs)
     }
-  })
-  it('houseOfSign vectors', () => {
-    expect(houseOfSign(1, 3)).toBe(11)
-    expect(houseOfSign(3, 3)).toBe(1)
-    expect(houseOfSign(2, 3)).toBe(12)
-    expect(houseOfSign(12, 1)).toBe(12)
-    expect(houseOfSign(1, 12)).toBe(2)
-    expect(houseOfSign(7, 7)).toBe(1)
   })
   it('inclusive counting', () => {
     expect(countSigns(0, 0)).toBe(1)

@@ -1,0 +1,377 @@
+{
+  "schemaVersion": 1,
+  "calc": {
+    "schemaVersion": 1,
+    "core": {
+      "ayanamsa": {
+        "mode": "LAHIRI",
+        "display": "true",
+        "userT0JdTt": 2435553.5,
+        "userAyanT0Deg": 23.250182778
+      },
+      "nodes": {
+        "type": "mean",
+        "alwaysRetrograde": true
+      },
+      "positions": {
+        "topocentric": false
+      },
+      "time": {
+        "mode": "zone",
+        "lmtPolicy": "birthplaceLongitude",
+        "ambiguityResolution": "ask",
+        "jdConversion": "utcToJd",
+        "indiaHistoricalWarning": true
+      },
+      "houses": {
+        "rasiChart": "wholeSign",
+        "bhavaSystem": "sripati",
+        "chalitSystem": "sameAsBhavaSystem"
+      },
+      "kp": {
+        "enabled": false
+      },
+      "sunrise": {
+        "definition": "hinduGeometric",
+        "pressureHPa": 1013.25,
+        "temperatureC": 15,
+        "useElevation": false,
+        "polarFallback": "none"
+      },
+      "motion": {
+        "stationaryFraction": 0.05
+      },
+      "combustion": {
+        "measure": "longitude",
+        "useRetrogradeOrbs": true,
+        "saturnOrb": 15,
+        "orbs": {
+          "Mo": {
+            "direct": 12,
+            "retrograde": 12
+          },
+          "Ma": {
+            "direct": 17,
+            "retrograde": 17
+          },
+          "Me": {
+            "direct": 14,
+            "retrograde": 12
+          },
+          "Ju": {
+            "direct": 11,
+            "retrograde": 11
+          },
+          "Ve": {
+            "direct": 10,
+            "retrograde": 8
+          }
+        }
+      },
+      "declination": {
+        "mode": "true"
+      },
+      "grahaYuddha": {
+        "maxSeparationDeg": 1,
+        "victorRule": "northernLatitude",
+        "venusAlwaysWins": false
+      },
+      "boundaryWarningArcmin": 2
+    },
+    "vargas": {
+      "d2": {
+        "method": "parashara"
+      },
+      "d3": {
+        "method": "parashara"
+      },
+      "parivrittiOverride": [],
+      "d60": {
+        "countFrom": "sign"
+      },
+      "d108": {
+        "method": "d9ThenD12"
+      },
+      "d144": {
+        "method": "d12ThenD12"
+      },
+      "d150": {
+        "method": "ownSignForward"
+      },
+      "experimental": false,
+      "vargottama": {
+        "charts": [
+          "D9"
+        ]
+      },
+      "vimshopaka": {
+        "saptavargaWeights": "santhanamTable",
+        "dignityMode": "ownOrRelationship",
+        "includeNodes": false,
+        "horaSpecial": false,
+        "grading": "bphs4"
+      },
+      "amsa": {
+        "goodVarga": "ownExaltMt"
+      },
+      "shashtiamsa": {
+        "natureSource": "santhanam"
+      }
+    },
+    "jaimini": {
+      "dignity": {
+        "exaltationScope": "bphsSplit",
+        "nodeScheme": "bphs47",
+        "relationshipMode": "panchadha"
+      },
+      "drishti": {
+        "nodes": "seventhOnly"
+      },
+      "karaka": {
+        "scheme": "eight",
+        "tiePrecision": "full"
+      },
+      "arudha": {
+        "exceptions": "bphs",
+        "coLord": "pvrStrength",
+        "upapadaHouse": "twelfth"
+      },
+      "specialLagna": {
+        "ghatiUnit": "civil24min"
+      },
+      "varnada": {
+        "addSubBy": "signParity",
+        "finalCountBy": "lagnaParity"
+      },
+      "pranapada": {
+        "sunAt": "birth"
+      },
+      "upagraha": {
+        "portionLordless": "bphsEighth",
+        "gulikaPoint": "start",
+        "mandiPoint": "start",
+        "kalaVelaPoint": "middle"
+      },
+      "yuddha": {
+        "maxSeparationDeg": 1,
+        "winnerRule": "northernLatitude"
+      }
+    },
+    "dasha": {
+      "dasha": {
+        "yearLength": "sidereal",
+        "customYearDays": 365.256363004,
+        "balanceMethod": "longitude",
+        "displayTimeZone": "birthPlace",
+        "maxAgeYears": 120
+      },
+      "vimshottari": {
+        "levels": 5,
+        "seed": "moon",
+        "startStar": 1
+      },
+      "yogini": {
+        "levels": 3,
+        "subdivision": "proportional"
+      },
+      "ashtottari": {
+        "applicability": "rahuFromLagnaLord",
+        "nakshatraScheme": "arc27",
+        "antardashaStart": "dashaLord",
+        "levels": 3
+      },
+      "chara": {
+        "variant": "knrao",
+        "secondCycle": "twelveMinusFirst",
+        "ketuInSeedReverses": false,
+        "levels": 2
+      }
+    },
+    "panchanga": {
+      "karana": {
+        "fixedOrder": "shakuniChatushpadaNaga"
+      },
+      "masa": {
+        "display": "both"
+      },
+      "year": {
+        "startsAtAdhikaChaitra": true
+      },
+      "samvatsara": {
+        "north": "jovianAtMeshaSankranti"
+      },
+      "ritu": {
+        "system": "lunar"
+      },
+      "ayana": {
+        "system": "sidereal"
+      },
+      "hora": {
+        "system": "unequal"
+      },
+      "abhijit": {
+        "wednesday": "none"
+      },
+      "choghadiya": {
+        "enabled": true
+      },
+      "nearBoundarySeconds": 60
+    },
+    "strength": {
+      "ashtakavarga": {
+        "bavVariant": "bphs",
+        "savIncludesLagna": false,
+        "ekadhipatya": {
+          "emptyGreaterRule": "makeEqual",
+          "equalOneOccupied": "emptyToZero",
+          "occupants": "planetsLagnaNodes"
+        },
+        "rasiMultiplier": {
+          "virgo": 5,
+          "capricorn": 5
+        },
+        "grahaMultiplierSet": "table",
+        "trikona": {
+          "twoZerosRule": "noChange"
+        }
+      },
+      "common": {
+        "moolatrikonaRanges": "bphsDefault",
+        "mercuryRule": "majority",
+        "mercuryTieRule": "nearest",
+        "nodesCountForMercury": true
+      },
+      "drishti": {
+        "specialModel": "bphsAdditive"
+      },
+      "shadbala": {
+        "saptavargaja": {
+          "points": "bphs",
+          "moolatrikonaScope": "d1Degrees",
+          "temporalBasis": "d1"
+        },
+        "kendradi": {
+          "houseBasis": "rasi"
+        },
+        "drekkanaOrder": "bphs",
+        "dig": {
+          "reference": "cusps"
+        },
+        "natonnata": {
+          "timeBasis": "apparent"
+        },
+        "sunMoonCheshta": "bphs",
+        "paksha": {
+          "moonMode": "byNature"
+        },
+        "abdaMasa": {
+          "aharganaCount": "elapsed"
+        },
+        "hora": {
+          "mode": "equal"
+        },
+        "ayana": {
+          "method": "ramanTable24"
+        },
+        "yuddha": {
+          "victor": "northernLatitude",
+          "venusAlwaysWins": false,
+          "method": "bphs"
+        },
+        "cheshta": {
+          "meanModel": "meeus",
+          "method": "kendra"
+        },
+        "drik": {
+          "jupiterMercuryFull": true
+        },
+        "required": "bphs"
+      },
+      "ishtaKashta": {
+        "method": "geometric"
+      },
+      "bhavaBala": {
+        "bhavaSystem": "sripati",
+        "twilightSigns": "dual",
+        "twilightMinutes": 24
+      }
+    }
+  },
+  "display": {
+    "schemaVersion": 1,
+    "chartStyle": "south",
+    "south": {
+      "variant": "regular",
+      "lagnaMarker": "corner-slash"
+    },
+    "fixedSign": {
+      "showSignLabels": false
+    },
+    "north": {
+      "signNumberPosition": "inner"
+    },
+    "east": {
+      "frame": true
+    },
+    "labels": {
+      "script": "en",
+      "hiJupiter": "गु",
+      "planetStyle": "abbr",
+      "chartDegrees": "none",
+      "order": "longitude"
+    },
+    "markers": {
+      "retrograde": true,
+      "combust": true,
+      "exaltDebil": true,
+      "vargottama": true,
+      "ownMt": false,
+      "nodesDignity": false,
+      "nodesRetro": false
+    },
+    "format": {
+      "longitude": "sign-dms",
+      "angleRounding": "truncate",
+      "secondsDecimals": 0,
+      "clock": "24h",
+      "pastMidnight": "next-day-date",
+      "date": "iso",
+      "timeZone": "chart",
+      "numerals": "latin"
+    },
+    "theme": "parchment-dark",
+    "aspects": {
+      "mode": "hover",
+      "kind": "graha",
+      "grades": "full-only"
+    },
+    "sync": {
+      "selection": true,
+      "houseMapping": "own-lagna"
+    },
+    "transit": {
+      "overlay": false
+    },
+    "wheel": {
+      "orientation": "aries-top",
+      "direction": "anticlockwise"
+    },
+    "av": {
+      "pointGlyph": "digit",
+      "savBands": false
+    },
+    "a11y": {
+      "chartArrowMode": "sequential",
+      "reducedMotion": "system"
+    },
+    "avastha": {
+      "kind": "baladi"
+    },
+    "nakshatra": {
+      "nameStyle": "iast"
+    },
+    "table": {
+      "showKpSubLord": false
+    }
+  }
+}

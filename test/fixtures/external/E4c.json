@@ -1,0 +1,2365 @@
+{
+  "package": "E4c",
+  "spec": "docs/spec/astro-core.md §4.1.1 (rules IK-1 … IK-9)",
+  "collected": "2026-12-07",
+  "policy": "Every expected value comes from a published source (book, almanac, web almanac) plus, where stated, the source's own stated rule applied by hand. Nothing here was computed with this repository's code. pyswisseph 2.10.03 (oracle venv) was used only to size the pipeline tolerances (how far Swiss Ephemeris sunrises sit from the almanac's), never to produce an expected value.",
+  "schema": {
+    "tier": "'arithmetic': the sunrise S (and next sunrise N where needed) is given by the source as local clock time; the test applies IK-4/IK-5 to those values on a uniform clock scale (no clock change occurs between S and the result) and compares local clock times. 'pipeline': the full resolver (resolveTimeInput) with the engine's own sunrise for the place, the given settings patch merged onto the defaults; expected.wall is the wall-time echo at the place, compared within the tolerance. 'chart': computeChart of the input (timeMode as given); expected.vara is ChartResult.panchanga.vara (index, civilWeekday, differsFromCivil) and expected.echoDate the civil date of ChartResult.input.dateTime. No vector is pending: E4c-C1 and E4c-C2 waited for E15's chart.ts (the vāra's date-line shift taken at the sunrise that began the Vedic day, unknown-time UT-10.7) and run as ordinary tests since it landed (2026-12-07).",
+    "input.unit": "core.time.ishtakalaGhatiUnit",
+    "expected.error": "EngineErrorCode thrown by the resolver; expected.missing is details.missing for TIME_ISHTAKALA_POLAR",
+    "tolerance.seconds": "absolute tolerance on the expected local clock time",
+    "expected.clockSunriseKind": "TIME_ISHTAKALA_POLAR with missing 'sunrise': details.clockSunriseKind (IK-6); expected.clockSunriseLocal is that sunrise as a local clock time (within the tolerance) and expected.suggestedVedicDayDate is details.suggestedVedicDayDate",
+    "expected.sunriseCivilDate": "the civil date of S at the place, named after the sunrise clock time in the message when it is not vedicDayDate (IK-3 polar note, IK-8)",
+    "zdumpListing": "IK-7 step 7 vectors: the key of sources.TZ-ZDUMP.listings that holds the vector's clock change (default: the zone id); for the other vectors, the listing their 'obtained' cites",
+    "expected.messagePattern": "a regular expression the message must match: the error message, or for an accepted input the TIME_ISHTAKALA_RESOLVED message (used where the message holds the engine's own sunrise clock times)",
+    "expected.warningCodes": "the codes of the accepted result's warnings, in order (IK-8)",
+    "expected.historicalZone": "IK-8's TIME_HISTORICAL_ZONE: severity, messagePattern (a regular expression; the tzdata version is the runtime's), data (compared as a subset; tzdataVersion is the runtime's) and absentData (keys that must not be in data)",
+    "expected.territoryLegal": "IK-8's TIME_TERRITORY_LEGAL_TIME (astro-core §4.1.1, fix of 2026-12-08: the sunrise and the birth): severity, messagePattern (a regular expression), data (compared as a subset; offsetMinutes is the birth's clock, sunriseOffsetMinutes the sunrise's), absentData (keys that must not be in data, optional) and clocks (the names of the sunrise's, the birth's and the zone's own clock, for the oracle's LM-10 row)"
+  },
+  "sources": {
+    "PVR-TB": {
+      "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar Publications, 2000; free PDF re-issued by the author, March 2010)",
+      "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+      "accessed": "2026-12-07",
+      "locators": {
+        "p46": "§5.3 Hora Lagna, Example 8: birth 7:23 pm, sunrise 6:37 am, 19:23 - 6:37 = 766 min",
+        "p47": "§5.4 Ghati Lagna: ghati = 1/60th of a day, i.e. 24 minutes; GL moves one rasi per ghati. Example 9: GL advance 766 x 5/4 = 957.5 deg. Exercise 8: lady born 3:11:48 am in the early hours of May 28, 1961; sunrise 6:19:18 am on May 27, 1961; Sun at sunrise 12 deg 11 min Taurus",
+        "p50": "§5.8 Answers, Exercise 8: HL 8 deg 26 min Aquarius, GL 17 deg 48.5 min Virgo",
+        "p192": "footnote 52 (Sayanaadi avasthas): sunrise 6 am, birth 11 pm, 17 hours x 2.5 = 42.5 ghatis",
+        "p199": "birth 5:50 pm, sunrise 6 am, 710 minutes, 24 minutes per ghati, 29.6 ghatis"
+      },
+      "obtained": "PDF fetched from the author's site; text extracted with a zlib stream decoder (no PDF library) and read at the pages named."
+    },
+    "DRIK-VT": {
+      "citation": "Drik Panchang, 'Vedic Time - Ishtakala' utility page",
+      "url": "https://www.drikpanchang.com/utilities/vedic-time/vedic-time-ishtakala.html",
+      "accessed": "2026-12-07 (about 21:31 IST); the page is live and shows today's values only",
+      "statements": [
+        "The 60-Ghati (Ishtakala) clock divides sunrise to the next sunrise into 60 parts; this clock is the one recommended for noting birth times for Kundali preparation.",
+        "One Ghati is only approximately 24 minutes and its length varies with location; the fixed 2.5 Ghati per hour assumption is called incorrect.",
+        "The 30-Ghati clock divides day and night into 30 each and is meant for Muhurta."
+      ],
+      "values": {
+        "New Delhi, India (28°38′08″ N, 77°13′28″ E, 216 m, Asia/Kolkata +05:30), Monday 2026-12-07": {
+          "sunrise": "07:00:46",
+          "sunset": "17:24:14"
+        },
+        "Mumbai, India (19°04′22″ N, 72°52′57″ E, 8 m, Asia/Kolkata +05:30; geoname-id 1275339), Monday 2026-12-07": {
+          "sunrise": "06:59:03",
+          "sunset": "18:00:43"
+        }
+      },
+      "sunriseDefinition": "Drik site default 'Edge' = upper limb with refraction (astro-core §6.1/§6.3 DRIK-SR); elevation not used by default"
+    },
+    "DRIK-DP": {
+      "citation": "Drik Panchang day panchang pages",
+      "url": [
+        "https://www.drikpanchang.com/panchang/day-panchang.html?date=07/12/2026",
+        "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1275339&date=07/12/2026"
+      ],
+      "accessed": "2026-12-07",
+      "values": {
+        "New Delhi 2026-12-07": {
+          "dinamana": "10 Hours 23 Mins 27 Secs",
+          "ratrimana": "13 Hours 37 Mins 15 Secs",
+          "ahoratra_derived": "24:00:42 (86442 s)"
+        },
+        "Mumbai 2026-12-07": {
+          "dinamana": "11 Hours 01 Min 40 Secs",
+          "ratrimana": "12 Hours 58 Mins 56 Secs",
+          "ahoratra_derived": "24:00:36 (86436 s)"
+        }
+      },
+      "note": "Next sunrise N = sunrise (DRIK-VT) + dinamana + ratrimana: New Delhi 2026-12-08 07:01:28, Mumbai 2026-12-08 06:59:39. Each value is displayed to the whole second (rounding or truncation not stated), so N carries up to ±2 s."
+    },
+    "TAD": {
+      "citation": "timeanddate.com Sun tables (times include refraction; upper limb; whole minutes in the free table)",
+      "url": [
+        "https://www.timeanddate.com/sun/norway/tromso?month=11&year=2026",
+        "https://www.timeanddate.com/sun/norway/tromso?month=12&year=2026",
+        "https://www.timeanddate.com/sun/samoa/apia?month=12&year=2026"
+      ],
+      "accessed": "2026-12-07",
+      "values": {
+        "Tromsø 2026-11-26": {
+          "sunrise": "10:56",
+          "sunset": "12:05"
+        },
+        "Tromsø 2026-11-27": {
+          "sunrise": "11:20",
+          "sunset": "11:42"
+        },
+        "Tromsø 2026-11-28 … 2026-12-31": "Down, doesn't rise (polar night all December)",
+        "Apia 2026-12-07": {
+          "sunrise": "5:50 am",
+          "sunset": "6:45 pm"
+        },
+        "Apia 2026-12-08": {
+          "sunrise": "5:51 am",
+          "sunset": "6:46 pm"
+        }
+      }
+    },
+    "JPL-HZ": {
+      "citation": "NASA/JPL Horizons API (ephemeris DE441), observer tables of the Sun at a geodetic site, airless (no refraction): the instant the Sun's centre crosses elevation 0, which is the hinduGeometric definition (astro-core §6.1) seen from the surface",
+      "url": "https://ssd.jpl.nasa.gov/api/horizons.api",
+      "accessed": "2026-12-07",
+      "via": "E5's external vectors E5-VD-12, E5-VD-13 and E5-VD-15 (test/fixtures/external/E5.json), which record the queries ('how') and the published crossings. Nothing here was recomputed.",
+      "values": {
+        "Vorkuta 67.4974 N 64.0611 E": "rise 2020-07-07T20:04:01.3Z (23:04 MSK, UTC+3) after the midnight sun; no Sun-centre crossing from 2020-07-05 12:00 UT until the set at 2020-07-07T19:34:02.5Z; next rise 2020-07-08T20:18:03.2Z (E5-VD-12, -13)",
+        "Norilsk 69.3558 N 88.1893 E": "geocentric airless rise 2031-05-23T18:07:09.9Z (01:07 KRAT, UTC+7), 4.7 s before the local mean midnight that starts 2031-05-24 (18:07:14.6Z); midnight sun after it (E5-VD-15)"
+      },
+      "tolerance": "60 s at Vorkuta (Horizons is topocentric, the engine geocentric: the solar parallax moves a grazing event by 10-30 s); 10 s at Norilsk, where E5-VD-15 already removed the parallax"
+    },
+    "TZ-ZDUMP": {
+      "citation": "IANA tz database 2026f as compiled into the system zoneinfo of this macOS host (/usr/share/zoneinfo/+VERSION reads 2026f), listed with the system's own zdump (/usr/sbin/zdump -v -c <from>,<to> <zone>). This is tzdb's data, not this repository's code; E4b.json cites the same listings as TZ-MAIN.",
+      "accessed": "2026-12-07",
+      "listings": {
+        "Pacific/Apia": [
+          "Fri Dec 30 09:59:59 2011 UT = Thu Dec 29 23:59:59 2011 -10 isdst=1 gmtoff=-36000",
+          "Fri Dec 30 10:00:00 2011 UT = Sat Dec 31 00:00:00 2011 +14 isdst=1 gmtoff=50400"
+        ],
+        "Pacific/Kiritimati": [
+          "Sat Dec 31 09:59:59 1994 UT = Fri Dec 30 23:59:59 1994 -10 isdst=0 gmtoff=-36000",
+          "Sat Dec 31 10:00:00 1994 UT = Sun Jan  1 00:00:00 1995 +14 isdst=0 gmtoff=50400"
+        ],
+        "Pacific/Kwajalein": [
+          "Sat Aug 21 11:59:59 1993 UT = Fri Aug 20 23:59:59 1993 -12 isdst=0 gmtoff=-43200",
+          "Sat Aug 21 12:00:00 1993 UT = Sun Aug 22 00:00:00 1993 +12 isdst=0 gmtoff=43200"
+        ],
+        "Asia/Manila": [
+          "Tue Dec 31 15:56:07 1844 UT = Mon Dec 30 23:59:59 1844 LMT isdst=0 gmtoff=-57368",
+          "Tue Dec 31 15:56:08 1844 UT = Wed Jan  1 00:00:00 1845 LMT isdst=0 gmtoff=29032"
+        ],
+        "Pacific/Apia 1892": [
+          "Mon Jul  4 11:26:55 1892 UT = Mon Jul  4 23:59:59 1892 LMT isdst=0 gmtoff=45184",
+          "Mon Jul  4 11:26:56 1892 UT = Mon Jul  4 00:00:00 1892 LMT isdst=0 gmtoff=-41216"
+        ],
+        "Pacific/Kwajalein 1969": [
+          "Tue Sep 30 12:59:59 1969 UT = Tue Sep 30 23:59:59 1969 +11 isdst=0 gmtoff=39600",
+          "Tue Sep 30 13:00:00 1969 UT = Tue Sep 30 01:00:00 1969 -12 isdst=0 gmtoff=-43200"
+        ],
+        "America/Sitka": [
+          "Sat Oct 19 00:31:12 1867 UT = Sat Oct 19 15:29:59 1867 LMT isdst=0 gmtoff=53927",
+          "Sat Oct 19 00:31:13 1867 UT = Fri Oct 18 15:30:00 1867 LMT isdst=0 gmtoff=-32473"
+        ],
+        "Europe/Lisbon 1996": [
+          "Sun Mar 31 00:59:59 1996 UT = Sun Mar 31 01:59:59 1996 CET isdst=0 gmtoff=3600",
+          "Sun Mar 31 01:00:00 1996 UT = Sun Mar 31 02:00:00 1996 WEST isdst=1 gmtoff=3600"
+        ],
+        "Europe/Berlin 1893": [
+          "Fri Mar 31 23:06:31 1893 UT = Fri Mar 31 23:59:59 1893 LMT isdst=0 gmtoff=3208",
+          "Fri Mar 31 23:06:32 1893 UT = Sat Apr  1 00:06:32 1893 CET isdst=0 gmtoff=3600"
+        ],
+        "Europe/Dublin 1916-10": [
+          "Sun Oct  1 02:25:20 1916 UT = Sun Oct  1 02:59:59 1916 IST isdst=1 gmtoff=2079",
+          "Sun Oct  1 02:25:21 1916 UT = Sun Oct  1 02:25:21 1916 GMT isdst=0 gmtoff=0"
+        ],
+        "Europe/London 1916-10": [
+          "Sun Oct  1 01:59:59 1916 UT = Sun Oct  1 02:59:59 1916 BST isdst=1 gmtoff=3600",
+          "Sun Oct  1 02:00:00 1916 UT = Sun Oct  1 02:00:00 1916 GMT isdst=0 gmtoff=0"
+        ],
+        "Europe/Dublin 1916-05": [
+          "Sun May 21 02:25:20 1916 UT = Sun May 21 01:59:59 1916 DMT isdst=0 gmtoff=-1521",
+          "Sun May 21 02:25:21 1916 UT = Sun May 21 03:00:00 1916 IST isdst=1 gmtoff=2079"
+        ],
+        "Europe/London 1916-05": [
+          "Sun May 21 01:59:59 1916 UT = Sun May 21 01:59:59 1916 GMT isdst=0 gmtoff=0",
+          "Sun May 21 02:00:00 1916 UT = Sun May 21 03:00:00 1916 BST isdst=1 gmtoff=3600"
+        ]
+      },
+      "obtained": "Each pair is the last second before a clock jump and the first after it, copied from the listing. The skipped civil date is the one between the two local dates. A key '<zone> <year>' holds a second pair of the same zone; a vector names it in 'zdumpListing'. Where the clock went back (Apia 1892, Kwajalein 1969, Sitka 1867) the dates between the two local readings were read twice."
+    },
+    "MEEUS": {
+      "citation": "Jean Meeus, Astronomical Algorithms, 2nd ed. (Willmann-Bell, 1998): ch. 7 (Julian Day), ch. 12 (sidereal time, eq. 12.4), ch. 15 (rising and setting), ch. 22 (nutation, the low-accuracy terms), ch. 25 (solar coordinates, low accuracy); Delta T for 1996.0 = 61.6 s (ch. 10)",
+      "rule": "The sunrise with h0 = 0 (the Sun's centre on the geometric horizon, no refraction), the Hindu definition (astro-core §6.1): iterate UT until the local hour angle GAST + lambda - alpha equals -H0, cos H0 = (sin h0 - sin phi sin delta)/(cos phi cos delta), with alpha and delta the Sun's apparent coordinates at UT + Delta T.",
+      "obtained": "Applied by hand in a 60-line Python script written for this vector from the book's formulas (no ephemeris library, nothing from this repository). Low-accuracy solar coordinates are good to about 0.01 deg, about 2 s of sunrise time at Lisbon in March."
+    },
+    "TZ-BZ": {
+      "citation": "IANA tz database 2026f backzone (https://raw.githubusercontent.com/eggert/tz/2026f/backzone, read 2026-12-07), the 'Zone WET 0:00 EU WE%sT' line with the EU rules of the main data, compiled with zic and listed with zdump -v; E4b.json cites the same listings as TZ-BZ-STD.",
+      "accessed": "2026-12-07",
+      "listings": {
+        "WET": [
+          "Sun Mar 31 00:59:59 1996 UT = Sun Mar 31 00:59:59 1996 WET isdst=0 gmtoff=0",
+          "Sun Mar 31 01:00:00 1996 UT = Sun Mar 31 02:00:00 1996 WEST isdst=1 gmtoff=3600",
+          "Sun Oct 27 00:59:59 1996 UT = Sun Oct 27 01:59:59 1996 WEST isdst=1 gmtoff=3600",
+          "Sun Oct 27 01:00:00 1996 UT = Sun Oct 27 01:00:00 1996 WET isdst=0 gmtoff=0"
+        ]
+      },
+      "obtained": "Each pair is the last second before a clock change and the first after it, copied from the listing. ZR-2's bound E for WET, 1996-03-31T01:00:00Z, is the first instant from which this listing and TZ-ZDUMP's 'Europe/Lisbon 1996' agree (both +1:00 from then on; astro-core §4.7 ZR-2)."
+    },
+    "GN": {
+      "citation": "GeoNames cities15000 (resources/geo/cities15000.txt; E4b.json sources.GN): Colmar 3024297 (48.08078, 7.35584), Belfast 2655984 (54.59682, -5.92541).",
+      "usedBy": [
+        "E4c-P36",
+        "E4c-P37",
+        "E4c-P38"
+      ]
+    },
+    "RG-1893": {
+      "citation": "Gesetz, betreffend die Einführung einer einheitlichen Zeitbestimmung, vom 12. März 1893 (RGBl. 1893 Nr. 7, S. 93), transcribed at https://de.wikisource.org/wiki/Gesetz,_betreffend_die_Einf%C3%BChrung_einer_einheitlichen_Zeitbestimmung: \"Die gesetzliche Zeit in Deutschland ist die mittlere Sonnenzeit des fünfzehnten Längengrades östlich von Greenwich\", in force from 1 April 1893 (read 2026-12-07). German summer time 1916-1918 as the Europe/Berlin zdump lines.",
+      "usedBy": [
+        "E4c-P36"
+      ],
+      "rule": "astro-core §4.4 LM-9 item 9, LM-10: in Alsace-Moselle German legal time begins at 00:00 of 1893-04-01 at the birthplace's mean time (tzdb's reading of the law, `Zone Europe/Berlin 0:53:28 - LMT 1893 Apr`)."
+    },
+    "IE-1880": {
+      "citation": "Statutes (Definition of Time) Act 1880, 43 & 44 Vict. c. 9, s.1; text https://polyomino.org.uk/british-time/1880c9; record https://www.legislation.gov.uk/ukpga/Vict/43-44/9/enacted.",
+      "usedBy": [
+        "E4c-P37",
+        "E4c-P38"
+      ],
+      "rule": "astro-core §4.4 LM-10: Dublin Mean Time, and Irish summer time from 1916-05-21 (Europe/Dublin), at Irish birthplaces under Europe/London until 1916-10-01T02:25:21Z."
+    }
+  },
+  "vectors": [
+    {
+      "id": "E4c-A1",
+      "rules": [
+        "IK-1",
+        "IK-3",
+        "IK-4"
+      ],
+      "tier": "arithmetic",
+      "title": "PVR Exercise 8: pre-dawn birth counted from the previous civil date's sunrise (mean ghaṭī)",
+      "input": {
+        "vedicDayDate": "1961-05-27",
+        "sunriseLocal": "1961-05-27T06:19:18",
+        "ghati": 52,
+        "vighati": 11.25,
+        "unit": "mean24min"
+      },
+      "expected": {
+        "local": "1961-05-28T03:11:48",
+        "birthCivilDate": "1961-05-28",
+        "countedFromPreviousCivilDate": true
+      },
+      "inverse": {
+        "elapsedGhati": 52.1875
+      },
+      "tolerance": {
+        "seconds": 0.001
+      },
+      "source": "PVR-TB p47 (Exercise 8 data), p50 (answers)",
+      "obtained": "Exercise 8 states the birth (03:11:48, May 28) and the May 27 sunrise (06:19:18). The published answers HL = Aq 8°26′ and GL = Vi 17°48.5′ with Sun at sunrise Ta 12°11′ and PVR's rates (HL 12° and GL 30° per ghaṭī, §5.3-5.4) give HL−S0 ≡ 266.25° and GL−S0 ≡ 125.625° (mod 360), i.e. G ≡ 22.1875 (mod 30) and G ≡ 4.1875 (mod 12); the only G in [0, 60) is 52.1875 ghaṭī = 52 ghaṭī 11.25 vighaṭī = 20 h 52 min 30 s, which is exactly the clock difference from the May 27 sunrise."
+    },
+    {
+      "id": "E4c-A2",
+      "rules": [
+        "IK-1",
+        "IK-4"
+      ],
+      "tier": "arithmetic",
+      "title": "PVR Example 8/9: 766 min after sunrise = 31 ghaṭī 55 vighaṭī",
+      "input": {
+        "vedicDayDate": "2000-01-01",
+        "sunriseLocal": "2000-01-01T06:37:00",
+        "ghati": 31,
+        "vighati": 55,
+        "unit": "mean24min"
+      },
+      "expected": {
+        "local": "2000-01-01T19:23:00"
+      },
+      "inverse": {
+        "elapsedMinutes": 766,
+        "elapsedGhati": 31.916666666666668
+      },
+      "tolerance": {
+        "seconds": 0.001
+      },
+      "source": "PVR-TB p46 (Example 8), p47 (Example 9)",
+      "obtained": "The book gives no date for this birth ('on his birthday'); 2000-01-01 is a nominal date with no clock change. 19:23 − 6:37 = 766 min (Example 8); Example 9's GL advance 957.5° at one sign per ghaṭī is 31.9167 ghaṭī = 31 ghaṭī 55 vighaṭī."
+    },
+    {
+      "id": "E4c-A3",
+      "rules": [
+        "IK-1",
+        "IK-4"
+      ],
+      "tier": "arithmetic",
+      "title": "PVR p.192 n.52: 17 h after sunrise = 42.5 ghaṭī (2.5 ghaṭī per hour)",
+      "input": {
+        "vedicDayDate": "2000-01-01",
+        "sunriseLocal": "2000-01-01T06:00:00",
+        "ghati": 42,
+        "vighati": 30,
+        "unit": "mean24min"
+      },
+      "expected": {
+        "local": "2000-01-01T23:00:00"
+      },
+      "tolerance": {
+        "seconds": 0.001
+      },
+      "source": "PVR-TB p192 footnote 52",
+      "obtained": "Sunrise 6 am, birth 11 pm, 17 × 2.5 = 42.5 ghaṭī as printed; nominal date."
+    },
+    {
+      "id": "E4c-A4",
+      "rules": [
+        "IK-1",
+        "IK-4"
+      ],
+      "tier": "arithmetic",
+      "title": "PVR p.199: 710 min after sunrise = 29.58 ghaṭī (printed 29.6)",
+      "input": {
+        "vedicDayDate": "2000-01-01",
+        "sunriseLocal": "2000-01-01T06:00:00",
+        "ghati": 29,
+        "vighati": 35,
+        "unit": "mean24min"
+      },
+      "expected": {
+        "local": "2000-01-01T17:50:00"
+      },
+      "inverse": {
+        "elapsedGhati": 29.6,
+        "elapsedGhatiTolerance": 0.05
+      },
+      "tolerance": {
+        "seconds": 0.001
+      },
+      "source": "PVR-TB p199",
+      "obtained": "Birth 5:50 pm, sunrise 6 am, 710 min, 24 min per ghaṭī, printed as 29.6 ghaṭī (rounded; 710/24 = 29.5833 = 29 ghaṭī 35 vighaṭī). Nominal date."
+    },
+    {
+      "id": "E4c-A5",
+      "rules": [
+        "IK-2",
+        "IK-4"
+      ],
+      "tier": "arithmetic",
+      "title": "Drik 60-ghaṭī clock, New Delhi 2026-12-07: 30 ghaṭī = half of sunrise-to-sunrise",
+      "input": {
+        "vedicDayDate": "2026-12-07",
+        "sunriseLocal": "2026-12-07T07:00:46",
+        "nextSunriseLocal": "2026-12-08T07:01:28",
+        "ghati": 30,
+        "vighati": 0,
+        "unit": "dayFraction"
+      },
+      "expected": {
+        "local": "2026-12-07T19:01:07"
+      },
+      "tolerance": {
+        "seconds": 0.001
+      },
+      "source": "DRIK-VT (rule; sunrise 07:00:46), DRIK-DP (dinamana + ratrimana = 24:00:42)",
+      "obtained": "Drik's stated rule (1 ghaṭī = 1/60 of sunrise to next sunrise) applied by hand: 07:00:46 + 86442 s / 2 = 19:01:07 (exact for the given S and N; Drik's whole-second display matters only in the pipeline tier)."
+    },
+    {
+      "id": "E4c-A6",
+      "rules": [
+        "IK-1",
+        "IK-4"
+      ],
+      "tier": "arithmetic",
+      "title": "Same day, mean ghaṭī: 30 ghaṭī = 12 h exactly (21 s before the dayFraction instant)",
+      "input": {
+        "vedicDayDate": "2026-12-07",
+        "sunriseLocal": "2026-12-07T07:00:46",
+        "nextSunriseLocal": "2026-12-08T07:01:28",
+        "ghati": 30,
+        "vighati": 0,
+        "unit": "mean24min"
+      },
+      "expected": {
+        "local": "2026-12-07T19:00:46"
+      },
+      "tolerance": {
+        "seconds": 0.001
+      },
+      "source": "DRIK-VT (sunrise), PVR-TB p47 (24-minute ghaṭī)",
+      "obtained": "07:00:46 + 30 × 24 min."
+    },
+    {
+      "id": "E4c-A7",
+      "rules": [
+        "IK-1",
+        "IK-2",
+        "IK-3",
+        "IK-4"
+      ],
+      "tier": "arithmetic",
+      "title": "ORC-T9 with an almanac sunrise: 04:00 IST on 2026-12-08 is 52 ghaṭī 28 1/12 vighaṭī after the 2026-12-07 sunrise (New Delhi)",
+      "input": {
+        "vedicDayDate": "2026-12-07",
+        "sunriseLocal": "2026-12-07T07:00:46",
+        "nextSunriseLocal": "2026-12-08T07:01:28",
+        "ghati": 52,
+        "vighati": 28.083333333333332,
+        "unit": "mean24min"
+      },
+      "expected": {
+        "local": "2026-12-08T04:00:00",
+        "birthCivilDate": "2026-12-08",
+        "countedFromPreviousCivilDate": true
+      },
+      "alsoExpected": {
+        "unit": "dayFraction",
+        "local": "2026-12-08T04:00:36.727",
+        "toleranceSeconds": 0.001
+      },
+      "tolerance": {
+        "seconds": 0.001
+      },
+      "source": "DRIK-VT (sunrise), DRIK-DP (day length), PVR-TB p47 (unit and pre-dawn convention, Exercise 8)",
+      "obtained": "04:00:00 + 24 h − 07:00:46 = 20 h 59 min 14 s = 75554 s = 3148 1/12 vighaṭī = 52 ghaṭī 28 1/12 vighaṭī (vighati = 337/12). The dayFraction reading of the same count is 07:00:46 + 3148.0833/3600 × 86442 s = 04:00:36.727."
+    },
+    {
+      "id": "E4c-A8",
+      "rules": [
+        "IK-2",
+        "IK-4"
+      ],
+      "tier": "arithmetic",
+      "title": "Drik 60-ghaṭī clock, Mumbai 2026-12-07",
+      "input": {
+        "vedicDayDate": "2026-12-07",
+        "sunriseLocal": "2026-12-07T06:59:03",
+        "nextSunriseLocal": "2026-12-08T06:59:39",
+        "ghati": 30,
+        "vighati": 0,
+        "unit": "dayFraction"
+      },
+      "expected": {
+        "local": "2026-12-07T18:59:21"
+      },
+      "alsoExpected": {
+        "unit": "mean24min",
+        "local": "2026-12-07T18:59:03",
+        "toleranceSeconds": 0.001
+      },
+      "tolerance": {
+        "seconds": 0.001
+      },
+      "source": "DRIK-VT (sunrise 06:59:03), DRIK-DP (dinamana 11:01:40 + ratrimana 12:58:56 = 24:00:36)",
+      "obtained": "06:59:03 + 86436 s / 2 = 18:59:21 (dayFraction); 06:59:03 + 12 h (mean)."
+    },
+    {
+      "id": "E4c-A9",
+      "rules": [
+        "IK-1",
+        "IK-5"
+      ],
+      "tier": "arithmetic",
+      "title": "Mean ghaṭī may exceed 60 when the Vedic day is longer than 24 h (New Delhi 2026-12-07, day = 60 ghaṭī 1.75 vighaṭī)",
+      "cases": [
+        {
+          "input": {
+            "ghati": 60,
+            "vighati": 0,
+            "unit": "mean24min"
+          },
+          "expected": {
+            "local": "2026-12-08T07:00:46"
+          }
+        },
+        {
+          "input": {
+            "ghati": 60,
+            "vighati": 1.75,
+            "unit": "mean24min"
+          },
+          "expected": {
+            "error": "TIME_ISHTAKALA_RANGE",
+            "note": "E = L exactly: t = N is the next Vedic day (half-open [S, N))"
+          }
+        },
+        {
+          "input": {
+            "ghati": 60,
+            "vighati": 5,
+            "unit": "mean24min"
+          },
+          "expected": {
+            "error": "TIME_ISHTAKALA_RANGE"
+          }
+        },
+        {
+          "input": {
+            "ghati": 60,
+            "vighati": 0,
+            "unit": "dayFraction"
+          },
+          "expected": {
+            "error": "TIME_ISHTAKALA_RANGE"
+          }
+        },
+        {
+          "input": {
+            "ghati": 59,
+            "vighati": 59.99,
+            "unit": "dayFraction"
+          },
+          "expected": {
+            "local": "2026-12-08T07:01:27.760"
+          }
+        }
+      ],
+      "common": {
+        "vedicDayDate": "2026-12-07",
+        "sunriseLocal": "2026-12-07T07:00:46",
+        "nextSunriseLocal": "2026-12-08T07:01:28"
+      },
+      "tolerance": {
+        "seconds": 0.001
+      },
+      "source": "DRIK-VT, DRIK-DP (day length 86442 s = 3601.75 vighaṭī); NORTH-STAR §2.1 range rule",
+      "obtained": "By hand from Drik's day length: 60 ghaṭī = 86400 s < 86442 s (valid, 42 s before N); 60 ghaṭī 1.75 vighaṭī = 86442 s = N (refused); 60 ghaṭī 5 vighaṭī = 86520 s > N (refused); under dayFraction E = 3600 is never < 3600; 3599.99/3600 × 86442 s = 86441.7599 s, i.e. 07:01:27.760 (0.24 s before N)."
+    },
+    {
+      "id": "E4c-A10",
+      "rules": [
+        "IK-1",
+        "IK-5"
+      ],
+      "tier": "arithmetic",
+      "title": "Mumbai 2026-12-07 range edge (day = 60 ghaṭī 1.5 vighaṭī)",
+      "cases": [
+        {
+          "input": {
+            "ghati": 60,
+            "vighati": 0,
+            "unit": "mean24min"
+          },
+          "expected": {
+            "local": "2026-12-08T06:59:03"
+          }
+        },
+        {
+          "input": {
+            "ghati": 60,
+            "vighati": 5,
+            "unit": "mean24min"
+          },
+          "expected": {
+            "error": "TIME_ISHTAKALA_RANGE"
+          }
+        }
+      ],
+      "common": {
+        "vedicDayDate": "2026-12-07",
+        "sunriseLocal": "2026-12-07T06:59:03",
+        "nextSunriseLocal": "2026-12-08T06:59:39"
+      },
+      "tolerance": {
+        "seconds": 0.001
+      },
+      "source": "DRIK-VT, DRIK-DP",
+      "obtained": "86400 s < 86436 s (valid); 86520 s > 86436 s (refused)."
+    },
+    {
+      "id": "E4c-P1",
+      "rules": [
+        "IK-3",
+        "IK-4",
+        "IK-8"
+      ],
+      "tier": "pipeline",
+      "title": "New Delhi 2026-12-07: 0 ghaṭī is the upper-limb sunrise Drik shows",
+      "input": {
+        "place": {
+          "lat": 28.635555555555555,
+          "lon": 77.22444444444444,
+          "elevation": 216,
+          "tz": "Asia/Kolkata"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 12,
+            "day": 7
+          },
+          "ghati": 0,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "wall": "2026-12-07T07:00:46",
+        "offsetMinutes": 330,
+        "birthCivilDate": "2026-12-07",
+        "countedFromPreviousCivilDate": false
+      },
+      "tolerance": {
+        "seconds": 10
+      },
+      "source": "DRIK-VT",
+      "obtained": "Drik sunrise to the second. Tolerance: SE upper-limb sunrise (1013.25 hPa, 15 °C, no elevation) is 07:00:40.9, 5.1 s before Drik (pyswisseph check, sunrise model only)."
+    },
+    {
+      "id": "E4c-P2",
+      "rules": [
+        "IK-3",
+        "IK-4",
+        "IK-8"
+      ],
+      "tier": "pipeline",
+      "title": "ORC-T9 (external): a 04:00 IST birth entered on the previous civil date resolves to 04:00 IST",
+      "input": {
+        "place": {
+          "lat": 28.635555555555555,
+          "lon": 77.22444444444444,
+          "elevation": 216,
+          "tz": "Asia/Kolkata"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 12,
+            "day": 7
+          },
+          "ghati": 52,
+          "vighati": 28.083333333333332
+        }
+      },
+      "expected": {
+        "wall": "2026-12-08T04:00:00",
+        "offsetMinutes": 330,
+        "birthCivilDate": "2026-12-08",
+        "countedFromPreviousCivilDate": true
+      },
+      "tolerance": {
+        "seconds": 10
+      },
+      "source": "DRIK-VT, PVR-TB p47 (Exercise 8 convention)",
+      "obtained": "As E4c-A7, with the engine's own sunrise."
+    },
+    {
+      "id": "E4c-P3",
+      "rules": [
+        "IK-1",
+        "IK-5"
+      ],
+      "tier": "pipeline",
+      "title": "New Delhi: mean 60 ghaṭī 0 vighaṭī is still inside the 24 h 00 min 42 s Vedic day",
+      "input": {
+        "place": {
+          "lat": 28.635555555555555,
+          "lon": 77.22444444444444,
+          "elevation": 216,
+          "tz": "Asia/Kolkata"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 12,
+            "day": 7
+          },
+          "ghati": 60,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "wall": "2026-12-08T07:00:46",
+        "offsetMinutes": 330
+      },
+      "tolerance": {
+        "seconds": 10
+      },
+      "source": "DRIK-VT, DRIK-DP",
+      "obtained": "Sunrise + 24 h; next sunrise is 42 s later (Drik), so the input is valid."
+    },
+    {
+      "id": "E4c-P4",
+      "rules": [
+        "IK-5"
+      ],
+      "tier": "pipeline",
+      "title": "New Delhi: mean 60 ghaṭī 5 vighaṭī is past the next sunrise",
+      "input": {
+        "place": {
+          "lat": 28.635555555555555,
+          "lon": 77.22444444444444,
+          "elevation": 216,
+          "tz": "Asia/Kolkata"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 12,
+            "day": 7
+          },
+          "ghati": 60,
+          "vighati": 5
+        }
+      },
+      "expected": {
+        "error": "TIME_ISHTAKALA_RANGE"
+      },
+      "source": "DRIK-VT, DRIK-DP",
+      "obtained": "86520 s > 86442 s (78 s past the next sunrise)."
+    },
+    {
+      "id": "E4c-P5",
+      "rules": [
+        "IK-2",
+        "IK-5"
+      ],
+      "tier": "pipeline",
+      "title": "dayFraction: 60 ghaṭī is the next sunrise, so it is out of range",
+      "input": {
+        "place": {
+          "lat": 28.635555555555555,
+          "lon": 77.22444444444444,
+          "elevation": 216,
+          "tz": "Asia/Kolkata"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "dayFraction"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 12,
+            "day": 7
+          },
+          "ghati": 60,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "error": "TIME_ISHTAKALA_RANGE"
+      },
+      "source": "DRIK-VT",
+      "obtained": "Drik's 60-ghaṭī day ends at the next sunrise."
+    },
+    {
+      "id": "E4c-P6",
+      "rules": [
+        "IK-2",
+        "IK-4"
+      ],
+      "tier": "pipeline",
+      "title": "New Delhi dayFraction 30 ghaṭī",
+      "input": {
+        "place": {
+          "lat": 28.635555555555555,
+          "lon": 77.22444444444444,
+          "elevation": 216,
+          "tz": "Asia/Kolkata"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "dayFraction"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 12,
+            "day": 7
+          },
+          "ghati": 30,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "wall": "2026-12-07T19:01:07",
+        "offsetMinutes": 330
+      },
+      "tolerance": {
+        "seconds": 10
+      },
+      "source": "DRIK-VT, DRIK-DP",
+      "obtained": "As E4c-A5."
+    },
+    {
+      "id": "E4c-P7",
+      "rules": [
+        "IK-3",
+        "IK-4"
+      ],
+      "tier": "pipeline",
+      "title": "Mumbai 2026-12-07: 0 ghaṭī is Drik's sunrise",
+      "input": {
+        "place": {
+          "lat": 19.072777777777777,
+          "lon": 72.8825,
+          "elevation": 8,
+          "tz": "Asia/Kolkata"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 12,
+            "day": 7
+          },
+          "ghati": 0,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "wall": "2026-12-07T06:59:03",
+        "offsetMinutes": 330
+      },
+      "tolerance": {
+        "seconds": 10
+      },
+      "source": "DRIK-VT",
+      "obtained": "Drik sunrise to the second (SE upper-limb sunrise 06:58:58.0, 5.0 s earlier)."
+    },
+    {
+      "id": "E4c-P8",
+      "rules": [
+        "IK-2",
+        "IK-4"
+      ],
+      "tier": "pipeline",
+      "title": "Mumbai dayFraction 30 ghaṭī",
+      "input": {
+        "place": {
+          "lat": 19.072777777777777,
+          "lon": 72.8825,
+          "elevation": 8,
+          "tz": "Asia/Kolkata"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "dayFraction"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 12,
+            "day": 7
+          },
+          "ghati": 30,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "wall": "2026-12-07T18:59:21",
+        "offsetMinutes": 330
+      },
+      "tolerance": {
+        "seconds": 10
+      },
+      "source": "DRIK-VT, DRIK-DP",
+      "obtained": "As E4c-A8."
+    },
+    {
+      "id": "E4c-P9",
+      "rules": [
+        "IK-1",
+        "IK-5"
+      ],
+      "tier": "pipeline",
+      "title": "Mumbai: mean 60 ghaṭī 0 vighaṭī is valid (36 s before the next sunrise)",
+      "input": {
+        "place": {
+          "lat": 19.072777777777777,
+          "lon": 72.8825,
+          "elevation": 8,
+          "tz": "Asia/Kolkata"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 12,
+            "day": 7
+          },
+          "ghati": 60,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "wall": "2026-12-08T06:59:03",
+        "offsetMinutes": 330
+      },
+      "tolerance": {
+        "seconds": 10
+      },
+      "source": "DRIK-VT, DRIK-DP",
+      "obtained": "As E4c-A10."
+    },
+    {
+      "id": "E4c-P10",
+      "rules": [
+        "IK-3",
+        "IK-8"
+      ],
+      "tier": "pipeline",
+      "title": "Across the date line (Apia, UTC+13, k = +1): the sunrise of civil 2026-12-07, not of the next civil day",
+      "input": {
+        "place": {
+          "lat": -13.833333333333334,
+          "lon": -171.76666666666668,
+          "elevation": 0,
+          "tz": "Pacific/Apia"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 12,
+            "day": 7
+          },
+          "ghati": 0,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "wall": "2026-12-07T05:50:00",
+        "offsetMinutes": 780,
+        "birthCivilDate": "2026-12-07"
+      },
+      "tolerance": {
+        "seconds": 120
+      },
+      "source": "TAD (Apia, December 2026)",
+      "obtained": "TAD lists 5:50 am for 7 December and 5:51 am for 8 December (whole minutes). Coordinates 13°50′ S, 171°46′ W (TAD gives none). A missing date-line shift would give the 8 December sunrise, 24 h off. SE upper-limb sunrise for these coordinates: 05:50:58.6 (pyswisseph check)."
+    },
+    {
+      "id": "E4c-P11",
+      "rules": [
+        "IK-6"
+      ],
+      "tier": "pipeline",
+      "title": "Tromsø polar night: no sunrise on 2026-12-07",
+      "input": {
+        "place": {
+          "lat": 69.6489,
+          "lon": 18.95508,
+          "elevation": 0,
+          "tz": "Europe/Oslo"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 12,
+            "day": 7
+          },
+          "ghati": 1,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "error": "TIME_ISHTAKALA_POLAR",
+        "missing": "sunrise"
+      },
+      "source": "TAD (Tromsø, December 2026: 'Down, doesn't rise' every day)",
+      "obtained": "Read from the table. The Sun's noon altitude here is about −2.3° (geometric), so no sunrise under any §6.1 definition."
+    },
+    {
+      "id": "E4c-P12",
+      "rules": [
+        "IK-6"
+      ],
+      "tier": "pipeline",
+      "title": "Tromsø 2026-11-27: last sunrise before the polar night; no next sunrise",
+      "input": {
+        "place": {
+          "lat": 69.6489,
+          "lon": 18.95508,
+          "elevation": 0,
+          "tz": "Europe/Oslo"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 11,
+            "day": 27
+          },
+          "ghati": 0,
+          "vighati": 30
+        }
+      },
+      "expected": {
+        "error": "TIME_ISHTAKALA_POLAR",
+        "missing": "nextSunrise"
+      },
+      "source": "TAD (Tromsø, November 2026: sunrise 11:20 on 27 Nov; 28-30 Nov 'Down, doesn't rise')",
+      "obtained": "Read from the table."
+    },
+    {
+      "id": "E4c-P13",
+      "rules": [
+        "IK-1",
+        "IK-5"
+      ],
+      "tier": "pipeline",
+      "title": "Tromsø 2026-11-26: a 24 h 24 min Vedic day (61 mean ghaṭī); 60 ghaṭī 30 vighaṭī is valid under mean24min",
+      "input": {
+        "place": {
+          "lat": 69.6489,
+          "lon": 18.95508,
+          "elevation": 0,
+          "tz": "Europe/Oslo"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 11,
+            "day": 26
+          },
+          "ghati": 60,
+          "vighati": 30
+        }
+      },
+      "expected": {
+        "wall": "2026-11-27T11:08:00",
+        "offsetMinutes": 60,
+        "countedFromPreviousCivilDate": true
+      },
+      "tolerance": {
+        "seconds": 300
+      },
+      "source": "TAD (sunrises 10:56 on 26 Nov, 11:20 on 27 Nov)",
+      "obtained": "10:56 + 60 × 24 min + 30 × 24 s = 11:08 next day, 12 min before the 11:20 sunrise. Tolerance: near-grazing sunrises differ by 1.5-2 min between refraction models (SE 10:57:28 and 11:22:10)."
+    },
+    {
+      "id": "E4c-P14",
+      "rules": [
+        "IK-2",
+        "IK-5"
+      ],
+      "tier": "pipeline",
+      "title": "Tromsø 2026-11-26: the same 60 ghaṭī 30 vighaṭī is out of range under dayFraction",
+      "input": {
+        "place": {
+          "lat": 69.6489,
+          "lon": 18.95508,
+          "elevation": 0,
+          "tz": "Europe/Oslo"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "dayFraction"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 11,
+            "day": 26
+          },
+          "ghati": 60,
+          "vighati": 30
+        }
+      },
+      "expected": {
+        "error": "TIME_ISHTAKALA_RANGE"
+      },
+      "source": "DRIK-VT (rule), TAD (day exists)",
+      "obtained": "E = 3630 ≥ 3600."
+    },
+    {
+      "id": "E4c-P15",
+      "rules": [
+        "IK-1",
+        "IK-5"
+      ],
+      "tier": "pipeline",
+      "title": "Tromsø 2026-11-26: mean 61 ghaṭī 30 vighaṭī is past the 11:20 next sunrise",
+      "input": {
+        "place": {
+          "lat": 69.6489,
+          "lon": 18.95508,
+          "elevation": 0,
+          "tz": "Europe/Oslo"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 11,
+            "day": 26
+          },
+          "ghati": 61,
+          "vighati": 30
+        }
+      },
+      "expected": {
+        "error": "TIME_ISHTAKALA_RANGE"
+      },
+      "source": "TAD",
+      "obtained": "10:56 + 24 h 36 min = 11:32 on 27 Nov, after the 11:20 sunrise (SE: 11:33:28 vs 11:22:10)."
+    },
+    {
+      "id": "E4c-P16",
+      "rules": [
+        "IK-3",
+        "IK-8"
+      ],
+      "tier": "pipeline",
+      "title": "Vorkuta on Moscow time: the sunrise of 2020-07-08 is at 23:04 on 2020-07-07 by the clock",
+      "input": {
+        "place": {
+          "lat": 67.4974,
+          "lon": 64.0611,
+          "elevation": 0,
+          "tz": "Europe/Moscow"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "hinduGeometric"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2020,
+            "month": 7,
+            "day": 8
+          },
+          "ghati": 0,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "wall": "2020-07-07T23:04:01",
+        "offsetMinutes": 180,
+        "birthCivilDate": "2020-07-07",
+        "countedFromPreviousCivilDate": false,
+        "sunriseCivilDate": "2020-07-07"
+      },
+      "tolerance": {
+        "seconds": 60
+      },
+      "source": "JPL-HZ (via E5-VD-13)",
+      "obtained": "Horizons rise 2020-07-07T20:04:01.3Z + 3 h (MSK, no DST in 2020). It ends the midnight sun and falls 76 min before the Moscow-time midnight but 00:20 local mean time on Wednesday (4 × 64.0611 min = 4 h 16 min 15 s east of UT), so it starts the Vedic day named for 2020-07-08 (E5-VD-13: vara Wednesday). Count 0 gives S itself."
+    },
+    {
+      "id": "E4c-P17",
+      "rules": [
+        "IK-3",
+        "IK-8"
+      ],
+      "tier": "pipeline",
+      "title": "Vorkuta: 2 ghaṭī 30 vighaṭī (1 h) from that sunrise is 00:04 on 2020-07-08, the vedicDayDate itself: no previous-date sentence",
+      "input": {
+        "place": {
+          "lat": 67.4974,
+          "lon": 64.0611,
+          "elevation": 0,
+          "tz": "Europe/Moscow"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "hinduGeometric"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2020,
+            "month": 7,
+            "day": 8
+          },
+          "ghati": 2,
+          "vighati": 30
+        }
+      },
+      "expected": {
+        "wall": "2020-07-08T00:04:01",
+        "offsetMinutes": 180,
+        "birthCivilDate": "2020-07-08",
+        "countedFromPreviousCivilDate": false,
+        "sunriseCivilDate": "2020-07-07"
+      },
+      "tolerance": {
+        "seconds": 60
+      },
+      "source": "JPL-HZ (via E5-VD-13)",
+      "obtained": "23:04:01 + 2.5 ghaṭī × 24 min = 00:04:01 on 2020-07-08. The birth date equals vedicDayDate, so IK-8 adds no 'previous civil date' sentence although the sunrise lies on 2020-07-07 by the clock; the next sunrise (Horizons 2020-07-08T20:18:03.2Z = 23:18 MSK) bounds the day."
+    },
+    {
+      "id": "E4c-P18",
+      "rules": [
+        "IK-6"
+      ],
+      "tier": "pipeline",
+      "title": "Vorkuta 2020-07-07: the Sun rises that evening (23:04) but that sunrise begins the Vedic day of 2020-07-08; enter 2020-07-08",
+      "input": {
+        "place": {
+          "lat": 67.4974,
+          "lon": 64.0611,
+          "elevation": 0,
+          "tz": "Europe/Moscow"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "hinduGeometric"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2020,
+            "month": 7,
+            "day": 7
+          },
+          "ghati": 0,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "error": "TIME_ISHTAKALA_POLAR",
+        "missing": "sunrise",
+        "clockSunriseKind": "startsNextDay",
+        "clockSunriseLocal": "2020-07-07T23:04:01",
+        "suggestedVedicDayDate": "2020-07-08"
+      },
+      "tolerance": {
+        "seconds": 60
+      },
+      "source": "JPL-HZ (via E5-VD-12)",
+      "obtained": "Horizons: no Sun-centre crossing between 2020-07-05 12:00 UT and the set at 22:34 MSK on 2020-07-07, then the rise at 23:04 MSK, which is 00:20 local mean time on 2020-07-08 (E5-VD-12: kind (a), no Vedic day is named for 2020-07-07)."
+    },
+    {
+      "id": "E4c-P19",
+      "rules": [
+        "IK-6"
+      ],
+      "tier": "pipeline",
+      "title": "Norilsk 2031-05-24: the Sun rises at 01:07 KRAT and begins that date's Vedic day, but 4.7 s before local mean midnight",
+      "input": {
+        "place": {
+          "lat": 69.3558,
+          "lon": 88.1893,
+          "elevation": 0,
+          "tz": "Asia/Krasnoyarsk"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "hinduGeometric"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2031,
+            "month": 5,
+            "day": 24
+          },
+          "ghati": 0,
+          "vighati": 30
+        }
+      },
+      "expected": {
+        "error": "TIME_ISHTAKALA_POLAR",
+        "missing": "sunrise",
+        "clockSunriseKind": "beforeLocalMeanMidnight",
+        "clockSunriseLocal": "2031-05-24T01:07:09.9",
+        "suggestedVedicDayDate": null
+      },
+      "tolerance": {
+        "seconds": 10
+      },
+      "source": "JPL-HZ (via E5-VD-15)",
+      "obtained": "Geocentric airless rise 2031-05-23T18:07:09.9Z + 7 h (KRAT). Local mean midnight starting 2031-05-24 is 18:07:14.6Z, so the PF bound rejects it as the sunrise of 2031-05-24 (kind (b)); no civil date takes it, so nothing can be suggested."
+    },
+    {
+      "id": "E4c-P20",
+      "rules": [
+        "IK-7"
+      ],
+      "tier": "pipeline",
+      "title": "Pacific/Apia 2011-12-30 did not occur (Samoa moved across the date line): refused, not given 2011-12-31's sunrise",
+      "input": {
+        "place": {
+          "lat": -13.833333333333334,
+          "lon": -171.76666666666668,
+          "elevation": 0,
+          "tz": "Pacific/Apia"
+        },
+        "settings": {},
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2011,
+            "month": 12,
+            "day": 30
+          },
+          "ghati": 10,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT",
+        "message": "ishtakala.vedicDayDate 2011-12-30 did not occur at this place: the clocks went from 2011-12-29 23:59:59 straight to 2011-12-31 00:00:00"
+      },
+      "source": "TZ-ZDUMP",
+      "obtained": "The two readings are the zdump pair for Pacific/Apia, written YYYY-MM-DD HH:MM:SS. Coordinates as in E4c-P10 and E15-V12; they do not enter the result."
+    },
+    {
+      "id": "E4c-P21",
+      "rules": [
+        "IK-7"
+      ],
+      "tier": "pipeline",
+      "title": "Pacific/Kiritimati 1994-12-31 did not occur (Line Islands moved to UTC+14): refused",
+      "input": {
+        "place": {
+          "lat": 1.87,
+          "lon": -157.43,
+          "elevation": 0,
+          "tz": "Pacific/Kiritimati"
+        },
+        "settings": {},
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 1994,
+            "month": 12,
+            "day": 31
+          },
+          "ghati": 10,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT",
+        "message": "ishtakala.vedicDayDate 1994-12-31 did not occur at this place: the clocks went from 1994-12-30 23:59:59 straight to 1995-01-01 00:00:00"
+      },
+      "source": "TZ-ZDUMP",
+      "obtained": "The zdump pair for Pacific/Kiritimati. Coordinates approximate (Kiritimati atoll); they do not enter the result."
+    },
+    {
+      "id": "E4c-P22",
+      "rules": [
+        "IK-7"
+      ],
+      "tier": "pipeline",
+      "title": "Pacific/Kwajalein 1993-08-21 did not occur (Kwajalein moved from UTC-12 to UTC+12): refused",
+      "input": {
+        "place": {
+          "lat": 9.19,
+          "lon": 167.42,
+          "elevation": 0,
+          "tz": "Pacific/Kwajalein"
+        },
+        "settings": {},
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 1993,
+            "month": 8,
+            "day": 21
+          },
+          "ghati": 10,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT",
+        "message": "ishtakala.vedicDayDate 1993-08-21 did not occur at this place: the clocks went from 1993-08-20 23:59:59 straight to 1993-08-22 00:00:00"
+      },
+      "source": "TZ-ZDUMP",
+      "obtained": "The zdump pair for Pacific/Kwajalein. Coordinates approximate (Kwajalein atoll); they do not enter the result."
+    },
+    {
+      "id": "E4c-P23",
+      "rules": [
+        "IK-7"
+      ],
+      "tier": "pipeline",
+      "title": "Asia/Manila 1844-12-31 under lmtPolicy zoneLmt did not occur (the Philippines moved to the Asian side of the date line): refused",
+      "input": {
+        "place": {
+          "lat": 14.6042,
+          "lon": 120.9822,
+          "elevation": 0,
+          "tz": "Asia/Manila"
+        },
+        "settings": {
+          "core": {
+            "time": {
+              "lmtPolicy": "zoneLmt"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 1844,
+            "month": 12,
+            "day": 31
+          },
+          "ghati": 10,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT",
+        "message": "ishtakala.vedicDayDate 1844-12-31 did not occur at this place: the clocks went from 1844-12-30 23:59:59 straight to 1845-01-01 00:00:00"
+      },
+      "source": "TZ-ZDUMP",
+      "obtained": "The zdump pair for Asia/Manila (zoneLmt keeps the zone's two LMT offsets, -15:56:08 and +8:03:52). Coordinates GeoNames 1701668 as in E4b.json."
+    },
+    {
+      "id": "E4c-P24",
+      "rules": [
+        "IK-7"
+      ],
+      "tier": "pipeline",
+      "title": "Asia/Manila 1844-12-31 under the default birthplaceLongitude: the birthplace mean time leaves 3.7 s of the date, which never reaches noon: refused",
+      "input": {
+        "place": {
+          "lat": 14.6042,
+          "lon": 120.9822,
+          "elevation": 0,
+          "tz": "Asia/Manila"
+        },
+        "settings": {},
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 1844,
+            "month": 12,
+            "day": 31
+          },
+          "ghati": 10,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT",
+        "message": "ishtakala.vedicDayDate 1844-12-31 did not reach noon at this place: the clocks went from 1844-12-31 00:00:03 straight to 1845-01-01 00:00:03"
+      },
+      "source": "TZ-ZDUMP",
+      "obtained": "Hand arithmetic on the zdump jump instant 1844-12-31T15:56:08Z (unchanged by the policy, astro-core §4.4) and the birthplace mean time 4 x 120.9822 = 483.9288 min = +8:03:55.728, and 483.9288 - 1440 = -15:56:04.272 before the jump. Old clock just before the jump: 15:56:07.999 - 15:56:04.272 = 00:00:03.727 on 1844-12-31; new clock at the jump: 15:56:08 + 8:03:55.728 = 00:00:03.728 on 1845-01-01. Seconds truncated (IK-8 echo rule). The old clock read 1844-12-31 00:00:00 at 15:56:04.272Z, before the jump, so the date occurred but not its noon."
+    },
+    {
+      "id": "E4c-P25",
+      "rules": [
+        "IK-7"
+      ],
+      "tier": "pipeline",
+      "title": "Asia/Manila 1844-12-31 at Vigan (west of the zone's LMT meridian) under the default birthplaceLongitude: the date begins only 2 min 19 s before its end, long after its noon: refused, not given 1844-12-30's sunrise",
+      "input": {
+        "place": {
+          "lat": 17.57472,
+          "lon": 120.38694,
+          "elevation": 0,
+          "tz": "Asia/Manila"
+        },
+        "settings": {},
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 1844,
+            "month": 12,
+            "day": 31
+          },
+          "ghati": 10,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT",
+        "message": "ishtakala.vedicDayDate 1844-12-31 did not begin before noon at this place: the clocks went from 1844-12-30 23:57:40 straight to 1844-12-31 23:57:40"
+      },
+      "source": "TZ-ZDUMP",
+      "obtained": "Hand arithmetic on the zdump jump instant 1844-12-31T15:56:08Z (unchanged by the policy, astro-core §4.4) and the birthplace mean time of Vigan (GeoNames 1679980, 17.57472 N 120.38694 E, as in the bundled gazetteer): 4 x 120.38694 = 481.54776 min = +8:01:32.8656, and 481.54776 - 1440 = -958.45224 min = -15:58:27.1344 before the jump. Old clock just before the jump: 15:56:07.999 - 15:58:27.1344 = 23:57:40.8646 on 1844-12-30; new clock at the jump: 15:56:08 + 8:01:32.8656 = 23:57:40.8656 on 1844-12-31. Seconds truncated (IK-8 echo rule). The old clock would have read 1844-12-31 00:00:00 only at 15:58:27.1344Z, after the jump, and the new clock read 1844-12-31 12:00:00 at 03:58:27.1344Z, before it, so neither the morning nor the noon of the date occurred: the clock read 1844-12-31 only from 15:56:08Z to 15:58:27.1344Z (2 min 19.1 s). Vigan is west of the zone's LMT meridian (zdump gmtoff 29032 s = +8:03:52 = 120.966667 E); east of it the date does not reach noon (E4c-P24)."
+    },
+    {
+      "id": "E4c-P26",
+      "rules": [
+        "IK-7"
+      ],
+      "tier": "pipeline",
+      "title": "Pacific/Apia 1892-07-04 under lmtPolicy zoneLmt occurred twice (Samoa's two Fourths of July): refused, naming both clocks, not resolved a day off",
+      "input": {
+        "place": {
+          "lat": -13.833333333333334,
+          "lon": -171.76666666666668,
+          "elevation": 0,
+          "tz": "Pacific/Apia"
+        },
+        "settings": {
+          "core": {
+            "time": {
+              "lmtPolicy": "zoneLmt"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 1892,
+            "month": 7,
+            "day": 4
+          },
+          "ghati": 10,
+          "vighati": 0
+        }
+      },
+      "zdumpListing": "Pacific/Apia 1892",
+      "expected": {
+        "error": "INVALID_INPUT",
+        "message": "ishtakala.vedicDayDate 1892-07-04 occurred twice at this place: the clocks went back from 1892-07-04 23:59:59 to 1892-07-04 00:00:00, so 1892-07-04 names two Vedic days, one on each clock (UTC+12:33:04 and UTC−11:26:56). Enter the clock time instead"
+      },
+      "source": "TZ-ZDUMP",
+      "obtained": "The zdump pair for Pacific/Apia in 1892 (gmtoff 45184 s = +12:33:04, then -41216 s = -11:26:56, the jump at 11:26:56 UT), written YYYY-MM-DD HH:MM:SS. The clock read 1892-07-04 00:00:00 ... 23:59:59 twice, so 12:00:00 has the two offsets, earlier first. Their date-line shifts at the birthplace (lambda = -171.766667, 4 lambda = -687.0667 min) are round((753.0667 + 687.0667)/1440) = 1 and round((-686.9333 + 687.0667)/1440) = 0, so the two readings name different local-mean-time dates. Coordinates as in E4c-P10; they enter only through k."
+    },
+    {
+      "id": "E4c-P27",
+      "rules": [
+        "IK-7"
+      ],
+      "tier": "pipeline",
+      "title": "Pacific/Kwajalein 1969-09-30 occurred twice (Kwajalein moved from UTC+11 to UTC-12): refused, naming both clocks",
+      "input": {
+        "place": {
+          "lat": 9.19,
+          "lon": 167.42,
+          "elevation": 0,
+          "tz": "Pacific/Kwajalein"
+        },
+        "settings": {},
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 1969,
+            "month": 9,
+            "day": 30
+          },
+          "ghati": 10,
+          "vighati": 0
+        }
+      },
+      "zdumpListing": "Pacific/Kwajalein 1969",
+      "expected": {
+        "error": "INVALID_INPUT",
+        "message": "ishtakala.vedicDayDate 1969-09-30 occurred twice at this place: the clocks went back from 1969-09-30 23:59:59 to 1969-09-30 01:00:00, so 1969-09-30 names two Vedic days, one on each clock (UTC+11:00 and UTC−12:00). Enter the clock time instead"
+      },
+      "source": "TZ-ZDUMP",
+      "obtained": "The zdump pair for Pacific/Kwajalein in 1969 (+11, then -12 at 13:00:00 UT). No LMT line is involved, so lmtPolicy does not matter. The clock read 1969-09-30 01:00:00 ... 23:59:59 twice; the two readings of 12:00:00 are on +11:00 and -12:00, whose date-line shifts at lambda = 167.42 (4 lambda = 669.68 min) are round((660 - 669.68)/1440) = 0 and round((-720 - 669.68)/1440) = -1. Coordinates approximate (Kwajalein atoll, as E4c-P22); they enter only through k."
+    },
+    {
+      "id": "E4c-P28",
+      "rules": [
+        "IK-7"
+      ],
+      "tier": "pipeline",
+      "title": "America/Sitka 1867-10-19 under lmtPolicy zoneLmt occurred twice (the Alaska transfer: Russian date to American date): refused, naming both clocks",
+      "input": {
+        "place": {
+          "lat": 57.0531,
+          "lon": -135.33,
+          "elevation": 0,
+          "tz": "America/Sitka"
+        },
+        "settings": {
+          "core": {
+            "time": {
+              "lmtPolicy": "zoneLmt"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 1867,
+            "month": 10,
+            "day": 19
+          },
+          "ghati": 10,
+          "vighati": 0
+        }
+      },
+      "zdumpListing": "America/Sitka",
+      "expected": {
+        "error": "INVALID_INPUT",
+        "message": "ishtakala.vedicDayDate 1867-10-19 occurred twice at this place: the clocks went back from 1867-10-19 15:29:59 to 1867-10-18 15:30:00, so 1867-10-19 names two Vedic days, one on each clock (UTC+14:58:47 and UTC−09:01:13). Enter the clock time instead"
+      },
+      "source": "TZ-ZDUMP",
+      "obtained": "The zdump pair for America/Sitka (gmtoff 53927 s = +14:58:47, then -32473 s = -9:01:13, the jump at 00:31:13 UT on 1867-10-19). The clock read 1867-10-18 15:30:00 ... 1867-10-19 15:29:59 twice, so 1867-10-19 12:00:00 has both offsets and 1867-10-18 12:00:00 only the first. Date-line shifts at lambda = -135.33 (4 lambda = -541.32 min): round((898.7833 + 541.32)/1440) = 1 and round((-541.2167 + 541.32)/1440) = 0. Coordinates approximate (Sitka); they enter only through k."
+    },
+    {
+      "id": "E4c-P29",
+      "rules": [
+        "IK-7"
+      ],
+      "tier": "pipeline",
+      "title": "Pacific/Apia 1892-07-04 under the default birthplaceLongitude: the birthplace mean time goes back from 07-04 23:59:51 to 07-03 23:59:52; the date occurred twice and is refused",
+      "input": {
+        "place": {
+          "lat": -13.833333333333334,
+          "lon": -171.76666666666668,
+          "elevation": 0,
+          "tz": "Pacific/Apia"
+        },
+        "settings": {},
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 1892,
+            "month": 7,
+            "day": 4
+          },
+          "ghati": 10,
+          "vighati": 0
+        }
+      },
+      "zdumpListing": "Pacific/Apia 1892",
+      "expected": {
+        "error": "INVALID_INPUT",
+        "message": "ishtakala.vedicDayDate 1892-07-04 occurred twice at this place: the clocks went back from 1892-07-04 23:59:51 to 1892-07-03 23:59:52, so 1892-07-04 names two Vedic days, one on each clock (UTC+12:32:56 and UTC−11:27:04). Enter the clock time instead"
+      },
+      "source": "TZ-ZDUMP",
+      "obtained": "Hand arithmetic on the zdump jump instant 1892-07-04T11:26:56Z (unchanged by the policy, astro-core §4.4) and the birthplace mean time of Apia: 4 x -171.766667 = -687.066667 min = -11:27:04.000 after the jump, and +1440 (the LMT line's side of the date line) = +752.933333 min = +12:32:56.000 before it. Old clock just before the jump: 11:26:55.999 + 12:32:56 = 23:59:51.999 on 1892-07-04; new clock at the jump: 11:26:56 - 11:27:04 = 23:59:52 on 1892-07-03. Seconds truncated (IK-8 echo rule). Both readings of 1892-07-04 12:00:00 exist (k = 1 and 0)."
+    },
+    {
+      "id": "E4c-P30",
+      "rules": [
+        "IK-2",
+        "IK-5",
+        "IK-8"
+      ],
+      "tier": "pipeline",
+      "title": "Mumbai dayFraction 59 ghaṭī 59.995 vighaṭī is accepted 0.12 s before the next sunrise and prints as entered, not as '60 ghaṭī 0 vighaṭī'",
+      "input": {
+        "place": {
+          "lat": 19.072777777777777,
+          "lon": 72.8825,
+          "elevation": 8,
+          "tz": "Asia/Kolkata"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "dayFraction"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 12,
+            "day": 7
+          },
+          "ghati": 59,
+          "vighati": 59.995
+        }
+      },
+      "expected": {
+        "wall": "2026-12-08T06:59:38.88",
+        "offsetMinutes": 330,
+        "messagePattern": "^Birth time from iṣṭakāla 59 ghaṭī 59\\.995 vighaṭī after the sunrise of 2026-12-07 at 06:5\\d:\\d\\d \\(UTC\\+05:30\\); ghaṭī = 1/60 of sunrise to next sunrise; sunrise: Upper limb, refracted\\. Counted from the previous civil date's sunrise: the birth on 2026-12-08 is before that day's sunrise\\.$"
+      },
+      "tolerance": {
+        "seconds": 10
+      },
+      "source": "DRIK-DP",
+      "obtained": "IK-4 dayFraction on Drik's day (sunrise 06:59:03, next sunrise 2026-12-08 06:59:39, 86 436 s): t = S + (3599.995/3600) x 86 436 s = S + 86 435.88 s = 2026-12-08 06:59:38.88, 0.12 s before N. IK-8 by hand: E rounds to 3600.00, which is not below L = 3600 rounded, so the count prints as entered."
+    },
+    {
+      "id": "E4c-P31",
+      "rules": [
+        "IK-2",
+        "IK-5",
+        "IK-INV4"
+      ],
+      "tier": "pipeline",
+      "title": "Mumbai dayFraction 59 ghaṭī 59.9999999999 vighaṭī: E < 3600, but its instant rounds to the next sunrise; refused, saying so, with the count as entered",
+      "input": {
+        "place": {
+          "lat": 19.072777777777777,
+          "lon": 72.8825,
+          "elevation": 8,
+          "tz": "Asia/Kolkata"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "dayFraction"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 12,
+            "day": 7
+          },
+          "ghati": 59,
+          "vighati": 59.9999999999
+        }
+      },
+      "expected": {
+        "error": "TIME_ISHTAKALA_RANGE",
+        "messagePattern": "^Iṣṭakāla 59 ghaṭī 59\\.9999999999 vighaṭī does not fall in the Vedic day that began at sunrise on 2026-12-07: that day is 60 ghaṭī 0 vighaṭī long \\(sunrise 06:5\\d:\\d\\d, next sunrise 2026-12-08 06:5\\d:\\d\\d\\), and the instant of this count rounds to the next sunrise\\. A birth at or after the next sunrise belongs to the next Vedic day\\.$"
+      },
+      "source": "DRIK-DP",
+      "obtained": "IK-4 by hand: t = S + (1 - 1e-10/3600) x (N - S); N - S is about 1.0004 d (Drik: 86 436 s), so t falls 2.4e-9 s before N, far below the 40 microsecond resolution of a JD near 2.46e6: t rounds to N, and IK-5's second test refuses the count although E < L = 3600. IK-8: E rounds to 3600.00, not below L, so the count prints as entered."
+    },
+    {
+      "id": "E4c-P32",
+      "rules": [
+        "IK-5",
+        "IK-8"
+      ],
+      "tier": "pipeline",
+      "title": "Mumbai mean24min 999 ghaṭī 1e-7 vighaṭī: refused, and the count prints as entered in plain decimal notation, 0.0000001, never '1e-7'",
+      "input": {
+        "place": {
+          "lat": 19.072777777777777,
+          "lon": 72.8825,
+          "elevation": 8,
+          "tz": "Asia/Kolkata"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 12,
+            "day": 7
+          },
+          "ghati": 999,
+          "vighati": 1e-07
+        }
+      },
+      "expected": {
+        "error": "TIME_ISHTAKALA_RANGE",
+        "messagePattern": "^Iṣṭakāla 999 ghaṭī 0\\.0000001 vighaṭī does not fall in the Vedic day that began at sunrise on 2026-12-07: that day is 60 ghaṭī 1(\\.\\d{1,2})? vighaṭī long \\(sunrise 06:5\\d:\\d\\d, next sunrise 2026-12-08 06:5\\d:\\d\\d\\)\\. A birth at or after the next sunrise belongs to the next Vedic day\\.$"
+      },
+      "source": "DRIK-DP",
+      "obtained": "IK-4 mean24min on Drik's day (sunrise 06:59:03, next sunrise 2026-12-08 06:59:39, 86 436 s): L = 86 436 / 24 = 3601.5 vighaṭī, printed '60 ghaṭī 1.5 vighaṭī' (the engine's own sunrise may move the hundredths: pattern 1(.dd)?). E = 999 x 60 + 1e-7 = 59 940.0000001 >= L, so IK-5 refuses it and <R> is empty. IK-8 by hand: E >= L gives Er >= Lr, so the count prints as entered; 1e-7 written out in plain decimal notation is 0.0000001 (seven places, the last a 1)."
+    },
+    {
+      "id": "E4c-P33",
+      "rules": [
+        "IK-5",
+        "IK-8"
+      ],
+      "tier": "pipeline",
+      "title": "Mumbai dayFraction 60 ghaṭī 1e-7 vighaṭī: E is above 3600 but rounds to it; refused, the count as entered in plain decimal notation against a day of '60 ghaṭī 0 vighaṭī'",
+      "input": {
+        "place": {
+          "lat": 19.072777777777777,
+          "lon": 72.8825,
+          "elevation": 8,
+          "tz": "Asia/Kolkata"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "dayFraction"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2026,
+            "month": 12,
+            "day": 7
+          },
+          "ghati": 60,
+          "vighati": 1e-07
+        }
+      },
+      "expected": {
+        "error": "TIME_ISHTAKALA_RANGE",
+        "messagePattern": "^Iṣṭakāla 60 ghaṭī 0\\.0000001 vighaṭī does not fall in the Vedic day that began at sunrise on 2026-12-07: that day is 60 ghaṭī 0 vighaṭī long \\(sunrise 06:5\\d:\\d\\d, next sunrise 2026-12-08 06:5\\d:\\d\\d\\)\\. A birth at or after the next sunrise belongs to the next Vedic day\\.$"
+      },
+      "source": "DRIK-DP",
+      "obtained": "IK-4 dayFraction: L = 3600 whatever the day (Drik's sunrises 06:59:03 and 2026-12-08 06:59:39 set only the clock times). E = 3600 + 1e-7 >= L (3600 + 1e-7 is a double above 3600: its spacing there is 4.5e-13), so IK-5 refuses it and <R> is empty. IK-8 by hand: Er = floor(360 000.00001 + 0.5)/100 = 3600 = Lr, so the count prints as entered, 1e-7 as 0.0000001; the rounded form would read '60 ghaṭī 0 vighaṭī', the day's own length."
+    },
+    {
+      "id": "E4c-P34",
+      "rules": [
+        "IK-5",
+        "IK-8"
+      ],
+      "tier": "pipeline",
+      "title": "New Delhi dayFraction 59 ghaṭī 59.99999999999999 vighaṭī: below the day length as typed, but the double sum E = 3540 + 59.99999999999999 is exactly 3600 = L; refused, saying that the count rounds to the day's length in the arithmetic, with the count as entered",
+      "input": {
+        "place": {
+          "lat": 28.6356,
+          "lon": 77.2244,
+          "elevation": 216,
+          "tz": "Asia/Kolkata"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "upperLimbRefracted"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "dayFraction"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2030,
+            "month": 6,
+            "day": 10
+          },
+          "ghati": 59,
+          "vighati": 59.99999999999999
+        }
+      },
+      "expected": {
+        "error": "TIME_ISHTAKALA_RANGE",
+        "messagePattern": "^Iṣṭakāla 59 ghaṭī 59\\.99999999999999 vighaṭī does not fall in the Vedic day that began at sunrise on 2030-06-10: that day is 60 ghaṭī 0 vighaṭī long \\(sunrise 05:2\\d:\\d\\d, next sunrise 2030-06-11 05:2\\d:\\d\\d\\), and this count rounds to the day's length in the arithmetic\\. A birth at or after the next sunrise belongs to the next Vedic day\\.$"
+      },
+      "source": "IEEE-754 binary64 arithmetic (Python float, math.ulp) and astro-core Errors TIME_ISHTAKALA_RANGE <R> (E4c fix round 5); the case is the E4c fix-round-4 adversarial review's probe b.test.ts.",
+      "obtained": "By hand in Python floats, not by either implementation: 3540 + 59.99999999999999 == 3600.0 is True (math.ulp(3600.0) = 4.55e-13; the exact sum is 3600 - 7.1e-15, nearer 3600 than its neighbour below), so E = L = 3600 under dayFraction and the count is refused as outside the day; 3600 - 3540 = 60 > 59.99999999999999, so the count as typed is below the day length and <R> gives the second reason. IK-8: the count prints as entered. The sunrise times are left open to the minute, as in E4c-P31 (the seconds depend on the library's default Delta T): Delhi's June sunrise with the upper limb and refraction is a little after 05:20 IST; the oracle (pyswisseph, SE 2.10.03) prints 05:22:45 for both."
+    },
+    {
+      "id": "E4c-P35",
+      "rules": [
+        "IK-3",
+        "IK-4",
+        "IK-8"
+      ],
+      "tier": "pipeline",
+      "title": "WET at Lisbon, vedicDayDate 1996-03-30, 50 ghaṭī: the sunrise is before ZR-2's bound for WET (1996-03-31T01:00Z) and the birth after it, so TIME_HISTORICAL_ZONE is raised (S < E, E4c fix round 6)",
+      "input": {
+        "place": {
+          "lat": 38.72509,
+          "lon": -9.1498,
+          "elevation": 0,
+          "tz": "WET"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "hinduGeometric"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 1996,
+            "month": 3,
+            "day": 30
+          },
+          "ghati": 50,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "wall": "1996-03-31T03:28:31.8",
+        "offsetMinutes": 60,
+        "birthCivilDate": "1996-03-31",
+        "countedFromPreviousCivilDate": true,
+        "messagePattern": "^Birth time from iṣṭakāla 50 ghaṭī 0 vighaṭī after the sunrise of 1996-03-30 at 07:28:[2-4]\\d \\(UTC\\+01:00\\); mean ghaṭī of 24 min; sunrise: Hindu \\(disc centre, no refraction\\)\\. Counted from the previous civil date's sunrise: the birth on 1996-03-31 is before that day's sunrise\\.$",
+        "warningCodes": [
+          "TIME_ISHTAKALA_RESOLVED",
+          "TIME_HISTORICAL_ZONE"
+        ],
+        "historicalZone": {
+          "severity": "info",
+          "messagePattern": "^Before 1996-03-31 the runtime's tz data \\(tzdata [0-9]{4}[a-z], ICU\\) gives WET the history of Europe/Lisbon\\. IANA's backzone file defines WET as the fixed standard time UTC\\+00:00 \\(with European summer time, UTC\\+01:00, from 1977\\), extended to every date, which tzdb calls ahistorical\\. The iṣṭakāla instant is counted from the sunrise and does not depend on it, but the clock times shown for the birth and the sunrise do; check the time standard on the birth record before comparing them with it\\.$",
+          "data": {
+            "zone": "WET",
+            "mainDataZone": "Europe/Lisbon",
+            "source": "runtime-icu",
+            "standardOffsetMinutes": 60
+          },
+          "absentData": [
+            "standardWall",
+            "legalOffsetMinutes",
+            "legalWall"
+          ]
+        }
+      },
+      "tolerance": {
+        "seconds": 10
+      },
+      "source": [
+        "MEEUS",
+        "TZ-ZDUMP",
+        "TZ-BZ"
+      ],
+      "zdumpListing": "Europe/Lisbon 1996",
+      "obtained": "Sunrise by hand (MEEUS): S = 1996-03-30T06:28:31.8Z (declination +3.897 deg). IK-4 mean24min: t = S + 50 x 24 min = S + 20 h = 1996-03-31T02:28:31.8Z. ZR-2's bound for WET, E = 1996-03-31T01:00:00Z (the first instant at which TZ-MAIN Europe/Lisbon and TZ-BZ WET agree from then on: both listings switch to WEST +1:00 there). S < E < t. The runtime's WET is Europe/Lisbon (TZ-MAIN): CET +1:00 at S (sunrise clock 07:28:31.8 on 03-30; IK-3: k = round((60 - 4 x 9.1498)/1440) = 0) and WEST +1:00 at t (echo 03:28:31.8 on 03-31, before that day's sunrise, so counted from the previous civil date). IK-8 by hand (Changed 2026-12-08): the notice is raised since S < E; it is info; its second sentence is ZR-2's standard sentence for WET; s(t) = +1:00 (TZ-BZ WEST from 01:00Z) equals the applied +1:00, so the message gives no standard reading and data has no standardWall; WET is no BACKZONE_LEGAL name, so no legalOffsetMinutes. Before E4c fix round 6 (condition t < E) the result had TIME_ISHTAKALA_RESOLVED alone. Tolerance: pyswisseph (Moshier, disc centre, no refraction) puts S at 06:28:33.1Z, 1.3 s after the hand value."
+    },
+    {
+      "id": "E4c-P36",
+      "rules": [
+        "IK-3",
+        "IK-4",
+        "IK-8"
+      ],
+      "tier": "pipeline",
+      "title": "Colmar, vedicDayDate 1893-03-31, 55 ghaṭī: the sunrise on the birthplace's mean time, the birth after German legal time began (1893-04-01 00:00 of that mean time), so S and t are on different clocks and IK-8's territory note names both",
+      "input": {
+        "place": {
+          "lat": 48.08078,
+          "lon": 7.35584,
+          "elevation": 0,
+          "tz": "Europe/Paris"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "hinduGeometric"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 1893,
+            "month": 3,
+            "day": 31
+          },
+          "ghati": 55,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "wall": "1893-04-01T04:15:48.1",
+        "offsetMinutes": 60,
+        "birthCivilDate": "1893-04-01",
+        "countedFromPreviousCivilDate": true,
+        "messagePattern": "^Birth time from iṣṭakāla 55 ghaṭī 0 vighaṭī after the sunrise of 1893-03-31 at 05:45:[0-2]\\d \\(UTC\\+00:29:25\\); mean ghaṭī of 24 min; sunrise: Hindu \\(disc centre, no refraction\\)\\. Counted from the previous civil date's sunrise: the birth on 1893-04-01 is before that day's sunrise\\.$",
+        "warningCodes": [
+          "TIME_ISHTAKALA_RESOLVED",
+          "TIME_TERRITORY_LEGAL_TIME"
+        ],
+        "territoryLegal": {
+          "severity": "info",
+          "messagePattern": "^Alsace-Moselle was part of the German Empire from 1871-05-10 to 1918-11-11, and from 1893-04-01 its legal time was German time \\(Reich law of 12 March 1893; summer time 1916–1918\\): the iṣṭakāla gives the sunrise on the birthplace's mean time \\(UTC\\+00:29:25\\) and the birth on German time \\(UTC\\+01:00\\)\\. On the birthplace's mean time \\(UTC\\+00:29:25 at that instant\\) the birth was at 03:45:[0-2]\\d on 1893-04-01\\.$",
+          "data": {
+            "territory": "ALSACE-MOSELLE",
+            "position": "inside",
+            "offsetMinutes": 60,
+            "legalApplied": true,
+            "zoneOffsetMinutes": 29.42336,
+            "sunriseOffsetMinutes": 29.42336,
+            "legalAtSunrise": false,
+            "legalAtBirth": true
+          },
+          "clocks": {
+            "sunrise": "the birthplace's mean time",
+            "birth": "German time",
+            "zone": "the birthplace's mean time"
+          }
+        }
+      },
+      "tolerance": {
+        "seconds": 10
+      },
+      "source": [
+        "MEEUS",
+        "TZ-ZDUMP",
+        "GN",
+        "RG-1893"
+      ],
+      "zdumpListing": "Europe/Berlin 1893",
+      "obtained": "Sunrise by hand (MEEUS, the E4c-P35 script with Colmar's GeoNames cities15000 row 3024297, 48.08078 N 7.35584 E, Delta T about -6 s for 1893, Meeus table 10.A; its effect on S is < 0.1 s): S = 1893-03-31T05:15:48.1Z (declination +4.248 deg). IK-4 mean24min: t = S + 55 x 24 min = S + 22 h = 1893-04-01T03:15:48.1Z. The clocks (astro-core §4.4 LM-9 item 9, LM-10): inside Alsace-Moselle German legal time (RG-1893, CET +1:00; TZ-ZDUMP Europe/Berlin 1893: CET from 1893-03-31T23:06:32Z, +1:00 before that too by LM-10's g = 60 + max(0, off(Berlin) - 60)) begins at 00:00 of 1893-04-01 at the birthplace's mean time, 1893-04-01T00:00Z - 4 x 7.35584 min = 1893-03-31T23:30:34.599Z; before it the birthplace's mean time +0:29:25.4016 (PMT excluded). So S is on the birthplace's mean time (sunrise clock 05:45:13.5 on 03-31) and t on German time (echo 04:15:48.1 on 04-01, before that day's sunrise, so counted from the previous civil date). IK-8 by hand (fix of 2026-12-08): the note names the two clocks with their offsets, and, t being on the legal clock with the zone's own reading (the birthplace's mean time, +0:29:25) 0.5 min or more from +1:00, the birth's reading on it, 03:45:13.5 on 04-01. Before the fix the note named only the birth's clock: '... the clock times shown are German time (UTC+1:00 at the birth). ...', while the sunrise time was on the birthplace's mean time. Wording of 2026-12-08 (astro-core IK-8, the note says which clock the iṣṭakāla gives each time on, not how other views show it): 'the iṣṭakāla gives the sunrise on <CS> (UTC<oS>) and the birth on <CT> (UTC<o>)', formerly 'the sunrise is shown on <CS> (UTC<oS>), the birth on <CT> (UTC<o>)'; the clocks and offsets are unchanged."
+    },
+    {
+      "id": "E4c-P37",
+      "rules": [
+        "IK-3",
+        "IK-4",
+        "IK-8"
+      ],
+      "tier": "pipeline",
+      "title": "Belfast under Europe/London, vedicDayDate 1916-09-30, 55 ghaṭī: the sunrise on Irish summer time, the birth after the end of the territory's period (1916-10-01T02:25:21Z) on Great Britain's GMT, so IK-8's territory note is raised for the sunrise alone",
+      "input": {
+        "place": {
+          "lat": 54.59682,
+          "lon": -5.92541,
+          "elevation": 0,
+          "tz": "Europe/London"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "hinduGeometric"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 1916,
+            "month": 9,
+            "day": 30
+          },
+          "ghati": 55,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "wall": "1916-10-01T04:28:58.1",
+        "offsetMinutes": 0,
+        "birthCivilDate": "1916-10-01",
+        "countedFromPreviousCivilDate": true,
+        "messagePattern": "^Birth time from iṣṭakāla 55 ghaṭī 0 vighaṭī after the sunrise of 1916-09-30 at 07:03:[2-4]\\d \\(UTC\\+00:34:39\\); mean ghaṭī of 24 min; sunrise: Hindu \\(disc centre, no refraction\\)\\. Counted from the previous civil date's sunrise: the birth on 1916-10-01 is before that day's sunrise\\.$",
+        "warningCodes": [
+          "TIME_ISHTAKALA_RESOLVED",
+          "TIME_TERRITORY_LEGAL_TIME"
+        ],
+        "territoryLegal": {
+          "severity": "info",
+          "messagePattern": "^Ireland's legal time from 1880-08-02 to 1916-10-01 was Dublin Mean Time \\(Statutes \\(Definition of Time\\) Act 1880; summer time from 1916-05-21\\): the iṣṭakāla gives the sunrise on Dublin time \\(UTC\\+00:34:39\\) and the birth on Great Britain's time \\(UTC\\+00:00\\)\\.$",
+          "data": {
+            "territory": "IRELAND",
+            "position": "inside",
+            "offsetMinutes": 0,
+            "legalApplied": true,
+            "zoneOffsetMinutes": 0,
+            "sunriseOffsetMinutes": 34.65,
+            "legalAtSunrise": true,
+            "legalAtBirth": false
+          },
+          "absentData": [
+            "zoneWall"
+          ],
+          "clocks": {
+            "sunrise": "Dublin time",
+            "birth": "Great Britain's time",
+            "zone": "Great Britain's time"
+          }
+        }
+      },
+      "tolerance": {
+        "seconds": 10
+      },
+      "source": [
+        "MEEUS",
+        "TZ-ZDUMP",
+        "GN",
+        "IE-1880"
+      ],
+      "zdumpListing": "Europe/Dublin 1916-10",
+      "obtained": "Sunrise by hand (MEEUS, the E4c-P35 script with Belfast's GeoNames cities15000 row 2655984, 54.59682 N 5.92541 W, Delta T +18.7 s for 1916, Meeus table 10.A; its effect on S is < 0.1 s): S = 1916-09-30T06:28:58.1Z (declination -2.685 deg). IK-4 mean24min: t = S + 55 x 24 min = S + 22 h = 1916-10-01T04:28:58.1Z. The clocks (astro-core §4.4 LM-10): inside Ireland the legal clock is Europe/Dublin's (IST +0:34:39, gmtoff=2079) until the end of the territory's period, 1916-10-01T02:25:21Z (TZ-ZDUMP Europe/Dublin 1916-10), then the zone's own Europe/London GMT +0:00 (TZ-ZDUMP Europe/London 1916-10: GMT from 02:00Z). So S is on Irish summer time (sunrise clock 07:03:37.1 on 09-30) and t on GMT (echo 04:28:58.1 on 10-01, before that day's sunrise, so counted from the previous civil date). IK-8 by hand (fix of 2026-12-08): the note is raised for S, names both clocks with their offsets, and gives no zone reading (the birth is not on the legal clock). Before the fix no note was raised (it was keyed on t alone), though the sunrise time shown was on Dublin's clock. Wording of 2026-12-08 as in E4c-P36: 'the iṣṭakāla gives the sunrise on … and the birth on …', formerly 'the sunrise is shown on …, the birth on …'."
+    },
+    {
+      "id": "E4c-P38",
+      "rules": [
+        "IK-3",
+        "IK-4",
+        "IK-8"
+      ],
+      "tier": "pipeline",
+      "title": "Belfast under Europe/London, vedicDayDate 1916-05-20, 57 ghaṭī: the sunrise on Dublin Mean Time, the birth after Irish summer time began (1916-05-21T02:25:21Z), so both are on Ireland's legal clock at different offsets and IK-8's territory note gives each",
+      "input": {
+        "place": {
+          "lat": 54.59682,
+          "lon": -5.92541,
+          "elevation": 0,
+          "tz": "Europe/London"
+        },
+        "settings": {
+          "core": {
+            "sunrise": {
+              "definition": "hinduGeometric"
+            },
+            "time": {
+              "ishtakalaGhatiUnit": "mean24min"
+            }
+          }
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 1916,
+            "month": 5,
+            "day": 20
+          },
+          "ghati": 57,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "wall": "1916-05-21T03:40:11.3",
+        "offsetMinutes": 34.65,
+        "birthCivilDate": "1916-05-21",
+        "countedFromPreviousCivilDate": true,
+        "messagePattern": "^Birth time from iṣṭakāla 57 ghaṭī 0 vighaṭī after the sunrise of 1916-05-20 at 03:52:[0-2]\\d \\(UTC−00:25:21\\); mean ghaṭī of 24 min; sunrise: Hindu \\(disc centre, no refraction\\)\\. Counted from the previous civil date's sunrise: the birth on 1916-05-21 is before that day's sunrise\\.$",
+        "warningCodes": [
+          "TIME_ISHTAKALA_RESOLVED",
+          "TIME_TERRITORY_LEGAL_TIME"
+        ],
+        "territoryLegal": {
+          "severity": "info",
+          "messagePattern": "^Ireland's legal time from 1880-08-02 to 1916-10-01 was Dublin Mean Time \\(Statutes \\(Definition of Time\\) Act 1880; summer time from 1916-05-21\\): the clock times shown are Dublin time \\(UTC−00:25:21 at the sunrise, UTC\\+00:34:39 at the birth\\)\\. On Great Britain's time \\(UTC\\+01:00 at that instant\\) the birth was at 04:05:[2-4]\\d on 1916-05-21\\.$",
+          "data": {
+            "territory": "IRELAND",
+            "position": "inside",
+            "offsetMinutes": 34.65,
+            "legalApplied": true,
+            "zoneOffsetMinutes": 60,
+            "sunriseOffsetMinutes": -25.35,
+            "legalAtSunrise": true,
+            "legalAtBirth": true
+          },
+          "clocks": {
+            "sunrise": "Dublin time",
+            "birth": "Dublin time",
+            "zone": "Great Britain's time"
+          }
+        }
+      },
+      "tolerance": {
+        "seconds": 10
+      },
+      "source": [
+        "MEEUS",
+        "TZ-ZDUMP",
+        "GN",
+        "IE-1880"
+      ],
+      "zdumpListing": "Europe/Dublin 1916-05",
+      "obtained": "Sunrise by hand (MEEUS, the E4c-P37 script with the date 1916-05-20; Belfast's GeoNames cities15000 row 2655984, 54.59682 N 5.92541 W, Delta T +18.7 s for 1916, Meeus table 10.A): S = 1916-05-20T04:17:32.3Z (declination +19.903 deg). IK-4 mean24min: t = S + 57 x 24 min = S + 22 h 48 min = 1916-05-21T03:05:32.3Z, 40 min after Irish summer time began and about 70 min before the next sunrise. The clocks (astro-core §4.4 LM-10): inside Ireland the legal clock is Europe/Dublin's (TZ-ZDUMP Europe/Dublin 1916-05: DMT -0:25:21, gmtoff=-1521, until 1916-05-21T02:25:20Z, IST +0:34:39, gmtoff=2079, from 02:25:21Z); the zone's own Europe/London is GMT until 1916-05-21T02:00Z and BST +1:00 from then (TZ-ZDUMP Europe/London 1916-05). So S is on DMT (sunrise clock 03:52:11.3 on 05-20) and t on IST (echo 03:40:11.3 on 05-21, before that day's sunrise, so counted from the previous civil date); both on the legal clock, at different offsets. IK-8 by hand (fix of 2026-12-08): the note gives the legal clock's offset at each, and, the zone's own reading (BST +1:00) being 0.5 min or more from +0:34:39, the birth's reading on it: 03:05:32.3Z + 1 h = 04:05:32.3 on 05-21. Before the fix the note gave only the birth's offset, '(UTC+0:34:39 at the birth)', while the sunrise time was on DMT -0:25:21."
+    },
+    {
+      "id": "E4c-C1",
+      "rules": [
+        "IK-8"
+      ],
+      "tier": "chart",
+      "title": "Pacific/Apia 2011-12-31 03:00 by the clock (+14:00), before that date's sunrise: the Vedic day began at Thursday 2011-12-29's sunrise on the -10:00 clock, so the vāra is Thursday, not the skipped Friday",
+      "input": {
+        "place": {
+          "lat": -13.833333333333334,
+          "lon": -171.76666666666668,
+          "elevation": 0,
+          "tz": "Pacific/Apia"
+        },
+        "settings": {},
+        "timeMode": "zone",
+        "dateTime": {
+          "year": 2011,
+          "month": 12,
+          "day": 31,
+          "hour": 3,
+          "minute": 0,
+          "second": 0
+        }
+      },
+      "expected": {
+        "vara": {
+          "index": 4,
+          "civilWeekday": 6,
+          "differsFromCivil": true
+        }
+      },
+      "source": "TZ-ZDUMP",
+      "obtained": "zdump Pacific/Apia 2011: the clocks went from Thu Dec 29 23:59:59 2011 -10 to Sat Dec 31 00:00:00 2011 +14 at 10:00:00 UT on 2011-12-30, so 03:00 on 2011-12-31 (+14) is 2011-12-30T13:00Z. Apia's December sunrise is near 05:50 on UTC+13 (TAD, 2026-12-07), i.e. near 16:50Z: the sunrise before the birth is the one of about 2011-12-29T17:00Z (07:00 on the -10 clock, Thursday 2011-12-29) and the next is about 2011-12-30T17:00Z (07:00 on Saturday 2011-12-31, +14). The vāra is the weekday of the sunrise that began the Vedic day on the clock in force at that sunrise (astro-core §6.4.3; panchanga §15.14 reads k at the sunrise): Thursday = 4 (0 = Sunday). The civil weekday of 2011-12-31 is Saturday = 6 (Gregorian calendar)."
+    },
+    {
+      "id": "E4c-C2",
+      "rules": [
+        "IK-3",
+        "IK-8"
+      ],
+      "tier": "chart",
+      "title": "The same Apia birth entered as an iṣṭakāla: vedicDayDate 2011-12-29, 50 ghaṭī (20 h after that sunrise): vāra Thursday",
+      "input": {
+        "place": {
+          "lat": -13.833333333333334,
+          "lon": -171.76666666666668,
+          "elevation": 0,
+          "tz": "Pacific/Apia"
+        },
+        "settings": {},
+        "timeMode": "ishtakala",
+        "dateTime": {
+          "year": 2011,
+          "month": 12,
+          "day": 29,
+          "hour": 12,
+          "minute": 0,
+          "second": 0
+        },
+        "ishtakala": {
+          "vedicDayDate": {
+            "year": 2011,
+            "month": 12,
+            "day": 29
+          },
+          "ghati": 50,
+          "vighati": 0
+        }
+      },
+      "expected": {
+        "vara": {
+          "index": 4,
+          "civilWeekday": 6,
+          "differsFromCivil": true
+        },
+        "echoDate": "2011-12-31"
+      },
+      "source": "TZ-ZDUMP",
+      "obtained": "50 mean ghaṭī = 20 h. The 2011-12-29 sunrise is about 07:00 on the -10 clock (about 17:00Z, as in E4c-C1), so the birth is about 2011-12-30T13:00Z, after the clock jump at 10:00Z: about 03:00 on 2011-12-31 (+14), before that date's sunrise. The Vedic day is the one named 2011-12-29 (Thursday = 4); the echo's civil date is 2011-12-31 (Saturday = 6). The dateTime is the intake's placeholder (vedicDayDate at 12:00:00, not read)."
+    }
+  ],
+  "notUsed": [
+    {
+      "source": "PyJHora 5.0.6 jhora/utils.py udhayadhi_nazhikai (read, not executed)",
+      "reason": "Agrees on the convention (previous day's sunrise for a birth before sunrise; 9000 tharparai = 2.5 nāḻikai per hour) but adds clock seconds without the factor 2.5, so its output is not a reliable vector (20 h 52 min 30 s gives 52:10:30 instead of 52:11:15)."
+    },
+    {
+      "source": "Drik Panchang 30-ghaṭī clock (DRIK-VT live value 39:03:25 at 21:30:57, New Delhi 2026-12-07)",
+      "reason": "Equal day/night ghaṭīs (sunset fixed at 30:00:00), a muhūrta convention that this package does not offer."
+    },
+    {
+      "source": "vedastro.org rewrites of B.V. Raman, Hindu Predictive Astrology",
+      "reason": "Paraphrased re-tellings whose example data could not be checked against the printed book."
+    }
+  ]
+}

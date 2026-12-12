@@ -2,7 +2,7 @@
  * display §9.2 aspect announcements, §9.3 synchronised selection, §9.7 keyboard navigation vectors.
  */
 import { describe, expect, it } from 'vitest'
-import { aspectAnnouncement, mappedSign, navigate, selectionVisibleIn, spatialSouth, type NavContext } from '../../src/renderer/src/model/interaction'
+import { aspectAnnouncement, mappedSign, navigate, selectionVisibleIn, spatialSouth, stepToken, type NavContext } from '../../src/renderer/src/model/interaction'
 import { houseOfSign } from '../../src/renderer/src/model/geometry'
 
 describe('aspect announcement (display §9.2)', () => {
@@ -78,3 +78,18 @@ describe('keyboard navigation (display §9.7)', () => {
     expect(navigate(1, 'ArrowDown', ctx('north', 1, 'spatial'))).toBe(2)
   })
 })
+
+describe('graha focus inside the keyboard house (plan-redesign §4 U2: ↑ / ↓ between grahas)', () => {
+  it('↓ enters on the first token, ↑ on the last; past either end the house again; an empty house stays', () => {
+    const ids = ['As', 'Mo', 'Ju']
+    expect(stepToken(ids, null, 1)).toBe('As')
+    expect(stepToken(ids, null, -1)).toBe('Ju')
+    expect(stepToken(ids, 'As', 1)).toBe('Mo')
+    expect(stepToken(ids, 'Mo', -1)).toBe('As')
+    expect(stepToken(ids, 'Ju', 1)).toBeNull()
+    expect(stepToken(ids, 'As', -1)).toBeNull()
+    expect(stepToken(ids, 'gone', 1)).toBe('As')
+    expect(stepToken([], null, 1)).toBeNull()
+  })
+})
+

@@ -1,649 +1,1684 @@
 /**
- * ChartView: North / South / East Indian chart in SVG (display §5), with §6 labels and markers, §7 crowded-cell layout,
- * §9.1 selection, §9.2 aspect lines, §9.3 synchronised highlights, §9.4 transit overlay, §9.7 keyboard navigation and
- * §12 accessibility (role=group + hidden data table). Also renders the ashtakavarga "chart form" (display §8.4c) when
- * `numbers` is given.
+ * ChartView: the North / South / East chart (DESIGN.md §4, §5 Chart card, §6), drawn from the pure scene in
+ * model/chartScene.ts and self-checked after every render (`verifyScene`, DESIGN §4.6).
+ *
+ * - The edge is measured, never CSS-scaled: s = min(ref, ⌊width − 2·pad⌋) from the figure's own box (ref 324 for a
+ *   workspace chart, 202 for a `compact` varga tile, 266 for the palette's `reference` picture), re-measured when the
+ *   box changes width and re-snapped when the device pixel ratio changes (§4.1).
+ * - Hover never re-renders the chart (plan-redesign §4 P2): a delegated pointer listener hit-tests token boxes, then
+ *   the house polygons, writes `data-hover-sign` / `data-hover-point` on the <svg> (chart.css paints the hovered house,
+ *   token and dṛṣṭi hatch from them) and publishes the hover to the shared store. Only the null-rendering HoverLayer
+ *   subscribes to the store; it carries external hover (a table row, the other slots) onto the same attributes.
+ * - One Tab stop per chart: roving tabindex over the twelve house shapes (`aria-label` "House 10, Meṣa (Aries), lord
+ *   Mars in house 2; …"). ← / → move the 4 px ring between houses in bhāva order; ↑ / ↓ step through the house's
+ *   grahas (a 1.5 px accent ring on the token, its spoken name announced; plan-redesign §4 U2); Enter / Space select the
+ *   graha under the token ring (or open a chip's list), else the house (`aria-pressed`); Esc returns from a graha to
+ *   its house, then (the shell's Escape) clears the focus. A visually hidden <ol> reads every house; "Show as table"
+ *   swaps the drawing for a table of the same houses.
+ * - The hatch never runs into ink: the hatch layer is masked by a clean window round every row of tokens, numeral and
+ *   piece of furniture (`Scene.ko`; the band C dots by the same windows on the dot grid, `Scene.koDots`), so no text
+ *   carries a stroke on any ground (hover, wash, pill, band) and no hatch line or dot is cut in a ragged outline. Fills, hatches and lines are
+ *   clipped to the frame's centre-line square (`Scene.clip`). A varga tile (`compact`) shows the focus as the wash and
+ *   the dimming only: no pill, halo or hatch.
+ * - Formatting and lookups only (D24): every sign, degree, dignity and dṛṣṭi comes from the engine's ChartResult.
  */
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import type { ChartResult, PointId, VargaKey } from '@shared/types'
+import { memo, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import type { ChartResult, PlanetId, PointId, VargaKey } from '@shared/types'
+import { PLANET_IDS } from '@shared/types'
 import { toNumerals } from '@shared/format'
-import { savBand, type SavBand } from '../model/ashtakavarga'
+import { savBand } from '../model/ashtakavarga'
+import { buildScene, DOT_PITCH, DOT_R, drawsWhole, fallbackInk, markParts, PILL_RX, isFitSquare, ringDash, snapStroke, stageEdges, TILE_EDGE, verifyScene, type CentreCaption, type FaceWidth, type Ink, type InkOf, type KoShape, type Scene, type SceneOptions, type SceneText, type SceneToken } from '../model/chartScene'
+import { hasIastMark } from '../model/format'
+import { houseOfSign, pointInPolygon, signOfHouse } from '../model/geometry'
+import { aspectAnnouncement, mappedSign, navigate, selectionVisibleIn, stepToken, type Selection } from '../model/interaction'
 import {
-  EAST_LINES,
-  NORTH_LINES,
-  SOUTH_LINES,
-  allSignRegions,
-  polyBounds,
-  polyPoints,
-  shortenSegment,
-  southLagnaMarker,
-  splitRegionForTransit,
-  type GeometryOptions,
-  type Poly,
-  type Pt,
-  type SignRegion,
-} from '../model/geometry'
-import { aspectAnnouncement, mappedSign, navigate, selectionVisibleIn, type Selection } from '../model/interaction'
-import {
-  bodiesBySign,
-  buildChartBodies,
-  buildTransitBodies,
-  isVectorMarker,
-  labelPlainText,
-  labelWidth,
-  markerText,
-  vargaLagnaSign,
-  type ChartBody,
-  type MarkerKind,
+  aspectTargets,
+  CANDRA_LAGNA_PRE,
+  CANDRA_NAME,
+  cellTokens,
+  centreLagna,
+  chartCaption,
+  chartKey,
+  chartNote,
+  chartText,
+  chartTokenSet,
+  degreeText,
+  devaLang,
+  focusFlags,
+  houseLabel,
+  NO_OPTIONAL_GROUPS,
+  VARGA_IAST,
+  VARIES,
+  type ChartFrom,
+  type ChartToken,
+  type ChartTokenSet,
+  type FocusObject,
 } from '../model/labels'
-import { layoutLabels, type LayoutResult } from '../model/layout'
-import { signAbbr, signEnglish } from '../model/names'
+import type { TextWidth } from '../model/layout'
+import { pointEnglish, signAbbr, signEnglish, signName } from '../model/names'
+import { methodInfo } from '../model/vargaNames'
 import { measureText, useFontsReady } from '../measure'
-import { useApp, useSelection } from '../state'
+import { useApp, useSelection, useSelectionOnly } from '../state'
+import { ChartTableToggle } from './chartSymbols'
+import { VARIES_SR, VARIES_TITLE } from './planetFacts'
+import { SrText, Txt } from './ui'
 
 export interface ChartViewProps {
   chart: ChartResult
   varga: VargaKey
-  /** Unique id of this chart instance (selection origin, DOM ids). */
+  /** Unique id of this chart instance (selection origin, `data-chart-id`). */
   chartId: string
-  /** Main title, e.g. "D1 Rāśi". */
+  /** Accessible name of the chart (`svg > title`, the group's label), e.g. "D1 Rāśi". */
   title: string
+  /** Appended to the accessible name. */
   subtitle?: string
   transit?: ChartResult | null
   /** Draw transits regardless of `display.transit.overlay`. */
   forceOverlay?: boolean
-  /** Ashtakavarga chart form: one number per sign (sign index 0..11), no planet labels. */
+  /** Aṣṭakavarga chart form: one number per sign index 0..11, no tokens. */
   numbers?: readonly number[] | null
-  /** Tint AV regions by SAV band (display §8.4c). */
+  /**
+   * Unknown birth time (W14): whether the engine leaves the number of sign index `s` (0..11, as `numbers`) open, by its
+   * own key (model/ashtakavarga `avMarks(chart).sav`, or `(s) => avMarks(chart).cell('bav', P, s)` for a BAV form). That
+   * figure carries the shared varies mark: greyed over a dotted rule in the drawing, the unknown-time title and
+   * "varies with birth time" on its house, its table cell marked. Read once per render into twelve flags, so a new
+   * function with the same answers changes nothing drawn.
+   */
+  numbersVaries?: (s: number) => boolean
+  /** Tint the AV form by SAV band (display §8.4c). */
   bands?: boolean
-  /** Render smaller with no table toggle (varga grid thumbnails). */
+  /** Varga tile thumbnail: ref edge 202 (size class XS), no degrees, no table toggle. */
   compact?: boolean
-  /** Extra highlight of signs 1..12 (e.g. rasi drishti targets from a table). */
+  /**
+   * A compact chart (a varga tile, the Home brief, the intake preview) is told whether its chart draws every body at
+   * `fitEdge` at its class's own type, without a "+n" chip (`drawsWhole`, the one rule every host reads). False where a
+   * cell holds more than that edge has room for (U2.md §6). The host then draws it at an edge where it is whole, never
+   * with a chip: the Vargas grid at its one edge, the least from the tile floor at which every tile is whole (U8.md §3,
+   * each tile judged at the edges the grid's search asks through `fitEdge`); the Home brief and the intake preview at a
+   * grown edge. Judged at `fitEdge` whatever edge the chart is drawn at, so the answer does not change when it grows;
+   * called again when it changes, and when the host passes a new `onFit` (a new edge to judge).
+   */
+  onFit?: (fits: boolean) => void
+  /**
+   * The edge `onFit` is judged at: the host's single cell (REF_TILE, 202, the default; the intake preview's 204; the
+   * Vargas grid's probe edge while its search runs, its one edge after).
+   */
+  fitEdge?: number
+  /** Extra hatched signs 1..12 (e.g. the rāśi-dṛṣṭi targets of a Jaimini table row). */
   extraHighlight?: readonly number[]
   className?: string
   footer?: ReactNode
+  /**
+   * `true`: a static picture (the palette preview, s = 266, frame flush with its box, no interaction). `'moon'`: the
+   * Candra lagna chart (the Moon's sign is house 1, D1 positions). `'lagna'`: the ordinary chart.
+   */
+  reference?: boolean | 'lagna' | 'moon'
+  /** The heading's r2 caption (`Lagna Cn 19°24′ · lord Mo in 1 · Moon in 1`); default `display.chartAids.caption`. */
+  caption?: boolean | ReactNode
+  /**
+   * Draw the chart card heading (DESIGN §5 Chart card r1 / r2): `true` names the varga (`D9 Navāṃśa नवांश` · method),
+   * a node replaces the name. Off by default: the Overview slot draws its own header.
+   */
+  heading?: boolean | ReactNode
+  /** Signs 1..12 lit like the focus bhāva (inspector Related chips, kārakāṃśa). */
+  highlightSigns?: readonly number[]
+  /** The dṛṣṭi system the hatch follows (graha dṛṣṭi on Overview, rāśi dṛṣṭi on Jaimini); default `display.aspects.kind`. */
+  aspects?: 'graha' | 'rasi'
+  /**
+   * The edge the chart is designed around (DESIGN §4.1 `ref`); the drawn edge never exceeds it. Drawn as given where the
+   * stage holds it, so a double varga tile's width edge may be a whole number of device pixels rather than CSS px
+   * (`doubleTileSpanAt`: 411.5 at DPR 2), its side lines then on its partners' (QA coh-q2); floored where the stage is
+   * narrower.
+   */
+  size?: number
+  /**
+   * A drawing height other than `size` (issue U2-q2-3): the height edge of a double varga tile's span
+   * (`doubleTileSpanAt(…).sh`), where `size` is its width edge, so a tile spanning two tracks and two rows fills them
+   * exactly, its frame on the lines of the tiles beside it. Scaled with the width where the stage is narrower than
+   * `size`. Absent: square, as every host draws today (the Vargas grid draws every tile one track wide at its one edge,
+   * U8.md §3).
+   */
+  height?: number
+  /** Controlled "Show as table" (a caller that draws the toggle in its own header with ChartTableToggle). */
+  table?: boolean
+  onTable?: (on: boolean) => void
+  /**
+   * An instrument's figure drawn on this chart (docs/spec/redesign/IN-yoga.md §2): its grahas ringed with the focused
+   * graha's pill, every other natal graha dimmed while one is; no dṛṣṭi hatch and no mark of the focus (no pill, no
+   * dimming, no bhāva wash). Absent: the chart as always, its markup unchanged.
+   */
+  figure?: FigureOverlay
 }
 
-interface PlacedBody {
-  body: ChartBody | null
-  badge: { count: number; s: number } | null
-  x: number
-  y: number
-  w: number
-  h: number
-  f: number
+/** The figure overlay (IN-yoga §2): what it rings, its words, and what the scene drew of it. */
+export interface FigureOverlay {
+  /** The grahas to ring (a yoga's participants, the engine's list). */
+  ring: readonly PlanetId[]
+  /** The figure in words, Latin letters only (A11Y-008): the last item of the chart's spoken list. */
+  spoken: string
+  /** Called after each draw with verify()'s problems and the natal tokens the scene ringed and dimmed. */
+  onVerify?: (r: FigureVerify) => void
 }
 
-const VECTOR_PATH: Record<string, string> = {
-  exalt: 'M5 1 L9 9 L1 9 Z',
-  debil: 'M1 1 L9 1 L5 9 Z',
-  vargottama: 'M1.5 1.5 H8.5 V8.5 H1.5 Z',
+export interface FigureVerify {
+  problems: string[]
+  /** The natal tokens drawn with a ring pill. */
+  ringed: string[]
+  /** The natal tokens drawn dimmed. */
+  dimmed: string[]
+  s: number
 }
 
-const MARKER_CLASS: Record<MarkerKind, string> = {
-  retro: 'mk-retro',
-  combust: 'mk-combust',
-  exalt: 'mk-exalt',
-  debil: 'mk-debil',
-  vargottama: 'mk-vargottama',
-  own: 'mk-own',
-  mt: 'mk-own',
+/** The drawing's pad around the chart edge (DESIGN §4.2 `pad`, default 1). */
+const PAD = 1
+/** The edge a workspace slot is designed around (DESIGN §4.1). */
+const REF_SLOT = 324
+/** A varga tile's edge (chartScene TILE_EDGE, 202) where the host gives none; the Vargas grid gives its one edge (`size`). */
+const REF_TILE = TILE_EDGE
+/**
+ * The palette's chart picture (DESIGN §5 Palette: s = 266, its frame on pad … pad + s − 1, so 266 px from the frame's
+ * outer edge to outer edge). The frame now sits on the cells' own square (issue U2-qa2-3), so the same 266 px picture
+ * is an edge of 265: frame centre lines 265 apart, the stroke's outer halves flush with the 266 px box.
+ */
+const REF_PICTURE = 265
+/** Below this the size classes stop being a design (XS covers s < 216 and is tested down to 196). */
+const MIN_EDGE = 120
+/** The revealed toggle's box (24 px button, 2 px padding each side; chart.css `.chart-tt-float`) and its gap. */
+const TT_FLOAT = 28
+const TT_GAP = 6
+/** A tile's fit is judged with no focus (a focus dims and washes; it never moves a token) and no dṛṣṭi hover hatch. */
+const NO_FOCUS: SceneOptions['focus'] = { focusSign: null, hatchSigns: [], sel: null, dim: new Set() }
+const NO_HATCH: SceneOptions['hoverHatch'] = new Map()
+/** The figure overlay's empty dimming (nothing ringed). */
+const NO_DIM: ReadonlySet<string> = new Set()
+
+// ---------------------------------------------------------------------------------------------------
+// Run-time registry the e2e reads (DESIGN §8): verify() problems and the chart's render count per instance.
+// ---------------------------------------------------------------------------------------------------
+
+export interface ChartVerifyEntry {
+  chartId: string
+  varga: string
+  style: string
+  s: number
+  sc: string
+  dpr: number
+  problems: string[]
+  /** ChartView renders since mount: hover must not add any (plan-redesign §4 P2). */
+  renders: number
+  /** A compact chart's fit (`onFit`): whether it draws every body at its `fitEdge` (null for any other chart, or unasked). */
+  fit: boolean | null
+  /**
+   * Whether the drawing on screen draws every body at its class's own type (`drawsWhole` of the drawn scene: no chip, no
+   * protected token without room, no crowded type), whatever its fit at `fitEdge`: a host that grows a chart that is not
+   * whole at its fit edge must grow it to an edge where it is (the e2e checks every compact chart by this).
+   */
+  whole: boolean
 }
 
-function layoutCell(region: Poly, bodies: readonly ChartBody[], script: 'en' | 'hi'): LayoutResult {
-  const byKey = new Map(bodies.map((b) => [b.key, b]))
-  const measure = (text: string, f: number): number => {
-    const b = byKey.get(text)
-    return b ? labelWidth(b, f, measureText, script) : measureText(text, f)
+declare global {
+  interface Window {
+    __chartVerify?: { charts: Record<string, ChartVerifyEntry> }
   }
-  return layoutLabels(region, bodies.map((b) => b.key), measure)
 }
 
-function placed(result: LayoutResult, bodies: readonly ChartBody[], s: number): PlacedBody[] {
-  const byKey = new Map(bodies.map((b) => [b.key, b]))
-  const f = result.font ?? 9
-  return result.rows.flatMap((row) =>
-    row.items.map((it) => ({
-      body: it.overflowBadge ? null : (byKey.get(it.text) ?? null),
-      badge: it.overflowBadge ? { count: result.overflow, s } : null,
-      x: it.x,
-      y: it.y,
-      w: it.w,
-      h: it.h,
-      f,
-    })),
+function registry(): Record<string, ChartVerifyEntry> {
+  window.__chartVerify ??= { charts: {} }
+  return window.__chartVerify.charts
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Ink metrics of the drawn face (the pill, the rule's clearance and verify() measure from the ink, not the advance)
+// ---------------------------------------------------------------------------------------------------
+
+let inkCtx: OffscreenCanvasRenderingContext2D | null | undefined
+const inkCache = new Map<string, Ink>()
+
+/**
+ * Chromium's text metrics of a run in the UI family (`--font-ui`: Inter, then its Devanagari fallback), cached per fonts
+ * generation. Without a 2D canvas (unit tests) the scene falls back to `fallbackInk`. Canvas cannot set tabular figures:
+ * the right sidebearing is taken from the canvas advance, so a degree's ink is never narrower than drawn.
+ */
+function canvasInk(gen: number): InkOf | undefined {
+  if (inkCtx === undefined) inkCtx = typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d')
+  const ctx = inkCtx
+  if (!ctx) return undefined
+  const family = getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim() || 'Inter, sans-serif'
+  return (text, size, weight) => {
+    const key = `${gen}|${weight}|${size}|${text}`
+    const hit = inkCache.get(key)
+    if (hit) return hit
+    ctx.font = `${weight} ${size}px ${family}`
+    const m = ctx.measureText(text)
+    const ink = Number.isFinite(m.actualBoundingBoxAscent)
+      ? { lsb: -m.actualBoundingBoxLeft, rsb: m.width - m.actualBoundingBoxRight, top: m.actualBoundingBoxAscent, foot: m.actualBoundingBoxDescent }
+      : fallbackInk(text, size)
+    inkCache.set(key, ink)
+    return ink
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Hit testing (token boxes first, then house polygons)
+// ---------------------------------------------------------------------------------------------------
+
+type Hit = { kind: 'token'; t: SceneToken } | { kind: 'cell'; sign: number } | null
+
+function hitTest(scene: Scene, x: number, y: number): Hit {
+  for (const t of scene.tokens) {
+    const b = t.box
+    if (x >= b.x0 - 1 && x <= b.x1 + 1 && y >= b.y0 - 1 && y <= b.y1 + 1) return { kind: 'token', t }
+  }
+  for (const c of scene.cells) if (pointInPolygon([x, y], c.poly)) return { kind: 'cell', sign: c.sign }
+  return null
+}
+
+/** What a hit means for hover: the house to light, the token to light, and the shared-store value. */
+interface HoverTarget {
+  sign: number | null
+  point: string | null
+  sel: Selection
+}
+
+function setHoverAttrs(svg: SVGSVGElement, sign: number | null, point: string | null): void {
+  if (sign === null) svg.removeAttribute('data-hover-sign')
+  else svg.setAttribute('data-hover-sign', String(sign))
+  if (point === null) svg.removeAttribute('data-hover-point')
+  else svg.setAttribute('data-hover-point', point)
+}
+
+/**
+ * The only hover subscriber of a chart: a leaf that renders nothing. It owns the delegated pointer listener (DOM only)
+ * and carries the shared hover onto the <svg>'s data attributes, so the chart itself never re-renders on hover.
+ */
+function HoverLayer(props: {
+  svgRef: RefObject<SVGSVGElement | null>
+  scene: Scene
+  target: (hit: Hit) => HoverTarget
+  resolve: (h: Selection) => { sign: number | null; point: string | null }
+}): null {
+  const { svgRef, scene, target, resolve } = props
+  const { hover, setHover } = useSelection()
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    let last = ''
+    const move = (e: PointerEvent): void => {
+      const r = svg.getBoundingClientRect()
+      const t = target(hitTest(scene, e.clientX - r.left, e.clientY - r.top))
+      const key = `${t.sign}|${t.point}`
+      if (key === last) return
+      last = key
+      setHoverAttrs(svg, t.sign, t.point)
+      setHover(t.sel)
+    }
+    const leave = (): void => {
+      last = ''
+      setHoverAttrs(svg, null, null)
+      setHover(null)
+    }
+    svg.addEventListener('pointermove', move)
+    svg.addEventListener('pointerleave', leave)
+    return () => {
+      svg.removeEventListener('pointermove', move)
+      svg.removeEventListener('pointerleave', leave)
+    }
+  }, [svgRef, scene, target, setHover])
+  useLayoutEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    const r = resolve(hover)
+    setHoverAttrs(svg, r.sign, r.point)
+  }, [svgRef, hover, resolve])
+  return null
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Pieces
+// ---------------------------------------------------------------------------------------------------
+
+const faceCache = new Map<string, number>()
+
+/**
+ * The advance of a centre-name run in its own face (chart.css `.ctr-name`: `--font-display` at 500; `.ctr-deva`:
+ * `--font-deva` at 400), cached per fonts generation; without a 2D canvas (unit tests) the scene's `faceWidthFallback`.
+ */
+function canvasFaceWidth(gen: number): FaceWidth | undefined {
+  if (inkCtx === undefined) inkCtx = typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d')
+  const ctx = inkCtx
+  if (!ctx) return undefined
+  const css = getComputedStyle(document.documentElement)
+  const fam = {
+    display: { family: css.getPropertyValue('--font-display').trim() || 'serif', weight: 500 },
+    deva: { family: css.getPropertyValue('--font-deva').trim() || 'sans-serif', weight: 400 },
+  }
+  return (text, size, face) => {
+    const key = `${gen}|${face}|${size}|${text}`
+    const hit = faceCache.get(key)
+    if (hit !== undefined) return hit
+    ctx.font = `${fam[face].weight} ${size}px ${fam[face].family}`
+    const w = ctx.measureText(text).width
+    faceCache.set(key, w)
+    return w
+  }
+}
+
+function anchorOf(t: SceneText): 'start' | 'middle' | 'end' | undefined {
+  return t.anchor === 'start' ? undefined : t.anchor
+}
+
+function SText({ t, extra }: { t: SceneText; extra?: string }): React.JSX.Element {
+  return (
+    <text
+      x={t.x}
+      y={t.y}
+      className={extra ? `${t.cls} ${extra}` : t.cls}
+      textAnchor={anchorOf(t)}
+      style={{ fontSize: `${t.size}px` }}
+      data-w={t.w === undefined ? undefined : Math.round(t.w * 100) / 100}
+      data-sign={t.sign}
+      lang={t.lang ?? devaLang(t.text)}
+    >
+      {t.text}
+      {t.tail && (
+        <tspan className={t.tail.cls} dx={t.tail.dx} lang={t.tail.lang ?? devaLang(t.tail.text)} style={t.tail.size ? { fontSize: `${t.tail.size}px` } : undefined}>
+          {t.tail.text}
+        </tspan>
+      )}
+    </text>
   )
 }
 
-export function ChartView(props: ChartViewProps): React.JSX.Element {
-  const { chart, varga, chartId, title, subtitle, transit, forceOverlay, numbers, bands, compact, extraHighlight } = props
-  const { display, groups, announce } = useApp()
-  const { selection, hover, select, setHover } = useSelection()
-  const fontsGen = useFontsReady()
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
-  const lagnaSign = vargaLagnaSign(chart, varga)
-  const script = display.labels.script
-  const style = display.chartStyle
-  const geom: GeometryOptions = useMemo(
-    () => ({
-      style,
-      southVariant: display.south.variant,
-      showSignLabels: display.fixedSign.showSignLabels,
-      northSignNumberPosition: display.north.signNumberPosition,
-    }),
-    [style, display.south.variant, display.fixedSign.showSignLabels, display.north.signNumberPosition],
-  )
-  const L = lagnaSign ?? 1
-  const regions = useMemo(() => allSignRegions(L, geom), [L, geom])
-  const natal = useMemo(() => (numbers ? [] : buildChartBodies(chart, varga, display, groups)), [chart, varga, display, groups, numbers])
-  const overlayOn = !numbers && !!transit && varga === 'D1' && (forceOverlay || display.transit.overlay)
-  const transitBodies = useMemo(() => (overlayOn && transit ? buildTransitBodies(transit, display) : []), [overlayOn, transit, display])
-  const natalBySign = useMemo(() => bodiesBySign(natal, display.labels.order), [natal, display.labels.order])
-  const transitBySign = useMemo(() => bodiesBySign(transitBodies, display.labels.order), [transitBodies, display.labels.order])
-
-  const layouts = useMemo(() => {
-    void fontsGen
-    const out = new Map<number, { natal: PlacedBody[]; transit: PlacedBody[]; sep: number | null; region: SignRegion }>()
-    for (const r of regions) {
-      const nb = natalBySign.get(r.s) ?? []
-      const tb = transitBySign.get(r.s) ?? []
-      if (overlayOn) {
-        const split = splitRegionForTransit(r.labelRegion)
-        out.set(r.s, {
-          natal: placed(layoutCell(split.natal, nb, script), nb, r.s),
-          transit: placed(layoutCell(split.transit, tb, script), tb, r.s),
-          sep: split.separatorY,
-          region: r,
-        })
-      } else {
-        out.set(r.s, { natal: placed(layoutCell(r.labelRegion, nb, script), nb, r.s), transit: [], sep: null, region: r })
-      }
-    }
-    return out
-  }, [regions, natalBySign, transitBySign, overlayOn, script, fontsGen])
-
-  // ------------------------------------------------------------------ selection / highlight
-  const signOfPoint = (code: PointId, which: 'natal' | 'transit' = 'natal'): number | null => {
-    const list = which === 'natal' ? natal : transitBodies
-    return list.find((b) => b.point === code)?.sign ?? null
-  }
-  const sync = display.sync.selection
-  const highlightFor = (sel: Selection): number | null => {
-    if (!sel || !selectionVisibleIn(sel, chartId, sync)) return null
-    if (sel.kind === 'graha') return signOfPoint(sel.code)
-    if (sel.kind === 'house' && !sync && sel.chartId !== chartId) return null
-    return mappedSign(sel, L, display.sync.houseMapping)
-  }
-  const selectedSign = highlightFor(selection)
-  const hoverSign = highlightFor(hover)
-  const selectedGraha = selection?.kind === 'graha' && selectionVisibleIn(selection, chartId, sync) ? selection.code : null
-  const hoverGraha = hover?.kind === 'graha' && selectionVisibleIn(hover, chartId, sync) ? hover.code : null
-
-  // ------------------------------------------------------------------ aspects (display §9.2)
-  const aspectGraha: PointId | null = display.aspects.mode === 'off' || numbers ? null : (hoverGraha ?? selectedGraha)
-  const aspectLines = useMemo(() => {
-    if (!aspectGraha || aspectGraha === 'As') return []
-    const from = natal.find((b) => b.point === aspectGraha)
-    if (!from) return []
-    const anchor = (s: number): Pt => (regions[s - 1] as SignRegion).anchor
-    if (display.aspects.kind === 'rasi') {
-      const targets = chart.dignity.rasiAspects[from.sign - 1] ?? []
-      return targets.map((t) => ({ to: t + 1, grade: 1 as number, rasi: true, a: anchor(from.sign), b: anchor(t + 1) }))
-    }
-    // Graha drishti is computed by the engine from D1 positions; it is drawn on the D1 chart only.
-    if (varga !== 'D1') return []
-    return chart.dignity.grahaAspects
-      .filter((a) => a.from === aspectGraha && (display.aspects.grades === 'all' || a.grade === 1))
-      .map((a) => ({ to: a.toSign + 1, grade: a.grade as number, rasi: false, a: anchor(from.sign), b: anchor(a.toSign + 1) }))
-  }, [aspectGraha, natal, regions, display.aspects.kind, display.aspects.grades, chart, varga])
-  const aspectTargets = new Set(aspectLines.map((l) => l.to))
-
-  const announceAspects = (code: PointId): void => {
-    if (display.aspects.mode === 'off' || code === 'As') return
-    const from = natal.find((b) => b.point === code)
-    if (!from) return
-    let targets: number[]
-    if (display.aspects.kind === 'rasi') targets = (chart.dignity.rasiAspects[from.sign - 1] ?? []).map((t) => t + 1)
-    else if (varga === 'D1') targets = chart.dignity.grahaAspects.filter((a) => a.from === code && (display.aspects.grades === 'all' || a.grade === 1)).map((a) => a.toSign + 1)
-    else return
-    announce(aspectAnnouncement(code, targets, L))
-  }
-
-  // ------------------------------------------------------------------ keyboard (display §9.7)
-  const [focusSign, setFocusSign] = useState<number>(L)
-  const [hasFocus, setHasFocus] = useState(false)
-  const [popover, setPopover] = useState<number | null>(null)
-  const cellRefs = useRef(new Map<number, SVGGElement>())
-  const wrapRef = useRef<HTMLDivElement>(null)
-
-  const cellSelection = (s: number): Selection =>
-    style === 'north' ? { kind: 'house', h: regions[s - 1]?.h ?? 1, chartId, lagnaSign: L } : { kind: 'sign', s, chartId }
-
-  const selectGraha = (code: PointId): void => {
-    const same = selection?.kind === 'graha' && selection.code === code
-    select(same ? null : { kind: 'graha', code, chartId })
-    if (!same) announceAspects(code)
-  }
-
-  const onKeyDown = (e: KeyboardEvent<SVGSVGElement>): void => {
-    if (e.key === 'Escape') {
-      if (popover !== null) setPopover(null)
-      else select(null)
-      return
-    }
-    const target = e.target as Element
-    const onCell = target.getAttribute('data-cell') !== null
-    if (!onCell) return
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      select(cellSelection(focusSign))
-      return
-    }
-    if (e.key === ' ') {
-      e.preventDefault()
-      const first = (natalBySign.get(focusSign) ?? []).find((b) => b.point && b.point !== 'As')
-      if (first?.point) selectGraha(first.point)
-      return
-    }
-    const next = navigate(focusSign, e.key, { style, mode: display.a11y.chartArrowMode, southVariant: display.south.variant, lagnaSign: L })
-    if (next === null) return
-    e.preventDefault()
-    setFocusSign(next)
-    cellRefs.current.get(next)?.focus()
-  }
-
-  // ------------------------------------------------------------------ rendering helpers
-  const titleId = `${uid}-title`
-  const descId = `${uid}-desc`
-  const summary = useMemo(() => {
-    if (numbers) return `${title}: ${regions.map((r) => `${signEnglish(r.s - 1)} ${numbers[r.s - 1] ?? 0}`).join('; ')}`
-    const occupied = regions.filter((r) => (natalBySign.get(r.s) ?? []).length > 0)
-    return `${title}. ${occupied.map((r) => `${style === 'north' ? `House ${r.h}` : signEnglish(r.s - 1)}: ${(natalBySign.get(r.s) ?? []).map((b) => b.accessibleName.split(',')[0]).join(', ')}`).join('. ')}`
-  }, [numbers, title, regions, natalBySign, style])
-
-  const bandFill = (b: SavBand): string => (b === 'A' ? 'var(--c-exalt)' : b === 'B' ? 'var(--c-combust)' : 'var(--c-debil)')
-
-  const renderLabel = (p: PlacedBody, kind: 'natal' | 'transit'): ReactNode => {
-    const cy = p.y + p.h / 2
-    if (p.badge) {
-      const s = p.badge.s
-      const h = regions[s - 1]?.h ?? 0
-      return (
-        <g
-          key={`badge-${s}-${kind}`}
-          role="button"
-          tabIndex={hasFocus && focusSign === s ? 0 : -1}
-          aria-label={`${p.badge.count} more bodies in ${style === 'north' ? `house ${h}` : signEnglish(s - 1)}`}
-          className="badge-btn"
-          onClick={(e) => {
-            e.stopPropagation()
-            setPopover(s)
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              e.stopPropagation()
-              setPopover(s)
-            }
-          }}
-        >
-          <rect x={p.x - 2} y={p.y} width={p.w + 4} height={p.h} rx={3} className="badge-rect" />
-          <text x={p.x} y={cy} fontSize={p.f} dominantBaseline="central" className="badge-text">
-            {toNumerals(`+${p.badge.count}`, display.format.numerals)}
-          </text>
-        </g>
-      )
-    }
-    const b = p.body
-    if (!b) return null
-    const f = p.f
-    const main = `${b.name}${b.deg}`
-    let cursor = p.x + measureText(main, f)
-    const markerEls: ReactNode[] = []
-    b.markers.forEach((m, i) => {
-      const t = markerText(m, script)
-      if (t !== null && !isVectorMarker(m)) {
-        markerEls.push(
-          <text key={i} x={cursor} y={cy - 0.32 * f} fontSize={0.75 * f} dominantBaseline="central" className={`mk ${MARKER_CLASS[m]}`}>
-            {t}
-          </text>,
-        )
-        cursor += measureText(t, 0.75 * f)
-      } else {
-        cursor += 0.15 * f
-        const sc = 0.07 * f
-        markerEls.push(
-          <path
-            key={i}
-            d={VECTOR_PATH[m]}
-            transform={`translate(${cursor} ${cy - 0.42 * f}) scale(${sc})`}
-            className={`mkv ${MARKER_CLASS[m]}`}
-            vectorEffect={m === 'vargottama' ? 'non-scaling-stroke' : undefined}
-          />,
-        )
-        cursor += 0.7 * f
-      }
-    })
-    const isSel = b.point !== null && kind === 'natal' && selectedGraha === b.point
-    const isHover = b.point !== null && kind === 'natal' && hoverGraha === b.point
-    const hitPad = Math.max(0, (24 - p.h) / 2)
+function TokenG({ t }: { t: SceneToken }): React.JSX.Element {
+  const r2 = (v: number): number => Math.round(v * 100) / 100
+  if (t.chip) {
     return (
-      <g
-        key={b.key}
-        role="button"
-        tabIndex={hasFocus && focusSign === b.sign ? 0 : -1}
-        aria-label={b.accessibleName}
-        aria-pressed={isSel}
-        data-point={b.point ?? b.key}
-        data-kind={kind}
-        className={`lbl lbl-${b.group}${isSel ? ' sel' : ''}${isHover ? ' hov' : ''}`}
-        onClick={(e) => {
-          e.stopPropagation()
-          if (b.point) selectGraha(b.point)
-        }}
-        onKeyDown={(e) => {
-          if ((e.key === 'Enter' || e.key === ' ') && b.point) {
-            e.preventDefault()
-            e.stopPropagation()
-            selectGraha(b.point)
-          } else if (e.key === 'Escape') {
-            e.stopPropagation()
-            cellRefs.current.get(b.sign)?.focus()
-          }
-        }}
-        onMouseEnter={() => {
-          if (b.point && kind === 'natal') {
-            setHover({ kind: 'graha', code: b.point, chartId })
-            if (display.aspects.mode === 'hover') announceAspects(b.point)
-          }
-        }}
-        onMouseLeave={() => setHover(null)}
-      >
-        <title>{b.accessibleName}</title>
-        <rect x={p.x - 2} y={p.y - hitPad} width={p.w + 4} height={p.h + 2 * hitPad} className="hit" />
-        {isSel && <rect x={p.x - 2.5} y={p.y + 0.5} width={p.w + 5} height={p.h - 1} rx={3} className="sel-outline" />}
-        <text x={p.x} y={cy} fontSize={f} dominantBaseline="central" className={`lbl-text${kind === 'transit' ? ' transit' : ''}`}>
-          {main}
+      <g className="badge-btn" data-sign={t.sign || undefined} data-hidden={t.chip.hidden.join(' ')}>
+        <rect className="more" x={r2(t.chip.x)} y={r2(t.chip.y)} width={r2(t.chip.w)} height={r2(t.chip.h)} rx={r2(t.chip.rx)} />
+        <text className="more-t" x={r2(t.abbr.x)} y={t.base - 0.5} textAnchor="middle" style={{ fontSize: `${t.abbr.size}px`, fontWeight: 600 }} data-w={r2(t.abbr.w)} lang={devaLang(t.abbr.text)}>
+          {t.abbr.text}
         </text>
-        {markerEls}
       </g>
     )
   }
+  const k = t.kind === 'transit' ? ' transit' : t.kind === 'secondary' ? ' sec' : ''
+  const st = t.dim ? ' dim' : ''
+  // unknown birth time (UT-7): an open sign greys the whole token over a dotted underline; an open arrow, R or C greys
+  // that mark alone over a dotted rule of its own (`mu`)
+  const vy = t.varies ? ' vy' : ''
+  return (
+    <g className={`lbl${t.sel ? ' sel' : ''}${t.varies ? ' varies' : ''}`} data-kind={t.kind} data-point={t.point ?? t.id} data-id={t.id} data-sign={t.sign}>
+      {t.pill && <rect className={t.ring ? 'pill-sel ring' : 'pill-sel'} x={r2(t.pill.x)} y={r2(t.pill.y)} width={r2(t.pill.w)} height={r2(t.pill.h)} rx={PILL_RX} />}
+      <rect className="hit" x={r2(t.box.x0 - 2)} y={r2(t.box.y0)} width={r2(t.box.x1 - t.box.x0 + 4)} height={r2(t.box.y1 - t.box.y0)} />
+      <text
+        className={`lbl-text tk${t.as ? ' as' : ''}${k}${st}${vy}`}
+        x={r2(t.abbr.x)}
+        y={t.base}
+        style={{ fontSize: `${t.abbr.size}px`, fontWeight: t.abbr.weight }}
+        data-w={r2(t.abbr.w)}
+        lang={devaLang(t.abbr.text)}
+      >
+        {t.abbr.text}
+      </text>
+      {t.ll && <line className={`ll${t.ll.varies ? ' vy' : ''}`} x1={r2(t.ll.x1)} x2={r2(t.ll.x2)} y1={t.ll.y} y2={t.ll.y} />}
+      {t.vu && <line className="vu" x1={r2(t.vu.x1)} x2={r2(t.vu.x2)} y1={t.vu.y} y2={t.vu.y} />}
+      {t.mk && (
+        <text className={`mk${st}${t.varies || t.mkVaries ? ' vy' : ''}`} x={r2(t.mk.x)} y={t.mk.y} style={{ fontSize: `${t.mk.size}px`, letterSpacing: `${t.mk.ls}px` }} data-w={r2(t.mk.w)} lang={devaLang(t.mk.text)}>
+          {/* a run of which only some letters are open greys those alone (one text run: its advance and tracking hold) */}
+          {!t.varies && !t.mkVaries && t.mk.parts.some((q) => q.vy)
+            ? t.mk.parts.map((q, i) => (
+                <tspan key={i} className={q.vy ? 'vy' : undefined}>
+                  {q.text}
+                </tspan>
+              ))
+            : t.mk.text}
+        </text>
+      )}
+      {t.arrow && <path className={`arw${st}${t.varies || t.arrowVaries ? ' vy' : ''}`} d={t.arrow} />}
+      {/* an open mark (or degree) of a token whose sign is fixed: a dotted rule under it, with its grey (never colour alone) */}
+      {t.mu.map((u, i) => (
+        <line key={`mu${i}`} className={u.deg ? 'mu dgu' : 'mu'} x1={r2(u.x1)} x2={r2(u.x2)} y1={u.y} y2={u.y} />
+      ))}
+      {t.deg && (
+        <text className={`dg${st}${t.varies || t.degVaries ? ' vy' : ''}`} x={r2(t.deg.x)} y={t.base} style={{ fontSize: `${t.deg.size}px` }} data-w={r2(t.deg.w)} lang={devaLang(t.deg.text)}>
+          {t.deg.text}
+        </text>
+      )}
+    </g>
+  )
+}
 
-  // ------------------------------------------------------------------ main SVG
-  const frameLines = style === 'north' ? NORTH_LINES : style === 'south' ? SOUTH_LINES : EAST_LINES
-  const showFrame = style !== 'east' || display.east.frame
-  const lagnaLine = style === 'south' && !numbers ? southLagnaMarker(L, display.south.variant, display.south.lagnaMarker) : null
-  const centreTitle = style !== 'north'
+/** One window of a knock-out mask (black on the mask's white: the hatch or the dots are cut there, on a straight edge). */
+function KoEl({ k }: { k: KoShape }): React.JSX.Element {
+  const r2 = (v: number): number => Math.round(v * 100) / 100
+  if (k.k === 'disc') return <circle cx={r2(k.cx)} cy={r2(k.cy)} r={r2(k.r)} style={{ fill: '#000' }} />
+  return <rect x={r2(k.x)} y={r2(k.y)} width={r2(k.w)} height={r2(k.h)} style={{ fill: '#000' }} />
+}
 
-  if (lagnaSign === null) {
+/** A token's degrees as the table and the chip's list write them (`12°56′`); none for a secondary point. */
+function tokenDeg(t: ChartToken, numerals: 'latin' | 'devanagari'): string {
+  return t.kind === 'secondary' ? '' : degreeText(t.deg, 'dm', numerals)
+}
+
+/**
+ * Unknown birth time: the token's degree as the table and the chip's list write it (`dm`) is open while its sign is fixed
+ * (`ChartToken.degVaries`, W8 / W14): it carries the shared varies mark of its own. A degree of an open sign greys with
+ * its token, whose underline and title say the sign is open (as the drawing greys it).
+ */
+function tokenDegOpen(t: ChartToken): boolean {
+  return t.degVaries.dm && !t.varies
+}
+
+/**
+ * The title of an open fact of a token (W16: the shared varies mark is the dotted rule and the unknown-time title), the
+ * fact named first as the Grahas table names its State tags (`Retrograde. The birth time is unknown: …`).
+ */
+const variesTitle = (fact: string): string => `${fact}. ${VARIES_TITLE}`
+
+/**
+ * A token in text (`Ju R ↑ 6°01′`): abbreviation, markers, dignity arrow (the R / C letters and the arrow as the chart
+ * draws them) and, unless `noDeg` (the chip's list sets them in their own column), degrees. Under an unknown birth time a
+ * token whose sign is open greys whole, its abbreviation over the dotted rule and titled, as the drawing greys it; on a
+ * fixed sign an open R, C, arrow or degree carries the mark alone, each titled and said.
+ */
+function TokenCell({ t, numerals, letters, noDeg }: { t: ChartToken; numerals: 'latin' | 'devanagari'; letters: { R: string; C: string }; noDeg?: boolean }): React.JSX.Element {
+  const marks = markParts(`${t.retro ? letters.R : ''}${t.combust ? letters.C : ''}`, t, letters)
+  const run = marks.map((q) => q.text).join('')
+  const deg = noDeg ? '' : tokenDeg(t, numerals)
+  const degOpen = tokenDegOpen(t)
+  return (
+    <span className={`ct-tok${t.as ? ' as' : ''}${t.kind === 'transit' ? ' transit' : ''}${t.varies ? ' vy' : ''}`}>
+      <b lang={devaLang(t.abbr)} title={t.varies ? variesTitle('Sign') : undefined}>
+        {t.abbr}
+      </b>
+      {run && (
+        // Each letter carries its own `lang`, never the <sup>: an open letter is the marked `.vy` itself, so base.css sees
+        // the Devanagari in the mark and gives its rule W18's depth (on the <sup>, the mark's व kept 3 px). One `lang` per
+        // run, never two nested, so the Devanagari 1.1em never compounds (chart.css holds the letters at the sup's 10 px).
+        <sup>
+          {marks.map((q, i) => {
+            // an open letter on a fixed sign is marked alone; on an open sign it greys with its token (no rule of its own)
+            const open = q.vy && !t.varies
+            const isR = i === 0 && t.retro && q.text === letters.R
+            return (
+              <span key={i} className={open ? 'vy' : undefined} lang={devaLang(q.text)} title={open ? variesTitle(isR ? 'Retrograde' : 'Combust') : undefined}>
+                {q.text}
+              </span>
+            )
+          })}
+        </sup>
+      )}
+      {t.arrow && (
+        // an open arrow on a fixed sign greys over a dotted rule, as an open letter does (chart.css `.ct-arw.vy`); an
+        // inline <svg> takes its tooltip from its <title>
+        <svg className={`ct-arw${t.arrowVaries && !t.varies ? ' vy' : ''}`} width="8" height="10" viewBox="0 0 8 10" aria-hidden="true">
+          {t.arrowVaries && !t.varies && <title>{variesTitle(t.arrow === 'up' ? 'Exalted' : 'Debilitated')}</title>}
+          <path d={t.arrow === 'up' ? 'M4 9V1.5M1.5 4 4 1.5 6.5 4' : 'M4 1v7.5M1.5 6 4 8.5 6.5 6'} />
+        </svg>
+      )}
+      {deg && (
+        <>
+          {' '}
+          <span className={degOpen ? 'num vy' : 'num'} lang={devaLang(deg)} title={degOpen ? variesTitle('Degree') : undefined}>
+            {deg}
+          </span>
+        </>
+      )}
+      {t.retroVaries && <span className="visually-hidden"> (retrograde {VARIES})</span>}
+      {t.combustVaries && <span className="visually-hidden"> (combust {VARIES})</span>}
+      {t.arrow && t.arrowVaries && !t.varies && (
+        <span className="visually-hidden">
+          {' '}
+          ({t.arrow === 'up' ? 'exalted' : 'debilitated'} {VARIES})
+        </span>
+      )}
+      {deg && degOpen && <span className="visually-hidden"> (degree {VARIES})</span>}
+      {t.varies && <span className="visually-hidden"> (sign {VARIES})</span>}
+    </span>
+  )
+}
+
+/** A token's box in the drawing's own coordinates (svg-local px). */
+interface Anchor {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+
+/** The popover's room: the viewport cut by every ancestor that clips its overflow (a scrolling view, a card). */
+function clipRect(el: Element): { left: number; top: number; right: number; bottom: number } {
+  const de = document.documentElement
+  const r = { left: 0, top: 0, right: de.clientWidth, bottom: de.clientHeight }
+  for (let a = el.parentElement; a && a !== document.body && a !== de; a = a.parentElement) {
+    const cs = getComputedStyle(a)
+    if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue
+    const b = a.getBoundingClientRect()
+    const left = b.left + a.clientLeft
+    const top = b.top + a.clientTop
+    r.left = Math.max(r.left, left)
+    r.top = Math.max(r.top, top)
+    r.right = Math.min(r.right, left + a.clientWidth)
+    r.bottom = Math.min(r.bottom, top + a.clientHeight)
+  }
+  return r
+}
+
+/** The popover's inset from the edge of its room. */
+const POP_INSET = 8
+/** The popover's offset from the chip it lists. */
+const POP_GAP = 4
+
+/**
+ * The chip's list (DESIGN §6): a non-modal dialog named by its visible heading. The focus lands on Close. Leaving the
+ * dialog (Tab, Shift+Tab, a click elsewhere) closes it where the focus went, so it never hides the next tab stop
+ * (WCAG 2.4.11); Close and Escape close it and hand the focus to the chip's house. A new scene (the style key, a varga or
+ * slot change, a resize, a new focus) unmounts it: if it held the focus then, the house takes it, never <body>.
+ *
+ * It opens under the chip, or over it where the room below is short, and is kept POP_INSET inside the viewport and every
+ * clipping ancestor on all four sides (issue U2-qa1-15): the chip's box is the drawing's, placed through the <svg>'s own
+ * client rect, so a centred stage wider than the drawing moves it with the drawing.
+ * Exported for its static render in test/ui/chartScene.test.ts (the varies marks' `lang` and line).
+ */
+export function ChipPopover(props: {
+  popRef: RefObject<HTMLDivElement | null>
+  svgRef: RefObject<SVGSVGElement | null>
+  headId: string
+  anchor: Anchor
+  house: string
+  signIast: string
+  /** Unknown birth time with house 1 open (`ChartTokenSet.lagnaVaries`): the heading's sign is that house's for the working moment only. */
+  lagnaVaries: boolean
+  bodies: readonly ChartToken[]
+  numerals: 'latin' | 'devanagari'
+  letters: { R: string; C: string }
+  onClose: (refocus: boolean) => void
+  /** Called as the dialog unmounts while it holds the focus (a new scene). */
+  onFocusLost: () => void
+}): React.JSX.Element {
+  const { popRef, svgRef, onClose, onFocusLost } = props
+  const { x0, y0, x1, y1 } = props.anchor
+  const [pos, setPos] = useState<{ left: number; top: number }>({ left: x0, top: y1 + POP_GAP })
+  useLayoutEffect(() => {
+    const place = (): void => {
+      const el = popRef.current
+      const svg = svgRef.current
+      const parent = el?.offsetParent
+      if (!el || !svg || !(parent instanceof HTMLElement)) return
+      const sr = svg.getBoundingClientRect()
+      const pr = parent.getBoundingClientRect()
+      const w = el.offsetWidth
+      const h = el.offsetHeight
+      const room = clipRect(el)
+      let vx = sr.left + x0
+      let vy = sr.top + y1 + POP_GAP
+      // over the chip when the room below is short and the room above is not
+      const above = sr.top + y0 - POP_GAP - h
+      if (vy + h > room.bottom - POP_INSET && above >= room.top + POP_INSET) vy = above
+      vx = Math.max(room.left + POP_INSET, Math.min(vx, room.right - POP_INSET - w))
+      vy = Math.max(room.top + POP_INSET, Math.min(vy, room.bottom - POP_INSET - h))
+      const left = Math.round(vx - pr.left - parent.clientLeft)
+      const top = Math.round(vy - pr.top - parent.clientTop)
+      setPos((p) => (p.left === left && p.top === top ? p : { left, top }))
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [popRef, svgRef, x0, y0, x1, y1])
+  const lost = useRef(onFocusLost)
+  useLayoutEffect(() => {
+    lost.current = onFocusLost
+  })
+  // a layout cleanup runs before React removes the dialog's nodes, so the focus can still be seen inside it. The house
+  // takes the focus only after the commit: a new style reorders the house polygons, and moving a focused node blurs it
+  useLayoutEffect(() => {
+    const el = popRef.current
+    return () => {
+      if (!el || !el.contains(document.activeElement)) return
+      const handOff = lost.current
+      queueMicrotask(() => {
+        const a = document.activeElement
+        if (!a || a === document.body) handOff()
+      })
+    }
+  }, [popRef])
+  return (
+    <div
+      ref={popRef}
+      className="chart-popover"
+      role="dialog"
+      aria-labelledby={props.headId}
+      style={{ left: pos.left, top: pos.top }}
+      onBlur={(e) => {
+        const to = e.relatedTarget as Node | null
+        if (to && !e.currentTarget.contains(to)) onClose(false)
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return
+        // the innermost layer takes Escape: the shell's (clear the focus object) does not run
+        e.preventDefault()
+        onClose(true)
+      }}
+    >
+      <div className="pop-h" id={props.headId}>
+        House <span lang={devaLang(props.house)}>{props.house}</span>
+        {/* a flex row draws the gap; the space keeps the dialog's name `House 2 Siṃha`, not `House 2Siṃha` */}{' '}
+        {/* an open lagna: the house's sign is the shared varies mark, as the table's Rāśi and the drawing's house label
+            (W8, W16); the dialog's name then ends `(varies with birth time)` */}
+        <span className={props.lagnaVaries ? 'pop-sign vy' : 'pop-sign'} lang="sa-Latn" title={props.lagnaVaries ? variesTitle('Rāśi of this bhāva') : undefined}>
+          {props.signIast}
+        </span>
+        {props.lagnaVaries && <span className="visually-hidden"> ({VARIES})</span>}
+      </div>
+      {/* one grid of three columns (token, degrees, name) that every row shares through its subgrid, so the names start
+          at one x and the degrees end at one x; the popover takes its own width, never the narrow tile's (chart.css).
+          The list is one varies line (base.css `.vy-line`, W18), as the table is: its marks sit in different parents
+          and at three sizes (an open sign's abbreviation, a 10 px superscript letter, a Devanagari-numeral degree at
+          1.1em), so per mark one list drew its rules at 3, 4.2, 5.04 and 5.54 px down one column. The list takes the
+          depth once at its 12 px: 5.04 px where any mark in it holds Devanagari, else 3 px. */}
+      <ul className="vy-line">
+        {props.bodies.map((t) => {
+          const deg = tokenDeg(t, props.numerals)
+          // its degree column: the varies mark where the degree alone is open (`tokenDegOpen`), grey with an open sign.
+          // The cell is the grid's column; the degree's run inside it carries its `lang` and, when open, the mark, one
+          // element for both (as the table's `.num`), so base.css sees a Devanagari-numeral degree in the mark (W18; with
+          // the `lang` on the cell, `४°१९′`'s rule kept 3 px). One `lang`, never on both: the 1.1em would compound
+          const open = deg !== '' && tokenDegOpen(t)
+          return (
+            <li key={t.id} aria-label={t.spoken}>
+              <TokenCell t={t} numerals={props.numerals} letters={props.letters} noDeg />
+              <span className={`pop-deg num${t.kind === 'transit' ? ' transit' : ''}${t.varies ? ' sv' : ''}`}>
+                {deg && (
+                  <span className={open ? 'vy' : undefined} lang={devaLang(deg)} title={open ? variesTitle('Degree') : undefined}>
+                    {deg}
+                  </span>
+                )}
+              </span>
+              <span className="pop-nm" lang="sa-Latn">
+                {t.name}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      <button type="button" className="btn small" autoFocus onClick={() => onClose(true)}>
+        Close
+      </button>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------------
+// ChartView
+// ---------------------------------------------------------------------------------------------------
+
+/**
+ * Memoised: a parent that re-renders on hover (a hover-subscribed view) must not re-render the chart (P2). Pass stable
+ * props (the chart object, strings, memoised arrays) to keep it that way.
+ */
+export const ChartView = memo(ChartViewImpl)
+
+function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
+  const { chart, varga, chartId, title, subtitle, transit, forceOverlay, numbers, bands, compact, extraHighlight, highlightSigns, figure } = props
+  const picture = props.reference === true
+  const from: ChartFrom = props.reference === 'moon' ? 'moon' : 'lagna'
+  const { display, groups, announce } = useApp()
+  const { selection, select } = useSelectionOnly()
+  const fontsGen = useFontsReady()
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const verifyKey = `${chartId}#${uid}`
+  const style = display.chartStyle
+  const script = display.labels.script
+  const numerals = display.format.numerals
+  const ref = picture ? REF_PICTURE : (props.size ?? (compact ? REF_TILE : REF_SLOT))
+
+  // ------------------------------------------------------------------ measured edge and device pixel ratio
+  const stageRef = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const el = stageRef.current
+    if (!el || picture) return
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.target.getBoundingClientRect().width ?? 0
+      setWidth(w > 0 ? w : null)
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [picture])
+  // the width edge follows the stage; a double tile's height edge is its span's, its rectangle drawn smaller as a whole
+  // where the stage is narrower, so the drawn height never exceeds the host's (`stageEdges`); every other chart is square
+  const { s, sh } = picture ? { s: REF_PICTURE, sh: undefined } : stageEdges(ref, width, PAD, MIN_EDGE, props.height)
+  // without a window (a view rendered to markup in a unit test), the 1x ground
+  const [dpr, setDpr] = useState(() => (typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1))
+  useEffect(() => {
+    const mq = window.matchMedia(`(resolution: ${dpr}dppx)`)
+    const on = (): void => setDpr(window.devicePixelRatio || 1)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [dpr])
+
+  // ------------------------------------------------------------------ tokens, focus, dṛṣṭi
+  // the aṣṭakavarga form's numbers: twelve finite values, else "not computed" (never a 0 in their place)
+  const avNums = useMemo(() => (numbers && numbers.length === 12 && numbers.every((n) => typeof n === 'number' && Number.isFinite(n)) ? numbers : null), [numbers])
+  // which of them the unknown birth time leaves open (W14), as twelve flags keyed by their answers, so the drawing is
+  // rebuilt only when an answer changes, never for a new function with the same answers
+  const vyFn = props.numbersVaries
+  const avOpenKey = avNums && vyFn ? Array.from({ length: 12 }, (_, i) => (vyFn(i) ? '1' : '0')).join('') : ''
+  const avOpen = useMemo(() => (avOpenKey.includes('1') ? [...avOpenKey].map((c) => c === '1') : null), [avOpenKey])
+  const avOpenAt = (sign: number): boolean => avOpen?.[sign - 1] === true
+  const overlayOn = !numbers && !!transit && varga === 'D1' && from === 'lagna' && (forceOverlay || display.transit.overlay)
+  const set = useMemo(
+    () => chartTokenSet(chart, varga, from, display, numbers || picture ? NO_OPTIONAL_GROUPS : groups, overlayOn ? (transit ?? null) : null),
+    [chart, varga, from, display, numbers, picture, groups, overlayOn, transit],
+  )
+  const aspectKind = props.aspects ?? display.aspects.kind
+  const grades = display.aspects.grades
+  const aspectsOn = display.aspects.mode !== 'off'
+  const sync = display.sync.selection
+  const houseMapping = display.sync.houseMapping
+
+  // the aṣṭakavarga form draws no graha: it takes a house (sign) focus only, as its wash and aria-pressed
+  const focus: FocusObject = useMemo(() => {
+    if (picture || !set || !selection || !selectionVisibleIn(selection, chartId, sync)) return null
+    if (selection.kind === 'graha') return numbers ? null : { kind: 'graha', code: selection.code }
+    const sign = mappedSign(selection, set.lagnaSign, houseMapping)
+    return sign === null ? null : { kind: 'sign', sign, dimD1: true }
+  }, [picture, numbers, set, selection, chartId, sync, houseMapping])
+  // the figure's ring set and its dimming (IN-yoga §2): every other natal graha while one is ringed; As never
+  const figureRing = figure?.ring
+  const ringSet = useMemo(() => (figureRing ? new Set<string>(figureRing) : undefined), [figureRing])
+  const ringDim = useMemo(
+    () =>
+      ringSet && ringSet.size && set
+        ? new Set(set.tokens.filter((t) => t.kind === 'natal' && !t.as && t.point !== null && !ringSet.has(t.id)).map((t) => t.id))
+        : NO_DIM,
+    [ringSet, set],
+  )
+  const flags = useMemo(() => {
+    if (!set) return null
+    const f = focusFlags(chart, set, focus, { kind: aspectKind, grades, on: aspectsOn })
+    // the figure draws no mark of the focus: the accent is its rings', the dimming its own, and the bhāva wash is the
+    // lit bhāvas' (2A-3), so a focused house is said in its hit's words only (IN-yoga §2)
+    if (ringSet) return { focusSign: null, hatchSigns: [], sel: null, dim: ringDim }
+    // a varga tile shows the focus as the wash and the dimming only: a pill (and its halo) would widen the focused
+    // token by its padding in a 202 px tile, and the hatch is the workspace chart's (issue U2-1)
+    return compact ? { ...f, sel: null, hatchSigns: [] } : f
+  }, [chart, set, focus, aspectKind, grades, aspectsOn, compact, ringSet, ringDim])
+  const hoverHatch = useMemo(() => {
+    const m = new Map<number, string[]>()
+    // the figure draws no dṛṣṭi hatch, the hover's included (IN-yoga §2)
+    if (!set || picture || numbers || !aspectsOn || set.varga !== 'D1' || ringSet) return m
+    for (const p of PLANET_IDS) {
+      for (const sign of aspectTargets(chart, p, aspectKind, grades)) {
+        const list = m.get(sign) ?? []
+        list.push(p)
+        m.set(sign, list)
+      }
+    }
+    return m
+  }, [chart, set, picture, numbers, aspectsOn, aspectKind, grades, ringSet])
+
+  const centre: CentreCaption | null = useMemo(() => {
+    if (!set || style === 'north') return null
+    if (numbers) return { key: title, iast: '', deva: null, lagna: '' }
+    const nm = from === 'moon' ? CANDRA_NAME : VARGA_IAST[varga]
+    // the name pair and `Lagna Cn 19°24′` (`Lagna = Moon Aq` for Candra lagna, issue U2-qa2-18) in both styles; the
+    // scene fits the pair and the line to East's narrower centre square (review item 4: East drew `Rāśi` alone and `ल मी`)
+    return { key: chartKey(varga, from, display), iast: nm.iast, deva: nm.deva, ...centreLagna(set, style, from, script, numerals) }
+  }, [set, style, numbers, title, from, varga, display, script, numerals])
+
+  const tw: TextWidth = useMemo(() => {
+    void fontsGen
+    return (text, size, weight, ls = 0) => measureText(text, size, weight) + ls * [...text].length
+  }, [fontsGen])
+  const ink = useMemo(() => canvasInk(fontsGen), [fontsGen])
+  const faceW = useMemo(() => canvasFaceWidth(fontsGen), [fontsGen])
+  const letters = useMemo(() => (script === 'hi' ? { R: 'व', C: 'अ' } : { R: 'R', C: 'C' }), [script])
+
+  // what the packing reads: everything but the edge, the focus and the highlights (a focus never moves a token)
+  // the figure draws no degrees (IN-yoga §2): its rings are round the abbreviations, and under an unknown time a degree
+  // is a working value the card's chrome never prints
+  const figured = figure !== undefined
+  const sceneBase = useMemo((): Omit<SceneOptions, 's' | 'focus' | 'extraHatch' | 'lit' | 'hoverHatch'> | null => {
+    if (!set) return null
+    return {
+      style,
+      pad: PAD,
+      dpr,
+      // the dark-theme halo is always built; chart.css shows it only under data-theme="dark"
+      dark: true,
+      set,
+      kbdSign: null,
+      southVariant: display.south.variant,
+      southLagnaMarker: display.south.lagnaMarker,
+      signLabels: display.fixedSign.showSignLabels,
+      frame: style !== 'east' || display.east.frame,
+      lagnaLordUnderline: display.chartAids.lagnaLordUnderline && !numbers,
+      moonRing: display.chartAids.moonRing,
+      centre,
+      detailCap: compact || figured ? 'none' : display.labels.chartDegrees,
+      order: display.labels.order,
+      markerLetters: letters,
+      degText: (deg, d) => degreeText(deg, d, numerals),
+      signAbbr: (sign) => signAbbr(sign - 1, script),
+      numeral: (n) => toNumerals(String(n), numerals),
+      numbers: numbers ?? null,
+      numbersVaries: avOpen,
+      bands: numbers && bands ? savBand : null,
+      tw,
+      ink,
+      ...(faceW ? { faceW } : {}),
+      // a varga tile under its floor is reported by name (U2.md §6), not left to surface as a "+n" chip
+      ...(compact ? { floor: REF_TILE } : {}),
+    }
+  }, [set, style, dpr, display, numbers, avOpen, centre, compact, figured, letters, numerals, script, bands, tw, ink, faceW])
+  const scene = useMemo(
+    () => (sceneBase && flags ? buildScene({ ...sceneBase, s, ...(sh !== undefined ? { sh } : {}), focus: flags, extraHatch: extraHighlight ?? [], lit: highlightSigns ?? [], hoverHatch, ...(ringSet ? { ring: ringSet } : {}) }) : null),
+    [sceneBase, s, sh, flags, extraHighlight, highlightSigns, hoverHatch, ringSet],
+  )
+  // a compact chart's fit at `fitEdge` (`onFit`): the drawn scene where it is drawn at that edge, else (for a caller
+  // that asks) one built there without a focus or highlights, so the answer is the same whatever edge it is drawn at
+  const onFit = props.onFit
+  const fitEdge = props.fitEdge ?? REF_TILE
+  const tile = compact === true && !picture && !numbers
+  // the drawn scene answers only where it is the fit edge's square (`isFitSquare`, round U2-f4)
+  const atTile = isFitSquare(s, sh, fitEdge)
+  const judge = tile && onFit !== undefined && !atTile
+  const fitScene = useMemo(() => (judge && sceneBase ? buildScene({ ...sceneBase, s: fitEdge, focus: NO_FOCUS, extraHatch: [], lit: [], hoverHatch: NO_HATCH }) : null), [judge, sceneBase, fitEdge])
+  const fitAudit = !tile ? null : atTile ? (scene?.audit ?? null) : (fitScene?.audit ?? null)
+  const fit = fitAudit ? drawsWhole(fitAudit) : null
+  // before paint, so a grid that draws the tile double never shows its chip for a frame
+  useLayoutEffect(() => {
+    if (fit !== null) onFit?.(fit)
+  }, [fit, onFit])
+
+  // ------------------------------------------------------------------ verify() after every render, render count
+  // the figure's report (IN-yoga §3) after each draw: an effect event, so a new callback alone never re-runs the verify
+  const reportFigure = useEffectEvent((r: FigureVerify): void => figure?.onVerify?.(r))
+  useLayoutEffect(() => {
+    if (!scene) return
+    const reg = registry()
+    const prev = reg[verifyKey]
+    const problems = verifyScene(scene.audit)
+    reg[verifyKey] = { chartId, varga: from === 'moon' ? 'Candra' : varga, style, s: scene.s, sc: scene.z.k, dpr: scene.dpr, problems, renders: prev?.renders ?? 0, fit, whole: drawsWhole(scene.audit) }
+    const natal = scene.tokens.filter((t) => t.kind === 'natal')
+    reportFigure({ problems, ringed: natal.filter((t) => t.sel && t.pill).map((t) => t.id), dimmed: natal.filter((t) => t.dim).map((t) => t.id), s: scene.s })
+  }, [scene, verifyKey, chartId, varga, from, style, fit])
+  useLayoutEffect(() => {
+    const reg = registry()
+    const e = reg[verifyKey]
+    if (e) e.renders += 1
+  })
+  useEffect(
+    () => () => {
+      delete registry()[verifyKey]
+    },
+    [verifyKey],
+  )
+
+  // ------------------------------------------------------------------ selection
+  // every selection change by a graha is spoken (the token is a virtual item: nothing else exposes its state), with the
+  // dṛṣṭi sentence where the chart hatches it (D1 and Candra)
+  const selectGraha = (code: PointId): void => {
+    const same = focus?.kind === 'graha' && focus.code === code
+    select(same ? null : { kind: 'graha', code, chartId })
+    if (same) {
+      announce('Selection cleared')
+      return
+    }
+    const drishti = aspectsOn && code !== 'As' && set && set.varga === 'D1' ? `. ${aspectAnnouncement(code, aspectTargets(chart, code, aspectKind, grades), set.lagnaSign)}` : ''
+    announce(`${pointEnglish(code)} selected${drishti}`)
+  }
+  /** The natal token of the focused graha in this chart, if it is drawn here. */
+  const selTok = focus?.kind === 'graha' && set ? set.tokens.find((t) => t.kind === 'natal' && t.point === focus.code) : undefined
+  const selectHouse = (sign: number): void => {
+    if (!set) return
+    const same = focus?.kind === 'sign' && focus.sign === sign
+    select(same ? null : { kind: 'house', h: houseOfSign(sign, set.lagnaSign), chartId, lagnaSign: set.lagnaSign })
+  }
+
+  // ------------------------------------------------------------------ hover (DOM only; HoverLayer)
+  const svgRef = useRef<SVGSVGElement>(null)
+  const hoverTarget = useCallback(
+    (hit: Hit): HoverTarget => {
+      if (!set || !hit) return { sign: null, point: null, sel: null }
+      if (hit.kind === 'token' && hit.t.kind === 'natal' && hit.t.point) return { sign: hit.t.sign, point: hit.t.point, sel: { kind: 'graha', code: hit.t.point as PointId, chartId } }
+      const sign = hit.kind === 'token' ? hit.t.sign || null : hit.sign
+      if (sign === null) return { sign: null, point: null, sel: null }
+      return { sign, point: null, sel: { kind: 'house', h: houseOfSign(sign, set.lagnaSign), chartId, lagnaSign: set.lagnaSign } }
+    },
+    [set, chartId],
+  )
+  const resolveHover = useCallback(
+    (h: Selection): { sign: number | null; point: string | null } => {
+      if (!set || !h || !selectionVisibleIn(h, chartId, sync)) return { sign: null, point: null }
+      if (h.kind === 'graha') {
+        const t = set.tokens.find((x) => x.point === h.code && x.kind === 'natal')
+        return { sign: t?.sign ?? null, point: h.code }
+      }
+      return { sign: mappedSign(h, set.lagnaSign, houseMapping), point: null }
+    },
+    [set, chartId, sync, houseMapping],
+  )
+
+  // ------------------------------------------------------------------ keyboard (roving tabindex over the houses)
+  const [kbd, setKbd] = useState<number | null>(null)
+  // the graha under the token ring (↑ / ↓), within the keyboard house; null: the house itself
+  const [kTok, setKTok] = useState<string | null>(null)
+  const [ring, setRing] = useState(false)
+  const rovingSign = kbd ?? set?.lagnaSign ?? 1
+  const focusHit = (sign: number): void => {
+    svgRef.current?.querySelector<SVGElement>(`[data-hit="${sign}"]`)?.focus()
+  }
+  // South `spatial` arrows move on the grid in all four directions: there ↑ / ↓ cannot step through the grahas
+  const tokenSteps = !numbers && !(display.a11y.chartArrowMode === 'spatial' && style === 'south')
+  const tokensIn = (sign: number): SceneToken[] => (scene ? scene.tokens.filter((t) => t.sign === sign) : [])
+  const tokenSpoken = (t: SceneToken): string =>
+    t.chip ? `${t.chip.hidden.length} more in this house; Enter lists every body` : `${t.spoken}${selTok && t.kind === 'natal' && t.point === selTok.point ? ', selected' : ''}`
+  const onKeyDown = (e: KeyboardEvent<SVGSVGElement>): void => {
+    if (!set || !scene) return
+    const sign = Number((e.target as Element).getAttribute('data-hit'))
+    if (!sign) return
+    const list = tokensIn(sign)
+    const cur = kTok === null ? null : (list.find((t) => t.id === kTok) ?? null)
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      if (cur?.chip) openPop(sign, cur)
+      else if (cur && cur.kind === 'natal' && cur.point) selectGraha(cur.point as PointId)
+      else selectHouse(sign)
+      return
+    }
+    if (e.key === 'Escape' && cur) {
+      // back from the graha to its house; the next Escape is the shell's (clear the focus)
+      e.preventDefault()
+      setKTok(null)
+      announce(`House ${houseOfSign(sign, set.lagnaSign)}`)
+      return
+    }
+    if (tokenSteps && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault()
+      const next = stepToken(
+        list.map((t) => t.id),
+        cur?.id ?? null,
+        e.key === 'ArrowDown' ? 1 : -1,
+      )
+      setKTok(next)
+      setRing(true)
+      const t = list.find((x) => x.id === next)
+      announce(t ? tokenSpoken(t) : list.length ? `House ${houseOfSign(sign, set.lagnaSign)}` : `House ${houseOfSign(sign, set.lagnaSign)} is empty`)
+      return
+    }
+    // digits stay the view-section shortcuts (DESIGN §6): the chart takes arrows, Home and End only
+    if (!['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return
+    const next = navigate(sign, e.key, { style, mode: display.a11y.chartArrowMode, southVariant: display.south.variant, lagnaSign: set.lagnaSign })
+    if (next === null) return
+    e.preventDefault()
+    setKbd(next)
+    setKTok(null)
+    focusHit(next)
+  }
+
+  // ------------------------------------------------------------------ chip popover, table
+  // the popover belongs to the scene it opened on: a new chart, varga, style, edge or focus closes it
+  const [pop, setPop] = useState<{ sign: number; anchor: Anchor; scene: Scene } | null>(null)
+  const popOn = pop && scene && pop.scene === scene ? pop : null
+  const popRef = useRef<HTMLDivElement>(null)
+  function openPop(sign: number, t: SceneToken): void {
+    if (!scene) return
+    setPop({ sign, anchor: { x0: t.box.x0, y0: t.box.y0, x1: t.box.x1, y1: t.box.y1 }, scene })
+  }
+  const popSign = popOn?.sign ?? null
+  // Close and Escape hand the focus back to the chip's house; focus leaving the dialog or an outside pointer leave it
+  // where it went
+  const closePop = (refocus: boolean): void => {
+    setPop(null)
+    if (refocus && popSign !== null) focusHit(popSign)
+  }
+  useEffect(() => {
+    if (popSign === null) return
+    // dismissed by a pointer outside it; an Escape pressed while the focus is elsewhere closes it too, without taking
+    // the key (the dialog's own Escape, with the focus inside, is its onKeyDown)
+    const down = (e: PointerEvent): void => {
+      if (popRef.current && !popRef.current.contains(e.target as Node)) setPop(null)
+    }
+    const key = (e: globalThis.KeyboardEvent): void => {
+      if (e.key === 'Escape' && !e.defaultPrevented) setPop(null)
+    }
+    document.addEventListener('pointerdown', down, true)
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('pointerdown', down, true)
+      document.removeEventListener('keydown', key)
+    }
+  }, [popSign])
+  const onClick = (e: MouseEvent<SVGSVGElement>): void => {
+    if (!scene || picture) return
+    const r = e.currentTarget.getBoundingClientRect()
+    const hit = hitTest(scene, e.clientX - r.left, e.clientY - r.top)
+    if (!hit) return
+    if (hit.kind === 'token' && hit.t.chip) {
+      openPop(hit.t.sign, hit.t)
+      return
+    }
+    if (hit.kind === 'token' && hit.t.kind === 'natal' && hit.t.point) selectGraha(hit.t.point as PointId)
+    else selectHouse(hit.kind === 'token' ? hit.t.sign : hit.sign)
+  }
+  const [ownTable, setOwnTable] = useState(false)
+  const controlled = props.table !== undefined
+  const tableOn = controlled ? !!props.table : ownTable
+  const toggleTable = (): void => {
+    if (controlled) props.onTable?.(!props.table)
+    else setOwnTable(!ownTable)
+  }
+  const [ttFocus, setTtFocus] = useState(false)
+
+  // ------------------------------------------------------------------ the not-computed varga
+  if (!set || !scene || !flags) {
+    // user copy, never the engine's (issue U2-qa1-7): `Navāṃśa (D9) is not available for this chart`
+    const nm = from === 'moon' ? CANDRA_NAME : VARGA_IAST[varga]
+    // the empty chart's ground and frame where a drawn chart has them (chartScene: the fill on pad … pad + s, the frame's
+    // centre lines snapped as `snapStroke` snaps them, a 1 px --chart-frame stroke), so a missing varga beside a drawn
+    // one lines up to the device pixel (issue U2-cq2: an inset box-shadow in --line sat ½ px outside the frame). A
+    // double tile's is its span's rectangle, s × sh, as its drawing would be
+    const h0 = sh ?? s
+    const W0 = s + 2 * PAD
+    const H0 = h0 + 2 * PAD
+    const fr = snapStroke(PAD, 1, dpr)
+    const fw = Math.round((snapStroke(PAD + s, 1, dpr) - fr) * 100) / 100
+    const fh = Math.round((snapStroke(PAD + h0, 1, dpr) - fr) * 100) / 100
     return (
-      <figure className={`chart chart-missing ${props.className ?? ''}`}>
-        <div className="chart-missing-box">{varga} was not computed by the engine.</div>
-        <figcaption>{title}</figcaption>
+      <figure className={`chart chart-${style} chart-missing ${props.className ?? ''}`} data-varga={varga} data-chart-id={chartId}>
+        <div className="chart-missing-box" style={{ width: W0, height: H0 }}>
+          <svg className="chart-missing-svg" width={W0} height={H0} viewBox={`0 0 ${W0} ${H0}`} aria-hidden="true">
+            <rect className="chart-bg" x={PAD} y={PAD} width={s} height={h0} />
+            {(style !== 'east' || display.east.frame) && <rect className="frame" x={fr} y={fr} width={fw} height={fh} />}
+          </svg>
+          <p>
+            <span lang="sa-Latn">{nm.iast}</span> ({varga}) is not available for this chart
+          </p>
+        </div>
+        {props.footer}
       </figure>
     )
   }
 
-  const popRegion = popover !== null ? layouts.get(popover) : undefined
-  const popBodies = popover !== null ? [...(natalBySign.get(popover) ?? []), ...(transitBySign.get(popover) ?? [])] : []
-  const popB = popRegion ? polyBounds(popRegion.region.outline) : null
+  // ------------------------------------------------------------------ drawing
+  const r2 = (v: number): number => Math.round(v * 100) / 100
+  const W = scene.W
+  // the drawing's height: W but for a double varga tile drawn to its span (`height`)
+  const H = scene.H
+  const hatchId = `${uid}-hatch`
+  const dotsId = `${uid}-dots`
+  const haloId = `${uid}-halo`
+  const clipId = `${uid}-clip`
+  const koId = `${uid}-ko`
+  const koDotsId = `${uid}-kod`
+  const offset = picture && scene.frame ? scene.frame.x - 0.5 : 0
+  const styleName = style === 'north' ? 'North' : style === 'south' ? 'South' : 'East'
+  // the Candra chart's house 1 is the Moon's sign, not the lagna; under an unknown birth time each says when it is open
+  const open = (v: boolean): string => (v ? ` (${VARIES})` : '')
+  const ascOpen = set.tokens.some((t) => t.as && t.varies)
+  const where =
+    from === 'moon'
+      ? `house 1 the Moon’s sign ${signEnglish(set.lagnaSign - 1)}${open(set.lagnaVaries)}, Lagna ${signEnglish(set.ascSign - 1)}${open(ascOpen)}`
+      : `Lagna ${signEnglish(set.lagnaSign - 1)}${open(set.lagnaVaries)}`
+  const label = `${title}${subtitle ? `, ${subtitle}` : ''}, ${styleName} Indian chart, ${where}`
+  const cellOf = (sign: number): Scene['cells'][number] | undefined => scene.cells.find((c) => c.sign === sign)
+  const kringCell = ring && kbd !== null ? cellOf(kbd) : undefined
+  const tringTok = ring && kbd !== null && kTok !== null ? scene.tokens.find((t) => t.id === kTok && t.sign === kbd) : undefined
+  const lines = chartText(set, display.labels.order)
+  const nf = (v: number): string => toNumerals(String(v), numerals)
+  // the aṣṭakavarga form's house as spoken (the hit's name, the house list): the house in `houseLabel`'s words (W17),
+  // its number said open when house 1 is (W8: the sign in each house is the working chart's), then its points and
+  // whether the birth time leaves them open (W14). Each fact is marked by its own key: an open lagna with a fixed
+  // number says the house varies and the points do not.
+  const avHouseText = (h: number, sign: number): string =>
+    `House ${h}${open(set.lagnaVaries)}, ${signName(sign - 1, 'iast')} (${signEnglish(sign - 1)}): ${avNums ? `${avNums[sign - 1]} points${avOpenAt(sign) ? VARIES_SR : ''}` : 'points not computed'}`
+
+  const svg = (
+    <svg
+      ref={svgRef}
+      className={`chart-svg chart-${style}${avNums ? ' chart-av' : ''}`}
+      width={W}
+      height={H}
+      viewBox={`0 0 ${W} ${H}`}
+      style={{ width: W, height: H, ...(picture ? { margin: `${-offset}px 0 0 ${-offset}px` } : {}) }}
+      role={picture ? 'img' : 'group'}
+      aria-roledescription={picture ? undefined : 'chart'}
+      aria-label={label}
+      onClick={picture ? undefined : onClick}
+      onKeyDown={picture ? undefined : onKeyDown}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setRing(false)
+      }}
+    >
+      <title lang={figure && hasIastMark(title) ? 'sa-Latn' : undefined}>{title}</title>
+      <defs>
+        <pattern id={hatchId} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="5" className="hatch-l" />
+        </pattern>
+        {numbers && bands && (
+          <pattern id={dotsId} width={DOT_PITCH} height={DOT_PITCH} patternUnits="userSpaceOnUse">
+            <circle cx={DOT_PITCH / 2} cy={DOT_PITCH / 2} r={DOT_R} className="pat-dot" />
+          </pattern>
+        )}
+        <radialGradient id={haloId}>
+          <stop offset="0" className="halo-s0" />
+          <stop offset="0.55" className="halo-s1" />
+          <stop offset="1" className="halo-s2" />
+        </radialGradient>
+        <clipPath id={clipId}>
+          <rect x={scene.clip.x} y={scene.clip.y} width={r2(scene.clip.w)} height={r2(scene.clip.h)} />
+        </clipPath>
+        <mask id={koId} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
+          <rect x="0" y="0" width={W} height={H} style={{ fill: '#fff' }} />
+          {scene.ko.map((k, i) => (
+            <KoEl key={i} k={k} />
+          ))}
+        </mask>
+        {/* one mask per band C cell: a clearing that reaches past its cell's line takes only that cell's dots */}
+        {scene.cells
+          .filter((c) => c.band === 'C')
+          .map((c) => (
+            <mask key={c.sign} id={`${koDotsId}-${c.sign}`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
+              <rect x="0" y="0" width={W} height={H} style={{ fill: '#fff' }} />
+              {scene.koDots
+                .filter((k) => k.sign === c.sign)
+                .map((k, i) => (
+                  <KoEl key={i} k={k} />
+                ))}
+            </mask>
+          ))}
+      </defs>
+      <rect className="chart-bg" x={scene.ground.x} y={scene.ground.y} width={scene.ground.w} height={scene.ground.h} />
+
+      {/* fills: AV bands, the focus bhāva, lit signs. `.hv` draws nothing: it marks each cell's group for the AV view's
+          e2e lookup of its band (test/e2e/steps/ashtakavarga.mjs), until that reads `.fill-band[data-sign]` (U2 request) */}
+      <g className="fills" aria-hidden="true" clipPath={`url(#${clipId})`}>
+        {scene.cells.map((c) => (
+          <g key={c.sign}>
+            {c.band && <polygon points={c.points} className={`fill-band fill-band-${c.band}`} data-sign={c.sign} />}
+            {c.focus && <polygon points={c.points} className="h-rel" />}
+            {c.lit && !c.focus && <polygon points={c.points} className="h-lit" />}
+            {!picture && <polygon points={c.hover} className="hv" data-sign={c.sign} />}
+          </g>
+        ))}
+      </g>
+
+      {/* the focused graha's dark-theme halo, clipped to the visible part of its own house */}
+      <g className="halos" aria-hidden="true">
+        {scene.tokens
+          .filter((t) => t.halo)
+          .map((t) => {
+            const c = cellOf(t.sign)
+            const clip = `${uid}-hc-${t.id.replace(/[^a-zA-Z0-9]/g, '')}`
+            return c && t.halo ? (
+              <g key={t.id}>
+                <clipPath id={clip}>
+                  <polygon points={c.vis} />
+                </clipPath>
+                <circle className={t.ring ? `halo ring${t.sel ? ' on' : ''}` : 'halo'} cx={r2(t.halo.cx)} cy={r2(t.halo.cy)} r={r2(t.halo.r)} fill={`url(#${haloId})`} clipPath={`url(#${clip})`} />
+              </g>
+            ) : null
+          })}
+      </g>
+
+      {/* the full-dṛṣṭi hatch (focus or extra highlight), the hover hatch (shown by chart.css), the AV band B hatch; the
+          knock-out mask cuts every one of them in a clean window round the ink. The band C dots have their own mask, the
+          same windows on the dot grid, so no dot is cut (issue U2-w2r-2) */}
+      <g className="hatches" aria-hidden="true" clipPath={`url(#${clipId})`} mask={`url(#${koId})`}>
+        {scene.cells.map((c) => (
+          <g key={c.sign}>
+            {c.hatch && <polygon points={c.points} fill={`url(#${hatchId})`} className="hatch" />}
+            {!c.hatch && c.from && <polygon points={c.points} fill={`url(#${hatchId})`} className="hh" data-from={c.from} />}
+            {c.band === 'B' && <polygon points={c.points} fill={`url(#${hatchId})`} className="band-pat" />}
+          </g>
+        ))}
+      </g>
+      {numbers && bands && (
+        <g className="band-dots" aria-hidden="true" clipPath={`url(#${clipId})`}>
+          {scene.cells
+            .filter((c) => c.band === 'C')
+            .map((c) => (
+              <polygon key={c.sign} points={c.points} fill={`url(#${dotsId})`} className="band-pat" data-sign={c.sign} mask={`url(#${koDotsId}-${c.sign})`} />
+            ))}
+        </g>
+      )}
+
+      <g className="chart-lines" aria-hidden="true">
+        <g clipPath={`url(#${clipId})`}>
+          {scene.ortho && <path className="ln ortho" d={scene.ortho} />}
+          {scene.diag && <path className="ln diag" d={scene.diag} />}
+        </g>
+        {scene.frame && <rect className="frame" x={scene.frame.x} y={scene.frame.y} width={r2(scene.frame.w)} height={r2(scene.frame.h)} />}
+      </g>
+
+      {/* hover (painted by chart.css from data-hover-sign): the house's own lines, HOVER_W (2 px) of --chart-frame over
+          them, inside the frame's clip; every token box and numeral keeps 1 px of ground from it (verify(): LINE_CLEAR,
+          NUM_CLEAR), so no mask. Under the marks: East's 1.5 px lagna edge stays whole, the hover showing outside it */}
+      {!picture && (
+        <g className="hovers" aria-hidden="true" clipPath={`url(#${clipId})`}>
+          {scene.cells.map((c) => (
+            <polygon key={c.sign} points={c.hover} className="hvl" data-sign={c.sign} />
+          ))}
+        </g>
+      )}
+
+      <g className="marks" aria-hidden="true">
+        {scene.lagnaLines.map((l, i) => (
+          <line key={i} className={`lagna-mark${scene.lagnaVaries ? ' vy' : ''}`} x1={r2(l.x1)} y1={r2(l.y1)} x2={r2(l.x2)} y2={r2(l.y2)} />
+        ))}
+        {scene.lagnaEdge && (
+          <>
+            <clipPath id={`${uid}-lc`}>
+              <polygon points={scene.lagnaEdge} />
+            </clipPath>
+            <polygon className={`lagna-edge${scene.lagnaVaries ? ' vy' : ''}`} points={scene.lagnaEdge} clipPath={`url(#${uid}-lc)`} />
+          </>
+        )}
+        {/* the Moon's sign: dashed and grey where the engine leaves it open, its dash closing the circle in whole periods */}
+        {scene.ring && (
+          <circle
+            className={`cring${scene.ring.varies ? ' vy' : ''}`}
+            cx={r2(scene.ring.cx)}
+            cy={r2(scene.ring.cy)}
+            r={r2(scene.ring.r)}
+            style={scene.ring.varies ? ({ '--ring-dash': `${ringDash(r2(scene.ring.r)).toFixed(4)}px` } as CSSProperties) : undefined}
+          />
+        )}
+      </g>
+
+      <g className="sign-text" aria-hidden="true">
+        {scene.numerals.map((t) => (
+          <SText key={`n${t.sign}`} t={t} />
+        ))}
+        {scene.furniture.map((t, i) => (
+          <SText key={`f${i}`} t={t} />
+        ))}
+        {scene.centre
+          .filter((t) => t.text)
+          .map((t, i) => (
+            <SText key={`c${i}`} t={t} />
+          ))}
+        {/* the centre's open Lagna (unknown time): the shared varies mark's dotted rule under its value (W14) */}
+        {scene.centre.map((t, i) => (t.vu ? <line key={`cv${i}`} className="ctr-vu" x1={r2(t.vu.x1)} x2={r2(t.vu.x2)} y1={t.vu.y} y2={t.vu.y} /> : null))}
+        {scene.separators.map((l, i) => (
+          <line key={`s${i}`} className="tsep" x1={r2(l.x1)} x2={r2(l.x2)} y1={l.y} y2={l.y} />
+        ))}
+      </g>
+
+      {numbers ? (
+        <g className="av-numbers" aria-hidden="true">
+          {scene.av.map((t) => (
+            <SText key={t.sign} t={t} />
+          ))}
+          {/* an open number's dotted rule (W14, the shared varies mark; chartScene `SceneAvNumber.vu`) */}
+          {scene.av.map((t) => (t.vu ? <line key={`vu${t.sign}`} className="av-vu" x1={r2(t.vu.x1)} x2={r2(t.vu.x2)} y1={t.vu.y} y2={t.vu.y} data-sign={t.sign} /> : null))}
+        </g>
+      ) : (
+        <g className={`labels${script === 'hi' ? ' deva' : ''}`} aria-hidden="true">
+          {scene.tokens.map((t) => (
+            <TokenG key={t.id} t={t} />
+          ))}
+        </g>
+      )}
+
+      {kringCell && (
+        <g aria-hidden="true">
+          <clipPath id={`${uid}-kc`}>
+            <polygon points={kringCell.vis} />
+          </clipPath>
+          <polygon className="kring" points={kringCell.vis} clipPath={`url(#${uid}-kc)`} />
+        </g>
+      )}
+      {tringTok && <rect className="tring" aria-hidden="true" x={r2(tringTok.box.x0 - 2.5)} y={r2(tringTok.box.y0 - 2)} width={r2(tringTok.box.x1 - tringTok.box.x0 + 5)} height={r2(tringTok.box.y1 - tringTok.box.y0 + 4)} rx={3} data-id={tringTok.id} />}
+
+      {!picture && (
+        <g className="hits">
+          {scene.cells.map((c) => {
+            const h = houseOfSign(c.sign, set.lagnaSign)
+            // the focused graha's house says so: the token is a virtual item with no element of its own
+            // a house holding the figure's ringed grahas says so (IN-yoga §5)
+            const ringedHere = ringSet
+              ? set.tokens.filter((t) => t.kind === 'natal' && t.sign === c.sign && ringSet.has(t.id)).map((t) => pointEnglish(t.point as PointId))
+              : []
+            const aria = numbers
+              ? avHouseText(h, c.sign)
+              : `${houseLabel(set, h, display.labels.order)}${selTok && selTok.sign === c.sign ? `; ${pointEnglish(selTok.point as PointId)} selected` : ''}${ringedHere.length ? `; ringed: ${ringedHere.join(', ')}` : ''}`
+            return (
+              <polygon
+                key={c.sign}
+                className="cell-hit"
+                points={c.points}
+                data-hit={c.sign}
+                role="button"
+                tabIndex={c.sign === rovingSign ? 0 : -1}
+                aria-label={aria}
+                aria-pressed={focus?.kind === 'sign' && focus.sign === c.sign}
+                onFocus={(e) => {
+                  if (c.sign !== kbd) setKTok(null)
+                  setKbd(c.sign)
+                  setRing(e.currentTarget.matches(':focus-visible'))
+                }}
+              >
+                {/* the open number's unknown-time title (W16), on its house: the hit lies over the drawing */}
+                {numbers && avOpenAt(c.sign) && <title>{variesTitle('Points')}</title>}
+              </polygon>
+            )
+          })}
+        </g>
+      )}
+    </svg>
+  )
+
+  // ------------------------------------------------------------------ card heading (opt-in)
+  const toggle = <ChartTableToggle pressed={tableOn} onToggle={toggleTable} />
+  const showToggle = !picture && !compact && !controlled
+  let heading: ReactNode = null
+  if (props.heading) {
+    const nm = from === 'moon' ? CANDRA_NAME : VARGA_IAST[varga]
+    // `D1`, or the Moon's code in the label script for the Candra lagna (`चं` over the chart's own चं token)
+    const key = chartKey(varga, from, display)
+    // the Vargas tiles' own words for the method (vargaNames), so a varga reads the same in every heading
+    const note = numbers ? null : chartNote(chart, varga, from, methodInfo)
+    const captionOn = !numbers && (props.caption === undefined ? display.chartAids.caption : !!props.caption)
+    const cap = captionOn && typeof props.caption !== 'boolean' && props.caption !== undefined ? props.caption : captionOn ? <CaptionLine chart={chart} set={set} /> : null
+    heading = (
+      <div className="chart-h">
+        <HeadRow note={note && props.heading === true ? note : null} toggle={showToggle ? toggle : null}>
+          {props.heading === true ? (
+            <span className="vname">
+              <b lang={devaLang(key)}>{key}</b>
+              {/* a no-break space: `.vname` is a flex box, where a plain space between items is not rendered */}
+              {'\u00a0'}
+              <span lang="sa-Latn">{nm.iast}</span>
+              <span className="deva" lang="sa-Deva">
+                {nm.deva}
+              </span>
+            </span>
+          ) : (
+            <span className="vname">{props.heading}</span>
+          )}
+        </HeadRow>
+        {cap && <div className="r2">{cap}</div>}
+      </div>
+    )
+  }
+  const floatingToggle = showToggle && !props.heading
+  // the revealed toggle sits outside the drawing, never over its line work (issue U2-qa2-7): beside the frame's top
+  // right where the stage leaves the room, else just above that corner
+  const ttSide = width !== null && (width - W) / 2 >= TT_FLOAT + 2 * TT_GAP ? 'right' : 'above'
+  const deg = scene.drewDegrees
+  const popH = popOn ? houseOfSign(popOn.sign, set.lagnaSign) : 0
+  // the house's bodies in its cell's order (natal, then transit), as the table and the spoken house list them
+  const popBodies = popOn ? cellTokens(set, popOn.sign, display.labels.order) : []
 
   return (
-    <figure className={`chart chart-${style}${compact ? ' compact' : ''} ${props.className ?? ''}`} ref={wrapRef} data-varga={varga} data-chart-id={chartId}>
-      <div className="chart-svg-wrap">
-        <svg
-          viewBox="0 0 400 400"
-          role="group"
-          aria-roledescription="chart"
-          aria-labelledby={titleId}
-          aria-describedby={descId}
-          className="chart-svg"
-          onKeyDown={onKeyDown}
-          onFocus={() => setHasFocus(true)}
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHasFocus(false)
-          }}
-          onMouseLeave={() => setHover(null)}
-        >
-          <title id={titleId}>{`${title}${subtitle ? `, ${subtitle}` : ''}`}</title>
-          <desc id={descId}>{summary}</desc>
-          <defs>
-            <marker id={`${uid}-arrow`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
-              <path d="M0 0 L8 4 L0 8 Z" className="arrowhead" />
-            </marker>
-            <pattern id={`${uid}-hatch`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line x1="0" y1="0" x2="0" y2="6" className="pat-line" />
-            </pattern>
-            <pattern id={`${uid}-dots`} width="7" height="7" patternUnits="userSpaceOnUse">
-              <circle cx="3.5" cy="3.5" r="1.1" className="pat-dot" />
-            </pattern>
-          </defs>
-          <rect x="0" y="0" width="400" height="400" className="chart-bg" />
-
-          {/* region fills: lagna tint (East), AV bands, highlights */}
-          {regions.map((r) => {
-            const fills: ReactNode[] = []
-            const pts = polyPoints(r.outline)
-            if (style === 'east' && r.s === L && !numbers) fills.push(<polygon key="lf" points={pts} className="fill-lagna" />)
-            if (numbers && bands) {
-              const b = savBand(numbers[r.s - 1] ?? 0)
-              fills.push(<polygon key="band" points={pts} style={{ fill: bandFill(b) }} className="fill-band" />)
-              if (b === 'B') fills.push(<polygon key="pat" points={pts} fill={`url(#${uid}-hatch)`} className="fill-pattern" />)
-              if (b === 'C') fills.push(<polygon key="pat" points={pts} fill={`url(#${uid}-dots)`} className="fill-pattern" />)
-            }
-            if (aspectTargets.has(r.s)) fills.push(<polygon key="asp" points={pts} className="fill-aspect" />)
-            if (extraHighlight?.includes(r.s)) fills.push(<polygon key="xh" points={pts} className="fill-aspect" />)
-            if (hoverSign === r.s && selectedSign !== r.s) fills.push(<polygon key="hv" points={pts} className="fill-hover" />)
-            if (selectedSign === r.s) fills.push(<polygon key="sel" points={pts} className="fill-select" />)
-            return <g key={r.s}>{fills}</g>
-          })}
-
-          {/* aspect lines beneath the chart lines and labels */}
-          <g className="aspects" aria-hidden="true">
-            {aspectLines.map((l, i) => {
-              const seg = shortenSegment(l.a, l.b, 18)
-              if (!seg) return null
-              const cls = l.rasi ? 'asp-rasi' : l.grade === 1 ? 'asp-full' : l.grade === 0.75 ? 'asp-75' : l.grade === 0.5 ? 'asp-50' : 'asp-25'
-              return <line key={i} x1={seg[0][0]} y1={seg[0][1]} x2={seg[1][0]} y2={seg[1][1]} className={`asp ${cls}`} markerEnd={`url(#${uid}-arrow)`} />
-            })}
-          </g>
-
-          {/* chart lines */}
-          <g className="chart-lines" aria-hidden="true">
-            {frameLines.map(([x1, y1, x2, y2], i) => (
-              <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} className="ln" />
-            ))}
-            {showFrame && <rect x="10" y="10" width="380" height="380" className="frame" />}
-            {lagnaLine && <line x1={lagnaLine[0]} y1={lagnaLine[1]} x2={lagnaLine[2]} y2={lagnaLine[3]} className="lagna-mark" />}
-          </g>
-
-          {/* sign numbers (North) / optional sign labels (South, East) */}
-          <g className="sign-text" aria-hidden="true">
-            {regions.map((r) =>
-              r.signText ? (
-                <text key={r.s} x={r.signText.at[0]} y={r.signText.at[1]} textAnchor={r.signText.anchor} dominantBaseline="central" className={style === 'north' ? 'sign-num' : 'sign-abbr'}>
-                  {style === 'north' ? toNumerals(String(r.s), display.format.numerals) : signAbbr(r.s - 1, script)}
-                </text>
-              ) : null,
-            )}
-          </g>
-
-          {/* centre title for South / East */}
-          {centreTitle && (
-            <g className="centre-title" aria-hidden="true">
-              <text x="200" y={compact ? 196 : 186} textAnchor="middle" className="ct-main">
-                {title}
-              </text>
-              {subtitle && !compact && (
-                <text x="200" y="208" textAnchor="middle" className="ct-sub">
-                  {subtitle}
-                </text>
-              )}
-            </g>
-          )}
-
-          {/* cells: hit-targets and keyboard focus (roving tabindex) */}
-          <g className="cells">
-            {regions.map((r) => {
-              const list = natalBySign.get(r.s) ?? []
-              const name = style === 'north' ? `House ${r.h}, ${signEnglish(r.s - 1)}` : `${signEnglish(r.s - 1)}, house ${r.h}`
-              const content = numbers ? `${numbers[r.s - 1] ?? 0} points` : list.length ? list.map((b) => b.accessibleName).join('; ') : 'empty'
-              return (
-                <g
-                  key={r.s}
-                  ref={(el) => {
-                    if (el) cellRefs.current.set(r.s, el)
-                    else cellRefs.current.delete(r.s)
-                  }}
-                  data-cell={r.s}
-                  role="button"
-                  tabIndex={focusSign === r.s ? 0 : -1}
-                  aria-label={`${name}: ${content}`}
-                  aria-pressed={selectedSign === r.s}
-                  className="cell"
-                  onFocus={() => setFocusSign(r.s)}
-                  onClick={() => {
-                    const sel = cellSelection(r.s)
-                    const same = selectedSign === r.s && selection?.kind !== 'graha'
-                    select(same ? null : sel)
-                  }}
-                  onMouseEnter={() => setHover(cellSelection(r.s))}
-                >
-                  <polygon points={polyPoints(r.outline)} className="cell-hit" />
-                </g>
-              )
-            })}
-          </g>
-
-          {/* AV numbers */}
-          {numbers && (
-            <g className="av-numbers" aria-hidden="true">
-              {regions.map((r) => (
-                <text key={r.s} x={r.anchor[0]} y={r.anchor[1]} textAnchor="middle" dominantBaseline="central" className="av-num">
-                  {toNumerals(String(numbers[r.s - 1] ?? 0), display.format.numerals)}
-                </text>
-              ))}
-            </g>
-          )}
-
-          {/* labels */}
-          <g className={`labels${script === 'hi' ? ' deva' : ''}`} lang={script === 'hi' ? 'hi' : undefined}>
-            {[...layouts.values()].map((cell) => (
-              <g key={cell.region.s}>
-                {cell.natal.map((p) => renderLabel(p, 'natal'))}
-                {cell.sep !== null && cell.transit.length > 0 && <TransitSeparator region={cell.region} y={cell.sep} />}
-                {cell.transit.map((p) => renderLabel(p, 'transit'))}
-              </g>
-            ))}
-          </g>
-
-          {/* keyboard focus ring above everything (display §11.3: 3 px select + 1 px inner bg) */}
-          {hasFocus && (
-            <g className="focus-ring" aria-hidden="true">
-              <polygon points={polyPoints((regions[focusSign - 1] as SignRegion).outline)} className="focus-outer" />
-              <polygon points={polyPoints((regions[focusSign - 1] as SignRegion).outline)} className="focus-inner" />
-            </g>
-          )}
-        </svg>
-        {popover !== null && popB && (
-          <div
-            className="chart-popover"
-            role="dialog"
-            aria-label={`All bodies in ${style === 'north' ? `house ${popRegion?.region.h ?? ''}` : signEnglish(popover - 1)}`}
-            style={{ left: `${(Math.min(popB.xmax, 300) / 400) * 100}%`, top: `${(popB.ymin / 400) * 100}%` }}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.stopPropagation()
-                setPopover(null)
-                cellRefs.current.get(popover)?.focus()
-              }
-            }}
-          >
-            <ul>
-              {popBodies.map((b) => (
-                <li key={b.key}>
-                  <button type="button" className="linklike" onClick={() => b.point && selectGraha(b.point)}>
-                    {labelPlainText(b, script)}
-                  </button>
-                  <span className="muted small"> {b.accessibleName}</span>
-                </li>
-              ))}
-            </ul>
-            <button type="button" className="btn small" autoFocus onClick={() => setPopover(null)}>
-              Close
-            </button>
-          </div>
+    <figure
+      className={`chart chart-${style}${compact && !picture ? ' compact' : ''}${props.className ? ` ${props.className}` : ''}`}
+      data-varga={varga}
+      data-chart-id={chartId}
+      data-from={from}
+      data-s={scene.s}
+      data-sh={scene.sh !== scene.s ? scene.sh : undefined}
+      data-sc={scene.z.k}
+      data-deg={deg ? '1' : '0'}
+      data-pad={PAD}
+      data-dpr={scene.dpr}
+      data-verify={verifyKey}
+      data-figure={figure ? figure.ring.join(' ') : undefined}
+      style={{ '--chart-w': `${W}px` } as CSSProperties}
+    >
+      {heading}
+      <div className={picture ? 'chart-stage is-picture' : 'chart-stage'} ref={stageRef}>
+        {tableOn ? <ChartTable set={set} order={display.labels.order} numbers={avNums} numbersVaries={avOpen} notComputed={!!numbers && !avNums} W={W} numerals={numerals} letters={letters} title={title} /> : svg}
+        {popOn && !tableOn && (
+          <ChipPopover
+            popRef={popRef}
+            svgRef={svgRef}
+            headId={`${uid}-poph`}
+            anchor={popOn.anchor}
+            house={nf(popH)}
+            signIast={signName(popOn.sign - 1, 'iast')}
+            lagnaVaries={set.lagnaVaries}
+            bodies={popBodies}
+            numerals={numerals}
+            letters={letters}
+            onClose={closePop}
+            onFocusLost={() => focusHit(popOn.sign)}
+          />
         )}
       </div>
-      {!centreTitle && (
-        <figcaption className="chart-caption">
-          <strong>{title}</strong>
-          {subtitle && <span className="muted"> · {subtitle}</span>}
-        </figcaption>
+      {/* after the drawing in the tab order: a dialog's first focus lands on the chart, never on this hidden toggle */}
+      {floatingToggle && (
+        <div className={ttFocus || tableOn ? 'chart-tt-float' : 'visually-hidden'} data-side={ttSide} onFocus={() => setTtFocus(true)} onBlur={() => setTtFocus(false)}>
+          {toggle}
+        </div>
       )}
-      {centreTitle && compact && <figcaption className="visually-hidden">{title}</figcaption>}
-      {!compact && <HiddenDataTable regions={regions} bySign={natalBySign} transitBySign={transitBySign} numbers={numbers ?? null} style={style} title={title} script={script} />}
+      {!picture && (
+        <ol className="visually-hidden" aria-label={`${title}, every house`}>
+          {numbers
+            ? Array.from({ length: 12 }, (_, i) => <li key={i}>{avHouseText(i + 1, signOfHouse(i + 1, set.lagnaSign))}</li>)
+            : lines.map((t, i) => (
+                // the figure's house lines carry their IAST runs' lang and the numerals in force (IN-yoga §5)
+                <li key={i}>{figure ? <Txt>{toNumerals(t, numerals)}</Txt> : t}</li>
+              ))}
+          {figure && <li>{figure.spoken}</li>}
+        </ol>
+      )}
+      {/* mounted with the drawing: after a "Show as table" round trip its listener binds the new <svg> */}
+      {!picture && !tableOn && <HoverLayer svgRef={svgRef} scene={scene} target={hoverTarget} resolve={resolveHover} />}
       {props.footer}
     </figure>
   )
 }
 
-function TransitSeparator({ region, y }: { region: SignRegion; y: number }): React.JSX.Element | null {
-  const pts = region.labelRegion
-  const xs: number[] = []
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i] as Pt
-    const b = pts[(i + 1) % pts.length] as Pt
-    if ((a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1]) xs.push(a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1]))
-  }
-  if (xs.length < 2) return null
-  return <line x1={Math.min(...xs) + 4} x2={Math.max(...xs) - 4} y1={y} y2={y} className="transit-sep" aria-hidden="true" />
+/**
+ * The heading's r1 (DESIGN §5 Chart card): the name, a spacer, the scheme note, the table toggle. The note is fitted by
+ * whole segments from the row's measured room, never cut inside (issue U2-qa1-3): the method prefix and the note, else the
+ * note alone, else neither (its `title` still names it).
+ */
+function HeadRow(props: { children: ReactNode; note: { pre: string; text: string; full: string } | null; toggle: ReactNode }): React.JSX.Element {
+  const { note } = props
+  const rowRef = useRef<HTMLDivElement>(null)
+  const noteRef = useRef<HTMLSpanElement>(null)
+  const fontsGen = useFontsReady()
+  const [level, setLevel] = useState<0 | 1 | 2>(0)
+  const full = note?.full ?? ''
+  const text = note?.text ?? ''
+  const pre = note?.pre ?? ''
+  useLayoutEffect(() => {
+    const row = rowRef.current
+    const el = noteRef.current
+    if (!row || !el || !full) return
+    void fontsGen
+    const fit = (): void => {
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0
+      let used = 0
+      for (const c of Array.from(row.children)) if (c !== el && !c.classList.contains('grow')) used += c.getBoundingClientRect().width
+      // every child but the note and the spacer, and the gaps between all of them
+      const room = row.clientWidth - used - gap * (row.children.length - 1)
+      const cs = getComputedStyle(el)
+      const size = parseFloat(cs.fontSize)
+      const wt = Number(cs.fontWeight)
+      const weight: 400 | 500 | 600 = wt >= 600 ? 600 : wt >= 500 ? 500 : 400
+      const fits = (t: string): boolean => measureText(t, size, weight) <= room - 0.5
+      setLevel(fits(full) ? 0 : pre && fits(text) ? 1 : 2)
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(row)
+    return () => ro.disconnect()
+  }, [full, text, pre, fontsGen])
+  return (
+    <div className="r1" ref={rowRef}>
+      {props.children}
+      <span className="grow" />
+      {note && (
+        <span className="h-note" ref={noteRef} title={note.full} data-fit={level}>
+          {level === 0 ? note.full : level === 1 ? note.text : ''}
+        </span>
+      )}
+      {props.toggle}
+    </div>
+  )
 }
 
-/** display §12 HiddenDataTable: a visually hidden (not display:none) table of every cell, with a "Show as table" toggle. */
-function HiddenDataTable(props: {
-  regions: readonly SignRegion[]
-  bySign: Map<number, ChartBody[]>
-  transitBySign: Map<number, ChartBody[]>
-  numbers: readonly number[] | null
-  style: string
-  title: string
-  script: 'en' | 'hi'
-}): React.JSX.Element {
-  const [shown, setShown] = useState(false)
-  const rows = [...props.regions].sort((a, b) => (props.style === 'north' ? a.h - b.h : a.s - b.s))
+/** r2 caption (DESIGN §5 Chart card): `Lagna Cn 19°24′ · lord Mo in 1 · Moon in 1`, one non-flex span. */
+function CaptionLine({ chart, set }: { chart: ChartResult; set: ChartTokenSet }): React.JSX.Element {
+  const { display } = useApp()
+  const c = chartCaption(chart, set, display)
+  const n = (v: number): string => toNumerals(String(v), display.format.numerals)
+  const moon = set.from === 'moon'
+  // unknown birth time: the lagna, its lord and every house count the caption names follow the working chart; a graha
+  // whose own sign is open moves its count too
+  const lagnaOpen = set.lagnaVaries
+  const lordOpen = lagnaOpen || set.tokens.some((t) => t.point === set.lagnaLord && t.varies)
+  const otherOpen = lagnaOpen || set.tokens.some((t) => t.point === (set.from === 'moon' ? 'Su' : 'Mo') && t.varies)
+  const vy = (on: boolean, cls = ''): string | undefined => (on ? `${cls} vy`.trim() : cls || undefined)
+  // the shared varies mark (W16): the dotted rule and the unknown-time title, the fact named first
+  const tip = (on: boolean, fact: string): string | undefined => (on ? variesTitle(fact) : undefined)
+  // One line of marks of two sizes (a Devanagari mark is 1.1em, a Latin house count the caption's 11 px), so the caption
+  // is the line (base.css `.vy-line`, W18): its 0.42em (4.62 px) is every mark's depth. Per mark, `मि 4°11′` and `बु`
+  // took 5.08 px at 12.1 px and the `9`s 4.62 at 11, one device pixel apart at 2x (w2r U2-q2 157, 4.57 against 4.07).
   return (
-    <div className="chart-table-wrap">
-      <button type="button" className="linklike small" aria-expanded={shown} onClick={() => setShown(!shown)}>
-        {shown ? 'Hide table' : 'Show as table'}
-      </button>
-      {/* The hiding wrapper is a div: a table ignores `width: 1px` and would widen the figure's scrollable overflow. */}
-      <div className={shown ? 'chart-table' : 'visually-hidden'}>
-        <table className="data-table compact">
-          <caption className={shown ? 'muted small' : undefined}>{props.title}</caption>
-          <thead>
-            <tr>
-              <th scope="col">House</th>
-              <th scope="col">Sign</th>
-              <th scope="col">{props.numbers ? 'Points' : 'Bodies'}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.s}>
-                <th scope="row">{r.h}</th>
-                <td>{signEnglish(r.s - 1)}</td>
+    <span className="cap vy-line">
+      Lagna{' '}
+      {/* `Lagna = Moon Aq`: one fact, the item separator only between facts (issue U2-qa2-5) */}
+      {moon && <>{CANDRA_LAGNA_PRE} </>}
+      <span className={vy(lagnaOpen, 'lg num')} title={tip(lagnaOpen, 'Lagna')} lang={devaLang(moon ? c.sign : c.lagna)}>
+        {moon ? c.sign : c.lagna}
+      </span>
+      <span className="sep">·</span>lord{' '}
+      <b className={vy(lagnaOpen)} title={tip(lagnaOpen, 'Lagna lord')} lang={devaLang(c.lord)}>
+        {c.lord}
+      </b>{' '}
+      in{' '}
+      <span className={vy(lordOpen, 'num')} title={tip(lordOpen, 'The lagna lord’s house')} lang={devaLang(n(c.lordHouse))}>
+        {n(c.lordHouse)}
+      </span>
+      <span className="sep">·</span>
+      {c.other} in{' '}
+      <span className={vy(otherOpen, 'num')} title={tip(otherOpen, `The ${c.other}’s house`)} lang={devaLang(n(c.otherHouse))}>
+        {n(c.otherHouse)}
+      </span>
+      {(lagnaOpen || lordOpen || otherOpen) && <span className="visually-hidden">; each underlined value {VARIES}</span>}
+    </span>
+  )
+}
+
+/**
+ * A house with no bodies in "Show as table" (W15): the one empty value, an em dash in text-3 that a screen reader hears
+ * as "none" (`SrText`: left out of a selection, so a copy reads the "—" that is seen), as every view writes it.
+ */
+function NoBodies(): React.JSX.Element {
+  return (
+    <span className="ct-none">
+      <span aria-hidden="true">—</span>
+      <SrText>none</SrText>
+    </span>
+  )
+}
+
+/**
+ * "Show as table": the twelve houses in a table of the chart's own width, at least its height. The rows share the square
+ * (the table stretches to it); a house whose bodies wrap makes the box taller, never a scrollbar (issue U2-qa1-4).
+ * Exported for its static render in test/ui/chartScene.test.ts (the varies marks' `lang` and line).
+ */
+export function ChartTable(props: {
+  set: ChartTokenSet
+  /** The cells' order (`display.labels.order`): each row lists its house's bodies as the cell draws them (`cellTokens`). */
+  order: 'longitude' | 'canonical'
+  numbers: readonly number[] | null
+  /** Unknown birth time (W14): per sign index 0..11, the engine leaves that number open; its cell carries the varies mark. */
+  numbersVaries?: readonly boolean[] | null
+  /** The aṣṭakavarga form without twelve numbers: its cells say so. */
+  notComputed: boolean
+  W: number
+  numerals: 'latin' | 'devanagari'
+  letters: { R: string; C: string }
+  title: string
+}): React.JSX.Element {
+  const { set, numbers, W } = props
+  const n = (v: number): string => toNumerals(String(v), props.numerals)
+  return (
+    <div className="chart-table" style={{ width: W, minHeight: W }}>
+      <table className="data-table compact">
+        <caption className="visually-hidden">{props.title}</caption>
+        <thead>
+          <tr>
+            {/* the house and sign columns in the drawing's own words, Sanskrit in IAST (issue U2-w2r-8) */}
+            <th scope="col">
+              <span lang="sa-Latn">Bhāva</span>
+            </th>
+            <th scope="col">
+              <span lang="sa-Latn">Rāśi</span>
+            </th>
+            <th scope="col">{numbers || props.notComputed ? 'Points' : 'In the house'}</th>
+          </tr>
+        </thead>
+        {/* One table of marks that are not siblings (an open sign's abbreviation in one token, an open degree in the next,
+            an open letter in a superscript), so the body is the line (base.css `.vy-line`, W18): where any mark in the
+            table holds Devanagari, the body's 0.42em (5.04 px at its 12 px) is every mark's depth, in every row, and
+            each row draws its rules on one device row. Per row (the bodies cell the line), one table drew a row of
+            Latin marks at 3 px under a row holding `चं` at 5.04, 2 CSS px apart down one column (QA w2r U2-q3 159, rows
+            3 and 9); per mark, `चं`'s rule 2 px under a Latin degree's beside it (U2-q2 159 row 9, 227 row 5). A table
+            with no Devanagari mark keeps 3 px. */}
+        <tbody className="vy-line">
+          {Array.from({ length: 12 }, (_, i) => {
+            const h = i + 1
+            const sign = signOfHouse(h, set.lagnaSign)
+            const toks = cellTokens(set, sign, props.order)
+            return (
+              <tr key={h}>
+                <th scope="row" className="num" lang={devaLang(n(h))}>
+                  {n(h)}
+                </th>
                 <td>
-                  {props.numbers
-                    ? (props.numbers[r.s - 1] ?? 0)
-                    : [...(props.bySign.get(r.s) ?? []), ...(props.transitBySign.get(r.s) ?? [])].map((b) => b.accessibleName).join('; ') || '—'}
+                  {set.lagnaVaries ? (
+                    // Unknown birth time with house 1 open: every row's house-and-sign pairing (and so the house of each
+                    // body it lists) changes with the birth time, so each Rāśi is the shared varies mark (W8, W16), as
+                    // the drawing says `House N (varies with birth time)` and the Grahas table dots its Bhāva. The
+                    // spoken words stand outside the IAST run, in the table's own language.
+                    <>
+                      <span className="ct-rasi vy" lang="sa-Latn" title={variesTitle('Rāśi of this bhāva')}>
+                        {signName(sign - 1, 'iast')}
+                      </span>
+                      <span className="visually-hidden"> ({VARIES})</span>
+                    </>
+                  ) : (
+                    <span lang="sa-Latn">{signName(sign - 1, 'iast')}</span>
+                  )}
+                </td>
+                <td>
+                  {props.notComputed
+                    ? 'not computed'
+                    : numbers
+                    ? props.numbersVaries?.[sign - 1] === true
+                      ? (
+                          // the engine leaves this sign's points open (W14): the shared varies mark, as the grid's cell
+                          <>
+                            <span className="ct-pts vy" lang={devaLang(n(numbers[sign - 1] as number))} title={variesTitle('Points')}>
+                              {n(numbers[sign - 1] as number)}
+                            </span>
+                            <span className="visually-hidden"> ({VARIES})</span>
+                          </>
+                        )
+                      : <span lang={devaLang(n(numbers[sign - 1] as number))}>{n(numbers[sign - 1] as number)}</span>
+                    : toks.length
+                      ? toks.map((t, j) => (
+                          <span key={t.id}>
+                            {j > 0 && ' '}
+                            <TokenCell t={t} numerals={props.numerals} letters={props.letters} />
+                          </span>
+                        ))
+                      : <NoBodies />}
                 </td>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            )
+          })}
+        </tbody>
+      </table>
     </div>
   )
 }

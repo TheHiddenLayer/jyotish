@@ -1,0 +1,198 @@
+/* =============================================================================================
+   Tables and key–value lists shared by several views. (Moved from styles.css; colours and type now come from
+   tokens.css.) Figures are tabular (inherited from body, I1); numeric columns align right.
+   ============================================================================================= */
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table-tools {
+  display: flex;
+  gap: var(--sp-5);
+  align-items: center;
+  margin-bottom: var(--sp-4);
+}
+
+.data-table {
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  width: 100%;
+}
+
+.data-table caption {
+  text-align: left;
+  font-weight: 600;
+  padding: var(--sp-4) 0;
+}
+
+.data-table th,
+.data-table td {
+  padding: 4px var(--sp-4);
+  border-bottom: 1px solid var(--line-faint);
+  text-align: left;
+  height: 28px;
+  vertical-align: middle;
+}
+
+/* On --bg-overlay (dialogs, popovers) --line-faint is invisible in dark (1.01:1): rows rule with --line-strong. */
+.dialog .data-table th,
+.dialog .data-table td,
+.popover .data-table th,
+.popover .data-table td {
+  border-bottom-color: var(--line-strong);
+}
+
+/* Column headers: small, medium weight, tertiary ink (DESIGN.md §2.2 --fs-xs). */
+.data-table thead th {
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-weight: 500;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.data-table td.num,
+.data-table th.num {
+  text-align: right;
+}
+
+.data-table.compact th,
+.data-table.compact td {
+  height: 24px;
+  padding: 2px 6px;
+}
+
+.data-table tbody th {
+  font-weight: 600;
+}
+
+/* Selected row: the wash plus an accent edge, so selection never rests on colour alone. */
+.data-table tr.row-sel,
+.data-table tr[aria-selected='true'] {
+  background: var(--accent-wash);
+}
+
+.data-table tr.row-sel > :first-child,
+.data-table tr[aria-selected='true'] > :first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.data-table tr.current {
+  background: var(--accent-wash-2);
+  font-weight: 600;
+}
+
+.data-table tr.before-birth {
+  color: var(--text-3);
+}
+
+.data-table tr.row-break td {
+  border-top: 1px solid var(--line-strong);
+}
+
+.data-table .bad {
+  color: var(--negative);
+  font-weight: 600;
+  text-decoration: underline wavy;
+}
+
+.data-table .group-row th,
+.data-table .group-row td {
+  font-weight: 600;
+}
+
+.data-table .sub-row th {
+  font-weight: 400;
+  padding-left: var(--sp-8);
+}
+
+.data-table .sav-row th,
+.data-table .sav-row td {
+  border-top: 1px solid var(--line-strong);
+  font-weight: 600;
+}
+
+.th-sort {
+  font: inherit;
+  font-weight: 500;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.th-sort:hover {
+  color: var(--text-1);
+}
+
+.row-btn {
+  font: inherit;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+}
+
+/* Inline bars (Vargas Viṃśopaka, Strength): the data-ink ramp, never the accent (plan-final D27). */
+.bar-col {
+  width: 120px;
+}
+
+.mini-bar {
+  width: 100px;
+  height: 8px;
+  display: block;
+}
+
+.bar-bg {
+  fill: var(--ink-1);
+}
+
+.bar-fg {
+  fill: var(--ink-6);
+}
+
+.panchanga-dl,
+.kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px var(--sp-6);
+  margin: 0;
+}
+
+.panchanga-dl dt,
+.kv dt {
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.panchanga-dl dd,
+.kv dd {
+  margin: 0;
+}
+
+.kv-row {
+  display: contents;
+}
+
+.upto {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.then {
+  color: var(--text-2);
+}
+
+.chev {
+  vertical-align: middle;
+}

@@ -1,0 +1,158 @@
+{
+  "$comment": "docs/spec/redesign/IC.md §16 (ruling I7): the inputs of the states every instrument gate covers. test/integration/instrument-states.test.ts checks each input and each engine value; an engine value is regenerated from the engine, never typed (I3).",
+  "reference": {
+    "input": {
+      "name": "E2E Chennai 1987",
+      "dateTime": {
+        "year": 1987,
+        "month": 8,
+        "day": 23,
+        "hour": 4,
+        "minute": 52,
+        "second": 0
+      },
+      "place": {
+        "name": "Chennai",
+        "lat": 13.0878,
+        "lon": 80.2785,
+        "elevation": 6,
+        "tz": "Asia/Kolkata",
+        "countryCode": "IN",
+        "admin1": "Tamil Nadu"
+      },
+      "timeMode": "zone",
+      "offsetChoice": null
+    },
+    "engine": {
+      "jdUt": 2447030.473605839,
+      "warningCodes": [
+        "UNVERIFIED_RULE",
+        "UPAGRAHA_CONVENTION",
+        "VARGA_LAGNA_UNSTABLE"
+      ]
+    }
+  },
+  "secondChart": {
+    "input": {
+      "name": "Delhi 2000 (sample)",
+      "dateTime": {
+        "year": 2000,
+        "month": 1,
+        "day": 1,
+        "hour": 17,
+        "minute": 30,
+        "second": 0
+      },
+      "place": {
+        "name": "New Delhi",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "elevation": 216,
+        "tz": "Asia/Kolkata",
+        "countryCode": "IN",
+        "admin1": "Delhi"
+      },
+      "timeMode": "zone",
+      "offsetChoice": null
+    },
+    "engine": {
+      "jdUt": 2451545.00000411,
+      "warningCodes": [
+        "UNVERIFIED_RULE",
+        "UPAGRAHA_CONVENTION",
+        "VARGA_LAGNA_UNSTABLE"
+      ]
+    }
+  },
+  "unknownTime": {
+    "input": {
+      "name": "E2E Chennai 1987, time unknown",
+      "dateTime": {
+        "year": 1987,
+        "month": 8,
+        "day": 23,
+        "hour": 4,
+        "minute": 52,
+        "second": 0
+      },
+      "place": {
+        "name": "Chennai",
+        "lat": 13.0878,
+        "lon": 80.2785,
+        "elevation": 6,
+        "tz": "Asia/Kolkata",
+        "countryCode": "IN",
+        "admin1": "Tamil Nadu"
+      },
+      "timeMode": "zone",
+      "offsetChoice": null,
+      "timeKnown": false
+    },
+    "engine": {
+      "jdUt": 2447030.770828056,
+      "warningCodes": [
+        "TIME_UNKNOWN",
+        "UNVERIFIED_RULE",
+        "UPAGRAHA_CONVENTION"
+      ],
+      "window": {
+        "start": 2447030.2708280645,
+        "end": 2447031.2708280482
+      },
+      "moonSigns": [
+        3
+      ]
+    }
+  },
+  "polar": {
+    "geonameId": 3133895,
+    "input": {
+      "name": "E2E Tromsø 1995, midnight sun",
+      "dateTime": {
+        "year": 1995,
+        "month": 6,
+        "day": 21,
+        "hour": 3,
+        "minute": 30,
+        "second": 0
+      },
+      "place": {
+        "name": "Tromsø",
+        "lat": 69.6489,
+        "lon": 18.95508,
+        "elevation": null,
+        "tz": "Europe/Oslo",
+        "countryCode": "NO",
+        "admin1": "Troms"
+      },
+      "timeMode": "zone",
+      "offsetChoice": null
+    },
+    "engine": {
+      "jdUt": 2449889.5624999315,
+      "warningCodes": [
+        "SENSITIVITY_LAGNA_POLAR",
+        "SUNRISE_POLAR",
+        "UNVERIFIED_RULE"
+      ],
+      "vara": null
+    }
+  },
+  "devanagariLabels": {
+    "display": {
+      "labels": {
+        "script": "hi"
+      }
+    }
+  },
+  "reducedMotion": {
+    "display": {
+      "a11y": {
+        "reducedMotion": "on"
+      }
+    },
+    "emulateMedia": {
+      "reducedMotion": "reduce"
+    }
+  }
+}

@@ -1,0 +1,1882 @@
+{
+  "$comment": "External vectors for package E7a (graha dignity: varga dignity, single graha yuddha, sputa drishti bands). Expected values come from the publications cited, or from published facts by the spec rules where a record says so; never from this repository's code. 'informational' values are an independent pyswisseph check and are not assertions.",
+  "package": "E7a",
+  "schemaVersion": 1,
+  "accessed": "2026-12-07",
+  "specs": [
+    "docs/spec/vargas.md §1.5, §11.6",
+    "docs/spec/astro-core.md §7.4",
+    "docs/spec/jaimini-misc.md §4.2, §12",
+    "docs/spec/strength.md §B0.4"
+  ],
+  "conventions": {
+    "signIndex": "0 = Ar … 11 = Pi",
+    "longitudes": "sidereal (Lahiri) degrees unless stated",
+    "chartCases": "geocentric; default settings plus each case's settings patch"
+  },
+  "sources": {
+    "BPHS-S1": {
+      "title": "R. Santhanam (tr.), Brihat Parasara Hora Sastra, Vol. 1, Ranjan Publications (1984)",
+      "url": "https://archive.org/details/BPHSEnglish",
+      "access": "OCR text https://archive.org/stream/BPHSEnglish/BPHS%20-%201%20RSanthanam_djvu.txt, read as text 2026-12-07"
+    },
+    "RAMAN-GBB": {
+      "title": "B.V. Raman, Graha and Bhava Balas, 13th ed. (UBS)",
+      "url": "https://archive.org/details/1050-jyotish-books-with-siderial-zodiac",
+      "access": "file 'Bhava and Graha Balas_B.V.Raman 1996.pdf', OCR text layer, read 2026-12-07"
+    },
+    "PVR-VA": {
+      "title": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach",
+      "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+      "access": "PDF downloaded 2026-12-07, text extracted with macOS PDFKit; Example 27 on printed p. 65"
+    },
+    "SS": {
+      "title": "Sūrya Siddhānta, tr. E. Burgess (1860), ch. 7",
+      "url": "https://www.swaveda.com/texts/surya-siddhanta/7/",
+      "access": "read 2026-12-07"
+    },
+    "BS": {
+      "title": "Varahamihira, Brihat Samhita ch. 17, tr. N. Chidambaram Iyer (1884)",
+      "url": "https://www.wisdomlib.org/hinduism/book/brihat-samhita/d/doc228918.html",
+      "access": "read 2026-12-07"
+    },
+    "WIKI-GC": {
+      "title": "Wikipedia, 'Great conjunction'",
+      "url": "https://en.wikipedia.org/wiki/Great_conjunction",
+      "access": "read 2026-12-07"
+    },
+    "TAD-GC": {
+      "title": "timeanddate.com, 'Great Conjunction'",
+      "url": "https://www.timeanddate.com/astronomy/planets/great-conjunction",
+      "access": "read 2026-12-07"
+    },
+    "BAA-GC": {
+      "title": "British Astronomical Association, 'The Great Conjunction 2020 Dec 21'",
+      "url": "https://britastro.org/section_news_item/the-great-conjunction-2020-dec-21",
+      "access": "read 2026-12-07"
+    },
+    "OBL-2023-03": {
+      "title": "obliquity.com SkyEye, March 2023",
+      "url": "https://obliquity.com/skyeye/archive/2023/mar2023.html",
+      "access": "read 2026-12-07"
+    },
+    "OBL-2024-04": {
+      "title": "obliquity.com SkyEye, April 2024",
+      "url": "https://obliquity.com/skyeye/archive/2024/apr2024.html",
+      "access": "read 2026-12-07"
+    },
+    "ASTRONOMY-2023-03": {
+      "title": "Astronomy.com, 'Sky This Month: March 2023'",
+      "url": "https://www.astronomy.com/observing/sky-this-month-march-2023/",
+      "access": "read 2026-12-07"
+    },
+    "STARTRAK-2023-03": {
+      "title": "Indiana University, Star Trak March 2023",
+      "url": "https://www.astro.indiana.edu/outreach/startrak/archive/star-trak-march-2023.html",
+      "access": "read 2026-12-07"
+    },
+    "ASTRONOMY-2025-08-12": {
+      "title": "Astronomy.com, 'The Sky Today: Tuesday, August 12 [2025]'",
+      "url": "https://www.astronomy.com/observing/the-sky-today-tuesday-august-12-2025/",
+      "access": "read 2026-12-07"
+    },
+    "ASTRONOMY-2024-08": {
+      "title": "Astronomy.com, 'The Sky This Week from August 9 to 16 [2024]'",
+      "url": "https://www.astronomy.com/observing/the-sky-this-week-from-august-9-to-16-2024/",
+      "access": "read 2026-12-07"
+    },
+    "TAD-MJ-2024": {
+      "title": "timeanddate.com, Jupiter-Mars conjunction 2024",
+      "url": "https://www.timeanddate.com/news/astronomy/jupiter-mars-conjunction-2024",
+      "access": "read 2026-12-07"
+    }
+  },
+  "vectors": [
+    {
+      "id": "E7a-VD-1",
+      "rule": "vargas §1.5.1-§1.5.3 (record; tatkalika from D1 signs), §7.2 (vishwa)",
+      "tier": "published",
+      "title": "Santhanam's Vimsopaka example: Venus 9s 4°32′30″ (chart 17-2-1984 22:35 IST New Delhi)",
+      "source": "BPHS-S1",
+      "locator": "ch. 7 notes, printed pp. 98-99 (Venus table, total 16.8); ch. 4 notes p. 53 (same chart: Saturn, Moon)",
+      "quotes": [
+        "The longitude of Venus is 9s 4° 32' 30\"",
+        "Venus gets 16.8 points"
+      ],
+      "input": {
+        "graha": "Ve",
+        "natalLon": 274.541666667,
+        "d1Signs": {
+          "Ve": 9,
+          "Sa": 6,
+          "Mo": 4
+        },
+        "d1SignsBasis": "Ve from its printed longitude; Saturn 202°45′38″ (Li) printed p. 53; Moon printed '734° 17′ 00″' p. 53, an OCR error for 134°17′00″ (Le). Only the D1 signs of Ve, Sa and Mo are read (the lords met in these vargas).",
+        "vargas": [
+          "D1",
+          "D2",
+          "D3",
+          "D9",
+          "D12",
+          "D30"
+        ]
+      },
+      "settings": {
+        "jaimini.dignity.relationshipMode": "panchadha"
+      },
+      "expected": {
+        "D1": {
+          "sign": 9,
+          "lord": "Sa",
+          "naisargika": "friend",
+          "tatkalika": "friend",
+          "compound": "greatFriend",
+          "inExaltSign": false,
+          "inDebilSign": false,
+          "inMtSign": false,
+          "inOwnSign": false,
+          "partition": null,
+          "display": "greatFriend"
+        },
+        "D2": {
+          "sign": 3,
+          "lord": "Mo",
+          "naisargika": "enemy",
+          "tatkalika": "enemy",
+          "compound": "greatEnemy",
+          "inExaltSign": false,
+          "inDebilSign": false,
+          "inMtSign": false,
+          "inOwnSign": false,
+          "partition": null,
+          "display": "greatEnemy"
+        },
+        "D3": {
+          "sign": 9,
+          "lord": "Sa",
+          "compound": "greatFriend",
+          "display": "greatFriend"
+        },
+        "D9": {
+          "sign": 10,
+          "lord": "Sa",
+          "compound": "greatFriend",
+          "display": "greatFriend"
+        },
+        "D12": {
+          "sign": 10,
+          "lord": "Sa",
+          "compound": "greatFriend",
+          "display": "greatFriend"
+        },
+        "D30": {
+          "sign": 1,
+          "lord": "Ve",
+          "inOwnSign": true,
+          "inExaltSign": false,
+          "inDebilSign": false,
+          "inMtSign": false,
+          "naisargika": null,
+          "tatkalika": null,
+          "compound": null,
+          "partition": null,
+          "display": "own"
+        },
+        "shadvargaVimshopaka": 16.8,
+        "shadvargaComponents": {
+          "D1": 5.4,
+          "D2": 0.5,
+          "D3": 3.6,
+          "D9": 4.5,
+          "D12": 1.8,
+          "D30": 1.0
+        }
+      },
+      "tolerance": {
+        "categorical": "exact",
+        "vimshopaka": 1e-09
+      },
+      "obtained": "Printed table: Rasi Capricorn Sat. Adhimitra 5.4; Hora Cancer Moon Adhisatru 0.5; Drekkana Capricorn Sat. Adhimitra 3.6; Navamsa Aquarius Sat. Adhimitra 4.5; Dvadasamsa Aquarius Sat. Adhimitra 1.8; Trimsamsa Taurus Ven. Own 1.0. Adhimitra = greatFriend, Adhisatru = greatEnemy, Own = inOwnSign. The naisargika/tatkalika split of D1 and D2 follows from BPHS 3.55 (Ve-Sa friends, Ve-Mo enemies) and the printed D1 signs (Sa 10th from Ve: friend; Mo 8th from Ve: enemy). The printed values are reproduced only with the D1 basis: with varga-sign tatkalika D2, D3 and D12 become neutral (Sama) and the total 14.9.",
+      "discriminates": "tatkalika basis D1 (expected) vs varga (gives 14.9)"
+    },
+    {
+      "id": "E7a-VD-2",
+      "rule": "vargas §1.5.1 (compound with D1 tatkalika; inOwnSign)",
+      "tier": "published",
+      "title": "Raman, Example 6: relations of the Standard Horoscope's grahas to the Saptavarga lords (49 cells)",
+      "source": "RAMAN-GBB",
+      "locator": "Art. 27 and Example 6, printed p. 19 (Example 9 on p. 22 refers back to it); longitudes: Ayanabala table 'Conversion of Nirayana into Sayana Longitudes', printed p. 57",
+      "quotes": [
+        "Find out the relations between planets and vargas in the Standard Horoscope"
+      ],
+      "input": {
+        "natalLon": {
+          "Su": 180.9,
+          "Mo": 311.283333333,
+          "Ma": 229.516666667,
+          "Me": 181.533333333,
+          "Ju": 84.016666667,
+          "Ve": 171.166666667,
+          "Sa": 124.383333333
+        },
+        "vargas": [
+          "D1",
+          "D2",
+          "D3",
+          "D7",
+          "D9",
+          "D12",
+          "D30"
+        ],
+        "moonNote": "p. 57 prints the Moon as 312°17′ in the nirayana column but 332°33′ (= 311°17′ + 21°16′) in the sayana column; Example 61 (p. 102) uses 311°17′. 312°17′ gives the same seven varga signs and the same 49 relations."
+      },
+      "settings": {
+        "jaimini.dignity.relationshipMode": "panchadha"
+      },
+      "expected": {
+        "Su": {
+          "D1": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D2": {
+            "inOwnSign": true,
+            "compound": null
+          },
+          "D3": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D7": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D9": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D12": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D30": {
+            "inOwnSign": false,
+            "compound": "greatFriend"
+          }
+        },
+        "Mo": {
+          "D1": {
+            "inOwnSign": false,
+            "compound": "enemy"
+          },
+          "D2": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D3": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D7": {
+            "inOwnSign": false,
+            "compound": "friend"
+          },
+          "D9": {
+            "inOwnSign": false,
+            "compound": "enemy"
+          },
+          "D12": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D30": {
+            "inOwnSign": false,
+            "compound": "enemy"
+          }
+        },
+        "Ma": {
+          "D1": {
+            "inOwnSign": true,
+            "compound": null
+          },
+          "D2": {
+            "inOwnSign": false,
+            "compound": "greatFriend"
+          },
+          "D3": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D7": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D9": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D12": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D30": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          }
+        },
+        "Me": {
+          "D1": {
+            "inOwnSign": false,
+            "compound": "greatFriend"
+          },
+          "D2": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D3": {
+            "inOwnSign": false,
+            "compound": "greatFriend"
+          },
+          "D7": {
+            "inOwnSign": false,
+            "compound": "greatFriend"
+          },
+          "D9": {
+            "inOwnSign": false,
+            "compound": "greatFriend"
+          },
+          "D12": {
+            "inOwnSign": false,
+            "compound": "greatFriend"
+          },
+          "D30": {
+            "inOwnSign": false,
+            "compound": "friend"
+          }
+        },
+        "Ju": {
+          "D1": {
+            "inOwnSign": false,
+            "compound": "greatEnemy"
+          },
+          "D2": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D3": {
+            "inOwnSign": false,
+            "compound": "friend"
+          },
+          "D7": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D9": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D12": {
+            "inOwnSign": true,
+            "compound": null
+          },
+          "D30": {
+            "inOwnSign": false,
+            "compound": "greatEnemy"
+          }
+        },
+        "Ve": {
+          "D1": {
+            "inOwnSign": false,
+            "compound": "greatFriend"
+          },
+          "D2": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D3": {
+            "inOwnSign": true,
+            "compound": null
+          },
+          "D7": {
+            "inOwnSign": false,
+            "compound": "greatEnemy"
+          },
+          "D9": {
+            "inOwnSign": false,
+            "compound": "greatEnemy"
+          },
+          "D12": {
+            "inOwnSign": true,
+            "compound": null
+          },
+          "D30": {
+            "inOwnSign": false,
+            "compound": "greatFriend"
+          }
+        },
+        "Sa": {
+          "D1": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D2": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D3": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          },
+          "D7": {
+            "inOwnSign": false,
+            "compound": "greatFriend"
+          },
+          "D9": {
+            "inOwnSign": false,
+            "compound": "greatFriend"
+          },
+          "D12": {
+            "inOwnSign": false,
+            "compound": "greatFriend"
+          },
+          "D30": {
+            "inOwnSign": false,
+            "compound": "neutral"
+          }
+        }
+      },
+      "tolerance": {
+        "categorical": "exact"
+      },
+      "obtained": "Transcribed from the OCR text layer, whose columns are interleaved; the table was rebuilt row by row (Su, Mo, Ma complete; then D1 and D2 for Me..Sa; then D3-D12 row by row; then the D30 column). Swa = own sign; A. = Adhi. An independent script written from vargas §1.5 and §2 (no repository code) reproduces 49/49 cells with D1-sign tatkalika and 33/49 with varga-sign tatkalika.",
+      "informational": {
+        "vargaSignsFromRules": {
+          "Su": {
+            "D1": "Li",
+            "D2": "Le",
+            "D3": "Li",
+            "D7": "Li",
+            "D9": "Li",
+            "D12": "Li",
+            "D30": "Ar"
+          },
+          "Mo": {
+            "D1": "Aq",
+            "D2": "Le",
+            "D3": "Ge",
+            "D7": "Ar",
+            "D9": "Cp",
+            "D12": "Ge",
+            "D30": "Sg"
+          },
+          "Ma": {
+            "D1": "Sc",
+            "D2": "Le",
+            "D3": "Pi",
+            "D7": "Vi",
+            "D9": "Sg",
+            "D12": "Ge",
+            "D30": "Pi"
+          },
+          "Me": {
+            "D1": "Li",
+            "D2": "Le",
+            "D3": "Li",
+            "D7": "Li",
+            "D9": "Li",
+            "D12": "Li",
+            "D30": "Ar"
+          },
+          "Ju": {
+            "D1": "Ge",
+            "D2": "Cn",
+            "D3": "Aq",
+            "D7": "Sc",
+            "D9": "Ta",
+            "D12": "Pi",
+            "D30": "Ge"
+          },
+          "Ve": {
+            "D1": "Vi",
+            "D2": "Le",
+            "D3": "Ta",
+            "D7": "Cn",
+            "D9": "Cn",
+            "D12": "Ta",
+            "D30": "Cp"
+          },
+          "Sa": {
+            "D1": "Le",
+            "D2": "Le",
+            "D3": "Le",
+            "D7": "Vi",
+            "D9": "Ta",
+            "D12": "Vi",
+            "D30": "Ar"
+          }
+        },
+        "specDecision": "Sun in D2 (Le) is printed 'Swa': inOwnSign true; its display is 'moolatrikona' (vargas §1.5.2, §12 item 11), not printed."
+      },
+      "discriminates": "tatkalika basis D1 (49/49) vs varga (33/49)"
+    },
+    {
+      "id": "E7a-VD-3",
+      "rule": "vargas §1.5.1 booleans, §1.5.2 display, §8 ownExaltMt good-varga test",
+      "tier": "published",
+      "title": "PVR Example 27 (Bill Cosby): Jupiter at Sg 29°49′, good-varga counts 3/3/4/7",
+      "source": "PVR-VA",
+      "locator": "§6.6, Example 27, printed p. 65",
+      "quotes": [
+        "Jupiter owns Sg and Pi. His moolatrikona is Sg. He is exalted in Cn.",
+        "Jupiter is in Cn, Sg or Pi in 7 charts"
+      ],
+      "input": {
+        "graha": "Ju",
+        "natalLon": 269.823707,
+        "natalLonBasis": "pyswisseph 2.10.03 Lahiri for the printed birth data (12 Jul 1937 00:30, zone 5h W, 75W10 39N57) = Sg 29°49′25″, matching the printed 'Jupiter is at 29 49' in Sg'.",
+        "vargaSigns": {
+          "D1": 8,
+          "D2": 3,
+          "D3": 4,
+          "D4": 5,
+          "D7": 2,
+          "D9": 8,
+          "D10": 5,
+          "D12": 7,
+          "D16": 11,
+          "D20": 11,
+          "D24": 3,
+          "D27": 2,
+          "D30": 6,
+          "D40": 3,
+          "D45": 4,
+          "D60": 7
+        },
+        "vargaSignsNote": "As printed except D3: printed Li is a source erratum (29°49′ Sg is the 3rd drekkana = Le, vargas §11.2); D3 is not a good sign either way."
+      },
+      "settings": {
+        "jaimini.dignity.exaltationScope": "bphsSplit"
+      },
+      "expected": {
+        "inExaltSign": [
+          "D2",
+          "D24",
+          "D40"
+        ],
+        "inMtSign": [
+          "D1",
+          "D9"
+        ],
+        "inOwnSign": [
+          "D1",
+          "D9",
+          "D16",
+          "D20"
+        ],
+        "inDebilSign": [],
+        "goodVargaCounts": {
+          "shadvarga": 3,
+          "saptavarga": 3,
+          "dasavarga": 4,
+          "shodasavarga": 7
+        },
+        "goodVargas": {
+          "shadvarga": [
+            "D1",
+            "D2",
+            "D9"
+          ],
+          "saptavarga": [
+            "D1",
+            "D2",
+            "D9"
+          ],
+          "dasavarga": [
+            "D1",
+            "D2",
+            "D9",
+            "D16"
+          ],
+          "shodasavarga": [
+            "D1",
+            "D2",
+            "D9",
+            "D16",
+            "D20",
+            "D24",
+            "D40"
+          ]
+        },
+        "display": {
+          "D1": "own",
+          "D2": "exalted",
+          "D9": "moolatrikona",
+          "D16": "own",
+          "D20": "own",
+          "D24": "exalted",
+          "D40": "exalted"
+        },
+        "partition": {
+          "D1": "own"
+        }
+      },
+      "tolerance": {
+        "categorical": "exact"
+      },
+      "obtained": "Counts and the lists of charts are printed. The booleans follow from the printed signs and Jupiter's printed dignity signs (own Sg, Pi; MT Sg; exalted Cn). display/partition are spec-derived from the published facts: D1 partition 'own' because 29°49′ lies in Sg [10°, 30°) (MT is Sg [0°, 10°), BPHS 3.51-54); in other vargas the MT sign Sg displays 'moolatrikona' (sign level)."
+    },
+    {
+      "id": "E7a-VD-4",
+      "rule": "vargas §1.5.1 inOwnSign (sign level, every varga)",
+      "tier": "published",
+      "title": "Raman, Example 7: own-varga counts in the Standard Horoscope (Saptavarga)",
+      "source": "RAMAN-GBB",
+      "locator": "Art. 28 and Example 7, printed p. 21",
+      "quotes": [
+        "Sukra two Parijatamsa",
+        "The other planets have only one Swavarga"
+      ],
+      "input": {
+        "natalLon": {
+          "Su": 180.9,
+          "Mo": 311.283333333,
+          "Ma": 229.516666667,
+          "Me": 181.533333333,
+          "Ju": 84.016666667,
+          "Ve": 171.166666667,
+          "Sa": 124.383333333
+        },
+        "vargas": [
+          "D1",
+          "D2",
+          "D3",
+          "D7",
+          "D9",
+          "D12",
+          "D30"
+        ]
+      },
+      "settings": {},
+      "expected": {
+        "ownVargaCount": {
+          "Ve": 2
+        },
+        "othersLessThan": 2,
+        "ownVargas": {
+          "Ve": [
+            "D3",
+            "D12"
+          ]
+        }
+      },
+      "tolerance": {
+        "categorical": "exact"
+      },
+      "obtained": "Printed: only Venus has two own vargas (Parijatamsa). Raman's 'only one' for the others is loose: from the rule signs Su 1 (D2), Ma 1 (D1), Ju 1 (D12), Mo/Me/Sa 0; the test asserts only the printed fact (Venus 2, every other graha < 2) and Venus's two vargas (D3 Ta, D12 Ta), consistent with Example 6's 'Swa' cells.",
+      "informational": {
+        "ruleCounts": {
+          "Su": 1,
+          "Mo": 0,
+          "Ma": 1,
+          "Me": 0,
+          "Ju": 1,
+          "Ve": 2,
+          "Sa": 0
+        }
+      }
+    },
+    {
+      "id": "E7a-YD-1",
+      "rule": "astro-core §7.4.3-§7.4.4 (window, N step, longitude rules fall back to N)",
+      "tier": "published",
+      "title": "C.G. Rajan's war of Mars and Saturn, 03:47 hrs 15 Dec 1925 (pure inputs as printed)",
+      "source": "BPHS-S1",
+      "locator": "ch. 11 notes, printed pp. 125-126",
+      "quotes": [
+        "He declares Saturn as the winner as he has advanced latitude."
+      ],
+      "input": {
+        "kind": "pure",
+        "bodies": {
+          "Ma": {
+            "lon": 209.4,
+            "lat": 0.35,
+            "mag": null,
+            "combust": false
+          },
+          "Sa": {
+            "lon": 209.4,
+            "lat": 2.416666667,
+            "mag": null,
+            "combust": false
+          }
+        }
+      },
+      "cases": [
+        {
+          "settings": {
+            "core.grahaYuddha.victorRule": "northernLatitude"
+          },
+          "expected": {
+            "yuddha": [
+              {
+                "a": "Ma",
+                "b": "Sa",
+                "separationDeg": 0,
+                "winner": "Sa",
+                "loser": "Ma",
+                "rule": "northernLatitude"
+              }
+            ],
+            "yuddhaExcluded": []
+          }
+        },
+        {
+          "settings": {
+            "core.grahaYuddha.victorRule": "lesserLongitude"
+          },
+          "expected": {
+            "yuddha": [
+              {
+                "a": "Ma",
+                "b": "Sa",
+                "winner": "Sa",
+                "loser": "Ma",
+                "rule": "northernLatitude"
+              }
+            ],
+            "warnings": [
+              "YUDDHA_FALLBACK"
+            ]
+          }
+        },
+        {
+          "settings": {
+            "core.grahaYuddha.victorRule": "higherLongitude"
+          },
+          "expected": {
+            "yuddha": [
+              {
+                "a": "Ma",
+                "b": "Sa",
+                "winner": "Sa",
+                "loser": "Ma",
+                "rule": "northernLatitude"
+              }
+            ],
+            "warnings": [
+              "UNVERIFIED_RULE",
+              "YUDDHA_FALLBACK"
+            ]
+          }
+        },
+        {
+          "settings": {
+            "core.grahaYuddha.victorRule": "brightness"
+          },
+          "expected": {
+            "yuddha": [
+              {
+                "a": "Ma",
+                "b": "Sa",
+                "winner": "Sa",
+                "loser": "Ma",
+                "rule": "northernLatitude"
+              }
+            ],
+            "warnings": [
+              "YUDDHA_FALLBACK"
+            ]
+          }
+        }
+      ],
+      "tolerance": {
+        "categorical": "exact",
+        "separationDeg": 1e-09
+      },
+      "obtained": "Printed: Mars 209°24′ 0 N 21, Saturn 209°24′ 2 N 25; Saturn declared winner by latitude. The fallback cases are derived from the printed facts by the §7.4.4 chains (equal longitudes leave L/H undecided; no magnitudes leave B undecided).",
+      "informational": {
+        "independentCheck": "pyswisseph 2.10.03 Lahiri at 1925-12-14 22:17 UT (03:47 IST): Δλ −0.009°, β Ma +0.361°, Sa +2.080°, m Ma 1.64, Sa 0.60",
+        "printedLatitudeNote": "The OCR text layer prints Saturn's latitude '2 N 25' (+2°25′), 0.34° more than SE's geocentric +2°04.8′ at the stated instant (heliocentric +2°15.2′), while Mars's '0 N 21' matches SE's +0°21.6′ to 0.6′. A misread '2 N 05' is likely; the page image was not checked (fix round 1: not downloaded). The input keeps the printed value. The outcome is unaffected: Saturn is north under either value.",
+        "discriminates": "YD-1 does not separate the latitude rule from the brightness rule: Saturn is both the northern and the brighter planet (m 0.60 vs 1.64). YD-5 and YD-6 do (astro-core §7.4.11 item 7)."
+      }
+    },
+    {
+      "id": "E7a-YD-2",
+      "rule": "astro-core §7.4.3-§7.4.5 (window, N step; L/H at a non-tie instant)",
+      "tier": "published+derived",
+      "title": "Great conjunction of Jupiter and Saturn, 21 Dec 2020",
+      "source": [
+        "WIKI-GC",
+        "TAD-GC",
+        "BAA-GC"
+      ],
+      "locator": "WIKI-GC 2020 row and text; TAD-GC 'occurred at about 18:20 UTC'; BAA-GC 'only 6 arcminutes apart', '30 degrees' from the Sun",
+      "quotes": [
+        "Jupiter was 0.1° south of Saturn",
+        "occurred at about 18:20 UTC on December 21"
+      ],
+      "input": {
+        "kind": "chart",
+        "utc": [
+          "2020-12-21T18:20:00Z",
+          "2020-12-21T00:00:00Z"
+        ],
+        "place": {
+          "lat": 51.4779,
+          "lon": -0.0015,
+          "elevation": 0,
+          "tz": "UTC",
+          "note": "place irrelevant: positions geocentric (core.positions.topocentric = false, default); Lahiri"
+        }
+      },
+      "cases": [
+        {
+          "utc": "2020-12-21T18:20:00Z",
+          "settings": {},
+          "expected": {
+            "yuddha": [
+              {
+                "a": "Ju",
+                "b": "Sa",
+                "winner": "Sa",
+                "loser": "Ju",
+                "rule": "northernLatitude"
+              }
+            ],
+            "yuddhaExcluded": []
+          }
+        },
+        {
+          "utc": "2020-12-21T18:20:00Z",
+          "settings": {
+            "core.grahaYuddha.excludeCombust": true
+          },
+          "expected": {
+            "yuddha": [
+              {
+                "a": "Ju",
+                "b": "Sa",
+                "winner": "Sa",
+                "loser": "Ju",
+                "rule": "northernLatitude"
+              }
+            ],
+            "yuddhaExcluded": []
+          }
+        },
+        {
+          "utc": "2020-12-21T00:00:00Z",
+          "settings": {
+            "core.grahaYuddha.victorRule": "lesserLongitude"
+          },
+          "expected": {
+            "yuddha": [
+              {
+                "a": "Ju",
+                "b": "Sa",
+                "winner": "Ju",
+                "loser": "Sa",
+                "rule": "lesserLongitude"
+              }
+            ]
+          }
+        },
+        {
+          "utc": "2020-12-21T00:00:00Z",
+          "settings": {
+            "core.grahaYuddha.victorRule": "higherLongitude"
+          },
+          "expected": {
+            "yuddha": [
+              {
+                "a": "Ju",
+                "b": "Sa",
+                "winner": "Sa",
+                "loser": "Ju",
+                "rule": "higherLongitude"
+              }
+            ]
+          }
+        }
+      ],
+      "tolerance": {
+        "categorical": "exact",
+        "separationDeg": "must be < 1 (published separation 6.1′ is angular)"
+      },
+      "obtained": "North/south and the conjunction time are published. Elongation 30° exceeds the combustion orbs of Jupiter (11) and Saturn (15), so excludeCombust changes nothing. Longitude rules: before the published conjunction (18:20 UT) the faster Jupiter trails Saturn, so at 00:00 UT Jupiter has the lesser longitude (derived from the published conjunction time and direct motion of both planets).",
+      "informational": {
+        "independentCheck": "pyswisseph Lahiri: 18:20 UT β Ju −0.4803, Sa −0.3785, mag −1.98/+0.68, elongation 30.1°; 00:00 UT d(Ju,Sa) = −0.0855°"
+      }
+    },
+    {
+      "id": "E7a-YD-3",
+      "rule": "astro-core §7.4.4 (N, B, venusAlwaysWins), §7.4.5 ordering",
+      "tier": "published",
+      "title": "Venus and Jupiter, 2 Mar 2023",
+      "source": [
+        "OBL-2023-03",
+        "ASTRONOMY-2023-03",
+        "STARTRAK-2023-03"
+      ],
+      "locator": "OBL-2023-03 Venus section and day-2 calendar row; ASTRONOMY-2023-03 Venus-Jupiter item (magnitudes)",
+      "quotes": [
+        "It is less than a degree north of Jupiter on the second day of the month.",
+        "shining at magnitude –2.1 and –3.9, respectively"
+      ],
+      "input": {
+        "kind": "chart",
+        "utc": "2023-03-02T12:00:00Z",
+        "place": {
+          "lat": 51.4779,
+          "lon": -0.0015,
+          "elevation": 0,
+          "tz": "UTC",
+          "note": "place irrelevant: positions geocentric (core.positions.topocentric = false, default); Lahiri"
+        }
+      },
+      "cases": [
+        {
+          "settings": {},
+          "expected": {
+            "pair": {
+              "a": "Ju",
+              "b": "Ve",
+              "winner": "Ve",
+              "loser": "Ju",
+              "rule": "northernLatitude"
+            }
+          }
+        },
+        {
+          "settings": {
+            "core.grahaYuddha.victorRule": "brightness"
+          },
+          "expected": {
+            "pair": {
+              "a": "Ju",
+              "b": "Ve",
+              "winner": "Ve",
+              "loser": "Ju",
+              "rule": "brightness"
+            }
+          }
+        },
+        {
+          "settings": {
+            "core.grahaYuddha.venusAlwaysWins": true
+          },
+          "expected": {
+            "pair": {
+              "a": "Ju",
+              "b": "Ve",
+              "winner": "Ve",
+              "loser": "Ju",
+              "rule": "venusAlwaysWins"
+            }
+          }
+        }
+      ],
+      "tolerance": {
+        "categorical": "exact",
+        "separationDeg": "must be < 1"
+      },
+      "obtained": "Venus north of Jupiter and the magnitudes (Jupiter −2.1, Venus −3.9) are published. Astronomy.com's phrase 'the giant planet is due north of Venus' contradicts obliquity.com; the ephemeris (β Ve −0.61 > Ju −1.11; declination Ve +4.23 > Ju +3.78) agrees with obliquity.com, which is used (astro-core §7.4.11 item 6). Pair order (Ju, Ve) follows STAR order.",
+      "informational": {
+        "independentCheck": "pyswisseph Lahiri 12:00 UT: sep 0.2659, d(Ju,Ve) −0.2659, β Ju −1.1071 Ve −0.6059, mag −2.09/−3.94, elongation 30.6/30.8 (not combust)",
+        "derivedNotPublished": "lesserLongitude would give Ju at 12:00 UT (longitude conjunction 05:36 UT, after which faster Venus leads)"
+      }
+    },
+    {
+      "id": "E7a-YD-4",
+      "rule": "astro-core §7.4.3 classification step 1 (excludeCombust, either member), §7.4.5 output and ordering",
+      "tier": "published",
+      "title": "Mercury and Saturn near the Sun, 2 Mar 2023",
+      "source": [
+        "OBL-2023-03",
+        "ASTRONOMY-2023-03",
+        "STARTRAK-2023-03"
+      ],
+      "locator": "OBL-2023-03 Mercury section; ASTRONOMY-2023-03 Mercury-Saturn item; STARTRAK-2023-03",
+      "quotes": [
+        "half a degree south of Saturn on 2 March",
+        "Mercury shines at magnitude –0.6 and Saturn is fainter at 0.8",
+        "only 13° west of the Sun",
+        "both are too close to the Sun to be seen"
+      ],
+      "input": {
+        "kind": "chart",
+        "utc": "2023-03-02T12:00:00Z",
+        "place": {
+          "lat": 51.4779,
+          "lon": -0.0015,
+          "elevation": 0,
+          "tz": "UTC",
+          "note": "place irrelevant: positions geocentric (core.positions.topocentric = false, default); Lahiri"
+        }
+      },
+      "cases": [
+        {
+          "settings": {},
+          "expected": {
+            "yuddha": [
+              {
+                "a": "Me",
+                "b": "Sa",
+                "winner": "Sa",
+                "loser": "Me",
+                "rule": "northernLatitude"
+              },
+              {
+                "a": "Ju",
+                "b": "Ve",
+                "winner": "Ve",
+                "loser": "Ju",
+                "rule": "northernLatitude"
+              }
+            ],
+            "yuddhaExcluded": []
+          }
+        },
+        {
+          "settings": {
+            "core.grahaYuddha.victorRule": "brightness"
+          },
+          "expected": {
+            "pairMeSa": {
+              "winner": "Me",
+              "loser": "Sa",
+              "rule": "brightness"
+            }
+          }
+        },
+        {
+          "settings": {
+            "core.grahaYuddha.excludeCombust": true
+          },
+          "expected": {
+            "yuddha": [
+              {
+                "a": "Ju",
+                "b": "Ve",
+                "winner": "Ve",
+                "loser": "Ju",
+                "rule": "northernLatitude"
+              }
+            ],
+            "yuddhaExcluded": [
+              {
+                "a": "Me",
+                "b": "Sa",
+                "reason": "combust",
+                "combustA": true,
+                "combustB": true
+              }
+            ],
+            "warnings": [
+              "UNVERIFIED_RULE"
+            ]
+          }
+        }
+      ],
+      "tolerance": {
+        "categorical": "exact",
+        "separationDeg": "must be < 1"
+      },
+      "obtained": "North/south, magnitudes and the 13° solar elongation are published. Combust follows from the published elongation and the default orbs of astro-core §7.2 (Mercury direct 14°, Saturn 15°): 13 < 14 and 13 < 15. The full default list combines YD-3 and YD-4 (same instant); order (Me, Sa) before (Ju, Ve) by STAR index of a.",
+      "informational": {
+        "independentCheck": "pyswisseph Lahiri 12:00 UT: Me/Sa sep 0.1688, d −0.1688, β Me −2.1502 Sa −1.2762, mag −0.67/+0.89, elongation 12.40/12.23, both direct",
+        "derivedNotPublished": "lesserLongitude would give Me at 12:00 UT (independent check d < 0)"
+      }
+    },
+    {
+      "id": "E7a-YD-5",
+      "rule": "astro-core §7.4.4 (N vs B disagree; venusAlwaysWins)",
+      "tier": "published",
+      "title": "Venus and Jupiter, 12 Aug 2025",
+      "source": "ASTRONOMY-2025-08-12",
+      "locator": "The Sky Today, Tuesday August 12 [2025]",
+      "quotes": [
+        "Venus passes 0.9° south of Jupiter at 4 A.M. EDT"
+      ],
+      "input": {
+        "kind": "chart",
+        "utc": "2025-08-12T08:00:00Z",
+        "place": {
+          "lat": 51.4779,
+          "lon": -0.0015,
+          "elevation": 0,
+          "tz": "UTC",
+          "note": "place irrelevant: positions geocentric (core.positions.topocentric = false, default); Lahiri"
+        }
+      },
+      "cases": [
+        {
+          "settings": {},
+          "expected": {
+            "pair": {
+              "a": "Ju",
+              "b": "Ve",
+              "winner": "Ju",
+              "loser": "Ve",
+              "rule": "northernLatitude"
+            }
+          }
+        },
+        {
+          "settings": {
+            "core.grahaYuddha.victorRule": "brightness"
+          },
+          "expected": {
+            "pair": {
+              "a": "Ju",
+              "b": "Ve",
+              "winner": "Ve",
+              "loser": "Ju",
+              "rule": "brightness"
+            }
+          }
+        },
+        {
+          "settings": {
+            "core.grahaYuddha.venusAlwaysWins": true
+          },
+          "expected": {
+            "pair": {
+              "a": "Ju",
+              "b": "Ve",
+              "winner": "Ve",
+              "loser": "Ju",
+              "rule": "venusAlwaysWins"
+            }
+          }
+        }
+      ],
+      "tolerance": {
+        "categorical": "exact",
+        "separationDeg": "must be < 1"
+      },
+      "obtained": "Venus south of Jupiter and the time are published; the article gives Venus −4.0 and Jupiter −1.9 (Venus brighter).",
+      "informational": {
+        "independentCheck": "pyswisseph Lahiri 08:00 UT: sep 0.1010, β Ju −0.0639 Ve −0.9202, mag −1.94/−3.96, elongation 35.8/35.7",
+        "disputed": "The default (northernLatitude) makes the dimmer, northern Jupiter the victor; SS 7.21 ('even in the south if powerful') and BS 17.10 ('though he might be the southern planet') make the bright Venus win (astro-core §7.4.11 item 7)."
+      }
+    },
+    {
+      "id": "E7a-YD-6",
+      "rule": "astro-core §7.4.4 (N vs B disagree)",
+      "tier": "published",
+      "title": "Mars and Jupiter, 14 Aug 2024",
+      "source": [
+        "ASTRONOMY-2024-08",
+        "TAD-MJ-2024"
+      ],
+      "locator": "The Sky This Week 9-16 Aug 2024; timeanddate minimum distance 0.306°",
+      "quotes": [
+        "Mars will pass 0.3° due north of the gas giant at 1 P.M. EDT",
+        "Jupiter blazes at magnitude –2.2; Mars, at magnitude 0.8"
+      ],
+      "input": {
+        "kind": "chart",
+        "utc": "2024-08-14T17:00:00Z",
+        "place": {
+          "lat": 51.4779,
+          "lon": -0.0015,
+          "elevation": 0,
+          "tz": "UTC",
+          "note": "place irrelevant: positions geocentric (core.positions.topocentric = false, default); Lahiri"
+        }
+      },
+      "cases": [
+        {
+          "settings": {},
+          "expected": {
+            "yuddha": [
+              {
+                "a": "Ma",
+                "b": "Ju",
+                "winner": "Ma",
+                "loser": "Ju",
+                "rule": "northernLatitude"
+              }
+            ],
+            "yuddhaExcluded": []
+          }
+        },
+        {
+          "settings": {
+            "core.grahaYuddha.victorRule": "brightness"
+          },
+          "expected": {
+            "yuddha": [
+              {
+                "a": "Ma",
+                "b": "Ju",
+                "winner": "Ju",
+                "loser": "Ma",
+                "rule": "brightness"
+              }
+            ]
+          }
+        }
+      ],
+      "tolerance": {
+        "categorical": "exact",
+        "separationDeg": "must be < 1"
+      },
+      "obtained": "North/south, time and magnitudes are published.",
+      "informational": {
+        "independentCheck": "pyswisseph Lahiri 17:00 UT: sep 0.0340, β Ma −0.3863 Ju −0.6940, mag +0.81/−2.17, elongation 65.7",
+        "disputed": "The default (northernLatitude) makes the dimmer, northern Mars the victor; SS 7.21 and BS 17.10 make the bright Jupiter win (astro-core §7.4.11 item 7)."
+      }
+    },
+    {
+      "id": "E7a-YD-7",
+      "rule": "astro-core §7.4.3 (no pair within the window)",
+      "tier": "published",
+      "title": "Raman, Example 34: no Yuddha bala in the Standard Horoscope",
+      "source": "RAMAN-GBB",
+      "locator": "§76 and Example 34, printed p. 62",
+      "quotes": [
+        "No two planets are in the same longitude. Therefore there is no Yuddhabala."
+      ],
+      "input": {
+        "kind": "pure",
+        "bodies": {
+          "Ma": {
+            "lon": 229.516666667
+          },
+          "Me": {
+            "lon": 181.533333333
+          },
+          "Ju": {
+            "lon": 84.016666667
+          },
+          "Ve": {
+            "lon": 171.166666667
+          },
+          "Sa": {
+            "lon": 124.383333333
+          }
+        },
+        "note": "latitudes and magnitudes are not printed and are not read when no pair qualifies"
+      },
+      "cases": [
+        {
+          "settings": {},
+          "expected": {
+            "yuddha": [],
+            "yuddhaExcluded": []
+          }
+        },
+        {
+          "settings": {
+            "core.grahaYuddha.maxSeparationDeg": 10
+          },
+          "expected": {
+            "pairsQualifying": []
+          }
+        }
+      ],
+      "tolerance": {
+        "categorical": "exact"
+      },
+      "obtained": "Printed conclusion. The closest pair is Me/Ve at 10°22′, so the result holds for any maxSeparationDeg ≤ 10.36."
+    },
+    {
+      "id": "E7a-YD-8",
+      "rule": "astro-core §7.4.3 (window is a longitude difference, not angular distance), venusAlwaysWins",
+      "tier": "published+derived",
+      "title": "Mercury and Venus, 19 Apr 2024: within 1° of longitude although 1.7° apart on the sky",
+      "source": "OBL-2024-04",
+      "locator": "SkyEye April 2024, 19 April entries",
+      "quotes": [
+        "come to within 1.7° at 10:00",
+        "barely 12° away from the Sun"
+      ],
+      "input": {
+        "kind": "chart",
+        "utc": "2024-04-19T10:00:00Z",
+        "place": {
+          "lat": 51.4779,
+          "lon": -0.0015,
+          "elevation": 0,
+          "tz": "UTC",
+          "note": "place irrelevant: positions geocentric (core.positions.topocentric = false, default); Lahiri"
+        }
+      },
+      "cases": [
+        {
+          "settings": {
+            "core.grahaYuddha.venusAlwaysWins": true
+          },
+          "expected": {
+            "yuddha": [
+              {
+                "a": "Me",
+                "b": "Ve",
+                "winner": "Ve",
+                "loser": "Me",
+                "rule": "venusAlwaysWins"
+              }
+            ]
+          }
+        },
+        {
+          "settings": {},
+          "expected": {
+            "pairQualifies": {
+              "a": "Me",
+              "b": "Ve"
+            }
+          }
+        }
+      ],
+      "tolerance": {
+        "categorical": "exact",
+        "separationDeg": "must be < 1 (published angular minimum 1.7° is mostly latitude)"
+      },
+      "obtained": "The published minimum angular separation 1.7° at 10:00 UT exceeds 1°, yet the longitudes nearly coincide at that time (the minimum angular distance of two bodies close in longitude occurs near longitude conjunction and is then mostly latitude difference). Not used for combustion: Mercury is retrograde and ≈12.3° from the Sun, within 0.35° of its retrograde orb 12.",
+      "informational": {
+        "independentCheck": "pyswisseph Lahiri 10:00 UT: sep 0.0726, β Me +0.2450 Ve −1.4301 (angular ≈ 1.68°), mag +3.21/−3.88, Mercury retrograde, elongation 12.32/12.24",
+        "derivedNotPublished": "default northernLatitude gives Me (north) at this instant"
+      }
+    },
+    {
+      "id": "E7a-YD-9",
+      "rule": "astro-core §7.4.4 samāgama (undecided pair is an exclusion)",
+      "tier": "text-clause",
+      "title": "Brihat Samhita 17.11: equal brightness is samāgama, not war",
+      "source": "BS",
+      "locator": "ch. 17 v. 11 (Chidambaram Iyer)",
+      "quotes": [
+        "the conjunction is known as Samāgama"
+      ],
+      "input": {
+        "kind": "pure",
+        "bodies": {
+          "Ma": {
+            "lon": 100.0,
+            "lat": 0.5,
+            "mag": 1.0,
+            "combust": false
+          },
+          "Sa": {
+            "lon": 100.3,
+            "lat": 0.5,
+            "mag": 1.0,
+            "combust": false
+          }
+        }
+      },
+      "cases": [
+        {
+          "settings": {
+            "core.grahaYuddha.victorRule": "northernLatitude"
+          },
+          "expected": {
+            "yuddha": [],
+            "yuddhaExcluded": [
+              {
+                "a": "Ma",
+                "b": "Sa",
+                "reason": "samagama",
+                "combustA": false,
+                "combustB": false
+              }
+            ],
+            "warnings": [
+              "YUDDHA_SAMAGAMA"
+            ]
+          }
+        },
+        {
+          "settings": {
+            "core.grahaYuddha.victorRule": "brightness"
+          },
+          "expected": {
+            "yuddha": [],
+            "yuddhaExcluded": [
+              {
+                "a": "Ma",
+                "b": "Sa",
+                "reason": "samagama"
+              }
+            ]
+          }
+        },
+        {
+          "settings": {
+            "core.grahaYuddha.victorRule": "lesserLongitude"
+          },
+          "expected": {
+            "yuddha": [
+              {
+                "a": "Ma",
+                "b": "Sa",
+                "winner": "Ma",
+                "loser": "Sa",
+                "rule": "lesserLongitude"
+              }
+            ],
+            "yuddhaExcluded": []
+          }
+        }
+      ],
+      "tolerance": {
+        "categorical": "exact"
+      },
+      "obtained": "Synthetic inputs constructed to satisfy the verse's condition (equal latitude and equal brightness); the expected classification is the verse's: no victor, a meeting rather than a fight. The lesserLongitude case shows a longitude rule still deciding (§7.4.4 chain L, N, B)."
+    },
+    {
+      "id": "E7a-SD-1",
+      "rule": "strength §B0.4 specialModel 'bphsVerse' (jaimini-misc §4.2 pointer): bands [lo,hi), a = norm360(λ_aspected − λ_aspecting)",
+      "tier": "text-clause",
+      "title": "Ju aspect at a = 150°",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 vv. 9-12, printed p. 256 (base Rules 1-6 in the notes, p. 257)",
+      "quotes": [
+        "halve the degrees etc. (ignoring Rasis) and increase it by 45"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Ju",
+        "lonAspecting": 0,
+        "lonAspected": 150,
+        "a": 150
+      },
+      "expected": {
+        "virupas": 0.0
+      },
+      "tolerance": {
+        "virupas": 1e-09
+      },
+      "obtained": "Verse wording applied to the given angle: 4 Rasis &c ... subtracted from 60' covers [120,150); 150 = 5 Rasis is 'others than these' (general Rule 5, 2(a-150)).",
+      "discriminates": "half-open [lo,hi): was 30 under (lo,hi]"
+    },
+    {
+      "id": "E7a-SD-2",
+      "rule": "strength §B0.4 specialModel 'bphsVerse' (jaimini-misc §4.2 pointer): bands [lo,hi), a = norm360(λ_aspected − λ_aspecting)",
+      "tier": "text-clause",
+      "title": "Ju aspect at a = 270°",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 vv. 9-12, printed p. 256 (base Rules 1-6 in the notes, p. 257)",
+      "quotes": [
+        "halve the degrees etc. (ignoring Rasis) and increase it by 45"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Ju",
+        "lonAspecting": 0,
+        "lonAspected": 270,
+        "a": 270
+      },
+      "expected": {
+        "virupas": 15.0
+      },
+      "tolerance": {
+        "virupas": 1e-09
+      },
+      "obtained": "Verse wording applied to the given angle: 8 Rasis &c covers [240,270); 270 = 9 Rasis takes the general Rule 6, (300-a)/2.",
+      "discriminates": "half-open [lo,hi): was 30 under (lo,hi]"
+    },
+    {
+      "id": "E7a-SD-3",
+      "rule": "strength §B0.4 specialModel 'bphsVerse' (jaimini-misc §4.2 pointer): bands [lo,hi), a = norm360(λ_aspected − λ_aspecting)",
+      "tier": "text-clause",
+      "title": "Ju aspect at a = 120°",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 vv. 9-12, printed p. 256 (base Rules 1-6 in the notes, p. 257)",
+      "quotes": [
+        "halve the degrees etc. (ignoring Rasis) and increase it by 45"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Ju",
+        "lonAspecting": 0,
+        "lonAspected": 120,
+        "a": 120
+      },
+      "expected": {
+        "virupas": 60.0
+      },
+      "tolerance": {
+        "virupas": 1e-09
+      },
+      "obtained": "Verse wording applied to the given angle: 4 Rasis &c: 60 - (a - 120)."
+    },
+    {
+      "id": "E7a-SD-4",
+      "rule": "strength §B0.4 specialModel 'bphsVerse' (jaimini-misc §4.2 pointer): bands [lo,hi), a = norm360(λ_aspected − λ_aspecting)",
+      "tier": "text-clause",
+      "title": "Ju aspect at a = 105°",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 vv. 9-12, printed p. 256 (base Rules 1-6 in the notes, p. 257)",
+      "quotes": [
+        "halve the degrees etc. (ignoring Rasis) and increase it by 45"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Ju",
+        "lonAspecting": 0,
+        "lonAspected": 105,
+        "a": 105
+      },
+      "expected": {
+        "virupas": 52.5
+      },
+      "tolerance": {
+        "virupas": 1e-09
+      },
+      "obtained": "Verse wording applied to the given angle: 3 Rasis &c: halve the degrees (15) and increase by 45.",
+      "discriminates": "direction: reversed difference 255 would give 45"
+    },
+    {
+      "id": "E7a-SD-5",
+      "rule": "strength §B0.4 specialModel 'bphsVerse' (jaimini-misc §4.2 pointer): bands [lo,hi), a = norm360(λ_aspected − λ_aspecting)",
+      "tier": "text-clause",
+      "title": "Ju aspect at a = 149.983333°",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 vv. 9-12, printed p. 256 (base Rules 1-6 in the notes, p. 257)",
+      "quotes": [
+        "halve the degrees etc. (ignoring Rasis) and increase it by 45"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Ju",
+        "lonAspecting": 0,
+        "lonAspected": 149.983333333,
+        "a": 149.983333333
+      },
+      "expected": {
+        "virupas": 30.016666667
+      },
+      "tolerance": {
+        "virupas": 1e-09
+      },
+      "obtained": "Verse wording applied to the given angle: 4 Rasis &c: 60 - 29°59′ = 30°01′."
+    },
+    {
+      "id": "E7a-SD-6",
+      "rule": "strength §B0.4 specialModel 'bphsVerse' (jaimini-misc §4.2 pointer): bands [lo,hi), a = norm360(λ_aspected − λ_aspecting)",
+      "tier": "text-clause",
+      "title": "Ju aspect at a = 210°",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 vv. 9-12, printed p. 256 (base Rules 1-6 in the notes, p. 257)",
+      "quotes": [
+        "halve the degrees etc. (ignoring Rasis) and increase it by 45"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Ju",
+        "lonAspecting": 0,
+        "lonAspected": 210,
+        "a": 210
+      },
+      "expected": {
+        "virupas": 45.0
+      },
+      "tolerance": {
+        "virupas": 1e-09
+      },
+      "obtained": "Verse wording applied to the given angle: 7 Rasis &c: halve 0 and add 45."
+    },
+    {
+      "id": "E7a-SD-7",
+      "rule": "strength §B0.4 specialModel 'bphsVerse' (jaimini-misc §4.2 pointer): bands [lo,hi), a = norm360(λ_aspected − λ_aspecting)",
+      "tier": "text-clause",
+      "title": "Ju aspect at a = 240°",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 vv. 9-12, printed p. 256 (base Rules 1-6 in the notes, p. 257)",
+      "quotes": [
+        "halve the degrees etc. (ignoring Rasis) and increase it by 45"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Ju",
+        "lonAspecting": 0,
+        "lonAspected": 240,
+        "a": 240
+      },
+      "expected": {
+        "virupas": 60.0
+      },
+      "tolerance": {
+        "virupas": 1e-09
+      },
+      "obtained": "Verse wording applied to the given angle: 8 Rasis &c: 60 - 0."
+    },
+    {
+      "id": "E7a-SD-8",
+      "rule": "strength §B0.4 specialModel 'bphsVerse' (jaimini-misc §4.2 pointer): bands [lo,hi), a = norm360(λ_aspected − λ_aspecting)",
+      "tier": "text-clause",
+      "title": "Sa aspect at a = 45°",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 vv. 9-12, printed p. 256 (base Rules 1-6 in the notes, p. 257)",
+      "quotes": [
+        "multiply the degrees etc. (ignoring sign) by 2"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Sa",
+        "lonAspecting": 0,
+        "lonAspected": 45,
+        "a": 45
+      },
+      "expected": {
+        "virupas": 30.0
+      },
+      "tolerance": {
+        "virupas": 1e-09
+      },
+      "obtained": "Verse wording applied to the given angle: Saturn, above 1 sign: degrees (15) multiplied by 2."
+    },
+    {
+      "id": "E7a-SD-9",
+      "rule": "strength §B0.4 specialModel 'bphsVerse' (jaimini-misc §4.2 pointer): bands [lo,hi), a = norm360(λ_aspected − λ_aspecting)",
+      "tier": "text-clause",
+      "title": "Ma aspect at a = 100°",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 vv. 9-12, printed p. 256 (base Rules 1-6 in the notes, p. 257)",
+      "quotes": [
+        "Deduct the longitude of Mars from that of the planet aspected"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Ma",
+        "lonAspecting": 0,
+        "lonAspected": 100,
+        "a": 100
+      },
+      "expected": {
+        "virupas": 50.0
+      },
+      "tolerance": {
+        "virupas": 1e-09
+      },
+      "obtained": "Verse wording applied to the given angle: Mars, 3 Rasis &c: degrees (10) reduced from 60.",
+      "discriminates": "direction: reversed difference 260 would give 20"
+    },
+    {
+      "id": "E7a-SD-10",
+      "rule": "strength §B0.4 specialModel 'bphsVerse' (jaimini-misc §4.2 pointer): bands [lo,hi), a = norm360(λ_aspected − λ_aspecting)",
+      "tier": "text-clause",
+      "title": "Ma aspect at a = 180°",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 vv. 9-12, printed p. 256 (base Rules 1-6 in the notes, p. 257)",
+      "quotes": [
+        "Deduct the longitude of Mars from that of the planet aspected"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Ma",
+        "lonAspecting": 0,
+        "lonAspected": 180,
+        "a": 180
+      },
+      "expected": {
+        "virupas": 60.0
+      },
+      "tolerance": {
+        "virupas": 1e-09
+      },
+      "obtained": "Verse wording applied to the given angle: Mars, 6 signs: one Rupa (60 virupas)."
+    },
+    {
+      "id": "E7a-SD-11",
+      "rule": "strength §B0.4 base table D(a) (normal aspects; also the base of every model)",
+      "tier": "published",
+      "title": "Santhanam speculum, 82:00 → 37.00 virupas",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 notes, 'Speculum of Aspectual Values (Computerized)', printed pp. 258-259",
+      "quotes": [
+        "Speculum of Aspetual Values (Computerized)"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Su",
+        "aspectingNote": "any of Su, Mo, Me, Ve (no special rule)",
+        "a": 82.0
+      },
+      "expected": {
+        "virupas": 37.0
+      },
+      "tolerance": {
+        "virupas": 0.005
+      },
+      "obtained": "Printed value (2 decimals) read from the OCR text layer; columns are interleaved, so each value was matched to the Deg:Mn entry that precedes it, and the match was confirmed against the printed Rules 1-6."
+    },
+    {
+      "id": "E7a-SD-12",
+      "rule": "strength §B0.4 base table D(a) (normal aspects; also the base of every model)",
+      "tier": "published",
+      "title": "Santhanam speculum, 100:00 → 40.00 virupas",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 notes, 'Speculum of Aspectual Values (Computerized)', printed pp. 258-259",
+      "quotes": [
+        "Speculum of Aspetual Values (Computerized)"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Su",
+        "aspectingNote": "any of Su, Mo, Me, Ve (no special rule)",
+        "a": 100.0
+      },
+      "expected": {
+        "virupas": 40.0
+      },
+      "tolerance": {
+        "virupas": 0.005
+      },
+      "obtained": "Printed value (2 decimals) read from the OCR text layer; columns are interleaved, so each value was matched to the Deg:Mn entry that precedes it, and the match was confirmed against the printed Rules 1-6."
+    },
+    {
+      "id": "E7a-SD-13",
+      "rule": "strength §B0.4 base table D(a) (normal aspects; also the base of every model)",
+      "tier": "published",
+      "title": "Santhanam speculum, 140:00 → 10.00 virupas",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 notes, 'Speculum of Aspectual Values (Computerized)', printed pp. 258-259",
+      "quotes": [
+        "Speculum of Aspetual Values (Computerized)"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Su",
+        "aspectingNote": "any of Su, Mo, Me, Ve (no special rule)",
+        "a": 140.0
+      },
+      "expected": {
+        "virupas": 10.0
+      },
+      "tolerance": {
+        "virupas": 0.005
+      },
+      "obtained": "Printed value (2 decimals) read from the OCR text layer; columns are interleaved, so each value was matched to the Deg:Mn entry that precedes it, and the match was confirmed against the printed Rules 1-6."
+    },
+    {
+      "id": "E7a-SD-14",
+      "rule": "strength §B0.4 base table D(a) (normal aspects; also the base of every model)",
+      "tier": "published",
+      "title": "Santhanam speculum, 152:00 → 4.00 virupas",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 notes, 'Speculum of Aspectual Values (Computerized)', printed pp. 258-259",
+      "quotes": [
+        "Speculum of Aspetual Values (Computerized)"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Su",
+        "aspectingNote": "any of Su, Mo, Me, Ve (no special rule)",
+        "a": 152.0
+      },
+      "expected": {
+        "virupas": 4.0
+      },
+      "tolerance": {
+        "virupas": 0.005
+      },
+      "obtained": "Printed value (2 decimals) read from the OCR text layer; columns are interleaved, so each value was matched to the Deg:Mn entry that precedes it, and the match was confirmed against the printed Rules 1-6."
+    },
+    {
+      "id": "E7a-SD-15",
+      "rule": "strength §B0.4 base table D(a) (normal aspects; also the base of every model)",
+      "tier": "published",
+      "title": "Santhanam speculum, 30:30 → 0.25 virupas",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 notes, 'Speculum of Aspectual Values (Computerized)', printed pp. 258-259",
+      "quotes": [
+        "Speculum of Aspetual Values (Computerized)"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Su",
+        "aspectingNote": "any of Su, Mo, Me, Ve (no special rule)",
+        "a": 30.5
+      },
+      "expected": {
+        "virupas": 0.25
+      },
+      "tolerance": {
+        "virupas": 0.005
+      },
+      "obtained": "Printed value (2 decimals) read from the OCR text layer; columns are interleaved, so each value was matched to the Deg:Mn entry that precedes it, and the match was confirmed against the printed Rules 1-6."
+    },
+    {
+      "id": "E7a-SD-16",
+      "rule": "strength §B0.4 base table D(a) (normal aspects; also the base of every model)",
+      "tier": "published",
+      "title": "Santhanam speculum, 60:30 → 15.50 virupas",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 notes, 'Speculum of Aspectual Values (Computerized)', printed pp. 258-259",
+      "quotes": [
+        "Speculum of Aspetual Values (Computerized)"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Su",
+        "aspectingNote": "any of Su, Mo, Me, Ve (no special rule)",
+        "a": 60.5
+      },
+      "expected": {
+        "virupas": 15.5
+      },
+      "tolerance": {
+        "virupas": 0.005
+      },
+      "obtained": "Printed value (2 decimals) read from the OCR text layer; columns are interleaved, so each value was matched to the Deg:Mn entry that precedes it, and the match was confirmed against the printed Rules 1-6."
+    },
+    {
+      "id": "E7a-SD-17",
+      "rule": "strength §B0.4 base table D(a) (normal aspects; also the base of every model)",
+      "tier": "published",
+      "title": "Santhanam speculum, 157:30 → 15.00 virupas",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 notes, 'Speculum of Aspectual Values (Computerized)', printed pp. 258-259",
+      "quotes": [
+        "Speculum of Aspetual Values (Computerized)"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Su",
+        "aspectingNote": "any of Su, Mo, Me, Ve (no special rule)",
+        "a": 157.5
+      },
+      "expected": {
+        "virupas": 15.0
+      },
+      "tolerance": {
+        "virupas": 0.005
+      },
+      "obtained": "Printed value (2 decimals) read from the OCR text layer; columns are interleaved, so each value was matched to the Deg:Mn entry that precedes it, and the match was confirmed against the printed Rules 1-6."
+    },
+    {
+      "id": "E7a-SD-18",
+      "rule": "strength §B0.4 base table D(a) (normal aspects; also the base of every model)",
+      "tier": "published",
+      "title": "Santhanam speculum, 230:30 → 34.75 virupas",
+      "source": "BPHS-S1",
+      "locator": "ch. 26 notes, 'Speculum of Aspectual Values (Computerized)', printed pp. 258-259",
+      "quotes": [
+        "Speculum of Aspetual Values (Computerized)"
+      ],
+      "input": {
+        "model": "bphsVerse",
+        "aspecting": "Su",
+        "aspectingNote": "any of Su, Mo, Me, Ve (no special rule)",
+        "a": 230.5
+      },
+      "expected": {
+        "virupas": 34.75
+      },
+      "tolerance": {
+        "virupas": 0.005
+      },
+      "obtained": "Printed value (2 decimals) read from the OCR text layer; columns are interleaved, so each value was matched to the Deg:Mn entry that precedes it, and the match was confirmed against the printed Rules 1-6."
+    }
+  ],
+  "notCovered": {
+    "settingsUpgrade": "astro-core §7.4.8 (REMOVED/migrate of the old yuddha keys) has no external source; its examples are spec-defined (§7.4.8 tests).",
+    "higherLongitude": "no primary source located; YD-1 and YD-2 exercise it only as the mirror of lesserLongitude."
+  }
+}

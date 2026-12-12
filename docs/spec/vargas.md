@@ -26,6 +26,8 @@ Labels used throughout:
 | PD | Mantreswara, *Phaladeepika*, ch. 3, tr. V. Subrahmanya Sastri (1950), wisdomlib OCR (not proofread). | https://www.wisdomlib.org/hinduism/book/phaladeepika-by-mantreswara-text-and-translation/d/doc1621575.html |
 | NP | *Narada Purana*, Purva-bhaga ch. 55, tr. G.V. Tagare, wisdomlib. | https://www.wisdomlib.org/hinduism/book/narada-purana-english/d/doc1547566.html |
 | PyJHora | PyJHora (Python astrology library modelled on Jagannatha Hora): `jhora/horoscope/chart/charts.py`, `jhora/const.py`, `jhora/utils.py`. | Read as text only; never executed. Used **only** to define variants for which no primary text was found. Every rule taken from it is marked UNVERIFIED. |
+| RAMAN-GBB | B.V. Raman, *Graha and Bhava Balas*, 13th ed. (UBS, preface 1992), the same copy as strength spec source RAMAN. | archive.org item `1050-jyotish-books-with-siderial-zodiac`, file "Bhava and Graha Balas_B.V.Raman 1996.pdf", OCR text layer (read 2026-12-07 for §1.5). Used: Art. 27–30 and Examples 6, 7 and 9 (printed pp. 18–23; Example 6, the relations of the Standard Horoscope's grahas to the Saptavarga lords, is on p. 19, the page Example 9 refers to), and the Standard Horoscope's nirayana longitudes (Ayanabala table "Conversion of Nirayana into Sayana Longitudes", printed p. 57). |
+| NS | `docs/NORTH-STAR.md` §2.9 (dignity shape CAN-028, tatkalika "always computed from D1 placements"). | Repository document; a design authority below the plan, not a classical source. |
 
 The Jagannatha Hora (JH) program and its help file could not be consulted directly. Statements about "what JH does" are therefore taken only from PVR-VA, PVR-D2 and PVR-D3 (all by the JH author), and are attributed to them.
 
@@ -79,6 +81,49 @@ function partIndex(d, N) -> int 0..N-1:
 - Classical support: BPHS-S ch. 6 defines parts only by fractions (e.g. "first half", "one third"). Every worked example in PVR-VA §6.2 uses `floor` with half-open ranges, e.g. "planets in 0°–7.5° … 7.5°–15°". BPHS does not explicitly say whether an exact boundary is inclusive. The later-part rule is the standard mathematical convention. It is consistent with the D30 ranges of PVR-VA §6.2.17 ("0°–5°, 5°–10° …"), but those ranges do not themselves say which side owns the shared endpoint. **UNVERIFIED** as an explicit classical statement.
 - **Determinism requirement (N-version):** the TypeScript engine and the Python oracle MUST use the identical float64 expression `floor((d*N)/30)` and the `splitLongitude` above. Algebraically equal rewrites such as `floor(d/(30/N))` differ in the last ulp at some boundaries (§11.4). Such a difference is physically meaningless (about 1e-14°) but would produce false mismatches.
 - **Cross-check protocol:** when comparing TS vs. Python vargas, feed both implementations the **same** input longitudes. That isolates varga logic from ephemeris differences. Ephemeris-level comparisons are separate. If a longitude is within 1e-6° of any varga boundary, also report it as "boundary-sensitive" and do not count it as a varga-logic failure unless the inputs were identical.
+- **Numerical flag and birth-time warning are different things (E12).**
+  - The 1e-6° "boundary-sensitive" flag above (`BOUNDARY_VARGA`, info) is a cross-check aid. 1e-6° is about 0.24 ms of
+    Lagna motion at its mean speed and 6–7 ms of Moon motion: far below any birth-time uncertainty.
+  - Whether a varga Lagna changes within the birth-time uncertainty is answered **in time** by astro-core
+    §1.4.1–§1.4.8: the per-varga `status` and the `VARGA_LAGNA_UNSTABLE` and `BOUNDARY_SIGN` warnings.
+  - The two are independent; neither implies the other.
+- **Sign-change edges (E12).**
+  - Within one part the varga sign is constant. So a varga's sign, and with it the varga Lagna, can change only at a part
+    start (§1.3 above, or a D30 segment start under §2.1), and only where that part's sign differs from the preceding
+    part's. The part before Ar 0° is the last part of Pi.
+  - These part starts are the varga's **sign-change edges**: the only longitudes at which astro-core §1.4.3 can report a
+    `lagna` change.
+  - COMPUTED from the §2–§4 rules as written in this spec (a script written from the spec text, E12 research; no
+    repository code):
+
+  | Varga and method | Parts in 360° | Sign-change edges | Part starts with no sign change |
+  |---|---|---|---|
+  | D1 | 12 | 12 | — |
+  | D2 `parashara` (default) | 24 | 12 | every sign start: the D2 sign changes only at 15° |
+  | D10 | 120 | 114 | the starts of Ta, Cn, Vi, Sc, Cp and Pi |
+  | D24 | 288 | 282 | the starts of Ta, Cn, Vi, Sc, Cp and Pi |
+  | every other varga under its default method: D3, D4, D7, D9, D12, D16, D20, D27, D30 (60 segments), D40, D45, D60, D5, D6, D8, D11, D81, D108, D144, and D150 (experimental) | 12·N (D30: 60) | equal to the parts | — |
+  | D2 `parivritti`, D2 `pvrEvenReverse` | 24 | 24 | — |
+  | D2 `kashinatha` | 24 | 21 | Cn 15°, Le 15° and the start of Aq |
+  | D2 `suprajarama` | 24 | 22 | the starts of Vi and Pi |
+  | D3 `jagannatha`, D3 `parivritti` | 36 | 36 | — |
+  | D3 `somanatha` | 36 | 34 | the starts of Le and Sg |
+  | D60 `countFrom = aries`; D108 `d12ThenD9` and `parivritti`; D144 `parivritti` | 720; 1296; 1728 | equal to the parts | — |
+  | any varga in `vargas.parivrittiOverride` (§3.3: `(N·s + p) mod 12`) | 12·N | equal to the parts: consecutive parts always differ by one sign | — |
+
+- **Consequences** (used by astro-core §1.4.12):
+  - **Containment.** Every sign start is a sign-change edge of D9. So the D9 Lagna's interval `[prevMs, nextMs)` lies
+    inside the D1 Lagna's. The same holds for every varga in the table whose list of starts without a change names no
+    sign start.
+  - **No containment** for D2 `parashara`, D10, D24, D2 `kashinatha`, D2 `suprajarama` and D3 `somanatha`. Their
+    segments can span a D1 sign change.
+    - Example: under BPHS ch. 6 vv. 13–14 the last dasāṃśa of Ar (27°–30°) and the first of Ta (0°–3°) are both Cp. So
+      the D10 Lagna stays Cp for 6° of Lagna motion across the Ar→Ta change (external vector E12-X-R01).
+    - Such merged segments are why a D10 Lagna can last up to about 28 min at Delhi, where the JHB tutorial
+      (astro-core §1.4.13) gives 9–15 min for one dasāṃśa (astro-core §1.4.14 item 4).
+  - **Count per rotation.** In one sidereal day at a non-polar place the sidereal Lagna crosses each edge exactly once,
+    less about 0.0004° (≈ 0.1 s). So, from a birth more than 1 s from every edge, a varga's Lagna changes exactly as
+    many times in 86 164 s as it has sign-change edges.
 
 ### 1.4 Output record (per body, per varga)
 ```
@@ -87,6 +132,185 @@ VargaPosition { varga: "D9", method: "parashara", sign: 0..11, part: p (0-based)
 ```
 - `vargaDeg` is an **app convention** for display and for sorting within a varga sign. For equal divisions it is `d*N − 30*p` (in [0,30)). For D30 it is `(d − segStart)/(segEnd − segStart) * 30`. **UNVERIFIED**: no classical source defines a longitude inside a varga. PyJHora computes `(d*N) % 30` for every varga, D30 included, which is meaningless for unequal D30 segments. Do not use `vargaDeg` in any rule.
 - The same mapping applies to every point with a longitude: Lagna, planets, nodes, upagrahas, special lagnas (PVR-VA §6.1: "planets, upagrahas, lagna or special lagnas").
+- `dignity?: VargaDignity | null` (added by E7a): the graha's dignity read in this varga sign, §1.5. It is set for the nine grahas Su, Mo, Ma, Me, Ju, Ve, Sa, Ra, Ke in every varga the engine computes (D1 included, and every §4 extra varga when computed). It is `null` for every other point (Lagna, upagrahas, special lagnas).
+
+### 1.5 Varga dignity (`VargaPosition.dignity`)
+
+Added by E7a (plan-fixes E7 item 1; plan-final §5 E7a). One pure function gives a graha's dignity in any varga sign:
+
+```
+vargaDignity(p, s, d1, settings, natalLon?) -> VargaDignity
+  p         graha: Su Mo Ma Me Ju Ve Sa Ra Ke
+  s         the graha's sign in this varga, 0..11 (§2–§4, with the configured method)
+  d1[q]     the D1 sign (jaimini-misc §0.2 signIndex of the natal sidereal longitude) of each of the seven grahas
+  settings  jaimini.dignity.nodeScheme, jaimini.dignity.relationshipMode, jaimini.dignity.exaltationScope
+  natalLon  the graha's natal sidereal longitude; read only when the varga is D1 (for `partition`)
+```
+
+No other input is read. In particular the position inside the varga sign is never used: `vargaDeg` is an app
+convention that no rule may use (§1.4), so every reading below is **sign level**, except `partition`, which exists
+in D1 only.
+
+#### 1.5.1 The record
+
+| Field | Type | Definition |
+|---|---|---|
+| `inExaltSign` | boolean | `s == EXALT_SIGN[p]` |
+| `inDebilSign` | boolean | `s == DEBIL_SIGN[p]`, where `DEBIL_SIGN[p] = (EXALT_SIGN[p] + 6) mod 12` |
+| `inMtSign` | boolean | `s == MT_SIGN[p]` (the whole sign; the MT degree range is not applied outside D1) |
+| `inOwnSign` | boolean | `s ∈ OWN[p]` |
+| `lord` | one of the seven grahas | `LORD[s]`, the single Parashari lord of §1.1 (Sc → Ma, Aq → Sa). Never a node. |
+| `naisargika` | `'friend' \| 'neutral' \| 'enemy' \| null` | `NAT[p][lord]`, the BPHS 3.55 table of jaimini-misc §3.1 (read the row of `p`). `null` when `p` is a node or `lord == p`. |
+| `tatkalika` | `'friend' \| 'enemy' \| null` | `'friend'` iff `((d1[lord] − d1[p]) mod 12) + 1 ∈ {2, 3, 4, 10, 11, 12}`, else `'enemy'` (BPHS 3.56; jaimini-misc §3.2). Always from the **D1** signs, in every varga (§1.5.3). `null` when `p` is a node or `lord == p`. |
+| `compound` | `'greatFriend' \| 'friend' \| 'neutral' \| 'enemy' \| 'greatEnemy' \| null` | The panchadha table of jaimini-misc §3.3 applied to (`naisargika`, `tatkalika`). `null` when either is `null`. Computed in every `relationshipMode`. |
+| `partition` | `'exalted' \| 'moolatrikona' \| 'own' \| null` | D1 and the seven grahas only. Let `L` be the jaimini-misc §2.4 label of `p` at `natalLon` under the chart's settings (degree ranges of BPHS 3.51–54, `exaltationScope` honoured). `partition = L` if `L ∈ {exalted, moolatrikona, own}`, else `null`. Always `null` for nodes (their dignities are whole-sign only, jaimini-misc §2.3) and in every varga other than D1. |
+| `display` | `DignityKey` | §1.5.2 |
+
+Sign tables (seven grahas; jaimini-misc §2.1–2.2, VERIFIED there from BPHS 3.49–54):
+
+| p | EXALT_SIGN | DEBIL_SIGN | MT_SIGN | OWN |
+|---|---|---|---|---|
+| Su | Ar | Li | Le | Le |
+| Mo | Ta | Sc | Ta | Cn |
+| Ma | Cp | Cn | Ar | Ar, Sc |
+| Me | Vi | Pi | Vi | Ge, Vi |
+| Ju | Cn | Cp | Sg | Sg, Pi |
+| Ve | Pi | Vi | Li | Ta, Li |
+| Sa | Li | Ar | Aq | Cp, Aq |
+
+Nodes: the four signs come from jaimini-misc §2.3 for the chart's `jaimini.dignity.nodeScheme`
+(`bphs47` default, `bphs47AltOwn`, `pvr`). Under `none` all four booleans are `false`.
+
+Properties (checked for the seven grahas and all three node schemes):
+- For the seven grahas `inOwnSign ⇔ lord == p`. For a node `lord ≠ p` always.
+- Several booleans can hold together: Mercury in Vi has `inExaltSign`, `inMtSign` and `inOwnSign`; the Moon in Ta has
+  `inExaltSign` and `inMtSign`; the Sun in Le, Mars in Ar, Jupiter in Sg, Venus in Li and Saturn in Aq have `inMtSign`
+  and `inOwnSign`; Ketu in Sc under `bphs47` has `inExaltSign` and `inOwnSign`.
+- `inDebilSign` is never true together with another boolean (no debilitation sign is an exaltation, MT or own sign of
+  the same body in any scheme), so the position of `debilitated` in the precedence below never changes a result.
+
+#### 1.5.2 Display label
+
+```
+display(p, rec):
+  if rec.partition != null:  return rec.partition        // D1, seven grahas
+  if rec.inDebilSign:        return 'debilitated'
+  if rec.inExaltSign:        return 'exalted'
+  if rec.inMtSign:           return 'moolatrikona'
+  if rec.inOwnSign:          return 'own'
+  if p in {Ra, Ke}:          return 'none'
+  if jaimini.dignity.relationshipMode == 'naisargika':  return rec.naisargika    // 'friend' | 'neutral' | 'enemy'
+  return rec.compound                                                              // 'panchadha' (default)
+```
+
+- Precedence (debilitated, exalted, moolatrikona, own, then the relation) is the plan's (plan-fixes E7 item 1) and NS
+  CAN-028; it follows the effect grading of BPHS 3.59–60 (jaimini-misc §2.4).
+- **D1 invariant:** in D1, `display` equals `DignityResult.dignity[p]` (jaimini-misc §2.4) for every graha under every
+  setting. Reason: `partition` is non-null exactly when §2.4 returns exalted, MT or own; otherwise the planet is in none
+  of those signs, and §2.4 then returns debilitated, the relation, or (nodes) the whole-sign node label, which are the
+  remaining branches above. A test must assert this for random charts and every `exaltationScope`, `nodeScheme` and
+  `relationshipMode`.
+- Outside D1 the reading is sign level. Examples: the Moon in Ta in D9 → `exalted` (NS CAN-028 fixture); Mercury in Vi
+  in D9 → `exalted`; Jupiter in Sg in D9 → `moolatrikona`; the Sun in Le in D2 → `moolatrikona` (**DISPUTED**, §12
+  item 11: outside D1 this label names the MT *sign*; no MT strength follows from it). In D1 the Moon at Ta 15° → `partition = moolatrikona`, Mercury at Vi 25° → `partition = own` (NS fixtures).
+- Combustion and planetary war are not part of the varga record: they exist in D1 only (`DignityResult.combustion`,
+  `DignityResult.yuddha`, astro-core §7.2 and §7.4).
+
+#### 1.5.3 Why the temporal relation always comes from D1
+
+`tatkalika` (and therefore `compound`) is taken from the natal D1 placements in **every** varga. The alternative, the
+temporal relation from the placements inside the same varga, is **not** provided for varga dignity, because both
+published worked examples found contradict it (below). jaimini-misc §3.2 still ends with "Use whole-sign positions in
+the chart being evaluated (D1 by default; a varga module passes its own varga signs)". For varga dignity this section
+overrides that sentence; an amendment of jaimini-misc §3.2 is requested from its owner (E7a fix round 1). The one
+module that does pass varga signs is Shadbala's Saptavargaja bala, and only under its non-default
+`strength.shadbala.saptavargaja.temporalBasis = eachVarga` (strength §B1.2).
+
+1. **BPHS-S p. 98–99 (Santhanam's note to ch. 7 vv. 21–25).** "In this context, Panchadha Sambandha or compound
+   relationship is to be considered, as learnt by us from slokas 57-58 of ch. 3". His Venus table (birth 17-2-1984,
+   22:35 IST, New Delhi; Venus 9s 4°32′30″) prints the relation to the lord of each Shadvarga sign: Adhimitra (D1 Cp,
+   Saturn), Adhisatru (D2 Cn, Moon), Adhimitra (D3 Cp), Adhimitra (D9 Aq), Adhimitra (D12 Aq), Own (D30 Ta), total
+   16.8. The D1 basis reproduces all six and the total; the varga basis gives Sama in D2, D3 and D12 and a total of
+   14.9 (vector VD-1).
+2. **RAMAN-GBB Example 6** (relations between planets and vargas in the Standard Horoscope, Saptavarga only; printed
+   p. 19). From Raman's nirayana longitudes (Su 180°54′, Mo 311°17′, Ma 229°31′, Me 181°32′, Ju 84°01′, Ve 171°10′,
+   Sa 124°23′; Moon note in §11.6), the D1 basis reproduces **49 of 49** printed relations; the varga basis reproduces 33 of 49
+   (vector VD-2). Example 9 then uses the same relations (the Sun: 7.5 + 30 + 7.5 + 7.5 + 7.5 + 7.5 + 22.5 = 90).
+
+NS §2.9 states the same rule ("always computed from D1 placements, even when dignity is evaluated in a varga").
+A future `temporalBasis: 'varga'` setting would need its own source; it is not part of this pass (no stub, no key).
+
+#### 1.5.4 Consumers
+
+- Vimshopaka vishwa (§7.2) and the good-varga test (§8) read the record; their results are unchanged by this
+  restatement (vectors W1–W9 and §11.2 still hold).
+- The relations of every graha pair are already exposed, from D1, in `DignityResult.relationships`
+  (`natural`, `temporal`, `compound`, 7 × 7, jaimini-misc §3); E7a adds no second matrix. For the seven grahas with
+  `lord ≠ p`, the record's relations equal those entries: `naisargika = relationships.natural[p][lord]`,
+  `tatkalika = relationships.temporal[p][lord]`, `compound = relationships.compound[p][lord]`, in every varga. A test
+  asserts this identity on random charts.
+- The renderer shows `display` (U2 owns `labels.ts`); it never recomputes a dignity (D24).
+- Shadbala's Saptavargaja bala (strength §B1.2) keeps its own rules: moolatrikona counts in D1 only by default, as
+  RAMAN-GBB Art. 30 says ("45 Shashtiamsas have to be allotted for a planet only when it is in its Moolatrikona Rasi,
+  and not when it occupies any other of the 6 vargas"), and its temporal relation has its own `temporalBasis` setting
+  (`d1` default, `eachVarga` variant). It may read the booleans, but `display` is not its input (§12 item 11).
+- No setting is added and no warning is emitted by varga dignity. The D1 warnings of `computeDignity` (e.g.
+  `exaltationScope = wholeSign`) already cover the settings it reads.
+
+#### 1.5.5 Cross-check section `graha-ext` (docs/ARCHITECTURE.md extension registry; owner E7a)
+
+TypeScript `src/engine/dumpExt/graha.ts` `grahaExtDump`, oracle `oracle/py/dignity.py` `graha_ext`. Both emit, for
+the case's chart (default settings plus the case's `dump_settings.calc` patch):
+
+```
+"graha-ext": {
+  "vargaDignity": {                       // every graha Su Mo Ma Me Ju Ve Sa Ra Ke (in this order)
+    "<graha>": {                          // the 16 Shodashavarga keys D1 D2 D3 D4 D7 D9 D10 D12 D16 D20 D24 D27 D30 D40 D45 D60 (in this order)
+      "<varga>": { "sign": int, "lord": str, "inExaltSign": bool, "inDebilSign": bool, "inMtSign": bool,
+                   "inOwnSign": bool, "naisargika": str|null, "tatkalika": str|null, "compound": str|null,
+                   "partition": str|null, "display": str }
+    }
+  },
+  "yuddha":         [ { "a", "b", "separationDeg", "latA", "latB", "magA", "magB", "winner", "loser", "rule" } ],
+  "yuddhaExcluded": [ { "a", "b", "separationDeg", "reason", "combustA", "combustB" } ],
+  "combustionOrbs": { "<graha>": { "direct", "retrograde" } | null }   // Su … Ke in order; null for Su, Ra and Ke
+}
+```
+
+- `combustionOrbs` (field owner IR-SU, docs/spec/redesign/IR-SU.md §3 and §8.2; the section's owner stays E7a): each
+  graha's combustion orbs in the configured measure, `null` for a graha that has none (the Sun and the nodes).
+  Compared exactly (the numbers are settings).
+
+- Strings are the engine's literal values (`'greatFriend'`, `'Sa'`, `'northernLatitude'`, …). Lists are in the order
+  of astro-core §7.4.5.
+- Tolerances: the default rules of the canonical dump (integers, booleans, strings and nulls exact; every float 1e-9,
+  `separationDeg`, `latA`/`latB` and the magnitudes included: the 1e-6 rule of `bodies.*.lat` applies to the `bodies`
+  key only, and both sides read the same SE latitudes). No `TOLERANCE` hook.
+- Magnitudes: `swe_pheno_ut(jd_ut, ipl, SEFLG_SWIEPH)` attribute 4 (astro-core §7.4.4 B) from the **app's SE build**
+  on both sides, at the case's `jd_ut` with SE's ΔT fixed to the case's `delta_t`. The engine calls its own build
+  (`sweph`, SE 2.10.04). The oracle's `graha_ext` gets the same call from that build through `node`
+  (`dignity.app_build_magnitudes`; `JYOTISH_NODE` or `node` on PATH, as `gen_cases.py` needs for `delta_t`), and
+  uses those values both in the dump and in its own victor decisions. The reason is the same as for `delta_t`
+  (docs/ARCHITECTURE.md "Cross-check canonical dump"): pyswisseph 2.10.03's `swe_pheno` differs from 2.10.04's
+  (§12 item 15). That is library-version noise, removed at the input and never absorbed by a tolerance. The oracle's
+  rule logic stays independent; only this SE output is shared, as λ and β already are. Outside the dump (its tests
+  and external vectors), the oracle uses pyswisseph's `pheno_ut`.
+- Oracle `VARIANTS['graha-ext']` (`oracle/py/dignity.py`) is `sorted(GRAHA_DEFAULTS)`, 19 leaves: these nine,
+  `core.grahaYuddha.{maxSeparationDeg, victorRule, venusAlwaysWins, excludeCombust}`,
+  `jaimini.dignity.{nodeScheme, relationshipMode, exaltationScope}` and `core.combustion.{useRetrogradeOrbs, saturnOrb}`
+  (the two combustion keys feed the `combust` exclusion, astro-core §7.2), plus the ten
+  `core.combustion.orbs.<P>.direct` and `.retrograde` for P of Mo, Ma, Me, Ju and Ve (the orbs also give
+  `combustionOrbs`, IR-SU §8.2). No varga method key is in the set: the
+  oracle's `vargas` module implements the default methods only, so a case whose calc patch sets a varga method (or
+  `core.combustion.measure`, or a sky leaf such as the ayanamsa) gets `graha-ext = null` on the oracle side, and
+  varga-method patches are not cross-checked for `graha-ext`. Sweep files: `oracle/variants/yuddha.json`, every `victorRule` × `maxSeparationDeg`
+  ∈ {0.5, 1, 1.5} × `excludeCombust` × `venusAlwaysWins` (plan-fixes E7 tests, 48 patches); `oracle/variants/vargas.json`,
+  every `jaimini.dignity.nodeScheme` × `relationshipMode` × `exaltationScope` (16 patches), both on `graha-ext` only;
+  `oracle/variants/synodic.json` (IR-SU §8.3), on `synodic-ext` and `graha-ext`.
+
+#### 1.5.6 External vectors
+
+VD-1 to VD-4 in `test/fixtures/external/E7a.json`, summarised in §11.6.
 
 ---
 
@@ -450,7 +674,20 @@ BPHS ch. 7 vv. 21–25 [VERIFIED]: 20 when "in own house Vargas", "18 in extreme
 | shatru (enemy) | 7 |
 | adhishatru (great enemy) | 5 |
 
-- The relationship is the **compound (panchadha) relationship** of the natal chart, i.e. natural plus temporary from D1 positions. Source: Santhanam's note "Panchadha Sambandha or compound relationship is to be considered, as learnt by us from slokas 57-58 of ch. 3" [VERIFIED BPHS-S p. 98]. Compute it in the dignities spec and use it unchanged for every varga.
+- The relationship is the **compound (panchadha) relationship** of the natal chart, i.e. natural plus temporary from D1 positions. Source: Santhanam's note "Panchadha Sambandha or compound relationship is to be considered, as learnt by us from slokas 57-58 of ch. 3" [VERIFIED BPHS-S p. 98]. Compute it in the dignities spec and use it unchanged for every varga. It is `VargaDignity.compound` (§1.5), which also confirms the D1 basis against two published examples (§1.5.3). Vishwa always uses `compound`, also when `jaimini.dignity.relationshipMode = naisargika` (that setting changes only the displayed label).
+- Restated through the varga record (E7a; no change of any value). With `rec = vargaDignity(p, s_v, d1, settings)` for the planet's sign `s_v` in varga `v`:
+  ```
+  vishwa(p, v):
+    if p is one of the seven and vimshopaka.horaSpecial and v == D2 and HORA_EFFECTIVE[p] contains horaLord(p):
+        return 20                                    // UNVERIFIED option below; horaLord = Su for part 0 of an odd sign or part 1 of an even sign, else Mo
+    if vimshopaka.dignityMode == exaltMtOwnFull:
+        if rec.inExaltSign or rec.inMtSign or rec.inOwnSign: return 20
+        if rec.inDebilSign:                                   return 0
+    if rec.inOwnSign:  return 20
+    if p in {Ra, Ke}:  return 10                     // includeNodes only: no BPHS relationship for nodes (jaimini-misc §2.3) [IMPL]
+    return VISHWA[rec.compound]                      // 18 / 15 / 10 / 7 / 5
+  ```
+  `HORA_EFFECTIVE`: Su, Ma, Ju → {Su}; Mo, Ve, Sa → {Mo}; Me → {Su, Mo} (BPHS 7.13–16). Nodes use the signs of `jaimini.dignity.nodeScheme`; under `none` a node always scores 10.
 - `vargas.vimshopaka.dignityMode`:
   - `ownOrRelationship` **(default)**: as in the table.
   - `exaltMtOwnFull`: exaltation, moolatrikona and own sign score 20, debilitation scores 0, the rest by relationship. Source: saravali.github.io citing "Parasara 7/21-25". This is **UNVERIFIED**: vv. 21–25 mention only "own".
@@ -513,7 +750,7 @@ BPHS ch. 6 vv. 42–53 [VERIFIED BPHS-S pp. 87–88]; PVR-VA §6.6 [VERIFIED].
 A count of 0 or 1 has no name. The vargas in each scheme are those of §7.1.
 
 "Good varga" setting `vargas.amsa.goodVarga`:
-- `ownExaltMt` **(default)**: the varga sign is the planet's own sign, its exaltation sign, or its moolatrikona sign, each tested at **sign level** in every varga. Source: PVR-VA §6.6 [VERIFIED].
+- `ownExaltMt` **(default)**: the varga sign is the planet's own sign, its exaltation sign, or its moolatrikona sign, each tested at **sign level** in every varga. Source: PVR-VA §6.6 [VERIFIED]. Through the varga record (§1.5): `good ⇔ rec.inOwnSign or rec.inExaltSign or rec.inMtSign`, for the seven grahas only (amsa groups are not computed for the nodes). PVR-VA states the sign-level reading in Example 27: "Jupiter owns Sg and Pi. His moolatrikona is Sg. He is exalted in Cn. So we have to count the charts in which he is in Cn, Sg or Pi."
 - `bphsWithArudha`: additionally count "the signs owned by the lord of an angle from the Arudha ascendant" (BPHS ch. 6 vv. 42–53 [VERIFIED]). Needs the arudha module. Exact semantics (which kendras, whether D1 AL or varga AL) are **UNVERIFIED**.
 - BPHS also says to disregard combust, defeated, weak or "Sayana"-avastha planets. That is not applied by default. It is an optional flag, **UNVERIFIED** in operational detail.
 
@@ -628,7 +865,7 @@ Each row was recomputed by `check_published.py` (Appendix A) using the default r
 | P32 | PVR-VA Ex. 25 | Sc 19° (229°) | D45 | Sg | Sg | match |
 | P33 | PVR-VA Ex. 26 | Sc 12°58' (222.966667°) | D60 | Sg (26th part) | Sg (p = 25) | match. Shashtiamsa: even sign, so k = 59 − 25 = 34 → **#35 Yama (M)**. COMPUTED. |
 | P34 | BPHS-S p. 83 note | Cp 13°25' (283.416667°) | D60 | Pi | Pi | match. Shashtiamsa: even sign, p = 26 → **#34 Ghora (M)**. COMPUTED from the §5.1 table, which itself lists Cp 13°–13°30' even = Ghora. |
-| P35 | BPHS-S p. 98 example (Venus 9s 4°32'30") | Cp 4°32'30" (274.541667°) | D1 / D2 / D3 / D9 / D12 / D30 | Cp / Cn / Cp / Aq / Aq / Ta | identical | match. Note: the example's stated birth data (11-2-1984 23:35 IST, New Delhi) gives Venus at Sg 27°12' in Swiss Ephemeris (Lahiri). The published longitude therefore does not match that date. Use the longitude only. |
+| P35 | BPHS-S p. 98 example (Venus 9s 4°32'30") | Cp 4°32'30" (274.541667°) | D1 / D2 / D3 / D9 / D12 / D30 | Cp / Cn / Cp / Aq / Aq / Ta | identical | match. **Corrected (E7a):** the example's birth data were mis-transcribed here as "11-2-1984 23:35 IST". The book prints "17-2-1984 at 2235 hrs. IST at New Delhi" (BPHS-S p. 98, re-read in the archive.org OCR text). For that instant pyswisseph (Lahiri) gives Venus Cp 4°31′54.5″, 35.5″ from the printed 4°32′30″, and every other graha in the printed chart's sign (Su Aq, Mo Le, Ma Li, Me Cp, Ju Sg, Sa Li, Ra Ta, Ke Sc). The earlier "Sg 27°12′" came from the wrong date; the Review log's sentence "SE confirms that the stated birth data put Venus at Sg 27°12'" predates this correction and is superseded by it. Tests use the printed longitude; the D1 signs of the other grahas (needed for the relations, §1.5.3) are the printed chart's. |
 | P36 | PVR-D3 | Ta 5° / Ge 15° / Cn 25° | D3 `jagannatha` | Cp / Aq / Pi | identical | match |
 | P37 | PVR-D3 | Ta 5° | D3 `parivritti` | Cn | Cn | match |
 | P38 | PVR-D2 | Ta 20° / Cn 5° | D2 `pvrEvenReverse` | Ge / Sc | identical | match |
@@ -1072,6 +1309,37 @@ Hand spot-checks of the bulk tables against the rules (done by me, line by line)
 | 357.0000 | Pi | 27 | Pi | yes |
 | 220.0000 | Sc | 10 | Li | no |
 
+### 11.6 Varga dignity vectors (E7a; full records in `test/fixtures/external/E7a.json`)
+
+All four are PUBLISHED. The expected relations are the printed ones; the booleans follow from the printed signs and
+the §1.5.1 tables. The independent check script (written from this spec, no repository code) reproduces every
+printed value with the D1 basis.
+
+| # | Source | Input | Expected |
+|---|---|---|---|
+| VD-1 | BPHS-S pp. 98–99 (Venus example) | Venus 274.541667° (9s 4°32′30″); D1 signs Su Aq, Mo Le, Ma Li, Me Cp, Ju Sg, Ve Cp, Sa Li (only Ve, Mo and Sa are read: Saturn 202°45′38″ and Moon "734°17′00″", OCR for 134°17′00″, are printed for the same chart on BPHS-S p. 53; the other signs are pyswisseph Lahiri for 17-2-1984 22:35 IST New Delhi) | D1 Cp/Sa/`greatFriend`; D2 Cn/Mo/`greatEnemy`; D3 Cp/Sa/`greatFriend`; D9 Aq/Sa/`greatFriend`; D12 Aq/Sa/`greatFriend`; D30 Ta/Ve/`inOwnSign`, relations null, `display = own`. Shadvarga Vimshopaka 16.8 (W1). The varga-basis alternative would give `neutral` in D2, D3 and D12 (total 14.9). |
+| VD-2 | RAMAN-GBB Ex. 6, p. 19 | Standard Horoscope nirayana longitudes (RAMAN-GBB p. 57) Su 180°54′, Mo 311°17′, Ma 229°31′, Me 181°32′, Ju 84°01′, Ve 171°10′, Sa 124°23′. Moon: p. 57 prints 312°17′ in the nirayana column but 332°33′ = 311°17′ + 21°16′ in the sayana column, and Ex. 61 (p. 102) uses 311°17′; 312°17′ gives the same seven varga signs and the same 49 relations. | The 49 relations of the table below (Swa ⇔ `inOwnSign`; otherwise `compound`). |
+| VD-3 | PVR-VA Ex. 27 (Bill Cosby, Jupiter 269.823707°) | Jupiter's 16 varga signs of §11.2 (rule results) | `inExaltSign`: D2, D24, D40 (Cn). `inMtSign` and `inOwnSign`: D1, D9 (Sg). `inOwnSign`: D16, D20 (Pi). All other booleans false. Good-varga counts 3 / 3 / 4 / 7 (published). `display`: D1 `own` (`partition`, Sg 29°49′ is in [10°, 30°)), D2/D24/D40 `exalted`, D9 `moolatrikona`, D16/D20 `own`. |
+| VD-4 | RAMAN-GBB Ex. 7, p. 21 | as VD-2 | Saptavarga own-sign count (`inOwnSign`): Venus 2 (D3 Ta, D12 Ta), printed "Sukra two … Parijatamsa"; no other graha has 2 or more (Su 1: D2; Ma 1: D1; Ju 1: D12; Mo, Me, Sa 0). |
+
+VD-2 table (RAMAN-GBB Ex. 6 as printed; the OCR text layer interleaves the columns, and the layout was reconstructed
+row by row: Su, Mo and Ma complete; then D1 and D2 for Me to Sa; then D3–D12 row by row; then the D30 column. All 49
+cells agree with the rules, which confirms the reconstruction). A. = Adhi.
+
+| Graha | D1 | D2 | D3 | D7 | D9 | D12 | D30 |
+|---|---|---|---|---|---|---|---|
+| Su | Sama | Swa | Sama | Sama | Sama | Sama | A. Mitra |
+| Mo | Satru | Sama | Sama | Mitra | Satru | Sama | Satru |
+| Ma | Swa | A. Mitra | Sama | Sama | Sama | Sama | Sama |
+| Me | A. Mitra | Sama | A. Mitra | A. Mitra | A. Mitra | A. Mitra | Mitra |
+| Ju | A. Satru | Sama | Mitra | Sama | Sama | Swa | A. Satru |
+| Ve | A. Mitra | Sama | Swa | A. Satru | A. Satru | Swa | A. Mitra |
+| Sa | Sama | Sama | Sama | A. Mitra | A. Mitra | A. Mitra | Sama |
+
+Varga signs (§2 rules): Su Li Le Li Li Li Li Ar; Mo Aq Le Ge Ar Cp Ge Sg; Ma Sc Le Pi Vi Sg Ge Pi; Me Li Le Li Li Li
+Li Ar; Ju Ge Cn Aq Sc Ta Pi Ge; Ve Vi Le Ta Cn Cn Ta Cp; Sa Le Le Le Vi Ta Vi Ar (D1 D2 D3 D7 D9 D12 D30). The Sun in
+D2 (Le) is printed "Swa": `inOwnSign` is true; its `display` is `moolatrikona` (**DISPUTED**, §12 item 11).
+
 ---
 
 ## 12. Open issues / UNVERIFIED register (for the adversarial critic)
@@ -1085,6 +1353,46 @@ Hand spot-checks of the bulk tables against the rules (done by me, line by line)
 8. Exaltation/moolatrikona = 20 in Vimshopaka (`exaltMtOwnFull`) rests on a secondary source only.
 9. The "good varga" Arudha clause of BPHS 6.42–53 is not operationalised.
 10. The JH program defaults were not observed directly. Claims about JH are limited to PVR's own writings.
+11. **DISPUTED: moolatrikona outside D1 (varga dignity, §1.5.2).**
+    - MT sign counts in every varga: PVR-VA §6.6 counts the MT *sign* as good in every varga (VD-3: Jupiter in Sg in
+      D9 is one of the "charts in which he is in Cn, Sg or Pi").
+    - MT only in D1: RAMAN-GBB Art. 30 gives MT strength "only when it is in its Moolatrikona Rasi, and not when it
+      occupies any other of the 6 vargas", and Ex. 6 prints the Sun in its Leo hora as "Swa", own (VD-2).
+    - Choice: the record states sign membership only (`inMtSign` and `inOwnSign` are both true for the Sun in Le in
+      D2). `display` follows the plan and NS CAN-028 (MT before own), so that label reads `moolatrikona`, while Raman
+      prints "Swa". Saptavargaja bala keeps its own MT rule (strength §B1.2, `strength.shadbala.saptavargaja.moolatrikonaScope`:
+      D1 only by default, `allVargasSign` as the variant), so by default the same placement scores as own there.
+    - Consequence for the UI: a varga `moolatrikona` label names the MT *sign*, not MT strength. The surface that
+      shows it (U2 owns `labels.ts`) must say so, e.g. "MT sign", or a note that MT strength applies in D1 only.
+      Requested from U2 in E7a fix round 1; until then the Vargas grid and the Strength view can disagree in wording
+      for the same placement (Jupiter in Sg in D9: MT in the grid, own in Saptavargaja bala).
+12. **Mercury in Virgo at sign level.** PyJHora's `house_strengths_of_planets` codes Mercury in Vi as own ("Ruler"),
+    not exalted, in every chart it is used for. This spec reports all three facts (`inExaltSign`, `inMtSign`,
+    `inOwnSign`) and displays `exalted` by the BPHS 3.59–60 order (jaimini-misc §2.4) and NS CAN-028. In D1 the BPHS
+    degree ranges decide (`partition`).
+13. **Node relationships.** BPHS 3.55 defines natural relationships for the seven grahas only, so the record's
+    relations are `null` for Rahu and Ketu, and their `display` falls back to `none`. NS §2.9 proposes "Rahu as Saturn,
+    Ketu as Mars" pending VER-001; PyJHora uses yet another table. Not adopted without a primary source.
+14. **Temporal relation inside a varga** (`temporalBasis: 'varga'`): rejected by both published examples (§1.5.3);
+    not offered.
+15. **Magnitudes differ between the two Swiss Ephemeris builds (resolved in §1.5.5 by using one build).** E7a measured
+    this on 2026-12-07. pyswisseph 2.10.03 (the oracle's own SE) and the `sweph` 2.10.04 package (the app's SE)
+    return different `pheno_ut` magnitudes for the same arguments and ΔT:
+    - up to 7.5e-6 mag over the 500-case gate run (seed 4242; 69 `magA`/`magB` leaves in 36 wars);
+    - up to 1.5e-5 mag at the YD instants under all 48 yuddha patches;
+    - up to 2.9e-5 mag (Mercury) over all five planets at 133 instants with a pair within 1.6° (the YD and §7.4.9
+      table instants plus 120 random ones, 1900–2100).
+
+    In the gate case R0038 (JD 2435080.966), the phase angle and phase also differ, while elongation, diameter and
+    the geocentric `calc_ut` positions are bit-identical. The difference is inside `swe_pheno` (SE `swecl.c`). That
+    function reads the *heliocentric* planet at t − light-time, and the heliocentric `calc_ut` of the two builds
+    differs: Venus's heliocentric (tropical) longitude is 83.2303478° in 2.10.03 and 83.2303285° in 2.10.04. The 2.10.04 change log has one related
+    `swe_calc` item ("including the light-time corrected ones, come from the same file"). It was not established
+    that this item is the cause.
+
+    The difference is far below any published precision (magnitudes are printed to 0.1 mag). It is still not rule
+    logic, so the cross-check removes it at the input (§1.5.5) instead of loosening the 1e-9 comparison. With both
+    sides on the app's build, `magA`/`magB` are bit-identical (max |diff| 0).
 
 ---
 

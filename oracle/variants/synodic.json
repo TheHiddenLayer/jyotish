@@ -1,0 +1,11 @@
+{
+ "$comment": "IR-SU variant sweep of synodic-ext (SU1) and graha-ext (SU3 combustionOrbs), docs/spec/redesign/IR-SU.md §8.3: leaves both oracle modules implement (oracle/py/synodic.py and oracle/py/dignity.py VARIANTS). Patches: R orbs off (orbs.retrograde reported as the direct orb, SU §3); saturnOrb 16; orb switches at the stations where |e| lies below 15 (Me) or 29 (Ve) (SU §2.4 item 4); orb 0 (no combustion, SU §2.4 item 5) and orb 30, above every Mercury greatest elongation (Mercury combust through its whole cycle, cut at the leg ends, SU §2.7; Venus combust from |e| < 30, below its greatest elongations, SU §2.11); R orbs off with unequal Mercury orbs.",
+ "sections": ["synodic-ext", "graha-ext"],
+ "patches": [
+  {"core": {"combustion": {"useRetrogradeOrbs": false}}},
+  {"core": {"combustion": {"saturnOrb": 16}}},
+  {"core": {"combustion": {"orbs": {"Me": {"direct": 15, "retrograde": 12}, "Ve": {"direct": 29, "retrograde": 8}}}}},
+  {"core": {"combustion": {"orbs": {"Mo": {"direct": 0, "retrograde": 0}, "Ma": {"direct": 30, "retrograde": 0}, "Me": {"direct": 30, "retrograde": 30}, "Ju": {"direct": 0, "retrograde": 30}, "Ve": {"direct": 30, "retrograde": 30}}}}},
+  {"core": {"combustion": {"useRetrogradeOrbs": false, "orbs": {"Me": {"direct": 20, "retrograde": 5}}}}}
+ ]
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jyotish · instruments · 00-kit</title>
+<script>window.__errors=[];addEventListener('error',function(e){__errors.push(e.message)});(function(){var s=new URLSearchParams(location.search).get('scheme');if(s!=='light'&&s!=='dark')s=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=s;})();</script>
+<link rel="stylesheet" href="../jyotish.css">
+<link rel="stylesheet" href="instruments.css">
+<style>
+  /* 00-kit layout: the Bhacakra card is a fixed track (body 602 × 607 at 1440, 522 × 607 below); the companions take the rest */
+  .irow.kit { grid-template-columns: 634px minmax(0, 1fr); }
+  @media (max-width: 1439px) { .irow.kit { grid-template-columns: 554px minmax(0, 1fr); } }
+  /* unknown birth time: the Moon's day arc (engine unknownTime.arcs.Mo), caution = birth-time uncertainty */
+  .inst .moon-arc { stroke-width: 2; }
+</style>
+</head>
+<body data-screen="inst-00-kit">
+<div id="root"></div>
+<script src="../data.js"></script>
+<script src="../fixtures.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/icons.js"></script>
+<script src="../js/chart.js"></script>
+<script src="../js/components.js"></script>
+<script src="data/meta.js"></script>
+<script src="data/natal.js"></script>
+<script src="data/today.js"></script>
+<script src="js/kit.js"></script>
+<script src="js/00-kit.js"></script>
+</body>
+</html>

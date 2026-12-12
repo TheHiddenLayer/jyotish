@@ -1,7 +1,7 @@
 /**
  * Ashtottari dasha, 108 years (spec dashas §4; BPHS 46.17-22, PVR §17.2).
  */
-import type { CalcSettings, ChartWarning, DashaPeriod, DashaTree, JdUt, PlanetId, SignIndex } from '@shared/types'
+import type { CalcSettings, ChartWarning, DashaCalendarZone, DashaPeriod, DashaTree, JdUt, PlanetId, SignIndex } from '@shared/types'
 import { SIGN_LORD } from '@shared/constants'
 import { countSigns, norm } from '@engine/math'
 import {
@@ -14,9 +14,11 @@ import {
   makeContext,
   nakshatraFraction,
   rotate,
+  yearModelWarnings,
 } from './common'
 import { nakshatraTimeFraction, timeFractionInArc } from './balance'
-import { addTrueSolarWarning } from './vimshottari'
+import { type SeedSpan, seedSensitivity } from './sensitivity'
+import { NAKSHATRA_SPAN_DEG } from './vimshottari'
 
 /** spec dashas §4.1 (BPHS 46.17-20): ASH_ORDER = [SU, MO, MA, ME, SA, JU, RA, VE]. */
 export const ASH_ORDER: readonly PlanetId[] = ['Su', 'Mo', 'Ma', 'Me', 'Sa', 'Ju', 'Ra', 'Ve']
@@ -90,6 +92,8 @@ export interface AshtottariStart {
   lord: PlanetId
   /** Elapsed fraction of the lord's whole arc (or 4 parts) at birth. */
   elapsed: number
+  /** The balance span the elapsed fraction runs over (dashas §1.8). */
+  span: SeedSpan
 }
 
 /**
@@ -115,16 +119,26 @@ export function ashtottariStart(
     const a = ABHIJIT_BOUNDS[j] as number
     const b = ABHIJIT_BOUNDS[j + 1] as number
     let f: number
-    if (timeMethod && eph !== undefined) f = timeFractionInArc(eph, jdBirthUt, a, b).elapsed
-    else {
+    let span: SeedSpan
+    if (timeMethod && eph !== undefined) {
+      const tf = timeFractionInArc(eph, jdBirthUt, a, b)
+      f = tf.elapsed
+      span = { basis: 'abhijitPart', method: 'time', seed: 'moon', spanDeg: null, spanDays: 4 * tf.bhabhog } // §1.8
+    } else {
       f = (x - a) / (b - a)
       if (f < 0) f = 0 // [IMPL] float guards at the group edges (index-based group membership wins)
       if (f >= 1) f = 1 - Number.EPSILON
+      span = { basis: 'abhijitPart', method: 'longitude', seed: 'moon', spanDeg: 4 * (b - a), spanDays: null } // §1.8
     }
-    return { lord: 'Sa', elapsed: (j + f) / 4, nak }
+    return { lord: 'Sa', elapsed: (j + f) / 4, nak, span }
   }
-  const f = timeMethod && eph !== undefined ? nakshatraTimeFraction(eph, jdBirthUt, nak).elapsed : frac
-  return { lord: g.L, elapsed: (g.k + f) / g.c, nak }
+  if (timeMethod && eph !== undefined) {
+    const tf = nakshatraTimeFraction(eph, jdBirthUt, nak)
+    const span: SeedSpan = { basis: 'ashtottariGroup', method: 'time', seed: 'moon', spanDeg: null, spanDays: g.c * tf.bhabhog }
+    return { lord: g.L, elapsed: (g.k + tf.elapsed) / g.c, nak, span }
+  }
+  const span: SeedSpan = { basis: 'ashtottariGroup', method: 'longitude', seed: 'moon', spanDeg: g.c * NAKSHATRA_SPAN_DEG, spanDays: null }
+  return { lord: g.L, elapsed: (g.k + frac) / g.c, nak, span }
 }
 
 /**
@@ -182,7 +196,7 @@ export function ashtottariApplicability(
         warnings.push({
           code: 'UNVERIFIED_RULE',
           severity: 'warning',
-          message: 'Ashtottari applicability (paksha/day-night) is undefined: day/night or paksha of the birth is unavailable.',
+          message: "Aṣṭottarī applicability (pakṣa and a day or night birth) is not determined: the birth's day or night, or its pakṣa, is not known.",
           source: 'dashas §4.4',
         })
         return { applicable: null, rule }
@@ -196,11 +210,13 @@ export function ashtottariApplicability(
 export interface AshtottariInput extends AshtottariApplicabilityInput {
   jdBirthUt: JdUt
   moonLon: number
+  /** The chart's calendar zone; required when `dasha.yearLength = "calendarYear"` (dashas §1.2.2). */
+  calendarZone?: DashaCalendarZone
 }
 
 /** spec dashas §4 algorithm. The engine always computes Ashtottari (§4.4). */
 export function ashtottari(input: AshtottariInput, settings: CalcSettings, eph?: DashaEphemeris, eagerLevels = 2): DashaTree {
-  const ctx = makeContext('ashtottari', input.jdBirthUt, settings, eph)
+  const ctx = makeContext('ashtottari', input.jdBirthUt, settings, eph, input.calendarZone)
   const warnings: ChartWarning[] = []
   const st = ashtottariStart(input.moonLon, settings, input.jdBirthUt, eph)
   const years0 = ashYears(st.lord)
@@ -221,19 +237,20 @@ export function ashtottari(input: AshtottariInput, settings: CalcSettings, eph?:
   )
   expandRecursive(ctx, periods, Math.min(eagerLevels, ctx.maxLevels) - 1, ashtottariChildrenFor(settings))
   const app = ashtottariApplicability(input, settings, warnings)
-  addTrueSolarWarning(settings, warnings, ctx)
+  yearModelWarnings(ctx, warnings)
   if (settings.dasha.ashtottari.applicability === 'pakshaDayNight') {
     warnings.push({
       code: 'UNVERIFIED_RULE',
       severity: 'info',
-      message: 'Ashtottari paksha/day-night applicability: BPHS translations attach verse 46.23 to different dashas.',
+      message: 'Aṣṭottarī pakṣa/day-night applicability: BPHS translations attach verse 46.23 to different daśās.',
       source: 'dashas §4.4, §8 item 9',
     })
   }
   return {
     system: 'ashtottari',
     yearDays: yd,
-    yearLength: settings.dasha.dasha.yearLength,
+    yearLength: ctx.yearLength,
+    ...(ctx.calendar === null ? {} : { calendarZone: { ...ctx.calendar.zone } }),
     levelsComputed: Math.min(eagerLevels, ctx.maxLevels),
     maxLevels: ctx.maxLevels,
     seedLon: norm(input.moonLon),
@@ -245,5 +262,6 @@ export function ashtottari(input: AshtottariInput, settings: CalcSettings, eph?:
     applicabilityRule: app.rule,
     jdBirthUt: input.jdBirthUt,
     warnings,
+    seedSensitivity: seedSensitivity(ctx, eph, periods, st.span, years0, eph?.moon(input.jdBirthUt).speed ?? null), // §1.8
   }
 }

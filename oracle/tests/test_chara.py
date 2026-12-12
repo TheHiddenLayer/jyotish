@@ -1,17 +1,22 @@
 """Spec test vectors for oracle/py/chara.py (docs/spec/dashas.md §6.4: C-01..C-12, CE-01..CE-14).
 
-Runnable either with pytest or as a plain script:
-    python -I oracle/tests/test_chara.py
+Run with pytest:
+    python -I -m pytest oracle/tests/test_chara.py
 """
 
-import os
-import sys
+# Run as a script (python -I oracle/tests/test_<unit>.py [more test files, pytest options]): the same run under pytest,
+# whose conftest.py puts the oracle's modules on sys.path before the imports below. The further arguments are passed
+# on, so the glob form python -I oracle/tests/test_*.py runs every file it names, not the first alone.
+if __name__ == "__main__":
+    import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "py"))
+    import pytest
 
-import swisseph as swe  # noqa: E402
+    raise SystemExit(pytest.main(["-q", "-p", "no:cacheprovider", __file__, *sys.argv[1:]]))
 
-import chara as c  # noqa: E402
+import swisseph as swe
+
+import chara as c
 
 SIGNS = c.SIGNS
 SI = {n: i for i, n in enumerate(SIGNS)}
@@ -103,7 +108,13 @@ def test_C03_second_cycle():
     c2 = {SIGNS[m[0]]: m[2] for m in md if m[1] == 2}
     assert c2 == {"Aq": 3, "Pi": 4, "Ar": 7, "Ta": 8, "Ge": 9, "Cn": 3, "Le": 1, "Vi": 0, "Li": 1, "Sc": 2,
                   "Sg": 5, "Cp": 4}, c2
-    assert sum(c2.values()) == 47 and sum(m[2] for m in md) == 144
+    assert sum(c2.values()) == 47 and sum(m[2] for m in md if m[1] <= 2) == 144
+    # §5.5 "Cycles 3, 4, ...": the two-cycle pattern repeats (cycle 3 = cycle-1 years) until §1.5 stops it at 200 y:
+    # cycle 3 runs Aq 9 Pi 8 Ar 5 Ta 4 Ge 3 Cn 9 Le 11 Vi 12 (144 + 61 = 205 >= 200; Cn ends at 182 < 200).
+    c3 = [(SIGNS[m[0]], m[2]) for m in md if m[1] == 3]
+    assert c3 == [("Aq", 9), ("Pi", 8), ("Ar", 5), ("Ta", 4), ("Ge", 3), ("Cn", 9), ("Le", 11), ("Vi", 12)], c3
+    assert sum(m[2] for m in md) == 205 and sum(m[2] for m in md[:-1]) < 200
+    assert max(m[1] for m in md) == 3
     vi = [m for m in md if m[1] == 2 and SIGNS[m[0]] == "Vi"][0]
     assert vi[3] == vi[4]  # zeroLength
     # default horizon (120 y): cycle 2 stops after the period whose end >= birth + 120*yd
@@ -120,6 +131,15 @@ def test_C04_bphs():
     got = {SIGNS[s]: c.md_years(s, pl, "bphs") for s in range(12)}
     assert got == {"Aq": 9, "Pi": 9, "Ar": 5, "Ta": 3, "Ge": 4, "Cn": 9, "Le": 11, "Vi": 12, "Li": 10, "Sc": 10,
                    "Sg": 8, "Cp": 8}, got
+
+
+def test_bphs_step5_counts_not_adjusted_years():
+    # §5.3 bphs step 5 (E14 reconciliation): SA (debilitated in Ar) and RA both in Ar -> equal counts (Aq -> Ar
+    # backward = 11) -> step 7 final tie -> SA: 11 - 1 - 1 = 9 (RA would give 10).  knrao: 1 companion each,
+    # RA 20 deg > SA 11.3 deg -> RA, 10.
+    pl = build({"Sa": "Ar 11.3", "Ra": "Ar 20", "Ke": "Li 20", "_park": "Li 10"}, asc="Ge 5")
+    assert c.resolve_lord(10, pl, "bphs") == "Sa" and c.md_years(10, pl, "bphs") == 9
+    assert c.resolve_lord(10, pl, "knrao") == "Ra" and c.md_years(10, pl, "knrao") == 10
 
 
 # --------------------------------------------------------------------------- C-05 .. C-10
@@ -228,21 +248,3 @@ def test_tree_shape():
         assert md["sub"][0]["start_jd"] == md["start_jd"] and md["sub"][-1]["end_jd"] == md["end_jd"]
         for a, b in zip(md["sub"], md["sub"][1:]):
             assert a["end_jd"] == b["start_jd"]
-
-
-def _run():
-    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
-    failed = 0
-    for name, fn in tests:
-        try:
-            fn()
-            print("PASS", name)
-        except Exception as exc:  # noqa: BLE001
-            failed += 1
-            print("FAIL", name, "->", repr(exc))
-    print("\n%d passed, %d failed" % (len(tests) - failed, failed))
-    return failed
-
-
-if __name__ == "__main__":
-    sys.exit(1 if _run() else 0)

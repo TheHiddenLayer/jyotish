@@ -1,0 +1,107 @@
+{
+  "$comment": [
+    "IR-PA3 §5.1 (docs/spec/redesign/IR-PA3.md): a transcription of the two tables of new moons and saṃkrāntis on the NAOJ Koyomi wiki page 'Rāśi' (NAOJ-R), read as a web page on 2026-12-11, not downloaded. The page attributes the tables to the Indian Astronomical Ephemeris (The Indian Ephemeris and Nautical Almanac) and says that the figures can differ between editions.",
+    "Each row is one printed instant, in the page's order. date: the civil date printed. time: the printed hours and minutes, to 0.1 min. The page states no time zone; every instant agrees with IST, UTC+05:30 (IR-PA3 §5.1 'The zone').",
+    "kind: 'newMoon' or 'sankranti'. sign: for a saṃkrānti, the sign the Sun enters (0 Meṣa … 11 Mīna), as the page names it ('Dhanus' for Dhanu).",
+    "label: the month label printed for a new moon. The page joins alternatives with the Japanese 'または' ('or'), written here as ' or '. The page was read as text, in which the labels stand in rows beside the instants; each label is assigned to the new moon that opens its lunation, the only assignment under which every lunation from the saṃsarpa to the next Caitra carries exactly one label (IR-PA3 §5.1 'Reading'). A check against a scan of the printed Ephemeris is open (IR-PA3 §9 R4).",
+    "labelName: the label's month (0 Caitra … 11 Phālguna). status: its qualifier: 'samsarpa' (the adhika month before a kṣaya), 'amhaspati' (the kṣaya month), 'mala' (Mala or Adhika), 'shuddha' (Śuddha or Nija), or null.",
+    "convention: present where the printed month name differs from the engine's (panchanga §12.2), with the reason (IR-PA3 §5.1 'The labels'). notCompared: the one row left out of the comparison, with the reason (IR-PA3 §5.1 'The exception')."
+  ],
+  "source": {
+    "key": "NAOJ-R",
+    "url": "https://eco.mtk.nao.ac.jp/koyomi/wiki/A5A4A5F3A5C9CEF12FRasi.html",
+    "title": "National Astronomical Observatory of Japan, Koyomi wiki, 'Rāśi'",
+    "lastModified": "2017-10-12",
+    "read": "2026-12-11",
+    "attributedTo": "Indian Astronomical Ephemeris (The Indian Ephemeris and Nautical Almanac)",
+    "zone": "not stated by the page; the instants agree with IST (UTC+05:30)"
+  },
+  "tables": [
+    {
+      "years": "1963-64",
+      "rows": [
+        { "date": "1963-10-17", "time": "16h24.4m", "kind": "sankranti", "sign": 6 },
+        { "date": "1963-10-17", "time": "18h12.6m", "kind": "newMoon", "label": "Kārtika (Saṃsarpa)", "labelName": 7, "status": "samsarpa" },
+        {
+          "date": "1963-11-16",
+          "time": "12h20.3m",
+          "kind": "newMoon",
+          "label": "Mārgaśīrṣa (Kṣaya - Aṃhaspati) or Second Kārtika",
+          "labelName": 8,
+          "status": "amhaspati",
+          "convention": "the kṣaya lunation is named by its second saṃkrānti (Dhanu), which is the engine's dropped name; the engine names it by its first (Vṛścika), Kārtika with kshayaFollows, which is the page's alternative 'Second Kārtika'"
+        },
+        { "date": "1963-11-16", "time": "16h09.5m", "kind": "sankranti", "sign": 7 },
+        { "date": "1963-12-16", "time": "6h46.4m", "kind": "sankranti", "sign": 8 },
+        { "date": "1963-12-16", "time": "7h36.2m", "kind": "newMoon", "label": "Pauṣa", "labelName": 9, "status": null },
+        { "date": "1964-01-14", "time": "17h29.6m", "kind": "sankranti", "sign": 9 },
+        { "date": "1964-01-15", "time": "2h13.4m", "kind": "newMoon", "label": "Māgha", "labelName": 10, "status": null },
+        { "date": "1964-02-13", "time": "6h28.8m", "kind": "sankranti", "sign": 10 },
+        { "date": "1964-02-13", "time": "18h31.1m", "kind": "newMoon", "label": "Phālguna", "labelName": 11, "status": null },
+        { "date": "1964-03-14", "time": "3h21.7m", "kind": "sankranti", "sign": 11 },
+        { "date": "1964-03-14", "time": "7h43.7m", "kind": "newMoon", "label": "Caitra (Mala or Adhika)", "labelName": 0, "status": "mala" },
+        { "date": "1964-04-12", "time": "18h07.3m", "kind": "newMoon", "label": "Caitra (Śuddha or Nija)", "labelName": 0, "status": "shuddha" },
+        { "date": "1964-04-13", "time": "11h51.9m", "kind": "sankranti", "sign": 0 },
+        { "date": "1964-05-12", "time": "2h31.6m", "kind": "newMoon", "label": "Vaiśākha", "labelName": 1, "status": null }
+      ]
+    },
+    {
+      "years": "1982-83",
+      "rows": [
+        {
+          "date": "1982-09-17",
+          "time": "1h25.8m",
+          "kind": "sankranti",
+          "sign": 5,
+          "notCompared": "the engine is 2.84 min earlier (01:22:57.66 IST); no other row differs by more than 0.21 min, and the row decides nothing: its margin is 16.27 h"
+        },
+        { "date": "1982-09-17", "time": "17h39.1m", "kind": "newMoon", "label": "Āśvina (Saṃsarpa)", "labelName": 6, "status": "samsarpa" },
+        {
+          "date": "1982-10-17",
+          "time": "5h34.1m",
+          "kind": "newMoon",
+          "label": "Kārtika",
+          "labelName": 7,
+          "status": null,
+          "convention": "between the saṃsarpa and the aṃhaspati the page names each lunation one month ahead: it counts the saṃsarpa as the month Āśvina itself, where the engine names it Adhika Āśvina and this lunation the nija Āśvina"
+        },
+        { "date": "1982-10-17", "time": "13h16.8m", "kind": "sankranti", "sign": 6 },
+        {
+          "date": "1982-11-15",
+          "time": "20h39.9m",
+          "kind": "newMoon",
+          "label": "Mārgaśīrṣa",
+          "labelName": 8,
+          "status": null,
+          "convention": "between the saṃsarpa and the aṃhaspati the page names each lunation one month ahead (the engine: Kārtika)"
+        },
+        { "date": "1982-11-16", "time": "13h01.5m", "kind": "sankranti", "sign": 7 },
+        {
+          "date": "1982-12-15",
+          "time": "14h48.0m",
+          "kind": "newMoon",
+          "label": "Pauṣa",
+          "labelName": 9,
+          "status": null,
+          "convention": "between the saṃsarpa and the aṃhaspati the page names each lunation one month ahead (the engine: Mārgaśīrṣa)"
+        },
+        { "date": "1982-12-16", "time": "3h37.7m", "kind": "sankranti", "sign": 8 },
+        {
+          "date": "1983-01-14",
+          "time": "10h37.7m",
+          "kind": "newMoon",
+          "label": "Māgha (Kṣaya - Aṃhaspati)",
+          "labelName": 10,
+          "status": "amhaspati",
+          "convention": "the kṣaya lunation is named by its second saṃkrānti (Kumbha), which is the engine's dropped name; the engine names it by its first (Makara), Pauṣa with kshayaFollows"
+        },
+        { "date": "1983-01-14", "time": "14h20.7m", "kind": "sankranti", "sign": 9 },
+        { "date": "1983-02-13", "time": "3h20.4m", "kind": "sankranti", "sign": 10 },
+        { "date": "1983-02-13", "time": "6h01.8m", "kind": "newMoon", "label": "Phālguna (Mala or Adhika)", "labelName": 11, "status": "mala" },
+        { "date": "1983-03-14", "time": "23h13.4m", "kind": "newMoon", "label": "Phālguna (Śuddha or Nija)", "labelName": 11, "status": "shuddha" },
+        { "date": "1983-03-15", "time": "0h14.8m", "kind": "sankranti", "sign": 11 },
+        { "date": "1983-04-13", "time": "13h28.3m", "kind": "newMoon", "label": "Caitra", "labelName": 0, "status": null }
+      ]
+    }
+  ]
+}

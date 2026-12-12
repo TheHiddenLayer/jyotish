@@ -1,0 +1,9 @@
+{
+ "$comment": "IR-DA variant sweep (docs/spec/redesign/IR-DA.md §7.1 the section, §2.2 the row, §2.3 the link flags): jaimini.drishti.nodes none and jupiterLike (they change the nodes' full drishti offsets, and with them full_drishti, aspects and aspectsLx), and one ayanamsa mode (RAMAN moves signs and the Lagna, so every house). oracle/py/bhava_links.py VARIANTS declares the leaves it honours: the bodies leaves of oracle/py/astro.py and jaimini.drishti.nodes.",
+ "sections": ["bhava-links-ext"],
+ "patches": [
+  {"jaimini": {"drishti": {"nodes": "none"}}},
+  {"jaimini": {"drishti": {"nodes": "jupiterLike"}}},
+  {"core": {"ayanamsa": {"mode": "RAMAN"}}}
+ ]
+}

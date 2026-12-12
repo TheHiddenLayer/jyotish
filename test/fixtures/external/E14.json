@@ -1,0 +1,2677 @@
+{
+ "$comment": "External test vectors of plan package E14 (dasha year modes calendarYear / suryaSiddhanta / chara.yearLength, seed sensitivity, the dashaAt running-period lookup, and dasha duration / calendar-difference / countdown formatting). Spec: docs/spec/dashas.md §1.2, §1.2.2, §1.2.3, §1.7, §1.8, §2.5, §5.8, §6.6 and display §9.6.0-§9.6.5 (cited there as E14-*). Expected values come from published sources (AIFAS's Jaimini book, P.V.R. Narasimha Rao's textbook and its Jagannatha Hora printouts, Burgess's Sūrya Siddhānta, BPHS-Santhanam, the Java SE java.time documentation and source, a worked java.time tutorial), never from this repository's code. Vectors whose 'provenance' is 'derived' apply a cited published rule by hand or with an independent script written from the spec text; they say so. 'script' blocks are independent pyswisseph / zoneinfo results that only show agreement or discrimination; tests must not use them as expected values. Sign indices are 0-based (0 = Aries); planet ids Su Mo Ma Me Ju Ve Sa Ra Ke. jdUt values are float64 of (UTC ms / 86400000 + 2440587.5) for the stated local time and offset. Settings are patches over the defaults.",
+ "package": "E14",
+ "accessed": "2026-12-07",
+ "policy": "provenance 'published': the expected value is printed in the cited source (or is a rule's own worked example). provenance 'derived': the expected value follows from a cited rule by hand arithmetic or by an independent script written from the spec text, never from the TypeScript engine. provenance 'computed': pure date arithmetic, recorded to support a spec statement.",
+ "sources": {
+  "AIFAS": "Shalini Dhasmana, Jaimini (AIFAS / Future Point course book, written under K.N. Rao's guidance); archive.org item AIFASBooks, file 'Jaimini System AIFAS_djvu.txt' (OCR). Ch. 5-8 'Computation of Char Dasha', Examples 1 and 3, 'Example Lata Mangeshkar', the Indira Gandhi examples (Ayu Nirnay, Transit section). https://archive.org/download/AIFASBooks/Jaimini%20System%20AIFAS_djvu.txt",
+  "PVR": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf ; §16.2 Ex. 50, §16.3, §16.6 (Charts 20-23, Examples 56-58, printed pp. 220-224), §16.7 (p. 225), §17.2.2, §32.2.2 (p. 425). Chart birth data read from the Jagannatha Hora printouts.",
+  "PVR-CD": "P.V.R. Narasimha Rao, 'Unlocking the Power of Parasara's Chara Dasa', v1, 2014-04-14, https://www.vedicastrologer.org/articles/pp_chara_dasa.pdf",
+  "BPHS-S": "Brihat Parasara Hora Sastra, tr. R. Santhanam, Vol. 2 (Ranjan), ch. 46 v. 16 worked example; archive.org item BPHSEnglish (OCR), as in docs/spec/dashas.md §0.1",
+  "SSB": "E. Burgess (tr.), Translation of the Surya-Siddhanta (1860), ch. I v. 29, 34, 37 and the comparative table of sidereal revolutions; archive.org item in.ernet.dli.2015.96668 (OCR), https://archive.org/stream/in.ernet.dli.2015.96668/2015.96668.Translation-Of-The-Surya-siddhanta_djvu.txt",
+  "JT": "Java SE 21 API documentation: java.time.LocalDate (until, plusMonths, plusYears) https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/LocalDate.html and java.time.ZonedDateTime (plusYears) https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/ZonedDateTime.html",
+  "JDK-SRC": "OpenJDK java.time.LocalDate source, method until(ChronoLocalDate), https://raw.githubusercontent.com/openjdk/jdk/master/src/java.base/share/classes/java/time/LocalDate.java",
+  "HTDIJ": "howtodoinjava.com, 'Java Period' tutorial (worked Period.between examples; secondary), https://howtodoinjava.com/java/date-time/java8-period",
+  "WIKI-LY": "Wikipedia, 'Leap year', section 'Birthdays' (Taiwan, Hong Kong, United Kingdom), https://en.wikipedia.org/wiki/Leap_year",
+  "BPHS": "Brihat Parashara Hora Shastra (Sharma tr.), ch. 51 v. 1 and ch. 61-63 v. 1 (proportional subdivision), as in docs/spec/dashas.md §0.1",
+  "DEKHO": "dekhopanchang.com 'Dasha year length' page (not used as a vector; see informational)",
+  "INTERNAL-DESIGN": "INTERNAL, not external: docs/plan/DESIGN.md §2 (the owner's judged design system) - used only for UI copy rules that have no external source",
+  "INTERNAL-NS": "INTERNAL, not external: docs/NORTH-STAR.md invariants INV-032 and INV-059",
+  "INTERNAL-H2": "INTERNAL, not external: the H2 hotfix vectors of display §9.6 (kept)",
+  "ROUNDTRIP": "No source needed: the expected value is the instant the user entered (round-trip identity)",
+  "TZDB": "IANA Time Zone Database, file 'asia': Zone Asia/Kolkata ('5:30 1:00 +0630 1942 May 15', '5:30 - IST 1942 Sep', '5:30 1:00 +0630 1945 Oct 15', '5:30 - IST': war time +06:30 from 1942-09-01 to 1945-10-15) and Rule Dhaka 2009 ('Jun 19 23:00 1:00', 'Dec 31 24:00 0': +07:00 from 2009-06-19 23:00 to the end of 2009). https://data.iana.org/time-zones/tzdb/asia (corroborated 2026-12-07 with Python zoneinfo and Node ICU)"
+ },
+ "vectors": [
+  {
+   "id": "E14-CY-01",
+   "rule": "dashas §1.2.2 calendarYear; §5.8; §5.9 ketuInSeedReverses",
+   "kind": "charaMdDates",
+   "provenance": "published",
+   "title": "AIFAS Example 3 (Amitabh Bachchan chart, V-17/C-01): Chara MD start dates are birth anniversaries",
+   "input": {
+    "birth": {
+     "published": "DOB 11.10.1942 TOB 3 PM (War time Corrected) POB Allahabad",
+     "jdUt": 2430643.8958333335,
+     "utc": "1942-10-11T09:30:00Z",
+     "place": {
+      "lat": 25.45,
+      "lon": 81.85,
+      "tz": "Asia/Kolkata"
+     },
+     "entry": "either 15:00 at fixed offset +05:30 (calendar zone fixed +05:30) or 16:00 in Asia/Kolkata, whose tzdb offset on 1942-10-11 is +06:30 war time (calendar zone Asia/Kolkata). Same UT instant; both entries must give the expected dates."
+    },
+    "settings": {
+     "chara.variant": "knrao",
+     "chara.ketuInSeedReverses": true,
+     "dasha.yearLength or chara.yearLength": "calendarYear",
+     "core": "Lahiri, mean node (dashas §6 conventions)"
+    }
+   },
+   "expected": {
+    "mdOrder": [
+     "Aq",
+     "Cp",
+     "Sg",
+     "Sc",
+     "Li",
+     "Vi",
+     "Le",
+     "Cn",
+     "Ge",
+     "Ta",
+     "Ar",
+     "Pi"
+    ],
+    "mdYears": [
+     9,
+     8,
+     7,
+     10,
+     11,
+     12,
+     11,
+     9,
+     3,
+     4,
+     5,
+     8
+    ],
+    "mdStartLocalDates": [
+     "1942-10-11",
+     "1951-10-11",
+     "1959-10-11",
+     "1966-10-11",
+     "1976-10-11",
+     "1987-10-11",
+     "1999-10-11",
+     "2010-10-11",
+     "2019-10-11",
+     "2022-10-11",
+     "2026-10-11",
+     "2031-10-11"
+    ],
+    "cycle1EndLocalDate": "2039-10-11",
+    "derivedLocalTime": "15:00 (fixed +05:30 entry) or 16:00 (Asia/Kolkata entry: wall time kept; IST +05:30 after 1945, so 10:30 UT) on every date except 1942 (the birth instant itself)"
+   },
+   "published": {
+    "rows": [
+     "11 10 1942 DC Aquarius (9)",
+     "11 10 1951 Capricorn (8)",
+     "11 10 1959 Sagittarius (7)",
+     "11 10 1966 Scorpio (10)",
+     "11 10 1976 Libra (11)",
+     "11 10 1987 Virgo (12)",
+     "11 10 1999 Leo (11)",
+     "11 10 2010 Cancer (9)",
+     "11 10 2019 Gemini (3)",
+     "11 10 2022 Taurus (4)",
+     "11 10 2026 Aries (5)",
+     "11 10 2031 Pisces (8)",
+     "2039 (end)"
+    ]
+   },
+   "tolerance": {
+    "dates": "exact local calendar date in the calendar zone",
+    "orderAndYears": "exact"
+   },
+   "source": {
+    "key": "AIFAS",
+    "citation": "Shalini Dhasmana, Jaimini (AIFAS / Future Point course book, written under K.N. Rao's guidance); archive.org item AIFASBooks, file 'Jaimini System AIFAS_djvu.txt' (OCR), Example 3 Char Dasha table",
+    "url": "https://archive.org/download/AIFASBooks/Jaimini%20System%20AIFAS_djvu.txt",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Rows read from the OCR text of the AIFAS Example 3 table (D M Y, sign, years). The published sequence runs backward although the book's text says 'Direct order' (dashas §5.9), hence ketuInSeedReverses = true. Years agree with C-01.",
+   "script": {
+    "note": "aifas_check.py (zoneinfo + linear arithmetic from the same UT birth; informational). Linear year lengths miss: julian none; gregorian 1976 and 2026 (one date early); tropical 1976, 2026; sidereal 1987-2039 (8 dates, one day late); suryaSiddhanta 9 dates; savana every date after birth."
+   }
+  },
+  {
+   "id": "E14-CY-02",
+   "rule": "dashas §1.2.2 calendarYear; §5.8",
+   "kind": "charaMdDates",
+   "provenance": "published",
+   "title": "AIFAS 'Example Lata Mangeshkar' (C-12 chart): Chara MD end dates are birth anniversaries",
+   "input": {
+    "birth": {
+     "published": "DOB- 28-09-1929 TOB-22 hr 44 min. 59 sec. POB- Indore",
+     "jdUt": 2425883.218738426,
+     "utc": "1929-09-28T17:14:59Z",
+     "place": {
+      "lat": 22.72,
+      "lon": 75.86,
+      "tz": "Asia/Kolkata"
+     },
+     "offset": "+05:30 (tzdb Asia/Kolkata 1929 = IST)"
+    },
+    "settings": {
+     "chara.variant": "knrao",
+     "dasha.yearLength or chara.yearLength": "calendarYear"
+    }
+   },
+   "expected": {
+    "mdOrder": [
+     "Ta",
+     "Ar",
+     "Pi",
+     "Aq",
+     "Cp",
+     "Sg",
+     "Sc",
+     "Li",
+     "Vi",
+     "Le",
+     "Cn"
+    ],
+    "mdYears": [
+     3,
+     6,
+     10,
+     10,
+     1,
+     5,
+     11,
+     10,
+     12,
+     11,
+     12
+    ],
+    "mdEndLocalDates": [
+     "1932-09-28",
+     "1938-09-28",
+     "1948-09-28",
+     "1958-09-28",
+     "1959-09-28",
+     "1964-09-28",
+     "1975-09-28",
+     "1985-09-28",
+     "1997-09-28",
+     "2008-09-28",
+     "2020-09-28"
+    ],
+    "derivedLocalTime": "22:44:59 IST on every date"
+   },
+   "published": {
+    "rows": [
+     "Balance of Dasha - Taurus - 3 years",
+     "28-9-1932 - Taurus (3 yrs.)",
+     "28-9-1938 - Aries (6 yrs.)",
+     "28-9-1948 - Pisces (10 yrs.)",
+     "28-9-1958 - Aquarius (10 yrs.) (Count up to Rahu)",
+     "28-9-1959 - Capricorn (1 yr.)",
+     "28-9-1964 - Sagittarius (5 yrs.)",
+     "28-9-1975 - Scorpio (11 yrs.) (Count up to Mars and Ketu)",
+     "28-9-1985 - Libra (10 yrs.)",
+     "28-9-1997 - Virgo (12 yrs.)",
+     "28-9-2008 -Leo (11 yrs.)",
+     "28-9-2020 - Cancer (12 yrs.)"
+    ]
+   },
+   "tolerance": {
+    "dates": "exact local calendar date",
+    "orderAndYears": "exact"
+   },
+   "source": {
+    "key": "AIFAS",
+    "citation": "Shalini Dhasmana, Jaimini (AIFAS / Future Point course book, written under K.N. Rao's guidance); archive.org item AIFASBooks, file 'Jaimini System AIFAS_djvu.txt' (OCR), 'Example Lata Mangeshkar', Char Dasha (Indirect order)",
+    "url": "https://archive.org/download/AIFASBooks/Jaimini%20System%20AIFAS_djvu.txt",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Rows read from the OCR text (each date is the end of the named MD: Taurus 3 years from birth ends 1932). Re-read 2026-12-07.",
+   "script": {
+    "note": "Linear year lengths miss: julian 1938, 1958, 1959, 1975 (one date late); gregorian 1938, 1959, 1975; tropical 1938, 1959, 1975 and 2020 (early); sidereal 8 dates; suryaSiddhanta 9; savana all."
+   }
+  },
+  {
+   "id": "E14-CY-03",
+   "rule": "dashas §1.2.2 calendarYear (boundary map, DST zone)",
+   "kind": "calendarYearInstants",
+   "provenance": "published",
+   "title": "AIFAS Example 1 (born 26 Oct 1947, 20.00 Hrs., Chicago): printed MD dates are anniversaries across CST and CDT years",
+   "input": {
+    "birth": {
+     "published": "26 Oct 1947, TOB 20.00 Hrs., Chicago (Gemini lagna)",
+     "jdUt": 2432485.5833333335,
+     "utc": "1947-10-27T02:00:00Z",
+     "calendarZone": {
+      "kind": "iana",
+      "zone": "America/Chicago"
+     },
+     "offsetAtBirth": "-06:00 (CST)"
+    },
+    "yearOffsets": [
+     0,
+     4,
+     9,
+     12,
+     16,
+     23,
+     29,
+     40,
+     48,
+     60
+    ]
+   },
+   "expected": {
+    "localDates": [
+     "1947-10-26",
+     "1951-10-26",
+     "1956-10-26",
+     "1959-10-26",
+     "1963-10-26",
+     "1970-10-26",
+     "1976-10-26",
+     "1987-10-26",
+     "1995-10-26",
+     "2007-10-26"
+    ],
+    "derivedLocalTime": "20:00 local on every date; zone offset -05:00 (CDT) on 26 Oct of 1956, 1963, 1976, 1995 and 2007 (tzdb), -06:00 otherwise, so the UT instant is 01:00Z or 02:00Z of 27 Oct"
+   },
+   "published": {
+    "rows": [
+     "26 10 1947 DC Gemini (4)",
+     "26 10 1951 Taurus (5)",
+     "26 10 1956 Aries (3)",
+     "26 10 1959 Pisces (4)",
+     "26 10 1963 Aquarius (7)",
+     "26 10 1970 Capricorn (6)",
+     "26 10 1976 Sagittarius (11)",
+     "26 10 1987 Scorpio (8)",
+     "26 10 1995 Libra (12)",
+     "26 10 2007"
+    ]
+   },
+   "tolerance": {
+    "dates": "exact local calendar date"
+   },
+   "source": {
+    "key": "AIFAS",
+    "citation": "Shalini Dhasmana, Jaimini (AIFAS / Future Point course book, written under K.N. Rao's guidance); archive.org item AIFASBooks, file 'Jaimini System AIFAS_djvu.txt' (OCR), Example 1 Char Dasha table",
+    "url": "https://archive.org/download/AIFASBooks/Jaimini%20System%20AIFAS_djvu.txt",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Rows read from the OCR text. The chart drawing is not OCR-readable, so the MD signs cannot be recomputed; the vector feeds the printed cumulative years to instant(Y) and checks the dates (dashas §6.4 C-06 has the published order).",
+   "script": {
+    "note": "Linear year lengths miss: julian none; gregorian and tropical 1976 (one date early); sidereal 1987, 1995, 2007 (late); suryaSiddhanta 1963, 1987, 1995, 2007; savana all after birth."
+   }
+  },
+  {
+   "id": "E14-CY-04",
+   "rule": "dashas §1.2.2 DST gap",
+   "kind": "calendarYearInstants",
+   "provenance": "derived",
+   "title": "Anniversary wall time inside a spring-forward gap moves forward by the gap",
+   "input": {
+    "birth": {
+     "local": "2015-03-13 02:30 America/New_York (EDT, -04:00)",
+     "jdUt": 2457094.7708333335
+    },
+    "calendarZone": {
+     "kind": "iana",
+     "zone": "America/New_York"
+    },
+    "yearOffsets": [
+     1
+    ]
+   },
+   "expected": {
+    "instantsUtc": [
+     "2016-03-13T07:30:00Z"
+    ],
+    "local": [
+     "2016-03-13 03:30 EDT (02:30 does not exist on 2016-03-13)"
+    ]
+   },
+   "tolerance": {
+    "instant": "exact to 1 ms"
+   },
+   "source": {
+    "key": "JT",
+    "citation": "java.time.ZonedDateTime.plusYears: 'If in a gap, the local date-time will be adjusted forward by the length of the gap.'",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/ZonedDateTime.html",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Rule from JT applied by hand (US DST 2016 began 2016-03-13 02:00 EST); cross-checked with calyear.py (zoneinfo, written from the spec text)."
+  },
+  {
+   "id": "E14-CY-05",
+   "rule": "dashas §1.2.2 DST overlap (keep the birth offset if valid, else the earlier offset); fraction across unequal years",
+   "kind": "calendarYearInstants",
+   "provenance": "derived",
+   "title": "Anniversary inside a fall-back overlap keeps the birth offset",
+   "input": {
+    "calendarZone": {
+     "kind": "iana",
+     "zone": "America/New_York"
+    },
+    "cases": [
+     {
+      "birth": "2015-11-01 01:30 EDT (first occurrence)",
+      "jdUt": 2457327.7291666665,
+      "yearOffsets": [
+       5
+      ]
+     },
+     {
+      "birth": "2015-11-01 01:30 EST (second occurrence)",
+      "jdUt": 2457327.7708333335,
+      "yearOffsets": [
+       5,
+       4.5
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "cases": [
+     {
+      "instantsUtc": [
+       "2020-11-01T05:30:00Z"
+      ],
+      "note": "2020-11-01 01:30 EDT (EDT kept)"
+     },
+     {
+      "instantsUtc": [
+       "2020-11-01T06:30:00Z",
+       "2020-05-02T06:00:00Z"
+      ],
+      "note": "Y 5: 01:30 EST kept. Y 4.5: A(4) = 2019-11-01 01:30 EDT = 05:30Z (EST is not valid on 2019-11-01), A(5) - A(4) = 366 d 1 h, half = 183 d 0.5 h"
+     }
+    ]
+   },
+   "tolerance": {
+    "instant": "exact to 1 ms"
+   },
+   "source": {
+    "key": "JT",
+    "citation": "java.time.ZonedDateTime.plusYears: 'if the local date-time is in an overlap, then the offset will be retained if possible, otherwise the earlier offset will be used.'",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/ZonedDateTime.html",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Rule from JT applied by hand (US DST ended 2020-11-01 02:00 EDT); cross-checked with calyear.py."
+  },
+  {
+   "id": "E14-CY-06",
+   "rule": "dashas §1.2.2 fractions scaled by the following civil year",
+   "kind": "calendarYearInstants",
+   "provenance": "derived",
+   "title": "Fractional year offsets, fixed UTC zone",
+   "input": {
+    "birth": {
+     "utc": "2000-01-01T00:00:00Z",
+     "jdUt": 2451544.5
+    },
+    "calendarZone": {
+     "kind": "fixed",
+     "offsetMinutes": 0
+    },
+    "yearOffsets": [
+     0.5,
+     1.5,
+     -0.5,
+     -1.25
+    ]
+   },
+   "expected": {
+    "instantsUtc": [
+     "2000-07-02T00:00:00Z",
+     "2001-07-02T12:00:00Z",
+     "1999-07-02T12:00:00Z",
+     "1998-10-01T18:00:00Z"
+    ],
+    "jdUt": [
+     2451727.5,
+     2452093.0,
+     2451362.0,
+     2451088.25
+    ]
+   },
+   "tolerance": {
+    "jdUt": "bit-identical (fixed zone)"
+   },
+   "source": {
+    "key": "JT",
+    "citation": "Rule from PF E14 / NORTH-STAR §2.17 ('fractional remainders are scaled by the following civil year'); whole years by java.time LocalDate.plusYears",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/LocalDate.html",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "By hand: 2000 has 366 days (0.5 y = 183 d), 2001 has 365 (0.5 y = 182.5 d), 1999 has 365, 1998 has 365 (0.75 y = 273.75 d after 1998-01-01)."
+  },
+  {
+   "id": "E14-CY-07",
+   "rule": "dashas §1.2.2 29 February",
+   "kind": "calendarYearInstants",
+   "provenance": "derived",
+   "title": "29 Feb birth: anniversaries on 28 Feb in common years",
+   "input": {
+    "birth": {
+     "local": "2000-02-29 10:00 Asia/Kolkata",
+     "jdUt": 2451603.6875
+    },
+    "calendarZone": {
+     "kind": "iana",
+     "zone": "Asia/Kolkata"
+    },
+    "yearOffsets": [
+     1,
+     2,
+     3,
+     4,
+     3.5,
+     -1
+    ]
+   },
+   "expected": {
+    "local": [
+     "2001-02-28 10:00",
+     "2002-02-28 10:00",
+     "2003-02-28 10:00",
+     "2004-02-29 10:00",
+     "2003-08-30 10:00",
+     "1999-02-28 10:00"
+    ],
+    "note": "Y 3.5: A(3) = 2003-02-28, A(4) = 2004-02-29, 366 d apart, + 183 d"
+   },
+   "tolerance": {
+    "instant": "exact to 1 ms"
+   },
+   "source": {
+    "key": "JT",
+    "citation": "java.time.LocalDate.plusYears: '2008-02-29 (leap year) plus one year would result in the invalid date 2009-02-29 (standard year). Instead of returning an invalid result, the last valid day of the month, 2009-02-28, is selected instead.' Also NORTH-STAR §2.17 (29 Feb -> 28 Feb).",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/LocalDate.html",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "By hand; cross-checked with calyear.py. See informational E14-INFO-02 for the legal-birthday alternative (1 March)."
+  },
+  {
+   "id": "E14-CY-08",
+   "rule": "dashas §1.2.2 birth wall date from the nearest millisecond",
+   "kind": "calendarYearInstants",
+   "provenance": "derived",
+   "title": "Birth at local midnight and one second before: the anniversary date follows the entered date",
+   "input": {
+    "calendarZone": {
+     "kind": "iana",
+     "zone": "Asia/Kolkata"
+    },
+    "cases": [
+     {
+      "birth": "1981-03-01 00:00:00 IST",
+      "jdUt": 2444664.2708333335,
+      "yearOffsets": [
+       3
+      ]
+     },
+     {
+      "birth": "1981-02-28 23:59:59 IST",
+      "jdUt": 2444664.2708217595,
+      "yearOffsets": [
+       3
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "local": [
+     "1984-03-01 00:00:00",
+     "1984-02-28 23:59:59"
+    ],
+    "note": "Not 1984-02-29: the wall date is (y0+n, m0, d0) of the entered date"
+   },
+   "tolerance": {
+    "instant": "exact to 1 ms"
+   },
+   "source": {
+    "key": "JT",
+    "citation": "Whole-year rule as java.time LocalDate.plusYears (no clamping needed here)",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/LocalDate.html",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "By hand; cross-checked with calyear.py."
+  },
+  {
+   "id": "E14-CY-09",
+   "rule": "dashas §1.2.2 fixed calendar zone",
+   "kind": "calendarYearInstants",
+   "provenance": "derived",
+   "title": "Fixed LMT zone: whole years add an exact number of days",
+   "input": {
+    "birth": {
+     "local": "1890-06-15 23:30 at fixed +05:21:10 (LMT)",
+     "jdUt": 2411534.256134259
+    },
+    "calendarZone": {
+     "kind": "fixed",
+     "offsetMinutes": 321.1666666666667
+    },
+    "yearOffsets": [
+     10,
+     10.5
+    ]
+   },
+   "expected": {
+    "jdUt": [
+     "jdBirthUt + 3652 (bit-exact)",
+     "A(10) + 0.5 x 365 d"
+    ],
+    "local": [
+     "1900-06-15 23:30 LMT (1900 is not a leap year: 2 leap days, 1892 and 1896)",
+     "1900-12-15 11:30 LMT"
+    ]
+   },
+   "tolerance": {
+    "jdUt": "bit-identical"
+   },
+   "source": {
+    "key": "JT",
+    "citation": "Whole-year rule as java.time LocalDate.plusYears; Gregorian leap rule (1900 common)",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/LocalDate.html",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "By hand; cross-checked with calyear.py."
+  },
+  {
+   "id": "E14-CY-10",
+   "rule": "dashas §1.2.2 B and birthUtcMs (anniversaries anchored to the birth's UTC millisecond, which for an entered clock time is the entered wall time minus the offset in whole ms); display §9.6.0 wallPartsAt",
+   "kind": "calendarYearWallTimes",
+   "provenance": "derived",
+   "title": "Every anniversary displays the entered birth wall time: post-1972 births (UT1 differs from UTC) and LMT births (an offset with a fraction of a millisecond)",
+   "input": {
+    "calendarZone": {
+     "kind": "iana",
+     "zone": "Asia/Kolkata"
+    },
+    "cases": [
+     {
+      "birth": "1981-03-01 00:00:00 IST",
+      "utc": "1981-02-28T18:30:00Z",
+      "birthUtcMs": 352233000000,
+      "jdUt": 2444664.270829548,
+      "yearOffsets": [
+       -2,
+       -1,
+       1,
+       3,
+       4,
+       7,
+       19,
+       39,
+       119
+      ]
+     },
+     {
+      "birth": "2015-06-15 15:00:00 IST",
+      "utc": "2015-06-15T09:30:00Z",
+      "birthUtcMs": 1434360600000,
+      "jdUt": 2457188.8958257306,
+      "yearOffsets": [
+       -20,
+       1,
+       5,
+       18,
+       85,
+       120
+      ]
+     },
+     {
+      "birth": "1999-06-15 15:00:00 IST",
+      "utc": "1999-06-15T09:30:00Z",
+      "birthUtcMs": 929439000000,
+      "jdUt": 2451344.895839558,
+      "yearOffsets": [
+       1,
+       2,
+       21,
+       101
+      ]
+     }
+    ],
+    "lmtCases": [
+     {
+      "birth": "1981-03-01 00:00:00 LMT at 70.2469882° E (offset +4:40:59.277168)",
+      "timeMode": "lmt",
+      "dateTime": {
+       "year": 1981,
+       "month": 3,
+       "day": 1,
+       "hour": 0,
+       "minute": 0,
+       "second": 0
+      },
+      "place": {
+       "lat": 23.0,
+       "lon": 70.2469882,
+       "tz": "Asia/Kolkata"
+      },
+      "offsetMinutes": 280.9879528,
+      "yearOffsets": [
+       -2,
+       -1,
+       1,
+       3,
+       7,
+       19,
+       39,
+       119
+      ]
+     },
+     {
+      "birth": "1990-06-15 15:00:00 LMT at 70.2469882° E",
+      "timeMode": "lmt",
+      "dateTime": {
+       "year": 1990,
+       "month": 6,
+       "day": 15,
+       "hour": 15,
+       "minute": 0,
+       "second": 0
+      },
+      "place": {
+       "lat": 23.0,
+       "lon": 70.2469882,
+       "tz": "Asia/Kolkata"
+      },
+      "offsetMinutes": 280.9879528,
+      "yearOffsets": [
+       -5,
+       1,
+       6,
+       10,
+       16,
+       28,
+       110
+      ]
+     },
+     {
+      "birth": "1955-06-15 15:00:00 LMT at 70.24699° E (offset +4:40:59.2776)",
+      "timeMode": "lmt",
+      "dateTime": {
+       "year": 1955,
+       "month": 6,
+       "day": 15,
+       "hour": 15,
+       "minute": 0,
+       "second": 0
+      },
+      "place": {
+       "lat": 23.0,
+       "lon": 70.24699,
+       "tz": "Asia/Kolkata"
+      },
+      "offsetMinutes": 280.98796,
+      "yearOffsets": [
+       -1,
+       1,
+       15,
+       45,
+       100
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "local": [
+     [
+      "1979-03-01 00:00:00.000",
+      "1980-03-01 00:00:00.000",
+      "1982-03-01 00:00:00.000",
+      "1984-03-01 00:00:00.000",
+      "1985-03-01 00:00:00.000",
+      "1988-03-01 00:00:00.000",
+      "2000-03-01 00:00:00.000",
+      "2020-03-01 00:00:00.000",
+      "2100-03-01 00:00:00.000"
+     ],
+     [
+      "1995-06-15 15:00:00.000",
+      "2016-06-15 15:00:00.000",
+      "2020-06-15 15:00:00.000",
+      "2033-06-15 15:00:00.000",
+      "2100-06-15 15:00:00.000",
+      "2135-06-15 15:00:00.000"
+     ],
+     [
+      "2000-06-15 15:00:00.000",
+      "2001-06-15 15:00:00.000",
+      "2020-06-15 15:00:00.000",
+      "2100-06-15 15:00:00.000"
+     ]
+    ],
+    "note": "The wall time read through display §9.6.0 (nearest ms, the JD read as UTC) is the entered time on each anniversary date. With the pre-fix base jdBirthUt (UT1) the first case read 23:59:59.673 on the previous date (28 or 29 Feb) and the second 14:59:59.343.",
+    "lmtLocal": [
+     [
+      "1979-03-01 00:00:00.000",
+      "1980-03-01 00:00:00.000",
+      "1982-03-01 00:00:00.000",
+      "1984-03-01 00:00:00.000",
+      "1988-03-01 00:00:00.000",
+      "2000-03-01 00:00:00.000",
+      "2020-03-01 00:00:00.000",
+      "2100-03-01 00:00:00.000"
+     ],
+     [
+      "1985-06-15 15:00:00.000",
+      "1991-06-15 15:00:00.000",
+      "1996-06-15 15:00:00.000",
+      "2000-06-15 15:00:00.000",
+      "2006-06-15 15:00:00.000",
+      "2018-06-15 15:00:00.000",
+      "2100-06-15 15:00:00.000"
+     ],
+     [
+      "1954-06-15 15:00:00.000",
+      "1956-06-15 15:00:00.000",
+      "1970-06-15 15:00:00.000",
+      "2000-06-15 15:00:00.000",
+      "2055-06-15 15:00:00.000"
+     ]
+    ],
+    "lmtNote": "LMT mode at 4 x longitude: 60000 x 280.9879528 = 16859277.168 ms, so the UTC instant wall - offset is not a whole millisecond and the time resolution's utcIso cuts it. With birthUtcMs read from utcIso the post-1970 cases read every anniversary at 14:59:59.999 (1990) or on 28/29 Feb at 23:59:59.999 (1981), and the pre-1970 case (60000 x 280.98796 = 16859277.6 ms) at 15:00:00.001. Each lmtCase is a chart input (timeMode lmt, the place's longitude) resolved by the implementation under test; offsetMinutes = 4 x lon (astro-core §4.4) is a premise the test checks."
+   },
+   "tolerance": {
+    "string": "exact to the millisecond"
+   },
+   "source": {
+    "key": "ROUNDTRIP",
+    "citation": "The expected value is the user's own entered wall time on the anniversary date (java.time LocalDate.plusYears for the date; Asia/Kolkata is +05:30 throughout 1945-2135 in tzdb)",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/LocalDate.html",
+    "accessed": "2026-12-07"
+   },
+   "script": {
+    "what": "jdUt = the UT1 Julian day from pyswisseph 2.10.03 swe.utc_to_jd(utc, GREG_CAL)[1], as the app's default jdConversion (astro-core §4.1); UT1 - UTC = -327.1 ms (1981), -656.9 ms (2015), +537.8 ms (1999). Inputs only; the expected values do not depend on them beyond the birth date.",
+    "file": "scratchpad e14fix/ut1vec.py"
+   },
+   "howObtained": "By hand: the entered wall time on (y0 + n, m0, d0). The jdUt inputs of the cases from pyswisseph, independent of this repository's code; the lmtCases are chart inputs whose expected values are their own entered wall times."
+  },
+  {
+   "id": "E14-CY-11",
+   "rule": "dashas §1.2.2 anniversaries keep the entered wall time across a standard-offset change (§8 item 22)",
+   "kind": "calendarYearEntryModes",
+   "provenance": "derived",
+   "title": "AIFAS Example 3 entered two ways: 15:00 war-time-corrected at fixed +05:30, or 16:00 in Asia/Kolkata (war time +06:30)",
+   "input": {
+    "birth": {
+     "utc": "1942-10-11T09:30:00Z",
+     "jdUt": 2430643.8958333335
+    },
+    "entries": [
+     {
+      "label": "fixed +05:30 (AIFAS: 'TOB 3 PM (War time Corrected)')",
+      "calendarZone": {
+       "kind": "fixed",
+       "offsetMinutes": 330
+      },
+      "wall": "15:00:00"
+     },
+     {
+      "label": "Asia/Kolkata (+06:30 on 1942-10-11)",
+      "calendarZone": {
+       "kind": "iana",
+       "zone": "Asia/Kolkata"
+      },
+      "wall": "16:00:00"
+     }
+    ],
+    "yearOffsets": [
+     1,
+     2,
+     3,
+     4,
+     9,
+     20
+    ]
+   },
+   "expected": {
+    "utc": [
+     [
+      "1943-10-11T09:30:00.000Z",
+      "1944-10-11T09:30:00.000Z",
+      "1945-10-11T09:30:00.000Z",
+      "1946-10-11T09:30:00.000Z",
+      "1951-10-11T09:30:00.000Z",
+      "1962-10-11T09:30:00.000Z"
+     ],
+     [
+      "1943-10-11T09:30:00.000Z",
+      "1944-10-11T09:30:00.000Z",
+      "1945-10-11T09:30:00.000Z",
+      "1946-10-11T10:30:00.000Z",
+      "1951-10-11T10:30:00.000Z",
+      "1962-10-11T10:30:00.000Z"
+     ]
+    ],
+    "note": "Each entry keeps its own wall time (15:00 at +05:30; 16:00 in Asia/Kolkata). While war time lasts (anniversaries of 1943, 1944 and 1945-10-11, before 1945-10-15) both are the same instant; from 1946 on the Asia/Kolkata entry is 16:00 at +05:30, one hour later. Dates agree (AIFAS prints dates only, E14-CY-01)."
+   },
+   "tolerance": {
+    "instant": "exact to 1 ms"
+   },
+   "source": {
+    "key": "TZDB",
+    "citation": "Asia/Kolkata war time +06:30 from 1942-09-01 to 1945-10-15; AIFAS Example 3 'DOB 11.10.1942 TOB 3 PM (War time Corrected) POB Allahabad' (dashas V-17); wall-time rule as java.time ZonedDateTime.plusYears (JT)",
+    "url": "https://data.iana.org/time-zones/tzdb/asia",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "By hand: the entered wall time on each anniversary date minus the zone's offset on that date (+05:30 fixed; Asia/Kolkata +06:30 until 1945-10-15, +05:30 after)."
+  },
+  {
+   "id": "E14-CY-12",
+   "rule": "dashas §1.2.2 calendar zone Z on the birthplace's clock (SCOPE rulings 9 and 11)",
+   "kind": "calendarYearClock",
+   "provenance": "derived",
+   "title": "Calendar-year anniversaries of a chart on a territory's legal time follow the clock the birthplace kept on each anniversary: the legal clock in the territory's period, the zone after it",
+   "input": {
+    "clocks": {
+     "belfast": [
+      {
+       "fromUtcMs": null,
+       "kind": "fixed",
+       "offsetMinutes": -23.70164
+      },
+      {
+       "fromUtcMs": -2821649777901,
+       "kind": "fixed",
+       "offsetMinutes": -25.35
+      },
+      {
+       "fromUtcMs": -1691962479000,
+       "kind": "fixed",
+       "offsetMinutes": 34.65
+      },
+      {
+       "fromUtcMs": -1680471279000,
+       "kind": "zone",
+       "zone": "Europe/London"
+      }
+     ],
+     "strasbourg": [
+      {
+       "fromUtcMs": null,
+       "kind": "fixed",
+       "offsetMinutes": 30.98212
+      },
+      {
+       "fromUtcMs": -2422053058927,
+       "kind": "fixed",
+       "offsetMinutes": 60
+      },
+      {
+       "fromUtcMs": -1693706400000,
+       "kind": "fixed",
+       "offsetMinutes": 120
+      },
+      {
+       "fromUtcMs": -1680483600000,
+       "kind": "fixed",
+       "offsetMinutes": 60
+      },
+      {
+       "fromUtcMs": -1663455600000,
+       "kind": "fixed",
+       "offsetMinutes": 120
+      },
+      {
+       "fromUtcMs": -1650150000000,
+       "kind": "fixed",
+       "offsetMinutes": 60
+      },
+      {
+       "fromUtcMs": -1632006000000,
+       "kind": "fixed",
+       "offsetMinutes": 120
+      },
+      {
+       "fromUtcMs": -1618700400000,
+       "kind": "fixed",
+       "offsetMinutes": 60
+      },
+      {
+       "fromUtcMs": -1613826000000,
+       "kind": "zone",
+       "zone": "Europe/Paris"
+      }
+     ]
+    },
+    "clockNote": "The birthplace clocks written by hand from SCOPE rulings 3, 8, 9 and 11 and the sources below (not from the engine): before the territory's From the birthplace's mean time, 4 x longitude (GN cities15000: Belfast 2655984 5.92541 deg W, -23.70164 min; Strasbourg 2973783 7.74553 deg E, 30.98212 min); From = 00:00 of that mean time on the statutory date, to the first whole ms (Belfast 1880-08-02T00:23:42.0984Z, Strasbourg 1893-03-31T23:29:01.0728Z); the legal clock (Ireland: Dublin Mean Time -0:25:21, Irish summer time +0:34:39 from 1916-05-21 03:00 IST; Alsace-Moselle: CET and German summer time 1916-1918); the chart's IANA zone from the end of the territory's period (Ireland 1916-10-01T02:25:21Z; Alsace-Moselle 1918-11-11T11:00Z, the Armistice, astro-core §4.4 LM-10). Only anniversaries after From are vectors, so the pre-From segment does not decide any of them.",
+    "cases": [
+     {
+      "label": "Belfast 1900-03-10 06:00 on Dublin Mean Time (-0:25:21)",
+      "input": {
+       "name": "b",
+       "dateTime": {
+        "year": 1900,
+        "month": 3,
+        "day": 10,
+        "hour": 6,
+        "minute": 0,
+        "second": 0
+       },
+       "place": {
+        "name": "Belfast",
+        "lat": 54.59682,
+        "lon": -5.92541,
+        "elevation": 0,
+        "tz": "Europe/London"
+       },
+       "timeMode": "zone"
+      },
+      "clock": "belfast",
+      "birthUtc": "1900-03-10T06:25:21.000Z",
+      "birthOffsetMinutes": -25.35,
+      "yearOffsets": [
+       10,
+       16,
+       20
+      ],
+      "instantsUtc": [
+       "1910-03-10T06:25:21.000Z",
+       "1916-03-10T06:25:21.000Z",
+       "1920-03-10T06:00:00.000Z"
+      ],
+      "local": [
+       "1910-03-10 06:00 DMT (-0:25:21)",
+       "1916-03-10 06:00 DMT (Irish summer time began 1916-05-21)",
+       "1920-03-10 06:00 GMT (Europe/London; BST 1920 began 03-28)"
+      ],
+      "fixedOffsetUtc": [
+       "1910-03-10T06:25:21.000Z",
+       "1916-03-10T06:25:21.000Z",
+       "1920-03-10T06:25:21.000Z"
+      ]
+     },
+     {
+      "label": "Belfast 1900-06-01 12:00 on Dublin Mean Time (-0:25:21)",
+      "input": {
+       "name": "b",
+       "dateTime": {
+        "year": 1900,
+        "month": 6,
+        "day": 1,
+        "hour": 12,
+        "minute": 0,
+        "second": 0
+       },
+       "place": {
+        "name": "Belfast",
+        "lat": 54.59682,
+        "lon": -5.92541,
+        "elevation": 0,
+        "tz": "Europe/London"
+       },
+       "timeMode": "zone"
+      },
+      "clock": "belfast",
+      "birthUtc": "1900-06-01T12:25:21.000Z",
+      "birthOffsetMinutes": -25.35,
+      "yearOffsets": [
+       10,
+       16,
+       20,
+       30
+      ],
+      "instantsUtc": [
+       "1910-06-01T12:25:21.000Z",
+       "1916-06-01T11:25:21.000Z",
+       "1920-06-01T11:00:00.000Z",
+       "1930-06-01T11:00:00.000Z"
+      ],
+      "local": [
+       "1910-06-01 12:00 DMT (-0:25:21)",
+       "1916-06-01 12:00 IST (Irish summer time, +0:34:39)",
+       "1920-06-01 12:00 BST (Europe/London, +1:00)",
+       "1930-06-01 12:00 BST (+1:00)"
+      ],
+      "fixedOffsetUtc": [
+       "1910-06-01T12:25:21.000Z",
+       "1916-06-01T12:25:21.000Z",
+       "1920-06-01T12:25:21.000Z",
+       "1930-06-01T12:25:21.000Z"
+      ]
+     },
+     {
+      "label": "Strasbourg 1900-03-10 06:00 on German time (CET, +1:00)",
+      "input": {
+       "name": "s",
+       "dateTime": {
+        "year": 1900,
+        "month": 3,
+        "day": 10,
+        "hour": 6,
+        "minute": 0,
+        "second": 0
+       },
+       "place": {
+        "name": "Strasbourg",
+        "lat": 48.58392,
+        "lon": 7.74553,
+        "elevation": 0,
+        "tz": "Europe/Paris"
+       },
+       "timeMode": "zone"
+      },
+      "clock": "strasbourg",
+      "birthUtc": "1900-03-10T05:00:00.000Z",
+      "birthOffsetMinutes": 60,
+      "yearOffsets": [
+       10,
+       21
+      ],
+      "instantsUtc": [
+       "1910-03-10T05:00:00.000Z",
+       "1921-03-10T06:00:00.000Z"
+      ],
+      "local": [
+       "1910-03-10 06:00 CET (+1:00; Europe/Paris would read PMT +0:09:21)",
+       "1921-03-10 06:00 WET (Europe/Paris, +0:00; WEST 1921 began 03-14 23:00Z)"
+      ],
+      "fixedOffsetUtc": [
+       "1910-03-10T05:00:00.000Z",
+       "1921-03-10T05:00:00.000Z"
+      ]
+     },
+     {
+      "label": "Strasbourg 1900-06-01 12:00 on German time (CET, +1:00)",
+      "input": {
+       "name": "s",
+       "dateTime": {
+        "year": 1900,
+        "month": 6,
+        "day": 1,
+        "hour": 12,
+        "minute": 0,
+        "second": 0
+       },
+       "place": {
+        "name": "Strasbourg",
+        "lat": 48.58392,
+        "lon": 7.74553,
+        "elevation": 0,
+        "tz": "Europe/Paris"
+       },
+       "timeMode": "zone"
+      },
+      "clock": "strasbourg",
+      "birthUtc": "1900-06-01T11:00:00.000Z",
+      "birthOffsetMinutes": 60,
+      "yearOffsets": [
+       10,
+       17,
+       25
+      ],
+      "instantsUtc": [
+       "1910-06-01T11:00:00.000Z",
+       "1917-06-01T10:00:00.000Z",
+       "1925-06-01T11:00:00.000Z"
+      ],
+      "local": [
+       "1910-06-01 12:00 CET (+1:00)",
+       "1917-06-01 12:00 CEST (German summer time, +2:00)",
+       "1925-06-01 12:00 WEST (Europe/Paris summer time, +1:00)"
+      ],
+      "fixedOffsetUtc": [
+       "1910-06-01T11:00:00.000Z",
+       "1917-06-01T11:00:00.000Z",
+       "1925-06-01T11:00:00.000Z"
+      ]
+     }
+    ],
+    "settings": {
+     "dasha": {
+      "chara": {
+       "yearLength": "calendarYear"
+      }
+     }
+    }
+   },
+   "expected": {
+    "instantsUtc": [
+     [
+      "1910-03-10T06:25:21.000Z",
+      "1916-03-10T06:25:21.000Z",
+      "1920-03-10T06:00:00.000Z"
+     ],
+     [
+      "1910-06-01T12:25:21.000Z",
+      "1916-06-01T11:25:21.000Z",
+      "1920-06-01T11:00:00.000Z",
+      "1930-06-01T11:00:00.000Z"
+     ],
+     [
+      "1910-03-10T05:00:00.000Z",
+      "1921-03-10T06:00:00.000Z"
+     ],
+     [
+      "1910-06-01T11:00:00.000Z",
+      "1917-06-01T10:00:00.000Z",
+      "1925-06-01T11:00:00.000Z"
+     ]
+    ],
+    "note": "Each anniversary is the entered wall time on the anniversary date on the clock in force then (java.time plusYears in that clock; no anniversary here falls in a gap or an overlap). fixedOffsetUtc in each case is what the birth's fixed offset (the calendar zone before ruling 9 reached the daśās) gives; it differs from instantsUtc in 1916 summer, 1917 summer and from 1916-10 on in Ireland, 1918-11 on in Alsace-Moselle (except where the zone's offset equals the legal one: Europe/Paris summer time +1:00 in 1925)."
+   },
+   "tolerance": {
+    "instant": "exact to 1 ms"
+   },
+   "source": {
+    "key": "TZDB",
+    "citation": "zdump -v (this machine, 2026-12-08): Europe/Dublin 'DMT isdst=0 gmtoff=-1521' 1880-08-02T00:25:21Z to 1916-05-21T02:25:21Z, 'IST isdst=1 gmtoff=2079' to 1916-10-01T02:25:21Z; Europe/London 'BST isdst=1 gmtoff=3600' 1920-03-28T02:00Z to 1920-10-25T02:00Z and 1930-04-13T02:00Z to 1930-10-05T02:00Z, GMT gmtoff=0 otherwise; Europe/Berlin 'CET gmtoff=3600' from 1893-03-31T23:06:32Z, 'CEST gmtoff=7200' 1916-04-30T22:00Z to 1916-09-30T23:00Z, 1917-04-16T01:00Z to 1917-09-17T01:00Z, 1918-04-15T01:00Z to 1918-09-16T01:00Z; Europe/Paris 'PMT gmtoff=561' to 1911-03-10T23:50:39Z, 'WET gmtoff=0' 1921-03-10 (WEST from 1921-03-14T23:00Z), 'WEST gmtoff=3600' 1925-04-04T23:00Z to 1925-10-03T23:00Z. Statutes (Definition of Time) Act 1880 and Time (Ireland) Act 1916; Reich law of 12 March 1893 (SCOPE ruling 3).",
+    "url": "https://data.iana.org/time-zones/tzdb/europe",
+    "accessed": "2026-12-08"
+   },
+   "howObtained": "By hand: wall time on the anniversary minus the offset of the clock in force then (read from the zdump lines above); the birth instants are the entered wall times minus the legal offset. Cross-checked with zoneinfo (Python, system tzdata) for the zone segments."
+  },
+  {
+   "id": "E14-YL-01",
+   "rule": "dashas §1.2 suryaSiddhanta",
+   "kind": "yearDays",
+   "provenance": "published",
+   "title": "Sūrya Siddhānta sidereal year = civil days per Mahayuga / solar revolutions per Mahayuga",
+   "input": {
+    "dasha.yearLength": "suryaSiddhanta"
+   },
+   "expected": {
+    "yearDays": 365.2587564814815,
+    "exactRatio": "1577917828 / 4320000",
+    "hms": "365 d 6 h 12 m 36.56 s",
+    "vsSiderealOver120y": "+0.2872 d"
+   },
+   "published": {
+    "I.29": "revolutions of the sun ... four million, three hundred and twenty thousand",
+    "I.37": "one billion, five hundred and seventy-seven million, nine hundred and seventeen thousand, eight hundred and twenty-eight (civil days in an Age; OCR prints the verse number as 87)",
+    "table": "365 15 31 3.14 (days, nadis, vinadis, respirations); comparative table 365 d. 6 h. 12 m. 36.6 s. (OCR)",
+    "note": "the sidereal year is about three minutes and a half too long"
+   },
+   "tolerance": {
+    "yearDays": "bit-identical to the float64 division 1577917828 / 4320000"
+   },
+   "source": {
+    "key": "SSB",
+    "citation": "E. Burgess, Translation of the Surya-Siddhanta (1860), ch. I v. 29 and v. 37, mean-motion table and comparative table",
+    "url": "https://archive.org/stream/in.ernet.dli.2015.96668/2015.96668.Translation-Of-The-Surya-siddhanta_djvu.txt",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Verse numbers and figures read from the OCR text (re-read 2026-12-07). The plan text's 365.258756 is a rounding of this ratio (0.0416 s per year)."
+  },
+  {
+   "id": "E14-YL-02",
+   "rule": "dashas §1.2.3 chara.yearLength",
+   "kind": "charaMdDates",
+   "provenance": "published",
+   "title": "Per-system year length: Chara on calendar years while the nakshatra dashas stay sidereal",
+   "input": {
+    "birth": "as E14-CY-02",
+    "settings": {
+     "dasha.yearLength": "sidereal",
+     "chara.yearLength": "calendarYear"
+    }
+   },
+   "expected": {
+    "chara": "MD end dates as E14-CY-02; tree.yearLength = 'calendarYear' (never 'inherit'), tree.yearDays = 365.2425",
+    "vimshottari": "tree.yearLength = 'sidereal', yearDays = 365.256363004, boundaries identical to the default settings"
+   },
+   "tolerance": {
+    "dates": "exact local calendar date"
+   },
+   "source": {
+    "key": "AIFAS",
+    "citation": "Shalini Dhasmana, Jaimini (AIFAS / Future Point course book, written under K.N. Rao's guidance); archive.org item AIFASBooks, file 'Jaimini System AIFAS_djvu.txt' (OCR), 'Example Lata Mangeshkar'; per-system year choice attested by PVR (savana for nakshatra dasas, PVR §16.2) and PVR-CD ('True tropical solar years are recommended' for Chara)",
+    "url": "https://archive.org/download/AIFASBooks/Jaimini%20System%20AIFAS_djvu.txt",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Published dates of E14-CY-02 with the per-system setting semantics of dashas §1.2.3."
+  },
+  {
+   "id": "E14-YL-03",
+   "rule": "dashas §5.8 correction",
+   "kind": "anniversaryDrift",
+   "provenance": "computed",
+   "title": "A gregorian-year boundary can miss the calendar anniversary by two dates",
+   "input": {
+    "birthDatesSwept": "1800-01-01 .. 2400-12-31 (daily)",
+    "N": "1..120",
+    "yearDays": {
+     "gregorian": 365.2425,
+     "sidereal": 365.256363004,
+     "julian": 365.25,
+     "tropical": 365.24219
+    }
+   },
+   "expected": {
+    "gregorian": {
+     "minLinearMinusCalendarDays": -1.6275,
+     "at": "birth 1903-03-01, N 117",
+     "max": 1.9475,
+     "maxAt": "birth 2096-02-29, N 107"
+    },
+    "sidereal": [
+     -0.7436,
+     3.5072
+    ],
+    "julian": [
+     -0.75,
+     2.75
+    ],
+    "tropical": [
+     -1.6638,
+     1.9143
+    ],
+    "planExample": {
+     "birth": "1980-01-13",
+     "N": 53,
+     "calendarDays": 19359,
+     "gregorianDays": 19357.8525,
+     "deficitDays": 1.1475,
+     "consequence": "a birth before 03:32:24 local prints 2033-01-11 instead of 2033-01-13"
+    }
+   },
+   "tolerance": {
+    "days": "1e-9"
+   },
+   "source": {
+    "key": "JT",
+    "citation": "Calendar anniversaries per java.time LocalDate.plusYears; example from plan-fixes PF E14 item 4",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/LocalDate.html",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Pure date arithmetic (greg_miss_daily.py, Python datetime ordinals), no ephemeris and no repository code."
+  },
+  {
+   "id": "E14-SENS-01",
+   "rule": "dashas §1.8 seed sensitivity formula",
+   "kind": "seedSensitivityFormula",
+   "provenance": "published",
+   "title": "PVR's (n x m)/4 rule reproduced under PVR's own assumptions",
+   "input": {
+    "assumptions": "Moon spends 24 h in a nakshatra (edot = 1 per day), savana years (ydEff = 360), linear mode (a = 1)",
+    "cases": [
+     {
+      "n": 20,
+      "m": 2
+     },
+     {
+      "n": 10,
+      "m": 2
+     },
+     {
+      "n": 20,
+      "m": 5
+     }
+    ]
+   },
+   "expected": {
+    "daysPerMinute": [
+     -4.999305555555556,
+     -2.4993055555555554,
+     -4.999305555555556
+    ],
+    "shiftDaysForM": [
+     -9.998611111111112,
+     -4.998611111111111,
+     -24.99652777777778
+    ],
+    "formula": "(a - edot*n*ydEff)/1440"
+   },
+   "published": {
+    "§32.2.2": "nx360xm/(24x60) = (n x m)/4. If we add m minutes to the birthtime, we should subtract (n x m)/4 days from dasa dates and vice versa.",
+    "examples": [
+     "n = 20 ... If the birthtime is wrong by 2 minutes, dasa dates are wrong by 10 days.",
+     "n = 10 and m = 2 and the error in dasa dates is 10x2/4 = 5 days."
+    ],
+    "§16.7": "an error of 5 minutes in the birthtime results in an error of 5x20/4 = 25 days in dasas (this is approximate)"
+   },
+   "tolerance": {
+    "daysPerMinute": "|ours - (-n/4)| <= 1/1440 + 1e-12 (PVR omits the birth instant's own shift, the +1/1440 term)"
+   },
+   "source": {
+    "key": "PVR",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), §32.2.2 'Dasas' (printed p. 425) and §16.7 'Conclusion'",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Quotes read from the PDF text extraction; formula evaluated by hand."
+  },
+  {
+   "id": "E14-AT-01",
+   "rule": "dashas §2.5 dashaAt (side right), §2.6",
+   "kind": "dashaAt",
+   "provenance": "published",
+   "title": "PVR Chart 20 ('an engineer in USA'): Jupiter-Moon at the end of 1995",
+   "input": {
+    "birth": {
+     "published": "1954-11-12, 7:52 am IST, 78E50 12N30; Moon 17 Ta 12 (printout)",
+     "jdUt": 2435058.5986111113,
+     "utc": "1954-11-12T02:22:00Z"
+    },
+    "settings": {
+     "vimshottari.seed": "moon",
+     "vimshottari.startStar": 1,
+     "dasha.yearLength": "any of sidereal, julian, gregorian, savana"
+    },
+    "at": {
+     "utc": "1995-12-15T00:00:00Z",
+     "jdUt": 2450066.5,
+     "note": "'the end of 1995'; the AD runs months either side"
+    }
+   },
+   "expected": {
+    "chain": [
+     "Ju",
+     "Mo"
+    ],
+    "depth": 2
+   },
+   "published": {
+    "text": "He was then running Jupiter-Moon antardasa (i.e. Jupiter dasa, Moon antardasa) as per Vimsottari dasa."
+   },
+   "tolerance": {
+    "lords": "exact"
+   },
+   "source": {
+    "key": "PVR",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), §16.6, Chart 20 (printed p. 220-221)",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Birth data and Moon read from the Jagannatha Hora printout of Chart 20; event and dasha quoted from the text.",
+   "script": {
+    "note": "pyswisseph Lahiri Moon 47.2111 deg (printout 47.2000, +0.67'). savana: Ju 1984-01-12..1999-10-20, Mo 1995-03-15..1996-07-07; sidereal: Ju 1984-06-15..2000-06-15, Mo 1995-10-16..1997-02-14 (UT dates)."
+   }
+  },
+  {
+   "id": "E14-AT-02",
+   "rule": "dashas §2.5 dashaAt (side right), §2.6",
+   "kind": "dashaAt",
+   "provenance": "published",
+   "title": "PVR Chart 20 from the 5th star (utpanna, Pushya): Venus MD February 1987 to October 2006 (savana)",
+   "input": {
+    "birth": {
+     "published": "as E14-AT-01",
+     "jdUt": 2435058.5986111113
+    },
+    "settings": {
+     "vimshottari.startStar": 5,
+     "dasha.yearLength": "savana"
+    },
+    "at": {
+     "query": "level-1 period containing 1996-06-15T00:00:00Z (jdUt 2450249.5)"
+    }
+   },
+   "expected": {
+    "md": "Ve",
+    "firstDasaLord": "Sa",
+    "startMonth": "1987-02",
+    "endMonth": "2006-10 (local IST)"
+   },
+   "published": {
+    "text": "First dasa belongs to Saturn. Venus dasa of 20 years runs from February 1987 to October 2006."
+   },
+   "tolerance": {
+    "lords": "exact",
+    "months": "start and end month in IST; month-level only (see script note)"
+   },
+   "source": {
+    "key": "PVR",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), §16.6, Chart 20 (printed p. 221)",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Quoted from the text; PVR states that his book uses savana years (§16.2).",
+   "script": {
+    "note": "SE Lahiri: Ve 1987-02-12 19:27 UT .. 2006-10-30 19:27 UT (2006-10-31 00:57 IST). The end is 0.96 d before 1 Nov IST, i.e. 6.7 arcsec of Moon longitude at 0.1425 d per arcsec; PVR's printed Moon (17 Ta 12, 40 arcsec below SE) would give 2006-11-05. sidereal gives Ve 1987-08-03..2007-08-03, so the vector discriminates the year length."
+   }
+  },
+  {
+   "id": "E14-AT-03",
+   "rule": "dashas §2.5 dashaAt (side right), §2.6",
+   "kind": "dashaAt",
+   "provenance": "published",
+   "title": "PVR Chart 21 (John F. Kennedy Jr.): Saturn-Mercury at death, night of 16 July 1999",
+   "input": {
+    "birth": {
+     "published": "1960-11-25, 12:22 am, 5:00 West, 77W02 38N54; Moon 4 Aq 06 (printout)",
+     "jdUt": 2437263.7236111113,
+     "utc": "1960-11-25T05:22:00Z"
+    },
+    "settings": {
+     "dasha.yearLength": "any of sidereal, julian, gregorian, savana"
+    },
+    "at": {
+     "utc": "1999-07-17T01:40:00Z",
+     "jdUt": 2451376.5694444445,
+     "note": "night of July 16, 1999 (about 21:40 EDT)"
+    }
+   },
+   "expected": {
+    "chain": [
+     "Sa",
+     "Me"
+    ],
+    "depth": 2
+   },
+   "published": {
+    "text": "He passed away on the night of July 16, 1999. ... Mr. Kennedy was running Saturn-Mercury antardasa when he passed away."
+   },
+   "tolerance": {
+    "lords": "exact"
+   },
+   "source": {
+    "key": "PVR",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), §16.6.2 Example 56, Chart 21 (printed p. 222)",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Birth data from the printout; dasha quoted from the text.",
+   "script": {
+    "note": "savana: Sa 1995-09-26..2014-06-18, Me 1998-09-13..2001-05-09; sidereal: Me AD 1999-04-03..2001-12-11."
+   }
+  },
+  {
+   "id": "E14-AT-04",
+   "rule": "dashas §2.5 dashaAt (side right), §2.6",
+   "kind": "dashaAt",
+   "provenance": "published",
+   "title": "PVR Chart 22 (a lady): from the 4th star, first dasa Mars; Jupiter-Venus on 6 April 1988",
+   "input": {
+    "birth": {
+     "published": "1954-12-07, 2:13 am, 6:00 West, 93W15 44N58; Moon 13 Ar 29 (printout)",
+     "jdUt": 2435083.842361111,
+     "utc": "1954-12-07T08:13:00Z"
+    },
+    "settings": {
+     "vimshottari.startStar": 4,
+     "dasha.yearLength": "any of sidereal, julian, gregorian, savana"
+    },
+    "at": {
+     "utc": "1988-04-06T12:00:00Z",
+     "jdUt": 2447258.0
+    }
+   },
+   "expected": {
+    "firstDasaLord": "Ma",
+    "chain": [
+     "Ju",
+     "Ve"
+    ],
+    "depth": 2
+   },
+   "published": {
+    "text": "Moon is in the 1st quarter of Bharani constellation. The 4th constellation is Mrigasira. ... First dasa belongs to Mars and Jupiter-Venus antardasa was running at death."
+   },
+   "tolerance": {
+    "lords": "exact"
+   },
+   "source": {
+    "key": "PVR",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), §16.6.2 Example 57, Chart 22 (printed p. 223)",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Birth data from the printout; dasha quoted from the text.",
+   "script": {
+    "note": "savana: Ju 1979-06-29..1995-04-06, Ve 1987-03-31..1989-11-15; sidereal: Ve AD 1987-09-19..1990-05-20."
+   }
+  },
+  {
+   "id": "E14-AT-05",
+   "rule": "dashas §2.5 dashaAt (side right), §2.6",
+   "kind": "dashaAt",
+   "provenance": "published",
+   "title": "PVR Chart 23 (Dr. B.V. Raman): Venus-Sun from the Moon's star (savana); Mercury-Rahu from the 8th star",
+   "input": {
+    "birth": {
+     "published": "1912-08-08, 7:38 pm IST, 77E35 13N00; Moon 23 Ta 38 (printout)",
+     "jdUt": 2419623.0888888887,
+     "utc": "1912-08-08T14:08:00Z"
+    },
+    "settings": {
+     "cases": [
+      {
+       "vimshottari.startStar": 1,
+       "dasha.yearLength": "savana"
+      },
+      {
+       "vimshottari.startStar": 8,
+       "dasha.yearLength": "any of sidereal, julian, gregorian, savana"
+      }
+     ]
+    },
+    "at": {
+     "utc": "1998-12-20T06:00:00Z",
+     "jdUt": 2451167.75,
+     "note": "died 20th December 1998"
+    }
+   },
+   "expected": {
+    "cases": [
+     {
+      "chain": [
+       "Ve",
+       "Su"
+      ],
+      "depth": 2
+     },
+     {
+      "firstDasaLord": "Su",
+      "chain": [
+       "Me",
+       "Ra"
+      ],
+      "depth": 2
+     }
+    ]
+   },
+   "published": {
+    "text": [
+     "As per Vimsottari dasa reckoned from Moon's star, he passed away in Venus-Sun antardasa.",
+     "Starting Vimsottari dasa from the 8th star, we can see that Mercury-Rahu antardasa was running in December 1998."
+    ]
+   },
+   "tolerance": {
+    "lords": "exact"
+   },
+   "source": {
+    "key": "PVR",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), §16.6.2 Example 58, Chart 23 (printed p. 223-224); Example 60",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Birth data from the printout; dashas quoted from the text.",
+   "script": {
+    "note": "Moon star: savana Ve 1995-03-29..2014-12-14 / Su 1998-07-11..1999-07-06; sidereal gives Ve-Ve (1996-06-12..1999-10-12), so case 1 discriminates the year length. 8th star: Me-Ra under all four."
+   }
+  },
+  {
+   "id": "E14-AT-06",
+   "rule": "dashas §2.5 dashaAt (side right), §2.6",
+   "kind": "dashaAt",
+   "provenance": "published",
+   "title": "AIFAS Indira Gandhi: Saturn-Rahu at death (31 Oct 1984)",
+   "input": {
+    "birth": {
+     "published": "DOB- 19.11.1917. TOB- 23hr 11 min. POB- Allahabad",
+     "jdUt": 2421552.2368055554,
+     "utc": "1917-11-19T17:41:00Z",
+     "offset": "+05:30"
+    },
+    "settings": {
+     "dasha.yearLength": "any of sidereal, julian, gregorian, savana"
+    },
+    "at": {
+     "utc": "1984-10-31T04:30:00Z",
+     "jdUt": 2446004.6875,
+     "note": "about 10:00 IST (historical record, not from the source)"
+    }
+   },
+   "expected": {
+    "chain": [
+     "Sa",
+     "Ra"
+    ],
+    "depth": 2
+   },
+   "published": {
+    "text": "Dasha at her death was Saturn Rahu."
+   },
+   "tolerance": {
+    "lords": "exact"
+   },
+   "source": {
+    "key": "AIFAS",
+    "citation": "Shalini Dhasmana, Jaimini (AIFAS / Future Point course book, written under K.N. Rao's guidance); archive.org item AIFASBooks, file 'Jaimini System AIFAS_djvu.txt' (OCR), Ayu Nirnay example (birth data) and Transit section 'Dasha At Death'",
+    "url": "https://archive.org/download/AIFASBooks/Jaimini%20System%20AIFAS_djvu.txt",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Quoted from the OCR text.",
+   "script": {
+    "note": "sidereal: Sa 1970-11-14..1989-11-14, Ra AD 1984-06-27..1987-05-04; savana: Sa 1970-02-09..1988-11-01, Ra 1983-07-13..1986-05-04."
+   }
+  },
+  {
+   "id": "E14-AT-07",
+   "rule": "dashas §2.5 boundary semantics",
+   "kind": "dashaAtProperty",
+   "provenance": "derived",
+   "title": "Half-open matching, left side, next/previous change, zero-length periods",
+   "input": {
+    "tree": "any (e.g. the V-13 Ex50 chart, sidereal)",
+    "instants": "b = an MD boundary; b - 1 ms; a Chara tree with a zero-length cycle-2 MD"
+   },
+   "expected": {
+    "right": "dashaAt(b).chain[0] = the MD starting at b",
+    "left": "dashaAt(b, left).chain[0] = the MD ending at b = dashaAt(b - 1 ms).chain[0]",
+    "nextChange": "dashaAt(t).chain[last].endJdUt is the smallest boundary > t at levels <= depth",
+    "zeroLength": "never returned",
+    "outside": "t before the first MD start: status beforeTimeline, empty chain"
+   },
+   "tolerance": {
+    "exact": true
+   },
+   "source": {
+    "key": "INTERNAL-NS",
+    "citation": "Not a calendar rule: NORTH-STAR INV-032 (exactly one chain at any instant) and INV-059 (classify(end - 1 ms) = current, classify(end) = next); dashas §0.2 half-open intervals",
+    "url": "",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Follows from the spec's half-open rule."
+  },
+  {
+   "id": "E14-ZONE-01",
+   "rule": "dashas §1.2.2 calendar zone Z of a chart (chartWallZone): a drifted pin gives the fixed offset",
+   "kind": "calendarZoneRule",
+   "provenance": "derived",
+   "title": "A pinned offset that today's zone rules contradict (unpinned.drift) gives a fixed Z; without the pin, the IANA zone",
+   "input": {
+    "cases": [
+     {
+      "label": "Kolkata 1943 war time, pinned +05:30",
+      "input": {
+       "name": "k",
+       "dateTime": {
+        "year": 1943,
+        "month": 6,
+        "day": 15,
+        "hour": 23,
+        "minute": 45,
+        "second": 0
+       },
+       "place": {
+        "name": "Kolkata",
+        "lat": 22.57,
+        "lon": 88.36,
+        "elevation": 0,
+        "tz": "Asia/Kolkata"
+       },
+       "timeMode": "zone"
+      },
+      "pinnedResolution": {
+       "offsetMinutes": 330,
+       "offsetSource": "iana",
+       "tzdataVersion": "2019a"
+      },
+      "time": {
+       "offsetMinutes": 330,
+       "offsetSource": "iana",
+       "utcIso": "1943-06-15T18:15:00.000Z",
+       "unpinned": {
+        "drift": true
+       }
+      },
+      "rulesOffsetMinutes": 390
+     },
+     {
+      "label": "Dhaka 2009 DST, pinned +06:00",
+      "input": {
+       "name": "d",
+       "dateTime": {
+        "year": 2009,
+        "month": 7,
+        "day": 1,
+        "hour": 23,
+        "minute": 30,
+        "second": 0
+       },
+       "place": {
+        "name": "Dhaka",
+        "lat": 23.8,
+        "lon": 90.4,
+        "elevation": 0,
+        "tz": "Asia/Dhaka"
+       },
+       "timeMode": "zone"
+      },
+      "pinnedResolution": {
+       "offsetMinutes": 360,
+       "offsetSource": "iana",
+       "tzdataVersion": "2008a"
+      },
+      "time": {
+       "offsetMinutes": 360,
+       "offsetSource": "iana",
+       "utcIso": "2009-07-01T17:30:00.000Z",
+       "unpinned": {
+        "drift": true
+       }
+      },
+      "rulesOffsetMinutes": 420
+     },
+     {
+      "label": "New York 2015 summer, pinned at EST -05:00 (synthetic pin)",
+      "input": {
+       "name": "n",
+       "dateTime": {
+        "year": 2015,
+        "month": 7,
+        "day": 4,
+        "hour": 23,
+        "minute": 30,
+        "second": 0
+       },
+       "place": {
+        "name": "New York",
+        "lat": 40.71,
+        "lon": -74.01,
+        "elevation": 0,
+        "tz": "America/New_York"
+       },
+       "timeMode": "zone"
+      },
+      "pinnedResolution": {
+       "offsetMinutes": -300,
+       "offsetSource": "iana",
+       "tzdataVersion": "2010a"
+      },
+      "time": {
+       "offsetMinutes": -300,
+       "offsetSource": "iana",
+       "utcIso": "2015-07-05T04:30:00.000Z",
+       "unpinned": {
+        "drift": true
+       }
+      },
+      "rulesOffsetMinutes": -240
+     }
+    ]
+   },
+   "expected": {
+    "pinnedZone": [
+     {
+      "kind": "fixed",
+      "offsetMinutes": 330
+     },
+     {
+      "kind": "fixed",
+      "offsetMinutes": 360
+     },
+     {
+      "kind": "fixed",
+      "offsetMinutes": -300
+     }
+    ],
+    "unpinnedZone": [
+     {
+      "kind": "iana",
+      "zone": "Asia/Kolkata"
+     },
+     {
+      "kind": "iana",
+      "zone": "Asia/Dhaka"
+     },
+     {
+      "kind": "iana",
+      "zone": "America/New_York"
+     }
+    ],
+    "pinnedAnniversary1Utc": [
+     "1944-06-15T18:15:00.000Z",
+     "2010-07-01T17:30:00.000Z",
+     "2016-07-05T04:30:00.000Z"
+    ],
+    "note": "Pinned: the entered wall time at the pinned offset on each anniversary (1944-06-15 23:45 at +05:30; 2010-07-01 23:30 at +06:00; 2016-07-04 23:30 at -05:00). The renderer's own copy of the zone rule (model/time.ts chartZone) returns the IANA zone here and shows the first MD start at 1943-06-16 00:45, 2009-07-02 00:30 and 2015-07-05 00:30, and every later anniversary of the New York case at 00:30 on 5 July (dashas §1.2.2 'Renderer under drift'; not asserted). The New York pin is synthetic (no tzdata version gives EST in July 2015); it was added in E14 fix round 4 from the round-3 verifier's probe."
+   },
+   "tolerance": {
+    "instant": "exact to 1 ms"
+   },
+   "source": {
+    "key": "TZDB",
+    "citation": "Asia/Kolkata +06:30 on 1943-06-15 (war time); Asia/Dhaka +07:00 on 2009-07-01 (Rule Dhaka 2009); America/New_York -04:00 on 2015-07-04 (Rule US 2007 onwards: DST from the second Sunday of March to the first Sunday of November); the drift rule of dashas §1.2.2 'Calendar zone Z' (astro-core §4.7 ZR-4 pins)",
+    "url": "https://data.iana.org/time-zones/tzdb/asia, https://data.iana.org/time-zones/tzdb/northamerica",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "By hand from the rule text; the time resolutions are what astro-core ZR-4 gives for a pin that today's rules contradict (the pinned offset, unpinned.drift = true)."
+  },
+  {
+   "id": "E14-BIRTH-01",
+   "rule": "dashas §1.2.2 A(0) = jdBirthUt (every year length) and §1.1 / §5.6 (a period's first child starts at the period's start); display §9.6.0 (a JD is read as UTC), §9.6.2 calendarAge (date >= birth), §9.6.5 item 6",
+   "kind": "periodsAtBirth",
+   "provenance": "derived",
+   "title": "Periods that start at the birth: exactly Chara MD 1, its AD 1 and that AD's PD 1 start at jdBirthUt (UT1); for a local-midnight birth with UT1 - UTC < 0 that instant reads on the previous date, so a row age taken from it is undefined",
+   "input": {
+    "settings": [
+     {
+      "dasha": {
+       "chara": {
+        "levels": 3
+       }
+      }
+     },
+     {
+      "dasha": {
+       "chara": {
+        "levels": 3,
+        "yearLength": "calendarYear"
+       }
+      }
+     }
+    ],
+    "cases": [
+     {
+      "label": "New York 2005-01-01 00:00 EST",
+      "input": {
+       "name": "ny",
+       "dateTime": {
+        "year": 2005,
+        "month": 1,
+        "day": 1,
+        "hour": 0,
+        "minute": 0,
+        "second": 0
+       },
+       "place": {
+        "name": "New York",
+        "lat": 40.71,
+        "lon": -74.01,
+        "elevation": 0,
+        "tz": "America/New_York"
+       },
+       "timeMode": "zone"
+      },
+      "offsetMinutes": -300,
+      "ut1MinusUtcMs": -503.9
+     },
+     {
+      "label": "Tokyo 1998-07-01 00:00 JST",
+      "input": {
+       "name": "tokyo",
+       "dateTime": {
+        "year": 1998,
+        "month": 7,
+        "day": 1,
+        "hour": 0,
+        "minute": 0,
+        "second": 0
+       },
+       "place": {
+        "name": "Tokyo",
+        "lat": 35.68,
+        "lon": 139.69,
+        "elevation": 0,
+        "tz": "Asia/Tokyo"
+       },
+       "timeMode": "zone"
+      },
+      "offsetMinutes": 540,
+      "ut1MinusUtcMs": -52.4
+     },
+     {
+      "label": "2012-03-01 00:00 LMT at 72.8777 E (4 x 72.8777 = 291.5108 min)",
+      "input": {
+       "name": "lmt",
+       "dateTime": {
+        "year": 2012,
+        "month": 3,
+        "day": 1,
+        "hour": 0,
+        "minute": 0,
+        "second": 0
+       },
+       "place": {
+        "name": "Mumbai",
+        "lat": 19.08,
+        "lon": 72.8777,
+        "elevation": 0,
+        "tz": "Asia/Kolkata"
+       },
+       "timeMode": "lmt"
+      },
+      "offsetMinutes": 291.5108,
+      "ut1MinusUtcMs": -465.3
+     }
+    ]
+   },
+   "expected": {
+    "startsAtBirth": "levels [1, 2, 3]: the first MD, its first AD and that AD's first PD; every other period of the tree starts later",
+    "birthUtc": [
+     "2005-01-01T05:00:00.000Z",
+     "1998-06-30T15:00:00.000Z",
+     "2012-02-29T19:08:29.352Z"
+    ],
+    "readAsUtc": [
+     "2004-12-31 23:59:59",
+     "1998-06-30 23:59:59",
+     "2012-02-29 23:59:59"
+    ],
+    "enteredDate": [
+     "2005-01-01",
+     "1998-07-01",
+     "2012-03-01"
+    ],
+    "ageFromEnteredDate": "0y 0m 0d",
+    "ageFromReadDate": "RangeError (calDiff(a, b) is defined for a <= b only, display §9.6.2)",
+    "note": "Request 6 of docs/spec/redesign/E14.md: the Daśā tree must label these three rows (start time and age) from the entered birth wall time; startJdUt === tree.jdBirthUt identifies them. Measured before the request is applied: components/Dasha.tsx computes calendarAge(birth date, start date read as UTC), which throws for these births under both settings (E14 fix round 3 verifier's probe)."
+   },
+   "tolerance": {
+    "birthUtc": "1 ms (the clock path cuts utcIso to the millisecond)",
+    "ut1MinusUtcMs": "1 ms (the values are pyswisseph 2.10.03 to 0.1 ms; the app bundles SE 2.10.04 with the same table for these dates)",
+    "readAsUtc": "exact, seconds truncated (display §8.2)"
+   },
+   "source": {
+    "key": "IERS",
+    "citation": "UT1 - UTC = (TAI - UTC) + 32.184 s - deltaT. TAI - UTC from the IERS leap-second table (Bulletin C): 31 s from 1997-07-01, 32 s from 1999-01-01 to 2005-12-31, 34 s from 2009-01-01 to 2012-06-30. deltaT (TT - UT1) as tabulated in Swiss Ephemeris from IERS values: 63.236 s (1998-06-30), 64.688 s (2005-01-01), 66.649 s (2012-02-29). Hence -52.4 ms, -503.9 ms and -465.3 ms: negative, and below 1 s in size, on all three dates. Birth instants: the entered wall time minus the offset (America/New_York EST -05:00 in January; Asia/Tokyo +09:00, no DST after 1951; LMT = 4 minutes per degree, astro-core §4.4).",
+    "url": "https://hpiers.obspm.fr/iers/bul/bulc/Leap_Second.dat",
+    "accessed": "not re-fetched in E14 fix round 4: the leap-second dates are the published ones; deltaT read from pyswisseph"
+   },
+   "script": {
+    "what": "pyswisseph 2.10.03: UT1 - UTC = (swe.utc_to_jd(utc, GREG_CAL)[1] - swe.julday(utc)) x 86400000 ms, and swe.deltat for the deltaT values above",
+    "file": "scratchpad e14v5/ut1.py"
+   },
+   "howObtained": "By hand from the rules: the three periods at the birth follow from A(0) = jdBirthUt and the first-child rule; the reading is the entered 00:00:00 plus a negative UT1 - UTC of under 1 s, i.e. 23:59:59 on the previous date; calDiff(entered date, previous date) has a > b. The pyswisseph values are inputs (premises), independent of this repository's code."
+  },
+  {
+   "id": "E14-DUR-01",
+   "rule": "display §9.6.1 ymdFromYears, compact form; dashas §1.7",
+   "kind": "durationYmd",
+   "provenance": "published",
+   "title": "Venus MD antardashas (Vimshottari)",
+   "input": {
+    "yearsL": [
+     "20*20/120",
+     "20*6/120",
+     "20*10/120",
+     "20*7/120"
+    ],
+    "yearLengths": [
+     "sidereal",
+     "julian",
+     "gregorian",
+     "tropical",
+     "savana",
+     "suryaSiddhanta"
+    ]
+   },
+   "expected": {
+    "compact": [
+     "3y 4m 0d",
+     "1y 0m 0d",
+     "1y 8m 0d",
+     "1y 2m 0d"
+    ]
+   },
+   "published": {
+    "text": "Venus 3 years 4 months; Sun 1 year; Moon 1 year 8 months; Mars 1 year 2 months (Venus mahadasa antardasas)"
+   },
+   "tolerance": {
+    "string": "exact, for every listed year length"
+   },
+   "source": {
+    "key": "PVR",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), §16.3 (Vimsottari antardasas)",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the text; arithmetic checked by hand (20 x 20/120 = 3.333 y)."
+  },
+  {
+   "id": "E14-DUR-02",
+   "rule": "display §9.6.1",
+   "kind": "durationYmd",
+   "provenance": "published",
+   "title": "Ashtottari Sun MD antardashas",
+   "input": {
+    "yearsL": [
+     "6*15/108",
+     "6*8/108",
+     "6*17/108"
+    ],
+    "yearLengths": [
+     "sidereal",
+     "julian",
+     "gregorian",
+     "tropical",
+     "savana",
+     "suryaSiddhanta"
+    ]
+   },
+   "expected": {
+    "compact": [
+     "10m 0d",
+     "5m 10d",
+     "11m 10d"
+    ],
+    "full": [
+     "0y 10m 0d",
+     "0y 5m 10d",
+     "0y 11m 10d"
+    ]
+   },
+   "published": {
+    "text": "Moon antardasa in Sun dasa is of 6 x 15/108 = 0.8333 year = 10 months. Mars antardasa in Sun dasa is of 6 x 8/108 = 0.4444 year = 5 months 10 days. Mercury antardasa in Sun dasa is of 6 x 17/108 = 0.9444 years = 11 months 10 days."
+   },
+   "tolerance": {
+    "string": "exact, for every listed year length"
+   },
+   "source": {
+    "key": "PVR",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), §17.2.2",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Quoted from the PDF text; the day count is 10 under all six year lengths (0.3333 month x Y/12 = 10.0 to 10.15 d)."
+  },
+  {
+   "id": "E14-DUR-03",
+   "rule": "display §9.6.1 + dashas §1.7 ghati split",
+   "kind": "durationYmd",
+   "provenance": "published",
+   "title": "PVR Example 50 balance at birth",
+   "input": {
+    "yearsL": 2.24875,
+    "yearDays": 360
+   },
+   "expected": {
+    "compact": "2y 2m 29d",
+    "dayFraction": 0.550001,
+    "ghati": 33,
+    "pala": 0
+   },
+   "published": {
+    "text": "2 years 2 months 29 days 33 ghatis"
+   },
+   "tolerance": {
+    "string": "exact",
+    "dayFraction": "1e-6"
+   },
+   "source": {
+    "key": "PVR",
+    "citation": "P.V.R. Narasimha Rao, Vedic Astrology: An Integrated Approach (Sagar 2000; author's free PDF 2010), §16.2 Example 50",
+    "url": "https://www.vedicastrologer.org/articles/vedic_astro_textbook.pdf",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Quoted (as in dashas V-09)."
+  },
+  {
+   "id": "E14-DUR-04",
+   "rule": "display §9.6.1 + dashas §1.7 ghati split (truncated)",
+   "kind": "durationYmd",
+   "provenance": "published",
+   "title": "BPHS-Santhanam 46.16 worked example (time method): balance and expired part",
+   "input": {
+    "yearsL": [
+     0.14897787734528142,
+     6.851022122654719
+    ],
+    "yearDays": 360
+   },
+   "expected": {
+    "compact": [
+     "1m 23d",
+     "6y 10m 6d"
+    ],
+    "full": [
+     "0y 1m 23d",
+     "6y 10m 6d"
+    ],
+    "ghatiPala": [
+     [
+      37,
+      55
+     ],
+     [
+      22,
+      4
+     ]
+    ]
+   },
+   "published": {
+    "balance": "0/1/23/37/55",
+    "expired": "6/10/6/22/5"
+   },
+   "tolerance": {
+    "string": "exact",
+    "pala": "the expired part's pala is 4.67: this spec truncates (4), Santhanam rounds (5); a test accepts the published value within 1 pala"
+   },
+   "source": {
+    "key": "BPHS-S",
+    "citation": "BPHS tr. R. Santhanam, Vol. 2, ch. 46 v. 16, translator's worked example (bhayat 58 gh 15 pa, bhabhog 59 gh 31 pa, Mrigashira)",
+    "url": "https://archive.org/details/BPHSEnglish",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "As dashas V-11 (OCR read). L from 7 x 3495/3571 and its complement."
+  },
+  {
+   "id": "E14-DUR-05",
+   "rule": "display §9.6.1",
+   "kind": "durationYmd",
+   "provenance": "published",
+   "title": "AIFAS Chara antardasha and pratyantardasha of an 11-year MD (360-day years)",
+   "input": {
+    "yearsL": [
+     "11/12",
+     "11/144"
+    ],
+    "yearDays": 360
+   },
+   "expected": {
+    "compact": [
+     "11m 0d",
+     "27d"
+    ],
+    "dayFraction": [
+     0,
+     0.5
+    ]
+   },
+   "published": {
+    "text": [
+     "The Period of Antardasha will be As many months as are the years of the Mahadasha",
+     "11 Month",
+     "330d Divided by 12 PDS = 27.5d=27d-12hr"
+    ]
+   },
+   "tolerance": {
+    "string": "exact",
+    "dayFraction": "1e-6"
+   },
+   "source": {
+    "key": "AIFAS",
+    "citation": "Shalini Dhasmana, Jaimini (AIFAS / Future Point course book, written under K.N. Rao's guidance); archive.org item AIFASBooks, file 'Jaimini System AIFAS_djvu.txt' (OCR), ch. 8",
+    "url": "https://archive.org/download/AIFASBooks/Jaimini%20System%20AIFAS_djvu.txt",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Quoted (as in dashas C-10)."
+  },
+  {
+   "id": "E14-DUR-06",
+   "rule": "display §9.6.1 under one day",
+   "kind": "durationClock",
+   "provenance": "derived",
+   "title": "Sub-day periods in clock units (sidereal year)",
+   "input": {
+    "elapsedDays": [
+     0.273942272253,
+     0.0136971136127,
+     0.0296048596306
+    ],
+    "paths": [
+     "Su/Su/Su/Su",
+     "Su^5",
+     "Ke^5"
+    ]
+   },
+   "expected": {
+    "text": [
+     "6h 34m",
+     "19m 43s",
+     "42m 37s"
+    ]
+   },
+   "tolerance": {
+    "string": "exact"
+   },
+   "source": {
+    "key": "BPHS",
+    "citation": "Closed form of the BPHS 51.1 / 61.1-63.1 proportional subdivision (dashas §2.3)",
+    "url": "https://archive.org/details/ParasharaHoraSastra",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "By hand: S = floor((E + 1e-6) x 86400)."
+  },
+  {
+   "id": "E14-DUR-07",
+   "rule": "display §9.6.1 days input",
+   "kind": "durationYmd",
+   "provenance": "derived",
+   "title": "H2 vectors kept",
+   "input": {
+    "days": 4000.5,
+    "yearDays": [
+     365.25,
+     360
+    ]
+   },
+   "expected": {
+    "full": [
+     "10y 11m 13d",
+     "11y 1m 10d"
+    ]
+   },
+   "tolerance": {
+    "string": "exact"
+   },
+   "source": {
+    "key": "INTERNAL-H2",
+    "citation": "display §9.6 H2 vectors (display convention; no external source)",
+    "url": "",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "By hand."
+  },
+  {
+   "id": "E14-CAL-01",
+   "rule": "display §9.6.2 calDiff = java.time LocalDate.until",
+   "kind": "calDiff",
+   "provenance": "published",
+   "title": "Javadoc example",
+   "input": {
+    "a": "2010-01-15",
+    "b": "2011-03-18"
+   },
+   "expected": {
+    "y": 1,
+    "m": 2,
+    "d": 3,
+    "compact": "1y 2m 3d"
+   },
+   "published": {
+    "text": "the period from 2010-01-15 to 2011-03-18 is \"1 year, 2 months and 3 days\""
+   },
+   "tolerance": {
+    "exact": true
+   },
+   "source": {
+    "key": "JT",
+    "citation": "java.time.LocalDate.until(ChronoLocalDate), Java SE 21 Javadoc; algorithm from the OpenJDK source (getProlepticMonth = year*12 + month - 1)",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/LocalDate.html",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Quoted; algorithm read from the OpenJDK source."
+  },
+  {
+   "id": "E14-CAL-02",
+   "rule": "display §9.6.2 calDiff",
+   "kind": "calDiff",
+   "provenance": "published",
+   "title": "Worked Period.between examples",
+   "input": {
+    "pairs": [
+     [
+      "1990-05-14",
+      "2026-10-10"
+     ],
+     [
+      "2020-03-12",
+      "2020-07-20"
+     ],
+     [
+      "2026-01-31",
+      "2026-03-01"
+     ],
+     [
+      "2023-11-20",
+      "2026-03-14"
+     ],
+     [
+      "2024-02-29",
+      "2025-02-28"
+     ]
+    ]
+   },
+   "expected": {
+    "ymd": [
+     [
+      36,
+      4,
+      26
+     ],
+     [
+      0,
+      4,
+      8
+     ],
+     [
+      0,
+      1,
+      1
+     ],
+     [
+      2,
+      3,
+      22
+     ],
+     [
+      0,
+      11,
+      30
+     ]
+    ],
+    "compact": [
+     "36y 4m 26d",
+     "4m 8d",
+     "1m 1d",
+     "2y 3m 22d",
+     "11m 30d"
+    ]
+   },
+   "published": {
+    "iso": [
+     "P36Y4M26D",
+     "P4M8D",
+     "P1M1D",
+     "P2Y3M22D",
+     "P11M30D"
+    ]
+   },
+   "tolerance": {
+    "exact": true
+   },
+   "source": {
+    "key": "HTDIJ",
+    "citation": "howtodoinjava.com 'Java Period': intro code, §2.3, §1 diagram, §8.1",
+    "url": "https://howtodoinjava.com/java/date-time/java8-period",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Read from the page 2026-12-07; each re-derived by hand with the JT algorithm. The design prototype's calDiff gives 1m -1d for 2026-01-31 -> 2026-03-01 (this vector catches it)."
+  },
+  {
+   "id": "E14-CAL-03",
+   "rule": "display §9.6.2 plusMonths clamp; dashas §1.2.2 plusYears clamp",
+   "kind": "calendarAdd",
+   "provenance": "published",
+   "title": "Month and year addition clamp to the last valid day",
+   "input": {
+    "plusMonths": [
+     "2007-03-31",
+     1
+    ],
+    "plusYears": [
+     "2008-02-29",
+     1
+    ]
+   },
+   "expected": {
+    "plusMonths": "2007-04-30",
+    "plusYears": "2009-02-28"
+   },
+   "published": {
+    "plusMonths": "2007-03-31 plus one month would result in the invalid date 2007-04-31. Instead of returning an invalid result, the last valid day of the month, 2007-04-30, is selected instead.",
+    "plusYears": "2008-02-29 (leap year) plus one year would result in the invalid date 2009-02-29 (standard year). Instead of returning an invalid result, the last valid day of the month, 2009-02-28, is selected instead."
+   },
+   "tolerance": {
+    "exact": true
+   },
+   "source": {
+    "key": "JT",
+    "citation": "java.time.LocalDate.plusMonths and plusYears, Java SE 21 Javadoc",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/LocalDate.html",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Quoted."
+  },
+  {
+   "id": "E14-AGE-01",
+   "rule": "display §9.6.2 calendarAge (leapling exception)",
+   "kind": "calendarAge",
+   "provenance": "derived",
+   "title": "Age of a 29 Feb birth",
+   "input": {
+    "birth": "2024-02-29",
+    "dates": [
+     "2025-02-27",
+     "2025-02-28",
+     "2025-03-01",
+     "2028-02-28",
+     "2028-02-29"
+    ]
+   },
+   "expected": {
+    "ymd": [
+     [
+      0,
+      11,
+      29
+     ],
+     [
+      1,
+      0,
+      0
+     ],
+     [
+      1,
+      0,
+      1
+     ],
+     [
+      3,
+      11,
+      30
+     ],
+     [
+      4,
+      0,
+      0
+     ]
+    ]
+   },
+   "published": {
+    "javaPeriodBetween2025_02_28": "P11M30D (HTDIJ §8.1); this spec deviates on that date only, to agree with the 28 Feb anniversary"
+   },
+   "tolerance": {
+    "exact": true
+   },
+   "source": {
+    "key": "HTDIJ",
+    "citation": "Deviation documented against HTDIJ §8.1 / JT; rule dashas §1.2.2 (28 Feb anniversary)",
+    "url": "https://howtodoinjava.com/java/date-time/java8-period",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "By hand with the JT algorithm plus the exception."
+  },
+  {
+   "id": "E14-CD-01",
+   "rule": "display §9.6.3 formatCountdown / formatLeft",
+   "kind": "countdown",
+   "provenance": "derived",
+   "title": "Countdown and time-left strings (DESIGN §2 rules, SCOPE ruling 12), now = 2026-12-07 10:48:00 Asia/Kolkata",
+   "input": {
+    "now": {
+     "local": "2026-12-07 10:48:00 IST",
+     "zone": "Asia/Kolkata"
+    },
+    "targetsLocal": [
+     "2027-03-16 00:00",
+     "2026-12-07 13:24",
+     "2026-12-07 11:37:30",
+     "2026-12-07 10:48:30",
+     "2026-12-07 08:42",
+     "2026-12-06 23:59",
+     "2026-12-08 00:30",
+     "2026-12-08 10:47:59",
+     "2026-12-08 10:48",
+     "2026-12-06 10:48"
+    ],
+    "yearsMonthsTargets": [
+     "2027-12-06 10:48",
+     "2027-12-07 10:48",
+     "2028-02-20 09:00"
+    ],
+    "leapEdge": {
+     "now": "2023-03-01 12:00",
+     "target": "2024-02-29 12:00",
+     "yearsMonths": true
+    }
+   },
+   "expected": {
+    "text": [
+     "in 99 d",
+     "in 2h 36m",
+     "in 49m",
+     "in <1m",
+     "2h 06m ago",
+     "10h 49m ago",
+     "in 13h 42m",
+     "in 23h 59m",
+     "in 1 d",
+     "1 d ago"
+    ],
+    "exact": [
+     "98d 13h 12m 00s from now",
+     "0d 2h 36m 00s from now",
+     "0d 0h 49m 30s from now",
+     "0d 0h 00m 30s from now",
+     "0d 2h 06m 00s ago",
+     "0d 10h 49m 00s ago",
+     "0d 13h 42m 00s from now",
+     "0d 23h 59m 59s from now",
+     "1d 0h 00m 00s from now",
+     "1d 0h 00m 00s ago"
+    ],
+    "left": [
+     "3m 9d",
+     "2h 36m",
+     "49m",
+     "<1m",
+     null,
+     null,
+     "13h 42m",
+     "23h 59m",
+     "1d",
+     null
+    ],
+    "yearsMonthsText": [
+     "in 364 d",
+     "in 1y 0m",
+     "in 1y 2m"
+    ],
+    "leapEdgeText": "in 365 d",
+    "note": "Under 24 h of elapsed time the clock form, from 24 h on the civil days in the zone (SCOPE ruling 12, 2026-12-08: DESIGN §2's 'under one day' is elapsed time; display §9.6.3, §9.6.5 item 8): 2026-12-08 00:30 is 13 h 42 m ahead on the next date and reads 'in 13h 42m' (time left '13h 42m'), 2026-12-06 23:59 is 10 h 49 m back on the previous date and reads '10h 49m ago', 2026-12-08 10:47:59 is 1 s short of 24 h and reads 'in 23h 59m' ('23h 59m'); exactly 24 h ahead or back (rows 9 and 10, S = 86400) reads 'in 1 d' / '1 d ago', and time left from 24 h on is the calendar difference ('1d'). On the same date the clock form (the prototype prints '0d' for time left). History: E14 fix round 1 used this elapsed-time rule; fix round 3 (review R2 #12) switched to the civil date ('1 d ago', 'in 1 d' / '1d' for rows 6 to 8), which ruling 12 reverses."
+   },
+   "tolerance": {
+    "string": "exact"
+   },
+   "source": {
+    "key": "INTERNAL-DESIGN",
+    "citation": "Rules: docs/plan/SCOPE.md orchestrator ruling 12 (countdowns across midnight, 2026-12-08), docs/plan/DESIGN.md §2 'Countdowns' and 'Calendar remaining and age' and the design prototype docs/plan/design/prototype/js/components.js (countdown, leftCal; the owner's design authority; no external source exists for UI copy); calendar arithmetic per JT LocalDate.until",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/time/LocalDate.html",
+    "accessed": "2026-12-08"
+   },
+   "howObtained": "By hand from display §9.6.3's text (SCOPE ruling 12: S < 86400 gives the clock form; from S = 86400 the civil days). Re-derived 2026-12-08 for ruling 12: rows 6 to 8 changed (S = 38 940 s, 49 320 s and 86 399 s, all under 86 400: 23:59 to 10:48 the next day is 1 min + 10 h 48 min = 10 h 49 min; 10:48 to 00:30 the next day is 13 h 12 min + 30 min = 13 h 42 min; 10:48:00 to 10:47:59 the next day is 24 h less 1 s); every other row is unchanged (rows 1, 9 and 10 have S >= 86 400 and c = 99, 1 and -1; rows 2 to 5 are on the same date). The prototype's own countdown and leftCal, run unchanged in a Node VM with now = 2026-12-07 10:48 IST (2026-12-07, before the ruling), printed the civil-date text for rows 6 to 8 ('1 d ago', 'in 1 d', 'in 1 d'; time left '1d'), the same text as here for every other row except row 4 ('in 0m', display §9.6.5 item 4) and row 5 ('2h 05m ago', float minutes, item 10), and the same time left except '0d' for rows 2-4 (item 9). Design copy examples: 'in 99 d', 'in 2h 36m', '3m 9d'."
+  },
+  {
+   "id": "E14-WALL-01",
+   "rule": "display §9.6.0 wall time from the nearest millisecond",
+   "kind": "wallParts",
+   "provenance": "derived",
+   "title": "An entered instant reads back as entered",
+   "input": {
+    "cases": [
+     {
+      "jdUt": 2461381.9380439813,
+      "zone": "UTC"
+     },
+     {
+      "jdUt": 2451544.500011574,
+      "zone": "UTC"
+     },
+     {
+      "jdUt": 2447892.2604166665,
+      "zone": "Asia/Kathmandu"
+     }
+    ]
+   },
+   "expected": {
+    "wall": [
+     "2026-12-07 10:30:47",
+     "2000-01-01 00:00:01",
+     "1990-01-01 00:00:00"
+    ],
+    "oldFloorRule": [
+     "10:30:46",
+     "00:00:00",
+     "1989-12-31 23:59:59"
+    ]
+   },
+   "tolerance": {
+    "string": "exact (HH:MM:SS, truncated after rounding to the nearest ms)"
+   },
+   "source": {
+    "key": "ROUNDTRIP",
+    "citation": "The expected value is the user's own entered time (round-trip identity); Asia/Kathmandu is +05:45 since 1986 (tzdb)",
+    "url": "",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "jdUt = float64(ms / 86400000 + 2440587.5) of the entered instant; back-conversion checked in Python and Node (identical IEEE-754 arithmetic)."
+  },
+  {
+   "id": "E14-DAYS-01",
+   "rule": "display §9.6.4 formatDays, percent",
+   "kind": "decimals",
+   "provenance": "derived",
+   "title": "Decimal days and truncated percentages",
+   "input": {
+    "days": [
+     "20*17/120*365.256363004",
+     "20*17/120*365.256363004*16/120"
+    ],
+    "fractions": [
+     [
+      0.29,
+      0
+     ],
+     [
+      0.29,
+      2
+     ],
+     [
+      0.57,
+      0
+     ],
+     [
+      0.166,
+      2
+     ]
+    ]
+   },
+   "expected": {
+    "days": [
+     "1034.89 d",
+     "137.98 d"
+    ],
+    "percent": [
+     "29%",
+     "29.00%",
+     "57%",
+     "16.60%"
+    ]
+   },
+   "tolerance": {
+    "string": "exact"
+   },
+   "source": {
+    "key": "INTERNAL-DESIGN",
+    "citation": "docs/plan/DESIGN.md period-inspector derivation ('1034.89 d', '137.98 d'); truncation rule display §4.1",
+    "url": "",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "By hand / Python float64."
+  }
+ ],
+ "informational": [
+  {
+   "id": "E14-INFO-01",
+   "assert": false,
+   "title": "Real Moon speeds versus PVR's 24-hour nakshatra",
+   "note": "Sidereal Moon speed 1900-2100 ranges 11.760 to 15.395 deg/day (pyswisseph, 6-hour steps), so the true rate differs from PVR's n/4 by -11.8% to +15.5% under savana. Used only to size the property test (finite difference within 2% of daysPerMinute, dashas §1.8)."
+  },
+  {
+   "id": "E14-INFO-02",
+   "assert": false,
+   "title": "Legal birthday of leaplings",
+   "published": {
+    "Taiwan": "implies that the legal birthday of a leapling is 1 March in common years",
+    "Hong Kong": "Since 1990 non-retroactively, Hong Kong considers the legal birthday of a leapling 1 March in common years",
+    "United Kingdom": "In the UK, a leapling's legal birthday is considered to be 1 March."
+   },
+   "source": {
+    "key": "WIKI-LY",
+    "citation": "Wikipedia 'Leap year', section 'Birthdays'",
+    "url": "https://en.wikipedia.org/wiki/Leap_year",
+    "accessed": "2026-12-07"
+   },
+   "note": "Not adopted: calendarYear uses 28 Feb (NORTH-STAR §2.17, java.time plusYears). Recorded as dashas §8 item 17."
+  },
+  {
+   "id": "E14-INFO-03",
+   "assert": false,
+   "title": "AIFAS Example 3 / Lata / Example 1 under linear year lengths",
+   "note": "Discrimination summary of E14-CY-01..03 (aifas_check.py, zoneinfo + linear arithmetic): missed printed dates out of 34 - calendarYear 0, julian 4, gregorian 6, tropical 7, sidereal 19, suryaSiddhanta 22, savana 32. dashas §5.8 table."
+  },
+  {
+   "id": "E14-INFO-04",
+   "assert": false,
+   "title": "Unused: dekhopanchang worked example",
+   "source": {
+    "key": "DEKHO",
+    "citation": "dekhopanchang.com 'Dasha year length' page",
+    "url": "https://dekhopanchang.com/en/learn/dasha-year-length",
+    "accessed": "2026-12-07"
+   },
+   "note": "Its Julian-year example adds 6939.75 d to 2026-01-01 and prints 2045-01-01 18:00, ignoring leap days (the correct date is 2044-12-31 18:00). Not used as a vector."
+  }
+ ]
+}

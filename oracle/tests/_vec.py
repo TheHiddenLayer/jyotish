@@ -1,20 +1,18 @@
-"""Tiny vector-checking helpers shared by the oracle tests (no pytest dependency).
+"""Tiny vector-checking helpers shared by the oracle tests (run under pytest; oracle/tests/conftest.py puts oracle/py
+and oracle/ on sys.path).
 
 Each test function creates a Checker, records one entry per spec test vector, and finally calls
-`done()`, which raises AssertionError if any vector failed (so the functions also work under
-pytest). Running a test file directly prints per-vector failures and a pass/fail summary.
+`done()`, which prints the per-vector failures and a summary line (visible with pytest -s) and raises AssertionError if
+any vector failed.
 """
 
 import os
 import re
-import sys
-import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ORACLE = os.path.dirname(HERE)
 ROOT = os.path.dirname(ORACLE)
 SPEC = os.path.join(ROOT, "docs", "spec")
-sys.path.insert(0, os.path.join(ORACLE, "py"))
 
 SIGNS = "Ar Ta Ge Cn Le Vi Li Sc Sg Cp Aq Pi".split()
 
@@ -95,21 +93,3 @@ def compact(s):
     m = re.fullmatch(r"(\d+)(Ar|Ta|Ge|Cn|Le|Vi|Li|Sc|Sg|Cp|Aq|Pi)(\d+)", s.strip())
     d, sg, mi = m.groups()
     return 30 * SIGNS.index(sg) + int(d) + int(mi) / 60.0
-
-
-def run_module(globs):
-    """Run all test_* functions of a module; print summary; exit non-zero on failure."""
-    failed_funcs = 0
-    for name, fn in list(globs.items()):
-        if name.startswith("test_") and callable(fn):
-            try:
-                fn()
-            except AssertionError:
-                failed_funcs += 1
-            except Exception:
-                failed_funcs += 1
-                TOTALS["fail"] += 1
-                print("  ERROR in %s" % name)
-                traceback.print_exc()
-    print("TOTAL: %d vectors passed, %d failed" % (TOTALS["pass"], TOTALS["fail"]))
-    sys.exit(1 if failed_funcs else 0)

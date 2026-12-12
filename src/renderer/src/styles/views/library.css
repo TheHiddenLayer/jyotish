@@ -1,0 +1,2115 @@
+/* =============================================================================================
+   View: library (Home). Every selector is scoped under .view-library (test/ui/css-scope.test.ts).
+   DESIGN §5 Home, reference 01-home (1440) and 1280/01-home (the compact tier); port of the prototype's
+   jyotish.css Home rules (.homegrid … .act). Font longhands only; every colour is a token; tabular figures for
+   numbers (.num, and the lanes' SVG).
+
+   Tiers: ≥ 1440 the 224 px sidebar; 1280–1439 the 56 px icon rail; below 1280 CSS px (a zoomed window) the Today panel
+   moves under the library and the two scroll as one pane (`.home-main`). Inside the library, container queries on its
+   width stack the table's cells (< 760) and the brief (< 520), so a zoomed window cuts nothing.
+   ============================================================================================= */
+
+/* ------------------------------------------------------------------ grid: sidebar 224 · library · Today 404 */
+
+/* Home is edge to edge: the content region's 10 px padding is taken back, and each column scrolls on its own. */
+.view-library.homegrid {
+  /* The prep brief's one height, whatever its state (computed, an unknown time, computing, refused) and whatever its
+     picture: the picture column, 12 + the 204 px box + 6 + a two-line caption 32 + 10 = 264 (model/library `BRIEF_H`),
+     so nothing under the brief moves with the selection. `--brief-pic` is the picture's box (the 202 edge and
+     ChartView's 1 px pad each side); a chart not whole at 202 is drawn at a larger edge (PrepBrief `useBriefEdge`), and
+     the insets above, between and below (`--brief-pt`, `--brief-gap`, `--brief-pb`, set on the brief from
+     `briefColumn`) give it the room, down to 7, 3 and 5: every XS edge, to 215, keeps 264. Only a picture drawn in size
+     class S, which they cannot hold, makes the brief taller. */
+  --brief-pic: 204px;
+  --brief-pt: 12px;
+  --brief-gap: 6px;
+  --brief-pb: 10px;
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr) 404px;
+  margin: -10px;
+  height: calc(100% + 20px);
+  min-height: 0;
+}
+
+.view-library.homegrid > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The library and Today: two grid columns at 1280 and wider (the wrapper is not a box), one pane below. */
+.view-library .home-main {
+  display: contents;
+}
+
+.view-library .home-main > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+.view-library .grow {
+  flex: 1 1 auto;
+}
+
+.view-library .t1 {
+  color: var(--text-1);
+}
+
+.view-library .t2 {
+  color: var(--text-2);
+}
+
+.view-library .t3 {
+  color: var(--text-3);
+}
+
+.view-library .nw {
+  white-space: nowrap;
+}
+
+/* The one dot separator of every Home line (DESIGN: the muted middot, 6 px each side; no spaces around it in the text). */
+.view-library .sep {
+  margin: 0 6px;
+  color: var(--text-4);
+}
+
+.view-library .eyebrow {
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--text-3);
+}
+
+.view-library .tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-weight: 600;
+  font-size: 10.5px;
+  line-height: 1;
+  color: var(--text-2);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+/* No saved chart at all: one block centred in the column (the books mark, two lines, New chart and Import a backup…),
+   a little above the middle. */
+.view-library .library > .lib-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding-bottom: 8vh;
+  text-align: center;
+}
+
+.view-library .le-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--text-3);
+}
+
+.view-library .le-t {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+
+.view-library .le-t b {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: var(--fs-lg);
+  line-height: 22px;
+  color: var(--text-1);
+}
+
+.view-library .le-acts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+/* ------------------------------------------------------------------ buttons (DESIGN §5 Buttons: 28 high, 500 13) */
+
+.view-library .lbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  font: inherit;
+  font-weight: 500;
+  font-size: var(--fs-md);
+  line-height: 1;
+  color: var(--text-1);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-library .lbtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.view-library .lbtn.ghost {
+  color: var(--text-2);
+}
+
+.view-library .lbtn.ghost:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.view-library .lbtn.outline {
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.view-library .lbtn.outline:hover:not(:disabled) {
+  background: linear-gradient(var(--bg-hover), var(--bg-hover)), var(--bg-raised);
+}
+
+.view-library .lbtn.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.view-library .lbtn.primary:hover {
+  background: var(--accent-hi);
+}
+
+.view-library .lbtn.primary kbd {
+  background: color-mix(in srgb, var(--accent-ink) 16%, transparent);
+  color: inherit;
+  box-shadow: none;
+  opacity: 0.85;
+}
+
+.view-library .lbtn.sm {
+  height: 24px;
+  padding: 0 4px 0 9px;
+  font-size: var(--fs-sm);
+}
+
+.view-library .lbtn .kbds {
+  margin-left: 2px;
+}
+
+/* ------------------------------------------------------------------ sidebar */
+
+.view-library .sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 14px 10px;
+  background: var(--bg-void);
+  border-right: 1px solid var(--line);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.view-library .sb-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.view-library .sb-group .eyebrow {
+  padding: 0 10px 6px;
+}
+
+.view-library .sb-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-weight: 500;
+  font-size: var(--fs-md);
+  line-height: 1;
+  color: var(--text-2);
+  text-align: left;
+  cursor: pointer;
+}
+
+.view-library .sb-item:hover {
+  background: var(--bg-hover);
+}
+
+.view-library .sb-item[aria-current='true'] {
+  background: var(--bg-active);
+  color: var(--text-1);
+}
+
+.view-library .sb-item .sb-t {
+  min-width: 0;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-library .sb-item .count {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  color: var(--text-3);
+}
+
+.view-library .sb-rail {
+  display: none;
+}
+
+.view-library .sb-item.sb-rail {
+  display: none;
+}
+
+.view-library .sb-foot {
+  padding: 12px;
+  border-radius: var(--r-md);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+  color: var(--text-2);
+}
+
+.view-library .sb-foot .eyebrow {
+  margin-bottom: 4px;
+}
+
+.view-library .sb-place b {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+/* ------------------------------------------------------------------ library column */
+
+/* The scrollbar's gutter is kept (stable) and taken out of the right padding (`--sbw`, measured by Library), so the
+   content keeps its width whether the column scrolls or not. `lib` is the container the row and brief tiers ask. */
+.view-library .library {
+  position: relative;
+  container: lib / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px calc(24px - var(--sbw, 0px)) 14px 24px;
+  background: var(--bg-canvas);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* Fixed blocks never shrink (DESIGN §5: default shrinking once cut 14 px off the prep brief); only the lower row flexes. */
+.view-library .library > * {
+  flex: none;
+}
+
+.view-library .library > .home-lower {
+  flex: 1 1 auto;
+}
+
+/* Measuring the budget (Library `fit`): the lower panel at its own height. */
+.view-library .library[data-measure] > .home-lower {
+  flex: none;
+}
+
+.view-library .lib-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.view-library .lib-top .ttl {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* The route title (DESIGN §5 Home: the prototype's 26 / 32 display): the scale's `--fs-3xl` / `--lh-3xl`, never a
+   literal; `h1.route-title` is the class the shell's routes share, which carries it once the shell defines one route
+   title for Home and Settings (Requests: INT-R), when these declarations go. */
+.view-library .lib-top h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: var(--fs-3xl);
+  line-height: var(--lh-3xl);
+  letter-spacing: -0.015em;
+  color: var(--text-1);
+}
+
+.view-library .lib-top .count {
+  font-weight: 400;
+  font-size: var(--fs-md);
+  line-height: 1;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-library .lib-acts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ------------------------------------------------------------------ notices (vault states, unreadable files) */
+
+.view-library .lib-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.view-library .lnotice {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--caution-wash);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--caution) 35%, transparent);
+  color: var(--text-1);
+}
+
+.view-library .lnotice > .ico {
+  margin-top: 2px;
+  color: var(--caution);
+}
+
+.view-library .lnotice h2 {
+  margin: 0;
+  font-family: var(--font-ui);
+  letter-spacing: 0;
+  font-weight: 600;
+  font-size: var(--fs-md);
+  line-height: 18px;
+}
+
+.view-library .lnotice p {
+  margin: 2px 0 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+  color: var(--text-2);
+}
+
+.view-library .ln-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.view-library .ln-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.view-library .ln-more:hover {
+  color: var(--text-1);
+}
+
+.view-library .ln-files ul {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+  color: var(--text-2);
+}
+
+.view-library .ln-files .fname {
+  color: var(--text-1);
+}
+
+.view-library .ln-files .ln-folder {
+  list-style: none;
+  margin-left: -18px;
+  color: var(--text-3);
+}
+
+.view-library .ln-files .path {
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------ search and filter */
+
+.view-library .search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 6px 0 12px;
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--text-3);
+}
+
+.view-library .search:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 0 0 3px var(--accent-wash);
+}
+
+.view-library .search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-weight: 400;
+  font-size: var(--fs-md);
+  line-height: 18px;
+  color: var(--text-1);
+}
+
+.view-library .search input:focus-visible {
+  outline: none;
+}
+
+.view-library .search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+/* A facet is a 24 px target holding the 20 px chip (DESIGN §6 hit targets ≥ 24). */
+.view-library .search .facet {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.view-library .search .facet > span {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.view-library .search .facet:hover > span {
+  color: var(--text-1);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.view-library .search .clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.view-library .search .clear:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+/* ------------------------------------------------------------------ the chart table (30 · 1fr · 160 · lm · 204) */
+
+.view-library .lib-list {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+
+/* While the list scrolls, a shade at each edge with rows beyond it (`data-above`, `data-below`, set by Library
+   `placeBand` on every scroll): macOS hides an overlay scrollbar at rest, and a list cut at a row's edge would otherwise
+   read as the whole table. 8 px of the rule colour fading out, under the rows (a row's text, meter and bar start 9 px
+   or more from its edges, so the shade lies in their padding and never tints data), and under the selection's band
+   (an opaque band: the selected row at an edge keeps its own wash). Nothing under it takes the pointer. */
+.view-library .lfade {
+  position: absolute;
+  z-index: -2;
+  left: 0;
+  right: 0;
+  height: 8px;
+  display: none;
+  pointer-events: none;
+}
+
+.view-library .lfade.top {
+  background: linear-gradient(to bottom, var(--line), transparent);
+}
+
+.view-library .lfade.bot {
+  bottom: 0;
+  background: linear-gradient(to top, var(--line), transparent);
+}
+
+.view-library .lib-list[data-above] .lfade.top,
+.view-library .lib-list[data-below] .lfade.bot {
+  display: block;
+}
+
+/* While the list scrolls, the selected row's wash: a band under the rows from the table's left edge to its right edge
+   (the row's own background stops at the scrollbar's gutter, where nothing inside the list can paint), placed and
+   clipped to the list's box by Library `placeBand`. Opaque (the wash over the panel colour), so an edge's shade under
+   it never tints the selection. */
+.view-library .sel-band {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  display: none;
+  background: linear-gradient(var(--accent-wash), var(--accent-wash)), var(--bg-surface);
+  pointer-events: none;
+}
+
+.view-library .lib-list[data-scrolls] .lrow.selected {
+  background: transparent;
+}
+
+.view-library .lhead,
+.view-library .lrow {
+  display: grid;
+  /* `--lm-w`: the Lagna · Moon column, its longest line in the names shown (Library `lmColumn`: 128 to 168 px). The Born
+     column is bornLine `BORN_W`, 160 px: the widest second line DESIGN §896 gives a row, `Wed · UTC−10:00 · ±60 min`
+     (157.99 px drawn), whole with its weekday (146 px lost the weekday on every row with a time uncertainty, W11).
+     The columns are 12 px apart, not the prototype's 14: the 14 px the Born column took would otherwise all come
+     from the Name column, and at the 1440 reference (764 px of table, the Lagna · Moon column 138 px under the default
+     names) a 152 px name (`E2E Cleared new person`) was cut where DESIGN §1043 allows no ellipsis; at 12 the Name
+     column is 158 px there (164 before W11), 166 px at 1280. */
+  grid-template-columns: 30px minmax(0, 1fr) 160px var(--lm-w, 128px) 204px;
+  align-items: center;
+  column-gap: 12px;
+  padding: 0 14px 0 12px;
+}
+
+.view-library .lhead {
+  height: 30px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* The rows the column's budget leaves room for show (Library `fit` sets the max-height); the rest scroll inside the
+   table, so the brief, the lanes and Coming up stay in view. While the list scrolls (`data-scrolls`, set by `fit`) it
+   keeps its scrollbar's gutter and the rows give it their right padding back, so every cell stays under its heading;
+   otherwise there is no gutter, and a row's highlight (hover, selection) runs to the table's right edge. */
+.view-library .chart-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  /* The list rests on whole rows (52 px each): never a row cut at the top or the bottom edge. */
+  scroll-snap-type: y mandatory;
+}
+
+.view-library .lib-list[data-scrolls] .chart-list {
+  scrollbar-gutter: stable;
+}
+
+.view-library .lrow {
+  height: 52px;
+  border-bottom: 1px solid var(--line-faint);
+  cursor: default;
+  scroll-snap-align: start;
+}
+
+.view-library .lib-list[data-scrolls] .lrow {
+  padding-right: max(0px, calc(14px - var(--sbw, 0px)));
+}
+
+.view-library .lrow:last-child {
+  border-bottom: 0;
+}
+
+.view-library .lrow:hover {
+  background: var(--bg-hover);
+}
+
+.view-library .lrow.selected {
+  background: var(--accent-wash);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* Keyboard focus rings the whole row (its one Tab stop is the name button). */
+.view-library .lrow:has(.chart-item:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.view-library .orb-c {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.view-library .lrow .orb .mdisc {
+  stroke-width: 0.8;
+}
+
+/* A chart still computing: a faint dashed ring holds the porthole's place (no phase; an outlined disc would read as
+   Pūrṇimā). */
+.view-library .orb-ph {
+  width: 28px;
+  height: 28px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 50%;
+  opacity: 0.4;
+}
+
+/* A phase the engine marks indeterminate (an unknown birth time over which the Moon passes full or new): the dashed
+   ring, plainly drawn, titled "Moon phase depends on the birth time". */
+.view-library .orb-ph.varies {
+  border-color: var(--text-4);
+  opacity: 1;
+}
+
+/* A chart the engine refused has no Moon: a short rule (10 × 1.5 px), centred in the cell, never a disc. */
+.view-library .orb-none {
+  width: 10px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: var(--text-4);
+}
+
+/* The name and place: the row's open target, as tall as the row. One line each, never wrapped; a long place or tag
+   list ends in an ellipsis and the whole line is the title. */
+.view-library .chart-item {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.view-library .chart-item:focus-visible {
+  outline: none;
+}
+
+.view-library .ci-name,
+.view-library .ci-meta {
+  display: block;
+  min-width: 0;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-library .ci-name {
+  font-weight: 500;
+  font-size: var(--fs-md);
+  line-height: 18px;
+  color: var(--text-1);
+}
+
+.view-library .chart-item:hover .ci-name {
+  text-decoration: underline;
+  text-decoration-color: var(--text-4);
+  text-underline-offset: 2px;
+}
+
+.view-library .ci-name .pin-mark {
+  display: inline-flex;
+  margin-left: 6px;
+  vertical-align: -1px;
+  color: var(--text-3);
+}
+
+.view-library .ci-meta {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  color: var(--text-2);
+}
+
+.view-library .lrow .two {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.view-library .lrow .two > span {
+  min-width: 0;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+}
+
+.view-library .lrow .two .t3 {
+  font-size: var(--fs-xs);
+}
+
+.view-library .lrow .two .err {
+  color: var(--negative);
+}
+
+/* The clock of a chart still computing: its place is held, unseen, until the chart says it is a birth time. */
+.view-library .pend {
+  visibility: hidden;
+}
+
+/* A refusal (the row's and the brief's, components/PrepBrief `Refusal`): the red warning glyph, the lead in bold red,
+   the reason and what to do in the body colour, no word left alone on the last line. */
+.view-library .lerr,
+.view-library .bfail {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  align-items: start;
+  column-gap: 8px;
+  min-width: 0;
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.view-library .lerr > .ico,
+.view-library .bfail > .ico {
+  color: var(--negative);
+}
+
+.view-library .lerr p,
+.view-library .bfail p {
+  margin: 0;
+  min-width: 0;
+  text-wrap: pretty;
+}
+
+.view-library .lerr b,
+.view-library .bfail b {
+  font-weight: 600;
+  color: var(--negative);
+}
+
+/* In a row: the Lagna · Moon and Daśā cells, 11 px, three lines at most (the whole in the title). */
+.view-library .lerr {
+  grid-column: 4 / -1;
+  font-size: var(--fs-xs);
+  line-height: 14px;
+}
+
+.view-library .lerr > .ico {
+  margin-top: 0;
+}
+
+.view-library .lerr p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.view-library .lrow .dnote .t2 {
+  font-weight: 500;
+}
+
+.view-library .conf-c {
+  font-weight: 500;
+  color: var(--caution);
+}
+
+.view-library .lg {
+  font-weight: 600;
+  color: var(--lagna);
+}
+
+.view-library .lrow .das {
+  min-width: 0;
+}
+
+.view-library .dline {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.view-library .dpath {
+  font-weight: 500;
+  font-size: var(--fs-md);
+  line-height: 18px;
+  color: var(--text-1);
+}
+
+.view-library .dpath .pth {
+  margin: 0 3px;
+  color: var(--text-4);
+}
+
+.view-library .dpath .t3 {
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.view-library .mbar {
+  height: 3px;
+  margin-top: 5px;
+  border-radius: 2px;
+  background: var(--line-strong);
+  overflow: hidden;
+}
+
+.view-library .mbar i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.view-library .lib-none {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 14px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+  color: var(--text-2);
+}
+
+.view-library .lib-none p {
+  margin: 0;
+}
+
+/* No chart in view (`data-none`): the brief, the lanes and Coming up have nothing to show and are not drawn; the table
+   alone says why, centred in the column it fills (as the empty library's block is), with the way back under it. */
+.view-library .library[data-none] > .lib-list {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 160px;
+}
+
+.view-library .library[data-none] .lib-none {
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  text-wrap: pretty;
+}
+
+/* ------------------------------------------------------------------ prep brief (228 · 1fr; the picture is 202 + pad) */
+
+/* The picture column is the picture's box and 24 px (12 left, 8 right, its 1 px rule and 3 px over): 228 at 204. The
+   brief is the column's height: its insets, the box and the caption's two lines (264 for every XS picture). */
+.view-library .brief {
+  display: grid;
+  grid-template-columns: calc(var(--brief-pic) + 24px) minmax(0, 1fr);
+  min-height: calc(var(--brief-pt) + var(--brief-pic) + var(--brief-gap) + 32px + var(--brief-pb));
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  box-shadow:
+    var(--e1),
+    0 0 0 1px var(--line);
+  overflow: hidden;
+}
+
+/* A brief whose chart has not come (computing, or refused by the engine): the same grid; the body says why. */
+.view-library .bwide {
+  grid-column: 1 / -1;
+}
+
+/* In the brief: 12 px on 18, at most 560 px wide. */
+.view-library .bfail {
+  max-width: 560px;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+}
+
+.view-library .bfail > .ico {
+  margin-top: 2px;
+}
+
+.view-library .bchart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--brief-gap);
+  padding: var(--brief-pt) 8px var(--brief-pb) 12px;
+  border-right: 1px solid var(--line-faint);
+}
+
+/* The picture's box: the XS drawing, 202 px edge + ChartView's 1 px pad each side (`--brief-pic`, larger only for a
+   chart not whole at 202, its insets then smaller); the frame runs inside it. */
+.view-library .bpic {
+  width: var(--brief-pic);
+  height: var(--brief-pic);
+}
+
+/* No picture (an unknown birth time, a chart computing or refused): the chart style's empty frame, faint (40 %), in
+   the box the drawing would fill, and in its middle a glyph and two short lines on the panel colour. */
+.view-library .bpic.none {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.view-library .bpic.none .bframe {
+  position: absolute;
+  inset: 0;
+  opacity: 0.4;
+}
+
+.view-library .bpic.none .bframe path {
+  fill: none;
+  stroke: var(--chart-frame);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.view-library .bwhy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 184px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--bg-surface);
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  color: var(--text-3);
+  text-align: center;
+}
+
+.view-library .bwhy > .ico {
+  margin-bottom: 2px;
+  color: var(--text-3);
+}
+
+.view-library .bwhy b {
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+  color: var(--text-2);
+}
+
+/* Each line whole ("no Lagna or houses to draw" never leaves "draw" alone on a third line). */
+.view-library .bwhy b,
+.view-library .bwhy span {
+  white-space: nowrap;
+}
+
+/* Two lines, always (an empty caption keeps its place), so every state of the brief has the picture column's height.
+   Each line is a block of its own (PrepBrief `BriefCaption`, `.bl`), so a line can give its varies rule room below. */
+.view-library .bcap {
+  min-height: 32px;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--text-3);
+}
+
+.view-library .bcap .bl {
+  display: block;
+}
+
+/* A varies mark over Devanagari in the caption (`कुं/मी` over the birth date, W8; its signs are `KeyRun`s, so tagged):
+   the shared rule sits 0.42 em under the baseline there (W18, base.css `--vy-offset`: 4.62 px at 11 px, clear of the ु
+   and ृ), so with its 1 px it ends 17.6 px under the top of its 16 px line, 1.6 px into the next line, to 0.5 px of a
+   मी's ी. Each line keeps its 16 px line box and baseline and gains 2 px beneath (18 px: the rule's foot inside, 0.4 px
+   to spare; the e2e seeds step `varyFeet` measures it at both tiers in both themes). The selector is base.css's own
+   test for the deeper rule. Only an unknown birth time marks the caption, and its picture is the empty frame at the
+   floor box (insets 12 · 6 · 10), so the 4 px come from the inset under the caption and the brief keeps its one height:
+   12 + 204 + 6 + 36 + 6 = 264. */
+.view-library .bcap:has(.vy:is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']), .vy :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva'])) .bl {
+  padding-bottom: 2px;
+}
+
+.view-library .bchart:has(> .bcap :is(.vy:is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']), .vy :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']))) {
+  padding-bottom: calc(var(--brief-pb) - 4px);
+}
+
+.view-library .bcap b {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+/* The term in Devanagari (`लग्न`, PrepBrief `LagnaWord`: 1.1 em on a 1.5 line, base.css I8, 19.8 px) keeps the
+   caption's 16 px line, as the seed candidates' and the pañcāṅga values' Devanagari do (`.bcands`, `.kv2`): its line box
+   would otherwise grow the caption past its two lines, and the brief past its one height. Its marks overflow the line
+   visibly (nothing clips vertically). */
+.view-library .bcap :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']) {
+  line-height: 1;
+}
+
+.view-library .bbody {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  grid-template-rows: auto auto 1fr;
+  column-gap: 20px;
+  row-gap: 10px;
+  min-width: 0;
+  padding: 12px 16px;
+}
+
+/* The title and "for today’s session" share a baseline (mixed sizes on one line); the button is centred on its own. */
+.view-library .bhead {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* The title is never cut: "for today’s session" gives way first (PrepBrief measures, `.tight`), then the name wraps. */
+.view-library .bhead h2 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: var(--fs-lg);
+  line-height: 20px;
+  color: var(--text-1);
+}
+
+.view-library .bhead .bfor {
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.view-library .bhead.tight .bfor {
+  display: none;
+}
+
+.view-library .bhead[data-measure] h2 {
+  white-space: nowrap;
+}
+
+.view-library .bhead[data-measure] .bfor {
+  display: inline;
+}
+
+.view-library .bhead .lbtn {
+  flex: none;
+  align-self: center;
+}
+
+.view-library .bsec {
+  min-width: 0;
+}
+
+.view-library .bsec .eyebrow {
+  margin-bottom: 4px;
+}
+
+.view-library .bsec .eyebrow.nx-h {
+  margin: 8px 0 2px;
+}
+
+.view-library .states-sec {
+  grid-column: 1 / -1;
+}
+
+.view-library .bline {
+  display: grid;
+  grid-template-columns: 28px 22px 1fr auto;
+  grid-template-rows: 18px 4px;
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 1px;
+  height: 26px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.view-library .bline.nx {
+  grid-template-rows: 20px;
+  height: 20px;
+}
+
+/* In place of a change the computed timeline does not reach: a footer, not a row (muted 11 px over a hairline, in the
+   second row's 20 px), "Periods computed to <date> · in 98d". */
+.view-library .nx-end {
+  height: 20px;
+  margin-top: 2px;
+  padding-top: 3px;
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-library .bline.nx + .nx-end {
+  margin-top: 0;
+}
+
+.view-library .bline .tag {
+  justify-self: start;
+}
+
+.view-library .bline b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-library .bline .mbar {
+  grid-column: 2 / -1;
+  height: 2px;
+  margin: 0;
+}
+
+/* Why there is no running chain (an unknown birth time, a cycle that ended, a moment still to come). */
+.view-library .bnote {
+  margin: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text-2);
+}
+
+.view-library .bnote + .bcands {
+  margin-top: 6px;
+}
+
+/* The seed candidates: tag · lord · years · nakṣatras, in columns shared by every row (a subgrid) 8 px apart, so each
+   column is as wide as its widest entry and the gaps are even. */
+.view-library .bcands {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.view-library .bcands li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  grid-template-rows: 20px;
+  grid-auto-rows: 15px;
+  align-items: center;
+  min-height: 20px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  color: var(--text-2);
+}
+
+/* Under a seed, the engine's range for the end of its first MD (`first MD ends 1975-08-13 – 1982-03-29`): 11 px on a
+   15 px line, from the lord's column to the row's end, whole or not drawn (PrepBrief `useRangeRung`: a shorter form,
+   else the row's title). It spans the flexible last column, so it never widens the lord's or the years' column. */
+.view-library .bcands .brange {
+  grid-column: 2 / -1;
+  align-self: start;
+  min-width: 0;
+  overflow-x: clip;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+/* Measuring (PrepBrief `useRangeRung`): the brief's height without the range lines. */
+.view-library .brief[data-measure-range] .bcands .brange {
+  display: none;
+}
+
+/* What the birth time decides in the birth pañcāṅga (`pāda varies`, the birth date's nakṣatras) and in the caption under
+   the picture (the Moon's and the Sun's signs over the birth date, `Cn/Le`; W8): the varies mark of the row's Lagna ·
+   Moon cell and the chart header (shell.css `.view-library .lrow .lm .vy`), grey, dotted and titled; the words say it,
+   so colour is never the only signal. Its offset is the shared one (W18, `--vy-offset`: tokens.css's 3 px under
+   Latin, base.css's 0.42 em where the mark holds Devanagari, so skip-ink no longer cuts the rule under कुं or मृगशिरा).
+   The rule's foot stays inside its line: the pañcāṅga row's 20 px box (`.kv2`) and the caption's line (`.bcap .bl`),
+   measured in the e2e seeds step (`varyFeet`) under Devanagari labels. */
+.view-library .kv2 .vy,
+.view-library .bcap .vy {
+  color: var(--text-3);
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: var(--vy-offset);
+}
+
+.view-library .bcands .tag {
+  justify-self: start;
+}
+
+.view-library .bcands b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+/* A nakṣatra in Devanagari (1.1 em on a 1.5 line, base.css I8) keeps the row's line, as the pañcāṅga values do
+   (`.kv2`): its line box would otherwise grow the 20 px row, and the brief past its one height. Its marks overflow the
+   row visibly (nothing clips vertically). */
+.view-library .bcands :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']) {
+  line-height: 1;
+}
+
+/* Label and value on one baseline, every row a 17 px line on a 20 px pitch whatever the script: a Devanagari value (1.1
+   em on a 1.5 line, base.css I8) would otherwise grow its line box and sit 1.5–2 px under its label. Its marks overflow
+   the pinned line visibly (nothing clips vertically). Each row's box is the whole pitch (20 px, no gap; the line at its
+   top, its baseline where a 17 px row had it), so a varies rule over Devanagari (W18: 0.42 em, 5.04 px at 12 px) ends
+   inside its row, 18.9 px under the row's top, never in the next one's. */
+.view-library .kv2 {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  grid-auto-rows: 20px;
+  align-items: baseline;
+  row-gap: 0;
+  column-gap: 8px;
+  margin: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+}
+
+.view-library .kv2 dt,
+.view-library .kv2 dd {
+  height: 20px;
+}
+
+.view-library .kv2 dd :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']) {
+  line-height: 1;
+}
+
+/* A polar night's Vāra where its one line has no room (PrepBrief `varaTwo`): the engine's clause over the civil weekday,
+   two lines on the list's 20 px pitch. The label and the value span two rows, so the label keeps the first line's
+   baseline and the limbs under it keep their pitch; the room is the column's spare height under Karaṇa (the brief
+   keeps its one height, measured in the e2e polar check). */
+.view-library .kv2 .lines2 {
+  grid-row: span 2;
+}
+
+.view-library .kv2 dd.lines2 {
+  height: 40px;
+}
+
+.view-library .kv2 dd.lines2 > [data-polar] {
+  display: grid;
+  grid-template-rows: 17px 17px;
+  row-gap: 3px;
+}
+
+.view-library .kv2 dt {
+  color: var(--text-3);
+}
+
+.view-library .kv2 dd {
+  margin: 0;
+  min-width: 0;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+}
+
+.view-library .states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text-1);
+}
+
+.view-library .st-i {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* A state's mark in Devanagari (व, अ, आत्म: the planet table's own marks, U3) inside the 17 px tag: base.css
+   `[lang='hi']` / `[lang='sa-Deva']` sets it 1.1em on a 1.5 line, which would push the tag's box past 17 px; its line
+   takes no height of its own, as the planet table's tag does (overview.css `.tag [lang='sa-Deva']`). A mark tagged
+   `sa-Deva` (names.ts `langOf`, the label mode's tag) gets the same rule as one tagged `hi`. */
+.view-library .states .tag [lang='hi'],
+.view-library .states .tag :lang(sa-Deva) {
+  line-height: 1;
+}
+
+/* A state's word in Devanagari (a dignity, `उच्च`, `स्वक्षेत्र`): base.css sets a Devanagari label 1.1 em on a 1.5 line,
+   19.8 px here, which made the row, and so the brief, 1.8 px taller than its one height and moved everything under it
+   (QA f2: E2E Cleared new person under Devanagari labels, 265.8 px). It takes the row's 18 px line, still more than
+   1.35 × its 13.2 px (base.css I8). */
+.view-library .states :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']) {
+  line-height: 18px;
+}
+
+/* A state's grahas in Devanagari (`मं, बु`, PrepBrief `KeyRun` inside the line's own run): inline beside the row's
+   12 px strut, an 18 px line for the 13.2 px key sits on the baseline lower than the strut's and grew the row, and the
+   brief, by 1 px (265). The key's line takes no height of its own, as the marks' (`.tag`); the row keeps its 18 px. */
+.view-library .states .st-i > span :is(.deva, [lang='hi'], [lang='sa'], [lang='sa-Deva']) {
+  line-height: 1;
+}
+
+/* ------------------------------------------------------------------ lower row: Daśā activity, Coming up */
+
+.view-library .home-lower {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.view-library .act-sec,
+.view-library .up-sec {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.view-library .act-sec > *,
+.view-library .up-sec > * {
+  flex: none;
+}
+
+/* Coming up takes the rest of the column, so the column ends on the Today panel's line. */
+.view-library .up-sec {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.view-library .act-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+}
+
+.view-library .act-h.sub {
+  margin-top: 10px;
+}
+
+.view-library .act-h > .ico {
+  color: var(--text-3);
+}
+
+.view-library .act-h h2 {
+  margin: 0;
+  font-family: var(--font-ui);
+  letter-spacing: 0;
+  font-weight: 600;
+  font-size: var(--fs-md);
+  line-height: 1;
+  color: var(--text-1);
+}
+
+.view-library .h-note {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* "N more charts not shown": the lanes the budget leaves out, said in the head (it takes no height). */
+.view-library .h-more::after {
+  content: '·';
+  margin-left: 8px;
+}
+
+/* The plot, then its key right under the month axis (two drawings, `.act-draw`). The drawings lie over the panel
+   (placed by ActivityLanes: 8 px in, 12 px from each side), whose height is the drawings' own (its min-height) or,
+   beside a taller Coming up, Coming up's: the spare height then goes into the lanes' pitch (at most 51 px, Library
+   model `actPitch`) and what is left above and below the drawings, never into one band under the key. Being out of
+   the flow, the drawings never feed the stretched height back into the panel. */
+.view-library .act-lanes {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px 6px;
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.view-library .act-lanes > .act-draw {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+}
+
+.view-library .act-lanes svg {
+  display: block;
+  overflow: visible;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A lane's chart name: 500 at the scale's 12 px (`--fs-sm`, Library model `ACT.laneFs`, which sizes the gutter to it),
+   the size Coming up writes the same names in; the prototype's 11.5 px stray snaps to the scale (DESIGN §2.2). */
+.view-library .act-lanes .lane-n {
+  fill: var(--text-1);
+  font-weight: 500;
+  font-size: var(--fs-sm);
+}
+
+.view-library .act-lanes .row-l {
+  stroke: var(--line-faint);
+  shape-rendering: crispEdges;
+}
+
+.view-library .act-lanes .mk-md {
+  fill: var(--text-1);
+}
+
+.view-library .act-lanes .mk-ad {
+  fill: var(--text-2);
+}
+
+.view-library .act-lanes .mk-pd {
+  fill: var(--bg-surface);
+  stroke: var(--text-2);
+  stroke-width: 1.2;
+}
+
+.view-library .act-lanes .mk-past {
+  opacity: 0.55;
+}
+
+.view-library .act-lanes .mk-stack {
+  fill: var(--bg-surface);
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+
+/* A marker's label: the key 600, the level 400. No stroke and no halo: the month gridlines and the now line are drawn in
+   pieces that stop at its knock-out (Library model `labelKnockout`: its box 2 px wider each side, ascender to
+   descender), so none runs through it or between its key and its level. */
+.view-library .act-lanes .ev-t {
+  fill: var(--text-2);
+  font-weight: 500;
+  font-size: 10.5px;
+}
+
+.view-library .act-lanes .ev-t .b {
+  fill: var(--text-1);
+  font-weight: 600;
+}
+
+.view-library .act-lanes .ev-t .w {
+  fill: var(--text-3);
+  font-weight: 400;
+}
+
+/* A lane with no change in the window: its running period's end, muted ("Sa MD until 2033-04-22"); the month
+   gridlines stop short of the whole line (its knock-out, as a label's) rather than run between its words. */
+.view-library .act-lanes .lane-thru text {
+  fill: var(--text-3);
+  font-weight: 400;
+  font-size: 10.5px;
+}
+
+.view-library .act-lanes .lane-thru .b {
+  fill: var(--text-2);
+  font-weight: 600;
+}
+
+/* A callout's leader: from under its marker to over its label's first letter (model/library `layoutActivity`). The
+   markers' ink tone at a hairline, so it reads as the marker's own and stays quieter than the label. */
+.view-library .act-lanes .leader {
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+
+.view-library .act-lanes .now {
+  stroke: var(--accent);
+  shape-rendering: crispEdges;
+}
+
+.view-library .act-lanes .now-t {
+  fill: var(--accent);
+  font-weight: 600;
+  font-size: 10px;
+}
+
+.view-library .act-lanes .tick {
+  stroke: var(--line-strong);
+  shape-rendering: crispEdges;
+}
+
+.view-library .act-lanes .tick-t,
+.view-library .act-lanes .legend-t {
+  fill: var(--text-3);
+  font-weight: 400;
+  font-size: 10px;
+}
+
+/* The end of a lane's computed timeline: a cap, then a dashed run to the panel's edge (not computed further). */
+.view-library .act-lanes .end-cap {
+  stroke: var(--text-3);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.view-library .act-lanes .end-run {
+  stroke: var(--line-strong);
+  stroke-dasharray: 2 3;
+  shape-rendering: crispEdges;
+}
+
+/* Nothing to list or draw: one muted line with its icon, centred, no box inside the panel. */
+.view-library .act-none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--text-3);
+}
+
+.view-library .act-none > .ico {
+  flex: none;
+}
+
+/* An empty Daśā activity keeps the two-lane height (its min-height, set by ActivityLanes) and centres its line. */
+.view-library .act-lanes.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* An empty Coming up: its line in the list's box, one entry high (as the lanes' panel boxes its own); the box takes the
+   rest of the column (stacked, or beside the lanes), so the column ends on the Today panel's line, as a list does. */
+.view-library .up-none {
+  flex: 1 1 auto;
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+/* Level mark · what · date · countdown: columns shared by every row (a subgrid), so the dates start on one line and the
+   countdowns end on one, whatever their widths. The first track is the row's 12 px inset (a subgrid's padding lands on
+   its edge tracks) plus the 14 px mark and 4 px, so with the 10 px gap the name starts 14 px after the mark. */
+.view-library .act-list {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto minmax(7ch, auto);
+  grid-auto-rows: minmax(34px, auto);
+  column-gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The list's box (ComingUp `.up-box`) takes the rest of the column, so the column ends on the Today panel's line
+   whatever its rows. In it a full list's rows share the room, each growing to 60 px at most (a short view, the Pinned
+   one empty, leaves more than its rows could fill: the box then goes on under its rows, never one row stretched over a
+   band of blank); a shorter list keeps its rows' own height, at the top of the box. The cap is the list's max-height
+   inside the box, not the rows' (a grid's own height counts each row at its largest: a row capped at 60 px would make
+   the list 60 px a row tall wherever its height is its content's, and the column would scroll). `--up-n`: its rows. */
+.view-library .up-box {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.view-library .act-list.fill {
+  flex: 1 1 auto;
+  grid-auto-rows: minmax(34px, 1fr);
+  max-height: calc(var(--up-n, 3) * 60px);
+}
+
+.view-library .act {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 34px;
+  padding: 5px 12px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  color: var(--text-2);
+}
+
+/* The rule above an entry (each entry's height then holds its own rule, so the measured heights add up). */
+.view-library .act + .act {
+  border-top: 1px solid var(--line-faint);
+}
+
+/* A change past the ones shown (Library `fit` trimmed Coming up to two): drawn only while measuring, so the height of
+   each layout is measured, never guessed; and measured at its own height (rows not shared out). */
+.view-library .act-list > li.up-x {
+  display: none;
+}
+
+.view-library .library[data-measure] .act-list > li.up-x {
+  display: grid;
+}
+
+.view-library .library[data-measure] .act-list.fill {
+  grid-auto-rows: minmax(34px, auto);
+  max-height: none;
+}
+
+.view-library .act > .ico {
+  color: var(--text-3);
+}
+
+/* The level's diamond, as the lanes draw it: ◆ MD, a smaller ◆ AD, ◇ PD. */
+.view-library .act .lvl-mk .mk-md {
+  fill: var(--text-1);
+}
+
+.view-library .act .lvl-mk .mk-ad {
+  fill: var(--text-2);
+}
+
+.view-library .act .lvl-mk .mk-pd {
+  fill: var(--bg-surface);
+  stroke: var(--text-2);
+  stroke-width: 1.2;
+}
+
+.view-library .act .act-t {
+  min-width: 0;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view-library .act b {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.view-library .act .dpath {
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  color: var(--text-2);
+}
+
+.view-library .act .dpath b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-library .act .when-d,
+.view-library .act .when-c {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.view-library .act .when-c {
+  justify-self: end;
+  text-align: right;
+}
+
+/* ------------------------------------------------------------------ a short window: the lower panels side by side */
+
+/* When side by side keeps more library rows in the window (1280 × 800; ten charts at 1440 × 900), Daśā activity and
+   Coming up sit side by side, the lanes taking the wider share (1.75 : 1: their names and labels need the width), each
+   ending on the Today panel's line (Library `fit` sets `data-split`). Coming up's rows are two lines then: what changes,
+   over its date and countdown (three when a long name sends the path to a line of its own). */
+.view-library .library[data-split] > .home-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: stretch;
+}
+
+/* Measuring (Library `fit`): each panel at its own height, not stretched to the other's. */
+.view-library .library[data-split][data-measure] > .home-lower {
+  align-items: start;
+}
+
+/* The two panels end on one line: the lanes' panel stretches to Coming up's foot (its plot at the top, its key at the
+   foot), and Coming up's list to the lanes' foot, however few its rows (no 60 px cap: the rows then keep their height
+   at the top of the box). */
+.view-library .library[data-split] .act-sec > .act-lanes {
+  flex: 1 1 auto;
+}
+
+.view-library .library[data-split] .act-h.sub {
+  margin-top: 0;
+}
+
+.view-library .library[data-split] .act-list {
+  flex: 1 1 auto;
+  grid-template-columns: 30px minmax(0, 1fr) minmax(7ch, auto);
+  grid-auto-rows: minmax(34px, auto);
+  align-content: start;
+  max-height: none;
+}
+
+/* A full list shares the panel's height: each entry keeps its own height (a three-line one is not squeezed to the
+   others') and the rest is shared out equally. */
+.view-library .library[data-split] .act-list.fill {
+  align-content: stretch;
+}
+
+.view-library .library[data-split] .act {
+  grid-template-rows: auto auto;
+  align-content: center;
+  row-gap: 1px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+/* The mark on the first line: centred on that line's 16 px box (the first grid row holds the mark and what changes,
+   which may take two lines). */
+.view-library .library[data-split] .act > .ico {
+  grid-row: 1;
+  align-self: start;
+  margin-top: 1px;
+}
+
+/* What changes, too long for its line (a long name in the narrow panel), breaks between the name and the path, never
+   inside either: the path starts the next line, and its separator, drawn in the gap before it, then falls outside the
+   line and is clipped. */
+.view-library .library[data-split] .act .act-t {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2 / -1;
+  align-self: start;
+  column-gap: 15px;
+}
+
+.view-library .library[data-split] .act .act-n {
+  min-width: 0;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+}
+
+.view-library .library[data-split] .act .act-p {
+  position: relative;
+}
+
+.view-library .library[data-split] .act .act-p > .sep {
+  position: absolute;
+  right: 100%;
+  width: 15px;
+  margin: 0;
+  text-align: center;
+}
+
+.view-library .library[data-split] .act .when-d {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.view-library .library[data-split] .act .when-c {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+/* ------------------------------------------------------------------ compact tier: 1280–1439 (DESIGN §5 Home) */
+
+/* The sidebar becomes a 56 px icon rail, so the list, the brief and the lanes keep their 1440 widths. Labels stay the
+   accessible names (visually hidden); counts move into the title; the eyebrows and the Home place card go (Today names
+   the place); the Tags group is one Tags button; groups are split by a 1 px faint rule. */
+@media (max-width: 1439px) {
+  .view-library.homegrid {
+    grid-template-columns: 56px minmax(0, 1fr) 404px;
+  }
+
+  .view-library .sidebar {
+    gap: 12px;
+    padding: 14px 10px;
+  }
+
+  .view-library .sb-group {
+    gap: 2px;
+  }
+
+  .view-library .sb-group + .sb-group {
+    padding-top: 12px;
+    box-shadow: 0 -1px 0 var(--line-faint);
+  }
+
+  .view-library .sidebar .eyebrow,
+  .view-library .sb-item .count,
+  .view-library .sb-item .grow,
+  .view-library .sb-foot,
+  .view-library .sb-tags .sb-item:not(.sb-rail) {
+    display: none;
+  }
+
+  .view-library .sb-item.sb-rail {
+    display: flex;
+  }
+
+  .view-library .sb-item {
+    position: relative;
+    justify-content: center;
+    width: 36px;
+    height: 32px;
+    padding: 0;
+  }
+
+  .view-library .sb-item .sb-t {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    text-overflow: clip;
+    white-space: nowrap;
+  }
+}
+
+/* ------------------------------------------------------------------ narrow tier: below 1280 CSS px (a zoomed window) */
+
+/* DESIGN designs Home at 1280 and 1440; a window zoomed in (⌘+) is narrower in CSS px. The rail stays; the Today panel
+   moves under the library and the two scroll as one pane (`.home-main`, its gutter kept and taken out of the
+   padding); the title row wraps. The table and the brief stack by the library's own width (the container tiers). */
+@media (max-width: 1279px) {
+  .view-library.homegrid {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+
+  .view-library .home-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--bg-canvas);
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+
+  .view-library .home-main > * {
+    flex: none;
+  }
+
+  .view-library .library {
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
+
+  .view-library .home-main > .today {
+    justify-content: flex-start;
+    padding-right: calc(20px - var(--sbw, 0px));
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    overflow: visible;
+  }
+
+  /* The day's rows read across 720 px at most (the panel is drawn for 404). */
+  .view-library .home-main > .today > * {
+    max-width: 720px;
+  }
+
+  .view-library .lib-top {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+}
+
+/* ------------------------------------------------------------------ container tiers: the library's own width */
+
+/* The table's fixed columns take 596 to 636 px (the Lagna · Moon column is 128 to 168): under 760 px of library its
+   name column would be narrower than at the 1280 reference (772), so each row becomes two lines of two cells (name over
+   born, lagna · Moon over daśā), the headings go (each cell says what it is), and the brief's body is one column. */
+@container lib (max-width: 759px) {
+  .view-library .lhead {
+    display: none;
+  }
+
+  .view-library .lrow {
+    grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'orb item lm'
+      'orb born das';
+    align-items: start;
+    row-gap: 6px;
+    height: auto;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .view-library .lrow .orb-c {
+    grid-area: orb;
+    align-self: center;
+  }
+
+  .view-library .lrow .chart-item {
+    grid-area: item;
+  }
+
+  .view-library .lrow .born {
+    grid-area: born;
+  }
+
+  .view-library .lrow .lm {
+    grid-area: lm;
+  }
+
+  .view-library .lrow .das {
+    grid-area: das;
+  }
+
+  .view-library .lrow .lerr {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+
+  .view-library .bbody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Under 520 px: a row is one column of its cells, the brief's picture sits above its body, a panel head wraps, and a
+   Coming-up entry puts its date under its text. */
+@container lib (max-width: 519px) {
+  .view-library .lrow {
+    grid-template-columns: 30px minmax(0, 1fr);
+    grid-template-areas:
+      'orb item'
+      'orb born'
+      'orb lm'
+      'orb das';
+    row-gap: 4px;
+  }
+
+  .view-library .lrow .orb-c {
+    align-self: start;
+  }
+
+  .view-library .lrow .lerr {
+    grid-column: 2;
+    grid-row: 3 / span 2;
+  }
+
+  .view-library .brief {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .view-library .bchart {
+    border-right: 0;
+    border-bottom: 1px solid var(--line-faint);
+  }
+
+  .view-library .act-h {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 26px;
+    column-gap: 8px;
+  }
+
+  .view-library .act-list {
+    grid-template-columns: 30px minmax(0, 1fr) minmax(7ch, auto);
+  }
+
+  /* Entries of two or three lines each keep their own height. */
+  .view-library .act-list.fill {
+    grid-auto-rows: minmax(34px, auto);
+  }
+
+  .view-library .act {
+    grid-template-rows: auto auto;
+    align-content: center;
+    row-gap: 2px;
+  }
+
+  .view-library .act > .ico {
+    grid-row: 1;
+    align-self: start;
+    margin-top: 1px;
+  }
+
+  .view-library .act .act-t {
+    grid-column: 2 / -1;
+    align-self: start;
+    white-space: normal;
+  }
+
+  .view-library .act .when-d {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .view-library .act .when-c {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}

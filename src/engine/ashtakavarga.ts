@@ -6,6 +6,10 @@
  * Pipeline (strength §A3–§A6): prastara → BAV (column sums) → SAV (Σ of the 7 BAVs) → Trikona shodhana (per planet)
  * → Ekadhipatya shodhana (per planet) → Rasi / Graha / Shodhya pinda.
  * Every invariant of §A3 is checked; a violation is reported as an INVARIANT_VIOLATION warning (never ignored).
+ *
+ * The instrument fields (docs/spec/redesign/IR-AV.md §3–§5; owner IR-AV): the śodhana trace (AV2), the branch each
+ * trine and each pair took, from the same per-group functions that give the rows; the BAV offsets in force (AV3); and
+ * the classical source of the kakṣyā order (AV4).
  */
 import type {
   AshtakavargaResult,
@@ -26,10 +30,14 @@ type AvSettings = StrengthSettings['ashtakavarga']
 export const AV_CONTRIBUTORS: readonly AvContributor[] = ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'As']
 
 /**
- * Kakshya display order of the prastara rows (strength §A3: Sa, Ju, Ma, Su, Ve, Me, Mo, La; source UNVERIFIED,
- * display only — no computed number depends on it).
+ * The kakṣyā order is the one constant of src/shared/astro/kakshya.ts (transits §6.1: Phaladīpikā 23.16–19, Sūrya
+ * Siddhānta 12.31). Re-exported for test/transits/kakshya.test.ts, its last importer here, until INT moves that import
+ * to the shared module (IR-AV §8, §14 item 9).
  */
-export const KAKSHYA_ORDER: readonly AvContributor[] = ['Sa', 'Ju', 'Ma', 'Su', 'Ve', 'Me', 'Mo', 'As']
+export { KAKSHYA_ORDER } from '@shared/astro/kakshya'
+
+/** AV4 (IR-AV §5): the classical sources of the kakṣyā division and its order; equal to the Kakṣyā Field's rule line. */
+export const KAKSHYA_SOURCE = 'Phaladīpikā 23.16–19; Sūrya Siddhānta 12.31'
 
 type BavTable = Record<SevenPlanetId, Record<AvContributor, readonly number[]>>
 
@@ -209,32 +217,49 @@ function cell(r: readonly number[], i: number): number {
   return v
 }
 
+/** IR-AV §3.2: the rule a trine took (all three signs of a trine carry it). */
+export type TrikonaBranch = 'twoZerosToZero' | 'twoZerosKept' | 'zero' | 'allEqual' | 'subtractSmallest'
+
+/** The values of a row in the given signs. */
+function cellsOf(r: readonly number[], idx: readonly number[]): number[] {
+  return idx.map((i) => cell(r, i))
+}
+
 /**
- * spec strength §A4 trikona shodhana of one BAV row (BPHS 67.1–5; PVR §12.7.1 p. 157). Trine groups {g, g+4, g+8}.
+ * spec strength §A4 on one trine's three raw values (BPHS 67.1–5; PVR §12.7.1 p. 157), with the branch taken
+ * (IR-AV §3.2):
  * - any zero → no change (v.5), unless `twoZerosRule = zeroThird` and exactly two are zero (PVR fn. 44 variant);
  * - all equal → all zero (v.5);
  * - otherwise subtract the smallest from all three (vv.3–4).
  */
-export function trikonaShodhana(row: readonly number[], twoZerosRule: AvSettings['trikona']['twoZerosRule'] = 'noChange'): Twelve<number> {
+export function trikonaTrine(v: readonly number[], twoZerosRule: AvSettings['trikona']['twoZerosRule']): { branch: TrikonaBranch; after: number[] } {
+  const zeros = v.filter((x) => x === 0).length
+  if (zeros === 2) return twoZerosRule === 'zeroThird' ? { branch: 'twoZerosToZero', after: [0, 0, 0] } : { branch: 'twoZerosKept', after: [...v] }
+  if (zeros > 0) return { branch: 'zero', after: [...v] } // BPHS 67.5: no shodhana if any trikona rasi has no rekha
+  if (v[0] === v[1] && v[1] === v[2]) return { branch: 'allEqual', after: [0, 0, 0] } // BPHS 67.5
+  const m = Math.min(...v)
+  return { branch: 'subtractSmallest', after: v.map((x) => x - m) } // BPHS 67.3–4
+}
+
+/** strength §A4 on a whole row: the reduced row and each sign's trine branch (the trines {g, g+4, g+8}). */
+function trikonaPass(row: readonly number[], twoZerosRule: AvSettings['trikona']['twoZerosRule']): { row: Twelve<number>; branch: TrikonaBranch[] } {
   if (row.length !== 12) throw new RangeError('trikonaShodhana: row must have 12 entries')
   const r = [...row]
+  const branch = new Array<TrikonaBranch>(12)
   for (let g = 0; g < 4; g++) {
     const idx = [g, g + 4, g + 8]
-    const v = idx.map((i) => cell(r, i))
-    const zeros = v.filter((x) => x === 0).length
-    if (zeros > 0) {
-      // spec §A4 variant (PVR p. 157 fn. 44): two zeros → the third also zero.
-      if (twoZerosRule === 'zeroThird' && zeros === 2) for (const i of idx) r[i] = 0
-      continue // BPHS 67.5: no shodhana if any trikona rasi has no rekha
-    }
-    if (v[0] === v[1] && v[1] === v[2]) {
-      for (const i of idx) r[i] = 0 // BPHS 67.5: all equal → all zero
-      continue
-    }
-    const m = Math.min(...v)
-    for (const i of idx) r[i] = cell(r, i) - m // BPHS 67.3–4: subtract the smallest
+    const t = trikonaTrine(cellsOf(row, idx), twoZerosRule)
+    idx.forEach((i, k) => {
+      r[i] = cell(t.after, k)
+      branch[i] = t.branch
+    })
   }
-  return r
+  return { row: r, branch }
+}
+
+/** spec strength §A4 trikona shodhana of one BAV row (BPHS 67.1–5): the row of `trikonaTrine` over the four trines. */
+export function trikonaShodhana(row: readonly number[], twoZerosRule: AvSettings['trikona']['twoZerosRule'] = 'noChange'): Twelve<number> {
+  return trikonaPass(row, twoZerosRule).row
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -251,37 +276,88 @@ export const EKADHIPATYA_PAIRS: readonly (readonly [number, number])[] = [
 ]
 
 /**
- * spec strength §A5 ekadhipatya shodhana of a trikona-reduced row (BPHS 68.1–5 Santhanam; PVR §12.7.2 p. 158).
- * Cancer and Leo are never touched (BPHS 68.5).
+ * IR-AV §3.3: the rule a sign took in ekādhipatya. The two signs of a pair carry one of `zero`, `bothOccupied`,
+ * `bothEmptyEqual` and `bothEmptyUnequal`, or else `occupiedKept` on the occupied sign and one `empty*` branch on the
+ * other; Karka and Siṃha are `oneLord`.
+ */
+export type EkadhipatyaBranch =
+  | 'oneLord'
+  | 'zero'
+  | 'bothOccupied'
+  | 'bothEmptyEqual'
+  | 'bothEmptyUnequal'
+  | 'occupiedKept'
+  | 'emptySmaller'
+  | 'emptyEqualToZero'
+  | 'emptyEqualKept'
+  | 'emptyGreaterMadeEqual'
+  | 'emptyGreaterReduced'
+
+export type EkadhipatyaRules = Pick<AvSettings['ekadhipatya'], 'emptyGreaterRule' | 'equalOneOccupied'>
+
+/** One sign of a pair after ekādhipatya: its branch and value. */
+export interface PairSign {
+  branch: EkadhipatyaBranch
+  after: number
+}
+
+/**
+ * spec strength §A5 on one pair (a, b) of a trikona-reduced row (BPHS 68.1–5 Santhanam; PVR §12.7.2 p. 158), with the
+ * branch each sign took (IR-AV §3.3, the conditions in its order).
+ */
+export function ekadhipatyaPair(ra: number, rb: number, oa: boolean, ob: boolean, s: EkadhipatyaRules): [PairSign, PairSign] {
+  const both = (branch: EkadhipatyaBranch, va: number, vb: number): [PairSign, PairSign] => [
+    { branch, after: va },
+    { branch, after: vb },
+  ]
+  if (ra === 0 || rb === 0) return both('zero', ra, rb) // (pre) both signs must have a number
+  if (oa && ob) return both('bothOccupied', ra, rb) // (2) both occupied → no change
+  if (!oa && !ob) {
+    // (5) both empty and equal → both zero; (1) both empty, unequal → both get the smaller
+    if (ra === rb) return both('bothEmptyEqual', 0, 0)
+    const m = Math.min(ra, rb)
+    return both('bothEmptyUnequal', m, m)
+  }
+  const ro = oa ? ra : rb
+  const re = oa ? rb : ra
+  let empty: PairSign
+  if (re < ro) empty = { branch: 'emptySmaller', after: 0 } // (4)/(6) occupied has the bigger number → empty sign to zero
+  else if (re === ro) {
+    // not stated in BPHS; PYJ / PVR Ex. 22 (strength §A5 convention)
+    empty = s.equalOneOccupied === 'emptyToZero' ? { branch: 'emptyEqualToZero', after: 0 } : { branch: 'emptyEqualKept', after: re }
+  } else {
+    // (3) PVR rule 3(b) default; Santhanam literal alt.
+    empty = s.emptyGreaterRule === 'makeEqual' ? { branch: 'emptyGreaterMadeEqual', after: ro } : { branch: 'emptyGreaterReduced', after: re - ro }
+  }
+  const kept: PairSign = { branch: 'occupiedKept', after: ro }
+  return oa ? [kept, empty] : [empty, kept]
+}
+
+/** strength §A5 on a whole trikona-reduced row: the reduced row and each sign's branch (Karka and Siṃha `oneLord`). */
+function ekadhipatyaPass(row: readonly number[], occupied: readonly boolean[], s: EkadhipatyaRules): { row: Twelve<number>; branch: EkadhipatyaBranch[] } {
+  if (row.length !== 12 || occupied.length !== 12) throw new RangeError('ekadhipatyaShodhana: 12 entries required')
+  const r = [...row]
+  const branch = new Array<EkadhipatyaBranch>(12).fill('oneLord') // BPHS 68.5: Cancer and Leo are never touched
+  for (const [a, b] of EKADHIPATYA_PAIRS) {
+    const [pa, pb] = ekadhipatyaPair(cell(row, a), cell(row, b), occupied[a] === true, occupied[b] === true, s)
+    r[a] = pa.after
+    r[b] = pb.after
+    branch[a] = pa.branch
+    branch[b] = pb.branch
+  }
+  return { row: r, branch }
+}
+
+/**
+ * spec strength §A5 ekadhipatya shodhana of a trikona-reduced row (BPHS 68.1–5): the row of `ekadhipatyaPair` over the
+ * five pairs. Cancer and Leo are never touched (BPHS 68.5).
  */
 export function ekadhipatyaShodhana(
   row: readonly number[],
   occupied: readonly boolean[],
-  s: Pick<AvSettings['ekadhipatya'], 'emptyGreaterRule' | 'equalOneOccupied'> = { emptyGreaterRule: 'makeEqual', equalOneOccupied: 'emptyToZero' },
+  s: EkadhipatyaRules = { emptyGreaterRule: 'makeEqual', equalOneOccupied: 'emptyToZero' },
 ): Twelve<number> {
-  if (row.length !== 12 || occupied.length !== 12) throw new RangeError('ekadhipatyaShodhana: 12 entries required')
-  const r = [...row]
-  for (const [a, b] of EKADHIPATYA_PAIRS) {
-    const ra = cell(r, a)
-    const rb = cell(r, b)
-    if (ra === 0 || rb === 0) continue // (pre) both signs must have a number
-    const oa = occupied[a] === true
-    const ob = occupied[b] === true
-    if (oa && ob) continue // (2) both occupied → no change
-    if (!oa && !ob) {
-      // (5) both empty and equal → both zero; (1) both empty, unequal → both get the smaller
-      if (ra === rb) r[a] = r[b] = 0
-      else r[a] = r[b] = Math.min(ra, rb)
-      continue
-    }
-    const [occ, emp] = oa ? [a, b] : [b, a]
-    const ro = cell(r, occ)
-    const re = cell(r, emp)
-    if (re < ro) r[emp] = 0 // (4)/(6) occupied has the bigger number → empty sign reduced to zero
-    else if (re === ro) r[emp] = s.equalOneOccupied === 'emptyToZero' ? 0 : re // not stated in BPHS; PYJ / PVR Ex. 22
-    else r[emp] = s.emptyGreaterRule === 'makeEqual' ? ro : re - ro // (3) PVR rule 3(b) default; Santhanam literal alt.
-  }
-  return r
+  return ekadhipatyaPass(row, occupied, s).row
 }
 
 /**
@@ -307,6 +383,106 @@ export function occupiedSigns(
 }
 
 // ---------------------------------------------------------------------------------------------------
+// AV2 the śodhana trace (IR-AV §3)
+// ---------------------------------------------------------------------------------------------------
+
+/**
+ * IR-AV §3.4: the pair's branch and value of this sign without the nodes as occupants, where that differs (the node
+ * rule is UNVERIFIED, strength §A5). `counted` is the node standing in the pair.
+ */
+export interface NodeAlternative {
+  counted: ('Ra' | 'Ke')[]
+  branch: EkadhipatyaBranch
+  after: number
+}
+
+/** IR-AV §3.1: one sign of a target's trace. `before` and `after` are the result's own rows. */
+export interface ShodhanaTraceRecord {
+  sign: number
+  trikona: { branch: TrikonaBranch; before: number; after: number }
+  ekadhipatya: { branch: EkadhipatyaBranch; before: number; after: number; nodes?: NodeAlternative }
+}
+
+/** IR-AV §3.4: the occupants setting without the nodes, for the two settings that count them. */
+const NODE_FREE: Readonly<Partial<Record<AvSettings['ekadhipatya']['occupants'], AvSettings['ekadhipatya']['occupants']>>> = {
+  planetsLagnaNodes: 'planetsLagna',
+  planetsNodes: 'planetsOnly',
+}
+
+/**
+ * IR-AV §3: the śodhana trace of every target (SEVEN order, 12 records each in sign order) from the BAV rows and the D1
+ * signs, under the chart's settings. The branches and values come from `trikonaPass` and `ekadhipatyaPass`, the
+ * functions that give the `trikona` and `ekadhipatya` rows. Under an occupants setting that counts the nodes, each
+ * pair is recomputed without them, and both records of a pair whose branch or value then differs on either sign carry
+ * the `nodes` member (§3.4).
+ */
+export function shodhanaTraceOf(
+  bav: Readonly<Record<SevenPlanetId, readonly number[]>>,
+  signs: AshtakavargaSigns,
+  av: AvSettings,
+): Record<SevenPlanetId, ShodhanaTraceRecord[]> {
+  const occupied = occupiedSigns(signs, av.ekadhipatya.occupants)
+  const nodeFree = NODE_FREE[av.ekadhipatya.occupants]
+  const occNodeFree = nodeFree === undefined ? null : occupiedSigns(signs, nodeFree)
+  const out = {} as Record<SevenPlanetId, ShodhanaTraceRecord[]>
+  for (const T of SEVEN_PLANET_IDS) {
+    const tri = trikonaPass(bav[T], av.trikona.twoZerosRule)
+    const eka = ekadhipatyaPass(tri.row, occupied, av.ekadhipatya)
+    const records: ShodhanaTraceRecord[] = Array.from({ length: 12 }, (_, s) => ({
+      sign: s,
+      trikona: { branch: tri.branch[s] as TrikonaBranch, before: cell(bav[T], s), after: cell(tri.row, s) },
+      ekadhipatya: { branch: eka.branch[s] as EkadhipatyaBranch, before: cell(tri.row, s), after: cell(eka.row, s) },
+    }))
+    if (occNodeFree !== null) {
+      const alt = ekadhipatyaPass(tri.row, occNodeFree, av.ekadhipatya)
+      for (const [a, b] of EKADHIPATYA_PAIRS) {
+        const differs = (s: number): boolean => alt.branch[s] !== eka.branch[s] || alt.row[s] !== eka.row[s]
+        if (!differs(a) && !differs(b)) continue
+        const counted = (['Ra', 'Ke'] as const).filter((n) => mod(signs[n], 12) === a || mod(signs[n], 12) === b)
+        for (const s of [a, b]) {
+          const rec = records[s] as ShodhanaTraceRecord
+          rec.ekadhipatya.nodes = { counted: [...counted], branch: alt.branch[s] as EkadhipatyaBranch, after: cell(alt.row, s) }
+        }
+      }
+    }
+    out[T] = records
+  }
+  return out
+}
+
+/** The trace without §3.4's `nodes` member, which `AshtakavargaResult` carries once INT adds it (IR-AV §14 item 1). */
+function withoutNodes(trace: Record<SevenPlanetId, ShodhanaTraceRecord[]>): NonNullable<AshtakavargaResult['shodhanaTrace']> {
+  const out: NonNullable<AshtakavargaResult['shodhanaTrace']> = {}
+  for (const T of SEVEN_PLANET_IDS) {
+    out[T] = trace[T].map((r) => ({
+      sign: r.sign,
+      trikona: { ...r.trikona },
+      ekadhipatya: { branch: r.ekadhipatya.branch, before: r.ekadhipatya.before, after: r.ekadhipatya.after },
+    }))
+  }
+  return out
+}
+
+// ---------------------------------------------------------------------------------------------------
+// AV3 the BAV offsets (IR-AV §4)
+// ---------------------------------------------------------------------------------------------------
+
+/**
+ * IR-AV §4: the table in force as house offsets, target → contributor → houses (1…12 ascending, counted inclusively
+ * from the contributor's sign), in SEVEN and contributor order. Rotated by each contributor's sign it is `prastara`.
+ */
+export function bavOffsets(variant: AvSettings['bavVariant']): NonNullable<AshtakavargaResult['bavOffsets']> {
+  const t = bavTable(variant)
+  const table: Record<string, Record<string, number[]>> = {}
+  for (const T of SEVEN_PLANET_IDS) {
+    const row: Record<string, number[]> = {}
+    for (const C of AV_CONTRIBUTORS) row[C] = [...t[T][C]]
+    table[T] = row
+  }
+  return { variant, table }
+}
+
+// ---------------------------------------------------------------------------------------------------
 // §A6 Shodhya pinda (BPHS 69.1–4)
 // ---------------------------------------------------------------------------------------------------
 
@@ -315,7 +491,7 @@ export function rasiMultipliers(rm: AvSettings['rasiMultiplier']): Twelve<number
   return [7, 10, 8, 4, 10, rm.virgo, 7, 8, 9, rm.capricorn, 11, 12]
 }
 
-/** spec strength §A6 graha multipliers (grahamana): `table` (chakras, worked examples) or `verseText`. */
+/** spec strength §A6 graha multipliers (grahamana): `table` (cakras, worked examples) or `verseText`. */
 export function grahaMultipliers(set: AvSettings['grahaMultiplierSet']): Record<SevenPlanetId, number> {
   if (set === 'verseText') return { Su: 6, Mo: 6, Ma: 8, Me: 6, Ju: 10, Ve: 7, Sa: 6 }
   return { Su: 5, Mo: 5, Ma: 8, Me: 5, Ju: 10, Ve: 7, Sa: 5 }
@@ -346,8 +522,17 @@ export function shodhyaPinda(
 /** Input: D1 sign index of Su..Sa, Ra, Ke and the Lagna (`As`). */
 export type AshtakavargaSigns = Record<PlanetId | 'As', number>
 
-/** Full Ashtakavarga of a chart (strength Part A). Appends INVARIANT_VIOLATION / UNVERIFIED_RULE warnings. */
-export function computeAshtakavarga(signs: AshtakavargaSigns, settings: CalcSettings, warnings: ChartWarning[] = []): AshtakavargaResult {
+/**
+ * Full Ashtakavarga of a chart (strength Part A). Appends INVARIANT_VIOLATION / UNVERIFIED_RULE warnings. Always sets
+ * `bavOffsets` and `kakshyaSource` (IR-AV §4, §5); sets `shodhanaTrace` iff `opts.trace` (IR-AV §3, §8: the chart asks
+ * for it when the birth time is known; the unknown-time state walk does not).
+ */
+export function computeAshtakavarga(
+  signs: AshtakavargaSigns,
+  settings: CalcSettings,
+  warnings: ChartWarning[] = [],
+  opts: { trace?: boolean } = {},
+): AshtakavargaResult {
   const av = settings.strength.ashtakavarga
   for (const k of Object.keys(signs) as (keyof AshtakavargaSigns)[]) {
     const v = signs[k]
@@ -357,7 +542,7 @@ export function computeAshtakavarga(signs: AshtakavargaSigns, settings: CalcSett
     warnings.push({
       code: 'UNVERIFIED_RULE',
       severity: 'warning',
-      message: 'Ashtakavarga: BPHS literal-text table (known errata; Jupiter total 54, SAV 335) — traceability only',
+      message: 'Aṣṭakavarga: BPHS literal-text table (known errata; Jupiter total 54, SAV 335) — traceability only',
       source: 'strength §A2.2',
     })
   }
@@ -366,7 +551,7 @@ export function computeAshtakavarga(signs: AshtakavargaSigns, settings: CalcSett
     warnings.push({
       code: 'UNVERIFIED_RULE',
       severity: 'error',
-      message: 'Ashtakavarga: savIncludesLagna = true is reserved and not specified; SAV is the sum of the 7 planetary BAVs',
+      message: 'Aṣṭakavarga: savIncludesLagna = true is reserved and not specified; SAV is the sum of the 7 planetary BAVs',
       source: 'strength §A2.3',
     })
   }
@@ -406,7 +591,7 @@ export function computeAshtakavarga(signs: AshtakavargaSigns, settings: CalcSett
     warnings.push({
       code: 'INVARIANT_VIOLATION',
       severity: 'error',
-      message: `Ashtakavarga invariant violated: ${problems.join('; ')}`,
+      message: `Aṣṭakavarga invariant violated: ${problems.join('; ')}`,
       source: 'strength §A3',
     })
   }
@@ -420,5 +605,8 @@ export function computeAshtakavarga(signs: AshtakavargaSigns, settings: CalcSett
     pinda,
     invariantsOk: problems.length === 0,
     expectedTotals: { bav: expected, sav: expectedSav },
+    ...(opts.trace === true ? { shodhanaTrace: withoutNodes(shodhanaTraceOf(bav, signs, av)) } : {}),
+    bavOffsets: bavOffsets(av.bavVariant),
+    kakshyaSource: KAKSHYA_SOURCE,
   }
 }

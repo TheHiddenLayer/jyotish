@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jyotish · instruments · 03 Gocara Strands</title>
+<script>window.__errors=[];addEventListener('error',function(e){__errors.push(e.message)});(function(){var s=new URLSearchParams(location.search).get('scheme');if(s!=='light'&&s!=='dark')s=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=s;})();</script>
+<link rel="stylesheet" href="../jyotish.css">
+<link rel="stylesheet" href="instruments.css">
+<style>
+  /* T1-03 layout (INSTRUMENTS §2, I1 views). Canvas content: 1100 × 683 at 1440, 940 × 683 at 1280.
+     Traditional (the default) is the shipped Transit view (Transits.tsx, transits.css): the charts row (the D1 at its
+     400 px | the Nakṣatra Cakra, two equal tracks of at least 428 px, 8 px apart), the gocara panel (its table at the
+     shipped widths, Σ 784, the SAV strip under it), the Śani panel (Saturn's periods, birth to 80 years: the timeline,
+     then the list), every panel at the shipped padding (12 14), 8 px apart; it scrolls as the shipped view does.
+     Strands (?view=strands, and the blind read ?bare=1): the strands card (640 at 1440, 480 at 1280; body
+     608 × 607 and 448 × 607; the scene starts 7 px below the title row, so the top ghost margin never meets it) | the
+     cakra over the Ledger (450). The cakra's body is 380 px tall in both views (R_b 189: the bezel's nakṣatra names
+     fit their band, the widest 25.5 px in 29.7 px), so moving it between the views never changes its drawing. The
+     hidden view keeps its layout (drawn, audited, copyable) out of sight and out of the tab order. */
+  .canvas { position: relative; }
+  .canvas > .gs-at { flex: none; margin-top: 0; padding: 6px 12px; } /* R-G: an ?at= outside the coverage, clamped, in words (above both views) */
+  .gs-win[hidden] { display: none !important; }
+  .vview[hidden] { position: absolute; inset: 10px; visibility: hidden; pointer-events: none; } /* display stays the view's own (author rules beat [hidden]) */
+  .vview.tv { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1 1 auto; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-gutter: stable; } /* the gutter is kept: the scroll bar appearing once the tables fill the view never re-sizes the cards (a re-mount after ready) */
+  .vview.tv > * { flex: none; }
+  .vview.tv:not([hidden]) { position: relative; } /* the scroller contains its sr-only (absolute) lists: they never extend the canvas */
+  .tr-top { display: grid; grid-template-columns: minmax(464px, 1fr) minmax(428px, 1fr); gap: 8px; min-height: 0; } /* the D1 panel: its chart's 436 (400 + the kit's 2 × 18) + 2 × 14; the wheel's: the shipped 428 */
+  .tr-top > .icard[data-inst='cakra'] > .ic-b { flex: 1 1 0; height: auto; min-height: 380px; } /* beside the D1 the wheel takes the row's height: drawn at the D1's edge (400), as the shipped wheel (chartEdge) */
+  .tr-top > .gs-d1 { padding: 12px 14px; display: flex; flex-direction: column; align-items: stretch; }
+  .tr-top > .gs-d1 > .chartwrap { align-self: center; width: 100%; display: flex; justify-content: center; }
+  /* the strands card's 10 px gutter is its margin, not a column gap: the kit's row check (K.layout.rows) sums a gap
+     per child, and the cakra and the Ledger share one column (kit request: count grid tracks, not children) */
+  .vview.gs { display: grid; grid-template-columns: 650px 450px; grid-template-rows: auto minmax(0, 1fr); column-gap: 0; row-gap: 10px; min-height: 0; flex: 1 1 auto; }
+  .tr-top > *, .vview.gs > * { min-width: 0; min-height: 0; }
+  .vview.gs > .icard[data-inst='gocara'] { grid-row: 1 / 3; margin-right: 10px; }
+  .icard[data-inst='cakra'] > .ic-b { flex: none; height: 380px; }
+  @media (max-width: 1439px) {
+    .vview.gs { grid-template-columns: 490px 450px; }
+  }
+  /* a collapsed card keeps the view's grid (the kit's collapsed row is a flex row): beside the D1 the cakra is the
+     kit's 48 px rail; in the Strands view the strands rail gives its width to the column, and the cakra above the
+     Ledger folds to a 48 px title bar */
+  .irow.tr-top.ic-has-collapsed { display: grid !important; grid-template-columns: 464px 48px; justify-content: start; } /* the D1 keeps its designed 464 px (it never grows to the row) */
+  .irow.gs.ic-has-collapsed { display: grid !important; }
+  .irow.gs.ic-has-collapsed:has(> .icard[data-inst='gocara'].ic-collapsed) { grid-template-columns: 58px minmax(0, 1fr); }
+  .vview.gs > .icard[data-inst='cakra'].ic-collapsed { width: auto !important; min-width: 0; padding: 10px 16px; }
+  .vview.gs > .icard[data-inst='cakra'].ic-collapsed .ic-h { flex-direction: row; height: 28px; }
+  .vview.gs > .icard[data-inst='cakra'].ic-collapsed .ic-t { writing-mode: horizontal-tb; }
+  .vview.gs > .icard[data-inst='cakra'].ic-collapsed .ic-t .deva { margin: 0 0 0 7px; }
+  .icard[data-inst='gocara'] { position: relative; }
+  .ic-b[data-mount='gocara'] > svg { top: 7px; }
+  .ic-b[data-mount='gocara'] > svg.gs-held { opacity: 0; pointer-events: none; } /* the rest drawing under a flight's frames: it keeps the keyboard focus until the landing */
+  .icard[data-inst='gocara'] .ic-sr > .sr-only { margin: 0; padding: 0; } /* the kit's spoken list is a <ul>: its UA margin (13 px) put its 1 px box below the card (kit request: reset it in instruments.css) */
+  .gs-refk { font-weight: 400; font-size: var(--fs-xs); line-height: 14px; font-family: var(--font-ui); color: var(--text-3); margin-right: -2px; }
+  .ic-h .ctl.gs-bodies { height: 24px; padding: 0 7px; gap: 5px; }
+  .ic-h .ctl.gs-bodies[aria-expanded='true'] { background: var(--bg-hover); }
+  .gs-ref .rf-s { display: none; }
+  @media (max-width: 1439px) {
+    /* 1280 (a 448 px title row): the Devanagari, the Ref key, the Layers word and the stepper's key hints go, and the
+       Reference segment shows the gutter's keys (Mo, As, Ar; the names in the buttons' names and titles); the title
+       keeps both words and the stepper its event's word (Event) between its arrows */
+    .icard[data-inst='gocara'] .ic-t .deva, .icard[data-inst='gocara'] .gs-refk, .icard[data-inst='gocara'] .gs-bodies .lbl, .icard[data-inst='gocara'] .ic-step .kbds { display: none; }
+    .icard[data-inst='gocara'] .gs-ref .rf-l { display: none; }
+    .icard[data-inst='gocara'] .gs-ref .rf-s { display: inline; }
+    .icard[data-inst='gocara'] .gs-ref button { padding: 0 8px; }
+  }
+
+  /* the Layers panel (a disclosure under its button): strands offered by window length, natal staff lines (≤ 3 pins), the background */
+  .gs-menu { position: absolute; z-index: 5; top: 40px; width: 252px; padding: 6px 0; background: var(--bg-raised); border-radius: var(--r-md); box-shadow: var(--e2, var(--e1)), 0 0 0 1px var(--line-strong); }
+  .gs-menu[hidden] { display: none; }
+  .gs-menu .mh { display: flex; align-items: center; height: 22px; padding: 0 12px; font-weight: 500; font-size: var(--fs-xs); line-height: 14px; font-family: var(--font-ui); color: var(--text-3); white-space: nowrap; }
+  .gs-menu .mi { display: grid; grid-template-columns: 16px 24px minmax(0, 1fr) auto; align-items: center; column-gap: 6px; width: 100%; height: 24px; padding: 0 12px; text-align: left; font-weight: 400; font-size: var(--fs-sm); line-height: 16px; font-family: var(--font-ui); color: var(--text-1); white-space: nowrap; }
+  .gs-menu .mi:hover { background: var(--bg-hover); }
+  .gs-menu .mi[aria-disabled='true'] { color: var(--text-4); }
+  .gs-menu .mi .bx { display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--line-control); color: var(--accent-ink); }
+  .gs-menu .mi .bx .ico { width: 10px; height: 10px; stroke-width: 1.5; visibility: hidden; }
+  .gs-menu .mi[aria-checked='true'] .bx { background: var(--accent); box-shadow: none; }
+  .gs-menu .mi[aria-checked='true'] .bx .ico { visibility: visible; }
+  .gs-menu .mi[role='radio'] .bx { border-radius: 50%; }
+  .gs-menu .mi .ab { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .gs-menu .mi .nt { font-weight: 400; font-size: var(--fs-xs); line-height: 14px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .gs-menu .sep { height: 1px; margin: 5px 0; background: var(--line); }
+  .gs-menu .mn { padding: 0 12px 4px; font-weight: 400; font-size: var(--fs-xs); line-height: 14px; font-family: var(--font-ui); color: var(--text-3); white-space: normal; overflow-wrap: anywhere; } /* the note wraps inside the menu (two lines at most: the page audits it) */
+  .gs-menu .mi:focus-visible { outline: none; background: var(--bg-hover); box-shadow: inset 2px 0 0 var(--accent); }
+
+  /* the traditional companions: panels with a 28 px title row (the card's), their tables bleeding 8 px into the
+     panel padding (as every Observatory ptable), so a selected row's 2 px accent bar and its wash render whole */
+  .gs-sani, .gs-gt, .gled { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 12px 14px; }
+  .gs-sani > *, .gs-gt > *, .gled > * { flex: none; min-width: 0; }
+  .gs-gt { flex: none; }
+  .gt-h { display: flex; align-items: center; gap: 8px; height: 28px; min-width: 0; white-space: nowrap; }
+  .gt-h .h-note { min-width: 0; overflow: hidden; text-overflow: clip; }
+  .gt-h .tag { flex: none; } .gt-h .tag + .tag { margin-left: -2px; } /* 6 px between tags (the row's 8 px gap less 2) */
+  .gt-h .gt-src { flex: none; }
+  .gt-n { height: 16px; margin-top: -2px; font-size: var(--fs-xs); line-height: 16px; white-space: nowrap; overflow: hidden; }
+  .gc-led { flex: 1 1 0 !important; min-height: 0; margin: 2px -8px 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-gutter: stable; }
+  .gc-led thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-surface); }
+  .gc-led .ltable { width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; } /* separate: the sticky header carries its own rule, so no row scrolled beneath it shows through; the scroller is the bleed */
+  .gc-led .ltable th:last-child, .gc-led .ltable td:last-child { padding-right: 12px; } /* clear of the overlay scrollbar */
+  .gc-goc { margin-top: 2px; }
+  .ptable tr.past td { color: var(--text-3); }
+  .ptable tr.past .gab, .ptable tr.past b { color: var(--text-2); }
+  /* the SAV strip (the shipped .sav): a bordered row of 12 sign cells and the total */
+  .gc-sav .sav { margin-top: 12px; }
+  .gc-sav .sav-r { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)) minmax(44px, auto); border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
+  .gc-sav .sav-c { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px 6px; min-width: 0; border-left: 1px solid var(--line-faint); }
+  .gc-sav .sav-c:first-child { border-left: 0; }
+  .gc-sav .sav-c .s { font-weight: 400; font-size: var(--fs-xs); line-height: 15px; color: var(--text-3); }
+  .gc-sav .sav-c .v { font-weight: 600; font-size: var(--fs-md); line-height: 18px; color: var(--text-1); font-variant-numeric: tabular-nums; }
+  .gc-sav .sav-c .g { min-height: 15px; font-weight: 500; font-size: var(--fs-xs); line-height: 15px; color: var(--text-2); text-align: center; white-space: normal; max-width: 100%; }
+  .gc-sav .sav-c.tot { background: var(--bg-sunken); border-left: 1px solid var(--line); }
+  /* the Śani panel (the shipped .tr-saturn): the timeline (10 px text, the instruments' floor; shipped 9.5), the list */
+  .gc-sani { margin-top: 2px; }
+  .sat-tl { margin: 0 0 10px; min-width: 0; }
+  .sat-tl svg { display: block; overflow: visible; font-family: var(--font-ui); }
+  .sat-tl .lane-n { fill: var(--text-3); font-weight: 500; font-size: 10px; }
+  .sat-tl .lane { fill: var(--seg-b); }
+  .sat-tl .grid { stroke: var(--line); shape-rendering: crispEdges; }
+  .sat-tl .tick-t { fill: var(--text-3); font-weight: 500; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .sat-tl .raw { stroke: var(--line-strong); shape-rendering: crispEdges; }
+  .sat-tl .raw:not(.p2) { fill: var(--seg-a); }
+  .sat-tl .raw.p2 { stroke: var(--text-3); }
+  .sat-tl .hatch-l { stroke: var(--text-3); }
+  .sat-tl .hatch-l.past { stroke: var(--text-4); }
+  .sat-tl .frame { fill: none; stroke: var(--text-2); stroke-width: 1; shape-rendering: crispEdges; }
+  .sat-tl .raw.past { stroke: var(--line); }
+  .sat-tl .raw.p2.past, .sat-tl .frame.past { stroke: var(--text-4); }
+  .sat-tl .cur-o { fill: none; stroke: var(--accent); stroke-width: 1; shape-rendering: crispEdges; }
+  .sat-tl .now-pin { fill: var(--accent); }
+  .sat-tl .now-t { fill: var(--accent); font-weight: 600; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .sat-tl .at line { stroke: var(--text-2); stroke-dasharray: 2 2; shape-rendering: crispEdges; }
+  .sat-tl .at-t { fill: var(--text-2); font-weight: 500; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .sat-tl .pin-ko { stroke: none; }
+  .sat-tl .pin-ko:not(.p2) { fill: var(--seg-a); }
+  .sat-tl .pin-ko.lane-ko { fill: var(--seg-b); }
+  .sat-tl .in-t { fill: var(--text-1); font-weight: 500; font-size: 10px; font-variant-numeric: tabular-nums; }
+  .sat-tl .in-ko { fill: var(--bg-surface); stroke: none; } /* the peak's figure on a plate in the surface tone (the shipped halo, without a glyph stroke) */
+  .sat-tl .in-t.past { fill: var(--text-3); }
+  .sat-tl .in-t.cur { fill: var(--accent); font-weight: 600; }
+  .sat-tw { container-type: inline-size; }
+  .sat-t { width: 100%; margin: 0; border-collapse: collapse; font-weight: 400; font-size: var(--fs-sm); line-height: 16px; font-family: var(--font-ui); }
+  .sat-t thead th { height: 28px; padding: 0 12px 0 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 500; font-size: var(--fs-xs); line-height: 14px; color: var(--text-3); white-space: nowrap; vertical-align: middle; }
+  .sat-t td, .sat-t tbody th { height: 24px; padding: 0 12px 0 0; border-bottom: 1px solid var(--line-faint); text-align: left; font-weight: 400; color: var(--text-2); vertical-align: middle; }
+  .sat-t tbody th { padding-top: 4px; font-weight: 500; color: var(--text-1); white-space: nowrap; vertical-align: top; }
+  .sat-t td.stc { white-space: nowrap; }
+  .sat-t .stt { font-size: var(--fs-xs); color: var(--text-3); }
+  .sat-t .stt.num { font-variant-numeric: tabular-nums; }
+  .sat-t .stt.run { font-weight: 500; color: var(--text-1); }
+  .sat-t td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .sat-t tr.past td.num { color: var(--text-3); }
+  .sat-t tr > :last-child { padding-right: 0; }
+  .sat-t .it { white-space: nowrap; }
+  .sat-t .sep { margin: 0 6px; color: var(--text-4); }
+  @container (max-width: 479px) {
+    .sat-t td, .sat-t tbody th { padding-right: 8px; }
+    .sat-t tr > :last-child { padding-right: 0; }
+    .sat-t tbody th, .sat-t td.stc, .sat-t .it { white-space: normal; }
+  }
+  .gs-d1 .mo-rg { color: var(--caution); }
+  /* the D1's key (d1Key): the Observatory legend's grammar, wrapping in the panel; its samples at the 10 px floor */
+  .gs-d1 .gs-d1-key { flex-wrap: wrap; height: auto; row-gap: 4px; column-gap: 14px; padding: 8px 0 0; justify-content: center; white-space: normal; }
+  .gs-d1 .gs-d1-key .lk { white-space: nowrap; }
+  .gs-d1 .gs-d1-key .gs-n10 { font-size: 10px; }
+  .gs-gt .gt-k { display: block; margin: 2px 0 6px; line-height: 16px; }
+  .gs-gt .gt-k .pmark { margin: 0 2px; vertical-align: middle; }
+  .gs-gt .gt-k .pmark .rekha { stroke: var(--text-1); stroke-width: 2; stroke-linecap: round; }
+  .gs-gt .gt-k .pmark .bindu { fill: var(--line-control); }
+  /* the gocara table (the shipped Transits .gt): ten columns on their shipped widths (Σ 784, spread pro rata), 24 px
+     rows under a 28 px header; every cell one 16 px line, tags on the text's baseline */
+  .ptable.gt { min-width: 800px; }
+  .gt tbody th { height: 24px; padding: 0 6px 0 8px; text-align: left; font-weight: 400; font-size: var(--fs-sm); line-height: 16px; color: var(--text-2); border-bottom: 1px solid var(--line-faint); white-space: nowrap; overflow: hidden; }
+  .gt tbody tr:last-child > * { border-bottom: 0; }
+  .gt tr.divider > * { border-top: 1px solid var(--line-strong); }
+  .gt tr.sel > * { background: var(--accent-wash); color: var(--text-1); }
+  .gt tr.sel > th { box-shadow: inset 2px 0 0 var(--accent); }
+  .gt tr.sel td:first-child { box-shadow: none; }
+  .gt .n { text-align: right; }
+  .gt .gab { width: var(--gab-w, 22px); }
+  .gt .sab { font-weight: 500; color: var(--text-1); }
+  .gt td b { font-weight: 600; color: var(--text-1); }
+  .gt td b.as { color: var(--lagna); }
+  .gt .tag { display: inline-block; line-height: 17px; vertical-align: baseline; margin-top: -1px; margin-bottom: -1px; }
+  .gt .tag.gdisp { margin-left: 6px; }
+  .gt td :is([lang='hi'], [lang='sa-Deva']):not(.tag), .gt tbody th :is([lang='hi'], [lang='sa-Deva']) { line-height: 0; }
+  .tag.caution { color: var(--caution); box-shadow: inset 0 0 0 1px var(--caution); background: var(--caution-wash); }
+  .tag.unv { color: var(--text-3); background: transparent; }
+  .gt .pmark { display: inline-block; margin-left: 6px; vertical-align: middle; }
+  .gt .pmark .rekha { stroke: var(--text-1); stroke-width: 2; stroke-linecap: round; }
+  .gt .pmark .bindu { fill: var(--line-control); }
+  .gt tbody tr:focus-visible, .ltable tbody tr:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+  /* the blind read (?bare=1) is of the strands alone: the cakra and the Ledger beside them go, and so do the hidden
+     Traditional view's companions (kit request: PAGE_BARE to treat every [data-companion] as a companion) */
+  html[data-bare='1'] .vview.gs > .icard[data-inst='cakra'], html[data-bare='1'] .gled { visibility: hidden; } /* laid out (the row keeps its shape, the cakra its audit), unseen */
+  html[data-bare='1'] .gs-gt, html[data-bare='1'] .gs-sani { display: none; }
+  .ltable tr { cursor: default; }
+  .ltable tr:hover td { background: var(--bg-hover); }
+  .ltable tr.at td { background: var(--accent-wash); }
+  .ltable tr.thin-m td:first-child { box-shadow: inset 2px 0 0 var(--text-3); } /* a thinned event: its label had no room on the strands */
+  .inst .g-k.thin { pointer-events: auto; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+  /* view bar: the Window group (zoom − +), each key its own button (the instant is the time bar's, I5) */
+  .vb-g { display: inline-flex; align-items: center; gap: 1px; margin-left: 4px; }
+  .vb-g > .lbl { padding: 0 3px 0 4px; color: var(--text-3); font-weight: 400; font-size: var(--fs-sm); line-height: 1; font-family: var(--font-ui); white-space: nowrap; }
+  .ctl.kb1 { min-width: 24px; min-height: 24px; padding: 0 2px; gap: 0; justify-content: center; }
+  .ctl:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  /* the rule line's width key (three strokes at the three widths) and the kakṣyā note */
+  .ic-rule[data-rule='gocara'] .rl-checks { margin-left: auto; } /* the push without a spacer element: its flex gap (6 px) goes to the line */
+  .ic-rule .gs-key { display: inline-flex; align-items: center; flex: none; gap: 3px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+  .ic-rule .gs-sw { display: inline-block; width: 10px; background: var(--text-2); margin-left: 3px; }
+  .ic-rule .gs-sw:first-child { margin-left: 0; }
+  .ic-rule .gs-sw.w1 { height: 1.25px; } .ic-rule .gs-sw.w2 { height: 2.25px; } .ic-rule .gs-sw.w3 { height: 3.5px; }
+  .ic-rule .gs-kn { flex: none; color: var(--text-3); }
+  .ic-rule .gs-kn .rl-dot { margin: 0 4px 0 0; }
+
+  /* the strands SVG (classes on top of instruments.css; one meaning per token, §1.5) */
+  .inst .sb-a { fill: var(--chart-fill); } .inst .sb-b { fill: var(--seg-b); }
+  .inst .gh, .inst .gs-mg { opacity: .35; } /* a ghost repeats the opposite edge (redundant): the spec's 35 %, so a ghost never reads as a past strand (text-3 at full opacity); the wash marks the margin */
+  .inst .gm { fill: var(--seg-a); } /* ghost margins: the 15° beyond each seam */
+  .inst .bd-l { stroke: var(--chart-line); stroke-width: 1; }
+  .inst .kk-l { stroke: var(--line-faint); stroke-width: 1; }
+  .inst .seam { stroke: var(--chart-frame); stroke-width: 1; } /* the 390° frame's two seams */
+  .inst .wrap { fill: none; stroke: var(--text-3); stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; } /* the wrap glyph at each seam */
+  .inst .wrap-g { pointer-events: bounding-box; }
+  .inst .gut-l { stroke: var(--chart-line); stroke-width: 1; }
+  .inst .yr-l { stroke: var(--line); stroke-width: 1; } /* --line: visible on both band fills in both schemes */
+  .inst .sd { fill: none; stroke: var(--text-1); stroke-linejoin: round; stroke-linecap: butt; }
+  .inst .sd.w0 { stroke-width: 1.75; } .inst .sd.w1 { stroke-width: 1.25; } .inst .sd.w2 { stroke-width: 2.25; } .inst .sd.w3 { stroke-width: 3.5; } .inst .sd.nd { stroke-width: 2.5; }
+  .inst .sd.vk.w0, .inst .sd.vk.w1 { stroke-dasharray: 4 3; } .inst .sd.vk.w2 { stroke-dasharray: 4.5 3; } .inst .sd.vk.w3 { stroke-dasharray: 7 3; } /* dash 4/3 = vakra, the dash grows with the width so a wide strand still reads dashed */
+  .inst .sd.past { stroke: var(--text-3); }
+  /* casing: a 1.5 px --chart-fill halo either side, under each strand in focus order (a cartographic casing, not a glow) */
+  .inst .sd-cs { fill: none; stroke: var(--chart-fill); stroke-linejoin: round; stroke-linecap: butt; }
+  .inst .sd-cs.w0 { stroke-width: 4.75; } .inst .sd-cs.w1 { stroke-width: 4.25; } .inst .sd-cs.w2 { stroke-width: 5.25; } .inst .sd-cs.w3 { stroke-width: 6.5; } .inst .sd-cs.nd { stroke-width: 5.5; }
+  .inst .sf-mo { stroke: var(--text-2); stroke-width: 1.5; }
+  .inst .sf-as { stroke: var(--lagna); stroke-width: 1; }
+  /* the birth time unknown (--caution, the birth-time uncertainty token, §1.5): the Candra's day range, a wash between
+     its two edge lines (dashed: neither is the Candra); on the cakra a natal range arc and its two end ticks */
+  .inst .sf-band { fill: var(--caution-wash); }
+  .inst .sf-mo.rg { stroke: var(--caution); stroke-width: 1; stroke-dasharray: 3 2; }
+  .inst .rg-a { fill: none; stroke: var(--caution); stroke-width: 2.5; stroke-linecap: butt; }
+  .inst .tk.rg { stroke: var(--caution); stroke-width: 1; }
+  .inst .sf-pin { stroke: var(--chart-line); stroke-width: 1; stroke-dasharray: 2 2; }
+  .inst .stf { fill: var(--text-2); font-weight: 600; font-size: 10px; line-height: normal; }
+  .inst .stf.as { fill: var(--lagna); }
+  .inst .stf.pin { fill: var(--text-3); }
+  .inst .sl { fill: var(--text-1); font-weight: 600; font-size: 11px; line-height: normal; }
+  .inst .sl.past { fill: var(--text-3); }
+  .inst .sl .na { fill: var(--text-3); font-weight: 400; font-size: 10px; }
+  .inst .chip-r { fill: none; stroke: var(--line-strong); stroke-width: 1; } /* the BAV chip: a bordered numeral beside its strand (rx 3, as the selection pill) */
+  .inst .chip-r.past { stroke: var(--line); }
+  .inst .chip-t { fill: var(--text-1); font-weight: 600; font-size: 10px; line-height: normal; }
+  .inst .chip-t.past { fill: var(--text-3); }
+  .inst .ld { fill: none; stroke: var(--text-3); stroke-width: 1; } /* §1.10 elbow leader: a chip tied back to its entry */
+  .inst .stn { fill: var(--chart-fill); stroke: var(--text-1); stroke-width: 1; } /* open: the band's fill inside, over any strand width */
+  .inst .stn.past { stroke: var(--text-3); }
+  .inst .stn-t { fill: var(--text-1); font-weight: 600; font-size: 10px; line-height: normal; }
+  .inst .stn-t.past { fill: var(--text-3); }
+  .inst .stn.on-b { fill: var(--seg-b); }
+  .inst .ct { fill: var(--text-1); stroke: none; } /* a contact: a filled ink dot (r 2.5) on its knock-out disc (r 3.5) in the fill it sits on (a station is the open ring) */
+  .inst .ct.past { fill: var(--text-3); }
+  .inst .ct-ko { fill: var(--chart-fill); stroke: none; } .inst .ct-ko.on-b { fill: var(--seg-b); }
+  .inst .ct-t { fill: var(--text-2); font-weight: 400; font-size: 10px; line-height: normal; } /* pass numbers: a quieter voice than the chips */
+  .inst .ct-t.past { fill: var(--text-3); }
+  .inst .g-t { fill: var(--text-2); font-weight: 500; font-size: 10px; line-height: normal; }
+  .inst .g-t.lg { fill: var(--lagna); font-weight: 600; }
+  .inst .g-h { fill: var(--chart-num); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .g-h.one { fill: var(--text-1); font-weight: 600; }
+  .inst .hs-t { opacity: calc(1 - var(--hs, 0)); } /* SHIFT: the old house column fades out before the landing, the new one fades in after it */
+  .inst .g-s { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .g-k { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .g-k.b { fill: var(--text-2); font-weight: 500; }
+  .inst .bdot { fill: var(--text-2); }
+  .inst .ax-l { stroke: var(--line-strong); stroke-width: 1; }
+  .inst .ax-k { stroke: var(--line-strong); stroke-width: 1; }
+  .inst .ax-t { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .ax-t.yr { fill: var(--text-2); font-weight: 500; }
+  .inst .ln-bg { fill: var(--seg-b); }
+  .inst .zn-raw { fill: var(--line-strong); } /* solid: Śani in the zone sign */
+  .inst .zn-o { fill: none; stroke: var(--chart-line); stroke-width: 1; } /* outline: the named window */
+  .inst .zn-o.cur-o { stroke: var(--accent); stroke-width: 1; }
+  .inst .zn-ph { stroke: var(--text-2); stroke-width: 2; } /* a Sāḍe Sātī phase tick: 2 px, never read as the 1 px edge of the current span (now audit) */
+  .inst .zn-t { fill: var(--text-2); font-weight: 600; font-size: 10.5px; line-height: normal; }
+  .inst .zn-t .d { fill: var(--text-2); font-weight: 400; font-size: 10px; } /* a house numeral is data: ≥ 10 px */
+  .inst .zn-t.past { fill: var(--text-3); }
+  .inst .zn-h { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  .inst .now-pin { fill: var(--accent); }
+  .inst .pin-ko { stroke: none; }
+  .inst .now-l { stroke: var(--accent); stroke-width: 1; }
+  .inst .now-t { fill: var(--accent); font-weight: 600; font-size: 10px; line-height: normal; }
+  .inst .sep-c { fill: none; stroke: var(--chart-line); stroke-width: 1; stroke-dasharray: 2 3; }
+  /* the Nakṣatra cakra's ring text is 10 px, as the shipped wheel's: natal 600 text-1, transits 500 text-2, the R / C
+     marker the label's size (10 px, the text floor) */
+  .inst[data-inst='cakra'] .gk { font-size: 10px; }
+  .inst .gk.tr { fill: var(--text-2); font-weight: 500; }
+  .inst[data-inst='cakra'] .gk .mk { font-size: 10px; font-weight: 600; }
+  .inst .end-t { fill: var(--text-3); font-weight: 400; font-size: 10px; line-height: normal; }
+  /* REVEAL for a layer toggled (opacity only; the tokens go to 0 ms under reduced motion) */
+  .inst .gs-in { animation: gs-in var(--dur-fast) var(--ease-enter); }
+  .inst .gs-out { animation: gs-out var(--dur-quick) var(--ease-exit) forwards; } /* after .gs-in: a fade-out right after a fade-in wins */
+  .inst.gs-moving .gs-lb { opacity: var(--lb, 1); } .inst.gs-moving .gs-lbi { opacity: calc(1 - var(--lb, 1)); }
+  .inst.gs-moving .gs-gl { opacity: var(--gl, 1); } .inst.gs-moving .gs-gu { opacity: var(--gu, 0); }
+  @keyframes gs-out { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes gs-in { from { opacity: 0; } to { opacity: 1; } }
+  /* the overlay: view instant and hover preview (§1.6 REVEAL-class feedback; the hover is a cursor, never audited as a drawing) */
+  .gs-ov { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; transition: opacity var(--dur-fast) var(--ease-enter); }
+  .gs-ov.off { opacity: 0; transition: opacity var(--dur-quick) var(--ease-exit); }
+  .gs-ov .vi-l { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 2; }
+  .gs-ov .vi-d { fill: var(--accent); }
+  .gs-ov .vi-t { fill: var(--accent); font-weight: 600; font-size: 10px; line-height: normal; font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
+  .gs-ov .hv-l { stroke: var(--text-3); stroke-width: 1; }
+  .gs-ov .hv-t { fill: var(--text-2); font-weight: 600; font-size: 10px; line-height: normal; font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
+  .ic-b[data-mount='gocara'] { cursor: crosshair; touch-action: none; outline: none; }
+  .ic-b[data-mount='gocara'].dragging { cursor: grabbing; }
+  /* Increase Contrast (I6): the year rules, the axis, the chip borders step up to the frame ink, the ghost margins to
+     .75 (every stroke ≥ 3:1 on --chart-fill, gate "contrast") */
+  @media (prefers-contrast: more) {
+    .inst .yr-l, .inst .ax-l, .inst .ax-k, .inst .chip-r, .inst .chip-r.past { stroke: var(--chart-frame); }
+    .inst .gh, .inst .gs-mg { opacity: .75; }
+  }
+</style>
+</head>
+<body data-screen="inst-03-gocara-strands">
+<div id="root"></div>
+<script src="../data.js"></script>
+<script src="../fixtures.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/icons.js"></script>
+<script src="../js/chart.js"></script>
+<script src="../js/components.js"></script>
+<script src="data/meta.js"></script>
+<script src="data/natal.js"></script>
+<script src="data/slow.js"></script>
+<script>/* the selected state's own Gocara data (tools/gen_03-gocara-strands.py writes one file per state; the kit reads
+   it through K.state.page('gocara') and traps any other state's) */
+(function () { var q = new URLSearchParams(location.search).get('chart'); var f = { c2: '-c2', polar: '-polar', unknown: '-unknown' }[q] || '';
+  document.write('<script src="data/03-gocara-strands' + f + '.js"><\/script>'); })();</script>
+<script src="js/kit.js"></script>
+<script src="js/03-gocara-strands.js"></script>
+</body>
+</html>

@@ -140,7 +140,7 @@ export const PUBLISHED: readonly string[] = [
   "| P32 | PVR-VA Ex. 25 | Sc 19° (229°) | D45 | Sg | Sg | match |",
   "| P33 | PVR-VA Ex. 26 | Sc 12°58' (222.966667°) | D60 | Sg (26th part) | Sg (p = 25) | match. Shashtiamsa: even sign, so k = 59 − 25 = 34 → **#35 Yama (M)**. COMPUTED. |",
   "| P34 | BPHS-S p. 83 note | Cp 13°25' (283.416667°) | D60 | Pi | Pi | match. Shashtiamsa: even sign, p = 26 → **#34 Ghora (M)**. COMPUTED from the §5.1 table, which itself lists Cp 13°–13°30' even = Ghora. |",
-  "| P35 | BPHS-S p. 98 example (Venus 9s 4°32'30\") | Cp 4°32'30\" (274.541667°) | D1 / D2 / D3 / D9 / D12 / D30 | Cp / Cn / Cp / Aq / Aq / Ta | identical | match. Note: the example's stated birth data (11-2-1984 23:35 IST, New Delhi) gives Venus at Sg 27°12' in Swiss Ephemeris (Lahiri). The published longitude therefore does not match that date. Use the longitude only. |",
+  "| P35 | BPHS-S p. 98 example (Venus 9s 4°32'30\") | Cp 4°32'30\" (274.541667°) | D1 / D2 / D3 / D9 / D12 / D30 | Cp / Cn / Cp / Aq / Aq / Ta | identical | match. **Corrected (E7a):** the example's birth data were mis-transcribed here as \"11-2-1984 23:35 IST\". The book prints \"17-2-1984 at 2235 hrs. IST at New Delhi\" (BPHS-S p. 98, re-read in the archive.org OCR text). For that instant pyswisseph (Lahiri) gives Venus Cp 4°31′54.5″, 35.5″ from the printed 4°32′30″, and every other graha in the printed chart's sign (Su Aq, Mo Le, Ma Li, Me Cp, Ju Sg, Sa Li, Ra Ta, Ke Sc). The earlier \"Sg 27°12′\" came from the wrong date. Tests use the printed longitude; the D1 signs of the other grahas (needed for the relations, §1.5.3) are the printed chart's. |",
   "| P36 | PVR-D3 | Ta 5° / Ge 15° / Cn 25° | D3 `jagannatha` | Cp / Aq / Pi | identical | match |",
   "| P37 | PVR-D3 | Ta 5° | D3 `parivritti` | Cn | Cn | match |",
   "| P38 | PVR-D2 | Ta 20° / Cn 5° | D2 `pvrEvenReverse` | Ge / Sc | identical | match |",
@@ -591,4 +591,28 @@ export const W: readonly string[] = [
   "| W7 | Saptavarga `chapter6Order` | D9 own, all others shatru | 9.925 | COMPUTED |",
   "| W8 | Dasavarga | D60 own, all others mitra | 16.25 | COMPUTED |",
   "| W9 | Shodasavarga | D1 own, D9 adhimitra, D60 adhishatru, all others sama | 11.95 | COMPUTED |",
+]
+
+export const VARGA_DIGNITY_SIGNS: readonly string[] = [
+  "| p | EXALT_SIGN | DEBIL_SIGN | MT_SIGN | OWN |",
+  "|---|---|---|---|---|",
+  "| Su | Ar | Li | Le | Le |",
+  "| Mo | Ta | Sc | Ta | Cn |",
+  "| Ma | Cp | Cn | Ar | Ar, Sc |",
+  "| Me | Vi | Pi | Vi | Ge, Vi |",
+  "| Ju | Cn | Cp | Sg | Sg, Pi |",
+  "| Ve | Pi | Vi | Li | Ta, Li |",
+  "| Sa | Li | Ar | Aq | Cp, Aq |",
+]
+
+export const VD2: readonly string[] = [
+  "| Graha | D1 | D2 | D3 | D7 | D9 | D12 | D30 |",
+  "|---|---|---|---|---|---|---|---|",
+  "| Su | Sama | Swa | Sama | Sama | Sama | Sama | A. Mitra |",
+  "| Mo | Satru | Sama | Sama | Mitra | Satru | Sama | Satru |",
+  "| Ma | Swa | A. Mitra | Sama | Sama | Sama | Sama | Sama |",
+  "| Me | A. Mitra | Sama | A. Mitra | A. Mitra | A. Mitra | A. Mitra | Mitra |",
+  "| Ju | A. Satru | Sama | Mitra | Sama | Sama | Swa | A. Satru |",
+  "| Ve | A. Mitra | Sama | Swa | A. Satru | A. Satru | Swa | A. Mitra |",
+  "| Sa | Sama | Sama | Sama | A. Mitra | A. Mitra | A. Mitra | Sama |",
 ]

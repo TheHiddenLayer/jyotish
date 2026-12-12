@@ -1,0 +1,2011 @@
+{
+ "$comment": "External test vectors of plan package E5 (ephemeris range, USER ayanamsa, FAGAN_BRADLEY and USHA_SHASHI, planet-table fields, Moon phase, polar Vedic-day predicate, moonrise/moonset). Spec: docs/spec/astro-core.md §1.3.1, §2.4.1, §2.4.2, §2.5.1, §2.7, §2.8, §6.4–§6.7. Expected values come from published sources (Swiss Ephemeris documentation and source tables, Meeus, Erlewine, USNO, JPL Horizons) or are derived from them by the arithmetic stated in 'how'; none comes from this repository's code. Instants: 'Z' = UTC (= UT1 to < 1 s; the tolerances cover it); 'TD'/'jdTt' = Terrestrial Time, which the test converts to UT with the engine's ΔT. Weekday index 0 = Sunday. 'settings' are patches over the defaults (sunrise.definition default hinduGeometric, P 1013.25 hPa, T 15 °C, positions geocentric, ayanamsa LAHIRI). Times printed by Horizons as linear interpolations between 1-minute rows are given to 0.1 s; the stated tolerances apply.",
+ "package": "E5",
+ "accessed": "2026-12-07",
+ "sources": {
+  "SE-GEN": "Swiss Ephemeris General Documentation 2.10.04, https://www.astro.com/swisseph/swisseph.htm (downloaded 2026-12-07): §2.1.1 file table, §2.8.2 Fagan/Bradley, §2.8.3 Usha-Shashi, §2.8.5 Lahiri, §2.8.11 precession corrections, §10.5 IAE values.",
+  "SE-PRG": "Swiss Ephemeris Programmer's Documentation, https://www.astro.com/swisseph/swephprg.htm, §11.1 swe_set_sid_mode.",
+  "SWEPH-H": "Swiss Ephemeris source sweph.h (SE_VERSION 2.10.04), https://github.com/aloistr/swisseph/blob/master/sweph.h, the ayanamsa table entries 0 (Fagan/Bradley), 1 (Lahiri), 4 (Usha/Shashi) with their source comments.",
+  "MEEUS": "J. Meeus, Astronomical Algorithms, 2nd ed., Willmann-Bell 1998: Example 22.a (nutation), Example 33.a (Venus apparent position), chapter 47 (lunar node), Example 48.a (illuminated fraction of the Moon).",
+  "IAE": "Indian Astronomical Ephemeris 1989 p. 512 and p. 556, IAE 2019 p. 429, as transcribed in SE-GEN 10.5 (second-hand; the volumes were not accessible).",
+  "ERL": "Michael Erlewine, Astro*Dictionary (Astro*Index, © 1997), entry 'Ayanamsa', https://www.astrologysoftware.com/community/learn/dictionary/ayanamsa.html (retrieved 2026-12-07): table of ayanamsas for 1950.0 = 1950 JAN 00.923 UT.",
+  "USNO-JD": "U.S. Naval Observatory Astronomical Applications API v4.0.1, Julian Date converter, https://aa.usno.navy.mil/api/juliandate?date=YYYY-MM-DD&time=00:00:00&era=AD (retrieved 2026-12-07).",
+  "USNO-RSTT": "U.S. Naval Observatory API v4.0.1, complete Sun and Moon data for one day, https://aa.usno.navy.mil/api/rstt/oneday?date=YYYY-MM-DD&coords=LAT,LON&tz=H (upper limb, standard refraction; times rounded to the minute; retrieved 2026-12-07).",
+  "USNO-PHASES": "U.S. Naval Observatory API v4.0.1, primary Moon phases, https://aa.usno.navy.mil/api/moon/phases/date?date=2024-12-01&nump=12 (UT, to the minute): Full Moon 2024-12-15 09:02, New Moon 2024-12-30 22:27, First Quarter 2025-01-06 23:56, Last Quarter 2025-01-21 20:31, New Moon 2025-01-29 12:36.",
+  "JPL-HZ": "NASA/JPL Horizons API, https://ssd.jpl.nasa.gov/api/horizons.api, ephemeris DE441, observer tables (EPHEM_TYPE='OBSERVER'), retrieved 2026-12-07; parameters per vector in 'how'."
+ },
+ "vectors": [
+  {
+   "id": "E5-RNG-01",
+   "rule": "astro-core §1.3.1 items 1-2: present blocks and nominal bounds",
+   "kind": "ephemerisRange",
+   "input": {
+    "files": [
+     "sepl_18.se1",
+     "semo_18.se1",
+     "seas_18.se1"
+    ]
+   },
+   "expected": {
+    "blocks": [
+     18
+    ],
+    "nominalJdTt": [
+     2378496.5,
+     2597641.5
+    ]
+   },
+   "tolerance": {
+    "nominalJdTt": 0
+   },
+   "published": {
+    "SE-GEN 2.1.1 table": "sepl_18.se1 semo_18.se1 seas_18.se1 1800 CE - 2399 CE",
+    "SE-GEN 2.1.1": "Each Swiss Ephemeris file covers a period of 600 years",
+    "USNO-JD 1800-01-01 00:00:00": "2378496.500000",
+    "USNO-JD 2400-01-01 00:00:00": "2597641.500000"
+   },
+   "source": [
+    "SE-GEN",
+    "USNO-JD"
+   ],
+   "how": "Read the SE-GEN 2.1.1 file table; converted the block ends (1800-01-01 0h, 2400-01-01 0h) with the USNO Julian Date converter API."
+  },
+  {
+   "id": "E5-RNG-02",
+   "rule": "astro-core §1.3.1 item 3: usable UT bounds lie just inside the nominal block",
+   "kind": "ephemerisRange",
+   "input": {
+    "files": [
+     "sepl_18.se1",
+     "semo_18.se1",
+     "seas_18.se1"
+    ]
+   },
+   "expected": {
+    "jdUtMin": {
+     "gt": 2378496.5,
+     "lt": 2378496.6
+    },
+    "jdUtMax": {
+     "gt": 2597641.4,
+     "lt": 2597641.5
+    },
+    "roundedTo": 0.001
+   },
+   "tolerance": {
+    "bounds": "open intervals as given"
+   },
+   "published": {
+    "bound reasoning": "start: a body's position at t needs the ephemeris at t minus light-time; the light-time of Saturn, the farthest bundled body, is at most 11.1 AU x 499.005 s/AU = 0.064 d; ΔT(1800) is about 19 s. End: ΔT at 2400 is positive (Morrison-Stephenson-type extrapolations give minutes), so 2400-01-01 0h TT is before 2400-01-01 0h UT."
+   },
+   "source": [
+    "SE-GEN",
+    "USNO-JD"
+   ],
+   "how": "Bounds derived by hand from the nominal block (E5-RNG-01), the maximum geocentric distance of Saturn and the sign of ΔT. The exact bundled values 2378496.548 / 2597641.493 are COMPUTED (astro-core §1.3 REVIEW, sweph 2.10.04) and pinned by the TS test separately; they are not external.",
+   "computedReference": {
+    "jdUtMin": 2378496.548,
+    "jdUtMax": 2597641.493,
+    "note": "COMPUTED, not an external value"
+   }
+  },
+  {
+   "id": "E5-RNG-03",
+   "rule": "astro-core §1.3.1 item 4: civil limits with a 30-day margin",
+   "kind": "ephemerisRange",
+   "input": {
+    "files": [
+     "sepl_18.se1",
+     "semo_18.se1",
+     "seas_18.se1"
+    ]
+   },
+   "expected": {
+    "civilMin": {
+     "year": 1800,
+     "month": 2,
+     "day": 1
+    },
+    "civilMax": {
+     "year": 2399,
+     "month": 11,
+     "day": 30
+    }
+   },
+   "tolerance": "exact",
+   "published": {
+    "USNO-JD 1800-01-31": "2378526.500000",
+    "USNO-JD 1800-02-01": "2378527.500000",
+    "USNO-JD 2399-11-30": "2597609.500000",
+    "USNO-JD 2399-12-01": "2597610.500000"
+   },
+   "source": [
+    "USNO-JD"
+   ],
+   "how": "For any jdUtMin in (2378496.5, 2378497.5): the earliest x.5 >= jdUtMin + 30 is 2378527.5 = 1800-02-01. For any jdUtMax in (2597641.0, 2597641.5): the latest D with JD(D) + 1 <= jdUtMax - 30 is JD 2597609.5 = 2399-11-30. JDs from the USNO converter."
+  },
+  {
+   "id": "E5-AYA-01",
+   "rule": "astro-core §2.4.1: kind 'true' makes V the TRUE ayanamsa at t0",
+   "kind": "ayanamsaTt",
+   "input": {
+    "settings": {
+     "core.ayanamsa.mode": "USER",
+     "core.ayanamsa.userT0JdTt": 2435553.5,
+     "core.ayanamsa.userAyanT0Deg": 23.250182778,
+     "core.ayanamsa.userAyanT0Kind": "true"
+    },
+    "jdTt": 2435553.5,
+    "which": "true"
+   },
+   "expected": {
+    "deg": 23.250182778,
+    "dms": "23°15'00.6580\""
+   },
+   "tolerance": {
+    "deg": 1e-09
+   },
+   "published": {
+    "SE-GEN 2.8.5": "Lahiri ayanamsha (according to IAE 1985, our standard Lahiri ayanamsha): ayanamsha = 23°15' 00.658\" 21 March 1956, 0:00 TDT",
+    "SE-GEN 2.8.5 (ICRC)": "this ayanamsha value is true, not mean"
+   },
+   "source": [
+    "SE-GEN"
+   ],
+   "how": "Definition: with kind 'true' the value supplied for t0 is the true ayanamsa at t0. Input V is the published IAE value; the expected value is V itself."
+  },
+  {
+   "id": "E5-AYA-02",
+   "rule": "astro-core §2.4.1: kind 'mean' keeps the SE_SIDM_USER convention (V is the MEAN ayanamsa at t0)",
+   "kind": "ayanamsaTt",
+   "input": {
+    "settings": {
+     "core.ayanamsa.mode": "USER",
+     "core.ayanamsa.userT0JdTt": 2435553.5,
+     "core.ayanamsa.userAyanT0Deg": 23.250182778,
+     "core.ayanamsa.userAyanT0Kind": "mean"
+    },
+    "jdTt": 2435553.5,
+    "which": "mean"
+   },
+   "expected": {
+    "deg": 23.250182778
+   },
+   "tolerance": {
+    "deg": 1e-09
+   },
+   "published": {
+    "SE-PRG 11.1": "swe_set_sid_mode(SE_SIDM_USER, t0, ayan_t0): user-defined ayanamsha with reference date t0 and initial value ayan_t0 (the mean value: SE adds no nutation to it)"
+   },
+   "source": [
+    "SE-PRG"
+   ],
+   "how": "Definition of the legacy convention; V is the published IAE number used as an arbitrary input."
+  },
+  {
+   "id": "E5-AYA-03",
+   "rule": "astro-core §2.4.1: Δψ(t0) source and sign (kind 'true': mean(t0) = V - Δψ(t0))",
+   "kind": "ayanamsaTt",
+   "input": {
+    "settings": {
+     "core.ayanamsa.mode": "USER",
+     "core.ayanamsa.userT0JdTt": 2446895.5,
+     "core.ayanamsa.userAyanT0Deg": 23.0,
+     "core.ayanamsa.userAyanT0Kind": "true"
+    },
+    "jdTt": 2446895.5,
+    "which": "mean"
+   },
+   "expected": {
+    "deg": 23.001052222222,
+    "note": "23° + 3.788\" because Δψ = -3.788\""
+   },
+   "tolerance": {
+    "deg": 2.777778e-06,
+    "why": "MEEUS uses IAU 1980 nutation, SE 2.10 IAU 2000B; they differ by 0.007\" at this date"
+   },
+   "published": {
+    "MEEUS Ex. 22.a": "1987 April 10, 0h TD (JDE 2446895.5): Δψ = -3.788\", Δε = +9.443\", ε = 23°26'36.850\""
+   },
+   "source": [
+    "MEEUS"
+   ],
+   "how": "Worked example from the book; the input V = 23° is arbitrary."
+  },
+  {
+   "id": "E5-AYA-04",
+   "rule": "astro-core §2.4.1: default USER (V = 23.250221199425269, kind 'true') equals SE LAHIRI at t0",
+   "kind": "ayanamsaTt",
+   "input": {
+    "settings": "defaults with core.ayanamsa.mode = USER",
+    "jdTt": 2435553.5,
+    "which": "true"
+   },
+   "expected": {
+    "deg": 23.250218988889,
+    "dms": "23°15'00.78836\"",
+    "derivation": "23°15'00.658\" (IAE 1989 p. 556) + 0.13036\" (SE-GEN 2.8.11 Lahiri correction)"
+   },
+   "tolerance": {
+    "deg": 2.777778e-06,
+    "why": "the remaining 0.0080\" is the nutation-model difference at t0 (SE IAU 2000B 16.7769\" vs Wahr 1980 16.7689\", the latter = 0.004658035° in sweph.h)"
+   },
+   "published": {
+    "SE-GEN 2.8.5": "ayanamsha = 23°15' 00.658\" 21 March 1956, 0:00 TDT",
+    "SE-GEN 2.8.11": "The following ayanamshas have been corrected since version 2.09 by the following values: ... 1 Lahiri -0.13036\" IAU 1976",
+    "sweph.h entry 1": "{2435553.5, 23.250182778 - 0.004658035, FALSE, SEMOD_PREC_IAU_1976}, // 1: Lahiri (the subtracted value is nutation, according to Wahr 1980)"
+   },
+   "source": [
+    "SE-GEN",
+    "SWEPH-H"
+   ],
+   "how": "Sum of two published numbers; SE applies the correction by making its mean value at t0 = (V_IAE - Wahr nutation) + 0.13036\"."
+  },
+  {
+   "id": "E5-AYA-05",
+   "rule": "astro-core §2.4.1 + §2.6: default USER reproduces the IAE Lahiri mean ayanamsa",
+   "kind": "ayanamsaTt",
+   "input": {
+    "settings": "defaults with core.ayanamsa.mode = USER",
+    "jdTt": 2451545.0,
+    "which": "mean"
+   },
+   "expected": {
+    "deg": 23.857091666667,
+    "dms": "23°51'25.53\""
+   },
+   "tolerance": {
+    "deg": 5.5555556e-05,
+    "why": "astro-core §2.6 acceptance for LAHIRI vs IAE (0.2\")"
+   },
+   "published": {
+    "IAE 2019 p. 429 (via SE-GEN 10.5)": "2000-01-01 12h TT mean ayanamsa 23°51'25.53\""
+   },
+   "source": [
+    "SE-GEN",
+    "IAE"
+   ],
+   "how": "Transcribed from SE-GEN 10.5 (second-hand IAE citation, as astro-core §2.6)."
+  },
+  {
+   "id": "E5-AYA-06",
+   "rule": "astro-core §2.4.1 + §2.6: default USER reproduces the IAE Lahiri mean ayanamsa",
+   "kind": "ayanamsaTt",
+   "input": {
+    "settings": "defaults with core.ayanamsa.mode = USER",
+    "jdTt": 2447892.5,
+    "which": "mean"
+   },
+   "expected": {
+    "deg": 23.717394444444,
+    "dms": "23°43'02.62\""
+   },
+   "tolerance": {
+    "deg": 5.5555556e-05,
+    "why": "astro-core §2.6 acceptance (0.2\")"
+   },
+   "published": {
+    "IAE 1989 p. 512 (via SE-GEN 10.5)": "1990-01-01 0h TT mean ayanamsa 23°43'02.62\""
+   },
+   "source": [
+    "SE-GEN",
+    "IAE"
+   ],
+   "how": "Transcribed from SE-GEN 10.5."
+  },
+  {
+   "id": "E5-AYA-07",
+   "rule": "astro-core §2.4.2: FAGAN_BRADLEY at its epoch, with SE's documented correction",
+   "kind": "ayanamsaTt",
+   "input": {
+    "settings": {
+     "core.ayanamsa.mode": "FAGAN_BRADLEY"
+    },
+    "jdTt": 2433282.42346,
+    "which": "mean"
+   },
+   "expected": {
+    "deg": 24.041929844444,
+    "dms": "24°02'30.94744\"",
+    "derivation": "24°02'31.36\" (definition) - 0.41256\" (SE-GEN 2.8.11 correction)"
+   },
+   "tolerance": {
+    "deg": 2.77778e-07
+   },
+   "published": {
+    "SE-GEN 2.8.2": "0) Fagan/Bradley ayanamsha: ayanamsha = 24°02'31.36\" for 1 Jan. 1950 with Spica at 29 vi 06'05\" (without aberration)",
+    "SE-GEN 2.8.11": "0 Fagan-Bradley 0.41256\" Newcomb",
+    "sweph.h entry 0": "{2433282.42346, 24.042044444, FALSE, SEMOD_PREC_NEWCOMB}, // 0: Fagan/Bradley; comment: 'If \"1950.0\" means the standard epoch B1950 = JD 2433282.423 ...'"
+   },
+   "source": [
+    "SE-GEN",
+    "SWEPH-H"
+   ],
+   "how": "Difference of two published numbers."
+  },
+  {
+   "id": "E5-AYA-08",
+   "rule": "astro-core §2.4.2: FAGAN_BRADLEY against an independent table",
+   "kind": "ayanamsaTt",
+   "input": {
+    "settings": {
+     "core.ayanamsa.mode": "FAGAN_BRADLEY"
+    },
+    "jdTt": 2433282.42346,
+    "which": "mean"
+   },
+   "expected": {
+    "deg": 24.041944444444,
+    "dms": "24°02'31\""
+   },
+   "tolerance": {
+    "deg": 0.000138888889,
+    "why": "published to the arcsecond"
+   },
+   "published": {
+    "ERL": "values for 1950.0, the beginning of the Besselian Year, or 1950 JAN 00.923 UT ... 24°02'31\" AD263 Fagan-Allen"
+   },
+   "source": [
+    "ERL"
+   ],
+   "how": "Read from the Astro*Dictionary 'Ayanamsa' entry."
+  },
+  {
+   "id": "E5-AYA-09",
+   "rule": "astro-core §2.4.2: USHA_SHASHI at its epoch",
+   "kind": "ayanamsaTt",
+   "input": {
+    "settings": {
+     "core.ayanamsa.mode": "USHA_SHASHI"
+    },
+    "jdTt": 2415020.0,
+    "which": "mean"
+   },
+   "expected": {
+    "deg": 18.660961111111,
+    "dms": "18°39'39.46\""
+   },
+   "tolerance": {
+    "deg": 1.666667e-06,
+    "why": "published to 0.01\"; sweph.h's exact constant is 360 - 341.33904 = 18°39'39.456\""
+   },
+   "published": {
+    "SE-GEN 2.8.3": "4) Usha-Shashi ayanamsha: ayanamsha = 18°39'39.46 1 Jan. 1900 zePsc (Revatî) 29pi50' (today)",
+    "sweph.h entry 4": "{J1900, 360 - 341.33904, FALSE, -1}, // 4: Usha/Shashi (Robert Hand) ... We do not have this book."
+   },
+   "source": [
+    "SE-GEN",
+    "SWEPH-H"
+   ],
+   "how": "Read from the documentation and the SE source table."
+  },
+  {
+   "id": "E5-AYA-10",
+   "rule": "astro-core §2.4.2: USHA_SHASHI against an independent table",
+   "kind": "ayanamsaTt",
+   "input": {
+    "settings": {
+     "core.ayanamsa.mode": "USHA_SHASHI"
+    },
+    "jdTt": 2433282.42346,
+    "which": "mean"
+   },
+   "expected": {
+    "deg": 19.359166666667,
+    "dms": "19°21'33\""
+   },
+   "tolerance": {
+    "deg": 0.000138888889,
+    "why": "published to the arcsecond"
+   },
+   "published": {
+    "ERL": "1950.0 ... 19°21'33\" AD600 Usha-Shashi"
+   },
+   "source": [
+    "ERL"
+   ],
+   "how": "Read from the Astro*Dictionary 'Ayanamsa' entry."
+  },
+  {
+   "id": "E5-PT-01",
+   "rule": "astro-core §2.7: geocentric ecliptic latitude of every graha (planet table 'Latitude')",
+   "kind": "bodies.lat",
+   "input": {
+    "jdUt": 2451545.0,
+    "utc": "2000-01-01T12:00:00Z",
+    "settings": "defaults (geocentric)"
+   },
+   "expected": {
+    "lat": {
+     "Su": 0.0002381,
+     "Mo": 5.1707422,
+     "Me": -0.994819,
+     "Ve": 2.0663548,
+     "Ma": -1.0677752,
+     "Ju": -1.2621868,
+     "Sa": -2.4448565
+    }
+   },
+   "tolerance": {
+    "lat": 3e-05,
+    "why": "SE (Vondrák 2011 ecliptic of date) vs Horizons (IAU 1976/1980 ecliptic of date): measured ≤ 1.1e-5° = 0.04\""
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, CENTER='500@399' (geocentric), TLIST=[2451544.9791666665, 2451545.0, 2451545.0208333335] TIME_TYPE='UT', QUANTITIES='20,31' (ObsEcLon/ObsEcLat: apparent, ecliptic of date), EXTRA_PREC='YES'; COMMAND 10, 301, 199, 299, 4, 5, 6 (SE uses system barycentres for Mars, Jupiter, Saturn, astro-core §8). Middle row."
+  },
+  {
+   "id": "E5-PT-02",
+   "rule": "astro-core §2.7/§2.2: speedLon (planet table 'Motion/day'), compared in the tropical frame",
+   "kind": "bodies.speedLon",
+   "input": {
+    "jdUt": 2451545.0,
+    "settings": "defaults (LAHIRI, geocentric)"
+   },
+   "expected": {
+    "tropicalSpeedDegPerDay": {
+     "Su": 1.0194336,
+     "Mo": 12.0213288,
+     "Me": 1.5562536,
+     "Ve": 1.2090432,
+     "Ma": 0.7756752,
+     "Ju": 0.0407616,
+     "Sa": -0.019944
+    },
+    "compare": "engine speedLon + r, where r = (trueAyanamsaUt(t + 1/24) - trueAyanamsaUt(t - 1/24)) / (2/24) from the engine (converts sidereal to tropical speed, astro-core §2.2)"
+   },
+   "tolerance": {
+    "Su,Me,Ve,Ma,Ju,Sa": 1e-05,
+    "Mo": 5e-05,
+    "why": "central difference of 7-decimal Horizons longitudes over ±30 min: rounding ≤ 2.4e-6 °/d, Moon truncation ≈ 6e-6 °/d; SE's Moon speed differs from the finite difference of SE's own positions by 2.0e-5 °/d (astro-core §2.7). All far below the 1\"/day display resolution."
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "Same Horizons tables as E5-PT-01: (λ(t+30 min) - λ(t-30 min)) / (1/24 d)."
+  },
+  {
+   "id": "E5-PT-03",
+   "rule": "astro-core §2.7: latitude of a planet against a published worked example",
+   "kind": "bodies.lat",
+   "input": {
+    "jdTt": 2448976.5,
+    "tdb": "1992-12-20T00:00:00 TD",
+    "body": "Ve",
+    "settings": "defaults",
+    "note": "convert to UT with the engine's ΔT: jdUt = jdTt - deltaT"
+   },
+   "expected": {
+    "lat": -2.08474,
+    "horizons": -2.0848243
+   },
+   "tolerance": {
+    "lat (vs MEEUS)": 0.00015,
+    "lat (vs Horizons)": 3e-05,
+    "why": "MEEUS's abridged VSOP87 differs from DE441 by 0.30\" here; Horizons is the precise reference"
+   },
+   "published": {
+    "MEEUS Ex. 33.a": "Venus, 1992 December 20 at 0h TD: apparent λ = 313.08102°, β = -2.08474°"
+   },
+   "source": [
+    "MEEUS",
+    "JPL-HZ"
+   ],
+   "how": "Book example; Horizons COMMAND='299', CENTER='500@399', TLIST=2448976.5, TIME_TYPE='TT', QUANTITIES='20,31'."
+  },
+  {
+   "id": "E5-PT-04",
+   "rule": "astro-core §2.7: nodes lie on the ecliptic: Rahu and Ketu latitude and latitude speed are exactly +0",
+   "kind": "bodies.nodes",
+   "input": {
+    "jdUt": 2451545.0,
+    "settings": [
+     {
+      "core.nodes.type": "mean"
+     },
+     {
+      "core.nodes.type": "true"
+     }
+    ]
+   },
+   "expected": {
+    "Ra.lat": 0,
+    "Ke.lat": 0,
+    "Ra.speedLat": 0,
+    "Ke.speedLat": 0,
+    "Object.is(x, -0)": false,
+    "Ke.lon": "norm(Ra.lon + 180)",
+    "Ke.speedLon": "= Ra.speedLon"
+   },
+   "tolerance": "exact",
+   "published": {
+    "MEEUS ch. 47": "Ω = longitude of the ascending node of the Moon's mean orbit (a point of the ecliptic: latitude 0 by definition)"
+   },
+   "source": [
+    "MEEUS"
+   ],
+   "how": "Definition."
+  },
+  {
+   "id": "E5-PT-05",
+   "rule": "astro-core §2.7: the sign of speedLon marks retrograde motion",
+   "kind": "bodies.speedLon",
+   "input": {
+    "jdUt": 2451545.0,
+    "body": "Sa",
+    "settings": "defaults"
+   },
+   "expected": {
+    "speedLon": "< 0",
+    "retrograde": true,
+    "horizonsTropicalSpeed": -0.019944
+   },
+   "tolerance": "sign",
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "Saturn's tropical rate at J2000 from E5-PT-02 is -0.0199 °/d; the sidereal rate is 4e-5 °/d lower still."
+  },
+  {
+   "id": "E5-PH-01",
+   "rule": "astro-core §2.8: illuminated fraction, published worked example",
+   "kind": "bodies.Mo.phase",
+   "input": {
+    "jdTt": 2448724.5,
+    "td": "1992-04-12T00:00:00 TD",
+    "settings": "defaults (geocentric)",
+    "note": "convert to UT with the engine's ΔT (k changes by about 1e-4 per minute here)"
+   },
+   "expected": {
+    "illuminatedFraction": 0.6786,
+    "waxing": true,
+    "horizonsIlluminatedFraction": 0.6785466,
+    "horizonsElongationDeg": 110.8269365
+   },
+   "tolerance": {
+    "illuminatedFraction (vs MEEUS)": 5e-05,
+    "illuminatedFraction (vs Horizons)": 3e-05,
+    "waxing": "exact"
+   },
+   "published": {
+    "MEEUS Ex. 48.a": "1992 April 12, 0h TD: k = 0.6786 (ψ ≈ 110.79°, i ≈ 69.08°)",
+    "JPL-HZ": "Illu% 67.85466, S-O-T 110.7923 /T, S-T-O 69.0761, Moon ObsEcLon 133.1667103, Sun ObsEcLon 22.3397738"
+   },
+   "source": [
+    "MEEUS",
+    "JPL-HZ"
+   ],
+   "how": "Book example; Horizons TLIST=2448724.5 TIME_TYPE='TT', same quantities as E5-PH-02."
+  },
+  {
+   "id": "E5-PH-02",
+   "rule": "astro-core §2.8: Moon illuminated fraction and waxing flag (geocentric)",
+   "kind": "bodies.Mo.phase",
+   "input": {
+    "jdUt": 2460659.869444444,
+    "utc": "2024-12-15T08:52:00.0Z",
+    "settings": "defaults (geocentric)",
+    "what": "10 min before the USNO Full Moon of 2024-12-15 09:02 UT"
+   },
+   "expected": {
+    "illuminatedFraction": 0.998148,
+    "elongationDeg": 179.9107714,
+    "waxing": true,
+    "phaseAngleDeg": 4.9329
+   },
+   "tolerance": {
+    "illuminatedFraction": 3e-05,
+    "elongationDeg": 0.001,
+    "phaseAngleDeg": 0.001,
+    "waxing": "exact",
+    "why": "Horizons' Illu% differs from (1+cos i)/2 of its own phase angle by up to 1.5e-5; elongations are ≥ 0.09° from the 0/180 boundary"
+   },
+   "published": {
+    "JPL-HZ Moon": {
+     "Illu%": "99.81480",
+     "S-O-T": "175.0547 /T",
+     "S-T-O": "4.9329",
+     "ObsEcLon": "83.7848393",
+     "ObsEcLat": "4.9443286"
+    },
+    "JPL-HZ Sun": {
+     "ObsEcLon": "263.8740679",
+     "delta (AU)": "0.98419729612240"
+    }
+   },
+   "source": [
+    "JPL-HZ",
+    "USNO-PHASES"
+   ],
+   "how": "JPL-HZ CENTER='500@399', TLIST=<jdUt> TIME_TYPE='UT', COMMAND='301' QUANTITIES='10,23,24,31' and COMMAND='10' QUANTITIES='20,31', EXTRA_PREC='YES'. elongationDeg = norm(ObsEcLon(Moon) - ObsEcLon(Sun)); waxing = elongationDeg < 180 (USNO phases are defined by the same longitude difference). Horizons' /T-/L flag is NOT used: it flips on right ascension, not ecliptic longitude (both full-moon rows show /T)."
+  },
+  {
+   "id": "E5-PH-03",
+   "rule": "astro-core §2.8: Moon illuminated fraction and waxing flag (geocentric)",
+   "kind": "bodies.Mo.phase",
+   "input": {
+    "jdUt": 2460659.883333333,
+    "utc": "2024-12-15T09:12:00.0Z",
+    "settings": "defaults (geocentric)",
+    "what": "10 min after the USNO Full Moon of 2024-12-15 09:02 UT"
+   },
+   "expected": {
+    "illuminatedFraction": 0.998146,
+    "elongationDeg": 180.095003,
+    "waxing": false,
+    "phaseAngleDeg": 4.9357
+   },
+   "tolerance": {
+    "illuminatedFraction": 3e-05,
+    "elongationDeg": 0.001,
+    "phaseAngleDeg": 0.001,
+    "waxing": "exact",
+    "why": "Horizons' Illu% differs from (1+cos i)/2 of its own phase angle by up to 1.5e-5; elongations are ≥ 0.09° from the 0/180 boundary"
+   },
+   "published": {
+    "JPL-HZ Moon": {
+     "Illu%": "99.81460",
+     "S-O-T": "175.0519 /T",
+     "S-T-O": "4.9357",
+     "ObsEcLon": "83.9831961",
+     "ObsEcLat": "4.9470449"
+    },
+    "JPL-HZ Sun": {
+     "ObsEcLon": "263.8881931",
+     "delta (AU)": "0.98419596527400"
+    }
+   },
+   "source": [
+    "JPL-HZ",
+    "USNO-PHASES"
+   ],
+   "how": "JPL-HZ CENTER='500@399', TLIST=<jdUt> TIME_TYPE='UT', COMMAND='301' QUANTITIES='10,23,24,31' and COMMAND='10' QUANTITIES='20,31', EXTRA_PREC='YES'. elongationDeg = norm(ObsEcLon(Moon) - ObsEcLon(Sun)); waxing = elongationDeg < 180 (USNO phases are defined by the same longitude difference). Horizons' /T-/L flag is NOT used: it flips on right ascension, not ecliptic longitude (both full-moon rows show /T)."
+  },
+  {
+   "id": "E5-PH-04",
+   "rule": "astro-core §2.8: Moon illuminated fraction and waxing flag (geocentric)",
+   "kind": "bodies.Mo.phase",
+   "input": {
+    "jdUt": 2460676.625,
+    "utc": "2025-01-01T03:00:00.0Z",
+    "settings": "defaults (geocentric)",
+    "what": "waxing crescent the day after the USNO New Moon of 2024-12-30 22:27 UT (USNO New Delhi 2025-01-01: 'fracillum 2%', 'Waxing Crescent')"
+   },
+   "expected": {
+    "illuminatedFraction": 0.0178935,
+    "elongationDeg": 14.6546873,
+    "waxing": true,
+    "phaseAngleDeg": 164.6307
+   },
+   "tolerance": {
+    "illuminatedFraction": 3e-05,
+    "elongationDeg": 0.001,
+    "phaseAngleDeg": 0.001,
+    "waxing": "exact",
+    "why": "Horizons' Illu% differs from (1+cos i)/2 of its own phase angle by up to 1.5e-5; elongations are ≥ 0.09° from the 0/180 boundary"
+   },
+   "published": {
+    "JPL-HZ Moon": {
+     "Illu%": "1.78935",
+     "S-O-T": "15.3301 /T",
+     "S-T-O": "164.6307",
+     "ObsEcLon": "295.5957434",
+     "ObsEcLat": "-4.5505806"
+    },
+    "JPL-HZ Sun": {
+     "ObsEcLon": "280.9410561",
+     "delta (AU)": "0.98335141727709"
+    }
+   },
+   "source": [
+    "JPL-HZ",
+    "USNO-PHASES"
+   ],
+   "how": "JPL-HZ CENTER='500@399', TLIST=<jdUt> TIME_TYPE='UT', COMMAND='301' QUANTITIES='10,23,24,31' and COMMAND='10' QUANTITIES='20,31', EXTRA_PREC='YES'. elongationDeg = norm(ObsEcLon(Moon) - ObsEcLon(Sun)); waxing = elongationDeg < 180 (USNO phases are defined by the same longitude difference). Horizons' /T-/L flag is NOT used: it flips on right ascension, not ecliptic longitude (both full-moon rows show /T)."
+  },
+  {
+   "id": "E5-PH-05",
+   "rule": "astro-core §2.8: Moon illuminated fraction and waxing flag (geocentric)",
+   "kind": "bodies.Mo.phase",
+   "input": {
+    "jdUt": 2460682.497222222,
+    "utc": "2025-01-06T23:56:00.0Z",
+    "settings": "defaults (geocentric)",
+    "what": "USNO First Quarter 2025-01-06 23:56 UT"
+   },
+   "expected": {
+    "illuminatedFraction": 0.5012358,
+    "elongationDeg": 89.9973325,
+    "waxing": true,
+    "phaseAngleDeg": 89.8584
+   },
+   "tolerance": {
+    "illuminatedFraction": 3e-05,
+    "elongationDeg": 0.001,
+    "phaseAngleDeg": 0.001,
+    "waxing": "exact",
+    "why": "Horizons' Illu% differs from (1+cos i)/2 of its own phase angle by up to 1.5e-5; elongations are ≥ 0.09° from the 0/180 boundary"
+   },
+   "published": {
+    "JPL-HZ Moon": {
+     "Illu%": "50.12358",
+     "S-O-T": "89.9973 /T",
+     "S-T-O": "89.8584",
+     "ObsEcLon": "16.9249225",
+     "ObsEcLat": "1.4385674"
+    },
+    "JPL-HZ Sun": {
+     "ObsEcLon": "286.9275900",
+     "delta (AU)": "0.98334094950801"
+    }
+   },
+   "source": [
+    "JPL-HZ",
+    "USNO-PHASES"
+   ],
+   "how": "JPL-HZ CENTER='500@399', TLIST=<jdUt> TIME_TYPE='UT', COMMAND='301' QUANTITIES='10,23,24,31' and COMMAND='10' QUANTITIES='20,31', EXTRA_PREC='YES'. elongationDeg = norm(ObsEcLon(Moon) - ObsEcLon(Sun)); waxing = elongationDeg < 180 (USNO phases are defined by the same longitude difference). Horizons' /T-/L flag is NOT used: it flips on right ascension, not ecliptic longitude (both full-moon rows show /T)."
+  },
+  {
+   "id": "E5-PH-06",
+   "rule": "astro-core §2.8: Moon illuminated fraction and waxing flag (geocentric)",
+   "kind": "bodies.Mo.phase",
+   "input": {
+    "jdUt": 2460697.354861111,
+    "utc": "2025-01-21T20:31:00.0Z",
+    "settings": "defaults (geocentric)",
+    "what": "USNO Last Quarter 2025-01-21 20:31 UT"
+   },
+   "expected": {
+    "illuminatedFraction": 0.501358,
+    "elongationDeg": 270.0015682,
+    "waxing": false,
+    "phaseAngleDeg": 89.8444
+   },
+   "tolerance": {
+    "illuminatedFraction": 3e-05,
+    "elongationDeg": 0.001,
+    "phaseAngleDeg": 0.001,
+    "waxing": "exact",
+    "why": "Horizons' Illu% differs from (1+cos i)/2 of its own phase angle by up to 1.5e-5; elongations are ≥ 0.09° from the 0/180 boundary"
+   },
+   "published": {
+    "JPL-HZ Moon": {
+     "Illu%": "50.13580",
+     "S-O-T": "89.9984 /L",
+     "S-T-O": "89.8444",
+     "ObsEcLon": "212.0585264",
+     "ObsEcLat": "-2.7852589"
+    },
+    "JPL-HZ Sun": {
+     "ObsEcLon": "302.0569582",
+     "delta (AU)": "0.98416968821600"
+    }
+   },
+   "source": [
+    "JPL-HZ",
+    "USNO-PHASES"
+   ],
+   "how": "JPL-HZ CENTER='500@399', TLIST=<jdUt> TIME_TYPE='UT', COMMAND='301' QUANTITIES='10,23,24,31' and COMMAND='10' QUANTITIES='20,31', EXTRA_PREC='YES'. elongationDeg = norm(ObsEcLon(Moon) - ObsEcLon(Sun)); waxing = elongationDeg < 180 (USNO phases are defined by the same longitude difference). Horizons' /T-/L flag is NOT used: it flips on right ascension, not ecliptic longitude (both full-moon rows show /T)."
+  },
+  {
+   "id": "E5-PH-07",
+   "rule": "astro-core §2.8: Moon illuminated fraction and waxing flag (geocentric)",
+   "kind": "bodies.Mo.phase",
+   "input": {
+    "jdUt": 2460703.5,
+    "utc": "2025-01-28T00:00:00.0Z",
+    "settings": "defaults (geocentric)",
+    "what": "waning crescent, about 3% lit (the porthole caption case)"
+   },
+   "expected": {
+    "illuminatedFraction": 0.0301473,
+    "elongationDeg": 340.6091729,
+    "waxing": false,
+    "phaseAngleDeg": 159.9969
+   },
+   "tolerance": {
+    "illuminatedFraction": 3e-05,
+    "elongationDeg": 0.001,
+    "phaseAngleDeg": 0.001,
+    "waxing": "exact",
+    "why": "Horizons' Illu% differs from (1+cos i)/2 of its own phase angle by up to 1.5e-5; elongations are ≥ 0.09° from the 0/180 boundary"
+   },
+   "published": {
+    "JPL-HZ Moon": {
+     "Illu%": "3.01473",
+     "S-O-T": "19.9523 /L",
+     "S-T-O": "159.9969",
+     "ObsEcLon": "288.9161108",
+     "ObsEcLat": "-4.7932705"
+    },
+    "JPL-HZ Sun": {
+     "ObsEcLon": "308.3069379",
+     "delta (AU)": "0.98485750274590"
+    }
+   },
+   "source": [
+    "JPL-HZ",
+    "USNO-PHASES"
+   ],
+   "how": "JPL-HZ CENTER='500@399', TLIST=<jdUt> TIME_TYPE='UT', COMMAND='301' QUANTITIES='10,23,24,31' and COMMAND='10' QUANTITIES='20,31', EXTRA_PREC='YES'. elongationDeg = norm(ObsEcLon(Moon) - ObsEcLon(Sun)); waxing = elongationDeg < 180 (USNO phases are defined by the same longitude difference). Horizons' /T-/L flag is NOT used: it flips on right ascension, not ecliptic longitude (both full-moon rows show /T)."
+  },
+  {
+   "id": "E5-PH-08",
+   "rule": "astro-core §2.8: Moon illuminated fraction and waxing flag (geocentric)",
+   "kind": "bodies.Mo.phase",
+   "input": {
+    "jdUt": 2460705.018055555,
+    "utc": "2025-01-29T12:26:00.0Z",
+    "settings": "defaults (geocentric)",
+    "what": "10 min before the USNO New Moon of 2025-01-29 12:36 UT"
+   },
+   "expected": {
+    "illuminatedFraction": 0.0011325,
+    "elongationDeg": 359.910348,
+    "waxing": false,
+    "phaseAngleDeg": 176.1429
+   },
+   "tolerance": {
+    "illuminatedFraction": 3e-05,
+    "elongationDeg": 0.001,
+    "phaseAngleDeg": 0.001,
+    "waxing": "exact",
+    "why": "Horizons' Illu% differs from (1+cos i)/2 of its own phase angle by up to 1.5e-5; elongations are ≥ 0.09° from the 0/180 boundary"
+   },
+   "published": {
+    "JPL-HZ Moon": {
+     "Illu%": "0.11325",
+     "S-O-T": "3.8473 /T",
+     "S-T-O": "176.1429",
+     "ObsEcLon": "309.7601390",
+     "ObsEcLat": "-3.8464368"
+    },
+    "JPL-HZ Sun": {
+     "ObsEcLon": "309.8497910",
+     "delta (AU)": "0.98504865823978"
+    }
+   },
+   "source": [
+    "JPL-HZ",
+    "USNO-PHASES"
+   ],
+   "how": "JPL-HZ CENTER='500@399', TLIST=<jdUt> TIME_TYPE='UT', COMMAND='301' QUANTITIES='10,23,24,31' and COMMAND='10' QUANTITIES='20,31', EXTRA_PREC='YES'. elongationDeg = norm(ObsEcLon(Moon) - ObsEcLon(Sun)); waxing = elongationDeg < 180 (USNO phases are defined by the same longitude difference). Horizons' /T-/L flag is NOT used: it flips on right ascension, not ecliptic longitude (both full-moon rows show /T)."
+  },
+  {
+   "id": "E5-PH-09",
+   "rule": "astro-core §2.8: Moon illuminated fraction and waxing flag (geocentric)",
+   "kind": "bodies.Mo.phase",
+   "input": {
+    "jdUt": 2460705.031944444,
+    "utc": "2025-01-29T12:46:00.0Z",
+    "settings": "defaults (geocentric)",
+    "what": "10 min after the USNO New Moon of 2025-01-29 12:36 UT"
+   },
+   "expected": {
+    "illuminatedFraction": 0.0011259,
+    "elongationDeg": 0.0899926,
+    "waxing": true,
+    "phaseAngleDeg": 176.1543
+   },
+   "tolerance": {
+    "illuminatedFraction": 3e-05,
+    "elongationDeg": 0.001,
+    "phaseAngleDeg": 0.001,
+    "waxing": "exact",
+    "why": "Horizons' Illu% differs from (1+cos i)/2 of its own phase angle by up to 1.5e-5; elongations are ≥ 0.09° from the 0/180 boundary"
+   },
+   "published": {
+    "JPL-HZ Moon": {
+     "Illu%": "0.11259",
+     "S-O-T": "3.8359 /T",
+     "S-T-O": "176.1543",
+     "ObsEcLon": "309.9538966",
+     "ObsEcLat": "-3.8349815"
+    },
+    "JPL-HZ Sun": {
+     "ObsEcLon": "309.8639040",
+     "delta (AU)": "0.98505044049761"
+    }
+   },
+   "source": [
+    "JPL-HZ",
+    "USNO-PHASES"
+   ],
+   "how": "JPL-HZ CENTER='500@399', TLIST=<jdUt> TIME_TYPE='UT', COMMAND='301' QUANTITIES='10,23,24,31' and COMMAND='10' QUANTITIES='20,31', EXTRA_PREC='YES'. elongationDeg = norm(ObsEcLon(Moon) - ObsEcLon(Sun)); waxing = elongationDeg < 180 (USNO phases are defined by the same longitude difference). Horizons' /T-/L flag is NOT used: it flips on right ascension, not ecliptic longitude (both full-moon rows show /T)."
+  },
+  {
+   "id": "E5-VD-01",
+   "rule": "astro-core §6.4.1: a civil date whose window has no sunrise is polar (PF E5 test)",
+   "kind": "sunriseOnCivilDate",
+   "input": {
+    "place": {
+     "name": "Tromsø",
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo",
+     "note": "PF E5 place; CET = UTC+1, CEST = UTC+2; dateLineShift k = round((60 - 4*18.95508)/1440) = 0 (CET) and 0 (CEST)"
+    },
+    "date": "2026-01-18",
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "sunrise": null,
+    "oldRuleWouldGive": "the 2026-01-19 sunrise"
+   },
+   "tolerance": "exact",
+   "published": {
+    "JPL-HZ": "no Sun-centre horizon crossing from 2026-01-17 12:00 to 2026-01-19 10:35 UT; maximum airless elevation on 2026-01-18 is -0.146°"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-23 s, hence the 60 s tolerance. Query: START_TIME='2026-01-17 12:00', STOP_TIME='2026-01-20 00:00', SITE_COORD='18.95508,69.6489,0'."
+  },
+  {
+   "id": "E5-VD-02",
+   "rule": "astro-core §6.4: the first sunrise after polar night keeps its date; the Vedic day and its flags",
+   "kind": "sunriseOnCivilDate+vedicDayAt",
+   "input": {
+    "place": {
+     "name": "Tromsø",
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo",
+     "note": "PF E5 place; CET = UTC+1, CEST = UTC+2; dateLineShift k = round((60 - 4*18.95508)/1440) = 0 (CET) and 0 (CEST)"
+    },
+    "date": "2026-01-19",
+    "vedicDayAtUtc": "2026-01-19T11:00:00Z",
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "sunrise": {
+     "utc": "2026-01-19T10:35:52.0Z",
+     "jdUt": 2461059.9415742
+    },
+    "sunriseLocal": "11:35 CET (PF: sr0 11:35 CET)",
+    "sunset": {
+     "utc": "2026-01-19T11:14:41.7Z",
+     "jdUt": 2461059.9685389
+    },
+    "nextSunrise": {
+     "utc": "2026-01-20T10:15:45.0Z",
+     "jdUt": 2461060.927605
+    },
+    "vara": 1,
+    "varaName": "Monday",
+    "flags": {
+     "dayParts": true,
+     "ishta": true,
+     "night": true
+    },
+    "missing": [],
+    "dayNight": "day"
+   },
+   "tolerance": {
+    "instants": "60 s",
+    "rest": "exact"
+   },
+   "published": {
+    "JPL-HZ": "rise 2026-01-19 10:35:52 UT, set 11:14:42 UT; next rise 2026-01-20 10:15:45 UT",
+    "calendar": "2026-01-19 is a Monday"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-23 s, hence the 60 s tolerance. Query: START_TIME='2026-01-17 12:00', STOP_TIME='2026-01-20 00:00', SITE_COORD='18.95508,69.6489,0'. Next rise: JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-23 s, hence the 60 s tolerance. Query: START_TIME='2026-01-19 12:00', STOP_TIME='2026-01-21 00:00', SITE_COORD='18.95508,69.6489,0'."
+  },
+  {
+   "id": "E5-VD-03",
+   "rule": "astro-core §6.4.1: midnight-sun date with no sunrise in its window is polar (PF E5 test)",
+   "kind": "sunriseOnCivilDate",
+   "input": {
+    "place": {
+     "name": "Tromsø",
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo",
+     "note": "PF E5 place; CET = UTC+1, CEST = UTC+2; dateLineShift k = round((60 - 4*18.95508)/1440) = 0 (CET) and 0 (CEST)"
+    },
+    "date": "2025-07-21",
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "sunrise": null,
+    "oldRuleWouldGive": "the 2025-07-22 sunrise (2025-07-21 23:12 UT = 2025-07-22 00:28 LMT)"
+   },
+   "tolerance": "exact",
+   "published": {
+    "JPL-HZ": "Sun centre above the airless horizon from 2025-07-20 12:00 UT until it sets 2025-07-21 22:29:39 UT; next rise 23:12:26 UT"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-23 s, hence the 60 s tolerance. Query: START_TIME='2025-07-20 12:00', STOP_TIME='2025-07-23 00:00', SITE_COORD='18.95508,69.6489,0'."
+  },
+  {
+   "id": "E5-VD-04",
+   "rule": "astro-core §6.4: first sunrise after the midnight sun; a Vedic day longer than 24 h",
+   "kind": "sunriseOnCivilDate+vedicDayAt",
+   "input": {
+    "place": {
+     "name": "Tromsø",
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo",
+     "note": "PF E5 place; CET = UTC+1, CEST = UTC+2; dateLineShift k = round((60 - 4*18.95508)/1440) = 0 (CET) and 0 (CEST)"
+    },
+    "date": "2025-07-22",
+    "vedicDayAtUtc": "2025-07-22T12:00:00Z",
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "sunrise": {
+     "utc": "2025-07-21T23:12:26.4Z",
+     "jdUt": 2460878.4669725
+    },
+    "sunriseLocal": "2025-07-22 01:12 CEST (PF: sr0 01:12 CEST)",
+    "sunset": {
+     "utc": "2025-07-22T22:11:10.5Z",
+     "jdUt": 2460879.4244279
+    },
+    "nextSunrise": {
+     "utc": "2025-07-22T23:31:00.7Z",
+     "jdUt": 2460879.4798692
+    },
+    "vara": 2,
+    "varaName": "Tuesday",
+    "flags": {
+     "dayParts": true,
+     "ishta": true,
+     "night": true
+    },
+    "missing": [],
+    "dayNight": "day",
+    "dayLength": "24 h 18 min 34 s (> 24 h: under mean24min the iṣṭakāla can exceed 60 ghaṭī, §6.4.3 G5)"
+   },
+   "tolerance": {
+    "instants": "60 s",
+    "rest": "exact"
+   },
+   "published": {
+    "JPL-HZ": "rise 2025-07-21 23:12:26 UT; set 2025-07-22 22:11:11 UT; rise 2025-07-22 23:31:01 UT",
+    "calendar": "2025-07-22 is a Tuesday"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-23 s, hence the 60 s tolerance. Query: START_TIME='2025-07-20 12:00', STOP_TIME='2025-07-23 00:00', SITE_COORD='18.95508,69.6489,0'."
+  },
+  {
+   "id": "E5-VD-05",
+   "rule": "astro-core §6.4.3: a day with a sunrise but no sunset has a vara and an iṣṭakāla, no day parts, no dayNight (PF E5 test)",
+   "kind": "vedicDayAt",
+   "input": {
+    "place": {
+     "name": "Tromsø",
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo",
+     "note": "PF E5 place; CET = UTC+1, CEST = UTC+2; dateLineShift k = round((60 - 4*18.95508)/1440) = 0 (CET) and 0 (CEST)"
+    },
+    "utc": "2025-05-21T10:00:00Z",
+    "local": "2025-05-21 12:00 CEST",
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "sunrise": {
+     "utc": "2025-05-20T23:11:27.1Z",
+     "jdUt": 2460816.466287
+    },
+    "sunset": null,
+    "nextSunrise": null,
+    "vara": 3,
+    "varaName": "Wednesday",
+    "flags": {
+     "dayParts": false,
+     "ishta": true,
+     "night": false
+    },
+    "missing": [
+     "sunset",
+     "nextSunrise"
+    ],
+    "dayNight": null,
+    "sunriseOnCivilDate(2025-05-21)": "the same sunrise"
+   },
+   "tolerance": {
+    "instants": "60 s",
+    "rest": "exact"
+   },
+   "published": {
+    "JPL-HZ": "last rise 2025-05-20 23:11:27 UT (= 2025-05-21 00:27 LMT), then no crossing through 2025-05-23 12:00 UT",
+    "calendar": "2025-05-21 is a Wednesday"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-23 s, hence the 60 s tolerance. Query: START_TIME='2025-05-19 12:00', STOP_TIME='2025-05-23 12:00', SITE_COORD='18.95508,69.6489,0'."
+  },
+  {
+   "id": "E5-VD-06",
+   "rule": "astro-core §6.4.2: more than 1 d after the last sunrise with no new one: no Vedic day (PF E5 test)",
+   "kind": "vedicDayAt",
+   "input": {
+    "place": {
+     "name": "Tromsø",
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo",
+     "note": "PF E5 place; CET = UTC+1, CEST = UTC+2; dateLineShift k = round((60 - 4*18.95508)/1440) = 0 (CET) and 0 (CEST)"
+    },
+    "utc": "2025-05-22T21:00:00Z",
+    "local": "2025-05-22 23:00 CEST",
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "sunrise": null,
+    "sunset": null,
+    "nextSunrise": null,
+    "vara": null,
+    "flags": {
+     "dayParts": false,
+     "ishta": false,
+     "night": false
+    },
+    "missing": [
+     "sunrise"
+    ],
+    "dayNight": null
+   },
+   "tolerance": "exact",
+   "published": {
+    "JPL-HZ": "no crossing after 2025-05-20 23:11:27 UT through 2025-05-23 12:00 UT; t - last sunrise = 1 d 21 h 49 min"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-23 s, hence the 60 s tolerance. Query: START_TIME='2025-05-19 12:00', STOP_TIME='2025-05-23 12:00', SITE_COORD='18.95508,69.6489,0'."
+  },
+  {
+   "id": "E5-VD-07",
+   "rule": "astro-core §6.4.3: a day with sunrise and sunset but no next sunrise: vara and day parts, no night (PF E5 test)",
+   "kind": "sunriseOnCivilDate+vedicDayAt",
+   "input": {
+    "place": {
+     "name": "Tromsø",
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo",
+     "note": "PF E5 place; CET = UTC+1, CEST = UTC+2; dateLineShift k = round((60 - 4*18.95508)/1440) = 0 (CET) and 0 (CEST)"
+    },
+    "date": "2025-11-22",
+    "vedicDayAtUtc": [
+     "2025-11-22T10:30:00Z",
+     "2025-11-22T12:00:00Z"
+    ],
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "sunrise": {
+     "utc": "2025-11-22T10:03:57.0Z",
+     "jdUt": 2461001.9194101
+    },
+    "sunset": {
+     "utc": "2025-11-22T10:55:54.9Z",
+     "jdUt": 2461001.9554974
+    },
+    "nextSunrise": null,
+    "vara": 6,
+    "varaName": "Saturday",
+    "flags": {
+     "dayParts": true,
+     "ishta": true,
+     "night": false
+    },
+    "missing": [
+     "nextSunrise"
+    ],
+    "dayNight": {
+     "2025-11-22T10:30:00Z": "day",
+     "2025-11-22T12:00:00Z": null
+    },
+    "note": "Rāhu kāla is defined (dayParts); night horas and kṣaya/vṛddhi are not"
+   },
+   "tolerance": {
+    "instants": "60 s",
+    "rest": "exact"
+   },
+   "published": {
+    "JPL-HZ": "rise 2025-11-22 10:03:57 UT, set 10:55:55 UT, then no crossing through 2025-11-24 12:00 UT",
+    "calendar": "2025-11-22 is a Saturday"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-23 s, hence the 60 s tolerance. Query: START_TIME='2025-11-21 00:00', STOP_TIME='2025-11-24 12:00', SITE_COORD='18.95508,69.6489,0'."
+  },
+  {
+   "id": "E5-VD-08",
+   "rule": "astro-core §6.4.2: polar night after the last sunrise: no Vedic day (PF E5 test)",
+   "kind": "vedicDayAt",
+   "input": {
+    "place": {
+     "name": "Tromsø",
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo",
+     "note": "PF E5 place; CET = UTC+1, CEST = UTC+2; dateLineShift k = round((60 - 4*18.95508)/1440) = 0 (CET) and 0 (CEST)"
+    },
+    "utc": "2025-11-23T22:00:00Z",
+    "local": "2025-11-23 23:00 CET",
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "sunrise": null,
+    "vara": null,
+    "flags": {
+     "dayParts": false,
+     "ishta": false,
+     "night": false
+    },
+    "missing": [
+     "sunrise"
+    ],
+    "dayNight": null
+   },
+   "tolerance": "exact",
+   "published": {
+    "JPL-HZ": "no crossing after 2025-11-22 10:55:55 UT through 2025-11-24 12:00 UT; t - last sunrise = 1 d 11 h 56 min"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-23 s, hence the 60 s tolerance. Query: START_TIME='2025-11-21 00:00', STOP_TIME='2025-11-24 12:00', SITE_COORD='18.95508,69.6489,0'."
+  },
+  {
+   "id": "E5-VD-09",
+   "rule": "astro-core §6.4.1: southern polar edge (PF E5 test)",
+   "kind": "sunriseOnCivilDate",
+   "input": {
+    "place": {
+     "name": "67°S 0°",
+     "lat": -67.0,
+     "lon": 0.0,
+     "elevation": 0,
+     "tz": "UTC",
+     "note": "PF E5 place; k = 0"
+    },
+    "date": "2026-01-01",
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "sunrise": null
+   },
+   "tolerance": "exact",
+   "published": {
+    "JPL-HZ": "no crossing from 2025-12-31 00:00 UT until the set at 2026-01-01 23:45:03 UT; the next rise is 2026-01-02 00:22:51 UT, in the 2026-01-02 window"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-23 s, hence the 60 s tolerance. Query: START_TIME='2025-12-31 00:00', STOP_TIME='2026-01-02 12:00', SITE_COORD='0,-67,0'."
+  },
+  {
+   "id": "E5-VD-10",
+   "rule": "astro-core §6.4.1: the next date keeps its sunrise and its weekday",
+   "kind": "sunriseOnCivilDate",
+   "input": {
+    "place": {
+     "name": "67°S 0°",
+     "lat": -67.0,
+     "lon": 0.0,
+     "elevation": 0,
+     "tz": "UTC",
+     "note": "PF E5 place; k = 0"
+    },
+    "date": "2026-01-02",
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "sunrise": {
+     "utc": "2026-01-02T00:22:51.3Z",
+     "jdUt": 2461042.5158724
+    },
+    "vara": 5,
+    "varaName": "Friday"
+   },
+   "tolerance": {
+    "instants": "60 s",
+    "rest": "exact"
+   },
+   "published": {
+    "JPL-HZ": "rise 2026-01-02 00:22:51 UT",
+    "calendar": "2026-01-02 is a Friday"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-23 s, hence the 60 s tolerance. Query: START_TIME='2025-12-31 00:00', STOP_TIME='2026-01-02 12:00', SITE_COORD='0,-67,0'."
+  },
+  {
+   "id": "E5-VD-11",
+   "rule": "astro-core §6.4.2: before the first sunrise after polar night there is no Vedic day",
+   "kind": "vedicDayAt",
+   "input": {
+    "place": {
+     "name": "Tromsø",
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo",
+     "note": "PF E5 place; CET = UTC+1, CEST = UTC+2; dateLineShift k = round((60 - 4*18.95508)/1440) = 0 (CET) and 0 (CEST)"
+    },
+    "utc": "2026-01-19T07:00:00Z",
+    "local": "2026-01-19 08:00 CET",
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "sunrise": null,
+    "vara": null,
+    "flags": {
+     "dayParts": false,
+     "ishta": false,
+     "night": false
+    },
+    "missing": [
+     "sunrise"
+    ],
+    "dayNight": null
+   },
+   "tolerance": "exact",
+   "published": {
+    "JPL-HZ": "the previous window (2026-01-18) has no sunrise; this window's sunrise is 10:35:52 UT, after t"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-23 s, hence the 60 s tolerance. Query: START_TIME='2026-01-17 12:00', STOP_TIME='2026-01-20 00:00', SITE_COORD='18.95508,69.6489,0'."
+  },
+  {
+   "id": "E5-VD-12",
+   "rule": "astro-core §6.4.1 and §6.4.3 (two frames): a civil date with a clock sunrise but no Vedic day of its own (zone clock behind local mean time)",
+   "kind": "sunriseOnCivilDate",
+   "input": {
+    "place": {
+     "name": "Vorkuta",
+     "lat": 67.4974,
+     "lon": 64.0611,
+     "elevation": 0,
+     "tz": "Europe/Moscow",
+     "note": "Zone clock MSK = UTC+3 (no DST in 2020), 76 min BEHIND local mean time (LMT = UT + 4 h 16 min 15 s); dateLineShift k = round((180 - 4*64.0611)/1440) = 0"
+    },
+    "date": "2020-07-07",
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "sunrise": null,
+    "clockSunrise": {
+     "utc": "2020-07-07T20:04:01.3Z",
+     "jdUt": 2459038.3361271
+    },
+    "clockSunriseLocal": "2020-07-07 23:04 MSK (Tuesday)",
+    "clockSunriseStartsVaraOf": "2020-07-08 (Wednesday): it falls at 00:20 local mean time on Wednesday"
+   },
+   "tolerance": {
+    "instants": "60 s",
+    "rest": "exact"
+   },
+   "published": {
+    "JPL-HZ": "no Sun-centre crossing from 2020-07-05 12:00 UT until the set at 2020-07-07T19:34:02.5Z (22:34 MSK) and the rise at 2020-07-07T20:04:01.3Z (23:04 MSK)",
+    "calendar": "2020-07-07 is a Tuesday, 2020-07-08 a Wednesday"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-30 s, hence the 60 s tolerance. Query: START_TIME='2020-07-05 12:00', STOP_TIME='2020-07-09 06:00', SITE_COORD='64.0611,67.4974,0'. The Tuesday window of astro-core §6.4 (18:00 LMT Monday to 18:00 LMT Tuesday = 2020-07-06 13:44 UT to 2020-07-07 13:44 UT) contains no crossing. The rise at 20:04 UT lies on Tuesday by the zone clock but at 00:20 LMT Wednesday, so it starts the Vedic day named for Wednesday."
+  },
+  {
+   "id": "E5-VD-13",
+   "rule": "astro-core §6.4.3 G6 in the clock frame: a Vedic day that began at a sunrise before the clock midnight; vara = civil weekday + 1",
+   "kind": "sunriseOnCivilDate+vedicDayAt+clock",
+   "input": {
+    "place": {
+     "name": "Vorkuta",
+     "lat": 67.4974,
+     "lon": 64.0611,
+     "elevation": 0,
+     "tz": "Europe/Moscow",
+     "note": "Zone clock MSK = UTC+3 (no DST in 2020), 76 min BEHIND local mean time (LMT = UT + 4 h 16 min 15 s); dateLineShift k = round((180 - 4*64.0611)/1440) = 0"
+    },
+    "date": "2020-07-08",
+    "vedicDayAtUtc": "2020-07-07T20:30:00Z",
+    "local": "2020-07-07 23:30 MSK (Tuesday)",
+    "beforeSunriseUtc": "2020-07-07T20:00:00Z",
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "sunrise": {
+     "utc": "2020-07-07T20:04:01.3Z",
+     "jdUt": 2459038.3361271
+    },
+    "sunriseLocal": "2020-07-07 23:04 MSK: on the previous civil date",
+    "sunset": {
+     "utc": "2020-07-08T19:20:20.2Z",
+     "jdUt": 2459039.3057895
+    },
+    "nextSunrise": {
+     "utc": "2020-07-08T20:18:03.2Z",
+     "jdUt": 2459039.3458705
+    },
+    "vara": 3,
+    "varaName": "Wednesday",
+    "flags": {
+     "dayParts": true,
+     "ishta": true,
+     "night": true
+    },
+    "missing": [],
+    "dayNight": "day",
+    "civilDate": "2020-07-07",
+    "civilWeekday": 2,
+    "varaCivilShift": 1,
+    "beforeSunrise": "no Vedic day (vara null): the last sunrise before the midnight sun is more than 1 d earlier"
+   },
+   "tolerance": {
+    "instants": "60 s",
+    "rest": "exact"
+   },
+   "published": {
+    "JPL-HZ": "rise 2020-07-07T20:04:01.3Z, set 2020-07-08T19:20:20.2Z, next rise 2020-07-08T20:18:03.2Z",
+    "calendar": "2020-07-07 is a Tuesday, 2020-07-08 a Wednesday"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-30 s, hence the 60 s tolerance. Query: START_TIME='2020-07-05 12:00', STOP_TIME='2020-07-09 06:00', SITE_COORD='64.0611,67.4974,0'."
+  },
+  {
+   "id": "E5-VD-14",
+   "rule": "astro-core §6.4.3: the day view of a civil date can start on the previous civil date (zone clock behind local mean time)",
+   "kind": "sunriseOnCivilDate",
+   "input": {
+    "place": {
+     "name": "Vorkuta",
+     "lat": 67.4974,
+     "lon": 64.0611,
+     "elevation": 0,
+     "tz": "Europe/Moscow",
+     "note": "Zone clock MSK = UTC+3 (no DST in 2020), 76 min BEHIND local mean time (LMT = UT + 4 h 16 min 15 s); dateLineShift k = round((180 - 4*64.0611)/1440) = 0"
+    },
+    "date": "2020-07-09",
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "sunrise": {
+     "utc": "2020-07-08T20:18:03.2Z",
+     "jdUt": 2459039.3458705
+    },
+    "sunriseLocal": "2020-07-08 23:18 MSK (Wednesday): on the previous civil date",
+    "vara": 4,
+    "varaName": "Thursday"
+   },
+   "tolerance": {
+    "instants": "60 s",
+    "rest": "exact"
+   },
+   "published": {
+    "JPL-HZ": "rise 2020-07-08T20:18:03.2Z",
+    "calendar": "2020-07-09 is a Thursday"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-30 s, hence the 60 s tolerance. Query: START_TIME='2020-07-05 12:00', STOP_TIME='2020-07-09 06:00', SITE_COORD='64.0611,67.4974,0'."
+  },
+  {
+   "id": "E5-VD-15",
+   "rule": "astro-core §6.4.1 (PF bound r >= jd0) in the clock frame: a Vedic day's own sunrise on its own clock date, 4.7 s before local mean midnight, is not the date's sunrise",
+   "kind": "sunriseOnCivilDate",
+   "input": {
+    "place": {
+     "name": "Norilsk",
+     "lat": 69.3558,
+     "lon": 88.1893,
+     "elevation": 0,
+     "tz": "Asia/Krasnoyarsk",
+     "note": "Zone clock KRAT = UTC+7 (tzdb rule for 2031), 67 min AHEAD of local mean time (LMT = UT + 5 h 52 min 45.4 s); k = round((420 - 4*88.1893)/1440) = 0"
+    },
+    "date": "2031-05-24",
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "sunrise": null,
+    "clockSunrise": {
+     "utc": "2031-05-23T18:07:09.9Z",
+     "jdUt": 2463010.2549757
+    },
+    "clockSunriseLocal": "2031-05-24 01:07 KRAT (Saturday)",
+    "localMeanMidnight": {
+     "utc": "2031-05-23T18:07:14.6Z",
+     "jdUt": 2463010.2550297
+    },
+    "clockSunriseStartsVaraOf": "2031-05-24 (Saturday)"
+   },
+   "tolerance": {
+    "instants": "10 s (geocentric value derived from Horizons)",
+    "rest": "exact"
+   },
+   "published": {
+    "JPL-HZ": "set 2031-05-23T17:58:37.6Z, rise 2031-05-23T18:08:42.7Z (topocentric, airless); minimum airless elevation -0.004593 deg at 2031-05-23 18:04 UT; no crossing after the rise through 2031-05-25 06:00 UT (midnight sun)",
+    "calendar": "2031-05-24 is a Saturday"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-30 s, hence the 60 s tolerance. Query: START_TIME='2031-05-22 06:00', STOP_TIME='2031-05-25 06:00', SITE_COORD='88.1893,69.3558,0'. The Sun's centre dips only 16.5\" below the horizon, so the parallax moves the topocentric rise (Horizons 18:08:43 UT) by 1.5 min from the geocentric one that hinduGeometric uses. Geocentric value: a quadratic fit to the Horizons airless elevations at 1-minute steps from 17:50 to 18:15 UT (max residual 0.008\"), raised by the solar horizontal parallax 8.794148\"/r with r = 1.01250 AU (8.686\"), crosses 0 upward at 18:07:09.9 UT. Local mean midnight starting 2031-05-24 = 2031-05-24 0h - 88.1893/360 d = 18:07:14.6 UT, so the geocentric sunrise lies 4.7 s before it: by the PF bound it is not the sunrise of 2031-05-24, although by the zone clock it rises at 01:07 that Saturday and it starts the Vedic day named for Saturday (window 2031-05-24)."
+  },
+  {
+   "id": "E5-VD-16",
+   "rule": "astro-core §6.4.3 G6 in the clock frame: the same Vedic day seen at 01:30 KRAT has vara = civil weekday (shift 0), no sunset and no next sunrise (midnight sun)",
+   "kind": "vedicDayAt+clock",
+   "input": {
+    "place": {
+     "name": "Norilsk",
+     "lat": 69.3558,
+     "lon": 88.1893,
+     "elevation": 0,
+     "tz": "Asia/Krasnoyarsk",
+     "note": "Zone clock KRAT = UTC+7 (tzdb rule for 2031), 67 min AHEAD of local mean time (LMT = UT + 5 h 52 min 45.4 s); k = round((420 - 4*88.1893)/1440) = 0"
+    },
+    "utc": "2031-05-23T18:30:00Z",
+    "local": "2031-05-24 01:30 KRAT (Saturday)",
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "sunrise": {
+     "utc": "2031-05-23T18:07:09.9Z",
+     "jdUt": 2463010.2549757
+    },
+    "sunset": null,
+    "nextSunrise": null,
+    "vara": 6,
+    "varaName": "Saturday",
+    "flags": {
+     "dayParts": false,
+     "ishta": true,
+     "night": false
+    },
+    "missing": [
+     "sunset",
+     "nextSunrise"
+    ],
+    "dayNight": null,
+    "civilDate": "2031-05-24",
+    "civilWeekday": 6,
+    "varaCivilShift": 0
+   },
+   "tolerance": {
+    "instants": "10 s (geocentric value derived from Horizons)",
+    "rest": "exact"
+   },
+   "published": {
+    "JPL-HZ": "rise 2031-05-23T18:08:42.7Z (topocentric), then no crossing through 2031-05-25 06:00 UT",
+    "calendar": "2031-05-24 is a Saturday"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ observer table, COMMAND='10' (Sun), CENTER='coord@399', COORD_TYPE='GEODETIC', SITE_COORD='<lon>,<lat>,0', QUANTITIES='4' (azimuth/elevation), APPARENT='AIRLESS' (no refraction), EXTRA_PREC='YES', 1-minute steps; the elevation of the Sun's CENTRE crosses 0 between two rows and the instant is interpolated linearly. Airless centre crossing = the hinduGeometric definition (astro-core §6.1) except that Horizons is topocentric and SE hinduGeometric geocentric: the solar parallax (8.8\") shifts grazing events by 10-30 s, hence the 60 s tolerance. Query: START_TIME='2031-05-22 06:00', STOP_TIME='2031-05-25 06:00', SITE_COORD='88.1893,69.3558,0'. Geocentric rise as in E5-VD-15 (18:07:09.9 UT)."
+  },
+  {
+   "id": "E5-MR-01",
+   "rule": "astro-core §6.5: moonrise/moonset, upperLimbRefracted = the almanac definition",
+   "kind": "moonEventsBetween",
+   "input": {
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.6139,
+     "lon": 77.209,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "astro-core §6.3 coordinates; IST = UTC+5:30; k = 0"
+    },
+    "fromUtc": "2024-12-31T18:30:00Z",
+    "toUtc": "2025-01-01T18:30:00Z",
+    "civilDay": "2025-01-01 IST",
+    "settings": {
+     "core.sunrise.definition": "upperLimbRefracted",
+     "core.sunrise.pressureHPa": 1013.25,
+     "core.sunrise.temperatureC": 15
+    }
+   },
+   "expected": {
+    "events": [
+     {
+      "kind": "rise",
+      "local": "08:32 IST",
+      "utc": "2025-01-01T03:02Z"
+     },
+     {
+      "kind": "set",
+      "local": "18:57 IST",
+      "utc": "2025-01-01T13:27Z"
+     }
+    ]
+   },
+   "tolerance": {
+    "instants": "60 s",
+    "why": "USNO rounds to the minute (±30 s) and uses its own refraction model"
+   },
+   "published": {
+    "USNO-RSTT": {
+     "moondata": [
+      {
+       "phen": "Rise",
+       "time": "08:32"
+      },
+      {
+       "phen": "Upper Transit",
+       "time": "13:43"
+      },
+      {
+       "phen": "Set",
+       "time": "18:57"
+      }
+     ],
+     "sundata": [
+      {
+       "phen": "Begin Civil Twilight",
+       "time": "06:48"
+      },
+      {
+       "phen": "Rise",
+       "time": "07:14"
+      },
+      {
+       "phen": "Upper Transit",
+       "time": "12:25"
+      },
+      {
+       "phen": "Set",
+       "time": "17:36"
+      },
+      {
+       "phen": "End Civil Twilight",
+       "time": "18:01"
+      }
+     ],
+     "fracillum": "2%",
+     "curphase": "Waxing Crescent",
+     "day_of_week": "Wednesday"
+    }
+   },
+   "source": [
+    "USNO-RSTT"
+   ],
+   "how": "USNO API rstt/oneday?date=2025-01-01&coords=28.6139,77.2090&tz=5.5"
+  },
+  {
+   "id": "E5-MR-02",
+   "rule": "astro-core §6.5: hinduGeometric Moon = topocentric disc centre, no refraction (default)",
+   "kind": "moonEventsBetween",
+   "input": {
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.6139,
+     "lon": 77.209,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "astro-core §6.3 coordinates; IST = UTC+5:30; k = 0"
+    },
+    "fromUtc": "2024-12-31T18:30:00Z",
+    "toUtc": "2025-01-01T18:30:00Z",
+    "settings": "defaults (hinduGeometric)"
+   },
+   "expected": {
+    "events": [
+     {
+      "kind": "rise",
+      "utc": "2025-01-01T03:06:35.7Z",
+      "jdUt": 2460676.6295807
+     },
+     {
+      "kind": "set",
+      "utc": "2025-01-01T13:22:56.7Z",
+      "jdUt": 2460677.0576009
+     }
+    ],
+    "contrast": "SE_BIT_HINDU_RISING (geocentric, no latitude) would give rise 08:15:17 IST, 21 min early (COMPUTED, not a test value)"
+   },
+   "tolerance": {
+    "instants": "10 s",
+    "why": "1-minute Horizons steps, linear interpolation; the Moon climbs about 0.2°/min here"
+   },
+   "published": {
+    "JPL-HZ": "airless topocentric Moon-centre elevation crosses 0 at 03:06:35.8 UT (rise) and 13:22:56.7 UT (set)"
+   },
+   "source": [
+    "JPL-HZ"
+   ],
+   "how": "JPL-HZ COMMAND='301', CENTER='coord@399', SITE_COORD='77.2090,28.6139,0', QUANTITIES='4', APPARENT='AIRLESS', 1-minute steps 02:50-03:20 and 13:10-13:50 UT, linear interpolation of the centre elevation."
+  },
+  {
+   "id": "E5-MR-03",
+   "rule": "astro-core §6.5: Moon events at high latitude (upperLimbRefracted)",
+   "kind": "moonEventsBetween",
+   "input": {
+    "place": {
+     "name": "Tromsø",
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo",
+     "note": "PF E5 place; CET = UTC+1, CEST = UTC+2; dateLineShift k = round((60 - 4*18.95508)/1440) = 0 (CET) and 0 (CEST)"
+    },
+    "fromUtc": "2025-01-07T23:00:00Z",
+    "toUtc": "2025-01-08T23:00:00Z",
+    "civilDay": "2025-01-08 CET",
+    "settings": {
+     "core.sunrise.definition": "upperLimbRefracted"
+    }
+   },
+   "expected": {
+    "events": [
+     {
+      "kind": "set",
+      "local": "03:31 CET",
+      "utc": "2025-01-08T02:31Z"
+     },
+     {
+      "kind": "rise",
+      "local": "09:17 CET",
+      "utc": "2025-01-08T08:17Z"
+     }
+    ]
+   },
+   "tolerance": {
+    "instants": "120 s",
+    "why": "USNO minute rounding plus refraction-model differences at a shallow rising angle"
+   },
+   "published": {
+    "USNO-RSTT": {
+     "moondata": [
+      {
+       "phen": "Set",
+       "time": "03:31"
+      },
+      {
+       "phen": "Rise",
+       "time": "09:17"
+      },
+      {
+       "phen": "Upper Transit",
+       "time": "19:03"
+      }
+     ]
+    }
+   },
+   "source": [
+    "USNO-RSTT"
+   ],
+   "how": "USNO API rstt/oneday?date=2025-01-08&coords=69.6489,18.95508&tz=1"
+  },
+  {
+   "id": "E5-MR-04",
+   "rule": "astro-core §6.5: circumpolar Moon: no events for days (every definition)",
+   "kind": "moonEventsBetween",
+   "input": {
+    "place": {
+     "name": "Tromsø",
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo",
+     "note": "PF E5 place; CET = UTC+1, CEST = UTC+2; dateLineShift k = round((60 - 4*18.95508)/1440) = 0 (CET) and 0 (CEST)"
+    },
+    "fromUtc": "2025-01-09T23:00:00Z",
+    "toUtc": "2025-01-14T23:00:00Z",
+    "settings": [
+     {
+      "core.sunrise.definition": "hinduGeometric"
+     },
+     {
+      "core.sunrise.definition": "discCentreRefracted"
+     },
+     {
+      "core.sunrise.definition": "upperLimbRefracted"
+     }
+    ]
+   },
+   "expected": {
+    "events": []
+   },
+   "tolerance": "exact",
+   "published": {
+    "USNO-RSTT 2025-01-09..14": {
+     "9": "Object continuously above the Horizon",
+     "10": "Object continuously above the Horizon",
+     "11": "Object continuously above the Horizon",
+     "12": "Object continuously above the Horizon",
+     "13": "Object continuously above the Horizon",
+     "14": "Object continuously above the Horizon"
+    },
+    "JPL-HZ airless centre": "last set 2025-01-09 05:42:45 UT, rise 06:56:49 UT; next set 2025-01-15 10:50:19 UT (the strictest definition)"
+   },
+   "source": [
+    "USNO-RSTT",
+    "JPL-HZ"
+   ],
+   "how": "USNO oneday pages for each date (upper limb, refracted = the most lenient definition); Horizons COMMAND='301', SITE_COORD='18.95508,69.6489,0', QUANTITIES='4', APPARENT='AIRLESS', 5-minute steps 2025-01-08 to 2025-01-16 (the strictest definition). Every definition lies between the two."
+  },
+  {
+   "id": "E5-MR-05",
+   "rule": "astro-core §6.5: Moon below the horizon for days: no events (every definition)",
+   "kind": "moonEventsBetween",
+   "input": {
+    "place": {
+     "name": "Tromsø",
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo",
+     "note": "PF E5 place; CET = UTC+1, CEST = UTC+2; dateLineShift k = round((60 - 4*18.95508)/1440) = 0 (CET) and 0 (CEST)"
+    },
+    "fromUtc": "2025-01-22T23:00:00Z",
+    "toUtc": "2025-01-29T23:00:00Z",
+    "settings": [
+     {
+      "core.sunrise.definition": "hinduGeometric"
+     },
+     {
+      "core.sunrise.definition": "discCentreRefracted"
+     },
+     {
+      "core.sunrise.definition": "upperLimbRefracted"
+     }
+    ]
+   },
+   "expected": {
+    "events": []
+   },
+   "tolerance": "exact",
+   "published": {
+    "USNO-RSTT 2025-01-23..29": {
+     "23": "Object continuously below the Horizon",
+     "24": "Object continuously below the Horizon",
+     "25": "Object continuously below the Horizon",
+     "26": "Object continuously below the Horizon",
+     "27": "Object continuously below the Horizon",
+     "28": "Object continuously below the Horizon",
+     "29": "Object continuously below the Horizon"
+    },
+    "JPL-HZ refracted centre": "set 2025-01-22 07:04:24 UT, next rise 2025-01-30 09:37:30 UT"
+   },
+   "source": [
+    "USNO-RSTT",
+    "JPL-HZ"
+   ],
+   "how": "USNO (upper limb, refracted: the highest the Moon can appear) says continuously below; every other definition places the Moon lower."
+  },
+  {
+   "id": "E5-MR-06",
+   "rule": "astro-core §6.5: nextMoonEvent returns null beyond its >= 24 h horizon, and finds the event once in range",
+   "kind": "nextMoonEvent",
+   "input": {
+    "place": {
+     "name": "Tromsø",
+     "lat": 69.6489,
+     "lon": 18.95508,
+     "elevation": 0,
+     "tz": "Europe/Oslo",
+     "note": "PF E5 place; CET = UTC+1, CEST = UTC+2; dateLineShift k = round((60 - 4*18.95508)/1440) = 0 (CET) and 0 (CEST)"
+    },
+    "settings": {
+     "core.sunrise.definition": "upperLimbRefracted"
+    },
+    "queries": [
+     {
+      "fromUtc": "2025-01-25T11:00:00Z",
+      "kind": "rise"
+     },
+     {
+      "fromUtc": "2025-01-29T11:00:00Z",
+      "kind": "rise"
+     }
+    ]
+   },
+   "expected": {
+    "2025-01-25T11:00:00Z": null,
+    "2025-01-29T11:00:00Z": {
+     "local": "2025-01-30 10:32 CET",
+     "utc": "2025-01-30T09:32Z"
+    }
+   },
+   "tolerance": {
+    "instants": "120 s",
+    "rest": "exact"
+   },
+   "published": {
+    "USNO-RSTT 2025-01-30": {
+     "moondata": [
+      {
+       "phen": "Rise",
+       "time": "10:32"
+      },
+      {
+       "phen": "Upper Transit",
+       "time": "12:52"
+      },
+      {
+       "phen": "Set",
+       "time": "15:36"
+      }
+     ]
+    }
+   },
+   "source": [
+    "USNO-RSTT"
+   ],
+   "how": "USNO oneday 2025-01-23..2025-01-30 at Tromsø (tz=1)."
+  },
+  {
+   "id": "E5-MR-07",
+   "rule": "astro-core §6.5: canonical windows make the event independent of the query instant",
+   "kind": "nextMoonEvent",
+   "input": {
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.6139,
+     "lon": 77.209,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "astro-core §6.3 coordinates; IST = UTC+5:30; k = 0"
+    },
+    "settings": {
+     "core.sunrise.definition": "upperLimbRefracted"
+    },
+    "queries": [
+     {
+      "fromUtc": "2024-12-31T18:30:00Z",
+      "kind": "rise"
+     },
+     {
+      "fromUtc": "2025-01-01T02:00:00Z",
+      "kind": "rise"
+     },
+     {
+      "fromUtc": "2025-01-01T03:00:00Z",
+      "kind": "rise"
+     }
+    ]
+   },
+   "expected": {
+    "allEqual": "bit-identical JD",
+    "value": {
+     "local": "08:32 IST",
+     "utc": "2025-01-01T03:02Z"
+    }
+   },
+   "tolerance": {
+    "value": "60 s",
+    "equality": "exact"
+   },
+   "published": {
+    "USNO-RSTT": "Rise 08:32 IST (E5-MR-01)"
+   },
+   "source": [
+    "USNO-RSTT"
+   ],
+   "how": "As E5-MR-01; the three query instants all precede the rise in the same canonical window."
+  }
+ ]
+}

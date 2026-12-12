@@ -1,7 +1,8 @@
 /**
- * Divisional charts (vargas), vargottama, Vimshopaka bala and amsa-group names — docs/spec/vargas.md.
+ * Divisional charts (vargas), varga dignity, vargottama, Vimshopaka bala and amsa-group names — docs/spec/vargas.md.
  *
- * Pure functions: (sidereal longitude, settings) → varga sign. No ephemeris access.
+ * Pure functions: (sidereal longitude, settings) → varga sign. No ephemeris access. The dignity of a graha in a varga
+ * sign is `vargaDignity` (dignity.ts, vargas §1.5); Vimshopaka (§7.2) and the good-varga test (§8) read that record.
  *
  * Normative numerics (spec vargas §1.2–1.3): the sign/degree split is `splitLongitude` from math.ts and the part index
  * is `partIndex(d, N) = floor((d*N)/30)` (multiply first). Composite vargas (D81/D108/D144) are computed from the single
@@ -30,10 +31,10 @@ import type {
   VimshopakaPlanet,
   VimshopakaScheme,
 } from '@shared/types'
-import { EXTRA_VARGA_KEYS, SECONDARY_SOURCE_VARGA_KEYS, SEVEN_PLANET_IDS, SHODASHAVARGA_KEYS } from '@shared/types'
-import { EXALTATION, MOOLATRIKONA, OWN_SIGNS, SIGN_LORD } from '@shared/constants'
+import { EXTRA_VARGA_KEYS, PLANET_IDS, SECONDARY_SOURCE_VARGA_KEYS, SEVEN_PLANET_IDS, SHODASHAVARGA_KEYS } from '@shared/types'
+import { SIGN_LORD } from '@shared/constants'
 import { mod, partIndex, signIndex, splitLongitude } from './math'
-import { compoundRelationsFromSigns, nodeDignitySigns } from './dignity'
+import { grahaSignFlags, vargaDignity } from './dignity'
 
 // ---------------------------------------------------------------------------------------------------
 // Sign classes (spec vargas §1.1)
@@ -452,6 +453,11 @@ function isDefaultMethod(key: VargaKey, method: string): boolean {
   return method === 'parashara'
 }
 
+/** The vargas `computeVargas` charts (`VargasResult.charts`): every key, D150 only behind the experimental flag (§4). */
+export function chartedVargaKeys(vs: VargaSettings): VargaKey[] {
+  return ALL_VARGA_KEYS.filter((key) => key !== 'D150' || vs.experimental)
+}
+
 /** spec vargas §1.4 output record for one point in one varga. */
 export function vargaPosition(lon: number, key: VargaKey, settings: CalcSettings): VargaPosition {
   const { sign: s, deg: d } = splitLongitude(lon)
@@ -582,65 +588,51 @@ const HORA_EFFECTIVE: Readonly<Record<SevenPlanetId, readonly ('Su' | 'Mo')[]>> 
   Su: ['Su'], Ma: ['Su'], Ju: ['Su'], Mo: ['Mo'], Ve: ['Mo'], Sa: ['Mo'], Me: ['Su', 'Mo'],
 }
 
+/** The natal D1 sign of each of the seven grahas: the temporal-relation basis in every varga (vargas §1.5.3). */
+export type D1Signs = Readonly<Record<SevenPlanetId, number>>
+
 /**
- * Varga vishwa of `planet` whose varga sign is `sign` (spec vargas §7.2). `compound[planet][lord]` is the natal D1
- * panchadha relationship (Santhanam's note on BPHS 3.57–58), used unchanged for every varga.
+ * Varga vishwa of `planet` whose sign in `varga` is `sign` (spec vargas §7.2, restated through the varga record
+ * `vargaDignity`, §1.5): own sign 20, else the compound (panchadha) relation to the sign lord, natural plus temporal
+ * from the natal D1 signs (Santhanam's note on BPHS 7.21–25, BPHS-S p. 98), used unchanged for every varga.
+ * Vishwa always reads `compound`, whatever `jaimini.dignity.relationshipMode` (that setting changes only the label).
  */
-function vishwaFor(
-  planet: PlanetId,
-  sign: number,
-  varga: VargaKey,
-  lon: number,
-  compound: Record<SevenPlanetId, Partial<Record<SevenPlanetId, CompoundRelation>>>,
-  settings: CalcSettings,
-): number {
+function vishwaFor(planet: PlanetId, sign: number, varga: VargaKey, lon: number, d1: D1Signs, settings: CalcSettings): number {
   const vim = settings.vargas.vimshopaka
-  const lord = at(SIGN_LORD, sign)
-  if (planet === 'Ra' || planet === 'Ke') {
-    // spec vargas §7.2: BPHS gives no rulership rule for nodes here. [IMPL, UNVERIFIED] own sign per
-    // jaimini dignity.nodeScheme → 20; otherwise sama (10) because BPHS 3.55 defines no node relationships.
-    const nd = nodeDignitySigns(planet, settings.jaimini.dignity.nodeScheme)
-    if (nd !== null && nd.own.includes(sign)) return VISHWA_POINTS.own
-    if (vim.dignityMode === 'exaltMtOwnFull' && nd !== null) {
-      if (sign === nd.exalt || sign === nd.mt) return 20
-      if (sign === nd.debil) return 0
-    }
-    return VISHWA_POINTS.neutral
-  }
   // UNVERIFIED option `horaSpecial` (BPHS 7.13–16): a graha in the hora where it is effective scores full.
-  if (vim.horaSpecial && varga === 'D2') {
+  if (vim.horaSpecial && varga === 'D2' && planet !== 'Ra' && planet !== 'Ke') {
     const { sign: s, deg: d } = splitLongitude(lon)
     const horaLord = (partIndex(d, 2) === 0) === isOdd(s) ? 'Su' : 'Mo'
     if (HORA_EFFECTIVE[planet].includes(horaLord)) return 20
   }
+  const rec = vargaDignity(planet, sign, d1, settings)
   if (vim.dignityMode === 'exaltMtOwnFull') {
     // spec vargas §7.2 alternative (saravali.github.io citing Parasara 7/21-25; UNVERIFIED), sign level.
-    if (sign === EXALTATION[planet].sign || sign === MOOLATRIKONA[planet].sign || OWN_SIGNS[planet].includes(sign)) return 20
-    if (sign === EXALTATION[planet].debilSign) return 0
+    if (rec.inExaltSign || rec.inMtSign || rec.inOwnSign) return 20
+    if (rec.inDebilSign) return 0
   }
-  if (lord === planet) return VISHWA_POINTS.own
-  const rel = compound[planet][lord]
-  if (rel === undefined) throw new Error(`vimshopaka: no compound relation ${planet}→${lord}`)
-  return VISHWA_POINTS[rel]
+  if (rec.inOwnSign) return VISHWA_POINTS.own
+  // includeNodes only: BPHS 3.55 defines no node relationships (jaimini-misc §2.3), so sama [IMPL, UNVERIFIED]
+  if (planet === 'Ra' || planet === 'Ke') return VISHWA_POINTS.neutral
+  if (rec.compound === null) throw new Error(`vimshopaka: no compound relation ${planet}→${rec.lord}`)
+  return VISHWA_POINTS[rec.compound]
 }
 
 /**
  * Vimshopaka of one planet under one scheme (spec vargas §7). `lon` is the natal sidereal longitude; the varga signs
- * follow the configured varga methods.
+ * follow the configured varga methods; `d1` are the natal D1 signs of the seven grahas (for a graha, `d1[planet]`
+ * must be the sign of `lon`).
  */
-export function vimshopakaForPlanet(
-  planet: PlanetId,
-  lon: number,
-  scheme: VimshopakaScheme,
-  compound: Record<SevenPlanetId, Partial<Record<SevenPlanetId, CompoundRelation>>>,
-  settings: CalcSettings,
-): VimshopakaPlanet {
+export function vimshopakaForPlanet(planet: PlanetId, lon: number, scheme: VimshopakaScheme, d1: D1Signs, settings: CalcSettings): VimshopakaPlanet {
+  if (planet !== 'Ra' && planet !== 'Ke' && d1[planet] !== signIndex(lon)) {
+    throw new RangeError(`vimshopaka: D1 sign of ${planet} is ${d1[planet]}, its longitude ${lon} is in sign ${signIndex(lon)}`)
+  }
   const vim = settings.vargas.vimshopaka
   const contributions: VimshopakaContribution[] = []
   let score = 0
   for (const [varga, weight] of Object.entries(vimshopakaWeights(scheme, vim.saptavargaWeights)) as [VargaKey, number][]) {
     const sign = vargaSign(lon, varga, settings)
-    const vishwa = vishwaFor(planet, sign, varga, lon, compound, settings)
+    const vishwa = vishwaFor(planet, sign, varga, lon, d1, settings)
     const points = (weight * vishwa) / 20 // BPHS 7.26–27
     score += points
     contributions.push({ varga, weight, sign, signLord: at(SIGN_LORD, sign), vishwa, points })
@@ -667,12 +659,13 @@ export const AMSA_GROUP_NAMES: Readonly<Record<VimshopakaScheme, readonly (strin
 }
 
 /**
- * spec vargas §8 "good" varga sign. `ownExaltMt` (default, PVR-VA §6.6): own, exaltation or moolatrikona SIGN.
- * `bphsWithArudha` (BPHS 6.42–53, UNVERIFIED semantics): additionally signs owned by a lord of a kendra (1/4/7/10)
- * from the D1 Arudha Lagna.
+ * spec vargas §8 "good" varga sign. `ownExaltMt` (default, PVR-VA §6.6): the varga record's `inOwnSign`, `inExaltSign`
+ * or `inMtSign` (sign level, vargas §1.5.1). `bphsWithArudha` (BPHS 6.42–53, UNVERIFIED semantics): additionally signs
+ * owned by a lord of a kendra (1/4/7/10) from the D1 Arudha Lagna.
  */
 export function isGoodVargaSign(planet: SevenPlanetId, sign: number, goodVarga: VargaSettings['amsa']['goodVarga'], arudhaLagnaSign?: number): boolean {
-  if (OWN_SIGNS[planet].includes(sign) || sign === EXALTATION[planet].sign || sign === MOOLATRIKONA[planet].sign) return true
+  const f = grahaSignFlags(planet, sign)
+  if (f.inOwnSign || f.inExaltSign || f.inMtSign) return true
   if (goodVarga === 'bphsWithArudha') {
     if (arudhaLagnaSign === undefined) throw new Error('vargas.amsa.goodVarga = bphsWithArudha requires the Arudha Lagna sign')
     const kendraLords = new Set([0, 3, 6, 9].map((k) => at(SIGN_LORD, mod(arudhaLagnaSign + k, 12))))
@@ -720,14 +713,14 @@ function unverifiedWarnings(s: CalcSettings, warnings: ChartWarning[]): void {
   const warn = (message: string, source: string): void => {
     warnings.push({ code: 'UNVERIFIED_RULE', severity: 'info', message, source })
   }
-  if (vs.parivrittiOverride.length > 0) warn(`Generic parivritti applied to ${vs.parivrittiOverride.join(', ')}`, 'vargas §3.3')
-  if (vs.d2.method === 'kashinatha') warn('D2 Kashinatha: Jupiter day sign Pisces is UNVERIFIED', 'vargas §3.1, §12.2')
-  if (vs.vimshopaka.dignityMode === 'exaltMtOwnFull') warn('Vimshopaka exaltMtOwnFull rests on a secondary source', 'vargas §7.2')
-  if (vs.vimshopaka.horaSpecial) warn('Vimshopaka hora special rule is not attested as part of Vimshopaka', 'vargas §7.2')
-  if (vs.vimshopaka.includeNodes) warn('Vimshopaka for nodes: own sign 20, otherwise sama (no BPHS rule)', 'vargas §7.2')
+  if (vs.parivrittiOverride.length > 0) warn(`Generic parivṛtti applied to ${vs.parivrittiOverride.join(', ')}`, 'vargas §3.3')
+  if (vs.d2.method === 'kashinatha') warn('D2 Kāśīnātha: Jupiter day sign Pisces is UNVERIFIED', 'vargas §3.1, §12.2')
+  if (vs.vimshopaka.dignityMode === 'exaltMtOwnFull') warn('Viṃśopaka exaltMtOwnFull rests on a secondary source', 'vargas §7.2')
+  if (vs.vimshopaka.horaSpecial) warn('Viṃśopaka horā special rule is not attested as part of Viṃśopaka', 'vargas §7.2')
+  if (vs.vimshopaka.includeNodes) warn('Viṃśopaka for nodes: own sign 20, otherwise sama (no BPHS rule)', 'vargas §7.2')
   if (vs.vargottama.charts.some((k) => k !== 'D9')) warn('Vargottama in vargas other than D9 is a modern extension', 'vargas §6')
-  if (vs.shashtiamsa.natureSource === 'phaladeepika') warn('Shashtiamsa natures from Phaladeepika OCR', 'vargas §5.1')
-  if (vs.amsa.goodVarga === 'bphsWithArudha') warn('Amsa "good varga" Arudha clause: semantics UNVERIFIED', 'vargas §8')
+  if (vs.shashtiamsa.natureSource === 'phaladeepika') warn('Ṣaṣṭyaṃśa natures from Phaladīpikā OCR', 'vargas §5.1')
+  if (vs.amsa.goodVarga === 'bphsWithArudha') warn('Aṃśa "good varga" Ārūḍha clause: semantics UNVERIFIED', 'vargas §8')
 }
 
 /** All divisional charts, vargottama, shashtiamsa, vimshopaka and amsa groups of a chart (spec vargas §1–§8). */
@@ -748,8 +741,7 @@ export function computeVargas(input: VargasInput): VargasResult {
   const charts: Partial<Record<VargaKey, VargaChart>> = {}
   const boundaryHits: string[] = []
   const secondaryOnly: VargaKey[] = []
-  for (const key of ALL_VARGA_KEYS) {
-    if (key === 'D150' && !vs.experimental) continue // spec vargas §4: D150 only behind the experimental flag
+  for (const key of chartedVargaKeys(vs)) {
     const mi = vargaMethod(key, vs)
     if (mi.experimental) {
       warnings.push({
@@ -763,7 +755,10 @@ export function computeVargas(input: VargasInput): VargasResult {
     for (const id of pointIds) {
       const lon = points[id]
       if (lon === undefined) continue
-      positions[id] = vargaPosition(lon, key, settings)
+      const pos = vargaPosition(lon, key, settings)
+      // vargas §1.4, §1.5: the nine grahas carry their dignity in this varga sign (partition from the longitude in D1)
+      pos.dignity = isGraha(id) ? vargaDignity(id, pos.sign, d1Signs, settings, key === 'D1' ? lon : undefined) : null
+      positions[id] = pos
       if (vargaBoundaryDistance(lon, key, settings) < VARGA_BOUNDARY_EPS) boundaryHits.push(`${id}:${key}`)
     }
     const unverified = SECONDARY_SOURCE_VARGA_KEYS.includes(key)
@@ -808,8 +803,7 @@ export function computeVargas(input: VargasInput): VargasResult {
     shashti[id] = shashtiamsa(lon, settings)
   }
 
-  // spec vargas §7 vimshopaka (compound relation from natal D1 positions)
-  const compound = compoundRelationsFromSigns(d1Signs)
+  // spec vargas §7 vimshopaka (compound relation with the temporal part from the natal D1 signs, §1.5.3)
   const vimPlanets: PlanetId[] = [...SEVEN_PLANET_IDS]
   if (vs.vimshopaka.includeNodes) {
     for (const n of ['Ra', 'Ke'] as const) if (points[n] !== undefined) vimPlanets.push(n)
@@ -820,7 +814,7 @@ export function computeVargas(input: VargasInput): VargasResult {
     const vm: Partial<Record<PlanetId, VimshopakaPlanet>> = {}
     for (const p of vimPlanets) {
       const lon = points[p]
-      if (lon !== undefined) vm[p] = vimshopakaForPlanet(p, lon, scheme, compound, settings)
+      if (lon !== undefined) vm[p] = vimshopakaForPlanet(p, lon, scheme, d1Signs, settings)
     }
     vimshopaka[scheme] = vm
     const am: Partial<Record<SevenPlanetId, AmsaGroupPlanet>> = {}
@@ -837,4 +831,10 @@ export function computeVargas(input: VargasInput): VargasResult {
 const POINT_ID_SET: ReadonlySet<string> = new Set(['As', 'Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'Ra', 'Ke'])
 function isPointId(id: VargaPointId): id is PointId {
   return POINT_ID_SET.has(id)
+}
+
+const GRAHA_ID_SET: ReadonlySet<string> = new Set<PlanetId>(PLANET_IDS)
+/** The nine grahas (vargas §1.4: the points that carry a varga dignity). */
+function isGraha(id: VargaPointId): id is PlanetId {
+  return GRAHA_ID_SET.has(id)
 }

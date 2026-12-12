@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { CalcSettings, ChartWarning, DeepPartial, PlanetId, SevenPlanetId, ShadbalaPlanet, StrengthSettings } from '@shared/types'
+import type { CalcSettings, ChartWarning, DeepPartial, PlanetId, SevenPlanetId, ShadbalaPlanet, StrengthSettings, VedicDay, YuddhaPair } from '@shared/types'
 import {
   aharganaLords,
   ayanaBala,
   baseDrishti,
+  BIMBA_DIAMETER,
   bhavaDayNight,
   bhavaDigClass,
   birthTimeClass,
@@ -17,9 +18,11 @@ import {
   inMoolatrikona,
   isMoonWaxing,
   ishtaKashta,
+  ishtaKashtaCheshta,
   kendradiBala,
   khanda,
   localMeanHourAngle,
+  moonPakshaBenefic,
   NAISARGIKA,
   natonnataBala,
   norm180,
@@ -29,15 +32,16 @@ import {
   requiredShadbala,
   saptavargaja,
   saptavargaSign,
+  strengthPolarWarning,
   tribhagaBala,
   tribhagaPart,
   uchchaBala,
 } from '@engine/shadbala'
 import { initEphemeris, sweDeltaTSeconds } from '@engine/ephemeris'
 import { DEFAULT_CALC_SETTINGS, mergeCalcSettings } from '@engine/settings'
-import { gregorianToJd, partIndex, splitLongitude } from '@engine/math'
+import { gregorianToJd, partIndex, signedDiff, splitLongitude } from '@engine/math'
 import { c, EPHE, lineIndex, num, rowOf, SEVEN, SPEC_LINES, tableAfter } from './md'
-import { chartVector, COMPONENT_FIELDS, inputFromVector } from './vectors'
+import { chartVector, COMPONENT_FIELDS, inputFromVector, staleBhavaCells, staleCells, vedicDayOf } from './vectors'
 
 beforeAll(() => initEphemeris(EPHE))
 
@@ -349,13 +353,61 @@ describe('strength §B0.3 natures and §B3.2 paksha', () => {
     expect(planetNatures(wm, C).Mo).toBe(-1)
     expect(planetNatures(wm, C).Me).toBe(-1)
   })
-  it('paksha: benefic x, malefic 60 − x; Moon byNature vs alwaysBenefic; New/Full Moon', () => {
-    expect(pakshaBala('Ju', 0, 180, 1, 'byNature')).toBe(60)
-    expect(pakshaBala('Sa', 0, 180, -1, 'byNature')).toBe(0)
-    expect(pakshaBala('Mo', 0, 0, -1, 'byNature')).toBe(60) // New Moon (waning by convention at e = 0? no: e = 0 is waxing)
-    expect(pakshaBala('Mo', 0, 180, -1, 'byNature')).toBe(0)
-    expect(pakshaBala('Mo', 0, 336, -1, 'byNature')).toBe(52)
-    expect(pakshaBala('Mo', 0, 336, -1, 'alwaysBenefic')).toBe(8)
+  it('Mercury nearest tie: d(g) = abs(λg − λMe), one subtraction (strength §B0.3 = functional §1.3 step 4)', () => {
+    // Su (malefic) and Ve (benefic) with Me in Aries: the abs distances differ in the last bit (the Sun is nearer),
+    // while |signedDiff| calls them equal; the spec's expression decides, so Mercury is malefic
+    const ulp = { ...base, Me: 6.448725733350855, Ve: 3.822439794252385, Su: 9.075011672449325, Mo: 150 }
+    expect(Math.abs(ulp.Su - ulp.Me)).toBeLessThan(Math.abs(ulp.Ve - ulp.Me))
+    expect(Math.abs(signedDiff(ulp.Su, ulp.Me))).toBe(Math.abs(signedDiff(ulp.Ve, ulp.Me)))
+    expect(planetNatures(ulp, SB.common).Me).toBe(-1)
+  })
+  it('paksha: benefic x, malefic 60 − x for every planet but the Moon (nature from §B0.3, moonMode ignored)', () => {
+    for (const mode of ['ramanAshtami', 'byNature', 'alwaysBenefic'] as const) {
+      expect(pakshaBala('Ju', 0, 180, 1, mode)).toBe(60)
+      expect(pakshaBala('Sa', 0, 180, -1, mode)).toBe(0)
+      expect(pakshaBala('Me', 10, 100, 1, mode)).toBe(30)
+      expect(pakshaBala('Su', 0, 336, -1, mode)).toBe(52)
+    }
+  })
+  it('paksha: the Moon follows moonMode, not the nature passed in (§B3.2 table and shape)', () => {
+    // [e, ramanAshtami, byNature, alwaysBenefic]: the §B3.2 shape table, written out from its rule text
+    const rows: [number, number, number, number][] = [
+      [0, 60, 0, 0], // New Moon: malefic under ramanAshtami (60 − 0); waxing (x = 0) under byNature
+      [42, 46, 14, 14],
+      [84, 28, 28, 28], // Śukla Aṣṭamī begins: benefic from here (half-open)
+      [90, 30, 30, 30],
+      [180, 60, 0, 60], // Full Moon: e = 180 is waning under byNature
+      [264, 28, 28, 32], // Kṛṣṇa Aṣṭamī begins: malefic from here
+      [270, 30, 30, 30],
+      [336, 52, 52, 8],
+    ]
+    for (const [e, ra, bn, ab] of rows) {
+      for (const nat of [1, -1] as const) {
+        expect(pakshaBala('Mo', 100, 100 + e, nat, 'ramanAshtami'), `e=${e} ramanAshtami`).toBeCloseTo(ra, 12)
+        expect(pakshaBala('Mo', 100, 100 + e, nat, 'byNature'), `e=${e} byNature`).toBeCloseTo(bn, 12)
+        expect(pakshaBala('Mo', 100, 100 + e, nat, 'alwaysBenefic'), `e=${e} alwaysBenefic`).toBeCloseTo(ab, 12)
+      }
+    }
+    // just inside each Aṣṭamī boundary: the −4 steps of ramanAshtami (32 → 28 at 84 and 264)
+    expect(pakshaBala('Mo', 0, 84 - 1e-9, 1, 'ramanAshtami')).toBeCloseTo(32, 6)
+    expect(pakshaBala('Mo', 0, 264 - 1e-9, 1, 'ramanAshtami')).toBeCloseTo(32, 6)
+    // continuity of ramanAshtami at both syzygies; the −60 steps of byNature
+    expect(pakshaBala('Mo', 0, 180 - 1e-9, 1, 'ramanAshtami')).toBeCloseTo(60, 6)
+    expect(pakshaBala('Mo', 0, 360 - 1e-9, 1, 'ramanAshtami')).toBeCloseTo(60, 6)
+    expect(pakshaBala('Mo', 0, 180 - 1e-9, 1, 'byNature')).toBeCloseTo(60, 6)
+    expect(pakshaBala('Mo', 0, 360 - 1e-9, 1, 'byNature')).toBeCloseTo(60, 6)
+  })
+  it('moonPakshaBenefic: ramanAshtami 84 ≤ e < 264, byNature e < 180, alwaysBenefic; longitudes wrap', () => {
+    expect(moonPakshaBenefic(0, 84, 'ramanAshtami')).toBe(true)
+    expect(moonPakshaBenefic(0, 83.999999, 'ramanAshtami')).toBe(false)
+    expect(moonPakshaBenefic(0, 263.999999, 'ramanAshtami')).toBe(true)
+    expect(moonPakshaBenefic(0, 264, 'ramanAshtami')).toBe(false)
+    expect(moonPakshaBenefic(350, 74, 'ramanAshtami')).toBe(true) // e = 84 across 0°
+    expect(moonPakshaBenefic(300, 203.9, 'ramanAshtami')).toBe(true) // e = norm360(203.9 − 300) = 263.9
+    expect(moonPakshaBenefic(300, 204, 'ramanAshtami')).toBe(false) // e = 264
+    expect(moonPakshaBenefic(0, 179.999999, 'byNature')).toBe(true)
+    expect(moonPakshaBenefic(0, 180, 'byNature')).toBe(false)
+    for (const e of [0, 100, 200, 300]) expect(moonPakshaBenefic(0, e, 'alwaysBenefic')).toBe(true)
   })
 })
 
@@ -381,6 +433,10 @@ describe('strength §B3 Kala pieces', () => {
     expect(tribhagaPart(100.5, sr, ss, nsr)).toEqual({ period: 'night', part: 0 })
     expect(tribhagaPart(100.99999, sr, ss, nsr)).toEqual({ period: 'night', part: 2 })
     expect(() => tribhagaPart(101, sr, ss, nsr)).toThrow(RangeError)
+    expect(() => tribhagaPart(99.9, sr, ss, nsr)).toThrow(RangeError)
+    // §B3.0: a day birth needs no next sunrise; a night birth does
+    expect(tribhagaPart(100.4, sr, ss, null)).toEqual({ period: 'day', part: 2 })
+    expect(() => tribhagaPart(100.6, sr, ss, null)).toThrow(RangeError)
     expect(tribhagaBala('Su', { period: 'day', part: 1 })).toBe(60)
     expect(tribhagaBala('Ma', { period: 'night', part: 2 })).toBe(60)
     expect(tribhagaBala('Ju', { period: 'night', part: 2 })).toBe(60)
@@ -393,6 +449,23 @@ describe('strength §B3 Kala pieces', () => {
     // unequal: long day (0.6 d) → hora length 0.05 d
     expect(horaLordAt(100.55, 100, 100.6, 101, 'Mo', 'unequal')).toEqual({ index: 11, lord: 'Su' })
     expect(horaLordAt(100.6, 100, 100.6, 101, 'Mo', 'unequal').index).toBe(12)
+    // unequal night: the night (0.4 d) split in 12; the last night hora is k = 23
+    expect(horaLordAt(100.6 + 0.4 * (11.5 / 12), 100, 100.6, 101, 'Mo', 'unequal').index).toBe(23)
+  })
+  it('hora clamp (§B3.4): a Vedic day longer than 24 h keeps k = 23 up to the next sunrise (Raman §69 table)', () => {
+    // Sunday, day length 24 h 02 m: the 24th hora is Budha's (Raman table row 24), never the Moon's (row 25 = Monday's 1st)
+    const sr = 100
+    const nsr = 100 + (24 * 60 + 2) / 1440
+    const t = nsr - 30 / 86400
+    expect(Math.floor((t - sr) * 24)).toBe(24) // unclamped would be k = 24
+    expect(horaLordAt(t, sr, 100.5, nsr, 'Su', 'equal')).toEqual({ index: 23, lord: 'Me' })
+    expect(horaLordAt(sr + 23 / 24 + 1e-9, sr, 100.5, nsr, 'Su', 'equal')).toEqual({ index: 23, lord: 'Me' })
+    expect(horaLordAt(sr + 23 / 24 - 1e-9, sr, 100.5, nsr, 'Su', 'equal').index).toBe(22)
+    // a day birth needs no next sunrise in either mode; an unequal night birth does
+    expect(horaLordAt(100.2, sr, 100.5, null, 'Su', 'equal')).toEqual({ index: 4, lord: 'Sa' })
+    expect(horaLordAt(100.2, sr, 100.5, null, 'Su', 'unequal')).toEqual({ index: 4, lord: 'Sa' })
+    expect(horaLordAt(100.7, sr, 100.5, null, 'Su', 'equal').index).toBe(16)
+    expect(() => horaLordAt(100.7, sr, 100.5, null, 'Su', 'unequal')).toThrow(RangeError)
   })
   it('birth-time class: twilight window strict, day/night otherwise', () => {
     const m = 1 / 1440
@@ -401,17 +474,30 @@ describe('strength §B3 Kala pieces', () => {
     expect(birthTimeClass(100.5 - 10 * m, 100, 100.5, 101, 24)).toBe('twilight')
     expect(birthTimeClass(100.7, 100, 100.5, 101, 24)).toBe('night')
     expect(birthTimeClass(101 - 5 * m, 100, 100.5, 101, 24)).toBe('twilight')
+    // exactly w away is not twilight (strict <)
+    expect(birthTimeClass(100.25, 100, 100.5, 101, 0.25 * 1440)).toBe('day')
+    // §B3.0 / §B9.4: the next-sunrise term is skipped when there is none
+    expect(birthTimeClass(100.2, 100, 100.5, null, 24)).toBe('day')
+    expect(birthTimeClass(100.5 + 10 * m, 100, 100.5, null, 24)).toBe('twilight')
   })
 })
 
 describe('strength §B8 ishta/kashta formulas', () => {
   it('geometric and bphsRashmi', () => {
     expect(ishtaKashta(24, 48.49, 'geometric').ishta).toBeCloseTo(Math.sqrt(24 * 48.49), 12)
+    expect(ishtaKashta(24, 48.49, 'geometric').kashta).toBeCloseTo(Math.sqrt(36 * 11.51), 12)
     expect(ishtaKashta(30, 40, 'bphsRashmi')).toEqual({ ishta: 35, kashta: 25 })
-    let flagged = false
-    const r = ishtaKashta(30, -2, 'geometric', () => (flagged = true))
-    expect(r.ishta).toBe(0)
-    expect(flagged).toBe(true)
+    // U, C ∈ [0, 60] ⇒ Ishta, Kashta ∈ [0, 60] (no clamp)
+    expect(ishtaKashta(0, 60, 'geometric')).toEqual({ ishta: 0, kashta: 0 })
+    expect(ishtaKashta(60, 60, 'geometric')).toEqual({ ishta: 60, kashta: 0 })
+  })
+  it('C (§B8, E7b): Sun fold(sayana + 90)/3, Moon fold(Mo − Su)/3, Ma..Sa the Cheshta bala; moonMode and ayana ignored', () => {
+    expect(ishtaKashtaCheshta('Su', 202 + 10 / 60, 0, 0, 99)).toBeCloseTo((360 - (292 + 10 / 60)) / 3, 12) // Raman Ex. 60
+    expect(ishtaKashtaCheshta('Su', 270, 0, 0, 99)).toBe(0)
+    expect(ishtaKashtaCheshta('Su', 90, 0, 0, 99)).toBe(60)
+    expect(ishtaKashtaCheshta('Mo', 0, 180 + 54 / 60, 311 + 17 / 60, 99)).toBeCloseTo((130 + 23 / 60) / 3, 12) // Raman Ex. 61
+    expect(ishtaKashtaCheshta('Mo', 0, 100, 100 + 336, 99)).toBeCloseTo(8, 12) // waning: no fold-back to 60 − x
+    for (const p of ['Ma', 'Me', 'Ju', 'Ve', 'Sa'] as const) expect(ishtaKashtaCheshta(p, 1, 2, 3, 41.5)).toBe(41.5)
   })
 })
 
@@ -524,6 +610,20 @@ describe('strength §B12.2 full-chart vectors (pure layer, printed inputs, DEFAU
       expect(v.bhava !== null).toBe(id === 'V1' || id === 'V2')
     })
   }
+  it('the changed-cells tables: 26 component cells (14 Ishta/Kashta) and 4 Bhava-bala cells', () => {
+    expect(staleCells().length).toBe(26)
+    expect(staleCells().filter((s) => s.row === 'ishta' || s.row === 'kashta').length).toBe(14)
+    expect(staleBhavaCells().map((s) => `${s.chart} ${s.bhava} ${s.column}`)).toEqual(['V1 4 adhipati', 'V1 4 total', 'V2 2 adhipati', 'V2 2 total'])
+  })
+  // strength §B12.2: pinned to the pre-E7b moonMode (byNature), only the Ishta and Kashta rows change
+  for (const id of ['V1', 'V2', 'V3', 'V4', 'V5'] as const) {
+    it(`${id} pinned to moonMode = byNature: the printed tables hold except the Ishta/Kashta cells`, () => {
+      const { res } = runVector(id, withStrength({ shadbala: { paksha: { moonMode: 'byNature' } } }))
+      const v = chartVector(id, 'byNature')
+      checkComponents(v, res)
+      checkBhava(v, res)
+    })
+  }
 })
 
 describe('strength §B8 bphsRashmi Ishta/Kashta vectors (COMPUTED in review)', () => {
@@ -564,22 +664,82 @@ describe('strength §B12.3 invariant: totals identical under sunMoonCheshta = ra
   }
 })
 
-describe('strength settings alternatives on a real chart (V4 war, V1)', () => {
-  it('yuddha: venusAlwaysWins does not affect a Ju–Sa war; higherLongitude picks Ju (276.342116 > 276.341387)', () => {
-    const base = runVector('V4').res
-    const hl = runVector('V4', withStrength({ shadbala: { yuddha: { victor: 'higherLongitude' } } })).res
-    expect(hl.context?.yuddha?.[0]?.victor).toBe('Ju')
-    expect(hl.shadbala?.Ju.yuddha).toBeCloseTo(-(base.shadbala?.Ju.yuddha ?? NaN), 9)
-    const vw = runVector('V4', withStrength({ shadbala: { yuddha: { venusAlwaysWins: true } } })).res
-    expect(vw.context?.yuddha).toEqual(base.context?.yuddha)
+/** V4 run with its war list replaced (§B3.6: the pairs are an input, `DignityResult.yuddha`). */
+function runV4Wars(wars: YuddhaPair[], settings: CalcSettings = S): ReturnType<typeof computeStrengthFromInput> {
+  const v = chartVector('V4')
+  const jdTt = v.jdUt + sweDeltaTSeconds(v.jdUt) / 86400
+  return computeStrengthFromInput({ ...inputFromVector(v, jdTt), yuddha: wars }, settings, [])
+}
+
+const V4_PAIR: YuddhaPair = { a: 'Ju', b: 'Sa', separationDeg: 0.000729, latA: 0, latB: 0, magA: null, magB: null, winner: 'Sa', loser: 'Ju', rule: 'northernLatitude' }
+
+describe('strength §B3.6 yuddha consumption (pairs and winners from DignityResult.yuddha)', () => {
+  it('the victor is the pair winner whatever the latitudes or longitudes say; amount = |T_a − T_b| from pre-yuddha totals', () => {
+    const base = runV4Wars([V4_PAIR])
+    const swapped = runV4Wars([{ ...V4_PAIR, winner: 'Ju', loser: 'Sa', rule: 'lesserLongitude' }])
+    const sa = base.shadbala
+    const ju = swapped.shadbala
+    if (sa === null || ju === null) throw new Error('null')
+    // T without Yuddha, recomputed from the returned components (BPHS 27.20)
+    const T = (q: ShadbalaPlanet): number => q.sthana + q.dig + (q.kala - q.yuddha) + q.cheshta + q.naisargika + q.drik
+    const amount = Math.abs(T(sa.Sa) - T(sa.Ju))
+    expect(amount).toBeGreaterThan(1)
+    const strip = (r: typeof base): unknown => r.context?.yuddha?.map(({ victor, loser, rule }) => ({ victor, loser, rule }))
+    expect(strip(base)).toEqual([{ victor: 'Sa', loser: 'Ju', rule: 'northernLatitude' }])
+    expect(strip(swapped)).toEqual([{ victor: 'Ju', loser: 'Sa', rule: 'lesserLongitude' }])
+    expect(base.context?.yuddha?.[0]?.amount).toBeCloseTo(amount, 9)
+    expect(swapped.context?.yuddha?.[0]?.amount).toBe(base.context?.yuddha?.[0]?.amount)
+    expect(sa.Sa.yuddha).toBe(base.context?.yuddha?.[0]?.amount)
+    expect(sa.Ju.yuddha).toBe(-(base.context?.yuddha?.[0]?.amount ?? NaN))
+    expect(ju.Ju.yuddha).toBe(sa.Sa.yuddha)
+    expect(ju.Sa.yuddha).toBe(sa.Ju.yuddha)
+    for (const p of SEVEN) if (p !== 'Ju' && p !== 'Sa') expect(sa[p].yuddha).toBe(0)
+    // Yuddha is a Kala component (§B3): totals move by exactly ±2Δ between the two winners
+    expect(ju.Ju.total - sa.Ju.total).toBeCloseTo(2 * amount, 9)
+    expect(ju.Ju.kala - sa.Ju.kala).toBeCloseTo(2 * amount, 9)
   })
-  it('yuddha ramanDiameter: Δ = |partial_a − partial_b| / |diam_a − diam_b|', () => {
-    const r = runVector('V4', withStrength({ shadbala: { yuddha: { method: 'ramanDiameter' } } })).res
+  it('no detection here: an empty pair list means no war even for V4 (Ju–Sa 0.0007° apart)', () => {
+    const r = runV4Wars([])
+    expect(r.context?.yuddha).toEqual([])
+    for (const p of SEVEN) expect(r.shadbala?.[p].yuddha).toBe(0)
+  })
+  it('several wars: each Δ from pre-yuddha values independently, summed per planet, in DignityResult order', () => {
+    const one = runV4Wars([V4_PAIR]).shadbala
+    if (one === null) throw new Error('null')
+    const pre = (p: SevenPlanetId): number => one[p].total - one[p].yuddha
+    const wars: YuddhaPair[] = [V4_PAIR, { ...V4_PAIR, a: 'Ma', b: 'Sa', winner: 'Ma', loser: 'Sa', rule: 'lesserLongitude' }]
+    const r = runV4Wars(wars)
     const sb = r.shadbala
     if (sb === null) throw new Error('null')
-    const part = (p: SevenPlanetId): number => sb[p].sthana + sb[p].dig + sb[p].natonnata + sb[p].paksha + sb[p].tribhaga + sb[p].hora
-    expect(Math.abs(sb.Sa.yuddha)).toBeCloseTo(Math.abs(part('Ju') - part('Sa')) / Math.abs(190.4 - 158.0), 9)
+    const d1 = Math.abs(pre('Ju') - pre('Sa'))
+    const d2 = Math.abs(pre('Ma') - pre('Sa'))
+    expect(r.context?.yuddha?.map((w) => [w.victor, w.loser, w.rule])).toEqual([
+      ['Sa', 'Ju', 'northernLatitude'],
+      ['Ma', 'Sa', 'lesserLongitude'],
+    ])
+    expect(sb.Sa.yuddha).toBeCloseTo(d1 - d2, 9)
+    expect(sb.Ju.yuddha).toBeCloseTo(-d1, 9)
+    expect(sb.Ma.yuddha).toBeCloseTo(d2, 9)
   })
+  it('a pair whose winner and loser are not its two planets is rejected (YuddhaPair contract)', () => {
+    expect(() => runV4Wars([{ ...V4_PAIR, winner: 'Ve' }])).toThrow(/YuddhaPair contract/)
+    expect(() => runV4Wars([{ ...V4_PAIR, loser: 'Sa' }])).toThrow(/YuddhaPair contract/)
+  })
+  it('ramanDiameter: Δ = |P_a − P_b| / |D_a − D_b|, P = Sthana + Dig + Natonnata .. Hora incl. Abda, Masa, Vara', () => {
+    const r = runV4Wars([V4_PAIR], withStrength({ shadbala: { yuddha: { method: 'ramanDiameter' } } }))
+    const sb = r.shadbala
+    if (sb === null) throw new Error('null')
+    const P = (p: SevenPlanetId): number =>
+      sb[p].sthana + sb[p].dig + sb[p].natonnata + sb[p].paksha + sb[p].tribhaga + sb[p].abda + sb[p].masa + sb[p].vara + sb[p].hora
+    const amount = Math.abs(P('Ju') - P('Sa')) / Math.abs(190.4 - 158.0)
+    expect(sb.Sa.yuddha).toBeCloseTo(amount, 12)
+    expect(sb.Ju.yuddha).toBeCloseTo(-amount, 12)
+    expect(r.context?.yuddha?.[0]?.amount).toBeCloseTo(amount, 12)
+    expect(BIMBA_DIAMETER).toEqual({ Ma: 9.4, Me: 6.6, Ju: 190.4, Ve: 16.6, Sa: 158.0 })
+  })
+})
+
+describe('strength settings alternatives on a real chart (V4 war, V1)', () => {
   it('drik.jupiterMercuryFull = false (quarter everything) and drishti models change drik only', () => {
     const a = runVector('V1').res.shadbala
     const b = runVector('V1', withStrength({ shadbala: { drik: { jupiterMercuryFull: false } } })).res.shadbala
@@ -598,19 +758,72 @@ describe('strength settings alternatives on a real chart (V4 war, V1)', () => {
     const r2 = runVector('V1', withStrength({ shadbala: { cheshta: { meanModel: 'suryaSiddhanta' } } }))
     expect(r2.res.shadbala).toBeNull()
   })
-  it('polar (no sunrise): shadbala and bhava bala null with a warning', () => {
+  it('§B3.0 polar: undefined context gives null everything and exactly one SUNRISE_POLAR (every reachable case)', () => {
     const v = chartVector('V1')
-    const inp = { ...inputFromVector(v, v.jdUt), sunrise: null, sunset: null, nextSunrise: null }
-    const w: ChartWarning[] = []
-    const r = computeStrengthFromInput(inp, S, w)
-    expect(r).toEqual({ shadbala: null, bhavaBala: null, context: null })
-    expect(w.some((x) => x.code === 'SUNRISE_POLAR')).toBe(true)
+    const inp = inputFromVector(v, v.jdUt)
+    const d = inp.day
+    if (d.sunrise === null || d.sunset === null || d.nextSunrise === null) throw new Error('V1 day incomplete')
+    const { sunrise: sr, sunset: ss, nextSunrise: nsr } = d
+    const run = (day: VedicDay, jd: number): { r: ReturnType<typeof computeStrengthFromInput>; w: ChartWarning[] } => {
+      const w: ChartWarning[] = []
+      return { r: computeStrengthFromInput({ ...inp, jdUt: jd, day }, S, w), w }
+    }
+    // strength §B3.0 <needs>, by the first row of its table that applies (written out from the spec table)
+    const NEEDS = {
+      sunrise: { equal: 'Tribhāga, Vāra and Horā bala need it', unequal: 'Tribhāga, Vāra and Horā bala need it' },
+      sunset: { equal: 'Tribhāga bala needs it', unequal: 'Tribhāga and Horā bala need it' },
+      next: { equal: 'the night thirds of Tribhāga bala need it', unequal: 'the night thirds of Tribhāga bala and the night horās need it' },
+    } as const
+    type Row = keyof typeof NEEDS
+    const msg = (list: string, row: Row, mode: 'equal' | 'unequal' = 'equal'): string =>
+      `Ṣaḍbala and Bhāva bala are not computed: this Vedic day has no ${list} at this place (${NEEDS[row][mode]}).`
+    // days as vedicDayAt builds them (astro-core §6.4.3) from the V1 events with some removed
+    const lon = v.lon
+    const noDay = vedicDayOf(v.jdUt, null, null, null, lon)
+    const noSet = vedicDayOf(v.jdUt, sr, null, nsr, lon) // polar day: sunrise, no sunset before the next sunrise
+    const noNext = vedicDayOf(v.jdUt, sr, ss, null, lon) // last day before the polar night
+    const neither = vedicDayOf(v.jdUt, sr, null, null, lon)
+    expect(noDay.missing).toEqual(['sunrise'])
+    expect(noSet.vara).not.toBeNull() // the vara needs only the sunrise
+    const cases: [string, VedicDay, number, string, string, 'night' | null, Row][] = [
+      ['no Vedic day (no sunrise in the look-back)', noDay, v.jdUt, 'sunrise', 'sunrise', null, 'sunrise'],
+      ['no sunset (polar day)', noSet, sr + 0.3, 'sunset', 'sunset', null, 'sunset'],
+      ['no sunset and no next sunrise', neither, sr + 0.3, 'sunset or next sunrise', 'sunset,nextSunrise', null, 'sunset'],
+      ['night birth, no next sunrise', { ...noNext, dayNight: null }, ss + 0.01, 'next sunrise', 'nextSunrise', 'night', 'next'],
+      ['birth exactly at sunset, no next sunrise', { ...noNext, dayNight: null }, ss, 'next sunrise', 'nextSunrise', 'night', 'next'],
+    ]
+    const unequal = { ...S, strength: { ...S.strength, shadbala: { ...S.strength.shadbala, hora: { mode: 'unequal' as const } } } }
+    for (const [name, day, jd, list, missing, period, row] of cases) {
+      const { r, w } = run(day, jd)
+      expect(r, name).toEqual({ shadbala: null, bhavaBala: null, context: null })
+      expect(w, name).toEqual([{ code: 'SUNRISE_POLAR', severity: 'warning', source: 'strength §B3.0', message: msg(list, row), data: { missing, period } }])
+      // hora.mode = unequal names the horās wherever they need the missing event
+      const wu: ChartWarning[] = []
+      expect(computeStrengthFromInput({ ...inp, jdUt: jd, day }, unequal, wu), name).toEqual({ shadbala: null, bhavaBala: null, context: null })
+      expect(wu.map((x) => x.message), name).toEqual([msg(list, row, 'unequal')])
+    }
+    // day birth on a day with no next sunrise: defined (E7b), no warning, the same values as with the next sunrise
+    const dayT = sr + 0.4 * (ss - sr)
+    const full = run(vedicDayOf(dayT, sr, ss, nsr, lon), dayT)
+    const dayBirth = run(vedicDayOf(dayT, sr, ss, null, lon), dayT)
+    expect(dayBirth.w.filter((x) => x.code === 'SUNRISE_POLAR')).toEqual([])
+    expect(dayBirth.r.shadbala).not.toBeNull()
+    expect(dayBirth.r).toEqual(full.r)
+    // the <list> formatter: three events "a, b or c"; an empty list (not reachable) names usable sunrise and sunset,
+    // and both take the sunrise row of <needs>
+    for (const mode of ['equal', 'unequal'] as const) {
+      expect(strengthPolarWarning({ ...noDay, missing: ['sunrise', 'sunset', 'nextSunrise'] }, v.jdUt, mode).message).toBe(
+        msg('sunrise, sunset or next sunrise', 'sunrise', mode),
+      )
+      expect(strengthPolarWarning({ ...noDay, missing: [] }, v.jdUt, mode).message).toBe(msg('usable sunrise and sunset', 'sunrise', mode))
+    }
   })
   it('every alternative setting computes finite values (V1–V5)', () => {
     const alts: DeepPartial<StrengthSettings>[] = [
       { shadbala: { saptavargaja: { points: 'raman', moolatrikonaScope: 'allVargasSign', temporalBasis: 'eachVarga' } } },
       { shadbala: { kendradi: { houseBasis: 'bhava' }, drekkanaOrder: 'raman', dig: { reference: 'equalHouse' } } },
       { shadbala: { natonnata: { timeBasis: 'localMean' }, paksha: { moonMode: 'alwaysBenefic' }, hora: { mode: 'unequal' } } },
+      { shadbala: { paksha: { moonMode: 'byNature' }, yuddha: { method: 'ramanDiameter' } } },
       { shadbala: { abdaMasa: { aharganaCount: 'inclusive' }, ayana: { method: 'bphsKhanda' }, required: 'sun5' } },
       { shadbala: { ayana: { method: 'trueDeclination' } }, drishti: { specialModel: 'pvrOverride' } },
       { common: { mercuryRule: 'anyMalefic', mercuryTieRule: 'malefic', nodesCountForMercury: false } },
@@ -627,9 +840,30 @@ describe('strength settings alternatives on a real chart (V4 war, V1)', () => {
       }
     }
   })
-  it('V1 Moon paksha under alwaysBenefic = 8 (ch. 28 cheshta measure), byNature = 52', () => {
-    expect(runVector('V1').res.shadbala?.Mo.paksha).toBeCloseTo(52, 2)
-    expect(runVector('V1', withStrength({ shadbala: { paksha: { moonMode: 'alwaysBenefic' } } })).res.shadbala?.Mo.paksha).toBeCloseTo(8, 2)
+  it('V1 Moon paksha (e ≈ 336°, Kṛṣṇa pakṣa after Aṣṭamī): DEFAULT alwaysBenefic = 8, ramanAshtami = byNature = 52; echoes', () => {
+    // strength §B12.2 changed cells: V1 paksha Mo printed 52.00, 8.00 after E7b (x = C(Moon) = 8.0018)
+    const def = runVector('V1').res
+    expect(def.shadbala?.Mo.paksha).toBeCloseTo(8, 2)
+    expect(def.context?.moonPakshaMode).toBe('alwaysBenefic')
+    expect(def.context?.moonPakshaBenefic).toBe(true)
+    const results = { alwaysBenefic: runVector('V1') } as Record<'alwaysBenefic' | 'ramanAshtami' | 'byNature', ReturnType<typeof runVector>>
+    for (const mode of ['ramanAshtami', 'byNature'] as const) {
+      const r = runVector('V1', withStrength({ shadbala: { paksha: { moonMode: mode } } }))
+      results[mode] = r
+      expect(r.res.shadbala?.Mo.paksha, mode).toBeCloseTo(52, 2)
+      expect(r.res.context?.moonPakshaMode, mode).toBe(mode)
+      expect(r.res.context?.moonPakshaBenefic, mode).toBe(false)
+    }
+    for (const [mode, r] of Object.entries(results)) {
+      // strength §B3.2: no moonMode emits a warning (the DISPUTED chip carries the disagreement)
+      expect(r.warnings.filter((w) => w.source === 'strength §B3.2'), mode).toEqual([])
+      // the Moon's nature for aspects (Drik) and Mercury stays the §B0.3 waxing test under every mode: malefic here
+      expect(r.res.context?.nature?.Mo, mode).toBe(-1)
+      expect(r.res.context?.nature, mode).toEqual(def.context?.nature)
+      expect(r.res.shadbala?.Su.drik, mode).toBe(def.shadbala?.Su.drik)
+      // Ishta/Kashta C(Moon) ignores moonMode (§B8)
+      for (const p of SEVEN) expect(r.res.shadbala?.[p].ishta, `${mode} ${p}`).toBe(def.shadbala?.[p].ishta)
+    }
   })
 })
 

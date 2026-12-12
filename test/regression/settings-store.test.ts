@@ -1,5 +1,5 @@
 /**
- * Regressions for persisted settings and chart files (src/main/storage.ts).
+ * Regressions for persisted settings and chart files (src/main/settingsStore.ts, src/main/storage.ts).
  *
  * 1. KP preset (astro-core §5.3): turning core.kp.enabled on stored only the flag; applyKpPreset was never called, so
  *    charts kept Lahiri and Sripati. Fix: the save that turns KP on applies the preset (values in the same patch and
@@ -8,7 +8,11 @@
  *    patch on disk and in the cache. Fix: saves are serialized.
  * 3. Migration: a settings file or chart file written by a version with one key fewer was rejected wholesale
  *    (settings reset to defaults; the chart vanished from the library and could not be deleted). Fix: tolerant load.
+ *    Since charts are encrypted at rest (plan E1), the chart case is checked as the app meets it: the earlier version
+ *    wrote plain JSON, and today's store opens it with a key (a stand-in for the Keychain cipher) and encrypts it,
+ *    leaving the snapshot as stored (D21); and, as before, with a store that has no key (`allowPlaintext`, tests only).
  */
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -17,10 +21,28 @@ import { describe, expect, it } from 'vitest'
 import type { SavedChartFile } from '@shared/types'
 import { computeChart, initEphemeris } from '@engine/index'
 import { defaultCalcSettings } from '@engine/settings'
-import { ChartStore, SettingsStore } from '../../src/main/storage'
+import { ChartStore, SettingsStore, type ChartCipher } from '../../src/main/storage'
 
 initEphemeris(resolve('resources/ephe'))
 const fresh = (): string => mkdtempSync(join(tmpdir(), 'jy-settings-'))
+
+/** AES-256-GCM under one random key: a stand-in for the Keychain cipher of src/main/vault.ts (IV, tag, body). */
+function testCipher(key: Buffer = randomBytes(32)): ChartCipher {
+  return {
+    alg: 'test-aes-gcm',
+    async encrypt(plain) {
+      const iv = randomBytes(12)
+      const c = createCipheriv('aes-256-gcm', key, iv)
+      const body = Buffer.concat([c.update(plain, 'utf8'), c.final()])
+      return Buffer.concat([iv, c.getAuthTag(), body])
+    },
+    async decrypt(data) {
+      const d = createDecipheriv('aes-256-gcm', key, data.subarray(0, 12))
+      d.setAuthTag(data.subarray(12, 28))
+      return { plain: Buffer.concat([d.update(data.subarray(28)), d.final()]).toString('utf8'), reencrypt: false }
+    },
+  }
+}
 
 describe('KP preset on enabling kp (astro-core §5.3)', () => {
   it('turning KP on sets KRISHNAMURTI + Placidus, and the computed chart uses them', async () => {
@@ -96,11 +118,14 @@ describe('persisted data from another app version is upgraded, not discarded', (
     expect(readdirSync(dir).some((n) => n.startsWith('settings.pre-upgrade-'))).toBe(true)
   })
 
-  it('a chart file whose settings snapshot lacks a key is listed, loadable and deletable', async () => {
+  it.each([
+    ['opened with the library key (the app)', true],
+    ['opened without a key (allowPlaintext)', false],
+  ] as const)('a chart file whose settings snapshot lacks a key is listed, loadable and deletable: %s', async (_label, withKey) => {
     const dir = join(fresh(), 'charts')
-    const warnings: string[] = []
-    const store = new ChartStore(dir, { appVersion: 't', remove: (p) => rm(p), warn: (m) => warnings.push(m) })
-    const saved: SavedChartFile = await store.save({
+    // The earlier version: plain JSON, its settings snapshot one key short.
+    const writer = new ChartStore(dir, { appVersion: 't', allowPlaintext: true, remove: (p) => rm(p) })
+    const saved: SavedChartFile = await writer.save({
       input: {
         name: 'Old',
         dateTime: { year: 1990, month: 5, day: 10, hour: 9, minute: 0, second: 0 },
@@ -112,13 +137,26 @@ describe('persisted data from another app version is upgraded, not discarded', (
     })
     const path = join(dir, `${saved.id}.json`)
     const raw = JSON.parse(readFileSync(path, 'utf8')) as { settings: { panchanga: Record<string, unknown> } }
+    expect(raw.settings.panchanga['nearBoundarySeconds']).toBe(defaultCalcSettings().panchanga.nearBoundarySeconds)
     delete raw.settings.panchanga['nearBoundarySeconds']
-    writeFileSync(path, JSON.stringify(raw))
+    const written = JSON.stringify(raw)
+    writeFileSync(path, written)
+    // Today's store.
+    const warnings: string[] = []
+    const cipher = withKey ? testCipher() : undefined
+    const store = new ChartStore(dir, { appVersion: 't', remove: (p) => rm(p), warn: (m) => warnings.push(m), ...(cipher ? { cipher } : { allowPlaintext: true }) })
     expect((await store.list()).map((c) => c.id)).toEqual([saved.id])
     const loaded = await store.load(saved.id)
     expect(loaded.settings.core.ayanamsa.mode).toBe('RAMAN')
     expect(loaded.settings.panchanga.nearBoundarySeconds).toBe(defaultCalcSettings().panchanga.nearBoundarySeconds)
     expect(warnings.join(' ')).toMatch(/nearBoundarySeconds: missing/)
+    if (cipher) {
+      // Encrypted at rest now, and the stored text (the snapshot one key short) is kept byte for byte (D21).
+      const env = JSON.parse(readFileSync(path, 'utf8')) as { jyotishEncrypted?: number; alg?: string; data?: string }
+      expect(env.jyotishEncrypted).toBe(1)
+      expect(env.alg).toBe(cipher.alg)
+      expect((await cipher.decrypt(Buffer.from(env.data ?? '', 'base64'))).plain).toBe(written)
+    } else expect(readFileSync(path, 'utf8')).toBe(written)
     await store.delete(saved.id)
     expect(await store.list()).toEqual([])
   })

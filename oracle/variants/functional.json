@@ -1,0 +1,11 @@
+{
+ "$comment": "E10a variant sweep (functional §3): the functional basis and each Mercury natural-nature setting, compared on functional-ext (natures, the NATURE_TIE_BREAK warning data and the per-Lagna functional natures).",
+ "sections": ["functional-ext"],
+ "patches": [
+  {"yogas": {"functional": {"basis": "derived"}}},
+  {"strength": {"common": {"mercuryRule": "anyMalefic"}}},
+  {"strength": {"common": {"mercuryTieRule": "benefic"}}},
+  {"strength": {"common": {"mercuryTieRule": "malefic"}}},
+  {"strength": {"common": {"nodesCountForMercury": false}}}
+ ]
+}

@@ -1,0 +1,2032 @@
+{
+ "package": "IR-GO",
+ "spec": "docs/spec/redesign/IR-GO.md §6 (GO1 transitSignSpans, GO2 gocaraAspectSpans, GO3 doubleTransitSpans, GO5 transitContacts; the derived edge cases of §6.5)",
+ "collected": "2026-12-11",
+ "policy": [
+  "Published vectors transcribe the source's printed values as IR-GO §6 cites them: VAYA, DRIK-TR and PAC-NL26 through their transcription in test/fixtures/external/E13a.json (no source was downloaded again), TEMPORA and LOVA read as web pages. No published or derived-from-published expected value was produced by this repository's code.",
+  "Provenance classes (IR-GO, the labels at its head): 'published' (the source prints the value tested); 'derived from published' (arithmetic on printed inputs, its working stated); 'derived' (worked from a rule, its working stated; COMPUTED inputs named).",
+  "COMPUTED values (SE through pyswisseph 2.10.03 in the session scratchpad, IR-GO §12) are named in the vector's 'computed' field. They test the rule and its agreement with SE, not agreement with an external source.",
+  "Settings are the defaults (Lahiri, mean nodes, alwaysRetrograde true, geocentric) with the vector's patch in dotted keys. 'chart' names a state of test/fixtures/instrument-states.json, or 'ANY' where the reply does not depend on the chart (GO1, GO2).",
+  "Instants: 't0' and 't1' are the window's ends; an ISO string ending in Z is UT to the minute or second, with the vector's tolerance; {utc, seconds} is UT with its own tolerance; {tt, seconds} is Terrestrial Time, to UT with the engine's ΔT before comparing; {istDate} asserts only the civil date of jdUt + 5 h 30 min."
+ ],
+ "schema": {
+  "signs": "A GO1 sign span as [sign, start, end, enteredBy, leftBy].",
+  "vakra": "A retrograde span as [start, end].",
+  "aspect": "A GO2 aspect span as [start, end, nth]; occupy spans as [start, end].",
+  "contact": "A GO5 contact as [body, point, pointLon, motion, pass, instant] (V-GO5-05: the third field is the index of the point's edge).",
+  "settingsEach": "The vector holds under each of these patches, applied over 'settings'."
+ },
+ "sources": {
+  "PAC-NL26": {
+   "citation": "Positional Astronomy Centre, India Meteorological Department (Kolkata): Sidereal (Nirayana) Longitude of Sun, Moon and all planets, daily at 0h TT, 2025-12-29 … 2027-01-11, to 0.0001″",
+   "see": "test/fixtures/external/E13a.json sources.PAC-NL26 (URL and SHA-256 of the PDFs) and its vectors PAC-ME-LOOP-90, PAC-ME-LOOP-90-CUT, PAC-SA-2026"
+  },
+  "VAYA": {
+   "citation": "vaya.so transit archive (sidereal; fits Lahiri within 1.22 min)",
+   "see": "test/fixtures/external/E13a.json vectors VAYA-SA-SIGN, VAYA-SA-STATION, VAYA-JU-2025, VAYA-RA-2025, VAYA-KE-2025"
+  },
+  "DRIK-TR": {
+   "citation": "Drik Panchang Shani transit pages, New Delhi, IST (civil date only)",
+   "see": "test/fixtures/external/E13a.json vector DRIK-SA-SIGN-DATES"
+  },
+  "TEMPORA": {
+   "citation": "Tempora Research, 'Jupiter and Saturn double transit 2027 by ascendant', first published 7 November 2026: the rule paragraph, the method note (Swiss Ephemeris, True Pushya Paksha, IST) and Table A (ten rows from 1 Jan 2027)",
+   "url": "https://www.tempora.ltd/findings/jupiter-saturn-double-transit-2027-by-ascendant",
+   "read": "2026-12-11, as a web page",
+   "table": "The page labels no table. 'Table A' is IR-GO's name for its first table, under the heading 'The sign pairs, computed', with the columns 'Span (IST)', 'Jupiter', 'Saturn', 'Jointly held signs' and 'How the hold is made' (checked 2026-12-11, fix round 1)"
+  },
+  "LOVA": {
+   "citation": "Light on Vedic Astrology, 'The double transit effect of Jupiter and Saturn' (cites K. N. Rao, Ups and Downs in Career)",
+   "url": "https://www.lightonvedicastrology.com/blog/the-double-transit-effect-of-jupiter-and-saturn",
+   "read": "2026-12-11, as a web page; read again in fix round 1 for its five dated periods, including the two splits at Saturn’s retrograde re-entries"
+  },
+  "RAO": {
+   "citation": "K. N. Rao, Ups and Downs in Career, Vani Publications, 1993",
+   "read": "not read: GO3's rule is unverified and rests on TEMPORA and LOVA"
+  }
+ },
+ "vectors": [
+  {
+   "id": "V-GO1-01",
+   "rule": "IR-GO §2.2: Saturn's sign spans with a retrograde exit and re-entry; vakra between the emitted stations",
+   "provenance": "published",
+   "source": [
+    "VAYA"
+   ],
+   "request": {
+    "entry": "transitSignSpans",
+    "chart": "ANY",
+    "settings": {},
+    "bodies": [
+     "Sa"
+    ],
+    "window": [
+     "2022-01-01T00:00Z",
+     "2024-01-01T00:00Z"
+    ]
+   },
+   "expected": {
+    "Sa": {
+     "signs": [
+      [
+       9,
+       "t0",
+       "2022-04-29T02:24Z",
+       "open",
+       "direct"
+      ],
+      [
+       10,
+       "2022-04-29T02:24Z",
+       "2022-07-12T09:17Z",
+       "direct",
+       "retrograde"
+      ],
+      [
+       9,
+       "2022-07-12T09:17Z",
+       "2023-01-17T12:34Z",
+       "retrograde",
+       "direct"
+      ],
+      [
+       10,
+       "2023-01-17T12:34Z",
+       "t1",
+       "direct",
+       "open"
+      ]
+     ],
+     "vakra": [
+      [
+       "2022-06-04T21:01Z",
+       "2022-10-23T04:09Z"
+      ],
+      [
+       "2023-06-17T16:19Z",
+       "2023-11-04T07:47Z"
+      ]
+     ]
+    }
+   },
+   "tolerance": {
+    "seconds": 180
+   },
+   "obtained": "test/fixtures/external/E13a.json vectors VAYA-SA-SIGN and VAYA-SA-STATION (vaya.so, UTC to the minute)"
+  },
+  {
+   "id": "V-GO1-02",
+   "rule": "IR-GO §2.2: mean Rāhu and Ketu change sign together; vakra is the whole window under either alwaysRetrograde",
+   "provenance": "published",
+   "source": [
+    "VAYA"
+   ],
+   "request": {
+    "entry": "transitSignSpans",
+    "chart": "ANY",
+    "settings": {},
+    "settingsEach": [
+     {
+      "core.nodes.alwaysRetrograde": true
+     },
+     {
+      "core.nodes.alwaysRetrograde": false
+     }
+    ],
+    "bodies": [
+     "Ra",
+     "Ke"
+    ],
+    "window": [
+     "2025-01-01T00:00Z",
+     "2026-01-01T00:00Z"
+    ]
+   },
+   "expected": {
+    "Ra": {
+     "signs": [
+      [
+       11,
+       "t0",
+       "2025-05-18T14:04Z",
+       "open",
+       "retrograde"
+      ],
+      [
+       10,
+       "2025-05-18T14:04Z",
+       "t1",
+       "retrograde",
+       "open"
+      ]
+     ],
+     "vakra": [
+      [
+       "t0",
+       "t1"
+      ]
+     ]
+    },
+    "Ke": {
+     "signs": [
+      [
+       5,
+       "t0",
+       "2025-05-18T14:04Z",
+       "open",
+       "retrograde"
+      ],
+      [
+       4,
+       "2025-05-18T14:04Z",
+       "t1",
+       "retrograde",
+       "open"
+      ]
+     ],
+     "vakra": [
+      [
+       "t0",
+       "t1"
+      ]
+     ]
+    }
+   },
+   "tolerance": {
+    "seconds": 180
+   },
+   "obtained": "test/fixtures/external/E13a.json vectors VAYA-RA-2025 and VAYA-KE-2025 (vaya.so; the mean node identified by fit, IR-SKY V-GO4-16)"
+  },
+  {
+   "id": "V-GO1-03",
+   "rule": "IR-GO §2.2: Mercury's full sign loop between two stations, each pass its own span",
+   "provenance": "derived from published",
+   "source": [
+    "PAC-NL26"
+   ],
+   "request": {
+    "entry": "transitSignSpans",
+    "chart": "ANY",
+    "settings": {},
+    "bodies": [
+     "Me"
+    ],
+    "window": [
+     "2026-06-20T00:00Z",
+     "2026-08-10T00:00Z"
+    ]
+   },
+   "expected": {
+    "Me": {
+     "signs": [
+      [
+       2,
+       "t0",
+       {
+        "tt": "2026-06-22T10:01:49.7",
+        "seconds": 10
+       },
+       "open",
+       "direct"
+      ],
+      [
+       3,
+       {
+        "tt": "2026-06-22T10:01:49.7",
+        "seconds": 10
+       },
+       {
+        "tt": "2026-07-07T05:17:29.7",
+        "seconds": 10
+       },
+       "direct",
+       "retrograde"
+      ],
+      [
+       2,
+       {
+        "tt": "2026-07-07T05:17:29.7",
+        "seconds": 10
+       },
+       {
+        "tt": "2026-08-05T14:25:25.3",
+        "seconds": 10
+       },
+       "retrograde",
+       "direct"
+      ],
+      [
+       3,
+       {
+        "tt": "2026-08-05T14:25:25.3",
+        "seconds": 10
+       },
+       "t1",
+       "direct",
+       "open"
+      ]
+     ],
+     "vakra": [
+      [
+       {
+        "tt": "2026-06-29T17:35:38.7",
+        "seconds": 60
+       },
+       {
+        "tt": "2026-07-23T22:59:53.2",
+        "seconds": 60
+       }
+      ]
+     ]
+    }
+   },
+   "tolerance": {
+    "seconds": 10
+   },
+   "working": "test/fixtures/external/E13a.json PAC-ME-LOOP-90: the roots of an 8-point Lagrange interpolant of PAC's printed 0h TT longitudes (crossings to 10 s, stations to 60 s, E13a's tolerances); the spans are those roots in time order"
+  },
+  {
+   "id": "V-GO1-03b",
+   "rule": "IR-GO §2.2 step 3: a window that opens inside the loop starts retrograde, so vakra opens at t0",
+   "provenance": "derived from published",
+   "source": [
+    "PAC-NL26"
+   ],
+   "request": {
+    "entry": "transitSignSpans",
+    "chart": "ANY",
+    "settings": {},
+    "bodies": [
+     "Me"
+    ],
+    "window": [
+     "2026-07-01T00:00Z",
+     "2026-08-10T00:00Z"
+    ]
+   },
+   "expected": {
+    "Me": {
+     "signs": [
+      [
+       3,
+       "t0",
+       {
+        "tt": "2026-07-07T05:17:29.7",
+        "seconds": 10
+       },
+       "open",
+       "retrograde"
+      ],
+      [
+       2,
+       {
+        "tt": "2026-07-07T05:17:29.7",
+        "seconds": 10
+       },
+       {
+        "tt": "2026-08-05T14:25:25.3",
+        "seconds": 10
+       },
+       "retrograde",
+       "direct"
+      ],
+      [
+       3,
+       {
+        "tt": "2026-08-05T14:25:25.3",
+        "seconds": 10
+       },
+       "t1",
+       "direct",
+       "open"
+      ]
+     ],
+     "vakra": [
+      [
+       "t0",
+       {
+        "tt": "2026-07-23T22:59:53.2",
+        "seconds": 60
+       }
+      ]
+     ]
+    }
+   },
+   "tolerance": {
+    "seconds": 10
+   },
+   "working": "test/fixtures/external/E13a.json PAC-ME-LOOP-90-CUT: the same roots as V-GO1-03; the initial state is retrograde (the window opens between the stations)"
+  },
+  {
+   "id": "V-GO1-04",
+   "rule": "IR-GO §2.2: Jupiter and Saturn under True Puṣya, each crossing the IST date TEMPORA prints",
+   "provenance": "published",
+   "source": [
+    "TEMPORA"
+   ],
+   "request": {
+    "entry": "transitSignSpans",
+    "chart": "ANY",
+    "settings": {
+     "core.ayanamsa.mode": "TRUE_PUSHYA"
+    },
+    "bodies": [
+     "Ju",
+     "Sa"
+    ],
+    "window": [
+     "2026-12-31T18:30Z",
+     "2028-12-31T18:30Z"
+    ]
+   },
+   "expected": {
+    "Ju": {
+     "signs": [
+      [
+       4,
+       "t0",
+       {
+        "istDate": "2027-02-03"
+       },
+       "open",
+       "retrograde"
+      ],
+      [
+       3,
+       {
+        "istDate": "2027-02-03"
+       },
+       {
+        "istDate": "2027-06-19"
+       },
+       "retrograde",
+       "direct"
+      ],
+      [
+       4,
+       {
+        "istDate": "2027-06-19"
+       },
+       {
+        "istDate": "2027-11-18"
+       },
+       "direct",
+       "direct"
+      ],
+      [
+       5,
+       {
+        "istDate": "2027-11-18"
+       },
+       {
+        "istDate": "2028-03-08"
+       },
+       "direct",
+       "retrograde"
+      ],
+      [
+       4,
+       {
+        "istDate": "2028-03-08"
+       },
+       {
+        "istDate": "2028-07-17"
+       },
+       "retrograde",
+       "direct"
+      ],
+      [
+       5,
+       {
+        "istDate": "2028-07-17"
+       },
+       {
+        "istDate": "2028-12-18"
+       },
+       "direct",
+       "direct"
+      ],
+      [
+       6,
+       {
+        "istDate": "2028-12-18"
+       },
+       "t1",
+       "direct",
+       "open"
+      ]
+     ]
+    },
+    "Sa": {
+     "signs": [
+      [
+       11,
+       "t0",
+       {
+        "istDate": "2027-05-23"
+       },
+       "open",
+       "direct"
+      ],
+      [
+       0,
+       {
+        "istDate": "2027-05-23"
+       },
+       {
+        "istDate": "2027-11-03"
+       },
+       "direct",
+       "retrograde"
+      ],
+      [
+       11,
+       {
+        "istDate": "2027-11-03"
+       },
+       {
+        "istDate": "2028-02-11"
+       },
+       "retrograde",
+       "direct"
+      ],
+      [
+       0,
+       {
+        "istDate": "2028-02-11"
+       },
+       "t1",
+       "direct",
+       "open"
+      ]
+     ]
+    }
+   },
+   "tolerance": {
+    "istDate": "the civil date of jdUt + 5 h 30 min equals the printed date"
+   },
+   "obtained": "TEMPORA Table A (read as a web page, 2026-12-11): each crossing's date, which the page makes the last date of the earlier row. The page prints each crossing to the minute (IST); the page's minus SE's (computed below), rounded to the minute: a1 +84, a2 +22, a3 −35, a4 +81, a5 +24, a6 −71, b1 +10, b2 +41, b3 −149 min, so only the date is asserted (IR-GO §6.1)",
+   "computed": {
+    "by": "pyswisseph 2.10.03, SIDM 29 (True Puṣya), bisection to 1 ms (IR-GO §12 ingress.py); asserted to 60 s as SE agreement, not as the page's",
+    "seconds": 60,
+    "Ju": {
+     "ends": [
+      "2027-02-02T21:28:18Z",
+      "2027-06-19T05:17:10Z",
+      "2027-11-18T10:03:38Z",
+      "2028-03-08T12:22:16Z",
+      "2028-07-17T09:24:19Z",
+      "2028-12-18T02:43:18Z"
+     ],
+     "vakra": [
+      [
+       "t0",
+       "2027-04-13T02:00:05Z"
+      ],
+      [
+       "2028-01-12T08:03:51Z",
+       "2028-05-13T19:42:59Z"
+      ]
+     ]
+    },
+    "Sa": {
+     "ends": [
+      "2027-05-22T23:49:01Z",
+      "2027-11-03T17:21:23Z",
+      "2028-02-10T22:59:15Z"
+     ],
+     "vakra": [
+      [
+       "2027-08-09T17:11:27Z",
+       "2027-12-24T04:21:59Z"
+      ],
+      [
+       "2028-08-22T21:46:10Z",
+       "t1"
+      ]
+     ]
+    }
+   },
+   "printedMinutes": {
+    "labels": "a1 … a6 are Jupiter's six crossings and b1 … b3 Saturn's three, in time order each (computed.Ju.ends, computed.Sa.ends)",
+    "ist": {
+     "a1": "2027-02-03T04:22",
+     "a2": "2027-06-19T11:09",
+     "a3": "2027-11-18T14:59",
+     "a4": "2028-03-08T19:13",
+     "a5": "2028-07-17T15:18",
+     "a6": "2028-12-18T07:02",
+     "b1": "2027-05-23T05:29",
+     "b2": "2027-11-03T23:32",
+     "b3": "2028-02-11T02:00"
+    },
+    "pageMinusSeMinutes": {
+     "a1": 84,
+     "a2": 22,
+     "a3": -35,
+     "a4": 81,
+     "a5": 24,
+     "a6": -71,
+     "b1": 10,
+     "b2": 41,
+     "b3": -149
+    }
+   }
+  },
+  {
+   "id": "V-GO2-01",
+   "rule": "IR-GO §3.2: Saturn's occupation and 3rd, 7th and 10th aspects, from GO1's spans",
+   "provenance": "derived from published",
+   "source": [
+    "VAYA"
+   ],
+   "request": {
+    "entry": "gocaraAspectSpans",
+    "chart": "ANY",
+    "settings": {},
+    "body": "Sa",
+    "window": [
+     "2022-01-01T00:00Z",
+     "2026-01-01T00:00Z"
+    ]
+   },
+   "expected": {
+    "4": {
+     "occupy": [],
+     "aspect": [
+      [
+       "2022-04-29T02:24Z",
+       "2022-07-12T09:17Z",
+       7
+      ],
+      [
+       "2023-01-17T12:34Z",
+       {
+        "utc": "2025-03-29T16:15Z",
+        "seconds": 120
+       },
+       7
+      ]
+     ]
+    },
+    "11": {
+     "occupy": [
+      [
+       {
+        "utc": "2025-03-29T16:15Z",
+        "seconds": 120
+       },
+       "t1"
+      ]
+     ],
+     "aspect": [
+      [
+       "t0",
+       "2022-04-29T02:24Z",
+       3
+      ],
+      [
+       "2022-07-12T09:17Z",
+       "2023-01-17T12:34Z",
+       3
+      ]
+     ]
+    },
+    "7": {
+     "occupy": [],
+     "aspect": [
+      [
+       "2022-04-29T02:24Z",
+       "2022-07-12T09:17Z",
+       10
+      ],
+      [
+       "2023-01-17T12:34Z",
+       {
+        "utc": "2025-03-29T16:15Z",
+        "seconds": 120
+       },
+       10
+      ]
+     ]
+    }
+   },
+   "tolerance": {
+    "seconds": 180
+   },
+   "working": "VAYA-SA-SIGN gives Saturn Cp until 2022-04-29T02:24Z, Aq until 2022-07-12T09:17Z, Cp until 2023-01-17T12:34Z, Aq until 2025-03-29T16:15Z (±2 min there, as VAYA-SA-SIGN), then Pi. houseFrom(T, s): from Aq, Le (4) is the 7th, Sc (7) the 10th; from Cp, Pi (11) is the 3rd; Saturn in Pi occupies Pi; Le from Pi is the 6th and Sc the 9th (no relation); Le and Sc from Cp are the 8th and 11th (none)"
+  },
+  {
+   "id": "V-GO2-02",
+   "rule": "IR-GO §3.2: Jupiter's occupation and 5th, 7th and 9th aspects; the retrograde re-entry into Gemini is its own span",
+   "provenance": "derived from published",
+   "source": [
+    "VAYA"
+   ],
+   "request": {
+    "entry": "gocaraAspectSpans",
+    "chart": "ANY",
+    "settings": {},
+    "body": "Ju",
+    "window": [
+     "2025-01-01T00:00Z",
+     "2026-01-01T00:00Z"
+    ]
+   },
+   "expected": {
+    "2": {
+     "occupy": [
+      [
+       {
+        "utc": "2025-05-14T17:06Z",
+        "seconds": 120
+       },
+       "2025-10-18T14:18Z"
+      ],
+      [
+       "2025-12-05T11:56Z",
+       "t1"
+      ]
+     ],
+     "aspect": []
+    },
+    "8": {
+     "occupy": [],
+     "aspect": [
+      [
+       {
+        "utc": "2025-05-14T17:06Z",
+        "seconds": 120
+       },
+       "2025-10-18T14:18Z",
+       7
+      ],
+      [
+       "2025-12-05T11:56Z",
+       "t1",
+       7
+      ]
+     ]
+    },
+    "11": {
+     "occupy": [],
+     "aspect": [
+      [
+       "2025-10-18T14:18Z",
+       "2025-12-05T11:56Z",
+       9
+      ]
+     ]
+    },
+    "5": {
+     "occupy": [],
+     "aspect": [
+      [
+       "t0",
+       {
+        "utc": "2025-05-14T17:06Z",
+        "seconds": 120
+       },
+       5
+      ]
+     ]
+    }
+   },
+   "tolerance": {
+    "seconds": 180
+   },
+   "working": "VAYA-JU-2025 gives Jupiter Ta until 2025-05-14T17:06Z (±2 min there), Ge until 2025-10-18T14:18Z, Cn until its retrograde re-entry into Ge at 2025-12-05T11:56Z, then Ge. From Ta, Vi (5) is the 5th; from Ge, Sg (8) is the 7th; from Cn, Pi (11) is the 9th; every other pair of these signs and targets has no relation"
+  },
+  {
+   "id": "V-GO2-03",
+   "rule": "IR-GO §3.2 under True Puṣya: Jupiter on Aries, Saturn on Capricorn",
+   "provenance": "derived from published",
+   "source": [
+    "TEMPORA"
+   ],
+   "request": {
+    "entry": "gocaraAspectSpans",
+    "chart": "ANY",
+    "settings": {
+     "core.ayanamsa.mode": "TRUE_PUSHYA"
+    },
+    "window": [
+     "2026-12-31T18:30Z",
+     "2028-12-31T18:30Z"
+    ],
+    "cases": [
+     {
+      "body": "Ju",
+      "targetSign": 0
+     },
+     {
+      "body": "Sa",
+      "targetSign": 9
+     }
+    ]
+   },
+   "expected": {
+    "Ju/0": {
+     "occupy": [],
+     "aspect": [
+      [
+       "t0",
+       {
+        "istDate": "2027-02-03"
+       },
+       9
+      ],
+      [
+       {
+        "istDate": "2027-06-19"
+       },
+       {
+        "istDate": "2027-11-18"
+       },
+       9
+      ],
+      [
+       {
+        "istDate": "2028-03-08"
+       },
+       {
+        "istDate": "2028-07-17"
+       },
+       9
+      ],
+      [
+       {
+        "istDate": "2028-12-18"
+       },
+       "t1",
+       7
+      ]
+     ]
+    },
+    "Sa/9": {
+     "occupy": [],
+     "aspect": [
+      [
+       {
+        "istDate": "2027-05-23"
+       },
+       {
+        "istDate": "2027-11-03"
+       },
+       10
+      ],
+      [
+       {
+        "istDate": "2028-02-11"
+       },
+       "t1",
+       10
+      ]
+     ]
+    }
+   },
+   "tolerance": {
+    "istDate": "the civil date of jdUt + 5 h 30 min equals the printed date"
+   },
+   "working": "V-GO1-04's spans (TEMPORA's dates). Ar (0) is the 9th from Le and the 7th from Li, and has no relation to Jupiter in Cn (10th) or Vi (8th); Cp (9) is the 10th from Ar and the 11th from Pi (none)"
+  },
+  {
+   "id": "V-GO3-01",
+   "rule": "IR-GO §4.3: the double transit of every bhāva from the Lagna under True Puṣya, against TEMPORA's Table A",
+   "provenance": "published",
+   "source": [
+    "TEMPORA"
+   ],
+   "request": {
+    "entry": "doubleTransitSpans",
+    "chart": "reference",
+    "settings": {
+     "core.ayanamsa.mode": "TRUE_PUSHYA"
+    },
+    "reference": "lagna",
+    "variant": "x",
+    "window": [
+     "2026-12-31T18:30Z",
+     "2028-12-31T18:30Z"
+    ]
+   },
+   "expected": {
+    "1": [],
+    "2": [],
+    "5": [],
+    "8": [],
+    "3": [
+     [
+      {
+       "istDate": "2027-11-18"
+      },
+      {
+       "istDate": "2028-02-11"
+      }
+     ]
+    ],
+    "4": [
+     [
+      {
+       "istDate": "2028-12-18"
+      },
+      "t1"
+     ]
+    ],
+    "6": [
+     [
+      "t0",
+      {
+       "istDate": "2027-02-03"
+      }
+     ],
+     [
+      {
+       "istDate": "2027-11-03"
+      },
+      {
+       "istDate": "2027-11-18"
+      }
+     ]
+    ],
+    "7": [
+     [
+      {
+       "istDate": "2027-05-23"
+      },
+      {
+       "istDate": "2027-06-19"
+      }
+     ],
+     [
+      {
+       "istDate": "2028-02-11"
+      },
+      {
+       "istDate": "2028-03-08"
+      }
+     ],
+     [
+      {
+       "istDate": "2028-07-17"
+      },
+      {
+       "istDate": "2028-12-18"
+      }
+     ]
+    ],
+    "9": [
+     [
+      {
+       "istDate": "2027-02-03"
+      },
+      {
+       "istDate": "2027-05-23"
+      }
+     ],
+     [
+      {
+       "istDate": "2027-11-18"
+      },
+      {
+       "istDate": "2028-02-11"
+      }
+     ]
+    ],
+    "10": [
+     [
+      {
+       "istDate": "2027-06-19"
+      },
+      {
+       "istDate": "2027-11-03"
+      }
+     ],
+     [
+      {
+       "istDate": "2028-03-08"
+      },
+      {
+       "istDate": "2028-07-17"
+      }
+     ],
+     [
+      {
+       "istDate": "2028-12-18"
+      },
+      "t1"
+     ]
+    ],
+    "11": [
+     [
+      {
+       "istDate": "2027-11-18"
+      },
+      {
+       "istDate": "2028-02-11"
+      }
+     ]
+    ],
+    "12": [
+     [
+      {
+       "istDate": "2028-12-18"
+      },
+      "t1"
+     ]
+    ]
+   },
+   "tolerance": {
+    "istDate": "the civil date of jdUt + 5 h 30 min equals the printed date"
+   },
+   "obtained": "TEMPORA Table A: ten rows from 1 Jan 2027 with the jointly held signs, counted from a Cancer ascendant (the reference chart's Lagna is Cancer under True Puṣya, 110.54°, COMPUTED). The spans of a sign are the union of its rows (IR-GO §6.3, with each row's working)"
+  },
+  {
+   "id": "V-GO3-02",
+   "rule": "IR-GO §4.3: LOVA's five dated periods from a Cancer Lagna (Pisces 2002–2003 and, within it, Cancer and Scorpio while Saturn is back in Taurus; Leo and Sagittarius 2003–2004; Virgo and Capricorn 2004–2005 and, within it, Pisces while Saturn is back in Gemini), each date within one civil day, and the two gaps the splits make",
+   "provenance": "published",
+   "source": [
+    "LOVA"
+   ],
+   "request": {
+    "entry": "doubleTransitSpans",
+    "chart": "reference",
+    "settings": {},
+    "reference": "lagna",
+    "variant": "x",
+    "window": [
+     "2002-01-01T00:00Z",
+     "2006-01-01T00:00Z"
+    ]
+   },
+   "expected": {
+    "printed": [
+     {
+      "x": 9,
+      "edge": "start",
+      "holds": "2002-10-01T00:00Z",
+      "date": "2002-07-24",
+      "text": "July 24th, 2002"
+     },
+     {
+      "x": 9,
+      "edge": "end",
+      "holds": "2003-07-01T00:00Z",
+      "date": "2003-07-30",
+      "text": "July 30th, 2003"
+     },
+     {
+      "x": 1,
+      "edge": "start",
+      "holds": "2003-02-15T00:00Z",
+      "date": "2003-01-09",
+      "text": "January 9th"
+     },
+     {
+      "x": 1,
+      "edge": "end",
+      "holds": "2003-02-15T00:00Z",
+      "date": "2003-04-08",
+      "text": "April 8th, 2003"
+     },
+     {
+      "x": 5,
+      "edge": "start",
+      "holds": "2003-02-15T00:00Z",
+      "date": "2003-01-09",
+      "text": "January 9th"
+     },
+     {
+      "x": 5,
+      "edge": "end",
+      "holds": "2003-02-15T00:00Z",
+      "date": "2003-04-08",
+      "text": "April 8th, 2003"
+     },
+     {
+      "x": 2,
+      "edge": "start",
+      "holds": "2004-01-01T00:00Z",
+      "date": "2003-07-30",
+      "text": "July 30th 2003"
+     },
+     {
+      "x": 2,
+      "edge": "end",
+      "holds": "2004-01-01T00:00Z",
+      "date": "2004-08-28",
+      "text": "August 28th 2004"
+     },
+     {
+      "x": 6,
+      "edge": "start",
+      "holds": "2004-01-01T00:00Z",
+      "date": "2003-07-30",
+      "text": "July 30th 2003"
+     },
+     {
+      "x": 6,
+      "edge": "end",
+      "holds": "2004-01-01T00:00Z",
+      "date": "2004-08-28",
+      "text": "August 28th 2004"
+     },
+     {
+      "x": 3,
+      "edge": "start",
+      "holds": "2004-11-01T00:00Z",
+      "date": "2004-09-06",
+      "text": "September 6th, 2004"
+     },
+     {
+      "x": 3,
+      "edge": "end",
+      "holds": "2005-09-01T00:00Z",
+      "date": "2005-09-27",
+      "text": "September 27th, 2005"
+     },
+     {
+      "x": 7,
+      "edge": "start",
+      "holds": "2004-11-01T00:00Z",
+      "date": "2004-09-06",
+      "text": "September 6th, 2004"
+     },
+     {
+      "x": 7,
+      "edge": "end",
+      "holds": "2005-09-01T00:00Z",
+      "date": "2005-09-27",
+      "text": "September 27th, 2005"
+     },
+     {
+      "x": 9,
+      "edge": "start",
+      "holds": "2005-03-01T00:00Z",
+      "date": "2005-01-14",
+      "text": "January 14th, 2005"
+     },
+     {
+      "x": 9,
+      "edge": "end",
+      "holds": "2005-03-01T00:00Z",
+      "date": "2005-05-27",
+      "text": "May 27th"
+     }
+    ],
+    "gaps": [
+     {
+      "x": 9,
+      "from": "2003-01-09T00:00Z",
+      "to": "2003-04-07T00:00Z",
+      "why": "Saturn back in Taurus between January 9th and April 8th, 2003: the double transit is in Cancer and Scorpio, not Pisces"
+     },
+     {
+      "x": 3,
+      "from": "2005-01-14T00:00Z",
+      "to": "2005-05-26T00:00Z",
+      "why": "Saturn back in Gemini from January 14th to May 27th, 2005: the double transit is in Pisces, not Virgo"
+     },
+     {
+      "x": 7,
+      "from": "2005-01-14T00:00Z",
+      "to": "2005-05-26T00:00Z",
+      "why": "Saturn back in Gemini from January 14th to May 27th, 2005: the double transit is in Pisces, not Capricorn"
+     }
+    ]
+   },
+   "tolerance": {
+    "days": 1,
+    "civil": "the UT date and the IST date (jdUt + 5 h 30 min) of the span end are each within one day of the printed date; a gap runs from LOVA's first printed date to the day before its last one, and no span may meet it"
+   },
+   "obtained": "LOVA, read as a web page 2026-12-11 and again in fix round 1, counted from a Cancer Lagna: Pisces 'between July 24th, 2002 and July 30th, 2003'; within it Saturn back in Taurus 'between January 9th and April 8th, 2003', the double transit then in Cancer and Scorpio; Leo and Sagittarius 'between July 30th 2003 and August 28th 2004'; Virgo and Capricorn 'between September 6th, 2004 and September 27th, 2005'; within it Saturn back in Gemini from 'January 14th, 2005' to 'May 27th', the double transit then in Pisces. The article prints both splits, as the rule gives them (IR-GO §6.3, §10 F1). Not printed, so not asserted: Aquarius before 2002-07-05, Cancer and Scorpio 2002-07-05 to 2002-07-23, Pisces 2004-08-27 to 2004-09-05, Aries from 2005-09-28",
+   "computed": {
+    "by": "pyswisseph 2.10.03 Lahiri, sign ingresses by bisection to 1 ms (IR-GO §12 ingress.py); the spans of x 1, 5, 2 and 6 are made of the same ingresses (IR-GO §6.3 working; the engine agrees within 1 s, §12 lova.mjs); asserted to 60 s as SE agreement",
+    "seconds": 60,
+    "spans": {
+     "9": [
+      [
+       "2002-07-23T02:39:46Z",
+       "2003-01-08T08:22:30Z"
+      ],
+      [
+       "2003-04-07T14:42:05Z",
+       "2003-07-30T06:26:08Z"
+      ],
+      [
+       "2004-08-27T18:08:40Z",
+       "2004-09-05T23:04:04Z"
+      ],
+      [
+       "2005-01-13T09:34:24Z",
+       "2005-05-26T01:53:13Z"
+      ]
+     ],
+     "1": [
+      [
+       "2002-07-05T06:51:56Z",
+       "2002-07-23T02:39:46Z"
+      ],
+      [
+       "2003-01-08T08:22:30Z",
+       "2003-04-07T14:42:05Z"
+      ]
+     ],
+     "5": [
+      [
+       "2002-07-05T06:51:56Z",
+       "2002-07-23T02:39:46Z"
+      ],
+      [
+       "2003-01-08T08:22:30Z",
+       "2003-04-07T14:42:05Z"
+      ]
+     ],
+     "2": [
+      [
+       "2003-07-30T06:26:08Z",
+       "2004-08-27T18:08:40Z"
+      ]
+     ],
+     "6": [
+      [
+       "2003-07-30T06:26:08Z",
+       "2004-08-27T18:08:40Z"
+      ]
+     ],
+     "3": [
+      [
+       "2004-09-05T23:04:04Z",
+       "2005-01-13T09:34:24Z"
+      ],
+      [
+       "2005-05-26T01:53:13Z",
+       "2005-09-28T00:04:57Z"
+      ]
+     ],
+     "7": [
+      [
+       "2004-09-05T23:04:04Z",
+       "2005-01-13T09:34:24Z"
+      ],
+      [
+       "2005-05-26T01:53:13Z",
+       "2005-09-28T00:04:57Z"
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": "V-GO3-03",
+   "rule": "IR-GO §4.3: every bhāva from a Cancer Lagna in 2025; Jupiter's retrograde return to Gemini restarts Sagittarius",
+   "provenance": "derived from published",
+   "source": [
+    "VAYA"
+   ],
+   "request": {
+    "entry": "doubleTransitSpans",
+    "chart": "reference",
+    "settings": {},
+    "reference": "lagna",
+    "variant": "x",
+    "window": [
+     "2025-01-01T00:00Z",
+     "2026-01-01T00:00Z"
+    ]
+   },
+   "expected": {
+    "1": [],
+    "2": [],
+    "4": [],
+    "7": [],
+    "8": [],
+    "10": [],
+    "12": [],
+    "5": [
+     [
+      "t0",
+      {
+       "utc": "2025-03-29T16:15Z",
+       "seconds": 120
+      }
+     ]
+    ],
+    "11": [
+     [
+      {
+       "utc": "2025-03-29T16:15Z",
+       "seconds": 120
+      },
+      {
+       "utc": "2025-05-14T17:06Z",
+       "seconds": 120
+      }
+     ]
+    ],
+    "3": [
+     [
+      {
+       "utc": "2025-03-29T16:15Z",
+       "seconds": 120
+      },
+      {
+       "utc": "2025-05-14T17:06Z",
+       "seconds": 120
+      }
+     ]
+    ],
+    "6": [
+     [
+      {
+       "utc": "2025-05-14T17:06Z",
+       "seconds": 120
+      },
+      "2025-10-18T14:18Z"
+     ],
+     [
+      "2025-12-05T11:56Z",
+      "t1"
+     ]
+    ],
+    "9": [
+     [
+      "2025-10-18T14:18Z",
+      "2025-12-05T11:56Z"
+     ]
+    ]
+   },
+   "tolerance": {
+    "seconds": 180
+   },
+   "working": "The five pieces of the window (VAYA-SA-SIGN, VAYA-JU-2025): P1 [t0, 03-29T16:15Z) Ju Ta {Ta, Vi, Sc, Cp} with Sa Aq {Aq, Ar, Le, Sc}: Sc. P2 [.., 05-14T17:06Z) Ju Ta with Sa Pi {Pi, Ta, Vi, Sg}: Ta, Vi. P3 [.., 10-18T14:18Z) Ju Ge {Ge, Li, Sg, Aq} with Sa Pi: Sg. P4 [.., 12-05T11:56Z) Ju Cn {Cn, Sc, Cp, Pi} with Sa Pi: Pi. P5 [.., t1) Ju Ge with Sa Pi: Sg. From a Cancer Lagna Sc is the 5th, Ta the 11th, Vi the 3rd, Sg the 6th, Pi the 9th"
+  },
+  {
+   "id": "V-GO3-04",
+   "rule": "IR-GO §4.1 inclusive reading of 'xOrLordSign' (Jupiter on X while Saturn aspects the lord's sign); a lord in X's own sign gives one target",
+   "provenance": "derived from published",
+   "source": [
+    "VAYA"
+   ],
+   "request": {
+    "entry": "doubleTransitSpans",
+    "settings": {},
+    "reference": "lagna",
+    "x": 11,
+    "window": [
+     "2025-01-01T00:00Z",
+     "2026-01-01T00:00Z"
+    ],
+    "charts": [
+     "reference",
+     "polar"
+    ]
+   },
+   "expected": {
+    "reference": {
+     "x": [
+      [
+       {
+        "utc": "2025-03-29T16:15Z",
+        "seconds": 120
+       },
+       {
+        "utc": "2025-05-14T17:06Z",
+        "seconds": 120
+       }
+      ]
+     ],
+     "xOrLordSign": [
+      [
+       "t0",
+       {
+        "utc": "2025-05-14T17:06Z",
+        "seconds": 120
+       }
+      ]
+     ]
+    },
+    "polar": {
+     "x": [
+      [
+       {
+        "utc": "2025-03-29T16:15Z",
+        "seconds": 120
+       },
+       {
+        "utc": "2025-05-14T17:06Z",
+        "seconds": 120
+       }
+      ]
+     ],
+     "xOrLordSign": [
+      [
+       {
+        "utc": "2025-03-29T16:15Z",
+        "seconds": 120
+       },
+       {
+        "utc": "2025-05-14T17:06Z",
+        "seconds": 120
+       }
+      ]
+     ]
+    }
+   },
+   "tolerance": {
+    "seconds": 180
+   },
+   "working": "Reference chart: X = Ta (11th from Cn); its lord Venus is in Le (125.56°, COMPUTED), so the targets are {Ta, Le}. In P1 Jupiter in Ta occupies Ta and Saturn in Aq aspects Le (the 7th), so P1 is in and merges with P2 at Saturn's Aq → Pi crossing; the strict reading (one common target) would give [P1 end, P2 end). In P3–P5 Jupiter relates to neither. Polar (Tromsø 1995-06-21): Lagna Cn 96.13°, Venus in Ta, the lord in X's own sign: one target, both variants equal"
+  },
+  {
+   "id": "V-GO3-05",
+   "rule": "IR-GO §4.2 step 3: under an unknown birth time the Moon reference answers when the Moon keeps its sign all day; the Lagna is refused",
+   "provenance": "derived",
+   "source": [],
+   "request": {
+    "entry": "doubleTransitSpans",
+    "settings": {},
+    "window": [
+     "2025-01-01T00:00Z",
+     "2026-01-01T00:00Z"
+    ]
+   },
+   "expected": {
+    "unknownTime": [
+     {
+      "reference": "lagna",
+      "x": 6,
+      "variant": "x",
+      "error": {
+       "code": "INVALID_INPUT",
+       "message": "doubleTransitSpans: the birth time is unknown, so the Lagna is not known"
+      }
+     },
+     {
+      "reference": "moon",
+      "x": 6,
+      "variant": "x",
+      "equals": {
+       "chart": "reference",
+       "reference": "lagna",
+       "x": 6,
+       "variant": "x"
+      }
+     },
+     {
+      "reference": "moon",
+      "x": 11,
+      "variant": "xOrLordSign",
+      "equals": {
+       "chart": "reference",
+       "reference": "lagna",
+       "x": 11,
+       "variant": "xOrLordSign"
+      }
+     }
+    ],
+    "chennai1980": [
+     {
+      "reference": "moon",
+      "x": 6,
+      "variant": "x",
+      "error": {
+       "code": "INVALID_INPUT",
+       "message": "doubleTransitSpans: the birth time is unknown and the Moon changes sign during the birth date"
+      }
+     }
+    ]
+   },
+   "charts": {
+    "chennai1980": {
+     "name": "Chennai 1980-03-16, time unknown",
+     "dateTime": {
+      "year": 1980,
+      "month": 3,
+      "day": 16,
+      "hour": 12,
+      "minute": 0,
+      "second": 0
+     },
+     "place": {
+      "name": "Chennai",
+      "lat": 13.0878,
+      "lon": 80.2785,
+      "elevation": 6,
+      "tz": "Asia/Kolkata"
+     },
+     "timeMode": "zone",
+     "timeKnown": false
+    }
+   },
+   "working": "instrument-states unknownTime (the reference input with timeKnown false): the Moon runs Cn 106.47° → 118.39° over the birth date and Venus stays in Le (COMPUTED), so neither sign is listed in indeterminate and the Moon's sign Cn equals the reference chart's Lagna sign: x and the targets are the reference chart's. Chennai 1980-03-16: the Moon moves Aq → Pi at 20:04:48 IST (docs/spec/unknown-time.md UT-7.2's vector)"
+  },
+  {
+   "id": "V-GO5-01",
+   "rule": "IR-GO §5.2: Saturn's triple pass over a natal point inside its 2026 loop",
+   "provenance": "derived from published",
+   "source": [
+    "PAC-NL26"
+   ],
+   "request": {
+    "entry": "transitContactsAt",
+    "settings": {},
+    "bodies": [
+     "Sa"
+    ],
+    "points": [
+     {
+      "point": "Su",
+      "lon": 344
+     }
+    ],
+    "window": [
+     "2026-01-01T00:00Z",
+     "2027-01-01T00:00Z"
+    ]
+   },
+   "expected": [
+    [
+     "Sa",
+     "Su",
+     344,
+     "direct",
+     1,
+     {
+      "tt": "2026-04-23T00:16:21.3",
+      "seconds": 210
+     }
+    ],
+    [
+     "Sa",
+     "Su",
+     344,
+     "retrograde",
+     2,
+     {
+      "tt": "2026-11-22T13:59:27.7",
+      "seconds": 740
+     }
+    ],
+    [
+     "Sa",
+     "Su",
+     344,
+     "direct",
+     3,
+     {
+      "tt": "2026-12-29T07:39:44.8",
+      "seconds": 730
+     }
+    ]
+   ],
+   "tolerance": {
+    "rule": "the time Saturn needs to move 1″ there (speeds 0.1174, −0.0325, 0.0331 °/d, COMPUTED), rounded up"
+   },
+   "working": "PAC-NL26 through E13a's interpolant (IR-GO §12 pac_contacts.py): stations R 2026-07-26T18:59:11.2 TT at 350.519223° and D 2026-12-11T00:32:31.8 TT at 343.695008° (as E13a PAC-SA-2026); 343.695008 < 344 < 350.519223 gives three crossings. In the lookback (from 2024-11-27) Saturn stays below 344° (its 2025 loop turns at 337.72°, COMPUTED), so the run starts at 1"
+  },
+  {
+   "id": "V-GO5-02",
+   "rule": "IR-GO §5.2: Mercury's triple pass over 90°; the lookback's direct crossing a year earlier ends a run, so this one starts at 1",
+   "provenance": "derived from published",
+   "source": [
+    "PAC-NL26"
+   ],
+   "request": {
+    "entry": "transitContactsAt",
+    "settings": {},
+    "bodies": [
+     "Me"
+    ],
+    "points": [
+     {
+      "point": "Su",
+      "lon": 90
+     }
+    ],
+    "window": [
+     "2026-06-20T00:00Z",
+     "2026-08-10T00:00Z"
+    ]
+   },
+   "expected": [
+    [
+     "Me",
+     "Su",
+     90,
+     "direct",
+     1,
+     {
+      "tt": "2026-06-22T10:01:49.7",
+      "seconds": 10
+     }
+    ],
+    [
+     "Me",
+     "Su",
+     90,
+     "retrograde",
+     2,
+     {
+      "tt": "2026-07-07T05:17:29.7",
+      "seconds": 10
+     }
+    ],
+    [
+     "Me",
+     "Su",
+     90,
+     "direct",
+     3,
+     {
+      "tt": "2026-08-05T14:25:25.3",
+      "seconds": 10
+     }
+    ]
+   ],
+   "tolerance": {
+    "seconds": 10
+   },
+   "working": "test/fixtures/external/E13a.json PAC-ME-LOOP-90 (the three sign crossings at 90° are the contacts). The lookback holds Mercury's direct crossing of 90° on 2025-06-22T15:58:46Z (COMPUTED), with the same motion as pass 1, so the run restarts at 1"
+  },
+  {
+   "id": "V-GO5-03",
+   "rule": "IR-GO §5.2: Saturn's triple pass over 0° Aries, 2027–2028",
+   "provenance": "published",
+   "source": [
+    "DRIK-TR",
+    "VAYA"
+   ],
+   "request": {
+    "entry": "transitContactsAt",
+    "settings": {},
+    "bodies": [
+     "Sa"
+    ],
+    "points": [
+     {
+      "point": "Su",
+      "lon": 0
+     }
+    ],
+    "window": [
+     "2027-01-01T00:00Z",
+     "2029-01-01T00:00Z"
+    ]
+   },
+   "expected": [
+    [
+     "Sa",
+     "Su",
+     0,
+     "direct",
+     1,
+     {
+      "istDate": "2027-06-03"
+     }
+    ],
+    [
+     "Sa",
+     "Su",
+     0,
+     "retrograde",
+     2,
+     {
+      "utc": "2027-10-20T01:43Z",
+      "seconds": 180
+     }
+    ],
+    [
+     "Sa",
+     "Su",
+     0,
+     "direct",
+     3,
+     {
+      "utc": "2028-02-23T13:54Z",
+      "seconds": 180
+     }
+    ]
+   ],
+   "tolerance": {
+    "pass1": "the IST date (DRIK-SA-SIGN-DATES; its minute is not asserted)",
+    "passes2and3": "±3 min (VAYA-SA-SIGN)"
+   },
+   "obtained": "test/fixtures/external/E13a.json DRIK-SA-SIGN-DATES (Saturn into Aries, IST date 2027-06-03) and VAYA-SA-SIGN (2027-10-20T01:43Z, 2028-02-23T13:54Z). SE: 2027-06-02T23:58:14Z (05:28 IST), 01:42:08Z, 13:53:56Z"
+  },
+  {
+   "id": "V-GO5-04",
+   "rule": "IR-GO §5.4: a point just inside Saturn's loop is crossed twice within days of the station; one just outside is not crossed",
+   "provenance": "derived from published",
+   "source": [
+    "PAC-NL26"
+   ],
+   "request": {
+    "entry": "transitContactsAt",
+    "settings": {},
+    "bodies": [
+     "Sa"
+    ],
+    "points": [
+     {
+      "point": "Su",
+      "lon": 350.5
+     },
+     {
+      "point": "Mo",
+      "lon": 350.53
+     }
+    ],
+    "window": [
+     "2026-01-01T00:00Z",
+     "2027-01-01T00:00Z"
+    ]
+   },
+   "expected": [
+    [
+     "Sa",
+     "Su",
+     350.5,
+     "direct",
+     1,
+     {
+      "tt": "2026-07-22T01:00:23.0",
+      "seconds": 3000
+     }
+    ],
+    [
+     "Sa",
+     "Su",
+     350.5,
+     "retrograde",
+     2,
+     {
+      "tt": "2026-07-31T13:04:39.3",
+      "seconds": 3000
+     }
+    ]
+   ],
+   "tolerance": {
+    "seconds": 3000,
+    "rule": "the time Saturn needs to move 1″ there (0.0081 °/d)"
+   },
+   "working": "PAC-NL26 through E13a's interpolant: the R station is at 350.519223° (2026-07-26T18:59:11.2 TT). 350.50° lies 69.2″ below it and is crossed about 4.7 d each side; 350.53° lies 38.8″ above it, far beyond PAC's 0.2″ agreement with SE, and is not crossed. Pass 3 at 350.50° falls on 2027-03-15 (SE), outside the window. SE − PAC: +600 s, −639 s"
+  },
+  {
+   "id": "V-GO5-05",
+   "rule": "IR-GO §5.1 step 4: under an unknown birth time each graha gives the two edges of its day range; the Lagna is refused",
+   "provenance": "derived",
+   "source": [],
+   "request": {
+    "entry": "transitContacts",
+    "chart": "unknownTime",
+    "settings": {},
+    "bodies": [
+     "Ju"
+    ],
+    "natalPoints": [
+     "Mo"
+    ],
+    "window": [
+     "1990-06-01T00:00Z",
+     "1992-01-01T00:00Z"
+    ]
+   },
+   "expected": {
+    "points": [
+     106.46991,
+     118.385384
+    ],
+    "contacts": [
+     [
+      "Ju",
+      "Mo",
+      0,
+      "direct",
+      1,
+      {
+       "utc": "1990-10-13T21:18:54Z",
+       "seconds": 60
+      }
+     ],
+     [
+      "Ju",
+      "Mo",
+      0,
+      "retrograde",
+      2,
+      {
+       "utc": "1991-01-16T16:10:37Z",
+       "seconds": 60
+      }
+     ],
+     [
+      "Ju",
+      "Mo",
+      0,
+      "direct",
+      3,
+      {
+       "utc": "1991-06-08T10:12:27Z",
+       "seconds": 60
+      }
+     ],
+     [
+      "Ju",
+      "Mo",
+      1,
+      "direct",
+      1,
+      {
+       "utc": "1991-08-07T00:43:22Z",
+       "seconds": 60
+      }
+     ]
+    ],
+    "asError": {
+     "natalPoints": [
+      "As"
+     ],
+     "code": "INVALID_INPUT",
+     "message": "transitContacts: the birth time is unknown, so the Lagna is not a natal point"
+    }
+   },
+   "tolerance": {
+    "seconds": 60,
+    "points": "the test reads the chart's own edges, norm(arcs.Mo.lo) and norm(arcs.Mo.hi); a contact's third field is the index of its point among the two"
+   },
+   "computed": {
+    "by": "pyswisseph 2.10.03 Lahiri: the Moon at U0 = 1987-08-22T18:30Z and U1 = 1987-08-23T18:30Z, and Jupiter's crossings of those longitudes with its stations split, bisection to 1 ms (IR-GO §12 contacts_se.py)",
+    "stations": {
+     "retrograde": "1990-11-30T04:40:40Z at 109.862°",
+     "direct": "1991-03-30T13:15:42Z at 99.810°"
+    }
+   },
+   "working": "The lower edge (106.47°) lies inside Jupiter's 1990–1991 loop [99.810°, 109.862°], so it is crossed direct, retrograde, direct (passes 1, 2, 3); the upper edge (118.39°) lies above it and is crossed once (pass 1)"
+  },
+  {
+   "id": "V-GO5-06",
+   "rule": "IR-GO §5.3: the true node crosses a level seven times in a row, passes 1 to 7",
+   "provenance": "derived",
+   "source": [],
+   "request": {
+    "entry": "transitContactsAt",
+    "settings": {
+     "core.nodes.type": "true"
+    },
+    "settingsEach": [
+     {
+      "core.nodes.alwaysRetrograde": true
+     },
+     {
+      "core.nodes.alwaysRetrograde": false
+     }
+    ],
+    "bodies": [
+     "Ra"
+    ],
+    "points": [
+     {
+      "point": "Su",
+      "lon": 351.428114
+     }
+    ],
+    "window": [
+     "2024-01-01T00:00Z",
+     "2024-06-01T00:00Z"
+    ]
+   },
+   "expected": [
+    [
+     "Ra",
+     "Su",
+     351.428114,
+     "retrograde",
+     1,
+     {
+      "utc": "2024-03-22T23:50:57.1Z",
+      "seconds": 60
+     }
+    ],
+    [
+     "Ra",
+     "Su",
+     351.428114,
+     "direct",
+     2,
+     {
+      "utc": "2024-04-01T02:46:27.1Z",
+      "seconds": 60
+     }
+    ],
+    [
+     "Ra",
+     "Su",
+     351.428114,
+     "retrograde",
+     3,
+     {
+      "utc": "2024-04-03T11:22:14.4Z",
+      "seconds": 60
+     }
+    ],
+    [
+     "Ra",
+     "Su",
+     351.428114,
+     "direct",
+     4,
+     {
+      "utc": "2024-04-06T05:43:52.6Z",
+      "seconds": 60
+     }
+    ],
+    [
+     "Ra",
+     "Su",
+     351.428114,
+     "retrograde",
+     5,
+     {
+      "utc": "2024-04-09T23:29:31.0Z",
+      "seconds": 60
+     }
+    ],
+    [
+     "Ra",
+     "Su",
+     351.428114,
+     "direct",
+     6,
+     {
+      "utc": "2024-04-19T23:12:48.8Z",
+      "seconds": 60
+     }
+    ],
+    [
+     "Ra",
+     "Su",
+     351.428114,
+     "retrograde",
+     7,
+     {
+      "utc": "2024-04-24T12:30:13.7Z",
+      "seconds": 60
+     }
+    ]
+   ],
+   "tolerance": {
+    "seconds": 60
+   },
+   "computed": {
+    "by": "pyswisseph 2.10.03 true node on the window's 0.25-d grid with SE's speed sign (IR-GO §12 truenode_run.py); no other crossing of the level in [2022-11-27, 2024-06-01)"
+   },
+   "working": "P lies at least 5.0″ inside the range of each of the five middle monotonic pieces, so each piece crosses it once; the motions alternate from the node's net retrograde direction. The instants are the crossings of P = 351.428114 itself (fix round 2: the round-1 instants were computed for the unrounded midpoint of the pieces' common range, 0.0015″ from P, and differed by up to 24 s; IR-GO §12 truenode_p.py, two independent ways). The result depends on the window start (transits §3.1)"
+  },
+  {
+   "id": "V-GO-D-01",
+   "rule": "IR-GO §2.3, §4.4, §5.4: a repeated local hour (DST ends). GO1 and GO2 never read the birth instant; GO3 and GO5 need a resolved one",
+   "provenance": "derived",
+   "source": [],
+   "request": {
+    "window": [
+     "2025-01-01T00:00Z",
+     "2026-01-01T00:00Z"
+    ],
+    "input": {
+     "name": "New York, DST ends",
+     "dateTime": {
+      "year": 2021,
+      "month": 11,
+      "day": 7,
+      "hour": 1,
+      "minute": 30,
+      "second": 0
+     },
+     "place": {
+      "name": "New York",
+      "lat": 40.7128,
+      "lon": -74.006,
+      "elevation": 10,
+      "tz": "America/New_York"
+     },
+     "timeMode": "zone"
+    },
+    "offsets": [
+     -240,
+     -300
+    ]
+   },
+   "expected": {
+    "withoutOffset": {
+     "GO1": "answers, equal to the reply with either offset",
+     "GO2": "answers, equal to the reply with either offset",
+     "GO3": {
+      "code": "TIME_UNRESOLVED"
+     },
+     "GO5": {
+      "code": "TIME_UNRESOLVED"
+     }
+    },
+    "withOffset": "GO3 and GO5 answer from the chart of that offset"
+   },
+   "working": "astro-core §4.3: an ambiguous local time without offsetChoice is TIME_UNRESOLVED from the natal chart; GO1 and GO2 compute no chart (IR-GO §11 D2)"
+  },
+  {
+   "id": "V-GO-D-02",
+   "rule": "IR-GO INV-GO1-3: GO1 and GO2 do not depend on the birth instant",
+   "provenance": "derived",
+   "source": [],
+   "request": {
+    "charts": [
+     "reference",
+     "unknownTime",
+     "polar"
+    ],
+    "place": "reference",
+    "settings": {}
+   },
+   "expected": "identical GO1 and GO2 replies for the three inputs with the reference chart's place, under geocentric settings",
+   "working": "IR-GO §2.1: GO1 reads the settings and, under topocentric positions only, input.place"
+  },
+  {
+   "id": "V-GO-D-03",
+   "rule": "IR-GO INV-GO1-1 and INV-GO5-1 on the bench natal chart",
+   "provenance": "derived",
+   "source": [],
+   "request": {
+    "input": {
+     "name": "Bench",
+     "dateTime": {
+      "year": 1980,
+      "month": 3,
+      "day": 15,
+      "hour": 6,
+      "minute": 45,
+      "second": 0
+     },
+     "place": {
+      "name": "Chennai",
+      "lat": 13.08784,
+      "lon": 80.27847,
+      "elevation": 6,
+      "tz": "Asia/Kolkata"
+     },
+     "timeMode": "zone"
+    },
+    "months": 36,
+    "settingsEach": [
+     {},
+     {
+      "core.nodes.type": "true"
+     },
+     {
+      "core.positions.topocentric": true
+     }
+    ]
+   },
+   "expected": "GO1's span ends equal transitLedger's sign crossings bit for bit, its vakra ends the ledger's stations, and GO5's contacts at P = 30k equal the ledger's sign crossings, for the nine grahas",
+   "working": "IR-GO §2.4, §5.5; COMPUTED 0 mismatches under the default settings with the scan exported in a scratch copy (IR-GO §12 gocost.mjs)"
+  }
+ ]
+}

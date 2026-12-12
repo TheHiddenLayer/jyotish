@@ -1,17 +1,22 @@
 """Spec test vectors for oracle/py/panchanga.py (docs/spec/panchanga.md §17, astro-core.md §6.3).
 
-Runnable either with pytest or as a plain script:
-    python -I oracle/tests/test_panchanga.py
+Run with pytest:
+    python -I -m pytest oracle/tests/test_panchanga.py
 """
 
-import os
-import sys
+# Run as a script (python -I oracle/tests/test_<unit>.py [more test files, pytest options]): the same run under pytest,
+# whose conftest.py puts the oracle's modules on sys.path before the imports below. The further arguments are passed
+# on, so the glob form python -I oracle/tests/test_*.py runs every file it names, not the first alone.
+if __name__ == "__main__":
+    import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "py"))
+    import pytest
 
-import swisseph as swe  # noqa: E402
+    raise SystemExit(pytest.main(["-q", "-p", "no:cacheprovider", __file__, *sys.argv[1:]]))
 
-import panchanga as p  # noqa: E402
+import swisseph as swe
+
+import panchanga as p
 
 SEC = 1.0 / 86400
 TOL = 1.0 * SEC  # panchanga.md §17: COMPUTED instants +-1 s (listed values rounded to the second)
@@ -359,22 +364,9 @@ def test_transition_exact_boundary_goes_to_next():
     near(e2, "2025-01-16 03:23:44", IST)
 
 
-# --------------------------------------------------------------------------- runner
+# --------------------------------------------------------------------------- report
 
 
-def _run():
-    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
-    failed = 0
-    for name, fn in tests:
-        try:
-            fn()
-            print("PASS", name)
-        except Exception as exc:  # noqa: BLE001
-            failed += 1
-            print("FAIL", name, "->", repr(exc))
-    print("\n%d passed, %d failed; worst instant deviation %.3f s" % (len(tests) - failed, failed, MAX_DEV[0] * 86400))
-    return failed
-
-
-if __name__ == "__main__":
-    sys.exit(1 if _run() else 0)
+def test_zz_worst_deviation_report():
+    """Informational (pytest -s; run last): the worst instant deviation the date checks above recorded (MAX_DEV)."""
+    print("worst instant deviation %.3f s" % (MAX_DEV[0] * 86400))

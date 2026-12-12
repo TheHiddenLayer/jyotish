@@ -1,0 +1,1420 @@
+{
+ "$comment": "External test vectors of plan package E6a (calendar ayanamsa, topocentric dual values, basis echo). Spec: docs/spec/panchanga.md §1.5, §2.5, §8.1–§8.3, §14.3 (cited there as E6A-X). Expected values come from published sources (Drik Panchang day pages, JPL Horizons, the Swiss Ephemeris documentation), never from this repository's code. 'contrast' blocks are COMPUTED with an independent pyswisseph script and only show that a vector discriminates; tests must not use them as expected values for the default settings. Indices are 0-based as in src/shared/types/panchanga.ts: masa 0 = Chaitra; samvatsara 0 = Prabhava; sign 0 = Mesha; nakshatra 0 = Ashwini; yoga 0 = Vishkambha; tithi 0 = Shukla Pratipada; karana 0 = Kimstughna. Settings are patches over the defaults (calendarAyanamsa default LAHIRI). Times with an offset are civil IST; 'Z' times are UT.",
+ "package": "E6a",
+ "accessed": "2026-12-07",
+ "sources": {
+  "DRIK-DP": "Drik Panchang day panchang, https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=DD/MM/YYYY (New Delhi), times in IST to the minute (panchanga §0).",
+  "DRIK-SK": "Drik Panchang saṃkrānti pages, https://www.drikpanchang.com/sankranti/ (panchanga §0).",
+  "JPL-HZ": "NASA/JPL Horizons API, DE441 (panchanga §0).",
+  "SE-GEN": "Swiss Ephemeris General Documentation 2.10.04, https://www.astro.com/swisseph/swisseph.htm, §2.8.4 and §2.8.5 (panchanga §0)."
+ },
+ "vectors": [
+  {
+   "id": "CAL-01",
+   "rule": "panchanga §2.5.2–§2.5.3: masa, year and saṃvatsara follow calendarAyanamsa (LAHIRI), not the chart ayanamsa",
+   "kind": "dayPanchanga",
+   "input": {
+    "date": "2021-03-20",
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.63576,
+     "lon": 77.22445,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "GeoNames 1261481 coordinates (panchanga §17); DRIK-DP geoname-id=1261481 = 28°38′08″N 77°13′28″E"
+    },
+    "settings": [
+     {
+      "core.ayanamsa.mode": "RAMAN",
+      "panchanga.calendarAyanamsa": "LAHIRI"
+     },
+     {
+      "core.ayanamsa.mode": "LAHIRI",
+      "panchanga.calendarAyanamsa": "chart"
+     },
+     {
+      "core.ayanamsa.mode": "LAHIRI",
+      "panchanga.calendarAyanamsa": "LAHIRI"
+     }
+    ]
+   },
+   "expected": {
+    "calendarAyanamsa": "LAHIRI",
+    "masa": {
+     "amanta": {
+      "name": 11,
+      "adhika": false,
+      "kshayaFollows": false
+     },
+     "purnimanta": {
+      "name": 11,
+      "adhika": false
+     }
+    },
+    "paksha": "shukla",
+    "year": {
+     "shaka": 1942,
+     "samvatsaraSouth": 33,
+     "vsChaitradi": 2077,
+     "samvatsaraNorth": 46,
+     "vsKartikadi": 2077,
+     "samvatsaraKartikadi": 45
+    },
+    "ritu (lunar)": "Shishira",
+    "ayana (sidereal)": "uttarayana",
+    "sunSignAtSunrise": 11
+   },
+   "published": {
+    "Amanta month": "Phalguna - Amanta",
+    "Purnimanta month": "Phalguna - Purnimanta",
+    "Paksha": "Shukla Paksha",
+    "Shaka Samvat": "1942 Sharvari",
+    "Vikram Samvat": "2077 Pramadi",
+    "Gujarati Samvat": "2077 Paridhavi",
+    "Vedic Ritu": "Shishir (Winter)",
+    "Vedic Ayana": "Uttarayana",
+    "Sunsign": "Meena"
+   },
+   "tolerance": {
+    "indices_years_booleans": "exact",
+    "instants_vs_drik": "nakshatra and Moon-sign ends ±2 min; yoga ends ±3 min; tithi/karana ±2 min (Drik 0–1.5 min early); saṃkrānti: Drik − engine ∈ [+5, +12] min (panchanga §1.4, §17 intro)"
+   },
+   "source": {
+    "key": "DRIK-DP",
+    "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=20/03/2021",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Fetched the Drik Panchang day page on 2026-12-07 and transcribed the listed values (Drik displays times to the minute in IST; its masa/year/ayana/ritu labels are the day's values at sunrise). Drik is a cross-check with tolerance, not a regression oracle (panchanga §1.4).",
+   "contrast": {
+    "settings": {
+     "core.ayanamsa.mode": "RAMAN",
+     "panchanga.calendarAyanamsa": "chart"
+    },
+    "values": {
+     "masa.amanta": {
+      "name": 0,
+      "adhika": true
+     },
+     "year.shaka": 1943,
+     "year.samvatsaraSouth": 34,
+     "ritu (lunar)": "Vasanta"
+    },
+    "why": "RAMAN Meena saṃkrānti 2021-03-13 07:15:56 IST precedes the 15:51:10 new moon and RAMAN Meṣa saṃkrānti 2021-04-12 15:08:51 follows the 08:00:51 new moon, so the month 03-13..04-12 has no saṃkrānti (Adhika Chaitra) and starts the year (startsAtAdhikaChaitra).",
+    "howObtained": "COMPUTED contrast, NOT an expected value: independent throwaway pyswisseph 2.10.03 script (scratchpad e6a/cal.py, contrast.py, kp.py; same §2.2/§9.1/§12.2 rules, not this repo's code) evaluated with calendarAyanamsa = 'chart' under the listed chart ayanamsa. It only shows that the vector discriminates between 'calendar follows the chart' and 'calendar follows LAHIRI'."
+   }
+  },
+  {
+   "id": "CAL-02",
+   "rule": "panchanga §2.5.3 P2: with calendarAyanamsa LAHIRI the calendar fields are the same for every chart ayanamsa",
+   "kind": "dayPanchanga",
+   "input": {
+    "date": "2021-04-14",
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.63576,
+     "lon": 77.22445,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "GeoNames 1261481 coordinates (panchanga §17); DRIK-DP geoname-id=1261481 = 28°38′08″N 77°13′28″E"
+    },
+    "settings": [
+     {
+      "core.ayanamsa.mode": "LAHIRI",
+      "panchanga.calendarAyanamsa": "LAHIRI"
+     },
+     {
+      "core.ayanamsa.mode": "RAMAN",
+      "panchanga.calendarAyanamsa": "LAHIRI"
+     },
+     {
+      "core.ayanamsa.mode": "KRISHNAMURTI",
+      "panchanga.calendarAyanamsa": "LAHIRI"
+     },
+     {
+      "core.ayanamsa.mode": "TRUE_CITRA",
+      "panchanga.calendarAyanamsa": "LAHIRI"
+     },
+     {
+      "core.ayanamsa.mode": "YUKTESHWAR",
+      "panchanga.calendarAyanamsa": "LAHIRI"
+     },
+     {
+      "core.ayanamsa.mode": "TRUE_PUSHYA",
+      "panchanga.calendarAyanamsa": "LAHIRI"
+     }
+    ]
+   },
+   "expected": {
+    "calendarAyanamsa": "LAHIRI",
+    "masa": {
+     "amanta": {
+      "name": 0,
+      "adhika": false
+     },
+     "purnimanta": {
+      "name": 0,
+      "adhika": false
+     }
+    },
+    "year": {
+     "shaka": 1943,
+     "samvatsaraSouth": 34,
+     "vsChaitradi": 2078,
+     "samvatsaraNorth": 47,
+     "vsKartikadi": 2077,
+     "samvatsaraKartikadi": 45
+    },
+    "sunSignAtSunrise": 0,
+    "ritu (lunar)": "Vasanta",
+    "ayana (sidereal)": "uttarayana"
+   },
+   "published": {
+    "Amanta month": "Chaitra - Amanta",
+    "Purnimanta month": "Chaitra - Purnimanta",
+    "Shaka Samvat": "1943 Plava",
+    "Vikram Samvat": "2078 Aananda",
+    "Gujarati Samvat": "2077 Paridhavi",
+    "Sunsign": "Mesha",
+    "Vedic Ritu": "Vasant (Spring)",
+    "Vedic Ayana": "Uttarayana",
+    "Sankranti": "Mesha Sankranti (solar new year) on this date"
+   },
+   "tolerance": {
+    "indices_years_booleans": "exact",
+    "instants_vs_drik": "nakshatra and Moon-sign ends ±2 min; yoga ends ±3 min; tithi/karana ±2 min (Drik 0–1.5 min early); saṃkrānti: Drik − engine ∈ [+5, +12] min (panchanga §1.4, §17 intro)"
+   },
+   "source": {
+    "key": "DRIK-DP",
+    "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=14/04/2021",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Fetched the Drik Panchang day page on 2026-12-07 and transcribed the listed values (Drik displays times to the minute in IST; its masa/year/ayana/ritu labels are the day's values at sunrise). Drik is a cross-check with tolerance, not a regression oracle (panchanga §1.4).",
+   "contrast": {
+    "settings": {
+     "core.ayanamsa.mode": "SURYASIDDHANTA",
+     "panchanga.calendarAyanamsa": "chart"
+    },
+    "values": {
+     "masa.amanta": {
+      "name": 1,
+      "adhika": false
+     }
+    },
+    "why": "SURYASIDDHANTA puts the Sun at 1.4° at the 2021-04-12 08:00:51 IST new moon, so that month is Vaishakha (panchanga §2.5.6).",
+    "howObtained": "COMPUTED contrast, NOT an expected value: independent throwaway pyswisseph 2.10.03 script (scratchpad e6a/cal.py, contrast.py, kp.py; same §2.2/§9.1/§12.2 rules, not this repo's code) evaluated with calendarAyanamsa = 'chart' under the listed chart ayanamsa. It only shows that the vector discriminates between 'calendar follows the chart' and 'calendar follows LAHIRI'."
+   }
+  },
+  {
+   "id": "CAL-03",
+   "rule": "panchanga §2.5.2, §12.2: the adhika month is a calendar (LAHIRI) fact",
+   "kind": "dayPanchanga",
+   "input": {
+    "date": "2023-08-01",
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.63576,
+     "lon": 77.22445,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "GeoNames 1261481 coordinates (panchanga §17); DRIK-DP geoname-id=1261481 = 28°38′08″N 77°13′28″E"
+    },
+    "settings": [
+     {
+      "core.ayanamsa.mode": "RAMAN",
+      "panchanga.calendarAyanamsa": "LAHIRI"
+     },
+     {
+      "core.ayanamsa.mode": "LAHIRI",
+      "panchanga.calendarAyanamsa": "chart"
+     }
+    ]
+   },
+   "expected": {
+    "calendarAyanamsa": "LAHIRI",
+    "masa": {
+     "amanta": {
+      "name": 4,
+      "adhika": true
+     },
+     "purnimanta": {
+      "name": 4,
+      "adhika": true
+     }
+    },
+    "year": {
+     "shaka": 1945,
+     "samvatsaraSouth": 36,
+     "vsChaitradi": 2080,
+     "samvatsaraNorth": 49
+    },
+    "sunSignAtSunrise": 3,
+    "ritu (lunar)": "Varsha",
+    "ayana (sidereal)": "dakshinayana"
+   },
+   "published": {
+    "Amanta month": "Shravana (Adhik) - Amanta",
+    "Purnimanta month": "Shravana (Adhik) - Purnimanta",
+    "Shaka Samvat": "1945 Shobhakrit",
+    "Vikram Samvat": "2080 Nala",
+    "Sunsign": "Karka",
+    "Vedic Ritu": "Varsha (Monsoon)",
+    "Vedic Ayana": "Dakshinayana"
+   },
+   "tolerance": {
+    "indices_years_booleans": "exact",
+    "instants_vs_drik": "nakshatra and Moon-sign ends ±2 min; yoga ends ±3 min; tithi/karana ±2 min (Drik 0–1.5 min early); saṃkrānti: Drik − engine ∈ [+5, +12] min (panchanga §1.4, §17 intro)"
+   },
+   "source": {
+    "key": "DRIK-DP",
+    "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=01/08/2023",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Fetched the Drik Panchang day page on 2026-12-07 and transcribed the listed values (Drik displays times to the minute in IST; its masa/year/ayana/ritu labels are the day's values at sunrise). Drik is a cross-check with tolerance, not a regression oracle (panchanga §1.4).",
+   "contrast": {
+    "settings": {
+     "core.ayanamsa.mode": "RAMAN",
+     "panchanga.calendarAyanamsa": "chart"
+    },
+    "values": {
+     "masa.amanta": {
+      "name": 4,
+      "adhika": false
+     }
+    },
+    "why": "Under RAMAN the Simha saṃkrānti (2023-08-16 01:26:02 IST) precedes the 15:08:11 new moon, so the 2023-07-18..08-16 lunation is nija Shravana; the RAMAN Kanya saṃkrānti (2023-09-16 01:55:12 IST) follows the 2023-09-15 07:09:49 new moon, so the adhika month moves to the 2023-08-16..09-15 lunation (Adhika Bhadrapada).",
+    "howObtained": "COMPUTED contrast, NOT an expected value: independent throwaway pyswisseph 2.10.03 script (scratchpad e6a/cal.py, contrast.py, kp.py; same §2.2/§9.1/§12.2 rules, not this repo's code) evaluated with calendarAyanamsa = 'chart' under the listed chart ayanamsa. It only shows that the vector discriminates between 'calendar follows the chart' and 'calendar follows LAHIRI'."
+   }
+  },
+  {
+   "id": "CAL-04",
+   "rule": "panchanga §2.5.2, §12.2: nija vs adhika month is a calendar (LAHIRI) fact",
+   "kind": "dayPanchanga",
+   "input": {
+    "date": "2026-06-20",
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.63576,
+     "lon": 77.22445,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "GeoNames 1261481 coordinates (panchanga §17); DRIK-DP geoname-id=1261481 = 28°38′08″N 77°13′28″E"
+    },
+    "settings": [
+     {
+      "core.ayanamsa.mode": "RAMAN",
+      "panchanga.calendarAyanamsa": "LAHIRI"
+     },
+     {
+      "core.ayanamsa.mode": "LAHIRI",
+      "panchanga.calendarAyanamsa": "chart"
+     }
+    ]
+   },
+   "expected": {
+    "calendarAyanamsa": "LAHIRI",
+    "masa": {
+     "amanta": {
+      "name": 2,
+      "adhika": false
+     },
+     "purnimanta": {
+      "name": 2,
+      "adhika": false
+     }
+    },
+    "year": {
+     "shaka": 1948,
+     "samvatsaraSouth": 39,
+     "vsChaitradi": 2083,
+     "samvatsaraNorth": 52
+    },
+    "sunSignAtSunrise": 2,
+    "moonSignAtSunrise": 4,
+    "ritu (lunar)": "Grishma",
+    "ayana (sidereal)": "uttarayana"
+   },
+   "published": {
+    "Amanta month": "Jyeshtha - Amanta",
+    "Purnimanta month": "Jyeshtha - Purnimanta",
+    "Shaka Samvat": "1948 Parabhava",
+    "Vikram Samvat": "2083 Siddharthi",
+    "Sunsign": "Mithuna",
+    "Moonsign": "Simha",
+    "Vedic Ritu": "Grishma (Summer)",
+    "Vedic Ayana": "Uttarayana"
+   },
+   "tolerance": {
+    "indices_years_booleans": "exact",
+    "instants_vs_drik": "nakshatra and Moon-sign ends ±2 min; yoga ends ±3 min; tithi/karana ±2 min (Drik 0–1.5 min early); saṃkrānti: Drik − engine ∈ [+5, +12] min (panchanga §1.4, §17 intro)"
+   },
+   "source": {
+    "key": "DRIK-DP",
+    "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=20/06/2026",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Fetched the Drik Panchang day page on 2026-12-07 and transcribed the listed values (Drik displays times to the minute in IST; its masa/year/ayana/ritu labels are the day's values at sunrise). Drik is a cross-check with tolerance, not a regression oracle (panchanga §1.4).",
+   "contrast": {
+    "settings": {
+     "core.ayanamsa.mode": "RAMAN",
+     "panchanga.calendarAyanamsa": "chart"
+    },
+    "values": {
+     "masa.amanta": {
+      "name": 3,
+      "adhika": true
+     }
+    },
+    "why": "Under RAMAN the Mithuna saṃkrānti (2026-06-14 00:33:58 IST) precedes the 2026-06-15 08:24:10 new moon, so the 2026-05-17..06-15 lunation is nija Jyeshtha; the RAMAN Karka saṃkrānti (2026-07-15 11:17:03 IST) follows the 2026-07-14 15:13:37 new moon, so the 2026-06-15..07-14 lunation has no saṃkrānti (Adhika Ashadha).",
+    "howObtained": "COMPUTED contrast, NOT an expected value: independent throwaway pyswisseph 2.10.03 script (scratchpad e6a/cal.py, contrast.py, kp.py; same §2.2/§9.1/§12.2 rules, not this repo's code) evaluated with calendarAyanamsa = 'chart' under the listed chart ayanamsa. It only shows that the vector discriminates between 'calendar follows the chart' and 'calendar follows LAHIRI'."
+   }
+  },
+  {
+   "id": "CAL-05",
+   "rule": "panchanga §2.5.3: the day panchanga's ayanamsa-dependent spans (nakshatra, yoga, Moon and Sun signs) and ayana use calSettings",
+   "kind": "dayPanchanga",
+   "input": {
+    "date": "2025-01-13",
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.63576,
+     "lon": 77.22445,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "GeoNames 1261481 coordinates (panchanga §17); DRIK-DP geoname-id=1261481 = 28°38′08″N 77°13′28″E"
+    },
+    "settings": [
+     {
+      "core.ayanamsa.mode": "RAMAN",
+      "panchanga.calendarAyanamsa": "LAHIRI"
+     },
+     {
+      "core.ayanamsa.mode": "LAHIRI",
+      "panchanga.calendarAyanamsa": "chart"
+     }
+    ]
+   },
+   "expected": {
+    "calendarAyanamsa": "LAHIRI",
+    "sunSignAtSunrise": 8,
+    "sunRashi": {
+     "index": 8,
+     "sankrantiToday": null
+    },
+    "udayaNakshatra": 5,
+    "nakshatra[0]": {
+     "index": 5,
+     "end": "2025-01-13T10:38+05:30"
+    },
+    "udayaYoga": 26,
+    "yoga[0]": {
+     "index": 26,
+     "end": "2025-01-14T04:39+05:30"
+    },
+    "moonRashi[0]": {
+     "index": 2,
+     "end": "2025-01-14T04:19+05:30"
+    },
+    "masa": {
+     "amanta": {
+      "name": 9,
+      "adhika": false
+     },
+     "purnimanta": {
+      "name": 9,
+      "adhika": false
+     }
+    },
+    "year": {
+     "shaka": 1946,
+     "samvatsaraSouth": 37,
+     "vsChaitradi": 2081,
+     "samvatsaraNorth": 50
+    },
+    "ayana": "dakshinayana",
+    "ritu": "Hemanta",
+    "ayanaSystem": "sidereal",
+    "rituSystem": "lunar"
+   },
+   "published": {
+    "Nakshatra": "Ardra upto 10:38 AM",
+    "Yoga": "Vaidhriti upto 04:39 AM, Jan 14",
+    "Moonsign": "Mithuna upto 04:19 AM, Jan 14",
+    "Sunsign": "Dhanu",
+    "Amanta month": "Pausha - Amanta",
+    "Purnimanta month": "Pausha - Purnimanta",
+    "Shaka Samvat": "1946 Krodhi",
+    "Vikram Samvat": "2081 Pingala",
+    "Vedic Ayana": "Dakshinayana",
+    "Vedic Ritu": "Hemant (Prewinter)"
+   },
+   "tolerance": {
+    "indices_years_booleans": "exact",
+    "instants_vs_drik": "nakshatra and Moon-sign ends ±2 min; yoga ends ±3 min; tithi/karana ±2 min (Drik 0–1.5 min early); saṃkrānti: Drik − engine ∈ [+5, +12] min (panchanga §1.4, §17 intro)"
+   },
+   "source": {
+    "key": "DRIK-DP",
+    "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=13/01/2025",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Fetched the Drik Panchang day page on 2026-12-07 and transcribed the listed values (Drik displays times to the minute in IST; its masa/year/ayana/ritu labels are the day's values at sunrise). Drik is a cross-check with tolerance, not a regression oracle (panchanga §1.4).",
+   "contrast": {
+    "settings": {
+     "core.ayanamsa.mode": "RAMAN",
+     "panchanga.calendarAyanamsa": "chart"
+    },
+    "values": {
+     "sunSignAtSunrise": 9,
+     "ayana": "uttarayana",
+     "nakshatra[0].end": "2025-01-13T08:05:50+05:30",
+     "yoga[0].end": "2025-01-13T23:51:47+05:30",
+     "moonRashi[0].end": "2025-01-14T01:44:59+05:30"
+    },
+    "howObtained": "COMPUTED contrast, NOT an expected value: independent throwaway pyswisseph 2.10.03 script (scratchpad e6a/cal.py, contrast.py, kp.py; same §2.2/§9.1/§12.2 rules, not this repo's code) evaluated with calendarAyanamsa = 'chart' under the listed chart ayanamsa. It only shows that the vector discriminates between 'calendar follows the chart' and 'calendar follows LAHIRI'."
+   },
+   "seLahiriReference": {
+    "note": "COMPUTED with pyswisseph (LAHIRI) for orientation only; the expected values are Drik's",
+    "Ardra end": "10:38:05",
+    "Vaidhriti end": "04:38:56",
+    "Mithuna end": "04:19:30"
+   }
+  },
+  {
+   "id": "CAL-06",
+   "rule": "panchanga §2.5.3, §10: saṃkrānti instants and the day's Sun-sign span use calSettings",
+   "kind": "dayPanchanga",
+   "input": {
+    "date": "2025-01-14",
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.63576,
+     "lon": 77.22445,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "GeoNames 1261481 coordinates (panchanga §17); DRIK-DP geoname-id=1261481 = 28°38′08″N 77°13′28″E"
+    },
+    "settings": [
+     {
+      "core.ayanamsa.mode": "RAMAN",
+      "panchanga.calendarAyanamsa": "LAHIRI"
+     },
+     {
+      "core.ayanamsa.mode": "LAHIRI",
+      "panchanga.calendarAyanamsa": "chart"
+     }
+    ]
+   },
+   "expected": {
+    "calendarAyanamsa": "LAHIRI",
+    "sunSignAtSunrise": 8,
+    "sunRashi": {
+     "index": 8,
+     "sankrantiToday": "2025-01-14T09:03+05:30 (Drik); engine expected 5–12 min earlier (SE LAHIRI 08:55:42, panchanga §17.5)"
+    },
+    "udayaYoga": 0,
+    "yoga[0]": {
+     "index": 0,
+     "end": "2025-01-15T02:59+05:30"
+    },
+    "masa": {
+     "amanta": {
+      "name": 9,
+      "adhika": false
+     },
+     "purnimanta": {
+      "name": 10,
+      "adhika": false
+     }
+    },
+    "paksha": "krishna",
+    "year": {
+     "shaka": 1946,
+     "samvatsaraSouth": 37,
+     "vsChaitradi": 2081
+    },
+    "ayana (sidereal)": "dakshinayana",
+    "ayana (tropical)": "uttarayana",
+    "ritu (lunar)": "Hemanta",
+    "ritu (solarTropical)": "Shishira"
+   },
+   "published": {
+    "Sunsign": "Dhanu upto 09:03 AM",
+    "Yoga": "Vishkambha upto 02:59 AM, Jan 15",
+    "Amanta month": "Pausha - Amanta",
+    "Purnimanta month": "Magha - Purnimanta",
+    "Paksha": "Krishna Paksha",
+    "Shaka Samvat": "1946 Krodhi",
+    "Vikram Samvat": "2081 Pingala",
+    "Drik Ayana": "Uttarayana",
+    "Vedic Ayana": "Dakshinayana",
+    "Drik Ritu": "Shishir (Winter)",
+    "Vedic Ritu": "Hemant (Prewinter)",
+    "Sankranti": "Makara Sankranti on January 14"
+   },
+   "tolerance": {
+    "indices_years_booleans": "exact",
+    "instants_vs_drik": "nakshatra and Moon-sign ends ±2 min; yoga ends ±3 min; tithi/karana ±2 min (Drik 0–1.5 min early); saṃkrānti: Drik − engine ∈ [+5, +12] min (panchanga §1.4, §17 intro)"
+   },
+   "source": {
+    "key": "DRIK-DP",
+    "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=14/01/2025",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Fetched the Drik Panchang day page on 2026-12-07 and transcribed the listed values (Drik displays times to the minute in IST; its masa/year/ayana/ritu labels are the day's values at sunrise). Drik is a cross-check with tolerance, not a regression oracle (panchanga §1.4).",
+   "contrast": {
+    "settings": {
+     "core.ayanamsa.mode": "RAMAN",
+     "panchanga.calendarAyanamsa": "chart"
+    },
+    "values": {
+     "sunSignAtSunrise": 9,
+     "sunRashi.sankrantiToday": null,
+     "RAMAN Makara saṃkrānti": "2025-01-12T22:50:27+05:30",
+     "yoga[0].end": "2025-01-14T22:05:23+05:30",
+     "ayana (sidereal)": "uttarayana"
+    },
+    "howObtained": "COMPUTED contrast, NOT an expected value: independent throwaway pyswisseph 2.10.03 script (scratchpad e6a/cal.py, contrast.py, kp.py; same §2.2/§9.1/§12.2 rules, not this repo's code) evaluated with calendarAyanamsa = 'chart' under the listed chart ayanamsa. It only shows that the vector discriminates between 'calendar follows the chart' and 'calendar follows LAHIRI'."
+   }
+  },
+  {
+   "id": "CAL-07",
+   "rule": "panchanga §2.5.7, §12.2: a KP (KRISHNAMURTI) chart keeps the Lahiri calendar by default; the 2029 adhika month",
+   "kind": "dayPanchanga",
+   "input": {
+    "dates": [
+     "2029-03-20",
+     "2029-04-20"
+    ],
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.63576,
+     "lon": 77.22445,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "GeoNames 1261481 coordinates (panchanga §17); DRIK-DP geoname-id=1261481 = 28°38′08″N 77°13′28″E"
+    },
+    "settings": [
+     {
+      "core.ayanamsa.mode": "KRISHNAMURTI",
+      "core.kp.enabled": true,
+      "core.houses.bhavaSystem": "placidus",
+      "panchanga.calendarAyanamsa": "LAHIRI"
+     },
+     {
+      "core.ayanamsa.mode": "LAHIRI",
+      "panchanga.calendarAyanamsa": "chart"
+     }
+    ]
+   },
+   "expected": {
+    "2029-03-20": {
+     "masa": {
+      "amanta": {
+       "name": 0,
+       "adhika": true
+      },
+      "purnimanta": {
+       "name": 0,
+       "adhika": true
+      }
+     },
+     "year": {
+      "shaka": 1951,
+      "samvatsaraSouth": 42,
+      "vsChaitradi": 2086,
+      "samvatsaraNorth": 56
+     },
+     "sunSignAtSunrise": 11,
+     "ritu (lunar)": "Vasanta",
+     "ritu (solarTropical)": "Vasanta"
+    },
+    "2029-04-20": {
+     "masa": {
+      "amanta": {
+       "name": 0,
+       "adhika": false
+      },
+      "purnimanta": {
+       "name": 0,
+       "adhika": false
+      }
+     },
+     "year": {
+      "shaka": 1951,
+      "samvatsaraSouth": 42,
+      "vsChaitradi": 2086,
+      "samvatsaraNorth": 56
+     },
+     "sunSignAtSunrise": 0,
+     "ritu (lunar)": "Vasanta",
+     "ritu (solarTropical)": "Grishma"
+    }
+   },
+   "published": {
+    "2029-03-20": {
+     "Amanta month": "Chaitra (Adhik) - Amanta",
+     "Purnimanta month": "Chaitra (Adhik) - Purnimanta",
+     "Shaka Samvat": "1951 Saumya",
+     "Vikram Samvat": "2086 Rudhirodgari",
+     "Sunsign": "Meena",
+     "Vedic Ritu": "Vasant (Spring)",
+     "Drik Ritu": "Vasant (Spring)"
+    },
+    "2029-04-20": {
+     "Amanta month": "Chaitra - Amanta",
+     "Purnimanta month": "Chaitra - Purnimanta",
+     "Shaka Samvat": "1951 Saumya",
+     "Vikram Samvat": "2086 Rudhirodgari",
+     "Sunsign": "Mesha",
+     "Vedic Ritu": "Vasant (Spring)",
+     "Drik Ritu": "Grishma (Summer)"
+    }
+   },
+   "tolerance": {
+    "indices_years_booleans": "exact",
+    "instants_vs_drik": "nakshatra and Moon-sign ends ±2 min; yoga ends ±3 min; tithi/karana ±2 min (Drik 0–1.5 min early); saṃkrānti: Drik − engine ∈ [+5, +12] min (panchanga §1.4, §17 intro)"
+   },
+   "source": [
+    {
+     "key": "DRIK-DP",
+     "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=20/03/2029",
+     "accessed": "2026-12-07"
+    },
+    {
+     "key": "DRIK-DP",
+     "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=20/04/2029",
+     "accessed": "2026-12-07"
+    }
+   ],
+   "howObtained": "Fetched the Drik Panchang day page on 2026-12-07 and transcribed the listed values (Drik displays times to the minute in IST; its masa/year/ayana/ritu labels are the day's values at sunrise). Drik is a cross-check with tolerance, not a regression oracle (panchanga §1.4).",
+   "contrast": {
+    "settings": {
+     "core.ayanamsa.mode": "KRISHNAMURTI",
+     "panchanga.calendarAyanamsa": "chart"
+    },
+    "values": {
+     "2029-03-20 masa.amanta": {
+      "name": 0,
+      "adhika": false
+     },
+     "2029-04-20 masa.amanta": {
+      "name": 1,
+      "adhika": true
+     }
+    },
+    "why": "KRISHNAMURTI Meṣa saṃkrānti 2029-04-14 01:31:53 IST precedes the 03:10:11 new moon (LAHIRI 03:54:11 follows it, 44 min after; panchanga §17.6).",
+    "howObtained": "COMPUTED contrast, NOT an expected value: independent throwaway pyswisseph 2.10.03 script (scratchpad e6a/cal.py, contrast.py, kp.py; same §2.2/§9.1/§12.2 rules, not this repo's code) evaluated with calendarAyanamsa = 'chart' under the listed chart ayanamsa. It only shows that the vector discriminates between 'calendar follows the chart' and 'calendar follows LAHIRI'."
+   }
+  },
+  {
+   "id": "AYR-01",
+   "rule": "panchanga §14.3: ayanaSystem/rituSystem echo and the value each system gives",
+   "kind": "dayPanchanga",
+   "input": {
+    "date": "2025-01-13",
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.63576,
+     "lon": 77.22445,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "GeoNames 1261481 coordinates (panchanga §17); DRIK-DP geoname-id=1261481 = 28°38′08″N 77°13′28″E"
+    },
+    "settings": [
+     {
+      "panchanga.ayana.system": "sidereal",
+      "panchanga.ritu.system": "lunar"
+     },
+     {
+      "panchanga.ayana.system": "sidereal",
+      "panchanga.ritu.system": "solarSidereal"
+     },
+     {
+      "panchanga.ayana.system": "sidereal",
+      "panchanga.ritu.system": "solarTropical"
+     },
+     {
+      "panchanga.ayana.system": "tropical",
+      "panchanga.ritu.system": "lunar"
+     },
+     {
+      "panchanga.ayana.system": "tropical",
+      "panchanga.ritu.system": "solarSidereal"
+     },
+     {
+      "panchanga.ayana.system": "tropical",
+      "panchanga.ritu.system": "solarTropical"
+     }
+    ]
+   },
+   "expected": {
+    "ayana": {
+     "sidereal": "dakshinayana",
+     "tropical": "uttarayana"
+    },
+    "ritu": {
+     "lunar": "Hemanta",
+     "solarSidereal": "Hemanta",
+     "solarTropical": "Shishira"
+    },
+    "ayanaSystem": "= panchanga.ayana.system",
+    "rituSystem": "= panchanga.ritu.system"
+   },
+   "published": {
+    "Drik Ayana": "Uttarayana",
+    "Vedic Ayana": "Dakshinayana",
+    "Drik Ritu": "Shishir (Winter)",
+    "Vedic Ritu": "Hemant (Prewinter)"
+   },
+   "note": "Drik's 'Vedic Ayana' = sidereal (Makara/Karka saṃkrānti), 'Drik Ayana' = tropical (solstices), 'Vedic Ritu' = lunar months, 'Drik Ritu' = tropical Sun (panchanga §14, §17.10). solarSidereal has no Drik counterpart; Hemanta follows from SS 14.10 (Sun in Dhanu, Vrishchika+Dhanu = Hemanta).",
+   "tolerance": {
+    "all": "exact"
+   },
+   "source": {
+    "key": "DRIK-DP",
+    "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=13/01/2025",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Fetched the Drik Panchang day page on 2026-12-07 and transcribed the listed values (Drik displays times to the minute in IST; its masa/year/ayana/ritu labels are the day's values at sunrise). Drik is a cross-check with tolerance, not a regression oracle (panchanga §1.4)."
+  },
+  {
+   "id": "BIRTH-01",
+   "rule": "panchanga §2.5.3, §8: birth yoga on the calendar basis; birth nakshatra, pada, Moon and Sun signs on the chart basis; basis/calendarAyanamsa echo and the info note (the birth-yoga basis is a DISPUTED convention, panchanga §2.5.2 and §2.5.10 item 3)",
+   "kind": "birthPanchanga",
+   "input": {
+    "instantLocal": "2025-01-14T03:00:00+05:30",
+    "instantUt": "2025-01-13T21:30:00Z",
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.63576,
+     "lon": 77.22445,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "GeoNames 1261481 coordinates (panchanga §17); DRIK-DP geoname-id=1261481 = 28°38′08″N 77°13′28″E"
+    },
+    "settings": {
+     "core.ayanamsa.mode": "RAMAN",
+     "panchanga.calendarAyanamsa": "LAHIRI"
+    }
+   },
+   "expected": {
+    "calendarAyanamsa": "LAHIRI",
+    "basis": {
+     "nakshatra": "chart",
+     "yoga": "calendar",
+     "moonSign": "chart",
+     "sunSign": "chart"
+    },
+    "yoga": {
+     "index": 26,
+     "end": "2025-01-14T04:39+05:30 (±3 min, Drik)"
+    },
+    "tithi": {
+     "index": 14,
+     "end": "2025-01-14T03:56+05:30 (±2 min, Drik)"
+    },
+    "paksha": "shukla",
+    "masa": {
+     "amanta": {
+      "name": 9,
+      "adhika": false
+     },
+     "purnimanta": {
+      "name": 9,
+      "adhika": false
+     }
+    },
+    "ayana": "dakshinayana",
+    "ritu": "Hemanta",
+    "year": {
+     "shaka": 1946,
+     "samvatsaraSouth": 37
+    },
+    "moonSign": 3,
+    "nakshatra": {
+     "index": 6,
+     "pada": 4
+    },
+    "sunSign": 9,
+    "warnings": [
+     {
+      "code": "PANCHANGA_CALENDAR_AYANAMSA",
+      "severity": "info",
+      "data": {
+       "calendar": "LAHIRI",
+       "chart": "RAMAN",
+       "setting": "LAHIRI"
+      }
+     }
+    ]
+   },
+   "expectedUnderLahiriChart": {
+    "settings": {
+     "core.ayanamsa.mode": "LAHIRI",
+     "panchanga.calendarAyanamsa": "LAHIRI"
+    },
+    "moonSign": 2,
+    "nakshatra": {
+     "index": 6,
+     "pada": 3
+    },
+    "sunSign": 8,
+    "yoga": {
+     "index": 26
+    },
+    "warnings": []
+   },
+   "derivation": {
+    "calendar-basis values": "published directly by DRIK-DP 2025-01-13 / 2025-01-14 (Lahiri): Vaidhriti upto 04:39 AM Jan 14; Purnima upto 03:56 AM Jan 14; Pausha; Vedic Ayana Dakshinayana; Vedic Ritu Hemant; Shaka 1946 Krodhi.",
+    "chart-basis values": "external-derived: DRIK-DP (Lahiri) Moon enters Karka 04:19 AM Jan 14 and Sun enters Makara 09:03 AM Jan 14, and Punarvasu runs to 10:17 AM Jan 14; at 03:00 the Lahiri Moon is ≈ 0.74° short of 90° (Moon ≈ 0.56°/h × 1.32 h) and the Lahiri Sun ≈ 0.25° short of 270°. The RAMAN ayanamsa (SE id 3, B.V. Raman, Hindu Predictive Astrology pp. 378–379, astro-core §2.4) is smaller than LAHIRI by 1.4463° at this instant (astro-core §2.5 gives −1°26′46.68″ at 2000), so the RAMAN Moon is ≈ 90.70° (Karka, Punarvasu pada 4 = [90°, 93°20′)) and the RAMAN Sun ≈ 271.19° (Makara). Smallest margin: 0.70°.",
+    "pyswissephCheck": "COMPUTED (not an expected value): LAHIRI λS 269.7485, λM 89.2562, Y 359.0047; RAMAN λS 271.1948, λM 90.7025, Y 1.8973.",
+    "birthYogaDisputed": "DISPUTED (convention), panchanga §2.5.2: the yoga expected here is the calendar (LAHIRI) yoga, index 26 Vaidhriti, the almanac's. The chart's own Yogī point uses the chart ayanamsa: RAMAN λS + λM + 93°20′ = 95.2306° (Pushya, lord Saturn), the Yogī of Vishkambha (RAMAN Y 1.8973°, yoga 0), whereas Vaidhriti's Yogī nakshatra is (26 + 7) mod 27 = 6 Punarvasu (Jupiter). COMPUTED with pyswisseph 2.10.03, independently of the engine. JHora and PyJHora use one ayanamsa for chart and panchanga, so there the birth yoga would be Vishkambha."
+   },
+   "tolerance": {
+    "indices_years_booleans": "exact",
+    "instants_vs_drik": "nakshatra and Moon-sign ends ±2 min; yoga ends ±3 min; tithi/karana ±2 min (Drik 0–1.5 min early); saṃkrānti: Drik − engine ∈ [+5, +12] min (panchanga §1.4, §17 intro)"
+   },
+   "source": [
+    {
+     "key": "DRIK-DP",
+     "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=13/01/2025",
+     "accessed": "2026-12-07"
+    },
+    {
+     "key": "DRIK-DP",
+     "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=14/01/2025",
+     "accessed": "2026-12-07"
+    }
+   ],
+   "howObtained": "Fetched the Drik Panchang day page on 2026-12-07 and transcribed the listed values (Drik displays times to the minute in IST; its masa/year/ayana/ritu labels are the day's values at sunrise). Drik is a cross-check with tolerance, not a regression oracle (panchanga §1.4).",
+   "contrast": {
+    "settings": {
+     "core.ayanamsa.mode": "RAMAN",
+     "panchanga.calendarAyanamsa": "chart"
+    },
+    "values": {
+     "yoga.index": 0,
+     "ayana": "uttarayana",
+     "warnings[0].data": {
+      "calendar": "RAMAN",
+      "chart": "RAMAN",
+      "setting": "chart"
+     }
+    },
+    "howObtained": "COMPUTED contrast, NOT an expected value: independent throwaway pyswisseph 2.10.03 script (scratchpad e6a/cal.py, contrast.py, kp.py; same §2.2/§9.1/§12.2 rules, not this repo's code) evaluated with calendarAyanamsa = 'chart' under the listed chart ayanamsa. It only shows that the vector discriminates between 'calendar follows the chart' and 'calendar follows LAHIRI'."
+   }
+  },
+  {
+   "id": "SS-01",
+   "rule": "panchanga §2.5.6: SURYASIDDHANTA as a calendar ayanamsa is an approximation (label + note)",
+   "kind": "sankranti",
+   "input": {
+    "event": "Meṣa saṃkrānti (λS = 0°) of 2025",
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.63576,
+     "lon": 77.22445,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "GeoNames 1261481 coordinates (panchanga §17); DRIK-DP geoname-id=1261481 = 28°38′08″N 77°13′28″E"
+    },
+    "settings": [
+     {
+      "panchanga.calendarAyanamsa": "LAHIRI"
+     },
+     {
+      "panchanga.calendarAyanamsa": "SURYASIDDHANTA"
+     }
+    ]
+   },
+   "expected": {
+    "LAHIRI": "2025-04-14T03:30+05:30 (Drik); engine expected 5–12 min earlier (SE LAHIRI 03:21:26, panchanga §17.5)",
+    "SURYASIDDHANTA": "no almanac value: the note sentence 4 of §2.5.5 and the Settings label '(approximation)' must be present",
+    "published festival date": "2025-04-14 (Mesha Sankranti, celebrated as Puthandu in Tamil Nadu and Vishu in Kerala)"
+   },
+   "published": {
+    "Mesha Sankranti": "Monday, April 14, 2025",
+    "Mesha Sankranti Moment": "03:30 AM (New Delhi)"
+   },
+   "definition": {
+    "key": "SE-GEN §2.8.4",
+    "url": "https://www.astro.com/swisseph/swisseph.htm",
+    "accessed": "2026-12-07",
+    "content": "SE ayanamsa 21 = 0 at 21 Mar 499, 7:30:31.57 UT; ingress of the mean Sun into Aries at the mean equinox of date; mean Sun from Simon et al. (1994), i.e. a modern-ephemeris construction, not the Sūrya Siddhānta's own mean motions (sidereal year 1577917828/4320000 = 365.258756 d, panchanga §13.4)."
+   },
+   "tolerance": {
+    "LAHIRI": "Drik − engine ∈ [+5, +12] min"
+   },
+   "source": {
+    "key": "DRIK-SK",
+    "url": "https://www.drikpanchang.com/sankranti/mesha-sankranti-date-time.html?year=2025&geoname-id=1261481",
+    "accessed": "2026-12-07"
+   },
+   "howObtained": "Fetched the Drik Mesha Sankranti 2025 page and the SE General Documentation on 2026-12-07.",
+   "contrast": {
+    "settings": {
+     "panchanga.calendarAyanamsa": "SURYASIDDHANTA"
+    },
+    "values": {
+     "Meṣa saṃkrānti": "2025-04-11T02:50:24+05:30"
+    },
+    "why": "Three days before every published almanac date; this is why the option is labelled an approximation.",
+    "howObtained": "COMPUTED contrast, NOT an expected value: independent throwaway pyswisseph 2.10.03 script (scratchpad e6a/cal.py, contrast.py, kp.py; same §2.2/§9.1/§12.2 rules, not this repo's code) evaluated with calendarAyanamsa = 'chart' under the listed chart ayanamsa. It only shows that the vector discriminates between 'calendar follows the chart' and 'calendar follows LAHIRI'."
+   }
+  },
+  {
+   "id": "DEF-01",
+   "rule": "panchanga §2.5.7 (D21): calendarAyanamsa default LAHIRI for new settings, 'chart' for upgraded settings",
+   "kind": "settings",
+   "input": {
+    "cases": [
+     "fresh defaults",
+     "epoch-0 settings.json without the key (test/fixtures/settings-epoch0-*.json)"
+    ]
+   },
+   "expected": {
+    "fresh defaults": "LAHIRI",
+    "epoch-0 upgrade": "chart (with a pending DEFAULT_CHANGES entry chart → LAHIRI, epoch 1)",
+    "golden": "with 'chart', the birth-panchanga projection of test/fixtures/settings-epoch0-golden.json (themeRaman, themeKp included) is reproduced exactly"
+   },
+   "source": [
+    {
+     "key": "SE-GEN §2.8.5",
+     "url": "https://www.astro.com/swisseph/swisseph.htm",
+     "accessed": "2026-12-07",
+     "content": "Lahiri ayanamsa introduced by the Indian Calendar Reform Committee (1955) and declared the Indian standard, used thereafter for sidereal ephemerides and calendars published in India."
+    },
+    {
+     "key": "PAC-NL via panchanga §1.1",
+     "content": "Rashtriya Panchang producer's nirayana longitudes = SE LAHIRI within 0.03″ (Sun)."
+    },
+    {
+     "key": "PYJH via astro-core §2.3",
+     "content": "PyJHora 5.0.2 reset its default ayanamsa to LAHIRI to align with regular calendars."
+    }
+   ],
+   "howObtained": "Policy vector. The rationale sources are external; the golden fixture is the pre-epoch release's own output (a regression oracle, not generated by the current TS code).",
+   "tolerance": {
+    "all": "exact"
+   }
+  },
+  {
+   "id": "TOPO-01",
+   "rule": "panchanga §8.2 (topocentric dual, PANCHANGA_TOPOCENTRIC_DIFFERS) and §8.3 (pakshaForDashas)",
+   "kind": "birthPanchanga.topocentric",
+   "input": {
+    "instantUt": "2024-01-01T03:40:00Z",
+    "jdUt": 2460310.652777778,
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.63576,
+     "lon": 77.22445,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "GeoNames 1261481 coordinates (panchanga §17); DRIK-DP geoname-id=1261481 = 28°38′08″N 77°13′28″E"
+    },
+    "settings": {
+     "core.positions.topocentric": true,
+     "core.ayanamsa.mode": "LAHIRI",
+     "panchanga.calendarAyanamsa": "LAHIRI"
+    }
+   },
+   "raw": {
+    "tropical apparent ecliptic-of-date longitude, degrees": {
+     "Moon geo": 157.8014006,
+     "Moon topo": 157.2390168,
+     "Sun geo": 280.1946597,
+     "Sun topo": 280.1962176
+    },
+    "A_true LAHIRI, degrees": 24.1908603
+   },
+   "expected": {
+    "geocentric (birth fields)": {
+     "λM": 133.61054,
+     "λS": 256.0038,
+     "E": 237.60674,
+     "Y": 29.61434,
+     "nakshatra": 10,
+     "pada": 1,
+     "moonSign": 4,
+     "tithi": 19,
+     "karana": 39,
+     "yoga": 2,
+     "paksha": "krishna"
+    },
+    "topocentric": {
+     "λM": 133.04816,
+     "λS": 256.00536,
+     "E": 237.0428,
+     "Y": 29.05351,
+     "nakshatra": 9,
+     "pada": 4,
+     "moonSign": 4,
+     "tithi": 19,
+     "karana": 39,
+     "yoga": 2,
+     "paksha": "krishna"
+    },
+    "warning": {
+     "code": "PANCHANGA_TOPOCENTRIC_DIFFERS",
+     "severity": "warning",
+     "data": {
+      "limbs": "nakshatra,pada"
+     }
+    },
+    "pakshaForDashas": "krishna"
+   },
+   "tolerance": {
+    "indices": "exact"
+   },
+   "source": [
+    {
+     "key": "JPL-HZ",
+     "url": "https://ssd.jpl.nasa.gov/api/horizons.api",
+     "accessed": "2026-12-07",
+     "query": {
+      "format": "text",
+      "COMMAND": "'301' (Moon) and '10' (Sun)",
+      "EPHEM_TYPE": "'OBSERVER'",
+      "QUANTITIES": "'31'",
+      "ANG_FORMAT": "'DEG'",
+      "EXTRA_PREC": "'YES'",
+      "TIME_TYPE": "'UT'",
+      "TLIST_TYPE": "'JD'",
+      "CENTER (geocentric)": "'500@399'",
+      "CENTER (topocentric)": "'coord@399', COORD_TYPE='GEODETIC', SITE_COORD='77.22445,28.63576,0'"
+     },
+     "ephemeris": "DE441",
+     "column": "ObsEcLon = observer-centred IAU76/80 ecliptic-of-date apparent longitude (light-time, deflection, stellar aberration)"
+    },
+    {
+     "key": "DRIK-DP",
+     "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=01/01/2024",
+     "accessed": "2026-12-07"
+    }
+   ],
+   "publishedGeocentricCheck": {
+    "Nakshatra": "Magha upto 08:36 AM (IST): at 09:10 IST the geocentric Moon is in Purva Phalguni",
+    "Tithi": "Panchami upto 02:28 PM (Krishna)",
+    "Yoga": "Ayushmana upto 04:36 AM, Jan 02",
+    "Karana": "Taitila upto 02:28 PM"
+   },
+   "howObtained": "curl GET of the Horizons API on 2026-12-07 with the listed parameters; ObsEcLon read from the $$SOE block. Sidereal = ObsEcLon − A_true(LAHIRI) at the instant (SE_SIDM_LAHIRI, IAE-1985 definition, astro-core §2.3; agrees with IAE 2019/2020 to 0.2″, astro-core §2.6). Horizons UT = UTC (|UT1 − UTC| < 0.9 s ≈ 0.5″ of Moon). Cross-check (COMPUTED, pyswisseph 2.10.03): SE geocentric and topocentric sidereal λM agree with these values to ≤ 0.10″. Every listed margin to the nearest boundary is ≥ 0.27°, i.e. > 3000× the combined uncertainty.",
+   "note": "Setting Moon in the west: the topocentric Moon lags (λM topo < geo). Margins: geo 0.2772° past 133°20′, topo 0.2852° before it."
+  },
+  {
+   "id": "TOPO-02",
+   "rule": "panchanga §8.2 (topocentric dual, PANCHANGA_TOPOCENTRIC_DIFFERS) and §8.3 (pakshaForDashas)",
+   "kind": "birthPanchanga.topocentric",
+   "input": {
+    "instantUt": "2024-02-14T04:40:00Z",
+    "jdUt": 2460354.694444444,
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.63576,
+     "lon": 77.22445,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "GeoNames 1261481 coordinates (panchanga §17); DRIK-DP geoname-id=1261481 = 28°38′08″N 77°13′28″E"
+    },
+    "settings": {
+     "core.positions.topocentric": true,
+     "core.ayanamsa.mode": "LAHIRI",
+     "panchanga.calendarAyanamsa": "LAHIRI"
+    }
+   },
+   "raw": {
+    "tropical apparent ecliptic-of-date longitude, degrees": {
+     "Moon geo": 23.862668,
+     "Moon topo": 24.5014929,
+     "Sun geo": 324.9696114,
+     "Sun topo": 324.9703696
+    },
+    "A_true LAHIRI, degrees": 24.1928894
+   },
+   "expected": {
+    "geocentric (birth fields)": {
+     "λM": 359.66978,
+     "λS": 300.77672,
+     "E": 58.89306,
+     "Y": 300.4465,
+     "nakshatra": 26,
+     "pada": 4,
+     "moonSign": 11,
+     "tithi": 4,
+     "karana": 9,
+     "yoga": 22,
+     "paksha": "shukla"
+    },
+    "topocentric": {
+     "λM": 0.3086,
+     "λS": 300.77748,
+     "E": 59.53112,
+     "Y": 301.08608,
+     "nakshatra": 0,
+     "pada": 1,
+     "moonSign": 0,
+     "tithi": 4,
+     "karana": 9,
+     "yoga": 22,
+     "paksha": "shukla"
+    },
+    "warning": {
+     "code": "PANCHANGA_TOPOCENTRIC_DIFFERS",
+     "severity": "warning",
+     "data": {
+      "limbs": "nakshatra,pada,moonSign"
+     }
+    },
+    "pakshaForDashas": "shukla"
+   },
+   "tolerance": {
+    "indices": "exact"
+   },
+   "source": [
+    {
+     "key": "JPL-HZ",
+     "url": "https://ssd.jpl.nasa.gov/api/horizons.api",
+     "accessed": "2026-12-07",
+     "query": {
+      "format": "text",
+      "COMMAND": "'301' (Moon) and '10' (Sun)",
+      "EPHEM_TYPE": "'OBSERVER'",
+      "QUANTITIES": "'31'",
+      "ANG_FORMAT": "'DEG'",
+      "EXTRA_PREC": "'YES'",
+      "TIME_TYPE": "'UT'",
+      "TLIST_TYPE": "'JD'",
+      "CENTER (geocentric)": "'500@399'",
+      "CENTER (topocentric)": "'coord@399', COORD_TYPE='GEODETIC', SITE_COORD='77.22445,28.63576,0'"
+     },
+     "ephemeris": "DE441",
+     "column": "ObsEcLon = observer-centred IAU76/80 ecliptic-of-date apparent longitude (light-time, deflection, stellar aberration)"
+    },
+    {
+     "key": "DRIK-DP",
+     "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=14/02/2024",
+     "accessed": "2026-12-07"
+    }
+   ],
+   "publishedGeocentricCheck": {
+    "Nakshatra": "Revati upto 10:43 AM",
+    "Moonsign": "Meena upto 10:43 AM",
+    "Tithi": "Panchami upto 12:09 PM",
+    "Yoga": "Shubha upto 07:59 PM",
+    "Karana": "Balava upto 12:09 PM"
+   },
+   "howObtained": "curl GET of the Horizons API on 2026-12-07 with the listed parameters; ObsEcLon read from the $$SOE block. Sidereal = ObsEcLon − A_true(LAHIRI) at the instant (SE_SIDM_LAHIRI, IAE-1985 definition, astro-core §2.3; agrees with IAE 2019/2020 to 0.2″, astro-core §2.6). Horizons UT = UTC (|UT1 − UTC| < 0.9 s ≈ 0.5″ of Moon). Cross-check (COMPUTED, pyswisseph 2.10.03): SE geocentric and topocentric sidereal λM agree with these values to ≤ 0.10″. Every listed margin to the nearest boundary is ≥ 0.27°, i.e. > 3000× the combined uncertainty.",
+   "note": "Rising Moon in the east: the topocentric Moon leads and crosses 0° (Revati→Ashwini, Meena→Mesha, Vimśottarī lord Mercury→Ketu). Margins: geo 0.3302° before 360°, topo 0.3086° past 0°."
+  },
+  {
+   "id": "TOPO-03",
+   "rule": "panchanga §8.2 (topocentric dual, PANCHANGA_TOPOCENTRIC_DIFFERS) and §8.3 (pakshaForDashas)",
+   "kind": "birthPanchanga.topocentric",
+   "input": {
+    "instantUt": "2025-02-12T13:05:00Z",
+    "jdUt": 2460719.045138889,
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.63576,
+     "lon": 77.22445,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "GeoNames 1261481 coordinates (panchanga §17); DRIK-DP geoname-id=1261481 = 28°38′08″N 77°13′28″E"
+    },
+    "settings": {
+     "core.positions.topocentric": true,
+     "core.ayanamsa.mode": "LAHIRI",
+     "panchanga.calendarAyanamsa": "LAHIRI"
+    }
+   },
+   "raw": {
+    "tropical apparent ecliptic-of-date longitude, degrees": {
+     "Moon geo": 143.6754685,
+     "Moon topo": 144.5921412,
+     "Sun geo": 324.0672631,
+     "Sun topo": 324.0648265
+    },
+    "A_true LAHIRI, degrees": 24.2084958
+   },
+   "expected": {
+    "geocentric (birth fields)": {
+     "λM": 119.46697,
+     "λS": 299.85877,
+     "E": 179.60821,
+     "Y": 59.32574,
+     "nakshatra": 8,
+     "pada": 4,
+     "moonSign": 3,
+     "tithi": 14,
+     "karana": 29,
+     "yoga": 4,
+     "paksha": "shukla"
+    },
+    "topocentric": {
+     "λM": 120.38365,
+     "λS": 299.85633,
+     "E": 180.52731,
+     "Y": 60.23998,
+     "nakshatra": 9,
+     "pada": 1,
+     "moonSign": 4,
+     "tithi": 15,
+     "karana": 30,
+     "yoga": 4,
+     "paksha": "krishna"
+    },
+    "warning": {
+     "code": "PANCHANGA_TOPOCENTRIC_DIFFERS",
+     "severity": "warning",
+     "data": {
+      "limbs": "nakshatra,pada,moonSign,tithi,karana,paksha"
+     }
+    },
+    "pakshaForDashas": "krishna (shukla when core.positions.topocentric = false)"
+   },
+   "tolerance": {
+    "indices": "exact"
+   },
+   "source": [
+    {
+     "key": "JPL-HZ",
+     "url": "https://ssd.jpl.nasa.gov/api/horizons.api",
+     "accessed": "2026-12-07",
+     "query": {
+      "format": "text",
+      "COMMAND": "'301' (Moon) and '10' (Sun)",
+      "EPHEM_TYPE": "'OBSERVER'",
+      "QUANTITIES": "'31'",
+      "ANG_FORMAT": "'DEG'",
+      "EXTRA_PREC": "'YES'",
+      "TIME_TYPE": "'UT'",
+      "TLIST_TYPE": "'JD'",
+      "CENTER (geocentric)": "'500@399'",
+      "CENTER (topocentric)": "'coord@399', COORD_TYPE='GEODETIC', SITE_COORD='77.22445,28.63576,0'"
+     },
+     "ephemeris": "DE441",
+     "column": "ObsEcLon = observer-centred IAU76/80 ecliptic-of-date apparent longitude (light-time, deflection, stellar aberration)"
+    },
+    {
+     "key": "DRIK-DP",
+     "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=12/02/2025",
+     "accessed": "2026-12-07"
+    }
+   ],
+   "publishedGeocentricCheck": {
+    "Tithi": "Purnima upto 07:22 PM",
+    "Nakshatra": "Ashlesha upto 07:35 PM",
+    "Moonsign": "Karka upto 07:35 PM",
+    "Karana": "Bava upto 07:22 PM",
+    "Paksha": "Shukla Paksha"
+   },
+   "howObtained": "curl GET of the Horizons API on 2026-12-07 with the listed parameters; ObsEcLon read from the $$SOE block. Sidereal = ObsEcLon − A_true(LAHIRI) at the instant (SE_SIDM_LAHIRI, IAE-1985 definition, astro-core §2.3; agrees with IAE 2019/2020 to 0.2″, astro-core §2.6). Horizons UT = UTC (|UT1 − UTC| < 0.9 s ≈ 0.5″ of Moon). Cross-check (COMPUTED, pyswisseph 2.10.03): SE geocentric and topocentric sidereal λM agree with these values to ≤ 0.10″. Every listed margin to the nearest boundary is ≥ 0.27°, i.e. > 3000× the combined uncertainty.",
+   "note": "Full-moon evening (18:35 IST), Moon rising in the east: the topocentric elongation is already past 180°. Margins: geo E 0.3918° before 180°, topo 0.5273° past; geo λM 0.5330° before 120°, topo 0.3836° past."
+  },
+  {
+   "id": "TOPO-04",
+   "rule": "panchanga §8.2 (topocentric dual, PANCHANGA_TOPOCENTRIC_DIFFERS) and §8.3 (pakshaForDashas)",
+   "kind": "birthPanchanga.topocentric",
+   "input": {
+    "instantUt": "2025-04-14T16:20:00Z",
+    "jdUt": 2460780.180555556,
+    "place": {
+     "name": "New Delhi",
+     "lat": 28.63576,
+     "lon": 77.22445,
+     "elevation": 0,
+     "tz": "Asia/Kolkata",
+     "note": "GeoNames 1261481 coordinates (panchanga §17); DRIK-DP geoname-id=1261481 = 28°38′08″N 77°13′28″E"
+    },
+    "settings": {
+     "core.positions.topocentric": true,
+     "core.ayanamsa.mode": "LAHIRI",
+     "panchanga.calendarAyanamsa": "LAHIRI"
+    }
+   },
+   "raw": {
+    "tropical apparent ecliptic-of-date longitude, degrees": {
+     "Moon geo": 223.0285309,
+     "Moon topo": 223.8152972,
+     "Sun geo": 24.9641928,
+     "Sun topo": 24.9623956
+    },
+    "A_true LAHIRI, degrees": 24.2103265
+   },
+   "expected": {
+    "geocentric (birth fields)": {
+     "λM": 198.8182,
+     "λS": 0.75387,
+     "E": 198.06434,
+     "Y": 199.57207,
+     "nakshatra": 14,
+     "pada": 4,
+     "moonSign": 6,
+     "tithi": 16,
+     "karana": 33,
+     "yoga": 14,
+     "paksha": "krishna"
+    },
+    "topocentric": {
+     "λM": 199.60497,
+     "λS": 0.75207,
+     "E": 198.8529,
+     "Y": 200.35704,
+     "nakshatra": 14,
+     "pada": 4,
+     "moonSign": 6,
+     "tithi": 16,
+     "karana": 33,
+     "yoga": 15,
+     "paksha": "krishna"
+    },
+    "warning": {
+     "code": "PANCHANGA_TOPOCENTRIC_DIFFERS",
+     "severity": "warning",
+     "data": {
+      "limbs": "yoga"
+     }
+    },
+    "pakshaForDashas": "krishna"
+   },
+   "tolerance": {
+    "indices": "exact"
+   },
+   "source": [
+    {
+     "key": "JPL-HZ",
+     "url": "https://ssd.jpl.nasa.gov/api/horizons.api",
+     "accessed": "2026-12-07",
+     "query": {
+      "format": "text",
+      "COMMAND": "'301' (Moon) and '10' (Sun)",
+      "EPHEM_TYPE": "'OBSERVER'",
+      "QUANTITIES": "'31'",
+      "ANG_FORMAT": "'DEG'",
+      "EXTRA_PREC": "'YES'",
+      "TIME_TYPE": "'UT'",
+      "TLIST_TYPE": "'JD'",
+      "CENTER (geocentric)": "'500@399'",
+      "CENTER (topocentric)": "'coord@399', COORD_TYPE='GEODETIC', SITE_COORD='77.22445,28.63576,0'"
+     },
+     "ephemeris": "DE441",
+     "column": "ObsEcLon = observer-centred IAU76/80 ecliptic-of-date apparent longitude (light-time, deflection, stellar aberration)"
+    },
+    {
+     "key": "DRIK-DP",
+     "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=14/04/2025",
+     "accessed": "2026-12-07"
+    }
+   ],
+   "publishedGeocentricCheck": {
+    "Yoga": "Vajra upto 10:39 PM",
+    "Nakshatra": "Swati upto 12:13 AM, Apr 15",
+    "Moonsign": "Tula",
+    "Tithi": "Pratipada upto 08:25 AM (Krishna)",
+    "Karana": "Taitila upto 09:40 PM"
+   },
+   "howObtained": "curl GET of the Horizons API on 2026-12-07 with the listed parameters; ObsEcLon read from the $$SOE block. Sidereal = ObsEcLon − A_true(LAHIRI) at the instant (SE_SIDM_LAHIRI, IAE-1985 definition, astro-core §2.3; agrees with IAE 2019/2020 to 0.2″, astro-core §2.6). Horizons UT = UTC (|UT1 − UTC| < 0.9 s ≈ 0.5″ of Moon). Cross-check (COMPUTED, pyswisseph 2.10.03): SE geocentric and topocentric sidereal λM agree with these values to ≤ 0.10″. Every listed margin to the nearest boundary is ≥ 0.27°, i.e. > 3000× the combined uncertainty.",
+   "note": "Only the yoga flips (Vajra→Siddhi); with calendarAyanamsa = chart ayanamsa the topocentric yoga uses the same λ as the other limbs. Margins: geo Y 0.4279° before 200°, topo 0.3570° past."
+  }
+ ]
+}

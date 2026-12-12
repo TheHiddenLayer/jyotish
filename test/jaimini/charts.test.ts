@@ -2,10 +2,12 @@
 // time-based upagrahas, nakshatra and rasi aspects. The spec's sunrise is SE rise_trans default (upper limb,
 // refraction, 1013.25 hPa, 10 °C), so these tests use that sunrise convention (§13: "compare using the same
 // sunrise instants"); tolerances: planets/ascendant ±1″, sunrise-dependent values ±2″.
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { CalcSettings, ChartWarning, DeepPartial, GeoPosition, PlanetId } from '@shared/types'
-import { bodyPositions, initEphemeris, lagnaAndMc, sweJulday } from '@engine/ephemeris'
+import { computeChartForInstant } from '@engine/chart'
+import { bodyPositions, initEphemeris, lagnaAndMc, sweDeltaTSeconds, sweJulday } from '@engine/ephemeris'
 import { mergeCalcSettings } from '@engine/settings'
 import {
   computeArudhas,
@@ -15,8 +17,8 @@ import {
   jaiminiSettingWarnings,
   nakshatraPadaNavamsa,
   rasiAspects,
-  vedicDayAt,
 } from '@engine/jaimini'
+import { vedicDayAt } from '@engine/vedicDay'
 import { arcsec, lonOf, sg } from './helpers'
 
 beforeAll(() => initEphemeris(resolve('resources/ephe')))
@@ -160,7 +162,7 @@ describe.each([CA, CB, CC])('chart inputs $name', (c) => {
     expectClock(d.sunrise, c, c.sunrise)
     expectClock(d.sunset, c, c.sunset)
     expectClock(d.nextSunrise, c, c.nextSunrise)
-    expect(d.vara).toBe(c.vara)
+    expect(d.vara?.index).toBe(c.vara)
     expect(c.jdUt >= (d.sunset ?? NaN)).toBe(c.night)
   })
 })
@@ -277,13 +279,20 @@ describe('time-based upagrahas end-to-end (§9.3)', () => {
   const G_MID = { jaimini: { upagraha: { gulikaPoint: 'middle', mandiPoint: 'middle' } } } as const
   const G_END = { jaimini: { upagraha: { gulikaPoint: 'end', mandiPoint: 'end' } } } as const
 
-  it('C-A (Thursday night): Saturn part 6th 01:46:53-03:07:48; Gulika = Mandi = Ge 04°35′45″', () => {
+  it('C-A (Thursday night): Saturn part 6th 01:46:53-03:07:48; Gulika (start) Ge 04°35′45″, Māndi (middle, default) Ge 13°48′26″', () => {
     const r = up(CA)
     expect(r.gulika).toMatchObject({ portion: 6, night: true })
+    expect(r.mandi).toMatchObject({ portion: 6, night: true })
     expectClock(r.gulika?.instantJdUt, CA, '01:46:53')
+    expectClock(r.mandi?.instantJdUt, CA, '02:27:20')
     expectClock(up(CA, G_END).gulika?.instantJdUt, CA, '03:07:48')
     near(r.gulika?.lon, 'Ge 04°35′45″', 2)
-    near(r.mandi?.lon, 'Ge 04°35′45″', 2)
+    near(r.mandi?.lon, 'Ge 13°48′26″', 2)
+    expect(r.gulikaEqualsMandi).toBe(false)
+    // before E8 the Māndi default was 'start', the same point as Gulika
+    const old = up(CA, { jaimini: { upagraha: { mandiPoint: 'start' } } })
+    near(old.mandi?.lon, 'Ge 04°35′45″', 2)
+    expect(old.gulikaEqualsMandi).toBe(true)
     const mid = up(CA, G_MID)
     expectClock(mid.gulika?.instantJdUt, CA, '02:27:20')
     near(mid.gulika?.lon, 'Ge 13°48′26″', 2)
@@ -316,7 +325,8 @@ describe('time-based upagrahas end-to-end (§9.3)', () => {
     expectClock(r.gulika?.instantJdUt, CB, '07:40:10')
     expectClock(up(CB, G_END).gulika?.instantJdUt, CB, '09:19:43')
     near(r.gulika?.lon, 'Ge 21°44′22″', 2)
-    near(r.mandi?.lon, 'Ge 21°44′22″', 2)
+    near(r.mandi?.lon, 'Cn 02°49′24″', 2)
+    near(up(CB, { jaimini: { upagraha: { mandiPoint: 'start' } } }).mandi?.lon, 'Ge 21°44′22″', 2)
     near(up(CB, G_MID).gulika?.lon, 'Cn 02°49′24″', 2)
     near(up(CB, G_END).gulika?.lon, 'Cn 13°56′12″', 2)
   })
@@ -338,7 +348,8 @@ describe('time-based upagrahas end-to-end (§9.3)', () => {
     expectClock(r.gulika?.instantJdUt, CC, '08:06:09')
     expectClock(up(CC, G_END).gulika?.instantJdUt, CC, '09:05:35')
     near(r.gulika?.lon, 'Sg 14°33′02″', 2)
-    near(r.mandi?.lon, 'Sg 14°33′02″', 2)
+    near(r.mandi?.lon, 'Sg 22°39′53″', 2)
+    near(up(CC, { jaimini: { upagraha: { mandiPoint: 'start' } } }).mandi?.lon, 'Sg 14°33′02″', 2)
     near(up(CC, G_MID).gulika?.lon, 'Sg 22°39′53″', 2)
     near(up(CC, G_END).gulika?.lon, 'Cp 01°55′51″', 2)
   })
@@ -349,6 +360,24 @@ describe('time-based upagrahas end-to-end (§9.3)', () => {
     const b = up(CC, AFTER)
     expectClock(b.kaala?.instantJdUt, CC, '10:34:44')
     near(b.kaala?.lon, 'Aq 10°34′30″', 2)
+  })
+  it.each([
+    // MD-10: chart, weekday table entry, clock, longitude, portion, fraction of Saturn's part
+    [CA, '02:57:00', 'Ge 20°21′53″', 6, 0.8667, true],
+    [CB, '08:39:54', 'Cn 05°02′23″', 2, 0.6, false],
+    [CC, '08:37:51', 'Sg 23°14′34″', 1, 0.5333, false],
+  ] as const)('MD-10 %# Māndi keralaGhatiTable', (c, clock, lon, portion, frac, night) => {
+    const r = up(c, { jaimini: { upagraha: { mandiPoint: 'keralaGhatiTable' } } })
+    expect(r.mandi).toMatchObject({ portion, night })
+    expectClock(r.mandi?.instantJdUt, c, clock)
+    near(r.mandi?.lon, lon, 2)
+    const g = r.gulika
+    const e = up(c, G_END).gulika
+    expect(g).not.toBeNull()
+    expect(e).not.toBeNull()
+    const f = ((r.mandi?.instantJdUt ?? NaN) - (g?.instantJdUt ?? NaN)) / ((e?.instantJdUt ?? NaN) - (g?.instantJdUt ?? NaN))
+    expect(f).toBeCloseTo(frac, 4)
+    expect(r.gulikaEqualsMandi).toBe(false)
   })
   it('Sun-based upagrahas in the chart result (UP-03)', () => {
     const r = up(CA)
@@ -382,14 +411,26 @@ describe('polar day and default sunrise convention', () => {
     const w: ChartWarning[] = []
     const day = vedicDayAt(jd, geo, s)
     expect(day.sunrise).toBeNull()
+    expect(day.missing).toEqual(['sunrise'])
     const u = computeUpagrahas(jd, geo, s, lons.Su, w, day)
     expect(u.gulika).toBeNull()
+    expect(u.mandi).toBeNull()
     expect(u.yamaghantaka).toBeNull()
+    expect(u.gulikaEqualsMandi).toBe(false)
     expect(u.dhuma).toBeCloseTo(66 + 133 + 1 / 3, 9)
     const sl = computeSpecialLagnas(jd, geo, s, lons, 100, w, day)
     expect(sl.hora).toBeNull()
+    expect(sl.sunriseJdUt).toBeNull()
     expect(sl.sree).not.toBeNull()
-    expect(w.map((x) => x.code)).toEqual(['SUNRISE_POLAR', 'SUNRISE_POLAR'])
+    expect(w.map((x) => [x.code, x.source, x.data])).toEqual([
+      ['SUNRISE_POLAR', 'jaimini-misc §9.4', { scope: 'upagrahas', missing: 'sunrise', period: null }],
+      ['SUNRISE_POLAR', 'jaimini-misc §8.7', { scope: 'specialLagnas', missing: 'sunrise', ghatiUnit: 'civil24min' }],
+    ])
+    // the day computed inside (no day passed) is the same
+    const w2: ChartWarning[] = []
+    computeUpagrahas(jd, geo, s, lons.Su, w2)
+    computeSpecialLagnas(jd, geo, s, lons, 100, w2)
+    expect(w2).toEqual(w)
   })
 
   it('default settings (hinduGeometric sunrise) compute without error and give the same Saturn portion', () => {
@@ -398,5 +439,119 @@ describe('polar day and default sunrise convention', () => {
     expect(r.gulika?.portion).toBe(6)
     expect(jaiminiSettingWarnings(s)).toEqual([])
     expect(jaiminiSettingWarnings(mergeCalcSettings({ jaimini: { varnada: { finalCountBy: 'resultParity' } } })).map((x) => x.code)).toEqual(['UNVERIFIED_RULE'])
+    // §9.3.3: of the Māndi values only 'end' is unsourced
+    for (const m of ['start', 'middle', 'keralaGhatiTable'] as const) {
+      expect(jaiminiSettingWarnings(mergeCalcSettings({ jaimini: { upagraha: { mandiPoint: m } } }))).toEqual([])
+    }
+    expect(jaiminiSettingWarnings(mergeCalcSettings({ jaimini: { upagraha: { mandiPoint: 'end' } } })).map((x) => x.message)).toEqual([
+      "Māndi at the end of Saturn's part has no located source (UNVERIFIED).",
+    ])
+    // §9.3.3 / §15 item 16: of the kalaVelaPoint values only 'end' is unsourced
+    for (const k of ['middle', 'start'] as const) {
+      expect(jaiminiSettingWarnings(mergeCalcSettings({ jaimini: { upagraha: { kalaVelaPoint: k } } }))).toEqual([])
+    }
+    expect(jaiminiSettingWarnings(mergeCalcSettings({ jaimini: { upagraha: { mandiPoint: 'end', kalaVelaPoint: 'end' } } }))).toEqual([
+      { code: 'UNVERIFIED_RULE', severity: 'info', message: "Māndi at the end of Saturn's part has no located source (UNVERIFIED).", source: 'jaimini-misc §9.3, §15.8' },
+      {
+        code: 'UNVERIFIED_RULE',
+        severity: 'info',
+        message: "Kāla, Mṛtyu, Ardhaprahara and Yamaghaṇṭaka at the end of their lord's part have no located source (UNVERIFIED).",
+        source: 'jaimini-misc §9.3, §15.16',
+      },
+    ])
+    // §9.3.3 list, last entry (§11.3.9 Q6, §15 item 19): the Phaladīpikā Dīptādi scheme's varga test; bphs45 none
+    expect(jaiminiSettingWarnings(mergeCalcSettings({ jaimini: { avastha: { deeptadiScheme: 'bphs45' } } }))).toEqual([])
+    const deeptadiText = 'Dīptādi Phaladīpikā ch. 3: the varga test of Śānta and Khala (a weighted ṣaḍvarga in a neutral’s sign) is held by no source (UNVERIFIED).'
+    expect(jaiminiSettingWarnings(mergeCalcSettings({ jaimini: { avastha: { deeptadiScheme: 'phaladeepika3' }, upagraha: { kalaVelaPoint: 'end' } } }))).toEqual([
+      {
+        code: 'UNVERIFIED_RULE',
+        severity: 'info',
+        message: "Kāla, Mṛtyu, Ardhaprahara and Yamaghaṇṭaka at the end of their lord's part have no located source (UNVERIFIED).",
+        source: 'jaimini-misc §9.3, §15.16',
+      },
+      { code: 'UNVERIFIED_RULE', severity: 'info', message: deeptadiText, source: 'jaimini-misc §11.3.9 Q6, §15 item 19' },
+    ])
+    // the text is the spec's, word for word (§9.3.3 quotes it across a line break)
+    const spec = readFileSync(resolve('docs/spec/jaimini-misc.md'), 'utf8').replace(/\s+/g, ' ')
+    expect(spec.includes(`\`${deeptadiText}\``)).toBe(true)
+  })
+})
+
+describe("the E5 seam's sunrise options reach the special lagnas and upagrahas (astro-core §6.1 Review log 11, §6.4)", () => {
+  // core.sunrise.useElevation with the place elevation moves the Vedic day; jaimini reads that day and nothing else
+  const geo0 = CA.geo
+  const geoHigh: GeoPosition = { ...CA.geo, elevation: 2000 }
+  const s = S({ core: { sunrise: { useElevation: true } } })
+
+  it('the special lagnas start from the elevated sunrise (horizon dip: more than 3 min earlier at 2000 m)', () => {
+    const lons = lonsOf(CA, s)
+    const asc = ascOf(CA, s)
+    const high = vedicDayAt(CA.jdUt, geoHigh, s)
+    const low = vedicDayAt(CA.jdUt, geo0, s)
+    expect((high.sunrise ?? NaN) < (low.sunrise ?? NaN) - 3 / 1440).toBe(true)
+    const sl = computeSpecialLagnas(CA.jdUt, geoHigh, s, lons, asc, [])
+    expect(sl.sunriseJdUt).toBe(high.sunrise)
+    expect(sl.elapsedMinutes).toBeCloseTo((CA.jdUt - (high.sunrise ?? NaN)) * 1440, 9)
+    expect(computeSpecialLagnas(CA.jdUt, geo0, s, lons, asc, []).sunriseJdUt).toBe(low.sunrise)
+  })
+
+  it("Gulika's part runs over the elevated day (or night)", () => {
+    const lons = lonsOf(CA, s)
+    const d = vedicDayAt(CA.jdUt, geoHigh, s)
+    const g = computeUpagrahas(CA.jdUt, geoHigh, s, lons.Su, []).gulika
+    expect(g).not.toBeNull()
+    const [start, end] = g?.night === true ? [d.sunset ?? NaN, d.nextSunrise ?? NaN] : [d.sunrise ?? NaN, d.sunset ?? NaN]
+    expect(Math.abs((g?.instantJdUt ?? NaN) - (start + (((g?.portion ?? NaN) - 1) * (end - start)) / 8))).toBeLessThan(1e-9)
+    const g0 = computeUpagrahas(CA.jdUt, geo0, s, lons.Su, []).gulika
+    expect(g0?.instantJdUt).not.toBe(g?.instantJdUt)
+  })
+
+  it('the whole chart passes the place elevation through (chart.ts → vedicDayAt)', () => {
+    const c = computeChartForInstant({ id: 'C-A 2000 m', jd_ut: CA.jdUt, lat: CA.geo.lat, lon: CA.geo.lon, alt: 2000, tz_offset_hours: CA.tzHours }, s, sweDeltaTSeconds)
+    const d = vedicDayAt(CA.jdUt, geoHigh, s)
+    expect(c.specialLagnas.sunriseJdUt).toBe(d.sunrise)
+    expect(c.upagrahas.gulika?.instantJdUt).toBe(computeUpagrahas(CA.jdUt, geoHigh, s, lonsOf(CA, s).Su, []).gulika?.instantJdUt)
+  })
+})
+
+describe('the pre-seam Vedic-day record is checked, never dropped silently (seamDay; E8 fix round 1)', () => {
+  // C-A: a Thursday-night birth at Delhi (§13), under the defaults
+  const s = mergeCalcSettings({})
+  const geo: GeoPosition = { lat: 28.6139, lon: 77.209, elevation: 0 }
+  const jd = sweJulday(1947, 8, 14, 18.5)
+  const lons = { Su: 117.9, Mo: 200, Ma: 10, Me: 50, Ju: 30, Ve: 70, Sa: 25, Ra: 100, Ke: 280 } as Record<PlanetId, number>
+  type View = { sunrise: number | null; sunset: number | null; nextSunrise: number | null; vara: number | null }
+  const seam = (): { day: ReturnType<typeof vedicDayAt>; view: View } => {
+    const day = vedicDayAt(jd, geo, s)
+    expect(day.flags).toEqual({ dayParts: true, ishta: true, night: true })
+    return { day, view: { sunrise: day.sunrise, sunset: day.sunset, nextSunrise: day.nextSunrise, vara: day.vara?.index ?? null } }
+  }
+
+  it('a record equal to vedicDayAt gives exactly the results of the seam day and of no day', () => {
+    const { day, view } = seam()
+    const wView: ChartWarning[] = []
+    const wDay: ChartWarning[] = []
+    const wNone: ChartWarning[] = []
+    const u = computeUpagrahas(jd, geo, s, lons.Su, wView, view)
+    expect(u.gulika).not.toBeNull()
+    expect(u).toEqual(computeUpagrahas(jd, geo, s, lons.Su, wDay, day))
+    expect(u).toEqual(computeUpagrahas(jd, geo, s, lons.Su, wNone))
+    const sl = computeSpecialLagnas(jd, geo, s, lons, 100, wView, view)
+    expect(sl).toEqual(computeSpecialLagnas(jd, geo, s, lons, 100, wDay, day))
+    expect(sl).toEqual(computeSpecialLagnas(jd, geo, s, lons, 100, wNone))
+    expect([wView, wDay]).toEqual([wNone, wNone])
+  })
+
+  it.each([
+    ['sunrise', (v: View): Partial<View> => ({ sunrise: (v.sunrise ?? 0) + 1 / 86400 })],
+    ['sunset', (): Partial<View> => ({ sunset: null })],
+    ['nextSunrise', (v: View): Partial<View> => ({ nextSunrise: (v.nextSunrise ?? 0) - 0.5 })],
+    ['vara', (v: View): Partial<View> => ({ vara: ((v.vara ?? 0) + 1) % 7 })],
+  ] as const)('a record whose %s differs from vedicDayAt throws (both wrappers)', (member, patch) => {
+    const { view } = seam()
+    const bad = { ...view, ...patch(view) }
+    const re = new RegExp(`pre-seam Vedic-day record differs from vedicDayAt in ${member}\\b`)
+    expect(() => computeUpagrahas(jd, geo, s, lons.Su, [], bad)).toThrow(re)
+    expect(() => computeSpecialLagnas(jd, geo, s, lons, 100, [], bad)).toThrow(re)
   })
 })

@@ -39,9 +39,9 @@ describe('strength §B12.2 V1–V5 end-to-end through Swiss Ephemeris', () => {
       expect(Math.abs(inp.asc - v.asc)).toBeLessThan(2e-6)
       expect(Math.abs(inp.mc - v.mc)).toBeLessThan(2e-6)
       expect(Math.abs(inp.sunHourAngle - v.hourAngle)).toBeLessThan(1e-4)
-      expect(Math.abs((inp.sunrise ?? NaN) - v.sunrise)).toBeLessThan(2e-5)
-      expect(Math.abs((inp.sunset ?? NaN) - v.sunset)).toBeLessThan(2e-5)
-      expect(Math.abs((inp.nextSunrise ?? NaN) - v.nextSunrise)).toBeLessThan(2e-5)
+      expect(Math.abs((inp.day.sunrise ?? NaN) - v.sunrise)).toBeLessThan(2e-5)
+      expect(Math.abs((inp.day.sunset ?? NaN) - v.sunset)).toBeLessThan(2e-5)
+      expect(Math.abs((inp.day.nextSunrise ?? NaN) - v.nextSunrise)).toBeLessThan(2e-5)
       for (const p of SEVEN) {
         expect(Math.abs(inp.planets[p].lon - v.planets[p].sid), `${p} sid`).toBeLessThan(2e-6)
         expect(Math.abs(inp.planets[p].tropicalLon - v.planets[p].trop), `${p} trop`).toBeLessThan(2e-6)
