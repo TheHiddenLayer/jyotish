@@ -1,15 +1,14 @@
 /**
- * Saved charts (E17): a saved chart opened under other calculation settings says so in words, on every section, and
- * keeps saying so after a reload. The notice names each setting as Settings does, with its saved and current values,
+ * Saved charts (E17): a saved chart opened under other calculation settings says so in words, in the chart header's
+ * banner above every section (read on Daśās, Vargas and the Overview), and keeps saying so after a reload. The notice names each setting as Settings does, with its saved and current values,
  * never a key path, a raw value or a glyph the bundled faces lack (lib/fonts.mjs NOT_IN_CMAP: Settings writes "UTC → JD
  * conversion", the notice "UTC to JD conversion"); the time note says how far the birth moment moved and why.
  *
  * Run after the golden path (it needs the saved chart of steps/new-chart.mjs) and before any step that installs a fake
  * clock, because it changes the calculation settings and reloads; it puts back the two settings it changed, as they
  * were before it ran, and checks the notice is gone. The settings it opens the chart under are chosen against the
- * chart's own snapshot, so they differ from it whatever the run before saved. The saved-chart chip is checked once the
- * chart header mounts it (`.id-chips`; Requests: INT): its popover, the hit targets, and "Apply this chart’s saved
- * settings" with Undo. In every form of the identity row (1440 down to 200 % of a 1280 × 800 window) the chip says
+ * chart's own snapshot, so they differ from it whatever the run before saved. The chart header mounts the saved-chart
+ * chip (`.id-chips`): its popover, the hit targets, and "Apply this chart’s saved settings" with Undo. In every form of the identity row (1440 down to 200 % of a 1280 × 800 window) the chip says
  * what it counts and the profile's name and the ayanāṃśa's value are on the screen; at 200 %, light and dark, the chart with its chip keeps a
  * one-line identity row, a one-line banner with its disclosure, and half the window for the content.
  */
@@ -129,7 +128,9 @@ export async function run(ctx) {
     await ctx.shot('saved-chart-other-settings')
   })
 
-  await ctx.step('saved chart under other settings: the notice stays on every section', async () => {
+  // The banner is the chart header's (ChartHeader `WarningBanner`), one mount above every section: three sections show it
+  // stays as the section changes.
+  await ctx.step('saved chart under other settings: the notice stays on Daśās, Vargas and the Overview', async () => {
     if (id === null) return
     for (const label of ['Daśās', 'Vargas', 'Overview']) {
       await ctx.openTab(label)
@@ -303,9 +304,11 @@ export async function run(ctx) {
             const rr = row.getBoundingClientRect()
             const edge = rr.right - parseFloat(getComputedStyle(row).paddingRight) + 0.5
             const sub = row.querySelector('.id-name .sub')
+            // the drawn words alone: a text under a screen reader's words (`.visually-hidden`, a 1 × 1 clipped box that
+            // still has a client rect) is not on screen, so the message never quotes the spoken degrees
             const walk = document.createTreeWalker(sub, NodeFilter.SHOW_TEXT)
             let seen = ''
-            for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.parentElement.getClientRects().length) seen += n.textContent
+            for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.parentElement.getClientRects().length && !n.parentElement.closest('.visually-hidden')) seen += n.textContent
             const gloss = sub.querySelector('.gloss')
             return {
               cls: [...row.classList].filter((c) => c !== 'idrow' && c !== 'chart-header'),
@@ -330,13 +333,10 @@ export async function run(ctx) {
     }
   })
 
-  await ctx.step('saved chart chip (when the header mounts it): popover, apply with Undo', async () => {
+  await ctx.step('saved chart chip: popover, apply with Undo', async () => {
     if (id === null) return
     const chip = chipOf()
-    if ((await chip.count()) === 0) {
-      console.log('  note the saved-chart chip is not mounted in the chart header yet (Requests: INT); its checks are skipped')
-      return
-    }
+    if (!ctx.check((await chip.count()) === 1, 'the chart header mounts the saved-chart chip')) return
     ctx.check((await chip.getAttribute('aria-label')) === 'Saved with other settings: 2 settings', `the chip counts the settings (${await chip.getAttribute('aria-label')})`)
     await chip.click()
     const pop = page.getByRole('dialog', { name: 'Saved with other settings' })

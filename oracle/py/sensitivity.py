@@ -1006,9 +1006,11 @@ class BodyTrack:
 
 def monotonic_pieces(track, u_ms, step_ms=VA1_STEP_MS):
     """The ends -U = e_0 < e_1 < ... < e_m = U of the pieces (e_i, e_i+1] of (-U, U] on which λ_b is monotonic: the
-    speed is sampled at -U, -U + step, ..., and U; a sample whose speed is exactly 0 is a station, and in a step whose
-    end speeds have opposite non-zero signs the station is the first grid instant whose sign differs from the step
-    start's (integer bisection). [-U] alone when U = 0."""
+    speed is sampled at k_0 = -U, k_1 = -U + step, ..., and U; a sample whose speed is exactly 0 is a station, and in
+    a step whose end speeds have opposite non-zero signs the station is an integer k of (k_j, k_j+1] with sign v(k - 1)
+    = sign v(k_j) != sign v(k), by bisection (lo = k_j, hi = k_j+1; while hi - lo > 1: m = (lo + hi) // 2, lo <- m if
+    sign v(m) = sign v(k_j) else hi <- m; the station is hi): the first such k when the sign changes once in the step,
+    otherwise the change the bisection reaches (IR-BT §5.2 step 2). [-U] alone when U = 0."""
     ks = list(range(-u_ms, u_ms, step_ms)) + [u_ms]
     ends = {-u_ms, u_ms}
     for a, b in zip(ks, ks[1:]):

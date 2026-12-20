@@ -15,7 +15,6 @@ export { dayPanchanga } from './panchanga'
 export { vedicDayPanchanga } from './panchangaPeriods'
 export { DashaError, expandDasha, seDashaEphemeris } from './dasha'
 export { JaiminiError } from './jaimini'
-export { NotImplementedError } from './notImplemented'
 export { computeMatch } from './matching'
 export { transitLedger } from './transits'
 // The instrument entries (docs/spec/redesign/IC.md §3, §7.2, §9); each IR package fills in its own file.

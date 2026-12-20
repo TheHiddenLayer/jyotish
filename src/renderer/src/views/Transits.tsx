@@ -13,10 +13,9 @@
  * transit chart stays until the newest request answers, and out-of-order answers are ignored (stale-while-revalidate
  * with a sequence guard, P8). Gocara and kakṣyā are the shared single implementations (D24).
  */
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { JD_UT_MAX, JD_UT_MIN } from '@shared/constants'
-import { formatClock, formatCountdown, toNumerals, zoneOffsetMs } from '@shared/format'
-import { PLANET_IDS, type ChartInput, type ChartResult, type DisplaySettings, type Place, type PlanetId, type TransitLedger, type TransitSettings } from '@shared/types'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { citedNumerals, formatClock, formatCountdown, toNumerals, zoneOffsetMs } from '@shared/format'
+import { PLANET_IDS, type ChartResult, type DisplaySettings, type GocharaRow, type Place, type PlanetId, type SevenPlanetId, type TransitLedger, type TransitSettings } from '@shared/types'
 import { errorDetail, unwrap } from '../api'
 import { ChartView } from '../components/ChartView'
 import { ErrorWell, Sep, longCivilDate } from '../components/DayParts'
@@ -26,10 +25,11 @@ import { ChartLegend } from '../components/chartSymbols'
 import { NakshatraWheel, wheelCaption } from '../components/NakshatraWheel'
 import { PlaceSearch } from '../components/PlaceSearch'
 import { StateTags } from '../components/PlanetTable'
-import { angleFmt, shortName, type StateTag } from '../components/planetFacts'
-import { Badge, Deg, Nm } from '../components/ui'
+import { angleFmt, shortName, VARIES_SR, type StateTag } from '../components/planetFacts'
+import { Badge, Deg, Nm, Segmented, SrText } from '../components/ui'
 import { degMin, hasIastMark } from '../model/format'
-import { gocharaRows, nodeRuleTitle, savStrip, type GocharaViewRow } from '../model/gochara'
+import { AV_WHOLE_SR, avMarks, avWholeTitle } from '../model/ashtakavarga'
+import { gocharaAlts, gocharaRows, nodeRuleTitle, savStrip, verdictKey, type GocharaAlt, type GocharaViewRow } from '../model/gochara'
 import { langOf as nameLangOf, nakshatraName, nakshatraNameMode, pointAbbr, pointEnglish, pointName, signAbbr, signName, type LabelMode } from '../model/names'
 import { langOf } from '../model/panchangaDay'
 import { measureText, useFontsReady } from '../measure'
@@ -63,34 +63,18 @@ import {
 } from '../model/saturnCycle'
 import { useDelayed, useSwr } from '../model/swr'
 import { civilDate, displayZone, fmtDate, fmtDateTime, formatOffset, jdToMs, msToJd, wallParts, zoneAbbr, type ZoneSpec } from '../model/time'
-import { useApp, useNow } from '../state'
+import { useApp, useNow, useSelectionOnly } from '../state'
+import { instantInRange, setInstant as setBusInstant, setPlace as setBusPlace, tabIdOf, useTabBus } from '../instruments/kit/bus'
+import { ENGINE_CACHE } from '../instruments/kit/cache'
+import { birthClock, grahaForms, moonSignWhen, zonesOpen, type ZoneOpen } from '../instruments/strands/model'
+import { ST_MIN_H, StrandsCard, StrandsLedger, StrandsZoom, useStrands, type StrandsModel } from '../instruments/strands/Strands'
+import { setStrandsBridge } from '../instruments/strands/requests'
+import { transitInput } from '../model/transitInput'
+import { ViewBarSlot } from '../shell/ViewBar'
 import { KeyCap, PanelTitle, PlaceSource, useViewKeys, usePlaceFieldKey } from './Panchanga'
 
-/** The transit chart's input: the instant as UTC wall time at the observer place (fixed offset 0, no zone rules). */
-export function transitInput(place: Place, jdUt: number): ChartInput {
-  const d = new Date(jdToMs(jdUt))
-  return {
-    name: 'Transit',
-    dateTime: {
-      year: d.getUTCFullYear(),
-      month: d.getUTCMonth() + 1,
-      day: d.getUTCDate(),
-      hour: d.getUTCHours(),
-      minute: d.getUTCMinutes(),
-      second: d.getUTCSeconds(),
-    },
-    place: {
-      name: place.name,
-      lat: place.lat,
-      lon: place.lon,
-      elevation: place.elevation,
-      tz: place.tz,
-    },
-    timeMode: 'fixedOffset',
-    fixedOffsetMinutes: 0,
-    offsetChoice: null,
-  }
-}
+/** The transit chart's input (model/transitInput), exported here for the view's own tests. */
+export { transitInput }
 
 /** `YYYY-MM-DD HH:MM` on the observer's clock. */
 export function wallText(jd: number, z: ZoneSpec): string {
@@ -123,8 +107,24 @@ export function parseWall(text: string, z: ZoneSpec): number | null {
 
 const DAY_MS = 86_400_000
 
-/** An instant the bundled ephemeris covers (astro-core §1.3.1). */
-const inRange = (jd: number): boolean => jd >= JD_UT_MIN && jd <= JD_UT_MAX
+/**
+ * The Day stepper's next instant, `days` from `jd`; null where it leaves the transit chart's span, [1800-02-01 00:00:00,
+ * 2399-12-01 00:00:00) UT, which the tab's instant is held to (SCOPE C90; the stepper then says `DATE_RANGE_MESSAGE`).
+ */
+export function dayStep(jd: number, days: number): number | null {
+  const next = jd + days
+  return instantInRange(next) ? next : null
+}
+
+/**
+ * What stops a typed instant on `z`, in the words the field shows and a screen reader hears; null where the view may
+ * stand at it: a complete `YYYY-MM-DD HH:MM` inside the transit chart's span, [1800-02-01 00:00:00, 2399-12-01 00:00:00)
+ * UT, which the tab's instant is held to (SCOPE C90), inside the ephemeris range (astro-core §1.3.1).
+ */
+export function typedProblem(text: string, z: ZoneSpec): string | null {
+  const jd = parseWall(text, z)
+  return jd === null ? 'Write the date and time as YYYY-MM-DD HH:MM.' : instantInRange(jd) ? null : DATE_RANGE_MESSAGE
+}
 
 /** Facts the birth time decides, on an unknown-time chart (unknown-time UT-7, `ChartResult.indeterminate`). */
 const varies = (chart: ChartResult, key: string): boolean => chart.indeterminate?.includes(key) === true
@@ -140,11 +140,34 @@ function VariesTag({ what }: { what: string[] }): React.JSX.Element {
 
 const listOf = (xs: string[]): string => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 
-export function Transits({ chart, idPrefix = 'tr' }: { chart: ChartResult; sub?: string; onSub?: (s: string) => void; idPrefix?: string }): React.JSX.Element {
+export function Transits({ chart, sub, onSub, idPrefix = 'tr' }: { chart: ChartResult; sub?: string; onSub?: (s: string) => void; idPrefix?: string }): React.JSX.Element {
   const { api, display, mode, announce } = useApp()
   const now = useNow()
-  const [at, setAt] = useState<number | null>(null) // null: follow now
-  const [picked, setPicked] = useState<Place | null>(null)
+  // The instant is the tab's view instant on the bus (INSTRUMENTS-PORT §6.6; IN-strands §6): the control row, the wheel,
+  // the gocara table and the strands read it, and it is kept across a view switch. A mount outside a chart tab (no
+  // `tab-<n>` in its prefix) keeps its own.
+  const tabId = tabIdOf(idPrefix)
+  const bus = useTabBus(tabId)
+  const [ownAt, setOwnAt] = useState<number | null>(null)
+  const at = tabId ? (bus.instant === 'now' ? null : bus.instant) : ownAt // null: follow now
+  // whether the instant was taken: the bus refuses one outside the transit chart's span (SCOPE C90), and the view's own
+  // instant is held the same way
+  const setAt = useCallback(
+    (v: number | null): boolean => {
+      if (tabId) return setBusInstant(tabId, v ?? 'now')
+      if (v !== null && !instantInRange(v)) return false
+      setOwnAt(v)
+      return true
+    },
+    [tabId],
+  )
+  const view: TransitView = sub === 'strands' ? 'strands' : 'traditional'
+  useEffect(() => setStrandsBridge(api), [api])
+  // The picked observer place is the tab's too (IK.md §10), so an instrument computed at the observer's place (the
+  // Kakṣyā Field's sky) follows it, and it is kept across a view switch; a mount outside a chart tab keeps its own.
+  const [ownPicked, setOwnPicked] = useState<Place | null>(null)
+  const picked = tabId ? bus.place : ownPicked
+  const setPicked = useCallback((v: Place | null): void => (tabId ? setBusPlace(tabId, v) : setOwnPicked(v)), [tabId])
   const [draft, setDraft] = useState<string | null>(null)
   const home = display.home.place
   const fallback: Place = home ?? chart.input.place
@@ -181,8 +204,10 @@ export function Transits({ chart, idPrefix = 'tr' }: { chart: ChartResult; sub?:
 
   const step = useCallback(
     (days: number) => {
-      const next = jd + days
-      if (!inRange(next)) {
+      // the transit chart's span, which the tab's instant is held to (SCOPE C90), inside the ephemeris range
+      // (astro-core §1.3.1)
+      const next = dayStep(jd, days)
+      if (next === null) {
         announce(DATE_RANGE_MESSAGE)
         return
       }
@@ -190,13 +215,13 @@ export function Transits({ chart, idPrefix = 'tr' }: { chart: ChartResult; sub?:
       setDraft(null)
       announce(`Transits at ${longCivilDate(civilDate(next, zone), display.format.numerals)}`)
     },
-    [jd, announce, zone, display.format.numerals],
+    [jd, announce, zone, display.format.numerals, setAt],
   )
   const toNow = useCallback(() => {
     setAt(null)
     setDraft(null)
     announce('Transits now')
-  }, [announce])
+  }, [announce, setAt])
   useViewKeys(rootRef, (code, shift) => {
     if (code === 'Comma') step(shift ? -7 : -1)
     else if (code === 'Period') step(shift ? 7 : 1)
@@ -209,7 +234,7 @@ export function Transits({ chart, idPrefix = 'tr' }: { chart: ChartResult; sub?:
   })
 
   const parsed = draft === null ? null : parseWall(draft, zone)
-  const draftProblem = draft === null ? null : parsed === null ? 'Write the date and time as YYYY-MM-DD HH:MM.' : inRange(parsed) ? null : DATE_RANGE_MESSAGE
+  const draftProblem = draft === null ? null : typedProblem(draft, zone)
   const commit = (how: 'enter' | 'blur'): void => {
     if (draft === null) return
     if (draftProblem || parsed === null) {
@@ -224,6 +249,8 @@ export function Transits({ chart, idPrefix = 'tr' }: { chart: ChartResult; sub?:
   const offMin = zoneOffsetMs(zone, Math.round(jdToMs(jd))) / 60000
   const zoneName = abbr ?? toNumerals(formatOffset(offMin), display.format.numerals)
   const rows = useMemo(() => (transit ? gocharaRows(chart, transit, display) : []), [chart, transit, display])
+  // under an unknown time whose Moon changes sign over the birth date, the gocara under each of its signs (W14)
+  const alts = useMemo(() => (transit ? gocharaAlts(chart, transit) : null), [chart, transit])
   const sav = useMemo(() => savStrip(chart, transit, display.labels.order), [chart, transit, display.labels.order])
   const w = wallParts(jd, zone)
   const clock = formatClock(w, {
@@ -233,10 +260,8 @@ export function Transits({ chart, idPrefix = 'tr' }: { chart: ChartResult; sub?:
   const L = langOf(mode)
   const vLagna = varies(chart, 'lagna')
   const vMoon = varies(chart, 'bodies.Mo.sign')
-  const vBindus = varies(chart, 'ashtakavarga')
 
-  return (
-    <div className="view-transits tr-root" ref={rootRef}>
+  const bar = (
       <div className="tr-bar">
         <div className="tr-keys">
           <div className="ctl ctl-keys" role="group" aria-label="Day">
@@ -255,7 +280,7 @@ export function Transits({ chart, idPrefix = 'tr' }: { chart: ChartResult; sub?:
               autoComplete="off"
               aria-keyshortcuts={singleKeys ? 'G' : undefined}
               aria-invalid={draftProblem ? true : undefined}
-              title={draftProblem ?? undefined}
+              aria-describedby={draftProblem ? `${uid}-atmsg` : undefined}
               value={draft ?? wallText(jd, zone)}
               onChange={(e) => setDraft(e.target.value)}
               onBlur={() => commit('blur')}
@@ -269,6 +294,13 @@ export function Transits({ chart, idPrefix = 'tr' }: { chart: ChartResult; sub?:
               }}
             />
             {singleKeys && <kbd aria-hidden="true">G</kbd>}
+            {/* the field's problem in words beside it, over the rest of its row, while it is marked (IN-strands §6; the
+                Pañcāṅga's date field has its words in IN-orrery §5): its description, kept out of the label's name */}
+            {draftProblem && (
+              <span id={`${uid}-atmsg`} className="tr-at-msg" aria-hidden="true">
+                {draftProblem}
+              </span>
+            )}
           </label>
           <span className="vdiv" aria-hidden="true" />
           <button type="button" className={`ctl tr-now${at === null ? ' on' : ''}`} onClick={toNow} aria-pressed={at === null} aria-keyshortcuts={singleKeys ? 'N' : undefined} title={singleKeys ? 'Follow now (n)' : 'Follow now'}>
@@ -299,6 +331,39 @@ export function Transits({ chart, idPrefix = 'tr' }: { chart: ChartResult; sub?:
           <PlaceSource what="Place" place={place} picked={picked} birth={chart.input.place} onReset={() => setPicked(null)} />
         </div>
       </div>
+  )
+  const error = swr.error && (
+    <ErrorWell onRetry={swr.retry}>
+      The transit chart for {wallText(jd, zone)} {zoneName} could not be computed ({swr.error}). Try again, or choose another date, time or place.
+    </ErrorWell>
+  )
+
+  if (view === 'strands' && tabId)
+    return (
+      <div className="view-transits tr-root tr-strands" ref={rootRef}>
+        {bar}
+        {error}
+        <StrandsView
+          chart={chart}
+          tabId={tabId}
+          now={now}
+          instant={jd}
+          setInstant={(t) => setAt(t === 'now' ? null : t)}
+          zone={zone}
+          transit={transit}
+          rows={rows}
+          alts={alts}
+          stale={updating}
+          vLagna={vLagna}
+          uid={uid}
+          onSub={onSub}
+        />
+      </div>
+    )
+  return (
+    <div className="view-transits tr-root" ref={rootRef}>
+      {tabId && <TransitViewBar view={view} onSub={onSub} />}
+      {bar}
 
       <header className="tr-head">
         <div className="tr-when">
@@ -338,11 +403,7 @@ export function Transits({ chart, idPrefix = 'tr' }: { chart: ChartResult; sub?:
         </div>
       </header>
 
-      {swr.error && (
-        <ErrorWell onRetry={swr.retry}>
-          The transit chart for {wallText(jd, zone)} {zoneName} could not be computed ({swr.error}). Try again, or choose another date, time or place.
-        </ErrorWell>
-      )}
+      {error}
 
       <div className={`tr-charts${updating ? ' stale' : ''}`} aria-busy={swr.pending}>
         <section className="panel tr-chart" aria-labelledby={`${uid}-d1`}>
@@ -368,7 +429,6 @@ export function Transits({ chart, idPrefix = 'tr' }: { chart: ChartResult; sub?:
           id={`${uid}-g`}
           iast="Gocara"
           deva="गोचर"
-          badge={vLagna || vMoon || vBindus ? <VariesTag what={[vLagna && 'the houses from the Lagna', vMoon && 'the houses from the Moon', vBindus && 'the points'].filter((x): x is string => !!x)} /> : undefined}
           note={
             <span id={`${uid}-g-n`}>
               houses counted from the natal Moon and Lagna; points from the natal <span lang="sa-Latn">aṣṭakavarga</span>
@@ -380,13 +440,168 @@ export function Transits({ chart, idPrefix = 'tr' }: { chart: ChartResult; sub?:
             </span>
           }
         />
-        {transit ? <GocharaTable rows={rows} transit={transit} nodes={chart.settings.transits.gochara.nodes} /> : !failed && <p className="t3">Computing the transit chart…</p>}
+        {transit ? <GocharaTable rows={rows} transit={transit} natal={chart} alts={alts} nodes={chart.settings.transits.gochara.nodes} /> : !failed && <p className="t3">Computing the transit chart…</p>}
         <AsSaturnNote nodes={chart.settings.transits.gochara.nodes} />
-        <SavStrip cells={sav} />
+        <SavStrip cells={sav} natal={chart} />
       </section>
 
       <SaturnPanel chart={chart} now={now} at={at} uid={uid} idPrefix={idPrefix} />
       <LedgerEvents chart={chart} jd={jd} zone={zone} zoneLabel={zoneName} uid={uid} idPrefix={idPrefix} />
+    </div>
+  )
+}
+
+type TransitView = 'traditional' | 'strands'
+
+/**
+ * The view bar's segment `Transit view: Traditional · Strands` (IN-strands §2), the shell's per-tab sub-view; in
+ * Strands the window's zoom stands before it, so the segment keeps its place at the bar's right end in both views.
+ */
+function TransitViewBar({ view, onSub, children }: { view: TransitView; onSub?: (s: string) => void; children?: React.ReactNode }): React.JSX.Element {
+  return (
+    <ViewBarSlot>
+      <div className="view-transits tr-vb">
+        {children}
+        <Segmented
+          label="Transit view"
+          small
+          value={view}
+          onChange={(v) => onSub?.(v)}
+          options={[
+            { value: 'traditional', label: 'Traditional', title: 'The transit chart, the nakṣatra wheel, the gocara table and Śani’s cycle' },
+            { value: 'strands', label: 'Strands', title: 'The gocara strands: each graha’s longitude over months' },
+          ]}
+        />
+      </div>
+    </ViewBarSlot>
+  )
+}
+
+/** The card's row is narrow below this width (the 1280 window): the Ref keys take their short forms (R16). */
+const ST_NARROW_PX = 560
+
+/**
+ * The Strands view (IN-strands §2): the strands card filling the workspace's visible height below the control row
+ * (never under ST_MIN_H), and a 450 px column, as tall as its content, holding the companion `Gocara · Ledger` over the
+ * shipped nakṣatra wheel. A graha selected in the card is the app's selection (the wheel's and the inspector's).
+ */
+function StrandsView(p: {
+  chart: ChartResult
+  tabId: string
+  now: number
+  instant: number
+  setInstant: (jd: number | 'now') => boolean
+  zone: ZoneSpec
+  transit: ChartResult | null
+  rows: GocharaViewRow[]
+  alts: GocharaAlt[] | null
+  stale: boolean
+  vLagna: boolean
+  uid: string
+  onSub?: (s: string) => void
+}): React.JSX.Element {
+  const { chart, transit, uid } = p
+  const st = useStrands({ chart: p.chart, tabId: p.tabId, now: p.now, instant: p.instant, setInstant: p.setInstant, zone: p.zone })
+  const { selection, select } = useSelectionOnly()
+  const selected = selection?.kind === 'graha' && selection.code !== 'As' ? selection.code : null
+  const rowRef = useRef<HTMLDivElement>(null)
+  // the row is the workspace's content height below its own top (Yogas' `--fill`), looked up on every measure
+  useLayoutEffect(() => {
+    const el = rowRef.current
+    if (!el) return
+    let ws: HTMLElement | null = null
+    const ro = new ResizeObserver(() => fit())
+    const fit = (): void => {
+      const host = el.closest<HTMLElement>('.workspace')
+      if (host !== ws) {
+        if (ws) ro.unobserve(ws)
+        ws = host
+        if (ws) ro.observe(ws)
+      }
+      if (!ws || !el.getClientRects().length) {
+        el.style.removeProperty('--fill')
+        return
+      }
+      const cs = getComputedStyle(ws)
+      const wr = ws.getBoundingClientRect()
+      const inner = wr.height - (parseFloat(cs.borderTopWidth) || 0) - (parseFloat(cs.borderBottomWidth) || 0)
+      const pb = parseFloat(cs.paddingBottom) || 0
+      const top = el.getBoundingClientRect().top - wr.top - ws.clientTop + ws.scrollTop
+      el.style.setProperty('--fill', `${Math.max(ST_MIN_H, Math.floor(inner - pb - top))}px`)
+    }
+    ro.observe(el)
+    fit()
+    return () => {
+      ro.disconnect()
+      el.style.removeProperty('--fill')
+    }
+  }, [])
+  const nodes = chart.settings.transits.gochara.nodes
+  // the wheel renders again only when its chart, transit or caption changes: not on each step of the instant before the
+  // transit chart for it lands (the card's frames are timed through the rest of the commit, IK.md §7)
+  const vLagna = p.vLagna
+  const wheel = useMemo(
+    () => (
+      <section className="panel tr-wheel" aria-labelledby={`${uid}-wh ${uid}-wh-n`}>
+        <PanelTitle id={`${uid}-wh`} iast="Nakṣatra cakra" deva="नक्षत्र चक्र" note={<span id={`${uid}-wh-n`}>the nakṣatra wheel</span>} />
+        <NakshatraWheel natal={chart} transit={transit} title={`Nakṣatra wheel for ${chart.input.name}${transit ? ' with transits' : ''}`} caption={wheelCaption(!!transit, vLagna)} />
+      </section>
+    ),
+    [chart, transit, uid, vLagna],
+  )
+  return (
+    <>
+      <TransitViewBar view="strands" onSub={p.onSub}>
+        <StrandsZoom st={st} />
+      </TransitViewBar>
+      <div className="tr-st-row" ref={rowRef}>
+        <StrandsCell st={st} selected={selected} onSelect={(g) => select(g === null ? null : { kind: 'graha', code: g })} />
+        <div className="tr-st-col">
+          {/* the gocara table first: its rows, the shown strands' among them, stand in view at 1440 and 1280 (T-TRAD,
+              IN-strands §2); the wheel follows */}
+          <section className={`panel tr-comp${p.stale ? ' stale' : ''}`} aria-labelledby={`${uid}-cp`}>
+            <div className="tr-comp-h">
+              <h3 id={`${uid}-cp`} className="visually-hidden">
+                {st.companion === 'gocara' ? 'Gocara at the instant' : 'Stations and sign crossings in the window'}
+              </h3>
+              <Segmented
+                label="Companion"
+                small
+                value={st.companion}
+                onChange={st.setCompanion}
+                options={[
+                  { value: 'gocara', label: <span lang="sa-Latn">Gocara</span>, title: 'The gocara table at the instant' },
+                  { value: 'ledger', label: 'Ledger', title: 'The stations and sign crossings of the shown strands in the window; a row moves the instant to it' },
+                ]}
+              />
+            </div>
+            {st.companion === 'gocara' ? (
+              transit ? (
+                <>
+                  <GocharaTable rows={p.rows} transit={transit} natal={chart} alts={p.alts} nodes={nodes} compact />
+                  <AsSaturnNote nodes={nodes} />
+                </>
+              ) : (
+                <p className="t3">Computing the transit chart…</p>
+              )
+            ) : (
+              <StrandsLedger st={st} />
+            )}
+          </section>
+          {wheel}
+        </div>
+      </div>
+    </>
+  )
+}
+
+/** The card's cell: its width sets the Ref keys short below ST_NARROW_PX (R16), and a change of it renders the card alone. */
+function StrandsCell({ st, selected, onSelect }: { st: StrandsModel; selected: PlanetId | null; onSelect: (g: PlanetId | null) => void }): React.JSX.Element {
+  const ref = useRef<HTMLDivElement>(null)
+  const w = useWidth(ref)
+  return (
+    <div className="tr-st-cell" ref={ref}>
+      <StrandsCard st={st} selected={selected} onSelect={onSelect} narrow={w > 0 && w < ST_NARROW_PX} />
     </div>
   )
 }
@@ -405,7 +620,7 @@ export function AsSaturnNote({ nodes }: { nodes: TransitSettings['gochara']['nod
 }
 
 /**
- * Śani: Saturn's periods from birth to 80 years (transits §4: Sāḍe Sātī with its phases, Aṣṭama, Kaṇṭaka, Ḍhaiyā),
+ * Śani: Saturn's periods from birth to 80 years (transits §4: Sāṛhe Sātī with its phases, Aṣṭama, Kaṇṭaka, Ḍhaiyā),
  * from the transit ledger (E13a) on the background host. While the ledger runs (SCOPE rulings 7 and 10), long or short,
  * an indeterminate progress bar says so, naming its span; a recompute keeps the last answer, dimmed. A cancelled
  * request (superseded, or the host shutting down) is silent; a timeout or any other failure shows its error with Try
@@ -427,6 +642,11 @@ function SaturnPanel({ chart, now, at, uid, idPrefix }: { chart: ChartResult; no
         coalesceKey: `transit-ledger:${idPrefix}`.slice(0, 64),
       })
       .then(unwrap)
+      // asked outside the kit's cache on engine host B: its answer lets the kit's prefetcher send (SCOPE C101)
+      .then((v) => {
+        ENGINE_CACHE.markHostB()
+        return v
+      })
       // The engine's code with the message (`CODE: message`, `errorDetail`): `useSwr` keeps an error's message alone,
       // and the code says whether the failure is silent (`ledgerFailure`); the panel shows the message alone.
       .catch((e: unknown) => {
@@ -443,6 +663,9 @@ function SaturnPanel({ chart, now, at, uid, idPrefix }: { chart: ChartResult; no
   const zone = useMemo(() => displayZone(chart.input, chart.time, display), [chart.input, chart.time, display])
   if (!win) return null
   const notes = (shown?.warnings ?? []).filter((w) => w.data?.['setting'] !== AS_SATURN_SETTING)
+  // the zones the unknown birth time leaves open over the panel's window: no passage drawn or listed, `undetermined`
+  // instead; a Moon-counted zone no Moon sign of the date gives is not open (IN-strands §9)
+  const open = shown ? zonesOpen(chart, shown, win) : []
   return (
     <section className={`panel tr-saturn${slow && shown ? ' stale' : ''}`} aria-labelledby={`${uid}-sa ${uid}-sa-n`} aria-busy={swr.pending}>
       <PanelTitle id={`${uid}-sa`} iast="Śani" deva="शनि" note={<span id={`${uid}-sa-n`}>Saturn&rsquo;s periods, {toNumerals(ledgerSpanText(chart.time.jdUt, win), display.format.numerals)}</span>} />
@@ -468,8 +691,8 @@ function SaturnPanel({ chart, now, at, uid, idPrefix }: { chart: ChartResult; no
       )}
       {shown && (
         <>
-          <SaturnTimeline ledger={shown.saturn} win={win} now={now} at={at} mode={mode} display={display} zone={zone} />
-          <SaturnList ledger={shown.saturn} win={win} now={now} mode={mode} display={display} zone={zone} />
+          <SaturnTimeline ledger={shown.saturn} open={open} win={win} now={now} at={at} mode={mode} display={display} zone={zone} />
+          <SaturnList ledger={shown.saturn} open={open} win={win} now={now} mode={mode} display={display} zone={zone} />
           {notes.length > 0 && (
             <ul className="tr-notes">
               {notes.map((n, k) => (
@@ -503,6 +726,11 @@ function LedgerEvents({ chart, jd, zone, zoneLabel, uid, idPrefix }: { chart: Ch
     api
       .transitLedger({ input: chart.input, settings: chart.settings, startJdUt: win!.start, endJdUt: win!.end, bodies: [...PLANET_IDS], coalesceKey: `transit-events:${idPrefix}`.slice(0, 64) })
       .then(unwrap)
+      // on engine host B, outside the kit's cache: its answer lets the kit's prefetcher send (SCOPE C101)
+      .then((v) => {
+        ENGINE_CACHE.markHostB()
+        return v
+      })
       .catch((e: unknown) => {
         throw new Error(errorDetail(e))
       }),
@@ -547,7 +775,7 @@ function LedgerEvents({ chart, jd, zone, zoneLabel, uid, idPrefix }: { chart: Ch
               const nm = shortName(pointName(b, mode))
               // The name's language as `Nm` tags it in the rows (an IAST name in English mode too: `Rāhu`).
               return (
-                <option key={b} value={b} lang={nameLangOf(mode) ?? (hasIastMark(nm) ? 'sa-Latn' : undefined)} title={grahaTitle(b, mode)}>
+                <option key={b} value={b} lang={nameLangOf(mode) ?? (hasIastMark(nm) ? 'sa-Latn' : undefined)} title={grahaForms(b, mode)}>
                   {`${pointAbbr(b, display)} ${nm}`}
                 </option>
               )
@@ -606,7 +834,7 @@ function LedgerEvents({ chart, jd, zone, zoneLabel, uid, idPrefix }: { chart: Ch
                   <td className="num">{fmtDateTime(e.jdUt, zone, display)}</td>
                   {/* As the gocara table names it (U5 f2 #5: `Guru (Bṛhaspati)` here, `Guru` there): the abbreviation, then
                       the name without its alias, the full name in the title. */}
-                  <th scope="row" title={grahaTitle(e.body, mode)}>
+                  <th scope="row" title={grahaForms(e.body, mode)}>
                     <Nm className="gab" mode={script}>
                       {pointAbbr(e.body, display)}
                     </Nm>{' '}
@@ -662,6 +890,7 @@ function yearMonth(jd: number, zone: ZoneSpec, display: DisplaySettings): string
  */
 function SaturnTimeline({
   ledger,
+  open,
   win,
   now,
   at,
@@ -670,6 +899,7 @@ function SaturnTimeline({
   zone,
 }: {
   ledger: TransitLedger['saturn']
+  open: readonly ZoneOpen[]
   win: { start: number; end: number }
   now: number
   at: number | null
@@ -700,7 +930,7 @@ function SaturnTimeline({
           key: z.key,
           name,
           nameW: measureText(name, ST.NAME_PX, 500),
-          passages: zonePassages(ledger, z.key, win),
+          passages: open.some((o) => o.zone === z.key) ? [] : zonePassages(ledger, z.key, win),
         }
       }),
       yearStart: yearStartJd,
@@ -709,7 +939,7 @@ function SaturnTimeline({
       // Each text measured as drawn: a bar's figure in the display numerals.
       measure: (t, px, w) => measureText(toNumerals(t, display.format.numerals), px, w),
     })
-  }, [fonts, width, win, now, nowLabel, at, atLabel, ledger, mode, display.format.numerals])
+  }, [fonts, width, win, now, nowLabel, at, atLabel, ledger, open, mode, display.format.numerals])
   const num = (s: string): string => toNumerals(s, display.format.numerals)
   const barTitle = (
     key: ZoneKey,
@@ -720,7 +950,11 @@ function SaturnTimeline({
       cur: unknown
     },
   ): string =>
-    `${b.phase ? `${PHASE_WORDS[b.phase]} (phase ${b.phase})` : b.house !== null ? `${ordinal(b.house)} from the ${key === 'kantaka' && ledger.kantaka.reference === 'lagna' ? 'Lagna' : 'Moon'}` : ''}${b.cur ? ', running' : b.past ? ', past' : ''}`
+    // in the display's numerals, as the list below writes the houses (`num(ordinal(h))`)
+    citedNumerals(
+      `${b.phase ? `${PHASE_WORDS[b.phase]} (phase ${b.phase})` : b.house !== null ? `${ordinal(b.house)} from the ${key === 'kantaka' && ledger.kantaka.reference === 'lagna' ? 'Lagna' : 'Moon'}` : ''}${b.cur ? ', running' : b.past ? ', past' : ''}`,
+      display.format.numerals,
+    )
   return (
     <div className="sat-tl" ref={ref}>
       {out && (
@@ -731,6 +965,12 @@ function SaturnTimeline({
           role="img"
           aria-label={`Saturn's periods on a time line of calendar years: each zone's raw intervals filled, each passage framed, what has run faded, the running interval outlined, now a pin${out.at ? ', the transit instant a dashed line' : ''}; the list below gives the dates`}
           data-audit={JSON.stringify(out.errors)}
+          // the time axis (its window's JD and the plot's x ends), so a bar's dates are read back from its x (the strands'
+          // T-EQ reads the Sāṛhe Sātī lane against these bars; IN-strands §11)
+          data-start={win.start}
+          data-end={win.end}
+          data-x0={out.x0}
+          data-x1={out.x1}
         >
           <defs>
             <pattern id={hatch} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -758,6 +998,21 @@ function SaturnTimeline({
                   {r.name}
                 </text>
                 <rect className="lane" x={out.x0} y={r.y} width={out.x1 - out.x0} height={ST.ROW_H} />
+                {(() => {
+                  // a zone the birth time leaves open: `undetermined` in the varies mark (W16), its reason the title
+                  const o = open.find((x) => x.zone === r.key)
+                  if (!o) return null
+                  const w = measureText('undetermined', ST.LABEL_PX, 400)
+                  return (
+                    <g className="un">
+                      <text className="un-t" x={out.x0 + 4} y={r.y + ST.IN_BASE}>
+                        undetermined
+                        <title>{`The birth time is unknown, and ${o.why}.`}</title>
+                      </text>
+                      <line className="un-vy" x1={out.x0 + 4} x2={out.x0 + 4 + w} y1={r.y + ST.IN_BASE + 3} y2={r.y + ST.IN_BASE + 3} />
+                    </g>
+                  )
+                })()}
                 {r.bars.map((b, k) => (
                   <rect
                     key={k}
@@ -843,13 +1098,6 @@ function frameD(f: { x: number; w: number; cutL: boolean; cutR: boolean }, y: nu
   return `M${a} ${t}H${b}${f.cutR ? `M${b} ${u}` : `V${u}`}H${a}${f.cutL ? '' : `V${t}`}`
 }
 
-/**
- * The dates (secondary to the timeline): each zone's passages in the window, each from its first entry to its last exit
- * (the merged span, transits §4.2), with Sāḍe Sātī's phases by their first entry (§4.3) or the house Saturn holds. A
- * passage cut by the ephemeris's range says "or earlier" / "or later". Status in the Daśā tree's grammar (I4: past is a
- * fade plus the word): `past` with the row's dates faded, `running`, or the countdown to its first entry (`in 1y 2m`,
- * the shared `formatCountdown` with `yearsMonths`, its exact figure in the title).
- */
 /** A Saturn period's status in the Daśā tree's grammar: past, running, or the countdown to its start (its exact form
  *  the title). */
 function PeriodStatus({ st, start, now, zone, display }: { st: 'past' | 'running' | 'future'; start: number; now: number; zone: ZoneSpec; display: DisplaySettings }): React.JSX.Element {
@@ -863,7 +1111,14 @@ function PeriodStatus({ st, start, now, zone, display }: { st: 'past' | 'running
   )
 }
 
-function SaturnList({ ledger, win, now, mode, display, zone }: { ledger: TransitLedger['saturn']; win: { start: number; end: number }; now: number; mode: LabelMode; display: DisplaySettings; zone: ZoneSpec }): React.JSX.Element {
+/**
+ * The dates (secondary to the timeline): each zone's passages in the window, each from its first entry to its last exit
+ * (the merged span, transits §4.2), with Sāṛhe Sātī's phases by their first entry (§4.3) or the house Saturn holds. A
+ * passage cut by the ephemeris's range says "or earlier" / "or later". Status in the Daśā tree's grammar (I4: past is a
+ * fade plus the word): `past` with the row's dates faded, `running`, or the countdown to its first entry (`in 1y 2m`,
+ * the shared `formatCountdown` with `yearsMonths`, its exact figure in the title).
+ */
+function SaturnList({ ledger, open, win, now, mode, display, zone }: { ledger: TransitLedger['saturn']; open: readonly ZoneOpen[]; win: { start: number; end: number }; now: number; mode: LabelMode; display: DisplaySettings; zone: ZoneSpec }): React.JSX.Element {
   const date = (jd: number): string => fmtDate(jd, zone, display)
   const num = (s: string): string => toNumerals(s, display.format.numerals)
   const from = ledger.kantaka.reference === 'lagna' ? 'Lagna' : 'Moon'
@@ -885,8 +1140,9 @@ function SaturnList({ ledger, win, now, mode, display, zone }: { ledger: Transit
         </thead>
         {ZONES.map((z) => {
           const nm = zoneName(z.key, mode)
-          const list = zonePassages(ledger, z.key, win)
-          // plan-final S5 (U5 converge-2): under each Sāḍe Sātī passage, its raw intervals (Saturn's stays in the zone,
+          const unset = open.find((o) => o.zone === z.key)
+          const list = unset ? [] : zonePassages(ledger, z.key, win)
+          // plan-final S5 (U5 converge-2): under each Sāṛhe Sātī passage, its raw intervals (Saturn's stays in the zone,
           // a retrograde exit and re-entry two of them), so the merged span is read with what it merges.
           const raws = (raw: (typeof list)[number]['raw']) => (z.key === 'sadeSati' ? raw : [])
           const rows = list.reduce((n, p) => n + 1 + raws(p.raw).length, 0)
@@ -898,7 +1154,18 @@ function SaturnList({ ledger, win, now, mode, display, zone }: { ledger: Transit
                     {nm.text}
                   </th>
                   <td colSpan={4} className="t3">
-                    none in these years
+                    {unset ? (
+                      // the reason in visible words after the varies mark, in a keyboard's and a screen reader's reach
+                      // (IN-strands §9, review 2)
+                      <>
+                        <span className="vy" title={`The birth time is unknown, and ${unset.why}.`}>
+                          undetermined
+                        </span>{' '}
+                        <span className="sat-why">({unset.why})</span>
+                      </>
+                    ) : (
+                      'none in these years'
+                    )}
                   </td>
                 </tr>
               )}
@@ -983,11 +1250,6 @@ function SaturnList({ ledger, win, now, mode, display, zone }: { ledger: Transit
   )
 }
 
-/**
- * The drawn edge of the chart inside `ref` (ChartView's `data-s`, the scene's edge), followed as it changes (the panel
- * narrows, the window moves to another screen), or null until it has drawn. U5 q1 #7: the wheel beside the Transit D1
- * writes its retrograde marker in that chart's grammar, which depends on the size class the chart is drawn at.
- */
 /** Whether the chart inside `ref` drew degrees (ChartView's `data-deg`), followed as it changes; false until drawn. */
 function useDrawnDeg(ref: RefObject<HTMLElement | null>): boolean {
   const [deg, setDeg] = useState(false)
@@ -1003,6 +1265,11 @@ function useDrawnDeg(ref: RefObject<HTMLElement | null>): boolean {
   return deg
 }
 
+/**
+ * The drawn edge of the chart inside `ref` (ChartView's `data-s`, the scene's edge), followed as it changes (the panel
+ * narrows, the window moves to another screen), or null until it has drawn. U5 q1 #7: the wheel beside the Transit D1
+ * writes its retrograde marker in that chart's grammar, which depends on the size class the chart is drawn at.
+ */
 function useDrawnEdge(ref: RefObject<HTMLElement | null>): number | null {
   const [edge, setEdge] = useState<number | null>(null)
   useLayoutEffect(() => {
@@ -1026,25 +1293,33 @@ const D1_SIZE = 400
 /** Column widths of the gocara table (DESIGN §5 Planet table grammar: fixed layout, the spare width spread pro rata). */
 const GT_COLS = ['graha', 'transit', 'nak', 'lagna', 'moon', 'gocara', 'bav', 'sav', 'kakshya', 'rc'] as const
 
-/** The graha cell's title: the full name where the cell shortens it, and the English outside English mode. */
-function grahaTitle(p: PlanetId, mode: LabelMode): string | undefined {
-  const full = pointName(p, mode)
-  const parts = [full !== shortName(full) ? full : null, mode === 'en' ? null : pointEnglish(p)].filter((x): x is string => !!x)
-  return parts.length ? parts.join(' · ') : undefined
-}
-
 /**
  * The gocara table in the Planet table's grammar (DESIGN §5; Overview's `.ptable`): the header in 500 11/14 text-3 over
  * a `--line` rule, rows in 400 text-2 over `--line-faint` hairlines (none under the last), the graha as its 600
- * abbreviation and its name without the alias, the states as the table's C / R tags.
+ * abbreviation and its name without the alias, the states as the table's C / R tags. Exported for its unit render
+ * (test/ui/instruments/strands.test.ts: the kakṣyā column's Varies mark under an unknown time).
  */
-function GocharaTable({ rows, transit, nodes }: { rows: GocharaViewRow[]; transit: ChartResult; nodes: NodeRule }): React.JSX.Element {
+export function GocharaTable({ rows, transit, natal, alts, nodes, compact }: { rows: GocharaViewRow[]; transit: ChartResult; natal: ChartResult; alts: GocharaAlt[] | null; nodes: NodeRule; compact?: boolean }): React.JSX.Element {
   const { display, mode } = useApp()
+  // Under an unknown time each fact the birth time decides carries the Varies mark (W14, W16), the rest stand plain: the
+  // house from the Lagna where the Lagna varies; the house from the Moon and the verdict where the Moon's sign does (each
+  // sign's own, from the shared gocara); the points the engine lists (`ashtakavarga.*`)
+  const vLagna = varies(natal, 'lagna')
+  const av = natal.unknownTime ? avMarks(natal) : null
+  // each Moon sign's condition on the chart's own birth clock, as the Strands lane words it (IN-strands §9)
+  const born = useMemo(() => birthClock(natal, display), [natal, display])
+  const signWhen = (i: number): string => `the Moon in ${signName(alts![i]!.sign, mode === 'hi' ? 'iast' : mode)} (${moonSignWhen(alts!, i, born)})`
+  const avVaries = (cell: boolean): boolean => av !== null && (av.whole || cell)
+  const avTitle = (what: string): string => (av?.whole ? avWholeTitle(what, 'sign') : `${what} changes within the birth day (the unknown birth time).`)
+  // what a screen reader hears after a marked value: the title's own claim (`may change` for the whole record)
+  const avSr = av?.whole ? AV_WHOLE_SR : VARIES_SR
   // The nakṣatra name's own script under the display's name style (IAST in English mode too: model/names).
   const L = nameLangOf(nakshatraNameMode(display))
   const script = display.labels.script === 'hi' ? 'hi' : 'en'
   const angles = angleFmt(display)
   const num = (v: number): string => toNumerals(String(v), display.format.numerals)
+  // a title's figures in the display's numerals, its citations as written (display §4.4)
+  const cite = (s: string): string => citedNumerals(s, display.format.numerals)
   const fonts = useFontsReady()
   // The abbreviation stop: the widest abbreviation in the table, as drawn (600 12 px; a Devanagari one at 1.1 em),
   // plus 6 px before the name (U5 QA #17).
@@ -1053,11 +1328,20 @@ function GocharaTable({ rows, transit, nodes }: { rows: GocharaViewRow[]; transi
     const px = script === 'hi' ? 13.2 : 12
     return Math.ceil(Math.max(0, ...rows.map((r) => measureText(pointAbbr(r.body, display), px, 600)))) + 6
   }, [fonts, rows, display, script])
+  // the Strands view's companion (IN-strands §2): the graha, its sign and degree, the house from the Moon, the gocara,
+  // the BAV and R/C in the 450 px column; under an unknown time the house from each Moon sign and the BAV with its
+  // Varies mark, as the full table writes them (§9)
+  const has = (c: (typeof GT_COLS)[number]): boolean => !compact || c === 'graha' || c === 'transit' || c === 'moon' || c === 'gocara' || c === 'bav' || c === 'rc'
+  // each Moon sign's house from the Moon (`4 or 3`) where the Moon's sign varies over the birth date
+  const moonAlts = (r: GocharaViewRow): string | null => (alts ? [...new Set(alts.map((a) => num(a.rows.find((x) => x.body === r.body)!.houseFromMoon)))].join(' or ') : null)
+  // the companion's Moon column as wide as its widest cell there (`12 or 11`, 400 12 px, 2 px for the tabular digits,
+  // and the cell's 12 px of padding); measured again when the fonts land (the measure's cache is keyed by them)
+  const moonW = compact && alts ? Math.ceil(Math.max(0, ...rows.map((r) => measureText(moonAlts(r) ?? '', 12)))) + 2 + 12 : null
   return (
     <div className="gt-wrap">
-      <table className="gt" style={{ '--gab-w': `${gabW}px` } as React.CSSProperties}>
+      <table className={`gt${compact ? ' compact' : ''}`} style={{ '--gab-w': `${gabW}px`, ...(moonW !== null ? { '--moon-w': `${moonW}px` } : {}) } as React.CSSProperties}>
         <colgroup>
-          {GT_COLS.map((c) => (
+          {GT_COLS.filter(has).map((c) => (
             <col key={c} className={`c-${c}`} />
           ))}
         </colgroup>
@@ -1067,27 +1351,39 @@ function GocharaTable({ rows, transit, nodes }: { rows: GocharaViewRow[]; transi
             <th scope="col" className="n">
               Transit
             </th>
-            <th scope="col">
-              <span lang="sa-Latn">Nakṣatra</span>
-            </th>
-            <th scope="col" className="n" title="House of the transit sign counted from the natal Lagna sign">
-              Lagna
-            </th>
-            <th scope="col" className="n" title="House of the transit sign counted from the natal Moon sign (gocara)">
-              Moon
-            </th>
-            <th scope="col" title={`Favourable house from the Moon (Phaladīpikā 26; Rāhu and Ketu ${nodes === 'asSun' ? 'as the Sun, 26.2' : 'as Saturn, no verse located'}, disputed), and the vedha that obstructs it`}>
+            {has('nak') && (
+              <th scope="col">
+                <span lang="sa-Latn">Nakṣatra</span>
+              </th>
+            )}
+            {has('lagna') && (
+              <th scope="col" className="n" title="House of the transit sign counted from the natal Lagna sign">
+                Lagna
+              </th>
+            )}
+            {has('moon') && (
+              <th scope="col" className="n" title="House of the transit sign counted from the natal Moon sign (gocara)">
+                Moon
+              </th>
+            )}
+            <th scope="col" title={cite(`Favourable house from the Moon (Phaladīpikā 26; Rāhu and Ketu ${nodes === 'asSun' ? 'as the Sun, Phaladīpikā 26.2' : 'as Saturn, no verse located'}, disputed), and the vedha that obstructs it`)}>
               <span lang="sa-Latn">Gocara</span>
             </th>
-            <th scope="col" className="n" title="Natal bhinnāṣṭakavarga points of this graha in the transit sign">
-              BAV
-            </th>
-            <th scope="col" className="n" title="Natal sarvāṣṭakavarga of the transit sign">
-              SAV
-            </th>
-            <th scope="col" title="The 3°45′ kakṣyā the graha transits, its lord, and whether that lord gave this graha a point in the sign (prastāra)">
-              <span lang="sa-Latn">Kakṣyā</span>
-            </th>
+            {has('bav') && (
+              <th scope="col" className="n" title="Natal bhinnāṣṭakavarga points of this graha in the transit sign">
+                BAV
+              </th>
+            )}
+            {has('sav') && (
+              <th scope="col" className="n" title="Natal sarvāṣṭakavarga of the transit sign">
+                SAV
+              </th>
+            )}
+            {has('kakshya') && (
+              <th scope="col" title={cite('The 3°45′ kakṣyā the graha transits, its lord, and whether that lord gave this graha a point in the sign (prastāra)')}>
+                <span lang="sa-Latn">Kakṣyā</span>
+              </th>
+            )}
             <th scope="col" title="R retrograde, C combust (the transit chart’s own flags)">
               R/C
             </th>
@@ -1095,12 +1391,12 @@ function GocharaTable({ rows, transit, nodes }: { rows: GocharaViewRow[]; transi
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.body} data-body={r.body}>
-              <th scope="row" title={grahaTitle(r.body, mode)}>
+            <tr key={r.body} data-body={r.body} data-sign={r.sign} data-bav={r.kakshya.bav ?? undefined}>
+              <th scope="row" title={grahaForms(r.body, mode)}>
                 <Nm className="gab" mode={script}>
                   {pointAbbr(r.body, display)}
                 </Nm>
-                <Nm className="gname">{shortName(pointName(r.body, mode))}</Nm>
+                {!compact && <Nm className="gname">{shortName(pointName(r.body, mode))}</Nm>}
               </th>
               <td className="n num">
                 <span className="sab" title={signName(r.sign, mode)}>
@@ -1110,27 +1406,74 @@ function GocharaTable({ rows, transit, nodes }: { rows: GocharaViewRow[]; transi
                   <Deg value={r.lon - 30 * r.sign} />
                 </span>
               </td>
+              {has('nak') && (
+                <td>
+                  <span lang={L}>{nakshatraName(r.nakshatra, display)}</span> <span className="t3 num">{num(r.pada)}</span>
+                </td>
+              )}
+              {has('lagna') && (
+                <td className="n num">
+                  {vLagna ? (
+                    <span className="vy" title="The house from the Lagna changes with the birth time: the Lagna is not fixed over the birth date.">
+                      varies
+                    </span>
+                  ) : (
+                    num(r.houseFromLagna)
+                  )}
+                </td>
+              )}
+              {has('moon') && (
+                <td className="n num">
+                  {alts ? (
+                    <span className="vy" title={`The house from the Moon changes with the birth time: ${alts.map((a, i) => `${num(a.rows.find((x) => x.body === r.body)!.houseFromMoon)} with ${signWhen(i)}`).join('; ')}.`}>
+                      {moonAlts(r)}
+                      <SrText>{VARIES_SR}</SrText>
+                    </span>
+                  ) : (
+                    num(r.houseFromMoon)
+                  )}
+                </td>
+              )}
               <td>
-                <span lang={L}>{nakshatraName(r.nakshatra, display)}</span> <span className="t3 num">{num(r.pada)}</span>
+                <GocharaCell r={r} nodes={nodes} alts={alts ? alts.map((a, i) => ({ when: signWhen(i), row: a.rows.find((x) => x.body === r.body)! })) : null} />
               </td>
-              <td className="n num">{num(r.houseFromLagna)}</td>
-              <td className="n num">{num(r.houseFromMoon)}</td>
-              <td>
-                <GocharaCell r={r} nodes={nodes} />
-              </td>
-              <td className="n num">
-                {r.kakshya.bav !== null ? (
-                  num(r.kakshya.bav)
-                ) : (
-                  <span className="t3" title={`${pointName(r.body, 'en')} has no bhinnāṣṭakavarga of its own`}>
-                    —
-                  </span>
-                )}
-              </td>
-              <td className="n num">{num(r.kakshya.sav)}</td>
-              <td>
-                <KakshyaCell r={r} />
-              </td>
+              {has('bav') && (
+                <td className="n num">
+                  {r.kakshya.bav !== null ? (
+                    avVaries(av?.cell('bav', r.body as SevenPlanetId, r.sign) ?? false) ? (
+                      <span className="vy" title={avTitle(`${pointName(r.body, 'en')}’s BAV in ${signName(r.sign, 'iast')}`)}>
+                        {num(r.kakshya.bav)}
+                        <SrText>{avSr}</SrText>
+                      </span>
+                    ) : (
+                      num(r.kakshya.bav)
+                    )
+                  ) : (
+                    <span className="t3" title={`${pointName(r.body, 'en')} has no bhinnāṣṭakavarga of its own`}>
+                      —
+                    </span>
+                  )}
+                </td>
+              )}
+              {has('sav') && (
+                <td className="n num">
+                  {avVaries(av?.sav(r.sign) ?? false) ? (
+                    <span className="vy" title={avTitle(`The SAV of ${signName(r.sign, 'iast')}`)}>
+                      {num(r.kakshya.sav)}
+                      <SrText>{avSr}</SrText>
+                    </span>
+                  ) : (
+                    num(r.kakshya.sav)
+                  )}
+                </td>
+              )}
+              {has('kakshya') && (
+                <td>
+                  {/* the cell itself (ruling C9: `ashtakavarga.prastara.<P>.<C>.<s>`), never the lord's whole row: a bindu fixed for
+                      the whole day stands plain (W8) */}
+                  <KakshyaCell r={r} varies={r.kakshya.bindu !== null && avVaries(av?.prastaraCell(r.body as SevenPlanetId, r.kakshya.lord, r.sign) ?? false) ? avTitle(`Whether the kakṣyā lord gave ${pointName(r.body, 'en')} a point in ${signName(r.sign, 'iast')}`) : null} sr={avSr} />
+                </td>
+              )}
               <td className="rc">
                 <StateTags chart={transit} p={r.body} tags={stateOf(r)} script={script} angles={angles} />
               </td>
@@ -1163,33 +1506,55 @@ export function gocharaSource(p: PlanetId, nodes: NodeRule): string {
  * The gocara verdict: favourable, vedha by …, or "not favourable". On the Rāhu and Ketu rows the Disputed tag follows
  * the verdict (U5 cf2 #11): what the sources dispute is the rule that gives the nodes their favourable houses, not the
  * nodes' places, so the badge marks the verdict, never the graha's name; its title names the rule in force and the
- * other reading.
+ * other reading. Under an unknown time whose Moon changes sign over the birth date (`alts`, each sign's row from the
+ * shared gocara), a verdict the same under every sign stands plain, its title naming each sign's house; one that differs
+ * is `varies` in the Varies mark (W14, W16), its title and the words a screen reader hears naming each sign's verdict.
  */
-function GocharaCell({ r, nodes }: { r: GocharaViewRow; nodes: NodeRule }): React.JSX.Element {
+function GocharaCell({ r, nodes, alts }: { r: GocharaViewRow; nodes: NodeRule; alts: { when: string; row: GocharaRow }[] | null }): React.JSX.Element {
   const { display } = useApp()
-  const src = gocharaSource(r.body, nodes)
-  const h = toNumerals(String(r.houseFromMoon), display.format.numerals)
-  const vh = r.vedhaHouse ? toNumerals(String(r.vedhaHouse), display.format.numerals) : ''
-  const verdict = !r.favourable ? (
-    <span className="t3" title={`House ${h} from the Moon is not among this graha’s favourable houses (${src})`}>
+  // the rule's houses in the display's numerals, its verse as written (display §4.4)
+  const cite = (s: string): string => citedNumerals(s, display.format.numerals)
+  const src = cite(gocharaSource(r.body, nodes))
+  const n = (v: number): string => toNumerals(String(v), display.format.numerals)
+  const disputed =
+    r.body === 'Ra' || r.body === 'Ke' ? (
+      <span className="tag gdisp" title={cite(nodeRuleTitle(nodes))}>
+        Disputed
+      </span>
+    ) : null
+  const verdictWords = (x: GocharaRow): string => (!x.favourable ? 'not favourable' : x.obstructed ? `vedha by ${x.vedhaBy.map((p: PlanetId) => pointAbbr(p, display)).join(' ')}` : 'favourable')
+  if (alts && new Set(alts.map((a) => verdictKey(a.row))).size > 1) {
+    const each = alts.map((a) => `${verdictWords(a.row)} with ${a.when}, house ${n(a.row.houseFromMoon)} from the Moon`).join('; ')
+    return (
+      <>
+        <span className="vy" title={`The verdict changes with the birth time (${src}): ${each}.`}>
+          varies<span className="visually-hidden">: {each}</span>
+        </span>
+        {disputed}
+      </>
+    )
+  }
+  // the verdict holds under every Moon sign: the first sign's row stands for them all, its houses named per sign
+  const row = alts ? { ...r, ...alts[0]!.row } : r
+  const houses = alts ? alts.map((a) => `house ${n(a.row.houseFromMoon)} from the Moon with ${a.when}`).join(', ') : `house ${n(r.houseFromMoon)} from the Moon`
+  const vh = !alts && r.vedhaHouse ? n(r.vedhaHouse) : ''
+  const verdict = !row.favourable ? (
+    <span className="t3" title={`Not among this graha’s favourable houses (${src}): ${houses}`}>
       not favourable
     </span>
-  ) : r.obstructed ? (
-    <span title={`Favourable in house ${h} from the Moon (${src}), obstructed from house ${vh}`}>
-      <span className="tag caution">vedha</span> <span className="t3">by</span> {r.vedhaBy.map((p: PlanetId) => pointAbbr(p, display)).join(' ')}
+  ) : row.obstructed ? (
+    <span title={`Favourable (${src}), obstructed${vh ? ` from house ${vh}` : ''}: ${houses}`}>
+      <span className="tag caution">vedha</span> <span className="t3">by</span> {row.vedhaBy.map((p: PlanetId) => pointAbbr(p, display)).join(' ')}
     </span>
   ) : (
-    <span className="tag" title={`Favourable in house ${h} from the Moon (${src})${vh ? `; vedha house ${vh} is clear` : ''}`}>
+    <span className="tag" title={`Favourable (${src}): ${houses}${vh ? `; vedha house ${vh} is clear` : ''}`}>
       favourable
     </span>
   )
-  if (r.body !== 'Ra' && r.body !== 'Ke') return verdict
   return (
     <>
       {verdict}
-      <span className="tag gdisp" title={nodeRuleTitle(nodes)}>
-        Disputed
-      </span>
+      {disputed}
     </>
   )
 }
@@ -1239,33 +1604,66 @@ function PointKey(): React.JSX.Element {
   )
 }
 
-function KakshyaCell({ r }: { r: GocharaViewRow }): React.JSX.Element {
-  const { display, mode } = useApp()
+/**
+ * A row's kakṣyā; `varies` (a title) where the engine lists its lord's prastāra row under an unknown time (the Varies
+ * mark), `sr` the words a screen reader hears after it.
+ */
+function KakshyaCell({ r, varies: vt, sr }: { r: GocharaViewRow; varies: string | null; sr: string }): React.JSX.Element {
+  const { display } = useApp()
   const k = r.kakshya
   const lagna = k.lord === 'As'
-  const lordName = lagna ? 'the Lagna' : pointName(k.lord, mode)
+  // an English sentence names the lord in English (IN-strands §9: never a Devanagari run inside an English title)
+  const lordName = lagna ? 'the Lagna' : pointEnglish(k.lord)
   const num = (v: number | string): string => toNumerals(String(v), display.format.numerals)
   const range = num(`${degMin(k.index * 3.75)}–${degMin((k.index + 1) * 3.75)}`)
   return (
     <span title={`Kakṣyā ${num(k.index + 1)} of ${num(8)} (${range} of the sign), lord ${lordName}${k.bindu === null ? '' : k.bindu ? ': gave a point' : ': gave no point'}`}>
       <span className="num">{num(k.index + 1)}</span> <b className={lagna ? 'as' : undefined}>{pointAbbr(k.lord, display)}</b>
-      {k.bindu !== null && <PointMark on={k.bindu > 0} />}
+      {k.bindu !== null &&
+        (vt !== null ? (
+          <span className="vy" title={vt}>
+            <PointMark on={k.bindu > 0} />
+            <SrText>{sr}</SrText>
+          </span>
+        ) : (
+          <PointMark on={k.bindu > 0} />
+        ))}
     </span>
   )
 }
 
-function SavStrip({ cells }: { cells: ReturnType<typeof savStrip> }): React.JSX.Element {
+/**
+ * The natal SAV of each sign with the transiting grahas, and the total, in the Numerals setting's digits, its name
+ * too (display §4.4). Exported for its unit render (test/ui/transitsSav.test.ts).
+ */
+export function SavStrip({ cells, natal }: { cells: ReturnType<typeof savStrip>; natal: ChartResult }): React.JSX.Element {
   const { display, mode } = useApp()
   const total = cells.reduce((a, c) => a + c.sav, 0)
   const num = (v: number): string => toNumerals(String(v), display.format.numerals)
+  // under an unknown time a sign's SAV the engine lists (`ashtakavarga.sav.<s>`, or the whole record) carries the
+  // shared Varies mark (W16), as the gocara table's SAV cells do; the total (337) is the same at every birth time
+  const av = natal.unknownTime ? avMarks(natal) : null
+  const vary = (s: number): boolean => av !== null && (av.whole || av.sav(s))
+  const why = (s: number): string => (av?.whole ? avWholeTitle(`The SAV of ${signName(s, 'iast')}`, 'sign') : `The SAV of ${signName(s, 'iast')} changes within the birth day (the unknown birth time).`)
+  // a marked cell's own title says what its mark's title says: `may change` only where the engine judges the whole
+  // record, `varies` where it lists the sign (the screen reader's words, as the gocara table's)
+  const sr = av?.whole ? AV_WHOLE_SR : VARIES_SR
+  const anyVary = cells.some((c) => vary(c.sign))
   return (
-    <div className="sav" role="table" aria-label={`Natal SAV by sign, total ${total}, with the transiting grahas`}>
+    <div className="sav" role="table" aria-label={`Natal SAV by sign, total ${num(total)}, with the transiting grahas${anyVary ? '; the dotted values change with the birth time' : ''}`}>
       <div role="row" className="sav-r">
         {cells.map((c) => (
-          <div role="cell" key={c.sign} className="sav-c" title={`${signName(c.sign, mode)}: SAV ${num(c.sav)}${c.bodies.length ? `; transiting ${c.bodies.map((p) => pointName(p, mode)).join(', ')}` : ''}`}>
+          <div role="cell" key={c.sign} className="sav-c" title={`${signName(c.sign, mode)}: SAV ${num(c.sav)}${vary(c.sign) ? sr : ''}${c.bodies.length ? `; transiting ${c.bodies.map((p) => pointName(p, mode)).join(', ')}` : ''}`}>
             <span className="s">{signAbbr(c.sign, display.labels.script)}</span>
-            <b className="v num" data-sav={c.sav}>
-              {num(c.sav)}
+            <b className="v num" data-sav={c.sav} data-varies={vary(c.sign) ? 1 : undefined}>
+              {vary(c.sign) ? (
+                <span className="vy" title={why(c.sign)}>
+                  {num(c.sav)}
+                  <SrText>{sr}</SrText>
+                </span>
+              ) : (
+                num(c.sav)
+              )}
             </b>
             <span className="g">{c.bodies.map((p) => `t${pointAbbr(p, display)}`).join(' ')}</span>
           </div>

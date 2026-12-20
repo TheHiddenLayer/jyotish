@@ -2,9 +2,10 @@
 E13a (+O).
 
 Expected values come only from test/fixtures/external/E13a.json (published values: PAC-NL26, VAYA, Drik Panchang,
-AstroSage, HinduPad, Wikipedia, Phaladīpikā, Sūrya Siddhānta, dekhopanchang, PVR Chart 6) and from the rule-derived
-boundary table of T §6.5, never from the TypeScript engine (whose sources for this package were not read). The
-invariant tests (T §7) check properties of the oracle's own output; they assert no numbers.
+AstroSage, HinduPad, Wikipedia, Phaladīpikā, Sūrya Siddhānta, dekhopanchang, PVR Chart 6), from the rule-derived
+boundary table of T §6.5 and from the COMPUTED vectors of T §4.6 (read from the spec text; the two twins agree within
+1 ms), never from the TypeScript engine's code (whose sources for this package were not read). The invariant tests
+(T §7) check properties of the oracle's own output; they assert no numbers.
 
 Run: python -I -m pytest oracle/tests/test_transits.py
 """
@@ -36,6 +37,7 @@ import compare
 import dump
 import dump_registry as reg
 import transits as T
+import unknown_time as ut
 
 with open(os.path.join(_vec.ROOT, "test", "fixtures", "external", "E13a.json"), encoding="utf-8") as _f:
     FIX = json.load(_f)
@@ -972,10 +974,10 @@ def test_saturn_cycle_invariants():
     sat = T.saturn_cycle(natal, jd_utc("2018-01-01"), jd_utc("2019-01-01"), s)
     c.eq("kantaka lagna: Saturn in Sagittarius = 1st from the Lagna", sorted({(r["sign"], r["house"]) for r in
                                                                          sat["kantaka"]["raw"]}), [(8, 1)])
-    # with Lagna sign = Moon sign, the 1st-house raws are exactly the Sade Sati peak raws
+    # with Lagna sign = Moon sign, the 1st-house raws are exactly the Sāṛhe Sātī peak raws
     same = T.saturn_cycle({"moonSign": 4, "moonLon": 130.0, "lagnaSign": 4}, jd_utc("1990-01-01"),
                           jd_utc("2050-01-01"), s)
-    c.eq("kantaka lagna: 1st-house raws = Sade Sati phase 2 raws",
+    c.eq("kantaka lagna: 1st-house raws = Sāṛhe Sātī phase 2 raws",
          [(r["start"], r["end"]) for r in same["kantaka"]["raw"] if r["house"] == 1],
          [(r["start"], r["end"]) for r in same["sadeSati"]["raw"] if r["phase"] == 2])
     # clipping near the ephemeris limits
@@ -1026,7 +1028,7 @@ def test_passage_merge_rules():
     c.eq("open end of the last raw", (ps[1][0]["openStart"], ps[1][0]["openEnd"]), (False, True))
     sade = {4: (4, 12, 1), 5: (5, 1, 2), 6: (6, 2, 3)}
     ps = T._zone_passages(segs, sade, 0, 500)
-    c.eq("Sade Sati: adjacent raws in one passage", [[(r["start"], r["end"], r["phase"]) for r in p] for p in ps],
+    c.eq("Sāṛhe Sātī: adjacent raws in one passage", [[(r["start"], r["end"], r["phase"]) for r in p] for p in ps],
          [[(5, 10, 1), (10, 20, 2), (20, 30, 1), (30, 40, 2), (40, 50, 3), (50, 60, 2), (60, 390, 3)],
           [(399.4, 400, 1), (400, 500, 2)]])
     m = T._merged(ps[0], 0, 500, False, False, True)
@@ -1332,7 +1334,7 @@ def test_dump_section():
     ra = [r for r in x["kakshya"][0]["rows"] if r["body"] == "Ra"][0]
     c.eq("kakshya Ra bindu/bav null", (ra["bindu"], ra["bav"]), (None, None))
     c.eq("JSON round trip", json.loads(json.dumps(x)) == x, True)
-    # INV-T3 on whatever Sade Sati raw intervals this chart has (the rule, not a number)
+    # INV-T3 on whatever Sāṛhe Sātī raw intervals this chart has (the rule, not a number)
     rm = x["natal"]["moon_sign"]
     for r in sat["sade_sati"]["raw"]:
         c.eq("dump INV-T3", (r["sign"] - rm) % 12 in (11, 0, 1), True)
@@ -1376,4 +1378,104 @@ def test_fixture_coverage():
     print("\nmeasured agreement (informational):")
     for line in REPORT:
         print("  " + line)
+    c.done()
+
+
+# ---------------------------------------------------------------------------------------------
+# T §4.6 saturnByMoonSign (INV-T10)
+# ---------------------------------------------------------------------------------------------
+
+SPEC = _vec.read_spec("transits.md")
+BY_MOON_PLACE = {"lat": 13.0878, "lon": 80.2785, "elevation": 6.0}  # T §4.6: Chennai, elevation 6 m
+BY_MOON_DT = 8e-4  # T §4.6: the ledger under a fixed ΔT of 8e-4 d (swe_set_delta_t_userdef)
+
+
+def _ut_jd(text):
+    """'YYYY-MM-DD hh:mm:ss.mmm' (UT) -> JD."""
+    date, clock = text.split()
+    y, m, d = (int(v) for v in date.split("-"))
+    hh, mi, ss = clock.split(":")
+    return swe.julday(y, m, d, int(hh) + int(mi) / 60.0 + float(ss) / 3600.0, swe.GREG_CAL)
+
+
+def _spans(cell):
+    """A T §4.6 cell: 'none', or 'start → end' passages joined by ';'."""
+    if cell == "none":
+        return []
+    return [tuple(_ut_jd(x.strip()) for x in p.split("→")) for p in cell.split(";")]
+
+
+def _by_moon_date(day):
+    """The Moon signs of Chennai's 1987-08-<day> as an unknown birth time (UT-5; Asia/Kolkata, +5:30 all of 1987)."""
+    s = ut.settings()
+    res = ut.resolve_unknown({"date": (1987, 8, day), "place": BY_MOON_PLACE, "timeMode": "zone", "timeKnown": False},
+                             s, lambda u: 330.0)
+    sky = ut.ChartSky(s, BY_MOON_PLACE["lat"], BY_MOON_PLACE["lon"], BY_MOON_PLACE["elevation"])
+    case = {"jd_ut": res["working"]["jd"], "lat": BY_MOON_PLACE["lat"], "lon": BY_MOON_PLACE["lon"],
+            "alt": BY_MOON_PLACE["elevation"]}
+    return ut.moon_signs(sky, res["U0"], res["U1"]), case
+
+
+def _ledger_fixed_dt(case, t0, t1, s, moon_signs):
+    swe.set_delta_t_userdef(BY_MOON_DT)
+    try:
+        return T.transit_ledger(case, t0, t1, s, ["Sa"], moon_signs=moon_signs)
+    finally:
+        swe.set_delta_t_userdef(swe.DELTAT_AUTOMATIC)
+
+
+def test_saturn_by_moon_sign():
+    """T §4.6 vectors (Chennai 1987-08-24, time unknown: Karka, then Siṃha), read from the spec's two tables, each end
+    within 5 ms; INV-T10: each entry equals saturn_cycle counted from its sign; [] at a known time and under one Moon
+    sign (1987-08-23); sadeSati None under the degree window, kantaka None under Kaṇṭaka from the Lagna."""
+    c = Checker("T 4.6 saturnByMoonSign")
+    signs, case = _by_moon_date(24)
+    c.eq("Moon signs of 1987-08-24", [g["value"] for g in signs], [3, 4])
+    c.eq("Moon sign change at 21:44:27.323 UT (within 1 ms)",
+         abs(signs[0]["end"] - _ut_jd("1987-08-23 21:44:27.323")) * 86400 < 0.001, True)
+    values = [g["value"] for g in signs]
+    s = T.settings()
+    for anchor, (t0, t1), zones in (
+            ("Window [2025-01-01, 2030-01-01) UT", (2460676.5, 2462502.5), ("sadeSati", "ashtama", "kantaka", "dhaiya")),
+            ("Window [2002-01-01, 2040-01-01) UT", (2452275.5, 2466154.5), ("sadeSati",))):
+        rows = _vec.md_table_after(SPEC, anchor)
+        led = _ledger_fixed_dt(case, t0, t1, s, values)
+        by = led["saturnByMoonSign"]
+        c.eq(anchor + " entries", [e["moonSign"] for e in by], [int(r[0].split()[0]) for r in rows])
+        for r, e in zip(rows, by):
+            for col, z in enumerate(zones, 1):
+                want = _spans(r[col])
+                got = [(m["start"], m["end"]) for m in e[z]["merged"]]
+                lab = "%s %s %s" % (anchor, r[0], z)
+                c.eq(lab + " passages", len(got), len(want))
+                for (ga, gb), (wa, wb) in zip(got, want):
+                    c.eq(lab + " ends within 5 ms", (abs(ga - wa) * 86400 < 0.005, abs(gb - wb) * 86400 < 0.005),
+                         (True, True))
+        swe.set_delta_t_userdef(BY_MOON_DT)
+        try:
+            for e in by:
+                cyc = T.saturn_cycle({"moonSign": e["moonSign"], "moonLon": e["moonSign"] * 30 + 7.5, "lagnaSign": 0},
+                                     t0, t1, s, case)
+                sade = {k: v for k, v in cyc["sadeSati"].items() if k != "basis"}
+                c.eq("INV-T10 %s %d" % (anchor, e["moonSign"]),
+                     (e["sadeSati"], e["ashtama"], e["kantaka"], e["dhaiya"]),
+                     (sade, cyc["ashtama"], cyc["kantaka"], cyc["dhaiya"]))
+        finally:
+            swe.set_delta_t_userdef(swe.DELTAT_AUTOMATIC)
+    t0, t1 = 2460676.5, 2462502.5
+    c.eq("known time: []", T.transit_ledger(case, t0, t1, s, ["Sa"])["saturnByMoonSign"], [])
+    one, case23 = _by_moon_date(23)
+    c.eq("1987-08-23 holds one Moon sign", [g["value"] for g in one], [3])
+    c.eq("one Moon sign: []", T.transit_ledger(case23, t0, t1, s, ["Sa"], moon_signs=[3])["saturnByMoonSign"], [])
+    base = T.transit_ledger(case, t0, t1, s, ["Sa"], moon_signs=values)["saturnByMoonSign"]
+    dw = T.transit_ledger(case, t0, t1, T.settings({"transits.sadeSati.basis": "degreeWindow"}), ["Sa"],
+                          moon_signs=values)["saturnByMoonSign"]
+    c.eq("degree window: sadeSati None", [(e["moonSign"], e["sadeSati"]) for e in dw], [(3, None), (4, None)])
+    c.eq("degree window: the rest stand", [(e["ashtama"], e["kantaka"], e["dhaiya"]) for e in dw],
+         [(e["ashtama"], e["kantaka"], e["dhaiya"]) for e in base])
+    lg = T.transit_ledger(case, t0, t1, T.settings({"transits.kantaka.reference": "lagna"}), ["Sa"],
+                          moon_signs=values)["saturnByMoonSign"]
+    c.eq("Kaṇṭaka from the Lagna: kantaka None", [(e["moonSign"], e["kantaka"]) for e in lg], [(3, None), (4, None)])
+    c.eq("Kaṇṭaka from the Lagna: the rest stand", [(e["sadeSati"], e["ashtama"], e["dhaiya"]) for e in lg],
+         [(e["sadeSati"], e["ashtama"], e["dhaiya"]) for e in base])
     c.done()

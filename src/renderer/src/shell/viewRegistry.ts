@@ -84,13 +84,14 @@ export const SECTION_DEFS: readonly SectionDef[] = [
     id: 'strength',
     digit: 5,
     label: 'Strength',
-    aliases: ['shadbala', 'ashtakavarga', 'bindus', 'sav', 'bala'],
+    aliases: ['shadbala', 'ashtakavarga', 'bindus', 'sav', 'bala', 'gati'],
     blurb: 'Ṣaḍbala, bhāva bala and the aṣṭakavarga tables',
-    preview: 'Ṣaḍbala against the required strength, its components and iṣṭa / kaṣṭa phala, and bhāva bala. Aṣṭakavarga (beside Ṣaḍbala in the view bar) holds the bhinnāṣṭakavarga, prastāra, śodhana and piṇḍa.',
+    preview: 'Ṣaḍbala against the required strength, its components and iṣṭa / kaṣṭa phala, and bhāva bala. Aṣṭakavarga (beside Ṣaḍbala in the view bar) holds the bhinnāṣṭakavarga, prastāra, śodhana and piṇḍa. Gati (the third) dials each graha at its distance from the Sun, with its combustion and retrograde arcs and the motion table.',
     right: 'slot',
     subs: [
       { id: 'strength', label: 'Ṣaḍbala' },
       { id: 'ashtakavarga', label: 'Aṣṭakavarga' },
+      { id: 'gati', label: 'Gati' },
     ],
   },
   {

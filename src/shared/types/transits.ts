@@ -89,7 +89,7 @@ export interface TransitBodyState {
 /** The natal facts the Saturn cycle and gocara need (transits §1.1). */
 export interface NatalRef {
   moonSign: SignIndex
-  /** Sidereal longitude of the natal Moon (degree-window Sāḍe Sātī). */
+  /** Sidereal longitude of the natal Moon (degree-window Sāṛhe Sātī). */
   moonLon: number
   lagnaSign: SignIndex
 }
@@ -109,6 +109,11 @@ export interface TransitLedger {
   events: TransitEvent[]
   /** Saturn cycle (transits §4); always computed, whatever `bodies` says. */
   saturn: SaturnCycle
+  /**
+   * transits §4.6: under an unknown birth time whose date holds two or more natal Moon signs (`unknownTime.moonSigns`),
+   * Śani's Moon-counted zones under each of them, in that order; [] at a known time or under one Moon sign.
+   */
+  saturnByMoonSign: SaturnMoonSignZones[]
   warnings: ChartWarning[]
 }
 
@@ -128,11 +133,11 @@ export interface SaturnRaw {
   sign: SignIndex | null
   /** House of `sign` from the zone's reference sign (1..12); null under the degree-window basis. */
   house: number | null
-  /** Sāḍe Sātī phase (1 rising, 2 peak, 3 setting); null for the other zones. */
+  /** Sāṛhe Sātī phase (1 rising, 2 peak, 3 setting); null for the other zones. */
   phase: 1 | 2 | 3 | null
 }
 
-/** One phase of a merged Sāḍe Sātī span, from its first entry to the next phase's first entry (transits §4.3). */
+/** One phase of a merged Sāṛhe Sātī span, from its first entry to the next phase's first entry (transits §4.3). */
 export interface SaturnPhaseSpan {
   phase: 1 | 2 | 3
   start: JdUt
@@ -147,7 +152,7 @@ export interface SaturnMerged {
   openStart: boolean
   /** The span may end after the search range (cut by the ephemeris limit). */
   openEnd: boolean
-  /** Sāḍe Sātī only: a partition of the span in order of first entry; [] for the other zones. */
+  /** Sāṛhe Sātī only: a partition of the span in order of first entry; [] for the other zones. */
   phases: SaturnPhaseSpan[]
 }
 
@@ -164,13 +169,27 @@ export interface SaturnZone {
 export interface SaturnCycle {
   /** The Saturn search range: the window ± 3653 days, cut to the ephemeris range (transits §4.1). */
   search: { lo: JdUt; hi: JdUt; clippedLo: boolean; clippedHi: boolean }
-  /** Sāḍe Sātī: 12th, 1st, 2nd sign from the natal Moon (or the degree window). */
+  /** Sāṛhe Sātī: 12th, 1st, 2nd sign from the natal Moon (or the degree window). */
   sadeSati: SaturnZone & { basis: TransitSettings['sadeSati']['basis'] }
   /** Aṣṭama Śani: the 8th sign from the natal Moon. */
   ashtama: SaturnZone
   /** Kaṇṭaka Śani: the 4th, 7th and 10th sign from the natal Moon, or the 1st, 4th, 7th and 10th from the Lagna (`house` tells them apart). */
   kantaka: SaturnZone
   /** Ḍhaiyā (small panoti): the 4th and 8th sign from the natal Moon. */
+  dhaiya: SaturnZone
+}
+
+/** Śani's Moon-counted zones under one natal Moon sign the birth date allows (transits §4.6). */
+export interface SaturnMoonSignZones {
+  /** The Moon sign the zones count from: one alternative of `unknownTime.moonSigns`, in its order. */
+  moonSign: SignIndex
+  /** Sāṛhe Sātī on the sign basis; null under `degreeWindow`, whose window turns on the Moon's degree. */
+  sadeSati: SaturnZone | null
+  /** Aṣṭama Śani: the 8th sign from `moonSign`. */
+  ashtama: SaturnZone
+  /** Kaṇṭaka Śani from `moonSign` (4th, 7th, 10th); null when Kaṇṭaka is counted from the Lagna. */
+  kantaka: SaturnZone | null
+  /** Ḍhaiyā: the 4th and 8th sign from `moonSign`. */
   dhaiya: SaturnZone
 }
 

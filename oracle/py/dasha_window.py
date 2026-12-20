@@ -9,10 +9,12 @@ The trees, seeds, year models and Chara years are the oracle's own (oracle/py/da
 from docs/spec/dashas.md, "DS"); the positions are SE's through dashas.sidereal_body and dashas.ascendant_longitude
 (Lahiri, geocentric, Rāhu by core.nodes.type: SE's mean or true node, DA §7.2). What is here: the boundaries of a
 window (DA §3.2), the counterpart of a boundary in a trial tree, the period with its MD cycle number and key path (DA
-§3.3; for a nakṣatra system y_b - Θ(k) + C x s_b(k)), the shift, the envelope and its pieces (DA §3.4) by the exact
+§3.3; for a nakṣatra system y_b - Θ(k) + C x s_b(k)), the shift, the envelope and its pieces (DA §3.4) by the
 reference algorithm of DA §3.5 (the edges E_struct and E_cal on the 1-ms grid, the candidates K_b, Θ and g walked
 outward from 0; under the time method φ from one ingress and egress per E_struct run), the refusals (DA §3.1), the
-window expansion (DA §4) and the dump section (DA §7.2).
+window expansion (DA §4) and the dump section (DA §7.2). That algorithm is exact but for its stated limit: under
+core.nodes.type 'true', two of a node's stations, or two sign changes of a knrao speed difference with a node, that
+fall between the same two samples (so less than CHUNK_MS, 10 minutes, apart) are not split (sign_changes).
 
 A trial chart at k (DA §1, IC §10 BT6) is the chart at jd(k) = jdUt + k / 86400000 with ΔT held: SE's ΔT is whatever
 the caller fixed (the dump fixes it per case with swe.set_delta_t_userdef), so calc_ut at jd(k) is the chart at
@@ -27,6 +29,9 @@ Entry points:
             shift_plus_days, pieces}], "max_dev_days"}; Refused(INVALID_INPUT | DATE_OUT_OF_RANGE)
     counterpart_year(ctx, boundary, k), shift_at(ctx, boundary, k)
                                                           -> DA §3.3 y_b(k), §3.4 shift_b(k) at any k in [-U, U]
+    stations(sky, g, U), speed_crossings(sky, A, B, U), chara_edges(sky, U, variant)
+                                                          -> DA §3.5 Chara's split points and E_struct on any sky
+                                                             (DA §6 SkyAt: the trial charts', or a synthetic one)
     window_of(tree, start_jd, end_jd, depth)              -> DA §4: the periods that meet the window, nested
     expand_dasha_window(system, jd, lat, lon, st, start_jd, end_jd, depth, time_known=True, nodes="mean")
     dasha_window_ext(case)                                -> the "dasha-window-ext" section of a dump case
@@ -262,21 +267,22 @@ class _Sky:
         return {g: self.lon_of(g, k) for g in CHARA_POINTS}
 
 
-def sign_changes(positive, U, step):
-    """DA §3.5: the k in (-U, U] at which the boolean positive(k) (a speed's sign, or the sign of a difference of two
+def sign_changes(flag, U, step):
+    """DA §3.5: the k in (-U, U] at which the boolean flag(k) (a speed's sign, or the sign of a difference of two
     speeds) changes, found where it differs between samples `step` ms apart (from -U, and the end U), each bisected to
-    the least ms with the later value. Two changes between the same two samples cancel and are not found: the stated
-    limit of the step."""
+    the least ms with the later value. Two changes that fall between the same two samples (so less than `step` apart;
+    for a true node CHUNK_MS, 10 minutes) are not split, and neither is found; a pair with a sample between them is
+    split, however close the two are. This is DA §3.5's stated limit."""
     grid = list(range(-U, U, step)) + [U]
     out = []
     for a, b in zip(grid, grid[1:]):
-        later = positive(b)
-        if positive(a) == later:
+        later = flag(b)
+        if flag(a) == later:
             continue
         lo, hi = a, b
         while hi - lo > 1:
             mid = (lo + hi) // 2
-            if positive(mid) == later:
+            if flag(mid) == later:
                 hi = mid
             else:
                 lo = mid
@@ -286,30 +292,37 @@ def sign_changes(positive, U, step):
 
 def speed_step(sky, g):
     """DA §3.5: the sampling step of g's speed, 10 minutes (CHUNK_MS) for Rāhu and Ketu under core.nodes.type 'true'
-    (the true node's stations come in pairs that can lie minutes apart), else 1 hour."""
+    (the true node's stations come in pairs that can lie minutes apart; two between the same two samples, so less
+    than CHUNK_MS apart, are not split, as sign_changes states), else 1 hour."""
     return CHUNK_MS if g in ("Ra", "Ke") and sky.nodes == "true" else HOUR_MS
 
 
 def stations(sky, g, U):
-    """DA §3.5: the stations of g in (-U, U], where its SE speed changes sign (Ketu's speed is Rāhu's); none for the
-    Lagna, the Sun and the Moon, which move forward monotonically."""
+    """DA §3.5: the stations of g in (-U, U], where its SE speed changes sign (Ketu's speed is Rāhu's): the changes of
+    the class `speed < 0`, which is astro-core's `retrograde` for Ma, Me, Ju, Ve and Sa (AC §7.1); for Rāhu it is the
+    sign of its speed, not its reported `retrograde`, which `nodes.alwaysRetrograde` (true by default) holds true
+    whatever the speed (AC §3.2). Each station is the least ms with the later class (a speed of exactly 0 at a ms is
+    not in the class); none for the Lagna, the Sun and the Moon, which move forward monotonically."""
     if g in _DIRECT:
         return []
-    return sign_changes(lambda k: sky.pos(g, k)[1] > 0, U, speed_step(sky, g))
+    return sign_changes(lambda k: sky.pos(g, k)[1] < 0, U, speed_step(sky, g))
 
 
 def speed_crossings(sky, A, B, U):
-    """DA §3.5: the k in (-U, U] where speed(A) - speed(B) changes sign, sampled at B's step (B is a node: 10 minutes
-    under core.nodes.type 'true', else 1 hour); between two of them degInSign(A) - degInSign(B) is monotonic while
-    both signs are fixed."""
-    return sign_changes(lambda k: sky.pos(A, k)[1] - sky.pos(B, k)[1] > 0, U, speed_step(sky, B))
+    """DA §3.5: the k in (-U, U] where speed(A) - speed(B) changes sign (the changes of `speed(A) - speed(B) < 0`, as
+    `stations`), sampled at B's step (B is a node: 10 minutes under core.nodes.type 'true', else 1 hour; two changes
+    between the same two samples, so less than that step apart, are not split, as sign_changes states); between two
+    of them degInSign(A) - degInSign(B) is monotonic while both signs are fixed."""
+    return sign_changes(lambda k: sky.pos(A, k)[1] - sky.pos(B, k)[1] < 0, U, speed_step(sky, B))
 
 
-def _chara_edges(sky, U, variant):
+def chara_edges(sky, U, variant):
     """DA §3.5 E_struct for Chara: the changes of the Lagna's sign, the nine grahas' signs (each monotonic piece
     between its stations bisected) and, under knrao, of degInSign(Ma) > degInSign(Ke) and degInSign(Sa) >
     degInSign(Ra) (bisected on the pieces split at both grahas' stations and sign edges and where their speeds
-    cross)."""
+    cross). `sky` is any sky (DA §6's SkyAt; the trial charts' _Sky, or a synthetic one): pos(g, k) -> (longitude,
+    speed in °/day) and lon_of(g, k) for g in CHARA_POINTS at an integer k in ms, and `nodes` (core.nodes.type), which
+    sets the nodes' sampling step."""
     edges, turns, sign_edges = set(), {}, {}
     for g in CHARA_POINTS:
         turns[g] = stations(sky, g, U)
@@ -489,7 +502,7 @@ class EnvelopeContext:
         self.sky = _Sky(jd, lat, lon, nodes)
         self._phi, self._index, self._seeds, self._models, self._layouts = {}, {}, {}, {}, {}
         if system == "chara":
-            self.edges = _chara_edges(self.sky, U, st["chara.variant"]) if U > 0 else set()
+            self.edges = chara_edges(self.sky, U, st["chara.variant"]) if U > 0 else set()
         else:
             self.edges = set()
             if U > 0:

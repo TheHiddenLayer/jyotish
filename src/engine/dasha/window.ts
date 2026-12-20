@@ -6,9 +6,12 @@
  *   every field but `children`, which holds exactly the children that meet the window.
  * - DA2 `dashaBoundaryEnvelope` (§3): for each boundary of the tree in a window (the start of a period of level ≤ d), the
  *   least and the greatest shift of its counterpart (the trial tree's period with the same MD cycle and key path, §3.3)
- *   over every trial birth instant of the 1-ms grid within ±U. The extremes are exact: they lie on the ends of the runs
- *   between the edges of the seed's classification (and of the calendar's, under `calendarYear`), which the reference
- *   algorithm of §3.5 lists (§3.5 "Why K_b is enough").
+ *   over every trial birth instant of the 1-ms grid within ±U. The extremes lie on the ends of the runs between the
+ *   edges of the seed's classification (and of the calendar's, under `calendarYear`), which the reference algorithm of
+ *   §3.5 lists (§3.5 "Why K_b is enough"). They are exact except for §3.5's stated limit: under `core.nodes.type =
+ *   'true'`, two node stations, or two sign changes of a knrao speed difference with a node, that fall between the
+ *   same two samples (so less than `CHUNK_MS` apart) are not split, so a Chara edge crossed twice between them is
+ *   missed.
  *
  * Both refuse an unknown birth time (§3.1, §4; unknown-time §7.2); DA2 refuses a Lagna seed beyond the polar rule.
  */
@@ -51,7 +54,11 @@ import { firstYoginiIndex, YOGINI, YOGINI_NAMES } from './yogini'
 type NakshatraSystem = Exclude<DashaSystem, 'chara'>
 
 const MS_PER_HOUR = 3_600_000
-/** §3.5: the split grid of the edge search; no classification moves through a whole circle of its parts within it. */
+/**
+ * §3.5: the split grid of the edge search (no classification moves through a whole circle of its parts within it); also
+ * the step at which the nodes' speeds are sampled under `core.nodes.type = 'true'`, for their stations and for a knrao
+ * speed difference with a node (§3.5 "Finding the edges").
+ */
 const CHUNK_MS = 600_000
 /** JD of the Unix epoch (dashas §1.2.2 `u0`). */
 const JD_UNIX_EPOCH = 2440587.5
@@ -246,9 +253,18 @@ export function signChanges(f: (k: number) => number, uMs: number, stepMs: numbe
 // The trial sky: positions at jd(k) (the BT6 trial chart's, IC §10)
 // ---------------------------------------------------------------------------------------------------
 
-class TrialSky {
-  private readonly lons = new Map<string, number>()
-  private readonly speeds = new Map<string, number>()
+/** The positions the Chara edge search reads at jd(k) (§3.5): `TrialSky`'s, or a synthetic sky's in the tests. */
+export interface SkyAt {
+  /** The sidereal longitude of a graha or of the Lagna at jd(k), degrees in [0, 360). */
+  lon(body: PlanetId | 'As', k: number): number
+  /** The graha's sidereal speed in longitude at jd(k), °/day. */
+  speed(body: PlanetId, k: number): number
+}
+
+class TrialSky implements SkyAt {
+  /** One SE position per (graha, k): its longitude and its speed, which `lon` and `speed` both read. */
+  private readonly positions = new Map<string, { lon: number; speed: number }>()
+  private readonly lagnas = new Map<number, number>()
   readonly eph: DashaEphemeris
   constructor(
     readonly jdUt: JdUt,
@@ -260,25 +276,29 @@ class TrialSky {
   jd(k: number): JdUt {
     return jdAtMs(this.jdUt, k) // §1: the quotient first, then the sum (AC §1.4.3)
   }
-  /** The sidereal longitude of a graha or of the Lagna at jd(k), as the trial chart computes it (memoised). */
-  lon(body: PlanetId | 'As', k: number): number {
+  private position(body: PlanetId, k: number): { lon: number; speed: number } {
     const key = `${body}|${k}`
-    let v = this.lons.get(key)
+    let v = this.positions.get(key)
     if (v === undefined) {
-      v = body === 'As' ? lagnaPosition(this.jd(k), this.geo, this.settings).lon : siderealPosition(this.jd(k), body, this.settings, this.geo).lon
-      this.lons.set(key, v)
+      const p = siderealPosition(this.jd(k), body, this.settings, this.geo)
+      v = { lon: p.lon, speed: p.speedLon }
+      this.positions.set(key, v)
     }
     return v
   }
-  /** The graha's sidereal speed in longitude at jd(k), °/day (memoised). */
-  speed(body: PlanetId, k: number): number {
-    const key = `${body}|${k}`
-    let v = this.speeds.get(key)
+  /** The sidereal longitude of a graha or of the Lagna at jd(k), as the trial chart computes it (memoised). */
+  lon(body: PlanetId | 'As', k: number): number {
+    if (body !== 'As') return this.position(body, k).lon
+    let v = this.lagnas.get(k)
     if (v === undefined) {
-      v = siderealPosition(this.jd(k), body, this.settings, this.geo).speedLon
-      this.speeds.set(key, v)
+      v = lagnaPosition(this.jd(k), this.geo, this.settings).lon
+      this.lagnas.set(k, v)
     }
     return v
+  }
+  /** The graha's sidereal speed in longitude at jd(k), °/day (memoised); Ketu's is Rāhu's (astro-core §3.1). */
+  speed(body: PlanetId, k: number): number {
+    return this.position(body === 'Ke' ? 'Ra' : body, k).speed
   }
 }
 
@@ -697,18 +717,13 @@ export interface EnvelopeArgs {
 }
 
 /** A piece of §3.4: [min, max] of the shift in days over one stretch between the counterpart's jumps. */
-export type ShiftPiece = [number, number]
+type ShiftPiece = [number, number]
 
-/** DA2 on a computed chart, with `E_struct` (§3.5) and the pieces (§3.4) for the cross-check dump (§7.2). */
+/** DA2 on a computed chart, with `E_struct` (§3.5) for the cross-check dump (§7.2). */
 export interface EnvelopeResult {
   envelope: DashaBoundaryEnvelope
   /** §3.5 `E_struct`, ascending. */
   edgesMs: number[]
-  /**
-   * §3.4 `pieces` of each boundary, index-aligned with `envelope.boundaries`: ascending, disjoint, the first min
-   * `shiftMinusDays` and the greatest max `shiftPlusDays`. Not in IC's contract yet (IR-DA §12 item 7).
-   */
-  pieces: ShiftPiece[][]
 }
 
 const plusZero = (x: number): number => (x === 0 ? 0 : x)
@@ -751,7 +766,6 @@ export function dashaEnvelopeFrom(chart: ChartResult, args: EnvelopeArgs, signal
   const instantAt = cal === null ? trueSolarInstants(tree, sky) : trialCalendarMap(cal.zone, jdUt, cal.clock)
   const calendar = cal === null || uMs === 0 ? null : new CalendarEdges(cal.zone, cal.clock, jdUt, uMs)
   const rows: DashaBoundaryEnvelope['boundaries'] = []
-  const pieces: ShiftPiece[][] = []
   for (const { period: p, path } of boundaries) {
     poll(signal)
     const y = (k: number): number => counterparts.offset(p, k)
@@ -764,12 +778,11 @@ export function dashaEnvelopeFrom(chart: ChartResult, args: EnvelopeArgs, signal
       if (s < minus) minus = s
       if (s > plus) plus = s
     }
-    rows.push({ path, level: p.level, jdUt: p.startJdUt, shiftMinusDays: plusZero(minus), shiftPlusDays: plusZero(plus) })
-    pieces.push(piecesOf(ks, shifts, counterparts.jumps(p)))
+    rows.push({ path, level: p.level, jdUt: p.startJdUt, shiftMinusDays: plusZero(minus), shiftPlusDays: plusZero(plus), pieces: piecesOf(ks, shifts, counterparts.jumps(p)) })
   }
   let maxDevDays = 0
   for (const r of rows) maxDevDays = Math.max(maxDevDays, -r.shiftMinusDays, r.shiftPlusDays)
-  return { envelope: { system, uncertaintySec, boundaries: rows, maxDevDays: plusZero(maxDevDays) }, edgesMs, pieces }
+  return { envelope: { system, uncertaintySec, boundaries: rows, maxDevDays: plusZero(maxDevDays) }, edgesMs }
 }
 
 /** {base} ∪ {e − 1, e : e ∈ edges} ∪ extra, ascending and unique. */
@@ -981,32 +994,47 @@ const KNRAO_PAIRS: readonly (readonly [PlanetId, PlanetId])[] = [
 ]
 
 /**
- * §3.5 E_struct for Chara: the Lagna's sign, the nine grahas' signs and, under `knrao`, the two degree comparisons of DS
- * §5.3 step 4, on the grid split at every graha's stations and, under `knrao`, where the two compared speeds are equal.
- * The sampling step is 1 hour, and 10 minutes for the true node's stations and for a comparison with it.
+ * §3.5: the grahas whose speed can change sign, so whose stations split Chara's edge search. The Sun and the Moon never
+ * station, and Ketu's speed is Rāhu's (astro-core §3.1), so Rāhu's stations are Ketu's.
  */
-function charaEdges(sky: TrialSky, settings: CalcSettings, uMs: number, signal: CancelSignal | undefined): number[] {
-  if (uMs === 0) return []
-  const trueNodes = settings.core.nodes.type === 'true'
+const STATIONING: readonly PlanetId[] = ['Ma', 'Me', 'Ju', 'Ve', 'Sa', 'Ra']
+
+/**
+ * §3.5: the split points of Chara's edge search in (−U, U), ascending and unique: the stations of every graha that can
+ * station and, when `knrao`, the sign changes of the two compared speed differences `speed(A) − speed(B)` (DS §5.3 step
+ * 4). The sampling step is 1 hour, and `CHUNK_MS` for a node's speed under `trueNodes` (for its stations, and for a
+ * difference with it).
+ */
+export function charaSplits(speed: SkyAt['speed'], uMs: number, trueNodes: boolean, knrao: boolean, signal?: CancelSignal): number[] {
   const stepOf = (g: PlanetId): number => (trueNodes && (g === 'Ra' || g === 'Ke') ? CHUNK_MS : MS_PER_HOUR)
-  const knrao = settings.dasha.chara.variant === 'knrao'
-  const splits: number[] = []
-  for (const g of PLANET_IDS) {
+  const splits = new Set<number>()
+  for (const g of STATIONING) {
     poll(signal)
-    splits.push(...signChanges((k) => sky.speed(g, k), uMs, stepOf(g)))
+    for (const k of signChanges((t) => speed(g, t), uMs, stepOf(g))) splits.add(k)
   }
   if (knrao) {
     for (const [a, b] of KNRAO_PAIRS) {
       poll(signal)
-      splits.push(...signChanges((k) => sky.speed(a, k) - sky.speed(b, k), uMs, Math.min(stepOf(a), stepOf(b))))
+      for (const k of signChanges((t) => speed(a, t) - speed(b, t), uMs, Math.min(stepOf(a), stepOf(b)))) splits.add(k)
     }
   }
+  return [...splits].filter((k) => k > -uMs && k < uMs).sort((x, y) => x - y)
+}
+
+/**
+ * §3.5 E_struct for Chara: the Lagna's sign, the nine grahas' signs and, under `knrao`, the two degree comparisons of DS
+ * §5.3 step 4, on the grid split at `charaSplits`.
+ */
+export function charaEdges(sky: SkyAt, settings: CalcSettings, uMs: number, signal?: CancelSignal): number[] {
+  if (uMs === 0) return []
+  const knrao = settings.dasha.chara.variant === 'knrao'
+  const splits = charaSplits((g, k) => sky.speed(g, k), uMs, settings.core.nodes.type === 'true', knrao, signal)
   const deg = (g: PlanetId, k: number): number => splitLongitude(sky.lon(g, k)).deg
   const c = (k: number): string => {
     const parts = [splitLongitude(sky.lon('As', k)).sign, ...PLANET_IDS.map((g) => splitLongitude(sky.lon(g, k)).sign)].join(',')
     return knrao ? `${parts};${KNRAO_PAIRS.map(([a, b]) => (deg(a, k) > deg(b, k) ? 1 : 0)).join('')}` : parts
   }
-  return edgesOf(c, splitGrid(uMs, splits.filter((s) => s > -uMs && s < uMs)), signal)
+  return edgesOf(c, splitGrid(uMs, splits), signal)
 }
 
 /**

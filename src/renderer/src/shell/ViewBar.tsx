@@ -7,7 +7,10 @@
  * reference, and the bar has no inspector control while it is (⌥⌘I and the palette hide it); once hidden, the bar ends
  * with its toggle, the visible way back. Below 1280 it is a drawer and the bar always ends with its toggle. When the
  * window is too narrow for the tabs and the right side on one line (zoomed to 150–200 %), the right side moves to a second line rather than squeezing the tabs. A tab names its panel
- * (`aria-controls`) only once that panel is mounted (sections mount on first visit).
+ * (`aria-controls`) only once that panel is mounted (sections mount on first visit). A tab whose chart is still computed
+ * (U3 §1 The opening tab) can show its Overview alone (`only`): every other section is `aria-disabled`, drawn in the
+ * disabled ink and titled with why, and a press on it says why and changes nothing (its digit says the same: AppShell,
+ * keymap `OPENING_KEYMAP`).
  */
 import { useCallback, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -33,20 +36,25 @@ export function ViewBar(props: {
   inspectorOpen: boolean
   onToggleInspector: () => void
   singleKeys: boolean
+  /** The one section that can show while the tab's chart is computed; the others are `aria-disabled`. */
+  only?: SectionId
 }): React.JSX.Element {
-  const { sections, value, onChange, idPrefix } = props
-  const { display, setDisplay, mode } = useApp()
+  const { sections, value, onChange, idPrefix, only } = props
+  const { display, setDisplay, mode, announce } = useApp()
   const refs = useRef(new Map<string, HTMLButtonElement>())
   const right = sections.find((s) => s.id === value)?.right ?? 'slot'
   const slotRef = useCallback((el: HTMLDivElement | null) => setViewBarSlotElement(el), [])
+  const off = (s: SectionId): boolean => only !== undefined && s !== only
+  // the arrows move among the sections that can show
+  const open = sections.filter((s) => !off(s.id))
   const onKey = (e: KeyboardEvent<HTMLDivElement>): void => {
-    const i = sections.findIndex((s) => s.id === value)
+    const i = open.findIndex((s) => s.id === value)
     let j = -1
-    if (e.key === 'ArrowRight') j = (i + 1) % sections.length
-    else if (e.key === 'ArrowLeft') j = (i - 1 + sections.length) % sections.length
+    if (e.key === 'ArrowRight') j = (i + 1) % open.length
+    else if (e.key === 'ArrowLeft') j = (i - 1 + open.length) % open.length
     else if (e.key === 'Home') j = 0
-    else if (e.key === 'End') j = sections.length - 1
-    const t = sections[j]
+    else if (e.key === 'End') j = open.length - 1
+    const t = open[j]
     if (!t) return
     e.preventDefault()
     onChange(t.id)
@@ -68,10 +76,11 @@ export function ViewBar(props: {
             id={`${idPrefix}-tab-${s.id}`}
             aria-controls={props.mounted.includes(s.id) ? panelId(props.panelPrefix, s.id) : undefined}
             aria-selected={s.id === value}
+            aria-disabled={off(s.id) || undefined}
             tabIndex={s.id === value ? 0 : -1}
-            aria-keyshortcuts={props.singleKeys ? String(s.digit) : undefined}
-            title={props.singleKeys ? `${s.label} (${s.digit})` : s.label}
-            onClick={() => onChange(s.id)}
+            aria-keyshortcuts={props.singleKeys && !off(s.id) ? String(s.digit) : undefined}
+            title={off(s.id) ? waitWords(s.label) : props.singleKeys ? `${s.label} (${s.digit})` : s.label}
+            onClick={() => (off(s.id) ? announce(waitWords(s.label)) : onChange(s.id))}
           >
             {props.singleKeys && <kbd aria-hidden="true">{s.digit}</kbd>}
             <Txt>{s.label}</Txt>
@@ -140,6 +149,11 @@ export function ViewBar(props: {
       )}
     </div>
   )
+}
+
+/** Why a section cannot show yet (`only`): its title, and what a press on it or its digit says. */
+export function waitWords(label: string): string {
+  return `${label} shows once the chart is computed`
 }
 
 function StyleOpt({ icon, text }: { icon: 'north' | 'south' | 'east'; text: string }): React.JSX.Element {

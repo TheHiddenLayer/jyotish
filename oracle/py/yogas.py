@@ -17,19 +17,22 @@ Upstream facts (Y §2) come from the existing oracle helpers, never re-implement
 No yoga rule reads a degree (Y §1.1): every rule below works on signs, labels, booleans and natures only.
 
 Package IR-YO (docs/spec/redesign/IR-YO.md, cited YO §x) adds to every evaluated condition its `refs` (YO1), `label`
-and `fact` (YO3), and to every item its `figure.template` (YO2). That part was written only from the IR-YO spec delta
-(its §2.4 test and label table and §3.1 template table are transcribed below, by family and condition id); the
+and `fact` (YO3), to every item its `figure.template` (YO2), and to every condition and cancellation of an undetermined
+item the YO §4.4 fields `valueVaries`, `passVaries` and `appliesVaries`. That part was written only from the IR-YO spec
+delta (its §2.4 test and label table and §3.1 template table are transcribed below, by family and condition id); the
 TypeScript sources of IR-YO were not read.
 
 Entry points:
     evaluate(lagna_lon, lons, s=None, time_known=True, retro=None, indeterminate=None, window=None)
                                                                     -> the Y §8 "yogas-ext" object (with YO §6's fields)
-    window_presence(window, s, keys)                                -> Y §4.1 presenceVaries / participantsVary
+    window_presence(window, s, keys, rules=())                      -> Y §4.1 presenceVaries / participantsVary, and
+                                                                       YO §4.4's fields of the items in `rules`
     yogas_ext(case)                                                 -> the same for a dump case (calc patch applied)
     parivartana_class(hA, hB)                                       -> "dainya" | "khala" | "maha" (Y §3.16)
     refs(f, fact_key, test, value, veto, ruled=None)                -> YO §2.2 refs of one condition
     fact_text(f, fact_key, test, value, bind)                       -> YO §4.2 fact of one condition
     label_text(scope, cid, bind)                                    -> YO §4.1 label of one condition
+    fact_value(f, fact_key), holds(f, fact_key, test, value)        -> Y §2 value and YO §2.4 pass of one fact key
 All values are integers, strings, booleans, null or lists of them: compare.py compares them exactly (Y §8: no
 TOLERANCE hook).
 """
@@ -103,6 +106,11 @@ FIXED_RULES = {
     "neechabhanga": ("nb.a-f", False, PD, "7.26, 7.28-29"),                           # Y §3.15, Q19 (no PD 7.27)
     "parivartana": ("pd-6.32", False, PD, "6.32"),
 }
+# Y §4.1 Decision: the grahas whose combust flag the catalog reads (a condition combust(X) of some rule, under either
+# variant): Jupiter alone, Gajakesari's notCombust under bphs-36.3 (Y §3.4). The window (unknown_time.yoga_window) cuts
+# at the changes of these flags, under either Gajakesari variant, and of no other; test_yogas checks the list against
+# the catalog's rules.
+COMBUST_READ = ["Ju"]
 
 # Y §5.4 flags (NS R34 `unverified:<component>`)
 FLAG_DHANA = "unverified:yogas.dhana.pairTable"
@@ -609,7 +617,7 @@ def neechabhanga_items(f, tk):
 
 
 def parivartana_class(ha, hb):
-    """Y §3.16: dainya if either house is a dusthana, else khala if either is the 3rd, else maha."""
+    """Y §3.16: dainya if either house is a duḥsthāna, else khala if either is the 3rd, else maha."""
     if ha in DUSTHANA or hb in DUSTHANA:
         return "dainya"
     if ha == 3 or hb == 3:
@@ -1024,6 +1032,106 @@ def describe(items, f):
 
 
 # ---------------------------------------------------------------------------------------------
+# IR-YO §4.4: which working-moment values of an undetermined item can differ within the window
+# ---------------------------------------------------------------------------------------------
+
+
+def fact_value(f, fact_key):
+    """Y §2: the value of the fact named by `fact_key` on the facts `f`, as the catalog (Y §3.3-§3.16) computes it;
+    null for houseFrom(none,·) and houseFrom(X,X) (Y §3.15 [IMPL]). rasiAspect, which core@1 never reads, raises."""
+    m = _FACT_KEY.match(fact_key)
+    if m is None:
+        raise ValueError("yogas oracle: not a fact key %r" % fact_key)
+    name, args = m.group(1), m.group(2).split(",")
+    if name == "houseFrom":
+        return None if args[0] in ("none", args[1]) else f.house_from(*args)
+    if name == "grahasIn":
+        return f.grahas_in(int(args[0]), args[1], args[2])
+    if name == "lordOf":
+        return f.lord_of(int(args[0]))
+    by_graha = {"dignity": f.dignity, "combust": f.combust, "nature": f.nature, "d9Sign": f.d9}
+    if name in by_graha:
+        return by_graha[name][args[0]]
+    relations = {"grahasInKendra": f.grahas_in_kendra, "housesRuled": f.houses_ruled,
+                 "beneficsConjunct": f.benefics_conjunct, "beneficsFullAspect": f.benefics_full_aspect,
+                 "sameSign": f.same_sign, "fullAspect": f.full_aspect, "mutualFullAspect": f.mutual_full_aspect,
+                 "exchange": f.exchange}
+    if name in relations:
+        return relations[name](*args)
+    raise ValueError("yogas oracle: no Y §2 fact %r in core@1" % name)
+
+
+def holds(f, fact_key, test, value):
+    """YO §2.1 / §2.4: whether `value`, the value of `fact_key` on the facts `f`, meets the condition's test (YO §2.1
+    notation). `always` passes; any other test fails on a null value (Y §3.15 [IMPL]); `only benefics` reads the
+    natures of `f`; `= EXALT[P]` reads P from the fact key d9Sign(P)."""
+    op, operand = _test(test)
+    if op == "always":
+        return True
+    if value is None:
+        return False
+    if op == "≥ 1":
+        return len(value) >= 1
+    if op == "= 0":
+        return len(value) == 0
+    if op == "only benefics":
+        return len(value) >= 1 and all(f.nature[p] == "benefic" for p in value)
+    if op in ("∈", "∉"):
+        return (value in operand) == (op == "∈")
+    if operand == "EXALT[P]":
+        literal = EXALT[_FACT_KEY.match(fact_key).group(2)]
+    else:
+        literal = {"true": True, "malefic": "malefic"}[operand]
+    return (value == literal) == (op == "=")
+
+
+def _rule_conditions(it):
+    """YO §4.4 "Where they are set": the conditions of an item's own rule (scope its catalog id), then those of each of
+    its cancellations (scope the ruleId), each as (scope, condition), in output order."""
+    return [(it["id"], c) for c in it["conditions"]] + [(rc["ruleId"], c) for rc in it["cancellations"]
+                                                       for c in rc["conditions"]]
+
+
+def _rules_at(f, it, bind):
+    """YO §4.4 "The rules evaluated": the item's own rule and each cancellation rule as built at the working moment
+    (`it`, with its fact keys), evaluated by Y §3 on the facts `f`, whether or not the catalog emits the item there.
+    Returns ([(fact, pass)] in _rule_conditions order, [applies] per cancellation); the fact is YO §4.2's, built from
+    the working moment's fact key on `f` (with `bind`, the item's bindings)."""
+    def one(scope, c):
+        test = CONDITION_RULES[(scope, c["id"])][0]
+        v = fact_value(f, c["factKey"])
+        return fact_text(f, c["factKey"], test, v, bind), holds(f, c["factKey"], test, v)
+    told = [one(scope, c) for scope, c in _rule_conditions(it)]
+    applies, i = [], len(it["conditions"])
+    for rc in it["cancellations"]:
+        n = len(rc["conditions"])
+        applies.append(cnf([{"group": c["group"], "pass": ok} for c, (_t, ok) in zip(rc["conditions"], told[i:i + n])]))
+        i += n
+    return told, applies
+
+
+def _no_window(it):
+    """Y §4.1 and YO §4.4 "A chart with no window": every field true, but those the fact key decides whatever the
+    window (§4.4 Consequences): a condition whose value is null has both fields false, and a test `always` has
+    passVaries false."""
+    conds = _rule_conditions(it)
+    return {"presenceVaries": True, "participantsVary": True,
+            "valueVaries": [c["value"] is not None for _s, c in conds],
+            "passVaries": [c["value"] is not None and CONDITION_RULES[(s, c["id"])][0] != "always" for s, c in conds],
+            "appliesVaries": [True] * len(it["cancellations"])}
+
+
+def _set_varies(it, d):
+    """Y §4.1's two item fields and YO §4.4's fields (`d`, from window_presence or _no_window) on an undetermined
+    item, in place."""
+    it["presenceVaries"], it["participantsVary"] = d["presenceVaries"], d["participantsVary"]
+    for (_s, c), vv, pv in zip(_rule_conditions(it), d["valueVaries"], d["passVaries"]):
+        c["valueVaries"], c["passVaries"] = vv, pv
+    for rc, av in zip(it["cancellations"], d["appliesVaries"]):
+        rc["appliesVaries"] = av
+
+
+# ---------------------------------------------------------------------------------------------
 # Y §5 output assembly and Y §8 dump
 # ---------------------------------------------------------------------------------------------
 
@@ -1045,21 +1153,23 @@ def evaluate(lagna_lon, lons, s=None, time_known=True, retro=None, indeterminate
     `indeterminate` = for an unknown time, the chart's unknown-time keys (UT-7; e.g. unknown_time.analyse(...)
     ["indeterminate"]): an item none of whose keys is listed is applicable (Y §4). Without it every item of an
     unknown-time chart is undetermined. `window` = the Y §4.1 segments (window_presence) that decide each undetermined
-    item's presenceVaries and participantsVary; without it both are true."""
+    item's presenceVaries and participantsVary, and YO §4.4's valueVaries and passVaries of its conditions and
+    appliesVaries of its cancellations; without it YO §4.4's no-window rule (_no_window) decides them."""
     s = settings() if s is None else s
     tk = True if time_known is not False else UnknownTime(indeterminate)
     f = Facts(lagna_lon, lons, s, retro)
     items = catalog_items(f, tk, s)
     describe(items, f)  # YO1-YO3 from the working-moment facts only (YO §5, §9 D13)
     if tk is not True:
-        # Y §4.1: the presence-level decision of each undetermined item over the window (both true without one)
-        open_keys = [it["key"] for it in items if it["applicable"] is not True]
-        decided = window_presence(window, s, open_keys) if window is not None and open_keys else {}
-        for it in items:
-            if it["applicable"] is True:
-                continue
-            d = decided.get(it["key"], {"presenceVaries": True, "participantsVary": True})
-            it["presenceVaries"], it["participantsVary"] = d["presenceVaries"], d["participantsVary"]
+        # Y §4.1 and YO §4.4: what of each undetermined item can differ within the window (IC §4: these fields are
+        # present exactly when the item is undetermined)
+        open_items = [it for it in items if it["applicable"] is not True]
+        if window is not None and open_items:
+            decided = window_presence(window, s, [it["key"] for it in open_items], open_items)
+        else:
+            decided = {it["key"]: _no_window(it) for it in open_items}
+        for it in open_items:
+            _set_varies(it, decided[it["key"]])
     gk, km = s["yogas.gajakesari"], s["yogas.kemadruma"]
     return {"catalog": CATALOG,
             "ruleVariants": {"gajakesari": gk, "kemadruma": km},
@@ -1089,14 +1199,13 @@ def catalog_items(f, tk, s):
     return items
 
 
-def window_presence(window, s, keys):
-    """Y §4.1: {key: {presenceVaries, participantsVary}} for the item keys `keys` over an unknown-time window.
-    `window` = {"points": [(lagna_lon, lons, retro)] at the midpoints of the segments between consecutive cuts
-    (unknown_time.yoga_window), "lagnaFree": the Lagna is not stable (every Lagna sign is taken in every segment)}.
-    The outcome at a segment is "absent" when the catalog on its facts does not emit the key or emits it with
-    present = false, else ("present", id, some cancellation applies); participants are () where absent. Where
-    Mercury's nature came from the nearest-tie rule both natures are taken (conservative)."""
-    seen = {k: (set(), set()) for k in keys}
+def _alternatives(window, s):
+    """Y §4.1's alternatives over a window: the facts at each segment's midpoint, each with its conservative
+    alternatives: both natures of Mercury where its nature came from the nearest-tie rule, and every Lagna sign when
+    the Lagna is not stable. Y §4.1 has no combust alternative: under measure = 'kalamsha' it cuts the window at each
+    change of a combust flag the catalog reads (COMBUST_READ; yogas §4.1 'The kālāṃśa combust flags', steps 1–4).
+    The oracle reads combustion under the default measure only (Facts; yogas-ext's calc variants do not include it),
+    so those cuts do not arise here."""
     for lagna_lon, lons, retro in window["points"]:
         base = Facts(lagna_lon, lons, s, retro)
         alts = [base]
@@ -1112,18 +1221,50 @@ def window_presence(window, s, keys):
                     g.sign = dict(f.sign, La=L)
                     free.append(g)
             alts = free
-        for f in alts:
-            emitted = {it["key"]: it for it in catalog_items(f, True, s)}
-            for k in keys:
-                it = emitted.get(k)
-                outcomes, parts = seen[k]
-                if it is None or not it["present"]:
-                    outcomes.add("absent")
-                    parts.add(())
-                else:
-                    outcomes.add(("present", it["id"], any(c["applies"] for c in it["cancellations"])))
-                    parts.add(tuple(it["participants"]))
-    return {k: {"presenceVaries": len(o) > 1, "participantsVary": len(p) > 1} for k, (o, p) in seen.items()}
+        yield from alts
+
+
+def window_presence(window, s, keys, rules=()):
+    """Y §4.1: {key: {presenceVaries, participantsVary}} for the item keys `keys` over an unknown-time window.
+    `window` = {"points": [(lagna_lon, lons, retro)] at the midpoints of the segments between consecutive cuts
+    (unknown_time.yoga_window), "lagnaFree": the Lagna is not stable (every Lagna sign is taken in every segment)}.
+    The outcome at a segment is "absent" when the catalog on its facts does not emit the key or emits it with
+    present = false, else ("present", id, some cancellation applies); participants are () where absent. The facts are
+    taken over Y §4.1's alternatives (_alternatives).
+    `rules` = working-moment items (evaluate's, with their keys among `keys`) whose YO §4.4 fields are decided on the
+    same alternatives: each one's own and cancellation rules as built at the working moment are evaluated on every
+    alternative, whether the catalog emits the item there or not (_rules_at). Its entry then also holds valueVaries
+    and passVaries (one per condition, in _rule_conditions order: the YO §4.2 fact, resp. the pass, differs between
+    two alternatives) and appliesVaries (one per cancellation: its `applies` differs)."""
+    seen = {k: (set(), set()) for k in keys}
+    told = {}
+    for it in rules:
+        n = len(_rule_conditions(it))
+        told[it["key"]] = (it, bindings(it), [set() for _ in range(n)], [set() for _ in range(n)],
+                           [set() for _ in it["cancellations"]])
+    for f in _alternatives(window, s):
+        emitted = {it["key"]: it for it in catalog_items(f, True, s)}
+        for k in keys:
+            it = emitted.get(k)
+            outcomes, parts = seen[k]
+            if it is None or not it["present"]:
+                outcomes.add("absent")
+                parts.add(())
+            else:
+                outcomes.add(("present", it["id"], any(c["applies"] for c in it["cancellations"])))
+                parts.add(tuple(it["participants"]))
+        for it, bind, facts, passes, applies in told.values():
+            fp, ap = _rules_at(f, it, bind)
+            for (t, ok), ts, oks in zip(fp, facts, passes):
+                ts.add(t)
+                oks.add(ok)
+            for a, seen_a in zip(ap, applies):
+                seen_a.add(a)
+    out = {k: {"presenceVaries": len(o) > 1, "participantsVary": len(p) > 1} for k, (o, p) in seen.items()}
+    for k, (_it, _bind, facts, passes, applies) in told.items():
+        out[k].update(valueVaries=[len(x) > 1 for x in facts], passVaries=[len(x) > 1 for x in passes],
+                      appliesVaries=[len(x) > 1 for x in applies])
+    return out
 
 
 def yogas_ext(case):

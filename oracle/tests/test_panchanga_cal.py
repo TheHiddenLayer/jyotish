@@ -5,8 +5,9 @@ Run with pytest:
     python -I -m pytest oracle/tests/test_panchanga_cal.py
 
 Expected values come only from the fixture's "expected" blocks (Drik Panchang, JPL Horizons, SE documentation) and
-from test/fixtures/settings-epoch0-golden.json (output of the release before the defaults epoch, never regenerated;
-panchanga §2.5.3 P4). The fixture's "contrast" blocks and "seLahiriReference" are COMPUTED by an independent pyswisseph
+from test/fixtures/settings-epoch0-golden.json (output of the release before the defaults epoch, never regenerated
+except its three sun leaves, re-pinned once under Port-C ruling C51 by the raw-SE script oracle/tools/golden_sun.py;
+panchanga §2.5.3 P4, ruling C121). The fixture's "contrast" blocks and "seLahiriReference" are COMPUTED by an independent pyswisseph
 script; they are checked in their own functions, labelled as N-version cross-checks, never as expected values.
 """
 
@@ -32,6 +33,7 @@ import _vec
 import dump_settings
 import panchanga as p
 import panchanga_ext as x
+from tools import golden_sun
 
 SEC = 1.0 / 86400
 MIN = 60 * SEC
@@ -551,6 +553,14 @@ def test_def_01_golden_p4():
         bf = _golden_birth(case, fresh)
         _cmp_golden(c, key + " [cal LAHIRI]", bf, gp, CHART_KEYS)
         _cmp_golden(c, key + " [cal LAHIRI]", bf, golden["theme/" + case]["panchanga"], CAL_KEYS)
+    c.done()
+
+
+def test_def_01_golden_sun_leaves_from_raw_se():
+    """§2.5.3 P4 (Port-C ruling C121): the golden's sunrise, sunset and nextSunrise, the only leaves re-pinned, equal
+    the raw-SE script's slow-search values bit for bit in all 10 cases; nothing else of the golden is checked here."""
+    c = _vec.Checker("P4 golden sun leaves (C121)")
+    c.eq("golden cases whose sun leaves differ from oracle/tools/golden_sun.py", golden_sun.check(), [])
     c.done()
 
 

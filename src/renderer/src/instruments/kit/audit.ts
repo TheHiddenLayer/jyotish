@@ -7,11 +7,16 @@
  * per frame; a mark its frame cannot read is a failure, never skipped, and so is one read more than 0.01° or 1 s from
  * the value it registers (fail closed: no step need list it). What only the page knows (each text's rendered
  * advance, tabular figures, no `font` shorthand, no ellipsis, the card's HTML text, 24 px targets) is ui/domAudit.ts's,
- * so this module needs no DOM. The results are registered at `window.__verify.instruments[id]` beside `__chartVerify`,
- * and the view requests the kit's cache sends at `window.__verify.viewRequests`.
+ * so this module needs no DOM; the `+N` guard (`plusAfterFigure`, SCOPE C86) reads the texts the page draws, as
+ * ui/domAudit.ts collects them. The results are registered at `window.__verify.instruments[id]` beside `__chartVerify`;
+ * the view requests the kit's cache sends at `window.__verify.viewRequests`, the series a view read from an entry it
+ * did not ask at `window.__verify.viewHits`, the cache's cold-start hook at `window.__verify.cache`, the preset of an
+ * instrument's state at `window.__verify.prepare` (IK.md §13) and the open of a saved chart on one view at
+ * `window.__verify.openChart` (SCOPE C81; IK.md §16).
  */
 import { boxGap, clipToBox } from '../../model/wheel'
 import { angleAt, angleError, lonYInv, radialRInv, rulerXInv, timeXInv, wrap180 } from './frames'
+import type { InstrumentView } from './bus'
 import type { NoonScan } from './format'
 import { strokesOf, type Box, type FramePoint, type FrameTag, type Mark, type Pt, type Scene, type SceneFrame } from './scene'
 
@@ -228,6 +233,55 @@ export function auditScene(scene: Scene): AuditResult {
   }
 }
 
+/**
+ * A drawn text as the `+N` guard reads it (SCOPE C86; IK.md §7): its words, the boxes of its first and last lines (one
+ * box for a text on one line), in one coordinate space, and its size (px).
+ */
+export interface DrawnRun {
+  text: string
+  first: Box
+  last: Box
+  size: number
+}
+
+/** The note's compact count (`+N`, kit/leftOut.ts, SCOPE C64): `+` and whole digits, Latin or Devanagari, a word of its own. */
+const PLUS_N = /(?<=^|[\s·])\+[0-9०-९]+(?=$|[\s·])/gu
+/** Trailing spaces and `·` separators, set aside before a text's last character is read. */
+const TRAILING_SEPARATORS = /[\s·]+$/u
+/** A figure, Latin or Devanagari, as a text's last character. */
+const ENDS_IN_FIGURE = /[0-9०-९]$/u
+/** How far a text before a `+N` may reach past where the `+N`'s text begins (two adjacent texts' boxes, rounded). */
+const RUN_TOUCH_PX = 0.5
+
+/**
+ * Each drawn `+N` whose nearest text before it on its line, within 2 em, ends in a figure (SCOPE C86; IK.md §7): the
+ * count reads as an addend to that figure (`… 3 ⇄ 12 · +1`). The text before it is its own text's words before the
+ * `+N` where there are any; else the nearest other run whose last line ends at most 2 em (the `+N` run's size) left of
+ * where the `+N` run's first line begins (or `RUN_TOUCH_PX` past it), and whose last line's box holds that line's
+ * vertical middle (the same line, so the same baseline).
+ */
+export function plusAfterFigure(runs: readonly DrawnRun[]): string[] {
+  const problems: string[] = []
+  const said = runs.map((r) => r.text.replace(TRAILING_SEPARATORS, ''))
+  runs.forEach((r, i) => {
+    for (const m of r.text.matchAll(PLUS_N)) {
+      let before = r.text.slice(0, m.index).replace(TRAILING_SEPARATORS, '')
+      if (before === '') {
+        const mid = (r.first.y0 + r.first.y1) / 2
+        let gap = Infinity
+        runs.forEach((o, j) => {
+          const g = r.first.x0 - o.last.x1
+          if (j === i || said[j] === '' || g < -RUN_TOUCH_PX || g > 2 * r.size || g >= gap || mid < o.last.y0 || mid > o.last.y1) return
+          gap = g
+          before = said[j]!
+        })
+      }
+      if (ENDS_IN_FIGURE.test(before)) problems.push(`plus: “${m[0]}” follows “${before}” on its line, read as an addend (end the rung in a word, or N not drawn; SCOPE C86)`)
+    }
+  })
+  return problems
+}
+
 /** Whether a scene passes: no overlap, clip, crossing, small text or unread mark, and every reading within its bounds. */
 export function auditPasses(a: AuditResult): boolean {
   return (
@@ -259,6 +313,14 @@ export interface InstrumentVerify extends AuditResult {
   nodes: number
   /** From the mount's first render to the animation frame after its first commit (ms), or null before. */
   firstPaintMs: number | null
+  /**
+   * Whether that first paint was a mount's (`mount`, timed from its first render) or a drawing an `<Activity>` showed
+   * again (`show`, timed from the attach: no layout ran anew); null before, or where the drawing does not say (T-PERF
+   * times mounts only and fails one that does not say, IK.md §16).
+   */
+  firstPaintFrom: 'mount' | 'show' | null
+  /** The page's count of first paints at this one (0 before): a first paint newer than one read before has a greater count. */
+  firstPaintSeq: number
   /** The frames the scene registers, by name (the e2e's `angleOf` and `timeOf` invert the drawn geometry with them). */
   frameDefs: Readonly<Record<string, SceneFrame>>
   /** True from a scene's commit until its audits have run; the figures meanwhile are the last audit's, or zeros. */
@@ -273,9 +335,91 @@ export interface ViewRequestMark {
   label: string
 }
 
+/**
+ * A series a view read from a cache entry it did not ask (IK.md §13): its page-clock instant, the series, and when the
+ * entry's request was sent (a read of an entry sent before a view switch's key press is no cold switch).
+ */
+export interface ViewHitMark {
+  at: number
+  label: string
+  sentAt: number
+}
+
+/**
+ * The cache's cold-start hook for the e2e (IK.md §13, R-R, SCOPE C59): `clear` drops the entries no mounted series
+ * reads (of one tab, or of all) and returns the series of those it kept; `pausePrefetch` holds the prefetcher (true)
+ * or lets it go; `hold` keeps the entries of a key or series pending until `hold(null)` lets every held answer go;
+ * `fail` makes every request sent from then whose key starts with its argument, or whose series it names, settle as
+ * failed unsent, until `fail(null)` (SCOPE C172(d)); `prefetching` counts the prefetches queued or running (a held
+ * queue counts), so a step can wait for them to land.
+ */
+export interface CacheHook {
+  clear(tabId?: string): string[]
+  pausePrefetch(on: boolean): void
+  hold(key: string | null): void
+  fail(key: string | null): void
+  prefetching(): number
+}
+
+/**
+ * The e2e's preset of an instrument's state, and of the tab's open keys and trial offset where given, in the active
+ * chart tab before its view first shows (IK.md §13): the tab, or null.
+ */
+export type PrepareHook = (id: string, view: InstrumentView, open?: Readonly<Record<string, boolean>>, trialOffsetMs?: number) => string | null
+
+/**
+ * The e2e's open of a saved chart in a new tab on one view (SCOPE C81; IK.md §16): the chart named `name` opened as
+ * the palette opens it, in a tab whose first view is `section` (on its sub-view `sub` where given), so no other view of
+ * the tab has mounted, with other views' sub-views preset where `subs` names them (a view → its sub-view; S16: key 5
+ * from the Overview reaches Strength on Gati). Resolves to null once the open is dispatched, or to the words saying why
+ * it opened none.
+ */
+export type OpenHook = (name: string, section: string, sub?: string, subs?: Readonly<Record<string, string>>) => Promise<string | null>
+
+/**
+ * What T-STATE reads of the active tab's chart (IK.md §16): whether the engine gave it an unknown-time record, whether
+ * it carries the engine's `SUNRISE_POLAR` warning (a Vedic-day event missing, astro-core §6.4), its instant as the
+ * engine computed it (`chart.time.jdUt`) and its place as entered (`chart.input.place`), so the second chart is known
+ * by its instant and place. Lookups only.
+ */
+export interface ChartFacts {
+  unknownTime: boolean
+  polar: boolean
+  jdUt: number
+  place: { lat: number; lon: number }
+}
+
+/** The e2e's read of the active tab's chart (`ChartFacts`), or null with no chart tab active. */
+export type ChartHook = () => ChartFacts | null
+
+/** The tab's shared selection and hover as a card of an instrument last saw them, each as JSON (`null` for none). */
+export interface SharedFocus {
+  selection: string
+  hover: string
+}
+
 /** The page's window as the registry reads it (structural: this module is typed without the DOM library). */
 interface VerifyHost {
-  __verify?: { instruments: Record<string, InstrumentVerify>; viewRequests?: ViewRequestMark[] }
+  __verify?: {
+    instruments: Record<string, InstrumentVerify>
+    viewRequests?: ViewRequestMark[]
+    viewHits?: ViewHitMark[]
+    motion?: MotionCount
+    cache?: CacheHook
+    prepare?: PrepareHook
+    openChart?: OpenHook
+    activeChart?: ChartHook
+    shared?: Record<string, SharedFocus>
+  }
+}
+
+/**
+ * The tweens on the page (IK.md §8): `running`, begun and neither committed nor cancelled; `final`, those whose frame at
+ * p = 1 is on screen, committed at the next frame.
+ */
+export interface MotionCount {
+  running: number
+  final: number
 }
 
 function verifyHost(): NonNullable<VerifyHost['__verify']> | null {
@@ -309,6 +453,8 @@ function entry(id: string): InstrumentVerify | null {
     frameCount: 0,
     nodes: 0,
     firstPaintMs: null,
+    firstPaintFrom: null,
+    firstPaintSeq: 0,
     frameDefs: {},
     pending: true,
     noon: null,
@@ -335,10 +481,15 @@ export function registerInstrument(
   Object.assign(e, { ...a, problems: [...a.problems, ...page.problems], nodes: page.nodes, frameDefs: page.frames, noon: page.noon, pending: false })
 }
 
-/** The first paint of an instrument (once per entry). */
-export function recordFirstPaint(id: string, ms: number): void {
+/** First paints recorded on the page, for `firstPaintSeq`. */
+let firstPaints = 0
+
+/** The first paint of an instrument (once per entry), a mount's or a drawing shown again (null: not said), counted on the page. */
+export function recordFirstPaint(id: string, ms: number, from: 'mount' | 'show' | null = null): void {
   const e = entry(id)
-  if (e && e.firstPaintMs === null) e.firstPaintMs = ms
+  if (!e || e.firstPaintMs !== null) return
+  firstPaints += 1
+  Object.assign(e, { firstPaintMs: ms, firstPaintFrom: from, firstPaintSeq: firstPaints })
 }
 
 /** Keeps the last 600 frame times of an instrument. */
@@ -363,6 +514,61 @@ export function recordViewRequest(label: string, at: number): void {
   const list = (h.viewRequests ??= [])
   list.push({ at, label })
   if (list.length > FRAME_WINDOW) list.splice(0, list.length - FRAME_WINDOW)
+}
+
+/** Records a series a view read from an entry it did not ask (the last FRAME_WINDOW; IK.md §13). */
+export function recordViewHit(label: string, at: number, sentAt: number): void {
+  const h = verifyHost()
+  if (!h) return
+  const list = (h.viewHits ??= [])
+  list.push({ at, label, sentAt })
+  if (list.length > FRAME_WINDOW) list.splice(0, list.length - FRAME_WINDOW)
+}
+
+/**
+ * Records the tab's shared selection and hover as the card of `id` sees them (`window.__verify.shared[id]`), which the
+ * e2e's motion captures name beside a difference (IK.md §16): a state the tab carries is not reported as bare pixels.
+ */
+export function recordShared(id: string, selection: unknown, hover: unknown): void {
+  const h = verifyHost()
+  if (!h) return
+  ;(h.shared ??= {})[id] = { selection: JSON.stringify(selection ?? null), hover: JSON.stringify(hover ?? null) }
+}
+
+/** Puts the cache's cold-start hook at `window.__verify.cache` (kit/cache.ts, at load). */
+export function registerCacheHook(hook: CacheHook): void {
+  const h = verifyHost()
+  if (h) h.cache = hook
+}
+
+/** Puts the e2e's preset of an instrument's state at `window.__verify.prepare` (kit/cache.ts, at load). */
+export function registerPrepareHook(hook: PrepareHook): void {
+  const h = verifyHost()
+  if (h) h.prepare = hook
+}
+
+/** Puts the e2e's open of a saved chart on a view at `window.__verify.openChart` (ui/InstrumentStatus), or takes it away (null). */
+export function registerOpenHook(hook: OpenHook | null): void {
+  const h = verifyHost()
+  if (!h) return
+  if (hook) h.openChart = hook
+  else delete h.openChart
+}
+
+/** Puts the e2e's read of the active tab's chart at `window.__verify.activeChart` (ui/InstrumentStatus), or takes it away (null). */
+export function registerChartHook(hook: ChartHook | null): void {
+  const h = verifyHost()
+  if (!h) return
+  if (hook) h.activeChart = hook
+  else delete h.activeChart
+}
+
+/** Counts a tween in (+1) or out (−1) of `running` or `final` (`window.__verify.motion`, IK.md §8). */
+export function recordMotion(k: keyof MotionCount, d: 1 | -1): void {
+  const h = verifyHost()
+  if (!h) return
+  const m = (h.motion ??= { running: 0, final: 0 })
+  m[k] += d
 }
 
 /** Drops an instrument's entry (its mount went away). */

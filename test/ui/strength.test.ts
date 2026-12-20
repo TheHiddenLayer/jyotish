@@ -14,11 +14,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { JyotishApi } from '@shared/api'
 import { DEFAULT_CALC_SETTINGS, DEFAULT_DISPLAY_SETTINGS } from '@shared/settings'
-import type { ChartInput, ChartResult } from '@shared/types'
+import type { CalcSettings, ChartInput, ChartResult } from '@shared/types'
 import { computeChart, initEphemeris, mergeCalcSettings } from '@engine/index'
 import { BHAVA_BALA_INK, SHADBALA_INK, avasthaMarks, axisLabel, axisTicks, barDomain, bhavaBalaRanks, deductedLabels, figure, pct, rankCollisions, rankLabels, shadbalaNotComputedReason, shadbalaRanks, stackLayout, strengthMarks, type BarPart } from '../../src/renderer/src/components/strengthLayout'
 import { fixtureChart } from '../../src/renderer/src/mock/fixture'
-import { truncFixed, variesOf, vimshopakaVaries } from '../../src/renderer/src/model/vargaView'
+import { UNDETERMINED_TITLE, scoreDayText, scoreRangeTitle, truncFixed, variesOf, vimshopakaDay, vimshopakaVaries } from '../../src/renderer/src/model/vargaView'
 import { VARIES_SR, VARIES_TITLE } from '../../src/renderer/src/components/planetFacts'
 import { PLANET_IDS, SEVEN_PLANET_IDS } from '../../src/shared/types'
 
@@ -190,8 +190,25 @@ describe('the bars are ink only (plan-redesign §3.7: never red or green; D27)',
     expect(barRules.length).toBeGreaterThan(8)
   })
 
-  it.each(['--positive', '--negative', '--accent', '--caution'])('no bar rule uses %s', (token) => {
+  it.each(['--positive', '--negative', '--accent'])('no bar rule uses %s', (token) => {
     expect(barRules.filter((r) => r.body.includes(`var(${token}`)).map((r) => r.sel)).toEqual([])
+  })
+
+  // Ruling C65: the Viṃśopaka day span copies the Vargas view's caution wash (one quantity, one drawing), the one
+  // exception, and only on the span's own rules (`i.mb-span`, its Increase Contrast forms included); every other bar
+  // rule stays clear of --caution
+  const SPAN = /(^|\s|>)i\.mb-span$/
+  it('no bar rule uses --caution but the Viṃśopaka day span’s (C65)', () => {
+    expect(barRules.filter((r) => r.body.includes('var(--caution') && !SPAN.test(r.sel)).map((r) => r.sel)).toEqual([])
+  })
+
+  it('draws the Viṃśopaka day span as the Vargas view does: the caution wash in a dotted caution outline (C65)', () => {
+    const span = rules.filter((r) => SPAN.test(r.sel))
+    expect(span.map((r) => r.sel)).toEqual(['.view-strength .st-vst .mb > i.mb-span', '.view-strength .st-vst .mb > i.mb-span', ".view-strength:where(:root[data-contrast='more'] *) .st-vst .mb > i.mb-span"])
+    expect(span[0]?.body).toMatch(/background:\s*var\(--caution-wash\)/)
+    expect(span[0]?.body).toMatch(/border:\s*1px dotted [^;]*var\(--caution\)/)
+    // under Increase Contrast (the OS's and the app's) the outline takes the full caution colour
+    for (const r of span.slice(1)) expect(r.body.trim()).toBe('border-color: var(--caution);')
   })
 
   it('fills the Ṣaḍbala and Bhāva bala parts from the ink ramp', () => {
@@ -594,7 +611,38 @@ describe('W14: on an unknown birth time each Strength value is marked by its own
     // a host's own title comes first: a rank's tie, a Bhāva's sign, a score and its grade, a state
     expect(marks.filter((t) => t !== VARIES_TITLE).every((t) => t?.endsWith(`. ${VARIES_TITLE}`))).toBe(true)
     expect(marks.some((t) => t?.startsWith('Bhāva 1: '))).toBe(true)
-    expect(marks.some((t) => /^Saptavarga: \d+\.\d\d of 20, /.test(t ?? ''))).toBe(true)
+    // The Viṃśopaka scores take ruling C7's form, never a score under the varies mark: an open score prints VA2's day
+    // range titled with it (`st-rng`), a held one plain with no mark, one with no day range `undetermined` in the shared
+    // mark with its own title; the bar's wrapper keeps the host's words first (`Saptavarga: <the score>, <grades>`)
+    const vs = section(h, 'st-vs')
+    expect(vs).not.toBe('')
+    expect(vs).not.toContain(MARK)
+    const vr = variesOf(unk)
+    const grahas = PLANET_IDS.filter((p) => unk.vargas.vimshopaka.saptavarga[p])
+    const trs = vs.slice(vs.indexOf('<tbody>')).split('<tr').slice(1)
+    expect(trs).toHaveLength(grahas.length)
+    const seen = { range: 0, held: 0, none: 0 }
+    grahas.forEach((p, i) => {
+      // the row's cells in the scheme order Ṣaḍvarga, Saptavarga, Daśavarga, Ṣoḍaśavarga
+      const td = trs[i]?.split(/<td[\s>]/)[2] ?? ''
+      const title = unescape(/<span class="vb" title="([^"]*)"/.exec(td)?.[1] ?? '')
+      const sd = vimshopakaDay(unk, 'saptavarga', p, vr)!.score
+      if (sd === null) {
+        seen.none++
+        expect(title, p).toMatch(/^Saptavarga: undetermined, /)
+        expect(td, p).toContain(`<span class="st-undet vy" title="${UNDETERMINED_TITLE}">undetermined</span>`)
+      } else if (sd.lo === sd.hi) {
+        seen.held++
+        expect(title, p).toMatch(new RegExp(`^Saptavarga: ${truncFixed(sd.lo, 2)} of 20, `))
+        expect([td.includes('st-rng'), td.includes('st-undet')], p).toEqual([false, false])
+      } else {
+        seen.range++
+        expect(title, p).toMatch(new RegExp(`^Saptavarga: ${truncFixed(sd.lo, 2)} to ${truncFixed(sd.hi, 2)} of 20 over the birth day, `))
+        expect(td, p).toContain(`<span class="st-rng" title="${scoreRangeTitle(sd)}">${scoreDayText(sd)}<span class="visually-hidden"> over the birth day</span></span>`)
+      }
+    })
+    // the chart has open and held Saptavarga scores (W8's test: Su and Ve hold all day)
+    expect([seen.range > 0, seen.held > 0]).toEqual([true, true])
     // a lord's name inside a mark keeps its own tooltip, so it carries the title too; an unmarked lord's does not
     const ctx = section(h, 'st-ctx')
     for (const kv of ctx.split('<div class="kv"').slice(1)) {
@@ -602,6 +650,91 @@ describe('W14: on an unknown birth time each Strength value is marked by its own
       const refs = [...kv.matchAll(/<span class="gref" title="([^"]*)"/g)].map((x) => unescape(x[1] ?? ''))
       for (const t of refs) expect(t.endsWith(`. ${VARIES_TITLE}`), `${k}: ${t}`).toBe(kv.includes(MARK))
     }
+  })
+
+  it('SCOPE C143, C151: every title in a marked Ṣaḍbala or Bhāva bala row but the graha button’s ends in the unknown-time title, the bars’ included, and no marked ratio says a verdict', async () => {
+    // detail-QA round 1: the bars' titles gave the noon parts and total (`total 6.53 of 6.50 required`) as plain fact,
+    // a Bhāva bala row head's title named the noon sign plainly, and a marked ratio told a screen reader `below the
+    // required minimum` (Candra and Maṅgala meet it at some hour of this day)
+    const unescape = (x: string): string => x.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+    const VERDICT = /meets the required minimum|below the required minimum/
+    /** Per body row of a bars table: every title but the graha button's (a graha's name, which no birth time changes: SCOPE C151 amends C143 so), the bar's title, and the ratio cell (the fifth cell) as markup. */
+    const rows = (sec: string): { titles: string[]; bar: string | null; ratio: string }[] =>
+      sec
+        .slice(sec.indexOf('<tbody>'))
+        .split('<tr')
+        .slice(1)
+        .map((tr) => ({
+          titles: [...tr.matchAll(/<(\w+)([^>]*?) title="([^"]*)"/g)].filter((x) => !/class="st-g"/.test(x[2] ?? '')).map((x) => unescape(x[3] ?? '')),
+          bar: /<span class="sbar"[^>]* title="([^"]*)"/.exec(tr)?.[1] ?? null,
+          ratio: tr.split(/<td[\s>]/)[4] ?? '',
+        }))
+    const h = await html(unk)
+    const sb = rows(section(h, 'st-sb'))
+    expect(sb).toHaveLength(7)
+    sb.forEach((r, i) => {
+      const p = SEVEN_PLANET_IDS[i]!
+      // every Ṣaḍbala row is marked on this chart (each total is listed), so each of its titles ends in the mark's
+      expect(m.total(p), p).toBe(true)
+      expect(r.bar, p).not.toBeNull()
+      expect(r.titles.length, p).toBeGreaterThanOrEqual(3)
+      expect(r.titles.filter((t) => !t.endsWith(` ${VARIES_TITLE}`) && t !== VARIES_TITLE), p).toEqual([])
+      expect(unescape(r.bar ?? '').startsWith(`${['Sūrya', 'Candra', 'Maṅgala', 'Budha', 'Guru', 'Śukra', 'Śani'][i]}: Sthāna `), p).toBe(true)
+      expect(VERDICT.test(r.ratio), `${p}: ${r.ratio}`).toBe(false)
+    })
+    const bb = rows(section(h, 'st-bb'))
+    expect([keys.has('strength'), bb.length]).toEqual([true, 12])
+    bb.forEach((r, i) => {
+      expect(r.bar, `bhāva ${i + 1}`).not.toBeNull()
+      expect(r.titles.length, `bhāva ${i + 1}`).toBeGreaterThanOrEqual(4)
+      expect(r.titles.filter((t) => !t.endsWith(` ${VARIES_TITLE}`) && t !== VARIES_TITLE), `bhāva ${i + 1}`).toEqual([])
+    })
+    // a known time: the same titles plain, and each ratio says its verdict once
+    const known = await html(chennai(1980, 3, 15, 6, 45))
+    const ksb = rows(section(known, 'st-sb'))
+    const kbb = rows(section(known, 'st-bb'))
+    expect([...ksb, ...kbb].flatMap((r) => r.titles).filter((t) => t.includes(VARIES_TITLE))).toEqual([])
+    expect(ksb.map((r) => r.ratio.match(new RegExp(VERDICT.source, 'g'))?.length ?? 0)).toEqual(SEVEN_PLANET_IDS.map(() => 1))
+  })
+
+  it('SCOPE C151: the Viṃśopaka bala panel names the UNVERIFIED rules in force with their Badges under its head, as the Vargas table’s note does; none under the defaults', async () => {
+    // detail-QA round 1: under all three settings the panel printed the Moon's Saptavarga score 6.52 (8.10 under the
+    // defaults), and under the dignity mode alone its Ṣoḍaśavarga score 6.12 (7.75), with no rule and no Badge on it
+    const unescape = (x: string): string => x.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+    const flat = (x: string): string => unescape(x.replace(/<[^>]+>/g, ''))
+    const input = { name: 'x', dateTime: { year: 1980, month: 3, day: 15, hour: 6, minute: 45, second: 0 }, place: CHENNAI, timeMode: 'zone' } satisfies ChartInput
+    const base = mergeCalcSettings({})
+    const under = (vim: Partial<CalcSettings['vargas']['vimshopaka']>): ChartResult => computeChart(input, { ...base, vargas: { ...base.vargas, vimshopaka: { ...base.vargas.vimshopaka, ...vim } } })
+    const read = async (c: ChartResult) => {
+      const vs = section(await html(c), 'st-vs')
+      const line = /<p class="h-note st-vs-rules">(.*?)<\/p>/.exec(vs)
+      const moon = vs.slice(vs.indexOf('<tbody>')).split('<tr').slice(1)[1] ?? ''
+      return {
+        line: line ? flat(line[1]!) : null,
+        // under the head, before the table
+        placed: line !== null && vs.indexOf('</header>') < (line.index ?? -1) && (line.index ?? -1) < vs.indexOf('<table'),
+        items: line ? [...line[1]!.matchAll(/<span class="vg-rule" title="([^"]*)">(.*?)<span class="badge badge-unverified">Unverified<\/span><\/span>/g)].map((m) => ({ title: unescape(m[1]!), words: flat(m[2]!) })) : [],
+        // the Moon's figures in the scheme order Ṣaḍvarga, Saptavarga, Daśavarga, Ṣoḍaśavarga
+        moon: [...moon.matchAll(/<span class="v">(.*?)<\/span><\/span>/g)].map((m) => flat(m[1]!)),
+      }
+    }
+    const dignity = await read(under({ dignityMode: 'exaltMtOwnFull' }))
+    const all = await read(under({ dignityMode: 'exaltMtOwnFull', saptavargaWeights: 'chapter6Order', horaSpecial: true }))
+    const plain = await read(chennai(1980, 3, 15, 6, 45))
+    for (const [name, r, words] of [
+      ['the dignity mode alone', dignity, ['exalted, mūlatrikoṇa or own: full']],
+      ['all three', all, ['Saptavarga weights BPHS ch. 6 order', 'exalted, mūlatrikoṇa or own: full', 'special horā']],
+    ] as const) {
+      expect(r.line, name).toBe(`Rules in force: ${words.map((w) => `${w} Unverified`).join(' · ')}.`)
+      expect(r.placed, name).toBe(true)
+      // each item its words, a word space and the shared Badge, the two titled with why (the Vargas view's items)
+      expect(r.items.map((i) => i.words), name).toEqual(words.map((w) => `${w} `))
+      expect(r.items.every((i) => i.title.startsWith('Unverified')), name).toBe(true)
+    }
+    expect([plain.line, plain.items]).toEqual([null, []])
+    // the scores the line explains: the Moon's Saptavarga and Ṣoḍaśavarga as each setting prints them
+    expect([plain.moon[1], plain.moon[3]]).toEqual(['8.10', '7.75'])
+    expect([dignity.moon[3], all.moon[1]]).toEqual(['6.12', '6.52'])
   })
 })
 

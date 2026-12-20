@@ -25,23 +25,29 @@ import { resolve } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { houseFrom } from '@shared/astro/houseFrom'
 import { DIGNITY_NAMES, POINT_NAMES, SIGN_NAMES } from '@shared/constants'
 import type { JyotishApi } from '@shared/api'
-import type { ChartInput, ChartResult, DisplaySettings, PlanetId, PointId } from '@shared/types'
+import type { ChartInput, ChartResult, DisplaySettings, PlanetId, PointId, TransitSeries } from '@shared/types'
 import { PLANET_IDS, POINT_IDS } from '@shared/types'
 import { DEFAULT_CALC_SETTINGS, DEFAULT_DISPLAY_SETTINGS } from '@shared/settings'
 import { formatDashaDuration, formatPercent } from '@shared/format'
-import { computeChart, dayPanchanga, initEphemeris, mergeCalcSettings } from '@engine/index'
+import { computeChart, dayPanchanga, initEphemeris, mergeCalcSettings, transitSeries } from '@engine/index'
 import { SHASHTIAMSA_NAMES } from '@engine/vargas'
 import { sizeClass } from '../../src/renderer/src/model/chartScene'
 import { displayZone } from '../../src/renderer/src/model/time'
 import { CANDRA_NAME, markersFor } from '../../src/renderer/src/model/labels'
 import { DEEPTADI_SCHEME_UNVERIFIED, deeptadiBasis } from '../../src/renderer/src/model/jaiminiView'
-import { baladiLabel, jagradadiLabel, labelModeOf, nakshatraName, nakshatraNameMode, SAMVATSARA_NAMES } from '../../src/renderer/src/model/names'
+import { baladiLabel, jagradadiLabel, labelModeOf, nakshatraName, nakshatraNameMode, SAMVATSARA_NAMES, signAbbr } from '../../src/renderer/src/model/names'
 import { ITEMS as AVASTHA_META } from '../../src/renderer/src/model/settingsMeta/avastha'
 import { FLAG_SENTENCES, instanceGrahaText, instanceLabel, instanceOf, presenceVaries, yogaName, YOGA_NAMES } from '../../src/renderer/src/model/yogas'
 import { referenceName, ruleCopy, UNDETERMINED_TITLE } from '../../src/renderer/src/model/compare'
+import { UNDETERMINED_TITLE as UNDETERMINED_VALUE_TITLE } from '../../src/renderer/src/model/vargaView'
 import { SECTION_DEFS } from '../../src/renderer/src/shell/viewRegistry'
+import { INITIAL_WORKSPACE, workspaceReducer, type WorkspaceState } from '../../src/renderer/src/shell/workspaceModel'
+import { ENGINE_CACHE, type EngineRequest } from '../../src/renderer/src/instruments/kit/cache'
+import { absRange, angleRange } from '../../src/renderer/src/instruments/kit/series'
+import { DIALLED, elongPatches } from '../../src/renderer/src/instruments/suryantara/model'
 import { barDashaState } from '../../src/renderer/src/shell/timeline'
 import {
   angleFmt,
@@ -98,7 +104,6 @@ import {
   grahaRelated,
   houseFacts,
   houseFocusKind,
-  houseFrom,
   hintText,
   LATITUDE_SIDE_WORDS,
   latitudeShown,
@@ -352,7 +357,7 @@ describe('the reference chart’s rows (the reference renders’ values)', () =>
     expect(ownedHouses(ref, 'Ve')).toEqual([4, 11])
     expect(ownedHouses(ref, 'As')).toEqual([])
     expect(ownedHouses(ref, 'Ra')).toEqual([])
-    expect(ownedSigns(ref, 'Ma').map((s) => houseFrom(ref.lagna.sign, s))).toEqual([5, 10])
+    expect(ownedSigns(ref, 'Ma').map((s) => houseFrom(s, ref.lagna.sign))).toEqual([5, 10])
   })
 
   it('the Graha cell names the Lagna “Lagna” (लग्न in Devanagari), as the inspector and the charts do; never “As” or “Ascendant”', () => {
@@ -826,6 +831,19 @@ describe('one angle rule for the table and the inspector (display.format.angleRo
     expect(angleUnits(x, angleFmt(DEC2))).toBe(((6 * 60 + 28) * 60 + 7) * 100 + 77)
   })
 
+  it('the spoken form sets its digits in the display’s numerals, as the text does; a unit is singular for exactly 1 in either (SCOPE C173(a), display §4.4, INSTRUMENTS §1.10: it wrote Latin digits under every setting)', () => {
+    const DEVA_DEC2 = withFormat({ numerals: 'devanagari', secondsDecimals: 2 })
+    const x = 6 + 28 / 60 + 7.775 / 3600
+    expect(angleText(x, angleFmt(DEVA_DEC2))).toBe('६°२८′०७.७७″')
+    expect(angleSpoken(x, angleFmt(DEVA_DEC2))).toBe('६ degrees २८ minutes ७.७७ seconds')
+    expect(angleSpoken(x, angleFmt(withFormat({ numerals: 'devanagari' })), { unit: 'dm' })).toBe('६ degrees २८ minutes')
+    expect(angleSpoken(1 + 1 / 60 + 1.5 / 3600, angleFmt(withFormat({ numerals: 'devanagari' })))).toBe('१ degree १ minute १ second')
+    expect(angleSpoken(-(37.5 / 3600), angleFmt(withFormat({ numerals: 'devanagari' })), { signed: true })).toBe('minus ० degrees ० minutes ३७ seconds')
+    expect(angleSpoken(310.25, angleFmt(withFormat({ numerals: 'devanagari' })), { unit: 'dm', kind: 'lon' })).toBe('३१० degrees १५ minutes')
+    // the Latin setting is unchanged
+    expect(angleSpoken(x, angleFmt(DEC2))).toBe('6 degrees 28 minutes 7.77 seconds')
+  })
+
   it('the Longitude and Motion columns’ titles state the rule in force', () => {
     expect(longitudeColumnTitle(D)).toBe('Sidereal longitude in the sign, truncated to the second')
     expect(longitudeColumnTitle(ROUND)).toBe('Sidereal longitude in the sign, rounded to the second')
@@ -944,9 +962,10 @@ describe('the inspector’s focus kind, latitude and list grammar', () => {
     expect([...ins.matchAll(/<span className="t3">/g)].length).toBe(1)
     expect([...pb.matchAll(/<span className="t3">/g)].length).toBe(0)
     expect(ins).toContain('<span className="t3">\n                  balance;')
-    // (the figure and the side each hold their own unknown-time mark now, W14 item 1: the word space still sits between
-    // the two spans, written `{' '}`, never a margin alone)
-    expect(ins).toMatch(/<span className="num pre-aside">\s*<Part on=\{!!varies\?\.figure\}>\{l\.text\}<\/Part>\s*<\/span>\{' '\}\s*<span className="t3 solo nw">\s*<Part on=\{!!varies\?\.side\}>/)
+    // (the word space sits between the two spans, written `{' '}`, never a margin alone; updated, S17-A5: under an
+    // unknown time the day's range is its own component, `LatitudeDay`, its side after the same written space)
+    expect(ins).toMatch(/<span className="num pre-aside">\{l\.text\}<\/span>\{' '\}\s*<span className="t3 solo nw">\{LATITUDE_SIDE_WORDS\[l\.side\]\}/)
+    expect(ins).toMatch(/<\/Part>\s*<\/span>\s*\{!v\.side && \(\s*<>\s*\{' '\}\s*<span className="t3 solo nw">\{LATITUDE_SIDE_WORDS\[lo\.side\]\}/)
     expect(ins).not.toMatch(/pre-aside[^\n]*\n\s*<wbr \/>/)
     // the empty token is the shared one (ui.tsx `None`, W15: its word for a screen reader only, left out of a selection
     // so a copy reads `—`; shell.test.ts holds its markup and the Calita test below the inspector's), never a local copy
@@ -1272,9 +1291,10 @@ describe('the inspector’s names and its empty state', () => {
     expect(text.dashas).not.toMatch(/\b(chart|table|graha|bhāva)\b/u)
     // Overview keeps its grahas and bhāvas in a chart or the table
     expect(text.overview).toBe('Select a graha or a bhāva in a chart or the table, or step through daśā changes with the time bar’s arrows.')
-    // the Pañcāṅga view has no chart and no graha to select
-    expect(text.panchanga).not.toMatch(/\b(Select|chart|table)\b/)
-    expect(text.panchanga).toBe('Nothing in this view takes the focus. Step through daśā changes with the time bar’s arrows.')
+    // the Pañcāṅga view has no chart and no graha to select: the Orrery's cells, which its Selected cell section names
+    // (SCOPE C70; it said nothing there takes the focus beside the section naming the cell just selected)
+    expect(text.panchanga).not.toMatch(/\b(chart|table|graha|focus)\b/u)
+    expect(text.panchanga).toBe('Select a cell on the dial or a row of the limb list: Selected cell names it. Step through daśā changes with the time bar’s arrows.')
     // the Daśā view's own keys step through its periods: the time bar's arrows are not its advice
     expect(hintText(noFocusHint('dashas', true))).toBe(hintText(noFocusHint('dashas', false)))
     expect(text.dashas).not.toMatch(/time bar/)
@@ -1296,10 +1316,11 @@ describe('the inspector’s names and its empty state', () => {
       // and the view's own advice stays, unchanged
       expect(hintText(noFocusHint(s.id, barDashaState(chennai).kind === 'known')).startsWith(t.slice(0, -1)), s.id).toBe(true)
     }
-    expect(hintText(noFocusHint('panchanga', false))).toBe('Nothing in this view takes the focus.')
+    expect(hintText(noFocusHint('panchanga', false))).toBe('Select a cell on the dial or a row of the limb list: Selected cell names it.')
     expect(hintText(noFocusHint('overview', false))).toBe('Select a graha or a bhāva in a chart or the table.')
     // the inspector passes exactly that predicate
-    expect(readFileSync(resolve('src/renderer/src/components/Inspector.tsx'), 'utf8')).toMatch(/noFocusHint\(section, barDashaState\(chart\)\.kind === 'known'\)/)
+    // (updated: and the Yogas view's column 2, inspector-unknown.test.ts)
+    expect(readFileSync(resolve('src/renderer/src/components/Inspector.tsx'), 'utf8')).toMatch(/noFocusHint\(section, barDashaState\(chart\)\.kind === 'known', yogaFigure\)/)
   })
 })
 
@@ -1592,6 +1613,7 @@ describe('the Overview legend over 240 generated charts (seeded: every style, sc
  */
 describe('S1: the unknown birth time, the flags, the special points, the sensitivity strip and the topocentric dual', () => {
   const INSPECTOR = '../../src/renderer/src/components/Inspector' + '.tsx'
+  const REQUESTS = '../../src/renderer/src/instruments/suryantara/requests' + '.ts'
   const STATE = '../../src/renderer/src/state' + '.tsx'
   const WORKSPACE = '../../src/renderer/src/shell/workspace' + '.tsx'
   type El = ReturnType<typeof createElement>
@@ -1601,14 +1623,27 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
   beforeAll(() => {
     ut = computeChart({ ...CHENNAI, dateTime: { ...CHENNAI.dateTime, hour: 12, minute: 0 }, timeKnown: false }, mergeCalcSettings({}))
   })
-  const wrap = async (child: El, display: DisplaySettings = D): Promise<string> => {
+  const wrap = async (child: El, display: DisplaySettings = D, initial?: WorkspaceState): Promise<string> => {
     const { AppProvider } = (await import(/* @vite-ignore */ STATE)) as { AppProvider: (p: { api: JyotishApi; mock: boolean; initialSettings: unknown; children: El }) => El }
-    const { WorkspaceProvider } = (await import(/* @vite-ignore */ WORKSPACE)) as { WorkspaceProvider: (p: { children: El }) => El }
-    return renderToStaticMarkup(createElement(AppProvider, { api: {} as JyotishApi, mock: true, initialSettings: { calc: DEFAULT_CALC_SETTINGS, display }, children: createElement(WorkspaceProvider, { children: child }) }))
+    const { WorkspaceProvider } = (await import(/* @vite-ignore */ WORKSPACE)) as { WorkspaceProvider: (p: { children: El; initial?: WorkspaceState }) => El }
+    return renderToStaticMarkup(createElement(AppProvider, { api: {} as JyotishApi, mock: true, initialSettings: { calc: DEFAULT_CALC_SETTINGS, display }, children: createElement(WorkspaceProvider, { children: child, ...(initial ? { initial } : {}) }) }))
   }
-  const inspector = async (chart: ChartResult, selection: Sel, display: DisplaySettings = D): Promise<string> => {
+  /**
+   * The inspector; `landed`: with the chart open in a tab and the From Sun series of its birth day landed in the kit's
+   * cache (the Inspector asks it with the tab's id, the key the Sūryāntara Dial's prefetch asks when the chart opens).
+   */
+  const inspector = async (chart: ChartResult, selection: Sel, display: DisplaySettings = D, landed = false): Promise<string> => {
     const { Inspector } = (await import(/* @vite-ignore */ INSPECTOR)) as { Inspector: (p: { chart: ChartResult; selection: Sel; period: null; onClear: () => void }) => El }
-    const html = await wrap(createElement(Inspector, { chart, selection, period: null, onClear: () => undefined }), display)
+    let ws: WorkspaceState | undefined
+    if (landed && chart.unknownTime) {
+      ws = workspaceReducer({ ...INITIAL_WORKSPACE, booting: false }, { t: 'open', chart: { chart, savedId: null, calc: chart.settings, saved: null } })
+      const w = chart.unknownTime.window
+      const reply = transitSeries({ input: chart.input, settings: chart.settings, bodies: [...DIALLED], startJdUt: w.start, endJdUt: w.end, elongation: true })
+      // the Inspector's request (imported at run time: it imports views/Transits.tsx, outside the node typecheck's JSX)
+      const { seriesRequest } = (await import(/* @vite-ignore */ REQUESTS)) as { seriesRequest: (api: JyotishApi, tabId: string, chart: ChartResult, w: { start: number; end: number }, label: string) => EngineRequest<TransitSeries> }
+      await ENGINE_CACHE.request({ ...seriesRequest({} as JyotishApi, ws.active, chart, { start: w.start, end: w.end }, 'From Sun'), run: () => Promise.resolve(reply) })
+    }
+    const html = await wrap(createElement(Inspector, { chart, selection, period: null, onClear: () => undefined }), display, ws)
     // a reader's words: no spec section in any text or title (the e2e's developer-strings audit found `points §12`)
     expect(html.match(/[^<>"]*§[^<>"]*/g) ?? [], `${chart.input.name} ${JSON.stringify(selection)}`).toEqual([])
     return html
@@ -1697,7 +1732,9 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
       for (const p of POINT_IDS) {
         for (const c of COLS) {
           const keyed = cellVaryKeys(p, c).some((k) => ut.indeterminate!.includes(k))
-          const want = c === 'lon' || (c === 'mot' && p !== 'As') || (!none(p, c, d) && keyed)
+          // the daily motion varies for every graha but the mean nodes, whose motion holds all day (SCOPE C15)
+          const meanNode = node(p) && ut.settings.core.nodes.type === 'mean'
+          const want = c === 'lon' || (c === 'mot' && p !== 'As' && !meanNode) || (!none(p, c, d) && keyed)
           expect(cellVaries(ut, p, c, d), `${p} ${c}${d ? ` nodesDignity ${d.markers.nodesDignity}` : ''}`).toBe(want)
           // a known-time chart states every cell
           expect(cellVaries(chennai, p, c, d), `known ${p} ${c}`).toBe(false)
@@ -1715,6 +1752,14 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
     // the Lagna's sign, nakṣatra, longitude and D9 vary; its bhāva (always 1) does not
     for (const c of ['rasi', 'lon', 'nak', 'lord', 'd9'] as const) expect(cellVaries(ut, 'As', c), c).toBe(true)
     expect(cellVaries(ut, 'As', 'bhava')).toBe(false)
+    // SCOPE C15: the mean nodes' daily motion holds all day (the default nodes are mean), a true node's varies, and a
+    // span's facts, which carry no settings, are answered for true nodes
+    expect(ut.settings.core.nodes.type).toBe('mean')
+    expect([cellVaries(ut, 'Ra', 'mot'), cellVaries(ut, 'Ke', 'mot'), cellVaries(ut, 'Mo', 'mot')]).toEqual([false, false, true])
+    const trueNodes = { ...ut, settings: { ...ut.settings, core: { ...ut.settings.core, nodes: { ...ut.settings.core.nodes, type: 'true' as const } } } }
+    expect([cellVaries(trueNodes, 'Ra', 'mot'), cellVaries(trueNodes, 'Ke', 'mot')]).toEqual([true, true])
+    const facts = { indeterminate: ut.indeterminate, unknownTime: ut.unknownTime, karakas: ut.karakas }
+    expect(cellVaries(facts, 'Ra', 'mot')).toBe(true)
   })
 
   it('the Grahas table greys the Lagna row whole and every indeterminate cell, each said “varies with birth time”; a known chart has none', async () => {
@@ -1738,8 +1783,17 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
       expect(cellVaries(ut, p, 'state', D), `${p} state`).toBe(tags.some((t) => stateTagVaries(ut, p, t.key)) || stateTagMayCome(ut, p, tags.map((t) => t.key)))
     }
     expect(want).toBeGreaterThan(30)
-    // the longitude's title gives the day's range (UT-8)
-    expect(html).toMatch(/at the working moment; over the birth day [A-Z][a-z] \d+°\d\d′ → [A-Z][a-z] \d+°\d\d′/)
+    // SCOPE C15: the mean nodes' Motion / day prints its figure, plain (their motion holds all day), a graha's reads
+    // `undetermined` in the Varies mark; the table's own override of the rule is gone, so the count above holds
+    for (const p of ['Ra', 'Ke'] as const) {
+      const mot = tableRow(html, p).tr.split('<td').slice(1)[COLS.indexOf('mot') - 1]!
+      expect(mot, `${p} Motion`).toContain(motionText(ut.bodies[p].speedLon, angleFmt(D)))
+      expect(mot, `${p} Motion`).not.toMatch(/\bvy\b|undetermined/)
+    }
+    expect(tableRow(html, 'Mo').td.mot, 'Mo Motion').toMatch(/\bvy\b/)
+    // the longitude's title gives the day's range (UT-8), which the cell prints (R-K: never the working moment's degree)
+    expect(html).toMatch(/title="Sidereal longitude over the birth day [A-Z][a-z] \d+°\d\d′ → [A-Z][a-z] \d+°\d\d′/)
+    expect(html).not.toMatch(/at the working moment; over the birth day/)
     const known = await table(chennai)
     expect(known).not.toMatch(/\bvy\b|varies with birth time/)
   })
@@ -1748,9 +1802,16 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
     const html = await inspector(ut, null)
     const time = row(html, /Time/)
     expect(time?.words).toMatch(/^unknown computed for local noon 12:00/)
+    // the Lagna: its sign alone with the varies mark (R-K; one treatment with the Lagna focus's hero, its lord below, the
+    // Bhāva 1 hero and the special points' Lagna parts, U3 §3.1), never its degrees (they were `Ge 4°11′ Mṛgaśirā 4`,
+    // dotted) and never `undetermined` beside a lord that names it
     const lagna = row(html, /Lagna/)
-    expect(lagna?.open).toBe(`<dd class="vy" title="${'The birth time is unknown: this is the working chart’s value, and it changes with the birth time.'}">`)
-    expect(lagna?.words).toMatch(/varies with birth time$/)
+    expect(lagna?.open).toBe('<dd data-unknown="lagna">')
+    expect(varyRuns(lagna!.html)).toEqual({ words: signAbbr(ut.lagna.sign, 'en'), marked: [signAbbr(ut.lagna.sign, 'en')] })
+    // the lord: the working moment's, marked by the Lagna, standing over its day range (`LordIn`, the Bhāva focus's form)
+    const lord = row(html, /Lagna lord/)!
+    expect(varyRuns(lord.html).words).toMatch(/^[A-Z][a-z] in \d+ [A-Z][a-z] \d+°\d\d′(?: |–)[A-Z][a-z] \d+°\d\d′/)
+    expect(lord.html.startsWith(`<span class="vy" title="${VARIES_TITLE}"><b>`)).toBe(true)
     // the Moon: the day's range, never one degree; plain, as the graha hero's identical `over the birth day …` line (W8,
     // U3-f2 QA: it was greyed, dotted and titled as the working chart's value, a fact that cannot vary with the birth
     // time), its phrase after it as the Time row's (`.pre-aside`)
@@ -1816,7 +1877,9 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
     const cvReading = cvHtml.slice(cvAt, cvHtml.indexOf('</span></span>', cvHtml.indexOf('data-kuja-state', cvAt)))
     expect(varyRuns(`${cvReading}</span></span>`).marked).toEqual(['present; cancelled at some birth times'])
     expect(cvReading).toContain(`<span class="vy" title="${UNDETERMINED_TITLE}">present; cancelled at some birth times<`)
-    expect(row(html, /Indu Lagna/)?.open).toContain('vy')
+    // a special point's position: `undetermined` (R-K, R-U), never the working moment's figure greyed
+    expect(row(html, /Indu Lagna/)?.open).toBe('<dd>')
+    expect(row(html, /Indu Lagna/)?.html.startsWith(`<span class="vy" title="${UNDETERMINED_VALUE_TITLE}">undetermined</span>`)).toBe(true)
     // the pañcāṅga's limbs the day decides
     for (const [dt, limb] of [[/Tithi/, 'tithi'], [/Yoga/, 'yoga'], [/Karaṇa/, 'karana']] as const) {
       if (factVaries(ut, `panchanga.${limb}`)) expect(row(html.slice(html.indexOf('panchanga-dl')), dt)?.open, limb).toContain('vy')
@@ -1967,33 +2030,39 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
       expect(nk.open.includes('vy'), `${code} Nakṣatra`).toBe(nakVaries)
       // the Bhāva and Motion rows grey each part by its own key (W8, U3-f2 QA: the stale requirement greyed each row
       // whole, so a certain sign, lord or `retrograde` read as varying): the bhāva by `houses`, open on every unknown
-      // time; the daily motion's figure, continuous
+      // time; the daily motion, continuous with no day range from the engine, `undetermined` (R-U), never a figure
       expect(row(html, /Bhāva/)!.open, `${code} Bhāva`).toBe('<dd>')
       expect(row(html, /Bhāva/)!.html.startsWith('<span class="vy"'), `${code} Bhāva figure`).toBe(true)
       expect(row(html, /Motion/)!.open, `${code} Motion`).toBe('<dd>')
-      expect(row(html, /Motion/)!.html.startsWith('<span class="vy"'), `${code} Motion figure`).toBe(true)
+      expect(row(html, /Motion/)!.html.startsWith(`<span class="vy" title="${UNDETERMINED_VALUE_TITLE}">undetermined</span>`), `${code} Motion figure`).toBe(true)
+      expect(row(html, /Motion/)!.words, `${code} Motion`).not.toMatch(/\d|per day/)
       // the D9 row greys each part by its own key (U3-f2 item 1: the whole row was greyed when the D9 dignity alone
       // varied, so Me's certain D9 sign read as uncertain): the sign, the D9 dignity, vargottama
       const d9 = ddHtml(html, 'D9')
       expect(row(html, /D9/)!.open, `${code} D9`).toBe('<dd>')
       expect(d9.startsWith('<span class="vy"'), `${code} D9 sign`).toBe(factVaries(ut, `vargas.D9.${code}`))
       if (d9.includes('data-varga-dignity="D9"')) expect(/<span class="vy"[^>]*><span data-varga-dignity="D9"/.test(d9), `${code} D9 dignity`).toBe(factVaries(ut, `vargas.D9.${code}.dignity`))
-      // the hero's position: its degrees always greyed (continuous), its sign by the point's sign key, each part titled
-      // and said on its own (W8, U3-f2 QA: the whole `.pos` was greyed by `unknown`, so a sign certain all day read
-      // as varying, beside the Bhāva row's plain sign)
+      // the hero's position: its sign alone, by the point's sign key, titled and said on its own (W8, U3-f2 QA: the
+      // whole `.pos` was greyed by `unknown`, so a sign certain all day read as varying, beside the Bhāva row's plain
+      // sign); no degrees, the working moment's figure (R-K): the day's range under it
       const pos = heroPos(html)
       expect(pos, `${code} hero`).not.toBeNull()
-      const [sg, deg] = [varyRuns(pos!.sign), varyRuns(pos!.rest)]
+      const sg = varyRuns(pos!.sign)
+      expect(sg.words, `${code} hero sign`).toMatch(/^[A-Z][a-z]$/)
       expect(sg.marked, `${code} hero sign`).toEqual(factVaries(ut, `bodies.${code}.sign`) ? [sg.words] : [])
-      expect(deg.marked, `${code} hero degrees`).toEqual([deg.words])
-      expect(deg.words, `${code} hero degrees`).toMatch(/^\d+°\d\d′\d\d″$/)
-      expect([...pos!.all.matchAll(/varies with birth time/g)].length, `${code} hero said`).toBe(sg.marked.length + 1)
+      expect(pos!.rest, `${code} hero degrees`).toBe('')
+      expect(pos!.all, `${code} hero degrees`).not.toContain('°')
+      expect([...pos!.all.matchAll(/varies with birth time/g)].length, `${code} hero said`).toBe(sg.marked.length)
       expect(html, code).toMatch(/data-unknown="arc">over the birth day/)
+      // no derivation of one moment (R-K): no Why section, no tropical longitude
+      expect(html, code).not.toMatch(/>Why |Sidereal = tropical/)
     }
+    // the Moon keeps its one line that states no value, in a section of its own: the seed varies, the Daśā view lists the
+    // day's candidates (W10)
     const mo = await inspector(ut, { kind: 'graha', code: 'Mo' })
-    expect(mo).toContain('data-unknown="seed"')
+    expect(mo).toContain('<div class="sec-h"><h2><span lang="sa-Latn">Viṃśottarī</span> seed</h2><span class="h-note">time unknown</span></div><ol class="why"><li class="why-step" data-unknown="seed">')
     expect(mo).not.toMatch(/Seeds <span lang="sa-Latn">Viṃśottarī/)
-    expect(mo).toContain('at the working moment')
+    expect(mo).not.toContain('<span class="h-note">at the working moment</span>')
   })
 
   /**
@@ -2303,19 +2372,20 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
   })
 
   /**
-   * Cohesion U3-q1 item 1: the hero's subline never states a birth-time fact as certain. On an unknown time its figures
-   * are the working moment's: each one the birth time decides is greyed, dotted (overview.css `.hero .pos-sub .vy`; the
-   * subline's ink is already the grey, so the dotted rule and the title are what say it), titled, and said so after its
-   * phrase. The Moon's phase reads `lit at local noon` (the Birth block's name for the working moment; never `at birth`),
-   * its porthole `Moon at the working moment`; the waxing word is greyed by its own key (`bodies.Mo.phase`). A combustion
-   * dial's distance likewise. Its orb by the engine's per-graha orb key (`dignity.combustion.<P>.orb`, W8; the stale
-   * requirement read the whole combustion record, `dignity`, and dotted Jupiter's 11°, which the engine computes as 11 at
-   * every hour of the day: the orb is a rule constant except through a Mercury or Venus station under the retrograde
-   * orbs). A known time keeps `at birth` and greys nothing.
+   * Cohesion U3-q1 item 1, as R-K and R-U settle it (U3 §3.1 "One distance from the Sun"): the hero's subline never
+   * states a figure of one moment on an unknown time. The Moon's waxing word is greyed by its own key
+   * (`bodies.Mo.phase`) and its lit fraction reads `illumination undetermined` (the engine gives no day range of it), with
+   * no porthole (a disc lit at one moment is the noon figure). A combustion dial's distance is the day's range of |e|, the
+   * From Sun row's own (inspector-unknown.test.ts lands the series): with no tab open nothing has asked it, so both read
+   * `computing` and the dial draws no graha. Its orb by the engine's per-graha orb key (`dignity.combustion.<P>.orb`, W8;
+   * the stale requirement read the whole combustion record, `dignity`, and dotted Jupiter's 11°, which the engine computes
+   * as 11 at every hour of the day: the orb is a rule constant except through a Mercury or Venus station under the
+   * retrograde orbs). A known time keeps `at birth`, its figures and its dot, and greys nothing.
    */
-  it('a graha focused, time unknown: the hero’s subline is the working moment’s reading, each figure the time decides dotted, titled and said; never “at birth”', async () => {
+  it('a graha focused, time unknown: the hero’s subline states no figure of one moment, the orb by its own key; never “at birth”', async () => {
     const sub = (html: string, k: 'phase' | 'sun'): string | null => new RegExp(`<div class="pos-sub" data-sub="${k}">(.*?)</div>`).exec(html)?.[1] ?? null
     const vy = (x: string): string => `<span class="vy" title="${VARIES_TITLE}">${x}</span>`
+    const und = `<span class="vy" title="${UNDETERMINED_VALUE_TITLE}">undetermined</span>`
     const sr = `<span class="visually-hidden sr-text">${VARIES_SR}</span>`
     const phaseOf = (c: ChartResult): { wax: string; pct: string } => {
       const ph = c.bodies.Mo.phase!
@@ -2327,9 +2397,8 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
     const p = phaseOf(ut)
     const mo = await inspector(ut, { kind: 'graha', code: 'Mo' })
     const wax = factVaries(ut, 'bodies.Mo.phase') ? `${vy(p.wax)}${sr}` : p.wax
-    expect(sub(mo, 'phase')).toBe(`${wax} · ${vy(p.pct)} lit at local noon${sr}`)
-    expect(mo).not.toMatch(/at birth/)
-    expect(mo).toMatch(/<svg class="orb moon-hero"[^>]* aria-label="Moon at the working moment \(local noon\): (waxing|waning), \d+\.\d percent lit"/)
+    expect(sub(mo, 'phase')).toBe(`${wax} · illumination ${und}`)
+    expect(mo).not.toMatch(/at birth|moon-hero/)
     let dials = 0
     for (const code of ['Ma', 'Me', 'Ju', 'Ve', 'Sa'] as const) {
       const cb = ut.dignity.combustion[code]
@@ -2337,14 +2406,16 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
       dials += 1
       const html = await inspector(ut, { kind: 'graha', code })
       const orb = factVaries(ut, orbVaryKey(code)) ? `${vy(`${cb.orbDeg}°`)}${sr}` : `${cb.orbDeg}°`
-      expect(sub(html, 'sun'), code).toBe(`${vy(angleText(cb.distanceDeg, f, { unit: 'dm' }))} from the Sun${sr} · orb ${orb}`)
-      expect(html, code).toMatch(/<svg class="orb"[^>]* aria-label="[^"]* from the Sun at the working moment \(local noon\); combustion orb /)
+      expect(sub(html, 'sun'), code).toBe(`<span data-day="computing">From Sun: computing</span> · orb\u00a0${orb}`)
+      expect(html, code).not.toContain(angleText(cb.distanceDeg, f, { unit: 'dm' }))
+      expect(html, code).toMatch(/<svg class="orb"[^>]* aria-label="[^"]*: the distance from the Sun is computing; combustion orb /)
+      expect(html, code).not.toMatch(/class="dial-graha"/)
       // the orb's own key decides, both ways: a copy of the chart whose engine lists it greys the orb; one whose engine
       // lists only the whole record (`dignity`) states it plain
       const open = { ...ut, indeterminate: [...(ut.indeterminate ?? []).filter((x) => x !== orbVaryKey(code)), orbVaryKey(code)] }
-      expect(sub(await inspector(open, { kind: 'graha', code }), 'sun'), `${code} orb open`).toContain(` · orb ${vy(`${cb.orbDeg}°`)}${sr}`)
+      expect(sub(await inspector(open, { kind: 'graha', code }), 'sun'), `${code} orb open`).toContain(` · orb\u00a0${vy(`${cb.orbDeg}°`)}${sr}`)
       const shut = { ...ut, indeterminate: [...(ut.indeterminate ?? []).filter((x) => x !== orbVaryKey(code)), 'dignity'] }
-      expect(sub(await inspector(shut, { kind: 'graha', code }), 'sun'), `${code} orb certain`).toMatch(new RegExp(` · orb ${cb.orbDeg}°$`))
+      expect(sub(await inspector(shut, { kind: 'graha', code }), 'sun'), `${code} orb certain`).toMatch(new RegExp(` · orb\u00a0${cb.orbDeg}°$`))
     }
     expect(dials).toBeGreaterThan(2)
     // the chart's combustion record varies over the day (some graha's dignity changes), but no orb is the engine's open
@@ -2361,7 +2432,8 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
       const cb = chennai.dignity.combustion[code]
       if (!cb || cb.orbDeg === null) continue
       const html = await inspector(chennai, { kind: 'graha', code })
-      expect(sub(html, 'sun'), code).toBe(`${angleText(cb.distanceDeg, f, { unit: 'dm' })} from the Sun · orb ${cb.orbDeg}°`)
+      expect(sub(html, 'sun'), code).toBe(`${angleText(cb.distanceDeg, f, { unit: 'dm' })} from the Sun · orb\u00a0${cb.orbDeg}°`)
+      expect(html, code).toMatch(/<circle class="dial-graha"/)
       expect(html, code).not.toMatch(/working moment|varies with birth time/)
     }
   })
@@ -2704,24 +2776,23 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
     // the engine's facts of the day: Jupiter's and the Sun's signs certain, the Moon's open
     expect([factVaries(ut16, 'bodies.Ju.sign'), factVaries(ut16, 'bodies.Su.sign'), factVaries(ut16, 'bodies.Mo.sign')]).toEqual([false, false, true])
     expect([ut16.bodies.Ju.sign, ut16.bodies.Su.sign, ut16.bodies.Mo.sign]).toEqual([4, 11, 10])
-    const deg = /^\d+°\d\d′\d\d″$/
+    // the hero's line is its sign alone (R-K: no working-moment degrees; the day's range is its subline)
     for (const [code, ab] of [['Ju', 'Le'], ['Su', 'Pi']] as const) {
       const h = await hero(code)
       expect(h.sg, code).toEqual({ words: ab, marked: [] })
-      expect(h.deg.words, code).toMatch(deg)
-      expect(h.deg.marked, code).toEqual([h.deg.words])
-      expect(h.said, code).toBe(1)
+      expect(h.deg, code).toEqual({ words: '', marked: [] })
+      expect(h.said, code).toBe(0)
       // the Bhāva row's sign and the table's Rāśi cell say the same
       expect((await inspector(ut16, { kind: 'graha', code })).includes(`<span class="vy" title="${VARIES_TITLE}"><span lang="sa-Latn">${SIGN_NAMES[ut16.bodies[code].sign]!.iast}`), code).toBe(false)
       expect(tableRow(await table(ut16), code).td.rasi, code).not.toMatch(/\bvy\b/)
     }
     const mo = await hero('Mo')
     expect(mo.sg).toEqual({ words: 'Aq', marked: ['Aq'] })
-    // W18: the sign's mark is the line's own child, a sibling of the degrees' mark, so the line draws one rule depth
-    // (base.css `.vy`: 0.42em under the Devanagari `कुं` for both; the mark inside `.sg` kept 3 px beside it)
+    // W18: the sign's mark is the line's own child, so it draws its rule at the line's depth (base.css `.vy`: 0.42em
+    // under the Devanagari `कुं`; the mark inside `.sg` kept 3 px off it)
     expect(heroPos(await inspector(ut16, { kind: 'graha', code: 'Mo' }))!.sign.startsWith(`<span class="vy" title="${VARIES_TITLE}"><span class="sg">`)).toBe(true)
-    expect(mo.deg.marked).toEqual([mo.deg.words])
-    expect(mo.said).toBe(2)
+    expect(mo.deg).toEqual({ words: '', marked: [] })
+    expect(mo.said).toBe(1)
 
     // The Flags line's yogas (W17, superseding the U3-f2 QA dotted list): the present items the engine decides over the
     // whole day, plain, in the Yogas list's order; then one `undetermined` for the items the birth time decides
@@ -2800,6 +2871,7 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
     expect(['lagna', 'houses', 'ashtakavarga'].map((k) => factVaries(ut16, k))).toEqual([true, true, true])
     expect([ut16.lagna.sign, factVaries(ut16, 'bodies.Ju.sign'), ut16.bodies.Ju.sign]).toEqual([2, false, 4])
     const vyOpen = `<span class="vy" title="${VARIES_TITLE}">`
+    const und = `<span class="vy" title="${UNDETERMINED_VALUE_TITLE}">undetermined</span>`
     const AB = ['Ar', 'Ta', 'Ge', 'Cn', 'Le', 'Vi', 'Li', 'Sc', 'Sg', 'Cp', 'Aq', 'Pi']
     /** The Related chips' words and their marked runs, one per chip. */
     const chips = (html: string): { words: string; marked: string[] }[] => {
@@ -2818,19 +2890,25 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
       expect([heroPos(html)!.sign.startsWith(`${vyOpen}<span class="sg">`), heroPos(html)!.rest.startsWith(vyOpen)], at).toEqual([true, true])
       expect(pos.split(VARIES_SR).length - 1, at).toBe(1)
       expect(varyRuns(pos).marked.join(' '), at).toBe(varyRuns(pos).words)
-      // the subline: the cusp dotted, `madhya` and the system plain
-      const sub = varyRuns(/<div class="pos-sub">(.*?)<\/div>/s.exec(html)![1]!)
-      expect(sub.words, at).toMatch(/^(madhya|sandhi) [A-Z][a-z] \d+°\d\d′ · \S/)
-      expect(sub.marked, at).toEqual([sub.words.split(' ').slice(1, 3).join(' ')])
-      // the Lord: its name and its position (sign and degrees, one mark) and combust flag by the Lagna, its bhāva by the
-      // houses; `in` plain
+      // the subline: the cusp (the madhya, the Lagna's own degree in bhāva 1) `undetermined` (R-K, R-U: the engine gives
+      // the Lagna no day range), `madhya` and the system plain
+      const subHtml = /<div class="pos-sub">(.*?)<\/div>/s.exec(html)![1]!
+      const sub = varyRuns(subHtml)
+      expect(sub.words, at).toMatch(/^(madhya|sandhi) undetermined · \S/)
+      expect(sub.marked, at).toEqual(['undetermined'])
+      expect(subHtml, at).toContain(und)
+      // the Lord: its name and its position (the day's range of the lord, one mark) and combust flag by the Lagna, its
+      // bhāva by the houses; `in` plain; never the working moment's degree (R-K)
       const lord = varyRuns(row(html, /Lord/)!.html)
-      const lw = lord.words.split(' ')
-      expect(lord.words, at).toMatch(new RegExp(`^${f.lord} in ${ut16.houses.houseOf[f.lord]} [A-Z][a-z] \\d+°\\d\\d′( · combust)?$`))
-      expect(lord.marked, at).toEqual([f.lord, String(ut16.houses.houseOf[f.lord]), `${lw[3]} ${lw[4]}`, ...(lord.words.endsWith('combust') ? ['combust'] : [])])
-      // whole rows: by the houses (Occupants, Span, Calita) and by the Lagna (the full dṛṣṭis); the Sarvāṣṭaka count alone
-      for (const [dt, key] of [[/Occupants/, 'houses'], [/Full dṛṣṭi/, 'lagna'], [/Span/, 'houses'], [/Calita/, 'houses']] as const)
+      const lordHouse = String(ut16.houses.houseOf[f.lord])
+      const lordPos = new RegExp(`^${f.lord} in ${lordHouse} ([A-Z][a-z] \\d+°\\d\\d′(?: |–)[A-Z][a-z] \\d+°\\d\\d′(?: · station at \\d\\d:\\d\\d)?)( · combust)?$`).exec(lord.words)
+      expect(lordPos, `${at}: ${lord.words}`).not.toBeNull()
+      expect(lord.marked, at).toEqual([f.lord, lordHouse, lordPos![1], ...(lordPos![2] ? ['combust'] : [])])
+      // whole rows: by the houses (Occupants, Calita) and by the Lagna (the full dṛṣṭis); the Sarvāṣṭaka count alone; the
+      // Span `undetermined`, as the cusp
+      for (const [dt, key] of [[/Occupants/, 'houses'], [/Full dṛṣṭi/, 'lagna'], [/Calita/, 'houses']] as const)
         expect([String(dt), key, row(html, dt)!.open], at).toEqual([String(dt), key, factVaries(ut16, key) ? `<dd class="vy" title="${VARIES_TITLE}">` : '<dd>'])
+      expect([row(html, /Span/)!.open, row(html, /Span/)!.html], at).toEqual(['<dd>', und])
       // the partial grades one mark (the list grammar's units, separators with them), the note plain; `—` marked alone
       const pr = row(html, /Partial/)!
       expect(pr.open, at).toBe('<dd>')
@@ -2854,10 +2932,11 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
       expect(/<div class="hnum"[^>]*>(.*?)<\/div>/s.exec(html)![1], at).not.toContain('vy')
       expect(/<div class="nm">(.*?)<\/div>/s.exec(html)![1], at).not.toContain('vy')
     }
-    // the 10th (Pi): Jupiter its lord while the Lagna is Ge, in Le all day, yet its `Le 9°12′` is marked with the lord
-    // (another Lagna, another lord: the 10th from Ta is Aq, Saturn's), the word `in` plain
+    // the 10th (Pi): Jupiter its lord while the Lagna is Ge, in Le all day, yet its day's range (retrograde, `Le 9°12′ →
+    // Le 9°05′`, never its noon degree) is marked with the lord (another Lagna, another lord: the 10th from Ta is Aq,
+    // Saturn's), the word `in` plain
     const ten = varyRuns(row(await inspector(ut16, { kind: 'house', h: 10, chartId: 'ov-D1', lagnaSign: ut16.lagna.sign + 1 }), /Lord/)!.html)
-    expect(ten.words).toMatch(/^Ju in 3 Le 9°\d\d′$/)
+    expect(ten.words).toBe('Ju in 3 Le 9°12′ Le 9°05′')
     expect(ten.marked).toEqual(['Ju', '3', ten.words.split(' ').slice(3).join(' ')])
     // a known time: nothing marked
     const known = await inspector(chennai, { kind: 'house', h: 1, chartId: 'ov-D1', lagnaSign: chennai.lagna.sign + 1 })
@@ -2960,7 +3039,7 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
     const juYears = mdYears(ju)
     expect(chips(ju)).toEqual([
       { words: 'Bhāva3', marked: ['3'] },
-      ...[8, 10, 0].map((sg) => ({ words: `Aspects${houseFrom(2, sg)}${AB[sg]}`, marked: [String(houseFrom(2, sg))] })),
+      ...[8, 10, 0].map((sg) => ({ words: `Aspects${houseFrom(sg, 2)}${AB[sg]}`, marked: [String(houseFrom(sg, 2))] })),
       { words: 'Star lordKe', marked: [] },
       { words: 'DispositorSu', marked: [] },
       { words: 'Owns7Sg', marked: ['7'] },
@@ -3111,11 +3190,15 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
     const ut16 = computeChart({ ...CHENNAI, dateTime: { year: 1980, month: 3, day: 16, hour: 12, minute: 0, second: 0 }, timeKnown: false }, mergeCalcSettings({}))
     const birth = row(await inspector(ut16, null), /Lagna lord/)!
     const bhava = row(await inspector(ut16, { kind: 'house', h: 1, chartId: 'ov-D1', lagnaSign: ut16.lagna.sign + 1 }), /Lord/)!
+    // the lord's position is its range over the birth day (R-K: never its noon degree), one mark with the lord
+    const arc = ut16.unknownTime!.arcs.Me!
+    expect([Math.floor(arc.startLon / 30), Math.floor(arc.endLon / 30)]).toEqual([10, 10])
     for (const r of [birth, bhava]) {
       expect(r.open).toBe('<dd>')
       const v = varyRuns(r.html)
-      expect(v.words).toMatch(/^Me in 9 Aq 14°\d\d′$/)
+      expect(v.words).toMatch(/^Me in 9 Aq \d+°\d\d′ Aq \d+°\d\d′$/)
       expect(v.marked).toEqual(['Me', '9', v.words.split(' ').slice(3).join(' ')])
+      expect(r.html).toContain('<span class="visually-hidden">to</span>')
     }
     // one form: the same markup on both surfaces
     expect(birth.html).toBe(bhava.html)
@@ -3169,23 +3252,40 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
     const withKeys = (c: ChartResult, keys: string[]): ChartResult => ({ ...c, indeterminate: [...(c.indeterminate ?? []), ...keys] })
     const dist = (c: ChartResult, p: PointId): string => angleText(c.dignity.combustion[p as Exclude<PointId, 'As'>]!.distanceDeg, f)
 
-    // From Sun. The engine's keys on 16 March: the Moon's combust flag open, no orb key (no Mercury or Venus station)
+    // From Sun (U3 §3.1 "One distance from the Sun"). The distance is the day's range of |e| (IR-SKY §3.9, the kit's
+    // `angleRange` and `absRange` on the SU2 series), the same at every birth time and so plain, never the working
+    // moment's figure; the verdict and orb by their own keys. The engine's keys on 16 March: the Moon's combust flag
+    // open, no orb key (no Mercury or Venus station)
+    const sunRange = (c: ChartResult, p: (typeof DIALLED)[number]): string => {
+      const w = c.unknownTime!.window
+      const el = elongPatches(transitSeries({ input: c.input, settings: c.settings, bodies: [...DIALLED], startJdUt: w.start, endJdUt: w.end, elongation: true }), p)!
+      const r = absRange(angleRange(el.patches, el.maxErrorDeg, w.start, w.end)!)
+      return `${angleText(r.lo, f, { unit: 'dm' })}–${angleText(r.hi, f, { unit: 'dm' })}`
+    }
+    const sunRow = async (c: ChartResult, code: PointId): Promise<{ open: string; words: string; marked: string[] }> => {
+      const r = row(await inspector(c, { kind: 'graha', code }, D, true), /From Sun/)
+      expect(r, `${code} From Sun`).not.toBeNull()
+      return { open: r!.open, ...varyRuns(r!.html) }
+    }
     expect(factVaries(ut16, 'dignity.combustion.Mo')).toBe(true)
     expect(['Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa'].filter((p) => factVaries(ut16, orbVaryKey(p as PointId)))).toEqual([])
     expect([ut16.dignity.combustion.Mo.combust, ut16.dignity.combustion.Mo.orbDeg]).toEqual([true, 12])
-    const moSun = await rowOf(ut16, 'Mo', /From Sun/)
-    expect(moSun).toEqual({ open: '<dd>', words: `${dist(ut16, 'Mo')} combust · orb 12°`, marked: [dist(ut16, 'Mo'), 'combust'] })
+    expect(await sunRow(ut16, 'Mo')).toEqual({ open: '<dd>', words: `${sunRange(ut16, 'Mo')} · combust · orb 12°`, marked: ['combust'] })
     expect([factVaries(ut16, 'dignity.combustion.Ju'), ut16.dignity.combustion.Ju.combust, ut16.dignity.combustion.Ju.orbDeg]).toEqual([false, false, 11])
-    expect(await rowOf(ut16, 'Ju', /From Sun/)).toEqual({ open: '<dd>', words: `${dist(ut16, 'Ju')} clear of 11° orb`, marked: [dist(ut16, 'Ju')] })
+    expect(await sunRow(ut16, 'Ju')).toEqual({ open: '<dd>', words: `${sunRange(ut16, 'Ju')} · clear of 11° orb`, marked: [] })
     // a copy whose engine lists Jupiter's combust flag and orb greys `clear of` and `11°`, never the word `orb`
-    expect((await rowOf(withKeys(ut16, ['dignity.combustion.Ju', orbVaryKey('Ju')]), 'Ju', /From Sun/)).marked).toEqual([dist(ut16, 'Ju'), 'clear of', '11°'])
+    expect((await sunRow(withKeys(ut16, ['dignity.combustion.Ju', orbVaryKey('Ju')]), 'Ju')).marked).toEqual(['clear of', '11°'])
     // and the Moon's orb by its own key: listed, its `12°` greyed (the word `orb` keeps its ink)
-    expect((await rowOf(withKeys(ut16, [orbVaryKey('Mo')]), 'Mo', /From Sun/)).marked).toEqual([dist(ut16, 'Mo'), 'combust', '12°'])
-    // 3 March: Mercury combust all day, its keys certain: only the distance dotted
+    expect((await sunRow(withKeys(ut16, [orbVaryKey('Mo')]), 'Mo')).marked).toEqual(['combust', '12°'])
+    // 3 March: Mercury combust all day, its keys certain: nothing marked
     expect([ut3.dignity.combustion.Me.combust, factVaries(ut3, 'dignity.combustion.Me'), factVaries(ut3, orbVaryKey('Me'))]).toEqual([true, false, false])
-    expect(await rowOf(ut3, 'Me', /From Sun/)).toEqual({ open: '<dd>', words: `${dist(ut3, 'Me')} combust · orb 12°`, marked: [dist(ut3, 'Me')] })
-    // a node: never combust, its record constant (no key)
-    expect(await rowOf(ut16, 'Ra', /From Sun/)).toEqual({ open: '<dd>', words: `${dist(ut16, 'Ra')} never combust`, marked: [dist(ut16, 'Ra')] })
+    expect(await sunRow(ut3, 'Me')).toEqual({ open: '<dd>', words: `${sunRange(ut3, 'Me')} · combust · orb 12°`, marked: [] })
+    // before the series lands (no tab has asked it): `computing`, never the moment's figure
+    expect(await rowOf(ut16, 'Ju', /From Sun/)).toEqual({ open: '<dd>', words: 'computing · clear of 11° orb', marked: [] })
+    // a node: the series dials none, `undetermined` (R-U); never combust, its record constant (no key)
+    expect(await sunRow(ut16, 'Ra')).toEqual({ open: '<dd>', words: 'undetermined · never combust', marked: ['undetermined'] })
+    // a known time: the distance itself
+    expect(await rowOf(chennai, 'Ju', /From Sun/)).toEqual({ open: '<dd>', words: expect.stringMatching(new RegExp(`^${dist(chennai, 'Ju')} `)), marked: [] })
 
     // Bhāva: the Sun's bhāva by `houses` (open), its sign and lord by `bodies.Su.sign` (certain), as the table's cells
     expect([factVaries(ut16, 'houses'), factVaries(ut16, 'bodies.Su.sign'), ut16.bodies.Su.sign]).toEqual([true, false, 11])
@@ -3252,23 +3352,25 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
     const suJag = withKeys(ut16, ['avasthas.jagradadi', 'avasthas.jagradadi.Su'])
     expect((await rowOf(suJag, 'Su', /Avasthā/)).marked).toEqual([word(states, 'jagradadi'), word(states, 'deeptadi'), 'Tārā Janma'])
 
-    // Motion: the speed dotted (continuous), `retrograde` by `bodies.Ju.motion` (certain: Jupiter is retrograde all day)
+    // Motion: the speed `undetermined` (continuous, no day range from the engine: R-U), `retrograde` by
+    // `bodies.Ju.motion` (certain: Jupiter is retrograde all day)
     expect([ut16.bodies.Ju.retrograde, factVaries(ut16, 'bodies.Ju.motion')]).toEqual([true, false])
-    const speed = motionText(ut16.bodies.Ju.speedLon, f)
-    expect(await rowOf(ut16, 'Ju', /Motion/)).toEqual({ open: '<dd>', words: `${speed} per day · retrograde`, marked: [speed] })
-    expect((await rowOf(withKeys(ut16, ['bodies.Ju.motion']), 'Ju', /Motion/)).marked).toEqual([speed, 'retrograde'])
+    expect(await rowOf(ut16, 'Ju', /Motion/)).toEqual({ open: '<dd>', words: 'undetermined · retrograde', marked: ['undetermined'] })
+    expect((await rowOf(withKeys(ut16, ['bodies.Ju.motion']), 'Ju', /Motion/)).marked).toEqual(['undetermined', 'retrograde'])
+    // a known time: the speed and `per day`
+    expect((await rowOf(chennai, 'Ju', /Motion/)).words).toMatch(new RegExp(`^${motionText(chennai.bodies.Ju.speedLon, f).replace(/[+]/g, '\\+')} per day`))
 
-    // Latitude (residue item 1, W14): each part marked where it can read otherwise over the day, from the engine's
-    // latitude range (unknown-time §8 `latLo`, `latHi`) at the display's angle rule: the figure where the two ends read
-    // differently, the side where their sides differ (the row was dotted whole). A node's is the literal 0 at every
-    // instant, plain. The Sun's, −0.1872″ … −0.0518″ on this day (the spec's vector), reads `0°00′00″ on the ecliptic`
-    // all day at the second, plain (it was dotted: the arcs had no latitude); at two decimals its two ends read
-    // `−0°00′00.18″` and `−0°00′00.05″`: the figure dotted, `south of ecliptic` plain. The Moon's and Jupiter's figures
-    // move at the second, dotted; their sides hold.
+    // Latitude (residue item 1, W14; updated, S17-A5, U3 Unknown time): the engine's latitude range (unknown-time §8
+    // `latLo`, `latHi`) at the display's angle rule, never the working moment's figure: where the two ends read
+    // differently, `lo to hi` in the Varies mark and the side plain where both ends share it; where they read alike, the
+    // one value, plain. A node's is the literal 0 at every instant: `a node: on the ecliptic` in every state. The Sun's,
+    // −0.1872″ … −0.0518″ on this day (the spec's vector), reads `0°00′00″ on the ecliptic` all day at the second, plain
+    // (it was dotted: the arcs had no latitude); at two decimals its two ends read `−0°00′00.18″` and `−0°00′00.05″`:
+    // that range dotted, `south of ecliptic` plain. The Moon's and Jupiter's ends differ at the second; their sides hold.
     for (const p of ['Ra', 'Ke'] as const) {
       expect(ut16.bodies[p].lat).toBe(0)
       const lat = await rowOf(ut16, p, /Latitude/)
-      expect(lat, p).toEqual({ open: '<dd>', words: '0°00′00″ on the ecliptic', marked: [] })
+      expect(lat, p).toEqual({ open: '<dd>', words: 'a node: on the ecliptic', marked: [] })
     }
     const arcs = ut16.unknownTime!.arcs
     expect([arcs.Su.latLo! * 3600, arcs.Su.latHi! * 3600].map((x) => Math.round(x * 1e4) / 1e4)).toEqual([-0.1872, -0.0518])
@@ -3277,13 +3379,15 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
     const f2 = angleFmt(DEC2)
     expect([latitudeShown(arcs.Su.latLo!, f2).text, latitudeShown(arcs.Su.latHi!, f2).text]).toEqual(['−0°00′00.18″', '−0°00′00.05″'])
     const suDec2 = row(await inspector(ut16, { kind: 'graha', code: 'Su' }, DEC2), /Latitude/)!
-    const suFig = latitudeShown(ut16.bodies.Su.lat, f2).text
-    expect([suDec2.open, varyRuns(suDec2.html)]).toEqual(['<dd>', { words: `${suFig} south of ecliptic`, marked: [suFig] }])
+    expect([suDec2.open, varyRuns(suDec2.html)]).toEqual(['<dd>', { words: '−0°00′00.18″ to −0°00′00.05″ south of ecliptic', marked: ['−0°00′00.18″ to −0°00′00.05″'] }])
     for (const p of ['Mo', 'Ju'] as const) {
-      expect(latitudeShown(arcs[p].latLo!, f).text === latitudeShown(arcs[p].latHi!, f).text, p).toBe(false)
+      const [lo, hi] = [latitudeShown(arcs[p].latLo!, f).text, latitudeShown(arcs[p].latHi!, f).text]
+      expect(lo === hi, p).toBe(false)
       const r = await rowOf(ut16, p, /Latitude/)
-      const fig = latitudeShown(ut16.bodies[p].lat, f).text
-      expect(r, p).toEqual({ open: '<dd>', words: `${fig} ${p === 'Mo' ? 'south' : 'north'} of ecliptic`, marked: [fig] })
+      expect(r, p).toEqual({ open: '<dd>', words: `${lo} to ${hi} ${p === 'Mo' ? 'south' : 'north'} of ecliptic`, marked: [`${lo} to ${hi}`] })
+      // T-FAIL: never the working moment's figure (R-K)
+      const noon = latitudeShown(ut16.bodies[p].lat, f).text
+      if (noon !== lo && noon !== hi) expect(r.words, p).not.toContain(noon)
     }
     // the rule itself: two ends that read alike hold the figure (a range across the ecliptic that truncates to zero at
     // both ends included); a range that crosses it moves the side too; the renderer mock's range-less arc varies whole
@@ -3374,7 +3478,8 @@ describe('S1: the unknown birth time, the flags, the special points, the sensiti
     const ut16 = computeChart({ ...CHENNAI, dateTime: { ...CHENNAI.dateTime, day: 16, hour: 12, minute: 0 }, timeKnown: false }, mergeCalcSettings({}))
     const mo16 = tableRow(await table(ut16), 'Mo').tr
     expect(stateTags(ut16, 'Mo', D).map((t) => t.key)).toContain('C')
-    expect(mo16).toMatch(new RegExp(`<span class="tag vy" data-tag="C" title="Combust \\(asta\\): [^"]*\\. ${VARIES_TITLE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}">`))
+    // (R-K, IN-bhavesha §9.1: no noon distance from the Sun in the title under an unknown time; the Moon's orb is fixed)
+    expect(mo16).toMatch(new RegExp(`<span class="tag vy" data-tag="C" title="Combust \\(asta\\), orb 12°\\. ${VARIES_TITLE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}">`))
     expect(mo16).toMatch(/<span class="visually-hidden">combust, varies with birth time<\/span>/)
     expect(tableRow(await table(ut16), 'Ma').tr).toMatch(/<span class="tag" data-tag="R"/)
   })

@@ -14,7 +14,7 @@ import { DIGNITY_NAMES, EXALTATION, MOOLATRIKONA, OWN_SIGNS, POINT_NAMES, SIGN_N
 import { houseFrom } from '@shared/astro/houseFrom'
 import { mod } from '../math'
 import type { PairSets } from './catalog'
-import type { Rule, Test } from './dsl'
+import type { Check, Rule, Test } from './dsl'
 import { canonical, factKey, KENDRA, refSign, type Fact, type GrahaSetName, type Ref, type YogaFacts } from './facts'
 
 /** YO1: the refs of one condition (IC §4, IR-YO §2). */
@@ -82,11 +82,16 @@ export function figureTemplate(id: string): FigureTemplate {
 // ---------------------------------------------------------------------------------------------------
 
 /**
- * IR-YO §2.1: a condition's pass test with its `not` folded: `∈ H` or `∈ K` (`in`), `∉ H` or `∉ K` (`notIn`), `≥ 1`
- * (`atLeastOne`), `= 0` (`none`), `only benefics`, `= true` (`isTrue`), `≠ true` (`notTrue`), `= v` (`equals`),
- * `always`.
+ * What §2.2's refs and §4.2's facts read of a condition's pass test (IR-YO §2.1, `not` folded): `in` is `∈ H` or
+ * `∈ K` and carries the required set; `none` is `= 0` (role `none`); `onlyBenefics` is Y §3.9's natureSet (role
+ * `onlyBenefic`, and the nature notes of the fact); `other` is every other test §2.2 has a row for (`∉ H`, `∉ K`,
+ * `≥ 1`, `= true`, `≠ true`, `= v`, `always`).
  */
-type TestClass = 'in' | 'notIn' | 'atLeastOne' | 'none' | 'onlyBenefics' | 'isTrue' | 'notTrue' | 'equals' | 'always'
+type RefsTest = { k: 'in'; values: readonly (string | number)[] } | { k: 'none' | 'onlyBenefics' | 'other' }
+
+const NONE: RefsTest = { k: 'none' }
+const ONLY_BENEFICS: RefsTest = { k: 'onlyBenefics' }
+const OTHER: RefsTest = { k: 'other' }
 
 const isCount = (t: Test, cmp: 'ge' | 'eq', k: number): boolean => t.op === 'count' && t.cmp === cmp && t.k === k
 
@@ -94,46 +99,45 @@ const isCount = (t: Test, cmp: 'ge' | 'eq', k: number): boolean => t.op === 'cou
  * The §2.2 test of a condition. A fact and test the §2.2 table has no row for (`rasiAspect`, a negated count, …)
  * throws, as a malformed fact does: a catalog that reads one needs a spec delta first (IR-YO §2.2).
  */
-function testClassOf(f: Fact, t: Test): TestClass {
+function refsTestOf(f: Fact, t: Test): RefsTest {
   const negated = t.op === 'not' ? t.test : null
   switch (f.kind) {
     case 'houseFrom':
     case 'dignity':
-      if (t.op === 'in') return 'in'
-      if (negated?.op === 'in') return 'notIn'
+      if (t.op === 'in') return { k: 'in', values: t.values }
+      if (negated?.op === 'in') return OTHER
       break
     case 'grahasIn':
-      if (t.op === 'allOfNature' && t.nature === 'benefic') return 'onlyBenefics'
-      if (isCount(t, 'ge', 1)) return 'atLeastOne'
-      if (isCount(t, 'eq', 0)) return 'none'
+      if (t.op === 'allOfNature' && t.nature === 'benefic') return ONLY_BENEFICS
+      if (isCount(t, 'ge', 1)) return OTHER
+      if (isCount(t, 'eq', 0)) return NONE
       break
     case 'grahasInKendra':
-      if (isCount(t, 'ge', 1)) return 'atLeastOne'
-      if (isCount(t, 'eq', 0)) return 'none'
+      if (isCount(t, 'ge', 1)) return OTHER
+      if (isCount(t, 'eq', 0)) return NONE
       break
     case 'beneficsConjunct':
     case 'beneficsFullAspect':
-      if (isCount(t, 'ge', 1)) return 'atLeastOne'
+      if (isCount(t, 'ge', 1)) return OTHER
       break
     case 'combust':
-      if (t.op === 'eq' && t.value === true) return 'isTrue'
-      if (negated?.op === 'eq' && negated.value === true) return 'notTrue'
+      if ((t.op === 'eq' && t.value === true) || (negated?.op === 'eq' && negated.value === true)) return OTHER
       break
     case 'sameSign':
     case 'fullAspect':
     case 'mutualFullAspect':
     case 'exchange':
-      if (t.op === 'eq' && t.value === true) return 'isTrue'
+      if (t.op === 'eq' && t.value === true) return OTHER
       break
     case 'nature':
-      if (t.op === 'eq') return 'equals'
+      if (t.op === 'eq') return OTHER
       break
     case 'd9Sign':
-      if (t.op === 'eq' && t.value === EXALTATION[f.x].sign) return 'equals'
+      if (t.op === 'eq' && t.value === EXALTATION[f.x].sign) return OTHER
       break
     case 'lordOf':
     case 'housesRuled':
-      if (t.op === 'always') return 'always'
+      if (t.op === 'always') return OTHER
       break
     case 'rasiAspect':
       break
@@ -146,12 +150,20 @@ function testClassOf(f: Fact, t: Test): TestClass {
 // ---------------------------------------------------------------------------------------------------
 
 /** IR-YO §2.2: the closed set of roles. */
-export const ROLES = ['none', 'occupied', 'onlyBenefic', 'dignity', 'combust', 'nature', 'conjunct', 'aspect', 'exchange', 'navamsha', 'lord'] as const
+type Role = 'none' | 'occupied' | 'onlyBenefic' | 'dignity' | 'combust' | 'nature' | 'conjunct' | 'aspect' | 'exchange' | 'navamsha' | 'lord'
 
-type Role = (typeof ROLES)[number]
+/** Whether a list is already ascending without duplicates (most are: one bhāva, or `B(R, H)`). */
+function isAscending(xs: readonly number[]): boolean {
+  let prev = -Infinity
+  for (const x of xs) {
+    if (!(x > prev)) return false
+    prev = x
+  }
+  return true
+}
 
-/** Ascending, without duplicates. */
-const ascending = (xs: Iterable<number>): number[] => [...new Set(xs)].sort((a, b) => a - b)
+/** Ascending, without duplicates; a list that already is one is copied, not sorted. */
+const ascending = (xs: readonly number[]): number[] => (isAscending(xs) ? xs.slice() : [...new Set(xs)].sort((a, b) => a - b))
 
 /** IR-YO §1: `R*`, the reference as `from` names it (`As` for the Lagna). */
 const refOut = (r: Ref): PlanetId | 'As' => (r === 'La' ? 'As' : r)
@@ -223,27 +235,27 @@ function pairLordships(sets: PairSets, rA: readonly number[], rB: readonly numbe
 }
 
 /** One refs record, normalised (IR-YO §2.2): grahas in CANON order, houses and signs ascending, each without duplicates. */
-function refs(grahas: Iterable<PlanetId>, houses: Iterable<number>, signs: Iterable<number>, from: PlanetId | 'As' | null, count: number | null, role: Role | null, veto: boolean): YogaRefs {
-  return { grahas: canonical(grahas), houses: ascending(houses), signs: ascending(signs), from, count, role, veto }
+function refs(grahas: readonly PlanetId[], houses: readonly number[], signs: readonly number[], from: PlanetId | 'As' | null, count: number | null, role: Role | null, veto: boolean): YogaRefs {
+  return { grahas: grahas.length < 2 ? [...grahas] : canonical(grahas), houses: ascending(houses), signs: ascending(signs), from, count, role, veto }
 }
 
 /** IR-YO §2.2: the refs of one evaluated condition. `ruled`: the qualifying lordships of a pair's two lords (§2.3). */
-function refsOf(f: Fact, t: Test, cls: TestClass, v: YogaFactValue, facts: YogaFacts, veto: boolean, ruled: ReadonlyMap<PlanetId, number[]>): YogaRefs {
+function refsOf(f: Fact, test: RefsTest, v: YogaFactValue, facts: YogaFacts, veto: boolean, ruled: ReadonlyMap<PlanetId, number[]>): YogaRefs {
   switch (f.kind) {
     case 'houseFrom': {
       // §2.2: `∈ H` names the whole required set B(R, H) (§9 D1); `∉ H` and a null value name no bhāva (§9 D2)
       const count = typeof v === 'number' ? v : null
-      const houses = t.op === 'in' && count !== null ? housesFrom(facts, f.r, t.values as number[]) : []
+      const houses = test.k === 'in' && count !== null ? housesFrom(facts, f.r, test.values as number[]) : []
       return refs(f.x === null ? [] : [f.x], houses, [], refOut(f.r), count, null, veto)
     }
     case 'grahasIn': {
-      const role: Role | null = cls === 'none' ? 'none' : cls === 'onlyBenefics' ? 'onlyBenefic' : null
+      const role: Role | null = test.k === 'none' ? 'none' : test.k === 'onlyBenefics' ? 'onlyBenefic' : null
       return refs(grahaList(v, f), [bh(facts, nth(facts, f.n, f.r))], [], refOut(f.r), f.n, role, veto)
     }
     case 'grahasInKendra':
-      return refs(grahaList(v, f), housesFrom(facts, f.r, KENDRA), [], refOut(f.r), null, cls === 'none' ? 'none' : 'occupied', veto)
+      return refs(grahaList(v, f), housesFrom(facts, f.r, KENDRA), [], refOut(f.r), null, test.k === 'none' ? 'none' : 'occupied', veto)
     case 'dignity':
-      return refs([f.x], [], t.op === 'in' ? dignitySigns(f.x, t.values) : [], null, null, 'dignity', veto)
+      return refs([f.x], [], test.k === 'in' ? dignitySigns(f.x, test.values) : [], null, null, 'dignity', veto)
     case 'combust':
       return refs([f.x], [], [], null, null, 'combust', veto)
     case 'nature':
@@ -279,16 +291,22 @@ function refsOf(f: Fact, t: Test, cls: TestClass, v: YogaFactValue, facts: YogaF
 // ---------------------------------------------------------------------------------------------------
 
 /** IR-YO §1 `N(p)`: the English name (labels.ts), the Sun and the Moon with their article. */
-function name(p: PlanetId): string {
-  const n = POINT_NAMES[p].english
-  return p === 'Su' || p === 'Mo' ? `the ${n}` : n
-}
+const NAMES = Object.fromEntries(PLANET_IDS.map((p) => [p, p === 'Su' || p === 'Mo' ? `the ${POINT_NAMES[p].english}` : POINT_NAMES[p].english])) as Readonly<Record<PlanetId, string>>
+
+const name = (p: PlanetId): string => NAMES[p]
 
 /** `N(R)` of a reference: `the Lagna` for the Lagna. */
 const refName = (r: Ref): string => (r === 'La' ? 'the Lagna' : name(r))
 
-/** IR-YO §1 `Cap`: the first character upper-cased, once, on the finished string. */
-const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
+/**
+ * IR-YO §1 `Cap`: the first character upper-cased, once, on the finished string. A string whose first character is
+ * ASCII but not a lower-case letter is returned as it is.
+ */
+function cap(s: string): string {
+  const c = s.charCodeAt(0)
+  if (c >= 0x61 && c <= 0x7a) return String.fromCharCode(c - 0x20) + s.slice(1)
+  return c < 0x80 ? s : s.charAt(0).toUpperCase() + s.slice(1)
+}
 
 /** IR-YO §1 `ord(n)`: `1st 2nd 3rd 4th … 12th`. */
 const ord = (n: number): string => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`
@@ -439,6 +457,21 @@ const NONE_LABELS: Readonly<Record<string, string>> = {
   'c.moon': 'A graha exalted in {P}’s debilitation sign, in a kendra from {r}',
 }
 
+/** A label template split once into its text and its placeholders (`{x}` becomes `{ k: 'x' }`). */
+type LabelPieces = readonly (string | { k: string })[]
+
+const piecesOf = (t: string): LabelPieces =>
+  t
+    .split(/(\{\w+\})/)
+    .filter((s) => s !== '')
+    .map((s): string | { k: string } => (/^\{\w+\}$/.test(s) ? { k: s.slice(1, -1) } : s))
+
+const piecesOfRows = (rows: Readonly<Record<string, string>>): Readonly<Record<string, LabelPieces>> =>
+  Object.fromEntries(Object.entries(rows).map(([id, t]) => [id, piecesOf(t)]))
+
+const LABEL_PIECES = Object.fromEntries(Object.entries(LABELS).map(([t, rows]) => [t, piecesOfRows(rows)])) as Readonly<Record<FigureTemplate, Readonly<Record<string, LabelPieces>>>>
+const NONE_LABEL_PIECES = piecesOfRows(NONE_LABELS)
+
 /** One placeholder of a label template, from the condition's fact (IR-YO §2.4). */
 function placeholder(k: string, f: Fact, key: string): string {
   switch (k) {
@@ -467,9 +500,11 @@ function placeholder(k: string, f: Fact, key: string): string {
 
 /** IR-YO §4.1: the label of a condition: its §2.4 template, its placeholders named, capitalised once. */
 function labelOf(template: FigureTemplate, id: string, f: Fact, key: string): string {
-  const t = f.kind === 'houseFrom' && f.x === null ? NONE_LABELS[id] : LABELS[template][id]
-  if (t === undefined) throw new Error(`yogas: condition "${id}" of the ${template} figure has no label (IR-YO §2.4)`)
-  return cap(t.replace(/\{(\w+)\}/g, (_m, k: string) => placeholder(k, f, key)))
+  const pieces = f.kind === 'houseFrom' && f.x === null ? NONE_LABEL_PIECES[id] : LABEL_PIECES[template][id]
+  if (pieces === undefined) throw new Error(`yogas: condition "${id}" of the ${template} figure has no label (IR-YO §2.4)`)
+  let out = ''
+  for (const p of pieces) out += typeof p === 'string' ? p : placeholder(p.k, f, key)
+  return cap(out)
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -495,7 +530,7 @@ function byKendra(members: readonly PlanetId[], r: Ref, facts: YogaFacts): strin
 }
 
 /** IR-YO §4.2: the fact of a condition, before `Cap`. */
-function factWords(f: Fact, cls: TestClass, v: YogaFactValue, facts: YogaFacts, key: string): string {
+function factWords(f: Fact, test: RefsTest, v: YogaFactValue, facts: YogaFacts, key: string): string {
   switch (f.kind) {
     case 'houseFrom':
       if (typeof v === 'number' && f.x !== null) return `${name(f.x)} ${counted(v, f.r)}`
@@ -504,7 +539,7 @@ function factWords(f: Fact, cls: TestClass, v: YogaFactValue, facts: YogaFacts, 
     case 'grahasIn': {
       const list = grahaList(v, f)
       if (list.length === 0) return `${EMPTY[f.set]} ${counted(f.n, f.r)}`
-      const who = cls === 'onlyBenefics' ? joined(list.map((p) => `${name(p)} (${facts.nature[p]})`)) : names(list)
+      const who = test.k === 'onlyBenefics' ? joined(list.map((p) => `${name(p)} (${facts.nature[p]})`)) : names(list)
       return `${who} ${counted(f.n, f.r)}`
     }
     case 'grahasInKendra': {
@@ -554,6 +589,22 @@ function factWords(f: Fact, cls: TestClass, v: YogaFactValue, facts: YogaFacts, 
   }
 }
 
+/**
+ * IR-YO §4.4: what the fact of condition `c` states on `facts`, as a string, with the fact key fixed: two evaluations
+ * of one condition give equal strings exactly when they give equal facts (§4.2). It is the value and, where the fact
+ * reads more of the chart, that too: the nature of each graha of an `only benefics` list (the fact's notes) and the
+ * house from R of each graha of a `grahasInKendra` list (the groups of `G`). It builds no words (§9 D13).
+ */
+export function statedValue(c: Check, v: YogaFactValue, facts: YogaFacts): string {
+  const f = c.fact
+  if (f.kind === 'grahasIn' && refsTestOf(f, c.test).k === 'onlyBenefics') return grahaList(v, f).map((p) => `${p} ${facts.nature[p]}`).join(',')
+  if (f.kind === 'grahasInKendra') {
+    const rs = refSign(facts, f.r)
+    return grahaList(v, f).map((p) => `${p} ${houseFrom(facts.sign[p], rs)}`).join(',')
+  }
+  return Array.isArray(v) ? v.join(',') : String(v)
+}
+
 // ---------------------------------------------------------------------------------------------------
 // One rule's evaluated conditions
 // ---------------------------------------------------------------------------------------------------
@@ -600,13 +651,13 @@ export function describeConditions(rule: Rule, conditions: readonly YogaConditio
   return conditions.map((c, i) => {
     const node = checks[i]
     if (node === undefined || node.id !== c.id) throw new Error(`yogas: ${item.key}: condition "${c.id}" is out of the rule's order`)
-    const { fact: f, test: t } = node.check
-    const cls = testClassOf(f, t)
+    const f = node.check.fact
+    const test = refsTestOf(f, node.check.test)
     return {
       ...c,
-      refs: refsOf(f, t, cls, c.value, facts, veto, ruled),
+      refs: refsOf(f, test, c.value, facts, veto, ruled),
       label: labelOf(item.template, c.id, f, item.key),
-      fact: cap(factWords(f, cls, c.value, facts, item.key)),
+      fact: cap(factWords(f, test, c.value, facts, item.key)),
     }
   })
 }

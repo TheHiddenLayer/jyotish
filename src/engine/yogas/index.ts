@@ -16,6 +16,7 @@ import type {
   SevenPlanetId,
   SignIndex,
   YogaApplicabilityReason,
+  YogaCondition,
   YogaResultItem,
   YogasResult,
   YogaSettings,
@@ -28,12 +29,12 @@ import { splitLongitude } from '../math'
 import { computeNatures } from '../natures'
 import { vargaSign } from '../vargas'
 import { CATALOG, CORE_1, type YogaInstance } from './catalog'
-import { evaluateRule, flagsOf, participantsOf, ruleKeysRead, ruleReadsLagna, validateRule } from './dsl'
+import { evaluateRule, flagsOf, participantsOf, ruleKeysRead, ruleReadsLagna, validateRule, walkRule, type Rule } from './dsl'
 import type { YogaFacts } from './facts'
-import { describeConditions, figureTemplate, type DescribedItem } from './figures'
+import { describeConditions, figureTemplate, statedValue, type DescribedItem } from './figures'
 
 export type { YogaFacts } from './facts'
-export { CORE_1_IDS } from './catalog'
+export { COMBUST_READ, CORE_1_IDS } from './catalog'
 
 /** yogas §4: the reason of an item whose applicability is undetermined. */
 export function applicabilityReasonOf(inst: Pick<YogaInstance, 'rule' | 'cancellations'>): YogaApplicabilityReason {
@@ -102,38 +103,78 @@ export interface YogaWindow {
   facts: readonly YogaFacts[]
   /** The Lagna is not stable (astro-core §1.4.4): every Lagna sign is taken in every segment (conservative). */
   lagnaFree: boolean
-  /** `measure: 'kalamsha'`: the grahas whose combust flag takes both values in every segment (conservative). */
-  combustFree: readonly SevenPlanetId[]
 }
 
-type WindowRecord = { outcomes: Set<string>; participants: Set<string> }
+/** IR-YO §4.4: what one condition of a working-moment rule states (`statedValue`) and passes, per alternative. */
+type ConditionRecord = { stated: Set<string>; pass: Set<boolean> }
 
-/** The alternatives of one segment's facts: every Lagna sign when it is free, both combust values where they are free and read. */
-function alternativesOf(base: YogaFacts, window: YogaWindow, combustRead: ReadonlySet<SevenPlanetId>): YogaFacts[] {
-  let out: YogaFacts[] = [base]
-  if (window.lagnaFree) out = out.flatMap((f) => Array.from({ length: 12 }, (_, s) => ({ ...f, lagnaSign: s })))
-  for (const x of window.combustFree) {
-    if (combustRead.has(x)) out = out.flatMap((f) => [false, true].map((v) => ({ ...f, combust: { ...f.combust, [x]: v } })))
-  }
-  return out
+/** IR-YO §4.4: one working-moment rule over the window: its conditions by id, and whether it holds. */
+type RuleRecord = { rule: Rule; conditions: Map<string, ConditionRecord>; holds: Set<boolean> }
+
+/**
+ * yogas §4.1 and IR-YO §4.4 for one undetermined item: the outcomes and participant lists of the item the catalog emits
+ * on each alternative, and what its working-moment rule (`own`) and cancellation rules take there.
+ */
+type WindowRecord = { outcomes: Set<string>; participants: Set<string>; own: RuleRecord; cancellations: RuleRecord[] }
+
+const ruleRecord = (rule: Rule): RuleRecord => ({
+  rule,
+  conditions: new Map(rule.flatMap((g) => g.any.map((c) => [c.id, { stated: new Set<string>(), pass: new Set<boolean>() }] as const))),
+  holds: new Set(),
+})
+
+/**
+ * IR-YO §4.4: evaluates a working-moment rule on one alternative's facts into its record, by the same walk as
+ * `evaluateRule` (`walkRule`) but with no fact key or condition built.
+ */
+function recordRule(rec: RuleRecord, facts: YogaFacts): void {
+  const holds = walkRule(rec.rule, facts, (c, value, pass) => {
+    const r = rec.conditions.get(c.id)
+    if (r === undefined) throw new Error(`yogas: condition "${c.id}" has no window record`)
+    r.stated.add(statedValue(c.check, value, facts))
+    r.pass.add(pass)
+  })
+  rec.holds.add(holds)
 }
 
 /**
- * yogas §4.1: for each item key in `keys`, the outcomes (`absent`, or `present|id|cancelled`) and the participant
- * lists it takes over the window's segments, the catalog evaluated on each segment's facts (an item the catalog does
- * not emit there is absent, with no participants).
+ * IR-YO §4.4: sets `valueVaries` and `passVaries` on the conditions of one working-moment rule of an undetermined item
+ * and returns whether its outcome (`applies`) varies. Without a window (`rec` undefined) each is true, except where
+ * §4.4's consequences decide it whatever the window: a null value, and the pass of a test `always`.
  */
-function windowRecords(window: YogaWindow, settings: Pick<YogaSettings, 'gajakesari' | 'kemadruma'>, keys: ReadonlySet<string>): Map<string, WindowRecord> {
+function markRule(rule: Rule, conditions: readonly YogaCondition[], rec: RuleRecord | undefined): boolean {
+  const checks = rule.flatMap((g) => g.any)
+  conditions.forEach((c, i) => {
+    const r = rec?.conditions.get(c.id)
+    if (rec !== undefined && r === undefined) throw new Error(`yogas: condition "${c.id}" has no window record`)
+    c.valueVaries = r === undefined ? c.value !== null : r.stated.size > 1
+    c.passVaries = r === undefined ? c.value !== null && checks[i]?.check.test.op !== 'always' : r.pass.size > 1
+  })
+  return rec === undefined || rec.holds.size > 1
+}
+
+/** The alternatives of one segment's facts: every Lagna sign when it is free. */
+function alternativesOf(base: YogaFacts, window: YogaWindow): YogaFacts[] {
+  return window.lagnaFree ? Array.from({ length: 12 }, (_, s) => ({ ...base, lagnaSign: s })) : [base]
+}
+
+/**
+ * yogas §4.1: for each undetermined item of `open` (by key, its working-moment instance), the outcomes (`absent`, or
+ * `present|id|cancelled`) and the participant lists it takes over the window's segments, the catalog evaluated on each
+ * segment's facts (an item the catalog does not emit there is absent, with no participants). IR-YO §4.4: on the same
+ * alternatives, what the item's working-moment rule and cancellation rules take, wherever the catalog emits it or not.
+ */
+function windowRecords(window: YogaWindow, settings: Pick<YogaSettings, 'gajakesari' | 'kemadruma'>, open: ReadonlyMap<string, YogaInstance>): Map<string, WindowRecord> {
   const out = new Map<string, WindowRecord>()
-  for (const k of keys) out.set(k, { outcomes: new Set(), participants: new Set() })
+  for (const [k, inst] of open) out.set(k, { outcomes: new Set(), participants: new Set(), own: ruleRecord(inst.rule), cancellations: inst.cancellations.map((c) => ruleRecord(c.rule)) })
   for (const base of window.facts) {
     const insts0 = CORE_1.flatMap((entry) => entry.instances(base, settings))
-    const combustRead = new Set<SevenPlanetId>()
-    for (const inst of insts0) for (const k of instanceKeysRead(inst)) if (k.startsWith('dignity.combustion.')) combustRead.add(k.slice('dignity.combustion.'.length) as SevenPlanetId)
-    for (const facts of alternativesOf(base, window, combustRead)) {
+    for (const facts of alternativesOf(base, window)) {
       const emitted = new Map<string, YogaInstance>()
-      for (const inst of facts === base ? insts0 : CORE_1.flatMap((entry) => entry.instances(facts, settings))) if (keys.has(inst.key)) emitted.set(inst.key, inst)
+      for (const inst of facts === base ? insts0 : CORE_1.flatMap((entry) => entry.instances(facts, settings))) if (open.has(inst.key)) emitted.set(inst.key, inst)
       for (const [k, rec] of out) {
+        recordRule(rec.own, facts)
+        for (const c of rec.cancellations) recordRule(c, facts)
         const inst = emitted.get(k)
         const main = inst === undefined ? null : evaluateRule(inst.rule, facts)
         if (inst === undefined || main === null || !main.holds) {
@@ -156,7 +197,8 @@ function windowRecords(window: YogaWindow, settings: Pick<YogaSettings, 'gajakes
  * facts the catalog reads (`ChartResult.indeterminate`, UT-7); an item none of whose keys is listed is applicable.
  * Without it every item of an unknown-time chart is `undetermined` (a chart with no window, e.g. a placed one).
  * `window` (an unknown time only): the §4.1 segments' facts, read only when some item is undetermined; without it an
- * undetermined item's `presenceVaries` and `participantsVary` are both true.
+ * undetermined item's `presenceVaries` and `participantsVary` are both true, and IR-YO §4.4's per-condition fields
+ * true but where a null value or a test `always` decides them.
  */
 export function evaluateYogas(
   facts: YogaFacts,
@@ -166,16 +208,27 @@ export function evaluateYogas(
   window?: () => YogaWindow,
 ): YogasResult {
   if (settings.catalog !== CATALOG) throw new Error(`yogas: unknown catalog "${String(settings.catalog)}"`)
-  const yogas = CORE_1.flatMap((entry) => entry.instances(facts, settings)).map((inst) => evaluateInstance(inst, facts, timeKnown, indeterminate))
-  // §4.1: the presence-level decision of each undetermined item over the window (both true without a window)
-  const open = new Set(yogas.filter((y) => y.applicable === 'undetermined').map((y) => y.key))
+  const insts = CORE_1.flatMap((entry) => entry.instances(facts, settings))
+  const yogas = insts.map((inst) => evaluateInstance(inst, facts, timeKnown, indeterminate))
+  // §4.1 and IR-YO §4.4: the decisions of each undetermined item over the window (true without a window)
+  const open = new Map<string, YogaInstance>()
+  insts.forEach((inst, i) => {
+    if (yogas[i]?.applicable === 'undetermined') open.set(inst.key, inst)
+  })
   const records = window === undefined || open.size === 0 ? null : windowRecords(window(), settings, open)
-  for (const y of yogas) {
-    if (y.applicable !== 'undetermined') continue
+  insts.forEach((inst, i) => {
+    const y = yogas[i]
+    if (y?.applicable !== 'undetermined') return
     const r = records?.get(y.key)
     y.presenceVaries = r === undefined ? true : r.outcomes.size > 1
     y.participantsVary = r === undefined ? true : r.participants.size > 1
-  }
+    markRule(inst.rule, y.conditions, r?.own)
+    inst.cancellations.forEach((c, j) => {
+      const check = y.cancellations[j]
+      if (check === undefined || check.ruleId !== c.ruleId) throw new Error(`yogas: ${y.key}: cancellation "${c.ruleId}" is out of order`)
+      check.appliesVaries = markRule(c.rule, check.conditions, r?.cancellations[j])
+    })
+  })
   const keys = new Set<string>()
   for (const y of yogas) {
     if (keys.has(y.key)) throw new Error(`yogas: duplicate item key "${y.key}"`)

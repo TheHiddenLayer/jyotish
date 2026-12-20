@@ -1,8 +1,8 @@
 /**
  * The engine behind the IPC handlers (plan C2 item 8, plan E18). `EngineHost` (src/engine-host/hostApi.ts) is the one
  * interface `handlers/engine.ts` calls; every method takes an already validated request and resolves with the engine's
- * value or rejects with the engine's coded error (TimeError, EphemerisError, SettingsError, DashaError,
- * NotImplementedError ...), which the handler layer maps to the Result envelope. Two implementations:
+ * value or rejects with the engine's coded error (TimeError, EphemerisError, SettingsError, DashaError ...), which the
+ * handler layer maps to the Result envelope. Two implementations:
  *
  * - **Utility hosts** (the app, smoke runs included; plan E18, D16): the engine runs off the main thread, in two
  *   Electron utility processes (src/engine-host): host A ("interactive": charts, time previews, day pañcāṅga, daśā

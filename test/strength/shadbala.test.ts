@@ -757,6 +757,11 @@ describe('strength settings alternatives on a real chart (V4 war, V1)', () => {
     expect(r.warnings.some((w) => w.severity === 'error')).toBe(true)
     const r2 = runVector('V1', withStrength({ shadbala: { cheshta: { meanModel: 'suryaSiddhanta' } } }))
     expect(r2.res.shadbala).toBeNull()
+    // The reason names the reserved setting by its Settings catalogue words, with no spec id (SCOPE C46): the
+    // Sūryāntara dial quotes it in its empty Ceṣṭā cell.
+    const reason = (w: readonly ChartWarning[]): string[] => w.filter((x) => x.severity === 'error').map((x) => x.message)
+    expect(reason(r.warnings)).toEqual(['Ṣaḍbala not computed: the motion-state Ceṣṭā method is reserved and not specified'])
+    expect(reason(r2.warnings)).toEqual(['Ṣaḍbala not computed: the Sūrya Siddhānta Ceṣṭā mean model is reserved and not specified'])
   })
   it('§B3.0 polar: undefined context gives null everything and exactly one SUNRISE_POLAR (every reachable case)', () => {
     const v = chartVector('V1')

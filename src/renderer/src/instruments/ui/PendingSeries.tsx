@@ -8,10 +8,7 @@
 import type { Box } from '../kit/scene'
 import { num } from '../kit/scene'
 
-/** The words the readout, the caption and the spoken list say for a series that has not landed. */
-export function pendingText(label: string): string {
-  return `${label}: computing`
-}
+export { pendingText } from '../kit/pending'
 
 /**
  * The series' area inside the instrument's SVG, held and empty (marked for the page checks with `data-pending`); in an

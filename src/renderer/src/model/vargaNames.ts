@@ -11,6 +11,7 @@
 import type { CalcSettings, VargaKey } from '@shared/types'
 import { EXTRA_VARGA_KEYS, SHODASHAVARGA_KEYS } from '@shared/types'
 import { VARGA_IAST } from './labels'
+import type { LabelMode } from './names'
 import { bphs, PVR, pvrVa } from './sourceNames'
 
 /** The sixteen of BPHS ch. 6, then the extras (vargas §2, §4): the display order everywhere. */
@@ -545,6 +546,85 @@ export function deityIast(varga: VargaKey, name: string): string | undefined {
 /** The name shown for a deity or aṃśa: its IAST name; a spelling the tables do not hold is shown as the engine gives it. */
 export function deityName(varga: VargaKey, name: string): string {
   return deityIast(varga, name) ?? name
+}
+
+/** IAST vowels: the independent letter and the sign after a consonant (none for `a`). */
+const DEVA_VOWEL: Readonly<Record<string, readonly [string, string]>> = {
+  a: ['अ', ''],
+  ā: ['आ', 'ा'],
+  i: ['इ', 'ि'],
+  ī: ['ई', 'ी'],
+  u: ['उ', 'ु'],
+  ū: ['ऊ', 'ू'],
+  ṛ: ['ऋ', 'ृ'],
+  ṝ: ['ॠ', 'ॄ'],
+  ḷ: ['ऌ', 'ॢ'],
+  ḹ: ['ॡ', 'ॣ'],
+  e: ['ए', 'े'],
+  ai: ['ऐ', 'ै'],
+  o: ['ओ', 'ो'],
+  au: ['औ', 'ौ'],
+}
+
+/** IAST consonants, the aspirates as two letters (`kh`, `ch`). */
+const DEVA_CONSONANT: Readonly<Record<string, string>> = {
+  k: 'क', kh: 'ख', g: 'ग', gh: 'घ', ṅ: 'ङ',
+  c: 'च', ch: 'छ', j: 'ज', jh: 'झ', ñ: 'ञ',
+  ṭ: 'ट', ṭh: 'ठ', ḍ: 'ड', ḍh: 'ढ', ṇ: 'ण',
+  t: 'त', th: 'थ', d: 'द', dh: 'ध', n: 'न',
+  p: 'प', ph: 'फ', b: 'ब', bh: 'भ', m: 'म',
+  y: 'य', r: 'र', l: 'ल', v: 'व',
+  ś: 'श', ṣ: 'ष', s: 'स', h: 'ह',
+}
+
+/** The anusvāra and the visarga. */
+const DEVA_SIGN: Readonly<Record<string, string>> = { ṃ: 'ं', ṁ: 'ं', ḥ: 'ः' }
+
+const VIRAMA = '्'
+
+/**
+ * A Sanskrit word in IAST written in Devanagari by the standard IAST ↔ Devanagari mapping, letter for letter (lossless
+ * for Sanskrit; SCOPE C37): a consonant takes the vowel after it as its sign, and one with no vowel after it the
+ * virāma, so consonants join (`Kṣitīśa` → `क्षितीश`, `Marutvān` → `मरुत्वान्`). The longer letter is read first
+ * (`ai` before `a`, `kh` before `k`). A space or a bracket stays as it is.
+ */
+function iastToDevanagari(iast: string): string {
+  const s = iast.normalize('NFC').toLowerCase()
+  let out = ''
+  let bare = false // the last letter written is a consonant with no vowel yet
+  for (let i = 0; i < s.length; ) {
+    const two = s.slice(i, i + 2)
+    const one = s.charAt(i)
+    const cons = DEVA_CONSONANT[two] !== undefined ? two : DEVA_CONSONANT[one] !== undefined ? one : null
+    const vowel = cons === null ? (DEVA_VOWEL[two] !== undefined ? two : DEVA_VOWEL[one] !== undefined ? one : null) : null
+    if (cons !== null) {
+      out += (bare ? VIRAMA : '') + DEVA_CONSONANT[cons]
+      bare = true
+      i += cons.length
+    } else if (vowel !== null) {
+      const [own, sign] = DEVA_VOWEL[vowel]!
+      out += bare ? sign : own
+      bare = false
+      i += vowel.length
+    } else {
+      out += (bare ? VIRAMA : '') + (DEVA_SIGN[one] ?? one)
+      bare = false
+      i += 1
+    }
+  }
+  return bare ? out + VIRAMA : out
+}
+
+/**
+ * A varga part's name (a deity, or a D60 aṃśa; the engine's `deity`, BT2's `part`) in the label mode, one spelling on
+ * every view (SCOPE C37; the Vargas view's deity column, the Strata, the Sandhi lanes): IAST (`deityName`, ruling 14),
+ * and under the Devanagari labels that IAST in Devanagari (`Pitṛ` → `पितृ`; D60's are `SHASHTIAMSA_SPELLED`'s). A name
+ * the tables do not hold is shown as the engine gives it, in every mode.
+ */
+export function partName(varga: VargaKey, name: string, mode: LabelMode): string {
+  const iast = deityIast(varga, name)
+  if (iast === undefined) return name
+  return mode === 'hi' ? iastToDevanagari(iast) : iast
 }
 
 /** The IAST name of a `santhanam8` Viṃśopaka grade, or undefined for a key that is not one. */

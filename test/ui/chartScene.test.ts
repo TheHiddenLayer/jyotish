@@ -51,6 +51,7 @@ import {
   MU_SUP_Y,
   MIN_CHART_FONT,
   NUM_CLEAR,
+  NUM_RISE_MAX,
   numClearance,
   PILL_CLEAR,
   PILL_HALF,
@@ -78,17 +79,20 @@ import {
   type InkOf,
   type Scene,
   type SceneOptions,
+  type SceneText,
 } from '../../src/renderer/src/model/chartScene'
 import { eastCell, houseOfSign, inConvex, pointInPolygon, polyPoints, r2, signOfHouse, type Pt } from '../../src/renderer/src/model/geometry'
-import { CANDRA_NAME, cellTokens, centreLagna, chartKey, chartText, chartTokenSet, degreeText, focusFlags, houseLabel, NO_OPTIONAL_GROUPS, VARGA_IAST, VARIES, type ChartFrom, type ChartTokenSet, type FocusObject, type OptionalGroups } from '../../src/renderer/src/model/labels'
+import { arrowWords, CANDRA_NAME, cellOrder, cellTokens, centreLagna, chartKey, chartText, chartTokenSet, degreeText, EXALT_OPEN_WORDS, focusFlags, GRAHA_ORDER_SPOKEN, GRAHA_ORDER_TITLE, grahaOrderSpoken, houseLabel, inGrahaOrder, NO_OPTIONAL_GROUPS, VARGA_IAST, VARIES, type ChartFrom, type ChartTokenSet, type FocusObject, type OptionalGroups } from '../../src/renderer/src/model/labels'
 import { ARROW_W, baselineRise, CAP_H, DENSE_GAP, HANG_DESC, LINE_CLEAR, LL_W, LL_Y, MK_GAP, MK_LEAD_BASE, MK_LEAD_SUP, ruleOffset, SEP_DASH, SEP_RULE_CLEAR, SEP_W, SUP_RISE, supInkTop, testMeasure, testTextWidth, type PackLogEntry, type TextWidth } from '../../src/renderer/src/model/layout'
 import { signAbbr, signEnglish, signName } from '../../src/renderer/src/model/names'
 import { VARIES_SR, VARIES_TITLE } from '../../src/renderer/src/components/planetFacts'
 import { savBand } from '../../src/renderer/src/model/ashtakavarga'
+import { savStrip } from '../../src/renderer/src/model/gochara'
 import { colorIn, contrastRatio, deltaE76, opaque, SCHEMES } from '../../src/renderer/src/model/tokens'
 import { interAny, interTW } from './fixtures/interAdvances'
 import { devaTW } from './fixtures/devaAdvances'
 import { horaHalves, searchTileEdge } from '../../src/renderer/src/model/vargaView'
+import { randomCases } from '../unknown-time/helpers'
 
 initEphemeris(resolve('resources/ephe'))
 
@@ -289,7 +293,7 @@ function hostScene(o: { chart: ChartResult; varga: VargaKey; from?: ChartFrom; d
     moonRing: d.chartAids.moonRing,
     centre: style === 'north' ? null : { key: chartKey(varga, from, d), iast: nm.iast, deva: nm.deva, lagna: 'Lagna' },
     detailCap: o.compact ? 'none' : d.labels.chartDegrees,
-    order: d.labels.order,
+    order: cellOrder(chart, d.labels.order),
     markerLetters: hi ? { R: 'व', C: 'अ' } : { R: 'R', C: 'C' },
     degText: (deg, x) => degreeText(deg, x, d.format.numerals),
     signAbbr: (sign) => signAbbr(sign - 1, d.labels.script),
@@ -1469,6 +1473,12 @@ describe('the aṣṭakavarga chart form (display §8.4 c: "a Rasi Kundali with 
       expect(/stroke:\s*var\(--([a-z0-9-]+)\);/.exec(vu)?.[1]).toBe(fill)
       expect(/stroke-dasharray:\s*([^;]+);/.exec(vu)?.[1]).toBe(`${DOT_RULE.dash} ${DOT_RULE.gap}`)
       expect(vu).toMatch(/stroke-width: 1;/)
+      // a number counted from an open lagna (C17): the chart's dotted rule in the number's own ink, --text-2 in the form
+      const nv = chartCssRule('.chart-svg .num-vu')
+      expect(/stroke:\s*var\(--([a-z0-9-]+)\);/.exec(nv)?.[1]).toBe('chart-num')
+      expect(/stroke-dasharray:\s*([^;]+);/.exec(nv)?.[1]).toBe(`${DOT_RULE.dash} ${DOT_RULE.gap}`)
+      expect(nv).toMatch(/stroke-width: 1;/)
+      expect(/stroke:\s*var\(--([a-z0-9-]+)\);/.exec(chartCssRule('.chart-svg.chart-av .num-vu'))?.[1]).toBe(fill)
       let text3Fails = 0
       for (const scheme of SCHEMES) {
         for (const more of [false, true]) {
@@ -1576,6 +1586,39 @@ describe('the aṣṭakavarga chart form (display §8.4 c: "a Rasi Kundali with 
       // the house list a screen reader reads: the same words, house by house
       const list = /<ol class="visually-hidden"[^>]*>(.*?)<\/ol>/.exec(html)?.[1] ?? ''
       expect([...list.matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1])).toEqual(byHouse)
+      // the form's twelve numbers counted from the open lagna carry the dotted rule too (ruling C17)
+      expect([...html.matchAll(/<line class="num-vu"/g)]).toHaveLength(12)
+    })
+
+    it('ChartView: an open lagna draws every number with its dotted rule (C17), in each style; the Candra chart of an unknown time names no Lagna and draws no As', async () => {
+      type El = ReturnType<typeof createElement>
+      const cv = (await import(/* @vite-ignore */ '../../src/renderer/src/components/ChartView' + '.tsx')) as { ChartView: (p: Record<string, unknown>) => El }
+      const { AppProvider } = (await import(/* @vite-ignore */ '../../src/renderer/src/state' + '.tsx')) as { AppProvider: (p: { api: JyotishApi; mock: boolean; initialSettings: unknown; children: El }) => El }
+      const ut = computeChart({ name: 'ut16', dateTime: { year: 1980, month: 3, day: 16, hour: 12, minute: 0, second: 0 }, timeKnown: false, place: { ...CHART1.place, elevation: 14 }, timeMode: 'zone' }, mergeCalcSettings({}))
+      const render = (chart: ChartResult, style: 'north' | 'south' | 'east', reference: 'lagna' | 'moon' = 'lagna'): string => {
+        vi.stubGlobal('window', { devicePixelRatio: 2 })
+        try {
+          const display = { ...D, chartStyle: style }
+          const el = createElement(cv.ChartView, { chart, varga: 'D1', chartId: `c17-${style}-${reference}`, title: 'Rāśi', reference })
+          return renderToStaticMarkup(createElement(AppProvider, { api: {} as JyotishApi, mock: true, initialSettings: { calc: DEFAULT_CALC_SETTINGS, display }, children: el }))
+        } finally {
+          vi.unstubAllGlobals()
+        }
+      }
+      for (const style of STYLES) {
+        expect([...render(ut, style).matchAll(/<line class="num-vu"/g)], style).toHaveLength(12)
+        expect([...render(c1, style).matchAll(/<line class="num-vu"/g)], `${style} known`).toHaveLength(0)
+      }
+      // the Candra chart: no As token, so its name says the Moon's sign alone (it read `…, Lagna Scorpio (varies with
+      // birth time)` and spoke `As 2 degrees 44 minutes`); a known time keeps both
+      const moonSet = chartTokenSet(ut, 'D1', 'moon', D)!
+      expect(moonSet.tokens.some((t) => t.as)).toBe(false)
+      const moon = render(ut, 'north', 'moon')
+      const name = /<svg [^>]*aria-label="([^"]*)"/.exec(moon)?.[1] ?? ''
+      expect(name).toMatch(/house 1 the Moon’s sign \w+( \(varies with birth time\))?$/)
+      expect(name).not.toMatch(/Lagna/)
+      expect(moon).not.toMatch(/Ascendant/)
+      expect(/<svg [^>]*aria-label="([^"]*)"/.exec(render(c1, 'north', 'moon'))?.[1]).toMatch(/, Lagna \w+$/)
     })
   })
 })
@@ -1750,6 +1793,78 @@ describe('unknown birth time (unknown-time UT-7): what the engine leaves open is
         }
       }
     }
+  })
+
+  it('a number counted from an open lagna carries the varies mark (ruling C17, U2 §5 deviation 8): North’s sign numerals, South’s and East’s bhāva numbers, tile to slot, at DPR 1 and 2', () => {
+    // before: no number was marked (deviation 8 then: "house numerals are not greyed for an open lagna"), so the twelve
+    // numbers of an unknown-time chart, each the working moment's, read as fact
+    const strip = (set: ChartTokenSet): ChartTokenSet => ({ ...set, lagnaVaries: false, tokens: set.tokens.map((t) => ({ ...t, varies: false })) })
+    let rose = 0
+    for (const style of STYLES) {
+      for (const dpr of [1, 2]) {
+        for (const s of [202, 270, 324]) {
+          for (const varga of SHODASA) {
+            const set = chartTokenSet(ut, varga, 'lagna', D)!
+            const tag = `${style} dpr=${dpr} s=${s} ${varga}`
+            const sc = scene({ style, s, dpr, cap: 'none', tw: testTextWidth, set })
+            const plain = scene({ style, s, dpr, cap: 'none', tw: testTextWidth, set: strip(set) })
+            expect(sc.lagnaVaries, tag).toBe(true)
+            // the numbers counted from the lagna: North's numerals (which sign stands in each house), South's and East's
+            // bhāva numbers (East's the tail of `Sg 1` where the sign label leads)
+            const isNum = (t: SceneText): boolean => /\bbnum\b/.test(t.cls) || t.tail?.cls === 'bnum'
+            const nums = style === 'north' ? sc.numerals : sc.furniture.filter(isNum)
+            expect(nums.length, tag).toBe(12)
+            for (const t of nums) {
+              const at = `${tag} ${t.tail?.text ?? t.text}`
+              const u = t.vu
+              expect(u, at).toBeTruthy()
+              if (!u) continue
+              const num = t.tail ? t.tail.text : t.text
+              const size = t.tail?.size ?? t.size
+              const wNum = testTextWidth(num, size, 400)
+              const all = t.tail ? testTextWidth(t.text, t.size, 400) + t.tail.dx + wNum : (t.w ?? wNum)
+              const left = t.anchor === 'start' ? t.x : t.anchor === 'middle' ? t.x - all / 2 : t.x - all
+              const lo = left + all - wNum
+              const g = fallbackInk(num, size)
+              // whole dashes under the number's ink, inside its advance, at the shared depth under its baseline
+              expect(dashProblems(u, { x0: lo + g.lsb, x1: lo + wNum - g.rsb }, lo, lo + wNum, DOT_RULE, dpr), at).toEqual([])
+              expect(u.y - t.y, at).toBe(avRuleDepth(g, dpr))
+              // NUM_CLEAR from its cell's lines (the hover's 2 px line keeps 1 px of ground), in its knock-out window
+              const cell = sc.cells.find((c) => pointInPolygon([(u.x1 + u.x2) / 2, u.y], c.poly))!
+              expect(numClearance(cell.poly, (u.x1 + u.x2) / 2, u.y, (u.x2 - u.x1) / 2, 0.5, 0), at).toBeGreaterThanOrEqual(NUM_CLEAR - 0.01)
+              const inWindow = sc.ko.some((k) => (k.k === 'rect' ? k.x <= u.x1 + 1e-9 && k.x + k.w >= u.x2 - 1e-9 && k.y <= u.y - 0.5 + 1e-9 && k.y + k.h >= u.y + 0.5 - 1e-9 : Math.hypot(u.x1 - k.cx, u.y + 0.5 - k.cy) <= k.r && Math.hypot(u.x2 - k.cx, u.y + 0.5 - k.cy) <= k.r))
+              expect(inWindow, `${at} knock-out`).toBe(true)
+            }
+            expect(verifyScene(sc.audit).filter((p) => / rule only /.test(p)), tag).toEqual([])
+            // a fixed lagna marks none
+            expect([...plain.numerals, ...plain.furniture].filter((t) => t.vu), tag).toEqual([])
+            if (style === 'north') continue
+            // South and East: no room. The tokens stand where the unmarked chart has them, and a number only rises
+            // inside its own furniture box, by NUM_RISE_MAX at most
+            expect(sc.tokens.map((t) => [t.id, t.abbr.x, t.base]), tag).toEqual(plain.tokens.map((t) => [t.id, t.abbr.x, t.base]))
+            sc.furniture.forEach((t, i) => {
+              const p0 = plain.furniture[i]!
+              expect(t.x, tag).toBe(p0.x)
+              expect(p0.y - t.y, tag).toBeGreaterThanOrEqual(0)
+              expect(p0.y - t.y, tag).toBeLessThanOrEqual(NUM_RISE_MAX)
+              if (t.y !== p0.y) rose++
+            })
+          }
+        }
+      }
+    }
+    // the rise is needed somewhere (South's 202 px tile at DPR 1: its number 3.8 px over the cell's bottom line)
+    expect(rose).toBeGreaterThan(0)
+  })
+
+  it('verify() names a marked number’s rule that crowds its cell’s lines', () => {
+    const sc = utScene('north', 324, 'D1')
+    const rule = sc.audit.numClear.find((n) => / rule$/.test(n.label))!
+    expect(verifyScene(sc.audit).filter((p) => / rule only /.test(p))).toEqual([])
+    // the same rule 1 px from its cell's nearest vertex
+    const v = rule.poly.reduce((b, q) => (Math.hypot(q[0] - rule.x, q[1] - rule.y) < Math.hypot(b[0] - rule.x, b[1] - rule.y) ? q : b))
+    const near = { ...rule, x: v[0] + (rule.x - v[0]) * 0.05, y: v[1] + (rule.y - v[1]) * 0.05 }
+    expect(verifyScene({ ...sc.audit, numClear: [...sc.audit.numClear, near] }).filter((p) => / rule only /.test(p)).length).toBe(1)
   })
 
   it('under a Devanagari abbreviation (its u / ū signs hang below the line) the underline takes the rule’s slot, which the packer reserves', () => {
@@ -2597,14 +2712,345 @@ describe('detail QA round 2 (issues U2-qa2-*)', () => {
     expect(houses).toBe(2400)
     // the canonical list and the drawn order differ often (the defect the rule closes)
     expect(differs).toBeGreaterThan(100)
-    // ChartView's table, popover and spoken list read `cellTokens` / `chartText` under the display's order, never the
-    // set's canonical lists filtered by sign
+    // ChartView's drawing, table, popover and spoken list read `cellTokens` / `chartText` under the one order it computes
+    // from the display's (`cellOrder`, SCOPE C80), never the set's canonical lists filtered by sign nor the setting itself
     const view = readFileSync(join('src/renderer/src/components', 'ChartView.tsx'), 'utf8')
     expect(view).not.toMatch(/\[\.\.\.set\.tokens, \.\.\.set\.transit\]\.filter\(\(t\) => t\.sign ===/)
+    expect(view).toMatch(/const order = cellOrder\(chart, display\.labels\.order\)/)
+    expect(view.match(/display\.labels\.order/g)).toHaveLength(1)
     expect(view).toMatch(/const toks = cellTokens\(set, sign, props\.order\)/)
-    expect(view).toMatch(/popBodies = popOn \? cellTokens\(set, popOn\.sign, display\.labels\.order\)/)
-    expect(view).toMatch(/chartText\(set, display\.labels\.order\)/)
+    expect(view).toMatch(/popBodies = popOn \? cellTokens\(set, popOn\.sign, order\)/)
+    expect(view).toMatch(/chartText\(set, order\)/)
+    expect(view).toMatch(/houseLabel\(set, h, order\)/)
+    expect(view).toMatch(/<ChartTable set=\{set\} order=\{order\} basis=\{basis\}/)
+    expect(view).toMatch(/\n {6}order,\n {6}markerLetters/)
   }, 120000)
+
+  // SCOPE C80 (S17's request, IN-bhavesha §11; U2 §2 Unknown birth time), widened by C100 to every chart card: the
+  // Candra lagna chart of an unknown time listed each cell by the working moment's degrees, an order the birth day can
+  // reverse. On 23 Aug 1987 in Chennai the Sun passes Venus: Venus stands first at 04:52 (CHART1), the Sun at noon (the
+  // unknown time's working moment), so bhāva 2 read `Su Ve Ma Me` beside the Bhāveśa web's `Su Ma Me Ve` (S17's T-EQ).
+  // Under an unknown time the cells of the D1, the Candra lagna chart and every varga now list the grahas in graha
+  // order, each titled with that basis: the drawing, the houses' names and the house list, "Show as table" and the
+  // chip's list. A known time keeps the setting's order.
+  it('C80, C100: every chart of an unknown time (D1, Candra lagna, vargas) lists each cell’s grahas in graha order, titled `graha order: birth time unknown`; a known time keeps the setting’s order', async () => {
+    const ut = computeChart(
+      { name: 'E2E Time bar unknown time', dateTime: { year: 1987, month: 8, day: 23, hour: 12, minute: 0, second: 0 }, timeKnown: false, place: { ...CHART1.place, elevation: 14 }, timeMode: 'zone' },
+      mergeCalcSettings({}),
+    )
+    expect(ut.unknownTime).toBeDefined()
+    expect(GRAHA_ORDER_TITLE).toBe('graha order: birth time unknown')
+    expect([inGrahaOrder(ut), inGrahaOrder(c1)]).toEqual([true, false])
+    for (const o of ['longitude', 'canonical'] as const) {
+      expect(cellOrder(ut, o), o).toBe('canonical')
+      expect(cellOrder(c1, o), o).toBe(o)
+    }
+    const set = chartTokenSet(ut, 'D1', 'moon', D)!
+    const sign2 = signOfHouse(2, set.lagnaSign)
+    const pts = (ts: readonly { point: string | null }[]): (string | null)[] => ts.map((t) => t.point)
+    // the defect: under the default degree order the cell read the working moment's `Su Ve Ma Me`
+    expect(D.labels.order).toBe('longitude')
+    expect(pts(cellTokens(set, sign2, D.labels.order))).toEqual(['Su', 'Ve', 'Ma', 'Me'])
+    // which the day reverses: at 04:52 the same day Venus stands before the Sun in that sign
+    expect(pts(cellTokens(chartTokenSet(c1, 'D1', 'lagna', D)!, sign2, 'longitude')).filter((p) => p === 'Su' || p === 'Ve')).toEqual(['Ve', 'Su'])
+    const order = cellOrder(ut, D.labels.order)
+    expect(pts(cellTokens(set, sign2, order))).toEqual(['Su', 'Ma', 'Me', 'Ve'])
+    expect(houseLabel(set, 2, order)).toMatch(/; Sun [^;]*, Mars [^;]*, Mercury [^;]*, Venus [^;]*$/)
+    // the same sign in the D1 counted from the Lagna: the same order (C100), its house the Lagna chart's
+    const lagnaSet = chartTokenSet(ut, 'D1', 'lagna', D)!
+    expect(pts(cellTokens(lagnaSet, sign2, order).filter((t) => !t.as))).toEqual(['Su', 'Ma', 'Me', 'Ve'])
+    // the drawing packs the same order in each style (the keyboard steps the scene's tokens in it)
+    for (const style of STYLES) {
+      for (const [st, tag] of [[set, 'moon'], [lagnaSet, 'lagna']] as const) {
+        const sc = scene({ style, s: 324, dpr: 2, set: st, chart: ut, order })
+        expect(sc.tokens.filter((t) => t.sign === sign2 && !t.as).flatMap((t) => (t.chip ? [...t.chip.hidden] : [t.id])), `${style} ${tag}`).toEqual(['Su', 'Ma', 'Me', 'Ve'])
+      }
+    }
+
+    // ChartView: the drawn tokens, their titles, the houses' names and descriptions, and the house list, in the D1
+    // from the Moon and from the Lagna and in a varga (the D9)
+    type El = ReturnType<typeof createElement>
+    const cv = (await import(/* @vite-ignore */ '../../src/renderer/src/components/ChartView' + '.tsx')) as { ChartView: (p: Record<string, unknown>) => El; ChartTable: (p: Record<string, unknown>) => El; ChipPopover: (p: Record<string, unknown>) => El }
+    const { AppProvider } = (await import(/* @vite-ignore */ '../../src/renderer/src/state' + '.tsx')) as { AppProvider: (p: { api: JyotishApi; mock: boolean; initialSettings: unknown; children: El }) => El }
+    const render = (chart: ChartResult, varga: VargaKey, reference: 'lagna' | 'moon', style: (typeof STYLES)[number]): string => {
+      vi.stubGlobal('window', { devicePixelRatio: 2 })
+      try {
+        const el = createElement(cv.ChartView, { chart, varga, chartId: `c80-${style}-${varga}-${reference}`, title: 'Rāśi', reference })
+        return renderToStaticMarkup(createElement(AppProvider, { api: {} as JyotishApi, mock: true, initialSettings: { calc: DEFAULT_CALC_SETTINGS, display: { ...D, chartStyle: style } }, children: el }))
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    }
+    const GRAHAS = ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'Ra', 'Ke']
+    const reordered = new Set<string>()
+    for (const [varga, reference] of [['D1', 'moon'], ['D1', 'lagna'], ['D9', 'lagna']] as const) {
+      const vs = chartTokenSet(ut, varga, reference, D)!
+      for (const style of STYLES) {
+        const at = `${varga} ${reference} ${style}`
+        const html = render(ut, varga, reference, style)
+        const groups = [...html.matchAll(/<g class="lbl[^"]*" data-kind="natal" data-point="(\w+)" data-id="\w+" data-sign="(\d+)">(<title>([^<]*)<\/title>)?/g)]
+        const grahas = groups.filter((m) => GRAHAS.includes(m[1]!))
+        expect(grahas.length, at).toBe(9)
+        if (varga === 'D1') expect(grahas.filter((m) => Number(m[2]) === sign2).map((m) => m[1]), at).toEqual(['Su', 'Ma', 'Me', 'Ve'])
+        // each cell draws its grahas in graha order, whatever their degrees
+        for (let sign = 1; sign <= 12; sign++) {
+          const drawn = grahas.filter((m) => Number(m[2]) === sign).map((m) => m[1]!)
+          expect(drawn, `${at} sign ${sign}`).toEqual([...drawn].sort((a, b) => GRAHAS.indexOf(a) - GRAHAS.indexOf(b)))
+          const byDeg = pts(cellTokens(vs, sign, 'longitude').filter((t) => t.point !== null && GRAHAS.includes(t.point)))
+          if (byDeg.join() !== drawn.join()) reordered.add(`${varga} ${reference}`)
+        }
+        // every graha states the basis in its title; the Lagna does not
+        expect(new Set(grahas.map((m) => m[4])), at).toEqual(new Set([GRAHA_ORDER_TITLE]))
+        expect(groups.filter((m) => m[1] === 'As').map((m) => m[4] ?? null), at).toEqual(reference === 'lagna' ? [null] : [])
+        // each house that holds a graha is named in that order and described by the basis; an empty one is not
+        const hits = [...html.matchAll(/<polygon class="cell-hit"[^>]*data-hit="(\d+)"[^>]*aria-label="([^"]*)"[^>]*>(.*?)<\/polygon>/g)]
+        expect(hits, at).toHaveLength(12)
+        for (const [, sign, aria, inner] of hits) {
+          const held = vs.tokens.some((t) => t.sign === Number(sign) && t.kind === 'natal' && !t.as && t.point !== null)
+          expect(aria, `${at} sign ${sign}`).toBe(houseLabel(vs, houseOfSign(Number(sign), vs.lagnaSign), order).replace(/'/g, '&#x27;'))
+          expect(inner, `${at} sign ${sign}`).toBe(held ? `<title>${GRAHA_ORDER_TITLE}</title>` : '')
+        }
+        // the house list: twelve houses in that order, then the basis once
+        const list = /<ol class="visually-hidden"[^>]*>(.*?)<\/ol>/.exec(html)?.[1] ?? ''
+        const items = [...list.matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]!.replace(/&#x27;/g, "'"))
+        expect(items, at).toEqual([...chartText(vs, order), GRAHA_ORDER_SPOKEN])
+      }
+    }
+    // the case is not vacuous: in each of the three charts some cell's degree order differs from graha order
+    expect([...reordered].sort()).toEqual(['D1 lagna', 'D1 moon', 'D9 lagna'])
+    // a known time's charts: the setting's order, no basis anywhere
+    for (const [varga, reference] of [['D1', 'moon'], ['D1', 'lagna'], ['D9', 'lagna']] as const) {
+      const html = render(c1, varga, reference, 'north')
+      expect(html, `${varga} ${reference}`).not.toContain('graha order')
+      expect(html, `${varga} ${reference}`).not.toContain(GRAHA_ORDER_SPOKEN)
+    }
+    // "Show as table" and the chip's list: the same order, each graha titled, the table's caption saying the basis
+    const table = renderToStaticMarkup(createElement(cv.ChartTable, { set, order, basis: GRAHA_ORDER_TITLE, numbers: null, notComputed: false, W: 400, numerals: 'latin', letters: { R: 'R', C: 'C' }, title: 'Candra lagna' }))
+    expect(table).toContain(`<caption class="visually-hidden">Candra lagna. ${GRAHA_ORDER_SPOKEN}</caption>`)
+    const rowOf = (html: string, h: number): string => [...html.matchAll(/<tr>(.*?)<\/tr>/g)].map((m) => m[1]!).filter((r) => new RegExp(`^<t[hd][^>]*>${h}<`).test(r))[0] ?? ''
+    const abbrs = (html: string): string[] => [...html.matchAll(/<span class="ct-tok[^"]*" title="([^"]*)"><b[^>]*>([^<]*)<\/b>/g)].map((m) => `${m[2]}|${m[1]}`)
+    expect(abbrs(rowOf(table, 2))).toEqual(['Su', 'Ma', 'Me', 'Ve'].map((p) => `${p}|${GRAHA_ORDER_TITLE}`))
+    const pop = renderToStaticMarkup(
+      createElement(cv.ChipPopover, {
+        popRef: createRef(),
+        svgRef: createRef(),
+        headId: 'pop-h',
+        anchor: { x0: 0, y0: 0, x1: 10, y1: 10 },
+        house: '2',
+        signIast: signName(sign2 - 1, 'iast'),
+        lagnaVaries: set.lagnaVaries,
+        bodies: cellTokens(set, sign2, order),
+        basis: GRAHA_ORDER_TITLE,
+        numerals: 'latin',
+        letters: { R: 'R', C: 'C' },
+        onClose: () => undefined,
+        onFocusLost: () => undefined,
+      }),
+    )
+    expect(abbrs(pop)).toEqual(['Su', 'Ma', 'Me', 'Ve'].map((p) => `${p}|${GRAHA_ORDER_TITLE}`))
+    // with the setting's order and no basis, the table titles no graha
+    const plain = renderToStaticMarkup(createElement(cv.ChartTable, { set: chartTokenSet(c1, 'D1', 'moon', D)!, order: 'longitude', numbers: null, notComputed: false, W: 400, numerals: 'latin', letters: { R: 'R', C: 'C' }, title: 'Candra lagna' }))
+    expect(plain).not.toContain('graha order')
+  }, 60000)
+
+  // Port-C wave 4 review 1 (U2 §2): C100 put the D1's transit band in the natal chart's graha order under an unknown
+  // birth time, while the Transit view's SAV strip beside it (`savStrip`, under the setting) listed the same transits by
+  // degree: for a 1987-08-23 Chennai birth of unknown time and the transit of 2026-12-14 12:00 UT, sign 5 read `Ma Ju` in
+  // the band and `Ju Ma` in the strip. The band's places are the transit instant's, a time the user gave, so it keeps the
+  // setting's order (`transitOrder`); the natal tokens keep graha order. Transits at three instants, both orders.
+  it('C80: the transit band of an unknown-time chart keeps the setting’s order, so each SAV cell lists its sign’s transits as the D1 band draws them', () => {
+    const ut = computeChart(
+      { name: 'E2E Time bar unknown time', dateTime: { year: 1987, month: 8, day: 23, hour: 12, minute: 0, second: 0 }, timeKnown: false, place: { ...CHART1.place, elevation: 14 }, timeMode: 'zone' },
+      mergeCalcSettings({}),
+    )
+    expect(inGrahaOrder(ut)).toBe(true)
+    const GRAHAS = ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'Ra', 'Ke']
+    const band = (set: ChartTokenSet, sign: number, order: 'longitude' | 'canonical'): (string | null)[] => cellTokens(set, sign, order).flatMap((t) => (t.kind === 'transit' ? [t.point] : []))
+    let compared = 0
+    const byDegree = new Set<string>()
+    for (const [year, month, day] of [
+      [2026, 12, 14],
+      [2026, 12, 1],
+      [2027, 3, 1],
+    ] as const) {
+      const tr = computeChart({ name: 'Transit', dateTime: { year, month, day, hour: 12, minute: 0, second: 0 }, place: { name: 'UTC', lat: 0, lon: 0, elevation: 0, tz: 'UTC' }, timeMode: 'zone' }, mergeCalcSettings({}))
+      for (const o of ['longitude', 'canonical'] as const) {
+        const set = chartTokenSet(ut, 'D1', 'lagna', { ...D, labels: { ...D.labels, order: o } }, NO_OPTIONAL_GROUPS, tr)!
+        expect(set.transitOrder, o).toBe(o)
+        // the natal tokens stay in graha order (C80, C100), whatever the setting
+        const order = cellOrder(ut, o)
+        expect(order).toBe('canonical')
+        const sc = scene({ style: 'north', s: 400, dpr: 2, set, chart: ut, order })
+        for (const c of savStrip(ut, tr, o)) {
+          const sign = c.sign + 1
+          const at = `${year}-${month}-${day} ${o} sign ${sign}`
+          expect(band(set, sign, order), at).toEqual(c.bodies)
+          // the drawing packs the band so, a chip's folded tokens in their place
+          const drawn = sc.tokens.filter((t) => t.sign === sign).flatMap((t) => (t.chip ? [...t.chip.hidden] : [t.id])).filter((id) => id.startsWith('t:'))
+          expect(drawn, at).toEqual(c.bodies.map((p) => `t:${p}`))
+          const natal = cellTokens(set, sign, order).flatMap((t) => (t.kind === 'natal' && t.point !== null && GRAHAS.includes(t.point) ? [t.point] : []))
+          expect(natal, at).toEqual([...natal].sort((a, b) => GRAHAS.indexOf(a) - GRAHAS.indexOf(b)))
+          if (o === 'longitude' && c.bodies.join() !== [...c.bodies].sort((a, b) => GRAHAS.indexOf(a) - GRAHAS.indexOf(b)).join()) byDegree.add(at)
+          compared++
+        }
+      }
+    }
+    expect(compared).toBe(72)
+    // not vacuous: the review's cells list their transits by degree, against graha order
+    expect([...byDegree]).toEqual(expect.arrayContaining(['2026-12-14 longitude sign 5', '2026-12-14 longitude sign 8', '2026-12-1 longitude sign 5', '2027-3-1 longitude sign 10']))
+    const dec14 = computeChart({ name: 'Transit', dateTime: { year: 2026, month: 12, day: 14, hour: 12, minute: 0, second: 0 }, place: { name: 'UTC', lat: 0, lon: 0, elevation: 0, tz: 'UTC' }, timeMode: 'zone' }, mergeCalcSettings({}))
+    expect(band(chartTokenSet(ut, 'D1', 'lagna', D, NO_OPTIONAL_GROUPS, dec14)!, 5, cellOrder(ut, D.labels.order))).toEqual(['Ju', 'Ma'])
+  }, 60000)
+
+  // Port-C wave 4 review 2 (U2 §2): with the band in the setting's order, the Transit view's D1 of an unknown-time chart
+  // still ended its house list and its table's caption with `Occupants are listed in graha order, as the birth time is
+  // unknown.`, while house 1 listed `transit Mercury …, transit Sun …` by degree. Where a band is drawn the sentence now
+  // states the natal grahas' basis and the band's order in the setting's words; without one, the plain basis.
+  it('C80: a chart with a transit band states the natal grahas’ basis and the band’s order once, in its house list and its table’s caption', async () => {
+    const ut = computeChart(
+      { name: 'E2E Time bar unknown time', dateTime: { year: 1987, month: 8, day: 23, hour: 12, minute: 0, second: 0 }, timeKnown: false, place: { ...CHART1.place, elevation: 14 }, timeMode: 'zone' },
+      mergeCalcSettings({}),
+    )
+    const tr = computeChart({ name: 'Transit', dateTime: { year: 2026, month: 12, day: 14, hour: 12, minute: 0, second: 0 }, place: { name: 'UTC', lat: 0, lon: 0, elevation: 0, tz: 'UTC' }, timeMode: 'zone' }, mergeCalcSettings({}))
+    type El = ReturnType<typeof createElement>
+    const cv = (await import(/* @vite-ignore */ '../../src/renderer/src/components/ChartView' + '.tsx')) as { ChartView: (p: Record<string, unknown>) => El; ChartTable: (p: Record<string, unknown>) => El }
+    const { AppProvider } = (await import(/* @vite-ignore */ '../../src/renderer/src/state' + '.tsx')) as { AppProvider: (p: { api: JyotishApi; mock: boolean; initialSettings: unknown; children: El }) => El }
+    const WORDS = { longitude: 'by degree', canonical: 'Sun to Ketu' } as const
+    for (const o of ['longitude', 'canonical'] as const) {
+      const d: DisplaySettings = { ...D, labels: { ...D.labels, order: o } }
+      const banded = chartTokenSet(ut, 'D1', 'lagna', d, NO_OPTIONAL_GROUPS, tr)!
+      const plain = chartTokenSet(ut, 'D1', 'lagna', d)!
+      const said = `The natal grahas are listed in graha order, as the birth time is unknown; the transits ${WORDS[o]}.`
+      expect(grahaOrderSpoken(banded), o).toBe(said)
+      expect(grahaOrderSpoken(plain), o).toBe(GRAHA_ORDER_SPOKEN)
+      const order = cellOrder(ut, o)
+      // the drawn chart: its house list ends with the band's sentence once, never the plain basis
+      const render = (transit: ChartResult | null): string => {
+        vi.stubGlobal('window', { devicePixelRatio: 2 })
+        try {
+          const el = createElement(cv.ChartView, { chart: ut, varga: 'D1', chartId: `c80-band-${o}-${transit ? 'band' : 'none'}`, title: 'Rāśi', reference: 'lagna', transit, forceOverlay: true })
+          return renderToStaticMarkup(createElement(AppProvider, { api: {} as JyotishApi, mock: true, initialSettings: { calc: DEFAULT_CALC_SETTINGS, display: d }, children: el }))
+        } finally {
+          vi.unstubAllGlobals()
+        }
+      }
+      for (const [transit, want] of [[tr, said], [null, GRAHA_ORDER_SPOKEN]] as const) {
+        const html = render(transit)
+        const list = /<ol class="visually-hidden"[^>]*>(.*?)<\/ol>/.exec(html)?.[1] ?? ''
+        const items = [...list.matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]!.replace(/&#x27;/g, "'"))
+        const set = transit ? banded : plain
+        expect(items, `${o} ${transit ? 'band' : 'none'}`).toEqual([...chartText(set, order), want])
+        expect(html.split(want).length - 1, `${o} ${transit ? 'band' : 'none'}: said once`).toBe(1)
+        if (transit) expect(html, o).not.toContain(GRAHA_ORDER_SPOKEN)
+      }
+      // "Show as table": the caption says the same
+      const table = renderToStaticMarkup(createElement(cv.ChartTable, { set: banded, order, basis: GRAHA_ORDER_TITLE, numbers: null, notComputed: false, W: 400, numerals: 'latin', letters: { R: 'R', C: 'C' }, title: 'Rāśi' }))
+      expect(table, o).toContain(`<caption class="visually-hidden">Rāśi. ${said}</caption>`)
+      const bare = renderToStaticMarkup(createElement(cv.ChartTable, { set: plain, order, basis: GRAHA_ORDER_TITLE, numbers: null, notComputed: false, W: 400, numerals: 'latin', letters: { R: 'R', C: 'C' }, title: 'Rāśi' }))
+      expect(bare, o).toContain(`<caption class="visually-hidden">Rāśi. ${GRAHA_ORDER_SPOKEN}</caption>`)
+    }
+    // not vacuous: by degree, house 1 lists the transit Mercury before the transit Sun, against graha order
+    const house1 = chartText(chartTokenSet(ut, 'D1', 'lagna', D, NO_OPTIONAL_GROUPS, tr)!, cellOrder(ut, D.labels.order))[0]!
+    expect(D.labels.order).toBe('longitude')
+    expect(house1).toMatch(/transit Mercury [^,]*, transit Sun /)
+  }, 60000)
+
+  // Port-C wave 3 review 2: South's full diagonal runs through its cell's centre and struck through the As of CHART1's
+  // Pisces (shell-south-marker-full-diagonal); display §5.3 draws text over it with a halo, this design cuts the line
+  // round the text with the knock-out windows instead
+  it('the South full diagonal is cut round the text it crosses: each token, numeral and furniture ink it meets lies in a window of its mask; the corner slash meets none (U2 §5 deviation 24)', async () => {
+    // the line's centre segment against a box grown by the stroke's half on every side (Liang–Barsky): a square
+    // grown box holds the stroke's round reach, so a box the stroke touches is never missed
+    const meets = (l: Scene['lagnaLines'][number], half: number, b: Box): boolean => {
+      let t0 = 0
+      let t1 = 1
+      const dx = l.x2 - l.x1
+      const dy = l.y2 - l.y1
+      const sides = [[-dx, l.x1 - (b.x0 - half)], [dx, b.x1 + half - l.x1], [-dy, l.y1 - (b.y0 - half)], [dy, b.y1 + half - l.y1]] as const
+      for (const [p, q] of sides) {
+        if (p === 0) {
+          if (q < 0) return false
+          continue
+        }
+        const r = q / p
+        if (p < 0) t0 = Math.max(t0, r)
+        else t1 = Math.min(t1, r)
+        if (t0 > t1) return false
+      }
+      return true
+    }
+    const HALF = 0.5 // chart.css `.lagna-mark`: 1 px
+    const holds = (k: { x: number; y: number; w: number; h: number }, b: Box): boolean =>
+      k.x <= b.x0 - KO_PAD + 1e-9 && k.y <= b.y0 - KO_PAD + 1e-9 && k.x + k.w >= b.x1 + KO_PAD - 1e-9 && k.y + k.h >= b.y1 + KO_PAD - 1e-9
+    const withMarker = (m: DisplaySettings['south']['lagnaMarker']): DisplaySettings => ({ ...D, south: { ...D.south, lagnaMarker: m } })
+    const charts = [c1, ...seededBirths(20261216, 20).map((b) => computeChart(b, mergeCalcSettings({})))]
+    let crossed = 0
+    const cutWhat: string[] = []
+    for (const [i, chart] of charts.entries()) {
+      for (const varga of ['D1', 'D9'] as const) {
+        for (const [s, dpr] of [[202, 2], [270, 1], [400, 2], [520, 1]] as const) {
+          // the full diagonal's exact ends (SCOPE C100: display §5.3's `/`, (x, y + 95)–(x + 95, y)), each ½ px inside
+          // the lagna cell's lines, the cell's corner read from the corner slash's ends ((x0 + d, y0 + ½)–(x0 + ½, y0 + d))
+          const [slash] = hostScene({ chart, varga, d: withMarker('corner-slash'), style: 'south', s, dpr }).lagnaLines
+          const [diagonal] = hostScene({ chart, varga, d: withMarker('full-diagonal'), style: 'south', s, dpr }).lagnaLines
+          const [x0, y0, cs] = [slash!.x2 - 0.5, slash!.y1 - 0.5, s / 4]
+          expect(diagonal, `chart ${i} ${varga} s=${s}`).toEqual({ x1: x0 + 0.5, y1: y0 + cs - 0.5, x2: x0 + cs - 0.5, y2: y0 + 0.5 })
+          for (const m of ['full-diagonal', 'corner-slash'] as const) {
+            const tag = `chart ${i} ${varga} s=${s} dpr=${dpr} ${m}`
+            const sc = hostScene({ chart, varga, d: withMarker(m), style: 'south', s, dpr })
+            expect(sc.lagnaLines, tag).toHaveLength(m === 'full-diagonal' ? 1 : 2)
+            const inks = [
+              ...sc.tokens.map((t) => ({ what: `token ${t.id}`, b: t.ink })),
+              ...[...sc.numerals, ...sc.furniture].map((n) => ({ what: `${n.cls} ${n.text}`, b: textInkBox(n, 400, interAny, fallbackInk) })),
+            ]
+            const rects = sc.ko.flatMap((k) => (k.k === 'rect' ? [k] : []))
+            for (const l of sc.lagnaLines) {
+              for (const { what, b } of inks.filter((q) => meets(l, HALF, q.b))) {
+                // the corner slash keeps to its corner: it meets no ink, so it is drawn whole
+                expect(m, `${tag}: the ${m} meets ${what}`).toBe('full-diagonal')
+                expect(rects.some((k) => holds(k, b)), `${tag}: ${what} crossed outside every window`).toBe(true)
+                crossed++
+                if (i === 0 && varga === 'D1') cutWhat.push(`${s} ${what}`)
+              }
+            }
+          }
+        }
+      }
+    }
+    // the case is not vacuous: the `/` crosses the Moon in CHART1's Pisces at every size (the `\` crossed its As)
+    expect(cutWhat).toEqual([202, 270, 400, 520].map((s) => `${s} token Mo`))
+    expect(crossed).toBeGreaterThan(charts.length)
+
+    // ChartView masks the full diagonal with those windows (none round the line itself), and draws the corner slash and
+    // North's bars whole
+    type El = ReturnType<typeof createElement>
+    const cv = (await import(/* @vite-ignore */ '../../src/renderer/src/components/ChartView' + '.tsx')) as { ChartView: (p: Record<string, unknown>) => El }
+    const { AppProvider } = (await import(/* @vite-ignore */ '../../src/renderer/src/state' + '.tsx')) as { AppProvider: (p: { api: JyotishApi; mock: boolean; initialSettings: unknown; children: El }) => El }
+    const render = (style: (typeof STYLES)[number], m: DisplaySettings['south']['lagnaMarker']): string => {
+      vi.stubGlobal('window', { devicePixelRatio: 2 })
+      try {
+        const el = createElement(cv.ChartView, { chart: c1, varga: 'D1', chartId: `lgk-${style}-${m}`, title: 'Rāśi', reference: 'lagna' })
+        return renderToStaticMarkup(createElement(AppProvider, { api: {} as JyotishApi, mock: true, initialSettings: { calc: DEFAULT_CALC_SETTINGS, display: { ...withMarker(m), chartStyle: style } }, children: el }))
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    }
+    const marks = (html: string): string[] => [...html.matchAll(/<line class="lagna-mark[^"]*"[^>]*>/g)].map((x) => x[0])
+    const diag = render('south', 'full-diagonal')
+    const [line] = marks(diag)
+    const id = /mask="url\(#([^)]+)\)"/.exec(line ?? '')?.[1]
+    expect(marks(diag)).toHaveLength(1)
+    expect(id).toBeDefined()
+    const body = new RegExp(`<mask id="${id}"[^>]*>(.*?)</mask>`).exec(diag)?.[1] ?? ''
+    expect(body.startsWith('<rect x="0" y="0"')).toBe(true)
+    expect(body).toContain('fill:#000')
+    expect(body).not.toContain('<polygon')
+    for (const [style, m] of [['south', 'corner-slash'], ['north', 'full-diagonal']] as const) {
+      const html = render(style, m)
+      expect(marks(html).length, `${style} ${m}`).toBe(2)
+      for (const l of marks(html)) expect(l, `${style} ${m}`).not.toContain('mask=')
+    }
+  }, 60000)
 
   // issues U2-w2r-8, -9: the table's sign column read `Sign` beside `Bhāva`; the heading's Devanagari was tagged `sa`
   // and the legend's `hi` (DESIGN I8: `sa-Deva`)
@@ -2635,7 +3081,8 @@ describe('detail QA round 2 (issues U2-qa2-*)', () => {
     expect(view).toMatch(/<tbody className="vy-line">\s*\{Array\.from\(\{ length: 12 \}/)
     expect(view).not.toMatch(/<td className="vy-line">/)
     expect(view).toMatch(/<ul className="vy-line">\s*\{props\.bodies\.map/)
-    expect(view).toMatch(/<span className="cap vy-line">\s*Lagna\{' '\}/)
+    // updated (U2 §1 `caption`: the line's last fit rung adds `tight`): the caption is a `.vy-line` at every rung
+    expect(view).toMatch(/<span className=\{`cap vy-line\$\{fit === 2 \? ' tight' : ''\}`\}[^\n]*>\n\s*Lagna\{' '\}/)
     const css = readFileSync(join('src/renderer/src/styles', 'chart.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     expect(css).not.toMatch(/--vy-offset\s*:/)
     expect(css).not.toMatch(/text-underline-offset:(?!\s*var\(--vy-offset\);)/)
@@ -2824,7 +3271,7 @@ describe('detail QA round 2 (issues U2-qa2-*)', () => {
     expect(chartCssRule('.chart-popover .pop-deg')).toMatch(/justify-self: end;/)
     // the list's degrees are their own cell, not the token's (ChartView renders TokenCell with noDeg there)
     const view = readFileSync(join('src/renderer/src/components', 'ChartView.tsx'), 'utf8')
-    expect(view).toMatch(/<TokenCell t=\{t\} numerals=\{props\.numerals\} letters=\{props\.letters\} noDeg \/>\s*<span className=\{`pop-deg num/)
+    expect(view).toMatch(/<TokenCell t=\{t\} numerals=\{props\.numerals\} letters=\{props\.letters\} noDeg basis=\{props\.basis \?\? null\} \/>\s*<span className=\{`pop-deg num/)
   })
 
   // issue U2-cq1 heads: headings side by side share one baseline. The name's box is the Latin line's and its gloss's
@@ -2877,6 +3324,19 @@ describe('detail QA round 2 (issues U2-qa2-*)', () => {
       return renderToStaticMarkup(createElement(mod.ChartLegendView, { keys, style: (o.display ?? D).chartStyle, sizeClass: (o.z ?? zOf(324)).k }))
     }
     const keysOf = (o: Partial<Input>): string[] => mod.chartLegendKeys({ chart: c1, slots, z: zOf(324), deg: true, display: D, selection: null, ...o }).map((k) => k.key)
+
+    // SCOPE C100: the full diagonal is display §5.3's `/`; the legend's sample ran `\` with the chart until wave 4
+    it('the South full-diagonal sample runs `/`, from its cell’s bottom-left corner to its top-right, as the chart draws it', () => {
+      const south = (m: DisplaySettings['south']['lagnaMarker']): DisplaySettings => ({ ...D, chartStyle: 'south', south: { ...D.south, lagnaMarker: m } })
+      const paths = (h: string): string[] => [...h.matchAll(/<path class="lg-slash[^"]*" d="([^"]*)"/g)].map((m) => m[1]!)
+      const [d] = paths(html({ display: south('full-diagonal') }))
+      // the sample's cell is the rect (.5, 1.5) 15 × 11: the line from (.5, 12.5) to (15.5, 1.5)
+      expect(d).toBe('M.5 12.5 15.5 1.5')
+      const sc = hostScene({ chart: c1, varga: 'D1', d: south('full-diagonal'), style: 'south', s: 324, dpr: 2 })
+      const [l] = sc.lagnaLines
+      expect([l!.x2 > l!.x1, l!.y2 < l!.y1]).toEqual([true, true])
+      expect(paths(html({ display: south('corner-slash') }))).toEqual(['M4.5 1.5 .5 5.5M9 1.5 .5 10'])
+    })
 
     it('an open mark on a fixed sign is in the legend as the chart draws it: grey over its dotted rule, "(time unknown)" (Wave 2A U2-f3 item 2)', () => {
       // Chennai 12 Mar 1980, time unknown: Mercury's sign and R are fixed, its C open by its own key
@@ -4048,6 +4508,50 @@ describe('the crowded rung (issue U2-cf1-0): every graha drawn on the Vargas til
     const at = (s: number): string[] => verifyScene(scene({ style: 'north', varga: 'D9', s, tw: interAny, set: chartTokenSet(e2e, 'D9', 'lagna', D)!, chart: e2e, floor: 202 }).audit)
     expect(at(201).some((p) => p.endsWith('drawn at s=201, below the tile floor 202'))).toBe(true)
     expect(at(202)).toEqual([])
+  })
+
+  it('"Show as table" says each drawn arrow in the token\'s spoken words, after the arrow (SCOPE C140, U2 §2)', async () => {
+    // The table's cell draws its arrow hidden from screen readers (`aria-hidden` svg). It said an arrow open on a fixed
+    // sign as `(exalted varies with birth time)`, and nothing for an arrow open with its sign or for a plain arrow. Now
+    // each drawn arrow is followed by `arrowWords`, the words spokenToken says. Charts: CHART1 (known time: plain
+    // arrows), soundness chart 10 under `localNoon` (Mercury exalted, its sign open; IR-BT §6.3) and EX-D-01 (Chennai
+    // 1987-03-06, time unknown: the Moon's exaltation decided by the day, none at the working moment; SCOPE C127)
+    type El = ReturnType<typeof createElement>
+    const cv = (await import(/* @vite-ignore */ '../../src/renderer/src/components/ChartView' + '.tsx')) as { ChartTable: (p: Record<string, unknown>) => El }
+    const input10 = randomCases(12, 4)[10]!.input
+    const chart10 = computeChart(input10, mergeCalcSettings({ core: { ayanamsa: { mode: 'KRISHNAMURTI' } } }))
+    const exD01 = computeChart({ name: 'EX-D-01', dateTime: { year: 1987, month: 3, day: 6, hour: 12, minute: 0, second: 0 }, timeKnown: false, place: CHART1.place, timeMode: 'zone' }, mergeCalcSettings({}))
+    const kinds = { plain: 0, openSign: 0, openKey: 0, exaltOpen: 0 }
+    for (const [name, chart] of [['CHART1', c1], ['chart 10', chart10], ['EX-D-01', exD01]] as const) {
+      for (const [vk, from] of [['D1', 'moon'] as const, ...SHODASA.map((k) => [k, 'lagna'] as const)]) {
+        const set = chartTokenSet(chart, vk, from, D)!
+        const at = `${name} ${vk} ${from}`
+        const table = renderToStaticMarkup(createElement(cv.ChartTable, { set, order: 'longitude', numbers: null, notComputed: false, W: 400, numerals: 'latin', letters: { R: 'R', C: 'C' }, title: 'Rāśi' }))
+        // every drawn arrow is followed at once by its words
+        const arrows = (table.match(/<svg class="ct-arw/g) ?? []).length
+        const said = [...table.matchAll(/<svg class="ct-arw[^"]*"[^>]*>(?:(?!<\/svg>).)*<\/svg><span class="visually-hidden"> ([^<]*)<\/span>/g)].map((m) => m[1]!)
+        expect(said.length, at).toBe(arrows)
+        const drawn = set.tokens.filter((t) => t.arrow !== null)
+        const words = drawn.map((t) => arrowWords(t.arrow!, { exaltOpen: t.exaltOpen, arrow: t.arrowVaries, sign: t.varies }))
+        expect([...said].sort(), at).toEqual([...words].sort())
+        // the same words as the token's spoken line, and never the old form
+        for (const [i, t] of drawn.entries()) expect(t.spoken, `${at} ${t.id}`).toContain(words[i]!)
+        expect(table, at).not.toMatch(/\((?:exalted|debilitated) varies/)
+        for (const t of drawn) {
+          if (t.exaltOpen) kinds.exaltOpen += 1
+          else if (t.varies) kinds.openSign += 1
+          else if (t.arrowVaries) kinds.openKey += 1
+          else kinds.plain += 1
+        }
+      }
+    }
+    // not vacuous: plain arrows, arrows open with their sign, and the third case are each said
+    expect(kinds.plain).toBeGreaterThan(0)
+    expect(kinds.openSign).toBeGreaterThan(0)
+    expect(kinds.exaltOpen).toBeGreaterThan(0)
+    expect(arrowWords('up', { exaltOpen: true, arrow: true, sign: false })).toBe(EXALT_OPEN_WORDS)
+    expect(arrowWords('down', { exaltOpen: false, arrow: false, sign: true })).toBe(`debilitated (${VARIES})`)
+    expect(arrowWords('up', { exaltOpen: false, arrow: false, sign: false })).toBe('exalted')
   })
 
 })

@@ -384,7 +384,7 @@ const dhana: CatalogEntry = {
 // §3.14 Viparīta
 // ---------------------------------------------------------------------------------------------------
 
-/** yogas §3.14: the dusthāna whose lord forms each yoga. */
+/** yogas §3.14: the duḥsthāna whose lord forms each yoga. */
 export const VIPARITA: readonly (readonly [number, string])[] = [
   [6, 'viparita.harsha'],
   [8, 'viparita.sarala'],
@@ -481,7 +481,8 @@ export type ParivartanaClass = 'maha' | 'khala' | 'dainya'
 
 /**
  * yogas §3.16 (PD 6.32): the class of an exchange between the occupants of houses hA and hB (counted from the Lagna).
- * Dainya if either is a dusthāna; else Khala if either is the 3rd; else Mahā.
+ * Dainya if either is a duḥsthāna; else Khala if either is the 3rd; else Mahā. The two exchanged houses alone decide:
+ * a graha's other lordship does not count (yogas §11 Q24).
  */
 export function parivartanaClass(hA: number, hB: number): ParivartanaClass {
   if (DUSTHANA.includes(hA) || DUSTHANA.includes(hB)) return 'dainya'
@@ -559,3 +560,9 @@ export const CORE_1: readonly CatalogEntry[] = [
 
 /** Every catalog id of `core@1`, in §5.1 order. */
 export const CORE_1_IDS: readonly string[] = CORE_1.flatMap((e) => e.ids)
+
+/**
+ * The grahas whose combust flag a `core@1` rule reads: Jupiter, Gajakesari's `notCombust` (§3.4, `bphs-36.3`). The
+ * unknown-time window is cut where these flags change, and only there (yogas §4.1 Decision).
+ */
+export const COMBUST_READ: readonly Exclude<SevenPlanetId, 'Su'>[] = ['Ju']

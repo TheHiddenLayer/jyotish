@@ -7,7 +7,8 @@
  *   direct evaluation (helpers.directC, never through src/engine/sensitivity.ts); completeness at 1-s samples (Lagna)
  *   and 10-s samples (Moon, vāra); a null list holds more than 64 changes; the windows nest. BT2: each name is
  *   `vargaPosition(λ_As, V).deity` at `at − 1` and `at`, absent exactly where that is; one name per segment (§3.2).
- * - The vāra across Samoa's skipped day, the polar rule, the refusals and the cancellation.
+ * - The vāra across Samoa's skipped day, the polar rule, the refusals and the cancellation (at entry, and before each
+ *   fact: a counting signal is read once per fact and stops the request at the read that reports it aborted).
  */
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { CalcSettings, ChartInput, ChartResult, SensitivityChange, SensitivityFact } from '@shared/types'
@@ -334,6 +335,29 @@ describe('§2.1 refusals and cancellation', () => {
     } catch (e) {
       expect((e as TransitError).code).toBe('CANCELLED')
     }
+  })
+  /** A signal that counts its reads and turns aborted at read `abortAt` (never when 0). */
+  const countingSignal = (abortAt: number): { readonly aborted: boolean; reads: number } => ({
+    reads: 0,
+    get aborted() {
+      this.reads += 1
+      return this.reads === abortAt
+    },
+  })
+  it('the signal is checked before each fact: read once per fact; aborted at its third read, CANCELLED after three', () => {
+    const never = countingSignal(0)
+    const out = sensitivityWindow({ input: REF, settings, windowSec: 600 }, { signal: never })
+    expect(out.facts.length).toBeGreaterThan(3)
+    expect(never.reads).toBe(out.facts.length)
+    const third = countingSignal(3)
+    let code: string | undefined
+    try {
+      sensitivityWindow({ input: REF, settings, windowSec: 600 }, { signal: third })
+    } catch (e) {
+      code = e instanceof TransitError ? e.code : String(e)
+    }
+    expect(code).toBe('CANCELLED')
+    expect(third.reads).toBe(3)
   })
 })
 

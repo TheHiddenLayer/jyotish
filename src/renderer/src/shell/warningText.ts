@@ -10,7 +10,7 @@
  * - the numbers of every message in the display's numerals (`messageNumerals`), identifiers kept as written.
  * Formatting only (D24).
  */
-import { toNumerals, type Numerals } from '@shared/format'
+import { citedNumerals, toNumerals, type Numerals } from '@shared/format'
 import type { ChartResult, ChartWarning } from '@shared/types'
 import { isoDate, plural } from '../model/format'
 import { formatOffset } from '../model/time'
@@ -179,8 +179,8 @@ export function groupNote(message: string, cause: string | null): string {
  * Every number of a message in the display's numerals (display §4.4): each run of digits (with its decimal or clock
  * separators: `0.81`, `05:30`, `2021-11-07`). Identifiers keep their digits, as the status bar keeps the versions: a run
  * joined to a letter before it (`D9`, `D108`), a dotted version (`2.10.04`, `0.2.0`) and a tzdata release (`2025b`).
+ * A citation keeps its Latin digits as printed (`BPHS 32.13-17`, `Phaladīpikā ch. 3`, `PD 15.1 against 15.5`). This is
+ * ruling C23's one shared helper (`@shared/format` `citedNumerals`), under the name the warnings' callers import; the
+ * shell's own pattern, the union of the app's three, became that helper's.
  */
-export function messageNumerals(text: string, numerals: Numerals): string {
-  if (numerals === 'latin') return text
-  return text.replace(/(?<![\p{L}\p{N}])\d+(?:[.:]\d+)*(?:\p{Ll}(?!\p{L}))?/gu, (run) => (/^\d+\.\d+\.\d+$/.test(run) || /^\d{4}\p{Ll}$/u.test(run) ? run : toNumerals(run, numerals)))
-}
+export const messageNumerals = citedNumerals

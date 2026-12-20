@@ -38,9 +38,9 @@ KINDS = {1: "own", 2: "exchange"}  # three or more members: "cycle" (OV §3.3)
 
 # OV §5: the fixed source string of each reference
 SOURCE = {
-    "lagna": "BPHS 24; lords BPHS 4.6–4.24; count from the bhāva PD 15.7, 15.20; 6/8/12 PD 15.5; exchange PD 6.32",
+    "lagna": "BPHS 24; lords BPHS 4.6–4.24; count from the bhāva PD 15.4, 15.20; 6/8/12 PD 15.5; exchange PD 6.32",
     "moon": "BPHS 74.5–9 (from the Candra lagna); BPHS 24; lords BPHS 4.6–4.24; count from the bhāva "
-            "PD 15.7, 15.20; 6/8/12 PD 15.5; exchange PD 6.32",
+            "PD 15.4, 15.20; 6/8/12 PD 15.5; exchange PD 6.32",
 }
 
 # The calc-patch leaves "bhavesha-ext" implements (py/dump_settings.py). OV §4.3: no setting of its own; a setting

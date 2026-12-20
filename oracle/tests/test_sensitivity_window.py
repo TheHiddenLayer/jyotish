@@ -1,7 +1,7 @@
 """Oracle tests of package IR-BT's BT1 (the sensitivity window), BT2 (part names), BT5 (wall-clock readings) and VA1
 (the varga cells of the grahas): docs/spec/redesign/IR-BT.md §2-§5 and §9 (cited IR-BT §x), with every vector of its
 §10.1-§10.3, as the spec prints them and as test/fixtures/external/IR-BT.json records them. VA2 is tested in
-test_vimshopaka_day_range.py.
+test_vimshopaka_day_range.py, and the D1 exaltation key (§6.3, §10.5) in test_exalted_key.py.
 
 Written from the spec delta only (the TypeScript of the package was not read). Every reported change is re-derived by
 direct ephemeris evaluation on the 1 ms grid, and the lists are checked for completeness against independent scans.
@@ -40,6 +40,7 @@ import timeinput as TI
 IR_BT = os.path.join(_vec.ROOT, "docs", "spec", "redesign", "IR-BT.md")
 VARIANT_FILE = os.path.join(_vec.ORACLE, "variants", "sensitivityWindow.json")
 SIGN = {a: i for i, a in enumerate(_vec.SIGNS)}
+CAP = 64  # IR-BT §2.2 (IC §5): BT1's list is null when (-W, W] holds more than 64 changes
 
 # IR-BT §10 places (latitude, longitude, elevation m)
 PUNE = (18.51957, 73.85535, 0.0)  # GeoNames Pune, as E12-X-P01
@@ -217,8 +218,10 @@ CHART_FIELDS = ("fact", "varga", "value", "prevMs", "nextMs", "horizonMs", "stat
 
 def test_bt1_relation_to_the_chart():
     """IR-BT §2.2: every non-changes field equals the chart's, and relations (a), (b), (c) to the chart's list, on the
-    reference chart and seeded charts, W in {300, 1800, 7200} s and U in {0, 300, 3600, 21600} s."""
+    reference chart and seeded charts, W in {300, 1800, 7200} s and U in {0, 300, 3600, 21600} s; the module's cap is
+    §2.2's 64."""
     c = Checker("IR-BT §2.2 relation to the chart")
+    c.eq("MAX_BT1_CHANGES = IR-BT §2.2's 64", S.MAX_BT1_CHANGES, CAP)
     charts = [(2447030.473605839, CHENNAI[0], CHENNAI[1], 5.5)] + seeded_charts(3, 20261211)
     seen = {"a": 0, "b": 0, "c": 0}
     for jd, lat, lon, tzh in charts:
@@ -239,7 +242,7 @@ def test_bt1_relation_to_the_chart():
                     if fc is not None:
                         c.eq(t + " inside (-W, W], ascending", [x["atMs"] for x in fc],
                              sorted(x["atMs"] for x in fc if -wm < x["atMs"] <= wm))
-                        c.eq(t + " at most 64", len(fc) <= S.MAX_BT1_CHANGES, True)
+                        c.eq(t + " at most 64", len(fc) <= CAP, True)
                     if wm >= um and fc is not None and gc is not None:
                         seen["a"] += 1
                         c.eq(t + " (a)", triples([x for x in fc if -um < x["atMs"] <= um]), triples(gc))
@@ -282,7 +285,7 @@ def test_bt1_changes_and_completeness():
                 if f["changes"] is None:
                     nulls += 1
                     flips = sum(1 for a, b in zip([cf(-wm)] + scan, scan) if a != b)
-                    c.eq(tag + " null: more than 64 changes", flips > S.MAX_BT1_CHANGES, True)
+                    c.eq(tag + " null: more than 64 changes", flips > CAP, True)
                     continue
                 for x in f["changes"]:
                     c.eq(tag + " change %d" % x["atMs"], (cf(x["atMs"] - 1), cf(x["atMs"])), (x["from"], x["to"]))
@@ -513,6 +516,121 @@ def test_va1_d03_d04_station():
     c.eq("D-04 topocentric stations inside ±36 h (min)", [-(-k // 60000) for k in ends[1:-1]],
          [-1679, -1225, -367, 350, 955, 1939])
     c.eq("D-04 one of them inside ±6 h", [-(-k // 60000) for k in ends[1:-1] if abs(k) < 21600000], [350])
+    c.done()
+
+
+class StubSpeed:
+    """A synthetic speed for monotonic_pieces: sign -1 on each half-open interval [a, b) of `reversals`, 0 at each
+    instant of `zeros`, +1 elsewhere."""
+
+    def __init__(self, reversals=(), zeros=()):
+        self.reversals = reversals
+        self.zeros = set(zeros)
+
+    def speed_sign(self, k):
+        if k in self.zeros:
+            return 0
+        return -1 if any(a <= k < b for a, b in self.reversals) else 1
+
+
+def test_va1_station_cuts_synthetic():
+    """IR-BT §5.2 steps 1-2 ('A sample inside a reversal') and §11 items 3 and 5: the cuts of the oracle's own sampling
+    (VA1_STEP_MS) on synthetic speeds at U = 3600 s. The k = 0 sample inside the 18-s reversal [-8000, 10000): one
+    station in each adjacent step, at the reversal's ends, each piece [e_i, e_i+1) of one speed sign. The reversal
+    [1000, 19000), between two samples: no station (the bounded exception). A sample with speed exactly 0 is a cut;
+    -U and U are never repeated, also when the speed's sign first differs at U itself. The speed reversed on
+    [-3000000, -2999000) and [-1000, 3000000): at the reference algorithm's step (3600000, §5.2 step 1) the step
+    (-U, 0] changes sign three times and is cut at -1000, the change the bisection reaches; at the oracle's own step the
+    first reversal lies between two samples (the bounded exception) and the cuts are the same. Derived: the speed
+    reversed on [100000, 200000), [1000000, 2000000) and [3000000, U]: at step 3600000 the step (0, U] changes sign five
+    times, and the bisection's m = 1800000 (reversed: hi), then m = 900000 (forward: lo), leave (900000, 1800000],
+    whose one change is 1000000: the cut is the third change, neither the first nor the last; at the oracle's step the
+    step (0, 1800000] holds the first three, the same first m = 900000 leaves the third, and the two changes of
+    (1800000, U] lie between two samples."""
+    c = Checker("IR-BT §5.2 station cuts, synthetic speeds")
+    um = 3600000
+    c.eq("k = 0 is a sample at U = 3600 s", um % S.VA1_STEP_MS, 0)
+    inside = StubSpeed([(-8000, 10000)])
+    ends = S.monotonic_pieces(inside, um)
+    c.eq("k = 0 inside [-8000, 10000): a station in each adjacent step", ends, [-um, -8000, 10000, um])
+    c.eq("each piece [e_i, e_i+1) of one speed sign (its sign, the reversal's ends strictly inside it)",
+         [(inside.speed_sign(a), [x for x in (-8000, 10000) if a < x < b]) for a, b in zip(ends, ends[1:])],
+         [(1, []), (-1, []), (1, [])])
+    c.eq("[1000, 19000) between two samples: no station", S.monotonic_pieces(StubSpeed([(1000, 19000)]), um),
+         [-um, um])
+    c.eq("speed exactly 0 at the k = 0 sample: a cut", S.monotonic_pieces(StubSpeed(zeros=[0]), um), [-um, 0, um])
+    c.eq("speed exactly 0 at -U and at U: not repeated", S.monotonic_pieces(StubSpeed(zeros=[-um, um]), um),
+         [-um, um])
+    c.eq("the sign first differs at U: U not repeated", S.monotonic_pieces(StubSpeed([(um, um + 1)]), um), [-um, um])
+    three = StubSpeed([(-3000000, -2999000), (-1000, 3000000)])
+    five = StubSpeed([(100000, 200000), (1000000, 2000000), (3000000, um + 1)])
+    for step in (3600000, S.VA1_STEP_MS):
+        c.eq("three sign changes in (-U, 0] at step %d: cut at -1000" % step, S.monotonic_pieces(three, um, step),
+             [-um, -1000, 3000000, um])
+        c.eq("five sign changes in (0, U] at step %d: cut at the third" % step, S.monotonic_pieces(five, um, step),
+             [-um, 1000000, um])
+    c.done()
+
+
+def _flip_speed(base, flips, zeros):
+    """A StubSpeed of sign `base` before the first instant of `flips`, flipping at each (v(f - 1) != v(f)), and 0 at
+    each instant of `zeros`."""
+    far = 10 ** 15
+    points = ([-far] if base < 0 else []) + sorted(flips)
+    return StubSpeed(list(zip(points[0::2], points[1::2] + [far])), zeros)
+
+
+def test_va1_station_cuts_seeded():
+    """IR-BT §11 item 3 and §5.2 step 2 on 2 000 seeded sign patterns, at the oracle's own step (VA1_STEP_MS): U of
+    300, 3600 or 21600 s; sign flips anywhere (alone, or as a short reversal), at samples, 1 ms off samples and at U;
+    speed 0 at samples. The cuts run from -U to U, strictly ascending; each inner cut is a sample with speed 0 or has
+    sign v(k - 1) != sign v(k). Per step (k_j, k_j+1]: a sample k_j+1 < U with speed 0 is its only cut; a step whose
+    end speeds have opposite non-zero signs holds one station s with v(s - 1) = v(k_j) != v(s), one of the step's
+    flips of odd rank (the first, third, ...), so the first when the sign changes once in it (s = U adds no cut); any
+    other step holds no cut."""
+    c = Checker("IR-BT §5.2 station cuts, 2 000 seeded sign patterns")
+    rng = random.Random(20261212)
+    seen = {"one change": 0, "three or more changes": 0, "speed 0": 0, "station at U": 0}
+    for n in range(2000):
+        um = 1000 * rng.choice((300, 3600, 21600))
+        samples = list(range(-um, um, S.VA1_STEP_MS)) + [um]
+        flips = set()
+        for _ in range(rng.randint(0, 10)):
+            kind = rng.choice(("anywhere", "reversal", "sample", "off", "U"))
+            if kind in ("anywhere", "reversal"):
+                f = rng.randint(-um + 1, um)
+                flips.update([f, f + rng.randint(1, 30000)] if kind == "reversal" else [f])
+            elif kind == "U":
+                flips.add(um)
+            else:
+                flips.add(rng.choice(samples) + (rng.choice((-1, 1)) if kind == "off" else 0))
+        zeros = {k for k in samples if rng.random() < 0.1}
+        speed = _flip_speed(rng.choice((1, -1)), flips, zeros)
+        v = speed.speed_sign
+        ends = S.monotonic_pieces(speed, um)
+        tag = "pattern %d (U %d ms)" % (n, um)
+        c.eq(tag + " from -U to U", (ends[0], ends[-1]), (-um, um))
+        c.eq(tag + " strictly ascending", all(a < b for a, b in zip(ends, ends[1:])), True)
+        c.eq(tag + " each inner cut a sample with speed 0 or a sign change",
+             [k for k in ends[1:-1] if not (k in zeros or v(k - 1) != v(k))], [])
+        for a, b in zip(samples, samples[1:]):
+            got = [k for k in ends if a < k <= b and k != um]
+            sa, sb = v(a), v(b)
+            if sb == 0 and b != um:
+                seen["speed 0"] += 1
+                c.eq(tag + " step (%d, %d]: the sample with speed 0" % (a, b), got, [b])
+            elif sa != 0 and sb != 0 and sa != sb:
+                inside = sorted(f for f in flips if a < f <= b)
+                station = got if got else [um] if b == um else []
+                c.eq(tag + " step (%d, %d]: one station, a flip of odd rank" % (a, b),
+                     len(station) == 1 and station[0] in inside[0::2] and v(station[0] - 1) == sa != v(station[0]),
+                     True)
+                seen["one change"] += len(inside) == 1
+                seen["three or more changes"] += len(inside) >= 3
+                seen["station at U"] += station == [um]
+            else:
+                c.eq(tag + " step (%d, %d]: no cut" % (a, b), got, [])
+    c.eq("each kind exercised", {k: x > 0 for k, x in seen.items()}, {k: True for k in seen})
     c.done()
 
 
@@ -886,7 +1004,9 @@ def test_fixture_bt1_bt2():
     """IR-BT.json BT1-P-01 (both windows, the published times within their tolerances) and BT2-T-01 (every variant)."""
     c = Checker("IR-BT fixture BT1, BT2")
     fx = _fixture()
-    c.eq("the fixture's non-VA2 vectors", sorted(i for i in fx if not i.startswith("VA2-")), sorted(FIXTURE_IDS))
+    # VA2- and EX- vectors: test_vimshopaka_day_range.py and test_exalted_key.py (IR-BT §14 item 15)
+    c.eq("the fixture's BT1, BT2, VA1 and BT5 vectors", sorted(i for i in fx if not i.startswith(("VA2-", "EX-"))),
+         sorted(FIXTURE_IDS))
     astro.init()
     v = fx["BT1-P-01"]
     birth = _birth(v["input"], v["settings"])
@@ -1055,18 +1175,44 @@ def _section_text():
     return text[text.index("## 9. Cross-check section"):text.index("## 10. External vectors")]
 
 
+def _spec_variant_patches():
+    """IR-BT §9's variant sweep as (dotted leaf, value) pairs, in the spec's order, read from its text:
+    `core.birthTimeUncertaintySec` followed by its values, each `a.b.c = value`, and each bare `name = value`, which
+    continues the dotted prefix of the leaf before it (`vargas.vimshopaka.saptavargaWeights = ...`, `includeNodes =
+    true`). A quoted value is a string, an unquoted one JSON (`true`, a number)."""
+    text = " ".join(_section_text().split())
+    sweep = text[text.index("**Variant sweep**"):text.index("Each module's `VARIANTS`")]
+    us = re.search(r"`core\.birthTimeUncertaintySec` (\d+(?:(?:, | and )\d+)*)", sweep).group(1)
+    out = [("core.birthTimeUncertaintySec", int(u)) for u in re.split(r", | and ", us)]
+    prefix = None
+    for leaf, raw in re.findall(r"`([\w.]+) = ([^`]+)`", sweep):
+        if "." in leaf:
+            prefix = leaf.rsplit(".", 1)[0]
+        else:
+            leaf = prefix + "." + leaf
+        out.append((leaf, json.loads(raw.replace("'", '"'))))
+    return out
+
+
+def _leaf_value(patch, leaf):
+    for k in leaf.split("."):
+        patch = patch[k]
+    return patch
+
+
 def test_dump_variants():
-    """IR-BT §9: VARIANTS declares exactly the leaves of oracle/variants/sensitivityWindow.json, whose patches are the
-    spec's list, and every patch computes the section; a leaf it does not declare nulls it."""
+    """IR-BT §9: VARIANTS declares exactly the leaves of oracle/variants/sensitivityWindow.json, whose patches, leaf and
+    value, are the spec's list as §9 prints it, and every patch computes the section; a leaf it does not declare nulls
+    it."""
     c = Checker("IR-BT variants")
     with open(VARIANT_FILE) as f:
         var = json.load(f)
     c.eq("sections", var["sections"], ["sensitivity-window-ext"])
     leaves = [leaf for p in var["patches"] for leaf in dump_settings.leaf_paths(p)]
     c.eq("VARIANTS = the variant file's leaves", sorted(S.VARIANTS["sensitivity-window-ext"]), sorted(set(leaves)))
-    text = _section_text()
-    for leaf in set(leaves):
-        c.eq("leaf %s named in IR-BT §9" % leaf, leaf.split(".")[-1] in text, True)
+    patches = [(leaf, _leaf_value(p, leaf)) for p in var["patches"] for leaf in dump_settings.leaf_paths(p)]
+    c.eq("the variant file's patches = IR-BT §9's list", sorted(patches, key=json.dumps),
+         sorted(_spec_variant_patches(), key=json.dumps))
     c.eq("uncertainty patches 0, 3600, 21600", [p["core"]["birthTimeUncertaintySec"] for p in var["patches"]
                                                  if "birthTimeUncertaintySec" in p.get("core", {})], [0, 3600, 21600])
     case = dict(CASE, jd_ut=2447030.473605839, lat=CHENNAI[0], lon=CHENNAI[1])

@@ -91,6 +91,71 @@ export function toNumerals(s: string, numerals: Numerals): string {
   return s.replace(/[0-9]/g, (c) => String.fromCharCode(0x0966 + (c.charCodeAt(0) - 48)))
 }
 
+/**
+ * A citation (display §4.4, SCOPE C23, C99): a text's name, optionally Siddhānta Śiromaṇi's named parts after commas
+ * and an edition's year in brackets, then optionally a place word; or a place word or `§` alone; or B. V. Raman's name
+ * (with or without his initials and his book's title) and `yoga`; then its numbers, dotted to any depth, ranged with an
+ * en dash or a hyphen, listed with `, `, and optionally a verse they are read against. The words are joined by a space
+ * or a no-break space.
+ */
+const CITATION =
+  /(?:(?<![\p{L}\p{N}])(?:(?:BPHS(?:-S)?|PD|Bṛhat Parāśara Horā Śāstra|Phaladīpikā|Sūrya Siddhānta|SS|Siddhānta Śiromaṇi(?:, [\p{L}\p{M}]+)*|Sārāvalī|Bṛhat Jātaka|Bṛhat Saṃhitā|Jātaka Pārijāta|Praśna Mārga|Uttara Kālāmṛta|Laghu Parāśarī|Jaimini Upadeśa Sūtras|Muhūrta Cintāmaṇi|Muhurta Chintamani|Muhurtha)(?:[ \u00A0]\(\d{4}\))?[ \u00A0](?:(?:ch\.|chapters?|verses?|sūtras?|ślokas?|sections?|[Nn]otes?|[Ee]xercises?|p\.|pp\.)[ \u00A0])?|(?:ch\.|chapters?|verses?|sūtras?|ślokas?|sections?|[Nn]otes?|[Ee]xercises?|p\.|pp\.)[ \u00A0]|(?:B\.[ \u00A0]V\.[ \u00A0])?Raman(?:,[ \u00A0]Three Hundred Important Combinations)?,[ \u00A0]yogas?[ \u00A0])|§)\d+(?:\.\d+)*(?:[–-]\d+(?:\.\d+)*)?(?:, \d+(?:\.\d+)*(?:[–-]\d+(?:\.\d+)*)?)*(?: against (?:(?:BPHS|PD)[ \u00A0])?\d+(?:\.\d+)*(?:[–-]\d+(?:\.\d+)*)?)?/gu
+
+/**
+ * A bare verse (display §4.4, SCOPE C99): a chapter and a verse, dotted, without a leading zero, ranged or not, standing
+ * alone (not part of a longer number, a clock time or a word). It counts as cited after a citation in the same sentence.
+ */
+const BARE_VERSE = /(?<![\p{L}\p{N}.,:])[1-9]\d*(?:\.\d+)+(?:[–-]\d+(?:\.\d+)*)?(?![\p{L}\p{N}]|[.:]\d)/gu
+
+/**
+ * The end of a sentence (display §4.4): a full stop, a question mark or an exclamation mark before a space or the end,
+ * or a ` · ` between two fields.
+ */
+const SENTENCE_END = /[.!?](?=\s|$)|\s·\s/u
+
+/**
+ * The figures of a text with no citation in the setting's numerals: each run of digits with its decimal or clock
+ * separators (`0.81`, `05:30`, each part of `2021-11-07`). An identifier keeps its digits (display §4.4): a run joined
+ * to a letter before it (`D9`, `D108`), a dotted version (`2.10.04`) and a tzdata release (`2025b`).
+ */
+function uncitedNumerals(text: string, numerals: Numerals): string {
+  return text.replace(/(?<![\p{L}\p{N}])\d+(?:[.:]\d+)*(?:\p{Ll}(?!\p{L}))?/gu, (run) => (/^\d+\.\d+\.\d+$/.test(run) || /^\d{4}\p{Ll}$/u.test(run) ? run : toNumerals(run, numerals)))
+}
+
+/**
+ * The text that follows a citation, up to the next citation: up to the end of its sentence each bare verse keeps its
+ * Latin digits (display §4.4, SCOPE C99), and every other figure takes the setting.
+ */
+function afterCitation(text: string, numerals: Numerals): string {
+  const end = SENTENCE_END.exec(text)
+  const head = end === null ? text : text.slice(0, end.index)
+  let out = ''
+  let at = 0
+  for (const v of head.matchAll(BARE_VERSE)) {
+    out += uncitedNumerals(head.slice(at, v.index), numerals) + v[0]
+    at = v.index + v[0].length
+  }
+  return out + uncitedNumerals(text.slice(at), numerals)
+}
+
+/**
+ * A text in the setting's numerals with every citation and identifier left in Latin digits as printed (display §4.4,
+ * SCOPE C23, C99): the one helper every view, title, spoken text and Copy as text writes its words through.
+ */
+export function citedNumerals(text: string, numerals: Numerals): string {
+  if (numerals === 'latin') return text
+  let out = ''
+  let at = 0
+  let cited = false
+  const gap = (s: string): string => (cited ? afterCitation(s, numerals) : uncitedNumerals(s, numerals))
+  for (const m of text.matchAll(CITATION)) {
+    out += gap(text.slice(at, m.index)) + m[0]
+    at = m.index + m[0].length
+    cited = true
+  }
+  return out + gap(text.slice(at))
+}
+
 function pad2(n: number): string {
   return n < 10 ? `0${n}` : String(n)
 }

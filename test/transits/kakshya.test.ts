@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { SEVEN_PLANET_IDS, type AvContributor, type PlanetId, type SevenPlanetId } from '@shared/types'
 import { KAKSHYA_ORDER, KAKSHYA_SPAN_DEG, kakshyaOf, kakshyaRow } from '@shared/astro/kakshya'
 import { partIndex, splitLongitude } from '@engine/math'
-import { AV_CONTRIBUTORS, bavFromPrastara, KAKSHYA_ORDER as ENGINE_KAKSHYA_ORDER, prastara, savFromBav, type AvSigns } from '@engine/ashtakavarga'
+import { AV_CONTRIBUTORS, bavFromPrastara, prastara, savFromBav, type AvSigns } from '@engine/ashtakavarga'
 import { computeChart } from '@engine/chart'
 import { ANY_CHART, initEphe, settingsOf } from './helpers'
 
@@ -27,10 +27,9 @@ const NEXT_BELOW_3_75 = 3.7499999999999996 // the float64 just below 3.75
 const NEXT_BELOW_360 = 359.99999999999994
 
 describe('kakṣyā of a longitude (transits §6.1, §6.5, INV-T6)', () => {
-  it('order and span: Sa Ju Ma Su Ve Me Mo As, 3°45′ each; the engine Aṣṭakavarga uses the same order', () => {
+  it('order and span: Sa Ju Ma Su Ve Me Mo As, 3°45′ each (one order, @shared/astro/kakshya; the engine kakṣyā search imports it)', () => {
     expect(KAKSHYA_ORDER).toEqual(['Sa', 'Ju', 'Ma', 'Su', 'Ve', 'Me', 'Mo', 'As'])
     expect(KAKSHYA_SPAN_DEG).toBe(30 / 8)
-    expect(ENGINE_KAKSHYA_ORDER).toEqual(KAKSHYA_ORDER)
     // the eight lords are exactly the eight prastāra contributors (§6.3)
     expect([...KAKSHYA_ORDER].sort()).toEqual([...AV_CONTRIBUTORS].sort())
   })

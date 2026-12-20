@@ -10,16 +10,18 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import ts from 'typescript'
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { ChartInput, ChartResult, ChartWarning, DashaKey, DashaPeriod } from '@shared/types'
+import type { CalcSettings, ChartInput, ChartResult, ChartWarning, DashaKey, DashaPeriod, Place } from '@shared/types'
 import type { JyotishApi } from '@shared/api'
+import type { EngineRequest } from '../../src/renderer/src/instruments/kit/cache'
 import { computeChart, dayPanchanga, expandDasha, initEphemeris, mergeCalcSettings } from '@engine/index'
 import { mockDayPanchanga } from '../../src/renderer/src/mock/engineLite'
-import { fold, fuzzyMatch, GROUP_ORDER, highlightRuns, matchCommand, rankCommands, type Command } from '../../src/renderer/src/shell/commands'
+import { enterCommand, fold, fuzzyMatch, GROUP_ORDER, highlightRuns, matchCommand, paletteRows, rankCommands, type Command } from '../../src/renderer/src/shell/commands'
 import { digitKeys, presentSections, SECTION_DEFS, sectionByDigit, sectionDef, type SectionId } from '../../src/renderer/src/shell/viewRegistry'
 import {
   barDashaState,
   chainAt,
   changesBetween,
+  changesState,
   clusterMarks,
   diamond,
   CAPTION_FONT,
@@ -30,6 +32,7 @@ import {
   labelChipBox,
   layoutRibbon,
   MK_SIZE,
+  nextAd,
   nowPin,
   PIN,
   pinChipBox,
@@ -41,13 +44,18 @@ import {
   stepChange,
   STACK_DX,
   STRIP_INSET,
+  STRIP_RULE,
+  stripsFit,
   TB,
   touchingMarks,
+  windowAds,
+  type ChangesState,
   type DashaChange,
 } from '../../src/renderer/src/shell/timeline'
 
 import { DEFAULT_CHANGES } from '@shared/settings/epochs'
-import { INITIAL_WORKSPACE, workspaceReducer, type OpenedChart, type WorkspaceState } from '../../src/renderer/src/shell/workspaceModel'
+import { CHART_REQUEST, INITIAL_WORKSPACE, nextTabId, tabOrder, workspaceReducer, type OpenedChart, type WorkspaceState } from '../../src/renderer/src/shell/workspaceModel'
+import { forgetOpening, openPending, type SavedChart } from '../../src/renderer/src/shell/opening'
 import { changeSentence, CITATION, curly, dmsPrecise, proseText, RAW_ID, technicalText } from '../../src/renderer/src/shell/defaultsText'
 import { groupHead, groupNote, groupWarnings, messageNumerals, warningRuns, warningText, zoneSpoken } from '../../src/renderer/src/shell/warningText'
 import { degMin, iastRuns } from '../../src/renderer/src/model/format'
@@ -123,12 +131,38 @@ describe('palette matching (commands.ts)', () => {
   })
 })
 
+describe('the palette’s Enter (commands.ts enterCommand; S17’s request)', () => {
+  const cmds = [cmd('v1', 'Views', 'Overview'), cmd('v2', 'Views', 'Vargas'), cmd('c1', 'Commands', 'Copy chart as text'), cmd('c2', 'Commands', 'Close chart tab')]
+  const ids = (text: string): string[] => paletteRows(cmds, text).flatMap((g) => g.items.map((i) => i.cmd.id))
+
+  it('runs the row selected in the list drawn for the query the field holds', () => {
+    expect(ids('v')).toEqual(['v2', 'v1'])
+    expect(enterCommand(cmds, 'v', 'v', 0)?.id).toBe('v2')
+    expect(enterCommand(cmds, 'v', 'v', 1)?.id).toBe('v1')
+    // a selection past the end (a list that shrank) takes the last row
+    expect(enterCommand(cmds, 'v', 'v', 5)?.id).toBe('v1')
+  })
+
+  it('typed and Enter at once, before the deferred list catches up: the first row of the typed query, never the row selected for the one shown', () => {
+    expect(enterCommand(cmds, 'clo', 'v', 1)?.id).toBe('c2')
+    expect(enterCommand(cmds, 'clo', 'v', 0)?.id).toBe('c2')
+    expect(enterCommand(cmds, 'zzz', 'v', 1)).toBeUndefined()
+  })
+
+  it('a leading > lists the Commands group alone, in the list and for Enter', () => {
+    expect(ids('>')).toEqual(['c1', 'c2'])
+    expect(ids('> c')).toEqual(['c1', 'c2'])
+    expect(enterCommand(cmds, '>clo', '', 0)?.id).toBe('c2')
+  })
+})
+
 describe('view registry (viewRegistry.ts)', () => {
   it('lists the eight sections of the reconciliation table in order, Notes omitted', () => {
     expect(SECTION_DEFS.map((s) => s.label)).toEqual(['Overview', 'Vargas', 'Daśā', 'Transit', 'Strength', 'Yogas', 'Jaimini', 'Pañcāṅga'])
     // Updated (INT-R): the Strength section's sub-views are Ṣaḍbala and Aṣṭakavarga, on the view bar's segmented
-    // control (Strength.tsx StrengthSection); "Strength" inside Strength named nothing new.
-    expect(sectionDef('strength').subs?.map((s) => s.label)).toEqual(['Ṣaḍbala', 'Aṣṭakavarga'])
+    // control (Strength.tsx StrengthSection); "Strength" inside Strength named nothing new. Updated (INSTRUMENTS-PORT
+    // §6.8): the Sūryāntara Dial adds Gati as the third segment.
+    expect(sectionDef('strength').subs?.map((s) => s.label)).toEqual(['Ṣaḍbala', 'Aṣṭakavarga', 'Gati'])
     // Updated (INT-R): DESIGN §5 View bar table gives Vargas the chart style, then its own Grid / Matrix and Scheme
     // (the slot), not the label language: `style+slot`.
     expect(SECTION_DEFS.filter((s) => s.right === 'style').map((s) => s.id)).toEqual(['overview'])
@@ -570,14 +604,37 @@ describe('time bar (timeline.ts) over an engine Viṃśottarī tree', () => {
     expect(CAPTION_FONT).toEqual([10, 400])
     const seen: number[] = []
     const w = (t: string, px: number): number => (seen.push(px), t.length * px * 0.55)
-    const ribbon = ['Life · Viṃśottarī Mahādaśā', 'Viṃśottarī Mahādaśā', 'Mahādaśā']
+    const ribbon = ['Life · Viṃśottarī mahādaśā', 'Viṃśottarī mahādaśā', 'Mahādaśā']
     const events = ['Next 24 months · changes', 'Next 24 months', '24 months']
-    expect(fitCaption(ribbon, 358, w)).toBe('Life · Viṃśottarī Mahādaśā')
-    expect(fitCaption(ribbon, 110, w)).toBe('Viṃśottarī Mahādaśā')
+    expect(fitCaption(ribbon, 358, w)).toBe('Life · Viṃśottarī mahādaśā')
+    expect(fitCaption(ribbon, 110, w)).toBe('Viṃśottarī mahādaśā')
     expect(fitCaption(events, 358, w)).toBe('Next 24 months · changes')
     expect(fitCaption(events, 67, w)).toBe('24 months')
     expect(fitCaption(events, 20, w)).toBe('24 months')
     expect(new Set(seen)).toEqual(new Set([10]))
+  })
+
+  // Port-C review 2 (U1 Time bar, give-way): beside the view instant at 200 % of 1280 both strips had shrunk to their
+  // 24 px of padding and pushed the → button past the window's edge; at 150 % the ribbon, at 123 px, lost Śukra's and
+  // Candra's keys. The rooms below are the bar's measured ones in that run (strip widths plus 4 × 12 px of padding and
+  // the 1 px rule): 1100 CSS px 271 + 181 + 49, 150 % 123 + 82 + 49, 200 % about 15; the caption widths are round
+  // figures for the 10 px face (the whole ribbon caption between 123 and 228 px, the shortest of each about 48).
+  it('stripsFit: beside the view instant the 24-month strip gives way first, then the ribbon, before a fixed part moves', () => {
+    expect([STRIP_INSET, STRIP_RULE]).toEqual([12, 1])
+    const caps = { whole: 130, ribbonLeast: 48, changesLeast: 46 }
+    const fit = (room: number, grow = 1.5): string => stripsFit({ room, grow, ...caps })
+    expect(fit(501)).toBe('both') // 1100 CSS px: 271 and 180 px, the whole caption
+    expect(fit(254)).toBe('ribbon') // 150 %: 123 px beside the 24-month strip; alone 230 px, its room without the instant
+    expect(fit(15)).toBe('none') // 200 %: no room for even `Mahādaśā`
+    // The boundaries, on whole pixels (a strip draws on its floored width): the ribbon beside the 24-month strip at exactly
+    // its whole caption, and alone at exactly its shortest.
+    expect(stripsFit({ room: 299, grow: 1.5, whole: 150, ribbonLeast: 48, changesLeast: 46 })).toBe('both') // 150 and 100 px
+    expect(stripsFit({ room: 298, grow: 1.5, whole: 150, ribbonLeast: 48, changesLeast: 46 })).toBe('ribbon') // 149.4 px
+    expect(fit(24 + 48)).toBe('ribbon')
+    expect(fit(24 + 48 - 0.5)).toBe('none')
+    // The 24-month strip also gives way where it could not write its own shortest caption, the ribbon's whole one fitting.
+    expect(stripsFit({ room: 149, grow: 4, whole: 60, ribbonLeast: 48, changesLeast: 46 })).toBe('ribbon')
+    expect(stripsFit({ room: 49 + 46 * 5, grow: 4, whole: 60, ribbonLeast: 48, changesLeast: 46 })).toBe('both')
   })
 
   it('placeYearLabels keeps the now year, drops a birth or end year that would touch it, and centres years on their ticks', () => {
@@ -651,12 +708,14 @@ describe('time bar for an unknown birth time (timeline.ts barDashaState)', () =>
   it('TimeBar reads it before any lookup, and states no lord, date or change while it is unknown', () => {
     const src = readFileSync(resolve('src/renderer/src/shell/TimeBar.tsx'), 'utf8')
     expect(src).toMatch(/const dasha = barDashaState\(chart\)/)
-    // the chain, the change list the arrows step through and the PD loads are all gated on it
+    // the chain, the change list the arrows step through, the PD loads and the 24-month strip's state are all gated on it
     expect(src).toMatch(/unknown \? \[\] : chainAt\(/)
     expect(src).toMatch(/!unknown && first && last \? changesBetween\(/)
-    expect(src).toMatch(/if \(unknown\) return\n\s+for \(const md of tree\.periods\)/)
+    expect(src).toMatch(/if \(unknown\) return\n\s+const next = nextAd\(tree\.periods, end24, childrenOf\)\n\s+for \(const ad of \[\.\.\.windowAds\(/)
+    expect(src).toMatch(/\(unknown \? null : changesState\(tree\.periods, now, end24, childrenOf, failed\)\)/)
     // both strips say it in words instead of drawing the working moment's tree
-    expect(src).toMatch(/if \(unknown\) return <Sentence caption=\{\[`Life/)
+    expect(src).toMatch(/if \(unknown\) return <Sentence caption=\{RIBBON_CAPTION\} options=\{UNKNOWN_RIBBON\}/)
+    expect(src).toMatch(/const RIBBON_CAPTION = \[`Life · \$\{SYSTEM\} mahādaśā`/)
     expect(src).toMatch(/if \(unknown\) return <Sentence caption=\{caption\} options=\{UNKNOWN_CHANGES\}/)
   })
 })
@@ -746,6 +805,149 @@ describe('workspace (workspace.tsx): overlays survive closes and async opens; fo
     expect(e.overlay).toEqual({ kind: 'intake', edit: true })
   })
 
+  it('the boot chart lands behind a view the user chose while it computed (U3 §1; S15’s request), and shows where none was chosen', () => {
+    const since = INITIAL_WORKSPACE.overlayEpoch
+    const boot = (s: WorkspaceState): WorkspaceState => workspaceReducer(s, { t: 'open', chart: opened(a, 'boot'), since, behind: true })
+    // nothing chosen: it shows
+    const shown = boot(INITIAL_WORKSPACE)
+    expect([shown.active, shown.tabs.length]).toEqual([shown.tabs[0]!.id, 1])
+    // Home pressed on Home: Home stays, the tab joins the strip
+    const home = boot(workspaceReducer(INITIAL_WORKSPACE, { t: 'activate', id: 'home' }))
+    expect([home.active, home.tabs.length, home.overlay]).toEqual(['home', 1, null])
+    // a library chart opened meanwhile stays shown
+    const lib = workspaceReducer(INITIAL_WORKSPACE, { t: 'open', chart: opened(b, 'lib') })
+    const libThen = boot(lib)
+    expect([libThen.active, libThen.tabs.map((t) => t.savedId)]).toEqual([lib.active, ['lib', 'boot']])
+    // an Expand's opening tab stays shown, the boot chart's tab after it in the strip
+    const id = nextTabId()
+    const exp = workspaceReducer(workspaceReducer(INITIAL_WORKSPACE, { t: 'overlay', overlay: { kind: 'intake', edit: false } }), { t: 'opening', tab: { id, input, preview: null } })
+    const behindExp = boot(exp)
+    expect([behindExp.active, tabOrder(behindExp)]).toEqual([id, [id, behindExp.tabs[0]!.id]])
+    // an intake still open: the tab lands underneath it, as before
+    const typing = boot(workspaceReducer(INITIAL_WORKSPACE, { t: 'overlay', overlay: { kind: 'intake', edit: false } }))
+    expect(typing.overlay).toEqual({ kind: 'intake', edit: false })
+    expect(typing.active).toBe(typing.tabs[0]!.id)
+    // another async open (a library chart's, no `behind`) still shows over a view chosen meanwhile
+    const later = workspaceReducer(home, { t: 'open', chart: opened(b, 'lib2'), since })
+    expect(later.active).toBe(later.tabs.at(-1)!.id)
+  })
+
+  it('an opening tab (SCOPE C106, C129) shows at once, closes the sheet, and takes its chart under its own id', () => {
+    // Expand's press: the sheet over a chart tab, the new chart's tab opened before its chart exists
+    let s = workspaceReducer(twoTabs(), { t: 'overlay', overlay: { kind: 'intake', edit: false } })
+    const before = s.tabs.map((t) => t.id)
+    const id = nextTabId()
+    expect(before).not.toContain(id)
+    s = workspaceReducer(s, { t: 'opening', tab: { id, input, preview: null } })
+    expect(s.active).toBe(id)
+    expect(s.overlay).toBeNull()
+    expect(s.tabs.map((t) => t.id)).toEqual(before)
+    expect(tabOrder(s)).toEqual([...before, id])
+    // the next new tab never takes the opening tab's id
+    const third = workspaceReducer(s, { t: 'open', chart: opened(a, 'z') })
+    expect(third.tabs.at(-1)!.id).not.toBe(id)
+    // the user opens Settings meanwhile: the landing leaves the overlay and the showing tab alone
+    const settings = workspaceReducer(s, { t: 'overlay', overlay: { kind: 'settings' } })
+    const landedUnder = workspaceReducer(settings, { t: 'open', chart: opened(a, 'new'), into: id })
+    expect(landedUnder.overlay).toEqual({ kind: 'settings' })
+    expect(landedUnder.active).toBe(id)
+    // it lands: the same id, now a chart tab on its Overview at the strip's end, and the showing one
+    const landed = workspaceReducer(s, { t: 'open', chart: opened(a, 'new'), into: id })
+    expect(landed.openings).toEqual([])
+    const t = landed.tabs.at(-1)!
+    expect([t.id, t.section, t.visited, t.savedId, t.chart]).toEqual([id, 'overview', ['overview'], 'new', a])
+    expect(landed.active).toBe(id)
+    expect(landed.recent).toBe(id)
+    expect(tabOrder(landed)).toEqual([...before, id])
+    // closed while its chart was computed: the neighbour shows, and the late landing opens nothing
+    const closed = workspaceReducer(s, { t: 'close', id })
+    expect(closed.openings).toEqual([])
+    expect(closed.active).toBe(before.at(-1))
+    expect(workspaceReducer(closed, { t: 'open', chart: opened(a, 'new'), into: id })).toBe(closed)
+    // an opening tab alone: closing it shows Home
+    const alone = workspaceReducer(INITIAL_WORKSPACE, { t: 'opening', tab: { id: nextTabId(), input, preview: null } })
+    expect(workspaceReducer(alone, { t: 'close', id: alone.active }).active).toBe('home')
+  })
+
+  it('an opening tab keeps its place in the strip (U3 §1): a tab opened meanwhile goes after it, and it lands where it stands', () => {
+    const s0 = twoTabs()
+    const before = [...tabOrder(s0)]
+    const first = nextTabId()
+    let s = workspaceReducer(s0, { t: 'opening', tab: { id: first, input, preview: null } })
+    // a library chart opened while it computes is drawn after it
+    s = workspaceReducer(s, { t: 'open', chart: opened(b, 'lib') })
+    const lib = s.active
+    expect(tabOrder(s)).toEqual([...before, first, lib])
+    // a second Expand that lands first never passes the first
+    const second = nextTabId()
+    s = workspaceReducer(s, { t: 'opening', tab: { id: second, input, preview: null } })
+    s = workspaceReducer(s, { t: 'open', chart: opened(a, 'second'), into: second })
+    expect(tabOrder(s)).toEqual([...before, first, lib, second])
+    expect(s.tabs.map((t) => t.id)).toEqual([...before, lib, second])
+    // the first lands in its own place, the chart tabs in the strip's order (⌘1 … ⌘9 and the palette count by it)
+    s = workspaceReducer(s, { t: 'open', chart: opened(a, 'first'), into: first })
+    expect(tabOrder(s)).toEqual([...before, first, lib, second])
+    expect(s.tabs.map((t) => t.id)).toEqual([...before, first, lib, second])
+    // a close leaves the others in place, and its neighbour in the strip shows
+    const closed = workspaceReducer(workspaceReducer(s, { t: 'activate', id: lib }), { t: 'close', id: lib })
+    expect([tabOrder(closed), closed.active]).toEqual([[...before, first, second], second])
+  })
+
+  it('Expand’s landing (shell/opening.ts; U3 §1): held, then the tab takes its chart; closed meanwhile it opens nothing; a failure closes it and says why', async () => {
+    const { RequestCache } = await import('../../src/renderer/src/instruments/kit/cache')
+    const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0))
+    /** An Expand over two chart tabs, its chart's request held (the e2e's `hold('the chart')`). */
+    const start = (run: () => Promise<SavedChart>) => {
+      const cache = new RequestCache()
+      cache.hold(CHART_REQUEST)
+      const h = { s: twoTabs(), acts: [] as string[], last: [] as (string | null)[], attached: [] as (string | null)[], failed: [] as unknown[], then: [] as string[] }
+      const strip = [...tabOrder(h.s)]
+      const done = openPending(
+        { input, preview: null, run, then: (id) => h.then.push(id) },
+        {
+          cache,
+          calc: lahiri,
+          dispatch: (x) => {
+            h.acts.push(x.t)
+            h.s = workspaceReducer(h.s, x)
+          },
+          writeLast: (id) => h.last.push(id),
+          attach: (c) => h.attached.push(c.id),
+          fail: (e) => h.failed.push(e),
+        },
+      )
+      return { cache, h, strip, id: h.s.active, done }
+    }
+    // it lands: shown at once on the Sandhi state's step, held, then the chart under the tab's own id
+    const ok = start(() => Promise.resolve({ chart: a, id: 'new' }))
+    expect([tabOrder(ok.h.s), ok.h.then]).toEqual([[...ok.strip, ok.id], [ok.id]])
+    await tick()
+    expect(ok.h.s.openings.map((o) => o.id)).toEqual([ok.id])
+    ok.cache.hold(null)
+    await ok.done
+    expect(ok.h.acts).toEqual(['opening', 'libraryStale', 'open'])
+    expect(ok.h.s.tabs.at(-1)).toMatchObject({ id: ok.id, savedId: 'new', chart: a, section: 'overview' })
+    expect([ok.h.s.openings, ok.h.last, ok.h.attached, ok.h.failed]).toEqual([[], ['new'], ['new'], []])
+    // closed while held (AppShell `closeTab`): the chart is in the library, and no tab opens for it, and the chart the
+    // next launch opens stays as it was
+    const shut = start(() => Promise.resolve({ chart: a, id: 'kept' }))
+    forgetOpening(shut.id)
+    shut.h.s = workspaceReducer(shut.h.s, { t: 'close', id: shut.id })
+    shut.cache.hold(null)
+    await shut.done
+    expect(shut.h.acts).toEqual(['opening', 'libraryStale'])
+    expect([tabOrder(shut.h.s), shut.h.s.openings, shut.h.last, shut.h.attached, shut.h.failed]).toEqual([shut.strip, [], [], [], []])
+    // a failure: held as an answer is, then the tab closes and the sheet's words are said
+    const err = new Error('The chart was not saved: the disk is full. Its birth data is kept: New chart opens it again.')
+    const bad = start(() => Promise.reject(err))
+    await tick()
+    expect(bad.h.s.openings.map((o) => o.id)).toEqual([bad.id])
+    bad.cache.hold(null)
+    await bad.done
+    expect(bad.h.acts).toEqual(['opening', 'close'])
+    expect([tabOrder(bad.h.s), bad.h.s.active, bad.h.failed, bad.h.last, bad.h.attached]).toEqual([bad.strip, bad.strip.at(-1), [err], [], []])
+  })
+
   it('a recompute re-resolves the period focus by path in the new tree and refreshes a bhāva selection’s lagna', () => {
     let s = workspaceReducer(INITIAL_WORKSPACE, { t: 'open', chart: opened(a, 'x') })
     const id = s.active
@@ -793,6 +995,19 @@ describe('workspace (workspace.tsx): overlays survive closes and async opens; fo
     expect(t.section).toBe('dashas')
     expect(t.sub).toEqual({ dashas: 'yogini' })
     expect(t.visited).toEqual(['overview', 'dashas'])
+  })
+
+  // S16's request (SCOPE C59): the kit's open of a saved chart for a cold view switch opens Strength on Gati
+  it('a new tab opens on the section and sub-view it is given; a tab already open on the chart keeps its own', () => {
+    const s = workspaceReducer(INITIAL_WORKSPACE, { t: 'open', chart: opened(a, 'x'), section: 'strength', sub: 'gati' })
+    const t = s.tabs[0]!
+    expect([s.active, t.section, t.sub, t.visited]).toEqual([t.id, 'strength', { strength: 'gati' }, ['strength']])
+    // no sub: the section's default (none stored)
+    expect(workspaceReducer(INITIAL_WORKSPACE, { t: 'open', chart: opened(a, 'y'), section: 'strength' }).tabs[0]!.sub).toEqual({})
+    // the same file again: its tab is activated as it stands, its section and sub-views untouched
+    const again = workspaceReducer(s, { t: 'open', chart: opened(a, 'x'), section: 'dashas', sub: 'yogini' })
+    expect(again.tabs).toHaveLength(1)
+    expect([again.tabs[0]!.section, again.tabs[0]!.sub]).toEqual(['strength', { strength: 'gati' }])
   })
 
   it('a chart the intake just saved takes its file’s context only while its tab still shows that very chart', () => {
@@ -1158,6 +1373,51 @@ describe('banner entries by warning code and the numbers of a message (warningTe
     expect(d('saved by Jyotish 0.2.0 (tzdata 2025b, Swiss Ephemeris 2.10.04), 3 values')).toBe('saved by Jyotish 0.2.0 (tzdata 2025b, Swiss Ephemeris 2.10.04), ३ values')
   })
 
+  it('keeps a citation in a message in Latin digits as printed, the message’s figures in the display’s numerals (ruling C23)', () => {
+    const d = (t: string): string => messageNumerals(t, 'devanagari')
+    // the engine's notes as written (jaimini.ts, dasha/ashtottari.ts, ashtakavarga.ts): before, `BPHS ३२.१३-१७`
+    expect(d('Cara kāraka scheme sevenMatruPutraSame is an UNVERIFIED interpretation of BPHS 32.13-17.')).toBe('Cara kāraka scheme sevenMatruPutraSame is an UNVERIFIED interpretation of BPHS 32.13-17.')
+    expect(d('Upapada by Lagna parity is known only through the BPHS 30 translator note (UNVERIFIED).')).toBe('Upapada by Lagna parity is known only through the BPHS 30 translator note (UNVERIFIED).')
+    expect(d('Dīptādi Phaladīpikā ch. 3: the varga test of Śānta and Khala is held by no source (UNVERIFIED).')).toBe('Dīptādi Phaladīpikā ch. 3: the varga test of Śānta and Khala is held by no source (UNVERIFIED).')
+    expect(d('Aṣṭottarī pakṣa/day-night applicability: BPHS translations attach verse 46.23 to different daśās.')).toBe('Aṣṭottarī pakṣa/day-night applicability: BPHS translations attach verse 46.23 to different daśās.')
+    // a figure beside a citation still takes the setting's digits
+    expect(d('Aṣṭakavarga: BPHS literal-text table (known errata; Jupiter total 54, SAV 335) — traceability only')).toBe('Aṣṭakavarga: BPHS literal-text table (known errata; Jupiter total ५४, SAV ३३५) — traceability only')
+    expect(d('BPHS 26.2–5, 52–60 and §15.12, p. 106, pp. 99–100; 3 notes')).toBe('BPHS 26.2–5, 52–60 and §15.12, p. 106, pp. 99–100; ३ notes')
+    expect(messageNumerals('BPHS 30; 3 notes', 'latin')).toBe('BPHS 30; 3 notes')
+  })
+
+  // Port-C review 2 (ruling C23: one shared helper that skips citations): the shell's pattern is the union of the three
+  // the app had, its own, the river's (`PD 15.1 against 15.5`, `D10`) and the Vargas view's (`BPHS-S p. 101`, `vargas
+  // section 7.3`, `the chapter 6 order`, a no-break space between a tag's words); every other figure takes the setting.
+  it('keeps every citation the river and the Vargas view write in Latin digits too (C23, the one helper’s pattern)', () => {
+    const d = (t: string): string => messageNumerals(t, 'devanagari')
+    const kept = [
+      'BPHS 32.13-17',
+      'Phaladīpikā ch. 3',
+      '§15.12',
+      'pp. 99–100',
+      'PD 15.1 against 15.5',
+      'PD 15.1 against PD 15.5',
+      'D10',
+      'D108',
+      'BPHS 26.2–5, 52–60',
+      'BPHS 46.195–199',
+      'BPHS 7.26–27',
+      'Bṛhat Parāśara Horā Śāstra 7.17–27',
+      'BPHS-S p. 101',
+      'BPHS ch. 6',
+      'BPHS\u00A047',
+      'vargas section 7.3',
+      'chapter 6',
+    ]
+    for (const c of kept) expect(d(`${c}; 3 notes`), c).toBe(`${c}; ३ notes`)
+    expect(d('disputed (PD 15.1 against PD 15.5) in 2 places')).toBe('disputed (PD 15.1 against PD 15.5) in २ places')
+    expect(d('the chapter 6 order of 12 vargas')).toBe('the chapter 6 order of १२ vargas')
+    expect(d('Ma AD 2027-03-16 · 6 y, D9 of 16')).toBe('Ma AD २०२७-०३-१६ · ६ y, D9 of १६')
+    // a figure after `against` with no citation before it, and a place word that is part of another word, are not citations
+    expect(d('15 against 16; epoch 3; at 5 p.m.')).toBe('१५ against १६; epoch ३; at ५ p.m.')
+  })
+
   it('WarningBanner groups by code and writes every message through messageNumerals (banner and ⓘ popover)', () => {
     const src = readFileSync(resolve('src/renderer/src/shell/WarningBanner.tsx'), 'utf8')
     expect(src).toMatch(/const groups = groupWarnings\(list\)/)
@@ -1374,6 +1634,308 @@ describe('the time bar’s picked-seed words are the model’s (TimeBar SeedWord
     // whatever the model's words, they are the words shown (the key where they place it)
     for (const what of ['Seed Me picked', 'Me seed of Viṃśottarī']) expect(text(wrap(h(SeedWords, { seed: { what, key: 'Me', keyMode: 'en' } })))).toBe(what)
     expect(wrap(h(SeedWords, { seed: { what: 'Seed Me picked', key: 'Me', keyMode: 'en' } }))).toBe('Seed <span class="cu-key">Me</span> picked')
+  })
+})
+
+/**
+ * Port-C wave 4 review 1 (U1 Time bar; R-R "moves nothing", SCOPE C61, C62): the running AD's PDs come one engine call
+ * after a new tab's first paint, and their level then widened the chain (`flex: none`), moving the life ribbon and the
+ * change strip beside it (S12's Expand runs: `div.tb-ribbon 241,829 448×47 → 352,829 436×47` at 1280 × 900). Until they
+ * come the PD level is a pending slot (`PdSlot`) laid out as the level that lands (`Level`), its lord and date the AD's
+ * own laid out invisibly, and every level's lord and date boxes are as wide as the widest key and date can be
+ * (`widestOf`, `data-widest`), so the level that lands takes exactly the slot's room whatever its lord and date. The
+ * pixel check is the shell e2e's (`the time bar moves nothing when the running PD lands`).
+ */
+describe('the time bar’s pending PD slot is laid out as the PD level that lands (U1 Time bar)', () => {
+  type El = ReturnType<typeof import('react').createElement>
+  // TimeBar's exports as this test uses them (a .tsx module: the test's tsconfig has no JSX, so its types are restated)
+  type Widest = { lord: string; date: string }
+  type Bar = {
+    widestOf: (keyText: (k: DashaKey) => string, num: (s: string) => string) => Widest
+    Level: (p: Record<string, unknown>) => El
+    PdSlot: (p: Record<string, unknown>) => El
+    PD_COMPUTING: string
+    PD_NOT_COMPUTED: string
+  }
+  let bar: Bar
+  let render: (el: El) => string
+  const input: ChartInput = {
+    name: 'Chennai 1980',
+    dateTime: { year: 1980, month: 3, day: 15, hour: 6, minute: 45, second: 0 },
+    place: { name: 'Chennai', lat: 13.0827, lon: 80.2707, elevation: 6, tz: 'Asia/Kolkata' },
+    timeMode: 'zone',
+  }
+  let chart: ChartResult
+  beforeAll(async () => {
+    bar = (await import(/* @vite-ignore */ '../../src/renderer/src/shell/TimeBar' + '.tsx')) as Bar
+    const { AppProvider } = (await import(/* @vite-ignore */ '../../src/renderer/src/state' + '.tsx')) as { AppProvider: (p: { api: JyotishApi; mock: boolean; initialSettings: unknown; children: El }) => El }
+    const { DEFAULT_DISPLAY_SETTINGS } = await import('@shared/settings')
+    const toMarkup = (await import('react-dom/server')).renderToStaticMarkup
+    const h = (await import('react')).createElement
+    // the element alone, out of the provider's own markup (its live region after it)
+    render = (el) =>
+      /<i>(.*)<\/i><div class="visually-hidden" aria-live="polite"/s.exec(
+        toMarkup(
+          h(AppProvider, {
+            api: {} as JyotishApi,
+            mock: true,
+            initialSettings: { calc: mergeCalcSettings({}), display: DEFAULT_DISPLAY_SETTINGS },
+            children: h('i', null, el),
+          }),
+        ),
+      )?.[1] ?? ''
+    chart = computeChart(input, mergeCalcSettings({}))
+  }, 60_000)
+
+  it('sizes every level’s lord and date by the widest key and date of the script and numerals', async () => {
+    const { pointAbbr } = await import('../../src/renderer/src/model/names')
+    const { toNumerals } = await import('@shared/format')
+    const { DEFAULT_DISPLAY_SETTINGS } = await import('@shared/settings')
+    for (const script of ['en', 'hi'] as const) {
+      for (const numerals of ['latin', 'devanagari'] as const) {
+        const d = { ...DEFAULT_DISPLAY_SETTINGS, labels: { ...DEFAULT_DISPLAY_SETTINGS.labels, script } }
+        const w = bar.widestOf((k) => pointAbbr(k as never, d), (x) => toNumerals(x, numerals))
+        expect(w.lord.split('\n')).toEqual(['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'Ra', 'Ke'].map((p) => pointAbbr(p as never, d)))
+        const dates = w.date.split('\n')
+        expect(dates).toHaveLength(10)
+        expect(dates[7]).toBe(toNumerals('7777-77-77', numerals))
+        if (numerals === 'devanagari') expect(dates.every((x) => !/[0-9]/.test(x))).toBe(true)
+      }
+    }
+  })
+
+  it('draws the pending slot as the landed level: the same boxes, its lord and date laid out unseen, its words said', async () => {
+    const h = (await import('react')).createElement
+    const { pointAbbr } = await import('../../src/renderer/src/model/names')
+    const { toNumerals } = await import('@shared/format')
+    const { DEFAULT_DISPLAY_SETTINGS } = await import('@shared/settings')
+    const { displayZone } = await import('../../src/renderer/src/model/time')
+    const md = chart.dashas.vimshottari.periods[3]!
+    const ad = md.children![2]!
+    const pds = expandDasha({ parent: ad, depth: 1, jdBirthUt: chart.dashas.vimshottari.jdBirthUt, settings: chart.settings })
+    expect(pds.length).toBe(9)
+    const zone = displayZone(chart.input, chart.time, DEFAULT_DISPLAY_SETTINGS)
+    const keyText = (k: DashaKey): string => pointAbbr(k as never, DEFAULT_DISPLAY_SETTINGS)
+    const num = (x: string): string => toNumerals(x, 'latin')
+    const widest = bar.widestOf(keyText, num)
+    const common = { zone, keyText, keyLang: undefined, num, widest }
+    const slot = render(h(bar.PdSlot, { ...common, ad, failed: false }))
+    const refused = render(h(bar.PdSlot, { ...common, ad, failed: true }))
+    // the skeleton of a level: its elements and classes in order, the slot's `tb-tpl` and the row's aria-hidden aside
+    const skeleton = (html: string): string[] =>
+      [...html.matchAll(/<(\w+)((?:\s[\w-]+="[^"]*")*)\s*\/?>/g)].map((m) => `${m[1]}.${/class="([^"]*)"/.exec(m[2] ?? '')?.[1]?.replace(/\s*tb-tpl/g, '') ?? ''}${/data-widest="([^"]*)"/.test(m[2] ?? '') ? '[widest]' : ''}`)
+    for (const pd of pds) {
+      const drawn = render(h(bar.Level, { ...common, lk: 'PD', p: pd, now: pd.startJdUt + 1, yearDays: chart.dashas.vimshottari.yearDays, numerals: 'latin' }))
+      expect(skeleton(slot), pd.key as string).toEqual(skeleton(drawn))
+      // the same widest strings on both, so the boxes take one width whatever the lord and the date
+      expect([...slot.matchAll(/data-widest="([^"]*)"/g)].map((m) => m[1])).toEqual([...drawn.matchAll(/data-widest="([^"]*)"/g)].map((m) => m[1]))
+    }
+    expect([...slot.matchAll(/data-widest="([^"]*)"/g)].map((m) => m[1])).toEqual([widest.lord, widest.date])
+    // pending: the key drawn, the AD's lord and end date laid out unseen, an empty underline, the words said
+    expect(slot).toContain('data-pending="PD"')
+    expect(slot).toMatch(/<div class="row" aria-hidden="true"><span class="lk">PD<\/span><span class="lord tb-tpl"[^>]*>/)
+    expect(slot).toContain(`>${keyText(ad.key)}</span>`)
+    expect(slot).toMatch(/<span class="until tb-tpl">until <b class="num"[^>]*>\d{4}-\d\d-\d\d<\/b><\/span>/)
+    expect(slot).toContain('<i style="width:0%"></i>')
+    expect(slot).toContain(`<span class="visually-hidden">${bar.PD_COMPUTING}</span>`)
+    expect(slot).toContain(`title="Viṃśottarī ${bar.PD_COMPUTING}"`)
+    expect(refused).toContain(`<span class="visually-hidden">${bar.PD_NOT_COMPUTED}</span>`)
+    expect([bar.PD_COMPUTING, bar.PD_NOT_COMPUTED]).toEqual(['PD: computing', 'PD: not computed'])
+    // the bar draws it exactly while the running AD's PDs are not in, after the levels it has
+    const src = readFileSync(resolve('src/renderer/src/shell/TimeBar.tsx'), 'utf8')
+    expect(src).toMatch(/const pdAwaited = chain\.length === 2 && !childrenOf\(chain\[1\]!\) \? chain\[1\]! : null/)
+    expect(src).toMatch(/\{pdAwaited && <PdSlot ad=\{pdAwaited\} failed=\{failed\(pdAwaited\)\}/)
+    // the stylesheet lays the widest strings out under the shown text, unseen, and hides the slot's template
+    const css = readFileSync(resolve('src/renderer/src/styles/shell.css'), 'utf8')
+    expect(css).toContain('.lvl .lord[data-widest]::after,\n.lvl .until b[data-widest]::after {\n  content: attr(data-widest);\n  height: 0;\n  overflow: hidden;\n  visibility: hidden;\n  white-space: pre;\n}')
+    expect(css).toContain('.lvl .tb-tpl {\n  visibility: hidden;\n}')
+  })
+})
+
+/**
+ * Port-C wave 4 review 2 (U1 Time bar, the strip paints whole; R-R: a partial paint is a wrong paint): the 24-month
+ * strip drew and named the MD and AD changes at a new tab's first paint and the PD changes one engine call later, as
+ * each AD's PDs came (`expandDasha`): for Chennai 15 Mar 1980 06:45 at 2026-12-14 07:30 UT, one change (`AD Sa › Ra`),
+ * then ten. It is now pending until the PDs of every AD of its window have come or been refused (`changesState`), then
+ * draws every change at once, naming the ADs whose PDs were refused. The frame-by-frame check is the shell e2e's.
+ */
+describe('the 24-month strip paints whole: pending until every AD of its window has its PDs (U1 Time bar; timeline changesState)', () => {
+  type El = ReturnType<typeof import('react').createElement>
+  // TimeBar's exports as this test uses them (a .tsx module: its types restated, as above)
+  type Bar = { Changes24: (p: Record<string, unknown>) => El; CHANGES_SERIES: string; CHANGES_COMPUTING: readonly string[] }
+  let bar: Bar
+  let render: (el: El) => string
+  const input: ChartInput = {
+    name: 'E2E PD landing',
+    dateTime: { year: 1980, month: 3, day: 15, hour: 6, minute: 45, second: 0 },
+    place: { name: 'Chennai', lat: 13.0827, lon: 80.2707, elevation: 6, tz: 'Asia/Kolkata' },
+    timeMode: 'zone',
+  }
+  // 2026-12-14 07:30 UT, and the window's end two years on
+  const now = 2461388.5 + 7.5 / 24
+  const end = now + 730.5
+  let chart: ChartResult
+  beforeAll(async () => {
+    bar = (await import(/* @vite-ignore */ '../../src/renderer/src/shell/TimeBar' + '.tsx')) as Bar
+    const { AppProvider } = (await import(/* @vite-ignore */ '../../src/renderer/src/state' + '.tsx')) as { AppProvider: (p: { api: JyotishApi; mock: boolean; initialSettings: unknown; children: El }) => El }
+    const { DEFAULT_DISPLAY_SETTINGS } = await import('@shared/settings')
+    const toMarkup = (await import('react-dom/server')).renderToStaticMarkup
+    const h = (await import('react')).createElement
+    render = (el) =>
+      /<i>(.*)<\/i><div class="visually-hidden" aria-live="polite"/s.exec(
+        toMarkup(h(AppProvider, { api: {} as JyotishApi, mock: true, initialSettings: { calc: mergeCalcSettings({}), display: DEFAULT_DISPLAY_SETTINGS }, children: h('i', null, el) })),
+      )?.[1] ?? ''
+    chart = computeChart(input, mergeCalcSettings({}))
+  }, 60_000)
+  const expand = (ad: DashaPeriod): DashaPeriod[] => expandDasha({ parent: ad, depth: 1, jdBirthUt: chart.dashas.vimshottari.jdBirthUt, settings: chart.settings })
+  const fmt = (cs: readonly DashaChange[]): string => cs.map((c) => `${c.lvl} ${c.path.join('›')}`).join('; ')
+
+  it('is pending while any AD of the window lacks its PDs, then lists every change at once', () => {
+    const mds = chart.dashas.vimshottari.periods
+    const loaded = new Map<DashaPeriod, DashaPeriod[]>()
+    const childrenOf = (p: DashaPeriod): DashaPeriod[] | undefined => p.children ?? loaded.get(p)
+    const ads = windowAds(mds, now, end, childrenOf)
+    expect(ads.map((a) => a.path.join('›'))).toEqual(['Sa›Ma', 'Sa›Ra'])
+    // the defect: what the strip drew and named at the first paint, the MD and AD changes alone
+    expect(fmt(changesBetween(mds, now, end, childrenOf))).toBe('AD Sa›Ra')
+    expect(changesState(mds, now, end, childrenOf, () => false)).toEqual({ kind: 'pending', awaited: ads })
+    // one AD's PDs in: still pending, on the other
+    loaded.set(ads[0]!, expand(ads[0]!))
+    expect(changesState(mds, now, end, childrenOf, () => false)).toEqual({ kind: 'pending', awaited: [ads[1]] })
+    // both in: every change, the PD ones with them
+    loaded.set(ads[1]!, expand(ads[1]!))
+    const all = changesState(mds, now, end, childrenOf, () => false)
+    expect(all.kind).toBe('final')
+    if (all.kind !== 'final') return
+    expect(all.refused).toEqual([])
+    expect(fmt(all.events)).toBe('PD Sa›Ma›Ju; PD Sa›Ma›Sa; PD Sa›Ma›Me; PD Sa›Ma›Ke; PD Sa›Ma›Ve; PD Sa›Ma›Su; PD Sa›Ma›Mo; AD Sa›Ra; PD Sa›Ra›Ju; PD Sa›Ra›Sa')
+    expect(all.events).toEqual(changesBetween(mds, now, end, childrenOf))
+  })
+
+  it('names the ADs whose PDs the engine refused, and draws the rest whole; a tree without PDs is never pending', () => {
+    const mds = chart.dashas.vimshottari.periods
+    const loaded = new Map<DashaPeriod, DashaPeriod[]>()
+    const childrenOf = (p: DashaPeriod): DashaPeriod[] | undefined => p.children ?? loaded.get(p)
+    const [first, second] = windowAds(mds, now, end, childrenOf)
+    loaded.set(first!, expand(first!))
+    const refused = (p: DashaPeriod): boolean => p === second
+    const st = changesState(mds, now, end, childrenOf, refused)
+    expect(st.kind).toBe('final')
+    if (st.kind !== 'final') return
+    expect(st.refused).toEqual([second])
+    expect(fmt(st.events)).toBe('PD Sa›Ma›Ju; PD Sa›Ma›Sa; PD Sa›Ma›Me; PD Sa›Ma›Ke; PD Sa›Ma›Ve; PD Sa›Ma›Su; PD Sa›Ma›Mo; AD Sa›Ra')
+    // Viṃśottarī to two levels: the engine gives an AD no PDs (an empty list), so the strip is whole at once
+    const two = computeChart(input, mergeCalcSettings({ dasha: { vimshottari: { levels: 2 } } }))
+    const twoLoaded = new Map<DashaPeriod, DashaPeriod[]>()
+    const twoKids = (p: DashaPeriod): DashaPeriod[] | undefined => p.children ?? twoLoaded.get(p)
+    for (const ad of windowAds(two.dashas.vimshottari.periods, now, end, twoKids)) twoLoaded.set(ad, expandDasha({ parent: ad, depth: 1, jdBirthUt: two.dashas.vimshottari.jdBirthUt, settings: two.settings }))
+    expect([...twoLoaded.values()]).toEqual([[], []])
+    const twoSt = changesState(two.dashas.vimshottari.periods, now, end, twoKids, () => false)
+    expect(twoSt.kind === 'final' ? fmt(twoSt.events) : twoSt.kind).toBe('AD Sa›Ra')
+  })
+
+  it('asks ahead the PDs of the next AD to enter the window, so the clock’s advance finds them in hand', () => {
+    const mds = chart.dashas.vimshottari.periods
+    const kids = (p: DashaPeriod): DashaPeriod[] | undefined => p.children
+    const ads = windowAds(mds, now, end, kids)
+    const next = nextAd(mds, end, kids)!
+    expect(next.path.join('›')).toBe('Sa›Ju')
+    expect(ads).not.toContain(next)
+    // it starts where the window's last AD ends, after the window: the next to enter as the window moves on
+    expect(next.startJdUt).toBe(ads[ads.length - 1]!.endJdUt)
+    expect(next.startJdUt).toBeGreaterThan(end)
+    expect(windowAds(mds, now + (next.startJdUt - end), next.startJdUt, kids)).toContain(next)
+    // past the last MD there is none
+    expect(nextAd(mds, mds[mds.length - 1]!.endJdUt, kids)).toBeNull()
+  })
+
+  it('draws as its state: pending (its series named, its name saying it computes), whole, or whole with the refused ADs named', async () => {
+    const h = (await import('react')).createElement
+    const mds = chart.dashas.vimshottari.periods
+    const loaded = new Map<DashaPeriod, DashaPeriod[]>()
+    const childrenOf = (p: DashaPeriod): DashaPeriod[] | undefined => p.children ?? loaded.get(p)
+    const ads = windowAds(mds, now, end, childrenOf)
+    const attrs = (changes: ChangesState | null): { pending: string | null; label: string } => {
+      const html = render(h(bar.Changes24, { chart, now, end, selected: null, changes }))
+      return { pending: /data-pending="([^"]*)"/.exec(html)?.[1] ?? null, label: (/aria-label="([^"]*)"/.exec(html)?.[1] ?? '').replace(/&#x27;/g, "'") }
+    }
+    expect([bar.CHANGES_SERIES, [...bar.CHANGES_COMPUTING]]).toEqual(['Daśā changes', ['Daśā changes: computing', 'Changes: computing', 'Computing']])
+    expect(attrs(changesState(mds, now, end, childrenOf, () => false))).toEqual({ pending: 'Daśā changes', label: 'Daśā changes in the next 24 months: computing' })
+    for (const ad of ads) loaded.set(ad, expand(ad))
+    const whole = attrs(changesState(mds, now, end, childrenOf, () => false))
+    expect(whole.pending).toBeNull()
+    // every change of the window, in the chart's zone (IST), PD ones among them
+    const listed = 'Viṃśottarī PD Sa › Ma › Ju · 2027-01-18; Viṃśottarī PD Sa › Ma › Sa · 2027-03-12; Viṃśottarī PD Sa › Ma › Me · 2027-05-16; Viṃśottarī PD Sa › Ma › Ke · 2027-07-12; Viṃśottarī PD Sa › Ma › Ve · 2027-08-05; Viṃśottarī PD Sa › Ma › Su · 2027-10-11; Viṃśottarī PD Sa › Ma › Mo · 2027-10-31; Viṃśottarī AD Sa › Ra · 2027-12-04; Viṃśottarī PD Sa › Ra › Ju · 2028-05-08; Viṃśottarī PD Sa › Ra › Sa · 2028-09-24'
+    expect(whole.label).toBe(`Daśā changes in the next 24 months: ${listed}`)
+    loaded.delete(ads[1]!)
+    const named = attrs(changesState(mds, now, end, childrenOf, (p) => p === ads[1]))
+    expect(named.pending).toBeNull()
+    expect(named.label).toBe(`Daśā changes in the next 24 months: ${listed.split('; Viṃśottarī PD Sa › Ra')[0]}; PD not computed for AD Sa › Ra`)
+    // an unknown birth time states no change, pending or not
+    expect(attrs(null)).toEqual({ pending: null, label: 'Daśā changes in the next 24 months: they depend on the birth time, which is unknown' })
+  })
+})
+
+/**
+ * Port-C wave 4 review 1 (S15 items 45 and 68; IK.md §13): Home's Today panel and the Pañcāṅga view's follow mode asked
+ * the day holding now straight from the engine (`api.dayPanchanga`), past the kit's cache, so the Orrery could neither
+ * share that record nor have the e2e's cold start reach it. `useTodaySource` now sends the Orrery's own day
+ * request (`todayRequest` → orrery/data `dayRequest`) through `ENGINE_CACHE` on the view route: one key for an instant
+ * both ask, and a surface's `coalesceKey` still on its call.
+ */
+describe('the day holding now goes through the kit’s cache as the Orrery’s day request (TodayPanel todayRequest)', () => {
+  const place = { name: 'Chennai', lat: 13.0827, lon: 80.2707, elevation: 6, tz: 'Asia/Kolkata' }
+  const settings = mergeCalcSettings({})
+  // 2026-12-15 04:00 UT (JD 2461389.5 is that date's 00:00 UT): 09:30 IST on the 15th at the place
+  const jd = 2461389.5 + 4 / 24
+  it('keys, labels and sends the request as the Orrery does, the surface’s coalesceKey on its call', async () => {
+    // TodayPanel's export as this test uses it (a .tsx module: its type restated, as for TimeBar above)
+    type Panel = { todayRequest: (api: JyotishApi, tabId: string | null, place: Place, settings: CalcSettings, instant: number, coalesceKey?: string) => EngineRequest<unknown> }
+    const { todayRequest } = (await import(/* @vite-ignore */ '../../src/renderer/src/components/TodayPanel' + '.tsx')) as Panel
+    const { dayRequest, ORRERY_ID, LABEL } = await import('../../src/renderer/src/instruments/orrery/data')
+    const { RequestCache } = await import('../../src/renderer/src/instruments/kit/cache')
+    const calls: { who: string; req: Record<string, unknown> }[] = []
+    // each answer a record of its own, so a shared entry is seen by identity
+    const apiOf = (who: string): JyotishApi => ({ dayPanchanga: (req: Record<string, unknown>) => (calls.push({ who, req }), Promise.resolve({ ok: true, value: { from: who } })) }) as unknown as JyotishApi
+    const host = todayRequest(apiOf('host'), 'tab-7', place, settings, jd, 'panchanga-jy-tab-7')
+    const orrery = dayRequest(apiOf('orrery'), 'tab-7', place, settings, jd)
+    expect([host.key, host.tabId, host.label, host.years]).toEqual([orrery.key, 'tab-7', LABEL.day, 0])
+    // Home names no tab: the key the Orrery gives a request of no tab
+    expect(todayRequest(apiOf('home'), null, place, settings, jd).key).toBe(dayRequest(apiOf('x'), ORRERY_ID, place, settings, jd).key)
+    // one entry for an instant both ask: the host's request answers the Orrery's, which sends nothing
+    const cache = new RequestCache()
+    const a = await cache.request(host)
+    const b = await cache.request(orrery)
+    expect(b).toBe(a)
+    expect(a).toEqual({ from: 'host' })
+    expect(calls.map((c) => c.who)).toEqual(['host'])
+    expect(calls[0]!.req).toEqual({ date: '2026-12-15', instant: jd, place, settings, coalesceKey: 'panchanga-jy-tab-7' })
+    // without a coalesceKey the call carries none
+    await new RequestCache().request(todayRequest(apiOf('home'), null, place, settings, jd))
+    expect(calls[1]!.who).toBe('home')
+    expect('coalesceKey' in calls[1]!.req).toBe(false)
+    // the hook asks through the cache alone, never the engine directly
+    const src = readFileSync(resolve('src/renderer/src/components/TodayPanel.tsx'), 'utf8')
+    expect(src).toMatch(/\(instant\) => ENGINE_CACHE\.request\(todayRequest\(api, tabId, place as Place, calc, instant, coalesceKey\)\)/)
+    expect(src).not.toMatch(/await api\.dayPanchanga\(/)
+  })
+
+  // Port-C wave 4 review 2 (U5 §3): the spec and todayRequest's comment said the e2e's holds reach the host's day. A hold
+  // keeps the shared entry pending, which the Orrery's card reads; the host awaits the request's own answer, which comes.
+  it('a hold of `Day record` keeps the shared entry pending, not the answer the host awaits', async () => {
+    type Panel = { todayRequest: (api: JyotishApi, tabId: string | null, place: Place, settings: CalcSettings, instant: number) => EngineRequest<unknown> }
+    const { todayRequest } = (await import(/* @vite-ignore */ '../../src/renderer/src/components/TodayPanel' + '.tsx')) as Panel
+    const { LABEL } = await import('../../src/renderer/src/instruments/orrery/data')
+    const { RequestCache } = await import('../../src/renderer/src/instruments/kit/cache')
+    const api = { dayPanchanga: () => Promise.resolve({ ok: true, value: { day: 1 } }) } as unknown as JyotishApi
+    const req = todayRequest(api, 'tab-7', place, settings, jd)
+    const cache = new RequestCache()
+    cache.hold(LABEL.day)
+    const got = await cache.request(req)
+    expect(got).toEqual({ day: 1 })
+    expect(cache.entry(req.key)?.status).toBe('pending')
+    cache.hold(null)
+    expect(cache.entry(req.key)?.status).toBe('done')
   })
 })
 

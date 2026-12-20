@@ -118,11 +118,31 @@ export interface AshtakavargaResult {
    * SAV 335 under `bavVariant = bphsLiteralText`. The display asserts against these (display §8.4a).
    */
   expectedTotals: { bav: Record<SevenPlanetId, number>; sav: number }
-  /** AV2 (IR-AV; absent until it lands, IC §5): per target, the shodhana branch taken in each sign, with its values. */
-  shodhanaTrace?: Record<string, { sign: number; trikona: { branch: string; before: number; after: number }; ekadhipatya: { branch: string; before: number; after: number } }[]>
-  /** AV3: the BAV table in force as house offsets: target → contributor → houses. */
+  /**
+   * AV2 (IR-AV §3): per target in SEVEN order, 12 records in sign order; branch ids of §3.2–§3.3; absent when the birth
+   * time is unknown (§3.5). `nodes`: the pair's branch and value without the nodes as occupants, where that differs
+   * (S §A5 UNVERIFIED; IR-AV §3.4).
+   */
+  shodhanaTrace?: Record<
+    string,
+    {
+      sign: number
+      trikona: { branch: string; before: number; after: number }
+      ekadhipatya: { branch: string; before: number; after: number; nodes?: { counted: ('Ra' | 'Ke')[]; branch: string; after: number } }
+    }[]
+  >
+  /**
+   * AV3 (IR-AV §4): target → contributor → houses: the table in force, houses ascending; rotated by each contributor's
+   * sign it is `prastara`.
+   */
   bavOffsets?: { variant: 'bphs' | 'varahamihira' | 'bphsLiteralText'; table: Record<string, Record<string, number[]>> }
-  /** AV4: the classical source of the kakṣyā order. */
+  /**
+   * AV3 (IR-AV §4.1, ruling C92): true iff every `bavOffsets.table[T][C]` is strictly ascending houses in 1…12 and,
+   * turned by C's sign, is exactly `prastara[T][C]`, for every target and contributor. Set wherever `bavOffsets` is;
+   * the Kakṣyā Field offers its Stamp only where it is true.
+   */
+  bavOffsetsHold?: boolean
+  /** AV4: the classical sources of the kakṣyā order (IR-AV §5). */
   kakshyaSource?: string
 }
 

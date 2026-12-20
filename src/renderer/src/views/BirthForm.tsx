@@ -11,9 +11,10 @@
  * picked or the picked one kept (Esc, or the echo's Keep); over hand-entered coordinates it is the place's own name.
  *
  * Side panel, all from the engine (D24; D35: every offset shown comes from `resolveTime` with a `coalesceKey`):
- * - Resolved: coordinates, zone and offset, the UTC instant ("previous day"; the saved choice's instant when an edit
- *   reuses it), local mean time "reference only", the checks (model/intakeChecks), and where the zone rules came from
- *   (`tzdata <version> (ICU)`, SCOPE port delta);
+ * - Resolved: coordinates, zone and offset (both clocks, marked, on a date they change under an unknown time: SCOPE
+ *   C164), the UTC instant ("previous day"; the saved choice's instant when an edit reuses it), local mean time
+ *   "reference only", the checks (model/intakeChecks), and where the zone rules came from (`tzdata <version> (ICU)`,
+ *   SCOPE port delta);
  * - Live preview: the D1 picture and the main facts (`computeChart` with `opts.sensitivity`);
  * - Sensitivity: the birth-time stability strip, its sentence and a caution (plan E12).
  * While a newer reading is on its way the last one stays, dimmed, so nothing under the pointer moves as you type; when
@@ -25,8 +26,10 @@
  * (`ResolutionDialog`: the saved choice labelled and focused) unless the edited chart's own choice still applies
  * (`reusableOffsetChoice`); a choice that no longer applies is never sent. Indian times before 1956 ask which clock was
  * read. An edit of a saved chart whose identity changed asks Update ‘X’ / Save as new chart (E3 item 1); Clear while
- * editing opens a new chart (asking first when there are changes), so the edited one is never overwritten (H1). The
- * chart is saved (encrypted), then opened.
+ * editing opens a new chart (asking first when there are changes), so the edited one is never overwritten (H1). Every
+ * dialog is asked from the resolution, before anything is computed (SCOPE C106). The chart is then computed and saved
+ * (encrypted), and opened; the Sensitivity strip's Expand opens a new chart's tab at once instead, on its Overview in
+ * the Sandhi state, while the chart is computed and saved (SCOPE C129, `onOpen`).
  *
  * The new-chart draft is kept in memory when the sheet closes (never on disk: the vault is the one store of birth data)
  * and comes back with the next ⌘N; Create and a new chart's Clear end it (an edit's Clear leaves it alone). An edit with
@@ -37,7 +40,7 @@
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { SaveChartRequest } from '@shared/api'
-import { formatClock, formatDashaDuration, formatDate, toNumerals, type Numerals } from '@shared/format'
+import { citedNumerals, formatClock, formatDashaDuration, formatDate, toNumerals, type Numerals } from '@shared/format'
 import type {
   ChartFingerprint,
   ChartInput,
@@ -58,6 +61,8 @@ import { ChartView } from '../components/ChartView'
 import { Icon, type IconName } from '../components/Icon'
 import { Figures, PlaceCombobox, type PastedCoordinates } from '../components/PlaceSearch'
 import { SensitivityStrip } from '../components/Sensitivity'
+import { VARIES_SR } from '../components/planetFacts'
+import { openSandhiState } from '../instruments/sandhi/open'
 import { Dialog, Keys, Nm, Segmented, SrText, Txt, focusDropped, restoreFocus } from '../components/ui'
 import {
   addTags,
@@ -92,6 +97,10 @@ import {
 import { degMin, degMinSec, elevationText, latLonText, placeText as formatPlace } from '../model/format'
 import {
   civilDateOf,
+  dayClockChange,
+  dayClockTexts,
+  dayClockTitle,
+  dayEnd,
   dayShiftText,
   duplicateText,
   elevationLabel,
@@ -115,6 +124,7 @@ import {
   zoneCheckOf,
   zoneCheckText,
   zoneRulesText,
+  type DayEnd,
   type ResolvedCheck,
   type ZoneCheck,
 } from '../model/intakeChecks'
@@ -157,6 +167,21 @@ export interface ComputedChart {
   asNew: boolean
 }
 
+/**
+ * A chart whose tab opens before it exists (BirthForm `onOpen`; SCOPE C106, C129): `input` the input as it is saved
+ * (its name and birth-time uncertainty name the tab meanwhile), `run` computes and saves it (rejecting with the
+ * sheet's words for what failed), and `then`, where the sheet goes on past the tab (the Sensitivity strip's Expand),
+ * is called with the tab's id once it is open. `preview`: the sheet's live preview chart where it is current for the
+ * very input submitted (its key that input's, no offset chosen at the press), under `input`, else null; the tab draws
+ * the facts the landed chart will state from it (workspace `OpeningTab`).
+ */
+export interface ChartJob {
+  input: ChartInput
+  preview: ChartResult | null
+  run: () => Promise<ComputedChart>
+  then?: (tabId: string) => void
+}
+
 // ---------------------------------------------------------------------------------------------------
 // The new-chart draft: in memory only, for the life of the window.
 // ---------------------------------------------------------------------------------------------------
@@ -192,6 +217,16 @@ const HIST_LABEL: Record<HistoricalOffsetAlternative['label'], string> = {
   IST: 'Indian Standard Time',
   WarTime: 'War time (IST + 1 h)',
   LMT: 'Local Mean Time of birthplace',
+}
+
+/**
+ * A historical clock's title, said on hover and to a screen reader as the choice's accessible description (astro-core
+ * §4.5 "War time's title" and "Madras time's title", SCOPE C87, C123): tzdb's own doubt about the war-time dates, and
+ * Madras time's use and source. No other clock carries one.
+ */
+const HIST_TITLE: Partial<Record<HistoricalOffsetAlternative['label'], string>> = {
+  Madras: 'The railway and telegraph clock across India, 1870–1905; dates from tzdb',
+  WarTime: 'Dates from tzdb, which calls its only source for 1941–1945 dubious',
 }
 
 const CLOCK_OPTIONS: readonly { value: TimeMode; label: string; title: string }[] = [
@@ -438,6 +473,12 @@ interface Live {
   savedChoice: boolean
   /** Local mean time's offset at the place, from resolveTime in LMT mode (D35). */
   lmt: number | null
+  /**
+   * An unknown birth time in zone mode: the clock's offset at the date's first and last instants (`dayEnd`, from
+   * resolveTime of its 00:00:00 and 23:59:59, D35), which tell a date on one offset from a date the clocks change
+   * (SCOPE C164); else null.
+   */
+  day: { first: DayEnd | null; last: DayEnd | null } | null
   zone: ZoneCheck | null
   nearest: NearestPlace | null
   /** The preview key the chart answers: an older chart stays, dimmed, until the newer one arrives (no flicker). */
@@ -448,6 +489,14 @@ interface Live {
   needsChoice: boolean
   /** The sheet's generation when it was asked (Clear starts a new one: an older person's reading is never shown). */
   gen: number
+}
+
+/** The Resolved panel's two clocks of a date the clocks change, under an unknown birth time (SCOPE C164). */
+interface DayClocks {
+  /** The Varies mark's title: the change, then the engine's sentence on the day. */
+  title: string
+  /** The Zone row's clocks and the LMT row's gaps; null where the engine gave no reading of an end (the zone alone). */
+  texts: ReturnType<typeof dayClockTexts>
 }
 
 const PREVIEW_DEBOUNCE_MS = 220
@@ -567,10 +616,11 @@ function basisOf(input: ChartInput): string {
 
 /**
  * The engine's reading of the fields, refreshed `PREVIEW_DEBOUNCE_MS` after they settle: `resolveTime` (again with the
- * edited chart's offset choice when it still applies; and in LMT mode for the reference row), the gazetteer's nearest
- * places with their zones' offsets for the zone check, then `computeChart` with the stability windows. Each request
- * carries a `coalesceKey`, so a newer one supersedes it in the engine (its CANCELLED answer is ignored); answers to an
- * older key are dropped here. The resolution, the LMT row and the zone check arrive together; the chart after them.
+ * edited chart's offset choice when it still applies; in LMT mode for the reference row; under an unknown time, at the
+ * date's first and last instants), the gazetteer's nearest places with their zones' offsets for the zone check, then
+ * `computeChart` with the stability windows. Each request carries a `coalesceKey`, so a newer one supersedes it in the
+ * engine (its CANCELLED answer is ignored); answers to an older key are dropped here. The resolution, the LMT row, the
+ * date's ends and the zone check arrive together; the chart after them.
  */
 function useLive(previewKey: string | null, carried: BirthFields['carried'], gen: number): Live | null {
   const { api, calc } = useApp()
@@ -594,6 +644,22 @@ function useLive(previewKey: string | null, carried: BirthFields['carried'], gen
         return r.ok ? r.value.offsetMinutes : null
       } catch {
         return null
+      }
+    }
+    // An unknown birth time in zone mode (SCOPE C164): the clock's offset at the date's first and last instants, from
+    // its 00:00:00 and 23:59:59 asked as clock times. A fixed offset and local mean time keep one offset all day.
+    const dayOf = async (): Promise<Live['day']> => {
+      if (input.timeKnown !== false || input.timeMode !== 'zone') return null
+      const { timeKnown: _tk, ...known } = input
+      const at = async (hour: number, minute: number, second: number, coalesceKey: string): Promise<TimeResolution | null> => {
+        const r = await api.resolveTime({ input: { ...known, dateTime: { ...input.dateTime, hour, minute, second }, offsetChoice: null }, settings: calc, coalesceKey })
+        return r.ok ? r.value : null
+      }
+      try {
+        const [a, b] = await Promise.all([at(0, 0, 0, 'intake-day-first'), at(23, 59, 59, 'intake-day-last')])
+        return { first: a && dayEnd(a, 'first'), last: b && dayEnd(b, 'last') }
+      } catch {
+        return { first: null, last: null }
       }
     }
     // Zone plausibility (plan E3 item 2): the gazetteer places nearest the coordinates, and their zones' offsets, for
@@ -624,7 +690,7 @@ function useLive(previewKey: string | null, carried: BirthFields['carried'], gen
         } catch (e) {
           if (!isCancelled(e) && current()) {
             const resError = messageOf(e)
-            setLive({ key: previewKey, basis, res: null, resError, savedChoice: false, lmt: null, zone: null, nearest: null, chartKey: previewKey, chart: null, chartError: resError, needsChoice: false, gen })
+            setLive({ key: previewKey, basis, res: null, resError, savedChoice: false, lmt: null, day: null, zone: null, nearest: null, chartKey: previewKey, chart: null, chartError: resError, needsChoice: false, gen })
           }
           return
         }
@@ -637,7 +703,7 @@ function useLive(previewKey: string | null, carried: BirthFields['carried'], gen
                 (e: unknown) => (isCancelled(e) ? null : { chart: null, error: messageOf(e) }),
               )
             : null
-        const [lmt, zc] = await Promise.all([lmtOf(), zoneOf(res)])
+        const [lmt, zc, day] = await Promise.all([lmtOf(), zoneOf(res), dayOf()])
         if (!current()) return
         const r = res
         const savedChoice = choice !== null
@@ -651,6 +717,7 @@ function useLive(previewKey: string | null, carried: BirthFields['carried'], gen
             resError: null,
             savedChoice,
             lmt,
+            day,
             zone: zc.zone,
             nearest: zc.nearest,
             chartKey: keep?.chartKey ?? null,
@@ -682,8 +749,8 @@ function previewInput(key: string): ChartInput {
 
 type Pending =
   | { kind: 'choose'; input: ChartInput; res: TimeResolution; saved: number }
-  | { kind: 'historical'; input: ChartInput; chart: ChartResult }
-  | { kind: 'replace'; chart: ChartResult; frozen: ChartInput; facets: IdentityFacet[] }
+  | { kind: 'historical'; input: ChartInput; res: TimeResolution }
+  | { kind: 'replace'; input: ChartInput; frozen: ChartInput; facets: IdentityFacet[] }
   | { kind: 'discard'; go: () => void }
   | null
 
@@ -708,7 +775,16 @@ function revealField(t: EventTarget): void {
 export function BirthForm(props: {
   initial?: ChartInput | null
   editingId?: string | null
-  onDone: (c: ComputedChart) => void
+  /**
+   * The chart is computed and saved. `then`, where the sheet goes on past the chart's tab (the Sensitivity strip's
+   * Expand): the shell calls it with the id of the tab the chart shows in, once it shows there.
+   */
+  onDone: (c: ComputedChart, then?: (tabId: string) => void) => void
+  /**
+   * Expand's new chart, or its edit saved as a new chart: the tab opens at once, while `job.run` computes and saves the
+   * chart (SCOPE C106, C129), and the sheet closes.
+   */
+  onOpen: (job: ChartJob) => void
   /** Close the sheet. Without it (the shell with no chart tab open), the sheet still closes, back to the shell's view. */
   onCancel?: () => void
   /**
@@ -722,7 +798,7 @@ export function BirthForm(props: {
   const initial = props.initial ?? null
   const edit = initial !== null
   const editingId = props.editingId ?? null
-  const { onClear, onDone } = props
+  const { onClear, onDone, onOpen } = props
   // The sheet is modal: it can always be closed (the draft is kept), back to whatever the shell shows under it.
   const onCancel = props.onCancel ?? (() => dispatch({ t: 'overlay', overlay: null }))
   const lmtPolicy = calc.core.time.lmtPolicy
@@ -935,60 +1011,139 @@ export function BirthForm(props: {
     else go()
   }
 
+  /** Whether the submit under way came from the Sensitivity strip's Expand (`create`). */
+  const expand = useRef(false)
+  /** Expand's step past the chart's tab: its Overview, with the Sandhi Ladder open and focused (instruments/sandhi/open). */
+  const toSandhi = (tabId: string): void => {
+    dispatch({ t: 'section', id: tabId, section: 'overview' })
+    openSandhiState(tabId)
+  }
+
   const fail = (msg: string): void => {
     setFootError(msg)
     setBusy(false)
   }
 
-  /** Save (encrypted) and open: the frozen input, the engine's resolution and the chart's key results (E17 item 6). */
-  const save = async (c: ChartResult, frozen: ChartInput, id: string | null, asNew = false): Promise<void> => {
-    setBusy(true)
+  /**
+   * The chart computed from `use` and saved (encrypted) as `frozen`, with the engine's resolution and the chart's key
+   * results (E17 item 6), to file `id` (null: a new file). Throws with the sheet's words for what failed.
+   */
+  const computeAndSave = async (use: ChartInput, frozen: ChartInput, id: string | null, asNew: boolean): Promise<ComputedChart> => {
+    let c: ChartResult
+    try {
+      c = unwrap(await api.computeChart({ input: use, settings: calc }))
+    } catch (e) {
+      throw new Error(`The chart could not be computed: ${messageOf(e)}`, { cause: e })
+    }
     try {
       const fingerprint = chartFingerprint(c)
       const base: SaveChartRequest = { ...(id ? { id } : {}), input: unpinnedInput(frozen), resolved: resolvedOf(c), settings: c.settings }
       const req: SaveChartRequest & { fingerprint?: ChartFingerprint } = fingerprint ? { ...base, fingerprint } : base
       const file = unwrap(await api.saveChart(req))
-      if (!edit) keepDraft(null)
       notify({ pre: id ? 'Updated ' : 'Saved ', obj: frozen.name, post: id ? '.' : ' to the library.' }, 'success')
-      onDone({ chart: { ...c, input: frozen }, id: file.id, asNew })
+      return { chart: { ...c, input: frozen }, id: file.id, asNew }
     } catch (e) {
-      fail(`The chart was not saved: ${messageOf(e)}`)
+      throw new Error(`The chart was not saved: ${messageOf(e)}`, { cause: e })
     }
   }
 
-  /** After the chart is computed: freeze the offset choice; an edited identity asks Update or Save as new. */
-  const finish = async (c: ChartResult): Promise<void> => {
-    const frozen = freezeOffsetChoice(c.input, c.time)
+  /**
+   * The press's last step, every dialog answered: the chart is computed and saved, and the kept draft goes once it is
+   * saved (unless the sheet was opened again and edited meanwhile). Expand's new chart, or its edit saved as a new
+   * chart, opens its tab at once (`onOpen`; SCOPE C106, C129) and the sheet closes: the tab shows while the chart is
+   * computed and saved, and a failure is the shell's to say. Otherwise the sheet stays, busy, until the chart shows in
+   * its tab (`onDone`).
+   */
+  const make = async (use: ChartInput, frozen: ChartInput, id: string | null, asNew = false): Promise<void> => {
+    const then = expand.current ? toSandhi : undefined
+    const submitted = draft
+    const run = async (): Promise<ComputedChart> => {
+      const done = await computeAndSave(use, frozen, id, asNew)
+      if (!edit && draft === submitted) keepDraft(null)
+      return done
+    }
+    if (then && (!edit || asNew)) {
+      // the sheet is closed by then, so its failure says that a new chart's birth data waits in the next New chart
+      const said = edit ? run : () => run().catch((e: unknown) => Promise.reject(new Error(`${messageOf(e)} Its birth data is kept: New chart opens it again.`, { cause: e })))
+      const preview = chartFresh && chart !== null && previewKeyOf(use) === previewKey ? { ...chart, input: frozen } : null
+      onOpen({ input: frozen, preview, run: said, then })
+      return
+    }
+    setBusy(true)
+    let done: ComputedChart
+    try {
+      done = await run()
+    } catch (e) {
+      fail(messageOf(e))
+      return
+    }
+    onDone(done, then)
+  }
+
+  /**
+   * An edit whose identity changed asks Update or Save as new (plan E3 item 1), before anything is computed. The input
+   * is frozen as the chart will state it: its offset choice (`freezeOffsetChoice`) and, for an iṣṭakāla, the civil date
+   * and time of the instant (`TimeResolution.ishtakala.wall`, astro-core §4.1.1 IK-8), which `computeChart` puts in
+   * `ChartResult.input.dateTime` in place of the sheet's placeholder.
+   */
+  const identity = (use: ChartInput, r: TimeResolution): void => {
+    const frozen = freezeOffsetChoice(r.ishtakala ? { ...use, dateTime: { ...r.ishtakala.wall } } : use, r)
     if (initial && editingId) {
       const facets = identityChanges(initial, frozen)
       if (facets.length > 0) {
         setBusy(false)
-        setPending({ kind: 'replace', chart: c, frozen, facets })
+        setPending({ kind: 'replace', input: use, frozen, facets })
         return
       }
     }
-    await save(c, frozen, editingId)
+    void make(use, frozen, editingId)
   }
 
-  const compute = async (use: ChartInput): Promise<void> => {
+  /**
+   * The press resolves the birth time first (SCOPE C106) and asks each dialog the resolution calls for before anything
+   * is computed: a zone offset to choose (a wall time read twice or never; a choice the sheet carried is reused), the
+   * India historical clock, then, in an edit, a change of identity. Each answer resolves its input again and goes on
+   * from there; a cancel computes nothing.
+   */
+  const resolve = async (use: ChartInput): Promise<void> => {
     setBusy(true)
-    let c: ChartResult
+    let r: TimeResolution
     try {
-      c = unwrap(await api.computeChart({ input: use, settings: calc }))
+      r = unwrap(await api.resolveTime({ input: use, settings: calc }))
     } catch (e) {
-      fail(`The chart could not be computed: ${messageOf(e)}`)
+      fail(`The birth time could not be resolved: ${messageOf(e)}`)
       return
     }
-    if (c.time.historicalAlternatives.length > 0 && calc.core.time.indiaHistoricalWarning && use.timeMode === 'zone') {
+    if (r.status !== 'ok') {
+      const reuse = reusableOffsetChoice(f, use, lmtPolicy, r)
+      if (reuse) {
+        await resolve({ ...use, offsetChoice: reuse })
+        return
+      }
       setBusy(false)
-      setPending({ kind: 'historical', input: use, chart: c })
+      setPending({ kind: 'choose', input: use, res: r, saved: savedChoiceIndex(f, use, r) })
       return
     }
-    await finish(c)
+    if (r.historicalAlternatives.length > 0 && calc.core.time.indiaHistoricalWarning && use.timeMode === 'zone') {
+      setBusy(false)
+      setPending({ kind: 'historical', input: use, res: r })
+      return
+    }
+    identity(use, r)
   }
 
-  const create = async (): Promise<void> => {
+  /** The historical dialog's or the offset dialog's fixed clock: the input read on that offset, or on the birthplace's LMT. */
+  const onClock = (base: ChartInput, offsetMinutes: number, lmt: boolean): ChartInput =>
+    lmt ? { ...base, timeMode: 'lmt', offsetChoice: null } : { ...base, timeMode: 'fixedOffset', fixedOffsetMinutes: offsetMinutes, offsetChoice: null }
+
+  /**
+   * Create, or the Sensitivity strip's Expand (`expand`, IN-sandhi §2): the sheet submits as Create does and, once the
+   * chart's tab is open, the Overview opens on the Sandhi Ladder there. The choice lasts through the dialogs a submit
+   * may ask (a zone offset, a historical offset, an identity change) and every submit sets it afresh.
+   */
+  const create = async (expandAfter = false): Promise<void> => {
     if (busy || pending) return
+    expand.current = expandAfter
     setSubmitted(true)
     typing.lapse()
     if (!input || placeIssue || unpicked) {
@@ -1000,25 +1155,7 @@ export function BirthForm(props: {
       return
     }
     setFootError(null)
-    setBusy(true)
-    let r: TimeResolution
-    try {
-      r = unwrap(await api.resolveTime({ input, settings: calc }))
-    } catch (e) {
-      fail(`The birth time could not be resolved: ${messageOf(e)}`)
-      return
-    }
-    if (r.status !== 'ok') {
-      const reuse = reusableOffsetChoice(f, input, lmtPolicy, r)
-      if (reuse) {
-        await compute({ ...input, offsetChoice: reuse })
-        return
-      }
-      setBusy(false)
-      setPending({ kind: 'choose', input, res: r, saved: savedChoiceIndex(f, input, r) })
-      return
-    }
-    await compute(input)
+    await resolve(input)
   }
 
   // ----- keys: Esc, ⌘↵, ⌘N, ⌘Z after Clear, and Tab kept inside -----
@@ -1147,6 +1284,12 @@ export function BirthForm(props: {
     if (shownInput.timeMode === 'fixedOffset') return n(offsetLabel(offset, true))
     return n(territoryClock(echoRes)?.abbr ?? (echoRes.jdUt !== null && zone ? zoneAbbr(echoRes.jdUt, zone, shownInput.place.countryCode, offset) : null) ?? offsetLabel(offset, true))
   })()
+  // An unknown birth time on a date the clocks change (SCOPE C164): the offsets at the date's first and last instants,
+  // each named as `clockName` names the working moment's clock, where its zone names it there. The Resolved panel's
+  // Zone and LMT rows print both, and the time echo says the clocks change on the date.
+  const dayChange = live?.res && live.day ? dayClockChange(live.res, live.day.first, live.day.last) : null
+  const dayName = (e: DayEnd | null): string | null => (e && shownInput && echoRes && zone ? zoneAbbr(e.jdUt, zone, shownInput.place.countryCode, e.offsetMinutes) : null)
+  const dayClocks: DayClocks | null = dayChange && { title: dayClockTitle(dayChange), texts: dayClockTexts(dayChange, [dayName(dayChange.first), dayName(dayChange.last)], live?.lmt ?? null) }
   /** The wall time's two readings (or none), and whether the edited chart's saved choice settles it: of this time only. */
   const fold = (fresh || held) && res && live ? (res.status !== 'ok' ? res.status : live.savedChoice ? (res.gap ? 'nonexistent' : 'ambiguous') : null) : null
 
@@ -1265,9 +1408,18 @@ export function BirthForm(props: {
       ]
     }
     if (!ik && !f.timeKnown) {
+      // A date the clocks change is said as a known time's window says it (SCOPE C164), from the reading of this time.
+      const changes = dayChange !== null && (fresh || held)
       return (
         <Echo tone="info" id="bf-time-echo">
-          <Parts items={[{ key: 'unk', node: 'Birth time unknown' }, { key: 'why', prose: true, node: <span className="t3">the chart marks every fact the time decides</span> }, source]} />
+          <Parts
+            items={[
+              { key: 'unk', node: 'Birth time unknown' },
+              { key: 'why', prose: true, node: <span className="t3">the chart marks every fact the time decides</span> },
+              changes && { key: 'chg', node: <span className="t3">the clocks change on this date</span> },
+              source,
+            ]}
+          />
         </Echo>
       )
     }
@@ -1804,9 +1956,9 @@ export function BirthForm(props: {
           </div>
 
           <aside className="bf-side" aria-label="What the engine makes of the birth data" onScroll={flashScroll}>
-            <ResolvedPanel input={shownInput} waiting={waiting} live={live} fresh={fresh} clockName={clockName} zoneCheck={zoneCheck} verb={verb} />
+            <ResolvedPanel input={shownInput} waiting={waiting} live={live} fresh={fresh} clockName={clockName} day={dayClocks} zoneCheck={zoneCheck} verb={verb} />
             <PreviewPanel input={shownInput} waiting={waiting} live={live} fresh={chartFresh} held={held} script={script} verb={verb} />
-            <SensitivityPanel input={shownInput} waiting={waiting} live={live} stale={!chartFresh} />
+            <SensitivityPanel input={shownInput} waiting={waiting} live={live} stale={!chartFresh} onExpand={() => void create(true)} />
           </aside>
         </div>
         <footer className="bf-foot">
@@ -1859,27 +2011,25 @@ export function BirthForm(props: {
             onCancel={() => setPending(null)}
             onChoose={(offsetMinutes) => {
               setPending(null)
-              void compute({ ...pending.input, offsetChoice: { offsetMinutes } })
+              void resolve({ ...pending.input, offsetChoice: { offsetMinutes } })
             }}
             onFixed={(offsetMinutes, lmt) => {
               setPending(null)
-              void compute(lmt ? { ...pending.input, timeMode: 'lmt', offsetChoice: null } : { ...pending.input, timeMode: 'fixedOffset', fixedOffsetMinutes: offsetMinutes, offsetChoice: null })
+              void resolve(onClock(pending.input, offsetMinutes, lmt))
             }}
           />
         )}
         {pending?.kind === 'historical' && (
           <HistoricalDialog
-            res={pending.chart.time}
+            res={pending.res}
             onKeep={() => {
-              const c = pending.chart
+              const p = pending
               setPending(null)
-              setBusy(true)
-              void finish(c)
+              identity(p.input, p.res)
             }}
             onFixed={(offsetMinutes, lmt) => {
-              const base = pending.input
               setPending(null)
-              void compute(lmt ? { ...base, timeMode: 'lmt', offsetChoice: null } : { ...base, timeMode: 'fixedOffset', fixedOffsetMinutes: offsetMinutes, offsetChoice: null })
+              void resolve(onClock(pending.input, offsetMinutes, lmt))
             }}
             onCancel={() => setPending(null)}
           />
@@ -1893,12 +2043,12 @@ export function BirthForm(props: {
             onReplace={() => {
               const p = pending
               setPending(null)
-              void save(p.chart, p.frozen, editingId)
+              void make(p.input, p.frozen, editingId)
             }}
             onSaveNew={() => {
               const p = pending
               setPending(null)
-              void save(p.chart, p.frozen, null, true)
+              void make(p.input, p.frozen, null, true)
             }}
           />
         )}
@@ -1993,12 +2143,14 @@ function ResolvedPanel(props: {
   live: Live | null
   fresh: boolean
   clockName: string | null
+  /** An unknown birth time on a date the clocks change (SCOPE C164): both clocks, never the working moment's alone. */
+  day: DayClocks | null
   zoneCheck: ZoneCheck | null
   verb: string
 }): React.JSX.Element {
   const { display } = useApp()
   const info = useAppInfo()
-  const { live, fresh, input } = props
+  const { live, fresh, input, day } = props
   const numerals = display.format.numerals
   const utc = (iso: string): string => utcText(iso, display.format.clock, numerals)
   const n = (t: string): string => toNumerals(t, numerals)
@@ -2052,7 +2204,22 @@ function ResolvedPanel(props: {
             {input.timeMode === 'zone' || input.timeMode === 'ishtakala' ? (
               <>
                 {input.place.tz}
-                {off !== null && <span className="t3 num">{[n(offsetLabel(off, true)), props.clockName && !props.clockName.startsWith('UTC') ? props.clockName : null].filter(Boolean).join(' · ')}</span>}
+                {/* A date the clocks change, the time unknown (SCOPE C164): the clock at its first and at its last
+                    instant, in time order, under the Varies mark; a line that breaks starts with the arrow. The title
+                    carries the engine's sentence, in the display's numerals as the banner sets it (display §4.4). */}
+                {day ? (
+                  day.texts && (
+                    <span className="t3 num vy" title={citedNumerals(day.title, numerals)}>
+                      <span className="nowrap">{n(day.texts.clocks[0])}</span>{' '}
+                      <span className="nowrap">
+                        <RangeArrow /> {n(day.texts.clocks[1])}
+                      </span>
+                      <SrText>{VARIES_SR}</SrText>
+                    </span>
+                  )
+                ) : (
+                  off !== null && <span className="t3 num">{[n(offsetLabel(off, true)), props.clockName && !props.clockName.startsWith('UTC') ? props.clockName : null].filter(Boolean).join(' · ')}</span>
+                )}
               </>
             ) : input.timeMode === 'lmt' ? (
               <>
@@ -2104,13 +2271,16 @@ function ResolvedPanel(props: {
           {lmt !== null && off !== null && input.timeMode !== 'lmt' && (
             <>
               <dt>LMT</dt>
-              {/* DESIGN §5: `+05:21:06 8 min 53 s behind IST · reference only`. The gap names the clock by its abbreviation,
+              {/* DESIGN §5: `+05:21:07 8 min 53 s behind IST · reference only`. The gap names the clock by its abbreviation,
                   or by its bare offset (the Zone row above already says UTC). The offset with its gap, and the note, are
                   two parts: the note says the mean time is shown for comparison and not used, so it is never dropped;
-                  where the gap is long (`44 min 11 s behind CEST`) it starts the next line, without its dot. */}
+                  where the gap is long (`44 min 11 s behind CEST`) it starts the next line, without its dot. On a date
+                  the clocks change, the time unknown (SCOPE C164), the gap against each clock in the Zone row's order
+                  (`56 min 1 s behind EDT → 3 min 59 s ahead of EST`), or none where the engine read no end. */}
               {(() => {
                 const at = n(offsetLabel(lmt))
-                const gap = n(offsetGapText(lmt, off, props.clockName && !props.clockName.startsWith('UTC') ? props.clockName : offsetLabel(off)))
+                const gaps = day ? (day.texts?.gaps ?? null) : null
+                const gap = day ? null : n(offsetGapText(lmt, off, props.clockName && !props.clockName.startsWith('UTC') ? props.clockName : offsetLabel(off)))
                 return (
                   <dd>
                     <Parts
@@ -2121,7 +2291,16 @@ function ResolvedPanel(props: {
                           node: (
                             <>
                               <span className="num">{at}</span>
-                              <span className="t3 gap">{gap}</span>
+                              {gaps ? (
+                                <span className="t3 gap">
+                                  <span className="nowrap">{n(gaps[0])}</span>{' '}
+                                  <span className="nowrap">
+                                    <RangeArrow /> {n(gaps[1])}
+                                  </span>
+                                </span>
+                              ) : (
+                                gap && <span className="t3 gap">{gap}</span>
+                              )}
                             </>
                           ),
                         },
@@ -2410,8 +2589,16 @@ function PreviewPanel(props: { input: ChartInput | null; waiting: readonly strin
   )
 }
 
-function SensitivityPanel({ input, waiting, live, stale }: { input: ChartInput | null; waiting: readonly string[] | null; live: Live | null; stale: boolean }): React.JSX.Element | null {
-  const { display, mode } = useApp()
+/**
+ * Why Expand waits while the Sensitivity section is stale (SCOPE C134; U3 §1 The opening tab): the sheet changed since
+ * the strip last drew, or a field typed in does not read yet. Expand acts only on the strip of the data as entered, so
+ * the opening tab draws that preview's meta and banner and nothing moves when the chart lands.
+ */
+const EXPAND_WAIT = 'Expand waits for the sensitivity of the birth data as entered'
+
+/** `onExpand`: the strip's Expand, which submits the sheet and opens the chart's Sandhi state (IN-sandhi §2). */
+function SensitivityPanel({ input, waiting, live, stale, onExpand }: { input: ChartInput | null; waiting: readonly string[] | null; live: Live | null; stale: boolean; onExpand: () => void }): React.JSX.Element | null {
+  const { display, mode, announce } = useApp()
   const script = display.labels.script === 'hi' ? 'hi' : 'en'
   const numerals = display.format.numerals
   const chart = live?.chart ?? null
@@ -2442,12 +2629,12 @@ function SensitivityPanel({ input, waiting, live, stale }: { input: ChartInput |
   const caution = sensitivityCaution(s, chart.warnings, numerals)
   const note = s.uncertaintySec === 0 ? 'exact time' : `${uncertaintyText(s.uncertaintySec, numerals)} window${s.uncertaintySource === 'settings' ? ' · from Settings' : ''}`
   return (
-    <section className={`side-sec${stale ? ' stale' : ''}`} aria-labelledby="bf-sens-h">
+    <section className={`side-sec sens-sec${stale ? ' stale' : ''}`} aria-labelledby="bf-sens-h">
       <h4 id="bf-sens-h">
         Sensitivity
         <span className="h-note">{note}</span>
       </h4>
-      {s.uncertaintySec > 0 && <SensitivityStrip s={s} names={{ sign: (v) => signAbbr(v, script), pada, clock, offset, birthOffsetMinutes }} />}
+      {s.uncertaintySec > 0 && <SensitivityStrip s={s} names={{ sign: (v) => signAbbr(v, script), pada, clock, offset, birthOffsetMinutes }} onExpand={stale ? () => announce(EXPAND_WAIT) : onExpand} expandWait={stale ? EXPAND_WAIT : null} />}
       <p className="sens-say">
         <Say runs={runs} />
       </p>
@@ -2554,7 +2741,7 @@ function ResolutionDialog(props: {
   )
 }
 
-function HistoricalChoices({ list, onFixed }: { list: readonly HistoricalOffsetAlternative[]; onFixed: (m: number, lmt: boolean) => void }): React.JSX.Element {
+export function HistoricalChoices({ list, onFixed }: { list: readonly HistoricalOffsetAlternative[]; onFixed: (m: number, lmt: boolean) => void }): React.JSX.Element {
   const { display } = useApp()
   return (
     <div>
@@ -2562,7 +2749,7 @@ function HistoricalChoices({ list, onFixed }: { list: readonly HistoricalOffsetA
       <ul className="choice-list">
         {list.map((a) => (
           <li key={a.label}>
-            <button type="button" className="btn choice" onClick={() => onFixed(a.offsetMinutes, a.label === 'LMT')}>
+            <button type="button" className="btn choice" title={HIST_TITLE[a.label]} aria-description={HIST_TITLE[a.label]} onClick={() => onFixed(a.offsetMinutes, a.label === 'LMT')}>
               <strong>{HIST_LABEL[a.label]}</strong> <span className="num">{toNumerals(offsetLabel(a.offsetMinutes, true), display.format.numerals)}</span>
             </button>
           </li>

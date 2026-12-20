@@ -1,5 +1,5 @@
 {
- "$comment": "IR-PA3 variant sweep of \"calendar-year-ext\" (docs/spec/redesign/IR-PA3.md §6; oracle/py/calendar_year.py DUMP_PATHS). Patches: the calendar ayanamsas RAMAN, KRISHNAMURTI, YUKTESHWAR, TRUE_PUSHYA and SS_CITRA (the names, the adhika and kshaya flags, the sankrantis and the margins move; the new moons do not, IR-PA3 §0), 'chart' (resolved to the chart's LAHIRI, panchanga §2.5.1), USER with the panchangaCycle.json parameters; startsAtAdhikaChaitra false (IR-PA3 §2.1); and topocentric positions, which must change nothing (the calendar basis is geocentric, IR-PA3 §1). The chart ayanamsa stays LAHIRI (core.ayanamsa.mode is not a declared oracle variant; see oracle/variants/panchanga.json).",
+ "$comment": "IR-PA3 variant sweep of \"calendar-year-ext\" (docs/spec/redesign/IR-PA3.md §6; oracle/py/calendar_year.py DUMP_PATHS). Patches: the calendar ayanāṃśas RAMAN, KRISHNAMURTI, YUKTESHWAR, TRUE_PUSHYA and SS_CITRA (the names, the adhika and kṣaya flags, the saṃkrāntis and the margins move; the new moons do not, IR-PA3 §0), 'chart' (resolved to the chart's LAHIRI, panchanga §2.5.1), USER with the panchangaCycle.json parameters; startsAtAdhikaChaitra false (IR-PA3 §2.1); topocentric positions, which must change nothing (the calendar basis is geocentric, IR-PA3 §1); and, after these nine so that #p0–#p8 keep their indices, the true-star calendar ayanāṃśas TRUE_REVATI and TRUE_CITRA, under which SCOPE ruling C1 moves an instant or an arcmin of the record beyond the tolerances (TRUE_PUSHYA's 0.82 s cannot show it; IR-PA3 §2.5 \"The twins\", §6). By SCOPE ruling C34 these two stand in the sweep only once the oracle's roots follow C1 (oracle/py/panchanga.py _sid_lon through astro.calc_ut, IR-PA3 R13), which has landed, and the sweep is accepted only at 0 mismatches on every patch. The chart ayanāṃśa stays LAHIRI (core.ayanamsa.mode is not a declared oracle variant; see oracle/variants/panchanga.json).",
  "sections": ["calendar-year-ext"],
  "patches": [
   {"panchanga": {"calendarAyanamsa": "RAMAN"}},
@@ -11,6 +11,8 @@
   {"panchanga": {"calendarAyanamsa": "USER"},
    "core": {"ayanamsa": {"userT0JdTt": 2435553.5, "userAyanT0Deg": 23.5, "userAyanT0Kind": "mean"}}},
   {"panchanga": {"year": {"startsAtAdhikaChaitra": false}}},
-  {"core": {"positions": {"topocentric": true}}}
+  {"core": {"positions": {"topocentric": true}}},
+  {"panchanga": {"calendarAyanamsa": "TRUE_REVATI"}},
+  {"panchanga": {"calendarAyanamsa": "TRUE_CITRA"}}
  ]
 }

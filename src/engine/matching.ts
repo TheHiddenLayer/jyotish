@@ -42,6 +42,7 @@ import type {
 } from '@shared/types'
 import { KUJA_REFERENCE_VALUES } from '@shared/settings/matching'
 import { EXALTATION, OWN_SIGNS, SIGN_ABBR_EN } from '@shared/constants'
+import { lordRelation } from '@shared/astro/houseFrom'
 import { naturalRelation, signLord } from './dignity'
 import { nakshatraPadaNavamsa, taraOf } from './jaimini'
 import { assessKujaOfChart, signsOfArc, type Tri } from './kuja'
@@ -255,7 +256,8 @@ export function taraRemainders(b: MoonProfile, g: MoonProfile): { rBg: number; r
 
 /** compatibility §2.7: inclusive sign counts c_bg (bride → groom) and c_gb, 1..12. */
 export function bhakootCounts(b: MoonProfile, g: MoonProfile): { cBg: number; cGb: number } {
-  return { cBg: mod(g.sign - b.sign, 12) + 1, cGb: mod(b.sign - g.sign, 12) + 1 }
+  const { bFromA: cBg, aFromB: cGb } = lordRelation(b.sign, g.sign)
+  return { cBg, cGb }
 }
 
 /** compatibility §3: same planet, or mutual naisargika friends. */

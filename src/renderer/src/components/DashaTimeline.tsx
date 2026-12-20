@@ -94,6 +94,8 @@ export function DashaLanes(props: {
   nowYear: string
   /** The display's numerals for the dates, ticks and birth year the drawing writes. */
   numerals: Numerals
+  /** A picked seed's shift of every boundary (model/dasha.ts `LanesInput.shift`), null otherwise. */
+  shift: readonly [number, number] | null
   /** The drawing's accessible name. */
   label: string
 }): React.JSX.Element {
@@ -112,13 +114,13 @@ export function DashaLanes(props: {
     return family ? dotInkIn(family) : undefined
   }, [family, fonts])
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
-  const { lanes, now, jdBirth, birthWall, zone, forms, title, preTitle, nowText, nowYear, numerals } = props
+  const { lanes, now, jdBirth, birthWall, zone, forms, title, preTitle, nowText, nowYear, numerals, shift } = props
   const layout = useMemo(() => {
     void fonts
     if (W < 200 || !lanes.length) return null
-    const inp: LanesInput = { W, now, jdBirth, birthWall, zone, lanes, forms, title, preTitle, nowText, nowYear, numerals, measure, ink, dotInk }
+    const inp: LanesInput = { W, now, jdBirth, birthWall, zone, lanes, forms, title, preTitle, nowText, nowYear, numerals, measure, ink, dotInk, shift }
     return layoutLanes(inp)
-  }, [W, now, jdBirth, birthWall, zone, lanes, forms, title, preTitle, nowText, nowYear, numerals, fonts, ink, dotInk])
+  }, [W, now, jdBirth, birthWall, zone, lanes, forms, title, preTitle, nowText, nowYear, numerals, fonts, ink, dotInk, shift])
   const audit = layout ? JSON.stringify({ errors: layout.errors, keyOnly: layout.keyOnly, yearOnly: layout.yearOnly, marks: layout.marks, unlabeled: layout.unlabeled, chips: layout.chips, pins: layout.pins, selected: layout.selected, gutters: layout.gutters }) : undefined
   const hatch = `pre-${uid}`
   return (

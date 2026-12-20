@@ -9,10 +9,17 @@
  *   kṣaya flags, the dropped names and the naming conventions on which the two differ; and the derived values to 1 s.
  * - V4–V6 (§4.5–§4.7): `startsAtAdhikaChaitra`, a saṃkrānti 30.45 s after a new moon, and USER calendar ayanāṃśas
  *   (§13.1's anchor repeating a run, Caitra dropped (a kṣaya Phālguna) at −30°, −57.5° and −90° (§3), the four
- *   refusals, and a saṃkrānti within 10 ms of a new moon with §2.4's float guard).
+ *   refusals, a saṃkrānti within 10 ms of a new moon with §2.4's float guard and the case that gives I2 its
+ *   condition, and the float case at the year's start with §2.3's), and the ends of the range, 1800 and 2398, under
+ *   three named modes.
+ * - §2.5 under SCOPE ruling C1 (the true-star ayanāṃśas without the Sun's light deflection of their star): under the
+ *   calendar ayanāṃśas TRUE_PUSHYA and TRUE_REVATI the Sun series within its maxErrorDeg at the Sun's passage of the
+ *   reference star, and I8 at TRUE_REVATI's Meṣa saṃkrānti (2023, 2025) and at its margins on the Meṣa boundary (1994,
+ *   2032): the instants where SE's deflected ayanāṃśa broke the bound. The same Meṣa saṃkrāntis (2025, 1994, 2032)
+ *   and margins (1994, 2032) at their values derived under C1, over 25 s from SE's deflected ones (§2.5 "The twins").
  * - The identities I1–I9 (§2.7) for every year 1990–2035 and the ten kṣaya years of §4.8 under LAHIRI and RAMAN; SSŚ's
  *   kṣaya pattern on Lahiri's five kṣaya years, with their kept and dropped names and the record that holds each
- *   adhika month under both `startsAtAdhikaChaitra`; Adhika Kārtika only in 1963 within 1901–2150 (X9), and in 2321
+ *   adhika month under both `startsAtAdhikaChaitra`; Adhika Kārttika only in 1963 within 1901–2150 (X9), and in 2321
  *   and 2340 (§4.8); cancellation; the answer over IPC, the refusals included.
  * - The cross-check section "calendar-year-ext" (§6): registered, present in every case's dump with its keys in order,
  *   the year of the case's civil date, and the engine's record field for field under the case's settings and ΔT.
@@ -20,7 +27,10 @@
  * Where the expected values come from:
  * - The vectors' values are the spec's: published, or derived with the oracle's helpers and pyswisseph's built-in ΔT,
  *   which differs from the app's by up to 0.33 s (hence 1 s for instants and 1 s of solar motion for the Sun's
- *   samples). These check the engine against values computed outside this repository's TypeScript.
+ *   samples). These check the engine against values computed outside this repository's TypeScript. The TRUE_PUSHYA row
+ *   of §4.2, the TRUE_CITRA pair of §4.8 and the TRUE_REVATI Meṣa vectors of §2.5 are "derived under C1" (IR-PA3 §0):
+ *   the oracle's root helpers with astro-core §2.2.1 (4)'s longitude, which the oracle's own `_sid_lon` gives since
+ *   it follows SCOPE ruling C1 (R13).
  * - The identities I1–I9, the kṣaya-year records under both `af`, R8's holding year and the "calendar-year-ext"
  *   section compare the record with the engine's own functions (`amantaMonth`, `nextSankranti`, `yearStart`,
  *   `transitSeries`, `elementStart`, `elementEnd`, `calendarYear` under other settings, the dump runner). They check
@@ -32,7 +42,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { IPC } from '@shared/api'
-import { JD_UT_MIN } from '@shared/constants'
+import { JD_UT_MIN, MASA_NAMES } from '@shared/constants'
 import type { CalcSettings, CalendarMonth, CalendarYear, ChartInput, Place } from '@shared/types'
 import { CALENDAR_YEAR_SOURCE, calendarYear } from '@engine/calendarYear'
 import { DUMP_EXT } from '@engine/dumpExt'
@@ -74,12 +84,15 @@ const RAMAN = calendar('RAMAN')
 /** `panchanga.year.startsAtAdhikaChaitra` false (§4.5). */
 const NIJA_FIRST = mergeCalcSettings({ panchanga: { year: { startsAtAdhikaChaitra: false } } })
 /** §4.7: USER with T0 = J2000 (TT), a mean ayanāṃśa of `deg` there, as the calendar ayanāṃśa. */
-const user = (deg: number): CalcSettings =>
-  mergeCalcSettings({ core: { ayanamsa: { userT0JdTt: 2451545.0, userAyanT0Deg: deg, userAyanT0Kind: 'mean' } }, panchanga: { calendarAyanamsa: 'USER' } })
+const user = (deg: number, startsAtAdhikaChaitra = true): CalcSettings =>
+  mergeCalcSettings({
+    core: { ayanamsa: { userT0JdTt: 2451545.0, userAyanT0Deg: deg, userAyanT0Kind: 'mean' } },
+    panchanga: { calendarAyanamsa: 'USER', year: { startsAtAdhikaChaitra } },
+  })
 
-/** §1 (a), after request R2: yearStart's refusal, which the entry passes on. */
+/** §1 (a): yearStart's refusal (request R2), which the entry names with the field path. */
 const noStart = (year: number): string =>
-  `no amānta month of ${year} is named Caitra under the calendar ayanāṃśa USER (Caitra is the dropped name of a kṣaya month)`
+  `request.year: no amānta month of ${year} is named Caitra under the calendar ayanāṃśa USER (Caitra is the dropped name of a kṣaya month)`
 /** §1 (b) for USER −57.5°, year 2010 (§4.7). */
 const NO_END_2010 =
   'request.year: the year after 2010 has no Caitra under the calendar ayanāṃśa USER (Caitra is the dropped name of a kṣaya month), so the calendar year 2010 has no end'
@@ -123,8 +136,8 @@ function cy(year: number, settings: CalcSettings = LAHIRI): CalendarYear {
   return r
 }
 
-/** The month's label as the spec's tables write it: names, `Adhika `, ` (kshayaFollows)`. */
-const MONTHS = ['Caitra', 'Vaiśākha', 'Jyeṣṭha', 'Āṣāḍha', 'Śrāvaṇa', 'Bhādrapada', 'Āśvina', 'Kārtika', 'Mārgaśīrṣa', 'Pauṣa', 'Māgha', 'Phālguna']
+/** The month's label as the spec's tables write it: the app's names (display §2.4), `Adhika `, ` (kshayaFollows)`. */
+const MONTHS = MASA_NAMES.map((n) => n.iast)
 const label = (m: CalendarMonth): string => `${m.adhika ? 'Adhika ' : ''}${MONTHS[m.name]}${m.kshayaFollows ? ' (kshayaFollows)' : ''}`
 
 /** −1, 0 or +1. */
@@ -197,7 +210,7 @@ describe('V1: 2026 at New Delhi, Lahiri (IR-PA3 §4.2, §5.2; the T1-01 acceptan
     near(r.start, 2461118.557974994, 'start')
     near(r.end, 2461502.493867159, 'end')
     expect(r.months.map(label)).toEqual([
-      'Caitra', 'Vaiśākha', 'Adhika Jyeṣṭha', 'Jyeṣṭha', 'Āṣāḍha', 'Śrāvaṇa', 'Bhādrapada', 'Āśvina', 'Kārtika', 'Mārgaśīrṣa', 'Pauṣa',
+      'Caitra', 'Vaiśākha', 'Adhika Jyeṣṭha', 'Jyeṣṭha', 'Āṣāḍha', 'Śrāvaṇa', 'Bhādrapada', 'Āśvina', 'Kārttika', 'Mārgaśīrṣa', 'Pauṣa',
       'Māgha', 'Phālguna',
     ])
     V1_NEW_MOONS.forEach((s, i) => near(i < 13 ? r.months[i]!.start : r.end, ist(s), `new moon ${i}`))
@@ -289,8 +302,9 @@ describe('V1: 2026 at New Delhi, Lahiri (IR-PA3 §4.2, §5.2; the T1-01 acceptan
       adhika: 'Adhika Āṣāḍha',
       adhikaIndex: 3,
       margins: [
-        { newMoon: ist(V1_NEW_MOONS[3]!), sankranti: '2026-06-14 08:17:25.46', sign: 2, hours: -24.112497, arcmin: -57.618657 },
-        { newMoon: ist(V1_NEW_MOONS[4]!), sankranti: '2026-07-15 18:58:59.74', sign: 3, hours: 27.75624, arcmin: 66.218987 },
+        // derived under C1 (IR-PA3 §0, §4.2): SE's deflected ayanāṃśa put these saṃkrāntis 0.237 s and 0.716 s later
+        { newMoon: ist(V1_NEW_MOONS[3]!), sankranti: '2026-06-14 08:17:25.22', sign: 2, hours: -24.112563, arcmin: -57.618819 },
+        { newMoon: ist(V1_NEW_MOONS[4]!), sankranti: '2026-07-15 18:58:59.02', sign: 3, hours: 27.756041, arcmin: 66.218543 },
       ],
     },
     {
@@ -422,15 +436,15 @@ describe('V2, V3: 1963–64 and 1982–83 against the Indian Astronomical Epheme
     expect(compared).toBe(years === '1963-64' ? 5 : 4)
   })
 
-  it('V2 (derived): 1963, twelve months, Adhika Kārtika then the kṣaya lunation; 1964 opens with Adhika Caitra', () => {
+  it('V2 (derived): 1963, twelve months, Adhika Kārttika then the kṣaya lunation; 1964 opens with Adhika Caitra', () => {
     const r = cy(1963)
     near(r.start, 2438114.006691754, '1963 start')
     near(r.end, 2438468.592897475, '1963 end')
     expect(r.months.length).toBe(12)
     expect(r.months.slice(6).map((m) => [localDate(m.start, IST), label(m)])).toEqual([
       ['1963-09-18', 'Āśvina'],
-      ['1963-10-17', 'Adhika Kārtika'],
-      ['1963-11-16', 'Kārtika (kshayaFollows)'],
+      ['1963-10-17', 'Adhika Kārttika'],
+      ['1963-11-16', 'Kārttika (kshayaFollows)'],
       ['1963-12-16', 'Pauṣa'],
       ['1964-01-15', 'Māgha'],
       ['1964-02-13', 'Phālguna'],
@@ -470,7 +484,7 @@ describe('V2, V3: 1963–64 and 1982–83 against the Indian Astronomical Epheme
     expect(r.months.slice(6).map((m) => [localDate(m.start, IST), label(m)])).toEqual([
       ['1982-09-17', 'Adhika Āśvina'],
       ['1982-10-17', 'Āśvina'],
-      ['1982-11-15', 'Kārtika'],
+      ['1982-11-15', 'Kārttika'],
       ['1982-12-15', 'Mārgaśīrṣa'],
       ['1983-01-14', 'Pauṣa (kshayaFollows)'],
       ['1983-02-13', 'Adhika Phālguna'],
@@ -551,16 +565,16 @@ describe('V4: 2029 and `startsAtAdhikaChaitra` (IR-PA3 §4.5)', () => {
 })
 
 describe('V5: SS_CITRA 2020, a saṃkrānti 30.45 s after a new moon (IR-PA3 §4.6)', () => {
-  it('Adhika Kārtika, its Vṛścika margin of 30.45 s, and panchanga §12.2’s near-boundary flags', () => {
+  it('Adhika Kārttika, its Vṛścika margin of 30.45 s, and panchanga §12.2’s near-boundary flags', () => {
     const s = calendar('SS_CITRA')
     const r = cy(2020, s)
     near(r.start, 2458932.894590497, 'start')
     near(r.end, 2459316.604753196, 'end')
     expect(r.months.length).toBe(13)
-    expect(r.months.filter((m) => m.adhika).map(label)).toEqual(['Adhika Kārtika'])
+    expect(r.months.filter((m) => m.adhika).map(label)).toEqual(['Adhika Kārttika'])
     const adhika = r.months.find((m) => m.adhika)!
-    near(adhika.start, ist('2020-10-17 01:01:02.79'), 'Adhika Kārtika start')
-    near(adhika.end, ist('2020-11-15 10:37:11.09'), 'Adhika Kārtika end')
+    near(adhika.start, ist('2020-10-17 01:01:02.79'), 'Adhika Kārttika start')
+    near(adhika.end, ist('2020-11-15 10:37:11.09'), 'Adhika Kārttika end')
     expectMargins(r, [
       { newMoon: 2459139.3132267, sankranti: '2020-10-16 10:30:14.78', sign: 6, hours: -14.513336, arcmin: -36.005008 },
       { newMoon: 2459168.713322759, sankranti: '2020-11-15 10:37:41.54', sign: 7, hours: 0.008459, arcmin: 0.021308 },
@@ -638,7 +652,7 @@ describe('V6: USER calendar ayanāṃśas, §13.1’s anchor and the refusals (I
     near(nextSankranti(k.start, s, 0).jdUt, ut(mesa), 'Meṣa saṃkrānti')
   })
 
-  it.each(DROPPED_CAITRA)('$deg°, $year has no start: refusal (a), TimeError INVALID_INPUT with §1 (a)’s message (needs request R2)', ({ deg, year }) => {
+  it.each(DROPPED_CAITRA)('$deg°, $year has no start: refusal (a), TimeError INVALID_INPUT with §1 (a)’s message', ({ deg, year }) => {
     const e = thrown(() => calendarYear({ place: DELHI, settings: user(deg), year }))
     expect(e).toBeInstanceOf(TimeError)
     expect([e.code, e.message]).toEqual(['INVALID_INPUT', noStart(year)])
@@ -679,6 +693,23 @@ describe('V6: USER calendar ayanāṃśas, §13.1’s anchor and the refusals (I
   })
 })
 
+describe('the ends of the range under named modes (IR-PA3 §1, §4.8)', () => {
+  /** §4.8 (derived, the scan): the earliest start and the latest end, the same new moons under every mode (§0). */
+  const START_1800 = 2378579.848105
+  const END_2398 = 2597372.709507
+
+  // LAHIRI and the two named modes farthest from it; the 500-case cross-check spans 1900–2100 only
+  it.each(['LAHIRI', 'FAGAN_BRADLEY', 'TRUE_REVATI'] as const)('%s, both `startsAtAdhikaChaitra`: 1800 and 2398 are years, over IPC as well', async (calA) => {
+    const ipc = (arg: unknown): Promise<unknown> => invokeHandler(engineHandlers({ appVersion: 'calendar-year-test' })[IPC.calendarYear]!, arg)
+    for (const af of [true, false]) {
+      const settings = mergeCalcSettings({ panchanga: { calendarAyanamsa: calA, year: { startsAtAdhikaChaitra: af } } })
+      near(cy(1800, settings).start, START_1800, `${calA} af ${af} start(1800)`)
+      near(cy(2398, settings).end, END_2398, `${calA} af ${af} end(2398)`)
+      for (const year of [1800, 2398]) expect(await ipc({ place: DELHI, settings, year })).toEqual({ ok: true, value: cy(year, settings) })
+    }
+  })
+})
+
 describe('A saṃkrānti within 10 ms of a new moon: §2.4’s guards and sign rule, I4 (IR-PA3 §4.7)', () => {
   /** V1's new moon of 2026-06-15 (the start of its months[3]), where the Mithuna saṃkrānti is put. */
   const nmOf = (r: CalendarYear): number => r.months[3]!.start
@@ -714,6 +745,30 @@ describe('A saṃkrānti within 10 ms of a new moon: §2.4’s guards and sign r
     })
   }
 
+  /** I2 for the months of `r` under `s`, those listed excepted: panchanga's amānta month at each month's midpoint. */
+  function i2(r: CalendarYear, s: CalcSettings, except: readonly number[] = []): void {
+    r.months.forEach((m, i) => {
+      if (except.includes(i)) return
+      const a = amantaMonth((m.start + m.end) / 2, s)
+      expect([a.name, a.adhika, a.kshayaFollows], `I2 ${label(m)}`).toEqual([m.name, m.adhika, m.kshayaFollows])
+      near(a.start, m.start, `I2 ${label(m)} start`, SAME_ROOT_S)
+      near(a.end, m.end, `I2 ${label(m)} end`, SAME_ROOT_S)
+    })
+  }
+
+  /**
+   * Why I2 has its condition (§2.7, request R10), pinned until R10 makes the month of every instant of a lunation the
+   * same: from months[3]'s midpoint `amantaMonth` finds the 06-15 new moon 2^-25 d (2.575 ms) after the chain's, past
+   * the Mithuna saṃkrānti, and names the month Adhika Āṣāḍha after its Adhika Jyeṣṭha at months[2]'s midpoint: two
+   * adhika months in a row, where the record names Adhika Jyeṣṭha, then Jyeṣṭha.
+   */
+  function i2Exception(r: CalendarYear, s: CalcSettings): void {
+    const at = (i: number): ReturnType<typeof amantaMonth> => amantaMonth((r.months[i]!.start + r.months[i]!.end) / 2, s)
+    expect(r.months.slice(2, 4).map(label)).toEqual(['Adhika Jyeṣṭha', 'Jyeṣṭha'])
+    expect([label(at(2)), label(at(3))], 'amantaMonth at the midpoints of months[2] and months[3]').toEqual(['Adhika Jyeṣṭha', 'Adhika Āṣāḍha'])
+    expect(Math.abs(dsec(at(3).start, nmOf(r)) - 2 ** -25 * 86400), 'its new moon 2^-25 d after the chain’s').toBeLessThan(1e-4)
+  }
+
   it('5 ms after: Adhika Jyeṣṭha, the margin 0 to 10 ms after the new moon with arcmin > 0; I4 holds', () => {
     const deg = d0() + FIVE_MS_DEG
     const r = calendarYear({ place: DELHI, settings: user(deg), year: 2026 })
@@ -724,6 +779,7 @@ describe('A saṃkrānti within 10 ms of a new moon: §2.4’s guards and sign r
     expect(m.arcmin).toBeGreaterThan(0)
     expect(Math.abs(m.arcmin - FIVE_MS_DEG * 60)).toBeLessThan(1e-7)
     i4(r)
+    i2(r, user(deg), [2, 3])
   })
 
   it('5 ms before: Jyeṣṭha then Adhika Āṣāḍha, hours 0 to −10 ms with arcmin < 0 (never opposite signs); I4 holds', () => {
@@ -736,6 +792,21 @@ describe('A saṃkrānti within 10 ms of a new moon: §2.4’s guards and sign r
     expect(m.arcmin).toBeLessThan(0)
     expect(Math.abs(m.arcmin + FIVE_MS_DEG * 60)).toBeLessThan(1e-7)
     i4(r)
+    i2(r, user(deg), [2, 3])
+  })
+
+  it('1.5 ms after: Adhika Jyeṣṭha by the record, while amantaMonth names months[3] Adhika Āṣāḍha (I2’s condition)', () => {
+    // λS(nm) 1.66e-8° below 60°: the Mithuna saṃkrānti about 1.5 ms after the new moon at 0.957 °/d (§2.7 I2)
+    const deg = d0() + 1.66e-8
+    const r = calendarYear({ place: DELHI, settings: user(deg), year: 2026 })
+    const m = marginAt(r, deg)
+    expect(m.hours * 3600).toBeGreaterThan(0)
+    expect(m.hours * 3600).toBeLessThanOrEqual(SAME_ROOT_S)
+    expect(m.arcmin).toBeGreaterThan(0)
+    expect(Math.abs(m.arcmin - 1.66e-8 * 60)).toBeLessThan(1e-7)
+    i4(r)
+    i2(r, user(deg), [2, 3])
+    i2Exception(r, user(deg))
   })
 
   it('the float case: r reads the Sun below the boundary while the root finder’s g is 0; the margin is the new moon itself', () => {
@@ -758,6 +829,53 @@ describe('A saṃkrānti within 10 ms of a new moon: §2.4’s guards and sign r
     // I4 as §2.7 states it: the Mithuna saṃkrānti lies within 10 ms of the bound months[2] and months[3] share
     expect(Math.abs(dsec(r.sankrantis[2]!.jdUt, nm))).toBeLessThanOrEqual(SAME_ROOT_S)
     i4(r, [2, 3])
+    // I2 as §2.7 states it, and the case that gives it its condition
+    i2(r, user(deg), [2, 3])
+    i2Exception(r, user(deg))
+  })
+
+  it('the float case at the start: λS(start) a rounding error below 360°; the Meṣa saṃkrānti is start itself (§2.3)', () => {
+    // §4.7: V1's start nm, the Caitra new moon of 2026-03-19; d1 = 24 + λS(nm) − 360 puts λS(nm) on 360° to float
+    // rounding, and d1 is moved by multiples of 4e-15° until floor(λS(nm) / 30) is 11 and wrap180(λS(nm) − 0) is 0.
+    // The new moon of 2026-02-17 has the Sun in Mīna too, so with `startsAtAdhikaChaitra` false the year starts at the
+    // run's last new moon, nm, the nija Caitra.
+    const v1 = cy(2026)
+    const nm = v1.start
+    const base = 24 + lamAt(nm, 24) - 360
+    const deg = Array.from({ length: 801 }, (_, k) => base + (k - 400) * 4e-15).find((d) => {
+      const lam = lamAt(nm, d)
+      return elementIndexFromAngle('sunRashi', lam) === 11 && wrap180(lam - 0) === 0
+    })
+    if (deg === undefined) throw new Error('no calendar ayanāṃśa near d1 puts λS(nm) a rounding error below 360°')
+    const s = user(deg, false)
+    const r = calendarYear({ place: DELHI, settings: s, year: 2026 })
+    expect(r.start, "yearStart's new moon under d1 is V1's, bit for bit").toBe(nm)
+    expect(r.months.map(label), 'twelve months from the nija Caitra, none adhika').toEqual(MONTHS)
+    near(r.end, v1.months[12]!.start, 'end: the Mīna new moon of 2027-03-08', SAME_ROOT_S)
+    expect(r.margins).toEqual([])
+    // §2.3's guard: s[0] is start itself (unguarded, the next year's Meṣa saṃkrānti, 365.25 d later), and the
+    // twelve lie in [start, end + 10 ms]
+    expect(r.sankrantis[0]!.jdUt).toBe(r.start)
+    expect(dsec(r.sankrantis[11]!.jdUt, r.end)).toBeLessThanOrEqual(SAME_ROOT_S)
+    // I3 in the float case: s[1] is the Vṛṣabha saṃkrānti after start; each later one the next after the one before
+    expect(r.sankrantis[1]!.jdUt).toBe(nextSankranti(r.start, s, 1).jdUt)
+    r.sankrantis.forEach((x, k) => {
+      expect(x.sign).toBe(k)
+      if (k >= 1) expect(x.jdUt, `saṃkrānti ${k}`).toBeGreaterThan(r.sankrantis[k - 1]!.jdUt)
+      if (k >= 2) near(nextSankranti(r.sankrantis[k - 1]!.jdUt, s).jdUt, x.jdUt, `saṃkrānti ${k}`, SAME_ROOT_S)
+    })
+    // I4 for every month but months[0], whose start has the saṃkrānti within 10 ms
+    i4(r, [0])
+    // with `startsAtAdhikaChaitra` true the year opens at 02-17 with Adhika Caitra, whose end is nm: the float case of
+    // §2.4's second row at the Meṣa boundary (30·(11 + 1) = 360), so the margin's saṃkrānti is nm itself
+    const a = calendarYear({ place: DELHI, settings: user(deg), year: 2026 })
+    expect([localDate(a.start, IST), label(a.months[0]!), a.months[0]!.end]).toEqual(['2026-02-17', 'Adhika Caitra', nm])
+    const m = a.margins.find((x) => x.newMoonJdUt === nm)
+    expect([m?.sign, m?.sankrantiJdUt, m?.hours]).toEqual([0, nm, 0])
+    expect(m!.arcmin).toBeGreaterThanOrEqual(0)
+    expect(m!.arcmin).toBeLessThan(1e-9)
+    expect(Math.abs(dsec(a.sankrantis[0]!.jdUt, nm))).toBeLessThanOrEqual(SAME_ROOT_S)
+    i4(a, [0, 1])
   })
 })
 
@@ -813,6 +931,11 @@ describe.each(Object.entries(IDENTITY_MODES))('the identities I1–I9 under %s (
       if (i > 0) expect(m.start, `${what} month ${i} start`).toBe(r.months[i - 1]!.end)
       expect(Object.keys(m)).toEqual(['name', 'adhika', 'kshayaFollows', 'start', 'end'])
     })
+    // the condition of I2 and I4, no saṃkrānti within 10 ms of a month's bound, holds for every named mode in 1800–2398
+    // (the nearest pair is 30.45 s, §4.6)
+    for (const m of r.months) {
+      for (const x of r.sankrantis) expect(Math.min(Math.abs(dsec(x.jdUt, m.start)), Math.abs(dsec(x.jdUt, m.end)))).toBeGreaterThan(SAME_ROOT_S)
+    }
     // I2: each month is panchanga §12.2's amānta month at its midpoint
     for (const m of r.months) {
       const a = amantaMonth((m.start + m.end) / 2, s)
@@ -829,11 +952,7 @@ describe.each(Object.entries(IDENTITY_MODES))('the identities I1–I9 under %s (
       expect(x.jdUt, `${what} saṃkrānti ${k}`).toBeGreaterThan(prev)
       near(nextSankranti(prev, s).jdUt, x.jdUt, `${what} saṃkrānti ${k}`, SAME_ROOT_S)
     })
-    // I4: 1 − adhika + kshayaFollows saṃkrāntis in each month's (start, end]; its condition, no saṃkrānti within 10 ms
-    // of a bound, holds for every named mode in 1800–2398 (the nearest pair is 30.45 s, §4.6)
-    for (const m of r.months) {
-      for (const x of r.sankrantis) expect(Math.min(Math.abs(dsec(x.jdUt, m.start)), Math.abs(dsec(x.jdUt, m.end)))).toBeGreaterThan(SAME_ROOT_S)
-    }
+    // I4: 1 − adhika + kshayaFollows saṃkrāntis in each month's (start, end]
     for (const m of r.months) {
       const n = r.sankrantis.filter((x) => x.jdUt > m.start && x.jdUt <= m.end).length
       expect(n, `${what} ${label(m)} saṃkrāntis`).toBe(1 - Number(m.adhika) + Number(m.kshayaFollows))
@@ -890,6 +1009,114 @@ describe.each(Object.entries(IDENTITY_MODES))('the identities I1–I9 under %s (
   })
 })
 
+/**
+ * §2.5 under SCOPE ruling C1 (IR-SKY's R17 and IR-GO's R8, option (a); astro-core §2.2.1): under TRUE_CITRA,
+ * TRUE_REVATI and TRUE_PUSHYA the ayanāṃśa leaves out the Sun's light deflection of the reference star, so the record's
+ * Sun series holds its maxErrorDeg at the Sun's passage of the star, and I8 holds there. The cases are those where SE's
+ * deflected ayanāṃśa broke the bound (§2.5's "before C1" column, in each title): the series every 1/1024 d over the
+ * passage ± 1.5 d, TRUE_REVATI's Meṣa saṃkrānti 0.17 d after the passage, and its margins on the Meṣa boundary.
+ */
+describe('the true-star calendar ayanāṃśas at the reference star’s passage (IR-PA3 §2.5, SCOPE ruling C1)', () => {
+  /** The worst |H − λS| of the record's interpolant every 1/1024 d over T ± 1.5 d, on the record's calendar basis. */
+  function worstNear(r: CalendarYear, s: CalcSettings, T: number): number {
+    const C = calendarSettings(s)
+    const sun = sunInterpolant(r)
+    let w = 0
+    for (let i = -1536; i <= 1536; i++) w = Math.max(w, Math.abs(wrap180((sun.at(T + i / 1024) ?? NaN) - siderealLongitude(T + i / 1024, 'Su', C))))
+    return w
+  }
+
+  it.each([
+    { mode: 'TRUE_PUSHYA', year: 2026, T: 2461253.815, before: 1.476e-3 },
+    { mode: 'TRUE_PUSHYA', year: 1800, T: 2378705.897, before: 1.592e-3 },
+    { mode: 'TRUE_PUSHYA', year: 1816, T: 2384550.0, before: 2.148e-3 },
+    { mode: 'TRUE_REVATI', year: 2025, T: 2460775.347, before: 3.48e-4 },
+    { mode: 'TRUE_REVATI', year: 2395, T: 2595920.22, before: 4.75e-4 },
+  ] as const)('$mode $year: the series within maxErrorDeg over the passage (JD $T) ± 1.5 d ($before° before C1)', ({ mode, year, T }) => {
+    const r = cy(year, calendar(mode))
+    expect(r.start < T - 1.5 && T + 1.5 < r.end, 'the passage ± 1.5 d lies inside the record').toBe(true)
+    expect(worstNear(r, calendar(mode), T)).toBeLessThanOrEqual(r.sun.maxErrorDeg)
+  })
+
+  it('TRUE_REVATI 2025: I8 at the Meṣa saṃkrānti, 0.17 d after the passage (3.42e-4° before C1), and at every other saṃkrānti and margin', () => {
+    const s = calendar('TRUE_REVATI')
+    const r = cy(2025, s)
+    const sun = sunInterpolant(r)
+    const s0 = r.sankrantis[0]!.jdUt
+    expect(Math.abs(s0 - 2460775.347 - 0.17), 'the Meṣa saṃkrānti 0.17 d after the passage').toBeLessThan(0.005)
+    // the saṃkrānti is a root of λS itself, within 10 ms after the crossing (1.2e-7° at 1.02 °/d)
+    expect(Math.abs(wrap180(siderealLongitude(s0, 'Su', calendarSettings(s))))).toBeLessThanOrEqual(1.2e-7)
+    for (const x of r.sankrantis) expect(Math.abs(wrap180((sun.at(x.jdUt) ?? NaN) - 30 * x.sign)), `saṃkrānti ${x.sign}`).toBeLessThanOrEqual(1e-6)
+    for (const x of r.margins) {
+      expect(Math.abs(wrap180((sun.at(x.newMoonJdUt) ?? NaN) - (30 * x.sign - x.arcmin / 60))), `margin ${x.sign}`).toBeLessThanOrEqual(1e-6)
+    }
+  })
+
+  it('TRUE_REVATI 2023: I8 at the Meṣa saṃkrānti, which lies 0.003 d after a daily sample (it held there before C1 too)', () => {
+    const r = cy(2023, calendar('TRUE_REVATI'))
+    const s0 = r.sankrantis[0]!.jdUt
+    expect(s0 - Math.floor(s0), 's[0] within 0.006 d after the sample at JD 2460045').toBeLessThan(0.006)
+    expect(Math.abs(wrap180(sunInterpolant(r).at(s0) ?? NaN))).toBeLessThanOrEqual(r.sun.maxErrorDeg)
+  })
+
+  it.each([
+    { year: 1994, nm: 2449453.51187, after: 1.115, before: 2.739e-6 },
+    { year: 2032, nm: 2463332.61077, after: 0.476, before: 1.22e-4 },
+  ] as const)('TRUE_REVATI $year: I8 at the Adhika Vaiśākha’s Meṣa margin, $after d after the passage ($before° before C1)', ({ year, nm, after }) => {
+    const r = cy(year, calendar('TRUE_REVATI'))
+    expect(r.months.slice(0, 2).map(label)).toEqual(['Caitra', 'Adhika Vaiśākha'])
+    const m = r.margins.find((x) => Math.abs(x.newMoonJdUt - nm) < 1e-4)
+    if (m === undefined) throw new Error(`no margin at JD ${nm}`)
+    expect(m.sign).toBe(0)
+    // the passage is 0.17 d before the Meṣa saṃkrānti (§2.5), and the margin's saṃkrānti precedes its new moon
+    expect(Math.abs(m.newMoonJdUt - (m.sankrantiJdUt - 0.17) - after), 'the new moon’s distance from the passage').toBeLessThan(0.005)
+    expect(Math.abs(wrap180((sunInterpolant(r).at(m.newMoonJdUt) ?? NaN) - (30 * m.sign - m.arcmin / 60)))).toBeLessThanOrEqual(1e-6)
+  })
+
+  /**
+   * §2.5 "The record's instants follow C1", where C1 moves the record most: TRUE_REVATI's Meṣa saṃkrānti and the
+   * margins on the Meṣa boundary, derived under C1 (IR-PA3 §0, `$SCRATCH/irpa3-c-fix3/c1derive.py`), each beside SE's
+   * deflected value, which the oracle's roots gave before R13 (§2.5 "The twins"). The engine lies within the derived
+   * tolerances of the first and over 25 s (or 1e-3′) from the second. Each twin pins these values in its own test:
+   * the engine here, the oracle in test_true_revati_mesa_sankranti_under_c1 and test_true_revati_mesa_margin_under_c1,
+   * which fail if R13 is undone (§7). §6's TRUE_REVATI patch holds the twins to each other on the same kind of value
+   * in the years its cases fall in (at `--cases 20 --seed 4242`, none of these three): the Meṣa saṃkrānti of every
+   * swept year, and a margin on the Meṣa boundary where a swept year has one (SCOPE ruling C34).
+   */
+  it.each([
+    { year: 2025, c1: '2025-04-10 05:54:49.84', deflected: '2025-04-10 05:54:23.87' },
+    { year: 1994, c1: '1994-04-10 07:06:20.85', deflected: '1994-04-10 07:05:55.02' },
+    { year: 2032, c1: '2032-04-10 00:48:05.62', deflected: '2032-04-10 00:47:39.66' },
+  ] as const)('TRUE_REVATI $year: the Meṣa saṃkrānti at $c1 IST (derived under C1; SE’s deflected ayanāṃśa: $deflected)', ({ year, c1, deflected }) => {
+    const s = cy(year, calendar('TRUE_REVATI')).sankrantis[0]!
+    expect(s.sign).toBe(0)
+    near(s.jdUt, ist(c1), `${year} Meṣa saṃkrānti`)
+    expect(Math.abs(dsec(s.jdUt, ist(deflected))), 'seconds from SE’s deflected root').toBeGreaterThan(25)
+  })
+
+  it.each([
+    { year: 1994, newMoon: '1994-04-11 05:47:05.64', c1: '1994-04-10 07:06:20.85', hours: -22.67911, arcmin: -55.677832, deflectedArcmin: -55.684661 },
+    { year: 2032, newMoon: '2032-04-10 08:09:31.06', c1: '2032-04-10 00:48:05.62', hours: -7.357065, arcmin: -18.066568, deflectedArcmin: -18.080319 },
+  ] as const)('TRUE_REVATI $year: the Meṣa margin, arcmin $arcmin (derived under C1; SE’s deflected ayanāṃśa: $deflectedArcmin)', ({ year, newMoon, c1, hours, arcmin, deflectedArcmin }) => {
+    const m = cy(year, calendar('TRUE_REVATI')).margins.find((x) => Math.abs(dsec(x.newMoonJdUt, ist(newMoon))) <= INSTANT_S)
+    if (m === undefined) throw new Error(`no margin at ${newMoon} IST`)
+    expect(m.sign).toBe(0)
+    near(m.sankrantiJdUt, ist(c1), `${year} margin saṃkrānti`)
+    expect(Math.abs(m.hours - hours), `hours ${m.hours}`).toBeLessThanOrEqual(HOURS_TOL)
+    expect(Math.abs(m.arcmin - arcmin), `arcmin ${m.arcmin}`).toBeLessThanOrEqual(ARCMIN_TOL)
+    expect(Math.abs(m.arcmin - deflectedArcmin), 'arcmin from SE’s deflected value').toBeGreaterThan(ARCMIN_TOL)
+  })
+
+  it('TRUE_PUSHYA 2026 (T1-01’s Adhika Āṣāḍha): no saṃkrānti and no margin within 1.5 d of the passage, so I8 holds', () => {
+    const r = cy(2026, calendar('TRUE_PUSHYA'))
+    const sun = sunInterpolant(r)
+    expect(r.months.filter((m) => m.adhika).map(label)).toEqual(['Adhika Āṣāḍha'])
+    for (const t of [...r.sankrantis.map((x) => x.jdUt), ...r.margins.map((x) => x.newMoonJdUt)]) expect(Math.abs(t - 2461253.815)).toBeGreaterThan(1.5)
+    for (const x of r.sankrantis) expect(Math.abs(wrap180((sun.at(x.jdUt) ?? NaN) - 30 * x.sign)), `saṃkrānti ${x.sign}`).toBeLessThanOrEqual(1e-6)
+    for (const x of r.margins) expect(Math.abs(wrap180((sun.at(x.newMoonJdUt) ?? NaN) - (30 * x.sign - x.arcmin / 60))), `margin ${x.sign}`).toBeLessThanOrEqual(1e-6)
+  })
+})
+
 describe('R8: the Caitra year that holds an instant (IR-PA3 §9 R8)', () => {
   /** R8's rule: the civil year of t, or the year before when t precedes its start; null when neither holds t. */
   function holding(t: number, s: CalcSettings): CalendarYear | null {
@@ -932,7 +1159,7 @@ describe('Lahiri’s kṣaya years (IR-PA3 §4.1 X6, X7, X9; §4.8)', () => {
    */
   const TABLE = [
     { year: 1822, kshaya: '1822-12-13', names: ['Mārgaśīrṣa', 'Pauṣa'], before: ['Adhika Āśvina', '1822-09-15', 3], after: ['Adhika Caitra', '1823-03-13', 3], ends: '1823-01-12' },
-    { year: 1963, kshaya: '1963-11-16', names: ['Kārtika', 'Mārgaśīrṣa'], before: ['Adhika Kārtika', '1963-10-17', 1], after: ['Adhika Caitra', '1964-03-14', 4], ends: '1963-12-16' },
+    { year: 1963, kshaya: '1963-11-16', names: ['Kārttika', 'Mārgaśīrṣa'], before: ['Adhika Kārttika', '1963-10-17', 1], after: ['Adhika Caitra', '1964-03-14', 4], ends: '1963-12-16' },
     { year: 1982, kshaya: '1983-01-14', names: ['Pauṣa', 'Māgha'], before: ['Adhika Āśvina', '1982-09-17', 4], after: ['Adhika Phālguna', '1983-02-13', 1], ends: '1983-02-13' },
     { year: 2123, kshaya: '2123-12-18', names: ['Mārgaśīrṣa', 'Pauṣa'], before: ['Adhika Āśvina', '2123-09-20', 3], after: ['Adhika Caitra', '2124-03-16', 3], ends: '2124-01-16' },
     { year: 2283, kshaya: '2284-01-18', names: ['Pauṣa', 'Māgha'], before: ['Adhika Āśvina', '2283-09-22', 4], after: ['Adhika Caitra', '2284-03-18', 2], ends: '2284-02-17' },
@@ -945,7 +1172,7 @@ describe('Lahiri’s kṣaya years (IR-PA3 §4.1 X6, X7, X9; §4.8)', () => {
     const km = months[k]!
     expect(localDate(km.start, IST)).toBe(kshaya)
     expect(localDate(km.end, IST), 'X6: the kṣaya lunation ends in the published kṣaya year').toBe(ends)
-    // X7: the two-saṃkrānti (kṣaya) lunation's kept name is Kārtika, Mārgaśīrṣa or Pauṣa (§2.2 "Terms"); the dropped
+    // X7: the two-saṃkrānti (kṣaya) lunation's kept name is Kārttika, Mārgaśīrṣa or Pauṣa (§2.2 "Terms"); the dropped
     // name is the next (Māgha in 1982 and 2283, outside SSŚ's three)
     expect([MONTHS[km.name], MONTHS[(km.name + 1) % 12]]).toEqual(names)
     expect([7, 8, 9]).toContain(km.name)
@@ -980,7 +1207,7 @@ describe('Lahiri’s kṣaya years (IR-PA3 §4.1 X6, X7, X9; §4.8)', () => {
   /**
    * §4.8: under LAHIRI and TRUE_CITRA the pair nearest by arc is decisive (it bounds an Adhika Śrāvaṇa), and the table
    * lists another because it ranks by |hours|: the Sun is slower in July and August. Derived with the oracle's helpers
-   * (`$SCRATCH/irpa3-fix2/chk.py`).
+   * (`$SCRATCH/irpa3-fix2/chk.py`); the TRUE_CITRA row derived under C1 (IR-PA3 §0, `$SCRATCH/irpa3-c-fix3/c1pairs.py`).
    */
   it.each([
     {
@@ -992,8 +1219,8 @@ describe('Lahiri’s kṣaya years (IR-PA3 §4.1 X6, X7, X9; §4.8)', () => {
     {
       mode: 'TRUE_CITRA' as const,
       year: 2389,
-      arc: { newMoon: '2389-08-22 07:27:48.66', sankranti: '2389-08-22 07:41:19.51', sign: 4, seconds: 810.85, arcmin: 0.541422 },
-      table: { year: 2359, newMoon: '2359-10-23 04:00:04.85', sign: 6, seconds: -787.23, arcmin: -0.542312 },
+      arc: { newMoon: '2389-08-22 07:27:48.66', sankranti: '2389-08-22 07:41:19.34', sign: 4, seconds: 810.68, arcmin: 0.541306 },
+      table: { year: 2359, newMoon: '2359-10-23 04:00:04.85', sign: 6, seconds: -787.23, arcmin: -0.542296 },
     },
   ])('$mode $year: the pair nearest by arc bounds Adhika Śrāvaṇa; it has the smaller arc and the larger |hours|', ({ mode, year, arc, table }) => {
     const s = calendar(mode)
@@ -1015,21 +1242,21 @@ describe('Lahiri’s kṣaya years (IR-PA3 §4.1 X6, X7, X9; §4.8)', () => {
     expect(Math.abs(a.hours), 'the larger |hours|').toBeGreaterThan(Math.abs(t.hours))
   })
 
-  it('X9: in 1901–2150 Adhika Kārtika occurs only in 1963', () => {
+  it('X9: in 1901–2150 Adhika Kārttika occurs only in 1963', () => {
     const years = Array.from({ length: 250 }, (_, i) => 1901 + i)
     expect(years.filter((y) => cy(y).months.some((m) => m.adhika && m.name === 7))).toEqual([1963])
   })
 
-  /** §4.8 (derived, an independent pyswisseph script; the oracle agrees): Adhika Kārtika after 2150. */
+  /** §4.8 (derived, an independent pyswisseph script; the oracle agrees): Adhika Kārttika after 2150. */
   it.each([
     { year: 2321, from: '2321-10-22 11:01:47.51', to: '2321-11-20 20:45:01.57', tula: '2321-10-22 10:43:40.08', hours: [-0.302066, 14.281443] },
     { year: 2340, from: '2340-10-22 10:32:24.11', to: '2340-11-20 21:16:43.21', tula: '2340-10-22 07:36:04.49', hours: [-2.938782, 10.633651] },
-  ])('$year: Adhika Kārtika from $from (Lahiri 1800–2398 has it in 1963, 2321 and 2340)', ({ year, from, to, tula, hours }) => {
+  ])('$year: Adhika Kārttika from $from (Lahiri 1800–2398 has it in 1963, 2321 and 2340)', ({ year, from, to, tula, hours }) => {
     const r = cy(year)
-    expect(r.months.filter((m) => m.adhika).map(label)).toEqual(['Adhika Kārtika'])
+    expect(r.months.filter((m) => m.adhika).map(label)).toEqual(['Adhika Kārttika'])
     const m = r.months.find((x) => x.adhika)!
-    near(m.start, ist(from), `${year} Adhika Kārtika start`)
-    near(m.end, ist(to), `${year} Adhika Kārtika end`)
+    near(m.start, ist(from), `${year} Adhika Kārttika start`)
+    near(m.end, ist(to), `${year} Adhika Kārttika end`)
     expect(r.margins.map((x) => x.sign)).toEqual([6, 7])
     near(r.margins[0]!.sankrantiJdUt, ist(tula), `${year} Tulā saṃkrānti`)
     r.margins.forEach((x, i) => expect(Math.abs(x.hours - hours[i]!), `${year} margin ${i} hours ${x.hours}`).toBeLessThanOrEqual(HOURS_TOL))
@@ -1070,7 +1297,7 @@ describe('cancellation and IPC (IR-PA3 §1; IC §6, §7)', () => {
     })
   })
 
-  it('main’s handler answers refusal (a) with INVALID_INPUT and §1 (a)’s message, never INTERNAL (IC §6; needs request R2)', async () => {
+  it('main’s handler answers refusal (a) with INVALID_INPUT and §1 (a)’s message, never INTERNAL (IC §6)', async () => {
     const ipc = (arg: unknown): Promise<unknown> => invokeHandler(engineHandlers({ appVersion: 'calendar-year-test' })[IPC.calendarYear]!, arg)
     expect(await ipc({ place: DELHI, settings: user(-57.5), year: 2011 })).toEqual({
       ok: false,

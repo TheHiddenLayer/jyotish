@@ -4,21 +4,23 @@
  *   (CK-04's two ties and Rāhu at 0°), for each configured scheme: the other two schemes in the settings enum's order.
  * - PORT §5.3 JA3: on 50 seeded charts under both tie precisions and both node types, each alternate equals the chart
  *   computed with the scheme replaced, entry for entry.
- * - JA3-D-01: each alternate holds KK-06's tie, and `karakaAlternates` returns `{ scheme, assignments }` only. It takes
- *   no warning list, so "the chart's warnings are unchanged" is testable only through `computeChart`, once INT sets the
- *   field there (IR-JA §10 item 2, §13 item 1).
+ * - JA3-D-01: each alternate holds KK-06's tie, and `karakaAlternates` returns `{ scheme, assignments }` only.
+ * - Through `computeChart` (IR-JA §4.2; chart.ts sets the field for a known time): present and equal to
+ *   `karakaAlternates` of the chart's longitudes for a known time and an iṣṭakāla, absent for an unknown time; and on
+ *   JA1-P-01's chart inside §9.1's arcsecond Mo = Sa tie, every alternate holds the tie while `chart.warnings` keeps the
+ *   configured scheme's single KARAKA_TIE. `karakaAlternates` takes no warning list, so that claim is testable only here.
  */
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { CalcSettings, KarakaAssignment, PlanetId } from '@shared/types'
+import type { CalcSettings, ChartInput, ChartResult, ChartWarning, KarakaAssignment, PlanetId } from '@shared/types'
 import { PLANET_IDS } from '@shared/types'
 import { SCHEMA as JAIMINI_SCHEMA } from '@shared/settings/jaimini'
 import { schemaAt } from '@shared/settings/schema'
-import { computeChartForInstant, type InstantCase } from '@engine/index'
+import { computeChart, computeChartForInstant, type InstantCase } from '@engine/index'
 import { sweDeltaTSeconds } from '@engine/ephemeris'
 import { charaKarakas, computeKarakas, karakaAlternates } from '@engine/jaimini'
 import { mergeCalcSettings } from '@engine/settings'
 import { cpt } from './helpers'
-import { initEphe, irjaIds, irjaVector, prng, settingsOf, type Scheme } from './irja'
+import { initEphe, inputOf, irjaIds, irjaVector, prng, settingsOf, type Scheme } from './irja'
 
 beforeAll(initEphe)
 
@@ -115,6 +117,45 @@ describe('JA3: each alternate equals a full recompute under that scheme (PORT §
           }
         }
       }
+    }
+  })
+})
+
+describe('JA3 on the chart: karakas.alternates through computeChart (IR-JA §4.2, §10 item 2)', () => {
+  const lonsOfChart = (chart: ChartResult): Record<PlanetId, number> =>
+    Object.fromEntries(PLANET_IDS.map((P) => [P, chart.bodies[P].lon])) as Record<PlanetId, number>
+
+  it('a known time and an iṣṭakāla: present, equal to karakaAlternates of the chart\'s longitudes; an unknown time: absent', () => {
+    // the reference chart (JA1-D-03's input), and an iṣṭakāla on its civil date, which is the next Vedic day (04:52 IST
+    // precedes that day's sunrise): a known time (UT-1)
+    const reference = inputOf(irjaVector('JA1-D-03', tested))
+    const ishtakala: ChartInput = { ...reference, timeMode: 'ishtakala', ishtakala: { vedicDayDate: { year: 1987, month: 8, day: 23 }, ghati: 10, vighati: 0 } }
+    for (const configured of SCHEMES) {
+      const s = settingsOf({ 'jaimini.karaka.scheme': configured })
+      for (const input of [reference, ishtakala]) {
+        const chart = computeChart(input, s, { sensitivity: false })
+        const label = `${configured} ${input.timeMode}`
+        expect(chart.karakas.alternates?.map((a) => a.scheme), label).toEqual(SCHEMES.filter((x) => x !== configured))
+        expect(chart.karakas.alternates, label).toEqual(karakaAlternates(lonsOfChart(chart), chart.settings))
+      }
+      expect('alternates' in computeChart({ ...reference, timeKnown: false }, s).karakas, configured).toBe(false)
+    }
+  })
+
+  it('JA1-P-01 under arcsecond at −436 000 ms, inside §9.1\'s Mo = Sa tie: the alternates hold it, and the chart keeps one KARAKA_TIE', () => {
+    const input = inputOf(irjaVector('JA1-P-01', tested))
+    const s = settingsOf({ 'jaimini.karaka.tiePrecision': 'arcsecond' })
+    const chart = computeChart(input, s, { sensitivity: false, trialOffsetMs: -436_000 })
+    expect(chart.karakas.assignments.filter((a) => a.karaka === 'AK').map((a) => a.planet)).toEqual(['Mo', 'Sa'])
+    const ties = chart.warnings.filter((w) => w.code === 'KARAKA_TIE')
+    expect(ties.length).toBe(1)
+    // the configured scheme's own warnings on the same longitudes: what the chart holds without the field
+    const own: ChartWarning[] = []
+    computeKarakas(lonsOfChart(chart), chart.settings, own)
+    expect(ties).toEqual(own)
+    expect(chart.karakas.alternates?.length).toBe(2)
+    for (const a of chart.karakas.alternates ?? []) {
+      expect(a.assignments.filter((x) => x.karaka === 'AK').map((x) => x.planet), a.scheme).toEqual(['Mo', 'Sa'])
     }
   })
 })

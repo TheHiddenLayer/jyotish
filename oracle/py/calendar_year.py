@@ -60,15 +60,17 @@ CHAIN_START_DAYS = 26  # PA3 §2.1: each new-moon search of the chain starts at 
 CHAIN_SEARCHES = 14  # PA3 §2.1: j = 1 … 14
 MEENA = 11  # sign index of Mīna (PA3 §0)
 
-# PA3 §1 refusal messages: (a) after request R2, (b), (c1), (c2); each takes (year, calA) or (year, calA, year)
+# PA3 §1 refusal messages: (a) after request R2, (b), (c1), (c2); each takes (year, calA) or (year, calA, year).
+# NO_START is year_start's own message (R2's, without the field path); the entry raises refusal (a) as FIELD + NO_START.
+FIELD = "request.year: "
 NO_START = ("no amānta month of %d is named Caitra under the calendar ayanāṃśa %s (Caitra is the dropped name of a "
             "kṣaya month)")
-NO_END = ("request.year: the year after %d has no Caitra under the calendar ayanāṃśa %s (Caitra is the dropped name of "
-          "a kṣaya month), so the calendar year %d has no end")
-BEFORE_RANGE = ("request.year: finding the start of the calendar year %d under the calendar ayanāṃśa %s needs an "
-                "instant before the start of the ephemeris range")
-AFTER_RANGE = ("request.year: computing the calendar year %d under the calendar ayanāṃśa %s needs an instant after the "
-               "end of the ephemeris range")
+NO_END = FIELD + ("the year after %d has no Caitra under the calendar ayanāṃśa %s (Caitra is the dropped name of a "
+                  "kṣaya month), so the calendar year %d has no end")
+BEFORE_RANGE = FIELD + ("finding the start of the calendar year %d under the calendar ayanāṃśa %s needs an instant "
+                        "before the start of the ephemeris range")
+AFTER_RANGE = FIELD + ("computing the calendar year %d under the calendar ayanāṃśa %s needs an instant after the end "
+                       "of the ephemeris range")
 
 # The start of the message of panchanga.py _check_range (astro-core §1.3), the one EphemerisError that is a range error
 RANGE_MESSAGE_PREFIX = "JD_UT "
@@ -107,8 +109,8 @@ def year_start(year, af, cal):
     """PA3 §2.1 (PS §13.1) under the current basis: T = max(1 January 0h UT of `year`, JD_UT_MIN + 1e-3); tM, the first
     Mīna saṃkrānti after T; from the new moon at or before tM, the new moons walked forward (at most YEAR_START_WALK) and
     the consecutive ones with r = 11 collected (the Caitra run). Returns the run's first new moon when `af`, else its
-    last. Raises CalendarYearError (refusal (a)) when no walked new moon has r = 11 (Caitra is the dropped name of a
-    kṣaya month, PA3 §3); `cal` is calA, for the message."""
+    last. Raises CalendarYearError INVALID_INPUT with NO_START, R2's message without the field path, when no walked new
+    moon has r = 11 (Caitra is the dropped name of a kṣaya month, PA3 §3); `cal` is calA, for the message."""
     t = max(swe.julday(year, 1, 1, 0.0, swe.GREG_CAL), p.JD_MIN_USABLE + 1e-3)
     tm = p.transition_after(p.f_sun, 330.0, t)
     nm = p.transition_before(p.f_elong, 0.0, tm)
@@ -152,11 +154,15 @@ def months_of(nm, lam):
     return out
 
 
-def sankrantis_of(start):
-    """PA3 §2.3 under the current basis: s[0] = transitionAfter(λS, 0, start), s[k] = transitionAfter(λS, 30·k,
-    s[k − 1]); the sign entered at each."""
-    out, t = [], start
-    for k in range(12):
+def sankrantis_of(start, lam_start):
+    """PA3 §2.3 under the current basis (λS(start) = lam_start): s[0] is the end of Mīna at `start`, with §2.4's second
+    guard: `start` itself when wrap180(λS(start) − 360) >= 0, else transitionAfter(λS, 0, start); then s[k] =
+    transitionAfter(λS, 30·k, s[k − 1]); the sign entered at each. The guard fires only in the float case, λS(start) a
+    rounding error below 360°: r reads Mīna there, while transitionAfter would skip the crossing as an exact hit at
+    `start` and return the next year's Meṣa saṃkrānti."""
+    t = start if p.wrap180(lam_start - 360.0) >= 0 else p.transition_after(p.f_sun, 0.0, start)
+    out = [{"jdUt": t, "sign": 0}]
+    for k in range(1, 12):
         t = p.transition_after(p.f_sun, 30.0 * k, t)
         out.append({"jdUt": t, "sign": k})
     return out
@@ -228,12 +234,18 @@ def _refusing_out_of_range(compute, message):
 
 def calendar_year(year, s):
     """PA3 §1-§2: the CalendarYear of the Caitra year `year` under the flat settings s (settings()). Raises
-    CalendarYearError for the four refusals of PA3 §1: (a), (b), (c1) when yearStart leaves the range and (c2) when
-    a later search does."""
+    CalendarYearError INVALID_INPUT for the four refusals of PA3 §1, each message prefixed with the field path FIELD:
+    (a) FIELD + NO_START, (b), (c1) when yearStart leaves the range and (c2) when a later search does."""
     cal = p.cal_a(s)
     af = s[AF_KEY]
     with p.basis(p.cal_settings(s)):
-        start = _refusing_out_of_range(lambda: year_start(year, af, cal), BEFORE_RANGE % (year, cal))
+        def start_of():
+            try:
+                return year_start(year, af, cal)
+            except CalendarYearError as e:  # refusal (a): the entry prefixes year_start's message with the field path
+                raise CalendarYearError(e.code, FIELD + e.message) from e
+
+        start = _refusing_out_of_range(start_of, BEFORE_RANGE % (year, cal))
 
         def rest():
             chain = new_moon_chain(start, af)
@@ -241,7 +253,7 @@ def calendar_year(year, s):
                 raise CalendarYearError("INVALID_INPUT", NO_END % (year, cal, year))
             nm, lam = chain
             months = months_of(nm, lam)
-            return nm, months, sankrantis_of(start), margins_of(nm, lam, months)
+            return nm, months, sankrantis_of(start, lam[0]), margins_of(nm, lam, months)
 
         nm, months, sankrantis, margins = _refusing_out_of_range(rest, AFTER_RANGE % (year, cal))
     end = nm[-1]

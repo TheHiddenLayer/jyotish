@@ -131,7 +131,11 @@ export interface TimeGapInfo {
   wallAfter: string
 }
 
-/** One-click fixed-offset alternatives for Indian places before 1956 (astro-core §4.5). */
+/**
+ * One-click fixed-offset alternatives for Indian places before 1956 (astro-core §4.5): each clock offered only within
+ * its period and, for Calcutta and Bombay time, within 50 km of the city (Port-C ruling C87); Madras time for readings
+ * from 1870 to 1905, at any place (Port-C ruling C123).
+ */
 export interface HistoricalOffsetAlternative {
   label: 'Calcutta' | 'Bombay' | 'Madras' | 'IST' | 'WarTime' | 'LMT'
   offsetMinutes: number
@@ -237,7 +241,10 @@ export interface TimeResolution {
   tzdataVersion: string
   /** Which JD conversion was used (`time.jdConversion`). */
   jdConversion: JdConversion
-  /** Populated for Indian-subcontinent zones before 1956 when `time.indiaHistoricalWarning` (astro-core §4.5). */
+  /**
+   * Populated for Indian-subcontinent zones before 1956 when `time.indiaHistoricalWarning` (astro-core §4.5), in the
+   * table's order: the clocks whose period and place hold (Port-C rulings C87 and C123), LMT last.
+   */
   historicalAlternatives: HistoricalOffsetAlternative[]
   warnings: ChartWarning[]
   /**

@@ -16,8 +16,9 @@ export function place(v: unknown, path = 'place'): Place {
     name: str(r['name'], `${path}.name`, 300),
     lat: num(r['lat'], `${path}.lat`, -90, 90),
     lon: num(r['lon'], `${path}.lon`, -180, 180),
-    // null: not known (a gazetteer row with none; astro-core §4.1 PL-3 reads it as 0 m).
-    elevation: r['elevation'] === null ? null : num(r['elevation'], `${path}.elevation`, -1000, 9000),
+    // null: not known (a gazetteer row with none; astro-core §4.1 PL-3 reads it as 0 m). The floor is the engine's,
+    // −500 m (SCOPE C49; astro-core §6.2 "Observer range"): no place on land lies lower.
+    elevation: r['elevation'] === null ? null : num(r['elevation'], `${path}.elevation`, -500, 9000),
     tz: str(r['tz'], `${path}.tz`, 64),
   }
   if (!TZ_RE.test(out.tz)) fail(`${path}.tz`, 'not an IANA zone id')

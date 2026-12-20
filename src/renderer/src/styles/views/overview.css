@@ -175,6 +175,20 @@
   gap: 2px;
 }
 
+/* A name that gives way keeps its box (IN-sandhi §2): with its gloss given up, its last part (the IAST name, else the
+   key alone) carries the Devanagari gloss's line box, an empty inline in the gloss's face, size and line height, as
+   chart.css's strut does for a name drawn without its gloss. So the slot keys stand on one baseline whatever each name
+   shows: in a trial at 1440 the D45 key alone stood a device row under D1 and D9 (S12 review 1 of wave 3, shot 337:
+   ink rows 28 to 46 against 27 to 45). A whole name keeps its own boxes: its key's box stays the Candra card's key's
+   (overview.mjs `the D1 note … the names on one line`). */
+.view-overview .chart-h .vn-name > :last-child:not(.deva)::after {
+  content: '';
+  font-family: var(--font-deva);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: 1.5;
+}
+
 .view-overview .chart-h .vn {
   display: inline-flex;
   align-items: baseline;
@@ -187,6 +201,14 @@
   font-size: var(--fs-sm);
   font-family: var(--font-deva);
   color: var(--text-3);
+}
+
+/* The web's measure of the D9 card's name (Overview `VargaChips` `twin`, IN-bhavesha §1): the name as that card's r1
+   sets it, in base.css's `.visually-hidden` box (1 px, clipped, out of the row's flow, its words on one line, so the
+   name keeps its whole width) and `aria-hidden`: never drawn or read, it adds nothing to the row it is measured in. */
+.view-overview .chart-h .vn-twin > span {
+  display: inline-flex;
+  align-items: baseline;
 }
 
 /* chips mode (the varga slot's quick-switcher): a sunken segmented row of 20 px chips; the buttons' hit boxes are the
@@ -1791,6 +1813,32 @@
   margin-right: -6px;
 }
 
+/* Collapsed, the row's buttons ring inside the card (IN-sandhi §2): a 24 px button stands 2 px inside the 28 px row's
+   top and foot, so base.css's ring, 2 px out, lay over the card's 1 px ring and ran 1 px past it (S12 review 1 of wave
+   4, item 23); 1 px out, it ends 1 px inside the card's box, paper between it and the card's ring. */
+.view-overview .sl-card.inst-collapsed .inst-btn:focus-visible {
+  outline-offset: -1px;
+}
+
+/* An opening tab's Sandhi state (SCOPE C129; IN-sandhi §2): laid out from the intake's preview at the landed chart's
+   sizes, and nothing of the chart shown until it lands. The slots, the legend line, the card's title row past its title,
+   its rule line and the Grahas table a collapsed card stands under are hidden in their places (visibility, never
+   display), so nothing moves as the chart lands; the open card's body is the one area held for `the chart`
+   (SandhiLadder). */
+.view-overview.ov-pending > .slots,
+.view-overview.ov-pending > .ov-mid,
+.view-overview.ov-pending .ov-sl-row > .panel.lower,
+.view-overview.ov-pending .sl-card > .inst-h > :not(.inst-t),
+.view-overview.ov-pending .sl-card .inst-rule {
+  visibility: hidden;
+}
+
+/* The Sandhi state's card ends the canvas (open or collapsed, IN-sandhi §2): its 1 px ring lies outside its box, so the
+   canvas keeps 1 px under it, inside the workspace's view, where it would otherwise be cut at the canvas's foot. */
+.view-overview.ov-canvas.ov-sandhi {
+  padding-bottom: 1px;
+}
+
 /* The unknown birth time (IN-sandhi §7): the Candra lagna chart in the first slot, the card over the other two. */
 .view-overview .slots.ov-sl-day > .sl-host {
   display: flex;
@@ -1826,15 +1874,55 @@
   font-weight: 500;
 }
 
+/* The ladder's inspector section, Trial time (IN-sandhi §2a): the readout (off t₀ the trial note in the caution
+   colour, as on the card, then the card's words at the probe), Pin and Back to t₀, and the Pins list. */
+.view-overview .sl-ins-r,
+.view-overview .sl-ins-p {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 17px;
+  color: var(--text-1);
+}
+
+.view-overview .sl-ins-trial {
+  color: var(--caution);
+  font-weight: 500;
+}
+
+.view-overview .sl-ins-p {
+  margin-top: 4px;
+  color: var(--text-2);
+}
+
+.view-overview .sl-ins-b {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* Back to t₀ at t₀: dimmed as a disabled button (controls.css `.btn:disabled`), still a Tab stop that says why. */
+.view-overview .sl-ins-b .btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.view-overview .sl-ins-b .btn[aria-disabled='true']:hover {
+  background: var(--bg-raised);
+}
+
+.view-overview .sl-ins-pins {
+  margin-top: 10px;
+}
+
 .view-overview .sl-ctl {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .view-overview .sl-chip {
-  padding: 0 6px;
+  padding: 0 4px;
   border-radius: var(--r-sm);
   background: var(--bg-hover);
   font-weight: 400;
@@ -1845,10 +1933,15 @@
   white-space: nowrap;
 }
 
-.view-overview .sl-seg {
+/* The Window control: the app's small segmented radiogroup, its options set at the header's 11 px and 4 px padding so
+   the five presets leave the note `facts that may differ` its room at 1280 (IN-sandhi §5). */
+.view-overview .sl-win {
   display: inline-flex;
-  border-radius: var(--r-sm);
-  box-shadow: 0 0 0 1px var(--line);
+}
+
+.view-overview .sl-win .segmented.small label {
+  padding: 0 4px;
+  font-size: var(--fs-xs);
 }
 
 .view-overview .sl-segb {
@@ -1872,15 +1965,42 @@
   box-shadow: inset 0 0 0 1px var(--text-3);
 }
 
+/* The outlined controls beside the Window control share its outer box, 24 px (the head's segmented control, IK §11:
+   2 + 20 + 2, its ring inset), so the three stand on one top and one bottom (IN-sandhi §5); pressed, the toggle's ring
+   is the pressed option's (.sl-segb). */
 .view-overview .sl-all {
-  box-shadow: 0 0 0 1px var(--line);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* The Flip stepper (T1-06, I5): its name between the previous and next buttons (the shared arrows), in one outlined
+   control like the Window control's, 24 px; its ring is drawn inset over the buttons, so a hover fill never covers it. */
+.view-overview .sl-step {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--r-sm);
+}
+
+.view-overview .sl-step::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--line);
+  pointer-events: none;
+}
+
+.view-overview .sl-step-n {
+  padding: 0 2px;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: 24px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
 }
 
 .view-overview .sl-fl {
-  font-weight: 600;
-  font-size: 13px;
-  line-height: 24px;
-  font-family: var(--font-ui);
+  color: var(--text-2);
 }
 
 .view-overview .sl-fl[aria-disabled='true'] {
@@ -1889,13 +2009,23 @@
   cursor: default;
 }
 
+.view-overview .sl-fl[aria-disabled='true']:hover {
+  background: none;
+}
+
+/* Neither button steps (no flip listed, beyond the polar limit): the name dims with them. */
+.view-overview .sl-step-off .sl-step-n {
+  color: var(--text-3);
+  opacity: 0.5;
+}
+
 .view-overview .sl-segb:focus-visible,
 .view-overview .sl-fl:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
-/* The body: a scroll box (when the rows are taller than the body), the fold cue's footer under it. */
+/* The body: a scroll box (when the rows are taller than the body), the footer pinned over its foot. */
 .view-overview .sl-body {
   position: absolute;
   inset: 0;
@@ -1929,19 +2059,47 @@
   pointer-events: none;
 }
 
-/* The footer: pinned under the last whole row, its backing in the card's surface down to the body's foot (a row the
-   view would cut is hidden), over the rows and their overlays; the ladder sets its top, height and width. */
+/* The footer (SCOPE C14): the foot band (the bracket row, the other clocks' row) pinned under the last whole row, its
+   backing in the card's surface down to the body's foot (a row the view would cut is hidden), over the rows and their
+   overlays; the ladder sets its top, height and width, and draws the band in it (.sl-foot-svg). */
 .view-overview .sl-fold {
   position: absolute;
   left: 0;
   z-index: 2;
   background: var(--bg-surface);
-  font-weight: 400;
-  font-size: 10px;
-  line-height: 14px;
+}
+
+/* The band at the top of a scrolling body's view at a row's snap point (layout topCover): the card's surface over the
+   foot of the lane above, which the view's edge would cut; it takes the pointer, as the footer does. */
+.view-overview .sl-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  background: var(--bg-surface);
+}
+
+/* A text the view's top cuts (layout topTextCuts): the card's surface over the part of its box left in view, over that
+   text alone, so the probe's focus ring's cap beside it stays in view. The band's part over the lanes (.sl-top-l,
+   layout topCover `lanes`): from x₀ down to the lane's box, LANE_INSET below the row, so no junction stub stands. */
+.view-overview .sl-top-t,
+.view-overview .sl-top-l {
+  position: absolute;
+  top: 0;
+  background: var(--bg-surface);
+}
+
+/* The footer's drawing: the drawing's own text rule (instruments.css .inst-svg text), so its words are measured as
+   drawn. */
+.view-overview .sl-foot-svg {
+  display: block;
+  overflow: visible;
+}
+
+.view-overview .sl-foot-svg text {
   font-family: var(--font-ui);
-  color: var(--text-3);
-  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
 }
 
 /* The overlays: the row list over the key column and the bar's buttons, transparent, each a focus ring. */
@@ -1951,6 +2109,12 @@
   inset: 0 auto auto 0;
   width: 0;
   height: 0;
+}
+
+/* A row under the footer is hidden with its lane: its target, 3 px of which stand above the footer's top, takes no
+   pointer (the row above keeps its own). */
+.view-overview .sl-row.under {
+  pointer-events: none;
 }
 
 /* A row option: over the row keys, x 35 to 197, a 24 px target centred on its 18 px row (I6); its ring is drawn inset
@@ -1964,14 +2128,6 @@
   z-index: 1;
   border-radius: var(--r-md); /* the ring, 3 px in, rounds at about --r-sm */
   cursor: pointer;
-}
-
-.view-overview .sl-row::after {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  border-radius: var(--r-sm);
-  pointer-events: none;
 }
 
 .view-overview .sl-cellb {
@@ -1995,17 +2151,33 @@
   outline-offset: -5px;
 }
 
+/* The selected row's mark (IN-sandhi §6): a straight 2 px rule at x 38, the 18 px row's height less 3 px each end (12 px:
+   the row stands 3 px inside the 24 px option, so 6 px from its top and foot). It drew the whole row, and under a
+   focused row above it continued that ring's left stroke 1.5 px under its corner, one hooked mark (S12 review 2 of
+   wave 4); now 3 px of paper stand between the ring's foot and the rule. */
 .view-overview .sl-row.sel::after {
-  box-shadow: inset 2px 0 0 var(--text-1);
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 3px;
+  width: 2px;
+  background: var(--text-1);
+  pointer-events: none;
 }
 
-/* The drawing's own marks (kit classes elsewhere: .inst-seg-a/b, .inst-fr, .inst-lane, .inst-fu, .inst-now). */
-.view-overview .inst-svg .sl-k,
+/* The drawing's own marks (kit classes elsewhere: .inst-seg-a/b, .inst-fr, .inst-lane, .inst-fu, .inst-now). A lane's
+   value words in --text-2, the recorded value's in --text-1 (and 600: weight and colour both mark it, IN-sandhi §4). */
 .view-overview .inst-svg .sl-v {
+  fill: var(--text-2);
+}
+
+.view-overview .inst-svg .sl-k,
+.view-overview .inst-svg .sl-v-rec {
   fill: var(--text-1);
 }
 
-.view-overview .inst-svg .sl-note,
+.view-overview :is(.inst-svg, .sl-foot-svg) .sl-note,
 .view-overview .inst-svg .sl-kl,
 .view-overview .inst-svg .sl-msg {
   fill: var(--text-2);
@@ -2025,35 +2197,43 @@
 }
 
 .view-overview .inst-svg .sl-t0-t,
-.view-overview .inst-svg .sl-bra-t {
+.view-overview :is(.inst-svg, .sl-foot-svg) .sl-bra-t {
   fill: var(--text-1);
 }
 
 /* A pin's tag (IN-sandhi §4): --text-2 at 500, so it never reads as part of the t₀ label (--text-1 at 600) beside it. */
-.view-overview .inst-svg .sl-pin-t {
+.view-overview :is(.inst-svg, .sl-foot-svg) .sl-pin-t {
   fill: var(--text-2);
 }
 
 /* The other clocks (IN-sandhi §4): their key, tags and edge chips' words in --text-3. */
-.view-overview .inst-svg .sl-alt-k,
-.view-overview .inst-svg .sl-alt-t {
+.view-overview :is(.inst-svg, .sl-foot-svg) .sl-alt-k,
+.view-overview :is(.inst-svg, .sl-foot-svg) .sl-alt-t {
   fill: var(--text-3);
 }
 
+/* The bar's textures (IN-sandhi §4, INSTRUMENTS §1.5): a Lagna that holds is solid --text-2, its words knocked out in
+   --bg-surface; one that flips within ±U a --caution outline; one whose recorded sign lasts under 2U the wash with a
+   dotted --caution outline (round dots 3 px apart: the conditional mark). The key's swatches take the same classes. */
 .view-overview .inst-svg .sl-cell {
   fill: none;
-  stroke: var(--text-2);
+  stroke: var(--caution);
   stroke-width: 1;
 }
 
-.view-overview .inst-svg .sl-cell-u {
-  stroke: var(--caution);
+.view-overview .inst-svg .sl-cell-s {
+  fill: var(--text-2);
+  stroke: var(--text-2);
+}
+
+.view-overview .inst-svg .sl-cell-ts {
+  fill: var(--bg-surface);
 }
 
 .view-overview .inst-svg .sl-cell-b {
   fill: var(--caution-wash);
-  stroke: var(--caution);
-  stroke-dasharray: 2 2;
+  stroke-dasharray: 0.001 3;
+  stroke-linecap: round;
 }
 
 .view-overview .inst-svg .sl-unl {
@@ -2075,10 +2255,16 @@
   stroke-width: 2;
 }
 
-.view-overview .inst-svg .sl-junc {
+.view-overview :is(.inst-svg, .sl-foot-svg) .sl-junc {
   fill: none;
   stroke: var(--text-3);
   stroke-width: 1;
+}
+
+/* The day ladder's leader from a junction column down to its clock tag (IN-sandhi §7): dashed, so it does not read as
+   a change of the lanes it passes. */
+.view-overview :is(.inst-svg, .sl-foot-svg) .sl-junc.sl-lead {
+  stroke-dasharray: 2 2;
 }
 
 .view-overview .inst-svg .sl-t0 {
@@ -2087,13 +2273,13 @@
   stroke-width: 1;
 }
 
-.view-overview .inst-svg .sl-bra {
+.view-overview :is(.inst-svg, .sl-foot-svg) .sl-bra {
   fill: none;
   stroke: var(--text-2);
   stroke-width: 1;
 }
 
-.view-overview .inst-svg .sl-pin {
+.view-overview :is(.inst-svg, .sl-foot-svg) .sl-pin {
   fill: none;
   stroke: var(--text-2);
   stroke-width: 1;
@@ -2101,7 +2287,7 @@
 }
 
 /* An other clock's line: dash 2/2 in --text-3, under the pins' --text-2. */
-.view-overview .inst-svg .sl-alt {
+.view-overview :is(.inst-svg, .sl-foot-svg) .sl-alt {
   fill: none;
   stroke: var(--text-3);
   stroke-width: 1;
@@ -2109,7 +2295,7 @@
 }
 
 /* An edge chip's arrow (the shared arrow's shape, Icon arrowr/arrowl) pointing out of the plot. */
-.view-overview .inst-svg .sl-alt-arw {
+.view-overview :is(.inst-svg, .sl-foot-svg) .sl-alt-arw {
   fill: none;
   stroke: var(--text-3);
   stroke-width: 1;
@@ -2117,14 +2303,14 @@
   stroke-linejoin: round;
 }
 
-.view-overview .inst-svg .sl-probe {
+.view-overview :is(.inst-svg, .sl-foot-svg) .sl-probe {
   fill: none;
   stroke: var(--accent);
   stroke-width: 2;
 }
 
-/* The probe under keyboard focus is its own focus mark (IN-sandhi §4): the stem 4 px (its head drawn 11 × 5). */
-.view-overview .inst-svg .sl-probe-f {
+/* The probe under keyboard focus is its own focus mark (IN-sandhi §4): the stem 4 px (its head drawn 11 × 3). */
+.view-overview :is(.inst-svg, .sl-foot-svg) .sl-probe-f {
   stroke-width: 4;
 }
 
@@ -2156,4 +2342,383 @@
 .view-overview .inst-svg .sl-linked {
   fill: var(--text-1);
   fill-opacity: 0.1;
+}
+
+/* ------------------------------------------------------------------ the Bhāveśa Web (T1-08; docs/spec/redesign/IN-bhavesha.md)
+   The third slot's card when its picker is on Bhāveśa: a chart card's heading (r1 the picker and Copy as text, r2 the
+   readout), the drawing, then the rule line. Its height is the chart cards' (s + 65: padding 8, heading 47, body s − 22,
+   the rule line's 6 + 18, padding 8), so picking it moves nothing in the slots' row, the legend or the table. */
+.view-overview .ov-bw {
+  display: flex;
+  flex-direction: column;
+}
+
+.view-overview .ov-bw .chart-h {
+  flex: none;
+  width: var(--chart-w, 100%);
+}
+
+/* r1: the chips-mode slot's (the picker, then the name `Bhāveśa भावेश`, its title naming the frame, the compact tier
+   dropping its Devanagari as the D9 card's), and Copy as text ends it. */
+.view-overview .ov-bw .r1 {
+  height: 22px;
+}
+
+/* Copy as text ends r1, its glyph's ink at the row's end as the chart cards' last item stands (a centred 12 px glyph left
+   6 px of its 24 px target short of it, and set to the end its 2 px side bearing): the glyph is set to the end and its
+   strokes moved 2 px into the side bearing inside the svg (2 CSS px are 16/12 of a unit of the 16-unit viewBox), ink
+   only. Never a box past the row's end (the kit's −6 px end margin on the button, Collapse's, .inst-col; a −2 px end
+   margin on the svg): that is r1's overflow, which the chip row reads as no room, and it folded every chip at 1440. */
+.view-overview .ov-bw .r1 > .inst-btn:last-child {
+  justify-content: flex-end;
+}
+
+.view-overview .ov-bw .r1 > .inst-btn:last-child > svg {
+  overflow: visible;
+}
+
+.view-overview .ov-bw .r1 > .inst-btn:last-child > svg > path {
+  transform: translateX(calc(2px * 16 / 12));
+}
+
+.view-overview .ov-bw .r1 > .vname {
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+
+.view-overview .ov-bw .bw-body {
+  position: relative;
+  flex: none;
+}
+
+/* The drawing's stage: the chart cards' (s + 2 wide, centred in the slot as chart.css `.chart-stage` centres the chart),
+   so the web's frame stands on the D1 and Candra frames' device pixels (IN-bhavesha §1). */
+.view-overview .ov-bw .bw-stage {
+  position: relative;
+  margin: 0 auto;
+}
+
+/* The state's words where the web would be (an unknown time with a sign that changes during the day; R19): the DESIGN
+   empty state (shell.css `.empty-well`: the sunken well, its faint ring, a 14 px icon), centred in the body box the
+   web would fill; the banner's words, then why there is no web. */
+.view-overview .ov-bw .bw-body.bw-none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.view-overview .ov-bw .bw-well {
+  align-items: flex-start;
+  max-width: 100%;
+}
+
+.view-overview .ov-bw .bw-well > .ico {
+  flex: none;
+  margin-top: 1px;
+}
+
+.view-overview .ov-bw .bw-banner {
+  white-space: normal;
+  text-wrap: pretty;
+}
+
+/* The reason after the banner's words, in the well's one ink (text-3, as every empty well: DESIGN's empty state), so
+   the eye reads the two in order. */
+.view-overview .ov-bw .bw-banner + .bw-banner {
+  margin-top: 6px;
+}
+
+/* A date (`1980-03-16`) and a parenthesised clause of the reason (`(Aq until 20:04, Pi after)`, each of its items) are
+   one phrase: they wrap as a whole, never at their hyphen or their spaces. */
+.view-overview .ov-bw .bw-nw {
+  white-space: nowrap;
+}
+
+/* r2, the readout (the companions' caption line): where the chains end, each terminal drawn as the web draws it (a mini
+   node, a lord at home with its loop); the arrow and the exchange mark are drawn (Inter has no → or ⇄). 11 px, one
+   line, never an ellipsis (the fit ladder picks the rung, counting each mark and separator with its margins; the
+   separator spaced as the chart caption's, chart.css `.chart-h .r2 .sep`). */
+.view-overview .ov-bw .bw-ro {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 15px;
+  overflow: hidden;
+  font-weight: 400;
+  font-size: 11px;
+  line-height: 15px;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+  white-space: pre;
+}
+
+/* A class word in Devanagari (labels in Devanagari: `महा`, the Yogas list's name) keeps base.css's face and 1.1 em, set
+   on the readout's 15 px line (its own 1.5 line height would stand taller than the line). */
+.view-overview .ov-bw .bw-ro [lang='sa-Deva'] {
+  line-height: 15px;
+}
+
+/* No table (the banner state): r2 holds the frame the card can state, the prototype's caption `Lagna undetermined`, in
+   the readout's type. */
+.view-overview .ov-bw .bw-cap {
+  margin: 0;
+  height: 15px;
+  font-weight: 400;
+  font-size: 11px;
+  line-height: 15px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* The note of what the drawing left out for want of room (SCOPE C21, C64; IN-bhavesha §4), after the readout and its
+   separator, in the readout's type: the kit's rungs down to `+N`, which never gives way; its title the words. */
+.view-overview .ov-bw .bw-left {
+  flex: none;
+  height: 15px;
+  font-weight: 400;
+  font-size: 11px;
+  line-height: 15px;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+  white-space: pre;
+}
+
+.view-overview .ov-bw .bw-sep {
+  margin: 0 5px;
+  color: var(--text-4);
+}
+
+.view-overview .ov-bw .bw-i {
+  display: inline-block;
+  flex: none;
+  margin: 0 2px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.view-overview .ov-bw .bw-mn {
+  display: inline-block;
+  flex: none;
+  overflow: visible;
+}
+
+.view-overview .ov-bw .bw-mn-r {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1.5;
+}
+
+/* The bhāva a follow stands on: the accent rim, as the drawing rings it (its place, last in the chain, says it too). */
+.view-overview .ov-bw .bw-mn-r.bw-mn-cur {
+  stroke: var(--accent);
+}
+
+.view-overview .ov-bw .bw-mn-t {
+  font-weight: 600;
+  font-size: 10px;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  fill: var(--text-1);
+}
+
+.view-overview .ov-bw .bw-mn-l {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+
+.view-overview .ov-bw .bw-mn-h {
+  fill: var(--text-3);
+  stroke: none;
+}
+
+/* The drawing: ink on the chart fill, one accent (the focus, the follow); facts in the frame ink. */
+.view-overview .inst-svg .bw-bg {
+  fill: var(--chart-fill);
+  stroke: var(--chart-frame);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.view-overview .inst-svg .bw-node {
+  fill: var(--chart-fill);
+  stroke: var(--chart-frame);
+  stroke-width: 1;
+}
+
+/* where the chains end (OV2): the rim in ink, 1.5 px */
+.view-overview .inst-svg .bw-node.bw-term {
+  stroke: var(--text-1);
+  stroke-width: 1.5;
+}
+
+.view-overview .inst-svg .bw-num {
+  fill: var(--text-1);
+}
+
+/* Threads: plain ink; an exchange's strands 1.5 px --text-1 (--text-2 in the dark scheme). */
+.view-overview .inst-svg .bw-th {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+
+.view-overview .inst-svg .bw-th.bw-ex {
+  stroke: var(--text-1);
+  stroke-width: 1.5;
+}
+
+.view-overview .inst-svg .bw-ah {
+  fill: var(--text-3);
+  stroke: none;
+}
+
+.view-overview .inst-svg .bw-ah.bw-ex {
+  fill: var(--text-1);
+}
+
+.view-overview:is(:root[data-theme='dark'] *) .inst-svg .bw-th.bw-ex {
+  stroke: var(--text-2);
+}
+
+.view-overview:is(:root[data-theme='dark'] *) .inst-svg .bw-ah.bw-ex {
+  fill: var(--text-2);
+}
+
+/* The focus (R12): the bhāva's ring and its outgoing thread 2 px accent; the threads arriving at it --text-1 in every
+   scheme (the prototype's: the plain threads are --text-3, --text-2 under Increase Contrast, so the two never meet),
+   the accent still the loudest mark. The follow's travelled threads are the outgoing ones. */
+.view-overview .inst-svg .bw-th.bw-fo {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.view-overview .inst-svg .bw-ah.bw-fo {
+  fill: var(--accent);
+}
+
+.view-overview .inst-svg .bw-th.bw-arr {
+  stroke: var(--text-1);
+}
+
+.view-overview .inst-svg .bw-ah.bw-arr {
+  fill: var(--text-1);
+}
+
+/* A hovered graha's threads (REVEAL of its lordships, INSTRUMENTS §1.7): the accent, solid, 1 px, quieter than the
+   focus's 2 px (the prototype's; the accent's line tint fell under 3:1 on the light chart fill, 2.6:1). */
+.view-overview .inst-svg .bw-th.bw-hv {
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.view-overview .inst-svg .bw-ah.bw-hv {
+  fill: var(--accent);
+}
+
+.view-overview .inst-svg .bw-focus {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+/* the follow's dot: a bead on the chart fill, a 1.5 px accent rim */
+.view-overview .inst-svg .bw-dot {
+  fill: var(--chart-fill);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+/* Words on threads: the count tag outlined (600 10 px --text-2), the exchange's class word on a knock-out chip. */
+.view-overview .inst-svg .bw-tag {
+  fill: var(--chart-fill);
+  stroke: var(--text-2);
+  stroke-width: 1;
+}
+
+.view-overview .inst-svg .bw-tag-t,
+.view-overview .inst-svg .bw-chip-t {
+  fill: var(--text-2);
+}
+
+.view-overview .inst-svg .bw-chip {
+  fill: var(--chart-fill);
+  stroke: none;
+}
+
+/* The corner key: each line's swatch drawn as the web draws that mark; its words 400 10 px --text-3, the focus line's
+   --text-2. */
+.view-overview .inst-svg .bw-key-l {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+
+.view-overview .inst-svg .bw-key-fo {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.view-overview .inst-svg .bw-key {
+  fill: var(--text-3);
+}
+
+/* the frame's words (what the web counts from), a statement set apart from the key, in the focus line's ink */
+.view-overview .inst-svg .bw-key.bw-key-fr,
+.view-overview .inst-svg .bw-key.bw-key-f {
+  fill: var(--text-2);
+}
+
+/* The frame's `undetermined` under an unknown birth time: the shared Varies mark (SCOPE W16), the kit's SVG form of
+   `.vy` (Kakṣyā's `.kx-vy`), a dotted rule under the word. */
+.view-overview .inst-svg .bw-vy {
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 1 1.5;
+}
+
+/* Increase Contrast: the plain threads and their heads step to --text-2; the arrivals, exchanges and hovered keep theirs. */
+@media (prefers-contrast: more) {
+  .view-overview .inst-svg .bw-th:not(.bw-ex, .bw-fo, .bw-arr, .bw-hv),
+  .view-overview .inst-svg .bw-key-l {
+    stroke: var(--text-2);
+  }
+
+  .view-overview .inst-svg .bw-ah:not(.bw-ex, .bw-fo, .bw-arr, .bw-hv) {
+    fill: var(--text-2);
+  }
+}
+
+.view-overview:is(:root[data-contrast='more'] *) .inst-svg .bw-th:not(.bw-ex, .bw-fo, .bw-arr, .bw-hv),
+.view-overview:is(:root[data-contrast='more'] *) .inst-svg .bw-key-l {
+  stroke: var(--text-2);
+}
+
+.view-overview:is(:root[data-contrast='more'] *) .inst-svg .bw-ah:not(.bw-ex, .bw-fo, .bw-arr, .bw-hv) {
+  fill: var(--text-2);
+}
+
+/* A thread's pointer band (the middle of its run): hovering it hovers its lord, whom the Grahas table marks. */
+.view-overview .inst-svg .bw-band {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 8;
+  pointer-events: stroke;
+}
+
+/* The Grahas table's row of the graha the hover store names (a thread of the web, a chart token, the row itself). */
+.view-overview .ptable tbody tr.hov > * {
+  background: var(--bg-hover);
+}
+
+.view-overview .ptable tbody tr.sel.hov > * {
+  background: var(--accent-wash);
 }

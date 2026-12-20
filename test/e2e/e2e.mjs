@@ -12,7 +12,14 @@
  * York 2021-11-07 01:30) shows the resolution prompt -> the shell (window chrome, status bar, warning banner, ⌘K, digit
  * sections, chart tabs, inspector and time bar, window fit and zoom, the changed-defaults notice in a second instance).
  *
- * The app is launched with JYOTISH_E2E=1, so the main process shows no native modal (plan D33). Screenshots go to
+ * The app is launched with JYOTISH_E2E=1, so the main process shows no native modal (plan D33), and with
+ * --disable-gpu-rasterization (SCOPE C16) and --disable-partial-raster (C181), so two captures of one DOM are
+ * byte-identical for the pixel checks;
+ * E2E_GPU_RASTER=1 keeps GPU raster, for perf figures with the GPU on (the pixel checks are then not deterministic,
+ * and the run says so). It is drawn in sRGB (--force-color-profile=srgb, IN-sandhi §10), so a shot stores the page's own
+ * colours, with no colour profile embedded, whatever the display's profile. Every instance gets these switches
+ * (lib/harness.mjs LAUNCH_SWITCHES): the harness's own and each one a step launches itself in a fresh profile (the
+ * new-chart, shell and panchanga steps); a shot that embeds a profile fails. Screenshots go to
  * E2E_SHOTS_DIR when it is set, else to dist-e2e/shots (plan-final D30: a run never rewrites docs/screenshots).
  * E2E_SHOTS_DIR must name a new or empty folder, or one that holds only this harness's own files from an earlier run;
  * any other folder is refused, so a mistyped path never has its files overwritten. Before a run, only the harness's
@@ -47,9 +54,10 @@
  *
  * Targeted runs: E2E_STEPS=<step file names, comma-separated> (e.g. `E2E_STEPS=panchanga,transits`) runs only those
  * steps, in golden-path order, after `boot` and `new-chart` (the sample chart and the golden-path chart every later step
- * reads); `shell` also brings `dst` (its third chart tab). A targeted run prints "E2E PASSED (partial: …)" and its
+ * reads); `shell` also brings `dst` (see NEEDS). A targeted run prints "E2E PASSED (partial: …)" and its
  * report says `partial`: it is the fast loop while fixing one area; only a full run passes a change. Unknown names are
- * refused. The window stays out of sight (src/main/window.ts "Quiet windows"); JYOTISH_E2E_VISIBLE=1 shows it.
+ * refused. A targeted run loads only the instrument steps it names, so another package's step file that does not load
+ * yet (one mid-edit in the shared tree) stops no other package's run; a full run loads them all. The window stays out of sight (src/main/window.ts "Quiet windows"); JYOTISH_E2E_VISIBLE=1 shows it.
  *
  * Exit code 0 only if every step passed and there were no console errors, page errors or main-process error logs.
  */
@@ -84,10 +92,12 @@ import * as security from './steps/security.mjs'
 import * as savedChart from './steps/saved-chart.mjs'
 
 // The instrument steps (steps/instruments/*.mjs, none before the first instrument package lands), loaded before the
-// app is launched (a step that fails to load stops the run before a window opens). They run after the host views'
+// app is launched (a step that fails to load stops the run before a window opens); a targeted run loads only those it
+// names (`mod` null for the rest, which it does not run). They run after the host views'
 // steps and `savedChart`, before `dashasClock`; their motion steps (*.motion.mjs) install Playwright's fake clock
 // themselves and run after `dashasClock`, before `highContrast`. Each kind runs in file-name order.
 const INSTRUMENT_STEPS = join(dirname(fileURLToPath(import.meta.url)), 'steps', 'instruments')
+const wanted = (process.env.E2E_STEPS ?? '').split(',').map((x) => x.trim()).filter(Boolean)
 async function instrumentSteps(motion) {
   let files = []
   try {
@@ -98,9 +108,11 @@ async function instrumentSteps(motion) {
   const mine = files.filter((f) => f.endsWith('.mjs') && f.endsWith('.motion.mjs') === motion).sort()
   return Promise.all(
     mine.map(async (f) => {
+      const name = `instruments/${f.replace(/\.mjs$/, '')}`
+      if (wanted.length && !wanted.includes(name)) return { name, mod: null }
       const mod = await import(pathToFileURL(join(INSTRUMENT_STEPS, f)).href)
       if (typeof mod.run !== 'function') throw new Error(`steps/instruments/${f} exports no run(ctx)`)
-      return { name: `instruments/${f.replace(/\.mjs$/, '')}`, mod }
+      return { name, mod }
     }),
   )
 }
@@ -128,7 +140,9 @@ ctx.verifyHyphens = (context) => verifyHyphens(ctx, context)
 
 // The order is the golden path; `dashasClock` installs a fake clock for the rest of the run, so only steps that do not
 // read the time may follow it (`highContrast` only switches themes and is appended there so that every earlier
-// screenshot keeps its number). `shell` follows `dst`: it needs the three chart tabs and the DST chart's warning.
+// screenshot keeps its number). `shell` follows `dst`: it needs the DST chart's tab and warning. Its tab checks close
+// every chart tab but the golden path's chart and the DST chart (whatever the steps before left open, the boot step's
+// sample included) and then always open a third chart tab of their own, so a targeted `shell` run needs `dst` alone.
 // `security` (E2) follows `boot`: it reads the menu, the page and the keys on the first chart, and takes a screenshot
 // only in a packaged run. `savedChart` (E17) needs the golden path's saved chart and reloads the window on it, so it
 // runs after the steps that need their tabs, and before `dashasClock` (which reloads under the fake clock anyway).
@@ -137,7 +151,6 @@ const NAMES = ['boot', 'security', 'new-chart', 'overview', 'theme', 'theme-boot
 console.log(`instrument steps: ${instruments.length} (${instruments.map((s) => s.name).join(', ') || 'none'}), motion steps: ${instrumentsMotion.length} (${instrumentsMotion.map((s) => s.name).join(', ') || 'none'})`)
 const ALWAYS = ['boot', 'new-chart']
 const NEEDS = { shell: ['dst'] }
-const wanted = (process.env.E2E_STEPS ?? '').split(',').map((x) => x.trim()).filter(Boolean)
 const unknown = wanted.filter((n) => !NAMES.includes(n))
 if (unknown.length) {
   console.error(`E2E_STEPS: unknown step ${unknown.join(', ')}; the steps are ${NAMES.join(', ')}`)
@@ -146,6 +159,18 @@ if (unknown.length) {
 const chosen = new Set(wanted.length ? [...ALWAYS, ...wanted, ...wanted.flatMap((n) => NEEDS[n] ?? [])] : NAMES)
 ctx.partial = wanted.length ? NAMES.filter((n) => chosen.has(n)) : null
 if (ctx.partial) console.log(`E2E_STEPS: running ${ctx.partial.join(', ')} (partial run)`)
-for (const [i, s] of STEPS.entries()) if (chosen.has(NAMES[i])) await s.run(ctx)
+// A step that throws fails the run there and stops it; `finish` still closes the app, removes its profile dir and
+// writes the report (the process's exit and signals remove what a throw outside a step leaves: lib/cleanup.mjs).
+let running = null
+try {
+  for (const [i, s] of STEPS.entries())
+    if (chosen.has(NAMES[i])) {
+      running = NAMES[i]
+      await s.run(ctx)
+    }
+} catch (e) {
+  const left = NAMES.filter((n, i) => chosen.has(n) && i > NAMES.indexOf(running))
+  ctx.fail(`step ${running} threw, so the run stopped there${left.length ? ` (not run: ${left.join(', ')})` : ''}: ${e?.stack ?? e}`)
+}
 
 await finish(ctx)

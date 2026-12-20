@@ -9,11 +9,11 @@
  * at each place. Every instant is a `*_jd` key; `elong`, `moon_lon` and `yoga_sum` are degrees. The section is null
  * when the entry refuses the case instant (IR-PA §1).
  */
-import type { CycleRecord, CycleSunrise, DayPanchanga, KaranaName, Place } from '@shared/types'
+import type { CycleRecord, CycleSunrise, DayPanchanga, KaranaName, PanchangaCycle, Place } from '@shared/types'
 import { sweJulday } from '../ephemeris'
 import { jdToGregorian } from '../math'
 import { dayPanchanga } from '../panchanga'
-import { panchangaCycleDetail, panchangaCycleInRange, type PanchangaCycleDetail } from '../panchangaCycle'
+import { panchangaCycleAt, panchangaCycleInRange } from '../panchangaCycle'
 import type { DumpExtContext } from './context'
 import { SKY_P1_ELEVATION_M, skyHighLatitude } from './sky'
 
@@ -88,8 +88,7 @@ function sunrise(s: CycleSunrise): DumpCycleSunrise {
   }
 }
 
-function placeOf(lat: number, d: PanchangaCycleDetail, day: DumpPanchangaCyclePlace['day']): DumpPanchangaCyclePlace {
-  const c = d.cycle
+function placeOf(lat: number, c: PanchangaCycle, day: DumpPanchangaCyclePlace['day']): DumpPanchangaCyclePlace {
   return {
     lat,
     calendar_ayanamsa: c.calendarAyanamsa,
@@ -118,15 +117,15 @@ export function panchangaCycleExtDump(ctx: DumpExtContext): DumpPanchangaCycleEx
   if (sweJulday(g.year, g.month, g.day, 0) !== N - 0.5) throw new Error(`panchanga-cycle-ext: civil date of JD ${N - 0.5} does not round-trip`)
   const date = `${pad(g.year, 4)}-${pad(g.month, 2)}-${pad(g.day, 2)}`
 
-  const placeAt = (place: Place): { out: DumpPanchangaCyclePlace; detail: PanchangaCycleDetail } => {
-    const detail = panchangaCycleDetail(place, s, jd, { fixedOffsetMinutes: offsetMinutes })
+  const placeAt = (place: Place): { out: DumpPanchangaCyclePlace; cycle: PanchangaCycle } => {
+    const cycle = panchangaCycleAt(place, s, jd, { fixedOffsetMinutes: offsetMinutes })
     const day = { date, yoga_vriddhi: dayPanchanga(date, place, s, offsetMinutes).yogaVriddhi }
-    return { out: placeOf(place.lat, detail, day), detail }
+    return { out: placeOf(place.lat, cycle, day), cycle }
   }
   const p0 = r.input.place
   const P0 = placeAt(p0)
   const P1 = placeAt({ ...p0, lat: skyHighLatitude(p0.lat), elevation: SKY_P1_ELEVATION_M })
-  const karana = P0.detail.cycle.karana
+  const karana = P0.cycle.karana
   return {
     jd_ut: jd,
     places: [P0.out, P1.out],

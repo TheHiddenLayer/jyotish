@@ -50,19 +50,19 @@ export interface DumpDashaWindowExt {
 
 function envelope(ctx: DumpExtContext, args: EnvelopeArgs): DumpDashaEnvelope {
   try {
-    const { envelope: e, edgesMs, pieces } = dashaEnvelopeFrom(ctx.chart, args)
+    const { envelope: e, edgesMs } = dashaEnvelopeFrom(ctx.chart, args)
     return {
       start_jd: args.startJdUt,
       end_jd: args.endJdUt,
       depth: args.depth,
       edges_ms: edgesMs,
-      boundaries: e.boundaries.map((b, i) => ({
+      boundaries: e.boundaries.map((b) => ({
         path: b.path,
         level: b.level,
         jd: b.jdUt,
         shift_minus_days: b.shiftMinusDays,
         shift_plus_days: b.shiftPlusDays,
-        pieces: pieces[i] as [number, number][], // index-aligned with the boundaries (EnvelopeResult)
+        pieces: b.pieces,
       })),
       max_dev_days: e.maxDevDays,
     }

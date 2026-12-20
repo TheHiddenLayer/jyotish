@@ -15,9 +15,9 @@ import { JD_UT_MIN } from '@shared/constants'
 import { computeChart, computeChartForInstant, DEFAULT_CALC_SETTINGS, initEphemeris, type InstantCase, sweDeltaTSeconds } from '@engine/index'
 import { chara, charaChartFromLongitudes, computeDashas, expandDasha, moonCrossing, nakshatraTimeFraction, seDashaEphemeris, type CharaChart } from '@engine/dasha'
 import { makeCalendarYearModel } from '@engine/dasha/calendarYear'
-import { dashaBoundaryEnvelope, dashaEnvelopeFrom, dashaWindowFrom, type EnvelopeResult, expandDashaWindow, meetsWindow, signChanges, trialCalendarMap, windowOf, ZoneClock } from '@engine/dasha/window'
+import { charaEdges, charaSplits, dashaBoundaryEnvelope, dashaEnvelopeFrom, dashaWindowFrom, type EnvelopeResult, expandDashaWindow, meetsWindow, signChanges, type SkyAt, trialCalendarMap, windowOf, ZoneClock } from '@engine/dasha/window'
 import { lagnaPosition, siderealPosition, withUserDeltaT } from '@engine/ephemeris'
-import { placeGeo } from '@engine/math'
+import { placeGeo, splitLongitude } from '@engine/math'
 import { jdAtMs } from '@engine/sensitivity'
 import { mergeCalcSettings } from '@engine/settings'
 import { mulberry32 } from '../bhavesha/helpers'
@@ -191,9 +191,8 @@ function trialShift(trial: ChartResult, system: DashaSystem, p: DashaPeriod): nu
  * `shiftPlusDays`, one piece holding 0, no −0.
  */
 function expectPieceShape(r: EnvelopeResult, label: string): void {
-  expect(r.pieces, label).toHaveLength(r.envelope.boundaries.length)
-  r.envelope.boundaries.forEach((x, i) => {
-    const got = r.pieces[i] as [number, number][]
+  r.envelope.boundaries.forEach((x) => {
+    const got = x.pieces
     const at = `${label} ${x.path.join('/')}`
     expect(got.length, at).toBeGreaterThan(0)
     got.forEach(([lo, hi], j) => {
@@ -211,7 +210,7 @@ function expectPieceShape(r: EnvelopeResult, label: string): void {
 function expectPieces(r: EnvelopeResult, want: [number, number][][] | undefined, tol: number, label: string): void {
   expectPieceShape(r, label)
   r.envelope.boundaries.forEach((x, i) => {
-    const got = r.pieces[i] as [number, number][]
+    const got = x.pieces
     const at = `${label} ${x.path.join('/')}`
     const w = want?.[i] ?? [[x.shiftMinusDays, x.shiftPlusDays]]
     expect(got.length, at).toBe(w.length)
@@ -465,7 +464,7 @@ describe('DA2 vectors (IR-DA §8.3)', () => {
       expect(Object.is(x.shiftPlusDays, 0)).toBe(true)
     }
     expect(Object.is(r.envelope.maxDevDays, 0)).toBe(true)
-    expect(r.pieces.every((ps) => ps.length === 1 && Object.is(ps[0]?.[0], 0) && Object.is(ps[0]?.[1], 0))).toBe(true)
+    expect(r.envelope.boundaries.every(({ pieces: ps }) => ps.length === 1 && Object.is(ps[0]?.[0], 0) && Object.is(ps[0]?.[1], 0))).toBe(true)
     for (const system of ['yogini', 'ashtottari', 'chara'] as const) {
       const t = chart.dashas[system]
       const env = dashaEnvelopeFrom(chart, { system, uncertaintySec: 0, depth: 2, startJdUt: t.jdBirthUt - 3650, endJdUt: t.jdBirthUt + 3650 }).envelope
@@ -681,10 +680,10 @@ describe('DA2 checks that do not use §3.5 (IR-DA §3.7)', () => {
       expect(r.envelope.boundaries.length).toBeGreaterThan(0)
       const ks = candidates(uMs, r.edgesMs, c.extraEdges)
       const trials = new Map(ks.map((k) => [k, trialAt(k)]))
-      r.envelope.boundaries.forEach((x, i) => {
+      r.envelope.boundaries.forEach((x) => {
         const p = periodAt(chart, tree, x.path)
         const at = `${c.label} ${x.path.join('/')}`
-        const pieces = r.pieces[i] ?? []
+        const pieces = x.pieces
         const shifts = ks.map((k) => {
           const s = trialShift(trials.get(k) as ChartResult, c.system, p)
           if (s === null) throw new Error(`${at}: no counterpart at k=${k}`)
@@ -775,12 +774,79 @@ describe('DA2 checks that do not use §3.5 (IR-DA §3.7)', () => {
         periods.forEach((p, j) => {
           const s = trialShift(trial, c.system, p)
           if (s === null) throw new Error(`${c.label}: no counterpart of ${p.path.join('/')} at k=${k}`)
-          expect((r.pieces[j] ?? []).some(([lo, hi]) => s >= lo - SECOND && s <= hi + SECOND), `${c.label} ${p.path.join('/')} k=${k}`).toBe(true)
+          expect((r.envelope.boundaries[j]?.pieces ?? []).some(([lo, hi]) => s >= lo - SECOND && s <= hi + SECOND), `${c.label} ${p.path.join('/')} k=${k}`).toBe(true)
         })
       }
     }
   })
 })
+
+/** The k in (from, to] where `f(k) ≥ 0` differs from `f(k − 1) ≥ 0`, by a scan of every ms (§3.5's sign changes). */
+function signFlips(f: (k: number) => number, from: number, to: number): number[] {
+  const out: number[] = []
+  let prev = f(from) >= 0
+  for (let k = from + 1; k <= to; k++) {
+    const cur = f(k) >= 0
+    if (cur !== prev) out.push(k)
+    prev = cur
+  }
+  return out
+}
+
+/**
+ * A synthetic sky for `charaEdges` and `charaSplits` (§3.5): every body fixed in its sign at speed +1°/day (no station,
+ * both knrao comparisons false and fixed), except the bodies in `moving`; Ketu's speed is Rāhu's, as the engine's.
+ */
+function syntheticSky(moving: Partial<Record<PlanetId | 'As', { lon: (k: number) => number; speed?: (k: number) => number }>>): SkyAt {
+  const fixed: Record<PlanetId | 'As', number> = { As: 100, Su: 15, Mo: 45, Ma: 70, Me: 105, Ju: 195, Ve: 225, Sa: 255, Ra: 285, Ke: 315 }
+  const speed = (body: PlanetId, k: number): number => moving[body]?.speed?.(k) ?? 1
+  return {
+    lon: (body, k) => moving[body]?.lon(k) ?? fixed[body],
+    speed: (body, k) => speed(body === 'Ke' ? 'Ra' : body, k),
+  }
+}
+
+/**
+ * §3.5's Chara classification at jd(k), from the engine's positions: the Lagna's sign and the nine signs, and the two
+ * knrao degree comparisons `degInSign(Ma) > degInSign(Ke)`, `degInSign(Sa) > degInSign(Ra)`.
+ */
+function charaClassOf(chart: ChartResult, settings: CalcSettings): (k: number) => { signs: string; cmp: string } {
+  const geo = placeGeo(chart.input.place)
+  return (k) => {
+    const jd = jdAtMs(chart.time.jdUt, k)
+    const lon = (g: PlanetId): number => siderealPosition(jd, g, settings, geo).lon
+    const deg = (g: PlanetId): number => lon(g) % 30
+    return {
+      signs: [Math.floor(lagnaPosition(jd, geo, settings).lon / 30), ...PLANET_IDS.map((g) => Math.floor(lon(g) / 30))].join(','),
+      cmp: [deg('Ma') > deg('Ke'), deg('Sa') > deg('Ra')].join(','),
+    }
+  }
+}
+
+/** The Chara E_struct of `chart` over ±U: every edge changes the classification, and each changed minute of a 1-minute scan holds exactly one. */
+function expectEdgesOnMinuteScan(chart: ChartResult, settings: CalcSettings, uMs: number): { edges: number[]; cls: (k: number) => { signs: string; cmp: string } } {
+  const cls = charaClassOf(chart, settings)
+  const key = (k: number): string => {
+    const c = cls(k)
+    return `${c.signs};${c.cmp}`
+  }
+  const tree = chart.dashas.chara
+  const r = dashaEnvelopeFrom(chart, { system: 'chara', uncertaintySec: uMs / 1000, depth: 1, startJdUt: tree.jdBirthUt, endJdUt: tree.jdBirthUt + 3650 })
+  const changed: [number, number][] = []
+  let prev = key(-uMs)
+  for (let k = -uMs + 60_000; k <= uMs; k += 60_000) {
+    const c = key(k)
+    if (c !== prev) changed.push([k - 60_000, k])
+    prev = c
+  }
+  expect(changed.length).toBeGreaterThan(0)
+  for (const [lo, hi] of changed) expect(r.edgesMs.filter((e) => e > lo && e <= hi), `(${lo}, ${hi}]`).toHaveLength(1)
+  for (const e of r.edgesMs) {
+    expect(key(e - 1), `edge ${e}`).not.toBe(key(e))
+    expect(changed.some(([lo, hi]) => e > lo && e <= hi), `edge ${e} in a changed minute`).toBe(true)
+  }
+  return { edges: r.edgesMs, cls }
+}
 
 describe('§3.5 zone offsets and station splits', () => {
   it('the trial calendar maps on one ZoneClock are bit-identical to the trial trees\' own calendarYear models (DST, clock, fixed; 120 years)', () => {
@@ -824,9 +890,11 @@ describe('§3.5 zone offsets and station splits', () => {
     expect(clock.transitionsIn(spring, spring + 3_600_000)).toEqual([])
   })
 
-  it('Chara knrao where Saturn\'s speed crosses the mean node\'s within ±U: each edge is a change of a 1-minute scan, one per changed minute', () => {
+  it('Chara knrao where Saturn\'s speed crosses the mean node\'s within ±U: each edge is a sign change of a 1-minute scan, one per changed minute', () => {
     // SWE (pyswisseph, Lahiri, mean node): Saturn's speed equals the mean node's, −0.052992°/day, at JD 2450695.4588737497
-    // (1997-09-03 23:00:47 UT; Saturn 355.62° in Pi, Rāhu 146.21° in Le); this birth is that instant in IST at Chennai
+    // (1997-09-03 23:00:47 UT; Saturn 355.62° in Pi, Rāhu 146.21° in Le); this birth is that instant in IST at Chennai.
+    // Neither knrao comparison flips within ±6 h here, so every edge is a change of the signs: this chart shows that the
+    // split at the speed crossing adds no edge; the split itself is shown on a synthetic sky below.
     const place = inputOf(da2('DA2-D-04')).place
     const input: ChartInput = { name: 'Chennai 1997-09-04 04:30:47 (Saturn as fast as the mean node)', dateTime: { year: 1997, month: 9, day: 4, hour: 4, minute: 30, second: 47 }, place, timeMode: 'zone', offsetChoice: null }
     const settings = settingsOf()
@@ -837,27 +905,86 @@ describe('§3.5 zone offsets and station splits', () => {
     const jd = (k: number): number => jdAtMs(chart.time.jdUt, k)
     const speedGap = (k: number): number => siderealPosition(jd(k), 'Sa', settings, geo).speedLon - siderealPosition(jd(k), 'Ra', settings, geo).speedLon
     expect(speedGap(-uMs) * speedGap(uMs)).toBeLessThan(0)
-    // §3.5's Chara classification at jd(k): the Lagna's sign, the nine signs, the two knrao degree comparisons
-    const cls = (k: number): string => {
-      const lon = (g: PlanetId): number => siderealPosition(jd(k), g, settings, geo).lon
-      const deg = (g: PlanetId): number => lon(g) % 30
-      return [Math.floor(lagnaPosition(jd(k), geo, settings).lon / 30), ...PLANET_IDS.map((g) => Math.floor(lon(g) / 30)), deg('Ma') > deg('Ke'), deg('Sa') > deg('Ra')].join(',')
-    }
-    const tree = chart.dashas.chara
-    const r = dashaEnvelopeFrom(chart, { system: 'chara', uncertaintySec: uMs / 1000, depth: 1, startJdUt: tree.jdBirthUt, endJdUt: tree.jdBirthUt + 3650 })
-    const changed: [number, number][] = []
-    let prev = cls(-uMs)
-    for (let k = -uMs + 60_000; k <= uMs; k += 60_000) {
-      const c = cls(k)
-      if (c !== prev) changed.push([k - 60_000, k])
-      prev = c
-    }
-    expect(changed.length).toBeGreaterThan(0)
-    for (const [lo, hi] of changed) expect(r.edgesMs.filter((e) => e > lo && e <= hi), `(${lo}, ${hi}]`).toHaveLength(1)
-    for (const e of r.edgesMs) {
-      expect(cls(e - 1), `edge ${e}`).not.toBe(cls(e))
-      expect(changed.some(([lo, hi]) => e > lo && e <= hi), `edge ${e} in a changed minute`).toBe(true)
-    }
+    const { edges, cls } = expectEdgesOnMinuteScan(chart, settings, uMs)
+    for (const e of edges) expect(cls(e - 1).cmp, `edge ${e}`).toBe(cls(e).cmp)
+  })
+
+  it('Chara knrao where Mars\'s degree passes Ketu\'s within ±U: the comparison edge is in E_struct at SWE\'s instant, and every edge is a change of a 1-minute scan', () => {
+    // SWE (pyswisseph, Lahiri, mean node; derived, the working in IR-DA §9 item 2): degInSign(Ma) = degInSign(Ke) =
+    // 10.734745° (Mars 310.734745° in Aq, Ketu 280.734745° in Cp) at JD 2451553.5424004770 (2000-01-10 01:01:03.4 UT),
+    // Mars gaining 0.828°/day on Ketu; no other sign of Mars or Ketu changes within ±6 h. This birth is 28.9 minutes later.
+    const place = inputOf(da2('DA2-D-04')).place
+    const input: ChartInput = { name: 'Chennai 2000-01-10 07:00 (Mars past Ketu in degree)', dateTime: { year: 2000, month: 1, day: 10, hour: 7, minute: 0, second: 0 }, place, timeMode: 'zone', offsetChoice: null }
+    const settings = settingsOf()
+    expect(settings.dasha.chara.variant).toBe('knrao')
+    const chart = chartOf(input, settings)
+    const uMs = 21_600_000
+    const { edges, cls } = expectEdgesOnMinuteScan(chart, settings, uMs)
+    const flips = edges.filter((e) => cls(e - 1).cmp !== cls(e).cmp)
+    expect(flips).toHaveLength(1)
+    const e = flips[0] as number
+    expect(cls(e - 1).signs).toBe(cls(e).signs)
+    // Mars passes Ketu in degree (false to true); Saturn against Rāhu is unchanged
+    const [ma0, sa0] = cls(e - 1).cmp.split(',')
+    const [ma1, sa1] = cls(e).cmp.split(',')
+    expect([ma0, ma1, sa1]).toEqual(['false', 'true', sa0])
+    const kSwe = (2451553.542400477 - chart.time.jdUt) * MS
+    expect(Math.abs(e - kSwe)).toBeLessThan(1000)
+  })
+
+  it('charaEdges on a synthetic sky: a knrao comparison that flips twice within one 10-minute cell is found through the split where the two speeds are equal', () => {
+    // Saturn's degree dips below Rāhu's on (k0 − 200000, k0 + 200000) only, both flips inside the cell (1200000, 1800000];
+    // their speeds are equal at k0 alone, and neither stations (Saturn's speed stays within −0.053 ± 0.01°/day).
+    const uMs = 21_600_000
+    const k0 = 1_500_000
+    const c = 2.5e-18
+    const sky = syntheticSky({
+      Ra: { lon: (k) => 145.5 - (0.053 * k) / MS, speed: () => -0.053 },
+      Sa: { lon: (k) => 355.5 - (0.053 * k) / MS + c * (k - k0) ** 2 - 1e-7, speed: (k) => -0.053 + 2 * c * (k - k0) * MS },
+    })
+    expect(charaSplits(sky.speed, uMs, false, true)).toEqual(signFlips((k) => sky.speed('Sa', k) - sky.speed('Ra', k), 0, 3_600_000))
+    expect(charaSplits(sky.speed, uMs, false, true)).toEqual([k0])
+    expect(charaSplits(sky.speed, uMs, false, false)).toEqual([])
+    const saPastRa = (k: number): boolean => splitLongitude(sky.lon('Sa', k)).deg > splitLongitude(sky.lon('Ra', k)).deg
+    const flips = signFlips((k) => (saPastRa(k) ? 1 : -1), 1_200_000, 1_800_000)
+    expect(flips).toHaveLength(2)
+    // the cell's two ends agree, so only the split at k0 lets the search see the flips; elsewhere the comparison is fixed
+    expect(saPastRa(1_200_000)).toBe(saPastRa(1_800_000))
+    expect(charaEdges(sky, settingsOf(), uMs)).toEqual(flips)
+  })
+
+  it('charaEdges on a synthetic sky: a true node\'s two stations 30 minutes apart are found at the 10-minute step, and the cusp it crosses on both sides of its first station, inside one 10-minute cell, is found', () => {
+    // Rāhu = 150° + p(k − m), p(τ) = A (w² τ − τ³ / 3) + C: its speed A (w² − τ²) is positive only between the stations
+    // m ∓ w (900000 and 2700000 ms, one clock hour's cell; on the ms grid 900000 and 2700001, as a speed of exactly 0 is
+    // not retrograde, §3.5), and it is below the Le/Vi cusp near 800000..1000000, on both sides of the first station
+    // (one 10-minute cell), and again from about 3600000. Mars's speed equals Rāhu's at m ∓ 680000 (the knrao difference).
+    // Ketu is held in Aquarius so that each edge is Rāhu's alone.
+    const uMs = 21_600_000
+    const m = 1_800_000
+    const w = 900_000
+    const A = 1e-22
+    const C = (2 / 3) * A * w ** 3 - A * w * 1e10
+    const sky = syntheticSky({
+      Ra: { lon: (k) => 150 + A * (w * w * (k - m) - (k - m) ** 3 / 3) + C, speed: (k) => A * (w * w - (k - m) ** 2) * MS },
+      Ma: { lon: () => 70, speed: () => 0.003 },
+    })
+    const stations = signFlips((k) => sky.speed('Ra', k), 0, 3_600_000)
+    expect(stations).toEqual([900_000, 2_700_001])
+    const gap = signFlips((k) => sky.speed('Ma', k) - sky.speed('Ke', k), 0, 3_600_000)
+    expect(gap).toHaveLength(2)
+    expect(charaSplits(sky.speed, uMs, true, false)).toEqual(stations)
+    expect(charaSplits(sky.speed, uMs, true, true)).toEqual([...stations, ...gap].sort((x, y) => x - y))
+    // at an hourly step (the mean node's) neither pair is seen: the premise of the 10-minute step (§3.5)
+    expect(charaSplits(sky.speed, uMs, false, true)).toEqual([])
+    const sign = (k: number): number => splitLongitude(sky.lon('Ra', k)).sign
+    const edges = signFlips((k) => (sign(k) === 5 ? 1 : -1), 0, 4_000_000)
+    expect(edges).toHaveLength(3)
+    expect(edges.slice(0, 2).every((e) => e > 600_000 && e <= 1_200_000)).toBe(true)
+    // Rāhu falls monotonically before the first station and after the second, so no edge lies outside (0, 4000000]
+    expect([sign(-uMs), sign(4_000_000)]).toEqual([sign(0), sign(uMs)])
+    const bphs = { dasha: { chara: { variant: 'bphs' as const } } }
+    expect(charaEdges(sky, settingsOf({ ...bphs, core: { nodes: { type: 'true' } } }), uMs)).toEqual(edges)
+    expect(charaEdges(sky, settingsOf(bphs), uMs)).toEqual(edges.slice(2))
   })
 
   it('signChanges finds two sign changes 30 minutes apart at a 10-minute step, each at the first ms of the new sign', () => {

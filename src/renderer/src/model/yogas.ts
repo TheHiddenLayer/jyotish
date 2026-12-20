@@ -367,6 +367,15 @@ export function optionLabel(key: string, value: string): string | null {
   return null
 }
 
+/** The labels of a calculation setting's options other than `value`, in the catalogue's order (`model/settingsMeta`). */
+export function otherOptionLabels(key: string, value: string): string[] {
+  for (const grp of CALC_SETTING_CATALOGUE) {
+    const item = grp.items.find((i) => i.technical.key === key)
+    if (item) return (item.options ?? []).filter((op) => op.value !== value).map((op) => op.label)
+  }
+  return []
+}
+
 /** The Rule fact's title for a variant yoga: the rule in force by its Settings option label, and where it is set. */
 export function ruleInForceTitle(id: string, value: string): string | null {
   const key = VARIANT_SETTING[id]
@@ -874,8 +883,8 @@ export function ruleDisputes(item: Pick<YogaResultItem, 'id' | 'ruleVariant'>): 
   if (id.startsWith('mahapurusha.')) return [{ q: 'Q7', parts: ['Phaladīpikā 6.4 and B. V. Raman also count the kendras from the Moon.'] }]
   if (id.startsWith('viparita.'))
     return [
-      { q: 'Q3', parts: ['P. V. R. Narasimha Rao: each lord in its own dusthāna only (the ', o(6), ' lord in the ', o(6), ', and so on).'] },
-      { q: 'Q18', parts: ['Phaladīpikā 6.57’s second clause: the dusthāna joined or aspected by malefics.'] },
+      { q: 'Q3', parts: ['P. V. R. Narasimha Rao: each lord in its own duḥsthāna only (the ', o(6), ' lord in the ', o(6), ', and so on).'] },
+      { q: 'Q18', parts: ['Phaladīpikā 6.57’s second clause: the duḥsthāna joined or aspected by malefics.'] },
     ]
   switch (id) {
     case 'gajakesari':
@@ -884,7 +893,7 @@ export function ruleDisputes(item: Pick<YogaResultItem, 'id' | 'ruleVariant'>): 
           { q: 'Q20', parts: [g('Ju'), ' in a kendra from ', g('Mo'), ' only (B. V. Raman, yoga 1; Phaladīpikā 6.14), the other value of this setting. P. V. R. Narasimha Rao’s form, from the Moon with BPHS’s clauses, is neither value.'], setting: 'yogas.gajakesari' },
           { q: 'Q5', parts: ['B. V. Raman’s sign labels, which fit neither the compound nor the natural relationship. The natural relationship is a setting.'], setting: 'jaimini.dignity.relationshipMode' },
         ]
-      if (v === 'moon-kendra') return [{ q: 'Q20', parts: [g('Ju'), ' in a kendra from ', LA, ' or ', g('Mo'), ', joined or aspected by a benefic, free of debilitation, combustion and an inimical sign (BPHS 36.3–4), the other value of this setting.'], setting: 'yogas.gajakesari' }]
+      if (v === 'moon-kendra') return [{ q: 'Q20', parts: [g('Ju'), ' in a kendra from ', LA, ' or ', g('Mo'), ', joined or aspected by a benefic, not debilitated, combust or in an inimical sign (BPHS 36.3–4), the other value of this setting.'], setting: 'yogas.gajakesari' }]
       return []
     case 'kemadruma':
       if (v === 'bphs-37.11')
@@ -892,7 +901,7 @@ export function ruleDisputes(item: Pick<YogaResultItem, 'id' | 'ruleVariant'>): 
           { q: 'Q21', parts: ['No ', tara('tārāgraha'), ' in the ', o(2), ' or the ', o(12), ' from ', g('Mo'), ', with no clause for its sign or the kendras (Bṛhat Jātaka 13.3; Raman, yoga 5), the other value of this setting.'], setting: 'yogas.kemadruma' },
           { q: 'Q6', parts: ['Santhanam’s English excepts ', g('Su'), ' from both clauses; here ', g('Su'), ' counts in the ', { la: 'Lagna' }, ' clause, as the Sanskrit and P. V. R. Narasimha Rao read it.'] },
         ]
-      if (v === 'bj-13.3') return [{ q: 'Q21', parts: ['No ', tara('tārāgraha'), ' with ', g('Mo'), ' or in the ', o(2), ' or ', o(12), ' from it, and none of the seven grahas but ', g('Mo'), ' in a kendra from ', LA, ' (BPHS 37.11), the other value of this setting.'], setting: 'yogas.kemadruma' }]
+      if (v === 'bj-13.3') return [{ q: 'Q21', parts: ['No ', tara('tārāgraha'), ' with ', g('Mo'), ' or in the ', o(2), ' or ', o(12), ' from it, and none of the seven grahas but ', g('Mo'), ' in a kendra from ', LA, ' (BPHS 37.11–13), the other value of this setting.'], setting: 'yogas.kemadruma' }]
       return []
     case 'adhi':
       return [{ q: 'Q10', parts: ['B. V. Raman: one or two benefics suffice; Phaladīpikā 6.42 also counts from ', LA, '; Santhanam adds conditions (Lagnādhi).'] }]

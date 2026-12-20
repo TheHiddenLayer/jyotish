@@ -41,8 +41,49 @@ const NAKSHATRA = [
   'Aśvinī', 'Bharaṇī', 'Kṛttikā', 'Rohiṇī', 'Mṛgaśirā', 'Ārdrā', 'Punarvasu', 'Puṣya', 'Āśleṣā', 'Maghā', 'Pūrvaphalgunī', 'Uttaraphalgunī', 'Hasta', 'Citrā',
   'Svātī', 'Viśākhā', 'Anurādhā', 'Jyeṣṭhā', 'Mūla', 'Pūrvāṣāḍhā', 'Uttarāṣāḍhā', 'Śravaṇa', 'Dhaniṣṭhā', 'Śatabhiṣaj', 'Pūrvabhādrapadā', 'Uttarabhādrapadā', 'Revatī',
 ]
+// shared/constants/labels.ts TITHI_NAMES (1–14 within a pakṣa), IAST; tithi 15 Pūrṇimā, tithi 30 Amāvāsyā.
+const TITHI = ['Pratipadā', 'Dvitīyā', 'Tṛtīyā', 'Caturthī', 'Pañcamī', 'Ṣaṣṭhī', 'Saptamī', 'Aṣṭamī', 'Navamī', 'Daśamī', 'Ekādaśī', 'Dvādaśī', 'Trayodaśī', 'Caturdaśī']
 /** The side's three sections, by their headings' ids, in order. */
 const SECTIONS = 'bf-res-h,bf-prev-h,bf-sens-h'
+
+// The sheet's figures, restated from their rules so the checks hold its text to the engine's values (D24: the sheet
+// only formats them). Angles truncate (shared/format.ts `splitAbsolute`, step by step); degrees are unpadded.
+const p2 = (n) => String(n).padStart(2, '0')
+/** `19°24′11″` (model/format.ts `degMinSec`). */
+function dms(x) {
+  const d = Math.trunc(x)
+  const m = Math.trunc((x - d) * 60)
+  return `${d}°${p2(m)}′${p2(Math.trunc((x - d - m / 60) * 3600))}″`
+}
+/** `24°37′` (model/format.ts `degMin`). */
+function dm(x) {
+  const d = Math.trunc(x)
+  return `${d}°${p2(Math.trunc((x - d) * 60))}′`
+}
+/** Tithi 1–30 in IAST (model/names.ts `tithiLabel`): `Kṛṣṇa Caturdaśī`, `Pūrṇimā`. */
+const tithiText = (t1) => (t1 === 15 ? 'Pūrṇimā' : t1 === 30 ? 'Amāvāsyā' : `${t1 <= 15 ? 'Śukla' : 'Kṛṣṇa'} ${TITHI[(t1 - 1) % 15]}`)
+/** A daśā balance in years, compact (shared/format.ts `formatDashaDuration` over `ymdFromYears`, ε 1e-6 day): `14y 2m 3d`. */
+function balanceText(L, Y) {
+  const Lp = L + 1e-6 / Y
+  const y = Math.floor(Lp)
+  const r = (Lp - y) * 12
+  const m = Math.floor(r)
+  const d = Math.floor((r - m) * (Y / 12))
+  return y > 0 ? `${y}y ${m}m ${d}d` : m > 0 ? `${m}m ${d}d` : `${d}d`
+}
+/** A UTC offset in minutes to the whole second (model/intakeChecks.ts `offsetLabel`): `+05:21:07`, `UTC+05:30`. */
+function offsetText(minutes, utc = false) {
+  const t = Math.round(Math.abs(minutes) * 60)
+  const s = t % 60
+  return `${utc ? 'UTC' : ''}${minutes < 0 && t > 0 ? '−' : '+'}${p2(Math.floor(t / 3600))}:${p2(Math.floor((t % 3600) / 60))}${s ? `:${p2(s)}` : ''}`
+}
+/** Local mean time against the zone's clock (model/intakeChecks.ts `offsetGapText`, the span of astro-core §1.4.8). */
+function gapText(lmt, zone, clock) {
+  const t = Math.round(Math.abs(zone - lmt) * 60)
+  if (t === 0) return `same as ${clock}`
+  const span = [Math.floor(t / 3600) ? `${Math.floor(t / 3600)} h` : '', Math.floor(t / 60) % 60 ? `${Math.floor(t / 60) % 60} min` : '', t % 60 ? `${t % 60} s` : ''].filter(Boolean).join(' ')
+  return `${span} ${lmt < zone ? 'behind' : 'ahead of'} ${clock}`
+}
 
 /** A longitude as the preview writes one end of a range: the sign's abbreviation, then degrees and minutes truncated. */
 function signDegMin(lon) {
@@ -266,7 +307,6 @@ function sheetFit() {
   return { w: innerWidth, h: innerHeight, parts, side, out, docX: document.documentElement.scrollWidth - innerWidth }
 }
 
-/** In the page: the side panel has caught up with the fields (resolved, previewed, sensitivity said, nothing stale). */
 /**
  * In the page: the Birth-time uncertainty control (ruling W11). Its labels (a no-break space shown as `⍽`), and every
  * option one line of 28 px with its whole label (none cut, none wrapped), all on one row, inside the form row.
@@ -296,6 +336,7 @@ function uncertaintyRow() {
   }
 }
 
+/** In the page: the side panel has caught up with the fields (resolved, previewed, sensitivity said, nothing stale). */
 function sideSettled(sentence) {
   const s = document.querySelector('.view-birthform .bf-side')
   if (!s || s.querySelector('.side-sec.stale')) return false
@@ -369,7 +410,7 @@ function shownText(sel) {
 }
 
 /**
- * The Resolved panel's LMT row (DESIGN §5 `LMT +05:21:06 8 min 53 s behind IST · reference only`), audited in the page:
+ * The Resolved panel's LMT row (DESIGN §5 `LMT +05:21:07 8 min 53 s behind IST · reference only`), audited in the page:
  * its parts, how many lines they take, and whether the `reference only` note is in view, whole, inside the row. A note
  * that starts a line has its dot outside the row's left edge (clipped); a note on the offset's line has its dot in view.
  * It was held to one line, and the note dropped out whenever the gap was long (`44 min 11 s behind CEST`, Tromsø;
@@ -473,7 +514,6 @@ export async function run(ctx) {
     const opt = page.locator('#bf-place-list [role="option"]').filter({ hasText: 'Chennai' }).first()
     await opt.waitFor()
     const optText = (await opt.innerText()).replace(/\s+/g, ' ')
-    ctx.check(/Chennai/.test(optText) && /Tamil Nadu, India · Asia\/Kolkata · pop\. \d/.test(optText) && /13°0\d′N 80°1\d′E/.test(optText), `first Chennai result: "${optText}"`)
     await opt.click()
     ctx.check((await page.locator('#bf-tz').inputValue()) === 'Asia/Kolkata', 'time zone filled from the place (Asia/Kolkata)')
     // A pick ends the search: a second on, the field (still focused) says nothing of one (it used to say "searching…").
@@ -482,7 +522,6 @@ export async function run(ctx) {
     ctx.check(afterClick.at === 'bf-place-input' && afterClick.asides.length === 0, `1 s after a pick by click, the focused place field has no aside (${JSON.stringify(afterClick.asides)})`)
     const lat = Number(await page.locator('#bf-lat').inputValue())
     const lon = Number(await page.locator('#bf-lon').inputValue())
-    ctx.check(Math.abs(lat - 13.08) < 0.1 && Math.abs(lon - 80.27) < 0.1, `coordinates filled (${lat}, ${lon})`)
 
     const tags = page.locator('#bf-tags')
     await tags.fill('client')
@@ -499,9 +538,22 @@ export async function run(ctx) {
       const place = (await api.searchPlaces({ query: 'Chennai', limit: 5 })).value.find((p) => p.name === 'Chennai')
       const input = { name: 'x', dateTime: { year: 1987, month: 8, day: 23, hour: 4, minute: 52, second: 0 }, place, timeMode: 'zone', timeAccuracyMin: 15 }
       const t = await api.resolveTime({ input, settings: s.value.calc })
+      // local mean time's offset, asked as the sheet asks it: the same reading on the LMT clock
+      const l = await api.resolveTime({ input: { ...input, timeMode: 'lmt', offsetChoice: null }, settings: s.value.calc })
       const c = await api.computeChart({ input, settings: s.value.calc, opts: { sensitivity: true } })
-      if (!t.ok || !c.ok) throw new Error('engine call failed')
+      if (!t.ok || !l.ok || !c.ok) throw new Error('engine call failed')
+      const b = c.value.bodies
+      const v = c.value.dashas.vimshottari
       return {
+        place: { lat: place.lat, lon: place.lon, elevation: place.elevation },
+        offset: t.value.offsetMinutes,
+        lmt: l.value.offsetMinutes,
+        lagnaDeg: c.value.lagna.degInSign,
+        d9Deg: c.value.vargas.charts.D9.positions.As.vargaDeg,
+        moon: { sign: b.Mo.sign, deg: b.Mo.degInSign, nak: b.Mo.nakshatra.index, pada: b.Mo.nakshatra.pada },
+        sun: { sign: b.Su.sign, deg: b.Su.degInSign },
+        tithi: c.value.panchanga.tithi.index,
+        dasha: { lord: v.periods[0].key, balanceYears: v.balanceYears, yearDays: v.yearDays },
         utc: t.value.utcIso,
         rules: t.value.zoneRules,
         vara: c.value.panchanga.vara,
@@ -515,6 +567,15 @@ export async function run(ctx) {
     })
     await page.waitForFunction(sideSettled, 'Within ±15 min', { timeout: 30_000 })
 
+    // The pick is the gazetteer's Chennai: its row's coordinates to the arcminute (model/intakeView.ts `coordShortText`),
+    // and the fields filled with its own figures.
+    const short = `${dm(Math.abs(eng.place.lat))}${eng.place.lat < 0 ? 'S' : 'N'} ${dm(Math.abs(eng.place.lon))}${eng.place.lon < 0 ? 'W' : 'E'}`
+    ctx.check(
+      /^Chennai\b/.test(optText) && optText.includes(` ${short} `) && /Tamil Nadu, India · Asia\/Kolkata · pop\. \d/.test(optText),
+      `first Chennai result, the gazetteer's (${eng.place.lat}, ${eng.place.lon}: ${short}): "${optText}"`,
+    )
+    ctx.check(Math.abs(lat - eng.place.lat) < 1e-5 && Math.abs(lon - eng.place.lon) < 1e-5, `coordinates filled from the gazetteer's Chennai (${lat}, ${lon}; gazetteer ${eng.place.lat}, ${eng.place.lon})`)
+
     const timeEcho = await page.evaluate(shownText, '#bf-time-echo')
     ctx.check(timeEcho === '04:52:00 IST · window 04:37–05:07 · source Hospital record', `time echo (D35, the engine's offset): "${timeEcho}"`)
     const callout = (await page.locator('.view-birthform .bf-row .bf-callout').first().innerText()).replace(/\s+/g, ' ')
@@ -527,11 +588,12 @@ export async function run(ctx) {
       `before-sunrise note from the engine's vāra (index ${eng.vara.index}, civil ${eng.vara.civilWeekday}, ${minutes} min): "${callout}"`,
     )
     const resolved = await page.evaluate(shownText, '.view-birthform .resolved')
-    ctx.check(
-      // the LMT gap in the span grammar (`8 min 53 s behind IST`; it was `8m 53s`, QA W2A)
-      /^Coordinates 13°05′\d\d″N 80°1\d′\d\d″E \d+ m Zone Asia\/Kolkata UTC\+05:30 · IST UTC instant 1987-08-22 23:22:00 UTC previous day LMT \+05:2\d:\d\d \d+ min \d+ s behind IST · reference only$/.test(resolved),
-      `Resolved panel: "${resolved}"`,
-    )
+    // The place's coordinates and elevation, the zone's offset and local mean time's, each the engine's or the
+    // gazetteer's; the LMT gap in the span grammar (`8 min 53 s behind IST`; it was `8m 53s`, QA W2A).
+    const { lat: pLat, lon: pLon, elevation: pElev } = eng.place
+    const coords = `${dms(Math.abs(pLat))}${pLat < 0 ? 'S' : 'N'} ${dms(Math.abs(pLon))}${pLon < 0 ? 'W' : 'E'} ${pElev === null ? 'elevation unknown' : `${Math.round(pElev) < 0 ? '−' : ''}${Math.abs(Math.round(pElev))} m`}`
+    const wantResolved = `Coordinates ${coords} Zone Asia/Kolkata ${offsetText(eng.offset, true)} · IST UTC instant 1987-08-22 23:22:00 UTC previous day LMT ${offsetText(eng.lmt)} ${gapText(eng.lmt, eng.offset, 'IST')} · reference only`
+    ctx.check(resolved === wantResolved, `Resolved panel, the engine's offsets (zone ${eng.offset} min, LMT ${eng.lmt} min): "${resolved}"${resolved === wantResolved ? '' : `, not "${wantResolved}"`}`)
     // DESIGN §5's own row: the offset, its gap and the note on one line, the note's dot in view.
     const lmtRef = await page.evaluate(lmtRowAudit)
     ctx.check(lmtRef !== null && lmtRef.lines === 1 && lmtRef.ref && lmtRef.dot && lmtRef.allWhole, `the LMT row reads on one line with its note: ${JSON.stringify(lmtRef)}`)
@@ -543,11 +605,14 @@ export async function run(ctx) {
     const checks = await page.evaluate(shownText, '.view-birthform .checks')
     ctx.check(checks === 'unambiguous in ephemeris range zone used by nearby places', `resolution checks: "${checks}"`)
     // one list beside a 204 chart, two columns of them under a grown one: read in order either way
-    const kv = (await page.locator('.view-birthform .prev .kv2').allInnerTexts()).join(' ').replace(/\s+/g, ' ')
-    ctx.check(
-      kv.startsWith(`Lagna ${['Ar', 'Ta', 'Ge', 'Cn', 'Le', 'Vi', 'Li', 'Sc', 'Sg', 'Cp', 'Aq', 'Pi'][eng.lagna]} `) && kv.includes(` D9 ${['Ar', 'Ta', 'Ge', 'Cn', 'Le', 'Vi', 'Li', 'Sc', 'Sg', 'Cp', 'Aq', 'Pi'][eng.d9]} `) && /Daśā \S+ \d+y \d+m \d+d left/.test(kv),
-      `live preview facts are the engine's (lagna ${eng.lagna}, D9 ${eng.d9}): "${kv}"`,
-    )
+    const kv = (await page.locator('.view-birthform .prev .kv2').allInnerTexts()).join(' ').replace(/\s+/g, ' ').trim()
+    // Every value as the engine gives it (Port-C detail-QA intake-8: only the two signs and the Daśā row's shape were
+    // held, so wrong degrees, nakṣatra, tithi or balance passed).
+    const { moon: mo, sun: su, dasha: da } = eng
+    const wantKv =
+      `Lagna ${SIGN_AB[eng.lagna]} ${dms(eng.lagnaDeg)} D9 ${SIGN_AB[eng.d9]} ${dm(eng.d9Deg)} Moon ${SIGN_AB[mo.sign]} ${dms(mo.deg)} ${NAKSHATRA[mo.nak]} ${mo.pada} ` +
+      `Sun ${SIGN_AB[su.sign]} ${dms(su.deg)} Tithi ${tithiText(eng.tithi + 1)} Daśā ${da.lord} ${balanceText(da.balanceYears, da.yearDays)} left`
+    ctx.check(kv === wantKv, `live preview facts are the engine's: "${kv}"${kv === wantKv ? '' : `, not "${wantKv}"`}`)
     const wraps1440 = await page.evaluate(kvWraps)
     ctx.check(wraps1440.length === 0, `at 1440 every Live preview value is one line, the Daśā balance with its 'left' (${JSON.stringify(wraps1440)})`)
     // The preview's chart is judged where it is drawn (onFit) and whole there: at 204 beside its values, else larger
@@ -559,10 +624,14 @@ export async function run(ctx) {
     )
     const say = (await page.locator('.view-birthform .sens-say').innerText()).replace(/\s+/g, ' ')
     const d9 = eng.sens.facts.find((f) => f.fact === 'lagna' && f.varga === 'D9')
+    // The two D9 edges at the engine's birthplace-clock readings (`wallMs`), to the second (truncated), and the Moon's
+    // nakṣatra and pada the engine's.
+    const wall = (c) => (typeof c?.wallMs === 'number' ? new Date(Math.floor(c.wallMs / 1000) * 1000).toISOString().slice(11, 19) : null)
+    const [e0, e1] = d9.changes ?? []
+    const wantSay = `Within ±15 min the D1 Lagna (Karka) and the Moon’s nakṣatra (${NAKSHATRA[mo.nak]} ${mo.pada}) hold. The navāṃśa Lagna does not: it is Vṛścika before ${wall(e0)} and Makara after ${wall(e1)}.`
     ctx.check(
-      say === 'Within ±15 min the D1 Lagna (Karka) and the Moon’s nakṣatra (Āśleṣā 1) hold. The navāṃśa Lagna does not: it is Vṛścika before 04:40:14 and Makara after 04:54:33.' &&
-        d9.changes.length === 2,
-      `Sensitivity sentence (engine D9 changes at ${d9.changes.map((c) => c.atMs).join(', ')} ms): "${say}"`,
+      say === wantSay && d9.changes.length === 2 && e0.atMs <= 0 && e1.atMs > 0,
+      `Sensitivity sentence (engine D9 changes at ${d9.changes.map((c) => `${c.atMs} ms, ${wall(c)}`).join('; ')}): "${say}"${say === wantSay ? '' : `, not "${wantSay}"`}`,
     )
     const caution = (await page.locator('.view-birthform .bf-side .bf-callout').innerText()).replace(/\s+/g, ' ')
     // The caution names each boundary as the chart's banner does (the engine's VARGA_LAGNA_UNSTABLE for this record):
@@ -1536,7 +1605,7 @@ export async function run(ctx) {
     ctx.check(elevRow.text === 'elevation unknown' && elevRow.clear && elevRow.fits && elevRow.inRow, `Tromsø's result row: "${elevRow.text}" (clear of the region line ${elevRow.clear}, whole ${elevRow.fits}, inside the row ${elevRow.inRow})`)
     await ctx.shot('intake-place-elevation-unknown', page.locator('#bf-place-list'))
     await tromso.click()
-    await page.waitForFunction(sideSettled, 'The Lagna is not tested', { timeout: 30_000 })
+    await page.waitForFunction(sideSettled, 'Lagna stability windows are not computed', { timeout: 30_000 })
     const eng = await page.evaluate(async () => {
       const api = window.jyotish
       const s = await api.getSettings()
@@ -1561,7 +1630,7 @@ export async function run(ctx) {
     const lanes = await page.locator('.view-birthform .sens .sens-row > span').allInnerTexts()
     const moon = eng.nak && eng.pada?.status === 'stable' && eng.nak.status === 'stable' ? `the Moon’s nakṣatra (${NAKSHATRA[eng.nak.value]} ${(eng.pada.value % 4) + 1}) holds.` : null
     ctx.check(
-      eng.lagnaComputed === false && !eng.facts.includes('lagna') && eng.polar.join() === 'info' && say.startsWith('The Lagna is not tested this close to the pole. Within ±15 min ') && (moon === null || say.endsWith(moon)),
+      eng.lagnaComputed === false && !eng.facts.includes('lagna') && eng.polar.join() === 'info' && say.startsWith('Lagna stability windows are not computed this close to the pole. Within ±15 min ') && (moon === null || say.endsWith(moon)),
       `engine (Tromsø ${eng.lat}° N): lagnaComputed ${eng.lagnaComputed}, facts ${eng.facts.join(', ')}, SENSITIVITY_LAGNA_POLAR ${eng.polar.join()}; the sentence: "${say}"`,
     )
     ctx.check(
@@ -1601,7 +1670,7 @@ export async function run(ctx) {
     const PACKAGED = process.env['JYOTISH_APP']
     const a = await electron.launch({
       ...(PACKAGED ? { executablePath: PACKAGED } : {}),
-      args: PACKAGED ? [`--user-data-dir=${ud}`] : [ctx.APP_DIR, `--user-data-dir=${ud}`],
+      args: PACKAGED ? [`--user-data-dir=${ud}`, ...ctx.LAUNCH_SWITCHES] : [ctx.APP_DIR, `--user-data-dir=${ud}`, ...ctx.LAUNCH_SWITCHES],
       cwd: ctx.APP_DIR,
       env: { ...process.env, NODE_ENV: 'production', JYOTISH_E2E: '1' },
       timeout: 60_000,
@@ -1697,6 +1766,447 @@ export async function run(ctx) {
       }
       ctx.check(homeSet !== null && homeSet.name === 'Chennai' && homeSet.tz === 'Asia/Kolkata' && Math.abs(homeSet.lat - 13.0827) < 1e-9 && Math.abs(homeSet.lon - 80.2707) < 1e-9, `Enter sets the home place from the coordinates: ${JSON.stringify(homeSet)}`)
       ctx.check(errors.length === 0, `no page errors in the no-tabs instance${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`)
+    } finally {
+      await a.close().catch(() => undefined)
+      rmSync(ud, { recursive: true, force: true })
+    }
+  })
+
+  await ctx.step('intake: Expand opens the chart\'s tab at the press (its chart held, its other sections disabled, then landing with nothing of the shell moved), then on its Overview with the Sandhi Ladder open and the focus inside it (Create, Update, Save as new); closed while held, it opens nothing; an exact time’s head ends flush', async () => {
+    // IN-sandhi §2 and §11, INSTRUMENTS-PORT §6.4 ("open from the intake Expand"); U3 §3.1 Sensitivity (the head names
+    // the window, `exact time` for none, which draws no strip and no Expand). A fresh profile of its own, so the main
+    // run's tabs stay as the later steps read them.
+    const ud = realpathSync(mkdtempSync(join(tmpdir(), 'jyotish-e2e-expand-')))
+    const PACKAGED = process.env['JYOTISH_APP']
+    const a = await electron.launch({
+      ...(PACKAGED ? { executablePath: PACKAGED } : {}),
+      args: PACKAGED ? [`--user-data-dir=${ud}`, ...ctx.LAUNCH_SWITCHES] : [ctx.APP_DIR, `--user-data-dir=${ud}`, ...ctx.LAUNCH_SWITCHES],
+      cwd: ctx.APP_DIR,
+      env: { ...process.env, NODE_ENV: 'production', JYOTISH_E2E: '1' },
+      timeout: 60_000,
+    })
+    try {
+      const p = await a.firstWindow()
+      const errors = []
+      p.on('pageerror', (e) => errors.push(String(e)))
+      await p.waitForSelector('.app', { timeout: 60_000 })
+      const style = p.getByRole('dialog', { name: 'Choose your chart style' })
+      if (await style.waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
+        await style.getByRole('button', { name: /^North Indian/ }).click()
+        await style.waitFor({ state: 'detached' })
+      }
+      await p.getByRole('button', { name: 'New chart' }).first().click()
+      await p.locator(SHEET).waitFor()
+      await p.locator('#bf-name').fill('E2E Expand')
+      await p.locator('#bf-date').fill('15 mar 1980')
+      await p.locator('#bf-time').fill('6:45 am')
+      const place = p.locator('#bf-place-input')
+      await place.click()
+      await place.pressSequentially('Chennai', { delay: 30 })
+      const opt = p.locator('#bf-place-list [role="option"]').filter({ hasText: 'Chennai' }).first()
+      await opt.waitFor()
+      await opt.click()
+      const unc = p.getByRole('radiogroup', { name: 'Birth-time uncertainty' })
+      /** Each side heading's note: its text and right edge, and whether the section draws Expand (and its left edge). */
+      const heads = () =>
+        [...document.querySelectorAll('.view-birthform .bf-side .side-sec > h4')].map((h) => {
+          const note = h.querySelector('.h-note')
+          const btn = h.parentElement?.querySelector(':scope > .btn.small')
+          return { id: h.id, note: (note?.textContent ?? '').replace(/\s+/g, ' '), right: note ? Math.round(note.getBoundingClientRect().right * 100) / 100 : null, expand: btn ? Math.round(btn.getBoundingClientRect().left * 100) / 100 : null }
+        })
+      // an exact time: no Expand, so the Sensitivity note ends where the Resolved and Live preview notes end
+      await unc.getByRole('radio', { name: 'exact', exact: true }).click()
+      await p.waitForFunction(sideSettled, null, { timeout: 30_000 })
+      await p.waitForFunction(() => document.querySelector('#bf-sens-h .h-note')?.textContent === 'exact time', null, { timeout: 10_000 })
+      const exact = await p.evaluate(heads)
+      const sens0 = exact.find((h) => h.id === 'bf-sens-h')
+      const others = exact.filter((h) => h.id !== 'bf-sens-h' && h.right !== null)
+      ctx.check(
+        sens0?.note === 'exact time' && sens0.expand === null && others.length >= 2 && others.every((h) => h.right === sens0.right),
+        `an exact time: the Sensitivity head's note "${sens0?.note}" ends at ${sens0?.right} with no Expand (${sens0?.expand}); the other notes end at ${others.map((h) => `${h.id} ${h.right}`).join(', ')}`,
+      )
+      // ±15 min: the strip and Expand; the note stops short of the button
+      await unc.getByRole('radio', { name: '±15 min', exact: true }).click()
+      await p.waitForFunction(sideSettled, 'Within ±15 min', { timeout: 30_000 })
+      const win = (await p.evaluate(heads)).find((h) => h.id === 'bf-sens-h')
+      ctx.check(win?.expand !== null && win?.right !== null && win.right <= win.expand - 8, `±15 min: the Sensitivity note ends at ${win?.right}, 8 px or more before Expand at ${win?.expand}`)
+      // SCOPE C134 (U3 §1 The opening tab): while the Sensitivity section is stale, Expand is aria-disabled, titled with
+      // why, and a press says why and opens nothing. Backspace after "6:45" leaves "6:4 am", which does not read: for its
+      // 1 s pause the side holds the last strip, dimmed. The press is a click in the page, which leaves the focus in the
+      // field, so the section stays stale through it.
+      const WAIT = 'Expand waits for the sensitivity of the birth data as entered'
+      const timeField = p.locator('#bf-time')
+      await timeField.click()
+      await timeField.evaluate((el) => el.setSelectionRange(4, 4))
+      await p.keyboard.press('Backspace')
+      const stale = await p.evaluate(async () => {
+        const btn = () => document.querySelector('.view-birthform .sens-sec > .btn.small')
+        // drawn as disabled too: no pointer (birthform.css, the land pass)
+        const at = { value: document.querySelector('#bf-time')?.value ?? null, stale: !!btn()?.closest('.side-sec.stale'), off: btn()?.getAttribute('aria-disabled') ?? null, title: btn()?.getAttribute('title') ?? null, cursor: btn() ? getComputedStyle(btn()).cursor : null }
+        btn()?.click()
+        await new Promise((r) => setTimeout(r, 450))
+        return {
+          ...at,
+          said: document.querySelector('.visually-hidden[aria-live="polite"][role="status"]')?.textContent.trim() ?? '',
+          sheet: !!document.querySelector('.view-birthform .bf-sheet'),
+          opening: document.querySelectorAll('[role="tablist"][aria-label="Open charts"] [role="tab"][aria-busy="true"]').length,
+        }
+      })
+      await timeField.pressSequentially('5')
+      await p.waitForFunction(sideSettled, 'Within ±15 min', { timeout: 30_000 })
+      const fresh = await p.evaluate(() => {
+        const b = document.querySelector('.view-birthform .sens-sec > .btn.small')
+        return { value: document.querySelector('#bf-time')?.value ?? null, off: b?.getAttribute('aria-disabled') ?? null, title: b?.getAttribute('title') ?? null }
+      })
+      await timeField.evaluate((el) => el.setSelectionRange(4, 4))
+      await p.keyboard.press('Backspace')
+      await ctx.shot('intake-expand-stale', p.locator('.view-birthform .bf-side'), { page: p, toasts: true })
+      await timeField.pressSequentially('5')
+      await p.waitForFunction(sideSettled, 'Within ±15 min', { timeout: 30_000 })
+      ctx.check(
+        stale.value === '6:4 am' && stale.stale && stale.off === 'true' && stale.cursor === 'default' && stale.title === WAIT && stale.said === WAIT && stale.sheet && stale.opening === 0 && fresh.value === '6:45 am' && fresh.off === null && fresh.title === 'Open the Sandhi Ladder on the Overview',
+        `Expand on a stale Sensitivity section (C134): the time "${stale.value}", the section ${stale.stale ? 'stale' : 'not stale'}, Expand aria-disabled ${stale.off} (cursor ${stale.cursor}) titled "${stale.title}"; a press says "${stale.said}", the sheet ${stale.sheet ? 'stays open' : 'closed'}, ${stale.opening} tabs opening; caught up ("${fresh.value}"), Expand aria-disabled ${fresh.off} titled "${fresh.title}"`,
+      )
+
+      /** After an Expand: the Overview shows the Sandhi Ladder, and the focus is inside the card. */
+      const landed = async (what, name) => {
+        await p.locator(SHEET).waitFor({ state: 'detached', timeout: 30_000 })
+        await p.locator('.chart-header .chart-name', { hasText: name }).waitFor({ timeout: 30_000 })
+        const ok = await p
+          .waitForFunction(
+            () => {
+              const card = document.querySelector('.view-overview [data-inst="sandhi"]')
+              return !!card && card.getClientRects().length > 0 && card.contains(document.activeElement)
+            },
+            null,
+            { timeout: 15_000 },
+          )
+          .then(() => true, () => false)
+        const s = await p.evaluate(() => {
+          const el = document.activeElement
+          return {
+            focus: el ? `${el.tagName.toLowerCase()}${el.getAttribute('aria-label') ? ` "${el.getAttribute('aria-label')}"` : ''}${el.closest('[data-inst]') ? ` in ${el.closest('[data-inst]').getAttribute('data-inst')}` : ''}` : 'none',
+            view: document.querySelector('.viewbar [role="tablist"][aria-label="Workspace"] [aria-selected="true"]')?.textContent ?? '?',
+            tab: document.querySelector('[role="tablist"][aria-label="Open charts"] [aria-selected="true"]')?.getAttribute('aria-label') ?? '?',
+          }
+        })
+        // the view tab's text is its digit badge and its name (`1Overview`)
+        ctx.check(ok && /^\d?Overview$/.test(s.view) && s.tab.startsWith(`${name},`), `${what}: tab "${s.tab}" on ${s.view}, the Sandhi Ladder ${ok ? 'open with the focus inside it' : 'not open with the focus inside it'} (${s.focus})`)
+      }
+      /** Leave the Overview's Sandhi state: close the card and go to the Vargas view, so an Expand has it all to do. */
+      const away = async () => {
+        await p.getByRole('button', { name: 'Close Sandhi Ladder' }).first().click()
+        await p.locator('[data-inst="sandhi"]').waitFor({ state: 'detached', timeout: 10_000 })
+        await p.locator('.viewbar [role="tablist"][aria-label="Workspace"]').getByRole('tab', { name: /^Vargas/ }).click()
+        await p.locator('.view-vargas').first().waitFor()
+      }
+      const expand = () => p.getByRole('button', { name: 'Expand to the Sandhi Ladder' }).click()
+      // Create. The tab opens at the press (SCOPE C106, C129; U3 §1 The opening tab), its chart's computation and save the
+      // kit's view request `the chart`, held here (`__verify.cache.hold`) so the opening state stands to be read and shot
+      const t0 = await p.evaluate(() => {
+        window.__verify.cache.hold('the chart')
+        return performance.now()
+      })
+      await expand()
+      await p.locator(SHEET).waitFor({ state: 'detached', timeout: 10_000 })
+      await p.locator('[role="tablist"][aria-label="Open charts"] [role="tab"][aria-selected="true"][aria-busy="true"]').waitFor({ timeout: 10_000 })
+      // (the check below says whether the pending card is drawn)
+      await p.locator('.tab-panel[aria-busy="true"] [data-pending="the chart"]').waitFor({ timeout: 10_000 }).catch(() => undefined)
+      const op = await p.evaluate(
+        (at) => {
+          const BOX = (sel) => {
+            const r = document.querySelector(sel)?.getBoundingClientRect()
+            return r ? [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 100) / 100).join(',') : null
+          }
+          const tab = document.querySelector('[role="tablist"][aria-label="Open charts"] [role="tab"][aria-selected="true"]')
+          return {
+            tab: tab?.getAttribute('aria-label') ?? null,
+            desc: document.getElementById(tab?.getAttribute('aria-describedby') ?? '')?.textContent ?? null,
+            // the intake's preview of the same instant draws the landed chart's meta and banner meanwhile
+            meta: tab?.querySelector('.tab-meta')?.textContent ?? null,
+            banner: document.querySelector('.chead .wbanner')?.textContent ?? null,
+            name: document.querySelector('.chead .chart-name')?.textContent ?? null,
+            sub: document.querySelector('.chead .chart-header .sub')?.textContent ?? null,
+            view: document.querySelector('.viewbar [role="tablist"][aria-label="Workspace"] [aria-selected="true"]')?.textContent ?? null,
+            busy: !!document.querySelector('.tab-panel[aria-busy="true"]')?.getClientRects().length,
+            // the Overview drawn from the press (C129; shell/TabContent): its canvas held, the card's one pending area
+            pending: !!document.querySelector('.tab-panel[aria-busy="true"] .view-overview.ov-pending[aria-busy="true"] [data-inst="sandhi"] [data-pending="the chart"]')?.getClientRects().length,
+            // the view bar's sections the opening tab cannot show yet (U3 §1: all but the Overview, aria-disabled)
+            off: [...document.querySelectorAll('.viewbar [role="tablist"][aria-label="Workspace"] [role="tab"]')].map((t) => `${t.textContent}${t.getAttribute('aria-disabled') === 'true' ? ` off "${t.getAttribute('title')}" ${getComputedStyle(t).color}` : ''}`),
+            items: document.querySelectorAll('.status-bar .st').length,
+            asked: (window.__verify?.viewRequests ?? []).filter((r) => r.label === 'the chart' && r.at >= at).length,
+            head: BOX('.chead'),
+            panel: BOX('.tab-panel[aria-busy="true"]'),
+            inspector: getComputedStyle(document.querySelector('.main')).gridTemplateColumns,
+          }
+        },
+        t0,
+      )
+      ctx.check(
+        op.tab?.startsWith('E2E Expand,') && !!op.meta && !!op.desc?.endsWith('Computing the chart. Delete closes the tab.') && !!op.banner && op.name === 'E2E Expand' && op.sub === 'Computing…' && /^\d?Overview$/.test(op.view ?? '') && op.busy && op.pending && op.items === 0 && op.asked === 1,
+        `Expand opens the new chart's tab at the press, its chart held: tab "${op.tab}" with the preview's meta "${op.meta}" (${op.desc}), header "${op.name}" over "${op.sub}" with the preview's banner "${op.banner}" on ${op.view}, the Overview's panel ${op.busy ? 'busy' : 'not busy'} ${op.pending ? 'with' : 'without'} the Sandhi Ladder's pending card, ${op.items} status items, the view request \`the chart\` sent ${op.asked} times after the press`,
+      )
+      await ctx.shot('intake-expand-opening', undefined, { page: p, toasts: true })
+      // every other section is disabled, titled with why; a press on one says why and the Overview stays
+      const offs = op.off.filter((t) => t.includes(' off '))
+      // (a click in the page, which leaves the focus where it is for the landing's check below)
+      await p.evaluate(() => [...document.querySelectorAll('.viewbar [role="tablist"][aria-label="Workspace"] [role="tab"][aria-disabled="true"]')].find((t) => t.textContent.endsWith('Vargas'))?.click())
+      await p.waitForTimeout(400)
+      const pressed = await p.evaluate(() => ({
+        said: document.querySelector('.visually-hidden[aria-live="polite"][role="status"]')?.textContent.trim() ?? '',
+        view: document.querySelector('.viewbar [role="tablist"][aria-label="Workspace"] [aria-selected="true"]')?.textContent ?? null,
+      }))
+      ctx.check(
+        op.off.length >= 2 && offs.length === op.off.length - 1 && /^\d?Overview$/.test(op.off.find((t) => !t.includes(' off ')) ?? '') && offs.every((t) => / off ".+ shows once the chart is computed" /.test(t)) && pressed.said === 'Vargas shows once the chart is computed' && /^\d?Overview$/.test(pressed.view ?? ''),
+        `while the tab opens, the view bar's other sections are disabled (${offs.length} of ${op.off.length}: ${offs.slice(0, 2).join('; ')}), and a press on Vargas says "${pressed.said}" and leaves ${pressed.view}`,
+      )
+      // the last disabled section's digit, its key cap drawn (single keys on), says the same as a press on it (U3 §1)
+      const cap = /^(\d)(.+?) off "/.exec(offs.at(-1) ?? '')
+      if (cap) await p.keyboard.press(cap[1])
+      await p.waitForTimeout(400)
+      const keyed = await p.evaluate(() => ({
+        said: document.querySelector('.visually-hidden[aria-live="polite"][role="status"]')?.textContent.trim() ?? '',
+        view: document.querySelector('.viewbar [role="tablist"][aria-label="Workspace"] [aria-selected="true"]')?.textContent ?? null,
+      }))
+      ctx.check(
+        !!cap && keyed.said === `${cap[2]} shows once the chart is computed` && /^\d?Overview$/.test(keyed.view ?? ''),
+        `while the tab opens, the digit ${cap?.[1] ?? '(no key cap drawn)'} of ${cap?.[2] ?? 'the last disabled section'} says "${keyed.said}" and leaves ${keyed.view}`,
+      )
+      // the landing: every layout shift over the page from the hold's release until the Sandhi Ladder holds the focus
+      await p.evaluate(() => {
+        const name = (n) => (n ? `${n.localName}${n.getAttribute?.('class') ? `.${n.getAttribute('class').trim().split(/\s+/).join('.')}` : ''}` : 'a node gone')
+        window.__e2eShifts = []
+        const po = new PerformanceObserver((l) => {
+          for (const e of l.getEntries()) for (const src of e.sources ?? []) window.__e2eShifts.push({ name: name(src.node), strip: !!src.node?.closest?.('.app-toolbar'), panel: !!src.node?.closest?.('.tab-panel'), from: `${Math.round(src.previousRect.x)},${Math.round(src.previousRect.y)}`, to: `${Math.round(src.currentRect.x)},${Math.round(src.currentRect.y)}` })
+        })
+        po.observe({ type: 'layout-shift' })
+        window.__e2eShiftsOff = () => po.disconnect()
+        window.__verify.cache.hold(null)
+      })
+      await landed('Create from Expand', 'E2E Expand')
+      const after = await p.evaluate(() => {
+        const BOX = (sel) => {
+          const r = document.querySelector(sel)?.getBoundingClientRect()
+          return r ? [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 100) / 100).join(',') : null
+        }
+        window.__e2eShiftsOff()
+        const tab = document.querySelector('[role="tablist"][aria-label="Open charts"] [role="tab"][aria-selected="true"]')
+        return { off: document.querySelectorAll('.viewbar [role="tablist"][aria-label="Workspace"] [role="tab"][aria-disabled="true"]').length, shifts: window.__e2eShifts, head: BOX('.chead'), panel: BOX('.tab-panel:has(.view-overview)'), inspector: getComputedStyle(document.querySelector('.main')).gridTemplateColumns, meta: tab?.querySelector('.tab-meta')?.textContent ?? null, banner: document.querySelector('.chead .wbanner')?.textContent ?? null }
+      })
+      // the panel's place and width (its height is the Overview's own)
+      const spot = (b) => b?.split(',').slice(0, 3).join(',') ?? null
+      // the shell's surfaces (the strip, the header and view bar, the inspector, the time and status bars) are judged; the
+      // Overview is drawn in the panel from the press (SCOPE C129, shell/TabContent), so what moves inside it at the
+      // landing is its own (S12's switch checks judge it) and is reported here as found
+      const said = (list) => list.slice(0, 4).map((x) => `${x.name} ${x.from} → ${x.to}`).join('; ')
+      const strip = after.shifts.filter((x) => x.strip)
+      const shell = after.shifts.filter((x) => !x.strip && !x.panel)
+      const panel = after.shifts.filter((x) => x.panel)
+      ctx.check(
+        after.head === op.head && spot(after.panel) === spot(op.panel) && after.inspector === op.inspector && after.meta === op.meta && after.banner === op.banner && strip.length + shell.length === 0 && after.off === 0,
+        `the opening tab lands with nothing of the shell moved, the tab strip included, and every section enabled (${after.off} disabled): the header ${op.head} → ${after.head}, the Overview's panel at ${spot(op.panel)} → ${spot(after.panel)}, the inspector's column ${op.inspector} → ${after.inspector}, the meta "${op.meta}" → "${after.meta}", the banner ${after.banner === op.banner ? 'the same' : `"${op.banner}" → "${after.banner}"`}, ${strip.length} shifts in the strip${strip.length ? ` (${said(strip)})` : ''} and ${shell.length} elsewhere in the shell${shell.length ? ` (${said(shell)})` : ''}; inside the Overview at the landing, ${panel.length}${panel.length ? ` (${said(panel)})` : ''}`,
+      )
+      // Update: an edit that keeps the identity (the window ±15 → ±30 min) updates the chart in its own tab
+      await away()
+      await p.keyboard.press('Meta+e')
+      await p.locator(SHEET).waitFor()
+      await unc.getByRole('radio', { name: '±30 min', exact: true }).click()
+      await p.waitForFunction(sideSettled, 'Within ±30 min', { timeout: 30_000 })
+      await expand()
+      await landed('Update from Expand', 'E2E Expand')
+      // Save as new: a changed name asks, and the new chart opens in a tab of its own
+      await away()
+      await p.keyboard.press('Meta+e')
+      await p.locator(SHEET).waitFor()
+      await p.locator('#bf-name').fill('E2E Expand 2')
+      await p.waitForFunction(sideSettled, 'Within ±30 min', { timeout: 30_000 })
+      await expand()
+      const ask = p.getByRole('dialog', { name: /or save a new chart\?$/ })
+      await ask.waitFor()
+      await ask.getByRole('button', { name: 'Save as new chart' }).click()
+      await landed('Save as new from Expand', 'E2E Expand 2')
+      // closed while its chart is held (U3 §1 The opening tab): the chart is saved to the library, no tab opens for it,
+      // and the chart the next launch opens stays as it was
+      const TABS = '[role="tablist"][aria-label="Open charts"] [role="tab"]'
+      // (the card closed only: `away`'s Vargas would find the first tab's, hidden)
+      await p.getByRole('button', { name: 'Close Sandhi Ladder' }).first().click()
+      await p.locator('[data-inst="sandhi"]').waitFor({ state: 'detached', timeout: 10_000 })
+      await p.keyboard.press('Meta+e')
+      await p.locator(SHEET).waitFor()
+      await p.locator('#bf-name').fill('E2E Expand 3')
+      await p.waitForFunction(sideSettled, 'Within ±30 min', { timeout: 30_000 })
+      const before = await p.evaluate((sel) => {
+        window.__verify.cache.hold('the chart')
+        return { last: localStorage.getItem('jyotish.ui.lastChartId.v1'), strip: [...document.querySelectorAll(sel)].map((t) => t.getAttribute('aria-label')) }
+      }, TABS)
+      await expand()
+      await ask.waitFor()
+      await ask.getByRole('button', { name: 'Save as new chart' }).click()
+      const opening = p.locator('[role="tablist"][aria-label="Open charts"] [role="tab"][aria-busy="true"]')
+      await opening.waitFor({ timeout: 10_000 })
+      await opening.press('Delete')
+      await opening.waitFor({ state: 'detached', timeout: 10_000 })
+      await p.evaluate(() => window.__verify.cache.hold(null))
+      // the landing ran once Home's library lists the chart (it marks the library stale)
+      await p.locator('[role="tablist"][aria-label="Open charts"] [role="tab"][aria-label="Home"]').click()
+      const listed = await p
+        .waitForFunction(() => document.querySelector('.lib-list')?.textContent?.includes('E2E Expand 3') === true, null, { timeout: 15_000 })
+        .then(() => true, () => false)
+      await p.waitForTimeout(300)
+      const shut = await p.evaluate((sel) => ({ last: localStorage.getItem('jyotish.ui.lastChartId.v1'), strip: [...document.querySelectorAll(sel)].map((t) => t.getAttribute('aria-label')) }), TABS)
+      ctx.check(
+        listed && !!before.last && shut.last === before.last && JSON.stringify(shut.strip) === JSON.stringify(before.strip),
+        `an opening tab closed while its chart is held: the chart ${listed ? 'is in the library' : 'is not in the library'}, the strip ${JSON.stringify(shut.strip)} (before ${JSON.stringify(before.strip)}), the next launch's chart ${shut.last === before.last ? 'unchanged' : `${before.last} → ${shut.last}`}`,
+      )
+      /** A new chart's sheet filled and caught up: `name`, born `date` 06:45 at `city`, ±15 min. */
+      const intake = async (name, date, city) => {
+        await p.getByRole('button', { name: 'New chart' }).first().click()
+        await p.locator(SHEET).waitFor()
+        await p.locator('#bf-name').fill(name)
+        await p.locator('#bf-date').fill(date)
+        await p.locator('#bf-time').fill('6:45 am')
+        const where = p.locator('#bf-place-input')
+        await where.fill('')
+        await where.pressSequentially(city, { delay: 30 })
+        const pick = p.locator('#bf-place-list [role="option"]').filter({ hasText: city }).first()
+        await pick.waitFor()
+        await pick.click()
+        await unc.getByRole('radio', { name: '±15 min', exact: true }).click()
+        await p.waitForFunction(sideSettled, 'Within ±15 min', { timeout: 30_000 })
+      }
+      const OPENING = '[role="tablist"][aria-label="Open charts"] [role="tab"][aria-busy="true"]'
+      // C134's stated limit (U3 §1 The opening tab): a historical clock chosen in the India dialog, answered after the
+      // press, reads the birth on another offset, so the sheet's preview is not the submitted input's. The opening tab
+      // draws no meta and no banner, and they come in at the landing; the shift is measured and reported (before the
+      // case below, whose tabs would fill the strip and pin the `+`).
+      await intake('E2E Expand 1940', '15 mar 1940', 'Kolkata')
+      await p.evaluate(() => window.__verify.cache.hold('the chart'))
+      await expand()
+      const clocks = p.getByRole('dialog', { name: 'Which clock was the birth time read from?' })
+      await clocks.waitFor({ timeout: 10_000 })
+      await clocks.getByRole('button', { name: /^Calcutta time/ }).click()
+      await p.locator(SHEET).waitFor({ state: 'detached', timeout: 10_000 })
+      await p.locator(`${OPENING}[aria-selected="true"]`).waitFor({ timeout: 10_000 })
+      await p.waitForTimeout(300)
+      /** The strip's `+`, the showing tab's meta, the header's banner and the view's top. */
+      const spots = () => {
+        const tab = document.querySelector('[role="tablist"][aria-label="Open charts"] [role="tab"][aria-selected="true"]')
+        return {
+          plus: Math.round((document.querySelector('.tab-new')?.getBoundingClientRect().left ?? NaN) * 100) / 100,
+          meta: tab?.querySelector('.tab-meta')?.textContent ?? null,
+          banner: document.querySelector('.chead .wbanner')?.textContent ?? null,
+          top: Math.round((document.querySelector('.tab-panel:has(.view-overview)')?.getBoundingClientRect().top ?? NaN) * 100) / 100,
+        }
+      }
+      const held = await p.evaluate(spots)
+      await p.evaluate(() => window.__verify.cache.hold(null))
+      await landed('Create from Expand after a historical clock', 'E2E Expand 1940')
+      const shown = await p.evaluate(spots)
+      ctx.check(
+        held.meta === null && held.banner === null && !!shown.meta && Number.isFinite(held.plus + shown.plus + held.top + shown.top),
+        `C134's stated limit, a historical clock chosen after Expand (Kolkata 15 Mar 1940 06:45 on Calcutta time): the opening tab draws ${held.meta === null ? 'no meta' : `the meta "${held.meta}"`} and ${held.banner === null ? 'no banner' : `the banner "${held.banner}"`}; landed, the meta "${shown.meta}" and ${shown.banner === null ? 'no banner' : `the banner "${shown.banner}"`}: the \`+\` moves ${Math.round((shown.plus - held.plus) * 100) / 100} px (${held.plus} → ${shown.plus}) and the view ${Math.round((shown.top - held.top) * 100) / 100} px (${held.top} → ${shown.top})`,
+      )
+      // A chart created while an Expand is held (U3 §1 The opening tab): the kit prunes by every open tab, so the opening
+      // tab keeps its request and its Sandhi state: still busy after the new tab opens, and on the Sandhi Ladder once
+      // released (InstrumentStatus `tabOrder`; it was pruned, landed at once and lost the state: the freeze pass's probe)
+      await intake('E2E Expand 4', '15 mar 1980', 'Chennai')
+      await p.evaluate(() => window.__verify.cache.hold('the chart'))
+      await expand()
+      await p.locator(SHEET).waitFor({ state: 'detached', timeout: 10_000 })
+      await p.locator(OPENING).waitFor({ timeout: 10_000 })
+      await intake('E2E Expand 5', '15 mar 1980', 'Chennai')
+      await p.locator(SHEET).locator('.bf-foot .bf-btn.primary').click()
+      await p.locator(SHEET).waitFor({ state: 'detached', timeout: 30_000 })
+      await p.locator('.chart-header .chart-name', { hasText: 'E2E Expand 5' }).waitFor({ timeout: 30_000 })
+      await p.waitForTimeout(500)
+      const meanwhile = await p.evaluate((sel) => [...document.querySelectorAll(sel)].map((t) => `${t.getAttribute('aria-label')?.split(',')[0]}${t.getAttribute('aria-busy') === 'true' ? ' (busy)' : ''}`), TABS)
+      await p.evaluate(() => window.__verify.cache.hold(null))
+      const landedAll = await p.waitForFunction((sel) => !document.querySelector(sel), OPENING, { timeout: 30_000 }).then(() => true, () => false)
+      await p.locator(`${TABS}[aria-label^="E2E Expand 4,"]`).click()
+      await p.locator('.chart-header .chart-name', { hasText: 'E2E Expand 4' }).waitFor({ timeout: 10_000 })
+      const onLadder = await p
+        .waitForFunction(() => !!document.querySelector('.view-overview [data-inst="sandhi"]')?.getClientRects().length && !document.querySelector('.view-overview [data-pending="the chart"]'), null, { timeout: 15_000 })
+        .then(() => true, () => false)
+      ctx.check(
+        meanwhile.includes('E2E Expand 4 (busy)') && meanwhile.includes('E2E Expand 5') && landedAll && onLadder,
+        `an Expand held while a chart is created: the strip ${JSON.stringify(meanwhile)} (the opening tab ${meanwhile.includes('E2E Expand 4 (busy)') ? 'still busy' : 'not busy'}), ${landedAll ? 'every tab landed' : 'a tab still busy'} after the release, and E2E Expand 4 ${onLadder ? 'shows' : 'does not show'} the Sandhi Ladder`,
+      )
+      ctx.check(errors.length === 0, `no page errors in the Expand instance${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`)
+    } finally {
+      await a.close().catch(() => undefined)
+      rmSync(ud, { recursive: true, force: true })
+    }
+  })
+
+  await ctx.step('intake: a graha exalted for part of an unknown birth day draws its ↑ open on the D1 and Candra charts, never plain (SCOPE C127; EX-D-01)', async () => {
+    // U2 §2 Unknown birth time; IR-BT §10.5 EX-D-01: Chennai 6 Mar 1987, time unknown. The Moon, Ta 1.75° → 13.94°, is
+    // exalted until Ta 3° at 02:25:58 IST and in mūlatrikoṇa at the working noon, her sign held all day. The charts drew
+    // her with no arrow, the working noon's "not exalted" shown as known. A fresh profile of its own, so the main run's
+    // tabs stay as the later steps read them.
+    const ud = realpathSync(mkdtempSync(join(tmpdir(), 'jyotish-e2e-exalt-')))
+    const PACKAGED = process.env['JYOTISH_APP']
+    const a = await electron.launch({
+      ...(PACKAGED ? { executablePath: PACKAGED } : {}),
+      args: PACKAGED ? [`--user-data-dir=${ud}`, ...ctx.LAUNCH_SWITCHES] : [ctx.APP_DIR, `--user-data-dir=${ud}`, ...ctx.LAUNCH_SWITCHES],
+      cwd: ctx.APP_DIR,
+      env: { ...process.env, NODE_ENV: 'production', JYOTISH_E2E: '1' },
+      timeout: 60_000,
+    })
+    try {
+      const p = await a.firstWindow()
+      const errors = []
+      p.on('pageerror', (e) => errors.push(String(e)))
+      await p.waitForSelector('.app', { timeout: 60_000 })
+      const style = p.getByRole('dialog', { name: 'Choose your chart style' })
+      if (await style.waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
+        await style.getByRole('button', { name: /^North Indian/ }).click()
+        await style.waitFor({ state: 'detached' })
+      }
+      const NAME = 'E2E EX-D-01'
+      await p.getByRole('button', { name: 'New chart' }).first().click()
+      await p.locator(SHEET).waitFor()
+      await p.locator('#bf-name').fill(NAME)
+      await p.locator('#bf-date').fill('6 mar 1987')
+      const place = p.locator('#bf-place-input')
+      await place.click()
+      await place.pressSequentially('Chennai', { delay: 30 })
+      const opt = p.locator('#bf-place-list [role="option"]').filter({ hasText: 'Asia/Kolkata' }).first()
+      await opt.waitFor()
+      await opt.click()
+      await p.getByRole('radiogroup', { name: 'Birth-time uncertainty' }).getByRole('radio', { name: 'unknown', exact: true }).click()
+      await p.locator(SHEET).locator('.bf-foot .bf-btn.primary').click()
+      await p.locator('.chart-header .chart-name', { hasText: NAME }).waitFor({ timeout: 30_000 })
+      await p.locator('.view-overview figure.chart[data-chart-id="ov-moon"] g.lbl[data-point="Mo"]').first().waitFor({ timeout: 30_000 })
+      const WORDS = 'whether it is exalted varies with birth time'
+      const r = await p.evaluate(
+        async ([name, words]) => {
+          // the engine's chart of the saved input: the oracle (its keys and its working moment's label)
+          const s = (await window.jyotish.listCharts()).value.find((c) => c.name === name)
+          const file = s ? (await window.jyotish.loadChart(s.id)).value : null
+          const calc = (await window.jyotish.getSettings()).value.calc
+          const res = file ? await window.jyotish.computeChart({ input: file.input, settings: calc }) : null
+          const c = res?.ok ? res.value : null
+          const ind = new Set(c?.indeterminate ?? [])
+          const charts = Object.fromEntries(
+            ['ov-D1', 'ov-moon'].map((id) => {
+              const f = document.querySelector(`.view-overview figure.chart[data-chart-id="${id}"]`)
+              const mo = f?.querySelector('g.lbl[data-kind="natal"][data-point="Mo"]')
+              // every other natal graha on a held sign drawing an open arrow (no other graha's key is listed that day)
+              const others = [...(f?.querySelectorAll('g.lbl[data-kind="natal"]:not(.varies)') ?? [])].filter((g) => g.getAttribute('data-point') !== 'Mo' && g.querySelector('path.arw.vy')).map((g) => g.getAttribute('data-point'))
+              return [id, { held: mo ? !mo.classList.contains('varies') : null, arrow: !!mo?.querySelector('path.arw'), open: !!mo?.querySelector('path.arw.vy'), rules: mo?.querySelectorAll('line.mu').length ?? 0, said: (f?.textContent ?? '').includes(`Moon ${words}`), others }]
+            }),
+          )
+          return { keyed: ind.has('dignity.Mo.exalted'), signOpen: ind.has('bodies.Mo.sign'), label: c?.dignity.dignity.Mo ?? null, charts }
+        },
+        [NAME, WORDS],
+      )
+      const ok = (c) => c && c.held === true && c.arrow && c.open && c.rules >= 1 && c.said && c.others.length === 0
+      ctx.check(
+        r.keyed && !r.signOpen && r.label !== 'exalted' && ok(r.charts['ov-D1']) && ok(r.charts['ov-moon']),
+        `EX-D-01's Moon (the engine: dignity.Mo.exalted ${r.keyed ? 'listed' : 'not listed'}, her sign ${r.signOpen ? 'open' : 'held'}, ${r.label} at the working moment): ${['ov-D1', 'ov-moon'].map((id) => { const c = r.charts[id]; return `${id} ↑ ${c?.arrow ? (c.open ? 'drawn open' : 'drawn plain') : 'not drawn'} over ${c?.rules ?? 0} dotted rules, said "${WORDS}" ${c?.said ? 'yes' : 'no'}, other open arrows on held signs ${c?.others.join(', ') || 'none'}` }).join('; ')}`,
+      )
+      await ctx.shot('intake-exalt-open-ex-d-01', p.locator('.view-overview figure.chart[data-chart-id="ov-D1"]').first(), { page: p })
+      ctx.check(errors.length === 0, `no page errors in the EX-D-01 instance${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`)
     } finally {
       await a.close().catch(() => undefined)
       rmSync(ud, { recursive: true, force: true })

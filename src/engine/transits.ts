@@ -23,6 +23,7 @@ import type {
   Place,
   SaturnCycle,
   SaturnMerged,
+  SaturnMoonSignZones,
   SaturnRaw,
   SaturnZone,
   SignIndex,
@@ -35,6 +36,7 @@ import type {
 } from '@shared/types'
 import { PLANET_IDS } from '@shared/types'
 import { gochara as gocharaOf } from '@shared/astro/gochara'
+import { houseFrom } from '@shared/astro/houseFrom'
 import { assertCalcSettings } from './settings'
 import { computeChart } from './chart'
 import { ephemerisRange, motionState, siderealPosition } from './ephemeris'
@@ -178,7 +180,7 @@ function arcClassifier(b0: number): Classifier {
 }
 
 /**
- * transits §4.3 degree-window Sāḍe Sātī: b0 = norm(λMo − 45); the window is arcs 0, 1, 2 of `arc(b0)`, i.e. Saturn in
+ * transits §4.3 degree-window Sāṛhe Sātī: b0 = norm(λMo − 45); the window is arcs 0, 1, 2 of `arc(b0)`, i.e. Saturn in
  * [λMo − 45°, λMo + 45°).
  */
 export function sadeSatiDegreeWindow(moonLon: number): { b0: number; startLon: number; endLon: number } {
@@ -738,7 +740,7 @@ function mergedOf(p: Passage, def: ZoneDef, range: SearchRange, withPhases: bool
   if (withPhases) {
     const firstEntry: { phase: 1 | 2 | 3; t: number }[] = []
     for (const r of raws) {
-      if (r.phase === null) throw new TransitError('INTERNAL', 'Sāḍe Sātī raw interval without a phase')
+      if (r.phase === null) throw new TransitError('INTERNAL', 'Sāṛhe Sātī raw interval without a phase')
       if (!firstEntry.some((f) => f.phase === r.phase)) firstEntry.push({ phase: r.phase, t: r.start })
     }
     // raws are in time order, so firstEntry is in order of first entry
@@ -782,26 +784,30 @@ function zoneOutput(
   return { reference, referenceSign, raw, merged }
 }
 
-const houseFrom = (ref: SignIndex, sign: SignIndex): number => mod(sign - ref, 12) + 1
-
 /** A one-sign zone: the n-th sign from `ref` ((ref + n − 1) mod 12). */
 function oneSign(ref: SignIndex, n: number): ZoneDef {
-  return { classes: [mod(ref + n - 1, 12)], n: 12, sign: (c) => c, house: (c) => houseFrom(ref, c), phase: () => null }
+  return { classes: [mod(ref + n - 1, 12)], n: 12, sign: (c) => c, house: (c) => houseFrom(c, ref), phase: () => null }
 }
 
 const PHASES: readonly (1 | 2 | 3)[] = [1, 2, 3]
 
 /**
  * transits §4.4: Kaṇṭaka Śani houses per reference. Kaṇṭaka are the kendras 1, 4, 7, 10 (PD 1.17). From the natal Moon
- * the 1st is the peak of Sāḍe Sātī (reported there), so the zones are 4, 7, 10; from the Lagna nothing else reports
+ * the 1st is the peak of Sāṛhe Sātī (reported there), so the zones are 4, 7, 10; from the Lagna nothing else reports
  * the 1st, so it is a zone.
  */
 export const KANTAKA_HOUSES: Readonly<Record<'moon' | 'lagna', readonly number[]>> = { moon: [4, 7, 10], lagna: [1, 4, 7, 10] }
 
 function phaseAt(i: number): 1 | 2 | 3 {
   const p = PHASES[i]
-  if (p === undefined) throw new TransitError('INTERNAL', `Sāḍe Sātī class outside the zone (${i})`)
+  if (p === undefined) throw new TransitError('INTERNAL', `Sāṛhe Sātī class outside the zone (${i})`)
   return p
+}
+
+/** transits §4.3 sign basis: the 12th, 1st and 2nd sign from R, phases 1, 2, 3. */
+function sadeSatiSignDef(R: SignIndex): ZoneDef {
+  const classes = [mod(R - 1, 12), R, mod(R + 1, 12)]
+  return { classes, n: 12, sign: (c) => c, house: (c) => houseFrom(c, R), phase: (c) => phaseAt(classes.indexOf(c)) }
 }
 
 /** The Saturn classifiers the cycle needs: the sign, plus `arc(b0)` under the degree-window basis. */
@@ -810,7 +816,7 @@ function cycleClassifiers(natal: NatalRef, settings: CalcSettings): { sign: Clas
   return { sign: SIGN, arc }
 }
 
-/** transits §4.2–§4.4 from a Saturn scan of the search range (sign crossings, and arc crossings when used). */
+/** transits §4.2–§4.4 from a Saturn scan of the search range (its sign segments, and arc crossings when used). */
 function buildSaturnCycle(
   natal: NatalRef,
   settings: CalcSettings,
@@ -818,27 +824,16 @@ function buildSaturnCycle(
   t0: number,
   t1: number,
   scan: BodyScan,
-  signCrossings: readonly CrossingHit[],
+  signSegs: readonly Segment[],
   arc: { K: Classifier; crossings: readonly CrossingHit[] } | null,
 ): SaturnCycle {
-  const atLo = sampleAt(scan, range.lo)
-  const signSegs = segmentsOf(SIGN.of(atLo.lon), signCrossings, range)
   const R = natal.moonSign
   const basis = settings.transits.sadeSati.basis
   let sadeSati: SaturnZone
-  if (basis === 'sign') {
-    const classes = [mod(R - 1, 12), R, mod(R + 1, 12)]
-    const def: ZoneDef = {
-      classes,
-      n: 12,
-      sign: (c) => c,
-      house: (c) => houseFrom(R, c),
-      phase: (c) => phaseAt(classes.indexOf(c)),
-    }
-    sadeSati = zoneOutput(signSegs, [def], range, t0, t1, 'moon', R, true)
-  } else {
-    if (arc === null) throw new TransitError('INTERNAL', 'degree-window Sāḍe Sātī without arc crossings')
-    const arcSegs = segmentsOf(arc.K.of(atLo.lon), arc.crossings, range)
+  if (basis === 'sign') sadeSati = zoneOutput(signSegs, [sadeSatiSignDef(R)], range, t0, t1, 'moon', R, true)
+  else {
+    if (arc === null) throw new TransitError('INTERNAL', 'degree-window Sāṛhe Sātī without arc crossings')
+    const arcSegs = segmentsOf(arc.K.of(sampleAt(scan, range.lo).lon), arc.crossings, range)
     const def: ZoneDef = { classes: [0, 1, 2], n: 12, sign: () => null, house: () => null, phase: (c) => phaseAt(c) }
     sadeSati = zoneOutput(arcSegs, [def], range, t0, t1, 'moon', R, true)
   }
@@ -862,6 +857,34 @@ function buildSaturnCycle(
   }
 }
 
+/**
+ * transits §4.6: Śani's Moon-counted zones under each Moon sign of an unknown birth time's date, from the cycle's own
+ * sign segments; [] under fewer than two signs.
+ */
+function zonesByMoonSign(
+  moonSigns: readonly SignIndex[],
+  settings: CalcSettings,
+  range: SearchRange,
+  t0: number,
+  t1: number,
+  signSegs: readonly Segment[],
+): SaturnMoonSignZones[] {
+  if (moonSigns.length < 2) return []
+  const t = settings.transits
+  return moonSigns.map((R) => ({
+    moonSign: R,
+    sadeSati: t.sadeSati.basis === 'sign' ? zoneOutput(signSegs, [sadeSatiSignDef(R)], range, t0, t1, 'moon', R, true) : null,
+    ashtama: zoneOutput(signSegs, [oneSign(R, 8)], range, t0, t1, 'moon', R, false),
+    kantaka: t.kantaka.reference === 'moon' ? zoneOutput(signSegs, KANTAKA_HOUSES.moon.map((h) => oneSign(R, h)), range, t0, t1, 'moon', R, false) : null,
+    dhaiya: zoneOutput(signSegs, [oneSign(R, 4), oneSign(R, 8)], range, t0, t1, 'moon', R, false),
+  }))
+}
+
+/** transits §4.6: the natal Moon's signs over an unknown birth time's date (`unknownTime.moonSigns`); [] at a known time. */
+function moonSignsOf(chart: ChartResult): SignIndex[] {
+  return (chart.unknownTime?.moonSigns ?? []).map((a, i) => checkSign(a.value, `unknownTime.moonSigns[${i}]`))
+}
+
 /** Scans Saturn over the search range with the ledger's and the cycle's classifiers. */
 function scanSaturn(
   ctx: Ctx,
@@ -869,7 +892,7 @@ function scanSaturn(
   t0: number,
   t1: number,
   withNakshatra: boolean,
-): { range: SearchRange; scan: BodyScan; cycle: SaturnCycle } {
+): { range: SearchRange; scan: BodyScan; cycle: SaturnCycle; signSegs: Segment[] } {
   const range = saturnSearchRange(t0, t1)
   const { sign, arc } = cycleClassifiers(natal, ctx.settings)
   const classifiers: Classifier[] = [sign]
@@ -877,13 +900,13 @@ function scanSaturn(
   if (arc !== null) classifiers.push(arc)
   // §4.1: the nakṣatra classifier serves the ledger's events in (t0, t1) only (§3.6), so it is followed inside [t0, t1]
   const scan = scanBody(ctx, 'Sa', range.lo, range.hi, t0, t1, classifiers, new Set([NAKSHATRA]))
-  const signCrossings = scan.crossings[0] ?? []
+  const signSegs = segmentsOf(SIGN.of(sampleAt(scan, range.lo).lon), scan.crossings[0] ?? [], range)
   const arcCrossings = arc === null ? null : { K: arc, crossings: scan.crossings[classifiers.length - 1] ?? [] }
-  return { range, scan, cycle: buildSaturnCycle(natal, ctx.settings, range, t0, t1, scan, signCrossings, arcCrossings) }
+  return { range, scan, cycle: buildSaturnCycle(natal, ctx.settings, range, t0, t1, scan, signSegs, arcCrossings), signSegs }
 }
 
 /**
- * transits §4: Sāḍe Sātī, Aṣṭama, Kaṇṭaka and Ḍhaiyā Śani for the window [startJdUt, endJdUt), with every raw interval
+ * transits §4: Sāṛhe Sātī, Aṣṭama, Kaṇṭaka and Ḍhaiyā Śani for the window [startJdUt, endJdUt), with every raw interval
  * of each passage that meets the window and the merged spans. `natal` comes from the natal chart computed with
  * `settings`; `opts.geo` is the observer when `core.positions.topocentric` is on.
  */
@@ -1003,7 +1026,7 @@ function ledgerWarnings(settings: CalcSettings, bodies: readonly PlanetId[], ran
     w.push(
       info(
         'UNVERIFIED_RULE',
-        'Sāḍe Sātī by degree window (natal Moon ± 45°): no classical source located; its three phases are an app convention.',
+        'Sāṛhe Sātī by degree window (natal Moon ± 45°): no classical source located; its three phases are an app convention.',
         'transits §4.3',
         { setting: 'transits.sadeSati.basis' },
       ),
@@ -1091,6 +1114,7 @@ export function transitLedgerForChart(
     initial,
     events,
     saturn: saturn.cycle,
+    saturnByMoonSign: zonesByMoonSign(moonSignsOf(natalChart), settings, saturn.range, t0, t1, saturn.signSegs),
     warnings: ledgerWarnings(settings, followed, saturn.range),
   }
 }

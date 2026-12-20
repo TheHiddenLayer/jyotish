@@ -9,14 +9,6 @@ import type { AshtakavargaResult, AvContributor, ChartResult, SevenPlanetId } fr
 import { SEVEN_PLANET_IDS } from '@shared/types'
 import { pointName, signName, type LabelMode } from './names'
 
-/**
- * display §8.4(a): the BPHS BAV row totals and the SAV total of the default table. No view reads them: each reads the
- * chart's own `av.expectedTotals` (335 and Ju 54 under `bphsLiteralText`). Kept for `test/ui/fixture.test.ts` (owner INT)
- * until that test reads `expectedTotals` itself (IN-kakshya §12); then they go.
- */
-export const BAV_TOTALS: Readonly<Record<SevenPlanetId, number>> = { Su: 48, Mo: 49, Ma: 39, Me: 54, Ju: 56, Ve: 52, Sa: 39 }
-export const SAV_TOTAL = 337
-
 export const AV_CONTRIBUTORS: readonly AvContributor[] = ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'As']
 
 export type SavBand = 'A' | 'B' | 'C'
@@ -195,7 +187,9 @@ export type PindaPart = 'rasi' | 'graha' | 'shodhya'
  * a reduced row's total `ashtakavarga.<table>.<P>.total` (the raw totals are the tables' own and never move), a
  * contributor's prastāra row `ashtakavarga.prastara.<C>` (`C` a contributor, the Lagna `As`; INSTRUMENTS-PORT AV6's
  * shape: the row places C's points from C's own sign alone, strength §A3, so it moves in all seven prastāras or in none,
- * and one key per contributor marks it in whichever prastāra is shown), and a piṇḍa
+ * and one key per contributor marks it in whichever prastāra is shown), a prastāra cell
+ * `ashtakavarga.prastara.<P>.<C>.<s>` (ruling C9, IR-AV §6.5: target P, contributor C, sign s, as `prastara[P][C][s]`,
+ * listed exactly where that bindu differs over the day; the contributor's key is their union), and a piṇḍa
  * `ashtakavarga.pinda.<P>.<part>`. `whole`: the engine lists the record's key (`ashtakavarga`) and none of its values',
  * so it judges the record only for the day as a whole: the view marks the heads of what may change (the rows' and the
  * piṇḍa columns' heads, the chart form's note), never a value, and never a raw total (W14; Strength's
@@ -206,8 +200,10 @@ export interface AvMarks {
   cell: (table: AvTable, p: SevenPlanetId, s: number) => boolean
   sav: (s: number) => boolean
   total: (table: Exclude<AvTable, 'bav'>, p: SevenPlanetId) => boolean
-  /** A contributor's row, in every prastāra alike (`ashtakavarga.prastara.<C>`). */
+  /** A contributor's row, in every prastāra alike (`ashtakavarga.prastara.<C>`): the union of its cells. */
   prastara: (c: AvContributor) => boolean
+  /** A prastāra cell: contributor C's bindu in sign s of P's prastāra (`ashtakavarga.prastara.<P>.<C>.<s>`, ruling C9). */
+  prastaraCell: (p: SevenPlanetId, c: AvContributor, s: number) => boolean
   pinda: (p: SevenPlanetId, part: PindaPart) => boolean
   /** Some value is marked by its own key. */
   any: boolean
@@ -223,6 +219,7 @@ export function avMarks(chart: Pick<ChartResult, 'indeterminate'>): AvMarks {
     sav: (s) => has(`sav.${s}`),
     total: (table, p) => has(`${table}.${p}.total`),
     prastara: (c) => has(`prastara.${c}`),
+    prastaraCell: (p, c, s) => has(`prastara.${p}.${c}.${s}`),
     pinda: (p, part) => has(`pinda.${p}.${part}`),
     any: items.size > 0,
   }

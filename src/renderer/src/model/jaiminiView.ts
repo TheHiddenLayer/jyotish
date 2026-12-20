@@ -2,12 +2,12 @@
  * Jaimini view helpers (docs/spec/redesign/U6.md §4; owner U6). Pure: lookups in the engine's own output (D24) and
  * formatting, kept DOM-free so test/ui/jaimini.test.ts runs them on engine charts.
  */
+import { toNumerals } from '@shared/format'
 import type { ArgalaOutcome, ArgalaReference, ArgalaRuleId, ArudhaSet, ChartResult, CompoundRelation, DeeptadiScheme, DeeptadiState, DisplaySettings, KarakaAssignment, KarakaCode, PlanetId, TaraName, VargaKey } from '@shared/types'
-import { angleFmt, angleText, shownSign, tableLongitude } from '../components/planetFacts'
+import { angleFmt, angleText, shownSign, tableLongitude, type AngleFmt } from '../components/planetFacts'
 import { relationName } from './dasha'
 import type { LabelMode } from './names'
 import type { SettingMeta } from './settingsMeta'
-import { bphs } from './sourceNames'
 import { VARGA_ORDER } from './vargaNames'
 
 /** A Sanskrit name in its two scripts. */
@@ -104,7 +104,12 @@ export function shownLongitude(lon: number, d: Pick<DisplaySettings, 'format'>):
  * splits as a plain arc. Always to the second, whatever the longitude style: the kārakas are ranked by it.
  */
 export function arcInSignText(x: number, d: Pick<DisplaySettings, 'format'>): string {
-  return angleText(x, angleFmt(d), { kind: x < 30 ? 'inSign' : 'arc' })
+  return arcInSignAt(x, angleFmt(d))
+}
+
+/** `arcInSignText` under an angle rule of its own (a tied kāraka's: `karakaFmt`). */
+export function arcInSignAt(x: number, f: AngleFmt): string {
+  return angleText(x, f, { kind: x < 30 ? 'inSign' : 'arc' })
 }
 
 /** The Vedic-day events a `SUNRISE_POLAR` warning lists in `data.missing` (jaimini-misc §8.7, §9.4), in words. */
@@ -347,40 +352,91 @@ export interface KarakaRow {
 }
 
 /**
+ * A verse of Bṛhat Parāśara Horā Śāstra in the Jaimini view's citation form (`BPHS 32.3–8`), as its Ārūḍha, Argalā and
+ * Avasthā titles cite their verses: one form in every title of the Cara kāraka card and the Kāraka Ladder, whose SVG
+ * titles take Latin letters only (IN-karaka §3.1).
+ */
+export const bphsVerse = (ref: string): string => `BPHS ${ref}`
+
+/**
  * The Cara kāraka scheme in one wording for the Cara kāraka card's head and the Kāraka Ladder's rule line (W17;
  * docs/spec/redesign/IN-karaka.md §3.1): the short form, and in full (its title) with Rāhu named in the label language.
  */
 export const KARAKA_SCHEME_TEXT: Readonly<Record<ChartResult['karakas']['scheme'], { short: string; long: (rahu: string) => string }>> = {
-  eight: { short: '8 kārakas', long: (ra) => `Eight cara kārakas, ${ra} included (${bphs('32.13–17')})` },
+  eight: { short: '8 kārakas', long: (ra) => `Eight cara kārakas (${bphsVerse('32.13–17')}), ${ra} included (${bphsVerse('32.1–2')})` },
   sevenNoPitri: { short: '7 kārakas, no PiK', long: (ra) => `Seven cara kārakas, no Pitṛkāraka; ${ra} not included` },
   sevenMatruPutraSame: { short: '7 kārakas, MK/PK', long: (ra) => `Seven cara kārakas, Mātṛ and Putra one kāraka; ${ra} not included` },
 }
 
 /**
- * Why a seven-kāraka scheme is Unverified, in words (jaimini-misc §6.1): the engine's message names the scheme by its
- * settings id (`sevenNoPitri`), which is never shown; the sources are named in full (model/sourceNames).
+ * Why a seven-kāraka scheme is Unverified, in words, with its published sources (jaimini-misc §6, §6.1; IN-karaka
+ * §3.1): the engine's message names the scheme by its settings id (`sevenNoPitri`), which is never shown, and its
+ * source is the app's own spec, which a reader cannot look up. A seven-graha count has a classical basis (BPHS 32.1–2:
+ * the kārakas are taken from the seven grahas, the Sun to Saturn); what is unverified is which role each scheme drops.
  */
 const KARAKA_SCHEME_WHY: Readonly<Partial<Record<ChartResult['karakas']['scheme'], string>>> = {
-  sevenNoPitri: 'the seven-kāraka scheme without a Pitṛkāraka is attributed to B. V. Raman, Studies in Jaimini Astrology, pp. 6–9, by secondary sources only',
-  sevenMatruPutraSame: `${bphs('32.13–17')} says that some take the Mātṛ and Putra kārakas as one; reading that as a seven-kāraka scheme is an interpretation`,
+  sevenNoPitri: `${bphsVerse('32.1–2')} takes the kārakas from the seven grahas, the Sun to Saturn; leaving out the Pitṛkāraka in particular is attributed to B. V. Raman, Studies in Jaimini Astrology, pp. 6–9, by secondary sources only.`,
+  sevenMatruPutraSame: `${bphsVerse('32.13–17')} says that some take the Mātṛ and Putra kārakas as one; reading that as a seven-kāraka scheme is an interpretation.`,
 }
 
 /**
  * The Unverified title of the kāraka scheme (W6, the shared tooltip grammar), where the engine raises its
  * `UNVERIFIED_RULE` warning on it: the one whose source is jaimini-misc §6.1 (`jaiminiSettingWarnings`: the two
- * seven-kāraka schemes). The reason in words (KARAKA_SCHEME_WHY; a scheme it has no words for, that the engine flags
- * it), then the warning's source with `§` read as "section". Null where the engine raises none.
+ * seven-kāraka schemes). The reason in words with its published sources (KARAKA_SCHEME_WHY; a scheme it has no words
+ * for, that the engine flags it). Null where the engine raises none.
  */
 export function karakaSchemeUnverified(warnings: readonly ChartResult['warnings'][number][], scheme: ChartResult['karakas']['scheme']): string | null {
   const w = warnings.find((x) => x.code === 'UNVERIFIED_RULE' && x.source.startsWith('jaimini-misc §6.1'))
-  return w ? `Unverified: ${KARAKA_SCHEME_WHY[scheme] ?? 'the engine flags this kāraka scheme unverified'} (${w.source.replace(/§\s*/g, 'section ')}).` : null
+  return w ? `Unverified: ${KARAKA_SCHEME_WHY[scheme] ?? 'the engine flags this kāraka scheme unverified.'}` : null
 }
 
 /**
- * Rāhu's two figures (IN-karaka §2): his advancement is the engine's 30° − d at full precision, then truncated, and d is
- * truncated on its own, so the printed pair sums to 30° or to 1″ less. `num` writes the figures in the display's numerals.
+ * The angle rule a kāraka's advancement is written in (IN-karaka §2): the display's, but a tied role's as the engine
+ * compares it, truncated to the whole second (jaimini.ts `KARAKA_TIE`, whose message writes it so; under the default
+ * tie precision a tie is exact equality, so every rule writes it alike). The holders of one role then read one figure
+ * on each of their rows and in the table's one cell, whatever the display's decimals or rounding.
  */
-export const rahuTruncation = (num: (s: string) => string): string => num('each figure is truncated as computed, so the two sum to 30° or to 1″ less')
+export function karakaFmt(d: Pick<DisplaySettings, 'format'>, tied: boolean): AngleFmt {
+  const f = angleFmt(d)
+  return tied ? { rounding: 'truncate', decimals: 0, numerals: f.numerals } : f
+}
+
+/** How Rāhu's two printed figures relate under an angle rule (`rahuConvention`), written and spoken. */
+export interface RahuConvention {
+  /** `truncated`, `truncated to 0.1″`, `rounded to the second`. */
+  rule: string
+  /** `truncated` or `rounded`. */
+  verb: string
+  /** `sum to 30° or to 1″ less`; rounded, `sum to 30° or differ from it by 1″`. */
+  sum: string
+  ruleSpoken: string
+  sumSpoken: string
+}
+
+/**
+ * Rāhu's two figures under an angle rule (IN-karaka §2), in its numerals: his advancement is the engine's 30° − d at
+ * full precision, then written by the rule, and d is written by it on its own. Truncated to a unit u (1″, 0.1″, 0.01″)
+ * the pair sums to 30° − ceil(d) + floor(d): 30°, or u less. Rounded to the second (`splitZodiacal`: half a second
+ * added, never past the sign's end) it sums to 30°, but to 1″ more where d is an exact half second (both round up) and
+ * to 1″ less where a figure stands within half a second of its sign's end (that one is truncated).
+ */
+export function rahuConvention(f: AngleFmt): RahuConvention {
+  const num = (s: string): string => toNumerals(s, f.numerals)
+  if (f.rounding === 'round-sec-keep-sign')
+    return { rule: 'rounded to the second', verb: 'rounded', sum: num('sum to 30° or differ from it by 1″'), ruleSpoken: 'rounded to the second', sumSpoken: num('sum to 30 degrees or differ from it by 1 second') }
+  const unit = [
+    { text: '1″', said: '1 second', rule: '' },
+    { text: '0.1″', said: 'a tenth of a second', rule: ' to a tenth of a second' },
+    { text: '0.01″', said: 'a hundredth of a second', rule: ' to a hundredth of a second' },
+  ][f.decimals]!
+  return {
+    rule: num(`truncated${f.decimals ? ` to ${unit.text}` : ''}`),
+    verb: 'truncated',
+    sum: num(`sum to 30° or to ${unit.text} less`),
+    ruleSpoken: `truncated${unit.rule}`,
+    sumSpoken: num(`sum to 30 degrees or ${unit.said} less`),
+  }
+}
 
 /** A role left without a graha by a tie (jaimini-misc §6.1): the engine's `KARAKA_TIE` advice, as a row's words. */
 export const KARAKA_VACANT_TIE = 'vacant after a tie: use the sthira kāraka'
@@ -391,6 +447,14 @@ export const KARAKA_VACANT_TIE = 'vacant after a tie: use the sthira kāraka'
  * value, spoken "none", so the word "none" is not written beside it; the setting's "seven", not a figure).
  */
 export const KARAKA_VACANT_NO_PITRI = 'vacant: the seven-kāraka scheme has no Pitṛkāraka'
+
+/**
+ * The two vacancies in the Kāraka Ladder's Graha column (IN-karaka §2), the words above shortened to the width the
+ * ladder has before its plot, in the same order and words (W17). The full wording stands in the companion's row above
+ * and in the ladder row's name, not in an SVG title, which would leave its IAST word untagged (DESIGN I8).
+ */
+export const KARAKA_VACANT_TIE_SHORT = 'vacant: use sthira kāraka'
+export const KARAKA_VACANT_NO_PITRI_SHORT = 'vacant: not in this scheme'
 
 /** One row per kāraka in the scheme's order; a tie lists every graha; a vacant role says why, in words (W15). */
 export function karakaRows(k: Pick<ChartResult['karakas'], 'assignments' | 'scheme'>): KarakaRow[] {
@@ -452,3 +516,43 @@ export const VARIES_MARKED = `The birth time is unknown. ${VARIES_MARKED_VALUES}
  * and the Kāraka Ladder (IN-karaka §7) treat a role alike; a record the engine judges only as a whole keeps `wholeTag`.
  */
 export const UNDETERMINED_MARKED = 'The birth time is unknown. Values that read “undetermined” change within the birth day; the others hold all day.'
+
+/**
+ * The Cara kāraka and Kārakāṃśa cards' head tag once the engine's day ladder (JA4) has landed (IN-karaka §13.6): each
+ * role's holders (in turn, where they change) and advancement (a range) are read over the birth day.
+ */
+export const KARAKA_DAY_MARKED = 'The birth time is unknown. Each value with a dotted underline gives its range, or its values in turn, over the birth day; the others hold all day.'
+
+/**
+ * The Kārakāṃśa card's head tag over its Ātmakāraka and kārakāṃśa lines (IN-karaka §7, §13.6): `KARAKA_DAY_MARKED` and
+ * `UNDETERMINED_MARKED` scoped to the two lines, as the card's D9 chart below them dots values with another meaning.
+ */
+export const KARAKAMSHA_DAY_MARKED = 'The birth time is unknown. In the Ātmakāraka and Kārakāṃśa lines, each value with a dotted underline gives its range, or its values in turn, over the birth day; the others hold all day.'
+export const KARAKAMSHA_UNDETERMINED_MARKED = 'The birth time is unknown. In the Ātmakāraka and Kārakāṃśa lines, values that read “undetermined” change within the birth day; the others hold all day.'
+
+/** What a dotted value of the Kārakāṃśa card's D9 chart means (planetFacts `VARIES_TITLE`, the chart's own titles). */
+export const D9_CHART_MARKED = 'In the D9 chart, each value with a dotted underline is the working chart’s, and it changes with the birth time.'
+
+/**
+ * The Kārakāṃśa card's head tag title (IN-karaka §13.6): what its kāraka lines' marks mean (`lines`), and where its D9
+ * chart dots values too (`d9`), what those mean: one card, two meanings of one mark, each named (W16, W17; review 2 of
+ * the S11 wave 3: the tag said every dotted value was a day range or values in turn, over the D9 chart's working values).
+ */
+export const karakamshaTag = (lines: string, d9: boolean): string => (d9 ? `${lines} ${D9_CHART_MARKED}` : lines)
+
+/**
+ * A marked value's own title after its words, under JA4: the range or the holders in turn are the day's, never the
+ * working chart's value (IN-karaka §13.6).
+ */
+export const KARAKA_DAY_TITLE = 'The birth time is unknown: this is its range, or its values in turn, over the birth day.'
+
+/**
+ * A kāraka's advancement over the birth day (JA4), truncated to the minute: `20°51′–28°23′`, one figure where the two
+ * ends are the same (IN-karaka §13.6). Latin numerals; the caller converts.
+ */
+export function karakaDayRange(lo: number, hi: number): string {
+  const f: AngleFmt = { rounding: 'truncate', decimals: 0, numerals: 'latin' }
+  const a = angleText(lo, f, { unit: 'dm' })
+  const b = angleText(hi, f, { unit: 'dm' })
+  return a === b ? a : `${a}–${b}`
+}

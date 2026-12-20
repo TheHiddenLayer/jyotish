@@ -35,26 +35,38 @@
  * (the chart name is the page's h1); abbreviations in Devanagari are tagged `lang="sa-Deva"`; every figure follows
  * `display.format.numerals`, and every angle the display's angle rule (`angleFmt`), as the Grahas table's do.
  */
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { houseFrom } from '@shared/astro/houseFrom'
 import { NAKSHATRA_NAMES, POINT_NAMES, SIGN_NAMES } from '@shared/constants'
 import { formatDashaDuration, formatPercent, toNumerals, type Numerals } from '@shared/format'
-import type { ChartResult, DashaPeriod, GrahaArc, PlanetId, PointId, SevenPlanetId, TaraName, VargaKey, YogaFlag } from '@shared/types'
+import type { ChartResult, DashaPeriod, GrahaArc, PlanetId, PointId, SevenPlanetId, TaraName, TransitSeries, VargaKey, YogaFlag } from '@shared/types'
 import { ayanamsaName, moonPhaseText } from '../model/format'
 import { CANDRA_NAME, markerText, VARGA_IAST } from '../model/labels'
 import { deeptadiUnverifiedReason } from '../model/jaiminiView'
 import type { Selection } from '../model/interaction'
 import { dignityLabel, karakaLabel, langOf, nakshatraName, pointAbbr, pointEnglish, sanskritMode, signAbbr, signName, type LabelMode } from '../model/names'
 import { connectivesOf } from '../model/panchangaDay'
-import { measureText } from '../measure'
+import { measureText, useFontsReady } from '../measure'
 import { CONFLICT_TEXT, derivation, instanceLabel, recordNotes } from '../model/yogas'
 import { referenceName, ruleCopy, UNDETERMINED_TITLE } from '../model/compare'
-import { displayZone } from '../model/time'
+import { UNDETERMINED, UNDETERMINED_TITLE as UNDETERMINED_VALUE_TITLE } from '../model/vargaView'
+import { chartZone, displayZone } from '../model/time'
 import { seedLordName, useDashaSeed, useDashaViewHint, type DashaCandidateRow } from '../model/dashaCandidates'
 import { grahaName, namesOnly } from '../model/nameForms'
 import { dayOffsetText, fromRecordedTimeText, spanText, uncertaintyText, wallClockText, wallDayOffset } from '../model/intakeView'
 import { barDashaState } from '../shell/timeline'
 import { useWorkspace } from '../shell/workspace'
 import { useApp } from '../state'
+import { inspectorSections, type InspectorSectionProps } from '../instruments/kit/inspector'
+import { subscribe as subscribeBus, useInstrumentView } from '../instruments/kit/bus'
+import { useCollapsed } from '../instruments/ui/InstrumentCard'
+import { YOGA_ID, YOGA_SURFACE } from '../instruments/yoga/model'
+import { useEngineRequests, type EngineRequest } from '../instruments/kit/cache'
+import { pendingText } from '../instruments/kit/pending'
+import { wrap180 } from '../instruments/kit/frames'
+import { absRange, type DegRange } from '../instruments/kit/series'
+import { dayEnds, dayRange, elongPatches, isDialled } from '../instruments/suryantara/model'
+import { seriesRequest } from '../instruments/suryantara/requests'
 import { dashaDate, dashaWall, dashaZone } from './Dasha'
 import { PeriodInspector } from './DashaInspector'
 import { Icon } from './Icon'
@@ -91,7 +103,6 @@ import {
   grahaRelated,
   houseFacts,
   houseFocusKind,
-  houseFrom,
   isNode,
   KUJA_STATE_WORDS,
   kujaRows,
@@ -106,6 +117,8 @@ import {
   NAK_SPAN,
   nakshatraMode,
   noFocusHint,
+  OCCUPANT_MAY_TITLE,
+  occupantsMayCome,
   orbVaryKey,
   ownedHouses,
   ownedSigns,
@@ -191,6 +204,21 @@ export function Inspector(props: {
   // Over the Daśā view's unknown-time chooser (no tree, lanes, Now or keys drawn) the empty state is the chooser's own
   // (`Pick a seed to draw its periods…`); null once a seed's tree is drawn. A hook, so it is called whatever the section.
   const dashaHint = useDashaViewHint(chart, tab?.sub.dashas)
+  // The Yogas view's column 2 (IN-yoga §1): the Yoga Figures card when its segment is on the figure and the card is
+  // expanded, so the hint names the figure's chart, not a Grahas row that is not on the screen (W9). Both are hooks, so
+  // they are called whatever the section, and the hint follows a collapse or expand at once: `useCollapsed` subscribes
+  // to the kit's collapse store (one value for every tab, a state storage refused included).
+  const yogaSeg = useInstrumentView(tab?.id ?? null, YOGA_ID).segment
+  const yogaFigCollapsed = useCollapsed(YOGA_SURFACE, YOGA_ID)
+  const yogaFigure = section === 'yogas' && yogaSeg === 'figure' && !yogaFigCollapsed
+  // the instruments' sections for this tab, below the focus body (in its sheet, so the body's last rule parts them);
+  // null where none applies, so a period's inspector is never followed by an empty sheet. Which apply is read again on
+  // every change of the instruments' bus, as a section's `applies` may read it (the Sandhi state's `open.sandhi`): the
+  // snapshot is their ids, so a bus change that adds or drops none (a scrub of the instant) re-renders nothing here.
+  const secProps = tab ? { chart, tabId: tab.id, section, selection, period } : null
+  const appliesNow = (): string => (secProps ? inspectorSections(secProps).map((s) => s.id).join(' ') : '')
+  const secIds = useSyncExternalStore(subscribeBus, appliesNow, appliesNow)
+  const sections = secProps && secIds !== '' ? <InstrumentSections {...secProps} /> : null
   const closeRef = useRef<HTMLButtonElement>(null)
   const focusOnOpen = !!props.drawer && !!props.autoFocus
   useEffect(() => {
@@ -237,24 +265,146 @@ export function Inspector(props: {
         ) : (
           <div className="view-overview ins-view">
             {selection?.kind === 'graha' ? (
-              <GrahaFocus key={selection.code} chart={chart} code={selection.code} />
+              <GrahaFocus key={selection.code} chart={chart} code={selection.code} tabId={tab?.id ?? null} />
             ) : selection?.kind === 'house' ? (
               <HouseFocus chart={chart} h={selection.h} lagnaSign={selection.lagnaSign} chartId={selection.chartId} />
             ) : selection?.kind === 'sign' ? (
               <RasiFocus chart={chart} sign={selection.s - 1} varga={chartIdVarga(chart, selection.chartId) ?? 'D1'} />
             ) : (
-              <NoFocus chart={chart} hint={section === 'dashas' && dashaHint ? dashaHint : noFocusHint(section, barDashaState(chart).kind === 'known')} />
+              <NoFocus chart={chart} hint={section === 'dashas' && dashaHint ? dashaHint : noFocusHint(section, barDashaState(chart).kind === 'known', yogaFigure)} />
             )}
+            {sections}
           </div>
         )}
+        {/* a period's inspector is its own sheet; the instrument sections that apply follow it in the focus's */}
+        {period && sections && <div className="view-overview ins-view">{sections}</div>}
       </div>
     </aside>
+  )
+}
+
+/**
+ * The sections the instruments contribute (instruments/kit/inspector.ts; INSTRUMENTS-PORT §8, IK.md §11): below the
+ * focus body, those that apply to the tab, its section, the focus and the period, in their `order`; each an `ins-sec`
+ * headed by its title (an h2, its IAST words tagged), its body the instrument's own, reading engine output only (D24).
+ * The Inspector sets them in the body's own sheet (`view-overview`: the list grammar's `kv`, the rule between sections),
+ * after the focus's last section. Nothing is drawn where none applies.
+ */
+export function InstrumentSections(p: InspectorSectionProps): React.JSX.Element | null {
+  const list = inspectorSections(p)
+  if (!list.length) return null
+  return (
+    <>
+      {list.map(({ id, title, Body }) => (
+        <section key={id} className="ins-sec" data-sec={id}>
+          <SecHead>
+            <Txt>{title}</Txt>
+          </SecHead>
+          <Body {...p} />
+        </section>
+      ))}
+    </>
   )
 }
 
 // ---------------------------------------------------------------------------------------------------
 // Small parts
 // ---------------------------------------------------------------------------------------------------
+
+/**
+ * A quantity an unknown birth time leaves open and the engine gives no day range of (R-K, R-U): the Lagna, its lord, a
+ * special point's position, a graha's daily motion. `undetermined` in the shared Varies mark (W16), titled as every
+ * open value is (model/vargaView: it changes within the birth day, so no value is shown; the Kāraka and Viṃśopaka
+ * tables' title), never the working moment's figure. The word says it, so no ", varies with birth time" is added.
+ */
+function Undetermined(): React.JSX.Element {
+  return (
+    <span className="vy" title={UNDETERMINED_VALUE_TITLE}>
+      {UNDETERMINED}
+    </span>
+  )
+}
+
+/**
+ * A graha's distance from the Sun over the birth day of an unknown time (U3 §3.1 "One distance from the Sun"; IR-SKY
+ * §3.9; SCOPE C162): `range` the day's e (signed, east positive, unwrapped: the dial's capsule) and |e| (the words),
+ * values e takes (suryantara/model `dayRange`: e at the window's ends from the engine's positions there, a turn inside
+ * the day unwidened; then kit/series `absRange`) on the SU2 elongation series of the window, asked with the key the
+ * Sūryāntara Dial's prefetch asks when the chart opens (suryantara/requests `seriesRequest`), so it is usually landed;
+ * `computing` while it is in flight (or before a tab asks it); `undetermined` under the kālāṃśa measure (no series
+ * gives it), for a graha the series does not dial (the nodes) and where the series is refused or fails. Null on a
+ * known time.
+ */
+type SunDay = { kind: 'range'; e: DegRange; abs: DegRange } | { kind: 'computing' } | { kind: 'undetermined' }
+
+function useSunDay(chart: ChartResult, code: PointId, tabId: string | null): SunDay | null {
+  const { api } = useApp()
+  const w = chart.unknownTime?.window
+  const cb = code === 'As' ? undefined : chart.dignity.combustion[code]
+  // by the setting, as the dial reads it (suryantara/view `kalamshaOf`): under kālāṃśa the day's verdict is kālāṃśa's
+  // wherever it is defined, so a working moment where it fell back to longitude (`cb.measure`) dials no longitude series
+  const dialled = isDialled(code) && chart.settings.core.combustion.measure === 'longitude'
+  const reqs = useMemo((): EngineRequest<TransitSeries>[] => (w && dialled && tabId !== null ? [seriesRequest(api, tabId, chart, { start: w.start, end: w.end }, 'From Sun')] : []), [api, tabId, chart, w, dialled])
+  const joint = useEngineRequests<TransitSeries[]>(reqs)
+  if (!w || !cb) return null
+  if (!dialled || joint.status === 'failed') return { kind: 'undetermined' }
+  if (reqs.length === 0 || joint.status === 'pending') return { kind: 'computing' }
+  const el = elongPatches(joint.values[0]!, code as PlanetId)
+  const e = el ? dayRange(el, w.start, w.end, dayEnds(chart.unknownTime!.arcs, code)) : null
+  return e ? { kind: 'range', e, abs: absRange(e) } : { kind: 'undetermined' }
+}
+
+/** `2°10′–3°58′`: a day range of the distance from the Sun, low to high with an en dash (a span, as ArcRange writes one). */
+function sunRangeText(r: DegRange, f: AngleFmt): string {
+  return `${angleText(r.lo, f, { unit: 'dm' })}–${angleText(r.hi, f, { unit: 'dm' })}`
+}
+function SunRange({ r }: { r: DegRange }): React.JSX.Element {
+  const { f } = useFig()
+  return <span className="num nw">{sunRangeText(r, f)}</span>
+}
+
+/**
+ * Whether the hero's From Sun line reads `from Sun` (U3 §3.1, one line): where the line drawn whole is wider than the
+ * hero's text column, the room from the column's left edge to the hero's right. Both are the layout's own figures, read
+ * before paint whenever the words, the fonts or the hero's size change: the line's width read unwrapped (its `.num`
+ * range keeps its -0.005em spacing, which a text probe does not; Port-C green: a probe's 0.8 px over it shortened
+ * Jupiter's line at 1440, where it fits), and while it is shortened, the whole width last drawn for the same words, or
+ * else the short line's plus the measured difference of `the `.
+ */
+function useSunShort(heroRef: React.RefObject<HTMLDivElement | null>, lineRef: React.RefObject<HTMLDivElement | null>, words: string, fonts: number): boolean {
+  const [short, setShort] = useState(false)
+  const [size, setSize] = useState(0)
+  const whole = useRef<{ words: string; w: number } | null>(null)
+  useLayoutEffect(() => {
+    const hero = heroRef.current
+    if (!hero) return
+    const ro = new ResizeObserver(() => setSize((n) => n + 1))
+    ro.observe(hero)
+    return () => ro.disconnect()
+  }, [heroRef])
+  useLayoutEffect(() => {
+    const hero = heroRef.current
+    const line = lineRef.current
+    const col = line?.parentElement
+    if (!hero || !line || !col) return
+    const room = hero.getBoundingClientRect().right - col.getBoundingClientRect().left
+    // not laid out (a hidden panel): the whole words
+    if (!(room > 0)) {
+      setShort(false)
+      return
+    }
+    line.style.whiteSpace = 'nowrap'
+    const r = document.createRange()
+    r.selectNodeContents(line)
+    const w = r.getBoundingClientRect().width
+    line.style.whiteSpace = ''
+    if (!short) whole.current = { words, w }
+    const fs = parseFloat(getComputedStyle(line).fontSize)
+    const full = whole.current?.words === words ? whole.current.w : w + measureText('from the Sun', fs) - measureText('from Sun', fs)
+    setShort(full > room)
+  }, [heroRef, lineRef, words, fonts, size, short])
+  return short
+}
 
 /** A Devanagari gloss after an IAST name (`Candra चन्द्र`). */
 function Gloss({ children }: { children: string }): React.JSX.Element {
@@ -410,13 +560,16 @@ function SignPos({ lon, unit = 'dm' }: { lon: number; unit?: 'dm' | 'dms' }): Re
  * A sign's lord where it stands, `Ju in 3 Le 9°12′` (and `· combust` with `combust`): the Bhāva focus's Lord row and
  * the Birth block's Lagna lord, one form and one marking (W14). On an unknown birth time each part is marked by what
  * decides it: the lord by the sign it rules, which follows the Lagna (`signV`); its bhāva by the cusps (`houses`); its
- * sign, its degrees and its combust flag by the Lagna too (another hour gives another lord, standing elsewhere: Lagna Ta
- * gives `Ve in 12 Ar 16°…`) or else by their own keys (`cellVaries`, `stateTagVaries`). The word `in` never varies. A
- * position whose sign and degrees both vary is one mark, so its rule runs under `Aq 14°23′` whole.
+ * position and its combust flag by the Lagna too (another hour gives another lord, standing elsewhere: Lagna Ta gives
+ * `Ve in 12 Ar 16°…`) or else by their own keys (`cellVaries`, `stateTagVaries`). The word `in` never varies. A position
+ * whose sign and degrees both vary is one mark, so its rule runs under `Aq 14°23′` whole. On an unknown time the
+ * position is the lord's range over the birth day (`ArcRange`, the Moon's line's form), never its noon degree (R-K):
+ * plain where the lord is certain (W8, the same at every birth time), marked with the lord where the Lagna decides it.
  */
 function LordIn({ chart, lord, signV, combust = false }: { chart: ChartResult; lord: SevenPlanetId; signV: boolean; combust?: boolean }): React.JSX.Element {
   const { n, f } = useFig()
   const lon = chart.bodies[lord].lon
+  const arc = chart.unknownTime?.arcs[lord]
   const sgOn = signV || cellVaries(chart, lord, 'rasi')
   const degOn = signV || cellVaries(chart, lord, 'lon')
   const sg = <SignAb s={shownSign(lon, f)} />
@@ -434,7 +587,11 @@ function LordIn({ chart, lord, signV, combust = false }: { chart: ChartResult; l
       </Part>
       <Facts
         items={[
-          sgOn && degOn ? (
+          arc ? (
+            <Part key="p" on={signV}>
+              <ArcRange arc={arc} chart={chart} />
+            </Part>
+          ) : sgOn && degOn ? (
             <Part key="p" on>
               <span className="nw">
                 {sg} {deg}
@@ -519,7 +676,7 @@ function NameWithEnglish({ text, english, mode }: { text: string; english: strin
 // Graha
 // ---------------------------------------------------------------------------------------------------
 
-function GrahaFocus({ chart, code }: { chart: ChartResult; code: PointId }): React.JSX.Element {
+function GrahaFocus({ chart, code, tabId }: { chart: ChartResult; code: PointId; tabId: string | null }): React.JSX.Element {
   const { display, mode } = useApp()
   const { n, f } = useFig()
   const pos = pointPos(chart, code)
@@ -563,6 +720,13 @@ function GrahaFocus({ chart, code }: { chart: ChartResult; code: PointId }): Rea
   const aspV = aspectsOnVary(chart, pos.sign, code, signVaries)
   const mayText = aspectsMayText(aspV, { full: rel.aspectedBy.length > 0, partial: rel.partialBy.length > 0 })
   const arc = isAs ? undefined : ut?.arcs[code as PlanetId]
+  // Motion under an unknown time (ruling C15): undetermined but for the mean nodes, and the day's stations
+  const motionVaries = cellVaries(chart, code, 'mot')
+  const stations = arc?.stations ?? []
+  const arcOneValue = (a: GrahaArc): boolean => {
+    const x = arcShown(a, f, display.labels.script)
+    return x.kind === 'path' ? x.from === x.to : x.lo === x.hi
+  }
   const fnr = chart.functional
   const fn = isAs ? undefined : fnr?.byPlanet[code as PlanetId]
   const fnNotes = fn ? recordNotes(fn) : null
@@ -588,19 +752,28 @@ function GrahaFocus({ chart, code }: { chart: ChartResult; code: PointId }): Rea
   }
   const d9Dig = vargaDig('D9')
 
-  // The hero's subline (cohesion U3-q1 item 1): on an unknown time its figures are the working moment's, so each one the
-  // birth time decides is greyed and dotted (`HeroVaries`) and said so after its phrase, and the Moon's phase is "lit at
-  // local noon" (the Birth block's name for the working moment), never "at birth". The percentage and the distance from
-  // the Sun are continuous, so they always vary; the waxing word by its own key (`bodies.Mo.phase`); the orb by the
-  // engine's per-graha orb key (planetFacts `orbVaryKey`, W8): the orb is a rule constant, so it is marked only where the
-  // engine says it can change over the day (a Mercury or Venus station under the retrograde orbs), never by the whole
-  // combustion record (`dignity`), which dotted Jupiter's 11° at every hour.
-  const at = ut ? `at the working moment (${ANCHOR_WORDS[ut.anchorUsed]})` : null
+  // The hero's subline (cohesion U3-q1 item 1; U3 §3.1 "One distance from the Sun"): on an unknown time it states no
+  // figure of one moment (R-K, R-U). The Moon's waxing word by its own key (`bodies.Mo.phase`), its lit fraction
+  // `undetermined` (the engine gives no day range of it) and no porthole (a disc lit at one moment is the noon figure);
+  // a graha's distance from the Sun the day's range of |e| (`useSunDay`, the From Sun row's own), its dial the day's e as
+  // a capsule. The orb by the engine's per-graha orb key (planetFacts `orbVaryKey`, W8): the orb is a rule constant, so
+  // it is marked only where the engine says it can change over the day (a Mercury or Venus station under the retrograde
+  // orbs), never by the whole combustion record (`dignity`), which dotted Jupiter's 11° at every hour.
+  const sunDay = useSunDay(chart, code, tabId)
+  const heroRef = useRef<HTMLDivElement>(null)
+  const sunLineRef = useRef<HTMLDivElement>(null)
+  // the measures follow the bundled faces once they are in (measure.ts keys its cache by their generation)
+  const fonts = useFontsReady()
+  // One line (U3 One distance from the Sun): `from Sun` where the whole line, as drawn, is wider than the hero's text
+  // column (Jupiter's `156°20′–157°27′ from the Sun · orb 11°` at 1280 under an unknown time), never cut
+  const sunFig = !cb ? '' : !sunDay ? angleText(cb.distanceDeg, f, { unit: 'dm' }) : sunDay.kind === 'range' ? sunRangeText(sunDay.abs, f) : UNDETERMINED
+  const orbTail = cb && cb.orbDeg !== null ? ` · orb ${n(cb.orbDeg)}°` : ''
+  const fromSun = useSunShort(heroRef, sunLineRef, `${sunDay?.kind ?? 'moment'} ${sunFig}${orbTail}`, fonts) ? 'from Sun' : 'from the Sun'
   let hero: React.JSX.Element | null = null
   let heroSub: { kind: 'phase' | 'sun'; text: React.ReactNode } | null = null
   if (code === 'Mo' && chart.bodies.Mo.phase) {
     const ph = chart.bodies.Mo.phase
-    hero = <MoonHero phase={ph} at={at} />
+    if (!unknown) hero = <MoonHero phase={ph} />
     const pct = (Math.floor(ph.illuminatedFraction * 1000 + 1e-9) / 10).toFixed(1)
     const waxVaries = vk('bodies.Mo.phase')
     heroSub = {
@@ -608,22 +781,34 @@ function GrahaFocus({ chart, code }: { chart: ChartResult; code: PointId }): Rea
       text: (
         <>
           <HeroVaries on={waxVaries}>{ph.waxing ? 'Waxing' : 'Waning'}</HeroVaries>
-          {waxVaries && <SrText>{VARIES_SR}</SrText>} · <HeroVaries on={unknown}>{`${n(pct)}%`}</HeroVaries> lit {ut ? `at ${ANCHOR_WORDS[ut.anchorUsed]}` : 'at birth'}
-          {unknown && <SrText>{VARIES_SR}</SrText>}
+          {waxVaries && <SrText>{VARIES_SR}</SrText>} ·{' '}
+          {unknown ? (
+            <>
+              illumination <Undetermined />
+            </>
+          ) : (
+            `${n(pct)}% lit at birth`
+          )}
         </>
       ),
     }
   } else if (cb && code !== 'Su' && body) {
-    if (cb.orbDeg !== null) hero = <SunDial code={code} distance={cb.distanceDeg} orb={cb.orbDeg} east={((body.lon - chart.bodies.Su.lon + 360) % 360) < 180} at={at} />
+    if (cb.orbDeg !== null) hero = <SunDial code={code} distance={cb.distanceDeg} orb={cb.orbDeg} east={((body.lon - chart.bodies.Su.lon + 360) % 360) < 180} day={sunDay} />
     heroSub = {
       kind: 'sun',
       text: (
         <>
-          <HeroVaries on={unknown}>{angleText(cb.distanceDeg, f, { unit: 'dm' })}</HeroVaries> from the Sun
-          {unknown && <SrText>{VARIES_SR}</SrText>}
+          {sunDay?.kind === 'computing' ? (
+            <span data-day="computing">{pendingText('From Sun')}</span>
+          ) : (
+            <>
+              {!sunDay ? sunFig : sunDay.kind === 'range' ? <SunRange r={sunDay.abs} /> : <Undetermined />} {fromSun}
+            </>
+          )}
           {cb.orbDeg !== null && (
             <>
-              {' · orb '}
+              {/* the figure never opens a line alone: a no-break space after `orb` */}
+              {' · orb\u00a0'}
               <HeroVaries on={orbVaries}>{`${n(cb.orbDeg)}°`}</HeroVaries>
               {orbVaries && <SrText>{VARIES_SR}</SrText>}
             </>
@@ -639,7 +824,7 @@ function GrahaFocus({ chart, code }: { chart: ChartResult; code: PointId }): Rea
   return (
     <>
       <section className="ins-sec">
-        <div className="hero">
+        <div className="hero" ref={heroRef}>
           {hero}
           <div className="hero-t">
             <div className="nm">
@@ -650,27 +835,26 @@ function GrahaFocus({ chart, code }: { chart: ChartResult; code: PointId }): Rea
               {/* the English gloss only where it says something the IAST does not (`Moon`, `Ascendant`; never `Rahu`) */}
               {plainLatin(names.english) !== plainLatin(names.iast) && <span className="en">{names.english}</span>}
             </div>
-            {/* W8: the two parts each by their own fact, as the Bhāva row below and the table's Rāśi and Longitude cells:
-                the sign by the point's sign key (`signVaries`), so Jupiter's Le (Le 9°12′–9°05′ all day on 16 March
-                1980) and the Sun's Pi keep their ink; the degrees always (continuous, the working moment's). Each greyed
-                part is titled and said on its own (`Part`); the row was greyed whole by `unknown`. Each mark is a child of
-                the line itself (the sign's mark around its `.sg`), so the line's marks are siblings and draw their rules
-                at one depth (W18, base.css `.vy`: 0.42em under a Devanagari sign, `कुं`, its degrees' rule with it). */}
+            {/* W8: the sign by the point's sign key (`signVaries`), so Jupiter's Le (Le 9°12′–9°05′ all day on 16 March
+                1980) and the Sun's Pi keep their ink, titled and said on its own (`Part`); its mark is a child of the
+                line itself, so it draws its rule at the line's depth (W18, base.css `.vy`: 0.42em under a Devanagari
+                sign, `कुं`). The degrees only under a known birth time: under an unknown one the longitude is the
+                birth day's range beside it (`pos-sub`), never the working moment's figure (R-K). */}
             <div className="pos">
               <Part on={signVaries}>
                 <span className="sg">
                   <SignAb s={pos.sign} />
                 </span>
               </Part>
-              <Part on={unknown}>
-                <Deg value={pos.lon} unit="dms" kind="inSign" />
-              </Part>
+              {!unknown && <Deg value={pos.lon} unit="dms" kind="inSign" />}
             </div>
             {unknown && (
               <div className="pos-sub" data-unknown="arc">
                 {arc ? (
                   <>
-                    over the birth day <ArcRange arc={arc} chart={chart} />
+                    {/* `over the birth day` before a span or a path; one whose ends print the same says `all day` itself */}
+                    {!arcOneValue(arc) && 'over the birth day '}
+                    <ArcRange arc={arc} chart={chart} />
                   </>
                 ) : (
                   'the working moment’s; every sign rises over the birth day'
@@ -678,7 +862,7 @@ function GrahaFocus({ chart, code }: { chart: ChartResult; code: PointId }): Rea
               </div>
             )}
             {heroSub && (
-              <div className="pos-sub" data-sub={heroSub.kind}>
+              <div className="pos-sub" data-sub={heroSub.kind} ref={heroSub.kind === 'sun' ? sunLineRef : undefined}>
                 {heroSub.text}
               </div>
             )}
@@ -809,54 +993,68 @@ function GrahaFocus({ chart, code }: { chart: ChartResult; code: PointId }): Rea
           {body && (
             <>
               <dt>Motion</dt>
-              {/* the speed is continuous (the working moment's); `retrograde` and `stationary` by the graha's motion key,
-                  as the table's R and St (planetFacts `stateTagVaryKeys`): Jupiter is retrograde all day on 16 March */}
+              {/* The speed is continuous and the engine gives no day range for it: `undetermined` under an unknown birth
+                  time (R-U), as the Gati table's Motion / day, by the one rule of the Grahas table and the Gati table
+                  (planetFacts `cellVaries`, ruling C15: the mean nodes' motion holds all day and prints as known). Then
+                  (S17-A5, U3 Unknown time) a graha with no station that day its direction all day, `direct` or
+                  `retrograde`, and `stationary`, by its motion key as the table's R and St (planetFacts
+                  `stateTagVaryKeys`: Jupiter is retrograde all day on 16 March); one that stations, the station times
+                  on the birth day's clock and no direction word (Jupiter on 20 August 1987, `station at 02:10`) */}
               <dd>
-                <Part on={unknown}>
-                  <span className="num">{motionText(body.speedLon, f)}</span>
-                </Part>
+                {motionVaries ? <Undetermined /> : <span className="num">{motionText(body.speedLon, f)}</span>}
                 <Facts
-                  items={[
-                    'per day',
-                    retro && (
-                      <Part key="r" on={vk(...stateTagVaryKeys(code, 'R'))}>
-                        retrograde
-                      </Part>
-                    ),
-                    body.stationary && (
-                      <Part key="st" on={vk(...stateTagVaryKeys(code, 'St'))}>
-                        stationary
-                      </Part>
-                    ),
-                  ]}
+                  lead={motionVaries}
+                  items={
+                    motionVaries && stations.length > 0
+                      ? [<StationsAt key="at" stations={stations} chart={chart} />]
+                      : [
+                          !motionVaries && 'per day',
+                          (retro || motionVaries) && (
+                            <Part key="r" on={vk(...stateTagVaryKeys(code, 'R'))}>
+                              {retro ? 'retrograde' : 'direct'}
+                            </Part>
+                          ),
+                          body.stationary && (
+                            <Part key="st" on={vk(...stateTagVaryKeys(code, 'St'))}>
+                              stationary
+                            </Part>
+                          ),
+                        ]
+                  }
                 />
               </dd>
               <dt>Latitude</dt>
-              {/* W14: each part marked where it can read otherwise over the day: the engine's least and greatest latitude
-                  over the window (`arcs.<P>.latLo`, `latHi`) written at the display's angle rule (planetFacts
-                  `latitudeVaries`, presentation only), the figure where they differ, the side where it does. On 16 March
-                  1980 the Sun's −0.1872″ … −0.0518″ reads `0°00′00″ on the ecliptic` all day at the second (plain) and
-                  its figure varies at two decimals (`−0°00′00.18″` … `−0°00′00.05″`, south all day); the Moon's and
-                  Jupiter's figures vary at the second, their sides do not. A node's latitude is the literal +0 at every
-                  instant (a node is a point of the ecliptic): plain, the renderer mock's range-less arcs included */}
-              <dd>
-                <Latitude lat={body.lat} varies={unknown && !isNode(code) ? latitudeVaries(arc, f) : null} />
-              </dd>
+              {/* A node's latitude is the literal 0 at every instant (a node is a point of the ecliptic), said so in
+                  every state (INSTRUMENTS T1-08 States). Under an unknown time (S17-A5) the engine's least and greatest
+                  latitude over the window (`arcs.<P>.latLo`, `latHi`), each written at the display's angle rule
+                  (planetFacts `latitudeShown`, presentation only), never the working moment's `body.lat` (R-K) */}
+              <dd>{isNode(code) ? 'a node: on the ecliptic' : unknown ? <LatitudeDay arc={arc} /> : <Latitude lat={body.lat} />}</dd>
             </>
           )}
           {cb && code !== 'Su' && (
             <>
               <dt>From Sun</dt>
-              {/* each part by its own key, as the hero's subline (W8): the distance is continuous (the working moment's);
-                  the verdict and the measure by the graha's combustion key (`combustVaries`), the orb by its orb key
-                  (`orbVaries`). On 16 March 1980 the Moon's `combust` is dotted (it enters combustion that day) and its
-                  `orb 12°` is not; Jupiter's `clear of 11° orb` is plain; on 3 March Mercury's `combust · orb 12°` is
-                  plain (combust all day) beside its dotted distance */}
+              {/* each part by its own key, as the hero's subline (W8): under an unknown birth time the distance is the
+                  day's range of |e| (`useSunDay`, U3 §3.1 "One distance from the Sun"; IR-SKY §3.9), the same at every
+                  birth time and so plain, `computing` while the series is in flight, `undetermined` under kālāṃśa and
+                  for a node (R-U); the verdict and the measure by the graha's combustion key (`combustVaries`), the
+                  orb by its orb key (`orbVaries`). On 16 March 1980 the Moon's `combust` is dotted (it enters
+                  combustion that day) and its `orb 12°` is not; Jupiter's `clear of 11° orb` is plain; on 3 March
+                  Mercury's `combust · orb 12°` is plain (combust all day) */}
               <dd>
-                <Part on={unknown}>
+                {!sunDay ? (
                   <span className="num">{angleText(cb.distanceDeg, f)}</span>
-                </Part>
+                ) : sunDay.kind === 'range' ? (
+                  <SunRange r={sunDay.abs} />
+                ) : sunDay.kind === 'computing' ? (
+                  <span className="t3" data-day="computing">
+                    computing
+                  </span>
+                ) : (
+                  <Undetermined />
+                )}
                 <Facts
+                  lead={unknown}
                   items={[
                     cb.combust ? (
                       <Part key="v" on={combustVaries}>
@@ -891,12 +1089,25 @@ function GrahaFocus({ chart, code }: { chart: ChartResult; code: PointId }): Rea
               <dt>Yuddha</dt>
               {/* the outcome with the other graha as one value (`lost to Sa`; `with Sa won` read as if Sa had won, E7a's
                   winner), then the separation and the rule that decided it; on an unknown time greyed by the graha's
-                  own yuddha key (W8, planetFacts `stateTagVaryKeys`), never the whole dignity record */}
+                  own yuddha key (W8, planetFacts `stateTagVaryKeys`), never the whole dignity record, and the
+                  separation `undetermined` (U3 §3.1 "No noon value", R-K, R-U): it moves with the two longitudes over
+                  the day and the engine gives no day range of it (Ma and Ve on 23 August 1987 run 0°58′ to 0°22′) */}
               <Dd v={vk(...stateTagVaryKeys(code, 'Yd'))}>
                 <span className="nw">
                   {y.winner === code ? 'won against' : 'lost to'} <Ab p={yuddhaOther(y, code)} />
                 </span>
-                <Facts items={[`${angleText(y.separationDeg, f, { unit: 'dm' })} apart`, YUDDHA_RULE[y.rule]]} />
+                <Facts
+                  items={[
+                    unknown ? (
+                      <Fragment key="sep">
+                        <Undetermined /> apart
+                      </Fragment>
+                    ) : (
+                      `${angleText(y.separationDeg, f, { unit: 'dm' })} apart`
+                    ),
+                    YUDDHA_RULE[y.rule],
+                  ]}
+                />
               </Dd>
             </>
           )}
@@ -1025,7 +1236,7 @@ function GrahaFocus({ chart, code }: { chart: ChartResult; code: PointId }): Rea
             <span key={`a${sg}`} className="rchip vy-line">
               <span className="sw hatch" aria-hidden="true" />
               <span>Aspects</span>
-              <Part on={vk('lagna') || signVaries}>{n(houseFrom(chart.lagna.sign, sg))}</Part>
+              <Part on={vk('lagna') || signVaries}>{n(houseFrom(sg, chart.lagna.sign))}</Part>
               <span className="k">
                 <Part on={signVaries}>
                   <SignAb s={sg} />
@@ -1147,21 +1358,48 @@ function GrahaFocus({ chart, code }: { chart: ChartResult; code: PointId }): Rea
  * column, 162.8 in Devanagari figures). The side is one unbroken phrase after a word space, the row's one break
  * opportunity there (a copy reads `−0°04′48″ south of ecliptic`); its 5 px lead is that space and the figure's
  * trailing margin (overview.css `.pre-aside`), so a narrower column would drop the whole phrase to the next line, flush
- * with the value column (never `south of` / `ecliptic`). On an unknown birth time (`varies`, planetFacts
- * `latitudeVaries`, W14) the figure and the side are each marked where they can read otherwise over the day.
+ * with the value column (never `south of` / `ecliptic`). On an unknown birth time the day's range is `LatitudeDay`'s.
  */
-function Latitude({ lat, varies }: { lat: number; varies: { figure: boolean; side: boolean } | null }): React.JSX.Element {
+function Latitude({ lat }: { lat: number }): React.JSX.Element {
   const { f } = useFig()
   const l = latitudeShown(lat, f)
-  // each mark inside its part's box, so the figure's trailing margin (`.pre-aside`) stays outside its rule
+  return (
+    <>
+      <span className="num pre-aside">{l.text}</span>{' '}
+      <span className="t3 solo nw">{LATITUDE_SIDE_WORDS[l.side]}</span>
+    </>
+  )
+}
+
+/**
+ * A graha's latitude over the birth day of an unknown time (S17-A5, U3 Unknown time): the engine's least and greatest
+ * (`arcs.<P>.latLo`, `latHi`), each in the Latitude format, `+3°22′49″ to +4°07′09″` in the Varies mark, then the side
+ * words, plain, where both ends share a side (none where they do not: the signs say it); one value, plain, where both
+ * ends print alike at the angle rule (the Sun's few hundredths of a second, `0°00′00″ on the ecliptic`); `undetermined`
+ * where the arc has no range (the renderer mock's).
+ */
+function LatitudeDay({ arc }: { arc: GrahaArc | undefined }): React.JSX.Element {
+  const { f } = useFig()
+  if (arc?.latLo === undefined || arc.latHi === undefined) return <Undetermined />
+  // W14's comparison of the two ends as written (planetFacts `latitudeVaries`): the figure, then the side
+  const v = latitudeVaries(arc, f)
+  if (!v.figure) return <Latitude lat={arc.latLo} />
+  const lo = latitudeShown(arc.latLo, f)
+  const hi = latitudeShown(arc.latHi, f)
+  // the mark inside the figures' box, so their trailing margin (`.pre-aside`) stays outside its rule
   return (
     <>
       <span className="num pre-aside">
-        <Part on={!!varies?.figure}>{l.text}</Part>
-      </span>{' '}
-      <span className="t3 solo nw">
-        <Part on={!!varies?.side}>{LATITUDE_SIDE_WORDS[l.side]}</Part>
+        <Part on>
+          {lo.text} to {hi.text}
+        </Part>
       </span>
+      {!v.side && (
+        <>
+          {' '}
+          <span className="t3 solo nw">{LATITUDE_SIDE_WORDS[lo.side]}</span>
+        </>
+      )}
     </>
   )
 }
@@ -1209,11 +1447,10 @@ const YUDDHA_RULE: Record<NonNullable<ReturnType<typeof yuddhaOf>>['rule'], stri
 }
 
 /**
- * The Moon porthole at 56 px (MoonDisc's geometry), with the dark theme's glow (DESIGN §5: the hero's glow is U3's).
- * `at`: an unknown time's working moment (`at the working moment (local noon)`), so the porthole is never said to be
- * the Moon at birth (cohesion U3-q1 item 1).
+ * The Moon porthole at 56 px (MoonDisc's geometry), with the dark theme's glow (DESIGN §5: the hero's glow is U3's): a
+ * known birth time's only (on an unknown time a disc lit at one moment is the noon figure, U3 §3.1).
  */
-function MoonHero({ phase, at }: { phase: NonNullable<ChartResult['bodies']['Mo']['phase']>; at: string | null }): React.JSX.Element {
+function MoonHero({ phase }: { phase: NonNullable<ChartResult['bodies']['Mo']['phase']> }): React.JSX.Element {
   const size = 56
   const c = size / 2
   // The glow needs room: the disc is drawn at size − 8 inside the 56 px box.
@@ -1221,7 +1458,7 @@ function MoonHero({ phase, at }: { phase: NonNullable<ChartResult['bodies']['Mo'
   const off = (size - inner) / 2
   const d = moonLitPath(phase, inner)
   return (
-    <svg className="orb moon-hero" width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`Moon ${at ?? 'at birth'}: ${moonPhaseText(phase)}`}>
+    <svg className="orb moon-hero" width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`Moon at birth: ${moonPhaseText(phase)}`}>
       <defs>
         <radialGradient id="ins-moon-glow">
           <stop offset=".62" className="glow-a" />
@@ -1243,24 +1480,45 @@ function MoonHero({ phase, at }: { phase: NonNullable<ChartResult['bodies']['Mo'
 
 /**
  * The combustion dial (the prototype's `sunDial`): the Sun at the centre, the orb as a dotted ring, the graha at its
- * distance from the Sun on the side it lies (east or west), clamped just outside the ring. `at`: an unknown time's
- * working moment, named in the dial's words (the distance is that moment's).
+ * distance from the Sun on the side it lies (east or west), clamped just outside the ring. On an unknown time (`day`,
+ * U3 §3.1) no working-moment dot: the day's e as a capsule from its least to its greatest value (T1-10's form, IR-SKY
+ * §3.9), each end placed and clamped as the dot is, two where the day passes opposition (e ±180°, the clamped ends of
+ * both sides); no graha mark while the range is computing or undetermined. Its accessible name says which.
  */
-function SunDial({ code, distance, orb, east, at }: { code: PointId; distance: number; orb: number; east: boolean; at: string | null }): React.JSX.Element {
-  const { f } = useFig()
+function SunDial({ code, distance, orb, east, day }: { code: PointId; distance: number; orb: number; east: boolean; day: SunDay | null }): React.JSX.Element {
+  const { f, n } = useFig()
   const size = 56
   const c = size / 2
   const R = size / 2 - 6
-  const k = Math.min(1.35, distance / orb) * (east ? 1 : -1)
-  const x = c + k * R * 0.78
+  const K = 1.35
+  // the x of a signed elongation (east positive), clamped just outside the orb ring
+  const xOf = (k: number): number => c + Math.max(-K, Math.min(K, k)) * R * 0.78
   const r1 = (v: number): number => Math.round(v * 10) / 10
+  const name = pointEnglish(code)
+  const orbWords = `combustion orb ${n(orb)} degrees`
+  let mark: React.ReactNode = null
+  let label: string
+  if (!day) {
+    mark = <circle className="dial-graha" cx={r1(xOf((distance / orb) * (east ? 1 : -1)))} cy={c} r="3" />
+    label = `${name} ${angleSpoken(distance, f, { unit: 'dm' })} from the Sun; ${orbWords}`
+  } else if (day.kind === 'range') {
+    const lo = wrap180(day.e.lo) / orb
+    const hi = wrap180(day.e.hi) / orb
+    const spans: [number, number][] = day.abs.hi === 180 ? [[lo, K], [-K, hi]] : [[lo, hi]]
+    mark = spans.map(([a, b], i) => {
+      const x1 = r1(Math.min(xOf(a), xOf(b)))
+      const x2 = r1(Math.max(xOf(a), xOf(b)))
+      return <rect key={i} className="dial-graha" x={r1(x1 - 3)} y={c - 3} width={r1(x2 - x1 + 6)} height="6" rx="3" />
+    })
+    label = `${name} ${angleSpoken(day.abs.lo, f, { unit: 'dm' })} to ${angleSpoken(day.abs.hi, f, { unit: 'dm' })} from the Sun over the birth day; ${orbWords}`
+  } else label = `${name}: the distance from the Sun ${day.kind === 'computing' ? 'is computing' : 'is undetermined'}; ${orbWords}`
   return (
-    <svg className="orb" width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${pointEnglish(code)} ${angleSpoken(distance, f, { unit: 'dm' })} from the Sun${at ? ` ${at}` : ''}; combustion orb ${orb} degrees`}>
+    <svg className="orb" width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label}>
       <circle className="disc" cx={c} cy={c} r={R} />
       <circle className="dial-orb" cx={c} cy={c} r={r1(R * 0.78)} />
       <line className="dial-axis" x1={c - R + 3} x2={c + R - 3} y1={c + 0.5} y2={c + 0.5} />
       <circle className="dial-sun" cx={c} cy={c} r="4.5" />
-      <circle className="dial-graha" cx={r1(x)} cy={c} r="3" />
+      {mark}
     </svg>
   )
 }
@@ -1339,7 +1597,7 @@ function SeedLord({ row }: { row: DashaCandidateRow }): React.JSX.Element {
   )
 }
 
-function WhySection({ chart, code }: { chart: ChartResult; code: PointId }): React.JSX.Element {
+function WhySection({ chart, code }: { chart: ChartResult; code: PointId }): React.JSX.Element | null {
   const { display, mode } = useApp()
   const { n, numerals, f } = useFig()
   // The quarter's word where the derivation states a value (the result and the ruler's labels): the Pañcāṅga's, in the
@@ -1361,11 +1619,45 @@ function WhySection({ chart, code }: { chart: ChartResult; code: PointId }): Rea
   // The seed the Daśā view draws once one is picked (W10: every surface names the picked seed; the one store the view,
   // the time bar's chain and the period inspector read, model/dashaCandidates `useDashaSeed`)
   const picked = useDashaSeed(chart, 'vimshottari')
+  // An unknown birth time (R-K): every step of the derivation states one moment's figure (the working moment's
+  // longitude, its arc into the nakṣatra, the seed's balance), so none is shown; the Moon keeps the one line that states
+  // no value, the Viṃśottarī seed and where the day's candidates are, named once one is picked.
+  if (chart.unknownTime)
+    return code === 'Mo' && seedVaries ? (
+      <section className="ins-sec">
+        <SecHead note="time unknown">
+          <span lang="sa-Latn">Viṃśottarī</span> seed
+        </SecHead>
+        <ol className="why">
+          <li className="why-step" data-unknown="seed" data-seed={picked.row ? picked.row.c.seedLord : undefined}>
+            <span className="n">{n(1)}</span>
+            <div>
+              <div className="q t3">
+                {picked.row === null || picked.state.kind !== 'choose' ? (
+                  <>
+                    The <span lang="sa-Latn">Viṃśottarī</span> seed varies with the birth time: the <span lang="sa-Latn">Daśā</span> view lists the day’s candidates.
+                  </>
+                ) : (
+                  // a seed is picked: the line names it as the time bar's chain does (model/dashaCandidates
+                  // `pickedSeedChain`: the seed lord, `one of 2` Viṃśottarī seeds of the day), the lord as every
+                  // graha in the inspector (`GrahaShort`), its name after it where that adds one (`Ke (Ketu)`; in
+                  // Devanagari the name alone)
+                  <>
+                    The <span lang="sa-Latn">Viṃśottarī</span> seed varies with the birth time; the <span lang="sa-Latn">Daśā</span> view draws seed{' '}
+                    <SeedLord row={picked.row} />, {picked.state.rows.length > 1 ? <>one of <span className="num">{n(picked.state.rows.length)}</span> for the day</> : 'the one seed of the day'}.
+                  </>
+                )}
+              </div>
+            </div>
+          </li>
+        </ol>
+      </section>
+    ) : null
   // Step numbers: the ayanāṃśa step exists only for a body (the Lagna has no tropical longitude in the table).
   const stepNak = body ? 2 : 1
   return (
     <section className="ins-sec">
-      <SecHead note={chart.unknownTime ? 'at the working moment' : 'derivation'}>
+      <SecHead note="derivation">
         Why <NakName index={nak.index} /> <span className="num">{n(nak.pada)}</span>?
       </SecHead>
       <ol className="why">
@@ -1425,29 +1717,6 @@ function WhySection({ chart, code }: { chart: ChartResult; code: PointId }): Rea
             <PadaRuler chart={chart} code={code} />
           </div>
         </li>
-        {code === 'Mo' && seedVaries && (
-          <li className="why-step" data-unknown="seed" data-seed={picked.row ? picked.row.c.seedLord : undefined}>
-            <span className="n">{n(stepNak + 1)}</span>
-            <div>
-              <div className="q t3">
-                {picked.row === null || picked.state.kind !== 'choose' ? (
-                  <>
-                    The <span lang="sa-Latn">Viṃśottarī</span> seed varies with the birth time: the <span lang="sa-Latn">Daśā</span> view lists the day’s candidates.
-                  </>
-                ) : (
-                  // a seed is picked: the line names it as the time bar's chain does (model/dashaCandidates
-                  // `pickedSeedChain`: the seed lord, `one of 2` Viṃśottarī seeds of the day), the lord as every
-                  // graha in the inspector (`GrahaShort`), its name after it where that adds one (`Ke (Ketu)`; in
-                  // Devanagari the name alone)
-                  <>
-                    The <span lang="sa-Latn">Viṃśottarī</span> seed varies with the birth time; the <span lang="sa-Latn">Daśā</span> view draws seed{' '}
-                    <SeedLord row={picked.row} />, {picked.state.rows.length > 1 ? <>one of <span className="num">{n(picked.state.rows.length)}</span> for the day</> : 'the one seed of the day'}.
-                  </>
-                )}
-              </div>
-            </div>
-          </li>
-        )}
         {seed && (
           <li className="why-step">
             <span className="n">{n(stepNak + 1)}</span>
@@ -1670,7 +1939,9 @@ function BhavaFocus({ chart, h }: { chart: ChartResult; h: number }): React.JSX.
               {signV && <SrText>{VARIES_SR}</SrText>}
             </div>
             <div className="pos-sub">
-              {madhya !== undefined ? 'madhya' : 'sandhi'} <Part on={housesV}>{zd(madhya ?? sandhiStart)}</Part> · <Txt>{sysName}</Txt>
+              {/* the madhya (the Lagna's own degree in bhāva 1) and the sandhis follow the Lagna, which the engine gives
+                  no day range of: `undetermined` where the cusps vary (R-U), never the working moment's degree */}
+              {madhya !== undefined ? 'madhya' : 'sandhi'} {housesV ? <Undetermined /> : zd(madhya ?? sandhiStart)} · <Txt>{sysName}</Txt>
             </div>
           </div>
         </div>
@@ -1684,7 +1955,8 @@ function BhavaFocus({ chart, h }: { chart: ChartResult; h: number }): React.JSX.
             <LordIn chart={chart} lord={f.lord} signV={signV} combust />
           </dd>
           <dt>Occupants</dt>
-          {/* the rāśi occupants of the house's sign, by the cusps' key (their degrees, continuous, under the same rule) */}
+          {/* the rāśi occupants of the house's sign, by the cusps' key, each with its degrees; on an unknown time without
+              them (the working moment's, R-K: each graha's range over the day is its own focus's) */}
           <Dd v={housesV}>
             {f.occupants.length ? (
               <Units
@@ -1694,7 +1966,13 @@ function BhavaFocus({ chart, h }: { chart: ChartResult; h: number }): React.JSX.
                     <b>
                       <Ab p={p} />
                     </b>
-                    {showsRetro(chart, p, display) && retroMark} <Deg value={chart.bodies[p].lon} kind="inSign" className="num t3 solo" />
+                    {showsRetro(chart, p, display) && retroMark}
+                    {!chart.unknownTime && (
+                      <>
+                        {' '}
+                        <Deg value={chart.bodies[p].lon} kind="inSign" className="num t3 solo" />
+                      </>
+                    )}
                   </span>
                 ))}
               />
@@ -1742,12 +2020,18 @@ function BhavaFocus({ chart, h }: { chart: ChartResult; h: number }): React.JSX.
             <Aside>{`mean ${n((Math.floor(savMean * 10) / 10).toFixed(1))}`}</Aside>
           </dd>
           <dt>Span</dt>
-          <Dd v={housesV}>
-            {/* the dash travels with the start, so no line opens with it */}
-            {zd(sandhiStart)}
-            {' – '}
-            {zd(sandhiEnd)}
-          </Dd>
+          <dd>
+            {/* the dash travels with the start, so no line opens with it; `undetermined` as the madhya above */}
+            {housesV ? (
+              <Undetermined />
+            ) : (
+              <>
+                {zd(sandhiStart)}
+                {' – '}
+                {zd(sandhiEnd)}
+              </>
+            )}
+          </dd>
           <dt>
             <span lang="sa-Latn">Calita</span>
           </dt>
@@ -1869,6 +2153,13 @@ function HouseFocus({ chart, h, lagnaSign, chartId }: { chart: ChartResult; h: n
  * A sign: its name, its house counted from the lagna of the chart it was chosen in (the Moon's sign for the Candra
  * lagna chart), its lord and its occupants there (D1: also the full dṛṣṭis on it). `varga` null: a chart the inspector
  * cannot name (its house is then not counted).
+ *
+ * On an unknown birth time each part is marked by the key of the fact it states (U3 §3.1 "The Rāśi focus", R-K, W8):
+ * the chart's lagna (`lagKey`: `lagna`, `vargas.<v>.As`, or the Moon's sign for the Candra lagna) decides a clicked
+ * sign's house number and a clicked house's sign, lord and every row of it; the lord's house also follows the lord's
+ * own sign key (`posKey`); each occupant its own, the grahas the day may bring in named in one marked aside
+ * (`occupantsMayCome`, OCCUPANT_MAY_TITLE); each full dṛṣṭi by whether its grade can differ (`aspectsOnVary`); the
+ * Sarvāṣṭaka by `ashtakavarga`, as the Bhāva focus.
  */
 function RasiFocus(props: { chart: ChartResult; sign: number; varga: VargaKey | null; house?: number; fromMoon?: boolean; chartId?: string }): React.JSX.Element {
   const { chart, sign, varga, house, fromMoon = false, chartId } = props
@@ -1877,22 +2168,30 @@ function RasiFocus(props: { chart: ChartResult; sign: number; varga: VargaKey | 
   const S = SIGN_NAMES[sign]!
   const v = varga ?? 'D1'
   const lag = fromMoon ? chart.bodies.Mo.sign : vargaLagna(chart, v)
-  const h = house ?? (varga && lag !== null ? houseFrom(lag, sign) : null)
+  const h = house ?? (varga && lag !== null ? houseFrom(sign, lag) : null)
   const lord = signLord(sign)
   const occ = vargaOccupants(chart, v, sign)
   const lordSign = v === 'D1' ? chart.bodies[lord].sign : chart.vargas.charts[v]?.positions[lord]?.sign
-  const lordH = lag !== null && lordSign !== undefined ? houseFrom(lag, lordSign) : null
-  const f = v === 'D1' ? houseFacts(chart, houseFrom(chart.lagna.sign, sign)) : null
+  const lordH = lag !== null && lordSign !== undefined ? houseFrom(lordSign, lag) : null
+  const f = v === 'D1' ? houseFacts(chart, houseFrom(sign, chart.lagna.sign)) : null
   const where = fromMoon ? 'from the Moon' : v === 'D1' ? 'from the Lagna' : `in ${v}`
+  const lagV = factVaries(chart, fromMoon ? 'bodies.Mo.sign' : v === 'D1' ? 'lagna' : `vargas.${v}.As`)
+  // a clicked house is that house at every birth time and its sign follows the lagna; a clicked sign the reverse
+  const signV = house !== undefined && lagV
+  const hV = house === undefined && lagV
+  const posV = (p: PlanetId): boolean => factVaries(chart, v === 'D1' ? `bodies.${p}.sign` : `vargas.${v}.${p}`)
+  const mayCome = signV ? [] : occupantsMayCome(chart, v, sign)
+  const aspV = f ? aspectsOnVary(chart, sign, 'As', signV) : null
   // A house chosen in another chart lights a cell of every Overview chart (display §9.3, synchronised): under
   // `own-lagna` the same house number from each chart's own lagna (another sign than this one, as a rule), under
   // `same-sign` this sign. Each is named here (the D1, the Candra lagna, the Overview's varga slot; the chart it was
   // chosen in left out), so no wash lights a cell the inspector is silent on (U3-f item 11; QA: a D9 focus washed the
   // Candra lagna's 1st, Aq, unnamed); each greyed where the birth time decides that chart's lagna. A house chosen in
   // another view (the Vargas grid, `vg-…`) names the D1 cell only: the Candra lagna and the slot are the Overview's.
+  // A slot drawing the Bhāveśa Web has no varga chart, so no slot cell (as Overview.tsx resolves the slot).
   const slotStored = display.ui.overviewSlot2
-  const slotV: VargaKey = slotStored !== 'moon' && slotStored !== 'D1' && slotStored !== 'bhavesha' && chart.vargas.charts[slotStored] ? slotStored : 'D9'
-  const slotLagna = vargaLagna(chart, slotV)
+  const slotV: VargaKey | null = slotStored === 'bhavesha' ? null : slotStored !== 'moon' && slotStored !== 'D1' && chart.vargas.charts[slotStored] ? slotStored : 'D9'
+  const slotLagna = slotV === null ? null : vargaLagna(chart, slotV)
   const mapping = display.sync.houseMapping
   const onOverview = chartId === undefined || chartId.startsWith('ov-')
   const linked =
@@ -1900,7 +2199,7 @@ function RasiFocus(props: { chart: ChartResult; sign: number; varga: VargaKey | 
       ? [
           { id: 'D1', name: 'D1', cell: linkedD1Cell(chart, sign, house, mapping), varies: factVaries(chart, 'lagna') },
           ...(fromMoon || !onOverview ? [] : [{ id: 'moon', name: CANDRA_NAME.iast, cell: linkedCell(chart.bodies.Mo.sign, sign, house, mapping), varies: factVaries(chart, 'bodies.Mo.sign') }]),
-          ...((!fromMoon && v === slotV) || slotLagna === null || !onOverview ? [] : [{ id: slotV, name: slotV, cell: linkedCell(slotLagna, sign, house, mapping), varies: factVaries(chart, `vargas.${slotV}.As`) }]),
+          ...(slotV === null || (!fromMoon && v === slotV) || slotLagna === null || !onOverview ? [] : [{ id: slotV, name: slotV, cell: linkedCell(slotLagna, sign, house, mapping), varies: factVaries(chart, `vargas.${slotV}.As`) }]),
         ]
       : null
   return (
@@ -1909,19 +2208,35 @@ function RasiFocus(props: { chart: ChartResult; sign: number; varga: VargaKey | 
         <div className="hero">
           {h !== null && (
             <div className="hnum" aria-hidden="true">
-              {n(h)}
+              <HeroVaries on={hV}>{n(h)}</HeroVaries>
             </div>
           )}
           <div className="hero-t">
+            {/* a clicked house's sign follows the chart's lagna: each flex item marked on its own, said once after the
+                last, as the Bhāva focus's sign line */}
             <div className="nm">
-              <Nm>{signName(sign, mode)}</Nm>
-              {mode !== 'hi' && <Gloss>{S.devanagari}</Gloss>}
+              <HeroVaries on={signV}>
+                <Nm>{signName(sign, mode)}</Nm>
+              </HeroVaries>
+              {mode !== 'hi' && (
+                <HeroVaries on={signV}>
+                  <Gloss>{S.devanagari}</Gloss>
+                </HeroVaries>
+              )}
               {mode !== 'en' && <span className="en">{S.english}</span>}
+              {signV && <SrText>{VARIES_SR}</SrText>}
             </div>
             {/* the chart this sign was chosen in is named once, here (the rows below carry no varga aside) */}
             {(h !== null || v !== 'D1') && (
               <div className="pos-sub">
-                <Txt>{h !== null ? `Bhāva ${n(h)} ${where}` : `${v} ${VARGA_IAST[v].iast}`}</Txt>
+                {h !== null ? (
+                  <>
+                    <Txt>Bhāva</Txt> <HeroVaries on={hV}>{n(h)}</HeroVaries> <Txt>{where}</Txt>
+                    {hV && <SrText>{VARIES_SR}</SrText>}
+                  </>
+                ) : (
+                  <Txt>{`${v} ${VARGA_IAST[v].iast}`}</Txt>
+                )}
               </div>
             )}
           </div>
@@ -1931,18 +2246,43 @@ function RasiFocus(props: { chart: ChartResult; sign: number; varga: VargaKey | 
         <dl className="kv">
           <dt>Lord</dt>
           <dd>
-            <b>
-              <Ab p={lord} />
-            </b>
+            <Part on={signV}>
+              <b>
+                <Ab p={lord} />
+              </b>
+            </Part>
             {lordH !== null && (
               <>
                 {' '}
-                in <span className="num">{n(lordH)}</span>
+                in{' '}
+                <Part on={lagV || posV(lord)}>
+                  <span className="num">{n(lordH)}</span>
+                </Part>
               </>
             )}
           </dd>
           <dt>Occupants</dt>
-          <dd>{occ.length ? <AbList list={occ} /> : <Empty />}</dd>
+          <dd>
+            {occ.length ? (
+              <AbList list={occ} varies={(p) => signV || posV(p as PlanetId)} />
+            ) : (
+              <Part on={signV || mayCome.length > 0}>
+                <Empty />
+              </Part>
+            )}
+            {occ.length > 0 && mayCome.length > 0 && (
+              <Facts
+                lead
+                items={[
+                  <span key="j" className="nw" data-occupant-may="">
+                    <span className="vy" title={OCCUPANT_MAY_TITLE}>
+                      <AbList list={mayCome} /> at other birth times
+                    </span>
+                  </span>,
+                ]}
+              />
+            )}
+          </dd>
           {linked && (
             <>
               <dt>Also lit</dt>
@@ -1972,12 +2312,22 @@ function RasiFocus(props: { chart: ChartResult; sign: number; varga: VargaKey | 
               <dt>
                 Full <Txt>dṛṣṭi</Txt>
               </dt>
-              <dd>{f.full.length ? <AbList list={f.full} /> : <Empty />}</dd>
+              <dd>
+                {f.full.length ? (
+                  <AbList list={f.full} varies={(p) => signV || !!aspV?.full.includes(p as PlanetId)} />
+                ) : (
+                  <Part on={signV || !!aspV?.fullMayCome}>
+                    <Empty />
+                  </Part>
+                )}
+              </dd>
               <dt>
                 <Txt>Sarvāṣṭaka</Txt>
               </dt>
               <dd>
-                <SavPoints count={chart.ashtakavarga.sav[sign]} />
+                <Part on={factVaries(chart, 'ashtakavarga')}>
+                  <SavPoints count={chart.ashtakavarga.sav[sign]} />
+                </Part>
               </dd>
             </>
           )}
@@ -2000,9 +2350,13 @@ function NoFocus({ chart, hint }: { chart: ChartResult; hint: readonly HintRun[]
   const Mo = chart.bodies.Mo
   const ut = chart.unknownTime
   const vk = (...keys: string[]): boolean => keys.some((k) => factVaries(chart, k))
-  // the birth day's clock, as the birth pañcāṅga writes its times (`until 07:04`, `05:52 +1d`)
-  const day = birthDayOf(chart, zone)
-  const at = { zone, day, countryCode: chart.input.place.countryCode, time: chart.time }
+  const lagnaOpen = vk('lagna')
+  // the times a birth time is answered by (the working moment, and the Moon's signs and nakṣatras: "born before …") on
+  // the chart's birth clock, the clock the birth time is entered on and the header names, whatever
+  // `display.format.timeZone` (SCOPE C130, as the Strands lane names each change); the birth pañcāṅga below keeps the
+  // display zone. Each is read on its birth day (`until 07:04`, `05:52 +1d`)
+  const birth = chartZone(chart.input, chart.time)
+  const at = { zone: birth, day: birthDayOf(chart, birth), countryCode: chart.input.place.countryCode, time: chart.time }
   return (
     <>
       <section className="ins-sec">
@@ -2041,19 +2395,31 @@ function NoFocus({ chart, hint }: { chart: ChartResult; hint: readonly HintRun[]
           <dt>
             <span lang="sa-Latn">Lagna</span>
           </dt>
-          <Dd v={vk('lagna')}>
-            <SignPos lon={L.lon} />
-            <Aside nw>
-              <NakName index={L.nakshatra.index} /> <span className="num">{n(L.nakshatra.pada)}</span>
-            </Aside>
-          </Dd>
+          {/* R-K: on an unknown time the Lagna is its sign alone, never the working moment's `Ge 3°16′ Mṛgaśirā 3` (its
+              degrees move through every sign over the day; the engine gives no range), marked by `lagna` where the
+              engine leaves it open: one treatment with the Lagna focus's hero, its lord below (`LordIn`), the Bhāva 1
+              hero and the special points' Lagna parts (U3 §3.1 "The Lagna's sign, one treatment") */}
+          {ut ? (
+            <dd data-unknown="lagna">
+              <Part on={lagnaOpen}>
+                <SignAb s={L.sign} />
+              </Part>
+            </dd>
+          ) : (
+            <dd>
+              <SignPos lon={L.lon} />
+              <Aside nw>
+                <NakName index={L.nakshatra.index} /> <span className="num">{n(L.nakshatra.pada)}</span>
+              </Aside>
+            </dd>
+          )}
           <dt>
             <span lang="sa-Latn">Lagna</span> lord
           </dt>
           {/* each part by what decides it, as the Bhāva focus's Lord row (`LordIn`, one form for both, W14): the lord and
               its position by the Lagna, its bhāva by the cusps; `in` keeps its ink (it was dotted with the row whole) */}
           <dd>
-            <LordIn chart={chart} lord={lord} signV={vk('lagna')} />
+            <LordIn chart={chart} lord={lord} signV={lagnaOpen} />
           </dd>
           <dt>Moon</dt>
           {ut ? (
@@ -2107,6 +2473,27 @@ function NoFocus({ chart, hint }: { chart: ChartResult; hint: readonly HintRun[]
 }
 
 /**
+ * `station at 14:20`: a graha's station times over the birth day of an unknown time. Each answers "if born before …",
+ * as a Moon-sign change does, so it is read on the chart's birth clock and the birth day on it, whatever
+ * `display.format.timeZone` (SCOPE C137, as C130 reads the Birth block's times; the Grahas table's title reads it so).
+ */
+function StationsAt({ stations, chart }: { stations: readonly number[]; chart: ChartResult }): React.JSX.Element {
+  const zone = chartZone(chart.input, chart.time)
+  const at = { zone, day: birthDayOf(chart, zone), countryCode: chart.input.place.countryCode, time: chart.time }
+  return (
+    <>
+      {stationWord(stations.length)} at{' '}
+      {stations.map((jd, i) => (
+        <Fragment key={jd}>
+          {i > 0 && ', '}
+          <BirthTime jd={jd} what="Station" {...at} />
+        </Fragment>
+      ))}
+    </>
+  )
+}
+
+/**
  * A graha's longitude over the day of an unknown birth time (UT-8, `Aq 17°16′ → Pi 2°29′`, the intake's form), as
  * planetFacts `arcShown` gives it: a graha that moves one way all day as its two ends in the order the day runs (a
  * retrograde graha and the mean nodes backwards, `Le 9°12′ → Le 9°05′`), with the shared SVG arrow between them (Icon
@@ -2119,32 +2506,38 @@ function ArcRange({ arc, chart, ...data }: { arc: GrahaArc; chart: ChartResult }
   const { display } = useApp()
   const { f } = useFig()
   const a = arcShown(arc, f, display.labels.script)
-  if (a.kind === 'range') {
-    const zone = displayZone(chart.input, chart.time, display)
-    const at = { zone, day: birthDayOf(chart, zone), countryCode: chart.input.place.countryCode, time: chart.time }
+  if (a.kind === 'range' && a.lo === a.hi)
+    // a station day whose span prints as one value (Jupiter, Chennai 28 May 1981: `Vi 6°51′ all day · station at
+    // 00:06`, never `Vi 6°51′–Vi 6°51′`), as the Grahas table's title (planetFacts `arcText`)
+    return (
+      <>
+        <span className="num nw" {...data}>
+          {a.lo}
+        </span>
+        <Facts items={['all day', <StationsAt key="st" stations={a.stations} chart={chart} />]} />
+      </>
+    )
+  if (a.kind === 'range')
     return (
       <>
         <span className="num nw" {...data}>
           {a.lo}–{a.hi}
         </span>
         {/* a further fact, set off by `·` (the one aside grammar): `Ge 10°02′–Ge 10°05′ · station at 14:20` */}
-        <Facts
-          lead
-          items={[
-            <Fragment key="st">
-              {stationWord(a.stations.length)} at{' '}
-              {a.stations.map((jd, i) => (
-                <Fragment key={jd}>
-                  {i > 0 && ', '}
-                  <BirthTime jd={jd} what="Station" {...at} />
-                </Fragment>
-              ))}
-            </Fragment>,
-          ]}
-        />
+        <Facts lead items={[<StationsAt key="st" stations={a.stations} chart={chart} />]} />
       </>
     )
-  }
+  // A path whose ends print the same (it moves under the display's least unit over the day) is its one value, `all day`
+  // (U3 §3.1; `Ar 6°01′ to Ar 6°01′` said nothing a reader could use)
+  if (a.from === a.to)
+    return (
+      <>
+        <span className="num nw" {...data}>
+          {a.from}
+        </span>
+        <Aside>all day</Aside>
+      </>
+    )
   // The word spaces on either side of the arrow are the arrow's own (overview.css `.rng-arw`: an atomic inline, kept as
   // drawn), so a greyed row's dotted rule, which never reaches into an atomic inline, ends at the ends' glyphs: as the
   // row's text they drew a stub of rule each side of the plain arrow (cohesion U3-q1 item 4). A copy reads ` to `.
@@ -2526,6 +2919,9 @@ const POINT_UNVERIFIED = {
 function PointsSection({ chart }: { chart: ChartResult }): React.JSX.Element | null {
   const pts = chart.points
   if (!pts) return null
+  // An unknown birth time (R-K, R-U): each point's position moves with the Moon or the Lagna within the birth day and
+  // the engine gives no day range of it, so it reads `undetermined`, never the working moment's figure; the discrete
+  // facts beside it (a nakṣatra, a graha, a sign and its lord) carry the Varies mark each (W8).
   const v = factVaries(chart, 'points')
   // the shared Unverified tag, as the Yogas, Compare and Pañcāṅga views mark an unverified rule (cohesion review: a plain
   // muted `unverified` here was a second grammar for one status, told by its ink alone); the reason in the title
@@ -2556,63 +2952,75 @@ function PointsSection({ chart }: { chart: ChartResult }): React.JSX.Element | n
         <dt title={POINT_UNVERIFIED.indu}>
           <Txt>Indu Lagna</Txt>
         </dt>
-        <Dd v={v}>
-          <SignPos lon={pts.indu.lon} />
+        <dd>
+          {v ? <Undetermined /> : <SignPos lon={pts.indu.lon} />}
           {uv('indu')}
-        </Dd>
+        </dd>
         <dt title={POINT_UNVERIFIED.bhrigu}>
           <Txt>Bhṛgu Bindu</Txt>
         </dt>
-        <Dd v={v}>
-          <SignPos lon={pts.bhriguBindu.lon} />
+        <dd>
+          {v ? <Undetermined /> : <SignPos lon={pts.bhriguBindu.lon} />}
           {uv('bhrigu')}
-        </Dd>
+        </dd>
         <dt title={POINT_UNVERIFIED.yogi}>
           <Txt>Yogī</Txt>
         </dt>
-        <Dd v={v}>
-          <SignPos lon={pts.yogi.lon} />
+        <dd>
+          {v ? <Undetermined /> : <SignPos lon={pts.yogi.lon} />}
           <Facts
+            lead={v}
             items={[
-              <NakName key="n" index={pts.yogi.nakshatra} />,
-              <Fragment key="g">
+              <Part key="n" on={v}>
+                <NakName index={pts.yogi.nakshatra} />
+              </Part>,
+              <Part key="g" on={v}>
                 graha <Ab p={pts.yogi.yogiPlanet} />
-              </Fragment>,
-              <Fragment key="d">
+              </Part>,
+              <Part key="d" on={v}>
                 duplicate <Ab p={pts.yogi.duplicateYogi} />
-              </Fragment>,
+              </Part>,
             ]}
           />
           {uv('yogi')}
-        </Dd>
+        </dd>
         <dt title={POINT_UNVERIFIED.yogi}>
           <Txt>Avayogī</Txt>
         </dt>
-        <Dd v={v}>
-          {pts.avayogi.lon === null ? <NakName index={pts.avayogi.nakshatra} /> : <SignPos lon={pts.avayogi.lon} />}
+        <dd>
+          {pts.avayogi.lon === null ? (
+            <Part on={v}>
+              <NakName index={pts.avayogi.nakshatra} />
+            </Part>
+          ) : v ? (
+            <Undetermined />
+          ) : (
+            <SignPos lon={pts.avayogi.lon} />
+          )}
           <Facts
+            lead={v && pts.avayogi.lon !== null}
             items={[
-              <Fragment key="g">
+              <Part key="g" on={v}>
                 graha <Ab p={pts.avayogi.avayogiPlanet} />
-              </Fragment>,
+              </Part>,
             ]}
           />
           {uv('yogi')}
-        </Dd>
+        </dd>
         <dt title={POINT_UNVERIFIED.sphuta}>
           <Txt>Bīja sphuṭa</Txt>
         </dt>
-        <Dd v={v}>
-          <SignPos lon={pts.beeja.lon} />
+        <dd>
+          {v ? <Undetermined /> : <SignPos lon={pts.beeja.lon} />}
           {uv('sphuta')}
-        </Dd>
+        </dd>
         <dt title={POINT_UNVERIFIED.sphuta}>
           <Txt>Kṣetra sphuṭa</Txt>
         </dt>
-        <Dd v={v}>
-          <SignPos lon={pts.kshetra.lon} />
+        <dd>
+          {v ? <Undetermined /> : <SignPos lon={pts.kshetra.lon} />}
           {uv('sphuta')}
-        </Dd>
+        </dd>
         <dt>
           <Txt>64th navāṃśa</Txt>
         </dt>

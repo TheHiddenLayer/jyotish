@@ -8,7 +8,7 @@
  * narrower than its rung); the visually hidden spoken list is not drawn and is checked for the ellipsis only. The
  * e2e's T-AUDIT reads the kit's chrome outside the card (the instant chip, the trial chip, the status item, as they
  * render) by the same rules (test/e2e/lib/instruments.mjs `pageTextProblems`, which runs in the page), and reads the
- * card the same way.
+ * card the same way. A drawn `+N` after a figure on its line, in the card's HTML or the drawing, is named (SCOPE C86).
  */
 import { resolve } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -149,15 +149,20 @@ describe('domAudit on a drawn svg', () => {
     function card(): { card: FakeElement; svg: FakeElement; note: FakeElement; what: FakeElement; item: FakeElement } {
       r = renderInto(dom)
       r.render(
-        createElement(InstrumentCard, {
-          id: 'demo',
-          surface: 'test',
-          title: 'Kit demo',
-          note: 'Moon over the day',
-          spoken: ['Wheel: 9 grahas'],
-          rule: { what: 'Kit primitives', source: 'INSTRUMENTS §1.3', checks: [] },
-          minW: 200,
-          children: createElement('svg', { className: 'inst-svg', width: 200, height: 100 }),
+        createElement(AppProvider, {
+          api: {} as JyotishApi,
+          mock: true,
+          initialSettings: { calc: mergeCalcSettings({}), display: DEFAULT_DISPLAY_SETTINGS },
+          children: createElement(InstrumentCard, {
+            id: 'demo',
+            surface: 'test',
+            title: 'Kit demo',
+            note: 'Moon over the day',
+            spoken: ['Wheel: 9 grahas'],
+            rule: { what: 'Kit primitives', source: 'INSTRUMENTS §1.3', checks: [] },
+            minW: 200,
+            children: createElement('svg', { className: 'inst-svg', width: 200, height: 100 }),
+          }),
         }),
       )
       const q = (sel: string): FakeElement => dom.container.querySelector(sel)!
@@ -226,10 +231,55 @@ describe('domAudit on a drawn svg', () => {
       expect(domAudit(c.svg, c.card)).toEqual(['ellipsis: “Wheel: 9 grahas…” is written with an ellipsis'])
     })
 
+    it('a box that scrolls its drawing holds a `[hidden]` description: its words are not drawn, so not read as cut (S15)', () => {
+      const c = card()
+      const body = c.svg.parentNode as FakeElement
+      html('p', { hidden: '', id: 'desc' }, body, 'The dial: 9 grahas on the day')
+      body.scrollHeight = 900
+      body.clientHeight = 600
+      dom.styleOf((e): Record<string, string> => (e === body ? { overflowY: 'auto' } : {}))
+      expect(domAudit(c.svg, c.card)).toEqual([])
+      expect(pageTextProblems(['[data-inst="demo"]'])).toEqual([])
+      // the same words not hidden are drawn, and cut by the scrolling box
+      body.children.find((e) => e.getAttribute('id') === 'desc')!.removeAttribute('hidden')
+      const want = ['clipped: “The dial: 9 grahas on the day” is cut by its box below (900 px of text in 600 px)']
+      expect(domAudit(c.svg, c.card)).toEqual(want)
+      expect(pageTextProblems(['[data-inst="demo"]'])).toEqual(want)
+    })
+
+    it('a drawn +N after a figure on its line is named, in the card’s HTML and in the drawing (SCOPE C86)', () => {
+      const c = card()
+      const said = (plus: string, before: string): string => `plus: “${plus}” follows “${before}” on its line, read as an addend (end the rung in a word, or N not drawn; SCOPE C86)`
+      // the note's words, then `+1` in an element of its own 6 px on (10 px type: 2 em is 20 px)
+      c.note.textContent = '3 ⇄ 12'
+      c.note.box = { x: 0, y: 0, width: 36, height: 12 }
+      const plus = html('span', {}, c.note.parentNode as FakeElement, '+1')
+      plus.box = { x: 42, y: 0, width: 12, height: 12 }
+      expect(domAudit(c.svg, c.card)).toEqual([said('+1', '3 ⇄ 12')])
+      // a rung that ends in a word passes
+      c.note.textContent = 'lead there'
+      expect(domAudit(c.svg, c.card)).toEqual([])
+      // a `+N` that is not drawn (visually hidden, or with no box) is not read
+      c.note.textContent = '3 ⇄ 12'
+      plus.setAttribute('class', 'visually-hidden')
+      expect(domAudit(c.svg, c.card)).toEqual([])
+      plus.removeAttribute('class')
+      plus.box = null
+      expect(domAudit(c.svg, c.card)).toEqual([])
+      // in the drawing: a `<text>` read at its box, its `<title>` not drawn
+      const t = el('text', {}, c.svg, '12 · +1')
+      expect(domAudit(c.svg, c.card)).toEqual([])
+      t.box = { x: 0, y: 40, width: 42, height: 12 }
+      expect(domAudit(c.svg, c.card)).toEqual([said('+1', '12')])
+      t.textContent = 'all 12 bhāvas lead there · +1'
+      el('title', {}, t, 'Not drawn for want of room: 7')
+      expect(domAudit(c.svg, c.card)).toEqual([])
+    })
+
     it('a cut box’s words are what it draws: the rule line’s visually hidden whole rule is left out of them', () => {
       const c = card()
       const r2 = c.what.children[1]!
-      expect(r2.getAttribute('class')).toBe('visually-hidden')
+      expect(r2.getAttribute('class')).toBe('visually-hidden sr-text')
       expect(r2.textContent).toBe(RULE)
       c.what.scrollWidth = 101
       c.what.clientWidth = 100

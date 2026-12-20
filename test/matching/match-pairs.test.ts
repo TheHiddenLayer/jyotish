@@ -5,9 +5,10 @@
  *   else: `JYOTISH_MATCH_PAIRS=oracle/variants/match-pairs.json JYOTISH_MATCH_OUT=ts.json npx vitest run
  *   test/matching/match-pairs.test.ts`, then `python -I oracle/tools/match_pairs.py pairs oracle/variants/match-pairs.json
  *   py.json` and `python -I oracle/tools/match_pairs.py compare py.json ts.json` (acceptance: 0 mismatches).
- * - With JYOTISH_ORACLE_PYTHON set (a Python with the oracle requirements), or else when the oracle venv exists at
- *   oracle/.venv, the same three steps run here and the comparison must report 0 mismatches, and the oracle side of
- *   the §8.3 unique-id vector runs too.
+ * - With JYOTISH_ORACLE_PYTHON set (the path of a Python with the oracle requirements), or else when the oracle venv
+ *   exists at oracle/.venv, the same three steps run here and the comparison must report 0 mismatches, and the oracle
+ *   side of the §8.3 unique-id vector runs too. SCOPE C85: the gate sets JYOTISH_ORACLE_PYTHON, and then these two
+ *   tests must run (a path that is not there fails them); without either Python they skip and say why.
  * - It always checks that every pair computes without error, deterministically, with the §7 result shape, and the §8.3
  *   gate leg's pair construction. Nothing here compares against values produced by this engine.
  *
@@ -18,7 +19,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, type TestContext } from 'vitest'
 import { KOOTA_NAMES } from '@engine/matching'
 import {
   gatePairs,
@@ -35,10 +36,25 @@ import {
 
 const PAIRS_ENV = process.env['JYOTISH_MATCH_PAIRS']
 const OUT_ENV = process.env['JYOTISH_MATCH_OUT']
-/** The oracle venv's Python (compatibility §8.2): JYOTISH_ORACLE_PYTHON, else oracle/.venv when it exists. */
-const VENV_PY = resolve('oracle/.venv/bin/python')
-const ORACLE_PY = process.env['JYOTISH_ORACLE_PYTHON'] ?? (existsSync(VENV_PY) ? VENV_PY : undefined)
 const ENV_MODE = PAIRS_ENV !== undefined && OUT_ENV !== undefined
+/** The oracle venv's Python (compatibility §8.2): JYOTISH_ORACLE_PYTHON, else oracle/.venv when it exists. */
+const ORACLE_ENV = process.env['JYOTISH_ORACLE_PYTHON']
+const VENV_PY = resolve('oracle/.venv/bin/python')
+const ORACLE_SKIP = 'no oracle Python: JYOTISH_ORACLE_PYTHON is unset and oracle/.venv does not exist (the gate sets JYOTISH_ORACLE_PYTHON)'
+
+/**
+ * SCOPE C85: the oracle Python of a test that needs it. Under JYOTISH_ORACLE_PYTHON (the gate) the test runs, and a path
+ * that is not there fails it; without either Python the test is skipped, with its reason in the report and on stderr.
+ */
+function oraclePython(ctx: TestContext): string {
+  if (ORACLE_ENV !== undefined) {
+    expect(existsSync(ORACLE_ENV), `JYOTISH_ORACLE_PYTHON=${ORACLE_ENV}: no such file`).toBe(true)
+    return ORACLE_ENV
+  }
+  if (existsSync(VENV_PY)) return VENV_PY
+  process.stderr.write(`[match-pairs] ${ctx.task.name}: skipped, ${ORACLE_SKIP}\n`)
+  return ctx.skip(ORACLE_SKIP)
+}
 
 describe.runIf(ENV_MODE)('match-ext runner (env)', () => {
   it('writes the TypeScript MatchResult of every pair', () => {
@@ -87,15 +103,16 @@ describe.skipIf(ENV_MODE)('match-ext runner: §8.2 pair file', () => {
     expect(JSON.stringify(matchPairs(pairs))).toBe(JSON.stringify(first))
   }, 120_000)
 
-  it.runIf(ORACLE_PY !== undefined)('agrees with the oracle (match_pairs.py pairs + compare: 0 mismatches)', () => {
+  it('agrees with the oracle (match_pairs.py pairs + compare: 0 mismatches)', (ctx) => {
+    const python = oraclePython(ctx)
     const dir = mkdtempSync(join(tmpdir(), 'jy-match-'))
     try {
       const ts = join(dir, 'ts.json')
       const py = join(dir, 'py.json')
       writeFileSync(ts, JSON.stringify(first, null, 1))
-      const gen = spawnSync(ORACLE_PY as string, ['-I', 'oracle/tools/match_pairs.py', 'pairs', PAIRS_FILE, py], { encoding: 'utf8' })
+      const gen = spawnSync(python, ['-I', 'oracle/tools/match_pairs.py', 'pairs', PAIRS_FILE, py], { encoding: 'utf8' })
       expect(gen.status, gen.stderr).toBe(0)
-      const cmp = spawnSync(ORACLE_PY as string, ['-I', 'oracle/tools/match_pairs.py', 'compare', py, ts], { encoding: 'utf8' })
+      const cmp = spawnSync(python, ['-I', 'oracle/tools/match_pairs.py', 'compare', py, ts], { encoding: 'utf8' })
       expect(cmp.status, `${cmp.stdout}\n${cmp.stderr}`).toBe(0)
       expect(cmp.stdout).toContain('match pairs: 0 mismatches')
     } finally {
@@ -190,7 +207,8 @@ describe.skipIf(ENV_MODE)('§8.3 gate leg: pairs from a dump case file', () => {
 
   // The oracle side of the same vector (oracle/py/matching.py gate_pairs, oracle/compare.py compare_match_pairs and its
   // exit status), with the Python of JYOTISH_ORACLE_PYTHON or of oracle/.venv.
-  it.runIf(ORACLE_PY !== undefined)('oracle: gate_pairs refuses the same leg; compare.py counts a repeated id in a sidecar as a mismatch', () => {
+  it('oracle: gate_pairs refuses the same leg; compare.py counts a repeated id in a sidecar as a mismatch', (ctx) => {
+    const python = oraclePython(ctx)
     const dir = mkdtempSync(join(tmpdir(), 'jy-match-ids-'))
     try {
       const script = [
@@ -224,7 +242,7 @@ describe.skipIf(ENV_MODE)('§8.3 gate leg: pairs from a dump case file', () => {
         'out["line"] = [l for l in r.stdout.splitlines() if l.startswith("match pairs: ")]',
         'print(json.dumps(out))',
       ].join('\n')
-      const run = spawnSync(ORACLE_PY as string, ['-I', '-c', script], { encoding: 'utf8' })
+      const run = spawnSync(python, ['-I', '-c', script], { encoding: 'utf8' })
       expect(run.status, run.stderr).toBe(0)
       expect(JSON.parse(run.stdout)).toEqual({
         ids: ['XP:a+b+c', 'XP:c+a', 'XP:a+b+c', 'XP:b+c+a+b'],

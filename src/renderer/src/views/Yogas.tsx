@@ -10,7 +10,7 @@
  * `PanelHead`, `VariesTag`, `GrahaBtn` and `SignText` are copies of `views/Jaimini.tsx`'s local functions (S2 §3.4), and
  * the `--fill` measure is Overview's (S2 §3.3), copied, not imported: neither file is S2's.
  */
-import { Fragment, useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Fragment, useCallback, useId, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { ChartResult, FunctionalPlanet, PlanetId, YogaResultItem, YogaRuleCheck } from '@shared/types'
 import { PLANET_IDS } from '@shared/types'
 import { toNumerals } from '@shared/format'
@@ -27,7 +27,7 @@ import { useWorkspace } from '../shell/workspace'
 import { useApp, useSelection, useSelectionOnly } from '../state'
 import { setView, tabIdOf, useInstrumentView } from '../instruments/kit/bus'
 import { CARD_PAD_X, EDGE_FLOOR, figurePlace, tierOf, YOGA_ID, YOGA_SURFACE } from '../instruments/yoga/model'
-import { readCollapsed } from '../instruments/ui/InstrumentCard'
+import { useCollapsed } from '../instruments/ui/InstrumentCard'
 import { YogaFigures } from '../instruments/yoga/YogaFigures'
 import { requestSettingsSection } from './Settings'
 
@@ -52,11 +52,12 @@ function useOpenYogaSettings(): () => void {
 }
 
 /**
- * The section: the sub-view switch in the view bar's slot (`Segmented`, small, "Yogas view"), then the page. The
- * Disputed disclosure's state is kept here, so a switch to Functional natures and back keeps it (and React `Activity`
- * keeps it across tab switches). The selected yoga is the Yoga Figures instrument's reference, kept per chart tab in the
- * instrument bus (IN-yoga §7, R-Q), and so is column 2's segment where the figure and the conditions card do not both
- * fit (IN-yoga §1: `segment` 'figure', else Conditions); a page outside a chart tab (no tab id) keeps both here.
+ * The section: the view bar's slot (the `Yoga detail` segment where column 2 shows one card at a time, then the
+ * sub-view switch, `Segmented`, small, "Yogas view"), then the page. The Disputed disclosure's state is kept here, so a
+ * switch to Functional natures and back keeps it (and React `Activity` keeps it across tab switches). The selected yoga
+ * is the Yoga Figures instrument's reference, kept per chart tab in the instrument bus (IN-yoga §7, R-Q), and so is
+ * column 2's segment where the figure and the conditions card do not both fit (IN-yoga §1: `segment` 'figure', else
+ * Conditions); a page outside a chart tab (no tab id) keeps both here.
  */
 export function Yogas({ chart, sub, onSub, idPrefix }: ViewProps): React.JSX.Element {
   const subs = sectionDef('yogas').subs ?? []
@@ -65,16 +66,34 @@ export function Yogas({ chart, sub, onSub, idPrefix }: ViewProps): React.JSX.Ele
   const busKey = useInstrumentView(tabId, YOGA_ID).reference ?? null
   const [ownKey, setOwnKey] = useState<string | null>(null)
   const selKey = tabId ? busKey : ownKey
-  const setSelKey = useCallback((k: string) => (tabId ? setView(tabId, YOGA_ID, { reference: k }) : setOwnKey(k)), [tabId])
+  // a yoga change clears Show how's step (`mode`), so a yoga picked again starts at rest (IN-yoga §13.4); the yoga shown
+  // picked again never reaches here (`Combinations`)
+  const setSelKey = useCallback((k: string) => (tabId ? setView(tabId, YOGA_ID, { reference: k, mode: undefined }) : setOwnKey(k)), [tabId])
   const busSeg = useInstrumentView(tabId, YOGA_ID).segment
   const [ownSeg, setOwnSeg] = useState<Col2>('conditions')
   const seg: Col2 = tabId ? (busSeg === 'figure' ? 'figure' : 'conditions') : ownSeg
   const setSeg = useCallback((v: Col2) => (tabId ? setView(tabId, YOGA_ID, { segment: v === 'figure' ? 'figure' : undefined }) : setOwnSeg(v)), [tabId])
   const [readingsOpen, setReadingsOpen] = useState(false)
+  // the figure's place, measured by Combinations from its row, and the figure card's collapse (the kit's one state for
+  // every mounted card of the surface): where column 2 shows one card at a time, the `Yoga detail` segment stands in the
+  // view bar (IN-yoga §1)
+  const [place, setPlace] = useState<FigPlace>({ place: 'segment', s: EDGE_FLOOR })
+  const figCollapsed = useCollapsed(YOGA_SURFACE, YOGA_ID)
+  const detail = cur === 'list' && (chart.yogas?.yogas.length ?? 0) > 0 && place.place !== 'stacked' && !figCollapsed
   return (
     <>
       <ViewBarSlot>
+        {/* One root for the slot's two segments (IN-yoga §1, A8), its items set with no gap, so the divider stands 8 px
+            from each (as Vargas'). The `Yoga detail` segment comes first, so the `Yogas view` segment at the slot's end
+            stands where it stood when the other goes (Functional natures, the figure collapsed, the stacked tier), as
+            Dashas keeps its Lanes segment first. */}
         <div className="view-yogas yo-vb">
+          {detail && (
+            <div className="yo-seg">
+              <Segmented label="Yoga detail" small value={seg} onChange={setSeg} options={COL2_OPTIONS} />
+              <span className="vdiv" aria-hidden="true" />
+            </div>
+          )}
           <Segmented label="Yogas view" small value={cur} onChange={(v) => onSub?.(v)} options={subs.map((s) => ({ value: s.id, label: <Txt>{s.label}</Txt> }))} />
         </div>
       </ViewBarSlot>
@@ -82,7 +101,7 @@ export function Yogas({ chart, sub, onSub, idPrefix }: ViewProps): React.JSX.Ele
         {cur === 'natures' ? (
           <Natures chart={chart} />
         ) : (
-          <Combinations chart={chart} idPrefix={idPrefix} selKey={selKey} onSelect={setSelKey} readingsOpen={readingsOpen} onReadings={setReadingsOpen} seg={seg} onSeg={setSeg} />
+          <Combinations chart={chart} idPrefix={idPrefix} selKey={selKey} onSelect={setSelKey} readingsOpen={readingsOpen} onReadings={setReadingsOpen} seg={seg} onSeg={setSeg} place={place} onPlace={setPlace} figCollapsed={figCollapsed} />
         )}
       </div>
     </>
@@ -361,59 +380,42 @@ const COL2_OPTIONS: readonly { value: Col2; label: ReactNode }[] = [
 /** Column 2's segment (IN-yoga §1): the conditions card or the Yoga Figures card. */
 type Col2 = 'conditions' | 'figure'
 
-/** The figure card's collapse key (the kit's store, InstrumentCard: `<surface>/<id>`). */
-const FIGURE_COLLAPSE = `${YOGA_SURFACE}/${YOGA_ID}`
-
-/** The figure card's collapse as the kit stores it (IN-yoga §1): one value for every chart tab's view. */
-const figureCollapsed = (): boolean => readCollapsed()[FIGURE_COLLAPSE] === true
+/** The figure's place and edge (IN-yoga §1, `figurePlace`). */
+type FigPlace = ReturnType<typeof figurePlace>
 
 /**
- * The Yogas views on screen, told when a card is collapsed or expanded: the kit's card stores the state in the click
- * that toggles it and says nothing (§12 IK), so the view whose card was clicked tells them. A view in a hidden tab
- * (React `Activity` drops its subscription) reads the store again when it shows.
+ * The withheld figure's closing sentence (IN-yoga §1, IK.md §7): the companion is the Conditions card, named as a card
+ * and where it stands: behind the segment, above the figure in the stacked tier, below it beside a collapsed figure.
  */
-const collapseViews = new Set<() => void>()
-const onCollapseChange = (cb: () => void): (() => void) => {
-  collapseViews.add(cb)
-  return () => void collapseViews.delete(cb)
-}
-/** The view whose own card was toggled last: its card already shows the state, so it is not mounted again. */
-let collapseOrigin: object | null = null
+const COMPANION = {
+  figure: { sentence: "The Conditions card is the engine's output." },
+  above: { sentence: "The Conditions card above is the engine's output." },
+  below: { sentence: "The Conditions card below is the engine's output." },
+} as const
 
 /**
  * The list card and column 2 (IN-yoga §1), in one row exactly the workspace's remaining content height (`--fill`, as
- * Overview's canvas): the listbox scrolls inside its card, the conditions card's body inside its card. Column 2 opens
- * with the `Yoga detail` segment and shows the conditions card (its default, I1: tradition first) or the Yoga Figures
- * card under it, the chart's edge from the row's height and column 2's width (`figurePlace`, measured with `--fill`).
- * Collapsed (I1), the figure card is its title row above the conditions card, which takes the rest of the column; the
- * segment stands aside until the card is expanded again, which shows the figure. Stacked: the figure card, then the
- * conditions card, each at its natural height.
+ * Overview's canvas): the listbox scrolls inside its card, the conditions card's body inside its card. The `Yoga detail`
+ * segment stands in the view bar before the `Yogas view` segment (A8; the section draws both), so column 2's card starts
+ * at the row's top and the row's card titles keep one baseline (C58); it shows the conditions card (its default, I1:
+ * tradition first) or the Yoga Figures card, the chart's edge from the row's height and column 2's width
+ * (`figurePlace`, measured with `--fill` and handed to the section, `onPlace`). Collapsed (I1), the figure card is its
+ * title row above the conditions card, which takes the rest of the column; the segment stands aside until the card is
+ * expanded again, which shows the figure. Stacked: the conditions card, then the figure card, each at its natural height
+ * (I1: tradition first at every size).
  */
-function Combinations({ chart, idPrefix, selKey, onSelect, readingsOpen, onReadings, seg, onSeg }: { chart: ChartResult; idPrefix: string; selKey: string | null; onSelect: (k: string) => void; readingsOpen: boolean; onReadings: (o: boolean) => void; seg: Col2; onSeg: (v: Col2) => void }): React.JSX.Element {
+function Combinations({ chart, idPrefix, selKey, onSelect, readingsOpen, onReadings, seg, onSeg, place, onPlace, figCollapsed }: { chart: ChartResult; idPrefix: string; selKey: string | null; onSelect: (k: string) => void; readingsOpen: boolean; onReadings: (o: boolean) => void; seg: Col2; onSeg: (v: Col2) => void; place: FigPlace; onPlace: Dispatch<SetStateAction<FigPlace>>; figCollapsed: boolean }): React.JSX.Element {
   const rowRef = useRef<HTMLDivElement>(null)
-  const [place, setPlace] = useState<ReturnType<typeof figurePlace>>({ place: 'segment', s: EDGE_FLOOR })
-  // the figure card's collapse (the kit keeps it per surface): read from the store, again after the click that toggles
-  // it (InstrumentCard stores it in that click's handler, before the event reaches column 2), so the column changes in
-  // the same render as the card, and in every other chart tab's view when it shows; a render to a string (the unit
-  // tests) reads the same store
-  const [self] = useState(() => ({}))
-  const figCollapsed = useSyncExternalStore(onCollapseChange, figureCollapsed, figureCollapsed)
-  // a collapse made in another tab: this view's card, mounted at the old state, is mounted again to read the store (the
-  // kit's card reads it at mount only); the card that was clicked keeps its element, and its focus
-  const [seen, setSeen] = useState(figCollapsed)
-  const [cardGen, setCardGen] = useState(0)
-  if (seen !== figCollapsed) {
-    setSeen(figCollapsed)
-    if (collapseOrigin !== self) setCardGen((g) => g + 1)
+  // the figure card's collapse (`figCollapsed`, IN-yoga §1): the kit's one state for every mounted card of the surface
+  // (a state storage refused to keep included), read by the section, so the column and the view bar change in the same
+  // render as the card, and in every other chart tab's view when it shows; Expand shows the figure again
+  const onFigureCollapse = (collapsed: boolean): void => {
+    if (!collapsed) onSeg('figure')
   }
-  const onCol2Click = (e: React.MouseEvent<HTMLDivElement>): void => {
-    if (!(e.target as Element).closest('.yf-card .inst-col')) return
-    collapseOrigin = self
-    for (const tell of collapseViews) tell()
-    if (!figureCollapsed()) onSeg('figure')
-  }
-  // Overview.tsx's `--fill` (S2 §3.3): the row is the workspace's content height below its own top. The tab's content is
-  // attached to the workspace after it renders, so the workspace is looked up on every measure.
+  // Overview.tsx's `--fill` (S2 §3.3): the row is the workspace's content height below its own top. A shown tab's host
+  // joins the document before its content's layout effects run (C147), so the first measure finds the workspace; it is
+  // still looked up on every measure, so a row measured out of the document is measured again by its own resize once
+  // it joins.
   //
   // A hidden page (another section, another chart tab, the Settings route: React `Activity` unmounts this effect) drops
   // its measure, so it shows again at the 360 px floor and is measured from there, never at the old height. The old
@@ -453,7 +455,7 @@ function Combinations({ chart, idPrefix, selKey, onSelect, readingsOpen, onReadi
       const rootW = el.parentElement?.getBoundingClientRect().width ?? 0
       if (col2) {
         const next = figurePlace(el.getBoundingClientRect().height, tierOf(rootW), col2.getBoundingClientRect().width - CARD_PAD_X)
-        setPlace((p) => (p.place === next.place && p.s === next.s ? p : next))
+        onPlace((p) => (p.place === next.place && p.s === next.s ? p : next))
       }
     }
     ro.observe(el)
@@ -462,26 +464,28 @@ function Combinations({ chart, idPrefix, selKey, onSelect, readingsOpen, onReadi
       ro.disconnect()
       el.style.removeProperty('--fill')
     }
-  }, [])
+  }, [onPlace])
   const y = chart.yogas
   if (!y) return <ErrorWell text={Y.YOGAS_MISSING} />
   const groups = Y.listGroups(y.yogas)
   // Default and fallback (the key vanished after a settings change): the first Present row, else the first row.
   const sel = y.yogas.find((i) => i.key === selKey) ?? groups.present[0] ?? y.yogas[0] ?? null
-  // what column 2 shows: one card under the segment, or both (the figure collapsed above the conditions card; stacked)
-  const show: Col2 | 'both' = place.place === 'stacked' || figCollapsed ? 'both' : seg
+  // the yoga shown picked again (a click on its row, ↑ or Home on the first row) changes nothing: its Show how step and
+  // its isolated legend row stand, the default yoga's included, which no reference names yet (IN-yoga §13.4)
+  const pick = (k: string): void => {
+    if (k !== sel?.key) onSelect(k)
+  }
+  // what column 2 shows: the segment's one card, or both (the figure collapsed above the conditions card; stacked)
+  const stacked = place.place === 'stacked'
+  const show: Col2 | 'both' = stacked || figCollapsed ? 'both' : seg
   return (
     <div className="yo-row" ref={rowRef}>
-      <YogaList chart={chart} idPrefix={idPrefix} groups={groups} sel={sel} onSelect={onSelect} />
+      <YogaList chart={chart} idPrefix={idPrefix} groups={groups} sel={sel} onSelect={pick} />
       {sel && (
-        <div className="yo-col2" data-place={place.place} data-show={show} onClick={onCol2Click}>
-          {show === 'figure' || show === 'conditions' ? (
-            <div className="yo-seg">
-              <Segmented label="Yoga detail" small value={seg} onChange={onSeg} options={COL2_OPTIONS} />
-            </div>
-          ) : null}
-          {show !== 'conditions' && <YogaFigures key={cardGen} chart={chart} item={sel} s={place.s} companionWhere={show === 'figure' ? 'under Conditions' : 'below'} />}
-          {show !== 'figure' && <ConditionsCard chart={chart} item={sel} readingsOpen={readingsOpen} onReadings={onReadings} />}
+        <div className="yo-col2" data-place={place.place} data-show={show}>
+          {stacked && <ConditionsCard chart={chart} item={sel} readingsOpen={readingsOpen} onReadings={onReadings} />}
+          {show !== 'conditions' && <YogaFigures chart={chart} item={sel} s={place.s} companionWhere={COMPANION[show === 'figure' ? 'figure' : stacked ? 'above' : 'below']} tabId={tabIdOf(idPrefix)} onCollapsedChange={onFigureCollapse} />}
+          {show !== 'figure' && !stacked && <ConditionsCard chart={chart} item={sel} readingsOpen={readingsOpen} onReadings={onReadings} />}
         </div>
       )}
     </div>

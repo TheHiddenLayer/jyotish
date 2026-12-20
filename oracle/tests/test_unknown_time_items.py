@@ -142,7 +142,7 @@ def _known(res, s, n, place=T.CHENNAI):
     out = []
     for t in T._day(res, n):
         lons = {P: sky.body(t, P)["lon"] for P in ut.PLANET_IDS}
-        swe.set_sid_mode(*sky._sid)
+        astro.set_sid_mode(*sky._sid)
         out.append((lons, astro.lagna(t, place["lat"], place["lon"])))
     return out
 
@@ -258,11 +258,16 @@ def test_ashtakavarga_state_keys():
             out["ashtakavarga.sav.%d" % x] = av_["sav"][x]
         for ci, C in enumerate(st.CONTRIB):
             out["ashtakavarga.prastara.%s" % ("As" if C == "La" else C)] = [st.prastara(T_, sg)[ci] for T_ in ut.SEVEN]
+            Cn = "As" if C == "La" else C
+            for T_ in ut.SEVEN:
+                for x in range(12):
+                    out["ashtakavarga.prastara.%s.%s.%d" % (T_, Cn, x)] = st.prastara(T_, sg)[ci][x]
         out["bavTotals"] = [sum(av_["bav"][T_]) for T_ in ut.SEVEN]
         return out
     for date, rows in (("1980-03-15", ["As", "Sa"]), ("1980-03-16", ["As", "Mo"])):
         res, a, s = T.run(T.CHENNAI, date, {}, full=True)
-        c.eq("%s prastara keys" % date, _listed(a, "ashtakavarga.prastara."), ["ashtakavarga.prastara." + C for C in rows])
+        c.eq("%s prastara keys" % date, [k for k in _listed(a, "ashtakavarga.prastara.") if len(k.split(".")) == 3],
+             ["ashtakavarga.prastara." + C for C in rows])
         moved = _moved(_known(res, s, 288), facts)
         c.eq("%s BAV totals fixed" % date, "bavTotals" in moved, False)
         c.eq("%s keys = moved" % date, _listed(a, "ashtakavarga."), moved)
@@ -291,6 +296,10 @@ def _av_facts(lons, asc):
         out["ashtakavarga.sav.%d" % x] = av_["sav"][x]
     for ci, C in enumerate(st.CONTRIB):
         out["ashtakavarga.prastara.%s" % ("As" if C == "La" else C)] = [st.prastara(T_, sg)[ci] for T_ in ut.SEVEN]
+        Cn = "As" if C == "La" else C
+        for T_ in ut.SEVEN:
+            for x in range(12):
+                out["ashtakavarga.prastara.%s.%s.%d" % (T_, Cn, x)] = st.prastara(T_, sg)[ci][x]
     return out
 
 
@@ -314,7 +323,7 @@ def test_polar_lagna_walk():
          [(53 * 60 + 56) * 100 + 52, ((20 * 60 + 41) * 60 + 17) * 100 + 33])
     c.eq("directions", dirs, [-1, 1, -1])
     for t, before, after in zip(flips, (274.80, 216.73), (94.80, 36.73)):
-        swe.set_sid_mode(*a["sky"]._sid)
+        astro.set_sid_mode(*a["sky"]._sid)
         l0, l1 = astro.lagna(t - 1e-7, TROMSO_W14["lat"], TROMSO_W14["lon"]), astro.lagna(t + 1e-7, TROMSO_W14["lat"], TROMSO_W14["lon"])
         c.close("Lagna before the flip", l0, before, 0.005)
         c.close("Lagna after the flip", l1, after, 0.005)

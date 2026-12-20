@@ -8,7 +8,7 @@ import type { DashaPeriod, DisplaySettings } from '../../src/shared/types'
 import { fixtureChart } from '../../src/renderer/src/mock/fixture'
 import { bodiesBySign, buildChartBodies, labelPlainText, vargaLagnaSign } from '../../src/renderer/src/model/labels'
 import { houseOfSign } from '../../src/renderer/src/model/geometry'
-import { avInvariantViolations, BAV_TOTALS, SAV_TOTAL, savBand, sum } from '../../src/renderer/src/model/ashtakavarga'
+import { avInvariantViolations, savBand, sum } from '../../src/renderer/src/model/ashtakavarga'
 import { currentPath, findCurrent, isCurrentPeriod } from '../../src/renderer/src/model/dasha'
 
 const chart = fixtureChart()
@@ -90,9 +90,12 @@ describe('Chart A D9', () => {
 
 describe('Aṣṭakavarga (display §8.4)', () => {
   it('fixture satisfies the BAV / SAV invariants', () => {
+    // the totals come with the result (D24); under the default table they are strength §A1's BAV totals and SAV 337
+    const t = chart.ashtakavarga.expectedTotals
+    expect(t).toEqual({ bav: { Su: 48, Mo: 49, Ma: 39, Me: 54, Ju: 56, Ve: 52, Sa: 39 }, sav: 337 })
     expect(avInvariantViolations(chart.ashtakavarga)).toEqual([])
-    expect(sum(chart.ashtakavarga.sav)).toBe(SAV_TOTAL)
-    for (const [p, t] of Object.entries(BAV_TOTALS)) expect(sum(chart.ashtakavarga.bav[p as keyof typeof BAV_TOTALS])).toBe(t)
+    expect(sum(chart.ashtakavarga.sav)).toBe(t.sav)
+    for (const [p, n] of Object.entries(t.bav)) expect(sum(chart.ashtakavarga.bav[p as keyof typeof t.bav])).toBe(n)
   })
   it('violations are reported, never hidden', () => {
     const bad = structuredClone(chart.ashtakavarga)

@@ -126,7 +126,10 @@ export interface ChartResult {
   indeterminate?: string[]
   /** Unknown-time alternatives (unknown-time UT-11): window, Moon signs and nakṣatras, daśā candidates, graha arcs. Present iff `input.timeKnown === false`. */
   unknownTime?: UnknownTimeResult
-  /** OV1 + OV2: the lords of the twelve bhāvas and where their chains end (IR-OV; absent until it lands, IC §9). */
+  /**
+   * OV1 + OV2: the lords of the twelve bhāvas and where their chains end (IR-OV §4.1): from the Lagna for a known birth
+   * time; from the Moon for an unknown one when no `bodies.<P>.sign` key is indeterminate; absent otherwise.
+   */
   bhavesha?: BhaveshaResult
 }
 

@@ -11,25 +11,32 @@ Planet positions are checked against NASA/JPL's DE440 ephemeris.
 The app computes; it does not interpret. It makes no predictions and gives no readings. It works fully offline and
 makes no network calls while running.
 
-![Overview](docs/screenshots/05-overview-north-en-light.png)
+![Overview: D1, Candra lagna and D9 charts, the graha table and the Candra inspector](docs/screenshots/0.2/overview.png)
 
 ## Download
 
-**[Download the latest release](https://github.com/TheHiddenLayer/jyotish/releases/latest)** (macOS, Apple Silicon):
+**[Download the latest release](https://github.com/TheHiddenLayer/jyotish/releases/latest)** (macOS 13 Ventura or
+later, on Apple Silicon: M1 or later):
 
 1. Download `Jyotish-<version>-arm64.dmg` from the release page.
 2. Open it and drag **Jyotish** onto **Applications**.
-3. The first time, **right-click Jyotish in Applications and choose Open**, then click **Open** again. The app is not
-   notarized by Apple, so a plain double-click is blocked once. After that it opens normally.
-   If macOS says the app is "damaged", run `xattr -dr com.apple.quarantine /Applications/Jyotish.app` in Terminal
-   and open it again.
+3. Open Jyotish from Applications. The app is not notarized by Apple, so macOS blocks the first launch:
+   - macOS 15 (Sequoia) and later: click **Done** in the warning, then open **System Settings → Privacy &
+     Security**, scroll down to the line about Jyotish and click **Open Anyway**, and confirm.
+   - macOS 13 and 14: right-click Jyotish in Applications, choose **Open**, then click **Open** again.
 
-There is also a `.zip` with the same app. Intel Macs, Windows and Linux are not packaged yet; you can run from source
+   After that it opens normally. If macOS says the app is "damaged", run
+   `xattr -dr com.apple.quarantine /Applications/Jyotish.app` in Terminal and open it again.
+4. On first launch the app asks for a chart style and opens a sample chart. Your saved charts are encrypted with a
+   key that macOS keeps in your login Keychain; if macOS asks whether Jyotish may use it, click **Always Allow**.
+
+There is also a `.zip` with the same app, and `SHA256SUMS.txt` to check both downloads
+(`shasum -a 256 -c SHA256SUMS.txt`). Intel Macs, Windows and Linux are not packaged yet; you can run from source
 (below).
 
-| South Indian, Devanāgarī | Vimśottarī daśā | Pañcāṅga |
+| Pañcāṅga Orrery | Bhāva River | Gocara Strands |
 |---|---|---|
-| ![South Indian chart](docs/screenshots/14-overview-south-devanagari-D1-closeup.png) | ![Dashas](docs/screenshots/23-dashas-vimshottari-level5.png) | ![Panchanga](docs/screenshots/27-panchanga.png) |
+| ![Pañcāṅga Orrery: tithi, nakṣatra, yoga and karaṇa rings around the Sun and Moon](docs/screenshots/0.2/orrery.png) | ![Bhāva River: the daśā periods that link to bhāva 10, with gocara below](docs/screenshots/0.2/river.png) | ![Gocara Strands: Jupiter and Saturn crossing the natal Moon over two years](docs/screenshots/0.2/strands.png) |
 
 ## Running it
 
@@ -47,8 +54,8 @@ Checks:
 ```sh
 npm run typecheck  # TypeScript, main + renderer
 npm run lint       # ESLint
-npm test           # vitest: about 2,400 unit, rule-table, regression and integration tests
-npm run e2e        # builds, then drives the real app with Playwright and writes docs/screenshots/*.png
+npm test           # vitest: about 12,600 unit, rule-table, regression and integration tests
+npm run e2e        # builds, then drives the real app with Playwright; screenshots go to dist-e2e/shots
 ```
 
 The independent cross-check needs a Python 3 venv (`pip install -r oracle/requirements.txt`) and, for the JPL check,
@@ -69,7 +76,9 @@ The latest results are in [`docs/VERIFICATION.md`](docs/VERIFICATION.md):
 
 - 0 mismatches over 500 random and boundary charts (about 1.4 million values compared).
 - Planets agree with JPL to ≤ 0.014″ and the Moon to ≤ 0.008″.
-- All tests and the E2E run are green.
+- All unit, integration and cross-check tests pass, and so does every functional check of the E2E run (about 21,000
+  checks). On a busy machine some animation frame-time budgets are missed; those budgets and the measured figures are
+  recorded in `docs/plan/SCOPE.md`.
 
 ## Packaging for macOS
 
@@ -93,9 +102,10 @@ Notes:
 - **Apple Silicon only.** sweph 2.10.4 ships no `darwin-x64` prebuild. An Intel or universal build would need sweph
   compiled from source for x64.
 - **Ad-hoc signed, not notarized.** No Developer ID certificate was available. On the Mac that built it, the app
-  opens normally. On another Mac, Gatekeeper blocks the first launch: right-click the app, choose Open, then
-  confirm. To distribute properly, set `mac.identity` to a Developer ID Application certificate, turn on
-  `hardenedRuntime`, and add notarization credentials.
+  opens normally. On another Mac, Gatekeeper blocks the first launch until it is allowed once (see Download above).
+  To keep the build strictly ad hoc and off your keychain, build with
+  `CSC_KEYCHAIN="$TMPDIR/none.keychain-db" npm run dist:mac`. To distribute properly, set `mac.identity` to a
+  Developer ID Application certificate (the hardened runtime is already on) and add notarization credentials.
 - **First launch is slower.** macOS verifies a newly signed binary once. Later launches are fast.
 - **Shared data folder.** The dev build and the packaged app both use `~/Library/Application Support/Jyotish`, so
   saved charts and settings are shared between them.
@@ -104,10 +114,32 @@ Notes:
 
 ## Features
 
+**Instruments.** Ten drawings, each answering one question beside the tables it explains. Every one can be read as
+text (Copy as text, screen readers) and used from the keyboard.
+- **Pañcāṅga Orrery** (Pañcāṅga): where the day stands in the lunation, which of the five limbs runs now and how much
+  of it is left; a day and a year view, drawn against the sky or locked to the Sun.
+- **Bhāva River** (Daśā): in which Mahā-, Antar- and Pratyantardaśā the lord rules or occupies a chosen bhāva, with
+  the slow grahas' transits of it underneath.
+- **Gocara Strands** (Transit): two years of the slow grahas crossing the natal Moon or Lagna, with their own
+  aṣṭakavarga strength, their stations and Śani's Moon-counted zones.
+- **Varga Strata** (Vargas): which vargas carry each graha's Viṃśopaka score and which pull it down.
+- **Kakṣyā Field** (Strength · Aṣṭakavarga): each graha's bindus around the zodiac, slot by slot.
+- **Sandhi Ladder** (the birth-time chip, or ⌘K): which facts of the chart could change within the birth time's
+  tolerance, and at which clock times.
+- **Kāraka Ladder** (Jaimini): how far apart the grahas that decide the Cara kārakas are, and whether a rank could
+  swap.
+- **Bhāveśa Web** (Overview): where the lord of each bhāva sits and where the chains of lordship end.
+- **Yoga Figures** (Yogas): which grahas and bhāvas make the selected yoga, and which conditions pass or fail.
+- **Sūryāntara Dial** (Strength · Gati): how far each graha is from the Sun and where it is in its cycle with the
+  Sun (combustion, retrogression).
+
 **Charts**
 - **Chart styles.** North Indian (diamond), South Indian (fixed signs) and East Indian (Bengal/Odisha).
-- **Labels.** English, IAST or Devanāgarī.
-- **Themes.** Light (parchment) and dark.
+- **Labels.** English, IAST or Devanāgarī, with Latin or Devanāgarī numerals.
+- **Themes.** Light (parchment) and dark, and high-contrast versions of both (also following the macOS
+  Increase contrast setting).
+- **Tabs, library and search.** Several charts open in tabs; Home lists the saved charts. ⌘K finds charts, views,
+  commands and settings; `?` lists every keyboard shortcut.
 - **Accessibility.** Every chart has a "show as table" view.
 
 **Birth data**
@@ -116,6 +148,9 @@ Notes:
 - **Historical time.** Handles local mean time (LMT) before standard time and the Indian historical-time warning.
 - **DST.** Asks you to choose when a clock time is ambiguous (DST overlap) or does not exist (DST gap).
 - **Time entry.** A fixed UTC offset or LMT can be entered directly.
+- **Unknown or uncertain birth time.** A chart can be cast without a birth time: every fact the time could change is
+  marked open. With an assumed accuracy (say ±5 min), the app warns when a varga Lagna or another fact changes
+  inside it.
 
 **Calculations**
 - **Rāśi and grahas.** Sidereal positions, speed, retrograde and stationary status, nakṣatra and pada, and dignity.
@@ -144,13 +179,17 @@ Notes:
   - Rāśi dṛṣṭi.
   - Special lagnas: horā, ghaṭī, bhāva, śrī, prāṇapada and varṇada.
   - Upagrahas: Gulika, Māndi, Dhūma, Vyatīpāta, Pariveṣa, Indracāpa and Upaketu.
-- **Transits.** Gocara chart for any instant, which you can step by 1 or 30 days.
+- **Transits.** Gocara for any instant: a transit wheel (natal and transit rings), the gocara table and Gocara
+  Strands.
+- **Yogas.** A catalogue of yogas, each with its conditions shown as passing or failing, and the functional natures
+  of BPHS ch. 34.
+- **Compare.** Aṣṭakūṭa matching (the eight kūṭas, out of 36 guṇas) of the open chart with a saved one.
 
 **Settings and files**
 - **Settings.** Every calculation convention where traditions differ is a setting. Each setting cites its spec
-  section.
-- **Saved charts.** Versioned JSON files (`schemaVersion`), with migration of older files. Only birth data is stored;
-  results are recomputed when a chart is opened.
+  section, and "Find a setting" searches them.
+- **Saved charts.** Versioned JSON files (`schemaVersion`), with migration of older files, encrypted at rest with a
+  key held in the macOS Keychain. Only birth data is stored; results are recomputed when a chart is opened.
 
 ## Calculation defaults and their sources
 

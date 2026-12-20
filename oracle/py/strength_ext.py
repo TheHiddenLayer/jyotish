@@ -26,8 +26,6 @@ Sections (see ARCHITECTURE for the exact JSON contract):
 
 import math
 
-import swisseph as swe
-
 import astro
 import dignity_jaimini as dj
 import strength as S
@@ -297,8 +295,9 @@ def bhava_bala_from(madhyas, sid, asc, mc, totals, nature, period, jup_mer_full=
 
 
 def porphyry_madhyas(jd, lat, lon):
-    """S §B9.1 DEFAULT sripati: swe_houses_ex(jd, lat, lon, 'O', SEFLG_SIDEREAL) cusps 1..12."""
-    cusps, _ascmc = swe.houses_ex(jd, lat, lon, b"O", swe.FLG_SIDEREAL)
+    """S §B9.1 DEFAULT sripati: swe_houses_ex(jd, lat, lon, 'O', SEFLG_SIDEREAL) cusps 1..12 (astro.houses: astro-core
+    §2.2.1 (5) under the star-anchored modes)."""
+    cusps = astro.houses(jd, lat, lon, b"O")[0]
     return [norm360(c) for c in cusps[:12]]
 
 

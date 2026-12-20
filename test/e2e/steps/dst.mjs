@@ -18,7 +18,16 @@
  *   shows (item 10); Update is a plain button;
  * - a nonexistent wall time (2021-03-14 02:30) names the jump; the chart's choice for the 2021-11-07 fold is not a
  *   choice for this date (the offsets agree, the question does not), so no reading is labelled "saved choice" and none
- *   is focused (item 16); Esc and Cancel discard.
+ *   is focused (item 16); Esc and Cancel discard;
+ * - an unknown birth time on a date the clocks change (SCOPE C164): New York 2021-11-07 and 2021-03-14 print both clocks
+ *   in the Zone row, in time order under the Varies mark titled with the engine's day length, the LMT gap against each,
+ *   and the time echo says the clocks change; 2021-11-08 is plain; under Devanagari numerals every figure of the rows
+ *   and of the title is Devanagari;
+ * - the same dates saved with the time unknown (SCOPE C170): the chart header's Born line gives the working moment's
+ *   offset inside the working span, under its title (`working 12:00 EST (UTC−05:00)`), never as a field of its own, in
+ *   Latin and Devanagari numerals; Home's library row, which has no clock for the offset to belong to, states none and
+ *   keeps the zone id in its title (U7), where a known time's row keeps its `UTC−05:00` (2021-11-07 01:30 EST, the DST
+ *   chart, and 2021-11-08 12:00 EST).
  * The step ends on the DST chart's tab, as the shell step after it expects (Home | E2E Chennai 1980 | E2E Cleared new
  * person | E2E DST ambiguity).
  */
@@ -97,10 +106,13 @@ const instantRow = (page) =>
     return lines.length ? lines.map(words).join(' | ') : words(dd)
   })
 
-/** Close a chart's tab with its ×, and delete it from the library (Home's row menu), as a user would. */
-async function closeAndDelete(ctx, name) {
+/**
+ * Close a chart's tab with its ×, and delete it from the library (Home's row menu), as a user would. `label` is the
+ * tab's name: the chart's, with `, birth time unknown` after it for an unknown time (Toolbar's `aria-label`).
+ */
+async function closeAndDelete(ctx, name, label = name) {
   const { page } = ctx
-  const tab = tabs(page).getByRole('tab', { name, exact: true })
+  const tab = tabs(page).getByRole('tab', { name: label, exact: true })
   if (await tab.count()) await tab.locator('.tab-x').click()
   await ctx.home()
   const row = page.locator('.view-library .chart-list li', { hasText: name })
@@ -131,7 +143,177 @@ const previewValue = (page, key) =>
     return dt?.nextElementSibling?.textContent.replace(/\s+/g, ' ').trim() ?? ''
   }, key)
 
+/** Settings → Numerals (display.format.numerals) by the option's value ('latin' | 'devanagari'), with no sheet open. */
+async function setNumerals(ctx, value) {
+  const { page } = ctx
+  await ctx.openSettings()
+  const find = page.getByRole('searchbox', { name: 'Find a setting' })
+  await find.fill('Numerals')
+  const st = page.locator('.view-settings .st-results .st-row[data-key="display.format.numerals"]')
+  await st.waitFor()
+  await st.locator('select').selectOption(value)
+  for (let t = 0; t < 30; t += 1) {
+    if ((await page.evaluate(async () => (await window.jyotish.getSettings()).value.display.format.numerals)) === value) break
+    await page.waitForTimeout(100)
+  }
+  await find.fill('')
+  await page.locator('.settings-route .route-h .back').click()
+  await page.locator('.settings-route').waitFor({ state: 'detached' })
+}
+
+/**
+ * SCOPE C164's dates at New York (the gazetteer's 40.71427° N, 74.00597° W), the birth time unknown. US daylight time in
+ * 2021 (15 U.S.C. §260a; tzdb northamerica, rule US 2007 onwards) ended on 7 November at 02:00 EDT, the clocks going
+ * back to 01:00 EST, and began on 14 March at 02:00 EST, the clocks going on to 03:00 EDT: so 2021-11-07 ran 25 h from
+ * UTC−04:00 EDT to UTC−05:00 EST, 2021-03-14 23 h from EST to EDT, and 2021-11-08 24 h on EST. Local mean time there is
+ * −74.00597 × 4 min = −4:56:01.43 (derived), written `−04:56:01`, 56 min 1.43 s behind EDT and 3 min 58.57 s ahead of
+ * EST: to the nearest second, `56 min 1 s behind EDT` and `3 min 59 s ahead of EST`.
+ */
+const C164_DAYS = [
+  { date: '2021-11-07', clocks: ['UTC−04:00 EDT', 'UTC−05:00 EST'], gaps: ['56 min 1 s behind EDT', '3 min 59 s ahead of EST'], length: '25 h 0 min' },
+  { date: '2021-03-14', clocks: ['UTC−05:00 EST', 'UTC−04:00 EDT'], gaps: ['3 min 59 s ahead of EST', '56 min 1 s behind EDT'], length: '23 h 0 min' },
+  { date: '2021-11-08', clocks: null, plain: 'UTC−05:00 · EST', gap: '3 min 59 s ahead of EST' },
+]
+
+/**
+ * The Resolved panel's Zone and LMT rows and the time echo under an unknown birth time (SCOPE C164), read in the page:
+ * the zone and its offsets apart, as seen (a screen reader's words left out) and as heard (`aria-hidden` left out); the
+ * Varies mark's text, title and dotted rule; how many arrows each row draws; whether each clock and each gap holds on
+ * one line; the LMT row's parts; the time echo as seen.
+ */
+function clockRowsAudit() {
+  const row = (label) => [...document.querySelectorAll('.view-birthform .resolved dt')].find((d) => d.textContent === label)?.nextElementSibling ?? null
+  const squash = (t) => t.replace(/\s+/g, ' ').trim()
+  const without = (el, sel) => {
+    const k = el.cloneNode(true)
+    for (const x of k.querySelectorAll(sel)) x.remove()
+    return squash(k.textContent)
+  }
+  const zone = row('Zone')
+  const lmt = row('LMT')
+  const off = zone?.querySelector(':scope > .t3')
+  const vy = zone?.querySelector('.vy') ?? null
+  const echo = document.getElementById('bf-time-echo')
+  return {
+    tz: zone ? squash(zone.firstChild?.textContent ?? '') : null,
+    off: off ? without(off, '.visually-hidden') : null,
+    heard: off ? without(off, '[aria-hidden="true"]') : null,
+    mark: vy && { text: without(vy, '.visually-hidden'), title: vy.getAttribute('title') ?? '', dotted: getComputedStyle(vy).backgroundImage.includes('linear-gradient') },
+    zoneArrows: zone ? zone.querySelectorAll('.arw svg').length : 0,
+    // the parts as seen, `·` between them, each part's pieces a word apart (the offset and its gap are two boxes)
+    lmt: lmt
+      ? [...lmt.querySelectorAll('.parts > .p')]
+          .map((p) => [...p.children].filter((x) => !x.classList.contains('dot')).map((x) => without(x, '.visually-hidden')).join(' '))
+          .join(' · ')
+      : null,
+    lmtArrows: lmt ? lmt.querySelectorAll('.arw svg').length : 0,
+    // each clock and each gap lies on one line (its boxes share a top: the arrow's icon is a box of its own), so a
+    // line breaks only before an arrow
+    whole: [...(zone?.querySelectorAll('.nowrap') ?? []), ...(lmt?.querySelectorAll('.nowrap') ?? [])].every((x) => new Set([...x.getClientRects()].map((q) => Math.round(q.top))).size === 1),
+    // as seen: the source's drawn value stays, its select's options (not on the screen) go
+    echo: echo ? without(echo, '.visually-hidden, select') : '',
+  }
+}
+
+/**
+ * C164's dates saved with the time unknown (SCOPE C170): the chart's name, and its Born line's weekday, zone name and
+ * working offset. Each date's noon is on one clock: 2021-11-07's on EST (the clocks went back at 02:00 EDT), 2021-03-14's
+ * on EDT (they went on at 02:00 EST), 2021-11-08's on EST.
+ */
+const C170_DAYS = [
+  { name: 'E2E Born unknown, fall back', date: '2021-11-07', weekday: 'Sun', abbr: 'EST', offset: 'UTC−05:00', minutes: -300 },
+  { name: 'E2E Born unknown, spring forward', date: '2021-03-14', weekday: 'Sun', abbr: 'EDT', offset: 'UTC−04:00', minutes: -240 },
+  { name: 'E2E Born unknown, one offset', date: '2021-11-08', weekday: 'Mon', abbr: 'EST', offset: 'UTC−05:00', minutes: -300 },
+]
+
+/** The known time beside them on Home (U7): 2021-11-08 12:00 at New York, on EST all day. */
+const C170_KNOWN = { name: 'E2E Born at noon, one offset', date: '2021-11-08', time: '12:00:00', weekday: 'Mon' }
+
+/** A short weekday's full name, as a library row's title writes it. */
+const WEEKDAY = { Sun: 'Sunday', Mon: 'Monday' }
+
+/**
+ * Home's library row of each named chart, read in the page: whether its chart has come (the clock or `time?` drawn,
+ * not held unseen), its Born · local cell's first line, its second line as seen (each `.sep` as ` · `; a screen reader's
+ * words left out), that line's title, and every part of the line with a title of its own.
+ */
+function homeBornRows(names) {
+  const t = (el) => {
+    const k = el.cloneNode(true)
+    for (const s of k.querySelectorAll('.sep')) s.textContent = ' · '
+    for (const s of k.querySelectorAll('.visually-hidden')) s.remove()
+    return k.textContent.replace(/\s+/g, ' ').trim()
+  }
+  return names.map((name) => {
+    const li = [...document.querySelectorAll('.view-library .chart-list li')].find((x) => x.querySelector('.ci-name')?.firstChild?.textContent === name)
+    const first = li?.querySelector('.born > .num')
+    const line = li?.querySelector('.born > .t3')
+    if (!first || !line) return { name, came: false }
+    return {
+      name,
+      came: [...first.children].some((e) => !e.classList.contains('pend')),
+      date: t(first),
+      line: t(line),
+      title: line.getAttribute('title') ?? '',
+      fields: [...line.querySelectorAll('[title]')].map((e) => ({ text: t(e), title: e.getAttribute('title') ?? '' })),
+    }
+  })
+}
+
+/**
+ * The chart header's Born line, read in the page: the shown chart's name, the line as seen (each `.sep`, a margin with
+ * no space in the DOM, as ` · `; a screen reader's words left out), every titled part of it with its text and title,
+ * and the row's form. Born is in the row, or in a folded row's disclosure right under it, open or not.
+ */
+function bornAudit() {
+  const h = [...document.querySelectorAll('.chart-header')].find((x) => x.getClientRects().length > 0)
+  const fold = h?.nextElementSibling?.matches('.id-fold') ? h.nextElementSibling : null
+  const dd = (h?.querySelector('.id-meta') ?? fold?.querySelector('.id-meta'))?.querySelector('dd')
+  if (!h || !dd) return null
+  const t = (el) => {
+    const k = el.cloneNode(true)
+    for (const s of k.querySelectorAll('.sep')) s.textContent = ' · '
+    for (const s of k.querySelectorAll('.visually-hidden')) s.remove()
+    return k.textContent.replace(/\s+/g, ' ').trim()
+  }
+  return {
+    name: h.querySelector('.chart-name')?.textContent ?? '',
+    born: t(dd),
+    titled: [...dd.querySelectorAll('[title]')].map((e) => ({ text: t(e), title: e.getAttribute('title') ?? '' })),
+    form: [...h.classList].filter((c) => c !== 'idrow' && c !== 'chart-header').join(' ') || 'full',
+  }
+}
+
+/** Every digit of `t` in Devanagari (display §4.4: the digits only; the units and the zone names stay Latin). */
+const deva = (t) => t.replace(/[0-9]/g, (d) => '०१२३४५६७८९'[Number(d)])
+
+/**
+ * What SCOPE C164 asks of `clockRowsAudit`'s reading for one of `C164_DAYS`: the faults, none when it holds. `fig` sets
+ * the expected figures in the display's numerals (`deva` under Devanagari numerals), the mark's title included.
+ */
+function clockRowsFaults(r, c, fig = (t) => t) {
+  const f = []
+  if (r.tz !== 'America/New_York') f.push(`zone ${r.tz}`)
+  const changes = /the clocks change on this date/.test(r.echo)
+  if (c.clocks) {
+    const title = fig(`The birth time is unknown: the clock’s offset changes over the birth date. The civil day ${c.date} lasted ${c.length} at this place (clock change).`)
+    if (r.heard !== fig(`${c.clocks[0]} to ${c.clocks[1]}, varies with birth time`)) f.push(`zone heard “${r.heard}”`)
+    if (!r.mark || r.mark.text !== fig(`${c.clocks[0]} ${c.clocks[1]}`) || r.mark.title !== title || !r.mark.dotted) f.push(`mark ${JSON.stringify(r.mark)}`)
+    if (r.zoneArrows !== 1 || r.lmtArrows !== 1) f.push(`arrows ${r.zoneArrows} and ${r.lmtArrows}`)
+    if (r.lmt !== fig(`−04:56:01 ${c.gaps[0]} ${c.gaps[1]} · reference only`)) f.push(`LMT “${r.lmt}”`)
+    if (!changes) f.push('the echo does not say the clocks change')
+  } else {
+    if (r.off !== fig(c.plain) || r.mark || /varies/.test(r.heard ?? '')) f.push(`zone “${r.off}”, heard “${r.heard}”, mark ${JSON.stringify(r.mark)}`)
+    if (r.lmt !== fig(`−04:56:01 ${c.gap} · reference only`) || r.lmtArrows !== 0) f.push(`LMT “${r.lmt}”`)
+    if (changes) f.push('the echo says the clocks change')
+  }
+  if (!r.whole) f.push('a clock or a gap is broken across lines')
+  return f
+}
+
 export async function run(ctx) {
+  /** ORC-T9's count, from the engine's own sunrise (the first iṣṭakāla step): the later steps enter the same birth. */
+  let orcT9 = null
   const { page } = ctx
 
   // ORC-T9 (astro-core §4.1.1 IK-INV1): a clock time and the iṣṭakāla counted from the sunrise that starts its Vedic day
@@ -168,6 +350,7 @@ export async function run(ctx) {
     const E = ref.unit === 'dayFraction' ? ((saved.jdUt - ref.S) / (ref.N - ref.S)) * 3600 : (saved.jdUt - ref.S) * 3600
     const ghati = Math.floor(E / 60)
     const vighati = (E - 60 * ghati).toFixed(7)
+    orcT9 = { ghati, vighati }
     ctx.check(saved.jdUt > ref.S && saved.jdUt < ref.N && ghati >= 54 && ghati <= 56, `04:00 IST on 22 June falls in the Vedic day of 21 June (sunrise JD ${ref.S}): ${ghati} ghaṭī ${vighati} vighaṭī (${ref.unit})`)
 
     await newSheet(page)
@@ -302,6 +485,10 @@ export async function run(ctx) {
     await ctx.shot('ishtakala-zone-mismatch')
     // The same state in dark at 1280 (the sheet keeps its width there; Cancel keeps the draft, so reopening brings it
     // back), with ORC-T9's seven-decimal count: the field's head and its ellipsis, the echo's full count, the LMT note.
+    // Updated (shell, Port-C wave 3): the count is the one the ORC-T9 step derived from the engine's sunrise, not a
+    // literal: 45.6542347 was it until the sunrise moved by 6 ms (now 45.6544828), and then fell a hair before 03:30:00.
+    if (!orcT9) throw new Error('the ORC-T9 step derives the count this step enters; it did not run')
+    const count = `${orcT9.ghati} ghaṭī ${String(Number(orcT9.vighati))} vighaṭī`
     const vp0 = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }))
     const theme0 = await page.evaluate(async () => (await window.jyotish.getSettings()).value.display.theme)
     const reopen = async () => {
@@ -315,7 +502,8 @@ export async function run(ctx) {
     await ctx.setTheme('parchment-dark')
     await ctx.setWindow(1280, 900)
     await reopen()
-    await page.locator('#bf-vighati').fill('45.6542347')
+    await page.locator('#bf-ghati').fill(String(orcT9.ghati))
+    await page.locator('#bf-vighati').fill(orcT9.vighati)
     await page.locator('#bf-vighati').blur()
     await settled(page, /^03:30:00 UTC\+05:00 · /)
     const dark = await page.evaluate(() => {
@@ -331,7 +519,7 @@ export async function run(ctx) {
     })
     const lmtDark = await page.evaluate(lmtRowAudit)
     ctx.check(
-      dark.lines === 1 && dark.inside && dark.head && dark.echo.startsWith('03:30:00 UTC+05:00 · Sunday, 22 June 2025 · 54 ghaṭī 45.6542347 vighaṭī · ') && lmtDark?.ref && lmtDark.dot && lmtDark.allWhole,
+      dark.lines === 1 && dark.inside && dark.head && dark.echo.startsWith(`03:30:00 UTC+05:00 · Sunday, 22 June 2025 · ${count} · `) && lmtDark?.ref && lmtDark.dot && lmtDark.allWhole,
       `1280, dark: the time row is one line (${dark.lines}, inside ${dark.inside}), the field shows the count's head (${dark.head}), the echo "${dark.echo.slice(0, 80)}…", the LMT row ${JSON.stringify(lmtDark)}`,
     )
     await ctx.shot('ishtakala-1280-dark')
@@ -341,22 +529,7 @@ export async function run(ctx) {
     // the Sensitivity head's figure (`±१५ min`; they read a Latin `±15 min` beside the head's `±१५ min window`), and the
     // row still holds the two fields and five chips on one line, none cut, at 1280 and 1440, in the light and dark
     // themes (as new-chart's time-row pass is; Cancel keeps the Karachi draft, so each theme reopens the same state).
-    const setNumerals = async (value) => {
-      await ctx.openSettings()
-      const find = page.getByRole('searchbox', { name: 'Find a setting' })
-      await find.fill('Numerals')
-      const st = page.locator('.view-settings .st-results .st-row[data-key="display.format.numerals"]')
-      await st.waitFor()
-      await st.locator('select').selectOption(value)
-      for (let t = 0; t < 30; t += 1) {
-        if ((await page.evaluate(async () => (await window.jyotish.getSettings()).value.display.format.numerals)) === value) break
-        await page.waitForTimeout(100)
-      }
-      await find.fill('')
-      await page.locator('.settings-route .route-h .back').click()
-      await page.locator('.settings-route').waitFor({ state: 'detached' })
-    }
-    await setNumerals('devanagari')
+    await setNumerals(ctx, 'devanagari')
     try {
       for (const theme of ['parchment-light', 'parchment-dark']) {
         const tone = theme === 'parchment-dark' ? 'dark' : 'light'
@@ -400,7 +573,7 @@ export async function run(ctx) {
       }
     } finally {
       await noSheet(page)
-      await setNumerals('latin')
+      await setNumerals(ctx, 'latin')
     }
     await ctx.setTheme(theme0)
     await ctx.setWindow(vp0.w, vp0.h)
@@ -467,8 +640,10 @@ export async function run(ctx) {
     await pickPlace(page, 'New York', 'America/New_York')
     await page.locator('#bf-date').fill('2021-11-07')
     await page.locator('#bf-time').fill('01:30:00')
-    await page.waitForFunction(() => /This clock time occurred twice here: the chart shows once you choose which on Create\./.test(document.querySelector('.view-birthform .bf-side')?.textContent ?? ''), null, { timeout: 15_000 })
-    ctx.check(true, 'the live preview waits for the choice instead of picking a reading, and says which kind of clock change it is')
+    const waits = await page
+      .waitForFunction(() => /This clock time occurred twice here: the chart shows once you choose which on Create\./.test(document.querySelector('.view-birthform .bf-side')?.textContent ?? ''), null, { timeout: 15_000 })
+      .then(() => true, () => false)
+    ctx.check(waits, 'the live preview waits for the choice instead of picking a reading, and says which kind of clock change it is')
     const both = await instantRow(page)
     const fits = await page.evaluate(() => [...document.querySelectorAll('.view-birthform .resolved .ln .num')].every((n) => n.getClientRects().length === 1))
     ctx.check(
@@ -532,7 +707,9 @@ export async function run(ctx) {
       )
       if (from === NAME) await ctx.shot('edit-update-or-save-new')
       await rep.getByRole('button', { name: `Update ‘${from}’` }).click()
-      await page.locator('.chart-header .chart-name', { hasText: to }).waitFor()
+      // The whole name: `NAME` is in `${NAME} renamed`, so a substring wait for the way back returned at once, before
+      // the Update was computed and saved (SCOPE C106: it is computed after the question), and the library read raced it.
+      await page.waitForFunction((n) => document.querySelector('.chart-header .chart-name')?.textContent?.trim() === n, to, { timeout: 30_000 })
       ctx.check((await page.getByRole('dialog', { name: 'This local time occurred twice' }).count()) === 0, 'no resolution question: the saved choice still applies')
     }
     const after = await library(page)
@@ -557,8 +734,8 @@ export async function run(ctx) {
       .catch(() => false)
     ctx.check(back && (await page.locator('#bf-name').inputValue()) === `${NAME} (typed)`, 'Keep editing keeps what was typed, the focus back in the name field')
     await page.keyboard.press('Escape')
-    await ask.waitFor()
-    ctx.check(true, 'Esc on the edited sheet asks the same')
+    const asked = await ask.waitFor({ timeout: 3_000 }).then(() => true, () => false)
+    ctx.check(asked && (await ask.evaluate((d) => d.contains(document.activeElement) && document.activeElement.textContent.trim() === 'Keep editing')), 'Esc on the edited sheet asks the same, Keep editing focused')
     await ask.getByRole('button', { name: 'Discard', exact: true }).click()
     await page.locator(SHEET).waitFor({ state: 'detached' })
     const saved = (await library(page)).find((c) => c.id === original.id)
@@ -668,5 +845,185 @@ export async function run(ctx) {
     await page.locator(SHEET).waitFor({ state: 'detached' })
     const meta = await page.locator('.chart-meta').textContent()
     ctx.check(/2021-11-07/.test(meta ?? '') && /01:30:00/.test(meta ?? ''), `Cancel and Discard leave the chart as it was (${meta?.slice(0, 60)})`)
+  })
+
+  // SCOPE C164 (detail-QA r2-2): with the time unknown the Resolved panel printed the working moment's offset (noon's)
+  // and its LMT gap as known, `UTC−05:00 · EST` on a date that began on EDT. Each date is read in Latin numerals, then
+  // in Devanagari (display §4.4; detail-QA r3: the Varies mark's title kept Latin digits beside the rows' Devanagari
+  // ones). The sheet is left by Clear and Cancel, so the DST chart's tab shows again for the shell step.
+  await ctx.step('an unknown birth time on a date the clocks change: the Zone and LMT rows give both clocks (C164)', async () => {
+    /** Each of `C164_DAYS` entered and checked, its figures expected through `fig` (`numerals` names them). */
+    const readDays = async (numerals, fig) => {
+      for (const c of C164_DAYS) {
+        await page.locator('#bf-date').fill(c.date)
+        // the reading of this date: nothing stale, the rows drawn, the mark as this date should have it, the Zone row's
+        // first clock this date's (a wrong state times out here, and the check below says what it found)
+        await page
+          .waitForFunction(
+            ({ marked, want }) => {
+              const side = document.querySelector('.view-birthform .bf-side')
+              const zone = [...(side?.querySelectorAll('.resolved dt') ?? [])].find((d) => d.textContent === 'Zone')?.nextElementSibling
+              return (
+                !!zone &&
+                !side.querySelector('.side-sec.stale') &&
+                !!zone.querySelector('.vy') === marked &&
+                (zone.querySelector(':scope > .t3')?.textContent ?? '').includes(want) &&
+                /^Birth time unknown/.test(document.getElementById('bf-time-echo')?.textContent ?? '')
+              )
+            },
+            { marked: c.clocks !== null, want: fig(c.clocks ? c.clocks[0] : c.plain) },
+            { timeout: 20_000 },
+          )
+          .catch(() => undefined)
+        const r = await page.evaluate(clockRowsAudit)
+        const faults = clockRowsFaults(r, c, fig)
+        ctx.check(
+          faults.length === 0,
+          `${c.date}, time unknown, ${numerals} numerals: ${c.clocks ? `the Zone row gives ${c.clocks.join(' → ')} under the Varies mark, titled with the ${c.length} day; the LMT row ${c.gaps.join(' → ')}; the echo says the clocks change` : `one offset, plain (${c.plain}; ${c.gap})`}, each figure in ${numerals} numerals (Zone “${r.tz} ${r.off}”, heard “${r.heard}”; title “${r.mark?.title ?? ''}”; LMT “${r.lmt}”; echo “${r.echo}”)${faults.length ? `; wrong: ${faults.join('; ')}` : ''}`,
+        )
+        const tag = numerals === 'Latin' ? '' : `-${numerals.toLowerCase()}`
+        await ctx.shot(`dst-unknown-time-${c.date}${tag}`, page.locator('.view-birthform .bf-side'))
+        if (c.date === '2021-11-07') await ctx.shot(`dst-unknown-time-2021-11-07${tag}-sheet`)
+      }
+    }
+    await noSheet(page)
+    await newSheet(page)
+    await page.locator('#bf-name').fill('E2E unknown time, clock change')
+    await pickPlace(page, 'New York', 'America/New_York')
+    await page.locator('#bf-time').fill('01:30')
+    await page.getByRole('radiogroup', { name: 'Birth-time uncertainty' }).getByRole('radio', { name: 'unknown', exact: true }).click()
+    await readDays('Latin', (t) => t)
+    // Cancel keeps the draft, so New chart reopens it under the new numerals
+    await page.locator(SHEET).locator('.bf-foot').getByRole('button', { name: /^Cancel/ }).click()
+    await page.locator(SHEET).waitFor({ state: 'detached' })
+    await setNumerals(ctx, 'devanagari')
+    try {
+      await page.getByRole('button', { name: 'New chart' }).first().click()
+      await page.locator(SHEET).waitFor()
+      await readDays('Devanagari', deva)
+      await page.locator(SHEET).getByRole('button', { name: 'Clear', exact: true }).click()
+      await page.locator(SHEET).locator('.bf-foot').getByRole('button', { name: /^Cancel/ }).click()
+      await page.locator(SHEET).waitFor({ state: 'detached' })
+    } finally {
+      await noSheet(page)
+      await setNumerals(ctx, 'latin')
+    }
+  })
+
+  // SCOPE C170 (detail-QA r3): with the time unknown the header's Born line printed the working moment's offset as a
+  // field of its own, titled with the zone id (`working 12:00 EST · UTC−05:00`), so on 2021-11-07, a day that began on
+  // EDT, it read as the chart's one offset beside the intake's two. Each of C164's dates is saved with the time unknown
+  // and its line read in Latin numerals, then in Devanagari; the offset is the engine's for the working moment. Home's
+  // library row of each printed the same offset as a field of its own under `time?` (`Sun · UTC−05:00`, titled with the
+  // zone id), with no clock for it to belong to: it states none (U7), beside two known times that keep theirs. The
+  // charts are closed and deleted, and the DST chart's tab shows again for the shell step.
+  await ctx.step('an unknown birth time: the header gives the working moment’s offset inside its span, Home’s row none (C170)', async () => {
+    const made = []
+    let control = false
+    try {
+      for (const c of C170_DAYS) {
+        await noSheet(page)
+        await newSheet(page)
+        await page.locator('#bf-name').fill(c.name)
+        await pickPlace(page, 'New York', 'America/New_York')
+        await page.locator('#bf-date').fill(c.date)
+        await page.getByRole('radiogroup', { name: 'Birth-time uncertainty' }).getByRole('radio', { name: 'unknown', exact: true }).click()
+        await primary(page).click()
+        await page.locator('.chart-header .chart-name', { hasText: c.name }).waitFor()
+        made.push(c.name)
+      }
+      // the engine's working offset of each saved input (`ChartResult.time`, unknown-time §4.2)
+      const offsets = await page.evaluate(async (names) => {
+        const calc = (await window.jyotish.getSettings()).value.calc
+        const out = {}
+        for (const s of (await window.jyotish.listCharts()).value.filter((x) => names.includes(x.name))) {
+          const r = await window.jyotish.computeChart({ input: (await window.jyotish.loadChart(s.id)).value.input, settings: calc, opts: { sensitivity: false } })
+          out[s.name] = r.ok ? r.value.time.offsetMinutes : null
+        }
+        return out
+      }, made)
+      // the known time beside them, then Home's rows, read once every row's chart has come
+      await noSheet(page)
+      await newSheet(page)
+      await page.locator('#bf-name').fill(C170_KNOWN.name)
+      await pickPlace(page, 'New York', 'America/New_York')
+      await page.locator('#bf-date').fill(C170_KNOWN.date)
+      await page.locator('#bf-time').fill(C170_KNOWN.time)
+      await settled(page, /^12:00:00 EST/)
+      await primary(page).click()
+      await page.locator('.chart-header .chart-name', { hasText: C170_KNOWN.name }).waitFor()
+      control = true
+      await ctx.home()
+      const rows = [
+        ...C170_DAYS.map((c) => ({ name: c.name, date: c.date, weekday: c.weekday, clock: null })),
+        { name: NAME, date: '2021-11-07', weekday: 'Sun', clock: '01:30' },
+        { name: C170_KNOWN.name, date: C170_KNOWN.date, weekday: C170_KNOWN.weekday, clock: '12:00' },
+      ]
+      let home = []
+      for (let i = 0; i < 60; i += 1) {
+        home = await page.evaluate(homeBornRows, rows.map((r) => r.name))
+        if (home.every((h) => h.came)) break
+        await page.waitForTimeout(250)
+      }
+      await ctx.shot('dst-unknown-time-home-rows', page.locator('.view-library .chart-list'))
+      for (const [i, r] of rows.entries()) {
+        const h = home[i]
+        const want = r.clock
+          ? {
+              date: `${r.date} ${r.clock}`,
+              line: `${r.weekday} · UTC−05:00`,
+              title: `${WEEKDAY[r.weekday]} · UTC−05:00 (America/New_York)`,
+              fields: [{ text: 'UTC−05:00', title: 'America/New_York' }],
+            }
+          : { date: `${r.date} time?`, line: r.weekday, title: `${WEEKDAY[r.weekday]} · America/New_York`, fields: [] }
+        ctx.check(
+          h.came && h.date === want.date && h.line === want.line && h.title === want.title && JSON.stringify(h.fields) === JSON.stringify(want.fields),
+          r.clock
+            ? `Home's row of ${r.date} ${r.clock} EST (a known time) keeps its offset: “${want.date}” over “${want.line}”, titled “${want.title}”, the offset titled with the zone id (read “${h.date}” over “${h.line}”, titled “${h.title}”; ${h.fields?.map((x) => `“${x.text}” titled “${x.title}”`).join('; ')})`
+            : `Home's row of ${r.date}, time unknown, states no offset: “${want.date}” over “${want.line}”, titled “${want.title}”, no part titled (read “${h.date}” over “${h.line}”, titled “${h.title}”; ${h.fields?.map((x) => `“${x.text}” titled “${x.title}”`).join('; ') || 'no part titled'})`,
+        )
+      }
+      for (const [numerals, fig] of [
+        ['Latin', (t) => t],
+        ['Devanagari', deva],
+      ]) {
+        if (numerals === 'Devanagari') await setNumerals(ctx, 'devanagari')
+        for (const c of C170_DAYS) {
+          await tabs(page).getByRole('tab', { name: `${c.name}, birth time unknown`, exact: true }).click()
+          // the chart shown, its Born line in these numerals (a wrong state times out here, and the check says what it found)
+          await page
+            .waitForFunction(
+              ({ name, digit }) =>
+                [...document.querySelectorAll('.chart-header')].some(
+                  (h) => h.getClientRects().length > 0 && h.querySelector('.chart-name')?.textContent === name && new RegExp(digit).test(h.parentElement?.querySelector('.id-meta dd')?.textContent ?? ''),
+                ),
+              { name: c.name, digit: numerals === 'Latin' ? '[0-9]' : '[०-९]' },
+              { timeout: 15_000 },
+            )
+            .catch(() => undefined)
+          const r = await page.evaluate(bornAudit)
+          const want = fig(`${c.weekday} ${c.date} · time unknown · working 12:00 ${c.abbr} (${c.offset})`)
+          const title = fig(`The birth time is unknown: the chart is computed for local noon, 12:00:00 ${c.abbr}, as a working assumption.`)
+          const engine = offsets[c.name]
+          ctx.check(
+            r !== null &&
+              r.name === c.name &&
+              r.born === want &&
+              r.titled.length === 1 &&
+              r.titled[0].text === fig(`working 12:00 ${c.abbr} (${c.offset})`) &&
+              r.titled[0].title === title &&
+              engine === c.minutes,
+            `${c.date}, time unknown, ${numerals} numerals: Born reads “${want}”, the offset inside the working span under its title and no field of its own, the engine's working offset ${c.minutes} min (read “${r?.born}”, ${r?.form} row; titled: ${r?.titled.map((x) => `“${x.text}” “${x.title}”`).join('; ')}; the engine's ${engine} min)`,
+          )
+          await ctx.shot(`dst-unknown-time-born-${c.date}${numerals === 'Latin' ? '' : '-devanagari'}`, page.locator('.chart-header').filter({ hasText: c.name }))
+        }
+      }
+    } finally {
+      await setNumerals(ctx, 'latin')
+      for (const name of made) await closeAndDelete(ctx, name, `${name}, birth time unknown`)
+      if (control) await closeAndDelete(ctx, C170_KNOWN.name)
+      await tabs(page).getByRole('tab', { name: NAME, exact: true }).click()
+      await page.locator('.chart-header .chart-name', { hasText: NAME }).waitFor()
+    }
   })
 }

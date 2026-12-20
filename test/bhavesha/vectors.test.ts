@@ -46,19 +46,19 @@ const DEG_MIN = /(\d+)(?:°| deg )(\d+)(?:′| min)/g
 
 /**
  * §9 item 1: the decimals of a vector's §8 text and fixture strings that are not longitudes: verse and section
- * numbers, and one time in seconds. Every other decimal must be one of the vector's longitudes truncated, or a
+ * numbers, times in seconds and one JD. Every other decimal must be one of the vector's longitudes truncated, or a
  * difference listed below.
  */
 const NOT_A_LONGITUDE: Readonly<Record<string, readonly string[]>> = {
   'OV-P-SAN': ['36.5', '3.16'], // BPHS-S note to 36.5–6; Y §3.16
-  'OV-D-02': ['4.1'], // §4.1
+  'OV-D-02': ['4.1', '2447030.770828056', '0.455'], // §4.1; the working instant's JD UT1; UT1 − UTC in seconds
   'OV-D-03': ['4.1'], // §4.1
   'OV-D-04': ['4.1', '7.2', '0.467'], // §4.1; UT §7.2; UT1 − UTC in seconds
   'OV-D-05': ['5.1'], // AC §5.1
-  'OV-D-08': ['4.1'], // §4.1
+  'OV-D-08': ['4.1', '2.5', '16.235', '16.234', '16.237', '0.005'], // §4.1; the speed's noise, 2.5e-8 °/d; the app's ΔT at noon, 00:00 and 24:00 UT, and its excess over SWE's, in seconds
   'OV-T-01': ['34.11', '6.32'], // BPHS-S 34.11–12; PD 6.32
   'OV-T-02': ['1.2'], // vargas §1.2
-  'OV-T-03': ['15.5', '15.7', '15.20', '24.21'], // PD 15.5, 15.7, 15.20; BPHS-G 24.21
+  'OV-T-03': ['15.4', '15.5', '15.20', '24.21'], // PD 15.4, 15.5, 15.20; BPHS-G 24.21
   'OV-T-04': ['24.78'], // BPHS-G 24.78
 }
 
@@ -262,6 +262,20 @@ describe('IR-OV §0, §8: what each source says, and who says it', () => {
     expect(q1).toContain(words)
   })
 
+  it('§0 and §10 Q1 quote PD 15.3 (a lord in the 8th, no point named) and call PD 15.7 a daśā clause', () => {
+    const sources = SPEC.slice(SPEC.indexOf('## 0. Sources'), SPEC.indexOf('## 1. Conventions')).replace(/\s+/g, ' ')
+    const q1 = SPEC.split('\n').find((l) => l.startsWith('| Q1 |')) ?? ''
+    const words15_3 = '"Of the Lagna and other Bhavas examined in succession, whichever Bhava has its lord occupying the 8 th place"'
+    for (const text of [sources, q1]) {
+      expect(text).toContain(`[VERIFIED PD 15.3]`)
+      expect(text).toContain(words15_3)
+      expect(text).toContain('during their Dasa periods')
+      expect(text).toContain('"the lord of the 8 th house reckoned from the Bhava"')
+    }
+    expect(sources).toContain('[VERIFIED PD 15.7] is a daśā clause, not a rule about where a bhāva\'s lord stands')
+    expect(q1).toContain('Not about a lord\'s place: [VERIFIED PD 15.7]')
+  })
+
   it("names Chart 21's native as the working's identification, never as Raman's words (§8)", () => {
     const v = vector('OV-P-R21')
     const text = (SPEC_TEXT.get('OV-P-R21') ?? '').replace(/\s+/g, ' ')
@@ -277,12 +291,14 @@ describe('IR-OV §5: the source strings', () => {
     for (const s of Object.values(SPEC_SOURCE)) expect([...s].filter((c) => c.charCodeAt(0) > 127 && c !== 'ā' && c !== '–'), s).toEqual([])
   })
 
-  it('cite PD 15.7 and 15.20 for the count from the bhāva and PD 15.5 for the 6th, 8th and 12th only (§0, §10 Q1)', () => {
-    // §0: 15.7 ("reckoned from the Bhava") and 15.20 ("considered as the Lagna") name the bhāva; 15.5 names no point
+  it('cite PD 15.4 and 15.20 for the count from the bhāva and PD 15.5 for the 6th, 8th and 12th only (§0, §10 Q1)', () => {
+    // §0: 15.4 ("counted from the Lagna or other Bhava") and 15.20 ("considered as the Lagna") name the bhāva; 15.5
+    // names no point; 15.3 names none either and 15.7 is a daśā clause, so neither is cited
     for (const s of Object.values(SPEC_SOURCE)) {
       const clauses = s.split('; ')
-      expect(clauses.filter((c) => c.startsWith('count from the bhāva')), s).toEqual(['count from the bhāva PD 15.7, 15.20'])
+      expect(clauses.filter((c) => c.startsWith('count from the bhāva')), s).toEqual(['count from the bhāva PD 15.4, 15.20'])
       expect(clauses.filter((c) => c.includes('15.5')), s).toEqual(['6/8/12 PD 15.5'])
+      expect(s, s).not.toMatch(/15\.[37]\b/)
     }
   })
 })

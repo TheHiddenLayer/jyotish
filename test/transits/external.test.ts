@@ -278,7 +278,7 @@ function printedDates(s: string): [string, string] {
   return [m[1], m[2]]
 }
 
-describe('Sāḍe Sātī, Aṣṭama, Ḍhaiyā and Kaṇṭaka Śani (transits §4)', () => {
+describe('Sāṛhe Sātī, Aṣṭama, Ḍhaiyā and Kaṇṭaka Śani (transits §4)', () => {
   it('SADE-PI-VAYA: Moon in Pisces, raw intervals, same-edge passage merge, merged span and phases', () => {
     const v = vec('SADE-PI-VAYA')
     const c = cycleOf(v)

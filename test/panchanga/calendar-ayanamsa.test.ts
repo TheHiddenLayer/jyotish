@@ -341,8 +341,9 @@ describe('E6A-X DEF-01: LAHIRI for new settings, chart for upgraded ones (pancha
     expect(rationale).not.toMatch(/Rashtriya|\bpada\b/)
   })
 
-  // P4: with 'chart', the birth pañcāṅga of the release before C1 (test/fixtures/settings-epoch0-golden.json, never
-  // regenerated) is reproduced exactly, including the RAMAN and KP (KRISHNAMURTI + Placidus) settings.
+  // P4: with 'chart', the birth pañcāṅga of the release before C1 (test/fixtures/settings-epoch0-golden.json; only its
+  // three panchanga.sun fields were regenerated, under C51's slow search, from a raw SE script: Port-C ruling C121) is
+  // reproduced exactly, including the RAMAN and KP (KRISHNAMURTI + Placidus) settings.
   const golden = JSON.parse(readFileSync(resolve('test/fixtures/settings-epoch0-golden.json'), 'utf8')) as {
     cases: Record<string, { panchanga: Record<string, unknown> }>
   }

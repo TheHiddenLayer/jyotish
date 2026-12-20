@@ -9,8 +9,15 @@
 
 /* ------------------------------------------------------------------ view bar (the section's sub-view switch) */
 
-/* Combinations | Functional natures in the view bar's right-side slot, as Strength's Ṣaḍbala | Aṣṭakavarga. */
-.view-yogas.yo-vb {
+/* Combinations | Functional natures in the view bar's right-side slot, as Strength's Ṣaḍbala | Aṣṭakavarga; before it,
+   with the view bar's divider between, the `Yoga detail` segment (IN-yoga §1, A8), which picks column 2's card, so the
+   card stands at the row's top and the row's card titles keep one baseline (C58). One root with no gap between its
+   items, so the divider's margins alone set it off, 8 px each side (as Vargas'); the `Yoga detail` segment first, so
+   the `Yogas view` segment at the slot's end never moves when the other goes (review 2 of wave 3: after it, the switch
+   to Functional natures moved the pressed button 200.5 px right, and the slot's 6 px gap stood the divider 14 px from
+   one segment and 8 from the other). */
+.view-yogas.yo-vb,
+.view-yogas.yo-vb > .yo-seg {
   display: flex;
   align-items: center;
 }
@@ -21,7 +28,9 @@
 
 /* ------------------------------------------------------------------ layout */
 
-/* Tiers are container queries on this root (S2 §3.2): they follow the width the view has. */
+/* Tiers are container queries on this root (S2 §3.2): they follow the width the view has. The kit card's title line is
+   the view's heads' (SCOPE C58, IK §11): 15/20 px, its line box 10 px down the card (`.panel`'s top inset), so the
+   Yoga Figures title stands on the list's and the conditions card's baseline (IN-yoga §1). */
 .view-yogas.yo-root {
   display: flex;
   flex-direction: column;
@@ -29,6 +38,9 @@
   min-width: 0;
   font-family: var(--font-ui);
   container: yo / inline-size;
+  --inst-title-top: 10px;
+  --inst-title-strut: 15px;
+  --inst-title-line: 20px;
 }
 
 .view-yogas .panel {
@@ -65,11 +77,12 @@
 
 /* ------------------------------------------------------------------ Yoga Figures (T1-09 rings phase, IN-yoga §1–§4) */
 
-/* Column 2 (IN-yoga §1): the `Yoga detail` segment, then the card it shows (`data-show`: the conditions card, its
-   default, or the figure card), the row's 8 px gap between them; the conditions card takes the rest of the column and
-   its body scrolls inside it. Collapsed, the figure card is its title row above the conditions card (`data-show="both"`,
-   no segment); stacked, both cards at their natural heights. The figure's edge fits the column (model.ts
-   `figurePlace`), never under its floor: in a row too short for that floor the column scrolls, never the workspace. */
+/* Column 2 (IN-yoga §1): the card the view bar's `Yoga detail` segment shows (`data-show`: the conditions card, its
+   default, or the figure card) from the row's top; the conditions card takes the column and its body scrolls inside
+   it. Collapsed, the figure card is its title row above the conditions card (`data-show="both"`, no segment), the
+   row's 8 px gap between them; stacked, both cards at their natural heights. The figure's edge fits the column
+   (model.ts `figurePlace`), never under its floor: in a row too short for that floor the column scrolls, never the
+   workspace. */
 .view-yogas .yo-col2 {
   display: flex;
   flex-direction: column;
@@ -86,26 +99,23 @@
   flex: 1 1 0;
 }
 
-.view-yogas .yo-seg {
+/* The card's host: Show how's keys (D, ⇧D, esc) are the card's while focus is inside it (IN-yoga §13.4). It lays the
+   card out as column 2 laid it before (stretched across, its own height). */
+.view-yogas .yf-host {
   display: flex;
   flex: none;
+  flex-direction: column;
 }
 
 .view-yogas .yf-card {
   flex: none;
 }
 
+/* The body is its content's height, so it has nothing to clip: the legend's focus ring (base.css, 2 px at 2 px) stands
+   in the card's padding at the column's right edge, never cut by the body's edge (IN-yoga §13.10). */
 .view-yogas .yf-card > .inst-b {
   flex: none;
-}
-
-/* The rule line's tags (IN-yoga §3) in one line with their spaces: the kit's tag is an inline flex box, whose IAST run
-   (`Txt`'s sa-Latn span) became a flex item of its own, the spaces beside it trimmed (`ruleBṛhat Jātaka13.3`); laid out
-   as a block of one line it keeps them (§12 IK: a tag's runs as one inline element). */
-.view-yogas .yf-card .inst-tag {
-  display: block;
-  line-height: 17px;
-  white-space: nowrap;
+  overflow: visible;
 }
 
 /* The body: the chart (s + 2 square) and the caption column 16 px to its right, both the body's height. */
@@ -123,14 +133,19 @@
   margin: 0;
 }
 
-/* The caption column: the yoga, its status and its rings at the top; the key at the foot, its last line on the chart's
-   last line (S13-A1). Each line is one run that never wraps: a rung that does not fit is replaced by a shorter one
-   (YogaFigures `fitCaption`, measured in fractional px), never cut. */
+/* The caption column: the yoga, its status and its rings, then the legend and the key, each 12 px under the last, one
+   block at the column's foot, so the key (or the last of them) ends on the chart's last line and the rule line follows
+   within the card's own spacing (IN-yoga §2, S13-A1), with no band between the block's texts. The name, status and
+   ringed lines are fitted: a rung that does not fit is replaced by a shorter one (YogaFigures `fitCaption`, measured in
+   fractional px), and a line no rung fits wraps its shortest rung at word boundaries (ruling C21), never cut or
+   dropped; the legend, the key's words and Show how's step line wrap at word boundaries. The step line stands at the
+   column's head, apart from the foot block (§13.4). */
 .view-yogas .yf-cap {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-end;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -147,15 +162,21 @@
   align-items: center;
   gap: 4px 6px;
   margin: 0;
-  font-weight: 600;
-  font-size: 13px;
-  line-height: 18px;
+  font-weight: 500;
+  font-size: var(--fs-lg);
+  line-height: 20px;
   font-family: var(--font-ui);
   color: var(--text-1);
 }
 
 .view-yogas .yf-run {
   white-space: nowrap;
+}
+
+/* A caption line no rung fits (ruling C21): its shortest rung wraps at word boundaries, never dropped */
+.view-yogas .yf-name.wrap .yf-run,
+.view-yogas .yf-line.wrap {
+  white-space: normal;
 }
 
 .view-yogas .yf-name > .badge {
@@ -175,7 +196,7 @@
 .view-yogas .yf-key {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -186,11 +207,27 @@
   color: var(--text-3);
 }
 
+/* A key line wider than the caption column wraps its words at word boundaries beside its sample (IN-yoga §13.7): a
+   line as long as `dotted edge: a clause that varies` passes the 200 px column beside the slot, and the stacked tier at
+   200 % gives the column 170 px at the floor. Every row is one height, the tallest sample's of the rows the key holds
+   and 16 px at the least (set on the element, YogaFigures `keyRow`), its sample and its words centred in it, the rows
+   2 px apart, so the words of the rows stand on one pitch at rest, at every step and isolation, 18 px at the least as
+   the mark rows' was (review 1 of wave 3: rows as tall as their own samples, 4 px apart, stepped 18, 19.5 and
+   20.5 px). */
 .view-yogas .yf-key > li {
   display: flex;
   align-items: center;
   gap: 6px;
-  white-space: nowrap;
+  text-wrap: pretty;
+}
+
+/* Each sample at the start of the key's one slot (its width set on the element, YogaFigures `keySlot`: the widest ring
+   swatch of the key's points), on the caption's left edge, so the words beside the samples start on one line for every
+   yoga, step and isolated row (IN-yoga §2). */
+.view-yogas .yf-key > li > :first-child {
+  display: flex;
+  flex: none;
+  justify-content: flex-start;
 }
 
 .view-yogas .yf-key-svg {
@@ -198,45 +235,266 @@
   flex: none;
 }
 
-/* The chart's own ring (chart.css `.chart-svg .pill-sel.ring`: the 1.5 px accent stroke), outside the chart's drawing. */
+/* The chart's own ring round the chart's own token (chart.css `.chart-svg .pill-sel.ring`, `.tk`: the 1.5 px accent
+   stroke, 600 at the chart's token size, set on the element), outside the chart's drawing. */
 .view-yogas .yf-key-svg .pill-sel {
   fill: var(--accent-wash);
   stroke: var(--accent);
   stroke-width: 1.5;
 }
 
-/* A dimmed graha as the chart draws it (chart.css `.chart-svg .tk.dim`: 600, --text-3), centred over the pill's 22 px. */
-.view-yogas .yf-key-dim {
-  flex: none;
-  width: 22px;
+.view-yogas .yf-key-svg text {
   font-weight: 600;
-  font-size: var(--fs-sm);
-  line-height: 14px;
-  text-align: center;
+  font-family: var(--font-ui);
+  fill: var(--text-1);
+}
+
+/* A dimmed graha as the chart draws it (chart.css `.chart-svg .tk.dim`: 600 at the chart's token size, set on the
+   element, --text-3). */
+.view-yogas .yf-key-dim {
+  font-weight: 600;
+  line-height: 16px;
   color: var(--text-3);
 }
 
-/* The Ascendant's abbreviation in the shared varies mark (`.yo-varies vy`), centred over the ring's 22 px. The mark's
-   dotted rule lies 3.75 px under its baseline (base.css, W18), past the 14 px line's foot; 2 px above and below hold
-   it inside the item, so the key's last line still ends on the chart's last line (the rev2 fix build's rule stood
-   1 px under the card's body, which the card's audit reads as text cut by its box), and the words beside it stay on
-   the abbreviation's baseline. */
+/* The Ascendant's abbreviation in the shared varies mark (`.yo-varies vy`). The mark's dotted rule lies 3.75 px under
+   its baseline (base.css, W18), past the 14 px line's foot; 2 px above and below hold it inside the item (else the rule
+   stands 1 px under the card's body, which the card's audit reads as text cut by its box), and the words beside it stay
+   on the abbreviation's baseline. */
 .view-yogas .yf-key-vy {
   flex: none;
-  width: 22px;
   padding: 2px 0;
   font-weight: 600;
-  font-size: var(--fs-sm);
   line-height: 14px;
   text-align: center;
 }
 
+/* The figure's legend (IN-yoga §13.10): one list of its lines (the conditions on the chart and those with no place on
+   it, §13.3, by their first step, then each cancellation) under the caption's lines, one listbox: 12 px --text-2,
+   wrapping at word boundaries inside the 200 px column (never clipped), each clause kept whole on its line with the
+   comma after it where it fits (`.yf-e.whole`), one wider than that one box over lines of its own (`.yf-e.long`). The
+   listbox's focus ring 4 px out, clear of a row's own outline. */
+.view-yogas .yf-leg {
+  min-width: 0;
+}
+
+.view-yogas .yf-leg:focus-visible {
+  outline-offset: 4px;
+}
+
+.view-yogas .yf-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  overflow-wrap: break-word;
+}
+
+/* Each line's continuation hangs 1 em under its first line, the head's line included, so every continuation of the
+   legend starts at one x (IN-yoga §13.3, §13.10). A row and the comma after it stand whole on their line where they fit
+   the column less the hang (`rowFit`); a row wider than that is one box over lines of its own, as wide as the line
+   with its ground each side, its own continuation hung 1 em, so no row's box is cut at a line break: an inline block
+   whose padding gives a line's ground (1 px of it outside the content area, as an inline row's) and whose negative
+   margins keep the 16 px pitch and its words where an inline row's would stand. */
+.view-yogas .yf-legend > li {
+  padding-left: 1em;
+  text-indent: -1em;
+}
+
+.view-yogas .yf-legend .yf-e.whole {
+  white-space: nowrap;
+}
+
+.view-yogas .yf-legend .yf-e.long > .yf-opt {
+  display: inline-block;
+  box-sizing: border-box;
+  width: calc(100% + 4px);
+  margin: -0.5px -2px;
+  padding: 0.5px 2px 0.5px calc(1em + 2px);
+  vertical-align: top;
+}
+
+/* A long row that starts a line with no head stands on the line's first line, which hangs nothing: its box takes the
+   whole column (the li's content box and its 1 em hang) with its ground each side, so every long row's box ends 2 px
+   past the column, as one under a head does (review 1 of wave 3: sized by the hung lines, it ended 10 px short and
+   wrapped its words early). */
+.view-yogas .yf-legend > li > .yf-es:first-child > .yf-e.long:first-child > .yf-opt {
+  width: calc(100% + 1em + 4px);
+}
+
+/* Devanagari runs keep their 1.1em on a line-height of 1, so a line holding them keeps the 16 px pitch (as the view's
+   rows, above). */
+.view-yogas .yf-legend :is([lang='hi'], [lang='sa-Deva']),
+.view-yogas .yf-how-line :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 1;
+}
+
+/* A legend row: 2 px of ground each side of its words and the comma after them (its left margin gives the left 2 back,
+   so a row that starts a line stands at the line's x) and 1 px above and below, outside the line's content area, for
+   its outlines; the hover --bg-hover, as the list's options; the keyboard's row a 1 px --text-2 dashed outline inside
+   its box, as the chart's keyboard ring (`.tring`); the row isolated filled --bg-active inside a 1 px --text-1 ring
+   (shape and lightness, never the accent: §2). The comma is the row's own last glyph, so it stands at its kerned
+   distance from the words and inside the ring and the outline in every state (review 1 of wave 3: outside the box it
+   stood a word space off at rest and on the outline of an active, isolated row). */
+.view-yogas .yf-opt {
+  margin-left: -2px;
+  padding: 1px 2px;
+  cursor: pointer;
+}
+
+/* Two rows on one line stand apart by their grounds alone: a row followed by another keeps 2 px after its box, the next
+   row's box starts there (its left 2 given back), so the two boxes meet and their words stand 4 px apart, the line's
+   word space (3.4 px at 12 px) and 0.6 px, and an isolated row's ring stays 2 px clear of the other row's words. The
+   line may break between them, where those 2 px end the line, so a row that starts a line stands at the line's x as
+   every other (review 2 of wave 3: a space between the rows, after the 2 px of ground, read as a double space, 7.4 px
+   between `4,` and `Ma–Ve`). */
+.view-yogas .yf-legend .yf-e:not(:last-child) {
+  margin-right: 2px;
+}
+
+/* The space between two rows takes no width and adds nothing to the line box, so the rows stand as above while the
+   legend's text, a mouse selection's copy and Find in page read a space there, and the line may break at it (IN-yoga
+   §13.10; review 1 of wave 4: with only a `<wbr>` there, a copy read `lord of 4,Ma–Ve`). */
+.view-yogas .yf-legend .yf-sp {
+  font-size: 0;
+  line-height: 0;
+}
+
+/* The first row beside a head keeps its left ground, so the head's separator stands a space and 2 px from the row's box,
+   clear of its outline (review 1 of wave 3: with the 2 px given back, the outline of an active, isolated row stood 1 px
+   from the separator's ink). A head that stands alone breaks its line, and its first row hangs as every other. */
+.view-yogas .yf-legend .yf-head + .yf-es > .yf-e:first-child > .yf-opt {
+  margin-left: 0;
+}
+
+.view-yogas .yf-opt:not(.off):hover {
+  background: var(--bg-hover);
+}
+
+.view-yogas .yf-leg:focus-visible .yf-opt.act {
+  outline: 1px dashed var(--text-2);
+  outline-offset: -1px;
+}
+
+.view-yogas .yf-opt[aria-selected='true'] {
+  background: var(--bg-active);
+  box-shadow: inset 0 0 0 1px var(--text-1);
+}
+
+/* The isolated row's ring takes its box's edge, so the keyboard's outline on it stands just outside the ring. */
+.view-yogas .yf-leg:focus-visible .yf-opt.act[aria-selected='true'] {
+  outline-offset: 0;
+}
+
+/* Show how (IN-yoga §13.3, §13.4, §13.7): a legend row of a later step, and a key row no mark of the step needs, stands
+   pending in its place at the kit's reveal opacity (instruments.css `.inst-revealing`), so no band opens between the
+   foot block's texts while the chart's own marks are held off; opacity only, in on the explain duration, out on the
+   quick one. */
+.view-yogas .yf-legend .yf-m,
+.view-yogas .yf-key .yf-m {
+  transition: opacity var(--dur-explain) var(--ease-enter);
+}
+
+.view-yogas .yf-legend .yf-m.off,
+.view-yogas .yf-key .yf-m.off {
+  opacity: 0.38;
+  transition: opacity var(--dur-quick) var(--ease-exit);
+}
+
+/* Show how's step line (IN-yoga §13.4) at the column's head, 4 px under it (clear of the Show how button's focus ring),
+   its auto margin taking the free ground between it and the foot block: as the line grows from step to step it grows
+   down into that ground, and nothing of the foot block moves. The block stands 8 px under it at the least (the
+   column's gap less 4 px); where the ground cannot hold its words the line takes a shorter rung (YogaFigures). */
+.view-yogas .yf-how-line {
+  margin: 4px 0 auto;
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+  text-wrap: pretty;
+}
+
+.view-yogas .yf-how-line + .yf-lines {
+  margin-top: -4px;
+}
+
+/* At rest the line is empty: still mounted and exposed as the live region, out of the column's flow (no gap), so its
+   first step is announced (IN-yoga §13.4). */
+.view-yogas .yf-how-line:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The key's swatches of the figure's marks, in the chart's own ink (chart.css `.fig-lit`, `.fig-edge`, `.fbdg`, the
+   hatch): a lit bhāva's wash, a dashed or dotted edge, a passing or failing badge's outline, the veto hatch. */
+.view-yogas .yf-key-svg .k-lit {
+  fill: var(--bg-active);
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+.view-yogas .yf-key-svg .k-dash {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 2;
+  stroke-dasharray: 6 2;
+}
+
+.view-yogas .yf-key-svg .k-dot {
+  fill: none;
+  stroke: var(--caution);
+  stroke-width: 2;
+  stroke-dasharray: 0.01 3.5;
+  stroke-linecap: round;
+}
+
+.view-yogas .yf-key-svg .k-pass {
+  fill: var(--chart-fill);
+  stroke: var(--text-1);
+  stroke-width: 1;
+}
+
+.view-yogas .yf-key-svg .k-fail {
+  fill: var(--chart-fill);
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+.view-yogas .yf-key-svg .k-veto,
+.view-yogas .yf-key-svg .k-open {
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+.view-yogas .yf-key-svg .k-hl {
+  stroke: var(--hatch);
+  stroke-width: 1;
+}
+
+/* a cancellation that does not apply (does not hold): the hatch broken, as the chart draws it (chart.css `.hatch-l.open`) */
+.view-yogas .yf-key-svg .k-hl.open {
+  stroke-dasharray: 2.5 2.5;
+}
+
 /* Collapsed (I1), the card is its 28 px title row, as Overview's Sandhi card (IN-sandhi §2), not the kit's vertical
-   rail: the conditions card below takes the height back. */
+   rail: the conditions card below takes the height back. Its inset is the column's cards' (14 px, `.panel`), so the
+   title's ink stands on the conditions card's content edge, and 7 px over the row puts the title's baseline on the list
+   title's beside it in column 1. */
 .view-yogas .yf-card.inst-collapsed {
   width: auto;
   min-width: 0;
-  padding: 0 16px;
+  padding: 7px 14px;
 }
 
 .view-yogas .yf-card.inst-collapsed > .inst-h {
@@ -1138,7 +1396,7 @@
     overflow: visible;
   }
 
-  /* Stacked, column 2 has its content's height: the figure card, then the conditions card at its natural height. */
+  /* Stacked, column 2 has its content's height: the conditions card at its natural height, then the figure card. */
   .view-yogas .yo-col2 > .yo-card {
     flex: none;
   }
@@ -1173,4 +1431,19 @@
   .view-yogas .fn-t .c-notes {
     display: none;
   }
+}
+
+/* Show how's button: its three words in one grid cell, the two not shown hidden in place, so the button keeps the
+   widest word's width and its left edge stands still from rest to step to Done (IN-yoga §13.4) */
+.view-yogas .yf-how-w {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.view-yogas .yf-how-w > span {
+  grid-area: 1 / 1;
+}
+
+.view-yogas .yf-how-alt {
+  visibility: hidden;
 }

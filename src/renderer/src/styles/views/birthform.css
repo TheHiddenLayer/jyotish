@@ -1119,6 +1119,37 @@
   margin-left: auto;
 }
 
+/* The Sensitivity section's Expand (the strip's own button, IN-sandhi §2: it opens the chart's Sandhi state) stands on
+   the heading's line, after the window note, so the side column keeps its height: on a row of its own under the strip
+   it ran the column 10 px past its 712 px at 1440 × 900 (new-chart e2e). Its 24 px box overhangs the 18 px heading line
+   by 3 px above and below (inside the heading's 8 px margin); the heading leaves its width and a gap free only where the
+   button is drawn (the strip and its Expand are drawn for a window; an exact time's `exact time` note ends flush right,
+   as the Resolved and Live preview notes do). */
+.view-birthform .side-sec.sens-sec {
+  position: relative;
+}
+
+.view-birthform .side-sec.sens-sec:has(> .btn.small) > h4 {
+  padding-right: calc(72px + var(--sp-4));
+}
+
+.view-birthform .side-sec.sens-sec > .btn.small {
+  position: absolute;
+  top: -3px;
+  right: 0;
+  width: 72px;
+  justify-content: center;
+}
+
+/* While the section is stale, Expand is aria-disabled and its title says why (SCOPE C134; U3 §1): no pointer and no
+   hover fill, as the view bar's disabled sections (shell.css `.sec[aria-disabled='true']`). It dims with its section
+   (`.side-sec.stale`), so it takes no opacity of its own. */
+.view-birthform .side-sec.sens-sec > .btn.small[aria-disabled='true'],
+.view-birthform .side-sec.sens-sec > .btn.small[aria-disabled='true']:hover {
+  background: var(--bg-raised);
+  cursor: default;
+}
+
 /* A section's empty, waiting or unknown state (DESIGN §5 Empty state, shell.css `.empty-well`): a sunken well with a
    faint ring, a 14 px icon and one sentence, centred in the space of what it stands in for: the Resolved rows (four
    rows and the checks, 102), the chart square with its facts (206), the chart square alone (an unknown time: its facts
@@ -1220,6 +1251,19 @@
 .view-birthform .resolved dd .t3.ln,
 .view-birthform .resolved dd .t3.lead {
   margin-left: 0;
+}
+
+/* A date the clocks change under an unknown birth time (BirthForm `ResolvedPanel`, SCOPE C164): the Zone row's two
+   clocks and the LMT row's two gaps, joined by the drawn arrow (`RangeArrow`, the Live preview's `.kv2 .arw`): in the
+   line, one word space from each side and no note margin of its own. The Zone row's clocks carry the shared Varies mark
+   (base.css `.vy`: the dotted rule; the third ink is the note's own). */
+.view-birthform .resolved dd .arw {
+  margin-left: 0;
+}
+
+.view-birthform .resolved dd .arw .ico {
+  display: inline-block;
+  vertical-align: -1px;
 }
 
 .view-birthform .checks {

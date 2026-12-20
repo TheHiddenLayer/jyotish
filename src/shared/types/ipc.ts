@@ -23,10 +23,24 @@ export interface CoalescedRequest {
 }
 
 /**
+ * The largest birth-time uncertainty U in seconds (astro-core §1.4.2): 21 600 s (6 h), the bound of DA2's and JA2's
+ * `uncertaintySec` (IC §6). The validator and JA2's engine entry (src/engine/karakaStability.ts) read it (IR-JA §13
+ * item 10).
+ */
+export const UNCERTAINTY_SEC_MAX = 21_600
+
+/**
  * The largest |`ChartRequestOpts.trialOffsetMs`| (IC §10.1): 21 600 000 ms (6 h), the largest birth-time uncertainty U
  * (astro-core §1.4.2), so every probe position of the Sandhi ladder (±W ≤ 2 h and ±U) is a valid trial.
  */
-export const TRIAL_OFFSET_MAX_MS = 21_600_000
+export const TRIAL_OFFSET_MAX_MS = 1000 * UNCERTAINTY_SEC_MAX
+
+/**
+ * The widest ladder window W in seconds (IC §6): ±2 h, the bound of BT1's and JA1's `windowSec` and of `wallAt`'s
+ * offsets (±1000·W ms). The validator and BT1's engine entry (src/engine/sensitivityWindow.ts) read it (IR-BT §14
+ * item 11).
+ */
+export const LADDER_WINDOW_SEC_MAX = 7_200
 
 /** Options of a chart computation request (D36). */
 export interface ChartRequestOpts {

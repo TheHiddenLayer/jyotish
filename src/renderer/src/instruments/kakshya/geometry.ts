@@ -164,14 +164,15 @@ export const markInset = (k: number, w: number): number => Math.min(k * R0.inset
 /** Transit pin sizes (px, unscaled like text) on the Graha ring and on a 14 px Field ring (R7 as amended by R-O). */
 const PIN = { g: { w: 10, h: 9, inset: 2, ow: 0.75 }, f: { w: 6, h: 4.5, inset: 1.5, ow: 0.5 } } as const
 /** The least stroke a pin may leave beside it (px). */
-const MARK_MIN = 1
+export const MARK_MIN = 1
 /** Field is drawn in place where its pins keep at least this share of their designed size (T1-05 Placement). */
 export const PIN_LEGIBLE = 0.5
 
-interface PinSize {
+export interface PinSize {
   w: number
   h: number
   inset: number
+  /** The outline's half width (an outline pin: no point, or open). */
   ow: number
 }
 
@@ -181,13 +182,25 @@ function pinSize(D: number, k: number): PinSize {
   return { w: lerp(PIN.f.w, PIN.g.w, t), h: lerp(PIN.f.h, PIN.g.h, t), inset: lerp(PIN.f.inset, PIN.g.inset, t), ow: lerp(PIN.f.ow, PIN.g.ow, t) }
 }
 
+/** The least inset that keeps a stroke's outer end, cut 1.5 px short of the pin, past the band's own inset (the prototype's `pinInsetMin`). */
+const pinInsetMin = (D: number, k: number, z: PinSize, hw: number): number => Math.max(0, R0.pinClear + hw + z.ow + 0.05 - markInset(k, D))
+
 /** The scale at which a pin standing at its longitude on a band D px deep keeps every neighbouring stroke ≥ 1 px (the prototype's `pinFitR`). */
 function pinFit(D: number, k: number, hw: number): number {
   const z = pinSize(D, k)
-  const ins = markInset(k, D)
-  const room = D - ins - MARK_MIN - (R0.pinClear + hw + z.ow)
-  const insetMin = Math.max(0, R0.pinClear + hw + z.ow + 0.05 - ins)
-  return clamp01(Math.min(room / (z.h + z.inset), (room - insetMin) / z.h))
+  const room = D - markInset(k, D) - MARK_MIN - (R0.pinClear + hw + z.ow)
+  return clamp01(Math.min(room / (z.h + z.inset), (room - pinInsetMin(D, k, z, hw)) / z.h))
+}
+
+/**
+ * A transit pin on a band D px deep at scale k, beside strokes of half width hw (IN-kakshya §14; the prototype's
+ * `transitPin`): its designed size for the band (`pinSize`) at the scale that keeps every neighbouring stroke at least
+ * MARK_MIN (`pinFit`), its inset never under what keeps a cut stroke's end clear of it. Its tip stays at its longitude.
+ */
+export function pinGeom(D: number, k: number, hw: number): PinSize {
+  const z = pinSize(D, k)
+  const t = pinFit(D, k, hw)
+  return { w: z.w * t, h: z.h * t, inset: Math.max(z.inset * t, pinInsetMin(D, k, z, hw)), ow: z.ow }
 }
 
 /** The share of their designed size Field's pins keep on a 14·k ring with the 1.5 px Field stroke (the prototype's `fieldScale`). */
@@ -210,12 +223,30 @@ export const LOUPE_M_MAX = 6
 /**
  * The readout's text: 10 px lines, their em boxes 1 px apart (centres RO_STEP apart): two (`Ar SAV 29` over `Ju BAV 6`),
  * or four (`Ar`, `SAV 29`, `Ju`, `BAV 6`) where four need less radius (long names: Devanagari labels); three where the
- * birth time leaves a value undetermined (`Ar SAV`, `Ju BAV`, `undetermined`: IN-kakshya §4).
+ * birth time leaves a value undetermined (`Ar SAV`, `undetermined`, `Ju BAV`: IN-kakshya §4).
  */
 export const RO_PX = 10
 export const RO_STEP = EM * RO_PX + 1
-/** The line centres (px below the field's centre) of the readout in n lines, centred on the field's centre. */
-export const roLines = (n: 2 | 3 | 4): number[] => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * RO_STEP)
+/** The Varies rule under a word (the kit's SVG form of `.vy`, `.kx-vy`): VY_DROP under its baseline, VY_W thick. */
+export const VY_DROP = 3
+export const VY_W = 1
+/**
+ * The background between a Varies rule's foot and the em box of the line under it (IN-kakshya §4): at RO_STEP the
+ * rule's foot stood 0.08 px inside that em box, and a Devanagari reph (सूर्य) or i-mātrā (शनि) on the next line touched it
+ * at 1×. The line after the rule's line stands this much clear of the rule.
+ */
+export const VY_CLEAR = 1.5
+/** From a line that carries the Varies rule to the next line's centre: its baseline, the rule, VY_CLEAR, half an em box. */
+export const RO_STEP_VY = Math.max(RO_STEP, ((ASCENT - DESCENT) / 2) * RO_PX + VY_DROP + VY_W / 2 + VY_CLEAR + (EM * RO_PX) / 2)
+/**
+ * The line centres (px below the field's centre) of the readout in n lines, the block centred on the field's centre.
+ * Three lines are the undetermined form, whose middle line carries the Varies rule: the third stands RO_STEP_VY under it.
+ */
+export function roLines(n: 2 | 3 | 4): number[] {
+  if (n !== 3) return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * RO_STEP)
+  const d = (RO_STEP_VY - RO_STEP) / 2
+  return [-RO_STEP - d, -d, RO_STEP_VY - d]
+}
 /** The background between the readout's arc and the mark band (the spec's 48 − 44, at F = 520). */
 const FAN_GAP = (4 * 520) / 600
 /** A lord's em box keeps this much from the mark band and from the fan's rim: 1 px of background beside a 1 px stroke. */
@@ -288,9 +319,25 @@ export function loupeRadii(k: number, widths: readonly number[], readout: number
   return { in: lin, markIn, markOut, out, lab, M, need, chord, reach, fan: markOut - markIn >= LOUPE_BAND - FIT_EPS && chord >= need }
 }
 
-/** The readout's need: the farthest corner of its lines' em boxes from the centre, plus 1 px. `lines[i]` = [advance, line centre y, size]. */
-export function readoutNeed(lines: readonly (readonly [number, number, number])[]): number {
-  return Math.max(...lines.map(([w, y, px]) => Math.hypot(w / 2, Math.abs(y) + (EM * px) / 2))) + 1
+/** The readout's ink keeps this much from the inner arc's centreline: 1 px of background and the arc's 0.5 px half width. */
+export const RO_CLEAR = 1.5
+
+/**
+ * The readout's need (IN-kakshya §4): the farthest point of its ink from the centre, plus RO_CLEAR, so 1 px of
+ * background stays between the readout's ink and the inner arc's. `lines[i]` = [advance, line centre y, size, rule]:
+ * each line's em box, and where `rule` is set the Varies rule under it (the advance wide, VY_W thick, VY_DROP under the
+ * baseline), which hangs below the em box.
+ */
+export function readoutNeed(lines: readonly (readonly [number, number, number, boolean?])[]): number {
+  return (
+    Math.max(
+      ...lines.map(([w, y, px, rule]) => {
+        const em = Math.hypot(w / 2, Math.abs(y) + (EM * px) / 2)
+        const ry = y + ((ASCENT - DESCENT) / 2) * px + VY_DROP
+        return rule ? Math.max(em, Math.hypot(w / 2, Math.abs(ry) + VY_W / 2)) : em
+      }),
+    ) + RO_CLEAR
+  )
 }
 
 /**
@@ -310,4 +357,71 @@ export function subBands(p: number, fi: number, markIn: number, markOut: number)
     const [go, gi] = i === fi ? [markOut, markIn] : i < fi ? [markOut, markOut] : [markIn, markIn]
     return { g, i, rOut: lerp(go, fo, p), rIn: lerp(gi, fin, p) }
   })
+}
+
+// ---------------------------------------------------------------------------------------------- transit pins
+
+type P2 = readonly [number, number]
+
+/** Whether a point lies inside a polygon (even-odd). */
+function inPoly(p: P2, P: readonly P2[]): boolean {
+  let inside = false
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const a = P[i]!
+    const b = P[j]!
+    if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside
+  }
+  return inside
+}
+
+/** The distance from point p to segment [a, b]. */
+function pointSeg(p: P2, a: P2, b: P2): number {
+  const vx = b[0] - a[0]
+  const vy = b[1] - a[1]
+  const L2 = vx * vx + vy * vy
+  const t = L2 ? clamp01(((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / L2) : 0
+  return Math.hypot(p[0] - a[0] - t * vx, p[1] - a[1] - t * vy)
+}
+
+/** The shortest distance between segments [a, b] and [c, d] (0 where they cross). */
+function segSeg(a: P2, b: P2, c: P2, d: P2): number {
+  const cross = (p: P2, q: P2, r: P2): number => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+  const d1 = cross(c, d, a)
+  const d2 = cross(c, d, b)
+  const d3 = cross(a, b, c)
+  const d4 = cross(a, b, d)
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return 0
+  return Math.min(pointSeg(a, c, d), pointSeg(b, c, d), pointSeg(c, a, b), pointSeg(d, a, b))
+}
+
+/** The shortest distance from segment [a, b] to polygon P (0 where it touches or enters it). */
+export function polyDist(a: P2, b: P2, P: readonly P2[]): number {
+  if (inPoly(a, P) || inPoly(b, P)) return 0
+  let d = Infinity
+  for (let i = 0; i < P.length; i++) d = Math.min(d, segSeg(a, b, P[i]!, P[(i + 1) % P.length]!))
+  return d
+}
+
+/** Under its own slot's solid or open pin, a stroke shorter than this (6 × its half width) is left out: the pin is the slot's mark (T1-05). */
+export const stubMin = (hw: number): number => 6 * hw
+
+/**
+ * The outer end of a radial stroke from ra to rz (at points `pt(r)`) that keeps R0.pinClear of background, edge to
+ * edge, from a pin polygon P (its outline's half width ow; the stroke's half width hw): rz where it already does, the
+ * farthest such end by bisection where it does not, ra where even its start is too near (the prototype's `clearEnd`).
+ */
+export function clearEnd(pt: (r: number) => P2, ra: number, rz: number, hw: number, P: readonly P2[], ow: number): number {
+  const need = R0.pinClear + hw + ow
+  const A = pt(ra)
+  const gap = (r: number): number => polyDist(A, pt(r), P)
+  if (gap(rz) >= need) return rz
+  if (gap(ra) < need) return ra
+  let lo = ra
+  let hi = rz
+  for (let i = 0; i < 30; i++) {
+    const m = (lo + hi) / 2
+    if (gap(m) >= need) lo = m
+    else hi = m
+  }
+  return lo
 }

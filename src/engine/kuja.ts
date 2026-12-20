@@ -21,6 +21,7 @@ import type {
   UnknownTimeResult,
 } from '@shared/types'
 import { KUJA_REFERENCE_VALUES } from '@shared/settings/matching'
+import { houseFrom } from '@shared/astro/houseFrom'
 import type { BaseChart, ChartContext } from './chart'
 import { aspectsSign } from './dignity'
 import { mod, signIndex } from './math'
@@ -177,10 +178,10 @@ function unavailableRef(r: KujaReference, basis: MatchingSettings['kuja']['house
 
 /** compatibility §4.2: Mars's house from reference R, 1..12, from one possibility's signs (known-time chalit: bhāvas). */
 export function kujaHouse(r: KujaReference, input: KujaInput, basis: MatchingSettings['kuja']['houseBasis']): number {
-  if (basis === 'wholeSign') return mod(input.signs.Ma - input.signs[r], 12) + 1
+  if (basis === 'wholeSign') return houseFrom(input.signs.Ma, input.signs[r])
   // chalit: bhava(As) = 1 [IMPL].
   const from = r === 'As' ? 1 : input.chalit[r]
-  return mod(input.chalit.Ma - from, 12) + 1
+  return houseFrom(input.chalit.Ma - 1, from - 1)
 }
 
 /** compatibility §4.3 S_P of an arc [lo, hi]: k mod 12 for every integer k in floor(lo/30)..floor(hi/30), ascending. */

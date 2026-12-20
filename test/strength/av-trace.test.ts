@@ -3,16 +3,18 @@
  * citation. Expected values are read from test/fixtures/external/IR-AV.json (published, text, or derived from published
  * inputs; none produced by this repository's code) and the published charts of docs/spec/strength.md §A8; the
  * properties of IR-AV §3.6 and the identity of §4 run on every chart of §A8 and on 200 random charts under every
- * setting value of strength §A2, §A4 and §A5.
+ * setting value of strength §A2, §A4 and §A5; the identity's flag `bavOffsetsHold` (§4.1, ruling C92) is true there, and
+ * its rule `bavOffsetsHoldOf` is false for each fault planted in the fields it reads.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { AshtakavargaResult, AvContributor, CalcSettings, ChartInput, DeepPartial, SevenPlanetId, StrengthSettings } from '@shared/types'
+import type { AshtakavargaResult, AvContributor, CalcSettings, ChartInput, ChartResult, DeepPartial, SevenPlanetId, StrengthSettings } from '@shared/types'
 import { PLANET_IDS, SEVEN_PLANET_IDS } from '@shared/types'
 import {
   AV_CONTRIBUTORS,
   bavOffsets,
+  bavOffsetsHoldOf,
   bavTable,
   computeAshtakavarga,
   EKADHIPATYA_PAIRS,
@@ -24,15 +26,21 @@ import {
   trikonaShodhana,
   trikonaTrine,
   type AshtakavargaSigns,
+  type AvSigns,
   type EkadhipatyaBranch,
   type EkadhipatyaRules,
   type ShodhanaTraceRecord,
   type TrikonaBranch,
 } from '@engine/ashtakavarga'
-import { computeChart, initEphemeris } from '@engine/index'
-import { avTraceExtDump } from '@engine/dumpExt/avTrace'
+import { computeChart, computeChartForInstant, initEphemeris, sweDeltaTSeconds } from '@engine/index'
+import type { ComputeChartOptions } from '@engine/chart'
+import { withEphemerisMemo, withUserDeltaT } from '@engine/ephemeris'
+import { DUMP_EXT } from '@engine/dumpExt'
+import { avTraceExtDump, type DumpAvTraceExt } from '@engine/dumpExt/avTrace'
 import { nextKakshyaBindu } from '@engine/kakshyaNext'
+import { jdAtMs } from '@engine/sensitivity'
 import { DEFAULT_CALC_SETTINGS, mergeCalcSettings } from '@engine/settings'
+import { caseCalcSettings, caseTrialOffset, dumpCases, type DumpCase } from '../integration/dump-runner'
 import { lineIndex, parseOccupants, rng, SPEC_LINES } from './md'
 
 type AvSettings = StrengthSettings['ashtakavarga']
@@ -53,6 +61,13 @@ const rec = (x: unknown): Record<string, unknown> => x as Record<string, unknown
 
 const withAv = (av: DeepPartial<AvSettings>): CalcSettings => mergeCalcSettings({ strength: { ashtakavarga: av } })
 const AV = DEFAULT_CALC_SETTINGS.strength.ashtakavarga
+
+/** A computed chart's D1 signs and Lagna, as chart.ts passes them to `computeAshtakavarga`. */
+function chartSigns(c: ChartResult): AshtakavargaSigns {
+  const signs = { As: c.lagna.sign } as AshtakavargaSigns
+  for (const p of PLANET_IDS) signs[p] = c.bodies[p].sign
+  return signs
+}
 
 /** strength §A8: an "Occupants:" line → D1 signs. */
 function occupantsAt(heading: string): AshtakavargaSigns {
@@ -349,9 +364,8 @@ function checkChart(name: string, signs: AshtakavargaSigns, s: CalcSettings): { 
   const bad = checkRecords(name, res, full, signs, s.strength.ashtakavarga)
   if (Object.keys(trace).join() !== SEVEN_PLANET_IDS.join()) bad.push(`${name}: trace keys ${Object.keys(trace).join()}`)
   for (const T of SEVEN_PLANET_IDS) {
-    // the result's records are the full ones without the `nodes` member (IR-AV §14 item 1)
-    const stripped = full[T].map((x) => ({ sign: x.sign, trikona: x.trikona, ekadhipatya: { branch: x.ekadhipatya.branch, before: x.ekadhipatya.before, after: x.ekadhipatya.after } }))
-    if (JSON.stringify(trace[T]) !== JSON.stringify(stripped)) bad.push(`${name} ${T}: the result trace is not the full one without nodes`)
+    // the result's records are the full ones, the `nodes` member included (IR-AV §3.4, §14 item 1)
+    if (JSON.stringify(trace[T]) !== JSON.stringify(full[T])) bad.push(`${name} ${T}: the result trace is not the full one`)
   }
   return { bad, full }
 }
@@ -582,6 +596,7 @@ describe('AV3 bavOffsets (IR-AV §4, §10.3)', () => {
           const o = res.bavOffsets
           if (o === undefined) throw new Error('no bavOffsets')
           if (JSON.stringify(o) !== JSON.stringify(bavOffsets(variant))) bad.push(`${i} ${variant}: bavOffsets`)
+          if (res.bavOffsetsHold !== true) bad.push(`${i} ${variant}: bavOffsetsHold ${String(res.bavOffsetsHold)}`)
           for (const T of SEVEN_PLANET_IDS) {
             for (const C of AV_CONTRIBUTORS) {
               const houses = o.table[T]?.[C] ?? []
@@ -596,6 +611,92 @@ describe('AV3 bavOffsets (IR-AV §4, §10.3)', () => {
       })
     expect(bad.slice(0, 20)).toEqual([])
     expect(checked).toBe(205 * 3 * 7 * 8 * 12)
+  })
+
+  /**
+   * §4.1 (ruling C92): the flag is the rule `bavOffsetsHoldOf` on the result's own fields. The engine's two fields always
+   * agree, so the field is true on every result, and the false value is shown on the rule: each fault in its inputs
+   * makes it false. On PVR Chart 6 (AV3-IDENT's chart) under each variant: every prastāra cell flipped alone, every house
+   * dropped alone, a house added to every list, a list out of order, a repeated house, a house outside 1…12 or not an
+   * integer, a cell of 2 where no house is listed, each contributor's sign moved by one, a missing list and a missing row.
+   */
+  it('bavOffsetsHold (§4.1): true on the result, the rule bavOffsetsHoldOf on its fields; bavOffsetsHoldOf false for each fault in the prastāra, the table or the signs', () => {
+    type Table = Record<string, Record<string, number[]>>
+    const signs = signsOf('PVR Chart 6')
+    const sv: AvSigns = { Su: signs.Su, Mo: signs.Mo, Ma: signs.Ma, Me: signs.Me, Ju: signs.Ju, Ve: signs.Ve, Sa: signs.Sa, As: signs.As }
+    let faults = 0
+    let expected = 0
+    for (const variant of VARIANTS) {
+      const res = computeAshtakavarga(signs, withAv({ bavVariant: variant }))
+      const o = res.bavOffsets
+      if (o === undefined) throw new Error('no bavOffsets')
+      expect(res.bavOffsetsHold, variant).toBe(true)
+      expect(bavOffsetsHoldOf(res.prastara, o.table, sv), variant).toBe(true)
+      expect(res.bavOffsetsHold, variant).toBe(bavOffsetsHoldOf(res.prastara, o.table, sv))
+      const fails = (what: string, p: AshtakavargaResult['prastara'], t: Table, g: AvSigns = sv): void => {
+        expect(bavOffsetsHoldOf(p, t, g), `${variant}: ${what}`).toBe(false)
+        faults++
+      }
+      /** A copy of the table with T's list for C replaced. */
+      const withList = (T: string, C: string, houses: number[]): Table => {
+        const t = structuredClone(o.table)
+        const row = t[T]
+        if (row === undefined) throw new Error(T)
+        row[C] = houses
+        return t
+      }
+      let houseCount = 0
+      for (const T of SEVEN_PLANET_IDS) {
+        for (const C of AV_CONTRIBUTORS) {
+          const houses = o.table[T]?.[C] ?? []
+          houseCount += houses.length
+          for (let s = 0; s < 12; s++) {
+            const p = structuredClone(res.prastara)
+            p[T][C][s] = 1 - (p[T][C][s] ?? 0)
+            fails(`${T}.${C} cell ${s} flipped`, p, o.table)
+          }
+          for (const h of houses) fails(`${T}.${C} house ${h} dropped`, res.prastara, withList(T, C, houses.filter((x) => x !== h)))
+          const add = [...Array(12).keys()].map((x) => x + 1).find((h) => !houses.includes(h))
+          if (add === undefined) throw new Error(`${T}.${C} lists every house`)
+          fails(`${T}.${C} house ${add} added`, res.prastara, withList(T, C, [...houses, add].sort((a, b) => a - b)))
+        }
+      }
+      const suSu = o.table['Su']?.['Su'] ?? []
+      fails('Su.Su out of order', res.prastara, withList('Su', 'Su', [...suSu].reverse()))
+      fails('Su.Su a repeated house', res.prastara, withList('Su', 'Su', [suSu[0] ?? 1, ...suSu]))
+      // each in ascending place, so that only the range or the integer test can refuse it
+      for (const h of [0, 13, 1.5]) fails(`Su.Su house ${h}`, res.prastara, withList('Su', 'Su', [...suSu, h].sort((a, b) => a - b)))
+      // 2 ≠ 1 where no house is listed would satisfy "= 1 ⇔ listed"; §4.1 compares the cell with 0 exactly
+      const two = structuredClone(res.prastara)
+      const empty = two.Su.Su.indexOf(0)
+      expect(empty, `${variant}: Su.Su has an empty cell`).toBeGreaterThanOrEqual(0)
+      two.Su.Su[empty] = 2
+      fails(`Su.Su a cell of 2 in sign ${empty}, where no house is listed`, two, o.table)
+      for (const C of AV_CONTRIBUTORS) fails(`${C}'s sign moved by one`, res.prastara, o.table, { ...sv, [C]: (sv[C] + 1) % 12 })
+      const noMeAs = structuredClone(o.table)
+      delete noMeAs['Me']?.['As']
+      fails('no list for Me.As', res.prastara, noMeAs)
+      const noVe = structuredClone(o.table)
+      delete noVe['Ve']
+      fails('no row for Ve', res.prastara, noVe)
+      expected += 7 * 8 * 12 + houseCount + 7 * 8 + 2 + 3 + 1 + 8 + 2
+    }
+    expect(faults).toBe(expected)
+    expect(expected).toBe(3 * (672 + 56 + 16) + 337 + 337 + 335)
+  })
+
+  // §8 (IR-SKY R34): the rule counts with GO6's houseFrom, so a sign that is not a sign index is refused, never read
+  // modulo 12 as another sign; computeAshtakavarga refuses it before it calls the rule
+  it('bavOffsetsHoldOf throws houseFrom’s RangeError on a sign outside 0…11', () => {
+    const signs = signsOf('PVR Chart 6')
+    const sv: AvSigns = { Su: signs.Su, Mo: signs.Mo, Ma: signs.Ma, Me: signs.Me, Ju: signs.Ju, Ve: signs.Ve, Sa: signs.Sa, As: signs.As }
+    const res = computeAshtakavarga(signs, withAv({ bavVariant: 'bphs' }))
+    const o = res.bavOffsets
+    if (o === undefined) throw new Error('no bavOffsets')
+    for (const bad of [12, -1, 1.5, Number.NaN]) {
+      expect(() => bavOffsetsHoldOf(res.prastara, o.table, { ...sv, Su: bad }), String(bad)).toThrow(new RangeError('refSign must be a sign index 0..11'))
+      expect(() => computeAshtakavarga({ ...signs, Su: bad }, withAv({ bavVariant: 'bphs' })), String(bad)).toThrow(RangeError)
+    }
   })
 })
 
@@ -626,16 +727,42 @@ describe('AV2–AV4 on computed charts (IR-AV §3.5)', () => {
     timeMode: 'zone',
   }
 
-  it('an unknown birth time: no shodhanaTrace; bavOffsets and kakshyaSource present', () => {
-    const av = computeChart({ ...input, timeKnown: false }, DEFAULT_CALC_SETTINGS, { sensitivity: false }).ashtakavarga
+  it('an unknown birth time: no shodhanaTrace; bavOffsets, bavOffsetsHold (true, over the contributors the day moves too) and kakshyaSource present', () => {
+    const c = computeChart({ ...input, timeKnown: false }, DEFAULT_CALC_SETTINGS, { sensitivity: false })
+    const av = c.ashtakavarga
     expect('shodhanaTrace' in av).toBe(false)
     expect(av.bavOffsets).toEqual(bavOffsets('bphs'))
     expect(av.kakshyaSource).toBe(KAKSHYA_SOURCE)
+    // §4.1: the working moment's prastāra and signs; the day moves the Lagna and Saturn (AV6-CHN15), which the flag covers
+    expect(c.indeterminate).toEqual(expect.arrayContaining(['ashtakavarga.prastara.As', 'ashtakavarga.prastara.Sa']))
+    expect(av.bavOffsetsHold).toBe(true)
+    expect(bavOffsetsHoldOf(av.prastara, bavOffsets('bphs').table, chartSigns(c))).toBe(true)
   })
 
-  it('a known birth time: bavOffsets of the variant in force and kakshyaSource', () => {
+  // §3.1: the counterpart of the absence above; chart.ts asks for the trace iff the birth time is known (§14 item 2)
+  const KNOWN: readonly (readonly [string, CalcSettings, ComputeChartOptions])[] = [
+    ['defaults, with sensitivity', DEFAULT_CALC_SETTINGS, {}],
+    ['defaults, without sensitivity', DEFAULT_CALC_SETTINGS, { sensitivity: false }],
+    ["BT6's trial chart, trialOffsetMs 1 h", DEFAULT_CALC_SETTINGS, { sensitivity: false, trialOffsetMs: 3_600_000 }],
+    [
+      'varahamihira, zeroThird, planetsNodes',
+      withAv({ bavVariant: 'varahamihira', trikona: { twoZerosRule: 'zeroThird' }, ekadhipatya: { occupants: 'planetsNodes' } }),
+      { sensitivity: false },
+    ],
+  ]
+  // the nodes member itself, on charts where a node changes a pair, is asserted through the dump unit below (nodeColumns)
+  it.each(KNOWN)("a known birth time (%s): shodhanaTrace is the trace of the chart's own rows, signs and settings, nodes member included", (_label, settings, opts) => {
+    const c = computeChart(input, settings, opts)
+    const t = c.ashtakavarga.shodhanaTrace
+    if (t === undefined) throw new Error('no shodhanaTrace on a known-time chart')
+    expect(Object.keys(t)).toEqual(SEVEN_PLANET_IDS)
+    expect(t).toStrictEqual(shodhanaTraceOf(c.ashtakavarga.bav, chartSigns(c), c.settings.strength.ashtakavarga))
+  })
+
+  it('a known birth time: bavOffsets of the variant in force, bavOffsetsHold and kakshyaSource', () => {
     const av = computeChart(input, withAv({ bavVariant: 'varahamihira' }), { sensitivity: false }).ashtakavarga
     expect(av.bavOffsets).toEqual(bavOffsets('varahamihira'))
+    expect(av.bavOffsetsHold).toBe(true)
     expect(av.kakshyaSource).toBe(KAKSHYA_SOURCE)
   })
 })
@@ -669,12 +796,11 @@ describe('the av-trace-ext dump unit (IR-AV §9)', () => {
         const freeSettings: CalcSettings = { ...settings, strength: { ...settings.strength, ashtakavarga: { ...av0, ekadhipatya: { ...av0.ekadhipatya, occupants: nodeFree } } } }
         const free = computeChart(input, freeSettings, { sensitivity: false }).ashtakavarga
         // the node-free branches: the same BAV rows, D1 signs and Lagna, with the node-free occupants (IR-AV §3.4)
-        const signs = { As: chart.lagna.sign } as AshtakavargaSigns
-        for (const p of PLANET_IDS) signs[p] = chart.bodies[p].sign
+        const signs = chartSigns(chart)
         const freeTrace = shodhanaTraceOf(chart.ashtakavarga.bav, signs, freeSettings.strength.ashtakavarga)
         const d = avTraceExtDump({ id: label, chart, dumpSettings: undefined, case: null })
         expect(JSON.parse(JSON.stringify(d))).toEqual(d)
-        expect(Object.keys(d)).toEqual(['next_bindu', 'trace', 'bav_offsets', 'kakshya_source'])
+        expect(Object.keys(d)).toEqual(['next_bindu', 'trace', 'bav_offsets', 'bav_offsets_hold', 'kakshya_source'])
         expect(Object.keys(d.next_bindu)).toEqual(SEVEN_PLANET_IDS)
         expect(Object.keys(d.trace)).toEqual(SEVEN_PLANET_IDS)
         for (const B of SEVEN_PLANET_IDS) {
@@ -683,7 +809,15 @@ describe('the av-trace-ext dump unit (IR-AV §9)', () => {
           expect(d.next_bindu[B], `${label} ${B}`).toEqual({ search_end_jd: r.searchEnd, next: n === null ? null : { t_jd: n.jdUt, sign: n.sign, slot: n.slot, lord: n.lord, motion: n.motion } })
         }
         const av = chart.ashtakavarga
+        expect(av.shodhanaTrace, `${label} shodhanaTrace`).toBeDefined()
         for (const T of SEVEN_PLANET_IDS) {
+          // the rows are the chart's own trace (§9), branches and the nodes member included
+          expect(d.trace[T]).toEqual(
+            av.shodhanaTrace?.[T]?.map((r) => {
+              const k = r.ekadhipatya
+              return [r.sign, r.trikona.branch, r.trikona.before, r.trikona.after, k.branch, k.before, k.after, k.nodes === undefined ? null : [k.nodes.counted, k.nodes.branch, k.nodes.after]]
+            }),
+          )
           expect(d.trace[T].map((row) => row.length)).toEqual(new Array<number>(12).fill(8))
           expect(d.trace[T].map((row) => row[0])).toEqual([...Array(12).keys()])
           expect(d.trace[T].map((row) => [row[2], row[3], row[5], row[6]])).toEqual(av.bav[T].map((b, s) => [b, av.trikona[T][s], av.trikona[T][s], av.ekadhipatya[T][s]]))
@@ -709,10 +843,94 @@ describe('the av-trace-ext dump unit (IR-AV §9)', () => {
           }
         }
         expect(d.bav_offsets).toEqual(bavOffsets(settings.strength.ashtakavarga.bavVariant))
+        // §9 (ruling C92): the chart's own flag, true on every chart the engine returns (§4.1)
+        expect(d.bav_offsets_hold).toBe(av.bavOffsetsHold)
+        expect(d.bav_offsets_hold).toBe(true)
         expect(d.kakshya_source).toBe(KAKSHYA_SOURCE)
       }
     }
     expect(nodeColumns).toBeGreaterThan(0)
+  })
+
+  // §9: the unit reads AV3, its flag and AV4 from the chart and throws on a chart without one of them
+  it('throws on a chart without bavOffsets, bavOffsetsHold or kakshyaSource', () => {
+    const chart = computeChart(at(1980, 3, 15, 6, 13.08784, 80.27847, 'Asia/Kolkata'), DEFAULT_CALC_SETTINGS, { sensitivity: false })
+    expect(() => avTraceExtDump({ id: 'whole', chart, dumpSettings: undefined, case: null })).not.toThrow()
+    for (const key of ['bavOffsets', 'bavOffsetsHold', 'kakshyaSource'] as const) {
+      const av = { ...chart.ashtakavarga }
+      delete av[key]
+      expect(() => avTraceExtDump({ id: key, chart: { ...chart, ashtakavarga: av }, dumpSettings: undefined, case: null }), key).toThrow(
+        'av-trace-ext: the chart has no bavOffsets, bavOffsetsHold or kakshyaSource',
+      )
+    }
+  })
+})
+
+/**
+ * IC §13 (each IR's own tests assert that its key is present): "av-trace-ext" through the dump runner, as dump-ts.mjs
+ * runs it: under each case's calc patch, its fixed ΔT and BT6's trial offset (the case dumped as the shifted case).
+ */
+describe('av-trace-ext in the canonical dump (IR-AV §9; IC §13)', () => {
+  const CHENNAI = { lat: 13.0878, lon: 80.2785, alt: 6, tz_offset_hours: 5.5 }
+  const CASES: DumpCase[] = [
+    { id: 'bench', jd_ut: 2444313.552088737, ...CHENNAI },
+    { id: 'fixed-dt', jd_ut: 2460676.8, ...CHENNAI, delta_t: 69.2 / 86400 },
+    {
+      id: 'topocentric-true-node-planetsNodes',
+      jd_ut: 2433282.75,
+      lat: -33.87,
+      lon: -70.65,
+      alt: 500,
+      tz_offset_hours: -4.5,
+      dump_settings: { calc: { core: { nodes: { type: 'true' }, positions: { topocentric: true } }, strength: { ashtakavarga: { ekadhipatya: { occupants: 'planetsNodes' } } } } },
+    },
+    {
+      id: 'raman-bphsLiteralText',
+      jd_ut: 2451545.0,
+      lat: 23.1765,
+      lon: 75.7885,
+      alt: 0,
+      tz_offset_hours: 5.5,
+      dump_settings: { calc: { core: { ayanamsa: { mode: 'RAMAN' } }, strength: { ashtakavarga: { bavVariant: 'bphsLiteralText' } } } },
+    },
+    { id: 'trial', jd_ut: 2447030.473605839, ...CHENNAI, dump_settings: { trial_offset_ms: 3_600_000 } },
+  ]
+  const entries = dumpCases(CASES)
+
+  /** The unit on the case chart, computed outside the dump as the runner computes it (the shifted case, its ΔT). */
+  function expected(recorded: DumpCase): DumpAvTraceExt {
+    const settings = caseCalcSettings(recorded)
+    const offset = caseTrialOffset(recorded)
+    const c: DumpCase = offset === null ? recorded : { ...recorded, jd_ut: jdAtMs(recorded.jd_ut, offset) }
+    const dt = c.delta_t
+    const run = (): DumpAvTraceExt => {
+      const chart = computeChartForInstant(c, settings, dt === undefined ? sweDeltaTSeconds : () => dt * 86400)
+      return avTraceExtDump({ id: c.id, chart, dumpSettings: c.dump_settings, case: c as unknown as Readonly<Record<string, unknown>> })
+    }
+    return dt === undefined ? withEphemerisMemo(run) : withUserDeltaT(dt, () => withEphemerisMemo(run))
+  }
+
+  it('is registered under its key', () => {
+    expect(DUMP_EXT['av-trace-ext']).toBe(avTraceExtDump)
+  })
+
+  it.each(CASES.map((c, i) => [c.id, c, i] as const))("%s: present and not null, §9's keys in order, the unit's value on the case chart", (id, c, i) => {
+    const e = entries[i]
+    if (e === undefined || 'error' in e) throw new Error(`${id}: ${e === undefined ? 'missing' : e.error}`)
+    const x = e['av-trace-ext']
+    if (x === undefined || x === null) throw new Error(`${id}: av-trace-ext is ${String(x)}`)
+    expect(Object.keys(x)).toEqual(['next_bindu', 'trace', 'bav_offsets', 'bav_offsets_hold', 'kakshya_source'])
+    expect(Object.keys(x.next_bindu)).toEqual(SEVEN_PLANET_IDS)
+    for (const B of SEVEN_PLANET_IDS) {
+      expect(Object.keys(x.next_bindu[B])).toEqual(['search_end_jd', 'next'])
+      expect(Object.keys(x.next_bindu[B].next ?? {}), `${id} ${B}: an answer within the horizon`).toEqual(['t_jd', 'sign', 'slot', 'lord', 'motion'])
+    }
+    expect(Object.keys(x.trace)).toEqual(SEVEN_PLANET_IDS)
+    expect(Object.keys(x.bav_offsets)).toEqual(['variant', 'table'])
+    // the case's calc patch reached the section
+    expect(x.bav_offsets.variant).toBe(caseCalcSettings(c).strength.ashtakavarga.bavVariant)
+    expect(x.bav_offsets_hold).toBe(true)
+    expect(x).toStrictEqual(expected(c))
   })
 })
 

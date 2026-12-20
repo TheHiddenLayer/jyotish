@@ -75,11 +75,14 @@
   outline-offset: 0;
 }
 
-/* An outlined word chip: Bhadrā, Kṣaya, Vṛddhi; flags (adhika, kṣaya follows, near sunrise) take the caution tone. Its
-   word at the 10 px floor (SCOPE I4; was 9.5). */
+/* An outlined word chip: Bhadrā, Kṣaya, Vṛddhi; flags (adhika, kṣaya, near sunrise) take the caution tone. Its word at
+   the 10 px floor (SCOPE I4; was 9.5). A flex box renders no white space between its runs, so a chip of two words
+   (`near sunrise`) keeps its word space as a gap (the year e2e's shots: the kṣaya month's tag, two words before C35,
+   read `kṣayafollows`). */
 .view-panchanga .ltag {
   display: inline-flex;
   align-items: center;
+  column-gap: 0.25em;
   height: 16px;
   padding: 0 5px;
   border-radius: var(--r-xs);
@@ -179,6 +182,18 @@
   line-height: 16px;
   font-family: var(--font-ui);
   color: var(--text-2);
+}
+
+/* The view's head keeps the note's row, empty, when the day shown needs none, and the vāra line's while the day computes
+   (ruling C62: a new day record changes text only, so nothing in the head moves as it lands). The vāra line's row is
+   its one line, 1 + 18 px; the note's is its one line, 16 px, its 2 px above being the head's row gap. */
+.view-panchanga .vara-sp {
+  margin-top: 1px;
+  height: 18px;
+}
+
+.view-panchanga .hday-sp {
+  height: 16px;
 }
 
 /* The Devanagari never sets the vāra line's height (U5 QA #4, in the Pañcāṅga head): its taller face moved the line,
@@ -424,16 +439,17 @@
 
 /* The lord after the name (`· lord Mo`): secondary words, so 400 in the third ink at the small size. Its line box is
    14 px, never collapsed (a wrapped lord would overlap the name), and short enough that its baseline-aligned box sits
-   inside the name's 18 px line in either script, so the row stays a whole number of pixels. It wraps whole (`lord`
-   never parts from its graha on a narrow Home column). Its own class: the shell's `.lord` is the TimeBar's 600
-   dasha-lord run. Its separator keeps the shell's 6 px margins. */
+   inside the name's 18 px line in either script, so the row stays a whole number of pixels. Its separator ends the
+   name's run and the line breaks after it (the zero-width space, U5 Separators), so a long name puts `lord Sa` whole
+   on a second line; `lord` never parts from its graha (`.nowrap`). Detail-QA round 1: this run was nowrap, the break
+   inside it, and Uttarabhādrapadā's line ran under the end column at 1280. Its own class: the shell's `.lord` is the
+   TimeBar's 600 dasha-lord run. Its separator keeps the shell's 6 px margins. */
 .view-panchanga .limb .v .main .dp-lord {
   font-weight: 400;
   font-size: var(--fs-xs);
   line-height: 14px;
   font-family: var(--font-ui);
   color: var(--text-3);
-  white-space: nowrap;
 }
 
 .view-panchanga .limb .v .next {
@@ -682,8 +698,8 @@
   }
 
   /* With the note under the vāra line (before sunrise, after local mean midnight, before a polar sunrise) the head has
-     its line too (16 px more): the gaps give 2 px each and the note and the date sit closer, so at 800 px the whole
-     day still fits without scrolling. */
+     its line too (16 px more): the gaps give 2 px each and the note and the date sit closer. From 798 px the whole
+     day's panel takes the 3 px floor below instead (SCOPE C153); a polar day's keeps this one. */
   .view-panchanga.today.before-sr {
     gap: 6px;
   }
@@ -695,6 +711,22 @@
   .view-panchanga.today.before-sr .hday {
     margin-top: 0;
     line-height: 14px;
+  }
+}
+
+/* The whole day's sections share the panel's spare height (`space-between`), so their gap is only a floor: a day that
+   fits is laid out alike under any floor up to its share. At 3 px a day 18 px taller, its Nakṣatra line broken before
+   its lord (U5 Separators), closes its gaps up instead of scrolling: 3.6 px before sunrise on 2026-12-18 at Chennai,
+   6 px at 20:00 IST the day before (under the floors above, 6 px before sunrise and 8 px after, the panel scrolled 12
+   and 10 px, its scroll bar narrowing every row by 11 px). The floor applies only where it lets the day fit (SCOPE
+   C153, C157): from 798 px, the least window height at which the longest day measured with a single line broken fits
+   at 3 px (Uttarabhādrapadā before sunrise on 2027-01-14 at Chennai, 797.5 px; U5 §4, which also gives the one day
+   with two lines broken, a kṣaya nakṣatra with its `then` line, that still scrolls up to 811 px). Below it a day that does not fit scrolls with the air
+   above (8 px, 6 px before sunrise), as it did before. The panels that pack from the top keep their gap, which is the
+   air they show. After the block above, so it wins over the before-sunrise gap. */
+@media (min-height: 798px) and (max-height: 899px) {
+  .view-panchanga.today:not(.nosun, .failed, .noplace) {
+    gap: 3px;
   }
 }
 
@@ -867,12 +899,14 @@
 /* The bar, the head and the foot share the panels' text column (the panels' 14 px padding): the bar's first control
    carries 8 px of its own padding, so the bar starts 6 px in; its last item (a link) ends on the column's edge. */
 .view-panchanga .pv-bar {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 16px;
   padding: 0 14px 0 6px;
+  anchor-scope: --pv-date;
 }
 
 .view-panchanga .pv-keys {
@@ -963,6 +997,7 @@
   background: var(--bg-surface);
   border: 1px solid var(--line-control);
   border-radius: var(--r-sm);
+  anchor-name: --pv-date;
 }
 
 .view-panchanga .pv-date input:focus-visible {
@@ -973,6 +1008,42 @@
 .view-panchanga .pv-date input.bad {
   border: 2px solid var(--negative);
   padding: 0 6px;
+}
+
+/* A marked field keeps its whole 2 px border under the focus ring, which stands 1 px outside it (IN-orrery §5; review 2
+   of wave 4: drawn 1 px inside, the ring left 1 to 2 px of the border). */
+.view-panchanga .pv-date input.bad:focus-visible {
+  outline-offset: 1px;
+}
+
+/* The marked field's problem in words under it, so the mark is never colour alone: laid over what stands under the
+   field's row, so nothing moves, and gone with the draft (IN-orrery §5). It spans the bar, 8 px past the text column
+   each side, so its words start on the column's text edge. Where the bar wraps (the companion at 1440 and 1280) it
+   covers the bar's Place row whole, from 4 px above its top to 4 px or more below its bottom (a second line of words
+   takes it lower), one line of words on the row's middle, so no part of the label, the field or a link shows beside
+   it; where the bar is one row it lies over the head. Wave 5: 280 px wide from
+   the date field's left, it lay over the Place row and ended 4.5 px short of the Place field's end at 1440, a sliver of
+   the field showing beside it. */
+.view-panchanga .pv-date-msg {
+  position: absolute;
+  position-anchor: --pv-date;
+  top: calc(anchor(bottom) + 4px);
+  right: 6px;
+  left: 6px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  min-height: calc(100% - anchor-size(height));
+  padding: 3px 7px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+  background: var(--bg-overlay);
+  border: 1px solid var(--negative);
+  border-radius: var(--r-sm);
+  box-shadow: var(--e2);
 }
 
 .view-panchanga .pv-place {
@@ -1033,6 +1104,75 @@
   align-items: first baseline;
 }
 
+/* The limb rows' wash and T-LINK rule bleed 6 px past the text's edge, as the prototype's `.limbs .limb`: the rule
+   stands in that gutter with 4 px before the first glyph (review 2: it lay over the key's first letter), and the row's
+   own rule, a background in place of the border (the 7 px top keeps its pitch), stays on the text's edge. */
+.view-panchanga.pv-root .limbs .limb {
+  margin: 0 -6px;
+  padding: 7px 6px 6px;
+  border-top: 0;
+  background-image: linear-gradient(var(--line-faint), var(--line-faint));
+  background-size: calc(100% - 12px) 1px;
+  background-position: 6px 0;
+  background-repeat: no-repeat;
+}
+
+/* The view's limb list is one grid whose rows share its columns (ruling C62): the end column is as wide as the widest end
+   the clock format and the numerals write (`EndSizer`, an invisible cell over the first row), so a day record whose ends
+   carry `+1d` and one whose ends do not give the value column one width. Each row keeps its own grid of the list's
+   tracks (`subgrid`); its wash's 6 px bleed (margin and padding above) cancels at the edges, so its cells stand on them. */
+.view-panchanga.pv-root .limbs.limbs-fx {
+  display: grid;
+  grid-template-columns: var(--pv-key) minmax(0, 1fr) auto;
+  column-gap: 10px;
+}
+
+.view-panchanga.pv-root .limbs.limbs-fx > .limb {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.view-panchanga.pv-root .limbs-fx > .limb-sz {
+  grid-column: 3;
+  grid-row: 1;
+  display: grid;
+  height: 0;
+  visibility: hidden;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  white-space: nowrap;
+}
+
+.view-panchanga.pv-root .limbs-fx > .limb-sz > b {
+  grid-area: 1 / 1;
+}
+
+/* A ring row's key as a toggle that selects its element's cell on the dial (ruling C70): the key's words and look on the
+   key's 18 px line and baseline (the 13 px strut, its 12 px text taking no line height, as below), its box 24 px high
+   round them as a pointer target (3 px each way, taken back by its margins), so the row keeps its height. */
+.view-panchanga.pv-root .limb .k > .limb-k {
+  display: block;
+  width: 100%;
+  margin: -3px 0;
+  padding: 3px 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+  font-size: var(--fs-md);
+  line-height: 18px;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.view-panchanga.pv-root .limb .k > .limb-k > * {
+  font-size: var(--fs-sm);
+  line-height: 0;
+}
+
 /* The key and the end time share the main line's 13 px strut (the same 18 px box and baseline), their 12 px text
    taking no line height of its own, so the row's baselines meet without a fractional shift and its height stays whole. */
 .view-panchanga.pv-root .limb .k,
@@ -1077,12 +1217,21 @@
   align-items: first baseline;
 }
 
+/* The date and the vāra line, the zone line beside them (or under them in a narrow companion), and the note's row last,
+   the head's whole width; wrapped rows 2 px apart (review 3, 1280: the 16 px gap parted the zone line from the vāra
+   line above it). */
 .view-panchanga .pv-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
+  gap: 2px 16px;
   padding: 2px 14px;
+}
+
+.view-panchanga .pv-head > :is(.hday, .hday-sp) {
+  flex: 1 0 100%;
+  margin: 0;
 }
 
 /* The day takes the head's spare width (not its text's), so the vāra line's ladder measures the room it has. */
@@ -1106,8 +1255,15 @@
   align-items: center;
   gap: 12px;
   flex: none;
+  min-height: 18px;
   font-size: var(--fs-xs);
   line-height: 18px;
+}
+
+/* The first record's pending state (Panchanga.tsx): as tall as the window, so the view overflows the workspace from its
+   first paint (R-R, C62). */
+.view-panchanga .pv-pend {
+  height: 100vh;
 }
 
 .view-panchanga .pv-body {
@@ -1383,4 +1539,551 @@
 
 .view-panchanga .pv-foot > span {
   white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ the Pañcāṅga Orrery (S15, T1-01; IN-orrery)
+
+   The view is two columns: the Orrery's card (520 px: its body 488, the readout's lines 486) stays in view while the
+   companion scrolls beside it (the day bar, the head and the day's panels: 561 px at 1440, 401 at 1280), its panels one
+   column where the companion is narrow; the strips and the foot run under both. The card is as tall as its dial at
+   480 with the readout and the legend (683 px), or the workspace less 20 px where that is shorter (Panchanga.tsx sets
+   --orr-h). Inside the drawing, one meaning per
+   token (INSTRUMENTS §1.5): facts in --text-1 (the Moon hand, the Sun's sign, the current tithi's numeral, the readout),
+   furniture in the line inks, the Lagna in --lagna; the accent marks only the instant (the current cells, the elapsed
+   share) and interaction (the focused ring's wash, a linked cell's outline). Text sizes and weights are the scene's
+   longhands; these rules set ink only. */
+/* The card and the companion side by side in their own box (.pv-top): a sticky grid item is held in its grid
+   container, so the card leaves with the companion's end and never covers the strips' row under both. */
+.view-panchanga.pv-root.pv-orr > .pv-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+
+.view-panchanga .pv-dial {
+  position: sticky;
+  top: 0;
+  width: 520px;
+  min-width: 0;
+}
+
+.view-panchanga .pv-comp {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* In the companion the bar wraps: the place group takes its own row, the field growing, its link on the column's
+   right edge as on the single row. On its own row it has no control's 8 px padding, so it takes that inset itself:
+   the Place label then starts on the Day label's x, the column's text edge. */
+.view-panchanga .pv-comp .pv-place {
+  flex: 1 1 auto;
+  padding-left: 8px;
+}
+
+/* A companion narrower than the vāra line in full and the zone line side by side (the companion at 1440, 561 px, and at
+   1280, 401): the zone line takes its own row under the date and the vāra line, so the vāra line has the head's whole
+   width (beside the zone line at 1440 it had 368 px, and its full form, 437 px at Thiruvananthapuram on a Tuesday,
+   dropped the sunrise definition: review, the host step's check) and the 24 px date stays on one line (at 1280 it
+   wrapped to `Saturday, 12 / December 2026`). */
+@container (max-width: 640px) {
+  .view-panchanga .pv-comp .pv-meta {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+}
+
+.view-panchanga .pv-comp .pv-place .combo {
+  flex: 1 1 auto;
+}
+
+.view-panchanga .pv-comp .pv-place .combo input {
+  width: 100%;
+  min-width: 160px;
+}
+
+.view-panchanga .orr-host > .inst-card {
+  height: var(--orr-h);
+}
+
+.view-panchanga .orr-host > .inst-card.inst-collapsed {
+  height: auto;
+}
+
+/* A body shorter than the drawing's column (orrGeometry's `scroll`: 1280 × 800, 1366 × 768) scrolls the drawing, as the
+   prototype's .orr-scroll: the card ends between two readout lines (orrFold), and the lines under it are a scroll away.
+   A body the column fits has nothing to scroll. */
+.view-panchanga .orr-body {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+
+/* Scrolling, its scroll bar's gutter on both edges, so the dial keeps the card's axis (a classic scroll bar on one side
+   moved it 5.5 px left of the unscrolled render: review 3). */
+.view-panchanga .orr-body.orr-scrolls {
+  scrollbar-gutter: stable both-edges;
+}
+
+/* The four panels two to a row while the companion has room for two 380 px columns, else one. */
+@container (max-width: 767px) {
+  .view-panchanga .pv-comp .pv-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The pakṣa halves of the tithi and karaṇa bezels (and the legend's and line 5's swatches): Śukla, the bright fortnight,
+   is the lighter half in both themes (T1-01 Geometry). Light: Śukla --chart-fill, Kṛṣṇa --seg-b (4–8 RGB steps darker).
+   Dark: --seg-b sits only 2–5 steps from --chart-fill, so Śukla takes --seg-a (6–14 steps lighter) and Kṛṣṇa
+   --chart-fill. */
+.view-panchanga:is(:root[data-theme='dark'] *) .inst-svg .orr-pk-s {
+  fill: var(--seg-a);
+}
+
+.view-panchanga:is(:root[data-theme='dark'] *) .inst-svg .orr-pk-k {
+  fill: var(--chart-fill);
+}
+
+/* The sign band's alternate signs: dark --seg-b sits 2–5 RGB steps from --chart-fill, too close to read the 30°
+   alternation (review 3); --seg-a, 6–14 steps, as the dark Śukla half. Light keeps --seg-b. */
+.view-panchanga:is(:root[data-theme='dark'] *) .inst-svg .orr-sg-b {
+  fill: var(--seg-a);
+}
+
+.view-panchanga .btn.small.orr-play {
+  flex: none;
+  min-width: 52px;
+}
+
+/* The frame control's fieldset: no box of its own. In Year it is disabled in place, its options in the fourth ink and
+   neither raised (the Year is drawn in the sky frame; the control does not leave, so the scope control beside it stays
+   under the pointer: IN-orrery §13.1, as the prototype's `.seg[aria-disabled='true']`). */
+.view-panchanga .orr-frame {
+  display: contents;
+}
+
+.view-panchanga .orr-frame.orr-frame-off .segmented label,
+.view-panchanga .orr-frame.orr-frame-off .segmented label:hover {
+  color: var(--text-4);
+  cursor: default;
+}
+
+.view-panchanga .orr-frame.orr-frame-off .segmented input {
+  cursor: default;
+}
+
+/* T-LINK: the dial's hovered cell REVEALs its limb row in the hover wash, as the prototype's `.limb.rv` and the app's
+   other linked hovers draw it (the accent wash and the accent bar are the selection's, `.limb.sel` below: review 1),
+   and its day-scroll segment in the same hover wash inside a 2 px frame in the accent's line tint
+   (the full accent outranked the current segment's frame: review 1); the frame is twice the current segment's 1 px, so
+   the current segment revealed, the usual case, reads apart from the current segment at rest (review 2: a 1 px frame
+   in the same tint, inside the current frame, read the same as it); the ring the dial's keys focus marks its row with a
+   2 px rule in the accent's line. */
+.view-panchanga .limb.rv {
+  background-color: var(--bg-hover);
+}
+
+.view-panchanga .limb.fx {
+  box-shadow: inset 2px 0 0 var(--accent-line);
+}
+
+/* The selected cell's row (ruling C70): the app's selected row (--accent-wash, as the tables' and the prototype's
+   `.limb.sel`) and a 2 px accent rule at its left edge, over the REVEAL's hover wash and the ring focus's rule in the
+   accent's line tint (review 1 of wave 3: --accent-wash-2, at .045, read as the hover wash). */
+.view-panchanga .limb.sel {
+  background-color: var(--accent-wash);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.view-panchanga .ds .seg-rv {
+  fill: var(--bg-hover);
+  stroke: var(--accent-line);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.view-panchanga .inst-svg .orr-su,
+.view-panchanga .inst-svg .orr-ti-cur,
+.view-panchanga .inst-svg .orr-ro {
+  fill: var(--text-1);
+}
+
+.view-panchanga .inst-svg .orr-ti {
+  fill: var(--text-2);
+}
+
+.view-panchanga .inst-svg .orr-ro-k,
+.view-panchanga .inst-svg .orr-lg-t {
+  fill: var(--text-3);
+}
+
+.view-panchanga .inst-svg .orr-gd,
+.view-panchanga .inst-svg .orr-su-d,
+.view-panchanga .inst-svg .orr-mo-g {
+  fill: var(--text-1);
+}
+
+.view-panchanga .inst-svg .orr-jan {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1;
+}
+
+/* the janma under an unknown birth time, two or more candidates: the outline dashed in the uncertainty grey, and the
+   shared Varies mark (W16), the dotted rule under each candidate's label and the legend's word, as `.kx-vy`, `.sl-vy` */
+.view-panchanga .inst-svg .orr-jan-v {
+  stroke: var(--text-3);
+  stroke-dasharray: 2 2;
+}
+
+.view-panchanga .inst-svg .orr-vy {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 1 1.5;
+}
+
+/* a tithi numeral's knock-out chip (DESIGN §4.7 rule 3): the ground under it, the Moon hand behind it */
+.view-panchanga .inst-svg .orr-chip {
+  stroke: none;
+}
+
+.view-panchanga .inst-svg .orr-lg {
+  fill: none;
+  stroke: var(--lagna);
+  stroke-width: 1.5;
+}
+
+.view-panchanga .inst-svg .orr-fx {
+  fill: none;
+  stroke: var(--chart-frame);
+  stroke-width: 1;
+}
+
+.view-panchanga .inst-svg .orr-sel {
+  fill: var(--accent-wash-2);
+}
+
+/* The tithi ring's focus: its current cell keeps the elapsed wash, so the focus is an arc on the cell's inner edge. */
+.view-panchanga .inst-svg .orr-sel-a {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.view-panchanga .inst-svg .orr-el-w {
+  fill: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.view-panchanga .inst-svg .orr-el-a {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.view-panchanga .inst-svg .orr-cur {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.view-panchanga .inst-svg .orr-rv {
+  fill: none;
+  stroke: var(--accent-line);
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+/* The selected cell (ruling C70): a 2 px accent frame inside its edges, apart from the current cell's 1 px outline on
+   its edge and the REVEAL's 1 px frame in the accent's line tint. */
+.view-panchanga .inst-svg .orr-pick {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.view-panchanga .inst-svg .orr-yp {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+.view-panchanga .inst-svg .orr-yp.orr-far {
+  stroke: var(--text-3);
+}
+
+.view-panchanga .inst-svg .orr-hand-su {
+  fill: none;
+  stroke: var(--chart-frame);
+  stroke-width: 1;
+}
+
+.view-panchanga .inst-svg .orr-hand-mo {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 2;
+}
+
+.view-panchanga .inst-svg .orr-su-g {
+  fill: var(--chart-fill);
+  stroke: var(--text-1);
+  stroke-width: 1;
+}
+
+.view-panchanga .inst-svg .orr-mdisc {
+  fill: var(--moon-unlit);
+  stroke: var(--moon-rim);
+  stroke-width: 1;
+}
+
+.view-panchanga .inst-svg .orr-lit {
+  fill: var(--moon-lit);
+}
+
+/* ------------------------------------------------------------------ the Year scope (IN-orrery §13) */
+
+/* The spiral: each month's run 1 px in the second ink; the adhika month's two strokes in the first (its double stroke is
+   the shape signal, the ink a second); the new moons 3 px dots; the instant a 3 px radius accent dot, its month's run
+   to it 2 px accent (as the tithi's elapsed arc in Day). */
+.view-panchanga .inst-svg .orr-yr-sp {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1;
+}
+
+/* A month label's or callout's knock-out chip: the card's ground STROKE_CLEAR round its box, over the saṃkrānti spokes
+   (which pass behind it whole, so nothing in them moves when PA3 lands: R-R) and under everything else; a bridge chip
+   covers a spoke's piece shorter than STUB that the chips leave. */
+.view-panchanga .inst-svg :is(.orr-yr-ko, .orr-yr-br) {
+  fill: var(--bg-surface);
+}
+
+.view-panchanga .inst-svg .orr-yr-ad {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1;
+}
+
+.view-panchanga .inst-svg .orr-yr-nm {
+  fill: var(--text-1);
+}
+
+.view-panchanga .inst-svg .orr-yr-vi {
+  fill: var(--accent);
+}
+
+.view-panchanga .inst-svg .orr-yr-el {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+/* A month marked along its run, stopped short of every text, the two marks told apart by form as well as tint (review
+   2: the same 7 px stroke in two tints): a month linked from its table row (REVEAL) washed 7 px wide (WASH_HALF either
+   side) in the accent's line tint; the ↑ / ↓ focus as two 1 px edges in the accent's line, WASH_HALF either side of
+   the run, with nothing between them. */
+.view-panchanga .inst-svg :is(.orr-yr-sel, .orr-yr-rv) {
+  fill: none;
+  pointer-events: none;
+}
+
+.view-panchanga .inst-svg .orr-yr-sel {
+  stroke: var(--accent-line);
+  stroke-width: 1;
+  stroke-linecap: butt;
+}
+
+.view-panchanga .inst-svg .orr-yr-rv {
+  stroke: color-mix(in srgb, var(--accent) 22%, transparent);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+/* The month labels (500; the adhika and the kṣaya month 600 in the first ink), the callouts (400), their key words in
+   the third ink, the centre's Śaka year. */
+.view-panchanga .inst-svg .orr-yr-t,
+.view-panchanga .inst-svg .orr-yr-co {
+  fill: var(--text-2);
+}
+
+.view-panchanga .inst-svg .orr-yr-tb,
+.view-panchanga .inst-svg .orr-yr-y {
+  fill: var(--text-1);
+}
+
+.view-panchanga .inst-svg .orr-yr-k {
+  fill: var(--text-3);
+}
+
+/* The month table: one row a lunation, the adhika and the kṣaya month's name 600; the instant's month framed above and
+   below in the accent's line tint (a shape, not a fill); a row the spiral's hover links REVEALed as a limb row
+   (the accent wash and its rule, so colour is not the only signal), the ↑ / ↓ focus with the rule alone. The caption,
+   the header and the rows start on the panel title's edge; the table bleeds 6 px either side, as the prototype's
+   `.ytable` and the limb rows, so a row's wash and rule stand in that gutter with 4 px before the first glyph (review 2:
+   the rule lay over the name's first letter), and every rule, a background, stays on the text's edges, the frame's two
+   lines too. The frame is drawn on the cells and the focus or REVEAL rule on the row, so a row both current and
+   focused or REVEALed keeps both (review: the focus or REVEAL rule replaced the frame, and the first ↓ hid the
+   instant's month). The header is the app's table header (`.data-table
+   thead th`: 500, nowrap, on a --line rule); a date, a time and each part of a status keep to one line (review 2: at
+   1280 every row broke a date at its hyphen). An adhika name may take two lines, as its status does, and the one date
+   that carries its year may stand under its time or its sign, so the table's narrowest width fits the panel at 1280
+   (fix round 2: a nowrap `Adhika Jyeṣṭha` pushed it 8 px past the panel, `2027-01-08 01:54` 3 px). A
+   row's cells share their first baseline, so a date beside a Devanagari sign name stands on the same line as the new
+   moon's (fix round 2: top-aligned, the taller face set it 1.5 px lower). */
+/* The month table's box holds the tallest table drawn from the first paint, pending or landed (R-R: a series that
+   waits on PA3 holds a fixed-size pending state, so the day scroll under it never moves when the table lands): a
+   kṣaya year's, 1982's (two adhika months and a kṣaya one, thirteen lunations). That is the caption's 19 px (15 + 4),
+   the header's 25 px and thirteen 25 px rows (18 + 4 + 3), and the kṣaya month's second saṃkrānti, an 18 px line. In
+   the narrow companion (1280) each adhika month's status takes a second line and the kṣaya month's status three, its
+   `omitted` line 15 px (fix round 1: the box held an adhika year's table, and 1982's stood 18 px past it at 1440 and
+   33 px at 1280). A shorter table leaves the rest of the box under its last month: 43 px (1440) and 94 px (1280) in a
+   12-month year with no second line. */
+.view-panchanga .orr-yt-b {
+  min-height: calc(19px + 14 * 25px + 18px);
+}
+
+@container (max-width: 560px) {
+  .view-panchanga .orr-yt-b {
+    min-height: calc(19px + 14 * 25px + 3 * 18px + 15px);
+  }
+}
+
+/* The pending line stands where the landed table does: no margin of its own (a paragraph's 1 em collapsed through the
+   box with the title's 8 px and set the box 5 px lower than the table, so the box and the day scroll under it rose 5 px
+   as PA3 landed), and the table's 6 px bleed on both sides, so the box's drawn extent is the landed table's (it grew
+   12 px and its left edge moved 6 px at the landing: review 2). */
+.view-panchanga .orr-yt-b > p {
+  margin: 0 -6px;
+  padding: 0 6px;
+}
+
+.view-panchanga .orr-yt-t {
+  width: calc(100% + 12px);
+  margin: 0 -6px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.view-panchanga .orr-yt-c {
+  text-align: left;
+  padding: 0 6px 4px;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-panchanga .orr-yt-t :is(th, td) {
+  text-align: left;
+  vertical-align: baseline;
+  padding: 4px 8px 3px 0;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+  background-position: 0 0;
+}
+
+.view-panchanga .orr-yt-t tr > :first-child {
+  padding-left: 6px;
+  background-size: calc(100% - 6px) 1px;
+  background-position-x: 6px;
+}
+
+.view-panchanga .orr-yt-t tr > :last-child {
+  padding-right: 6px;
+  background-size: calc(100% - 6px) 1px;
+}
+
+.view-panchanga .orr-yt-t thead th {
+  padding: 3px 8px 4px 0;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+  background-image: linear-gradient(var(--line), var(--line));
+  background-position-y: 100%;
+}
+
+.view-panchanga .orr-yt-t tbody tr + tr > * {
+  background-image: linear-gradient(var(--line-faint), var(--line-faint));
+}
+
+.view-panchanga .orr-yt-t tbody th {
+  font-weight: 500;
+}
+
+/* The line grid holds in the month table too (U5 q1, as in the limb list and the calendar lines): a Devanagari name
+   or sign takes no line height of its own, so a row is 25 px in every label mode and the box's arithmetic above holds
+   in both scripts (run S15-fix1-r2: the Devanagari rows stood about 27 px, and 1982's table 25 px past its box at 1440
+   and 14 px at 1280). */
+.view-panchanga .orr-yt-t :is([lang='hi'], [lang='sa-Deva']) {
+  line-height: 0;
+}
+
+/* The adhika and kṣaya names at 600. The class is the table's own: the shell's `.st` (the status bar's item,
+   `display: inline-flex`) made those names flex boxes in anonymous cells, shrink-wrapped, so the current month's frame
+   and the rule above them stopped 11 px short of the next cell at 1440 (run S15-year-fix3-r1's shots). */
+.view-panchanga .orr-yt-t tbody th.orr-yt-st {
+  font-weight: 600;
+}
+
+/* The instant's month framed above and below: two 1 px lines on its cells, at their top and foot, inset at the first
+   and the last cell as the rules are, so the frame stands on the text's edges with every rule (review 3: a box-shadow
+   on the row spanned the 6 px bleed, its lines 6 px past each rule at both ends). Its lines take the place of the
+   row's rule above, and the next row's rule gives way to its lower line, so the two read alike (fix round 1: that rule
+   beside the frame's lower line drew it grey and 2 px). */
+.view-panchanga .orr-yt-t tr.cur > * {
+  background-image: linear-gradient(var(--accent-line), var(--accent-line)), linear-gradient(var(--accent-line), var(--accent-line));
+  background-position-y: 0, 100%;
+}
+
+.view-panchanga .orr-yt-t tr.cur + tr > * {
+  background-image: none;
+}
+
+.view-panchanga .orr-yt-t tr.fx {
+  box-shadow: inset 2px 0 0 var(--accent-line);
+}
+
+/* The day's month by sunrise, where it is not the instant's (from a new moon to the next sunrise): its name
+   underlined dashed, a shape, with its words in the row's title and a hidden clause (IN-orrery §13.5). */
+.view-panchanga .orr-yt-t tr.day th {
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 3px;
+}
+
+/* A month hovered on the spiral (REVEAL): the hover wash, as the prototype's `.ytable tr.rv` (review 1: the accent wash
+   and bar were the prototype's selection). */
+.view-panchanga .orr-yt-t tr.rv {
+  background-color: var(--bg-hover);
+}
+
+.view-panchanga .orr-yt-s,
+.view-panchanga .orr-yt-o {
+  display: block;
+}
+
+.view-panchanga .orr-yt-nw {
+  white-space: nowrap;
+}
+
+.view-panchanga .orr-yt-o {
+  font-size: var(--fs-xs);
+  line-height: 15px;
+  color: var(--text-3);
 }

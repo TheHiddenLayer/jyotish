@@ -19,6 +19,7 @@ import {
   KNOCK_PLATE,
   KSHAYA_WORD,
   dayClock,
+  dayScrollX,
   termLang,
   fallbackInk,
   hourTicks,
@@ -190,7 +191,17 @@ export function favourNoteParts(): readonly [string, string] {
 
 const LANE_LANG: Readonly<Record<string, string | undefined>> = { Tithi: 'sa-Latn', Nakṣatra: 'sa-Latn', Yoga: 'sa-Latn', Karaṇa: 'sa-Latn', Horā: 'sa-Latn' }
 
-type DayScrollProps = { p: DayPanchanga; now: number | null; zone: ZoneSpec; mode: LabelMode; d: DisplaySettings; withHora?: boolean; className?: string }
+type DayScrollProps = {
+  p: DayPanchanga
+  now: number | null
+  zone: ZoneSpec
+  mode: LabelMode
+  d: DisplaySettings
+  withHora?: boolean
+  className?: string
+  /** A lane's element REVEALed from the dial (T-LINK): its span outlined in the accent's line tint over the lane. */
+  reveal?: { lane: string; start: number; end: number } | null
+}
 
 /**
  * The day scroll runs sunrise to next sunrise: a record without either has none, and nothing is drawn, not even the
@@ -336,6 +347,18 @@ function DayScrollBody(props: DayScrollProps & { sr: number; nsr: number }): Rea
               )}
             </g>
           )}
+          {props.reveal &&
+            (() => {
+              const lane = out.lanes.find((l) => l.name === props.reveal!.lane)
+              if (!lane) return null
+              // the day scroll's own time axis, layoutDayScroll's one formula: the gutter to the last pixel, sunrise to
+              // next sunrise
+              const X = dayScrollX(out, sr, nsr)
+              const x0 = X(props.reveal!.start)
+              const x1 = X(props.reveal!.end)
+              // its 2 px frame (panchanga.css `.seg-rv`) from the segment's outer edge inward
+              return x1 - x0 < 3 ? null : <rect className="seg-rv" data-rv={props.reveal!.lane} x={x0 + 1} y={lane.y + 1} width={x1 - x0 - 2} height={14} rx="2" />
+            })()}
           {out.now && (
             <g>
               {out.now.pieces.map(([a, b], k) => (

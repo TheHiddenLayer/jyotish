@@ -126,7 +126,10 @@ export interface KarakasResult {
    * the renderer mock does not fill it; consumers show "—" when it is absent.
    */
   karakamsha?: KarakamshaInfo
-  /** JA3 (IR-JA; absent until it lands, IC §5): the assignments under each other kāraka scheme. */
+  /**
+   * JA3 (IR-JA §4): the assignments under each other scheme, in enum order, from the same longitudes and tie precision;
+   * set only for a known birth time.
+   */
   alternates?: { scheme: KarakasResult['scheme']; assignments: KarakaAssignment[] }[]
 }
 

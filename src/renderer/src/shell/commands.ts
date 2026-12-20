@@ -146,6 +146,29 @@ export function rankCommands(cmds: readonly Command[], query: string, perGroup =
   return out
 }
 
+/** The palette's query without its `>` (which lists the Commands group alone), and whether it had one. */
+export function paletteQuery(text: string): { query: string; commandsOnly: boolean } {
+  const commandsOnly = text.trimStart().startsWith('>')
+  return { query: commandsOnly ? text.trimStart().slice(1) : text, commandsOnly }
+}
+
+/** The palette's rows for the field's `text` (`rankCommands`, the Commands group alone after a `>`). */
+export function paletteRows(cmds: readonly Command[], text: string): { group: CommandGroup; items: RankedCommand[] }[] {
+  const { query, commandsOnly } = paletteQuery(text)
+  return rankCommands(commandsOnly ? cmds.filter((c) => c.group === 'Commands') : cmds, query)
+}
+
+/**
+ * The command Enter runs: the row selected (`sel`) in the list drawn for `shown`, the deferred query the list was
+ * rendered for, or, where the field already holds a newer query (`typed`), the first row of that query, as a new query
+ * selects its first row. Enter never runs a row of a query the field no longer holds (S17: typed, then Enter at once,
+ * ran the row selected for the query before).
+ */
+export function enterCommand(cmds: readonly Command[], typed: string, shown: string, sel: number): Command | undefined {
+  const rows = paletteRows(cmds, typed).flatMap((g) => g.items)
+  return rows[typed === shown ? Math.min(sel, rows.length - 1) : 0]?.cmd
+}
+
 /** Split a title into plain and matched runs for rendering (`<u>` around matched characters). */
 export function highlightRuns(text: string, hits: readonly number[]): { text: string; hit: boolean }[] {
   const set = new Set(hits)

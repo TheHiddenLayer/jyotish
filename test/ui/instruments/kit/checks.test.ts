@@ -4,6 +4,8 @@
  * withheld sentence is set in the bundled Inter's ranges only (the bundled faces have no Σ, ✓, ✗, → or ≤: the rule line
  * draws its check and cross as icons). An empty or partial BAV table never holds; a check's figures are never a
  * float's tail and never in exponent notation; every engine boundary on a fixed grid is checked, printed or not (R-D).
+ * What a screen reader hears of a check says its degrees in words (DESIGN §6), and a setting a check names is named in
+ * the Settings catalogue's words, never by its code.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -15,7 +17,9 @@ import {
   checkLagna,
   checkNakshatra,
   checkNodes,
+  checkSaid,
   checkSav,
+  checkState,
   checkSeries,
   checkVimshopaka,
   checkVimshottari,
@@ -24,6 +28,7 @@ import {
   firstFailure,
   gridCheck,
   pass,
+  pendingCheck,
   withheldSentence,
   type CheckResult,
 } from '../../../../src/renderer/src/instruments/kit/checks'
@@ -56,7 +61,7 @@ const EXPECTED_BAV = { Su: 48, Mo: 49, Ma: 39, Me: 54, Ju: 56, Ve: 52, Sa: 39 }
 const BAV = Object.fromEntries(Object.entries(EXPECTED_BAV).map(([p, t]) => [p, row(t)]))
 
 const HOLD: CheckResult[] = [
-  checkSav([28, 30, 25, 31, 27, 26, 29, 33, 24, 30, 28, 26], 337, 'standard'),
+  checkSav([28, 30, 25, 31, 27, 26, 29, 33, 24, 30, 28, 26], 337, 'bphs'),
   checkBav(BAV, EXPECTED_BAV),
   checkKakshya([{ id: 'Su', slots: 96, marks: 48, bav: 48 }]),
   checkNakshatra(27, 108),
@@ -69,7 +74,7 @@ const HOLD: CheckResult[] = [
 ]
 
 const FAIL: CheckResult[] = [
-  checkSav([28, 30, 25, 31, 27, 26, 29, 33, 24, 30, 28, 24], 337, 'standard'),
+  checkSav([28, 30, 25, 31, 27, 26, 29, 33, 24, 30, 28, 24], 337, 'bphs'),
   checkBav({ ...BAV, Mo: row(47) }, EXPECTED_BAV),
   checkKakshya([{ id: 'Ma', slots: 95, marks: 39, bav: 39 }]),
   checkNakshatra(27, 107),
@@ -82,10 +87,13 @@ const FAIL: CheckResult[] = [
 ]
 
 describe('each check holds on agreeing numbers and fails with its numbers', () => {
+  /** What a screen reader hears of each label: its degrees in words, the nodes by their names. */
+  const SPOKEN: Readonly<Record<string, string>> = { 'Ke = Ra + 180°': 'Ketu = Rāhu + 180 degrees', 'Lagna within 0.01°': 'Lagna within 0.01 degrees', 'Moon path within 0.01°': 'Moon path within 0.01 degrees' }
+
   it('holds', () => {
     for (const c of HOLD) {
       expect(c.ok, c.name).toBe(true)
-      expect(c.text).toBe(`${c.label}: holds`)
+      expect(c.text).toBe(`${SPOKEN[c.label] ?? c.label}: holds`)
       expect(c.withheldText).toBe('')
     }
     expect(HOLD.map((c) => c.label)).toEqual([
@@ -95,7 +103,7 @@ describe('each check holds on agreeing numbers and fails with its numbers', () =
       '27 nakṣatras · 108 pādas',
       '60 karaṇas · 8 Viṣṭi',
       'MD years 120',
-      'weights 20',
+      'weights sum to 20',
       'Ke = Ra + 180°',
       'Lagna within 0.01°',
       'Moon path within 0.01°',
@@ -105,12 +113,12 @@ describe('each check holds on agreeing numbers and fails with its numbers', () =
   it('fails, naming the numbers', () => {
     for (const c of FAIL) {
       expect(c.ok, c.name).toBe(false)
-      expect(c.text).toBe(`${c.label}: fails`)
+      expect(c.text).toBe(`${SPOKEN[c.label] ?? c.label}: fails`)
     }
     const words = FAIL.map((c) => c.withheldText)
     // Nodes: below
     expect([...words.slice(0, 7), ...words.slice(8)]).toEqual([
-      'SAV sums to 335 over 12 signs, expected 337 over 12 under bavVariant standard',
+      'SAV sums to 335 over 12 signs, expected 337 over 12 with Bhinnāṣṭakavarga tables set to BPHS',
       'BAV totals Mo 47 (expected 49)',
       'kakṣyā ring Ma has 95 slots and 39 marks (expected 96 and 39)',
       '27 nakṣatra sectors and 107 pādas, expected 27 and 108',
@@ -126,6 +134,33 @@ describe('each check holds on agreeing numbers and fails with its numbers', () =
     // the failing SAV and Viṃśottarī labels carry the sum found, never the sum expected
     expect(FAIL[0]!.label).toBe('SAV sum 335')
     expect(FAIL[5]!.label).toBe('MD years 119')
+  })
+
+  it('a failed SAV names the BAV tables in force in the Settings catalogue’s words, never the setting’s code (review 2: `under bavVariant bphsLiteralText`)', () => {
+    const low = [28, 30, 25, 31, 27, 26, 29, 33, 24, 30, 28, 24]
+    expect(checkSav(low, 337, 'bphs').withheldText).toBe('SAV sums to 335 over 12 signs, expected 337 over 12 with Bhinnāṣṭakavarga tables set to BPHS')
+    expect(checkSav(low, 337, 'varahamihira').withheldText).toBe('SAV sums to 335 over 12 signs, expected 337 over 12 with Bhinnāṣṭakavarga tables set to Varāhamihira')
+    expect(checkSav([...low.slice(0, 11), 22], 335, 'bphsLiteralText').withheldText).toBe('SAV sums to 333 over 12 signs, expected 335 over 12 with Bhinnāṣṭakavarga tables set to BPHS literal text')
+    // every option the setting takes has its words; an option the catalogue does not list is not named by its code
+    for (const v of ['bphs', 'varahamihira', 'bphsLiteralText']) expect(checkSav(low, 337, v).withheldText).not.toMatch(/bavVariant|bphs\b|varahamihira|bphsLiteralText/)
+    expect(checkSav(low, 337, 'someOtherTables').withheldText).toBe('SAV sums to 335 over 12 signs, expected 337 over 12 with the Bhinnāṣṭakavarga tables in force')
+  })
+
+  it('a label’s degrees are said in words where a screen reader hears it (DESIGN §6: never °′″), its glyphs kept on the rule line', () => {
+    expect(checkNodes(1, 181)).toMatchObject({ label: 'Ke = Ra + 180°', text: 'Ketu = Rāhu + 180 degrees: holds' })
+    expect(checkLagna(0, 0)).toMatchObject({ label: 'Lagna within 0.01°', text: 'Lagna within 0.01 degrees: holds' })
+    expect(checkSeries('Sun–Moon series', null, 0)).toMatchObject({ label: 'Sun–Moon series within 0.01°', text: 'Sun–Moon series within 0.01 degrees: holds' })
+    // an instrument's own check: its label's angles in words by default, or the words it gives
+    expect(pass('Kakṣyā', 'Kakṣyā 8 × 3°45′').text).toBe('Kakṣyā 8 × 3 degrees 45 minutes: holds')
+    expect(fail('Orb', 'orb 1°00′30″', 'why').text).toBe('orb 1 degree 0 minutes 30 seconds: fails')
+    expect(pass('Nodes', 'Ke = Ra + 180°', 'Ketu opposite Rāhu').text).toBe('Ketu opposite Rāhu: holds')
+    for (const c of [...HOLD, ...FAIL]) expect(c.text, c.label).not.toMatch(/[°′″]/)
+    // the rule line's words for a label: its text without the verdict, held or failed
+    expect(checkSaid(checkNodes(1, 181))).toBe('Ketu = Rāhu + 180 degrees')
+    expect(checkSaid(fail('Orb', 'orb 1°00′30″', 'why'))).toBe('orb 1 degree 0 minutes 30 seconds')
+    expect(checkSaid(pass('SAV', 'SAV sum 337'))).toBe('SAV sum 337')
+    // a host's own text in another form: the label with its degrees in words
+    expect(checkSaid({ name: 'X', ok: true, label: 'x within 1°', text: 'x within one degree', withheldText: '' })).toBe('x within 1 degree')
   })
 
   it('an empty or partial BAV never holds: every one of the seven rows on both sides, of 12 signs', () => {
@@ -168,7 +203,7 @@ describe('each check holds on agreeing numbers and fails with its numbers', () =
   })
 
   it('a SAV of the wrong length fails even at the expected sum; a series refused for its step fails', () => {
-    expect(checkSav([337], 337, 'standard').ok).toBe(false)
+    expect(checkSav([337], 337, 'bphs').ok).toBe(false)
     const s = checkSeries('Moon path', { kind: 'unwrap', t: 2451545, turnDeg: 190.25 }, 0.001)
     expect(s.ok).toBe(false)
     expect(s.withheldText).toBe('Moon path: the engine series turns 190.3° in one step, too far to interpolate')
@@ -179,6 +214,20 @@ describe('each check holds on agreeing numbers and fails with its numbers', () =
     expect(checkNodes(200, 20.0000000001).ok).toBe(true)
     expect(checkLagna(179.995, -179.995).ok).toBe(true)
     expect(checkLagna(0, 0.0101).ok).toBe(false)
+  })
+
+  it('a Lagna failure never prints the bound itself: as few figures as show it over 0.01° (review 1 of wave 3: 0.01004° was said as 0.0100°)', () => {
+    expect(checkLagna(0, 0.01004).withheldText).toBe('the Lagna is drawn 0.01004° from its longitude')
+    expect(checkLagna(0.0100003, 0).withheldText).toBe('the Lagna is drawn 0.0100003° from its longitude')
+    expect(checkLagna(-90.5, -90).withheldText).toBe('the Lagna is drawn 0.500° from its longitude')
+    // across the seam, and a miss too small for 9 figures
+    expect(checkLagna(179.99, -179.9999).withheldText).toBe('the Lagna is drawn 0.0101° from its longitude')
+    expect(checkLagna(0, 0.0100000000002).withheldText).toBe('the Lagna is drawn more than 0.01° from its longitude')
+    // no failure's figure is the bound, at any miss from just over it to a degree
+    for (let k = 1; k <= 1000; k++) {
+      const w = checkLagna(0, 0.01 + k * 1e-6).withheldText
+      expect(w).not.toMatch(/drawn 0\.010*° /)
+    }
   })
 })
 
@@ -210,6 +259,10 @@ describe('Withheld (T-FAIL)', () => {
     const first = firstFailure(checks)
     expect(first?.name).toBe('Nakṣatra')
     expect(withheldSentence(first!, 'below')).toBe("Instrument withheld: 27 nakṣatra sectors and 107 pādas, expected 27 and 108. The table below is the engine's output.")
+    // a companion that is not one table is named by the host's own sentence, never called a table (S12's request)
+    expect(withheldSentence(first!, { sentence: "The three charts above are the engine's output." })).toBe(
+      "Instrument withheld: 27 nakṣatra sectors and 107 pādas, expected 27 and 108. The three charts above are the engine's output.",
+    )
     expect(firstFailure(HOLD)).toBeNull()
     expect(checksText([HOLD[0]!, FAIL[3]!])).toBe('SAV sum 337: holds · 27 nakṣatras · 108 pādas: fails')
   })
@@ -217,6 +270,17 @@ describe('Withheld (T-FAIL)', () => {
   it('pass and fail build the same shape', () => {
     expect(pass('X', 'x 1')).toEqual({ name: 'X', ok: true, label: 'x 1', text: 'x 1: holds', withheldText: '' })
     expect(fail('X', 'x 2', 'why')).toEqual({ name: 'X', ok: false, label: 'x 2', text: 'x 2: fails', withheldText: 'why' })
+  })
+
+  it('a pending check (SCOPE C76) carries its final label, is heard `computing`, and is no failure: nothing is withheld for it', () => {
+    const p = pendingCheck('Lagna', 'Lagna within 0.01°')
+    expect(p).toEqual({ name: 'Lagna', ok: true, pending: true, label: 'Lagna within 0.01°', text: 'Lagna within 0.01 degrees: computing', withheldText: '' })
+    expect([checkState(p), checkState(HOLD[0]!), checkState(FAIL[0]!)]).toEqual(['computing', 'holds', 'fails'])
+    expect(checkSaid(p)).toBe('Lagna within 0.01 degrees')
+    expect(checkSaid(pendingCheck('Nodes', 'Ke = Ra + 180°', 'Ketu = Rāhu + 180 degrees'))).toBe('Ketu = Rāhu + 180 degrees')
+    expect(firstFailure([p, HOLD[0]!])).toBeNull()
+    expect(firstFailure([p, FAIL[0]!])).toBe(FAIL[0])
+    expect(checksText([p, HOLD[0]!])).toBe('Lagna within 0.01 degrees: computing · SAV sum 337: holds')
   })
 })
 
@@ -230,7 +294,7 @@ describe('every label and sentence is in the bundled faces', () => {
     for (const c of [...HOLD, ...FAIL]) {
       expect(outside(c.label), c.label).toEqual([])
       expect(outside(c.text), c.text).toEqual([])
-      expect(outside(withheldSentence(c, 'beside it')), c.name).toEqual([])
+      expect(outside(withheldSentence(c, 'beside')), c.name).toEqual([])
     }
   })
 })

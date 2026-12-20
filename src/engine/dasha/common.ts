@@ -34,7 +34,8 @@ export interface LonSpeed {
 
 /**
  * Moon/Sun sidereal positions as functions of time (geocentric, apparent, `SEFLG_SIDEREAL`, ayanamsa per settings;
- * dashas preamble). Needed only for `balanceMethod = "time"` (Moon) and `yearLength = "trueSolarSidereal"` (Sun).
+ * under TRUE_CITRA, TRUE_REVATI and TRUE_PUSHYA the tropical position less the ayanāṃśa taken with `SEFLG_NOGDEFL`,
+ * without `SEFLG_SIDEREAL`: astro-core §2.2.1, Port-C ruling C1; dashas preamble). Needed only for `balanceMethod = "time"` (Moon) and `yearLength = "trueSolarSidereal"` (Sun).
  */
 export interface DashaEphemeris {
   moon(jdUt: JdUt): LonSpeed

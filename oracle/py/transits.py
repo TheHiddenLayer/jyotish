@@ -20,7 +20,8 @@ Public entry points (spec names in T §1.1):
     settings(overrides)                                   -> flat settings dict (sky_settings + transits leaves)
     ledger(t0, t1, s, bodies, place, signal)              -> {initial, events, warnings}          (T §3)
     saturn_cycle(natal, t0, t1, s, place, signal)          -> SaturnCycle                          (T §4)
-    transit_ledger(case, t0, t1, s, bodies, signal)       -> TransitLedger (natal chart + §3 + §4) (T §1.1, §3.7)
+    transit_ledger(case, t0, t1, s, bodies, signal, moon_signs)
+                                                          -> TransitLedger (natal chart + §3 + §4) (T §1.1, §3.7, §4.6)
     gochara(natal, transit_signs, s)                      -> 9 rows                              (T §5.4)
     kakshya_of(lon), kakshya_row(body, lon, av)           -> kakṣyā info / row                   (T §6)
     transits_ext(case)                                    -> the `transits-ext` dump object       (T §8)
@@ -208,7 +209,9 @@ class _Ctx:
 
     def motion_speed(self, body, t):
         """T §2 motion predicate's speed: the GEOCENTRIC sidereal speed of `body` at t (the chart's speed when the
-        positions are geocentric; one separate call without the observer when they are topocentric)."""
+        positions are geocentric; one separate call without the observer when they are topocentric). Under
+        TRUE_CITRA, TRUE_REVATI and TRUE_PUSHYA it is AC §2.2.1 (4)'s speed, which astro.body_position returns (Port-C
+        ruling C1)."""
         if self.topo is None:
             return self.position(body, t)[1]
         return self._eval(body, t, None)[1]
@@ -482,7 +485,7 @@ def ledger(t0, t1, s=None, bodies=None, place=None, signal=None, ctx=None):
 
 SADE_SATI_HOUSES = (12, 1, 2)  # T §4.3 phases 1, 2, 3
 ASHTAMA_HOUSES = (8,)  # T §4.4
-# T §4.4: PD 1.17 kendras; from the Moon the 1st is the Sade Sati peak (reported there); from the Lagna it is a zone
+# T §4.4: PD 1.17 kendras; from the Moon the 1st is the Sāṛhe Sātī peak (reported there); from the Lagna it is a zone
 KANTAKA_HOUSES = {"moon": (4, 7, 10), "lagna": (1, 4, 7, 10)}
 DHAIYA_HOUSES = (4, 8)  # T §4.4
 
@@ -583,10 +586,12 @@ def saturn_cycle(natal, t0, t1, s=None, place=None, signal=None, ctx=None, _scan
 
         classifiers["arc"] = arc
     tr, stations, crossings = scan(ctx, "Sa", lo, hi, t0, t1, classifiers)
-    if _scan_out is not None:
-        _scan_out.update({"track": tr, "stations": stations, "crossings": crossings})
     lon_lo = tr.lon(lo)
     sign_segs = _segments(c_sign(lon_lo), crossings["sign"], lo, hi)
+    common = (t0, t1, lo, hi, clipped_lo, clipped_hi)
+    if _scan_out is not None:
+        _scan_out.update({"track": tr, "stations": stations, "crossings": crossings, "sign_segs": sign_segs,
+                          "common": common})
 
     rm = natal["moonSign"]
     if basis == "sign":
@@ -599,11 +604,6 @@ def saturn_cycle(natal, t0, t1, s=None, place=None, signal=None, ctx=None, _scan
         sade_zone = {a: (None, None, a + 1) for a in (0, 1, 2)}
         sade_segs = _segments(c_arc(lon_lo, b0), crossings["arc"], lo, hi)
 
-    def sign_zone(ref, h):
-        sg = (ref + h - 1) % 12
-        return {sg: (sg, h, None)}
-
-    common = (t0, t1, lo, hi, clipped_lo, clipped_hi)
     out = {"search": {"lo": lo, "hi": hi, "clippedLo": clipped_lo, "clippedHi": clipped_hi}}
     raw, merged = _zone_output(sade_segs, [sade_zone], *common, with_phases=True)
     out["sadeSati"] = {"basis": basis, "reference": "moon", "referenceSign": rm, "raw": raw, "merged": merged}
@@ -615,6 +615,46 @@ def saturn_cycle(natal, t0, t1, s=None, place=None, signal=None, ctx=None, _scan
     out["kantaka"] = {"reference": kref, "referenceSign": rk, "raw": raw, "merged": merged}
     raw, merged = _zone_output(sign_segs, [sign_zone(rm, h) for h in DHAIYA_HOUSES], *common, with_phases=False)
     out["dhaiya"] = {"reference": "moon", "referenceSign": rm, "raw": raw, "merged": merged}
+    return out
+
+
+def sign_zone(ref, h):
+    """T §4.4: the one-sign zone of house h counted from sign ref."""
+    sg = (ref + h - 1) % 12
+    return {sg: (sg, h, None)}
+
+
+def _moon_zone(sign_segs, common, rm, houses, with_phases):
+    """One Moon-counted output of T §4.3 (sign basis) or §4.4 with R = rm: houses are one zone when phased (Sāṛhe Sātī,
+    phases 1, 2, 3 in the order given), else separate one-sign zones."""
+    if with_phases:
+        zones = [{(rm + h - 1) % 12: ((rm + h - 1) % 12, h, phase) for phase, h in enumerate(houses, 1)}]
+    else:
+        zones = [sign_zone(rm, h) for h in houses]
+    raw, merged = _zone_output(sign_segs, zones, *common, with_phases=with_phases)
+    return {"reference": "moon", "referenceSign": rm, "raw": raw, "merged": merged}
+
+
+def zones_by_moon_sign(moon_signs, s, sign_segs, common):
+    """T §4.6 saturnByMoonSign: under an unknown birth time whose date holds two or more Moon signs (the chart's
+    unknownTime.moonSigns values, in time order), the Moon-counted zones under each, from the cycle's own sign segments:
+    Sāṛhe Sātī on the sign basis (None under degreeWindow), Aṣṭama, Kaṇṭaka from the Moon (None when counted from the
+    Lagna) and Ḍhaiyā. [] under fewer than two signs (a known time: None)."""
+    if moon_signs is None or len(moon_signs) < 2:
+        return []
+    out = []
+    for rm in moon_signs:
+        if not (isinstance(rm, int) and 0 <= rm <= 11):
+            raise TransitError("INVALID_INPUT", "unknownTime.moonSigns must hold sign indices 0..11")
+        out.append({
+            "moonSign": rm,
+            "sadeSati": (_moon_zone(sign_segs, common, rm, SADE_SATI_HOUSES, True)
+                         if s["transits.sadeSati.basis"] == "sign" else None),
+            "ashtama": _moon_zone(sign_segs, common, rm, ASHTAMA_HOUSES, False),
+            "kantaka": (_moon_zone(sign_segs, common, rm, KANTAKA_HOUSES["moon"], False)
+                        if s["transits.kantaka.reference"] == "moon" else None),
+            "dhaiya": _moon_zone(sign_segs, common, rm, DHAIYA_HOUSES, False),
+        })
     return out
 
 
@@ -636,8 +676,10 @@ def natal_chart(case, s):
             "avSigns": signs}
 
 
-def transit_ledger(case, t0, t1, s=None, bodies=None, signal=None):
-    """T §1.1 / §3.7 TransitLedger for the chart input `case` ({jd_ut, lat, lon, alt})."""
+def transit_ledger(case, t0, t1, s=None, bodies=None, signal=None, moon_signs=None):
+    """T §1.1 / §3.7 TransitLedger for the chart input `case` ({jd_ut, lat, lon, alt}). moon_signs: under an unknown
+    birth time, the natal Moon's signs over the birth date in time order (the chart's unknownTime.moonSigns values,
+    T §4.6); None at a known time."""
     s = settings() if s is None else s
     check_window(t0, t1)
     bodies = _check_bodies(bodies)
@@ -645,10 +687,12 @@ def transit_ledger(case, t0, t1, s=None, bodies=None, signal=None):
     nat = natal_chart(case, s)
     natal = {"moonSign": nat["moonSign"], "moonLon": nat["moonLon"], "lagnaSign": nat["lagnaSign"]}
     led = ledger(t0, t1, s, bodies, case, signal, ctx)
-    sat = saturn_cycle(natal, t0, t1, s, case, signal, ctx)
+    sc = {}
+    sat = saturn_cycle(natal, t0, t1, s, case, signal, ctx, _scan_out=sc)
     clipped = sat["search"]["clippedLo"] or sat["search"]["clippedHi"]
     return {"start": t0, "end": t1, "bodies": bodies, "basis": basis_of(s), "natal": natal,
             "initial": led["initial"], "events": led["events"], "saturn": sat,
+            "saturnByMoonSign": zones_by_moon_sign(moon_signs, s, sc["sign_segs"], sc["common"]),
             "warnings": warnings_for(s, bodies, clipped)}
 
 

@@ -1,5 +1,5 @@
 {
- "$comment": "Pre-epoch reference for test/core/settings-epoch.test.ts ('no behaviour change until adopt', D21). Computed by the engine of the release before the defaults epoch (the post-H, pre-C1 tree: src/engine unchanged except settings.ts, src/shared/{types,constants}.ts as before C1) from the epoch-0 settings as stored (theme, custom; themeRaman = theme with core.ayanamsa.mode RAMAN) and as that release's SettingsStore saved them after a user change on the theme file (themeUser: core.ayanamsa.mode USER, USER parameters untouched; themeKp: core.kp.enabled on, which applied the KP preset KRISHNAMURTI + Placidus). Projection: ayanamsa, Lagna and graha sidereal longitudes, birth panchanga. Never regenerate from the current code.",
+ "$comment": "Pre-epoch reference for test/core/settings-epoch.test.ts ('no behaviour change until adopt', D21). Computed by the engine of the release before the defaults epoch (the post-H, pre-C1 tree: src/engine unchanged except settings.ts, src/shared/{types,constants}.ts as before C1) from the epoch-0 settings as stored (theme, custom; themeRaman = theme with core.ayanamsa.mode RAMAN) and as that release's SettingsStore saved them after a user change on the theme file (themeUser: core.ayanamsa.mode USER, USER parameters untouched; themeKp: core.kp.enabled on, which applied the KP preset KRISHNAMURTI + Placidus). Projection: ayanamsa, Lagna and graha sidereal longitudes, birth panchanga. Never regenerate from the current code. One exception (Port-C ruling C121, docs/spec/panchanga.md §2.5.3 P4): SE's slow search at every latitude (ruling C51) moved panchanga.sun.sunrise, sunset and nextSunrise, so those three leaves alone were re-pinned once in every case from the raw-SE script oracle/tools/golden_sun.py, not from the engine (rise_trans of the Sun with SE_BIT_HINDU_RISING | SE_BIT_FORCE_SLOW_METHOD, geopos altitude 0, 1013.25 hPa, 15 °C; the sunrise from A(n) = (n − 0.75) − lon/360, the sunset from that sunrise, the next sunrise from A(n + 1)). pyswisseph 2.10.03 and sweph 2.10.04 give these values bit for bit; the pre-epoch engine's values (SE's fast search) lay 2.45 to 5.43 ms from them. Every other leaf is the pre-epoch engine's.",
  "cases": {
   "theme/pune1984": {
    "ayanamsa": {
@@ -23,9 +23,9 @@
    },
    "panchanga": {
     "sun": {
-     "sunrise": 2445890.5263976273,
-     "sunset": 2445891.070387672,
-     "nextSunrise": 2445891.5266326163,
+     "sunrise": 2445890.5263975654,
+     "sunset": 2445891.0703876223,
+     "nextSunrise": 2445891.526632646,
      "definition": "hinduGeometric"
     },
     "vara": {
@@ -116,9 +116,9 @@
    },
    "panchanga": {
     "sun": {
-     "sunrise": 2460157.511405123,
-     "sunset": 2460158.068300425,
-     "nextSunrise": 2460158.5117900623,
+     "sunrise": 2460157.51140506,
+     "sunset": 2460158.0683003967,
+     "nextSunrise": 2460158.5117900264,
      "definition": "hinduGeometric"
     },
     "vara": {
@@ -209,9 +209,9 @@
    },
    "panchanga": {
     "sun": {
-     "sunrise": 2445890.5263976273,
-     "sunset": 2445891.070387672,
-     "nextSunrise": 2445891.5266326163,
+     "sunrise": 2445890.5263975654,
+     "sunset": 2445891.0703876223,
+     "nextSunrise": 2445891.526632646,
      "definition": "hinduGeometric"
     },
     "vara": {
@@ -302,9 +302,9 @@
    },
    "panchanga": {
     "sun": {
-     "sunrise": 2460157.511405123,
-     "sunset": 2460158.068300425,
-     "nextSunrise": 2460158.5117900623,
+     "sunrise": 2460157.51140506,
+     "sunset": 2460158.0683003967,
+     "nextSunrise": 2460158.5117900264,
      "definition": "hinduGeometric"
     },
     "vara": {
@@ -395,9 +395,9 @@
    },
    "panchanga": {
     "sun": {
-     "sunrise": 2445890.5263976273,
-     "sunset": 2445891.070387672,
-     "nextSunrise": 2445891.5266326163,
+     "sunrise": 2445890.5263975654,
+     "sunset": 2445891.0703876223,
+     "nextSunrise": 2445891.526632646,
      "definition": "hinduGeometric"
     },
     "vara": {
@@ -488,9 +488,9 @@
    },
    "panchanga": {
     "sun": {
-     "sunrise": 2460157.511405123,
-     "sunset": 2460158.068300425,
-     "nextSunrise": 2460158.5117900623,
+     "sunrise": 2460157.51140506,
+     "sunset": 2460158.0683003967,
+     "nextSunrise": 2460158.5117900264,
      "definition": "hinduGeometric"
     },
     "vara": {
@@ -581,9 +581,9 @@
    },
    "panchanga": {
     "sun": {
-     "sunrise": 2445890.5263976273,
-     "sunset": 2445891.070387672,
-     "nextSunrise": 2445891.5266326163,
+     "sunrise": 2445890.5263975654,
+     "sunset": 2445891.0703876223,
+     "nextSunrise": 2445891.526632646,
      "definition": "hinduGeometric"
     },
     "vara": {
@@ -674,9 +674,9 @@
    },
    "panchanga": {
     "sun": {
-     "sunrise": 2460157.511405123,
-     "sunset": 2460158.068300425,
-     "nextSunrise": 2460158.5117900623,
+     "sunrise": 2460157.51140506,
+     "sunset": 2460158.0683003967,
+     "nextSunrise": 2460158.5117900264,
      "definition": "hinduGeometric"
     },
     "vara": {
@@ -767,9 +767,9 @@
    },
    "panchanga": {
     "sun": {
-     "sunrise": 2445890.5263976273,
-     "sunset": 2445891.070387672,
-     "nextSunrise": 2445891.5266326163,
+     "sunrise": 2445890.5263975654,
+     "sunset": 2445891.0703876223,
+     "nextSunrise": 2445891.526632646,
      "definition": "hinduGeometric"
     },
     "vara": {
@@ -860,9 +860,9 @@
    },
    "panchanga": {
     "sun": {
-     "sunrise": 2460157.511405123,
-     "sunset": 2460158.068300425,
-     "nextSunrise": 2460158.5117900623,
+     "sunrise": 2460157.51140506,
+     "sunset": 2460158.0683003967,
+     "nextSunrise": 2460158.5117900264,
      "definition": "hinduGeometric"
     },
     "vara": {

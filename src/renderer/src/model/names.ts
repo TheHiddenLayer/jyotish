@@ -401,11 +401,17 @@ export const YOGINI_PLANET: Record<YoginiName, PointId> = {
  * mode: IAST as the owner gave them (SCOPE's IAST rule), in English mode too like every Sanskrit proper name (the
  * header), and Devanagari letter for letter from the IAST (a lossless transliteration, not a new name). The born-of
  * planet is shown alongside by the caller.
+ *
+ * The third is धन्या / Dhanyā, as BPHS 46.196 prints it (ruling C75, 2026-12-13; it was धान्या / Dhānyā): `मङ्गला
+ * पिङ्गला धन्या भ्रामरी भद्रिका तथा`, and 46.197 `धन्यातो देवपूज्योऽभूद्` (Jupiter born of her). Read on two web
+ * editions of the Sanskrit in this chapter numbering, never downloaded: sanskritdocuments.org,
+ * doc_z_misc_sociology_astrology/par4650.html (chapters 46–50), and enjoylearningsanskrit.com,
+ * scriptures/parashara/chapter-46/verse-196 (`maṅgalā piṅgalā dhanyā bhrāmarī bhadrikā tathā`).
  */
 const YOGINI_NAMES: Record<YoginiName, { iast: string; devanagari: string }> = {
   Mangala: { iast: 'Maṅgalā', devanagari: 'मङ्गला' },
   Pingala: { iast: 'Piṅgalā', devanagari: 'पिङ्गला' },
-  Dhanya: { iast: 'Dhānyā', devanagari: 'धान्या' },
+  Dhanya: { iast: 'Dhanyā', devanagari: 'धन्या' },
   Bhramari: { iast: 'Bhrāmarī', devanagari: 'भ्रामरी' },
   Bhadrika: { iast: 'Bhadrikā', devanagari: 'भद्रिका' },
   Ulka: { iast: 'Ulkā', devanagari: 'उल्का' },

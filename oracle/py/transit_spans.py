@@ -15,7 +15,9 @@ existing oracle helpers:
   jdUtMin (`JD_MIN`, AC §1.3.1);
 - series.py: GO6 `house_from` (IR-SKY §5.1); dignity.py: the single Parāśarī sign lords (`LORD`, IR-DA §2.1 item 5);
 - timeinput.py: AC §4.2's offset resolution (`resolve_offsets`) and the clock path to JD UT (`clock_jd_ut`) for
-  `birth_case`, and the time error (`TimeError`).
+  `birth_case`, and the time error (`TimeError`);
+- panchanga.py: `wrap180` (panchanga §9.1, in [-180, 180)), the function by which unknown_time.py unwraps UT-7.1(a)'s
+  arcs, for the same unwrapped coordinates in GO §5.1 step 4.
 
 Instants are JD UT (float64). A span is half-open [start, end). Sign 0 = Aries .. 11 = Pisces; houses 1..12.
 
@@ -29,6 +31,8 @@ Entry points (GO §2-§5, §8):
     double_transit_targets(natal, x, reference, variant)            -> [Sx] or [Sx, Ls]          (GO §4.2)
     double_transit_spans(natal, s, x, reference, variant, t0, t1, signal) -> DoubleTransitSpans   (GO §4)
     transit_contacts_at(s, place, bodies, points, t0, t1, signal)    -> TransitContact[]          (GO §5.2)
+    edge_touches(pos, arc, U0, U1)                                   -> (upper touch, lower touch) (GO §5.1 step 4)
+    natal_points(natal, requested)                                   -> [{point, lon, birth?}]    (GO §5.1)
     transit_contacts(natal, s, bodies, natal_points, t0, t1, signal) -> TransitContacts           (GO §5)
     transit_spans_ext(case)                                          -> the `transit-spans-ext` dump object (GO §8)
     TOLERANCE(path), VARIANTS                                        -> compare.py / dump.py hooks (GO §8.2, §8.3)
@@ -38,6 +42,7 @@ import math
 
 import astro
 import dignity
+import panchanga
 import series
 import timeinput as ti
 import transits
@@ -53,8 +58,13 @@ _RANK = {p: i for i, p in enumerate(CANON)}
 _POINT_RANK = {p: i for i, p in enumerate(POINTS)}
 SIGN_LORD = dignity.LORD  # GO §1: the single Parāśarī lord of each sign, Aries = 0 (IR-DA §2.1 item 5)
 
-LOOKBACK_DAYS = 400.0  # GO §5.2 step 1: transits.ts PASSAGE_EDGE_DAYS
+LOOKBACK_DAYS = 400.0  # GO §5.2 step 1: GO5's own constant, transitSpans.ts CONTACT_LOOKBACK_DAYS
 MAX_POINTS = 10  # GO §5.1 step 1: As and the nine
+BIRTH_MARGIN = 1 / 86400  # GO §5.2 step 5 (D11): "1 s", the float64 expression 1 / 86400 d
+TOUCH_BAND_DAYS = 5 / 1440  # GO §5.1 step 4, §5.2: "5 min", transitSpans.ts TOUCH_BAND_DAYS
+TOUCH_DROP_DAYS = 10 / 1440  # GO §5.2 step 5 (D12): "10 min", transitSpans.ts TOUCH_DROP_DAYS
+TOUCH_TOLERANCE_DEG = 1e-9  # GO §5.1 step 4: ε, transitSpans.ts TOUCH_TOLERANCE_DEG
+BISECT_MS = 1 / 86400000  # GO §5.1 step 4: "1 ms", the band station's bisection stops at it
 
 # GO §3.1: the houses, counted inclusively from the transiting graha's sign, that it aspects (BPHS 26.2-5)
 GOCARA_ASPECT_HOUSES = {"Ju": (5, 7, 9), "Sa": (3, 7, 10)}
@@ -170,19 +180,75 @@ def birth_case(inp, off):
 
 def natal_chart(case, s, unknown=None):
     """GO §1: the natal chart that GO3 and GO5 read, computed as the chart computes it under s, at case["jd_ut"].
-    For a known time: {timeKnown: True, place, lagna, lons: {P: λ}}. For an unknown time, `unknown` is the
-    unknown_time.analyse result of the birth date and case["jd_ut"] its working moment (the chart's own instant):
-    timeKnown False, the same positions at the working moment, `arcs` {P: (lo, hi)} (UT-8, lo normalised, hi = lo + the
-    arc's width) and `indeterminate`, the keys UT-7.2 lists (its `bodies.<P>.sign` keys among them)."""
+    For a known time: {timeKnown: True, place, lagna, lons: {P: λ}, birth: (jd_ut, jd_ut)}. For an unknown time,
+    `unknown` is the unknown_time.analyse result of the birth date under the same settings, and case["jd_ut"] its
+    working moment (the chart's own instant): timeKnown False, the same positions at the working moment, `arcs`
+    {P: {lo, hi, startLon, endLon, stations}} (UT-8: lo normalised, hi = lo + the arc's width; UT-7.1(a)'s λ(U0), λ(U1)
+    and stations inside the day), `touches` {P: (upper, lower)} (GO §5.1 step 4, edge_touches), `indeterminate`, the
+    keys UT-7.2 lists (its `bodies.<P>.sign` keys among them), and `birth` the birth day (U0, U1). `birth` is the time
+    of birth that GO §5.1 steps 3-4 give each graha's point."""
     place = {"lat": case["lat"], "lon": case["lon"], "alt": float(case.get("alt", 0.0) or 0.0)}
     b = astro.chart_bodies(case["jd_ut"], place["lat"], place["lon"], place["alt"], s)
     out = {"timeKnown": unknown is None, "place": place,
            "lagna": astro.lagna(case["jd_ut"], place["lat"], place["lon"]), "lons": {p: b[p]["lon"] for p in CANON},
-           "arcs": None, "indeterminate": frozenset()}
+           "arcs": None, "touches": None, "indeterminate": frozenset(), "birth": (case["jd_ut"], case["jd_ut"])}
     if unknown is not None:
-        out["arcs"] = {p: (unknown["arcs"][p]["lo"], unknown["arcs"][p]["hi"]) for p in CANON}
+        u0, u1 = unknown["ctx"]["U0"], unknown["ctx"]["U1"]
+        out["arcs"] = {p: {k: unknown["arcs"][p][k] for k in ("lo", "hi", "startLon", "endLon", "stations")}
+                       for p in CANON}
+        ctx = _Ctx(s, place)
+        out["touches"] = {p: edge_touches(lambda t, p=p: ctx.position(p, t), out["arcs"][p], u0, u1) for p in CANON}
         out["indeterminate"] = frozenset(unknown["indeterminate"]) | frozenset(unknown["conditional"])
+        out["birth"] = (u0, u1)
     return out
+
+
+def _band_station(speed, a, b):
+    """GO §5.1 step 4: the station in the band [a, b] (the 5 min before U0 or after U1), or None. There is one when the
+    speeds at a and b are both nonzero and of opposite signs. It is bisected while b − a > 1 ms: with m the midpoint,
+    a = m when the speed at m has the sign of the speed at the band's lower end, else b = m (a zero speed has neither
+    sign). The station is the final midpoint."""
+    va, vb = speed(a), speed(b)
+    if va == 0 or vb == 0 or (va > 0) == (vb > 0):
+        return None
+    while b - a > BISECT_MS:
+        m = (a + b) / 2
+        vm = speed(m)
+        if vm != 0 and (vm > 0) == (va > 0):
+            a = m
+        else:
+            b = m
+    return (a + b) / 2
+
+
+def edge_touches(pos, arc, U0, U1):
+    """GO §5.1 step 4 (D12, F10): (upper, lower), the touch {jdUt, retrograde} of the edge norm(arc.hi), resp.
+    norm(arc.lo), or None. pos(t) is the chart's position function (λ, v) of GO §5.1 step 3; arc is UT-7.1(a)'s
+    {startLon, endLon, stations}. The stations at the birth day are, in time order, one in [U0 − 5 min, U0], arc's
+    stations and one in [U1, U1 + 5 min]. With u(λ) = startLon + wrap180(λ − startLon), u0 = startLon, u1 = u(endLon)
+    and x_s = u(λ(s)): the upper edge is touched at the station of greatest x_s (the first on a tie) when
+    x_s ≥ max(u0, u1) − ε, a retrograde station; the lower edge at the station of least x_s (the first on a tie) when
+    x_s ≤ min(u0, u1) + ε, a direct one."""
+    def speed(t):
+        return pos(t)[1]
+
+    before = _band_station(speed, U0 - TOUCH_BAND_DAYS, U0)
+    after = _band_station(speed, U1, U1 + TOUCH_BAND_DAYS)
+    stations = ([] if before is None else [before]) + list(arc["stations"]) + ([] if after is None else [after])
+    if not stations:
+        return None, None
+    start = arc["startLon"]
+
+    def u(lon):
+        return start + panchanga.wrap180(lon - start)
+
+    u0, u1 = start, u(arc["endLon"])
+    xs = [(u(pos(t)[0]), t) for t in stations]
+    x_hi, t_hi = max(xs, key=lambda e: e[0])  # max and min keep the first of equal keys: the first in time order
+    x_lo, t_lo = min(xs, key=lambda e: e[0])
+    upper = {"jdUt": t_hi, "retrograde": True} if x_hi >= max(u0, u1) - TOUCH_TOLERANCE_DEG else None
+    lower = {"jdUt": t_lo, "retrograde": False} if x_lo <= min(u0, u1) + TOUCH_TOLERANCE_DEG else None
+    return upper, lower
 
 
 def _sign(lon):
@@ -245,9 +311,10 @@ def basis_of(s):
 
 def transit_sign_spans(s, place, bodies, t0, t1, signal=None):
     """GO §2 TransitSignSpans {start, end, basis, spans: [{body, signs, vakra}]} for `bodies`, in CANON order. `place`
-    ({lat, lon, alt}) is read only under topocentric positions, as the observer."""
-    transits.check_window(t0, t1)
+    ({lat, lon, alt}) is read only under topocentric positions, as the observer. `bodies` is checked before the window
+    (GO §2.1, the order of the checks)."""
     bodies = _check_bodies(bodies)
+    transits.check_window(t0, t1)
     ctx = _Ctx(s, place, signal)
     return {"start": t0, "end": t1, "basis": basis_of(s), "spans": [_body_spans(ctx, b, t0, t1) for b in bodies]}
 
@@ -283,11 +350,12 @@ def _check_target(target_sign):
 
 
 def gocara_aspect_spans(s, place, body, target_sign, t0, t1, signal=None):
-    """GO §3 GocaraAspectSpans {body, targetSign, occupy, aspect, tag, source}."""
-    transits.check_window(t0, t1)
+    """GO §3 GocaraAspectSpans {body, targetSign, occupy, aspect, tag, source}. `body`, then `targetSign`, then the
+    window (GO §2.1, the order of the checks)."""
     if body not in GOCARA_ASPECT_HOUSES:
         raise _invalid("body must be 'Ju' or 'Sa', not %r" % (body,))
     target = _check_target(target_sign)
+    transits.check_window(t0, t1)
     spans = transit_sign_spans(s, place, [body], t0, t1, signal)["spans"][0]
     return _aspect_record(body, target, spans["signs"])
 
@@ -365,9 +433,10 @@ def interval_double_transit(targets, ju_signs, sa_signs):
 
 def double_transit_spans(natal, s, x, reference, variant, t0, t1, signal=None):
     """GO §4 DoubleTransitSpans {spans, variant, unverified: true, source} for bhāva x counted from the natal Lagna or
-    Moon. `natal` is natal_chart's; its place is the transits' observer under topocentric positions."""
-    transits.check_window(t0, t1)
+    Moon. `natal` is natal_chart's; its place is the transits' observer under topocentric positions. `x`, `reference`
+    and `variant`, then the window, then cancellation and the natal chart (GO §2.1, the order of the checks)."""
     x = _check_double(x, reference, variant)
+    transits.check_window(t0, t1)
     if signal is not None and signal.aborted:  # GO §4.2 step 2: checked before the natal chart is read
         raise TransitError("CANCELLED", "cancelled")
     targets = double_transit_targets(natal, x, reference, variant)
@@ -381,23 +450,70 @@ def double_transit_spans(natal, s, x, reference, variant, t0, t1, signal=None):
 # ---------------------------------------------------------------------------------------------
 
 
+def _finite(x):
+    return not isinstance(x, bool) and isinstance(x, (int, float)) and math.isfinite(x)
+
+
 def _check_points(points):
+    """GO §5.2's refusals of `points`: not a list; an element that is not an object; a label other than As or a graha
+    id of CANON; a lon not finite in [0, 360); a birth, when present, that is not a closed interval {start, end} of
+    finite instants with start <= end; a touch, when present in a birth, that is not an object, whose jdUt is not a
+    finite number in [start − 5 min, end + 5 min], or whose retrograde is not a bool. A key that is present holds a
+    value: None is refused."""
+    if not isinstance(points, list):
+        raise _invalid("points must be a list, not %r" % (points,))
     for p in points:
-        lon = p.get("lon") if isinstance(p, dict) else None
-        if isinstance(lon, bool) or not isinstance(lon, (int, float)) or not math.isfinite(lon) or not 0 <= lon < 360:
+        label = p.get("point") if isinstance(p, dict) else None
+        if not isinstance(label, str) or label not in _POINT_RANK:
+            raise _invalid("a point label must be 'As' or a graha id, not %r" % (label,))
+        lon = p["lon"] if "lon" in p else None
+        if not _finite(lon) or not 0 <= lon < 360:
             raise _invalid("a point longitude must be finite in [0, 360), not %r" % (lon,))
-
-
-def _passes(crossings):
-    """GO §5.2 steps 3-4: the contacts among one arc classifier's crossings (the boundary at P itself: 11 -> 0 direct,
-    0 -> 11 retrograde), in time order, each with its pass in the run of alternating contacts."""
-    out = []
-    for c in crossings:
-        if (c["from"], c["to"]) not in ((11, 0), (0, 11)):
+        if "birth" not in p:
             continue
+        b = p["birth"]
+        span = (b.get("start"), b.get("end")) if isinstance(b, dict) else (None, None)
+        if not _finite(span[0]) or not _finite(span[1]) or span[0] > span[1]:
+            raise _invalid("a time of birth must be a closed interval of finite instants, not %r" % (b,))
+        if "touch" in b:
+            touch = b["touch"]
+            jd, retro = (touch.get("jdUt"), touch.get("retrograde")) if isinstance(touch, dict) else (None, None)
+            if (not _finite(jd) or not span[0] - TOUCH_BAND_DAYS <= jd <= span[1] + TOUCH_BAND_DAYS
+                    or not isinstance(retro, bool)):
+                raise _invalid("a touch must be a station {jdUt, retrograde} within 5 min of the time of birth, not %r"
+                               % (touch,))
+
+
+def _at_point(crossings):
+    """GO §5.2 step 3: the contacts among one arc classifier's crossings, the boundary at P itself (11 -> 0 direct,
+    0 -> 11 retrograde), in time order."""
+    return [c for c in crossings if (c["from"], c["to"]) in ((11, 0), (0, 11))]
+
+
+def _passes(contacts):
+    """GO §5.2 step 4: each contact, in time order, with its pass in the run of alternating contacts."""
+    out = []
+    for c in contacts:
         k = out[-1][1] + 1 if out and out[-1][0]["motion"] != c["motion"] else 1
         out.append((c, k))
     return out
+
+
+def _touched_run(contacts, birth, lo, t1):
+    """GO §5.2 step 5 (D12, F10): the run of a graha's own point whose birth carries a touch. The scan's crossings with
+    T0 − 1 s <= jdUt <= T1 + 1 s or |jdUt − touch.jdUt| <= 10 min are dropped; in their place, when
+    lo <= touch.jdUt <= t1, the pair at touch.jdUt is counted (direct then retrograde at a retrograde station,
+    retrograde then direct otherwise), marked `pair`: never emitted."""
+    touch = birth["touch"]
+    tj = touch["jdUt"]
+    kept = [c for c in contacts
+            if not (birth["start"] - BIRTH_MARGIN <= c["jdUt"] <= birth["end"] + BIRTH_MARGIN
+                    or abs(c["jdUt"] - tj) <= TOUCH_DROP_DAYS)]
+    if lo <= tj <= t1:
+        motions = ("direct", "retrograde") if touch["retrograde"] else ("retrograde", "direct")
+        kept.extend({"jdUt": tj, "motion": m, "pair": True} for m in motions)
+        kept.sort(key=lambda c: c["jdUt"])  # stable: the pair keeps its order
+    return kept
 
 
 def _contact_key(c):
@@ -416,20 +532,29 @@ def _contacts(ctx, bodies, points, t0, t1):
                 return transits.c_arc(lon, b0)
 
             tr, stations, cr = transits.scan(ctx, body, lo, t1, t0, t1, {"arc": arc})
-            runs = _passes(cr["arc"])
+            contacts = _at_point(cr["arc"])
             # GO §5.2 step 5 (F2, F3, D9): a body whose longitude at t0 equals P bit for bit is on P at t0. Its first
             # crossing at P after t0, when retrograde and before its first located station after t0, is its departure:
             # the contact at t0, counted in the run, not emitted.
             departure = None
             if tr.lon(t0) == b0:
-                first = next((c for c, _k in runs if c["jdUt"] > t0), None)
+                first = next((c for c in contacts if c["jdUt"] > t0), None)
                 next_station = min((t for t, _kind in stations if t > t0), default=math.inf)
                 if first is not None and first["motion"] == "retrograde" and first["jdUt"] < next_station:
                     departure = first
-            for c, k in runs:
-                if t0 < c["jdUt"] < t1 and c is not departure:
-                    out.append({"body": body, "point": p["point"], "pointLon": b0, "jdUt": c["jdUt"],
-                                "motion": c["motion"], "pass": k})
+            # GO §5.2 step 5 (F7, D11): the graha's own point with a time of birth [T0, T1]: its crossings of that point
+            # with T0 − 1 s <= jdUt <= T1 + 1 s are its natal position, counted in the run, not emitted. When the birth
+            # carries a touch (D12), the run is _touched_run's.
+            birth = p.get("birth") if p["point"] == body else None
+            if birth is not None and "touch" in birth:
+                contacts = _touched_run(contacts, birth, lo, t1)
+            for c, k in _passes(contacts):
+                if not t0 < c["jdUt"] < t1 or c is departure or c.get("pair"):
+                    continue
+                if birth is not None and birth["start"] - BIRTH_MARGIN <= c["jdUt"] <= birth["end"] + BIRTH_MARGIN:
+                    continue
+                out.append({"body": body, "point": p["point"], "pointLon": b0, "jdUt": c["jdUt"],
+                            "motion": c["motion"], "pass": k})
     out.sort(key=_contact_key)
     return out
 
@@ -440,40 +565,64 @@ def _dump_contact_key(c):
 
 
 def transit_contacts_at(s, place, bodies, points, t0, t1, signal=None):
-    """GO §5.2: the contacts of `bodies` with `points` ([{point, lon}], each lon finite in [0, 360)) inside (t0, t1),
-    with passes counted over the lookback [max(jdUtMin, t0 − 400), t1]; a departure from P at t0 is counted, not
-    emitted."""
-    transits.check_window(t0, t1)
+    """GO §5.2: the contacts of `bodies` with `points` ([{point, lon, birth?}]: the label As or a graha id, each lon
+    finite in [0, 360), birth a closed interval {start, end, touch?}, touch a station {jdUt, retrograde}) inside
+    (t0, t1), with passes counted over the lookback [max(jdUtMin, t0 − 400), t1]. Counted, not emitted: a departure
+    from P at t0, a graha's crossings of its own point within its time of birth ± 1 s and, for a point whose birth
+    carries a touch, the pair at the station in place of the crossings near it. The bodies and the points are checked
+    before the window, as GO §5.2 orders them."""
     bodies = _check_bodies(bodies)
     _check_points(points)
+    transits.check_window(t0, t1)
     return _contacts(_Ctx(s, place, signal), bodies, points, t0, t1)
 
 
-def natal_points(natal, requested):
-    """GO §5.1 steps 1, 3 and 4: the requested points' {point, lon}, As first, then CANON. Under an unknown birth time
-    As is refused and each graha gives the two edges of its day range, ascending, one when equal."""
+def _check_requested(requested):
+    """GO §5.1 step 1: natalPoints non-empty, at most 10, no duplicate, each As or a graha id of CANON."""
     if (not isinstance(requested, list) or not requested or len(requested) > MAX_POINTS
-            or any(p not in _POINT_RANK for p in requested) or len(set(requested)) != len(requested)):
+            or any(not isinstance(p, str) or p not in _POINT_RANK for p in requested)
+            or len(set(requested)) != len(requested)):
         raise _invalid("natalPoints %r" % (requested,))
+
+
+def natal_points(natal, requested):
+    """GO §5.1 steps 1, 3 and 4: the requested points' {point, lon, birth}, As first, then CANON. Under an unknown birth
+    time As is refused and each graha gives the two edges of its day range, ascending, one when equal. Each graha's
+    point carries the chart's time of birth, {start: T0, end: T1}: the chart instant twice, or the birth day U0, U1; the
+    Lagna's carries none. An edge touched at a station (natal["touches"]) carries it as birth.touch; when the two edges
+    are one point, it carries the upper edge's touch, or else the lower edge's."""
+    _check_requested(requested)
     out = []
     for p in POINTS:
         if p not in requested:
             continue
+        if p == "As":
+            if not natal["timeKnown"]:
+                raise _invalid(MSG_AS)
+            out.append({"point": p, "lon": natal["lagna"]})
+            continue
+        birth = {"start": natal["birth"][0], "end": natal["birth"][1]}
         if natal["timeKnown"]:
-            out.append({"point": p, "lon": natal["lagna"] if p == "As" else natal["lons"][p]})
-        elif p == "As":
-            raise _invalid(MSG_AS)
+            out.append({"point": p, "lon": natal["lons"][p], "birth": birth})
         else:
-            lo, hi = natal["arcs"][p]
-            edges = sorted({astro.norm(lo), astro.norm(hi)})
-            out.extend({"point": p, "lon": e} for e in edges)
+            upper_touch, lower_touch = natal["touches"][p]
+            lower, upper = astro.norm(natal["arcs"][p]["lo"]), astro.norm(natal["arcs"][p]["hi"])
+            if lower == upper:
+                edges = [(lower, upper_touch if upper_touch is not None else lower_touch)]
+            else:
+                edges = sorted([(lower, lower_touch), (upper, upper_touch)], key=lambda e: e[0])
+            for lon, touch in edges:
+                b = dict(birth) if touch is None else dict(birth, touch=dict(touch))
+                out.append({"point": p, "lon": lon, "birth": b})
     return out
 
 
 def transit_contacts(natal, s, bodies, requested, t0, t1, signal=None):
-    """GO §5 TransitContacts {contacts} of `bodies` with the natal points `requested`."""
-    transits.check_window(t0, t1)
+    """GO §5 TransitContacts {contacts} of `bodies` with the natal points `requested`. `bodies`, then `natalPoints`,
+    then the window, then cancellation and the natal chart (GO §2.1, the order of the checks; GO §5.1 steps 1-2)."""
     bodies = _check_bodies(bodies)
+    _check_requested(requested)
+    transits.check_window(t0, t1)
     if signal is not None and signal.aborted:
         raise TransitError("CANCELLED", "cancelled")
     points = natal_points(natal, requested)

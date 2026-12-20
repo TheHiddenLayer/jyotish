@@ -38,9 +38,9 @@ EXTERNAL = {
     "bhavesha-ext": [("bhavesha", "bhavesha_ext")],  # IR-OV: OV1 + OV2
     "bhava-links-ext": [("bhava_links", "bhava_links_ext")],  # IR-DA: DA1
     "dasha-window-ext": [("dasha_window", "dasha_window_ext")],  # IR-DA: DA2, DA3
-    "sensitivity-window-ext": [("sensitivity", "sensitivity_window_ext")],  # IR-BT: BT1, BT2, BT5, VA1, VA2
+    "sensitivity-window-ext": [("sensitivity", "sensitivity_window_ext")],  # IR-BT: BT1, BT2, VA1, VA2 (BT5 unit-tested on both sides, IR-BT §12 Q7)
     "karaka-stability-ext": [("karaka_stability", "karaka_stability_ext")],  # IR-JA: JA1, JA2, JA3, JA4
-    "av-trace-ext": [("strength", "av_trace_ext")],  # IR-AV: AV1–AV4, AV6
+    "av-trace-ext": [("strength", "av_trace_ext")],  # IR-AV: AV1–AV4 (AV6 is compared by unknown-ext; IR-AV §9, §12 Q10)
 }
 
 # Extension keys, in dump order after "dashas-ext" (= src/engine/dumpExt/index.ts DUMP_EXT_KEYS)

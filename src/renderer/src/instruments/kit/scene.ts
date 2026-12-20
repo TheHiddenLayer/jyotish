@@ -92,6 +92,27 @@ export interface HitTarget {
   box: Box
   label: string
   data?: Data
+  /** A closed outline (an SVG path's `d`) drawn as the target's focus ring in place of its box's edge (`hitOutlined`). */
+  outline?: string
+  /** The row of a grid drawing the target is a cell of (a `grid` mount groups its targets by it, IK.md §4). */
+  row?: string
+  /** A pointer's words for the target, drawn as its `<rect>`'s `<title>` child (`titleHit`, IK.md §4). */
+  title?: string
+}
+
+/**
+ * A grid drawing's hit targets by `row` (IK.md §4): the rows in the order of each one's first target, a row's targets in
+ * scene order, and the targets with no row (`loose`, which no grid may have) apart.
+ */
+export function hitRows(hits: readonly HitTarget[]): { rows: [string, HitTarget[]][]; loose: HitTarget[] } {
+  const rows = new Map<string, HitTarget[]>()
+  const loose: HitTarget[] = []
+  for (const h of hits) {
+    if (h.row === undefined) loose.push(h)
+    else if (rows.has(h.row)) rows.get(h.row)!.push(h)
+    else rows.set(h.row, [h])
+  }
+  return { rows: [...rows], loose }
 }
 
 export interface Scene {
@@ -286,11 +307,36 @@ export class SceneBuilder {
     return textBox(x, y, this.measure(text, size, weight), size, anchor)
   }
 
-  /** An invisible hit target, grown to 24 × 24 px about its mark's box where the mark is smaller. */
-  hit(key: string, box: Box, label: string, data?: Data): void {
+  /**
+   * An invisible hit target, grown to 24 × 24 px about its mark's box where the mark is smaller; in a grid drawing, a
+   * cell of `row` (IK.md §4).
+   */
+  hit(key: string, box: Box, label: string, data?: Data, row?: string): void {
     const gx = Math.max(0, (24 - (box.x1 - box.x0)) / 2)
     const gy = Math.max(0, (24 - (box.y1 - box.y0)) / 2)
-    this.hits.push({ key, box: { x0: box.x0 - gx, y0: box.y0 - gy, x1: box.x1 + gx, y1: box.y1 + gy }, label, ...(data ? { data } : {}) })
+    this.hits.push({ key, box: { x0: box.x0 - gx, y0: box.y0 - gy, x1: box.x1 + gx, y1: box.y1 + gy }, label, ...(data ? { data } : {}), ...(row === undefined ? {} : { row }) })
+  }
+
+  /**
+   * A hit target whose focus ring is its mark's own outline (a closed SVG path, e.g. a sector's `sectorD`), not the edge
+   * of its box: the box is the hit area, grown to 24 × 24 px as `hit` grows it (the DOM audit's target check reads it).
+   */
+  hitOutlined(key: string, box: Box, outline: string, label: string, data?: Data, row?: string): void {
+    this.hit(key, box, label, data, row)
+    this.hits[this.hits.length - 1] = { ...this.hits[this.hits.length - 1]!, outline }
+  }
+
+  /**
+   * Gives the hit target `key` (the last added of that key) a pointer's words, drawn as its `<rect>`'s `<title>` child
+   * (an SVG `title` attribute shows nothing): a target laid over a text keeps the words a pointer read there (IK.md §4).
+   */
+  titleHit(key: string, title: string): void {
+    for (let i = this.hits.length - 1; i >= 0; i--)
+      if (this.hits[i]!.key === key) {
+        this.hits[i] = { ...this.hits[i]!, title }
+        return
+      }
+    throw new Error(`titleHit: no hit target ${key}`)
   }
 
   /** The scene. Over a base, its static layer is the base's own array, and its texts and hit targets are the base's objects followed by the ones added. */

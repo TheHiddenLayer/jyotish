@@ -23,7 +23,7 @@ import { nakshatraName, nakshatraNameMode, pointAbbr, signAbbr, signName } from 
 import { birthWallParts, chartZone, fmtBirth, formatOffset, zoneAbbr } from '../model/time'
 import { vargaTitle } from '../model/vargaNames'
 import { useApp } from '../state'
-import { highlightRuns, rankCommands, SEARCH_PLACEHOLDER, type Command, type RankedCommand } from './commands'
+import { enterCommand, highlightRuns, paletteQuery, paletteRows, SEARCH_PLACEHOLDER, type Command, type RankedCommand } from './commands'
 import { LAGNA_VARIES_TITLE, lagnaFact, moonFact, moonOverDayTitle, PADA_VARIES_TITLE, POSITION_VARIES_TITLE, positionVaries, SIGN_VARIES_TITLE, signVaries, workingMoment, workingWords } from './identity'
 import { ariaKeys } from './keymap'
 
@@ -49,9 +49,8 @@ export function CommandPalette(props: {
   const listRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const lid = useId()
-  const commandsOnly = deferred.trimStart().startsWith('>')
-  const q = commandsOnly ? deferred.trimStart().slice(1) : deferred
-  const groups = useMemo(() => rankCommands(commandsOnly ? props.commands.filter((c) => c.group === 'Commands') : props.commands, q), [props.commands, q, commandsOnly])
+  const q = paletteQuery(deferred).query
+  const groups = useMemo(() => paletteRows(props.commands, deferred), [props.commands, deferred])
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups])
   const cur: RankedCommand | undefined = flat[Math.min(sel, flat.length - 1)]
   const indexOf = useMemo(() => new Map(flat.map((it, i) => [it, i])), [flat])
@@ -91,7 +90,8 @@ export function CommandPalette(props: {
       if (flat.length) setSel((s) => (Math.min(s, flat.length - 1) + (e.key === 'ArrowDown' ? 1 : -1) + flat.length) % flat.length)
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      run(cur?.cmd, e.metaKey || e.ctrlKey)
+      // the field's own query, which the deferred list may not have drawn yet (`enterCommand`)
+      run(enterCommand(props.commands, query, deferred, sel), e.metaKey || e.ctrlKey)
     } else if (e.key === 'Tab') {
       e.preventDefault() // the palette is modal: focus stays in the field
     }
@@ -203,7 +203,9 @@ function Preview({ cmd, chart }: { cmd: Command | undefined; chart: ChartResult 
 
 /**
  * A chart row's preview: the chart header's Born grammar, the chart, its Lagna and Moon, and the positions. An unknown
- * birth time states nothing it decides (shell/identity.ts, as the header): `time unknown · working 12:00 IST`,
+ * birth time states nothing it decides (shell/identity.ts, as the header): `time unknown`, then the working moment with
+ * its own offset inside one span under the header's title, `working 12:00 IST (UTC+05:30)`, never the offset as a field
+ * of its own (SCOPE C170, C175: New York's 2021-11-07 began on EDT, and such a field read as the date's one offset);
  * `Lagna varies · Moon Puṣya or Āśleṣā`, `As varies`, and the other positions, the working moment's, each part marked
  * where its text can change (PositionsGrid). Every figure in the display's numerals (the offset and the pāda were Latin
  * beside Devanagari dates).
@@ -217,27 +219,33 @@ function ChartPreview({ chart: c }: { chart: ChartResult }): React.JSX.Element {
   const working = workingMoment(c, zone)
   return (
     <>
-      {/* The chart header's Born grammar: the zone's short name joins the clock, the offset is its own item. */}
+      {/* The chart header's Born grammar: the zone's short name joins the clock; a known time's offset is its own item,
+          an unknown time's is the working moment's, inside its span (C170, C175). */}
       <p className="rule">
         {placeText(c.input.place)} ·{' '}
         {working ? (
           <>
             <span className="num">{formatDate(birthWallParts(c.input, c.time, zone), display.format.date, numerals)}</span> · <span className="nw">time unknown</span> ·{' '}
-            <span className="nw" title={`The birth time is unknown: the chart is ${workingWords(working)}, as a working assumption.`}>
+            <span
+              className="nw"
+              title={`The birth time is unknown: the chart is ${workingWords(working)}, ${formatClock(working.wall, { clock: display.format.clock, showSeconds: true, numerals })}${abbr ? ` ${abbr}` : ''}, as a working assumption.`}
+            >
               working{' '}
               <span className="num">
                 {formatClock(working.wall, { clock: display.format.clock, numerals })}
-                {abbr && ` ${abbr}`}
+                {abbr && ` ${abbr}`} ({offset})
               </span>
             </span>
           </>
         ) : (
-          <span className="num">
-            {fmtBirth(c.input, c.time, zone, display, false)}
-            {abbr && ` ${abbr}`}
-          </span>
-        )}{' '}
-        · <span className="num">{offset}</span>
+          <>
+            <span className="num">
+              {fmtBirth(c.input, c.time, zone, display, false)}
+              {abbr && ` ${abbr}`}
+            </span>{' '}
+            · <span className="num">{offset}</span>
+          </>
+        )}
       </p>
       {/* A picture of the chart: the row names it; nothing in it takes focus or is read twice. */}
       <div className="pal-chart" aria-hidden="true" inert>

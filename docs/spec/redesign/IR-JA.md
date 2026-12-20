@@ -45,7 +45,7 @@ Labels, as in IR-BT and IR-DA:
 | BPHS | R. Santhanam, *Brihat Parasara Hora Sastra*, ch. 32 vv. 1–17, as quoted [VERIFIED] in JM §6 | ranking by degrees traversed in the sign; Rāhu "deduct his longitude … from 30"; the eight names; "both become the same Karak … a deficit of one Karak" |
 | PVR | P.V.R. Narasimha Rao, *Vedic Astrology: An Integrated Approach*, as quoted [VERIFIED] in JM §6 and §13 | §8.2 (eight kārakas, Rāhu from the end of his sign; on a tie "the next karakatwa will have no ruler"), §8.5 answer to Ex. 11 (CK-01), Table 14 (CK-03), §7.3.6 (the kārakāṃśa) |
 | AM-MOON | astromitra.com, "Moon Transit / Moon Ingress Dates" for 1980 (`https://astromitra.com/transit/moon-ingress-dates/1980/`), read with a web fetch | the 13 rows whose ingress falls in March 1980 (Vi, 3 Mar 03:07, to Vi, 30 Mar 09:15) and the row of the 29 Feb Le ingress, which runs into March. The page states: "Times are in IST for New Delhi, in the sidereal zodiac (Lahiri)." Row "16 Mar 1980, 20:05": the Moon enters Pisces |
-| AM-SAT | astromitra.com, "Saturn Ingress Dates" for 1980 (`https://astromitra.com/transit/saturn-ingress-dates/1980/`), read with a web fetch | the table "Saturn Transit 1980 (Sidereal)", row "Leo R \| 15 Mar 1980, 04:23" (R: "Enters While Retrograde"): Saturn re-enters Leo. The page states: "Times are in IST for New Delhi, in the sidereal zodiac (Lahiri)." Used only in §9.1 (JA1-P-01) and §11 Q17, to measure the page's ayanāṃśa offset; slow-graha ingress times are not compared |
+| AM-SAT | astromitra.com, "Saturn Ingress Dates" for 1980 (`https://astromitra.com/transit/saturn-ingress-dates/1980/`), read with a web fetch (again on 2026-12-11 in Port-C) | the table "Saturn Transit 1980 (Sidereal)", rows "Virgo \| 4 Nov 1979, 01:52 \| 15 Mar 1980, 04:23", "Leo R \| 15 Mar 1980, 04:23 \| 27 Jul 1980, 10:10" (R: "Enters While Retrograde") and "Virgo \| 27 Jul 1980, 10:10 \| 6 Oct 1982, 07:30": Saturn enters Vi, re-enters Le, enters Vi again and leaves it for Li at those times. The page states: "Times are in IST for New Delhi, in the sidereal zodiac (Lahiri)." Used only in §9.1 (JA1-P-01, the page's model) and §11 Q17, to identify the page's convention; slow-graha ingress times are not compared with SWE's |
 | SWE | pyswisseph 2.10.03 with `resources/ephe`, Lahiri, mean node, geocentric, worked by the method of §9.0 from this text, JM, AC and UT only (no repository code) | the derived vectors of §9 |
 
 Other pages were tried and not used. Drik Panchang's transit pages showed a robot check, which was not attempted.
@@ -60,12 +60,15 @@ What the sources say, in short:
   they test, the kāraka assignment, is the classical one.
 - **The kārakāṃśa.** [VERIFIED JM §6.2, PVR §7.3.6, BPHS 33.1] It is the navāṃśa sign of the Ātmakāraka, read from
   the graha's actual longitude (Rāhu included).
-- **A published event time.** [VERIFIED AM-MOON] The page prints 13 March 1980 Moon ingresses to the minute, and the
-  29 Feb ingress whose row runs into March. Every one of these 14 times equals SWE's instant plus 11.4 to 21.8 s,
-  truncated to the minute (§9.1, JA1-P-01). That is what an ayanāṃśa about 9″ larger than SWE's Lahiri gives, and
-  AM-SAT shows the same offset (§11 Q17). Rounding with a constant offset fits the 14 rows as well, but only with an
-  offset of −18.6 to −8.2 s, which would need a smaller ayanāṃśa; AM-SAT rules that out. One of the ingresses, 16 Mar
-  1980 20:05 IST, falls in JA1-P-01's window; the tests compare it at ±60 s.
+- **A published event time.** [VERIFIED AM-MOON, AM-SAT] The page prints 13 March 1980 Moon ingresses to the minute,
+  and the 29 Feb ingress whose row runs into March. Its longitudes are SWE's sidereal longitudes plus the nutation in
+  longitude Δψ: the apparent tropical longitude less the mean, nutation-free Lahiri ayanāṃśa. That model, with each
+  instant truncated to the minute, gives the printed minute in all 14 Moon rows and in AM-SAT's four Saturn sign
+  changes from 1979-11-04 to 1982-10-06, where Δψ runs from −8.8″ to −18.1″ (§9.1 JA1-P-01, the page's model; §11
+  Q17). Rounding gives it in 8 of the 14 Moon rows and 1 of the 4 Saturn rows. A constant offset from SWE fits the
+  Moon rows, under truncation or under rounding, but no constant fits the Saturn rows. The model is an inference from
+  these 18 rows; the page does not state it. One of the ingresses, 16 Mar 1980 20:05 IST, falls in JA1-P-01's window:
+  the tests compare SWE's instant with it at ±60 s, and the model's instant to the minute.
 
 ---
 
@@ -92,10 +95,31 @@ What the sources say, in short:
   The reason: with `FLG_TOPOCTR`, SE returns a node's geocentric longitude unchanged, bit for bit (both node types,
   2 000 random instants and observers, 2026-12-11), but a speed that is not the rate of that longitude. At Chennai on
   JD 2444313.552088737 the true node's geocentric speed is −0.0011877°/d, its `FLG_TOPOCTR` speed −0.0032407°/d, and
-  the numeric rate of the returned longitude −0.0011878°/d. At the true node's first 12 stations from 2000-01-01, the
-  `FLG_TOPOCTR` speed changes sign 2.35–2.45 h before the longitude turns, where the longitude differs from its
-  extreme by up to 0.44″ (§9.2 JA2-D-04). The mean node's two speeds differ by up to 2.1e-6°/d. The chart's
+  the numeric rate of the returned longitude −0.0011878°/d. At the true node's first 12 stations from 2000-01-01, at
+  Chennai, the `FLG_TOPOCTR` speed changes sign 2.35–2.45 h before the longitude turns, where the longitude differs
+  from its extreme by up to 0.45″ (0.4499″ at the 2000-03-13 station; 0.446″ at §9.2 JA2-D-04's, 2000-03-02). The
+  mean node's two speeds differ by up to 2.1e-6°/d in each of two sets of 3 000 random instants and observers
+  (1800–2400, |lat| ≤ 66°; Port-C), and by up to 2.7e-6°/d in the IR-JA review's 3 000: these are sample maxima, not
+  bounds. The difference varies like a jitter: in the review's sample one instant gives 2.12e-6°/d, and the same place
+  at the JD rounded to 1e-5 gives 7.27e-7°/d. The chart's
   `bodies.Ra.speedLon` under topocentric positions is AC's (§13 item 9); IR-JA reads only Rāhu's longitude from it.
+
+  Under topocentric positions every other participant's `speedLon` is SE's `FLG_TOPOCTR` speed. It differs from the
+  rate of the returned longitude, a central difference of that longitude, by up to about 6e-5°/d, with a jitter of
+  about ±1e-5°/d from one second to the next (pyswisseph 2.10.03, the IR-JA review and Port-C, 2026-12-11/12):
+  - Venus at 4.2296°N 59.8125°E on JD 2451995.11494877 (2001-03-26 14:45:31.533 UTC): SE gives −0.6033249°/d, and the
+    central difference −0.6033851°/d over ±30 s, a difference of +6.02e-5°/d (+5.89e-5 over ±60 s, +6.49e-5 over
+    ±10 s);
+  - at 0°N against a 60-s central difference: Mars −1.90e-5°/d at 86.75°E on JD 2452847.2, Mercury +1.78e-5°/d at
+    70°W on JD 2450000.7, Venus +5.2e-6°/d at 0°E on JD 2451977.55;
+  - the jitter: Mars at 0°N 87.2°E from 2003-07-26 20:40 UTC, its 1-s speeds less their 60-s mean, in 1e-6°/d: −8.4,
+    +4.3, −8.6, +4.2, −8.7, +8.3, … The geocentric speed moves smoothly there, by −0.15e-6°/d per second;
+  - per graha, the largest difference in 1 200 random instants within ±2 d of its first 8 stations from 2000-01-01 and
+    random observers (|lat| ≤ 60°): Venus 4.8e-5, Mercury 3.9e-5, Mars 3.0e-5, Jupiter 3.0e-6 and Saturn 1.5e-6°/d,
+    1–2 thousandths of each graha's diurnal term (the topocentric less the geocentric speed: at most 4.8e-2, 2.4e-2,
+    3.4e-2, 3.4e-3 and 1.9e-3°/d in the same samples).
+
+  IR-JA reads it unchanged; §2.3 states what follows.
 - **Participants.** `parts(scheme)` = Su Mo Ma Me Ju Ve Sa, plus Ra under `eight` (JM §6.1; `karakaParticipants`).
   **CANON** = Su Mo Ma Me Ju Ve Sa Ra.
 - **The sign and the advancement.**
@@ -129,7 +153,9 @@ What the sources say, in short:
 
   This procedure is normative because near a station SE's speed and longitude are not smooth at the millisecond
   scale. Two correct searches can therefore return different brackets, and the values there differ by up to about
-  1.2e-9° (§2.3, §3.3, §11 Q20).
+  1.2e-9° (§2.3, §3.3, §11 Q20). Under topocentric positions SE's speed can change sign many times near a slow turn
+  (Speeds above; §2.3), so two correct searches can land seconds or minutes apart, and their values can differ by more
+  (§3.2).
 - **An equal-rate bracket** of a pair {P, Q}, P before Q in CANON, is found the same way, with `r_P − r_Q > 0` in
   place of `speed_P > 0`. Here `r` is the advancement's rate: `speed`, and `−speed` for Rāhu (whose advancement is
   `30 − d`; his `speed` is the geocentric call's, as above). Its left instant is written c, and the bracket is the grid
@@ -150,13 +176,15 @@ What the sources say, in short:
    `karakaOrderStability: the birth time is unknown`. There is no recorded instant to centre a window on. The
    unknown-time state reads JA4 (§5). [IMPL; §11 Q10]
 2. **The window.** A `windowSec` that is not an integer from 1 to 7200 is INVALID_INPUT, with message
-   `karakaOrderStability: windowSec must be an integer from 1 to 7200`. This is the validator's bound, checked again by
-   the engine for an in-process caller. [IMPL]
+   `karakaOrderStability: windowSec must be an integer from 1 to 7200`. This is the validator's bound,
+   `LADDER_WINDOW_SEC_MAX` (`src/shared/types/ipc.ts`, shared with BT1), checked again by the engine for an in-process
+   caller from the same constant (`MAX_WINDOW_SEC`). [IMPL]
 3. **Raised unchanged:**
    - any error that the time resolution raises (`resolveChartTime`: an unresolved or ambiguous time, an iṣṭakāla
      refusal);
    - any error that a position raises (an instant outside the ephemeris).
-4. **Cancellation.** `opts.signal` is checked before each candidate evaluation (§2.3). An aborted signal throws
+4. **Cancellation.** `opts.signal` is checked before each participant and each pair of §2.3's search, and before each
+   candidate evaluation. An aborted signal throws
    `TransitError('CANCELLED', 'Kāraka order stability was cancelled')` (IC §3 row 15's `<what>`).
 
 ### 2.2 The record (normative)
@@ -182,9 +210,12 @@ event(k) = {
 ```
 
 - **Every change of the map.** Wherever §2.3's assumptions hold, C contains every k in (−W, W] with
-  `M(jd(k − 1)) ≠ M(jd(k))`, so the list is every change of the kāraka map. Where SE's millisecond structure makes M
-  change and change back within a few ms (§2.3), the list holds the changes that the normative search finds, and both
-  implementations find the same ones. [IMPL; §11 Q22]
+  `M(jd(k − 1)) ≠ M(jd(k))`, so the list is every change of the kāraka map. Where they do not, the list holds the
+  changes that the normative search finds, and both implementations find the same ones (§2.3's bounded exceptions):
+  - SE's millisecond structure can make M change and change back within a few ms [§11 Q22];
+  - the true node's short reversals can hide a crossing inside one sample step;
+  - under topocentric positions, a slow graha's diurnal loop (A1) or a non-Moon pair's (A2) can hide a crossing and
+    its crossing back. [IMPL]
 - **The rank is the 0-based slot**, which is the index into `karakaNames(scheme)`. Tied participants share a rank. A
   `fromRank` or `toRank` is never a vacant rank. [IMPL; §11 Q2]
 - **The window** is AC §1.4.3's half-open `(−W, W]`: a change at `−W_ms` is not listed and one at `+W_ms` is. The
@@ -203,14 +234,19 @@ event(k) = {
 
   Simultaneous changes are all listed.
 - **No cap.** In `(−W, W]`, W ≤ 2 h, the list is short:
-  - the Moon (11.7–15.4°/d geocentric, about 5.9–21.9°/d topocentric; §2.4 states the bounds and their working)
+  - the Moon (11.7–15.4°/d geocentric, about 5.4–21.8°/d topocentric; §2.4 states the bounds and their working)
     moves at most 2.6° in 4 h (about 3.6° topocentric), so it passes each other participant at most once and wraps at
     most once;
   - the other participants move at most 0.4° each;
   - under `arcsecond` a crossing is at least two events, a tie start and a tie end. It is more when the slower
-    graha's key steps during the tie: that step ends the tie, and the faster graha's next step starts it again. So a
-    crossing with one such step is four events, and its middle gap can be far shorter than 1 s (§9.1 JA1-D-04: a tie
-    of 292 ms; JA1-D-05: a re-tie 22 ms after the end).
+    graha's key steps while `|h| < 1″`, in either of two ways:
+    - during the tie: that step ends the tie, and the faster graha's next step starts it again (§9.1 JA1-D-04: a tie
+      of 292 ms; JA1-D-05: a re-tie 22 ms after the end);
+    - after the faster graha's step has ended the tie, before its next step: the slower graha's step then starts the
+      tie again (cross-check case R0031 under `arcsecond` and topocentric positions, the Sun and the Moon: a tie end at
+      −3 047 467 and a re-tie at −3 047 235, 232 ms later; the IR-JA review, 2026-12-11).
+
+    So a crossing with one such step is four events, and its middle gap can be far shorter than 1 s.
 
   The rule has no bound of its own. Over R8's ±6 h (§11 Q6) the Moon moves at most 7.7° (about 11° topocentric) and
   wraps at most once, so it passes each other participant at most twice, and the list stays short. The vectors of
@@ -269,7 +305,8 @@ instants can then find different changes. Both implementations run exactly this 
   turn, and H finds each change. Under `arcsecond` the keys can be equal, or reverse, only while `|h| < 1″`, which lies
   inside the band; there the relation changes only where `key_P` or `key_Q` steps, and each step is found. While
   `|h| < 1″` the relation can alternate between `=` and `≠` at successive steps: §9.1 JA1-D-01 shows a tie that starts
-  at one Moon step and ends at the next, and JA1-D-04 a tie that the slower graha's step ends after 292 ms.
+  at one Moon step and ends at the next, JA1-D-04 a tie that the slower graha's step ends after 292 ms, and §2.2's
+  R0031 a tie that the slower graha's step starts again 232 ms after the faster graha's step ended it.
 - The junctions of the stations and the equal-rate brackets are candidates of their own, and so are the wraps.
 
 **Completeness assumptions:**
@@ -278,7 +315,7 @@ instants can then find different changes. Both implementations run exactly this 
 
 The Moon's rate always exceeds every other participant's, so every Moon pair is monotonic over the whole window and
 has no equal-rate bracket:
-- the Moon's rate is at least about 11.7°/d geocentric, and about 5.9°/d topocentric (§2.4);
+- the Moon's rate is at least about 11.7°/d geocentric, and about 5.4°/d topocentric (§2.4);
 - the others' rates are at most about 2.3°/d for Mercury, and 0.053°/d for the mean node.
 
 **Bounded exception:** the true node's short speed reversals (UT-7.1(a) survey: reversals under 30 s with
@@ -288,6 +325,88 @@ about 17–18 s where its speed is positive (2000-01-18 17:24:03 UTC: a jump of 
 unless a sample falls inside the span. A crossing hidden inside such a reversal is missed by both implementations
 alike, and it is an accepted exception (UT-7.1(a) accepts the same exception for the arcs). Its effect on JA2's and
 JA4's extremes is stated in §3.4.
+
+**Bounded exception under topocentric positions:** the diurnal loops of a slow graha, which break (A1), and of a
+non-Moon pair's h, which break (A2). The observer's parallax adds a daily oscillation, the diurnal term, to each
+participant's rate: about ±0.036°/d for Mars at its 2003-07-29 station, and at most 4.8e-2, 2.4e-2, 3.4e-2, 3.4e-3 and
+1.9e-3°/d for Venus, Mercury, Mars, Jupiter and Saturn within ±2 d of their first 8 stations from 2000-01-01 (§1
+Speeds). Around a station the geocentric rate is smaller than that, so the topocentric longitude turns twice a day:
+for about 3–5 d around a station of Mars, about 2 d around one of Venus, Jupiter or Saturn, and under a day around one
+of Mercury (0.2–0.7 d, and none at all at some stations). The span is about 2A/|a|, with A the diurnal term and a the
+geocentric acceleration at the station. Mercury's acceleration is by far the largest: 0.076–0.169°/d² at its first 4
+stations from 2000-01-01, against 0.039–0.041 for Venus, 0.012–0.014 for Mars, 0.0033–0.0035 for Jupiter and
+0.0018–0.0019°/d² for Saturn. Where a loop closes, its two turns can fall inside one sample step. That breaks (A1).
+Measured with pyswisseph 2.10.03 at 0°N (the IR-JA review and Port-C, 2026-12-11/12):
+- The span. At the first 8 stations of each graha from 2000-01-01, the time within ±8 d (0.02-d steps) where the
+  geocentric rate is below the largest diurnal term over every 10° of longitude is 3.16–5.00 d for Mars, 2.06–2.36 d
+  for Venus, 1.82–2.04 d for Jupiter, 1.84–2.02 d for Saturn and 0.20–0.66 d for Mercury. At the first 4 stations,
+  the longest time over every 30° of longitude from the first to the last turn of the longitude (its 60-s difference,
+  sampled every 600 s over ±6 d) is 3.67–4.62 d for Mars, 1.69–1.72 d for Venus, 1.67–1.69 d for Jupiter, 1.65–1.68 d
+  for Saturn and 0–0.60 d for Mercury. At Mercury's station of JD 2451596.25 the longitude turns once at every one of
+  those longitudes, so it makes no loop.
+- Within ±4 d of Venus's 2001-03-09 01:06:21 UT station at 0°E, its `FLG_TOPOCTR` speed changes sign 5 times in
+  samples 60 s or 10 s apart, and 13 to 25 times in samples 1 s apart; within ±4 d of Mars's 2003-07-29 07:30 UT
+  station, 11, 11, and 47 to 63 times. The 1-s count depends on the grid's sub-second phase: the grids tried start at
+  the station less 4 d, shifted by 0, 0.3, 0.5 and 0.7 s, and at the civil midnight before that (Venus 13, 23, 25, 19,
+  19; Mars 49, 47, 59, 63, 63). The counts depend on the sampling step and its phase because of SE's speed error and
+  its jitter (§1 Speeds).
+- Mars on 2003-07-26 near 20:44 UTC, with the rate a 60-s central difference of the longitude: at 86.9°E a loop 10.2
+  min long moves the longitude back by 3.8e-8°; at 86.75°E, 13.2 min and 8.4e-8° (the rate dips to −1.47e-5°/d); at
+  86.5°E, 17.2 min and 1.84e-7° (−2.41e-5°/d); at 86.0°E, 4.51e-7° (−4.30e-5°/d); at 85.5°E, 7.87e-7° (−6.19e-5°/d).
+  The loops shrink to nothing near 87.1°E.
+- Near a shallow turn SE's speed changes sign repeatedly, over 10–17 min: at 86.75°E 264 times in 1-s samples, from
+  205 s before 20:44 UTC to 31 s after it and from 607 s to 843 s after it. It can also change sign where the
+  longitude does not turn: at 87.2°E the 60-s rate stays above +2.34e-6°/d, and SE's speed changes sign 316 times
+  within ±1 h. Such a sign change gives an extra bracket, which is harmless: its instants are critical instants
+  whose values lie on the graha's own path.
+- SE's speed error can hide a loop: a loop whose rate dips below zero by less than the error there can show no sign
+  change at all. The error reaches about 6e-5°/d (§1 Speeds).
+- The same loops occur in the h of a non-Moon pair. The rate of h is the difference of the two rates, so it carries
+  the difference of the two diurnal terms, and for days around each geocentric equal-rate instant of the pair h turns
+  twice a day. Where such a loop closes, its two equal-rate instants can fall inside one sample step. That breaks
+  (A2). At 0°E, within ±6 d of each geocentric equal-rate instant of 2000–2003 (60-s samples), SE's speed difference
+  changes sign up to 11 times: Mars–Jupiter 11 times near JD 2452834, Mars–Saturn 9 times near JD 2452914 with sign
+  changes as little as 4020 s apart, Mars–Mercury 5 times near JD 2452070 (5280 s apart).
+- Mars–Saturn near 2003-10-05 21:13 UTC (JD 2452915.384), with the rate of h a 60-s central difference sampled every
+  10 s over ±1 h: at 351°E the rate stays above +1.97e-5°/d; at 352°E it dips to −2.25e-5°/d in a loop of about 1000
+  s, over which SE's speed difference changes sign 34 times; at 353°E the loop lasts 1710 s. Between 351° and 352°E
+  the loop therefore closes through every length under 600 s. SE's speed difference, like a single speed, can also
+  change sign where h does not turn; such an extra equal-rate bracket only adds a cut and a confirmed candidate, which
+  is harmless.
+
+What follows, for both implementations alike (they read the same SE values):
+- A crossing inside a loop that a sample step or SE's speed error hides can be missed, and JA2's and JA4's extremes
+  can miss its turning value by at most its excursion. A loop whose rate dips D below zero moves the longitude back by
+  about (4/3)·D·√(2D/A)/ω, with A the diurnal term and ω ≈ 6.3 rad/d (Mars at 85.5°E, A = 0.036°/d: 7.7e-7° by the
+  formula, 7.87e-7° measured). With D at most SE's error there, up to about 6e-5°/d and 1–2 thousandths of A (§1
+  Speeds), that is under about 1e-6° (4e-3″).
+  A loop that only a sample step hides lasts under 600 s, and moves the longitude back by under about 6e-8° (the
+  formula with D = A·(ω · 300 s)²/2 and A at most 4.8e-2°/d).
+- A crossing of a non-Moon pair inside a loop of h that a sample step or SE's speed error hides can be missed, in
+  JA1's events and JA4's stretches: where the loop makes the pair's relation change three times (under `full`, h
+  crosses 0 three times), H finds one of them, so the list misses a change and its reversal. The bound is h's
+  excursion in the loop, by the same formula with A the amplitude of the difference of the two diurnal terms (at most
+  their sum, under about 0.1°/d) and D the dip of h's rate below zero. A loop that only a sample step hides moves h
+  back by under about 1.2e-7°. For a loop that SE's error hides, D is at most the sum of the two grahas' speed errors,
+  up to about 1.2e-4°/d: where that is 1–2 thousandths of A, as for one graha, the excursion is under about 2e-6°;
+  where the two diurnal terms nearly cancel, A is small, and the bound is the loop's whole excursion, at most 2D/ω
+  (the exact excursion when D = A, its largest for a given D), under about 4e-5° (0.14″). JA2's extremes are each one
+  participant's, and (A2) does not touch them.
+- A turn that §1 brackets is bracketed where SE's speed changes sign, which can lie seconds from the turn of the
+  longitude, so its extreme can miss the turn's value. At an ordinary diurnal turn the miss is about 1e-9–1.5e-9°
+  (the IR-JA review, JA2 at U = 21 600 s, 0°N 0°E, the defaults with topocentric positions, ΔT pinned: case L2, t₀ =
+  JD 2452849.7916626036, ΔT 0.0007469333525294239 d, Mars, bracket (4 454 657, 4 454 658), the turn at 4 463 450,
+  8.8 s later, 1.05e-9° below the lower end; case L3, t₀ = JD 2451977.5416672626, ΔT 0.0007422745190171035 d, Venus,
+  bracket (−20 406 551, −20 406 550), the turn at −20 398 461, 8.1 s later, 1.53e-9° below). Toward a tangency the
+  bracket can lie minutes from the turn, and the miss grows toward the loop's excursion, under about 1e-6°.
+
+The bounds on JA2's and JA4's extremes are far below any displayed precision, but up to about 800 times §3.3's 1.2e-9°
+and above the tests' 1e-9 recompute tolerance. A pair's missed change and its reversal happen while the two
+advancements lie within h's excursion of each other, under 0.14″ (under `arcsecond` the keys can be equal or reverse
+only while |h| < 1″ in any case, §2.3 item 5). §10's recompute tests leave out the 1-s steps within ±60 s of each
+bracket, which covers the offsets of seconds that L2 and L3 show; a tested chart with a near-tangent turn farther from
+its bracket would fail them, and none of the tested charts has one. Geocentric positions, the default, are not
+affected.
 
 **SE's millisecond structure** [measured 2026-12-11 with pyswisseph 2.10.03 and `resources/ephe`, Lahiri, geocentric;
 §11 Q22]:
@@ -305,7 +424,7 @@ JA4's extremes is stated in §3.4.
   arcsecond key, or another slow participant's advancement. M then changes three times or more within a few ms, and H
   finds an odd number of those changes that depends on the points it halves between. The points above are fixed, so
   both implementations find the same ones; a change and its reversal within those few ms that H does not reach are not
-  listed. This is the second accepted exception to "every change" (§2.2).
+  listed. This is another accepted exception to "every change" (§2.2).
 - No instance was found: none of 13 slow D1 ingresses of these grahas from 1800 to 2400, and none of 175 arcsecond
   steps of Venus near a station, steps back across its boundary (the IR-JA review's scans, 2026-12-11).
 
@@ -325,7 +444,7 @@ JA4's extremes is stated in §3.4.
 | An exact tie under `full` | Requires bit-equal advancements, which a moving pair practically never holds. If it occurs, its start and its end are listed as events where they fall. |
 | A tie present at k = 0 | A state, not an event. The chart's `KARAKA_TIE` warning reports it. Events list where it started or ends inside the window. |
 | `core.nodes.type = 'true'` | Supported. Rāhu's stations are bracketed by his geocentric speed (§1 Speeds). His short reversals are §2.3's bounded exception. |
-| Topocentric positions | Supported. Rāhu's longitude is unchanged by them, and his speed is the geocentric call's (§1 Speeds). The diurnal parallax moves the Moon's rate by up to about ±6.5°/d: the horizontal parallax, at most about 1.02°, times 2π per day. Over the supported dates the geocentric rate lies between 11.76 and 15.40°/d (SWE, 1800–2400 at 0.1-d steps), so the topocentric rate lies between about 5.9 and 21.9°/d, and the Moon moves at most about 3.6° in 4 h. Measured (SWE, 2026-12-11): 6.19 to 21.53°/d and at most 3.575° in 4.03 h, around the 8 fastest and 8 slowest geocentric epochs of 1800–2400, at latitudes −30° to 30° in 10° steps, every 5° of longitude and 0.004-d steps; 6.330 and 21.340°/d at 0°N 100°E in 2016 (2016-10-06 09:13 and 2016-11-15 06:00 UT). An earlier sample (1980 at 0.01-d steps, Chennai and 0°N 0°E) gave 6.4 to 21.1°/d, which other years exceed. The bound stays above every other participant's rate, so Moon pairs stay monotonic. |
+| Topocentric positions | Supported. Rāhu's longitude is unchanged by them, and his speed is the geocentric call's (§1 Speeds). The diurnal parallax moves the Moon's rate by up to about ±6.4°/d: the horizontal parallax, at most about 1.03° (at perigee), times the rate at which the observer's line of sight to the Moon turns. That rate is the Moon's hour-angle rate, 360.99°/d less the Moon's 11–18°/d of right ascension (about 6.0–6.1 rad/d), raised by up to about 2% where the observer is up to one Earth radius nearer the Moon: at most about 6.2 rad/d, and 1.03° × 6.2 ≈ 6.4°/d. Over the supported dates the geocentric rate lies between 11.76 and 15.40°/d (SWE, 1800–2400 at 0.1-d steps), so the topocentric rate lies between about 5.4 and 21.8°/d, and the Moon moves at most about 3.6° in 4 h. The measured slow end lies well inside, because the slowest geocentric rates come near apogee, where the parallax is about 0.91°: at 0°N within ±1 d of 2016-10-06, the largest diurnal term is 5.63°/d where the parallax is 0.907° (6.21 rad/d), and within ±1 d of the 2016-11-14 11:27 UT perigee 6.23°/d where it is 1.022° (6.09 rad/d) (SWE, every 5° of longitude and 0.004-d steps; Port-C, 2026-12-12). Around a station a slow graha's topocentric longitude turns twice a day, for about 3–5 d for Mars, about 2 d for Venus, Jupiter and Saturn, and under a day for Mercury (none at some of its stations), and a non-Moon pair's h turns twice a day around its equal-rate instants; either can hide a turn from §1 (§2.3 bounded exception under topocentric positions). Measured (SWE, 2026-12-11): 6.19 to 21.53°/d and at most 3.575° in 4.03 h, around the 8 fastest and 8 slowest geocentric epochs of 1800–2400, at latitudes −30° to 30° in 10° steps, every 5° of longitude and 0.004-d steps; 6.330 and 21.340°/d at 0°N 100°E in 2016 (2016-10-06 09:13 and 2016-11-15 06:00 UT). An earlier sample (1980 at 0.01-d steps, Chennai and 0°N 0°E) gave 6.4 to 21.1°/d, which other years exceed. The bound stays above every other participant's rate, so Moon pairs stay monotonic. |
 | Ephemeris range | The accepted civil dates (1800-02-01 … 2399-11-30, astro-core §1.3) lie about 31 d inside the usable range of the files, so ±2 h never leaves it. An instant outside raises the position error unchanged. |
 
 ---
@@ -339,7 +458,10 @@ validator IC §6: `uncertaintySec` an integer 0…21600).
 
 1. **Unknown time.** INVALID_INPUT, with message `advancementRange: the birth time is unknown`. [IMPL; §11 Q10]
 2. **The bound.** A `uncertaintySec` that is not an integer from 0 to 21600 is INVALID_INPUT, with message
-   `advancementRange: uncertaintySec must be an integer from 0 to 21600`.
+   `advancementRange: uncertaintySec must be an integer from 0 to 21600`. This is the validator's bound (IC §6: the
+   largest birth-time uncertainty U, astro-core §1.4.2), checked again by the engine for an in-process caller
+   (`MAX_UNCERTAINTY_SEC`), which reads the validator's constant, `UNCERTAINTY_SEC_MAX` (`src/shared/types/ipc.ts`,
+   exported by IC; §13 item 10). [IMPL]
 3. **Raised unchanged:** the time-resolution and position errors, as in §2.1 item 3.
 4. **Cancellation.** `TransitError('CANCELLED', 'The advancement range was cancelled')`, checked before each
    participant.
@@ -372,6 +494,12 @@ byPlanet[P], for each P ∈ parts(scheme) (Ketu never; Rāhu only under 'eight')
     value. The critical instants give both implementations one exact value: at a station inside the window that is
     the bracket's value, bit for bit (§9.2 JA2-D-03), unless k = 0 lies beyond it (below).
   - The true node's short reversals, which §1 does not bracket (§2.3 bounded exception; §3.4).
+  - Under topocentric positions, a slow graha's diurnal turns (§2.3 bounded exception under topocentric positions;
+    §3.4). §1's bracket there reads SE's `FLG_TOPOCTR` speed, which differs from the longitude's rate by up to about
+    6e-5°/d (§1 Speeds), so a bracketed turn can lie seconds from the turn of the longitude. The extreme then misses
+    the turn's value by about 1e-9–1.5e-9° at an ordinary diurnal turn (L2: Mars, 1.05e-9° at 8.8 s; L3: Venus,
+    1.53e-9° at 8.1 s), and by more toward a tangency, up to the loop's excursion. A loop that a sample step or SE's
+    speed error hides is missed by at most its excursion. Both are under about 1e-6°.
 - **k = 0 is a critical instant** [IMPL; §11 Q24]. Near a station, the chart's own instant can lie on another tooth
   of SE's sawtooth, beyond the station bracket's value by up to about 1.2e-9° (§9.2 JA2-D-05: up to 4.2e-10° below
   the lower end that the other critical instants give). With k = 0 among the critical instants, its piece's interval
@@ -436,6 +564,7 @@ TypeScript engine reads the same values, as the cross-check's exact `bodies` lea
 | Retrograde re-entry (out of a sign and back) | Three pieces, two of them in the same sign. Their intervals merge, and `wraps = true`. |
 | A wrap exactly at ±U | The piece at the end holds one instant. Its `[a, a]` interval is listed. |
 | Rāhu under the true node | His stations are stations, bracketed by his geocentric speed (§1 Speeds; §9.2 JA2-D-04). His short reversals (UT-7.1(a)) are not: both of a reversal's speed sign changes fall inside one sample step, about 17–18 s apart, so §1 finds no bracket unless a sample falls inside it (§2.3 bounded exception). Inside a piece the reversal steps the advancement back by its jump (under 6e-5°, UT-7.1(a); 2.06e-5° in 2000-01). An extreme is missed only when a reversal falls within the time Rāhu takes to move by the jump of a piece end: for a jump of 2.06e-5°, about 35 s at his mean rate of 0.053°/d and about 160 s at 0.011°/d (JA2-D-06's rate). It is then missed by at most the jump. Example: §9.2 JA2-D-06, a jump 11.7 s before the window's end, where `hi` lies 1.91e-5° below the grid's maximum. The same holds for JA4's stretches. |
+| A diurnal loop under topocentric positions | For about 3–5 d around a station of Mars, about 2 d around one of Venus, Jupiter or Saturn, and under a day around one of Mercury (0.2–0.7 d at 0°N, none at some stations), the topocentric longitude turns twice a day (§2.3 bounded exception under topocentric positions). §1 brackets a turn where SE's `FLG_TOPOCTR` speed changes sign. That speed differs from the longitude's rate by up to about 6e-5°/d (§1 Speeds), so a bracketed turn can lie seconds from the longitude's turn, and the extreme there misses the turn's value: by about 1e-9–1.5e-9° at an ordinary diurnal turn (§2.3: L2, Mars, 1.05e-9° at 8.8 s; L3, Venus, 1.53e-9° at 8.1 s), above §3.3's 1.2e-9°, and by more toward a tangency, up to the loop's excursion. SE's speed can also change sign where the longitude does not turn; that extra bracket is harmless. A loop whose two turns fall inside one sample step, or whose rate dips below zero by less than SE's speed error so that the speed shows no sign change, is not bracketed: an extreme at its turn is then missed by at most its excursion. Every such miss is under about 1e-6° (4e-3″). The same holds for JA4's stretches. |
 | Polar, DST, leap second | As §2.4: no Lagna is read, and the grid is UT1-elapsed. |
 | A nakṣatra boundary | Not a cut. Only the D1 sign cuts a piece. |
 
@@ -475,11 +604,12 @@ alternates = [ { scheme: s, assignments: karakasFromAdvancement(adv over parts(s
   - For example, configured `sevenNoPitri` can hold all day while Rāhu crosses a graha, and that crossing changes the
     `eight` alternate.
 - **The wiring is INT's.** `computeKarakas` (`jaimini.ts`) cannot know whether the time is unknown, and its caller
-  `src/engine/chart.ts:327` belongs to INT (PORT §3.3). IR-JA adds the pure function
-  `karakaAlternates(lons, settings)` to `jaimini.ts`, and §13 item 1 asks INT to set the field at chart.ts:327 for a
-  known time.
-- **Until INT wires it,** the field stays absent on every chart, as IC §5 states. The dump section computes the
-  alternates directly through `karakaAlternates` (§8).
+  `src/engine/chart.ts` belongs to INT (PORT §3.3). IR-JA adds the pure function `karakaAlternates(lons, settings)`
+  to `jaimini.ts`. INT sets the field for a known time (§13 item 1, applied in Port-C): chart.ts:331,
+  `if (input.timeKnown !== false) karakas.alternates = karakaAlternates(lons, settings)`, right after
+  `computeKarakas`, with `karakaAlternates` in the `./jaimini` import (chart.ts:69).
+- **The dump section** computes the alternates directly through `karakaAlternates` from the case chart's `bodies`
+  (§8), which equals the chart's field for the dump's known-time cases.
 
 ### 4.3 Edge cases
 
@@ -509,8 +639,8 @@ alternates = [ { scheme: s, assignments: karakasFromAdvancement(adv over parts(s
 
    The full chart is not computed (about 127 ms, IR-BT §13): the window is `unknownDay(input, settings)`'s `[U0, U1)`,
    which is `unknownTime.window` of that chart (UT-3).
-3. **Cancellation.** `TransitError('CANCELLED', 'The kāraka day was cancelled')`, checked before each candidate
-   evaluation.
+3. **Cancellation.** `TransitError('CANCELLED', 'The kāraka day was cancelled')`, checked before each participant and
+   each pair of §2.3's search, and before each candidate evaluation.
 
 ### 5.2 The record (normative)
 
@@ -554,11 +684,13 @@ karakamsha:
   Rāhu `30 − d` (IC §5 comment). It is the actual value, not the key, under `arcsecond` too. The critical instants
   are §3.2's, without k = 0 (JA4 has no chart instant), and with the D1 sign changes inside the stretch added. They
   give the extremes over every grid instant of the stretch, except near a station, where the station bracket fixes
-  one value, bit for bit (§3.3; §9.4 JA4-D-04), and at the true node's short reversals (§3.4). Rāhu's station
+  one value, bit for bit (§3.3; §9.4 JA4-D-04), at the true node's short reversals (§3.4), and under topocentric
+  positions at a slow graha's diurnal turns (§3.4). Rāhu's station
   brackets use his geocentric speed (§1 Speeds; §9.4 JA4-D-05).
 - **The kārakāṃśa** is JM §6.2's at each grid instant, with these choices:
-  - D9 is `vargaSign` (vargas §2: the multiply-first `floor(d·9/30)`), and never the nakṣatra pāda (§5.5);
-  - on an AK tie, `d9Sign` is null for each tied graha (IC §5: "null where `ambiguous`") [VERIFIED IC; §11 Q12];
+  - D9 is `vargaSign` (vargas §2: the multiply-first `floor(d·9/30)`), and never the nakṣatra pāda (§5.4);
+  - on an AK tie, `d9Sign` is null for each tied graha (IC §5, the `KarakaDay.karakamsha` comment: "one entry per
+    AK-group member; d9Sign null on an AK tie") [VERIFIED IC; §11 Q12];
   - a run continues while the same AK group holds, whatever the members' D9 signs do during a tie.
 - **Consistency with the unknown-time keys** (UT-7.2; §10 tests it):
   - Under `full`:
@@ -721,6 +853,10 @@ It uses the case's input, ΔT fixing and settings.
     back. A 1-ms difference is reported, never absorbed.
   - The advancements are read at the same critical instants (§3.2, §5.2; the station bracket of §1), so they are the
     same doubles. The 1e-9 tolerance is not needed to absorb a difference.
+  - The 1e-9 tolerance cannot enforce §1's station bracket. At R0163 a dense scan's minimum lies on another tooth of
+    SE's sawtooth, 4.1e-10° below the bracket's value (§9.2 JA2-D-03), inside the tolerance. Exact comparisons
+    enforce it: the bracket values of JA2-D-03, JA2-D-04, JA4-D-04 and JA4-D-05, and JA2-D-05's lower ends (§10 items
+    1, 3, 4 and 5; the oracle's `test_dump_section_station_brackets` on R0163's section).
 - **Not dumped.**
   - JA1's and JA2's unknown-time refusals and JA4's known-time refusal: the dump cases have known times, so the
     refusals are unit-tested only.
@@ -730,6 +866,10 @@ It uses the case's input, ΔT fixing and settings.
   - `jaimini.karaka.scheme = 'sevenNoPitri'`;
   - `jaimini.karaka.scheme = 'sevenMatruPutraSame'` with `jaimini.karaka.tiePrecision = 'arcsecond'`;
   - `jaimini.karaka.tiePrecision = 'arcsecond'`;
+  - `jaimini.karaka.tiePrecision = 'arcsecond'` with `core.positions.topocentric = true` (ties that the slower key
+    ends, §2.3 item 5, appear in 3 of 100 sweep cases under it, against 1 of 100 under the geocentric `arcsecond`
+    patch; counting also the ties that the slower key starts again after the faster key ended them (§2.2), 5 of 100
+    under it; the IR-JA oracle's sweep and the IR-JA review, 2026-12-11);
   - `core.nodes.type = 'true'`;
   - `core.positions.topocentric = true`;
   - `core.nodes.type = 'true'` with `core.positions.topocentric = true` (Rāhu's geocentric speed, §1 Speeds; the
@@ -788,8 +928,10 @@ code).
   misses no crossing.
 - **Arcsecond ties.** In those vectors each Moon pair's arcsecond tie lasts at least 1.5 s, and M evaluated at every
   ms over each tie and 3 s either side changes only at the tie's start and end. So the 1-s scan finds every
-  arcsecond tie there. This holds for those vectors only: a tie can be far shorter than 1 s where the slower graha's
-  key steps during it (JA1-D-04, D-05).
+  arcsecond tie there. This holds for those vectors only: a tie can be far shorter than 1 s, or start again within
+  much less than 1 s of its end, where the slower graha's key steps while the advancements differ by less than 1″:
+  during the tie (JA1-D-04, D-05), or after the faster graha's step has ended it (§2.2: R0031, a re-tie 232 ms after
+  the end).
 - **JA2 and JA4 extremes** are read at the pieces' and stretches' end instants (and, for JA2, at k = 0) where the
   window holds no station. At a station (JA2-D-03, JA2-D-04, JA2-D-05, JA4-D-04, JA4-D-05) they are also read at §1's
   station bracket, found from §1's samples of the window. Those of JA2-D-04, JA2-D-06 and JA4-D-05 are compared with a
@@ -912,17 +1054,39 @@ code).
          three (29 Feb Le, 27 Mar Le, 30 Mar Vi).
        - A constant δ fits all 14 rows under truncation, `truncate_to_minute(SWE + δ)`, for any δ from 11.434 s (the
          Ta row) to 21.753 s (the 27 Mar Le row). It fits under rounding as well, `round_to_minute(SWE + δ′)`, for
-         any δ′ from −18.566 s (11.434 − 30) to −8.247 s (−38.247 + 30). The Moon rows alone do not decide between
-         the two. AM-SAT's larger ayanāṃśa (below) makes the page's Moon late, δ > 0, so the times are truncated, and
-         the page's Moon is late by 11–22 s.
-       - Under truncation an ayanāṃśa larger than SWE's Lahiri by any Δa from 7.23″ to 10.79″ fits as well (each
-         row: δ = Δa / the Moon's rate). AM-SAT gives Δa from 8.65″ to 8.85″ (§11 Q17), inside that range. At 8.85″ the
-         Pisces ingress falls at about 20:05:02.5 IST, which truncates to the page's 20:05.
+         any δ′ from −18.566 s (11.434 − 30) to −8.247 s (−38.247 + 30). The Moon rows alone decide neither between
+         the two nor whether the offset is constant.
        - Working: SWE as §9.0. For each row, the grid's base is the page's minute (`swe.utc_to_jd` of it, less
          5:30); the first k with the new sign is found by integer bisection over ±600 000 ms; the Moon's rate is
          SWE's speed there. The bounds intersect, over the 14 rows, `AM-MOON − SWE ≤ δ < AM-MOON − SWE + 60 s`
          under truncation and `AM-MOON − SWE − 30 s ≤ δ′ < AM-MOON − SWE + 30 s` under rounding.
        The geocentric Moon's ingress does not depend on the place; the table's New Delhi fixes only the zone.
+     - **The page's model** (AM-MOON and AM-SAT; an inference from their 18 rows, which the pages do not state). The
+       page's longitude of a graha is `λ_SWE + Δψ`, with SWE's sidereal longitude `λ_SWE` and the nutation in
+       longitude `Δψ = get_ayanamsa_ex_ut(t, FLG_SWIEPH) − get_ayanamsa_ex_ut(t, FLG_SWIEPH | FLG_NONUT)` (the true
+       less the mean Lahiri ayanāṃśa). That is the apparent tropical longitude less the mean ayanāṃśa. Each printed
+       time is the model's first ms in the new sign, truncated to the minute. Δψ is negative here, so the page's
+       longitudes are smaller than SWE's and its ingresses later.
+       - Working: as above, with `floor(norm(λ_SWE + Δψ) / 30)` for the sign; Saturn's grid search spans ±600 000 ms
+         for the model and ±4 h for SWE.
+       - The Moon rows: the model's first ms in the new sign, in table order from Le (29 Feb) to Vi (30 Mar), is
+         46 198, 20 049, 12 656, 18 180, 35 124, 42 305, 8 897, 2 699, 11 514, 4 354, 45 448, 20 362, 57 268 and
+         54 549 ms after the printed minute. All 14 lie in `[0, 60 000)`, so truncation gives every printed minute;
+         rounding gives 8 (the six at 35–58 s round up). Δψ runs from −7.91″ (29 Feb) to −9.74″ (30 Mar). The
+         Pisces ingress falls at +2 699 ms, 20:05:02.699 IST.
+       - AM-SAT's Saturn rows:
+
+         | Sign entered | AM-SAT (IST) | SWE, first ms in the sign (IST) | The model, ms after the printed minute | `λ_SWE` − the boundary over the printed minute | −Δψ at the minute | Saturn °/d |
+         |---|---|---|---|---|---|---|
+         | Vi | 4 Nov 1979 01:52 | 4 Nov 1979 01:16:01.234 | 53 936 | 8.833″ to 9.078″ | 9.053″ | +0.0982 |
+         | Le (R) | 15 Mar 1980 04:23 | 15 Mar 1980 05:07:39.290 | 28 069 | 8.846″ to 8.648″ | 8.753″ | −0.0792 |
+         | Vi | 27 Jul 1980 10:10 | 27 Jul 1980 09:29:22.264 | 44 775 | 9.629″ to 9.866″ | 9.806″ | +0.0948 |
+         | Li | 6 Oct 1982 07:30 | 6 Oct 1982 06:30:17.538 | 30 921 | 17.926″ to 18.227″ | 18.081″ | +0.1201 |
+
+         In each printed minute `λ_SWE` − the boundary passes −Δψ, so the model's longitude reaches the boundary in
+         that minute, 36 to 60 min from SWE's instant. The Le (R) row's SWE instant is JA1-D-01's wrap at
+         −5 840 710. No constant offset fits: the Le (R) row needs 8.648″ to 8.846″ and the 27 Jul row 9.629″ to
+         9.866″. Truncation gives all four printed minutes, rounding only the Le (R) row's.
 - `arcsecond`, `windowSec = 600`:
   1. A tie Mo = Sa from `−436 973` (19:52:43.027 IST) to `−435 399` (19:52:44.601 IST).
      - Start: Mo 1 to 0, `tiesStarted [[Mo, Sa]]`. AmK is vacant, and this is an AK tie.
@@ -966,7 +1130,11 @@ code).
   UTC), lat 52.477809074967794, lon 41.94721434816529, alt 0; ΔT set to 0.0009927964549781526 d (the case's pinned
   value, the app's own); `eight`, `arcsecond`, mean node, topocentric. Computed on the seam with t₀.
 - At −4 150 000 the order is Su, Ve, Mo, Me, Ra, Ma, Ju, Sa (slots 0 to 7). The Moon (14.94°/d) closes on Venus
-  (1.14°/d) at 12°08′46″ of their signs: the Moon's key steps every 1.6 s, Venus's every 3.2 s.
+  (1.14°/d) at 12°08′46″ of their signs: the Moon's key steps about every 1.6 s, Venus's about every 21.1 s.
+  - Venus's key steps (§9.0, bisected to the ms): to 43725″ at −4 185 990, then at −4 164 902, −4 143 813,
+    −4 122 724, −4 101 635 and −4 080 546 (to 43730″), 21 088 or 21 089 ms apart. 1″ at 1.1380°/d takes 21.09 s.
+  - The Moon's key steps between −4 150 000 and −4 130 000: 1 606 or 1 607 ms apart, from −4 148 708 (to 43723″) to
+    −4 131 034 (to 43734″).
 - M evaluated at every ms of `[−4 150 000, −4 130 000]` changes four times, all `'cross'` with `grahas [Mo, Ve]`:
   1. `−4 143 889` (04:12:59.720 UTC): the Moon's key steps from 43725″ to 43726″, Venus's. Mo 2 to 1, `tiesStarted
      [[Mo, Ve]]` (AmK shared, BK vacant).
@@ -1040,8 +1208,9 @@ code).
 - A 1-s scan of the window reaches its minimum, 20.610634105617805, at −39 000, and its maximum at +U: the interval
   matches it at 1e-9.
 - The rule this vector tests: with Rāhu's `FLG_TOPOCTR` speed, the samples bracket a sign change at
-  `(−8 576 597, −8 576 596)`, 2.4 h before the turn, and the lower end would be 20.61075803451915, 0.446″ above the
-  scan's minimum.
+  `(−8 576 597, −8 576 596)`, 2.4 h before the turn, where the advancement is 20.61075803451915, 0.446″ above the
+  scan's minimum. With k = 0 a critical instant (§3.2, Q24), the lower end would then be `adv(0) =
+  20.610634108270105`, 2.65e-9° (9.5e-6″) above the scan's minimum, still beyond 1e-9.
 
 **JA2-D-05 (derived; k = 0 near a station, on another tooth: §3.2's critical instant).**
 - R0163's place and pinned ΔT (JA2-D-03), with `t₁ = 2465649.867802734`, the double `jd(−495 329)` on R0163's grid
@@ -1263,14 +1432,19 @@ Stretches are written `planet [start_ms, end_ms) lo–hi`, with ms on the τ gri
        the Moon's speed matches at 5e-4°/d, the δ range is [11.434, 21.753) s, and rounding matches 11 rows.
      - JA1-D-04, D-05 and D-06 on the seam with t₀: the events in the stated range, field by field, and M recomputed
        at every ms of the range changes exactly there. JA1-D-05: the app's own ΔT differs from the pinned one by
-       17 ms, and moves the events to §9.1's other ms. JA1-D-06: a 0.5-s and a 1-s scan find only the last two.
-     - The page's rounding fit: δ′ from −18.566 s to −8.247 s (§9.1), and the truncation fit's δ > 0.
+       17 ms, and moves the events to §9.1's other ms. JA1-D-06: a 0.5-s and a 1-s scan find only the last two;
+       Venus's six key steps and the Moon's twelve, to the ms.
+     - The page's rounding fit: δ′ from −18.566 s to −8.247 s (§9.1).
+     - The page's model (§9.1 JA1-P-01): for each of the 14 Moon rows and AM-SAT's 4 Saturn rows, the model's first
+       ms in the new sign exactly, inside `[0, 60 000)`, and rounding right in 8 and 1 of them. For the Saturn rows,
+       SWE's first ms in the sign exactly, and `λ_SWE` − the boundary at the minute's two ends and −Δψ at 5e-4″, with
+       −Δψ between the two ends.
      - JA2-P-01, D-01 and D-02 at 1e-9. JA2-D-03: `k_s` and the interval's lower end exactly (`toBe`).
      - JA2-D-04: `k_s` and the lower end exactly, the interval against the 1-s scan at 1e-9, and the
        `FLG_TOPOCTR` bracket 2.4 h early. JA2-D-05: for each U, the lower end is `adv(0)` and the chart's own
        advancement, exactly. JA2-D-06: no Rāhu bracket, the drop at 608 306, and `hi` 1.91e-5° below the grid's
        maximum.
-     - The Moon's topocentric rate at §2.4's two 2016 instants lies inside 5.9–21.9°/d and outside 6.4–21.1°/d.
+     - The Moon's topocentric rate at §2.4's two 2016 instants lies inside 5.4–21.8°/d and outside 6.4–21.1°/d.
    - **The search (§2.3).** `karakaSearch` on a constructed sky (stated longitudes and speeds per grid instant):
      - a participant whose sign changes three times within 4 ms gives the same wraps alone, beside a participant with
        a station in the same sample step, and beside a pair with an equal-rate bracket there; those wraps are H over
@@ -1296,8 +1470,10 @@ Stretches are written `planet [start_ms, end_ms) lo–hi`, with ms on the τ gri
      - Each interval set equals the min and max of recomputations at 1-s steps, at every cut ± 1 ms, at k = 0 and at
        every station bracket, merged by §3.2's rule. The test finds each station bracket by §1's integer bisection
        on §1's samples (Rāhu's on his geocentric speed), and leaves out the 1-s steps within ±60 s of it (SE's
-       sawtooth there can exceed the bracket's value by up to about 1.2e-9°, §3.3). An extreme at a bracket instant
-       or at k = 0 is compared exactly; the others at 1e-9.
+       sawtooth there can exceed the bracket's value by up to about 1.2e-9°, §3.3; under topocentric positions a
+       bracketed diurnal turn can lie seconds from the longitude's turn, which then lies about 1e-9–1.5e-9° beyond
+       the bracket's value, §2.3). An extreme at a bracket instant or at k = 0 is compared exactly; the others at
+       1e-9.
      - The same on charts near true-node stations under topocentric positions: JA2-D-04's three instants (a station
        inside ±6 h of each) and 6 seeded charts, each within ±U/2 of a true-node station found from seeded dates.
      - At U = 0, the record is `[[a, a]]`.
@@ -1306,16 +1482,21 @@ Stretches are written `planet [start_ms, end_ms) lo–hi`, with ms on the τ gri
      - unknown time: both requests refused, with §6's messages;
      - the bounds: `windowSec` 0, 7201 and 1.5; `uncertaintySec` −1, 21601 and 0.5;
      - a cancelled signal aborts with §6's message;
+     - the signal's read points (§2.1 item 4, §3.1 item 4): over ±1 s of the reference chart, which holds no
+       candidate, JA1 reads it 8 + 28 times (each participant and each pair of the search), and JA2 8 times;
      - computed at Tromsø (polar).
 2. **`test/jaimini/karakaAlternates.test.ts`** (JA3):
    - JA3-P-01, P-02, D-01 and D-02 for each configured scheme.
    - PORT §5.3 JA3: on 50 seeded charts under both tie precisions and both node types, each alternate equals
      `computeChart` with the scheme replaced, entry for entry.
    - Each alternate holds KK-06's tie of JA3-D-01, and `karakaAlternates` returns `{ scheme, assignments }` only.
-   - Once INT wires chart.ts (§13 item 1), through `computeChart`: present and equal to `karakaAlternates` of the
-     chart's longitudes for a known time and for an iṣṭakāla; absent for `timeKnown: false`; `chart.warnings` the
-     same with and without the field (JA3-D-01's single `KARAKA_TIE`). `karakaAlternates` takes no warning list, so
-     the warning claim is testable only through the chart.
+   - Through `computeChart` (chart.ts sets the field, §4.2): under each configured scheme, present and equal to
+     `karakaAlternates` of the chart's longitudes for a known time (the reference chart) and for an iṣṭakāla on its
+     date; absent for `timeKnown: false`. `chart.warnings` the same with and without the field: on JA1-P-01's input
+     under `arcsecond` with `trialOffsetMs: −436 000`, inside §9.1's Mo = Sa tie `[−436 973, −435 399)`, the chart
+     holds exactly one `KARAKA_TIE`, equal to the warnings `computeKarakas` gives on the chart's longitudes, while each
+     alternate holds the tie (Mo and Sa share AK). `karakaAlternates` takes no warning list, so the warning claim is
+     testable only through a chart; JA3-D-01 has no chart input, so the test uses JA1-P-01's.
 3. **`test/jaimini/karakaDay.test.ts`** (JA4):
    - **The vectors.** JA4-D-01 (both precisions), D-02 and D-03, field by field, with the ms exact and the
      advancements at 1e-9. JA4-D-04: `k_s` and Mercury's stretch's `lo` exactly (`toBe`). JA4-D-05: `k_s`, Rāhu's
@@ -1345,6 +1526,7 @@ Stretches are written `planet [start_ms, end_ms) lo–hi`, with ms on the τ gri
 4. **Oracle:** `oracle/tests/test_karaka_stability.py`.
    - Every §9 vector, through `order_stability`, `advancement_range`, `karaka_day` and `jaimini.karaka_alternates`;
      the bracket values of JA2-D-03, JA2-D-04, JA4-D-04 and JA4-D-05, and JA2-D-05's lower ends, with `==`.
+   - JA1-P-01's page model (the 14 Moon and 4 Saturn rows) and JA1-D-06's key steps, as item 1 states them.
    - §8's section keys (`SECTION_KEYS`).
    - The variant file's leaves equal `VARIANTS["karaka-stability-ext"]`, and an undeclared leaf nulls the section.
 5. **The dump section** (`test/jaimini/karakaStability.dump.test.ts`, IC §13: each IR's own tests assert that its key
@@ -1370,21 +1552,21 @@ Stretches are written `planet [start_ms, end_ms) lo–hi`, with ms on the τ gri
 | Q3 | Is an event a change of the order or of the kāraka map? | IC §5 (`tiesStarted`, `tiesEnded`); JM §6.1 (ties change the assignments) | [IMPL] | Of the map. A tie start or end changes the assignments and the `KARAKA_TIE` warning, though not always the CANON-tied order list. **Other reading:** order changes only. Rejected, because it would hide the ties the engine flags. |
 | Q4 | `kind` | IC §5 (`'cross' \| 'wrap'`); T1-07 | [IMPL] | `'wrap'` iff a participant changes D1 sign at the event (its advancement jumps by about 30). Otherwise `'cross'`, ties included. |
 | Q5 | `grahas` | IC §5 | [IMPL] | The sign-changing participants, plus the pairs whose relation changed without a sign change, in CANON order. A wrap names one graha, not the seven it passes. |
-| Q6 | JA1's window bound | SCOPE "Instrument rulings" (R8 stands as recorded); PORT §6.3 S11 and §9 R8 ("birth ± 6 h"); IC §6 (`windowSec` 1…7200, `LADDER_WINDOW_SEC_MAX` at `src/main/validate/engine.ts:365`, shared with BT1 and read for JA1 at :510; `wallAt` ±7 200 000 ms); the frozen prototype `gen_07-karaka-ladder.py` (`wMs` 21 600 000) | **open, referred** | **The conflict.** R8 is a ratified owner ruling: S11's time line spans the birth ± 6 h, with JA1's swap diamonds on it. IC's contract stops JA1 at ±2 h, so S11 cannot draw R8's line beyond ±2 h. IR-JA cannot decide against the ruling, and cannot change IC's validator. **What IR-JA holds:** the rule of §2.2 has no bound of its own, and its list stays short over ±6 h (§2.2 "No cap"). The engine and the dump follow IC's 7200 until IC moves it. **Referred** to IC and S11 (§13 item 3): JA1 takes its own bound of 21 600 s, with `wallAt`'s range widened to ±21 600 000 ms for S11's labels. When IC changes the validator, IR-JA changes in one landing, on both sides: §2.1 item 2's bound and message, `MAX_WINDOW_SEC`, the dump's `window_sec` (§8) and the tests. |
+| Q6 | JA1's window bound | SCOPE "Instrument rulings" (R8 stands as recorded); PORT §6.3 S11 and §9 R8 ("birth ± 6 h"); IC §6 (`windowSec` 1…7200, `LADDER_WINDOW_SEC_MAX` at `src/shared/types/ipc.ts:35`, shared with BT1 and read for JA1 at `src/main/validate/engine.ts:508`; `wallAt` ±7 200 000 ms); the frozen prototype `gen_07-karaka-ladder.py` (`wMs` 21 600 000) | **open, referred** | **The conflict.** R8 is a ratified owner ruling: S11's time line spans the birth ± 6 h, with JA1's swap diamonds on it. IC's contract stops JA1 at ±2 h, so S11 cannot draw R8's line beyond ±2 h. IR-JA cannot decide against the ruling, and cannot change IC's validator. **What IR-JA holds:** the rule of §2.2 has no bound of its own, and its list stays short over ±6 h (§2.2 "No cap"). The engine and the dump follow IC's 7200 until IC moves it. **Referred** to IC and S11 (§13 item 3): JA1 takes its own bound of 21 600 s, with `wallAt`'s range widened to ±21 600 000 ms for S11's labels. When IC changes the validator, IR-JA changes in one landing, on both sides: §2.1 item 2's bound and message, `MAX_WINDOW_SEC` (which the engine sets from IC's constant and the dump unit reads for `window_sec`, §8) and the tests. |
 | Q7 | A cap on JA1's events | IC §5 (no null in the type) | [IMPL] | None. The list is bounded by the Moon's single pass per participant within ±2 h (§2.2). |
 | Q8 | JA2's participants | IC §5 (`Partial<Record<PlanetId, …>>`); JM §6.1 | [IMPL] | The configured scheme's participants. Never Ketu, and Rāhu only under `eight`. |
 | Q9 | JA2 across a wrap | IC §5 (`wraps`, `intervals[]`) | [IMPL] | One interval per D1 piece, merged. `wraps` means more than one piece. A single `[min, max]` across a wrap would span almost all of 0…30. |
 | Q10 | The requests under an unknown time | UT-3, UT-7.2; SCOPE R-K (no noon values); IC §6 (`karakaDay` needs an unknown time) | [IMPL] | JA1 and JA2 refuse (no t₀). JA3 is absent, because no key marks an alternate's roles as varying (§4.2). JA4 exists only then. |
 | Q11 | JA3's order and content | IC §5 | [IMPL] | Enum order without the configured scheme, the same longitudes and tie precision, no warnings and no kārakāṃśa. |
-| Q12 | JA4's kārakāṃśa on an AK tie | IC §5 (`d9Sign: number \| null // null where ambiguous`); JM §6.2 (`candidates`, `ambiguous`) | [VERIFIED IC] | One entry per tied graha, each with `d9Sign: null`. The run continues while the AK group holds. |
+| Q12 | JA4's kārakāṃśa on an AK tie | IC §5 (the `KarakaDay.karakamsha` comment: `d9Sign: number \| null }[] // one entry per AK-group member; d9Sign null on an AK tie`); JM §6.2 (`candidates`, `ambiguous`) | [VERIFIED IC] | One entry per tied graha, each with `d9Sign: null`. The run continues while the AK group holds. |
 | Q13 | JA4's stretches on a tie | IC §5 (`planet: PlanetId \| null`; "each rank's stretches tile the window") | [IMPL] | One stretch per tied holder over the same interval, and the vacant rank as one `null` stretch. "Tile" is read over the distinct intervals. |
 | Q14 | JA4's window and cost | IC §5 ("= unknownTime.window"); UT-3 | [VERIFIED IC] | `unknownDay`'s `[U0, U1)`, with computeChart's pre-position refusals. The full unknown-time chart (about 127 ms) is not computed. |
 | Q15 | `epsMs` | IC §5; PORT §5.3 | [IMPL] | 1: each event is bracketed by k − 1 and k. |
 | Q16 | The golden JD 2416075.28631: "the tie" | PORT §6.3 S11 ("shows the tie exactly as flagged"); T1-07 ("the tie or near-tie exactly as the engine flags it") | **DISPUTED** | **Decision:** a near-tie. At the instant the Moon trails Rāhu by 66″, and no `KARAKA_TIE` is flagged under either precision. JA1 shows the AK change at +115 841 ms (`full`) and a 1.7-s AK tie at [+115 572, +117 304) (`arcsecond`) (§9.1 JA1-D-02). **Reason:** T1-07's wording allows it, and the derivation shows it. **Other reading:** an exact tie at the instant, which the positions contradict. S11's test asserts no tie mark at t₀ and the event at +115 841 ms (§13 item 6). |
-| Q17 | Slow-graha ingress times from almanacs as vectors | AM-SAT ("15 Mar 1980, 04:23") against SWE (05:07:39.290 IST); AM-MOON (§9.1) | [IMPL] | **Not used for a slow graha.** During the page's minute 04:23 IST, SWE puts Saturn 8.65″ to 8.85″ inside Virgo: 44.7 min of retrograde motion at 0.079°/d (Saturn was at opposition on 1980-03-14, at 02:02 UTC). So the page's positions fit an ayanāṃśa 8.65″ to 8.85″ larger than SWE's Lahiri. The same offset fits every AM-MOON row: all 14 equal SWE's instant plus 11.4 to 21.8 s, truncated to the minute, which an ayanāṃśa 7.23″ to 10.79″ larger gives (§9.1). An offset of 9″ moves a slow graha's ingress by tens of minutes and the Moon's (11.8–15.2°/d) by 11–22 s. So a slow graha's almanac ingress tests the almanac's ayanāṃśa realisation, not this rule. The Moon's is used, at ±60 s. |
+| Q17 | Slow-graha ingress times from almanacs as vectors | AM-SAT's four Saturn sign changes, 1979-11-04 to 1982-10-06 (15 Mar 1980 04:23 against SWE's 05:07:39.290 IST); AM-MOON (§9.1) | [IMPL] | **Not compared with SWE for a slow graha.** The pages' longitudes are SWE's plus the nutation in longitude Δψ (the apparent tropical longitude less the mean Lahiri ayanāṃśa), and their times are truncated to the minute: that model gives every printed minute of AM-SAT's four rows and AM-MOON's 14 (§9.1 JA1-P-01, the page's model). Δψ drifts, from −8.8″ to −18.1″ over the Saturn rows, so the pages do not fit a constant ayanāṃśa offset. A slow graha moves through Δψ in 36 to 60 min (Saturn here), the Moon (11.8–15.2°/d) in 14 to 20 s. So a slow graha's almanac ingress tests the almanac's nutation convention, not this rule. The Moon's ingress is compared with SWE's at ±60 s, and the page's model is asserted to the minute for both grahas. |
 | Q18 | Rāhu at exactly 0° | JM §6.1 | inherited | `adv = 30`, the maximum. |
 | Q19 | The D9 for the kārakāṃśa | JM §6.2; vargas §2; PORT I11 | inherited | `vargaSign(λ_actual, 'D9')`, never the pāda index. |
-| Q20 | The advancement extreme at a station (JA2, JA4) | the arbiter's measurements of §3.3; the 500-case cross-check (R0163 and 20 other leaves differed by up to 1.7e-11) | [IMPL] | **Decision:** the extremes are those of the critical instants (§3.2, §5.2). At a station these are the two instants of the station bracket, found by §1's integer bisection of the speed's sign. **Reason:** near a station SE's longitude has a sub-millisecond sawtooth and its speed's sign flickers. So an extreme over every grid instant follows SE's structure rather than the graha's motion, and it lies up to about 1.2e-9° (Venus: 1.14e-9° measured at ten stations, §3.3) beyond the bracket's value. Two searches found brackets 10 ms apart. With the bisection fixed, both implementations return the same doubles. **Other reading:** the minimum and maximum over every grid instant. Rejected: it needs a dense scan of tens of thousands of positions at each station, outside §12's budgets, to resolve a structure of a few millionths of an arcsecond that belongs to the ephemeris and not to the graha. |
+| Q20 | The advancement extreme at a station (JA2, JA4) | the arbiter's measurements of §3.3; the 500-case cross-check (R0163 and 20 other leaves differed by up to 1.7e-11) | [IMPL] | **Decision:** the extremes are those of the critical instants (§3.2, §5.2). At a station these are the two instants of the station bracket, found by §1's integer bisection of the speed's sign. **Reason:** near a station SE's longitude has a sub-millisecond sawtooth and its speed's sign flickers. So an extreme over every grid instant follows SE's structure rather than the graha's motion, and it lies up to about 1.2e-9° (Venus: 1.14e-9° measured at ten stations, §3.3) beyond the bracket's value. Two searches found brackets 10 ms apart. With the bisection fixed, both implementations return the same doubles. Under topocentric positions the bracket reads SE's `FLG_TOPOCTR` speed, which differs from the longitude's rate by up to about 6e-5°/d (§1 Speeds), so a bracketed diurnal turn can lie seconds from the longitude's turn, and the extreme misses the turn's value by about 1e-9–1.5e-9° at an ordinary diurnal turn (§2.3: L2 1.05e-9°, L3 1.53e-9°), and by up to the loop's excursion, under about 1e-6°, toward a tangency (§3.2, §3.4). The rule is unchanged: both implementations still return the same doubles. **Other reading:** the minimum and maximum over every grid instant. Rejected: it needs a dense scan of tens of thousands of positions at each station, outside §12's budgets, to resolve a structure of a few millionths of an arcsecond that belongs to the ephemeris and not to the graha. |
 | Q21 | Rāhu's arcsecond key: reverse, then truncate, or truncate, then reverse? | JM §6.1 (`floor((30 − d) · 3600)`); BPHS 32.3–8, as quoted [VERIFIED] in JM §6 ("deduct his longitude … from 30"); the frozen prototype `gen_07` (`ra_alt`: "an engine request: name the convention as a variant") | **DISPUTED** | **Decision:** JM §6.1's order, reverse then truncate: `floor((30 − d) · 3600) = 108000 − ceil(d · 3600)`. **Reason:** JM owns the key, and IR-JA reads it unchanged. **Other reading:** the DMS practice of BPHS 32.3–8 reads Rāhu's position in whole seconds and then subtracts it from 30°: `108000 − floor(d · 3600)`, 1″ more whenever d has a fractional second. It moves JA1's and JA4's arcsecond events that involve Rāhu. At the golden instant's tie (§9.1 JA1-D-02) Rāhu's d is 2881.845″: the key is 105118″ (29°11′58″), and 105119″ (29°11′59″) under the other reading, which moves the Mo–Ra tie from [+115 572, +117 304) to [+117 304, +119 036) (SWE as §9.0, every ms). Referred to the JM owner to name the convention and offer the other as a variant (§13 item 8). |
 | Q22 | Changes that SE's millisecond structure makes step back | §2.3 (the sawtooth and its extent: wherever `|speed|` is below J per ms, for days around each station of Venus, Mars and Mercury); the IR-JA review (2026-12-11), which found that the two implementations cut their searches at different points | [IMPL] | **Decision:** §2.3's search is normative, with its points fixed: each participant's quantities halve between its own bracket points, each pair's between the points of its own runs. Both implementations find the same changes, and a change with its reversal within a few ms that the search does not reach is not listed (§2.2). **Reason:** the alternative, every change at every ms, would need a dense scan wherever a slow graha meets a boundary, outside §12's budgets, for structure that belongs to the ephemeris. No instance was found in the review's scans. **Other reading:** collapse a change that reverts within a stated number of ms into one event; it still needs every change found first, so it does not remove the dependence on the search. |
 | Q23 | Rāhu's speed under topocentric positions | §1 Speeds (SE's `FLG_TOPOCTR` node speed against the numeric rate of the longitude it returns); §9.2 JA2-D-04, §9.4 JA4-D-05; the IR-JA review (2026-12-11) | [IMPL] | **Decision:** Rāhu's speed, for the station and equal-rate brackets, is the speed of the same SE call without `FLG_TOPOCTR`, under both node types. **Reason:** SE returns the node's geocentric longitude unchanged under `FLG_TOPOCTR`, but a speed that is not its rate; a true-node station bracketed by that speed lies about 2.4 h before the longitude turns, so the extreme of JA2 and JA4 misses it by up to 0.45″, five orders of magnitude above §3.3's bound. Both implementations read the same SE values, so the cross-check cannot see it. **Other reading:** the chart's `bodies.Ra.speedLon`. Rejected while it is not the rate of `bodies.Ra.lon`; §13 item 9 asks AC to compute the node without `FLG_TOPOCTR`, after which the two readings agree. |
@@ -1430,15 +1612,15 @@ The estimates use about 4 µs per `calc_ut` (AC §1.4.11):
 
 ## 13. Requests (files IR-JA does not own)
 
-1. **The alternates on the chart** (`src/engine/chart.ts`, INT; ratified as ruling 16's hub edits are). At line 327:
-   - after `const karakas = computeKarakas(lons, settings, warnings)`, add
+1. **The alternates on the chart** (`src/engine/chart.ts`, INT; ratified as ruling 16's hub edits are). **Applied by
+   INT in Port-C** (chart.ts:331; IC §18 item 17):
+   - after `const karakas = computeKarakas(lons, settings, warnings)`,
      `if (input.timeKnown !== false) karakas.alternates = karakaAlternates(lons, settings)`;
-   - add `karakaAlternates` to the `./jaimini` import (line 64).
+   - `karakaAlternates` in the `./jaimini` import (chart.ts:69).
 
-   Until then JA3 is absent from every chart (IC §5), so S11's alternate-scheme column has no data, and the dump and
-   tests use `karakaAlternates` directly. In the round after INT's edit, IR-JA adds §10 item 2's `computeChart` tests
-   to `test/jaimini/karakaAlternates.test.ts`.
-2. **Type comments** (INT; IC §5 row):
+   IR-JA's `computeChart` tests of §10 item 2 are in `test/jaimini/karakaAlternates.test.ts` (Port-C).
+2. **Type comments** (INT; IC §5 row). **Applied by INT in Port-C** (IC §18 item 17; `src/shared/types/jaimini.ts:129-132`,
+   `src/shared/types/instruments.ts:251-278`, `src/shared/api.ts:306`):
    - `src/shared/types/jaimini.ts:129`: replace "(IR-JA; absent until it lands, IC §5)" with "JA3 (IR-JA §4): the
      assignments under each other scheme, in enum order, from the same longitudes and tie precision; set only for a
      known birth time".
@@ -1452,30 +1634,25 @@ The estimates use about 4 µs per `calc_ut` (AC §1.4.11):
      - `KarakaDayStretch`: "one per tied holder over the same interval; null on a vacant rank";
      - `karakamsha`: "one entry per AK-group member; d9Sign null on an AK tie".
    - `src/shared/api.ts:306`: "where the chara kāraka assignment changes (ties included) within ±`windowSec`".
-3. **JA1's bound against R8** (`docs/spec/redesign/IC.md` §6 and `src/main/validate/engine.ts`; IC, with S11; §11 Q6).
+3. **JA1's bound against R8** (`docs/spec/redesign/IC.md` §6, `src/shared/types/ipc.ts` and
+   `src/main/validate/engine.ts`; IC, with S11; §11 Q6).
    - R8, a ratified owner ruling, draws S11's time line over the birth ± 6 h with JA1's diamonds on it. IC's
-     validator stops JA1 at 7 200 s: `LADDER_WINDOW_SEC_MAX` (`engine.ts:365`), shared with BT1 and read by
-     `karakaOrderStabilityRequest` at `:510`. `wallAtRequest`, which S11 needs for the diamonds' clock labels, also
-     stops at ±7 200 000 ms (IC §6).
-   - The request: in IC §6 and `engine.ts`, give JA1 its own bound of 21 600 s (a constant beside
-     `LADDER_WINDOW_SEC_MAX`, read at `:510`), and widen `wallAt`'s `ms` range to ±21 600 000. BT1's bound is
+     validator stops JA1 at 7 200 s: `LADDER_WINDOW_SEC_MAX` (`src/shared/types/ipc.ts:35`), shared with BT1 and read
+     by `karakaOrderStabilityRequest` at `engine.ts:508`. `wallAtRequest`, which S11 needs for the diamonds' clock
+     labels, also stops at ±7 200 000 ms (IC §6).
+   - The request: in IC §6 and `ipc.ts`, give JA1 its own bound of 21 600 s (an exported constant in `ipc.ts` beside
+     `LADDER_WINDOW_SEC_MAX`, read at `engine.ts:508`), and widen `wallAt`'s `ms` range to ±21 600 000. BT1's bound is
      unchanged.
    - IR-JA then changes, in one landing on both sides: §2.1 item 2's bound and message, `MAX_WINDOW_SEC` in
-     `karakaStability.ts`, the oracle's `WINDOW_SEC_MAX`, the dump's `window_sec` (§8) and the tests. §2.2's rule needs
-     no change (§2.2 "No cap" covers ±6 h).
+     `karakaStability.ts` (set from IC's constant; the dump's `window_sec`, §8, reads it), the oracle's
+     `WINDOW_SEC_MAX` and the tests. §2.2's rule needs no change (§2.2 "No cap" covers ±6 h).
    - Until IC rules, S11 cannot meet R8 beyond ±2 h: that is S11's to report against R8, not IR-JA's to decide.
 4. **IC's contracts test, with IR-JA's landing** (`test/integration/instrument-contracts.test.ts`; IC / INT).
-   - Once IR-JA lands, `karakaOrderStability`, `advancementRange` and `karakaDay` answer from the engine, so their
-     NOT_IMPLEMENTED cases fail:
-     - `:127`, the in-process host;
-     - `:139`–`:146`, where `CHANNEL_HANDLERS` throws `NotImplementedError`;
-     - `:393`, host A.
-   - Those cases should iterate only the channels not yet landed.
-   - For these three, assert `ok: true` with the engine function's value for `REQUESTS[n]` (`:101`–`:103`).
-     `REQUESTS.advancementRange` (`uncertaintySec: 0`) and `REQUESTS.karakaDay` (`timeKnown: false`) are valid
-     engine inputs.
-   - The browser-preview case (`:134`) is unchanged. This is the same request as IR-BT §14 item 1.
-5. **The section-key row** (ruling 16; IR-JA's own edit at landing): `test/integration/dump.test.ts:84` becomes
+   Applied by IC in Port-C: the file asserts `ok: true` with the engine entry's value for all eighteen channels,
+   `karakaOrderStability`, `advancementRange` and `karakaDay` included (through `createHandlers`, `CHANNEL_HANDLERS`
+   and the hosts), and keeps NOT_IMPLEMENTED for the browser-preview mock only. The same request as IR-BT §14 item 1.
+5. **The section-key row** (ruling 16; IR-JA's own edit at landing). **Applied in Port-C:**
+   `test/integration/dump.test.ts`'s row reads
    `'karaka-stability-ext': ['alternates', 'order_stability', 'advancement_range', 'karaka_day']`. Its oracle twin is
    `SECTION_KEYS` in IR-JA's new `oracle/tests/test_karaka_stability.py`.
 6. **S11's golden** (`docs/plan/INSTRUMENTS-PORT.md` §6.3; S11): "Golden: JD 2416075.28631 shows the tie exactly as
@@ -1502,3 +1679,16 @@ The estimates use about 4 µs per `calc_ut` (AC §1.4.11):
      numeric rate of the longitude.
    - IR-JA's rule is unchanged by it: §1's geocentric speed is then `bodies.Ra.speedLon`, and the second call of §7
      can go.
+10. **JA2's bound as a shared constant** (`src/shared/types/ipc.ts` and `src/main/validate/engine.ts`; IC).
+    - JA2's bound, 21 600 s, is written twice: `UNCERTAINTY_SEC_MAX` in `src/main/validate/engine.ts`, which is not
+      exported (it bounds `uncertaintySec` for `dashaBoundaryEnvelopeRequest` and `advancementRangeRequest`), and
+      `MAX_UNCERTAINTY_SEC` in `src/engine/karakaStability.ts`, which the dump's `uncertainty_sec` reads (§8). If IC
+      moves the bound, the two can drift apart.
+    - The request: export `UNCERTAINTY_SEC_MAX = 21_600` (the largest birth-time uncertainty U in seconds, astro-core
+      §1.4.2; IC §6) from `src/shared/types/ipc.ts`, beside `LADDER_WINDOW_SEC_MAX`, and have the validator import it
+      in place of its private constant.
+    - IR-JA then sets `MAX_UNCERTAINTY_SEC = UNCERTAINTY_SEC_MAX` and names the shared constant in §3.1 item 2, as
+      §2.1 item 2 does for the window. The bound, the message and the oracle are unchanged.
+    - Status (Port-C, 2026-12-13): both halves landed. IC exports the constant and the validator imports it; INT, for
+      IR-JA, set `MAX_UNCERTAINTY_SEC = UNCERTAINTY_SEC_MAX` in `src/engine/karakaStability.ts` and named it in §3.1
+      item 2.

@@ -253,9 +253,13 @@ export interface AyanamsaValue {
   mode: AyanamsaMode
   /** SE sidereal-mode id (astro-core §2.4). */
   seId: number
-  /** True ayanamsa (with nutation): get_ayanamsa_ex_ut(jdUt, SEFLG_SWIEPH) (astro-core §1.2). */
+  /**
+   * True ayanamsa (with nutation): get_ayanamsa_ex_ut(jdUt, SEFLG_SWIEPH) (astro-core §1.2); under TRUE_CITRA,
+   * TRUE_REVATI and TRUE_PUSHYA with SEFLG_NOGDEFL added, so the reference star's light deflection is left out
+   * (astro-core §2.2.1, Port-C ruling C1).
+   */
   trueDeg: number
-  /** Mean ayanamsa (SEFLG_NONUT). */
+  /** Mean ayanamsa: the same call with SEFLG_NONUT added. */
   meanDeg: number
   /** The one to show (= trueDeg or meanDeg per `ayanamsa.display`); never used for positions. */
   displayDeg: number

@@ -2,8 +2,7 @@
  * Implementation of every `JyotishApi` method (src/shared/api.ts) as a function of the raw, untrusted IPC argument.
  * Every handler validates its argument first (../validate), then calls the engine host, storage, places or settings.
  * `invokeHandler` wraps the result in the `Result<T>` envelope: no exception crosses the bridge, and every error
- * carries an EngineErrorCode. A channel whose package has not landed yet validates its request and then answers
- * NOT_IMPLEMENTED (plan C2).
+ * carries an EngineErrorCode.
  *
  * One file per unit (plan C2 item 8, ownership plan-final §8): ./engine (engine host), ./storage (chart library),
  * ./places (gazetteer), ./settings (settings.json, D21). Pure (no Electron imports): unit-tested in
@@ -44,7 +43,7 @@ const ERROR_CODES: ReadonlySet<string> = new Set<string>(ENGINE_ERROR_CODES)
 
 /**
  * Maps an exception to EngineErrorInfo by its `.code` (TimeError, EphemerisError, SettingsError, DashaError,
- * JaiminiError, ValidationError, StorageError, NotImplementedError all carry one). Anything else is INTERNAL.
+ * JaiminiError, ValidationError, StorageError all carry one). Anything else is INTERNAL.
  */
 export function toErrorInfo(e: unknown): EngineErrorInfo {
   const code = typeof e === 'object' && e !== null ? (e as { code?: unknown }).code : undefined

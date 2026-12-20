@@ -35,7 +35,7 @@
   "AM-SAT": {
    "title": "astromitra.com, 'Saturn Ingress Dates' for 1980",
    "url": "https://astromitra.com/transit/saturn-ingress-dates/1980/",
-   "access": "read with a web fetch 2026-12-11 (IR-JA §0): the table 'Saturn Transit 1980 (Sidereal)', row 'Leo R | 15 Mar 1980, 04:23' (R: 'Enters While Retrograde'); 'Times are in IST for New Delhi, in the sidereal zodiac (Lahiri).' Used only to measure the page's ayanāṃśa offset (IR-JA §9.1 JA1-P-01, §11 Q17)"
+   "access": "read with a web fetch 2026-12-11, again in Port-C (IR-JA §0): the table 'Saturn Transit 1980 (Sidereal)', rows 'Virgo | 4 Nov 1979, 01:52 | 15 Mar 1980, 04:23', 'Leo R | 15 Mar 1980, 04:23 | 27 Jul 1980, 10:10' (R: 'Enters While Retrograde') and 'Virgo | 27 Jul 1980, 10:10 | 6 Oct 1982, 07:30'; 'Times are in IST for New Delhi, in the sidereal zodiac (Lahiri).' Used only to identify the page's convention (IR-JA §9.1 JA1-P-01, the page's model; §11 Q17)"
   },
   "SWE": {
    "title": "pyswisseph 2.10.03 with resources/ephe",
@@ -138,7 +138,7 @@
    "source": "AM-MOON",
    "rule": "IR-JA §2.2 (the wrap); AC §1.4.3",
    "publishedClaim": ["16 Mar 1980, 20:05"],
-   "published": { "event": "the Moon enters Pisces", "ist": "20:05", "toleranceSec": 60, "note": "the page prints IST for New Delhi in the Lahiri sidereal zodiac, to the minute; the geocentric Moon's ingress does not depend on the place. The page lists 13 Moon ingresses in March 1980 and the 29 Feb ingress whose row runs into March (pageRows). Every one of the 14 equals truncate_to_minute(SWE + δ) for any δ from 11.434 s to 21.753 s, the same as an ayanāṃśa larger than SWE's Lahiri by 7.23″ to 10.79″, and round_to_minute(SWE + δ′) for any δ′ from −18.566 s to −8.247 s; the Moon rows alone do not decide between the two. AM-SAT (8.65″ to 8.85″ larger, IR-JA §11 Q17) makes the page's Moon late, δ > 0, so the times are truncated. Rounding SWE's instant itself to the nearest minute gives the page's minute in 11 rows only (IR-JA §9.1)" },
+   "published": { "event": "the Moon enters Pisces", "ist": "20:05", "toleranceSec": 60, "note": "the page prints IST for New Delhi in the Lahiri sidereal zodiac, to the minute; the geocentric Moon's ingress does not depend on the place. The page lists 13 Moon ingresses in March 1980 and the 29 Feb ingress whose row runs into March (pageRows). Every one of the 14 equals truncate_to_minute(SWE + δ) for any δ from 11.434 s to 21.753 s, and round_to_minute(SWE + δ′) for any δ′ from −18.566 s to −8.247 s; the Moon rows alone decide neither between the two nor whether the offset is constant. The page's model (pageModel) decides: the page's longitude is SWE's plus Δψ, the apparent tropical longitude less the mean Lahiri ayanāṃśa, truncated to the minute, which gives every printed minute of AM-MOON's 14 rows and AM-SAT's 4 Saturn rows. Rounding SWE's instant itself to the nearest minute gives the page's minute in 11 rows only (IR-JA §9.1)" },
    "pageRows": {
     "columns": ["sign entered (0 = Ar)", "AM-MOON (IST, as printed)", "SWE's first ms in the sign, in ms from the printed minute", "the Moon's speed there, °/d (3 decimals)"],
     "rows": [
@@ -151,6 +151,24 @@
     "roundingDeltaSec": [-18.566, -8.247],
     "roundingMatches": 11,
     "working": "SWE as IR-JA §9.0; the grid's base is the printed minute (swe.utc_to_jd of it less 5:30); the first ms in the new sign by integer bisection over ±600 000 ms. The δ bounds intersect, over the rows, printed − SWE ≤ δ < printed − SWE + 60 s under truncation and printed − SWE − 30 s ≤ δ′ < printed − SWE + 30 s under rounding"
+   },
+   "pageModel": {
+    "rule": "IR-JA §9.1 JA1-P-01, the page's model: the page's longitude is λ_SWE + Δψ, Δψ = get_ayanamsa_ex_ut(t, FLG_SWIEPH) − get_ayanamsa_ex_ut(t, FLG_SWIEPH | FLG_NONUT); each printed time is the model's first ms in the new sign truncated to the minute. An inference from these 18 rows; the pages do not state it",
+    "moonModelMs": [46198, 20049, 12656, 18180, 35124, 42305, 8897, 2699, 11514, 4354, 45448, 20362, 57268, 54549],
+    "moonRoundingMatches": 8,
+    "saturn": {
+     "source": "AM-SAT",
+     "publishedClaim": ["Virgo | 4 Nov 1979, 01:52 | 15 Mar 1980, 04:23", "Leo R | 15 Mar 1980, 04:23 | 27 Jul 1980, 10:10", "Virgo | 27 Jul 1980, 10:10 | 6 Oct 1982, 07:30"],
+     "columns": ["sign entered (0 = Ar)", "AM-SAT (IST, as printed)", "SWE's first ms in the sign, in ms from the printed minute", "the model's first ms in the sign, in ms from the printed minute", "λ_SWE − the boundary at the printed minute and 60 s later (″)", "−Δψ at the printed minute (″)", "Saturn's speed there, °/d (4 decimals)"],
+     "rows": [
+      [5, "1979-11-04 01:52", -2158766, 53936, [8.8326, 9.0781], 9.0532, 0.0982],
+      [4, "1980-03-15 04:23", 2679290, 28069, [8.8461, 8.648], 8.7534, -0.0792],
+      [5, "1980-07-27 10:10", -2437736, 44775, [9.6291, 9.8661], 9.806, 0.0948],
+      [6, "1982-10-06 07:30", -3582462, 30921, [17.9264, 18.2267], 18.0811, 0.1201]
+     ],
+     "roundingMatches": 1,
+     "working": "SWE as IR-JA §9.0 on the grid of each printed minute; the first ms in the new sign by integer bisection, over ±600 000 ms for the model and ±4 h for SWE; the boundary is 30 × the sign entered, or 30 × (the sign entered + 1) for the retrograde Le row. 2 679 290 ms after 15 Mar 1980 04:23 IST is 05:07:39.290 IST, JA1-D-01's wrap at −5 840 710"
+    }
    },
    "working": "SWE: t0 = 2444315.1041720277; the wrap at +288 617 ms is 20:04:48.617 IST, 11.4 s before 20:05:00",
    "input": { "name": "JA1-P-01", "place": "Chennai", "timeMode": "zone", "dateTime": { "year": 1980, "month": 3, "day": 16, "hour": 20, "minute": 0, "second": 0 } },
@@ -259,10 +277,15 @@
    "rule": "IR-JA §2.2, §2.3 item 5 (the arcsecond band and key steps)",
    "note": "a tie of 76 ms under arcsecond and topocentric positions: cross-check case R0033 of oracle/gen_cases.py 500 cases.json --seed 4242. 2081-07-08 05:22:03.609 UTC, computed on the seam with t0, ΔT set to the case's pinned value, the app's own (IR-JA §9.0)",
    "seam": { "t0": 2481318.723652882, "deltaTDays": 0.0009927964549781526, "place": "R0033" },
-   "working": "SWE with set_topo(lon, lat, 0) and FLG_TOPOCTR, M evaluated at every ms of rangeMs: four changes as the Moon (14.94°/d) closes on Venus (1.14°/d) at 12°08′46″ of their signs. At −4 150 000 the order is Su, Ve, Mo, Me, Ra, Ma, Ju, Sa. A scan at 500 ms or 1000 ms steps, each change bisected, finds only the last two",
+   "working": "SWE with set_topo(lon, lat, 0) and FLG_TOPOCTR, M evaluated at every ms of rangeMs: four changes as the Moon (14.94°/d) closes on Venus (1.14°/d) at 12°08′46″ of their signs: the Moon's key steps about every 1.6 s, Venus's about every 21.1 s (keySteps). At −4 150 000 the order is Su, Ve, Mo, Me, Ra, Ma, Ju, Sa. A scan at 500 ms or 1000 ms steps, each change bisected, finds only the last two",
    "expected": {
     "orderAtRangeStart": ["Su", "Ve", "Mo", "Me", "Ra", "Ma", "Ju", "Sa"],
     "scanFindsOnly": [-4142282, -4140675],
+    "keySteps": {
+     "working": "SWE as IR-JA §9.0 with set_topo(lon, lat, 0), FLG_TOPOCTR and the pinned ΔT: the arcsecond key floor(d · 3600) at 1-s samples (Venus, over [−4 190 000, −4 080 000]) and 0.2-s samples (the Moon, over [−4 150 000, −4 130 000]), each change bisected to the first ms of the new key. Venus's steps are 21 088 or 21 089 ms apart (1″ at 1.1380°/d); the Moon's 1 606 or 1 607 ms (14.94°/d)",
+     "Ve": { "rangeMs": [-4190000, -4080000], "steps": [[-4185990, 43725], [-4164902, 43726], [-4143813, 43727], [-4122724, 43728], [-4101635, 43729], [-4080546, 43730]] },
+     "Mo": { "rangeMs": [-4150000, -4130000], "steps": [[-4148708, 43723], [-4147102, 43724], [-4145495, 43725], [-4143889, 43726], [-4142282, 43727], [-4140675, 43728], [-4139069, 43729], [-4137462, 43730], [-4135855, 43731], [-4134248, 43732], [-4132641, 43733], [-4131034, 43734]] }
+    },
     "runs": [
      {
       "settings": { "jaimini.karaka.tiePrecision": "arcsecond", "core.positions.topocentric": true },
@@ -370,7 +393,7 @@
    "note": "a true-node station inside ±U under topocentric positions, at Chennai. 2000-03-02 19:40:47.694 UTC, computed on the seam with t0; pyswisseph's ΔT equals the app's here",
    "seam": { "t0": 2451606.32, "deltaTDays": 0.0007393339365166457, "place": "Chennai" },
    "settings": { "core.nodes.type": "true", "core.positions.topocentric": true },
-   "working": "SWE with TRUE_NODE and set_topo(80.2785, 13.0878, 6) with FLG_TOPOCTR for the longitude, Rāhu's speed from the call without FLG_TOPOCTR; the samples of [−U, U] put that speed > 0 at −600 000 and ≤ 0 at 0; integer bisection between them gives ks. The interval's lower end is adv(ks + 1). A 1-s scan of the window reaches 20.610634105617805 at −39 000. With the FLG_TOPOCTR speed the samples bracket a sign change at ks −8 576 597 and the lower end would be 20.61075803451915",
+   "working": "SWE with TRUE_NODE and set_topo(80.2785, 13.0878, 6) with FLG_TOPOCTR for the longitude, Rāhu's speed from the call without FLG_TOPOCTR; the samples of [−U, U] put that speed > 0 at −600 000 and ≤ 0 at 0; integer bisection between them gives ks. The interval's lower end is adv(ks + 1). A 1-s scan of the window reaches 20.610634105617805 at −39 000. With the FLG_TOPOCTR speed the samples bracket a sign change at (−8 576 597, −8 576 596), 2.4 h before the turn, where the advancement is 20.61075803451915, 0.446″ above the scan's minimum; with k = 0 a critical instant (IR-JA §3.2, Q24), the lower end would then be adv(0) = 20.610634108270105, 2.65e-9° above the scan's minimum",
    "expected": {
     "uncertaintySec": 21600,
     "station": { "planet": "Ra", "samplesMs": [-600000, 0], "ks": -39267, "advAtKs": 20.61063410561779, "advAtKsPlus1": 20.610634105617734 },

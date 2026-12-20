@@ -249,15 +249,17 @@ export function isModified(scope: SettingsScope, key: string, value: unknown): b
 }
 
 /**
- * A text in runs, each numeric range (a verse, page or section span: 27.21–23, 76–77) its own run marked `keep`, which
- * the row draws unbroken (white-space: nowrap): Chromium may break a line after an en dash (UAX #14 class BA), and
- * “BPHS 27.21–” over “23” reads as two citations (QA f3: the Ceṣṭā method help at 1440). The text is unchanged (no
- * joiner is inserted), so search and copy see the same characters.
+ * A text in runs, each numeric range (a verse, page or section span: 27.21–23, 76–77) and each ISO date (1942-09-01)
+ * its own run marked `keep`, which the row draws unbroken (white-space: nowrap): Chromium may break a line after an en
+ * dash (UAX #14 class BA), and “BPHS 27.21–” over “23” reads as two citations (QA f3: the Ceṣṭā method help at 1440);
+ * it also breaks after an ISO date's hyphen-minus (class HY), and “1942-09-” over “01” reads as no date (the Indian
+ * historical time warning's help at 1280 and 1440, land pass). The text is unchanged (no joiner is inserted), so search
+ * and copy see the same characters.
  */
 export function rangeRuns(text: string): { text: string; keep: boolean }[] {
   const out: { text: string; keep: boolean }[] = []
   let at = 0
-  for (const m of text.matchAll(/\d+(?:\.\d+)*–\d+(?:\.\d+)*/g)) {
+  for (const m of text.matchAll(/\d{4}-\d{2}-\d{2}|\d+(?:\.\d+)*–\d+(?:\.\d+)*/g)) {
     if (m.index > at) out.push({ text: text.slice(at, m.index), keep: false })
     out.push({ text: m[0], keep: true })
     at = m.index + m[0].length

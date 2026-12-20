@@ -1,5 +1,5 @@
 {
- "$comment": "IR-SKY variant sweep of series-ext (GO4 with SU2, PA1), docs/spec/redesign/IR-SKY.md §8.2: leaves oracle/py/series.py VARIANTS implements. Patches: true nodes (central-difference speed, SKY §3.2); topocentric (steps 1/16 d for the Moon and 1/4 d for the rest, the observer the case place, SKY §3.3; PA1 stays geocentric, SKY §4.1); both; alwaysRetrograde false (changes no value, SKY §3.1); calendarAyanamsa 'chart' (PA1 on the chart's ayanamsa); chart RAMAN with the calendar LAHIRI (the bases differ, as BIRTH-01, SKY §4.6); TRUE_CITRA with calendarAyanamsa 'chart'; USER with its defaults.",
+ "$comment": "IR-SKY variant sweep of series-ext (GO4 with SU2, PA1), docs/spec/redesign/IR-SKY.md §8.2: leaves oracle/py/series.py VARIANTS implements. Patches: true nodes (central-difference speed, SKY §3.2); topocentric (steps 1/16 d for the Moon and 1/4 d for the rest, the observer the case place, SKY §3.3; PA1 stays geocentric, SKY §4.1); both; alwaysRetrograde false (changes no value, SKY §3.1); calendarAyanamsa 'chart' (PA1 on the chart's ayanamsa); chart RAMAN with the calendar LAHIRI (the bases differ, as BIRTH-01, SKY §4.6); TRUE_CITRA with calendarAyanamsa 'chart'; TRUE_PUSHYA with calendarAyanamsa 'chart': the star-anchored mode of SKY §3.10 (the sweep compares samples, which both twins take from the chart's position function, AC §2.2.1 under ruling C1); USER with its defaults. Each elongation entry carries `sense` for the Moon, Mars, Mercury, Jupiter, Venus and Saturn (null for Rāhu and Ketu; SKY §8.1, §10 SU-15, SU-C29).",
  "sections": ["series-ext"],
  "patches": [
   {"core": {"nodes": {"type": "true"}}},
@@ -9,6 +9,7 @@
   {"panchanga": {"calendarAyanamsa": "chart"}},
   {"core": {"ayanamsa": {"mode": "RAMAN"}}},
   {"core": {"ayanamsa": {"mode": "TRUE_CITRA"}}, "panchanga": {"calendarAyanamsa": "chart"}},
+  {"core": {"ayanamsa": {"mode": "TRUE_PUSHYA"}}, "panchanga": {"calendarAyanamsa": "chart"}},
   {"core": {"ayanamsa": {"mode": "USER"}}}
  ]
 }

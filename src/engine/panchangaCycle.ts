@@ -40,7 +40,7 @@ import {
 } from './panchanga'
 import { isBhadra } from './panchangaPeriods'
 import { effectiveOffsetFn, ianaZone, TimeError } from './time'
-import { civilDateOfJdn, utcMsOfJdUt } from './time/civil'
+import { civilDateOfJdn, formatCivilDate, utcMsOfJdUt } from './time/civil'
 import { TransitError, type CancelSignal } from './transits'
 
 /** The three limbs that have a cycle record (IR-PA §2.1). */
@@ -59,7 +59,7 @@ const LIMB: Readonly<Record<CycleLimb, { count: number; boundary: (i: number) =>
  * IR-PA §1: the days of ephemeris the entry needs on each side of the instant (29.9 d of tithi cycle, 2 d of sunrise
  * windows and 33.5 d of Sun-sign search, 65.4 d in all, rounded up).
  */
-export const PANCHANGA_CYCLE_REACH_DAYS = 70
+const PANCHANGA_CYCLE_REACH_DAYS = 70
 
 /** IR-PA §1: whether the entry accepts `jdUt` (70 days of ephemeris on each side). */
 export function panchangaCycleInRange(jdUt: JdUt): boolean {
@@ -116,12 +116,12 @@ function angleOf(el: NearElement, a: Angles): number {
 function cycleSpans(limb: CycleLimb, t: JdUt, C: CalcSettings): { start: JdUt; end: JdUt; elements: { index: number; start: JdUt; end: JdUt }[] } {
   const { count, boundary } = LIMB[limb]
   const b: JdUt[] = [angleCrossingBefore(limb, 0, t, C)]
-  for (let i = 1; i <= count; i++) b.push(angleCrossingAfter(limb, boundary(i), b[i - 1] as JdUt, C))
   const at = (i: number): JdUt => {
     const v = b[i]
     if (v === undefined) throw new Error(`panchangaCycle: ${limb} boundary ${i} is missing`)
     return v
   }
+  for (let i = 1; i <= count; i++) b.push(angleCrossingAfter(limb, boundary(i), at(i - 1), C))
   const elements = Array.from({ length: count }, (_, i) => ({ index: i, start: at(i), end: at(i + 1) }))
   return { start: at(0), end: at(count), elements }
 }
@@ -133,19 +133,8 @@ export interface PanchangaCycleOptions {
   fixedOffsetMinutes?: number
 }
 
-/** The cycle with each record's classification (IR-PA §2.6) by limb: each equals that record's `classified`. */
-export interface PanchangaCycleDetail {
-  cycle: PanchangaCycle
-  classified: Readonly<Record<CycleLimb, boolean>>
-}
-
 function cancelled(signal: CancelSignal | undefined): void {
   if (signal?.aborted === true) throw new TransitError('CANCELLED', 'The pañcāṅga cycle was cancelled')
-}
-
-function isoDateOfJdn(jdn: number): string {
-  const d = civilDateOfJdn(jdn)
-  return `${String(d.year).padStart(4, '0')}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`
 }
 
 /** IR-PA §3: the 60 karaṇas under `fixedOrder`, their Viṣṭi (Bhadrā) entries and the four fixed ones (SS 2.67–2.69). */
@@ -160,11 +149,11 @@ function karanaTable(fixedOrder: CalcSettings['panchanga']['karana']['fixedOrder
 }
 
 /**
- * IR-PA §2: the cycle record of (place, settings, jdUt) with the classification of each record. Refuses an instant
- * within 70 days of either end of the ephemeris (INVALID_INPUT, §1); polls `opts.signal` before each cycle's root chain
- * and before each sunrise search (CANCELLED).
+ * IR-PA §2: the cycle record of (place, settings, jdUt). Refuses an instant within 70 days of either end of the
+ * ephemeris (INVALID_INPUT, §1); polls `opts.signal` before each cycle's root chain and before each sunrise search of
+ * its windows R(n) (CANCELLED). The searches inside §2.6's `vedicDayIndex` are not polled (§1, request R15).
  */
-export function panchangaCycleDetail(place: Place, settings: CalcSettings, jdUt: JdUt, opts: PanchangaCycleOptions = {}): PanchangaCycleDetail {
+export function panchangaCycleAt(place: Place, settings: CalcSettings, jdUt: JdUt, opts: PanchangaCycleOptions = {}): PanchangaCycle {
   if (!panchangaCycleInRange(jdUt)) {
     throw new TimeError('INVALID_INPUT', 'request.jdUt: the pañcāṅga cycle needs 70 days of ephemeris on each side of the instant')
   }
@@ -207,7 +196,8 @@ export function panchangaCycleDetail(place: Place, settings: CalcSettings, jdUt:
   }
   const udayaOf = (limb: CycleLimb, a: Angles): number => elementIndexFromAngle(limb, angleOf(limb, a))
 
-  // §2.6 classified(record): every Vedic day meeting [start, end) has a sunrise and a next sunrise.
+  // §2.6 classified(record): every Vedic day meeting [start, end) has a sunrise and a next sunrise. `vedicDayIndex`
+  // searches its windows again, outside R (§1, request R15).
   const classifiedRecord = (start: JdUt, end: JdUt): boolean => {
     const p = vedicDayIndex(start, geo, settings)
     if (p === null) return false
@@ -220,12 +210,10 @@ export function panchangaCycleDetail(place: Place, settings: CalcSettings, jdUt:
 
   // §2.5 each element's sunrises: the candidates of windows w(s_i) − 1 … w(e_i) + 1 whose udaya index is i.
   const counted = new Set<number>()
-  const classified = {} as Record<CycleLimb, boolean>
   const records = {} as Record<CycleLimb, CycleRecord>
   for (const limb of CYCLE_LIMBS) {
     const sp = spans[limb]
     const isClassified = classifiedRecord(sp.start, sp.end)
-    classified[limb] = isClassified
     const elements = sp.elements.map((e): CycleElement => {
       const sunrises: JdUt[] = []
       for (let n = sunriseWindowOf(e.start, lon) - 1; n <= sunriseWindowOf(e.end, lon) + 1; n++) {
@@ -283,7 +271,7 @@ export function panchangaCycleDetail(place: Place, settings: CalcSettings, jdUt:
     const a = anglesOf(n, r)
     sunrises.push({
       jdUt: r,
-      date: isoDateOfJdn(n + shiftAt(r)),
+      date: formatCivilDate(civilDateOfJdn(n + shiftAt(r))),
       elong: a.elong,
       moonLon: a.moon,
       yogaSum: a.yogaSum,
@@ -292,11 +280,11 @@ export function panchangaCycleDetail(place: Place, settings: CalcSettings, jdUt:
     })
   }
 
-  const cycle: PanchangaCycle = {
+  return {
     jdUt,
     calendarAyanamsa: effectiveCalendarAyanamsa(settings),
     sunriseDefinition: settings.core.sunrise.definition,
-    polarUndefined: !(classified.tithi && classified.nakshatra && classified.yoga),
+    polarUndefined: !(records.tithi.classified && records.nakshatra.classified && records.yoga.classified),
     tithi: records.tithi,
     nakshatra: records.nakshatra,
     yoga: records.yoga,
@@ -304,10 +292,9 @@ export function panchangaCycleDetail(place: Place, settings: CalcSettings, jdUt:
     newMoons: [records.tithi.start, records.tithi.end],
     karana: karanaTable(settings.panchanga.karana.fixedOrder),
   }
-  return { cycle, classified }
 }
 
 /** IPC `jyotish:panchangaCycle` (IC §3 row 3): the cycle record of IR-PA §2 and the karaṇa table of §3. */
 export function panchangaCycle(req: PanchangaCycleRequest, opts: { signal?: CancelSignal } = {}): PanchangaCycle {
-  return panchangaCycleDetail(req.place, req.settings, req.jdUt, { signal: opts.signal }).cycle
+  return panchangaCycleAt(req.place, req.settings, req.jdUt, { signal: opts.signal })
 }

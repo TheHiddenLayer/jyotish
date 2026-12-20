@@ -14,9 +14,12 @@ import {
   VIMSHOTTARI_YEARS,
   nakshatraLord,
 } from '@shared/constants'
+import { houseFrom } from '@shared/astro/houseFrom'
 import type {
   AshtakavargaResult,
   BhakootExceptionValue,
+  BhaveshaHouse,
+  BhaveshaResult,
   Gana,
   KootaName,
   KootaPoints,
@@ -75,6 +78,7 @@ import type {
   TransitEvent,
   TransitLedger,
   SaturnMerged,
+  SaturnMoonSignZones,
   SaturnRaw,
   SaturnZone,
   UnknownTimeAlternative,
@@ -84,6 +88,7 @@ import type {
   VargaPointId,
   VargaPosition,
   VimshopakaScheme,
+  WeekdayIndex,
   YoginiName,
 } from '@shared/types'
 import { PLANET_IDS, SECONDARY_SOURCE_VARGA_KEYS, SEVEN_PLANET_IDS } from '@shared/types'
@@ -780,7 +785,142 @@ function houses(target: SevenPlanetId, c: AvContributor): number[] {
   return order.slice(0, k).sort((a, b) => a - b)
 }
 
-function ashtakavarga(signs: Record<AvContributor, number>, s: CalcSettings): AshtakavargaResult {
+type AvShodhana = CalcSettings['strength']['ashtakavarga']
+type TraceRecord = NonNullable<AshtakavargaResult['shodhanaTrace']>[string][number]
+interface PairSign { branch: string; after: number }
+
+/** strength §A4 on one trine (BPHS 67.1–5), with its IR-AV §3.2 branch: the engine's rule (ashtakavarga.ts `trikonaTrine`). */
+function trikonaTrine(v: readonly number[], twoZerosRule: AvShodhana['trikona']['twoZerosRule']): { branch: string; after: number[] } {
+  const zeros = v.filter((x) => x === 0).length
+  if (zeros === 2) return twoZerosRule === 'zeroThird' ? { branch: 'twoZerosToZero', after: [0, 0, 0] } : { branch: 'twoZerosKept', after: [...v] }
+  if (zeros > 0) return { branch: 'zero', after: [...v] }
+  if (v[0] === v[1] && v[1] === v[2]) return { branch: 'allEqual', after: [0, 0, 0] }
+  const m = Math.min(...v)
+  return { branch: 'subtractSmallest', after: v.map((x) => x - m) }
+}
+
+/** strength §A5 on one pair of signs (BPHS 68.1–5), with each sign's IR-AV §3.3 branch: the engine's `ekadhipatyaPair`. */
+function ekadhipatyaPair(ra: number, rb: number, oa: boolean, ob: boolean, e: AvShodhana['ekadhipatya']): [PairSign, PairSign] {
+  const both = (branch: string, va: number, vb: number): [PairSign, PairSign] => [{ branch, after: va }, { branch, after: vb }]
+  if (ra === 0 || rb === 0) return both('zero', ra, rb)
+  if (oa && ob) return both('bothOccupied', ra, rb)
+  if (!oa && !ob) return ra === rb ? both('bothEmptyEqual', 0, 0) : both('bothEmptyUnequal', Math.min(ra, rb), Math.min(ra, rb))
+  const ro = oa ? ra : rb
+  const re = oa ? rb : ra
+  let empty: PairSign
+  if (re < ro) empty = { branch: 'emptySmaller', after: 0 }
+  else if (re === ro) empty = e.equalOneOccupied === 'emptyToZero' ? { branch: 'emptyEqualToZero', after: 0 } : { branch: 'emptyEqualKept', after: re }
+  else empty = e.emptyGreaterRule === 'makeEqual' ? { branch: 'emptyGreaterMadeEqual', after: ro } : { branch: 'emptyGreaterReduced', after: re - ro }
+  const kept: PairSign = { branch: 'occupiedKept', after: ro }
+  return oa ? [kept, empty] : [empty, kept]
+}
+
+/** strength §A5: the five pairs with a common lord (Ma, Ve, Me, Ju, Sa); Karka and Siṃha are never touched. */
+const EKADHIPATYA_PAIRS: readonly (readonly [number, number])[] = [[0, 7], [1, 6], [2, 5], [8, 11], [9, 10]]
+
+/** strength §A5 `ekadhipatya.occupants`: the seven grahas, plus the Lagna and the nodes as the setting says. */
+function occupiedSigns(signs: Record<AvContributor | 'Ra' | 'Ke', number>, occupants: AvShodhana['ekadhipatya']['occupants']): boolean[] {
+  const occ = Array<boolean>(12).fill(false)
+  for (const p of SEVEN_PLANET_IDS) occ[mod12(signs[p])] = true
+  if (occupants === 'planetsLagnaNodes' || occupants === 'planetsLagna') occ[mod12(signs.As)] = true
+  if (occupants === 'planetsLagnaNodes' || occupants === 'planetsNodes') for (const n of ['Ra', 'Ke'] as const) occ[mod12(signs[n])] = true
+  return occ
+}
+
+function ekadhipatyaRow(row: readonly number[], occupied: readonly boolean[], e: AvShodhana['ekadhipatya']): { row: number[]; branch: string[] } {
+  const r = [...row]
+  const branch = Array<string>(12).fill('oneLord')
+  for (const [a, b] of EKADHIPATYA_PAIRS) {
+    const [pa, pb] = ekadhipatyaPair(row[a] ?? 0, row[b] ?? 0, occupied[a] === true, occupied[b] === true, e)
+    r[a] = pa.after
+    r[b] = pb.after
+    branch[a] = pa.branch
+    branch[b] = pb.branch
+  }
+  return { row: r, branch }
+}
+
+/**
+ * The two śodhanas of every target (strength §A4, §A5) and their trace (IR-AV §3), by the engine's rules on the mock's
+ * own BAV rows, so the preview's Śodhana account reads as the app's does: each record's before and after are the rows
+ * the result gives, and under an occupants setting that counts the nodes both signs of a pair whose branch or value
+ * differs without them carry `nodes` (§3.4).
+ */
+function shodhana(
+  bav: AshtakavargaResult['bav'],
+  signs: Record<AvContributor | 'Ra' | 'Ke', number>,
+  av: AvShodhana,
+): { trikona: AshtakavargaResult['trikona']; ekadhipatya: AshtakavargaResult['ekadhipatya']; trace: NonNullable<AshtakavargaResult['shodhanaTrace']> } {
+  const occupied = occupiedSigns(signs, av.ekadhipatya.occupants)
+  const nodeFree = av.ekadhipatya.occupants === 'planetsLagnaNodes' ? 'planetsLagna' : av.ekadhipatya.occupants === 'planetsNodes' ? 'planetsOnly' : null
+  const occNodeFree = nodeFree === null ? null : occupiedSigns(signs, nodeFree)
+  const trikona = {} as AshtakavargaResult['trikona']
+  const ekadhipatya = {} as AshtakavargaResult['ekadhipatya']
+  const trace: NonNullable<AshtakavargaResult['shodhanaTrace']> = {}
+  for (const t of SEVEN_PLANET_IDS) {
+    const raw = bav[t]
+    const tri = [...raw]
+    const triBranch = Array<string>(12)
+    for (let g = 0; g < 4; g++) {
+      const idx = [g, g + 4, g + 8]
+      const r = trikonaTrine(idx.map((i) => raw[i] ?? 0), av.trikona.twoZerosRule)
+      idx.forEach((i, k) => {
+        tri[i] = r.after[k] ?? 0
+        triBranch[i] = r.branch
+      })
+    }
+    const eka = ekadhipatyaRow(tri, occupied, av.ekadhipatya)
+    trikona[t] = tri
+    ekadhipatya[t] = eka.row
+    const records: TraceRecord[] = Array.from({ length: 12 }, (_, s) => ({
+      sign: s,
+      trikona: { branch: triBranch[s] ?? '', before: raw[s] ?? 0, after: tri[s] ?? 0 },
+      ekadhipatya: { branch: eka.branch[s] ?? '', before: tri[s] ?? 0, after: eka.row[s] ?? 0 },
+    }))
+    if (occNodeFree !== null) {
+      const alt = ekadhipatyaRow(tri, occNodeFree, av.ekadhipatya)
+      for (const [a, b] of EKADHIPATYA_PAIRS) {
+        const differs = (s: number): boolean => alt.branch[s] !== eka.branch[s] || alt.row[s] !== eka.row[s]
+        if (!differs(a) && !differs(b)) continue
+        const counted = (['Ra', 'Ke'] as const).filter((n) => mod12(signs[n]) === a || mod12(signs[n]) === b)
+        for (const s of [a, b]) {
+          const rec = records[s]
+          if (rec !== undefined) rec.ekadhipatya.nodes = { counted: [...counted], branch: alt.branch[s] ?? '', after: alt.row[s] ?? 0 }
+        }
+      }
+    }
+    trace[t] = records
+  }
+  return { trikona, ekadhipatya, trace }
+}
+
+/**
+ * IR-AV §4.1 `bavOffsetsHold` (ruling C92), the engine's `bavOffsetsHoldOf`: every list of `table` is integers in 1…12,
+ * strictly ascending, and every cell of `prastara` is exactly 1 where the house over its sign, counted from the
+ * contributor's sign (the Lagna's for `As`), is listed and exactly 0 elsewhere. Read from the fields as returned, so a
+ * missing list or any disagreement between them, or with the signs, makes it false. The house is counted by GO6's
+ * `houseFrom`, as the engine counts it, so a sign outside 0…11 throws its RangeError (IR-AV §11).
+ */
+export function mockBavOffsetsHold(
+  prastara: AshtakavargaResult['prastara'],
+  table: Readonly<Record<string, Readonly<Record<string, readonly number[]>>>>,
+  signs: Readonly<Record<AvContributor, number>>,
+): boolean {
+  return SEVEN_PLANET_IDS.every((t) =>
+    CONTRIBS.every((c) => {
+      const hs = table[t]?.[c]
+      if (hs === undefined || !hs.every((h, i) => Number.isInteger(h) && h >= 1 && h <= 12 && (i === 0 || h > (hs[i - 1] ?? 0)))) return false
+      const row = prastara[t][c]
+      return Array.from({ length: 12 }, (_, s) => s).every((s) => row[s] === (hs.includes(houseFrom(s, signs[c])) ? 1 : 0))
+    }),
+  )
+}
+
+/**
+ * The mock's Aṣṭakavarga. `trace` (IR-AV §3.5, §8): the śodhana trace only when the birth time is known, as the engine
+ * gives it (the unknown-time state walk asks for none).
+ */
+function ashtakavarga(signs: Record<AvContributor | 'Ra' | 'Ke', number>, s: CalcSettings, trace: boolean): AshtakavargaResult {
   const prastara = {} as AshtakavargaResult['prastara']
   const bav = {} as AshtakavargaResult['bav']
   for (const t of SEVEN_PLANET_IDS) {
@@ -794,18 +934,8 @@ function ashtakavarga(signs: Record<AvContributor, number>, s: CalcSettings): As
     bav[t] = Array.from({ length: 12 }, (_, i) => CONTRIBS.reduce((a, c) => a + (rows[c][i] ?? 0), 0))
   }
   const sav = Array.from({ length: 12 }, (_, i) => SEVEN_PLANET_IDS.reduce((a, p) => a + (bav[p][i] ?? 0), 0))
-  const trikona = {} as AshtakavargaResult['trikona']
-  for (const p of SEVEN_PLANET_IDS) {
-    const row = [...bav[p]]
-    for (let g = 0; g < 4; g++) {
-      const idx = [g, g + 4, g + 8]
-      const m = Math.min(...idx.map((i) => row[i] ?? 0))
-      for (const i of idx) row[i] = (row[i] ?? 0) - m
-    }
-    trikona[p] = row
-  }
-  const ekadhipatya = {} as AshtakavargaResult['ekadhipatya']
-  for (const p of SEVEN_PLANET_IDS) ekadhipatya[p] = [...trikona[p]]
+  const sh = shodhana(bav, signs, s.strength.ashtakavarga)
+  const { trikona, ekadhipatya } = sh
   const RASI_M = [7, 10, 8, 4, 10, s.strength.ashtakavarga.rasiMultiplier.virgo, 7, 8, 9, s.strength.ashtakavarga.rasiMultiplier.capricorn, 11, 12]
   const GRAHA_M: Record<SevenPlanetId, number> = { Su: 5, Mo: 5, Ma: 8, Me: 5, Ju: 10, Ve: 7, Sa: 5 }
   const pinda = {} as AshtakavargaResult['pinda']
@@ -815,7 +945,18 @@ function ashtakavarga(signs: Record<AvContributor, number>, s: CalcSettings): As
     const graha = SEVEN_PLANET_IDS.reduce((a, q) => a + (row[signs[q]] ?? 0) * GRAHA_M[q], 0)
     pinda[p] = { rasi, graha, shodhya: rasi + graha }
   }
-  return { bav, sav, prastara, trikona, ekadhipatya, pinda, invariantsOk: true, expectedTotals: { bav: { Su: 48, Mo: 49, Ma: 39, Me: 54, Ju: 56, Ve: 52, Sa: 39 }, sav: 337 } }
+  // AV3 (IR-AV §4, §4.1): the mock's own house table, which rotated by its signs gives its `prastara`, and the flag
+  // that says so, read from the two as returned (IC §7.3)
+  const table: Record<string, Record<string, number[]>> = {}
+  for (const t of SEVEN_PLANET_IDS) table[t] = Object.fromEntries(CONTRIBS.map((c) => [c, [...houses(t, c)]]))
+  return {
+    bav, sav, prastara, trikona, ekadhipatya, pinda, invariantsOk: true,
+    expectedTotals: { bav: { Su: 48, Mo: 49, Ma: 39, Me: 54, Ju: 56, Ve: 52, Sa: 39 }, sav: 337 },
+    bavOffsets: { variant: s.strength.ashtakavarga.bavVariant, table },
+    bavOffsetsHold: mockBavOffsetsHold(prastara, table, signs),
+    kakshyaSource: 'Phaladīpikā 23.16–19; Sūrya Siddhānta 12.31',
+    ...(trace ? { shodhanaTrace: sh.trace } : {}),
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -891,6 +1032,7 @@ export function mockUnknownTime(
   const yd = yearDays(s)
   const moonSigns = runsOver(U0, U1, (jd) => signOf(siderealLon('Mo', jd)))
   const moonNakshatras = runsOver(U0, U1, (jd) => nak(siderealLon('Mo', jd)).index)
+  const moonPadas = runsOver(U0, U1, (jd) => nak(siderealLon('Mo', jd)).padaIndex)
   const systems: ('vimshottari' | 'yogini' | 'ashtottari')[] = []
   const unavailable: DashaUnavailable[] = []
   if (s.dasha.vimshottari.seed === 'lagna') unavailable.push({ system: 'vimshottari', reason: 'lagnaSeed' })
@@ -920,6 +1062,8 @@ export function mockUnknownTime(
         utWindow: { start: g.start, end: g.end },
         md1EndEarliest: Math.min(a, b),
         md1EndLatest: Math.max(a, b),
+        // UT-6.5: the mock's trees carry no seed sensitivity, so no range of it
+        sensitivityRange: null,
       })
     }
   }
@@ -968,6 +1112,17 @@ export function mockUnknownTime(
   // (INT-R coh f1: the chart header leaves out a vāra the birth time decides)
   const rise = mockSunTimes(U0, input.place.lat, input.place.lon).rise
   if (rise !== null && rise > U0 && rise < U1) keys.add('panchanga.vara')
+  // UT-5.1 the vāra's day ranges, as the mock's birthPanchanga reads the vāra: the previous day's sunrise's until the
+  // day's sunrise, that sunrise's after it; none on a day without a sunrise
+  const varaOf = (sr: number | null): WeekdayIndex | null => (sr === null ? null : Math.floor(sr + day.offsetMinutes / 1440 + 1.5) % 7)
+  const before = mockSunTimes(U0 - 1, input.place.lat, input.place.lon).rise
+  const varas: UnknownTimeAlternative<WeekdayIndex | null>[] =
+    rise !== null && rise > U0 && rise < U1
+      ? [
+          { value: varaOf(before), start: U0, end: rise },
+          { value: varaOf(rise), start: rise, end: U1 },
+        ]
+      : [{ value: rise === null ? null : varaOf(rise <= U0 ? rise : before), start: U0, end: U1 }]
   const { year, month, day: dd } = input.dateTime
   const D = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(dd).padStart(2, '0')}`
   const wall = new Date(Math.round((day.workingJdUt - 2440587.5) * 86_400_000) + day.offsetMinutes * 60_000).toISOString().slice(11, 19)
@@ -988,9 +1143,13 @@ export function mockUnknownTime(
     window: { start: U0, end: U1 },
     moonSigns,
     moonNakshatras,
+    moonPadas,
+    varas,
     dashaCandidates,
     unavailable,
     arcs,
+    // UT-8.1: the mock's ayanāṃśa is linear in time, so its least and greatest over the window are at the window's ends
+    ayanamsaRange: { lo: mockAyanamsa(U0), hi: mockAyanamsa(U1) },
   }
   const warning: ChartWarning = {
     code: 'TIME_UNKNOWN',
@@ -1075,6 +1234,18 @@ export function mockTransitLedger(natal: ChartResult, s: CalcSettings, start: nu
   const moonSign = natal.bodies.Mo.sign
   const sa = runsOver(start, end, (jd) => signOf(siderealLon('Sa', jd)), 1)
   const kantakaRef = s.transits.kantaka.reference === 'lagna' ? natal.lagna.sign : moonSign
+  // transits §4.6: under an unknown birth time whose date holds two or more Moon signs, the Moon-counted zones per sign
+  const moonSigns = natal.unknownTime?.moonSigns.map((a) => a.value) ?? []
+  const byMoonSign: SaturnMoonSignZones[] =
+    moonSigns.length < 2
+      ? []
+      : moonSigns.map((m) => ({
+          moonSign: m,
+          sadeSati: s.transits.sadeSati.basis === 'sign' ? saturnZone(sa, start, end, 'moon', m, SATURN_ZONES.sadeSati, true) : null,
+          ashtama: saturnZone(sa, start, end, 'moon', m, SATURN_ZONES.ashtama, false),
+          kantaka: s.transits.kantaka.reference === 'moon' ? saturnZone(sa, start, end, 'moon', m, SATURN_ZONES.kantaka, false) : null,
+          dhaiya: saturnZone(sa, start, end, 'moon', m, SATURN_ZONES.dhaiya, false),
+        }))
   return {
     start,
     end,
@@ -1090,6 +1261,7 @@ export function mockTransitLedger(natal: ChartResult, s: CalcSettings, start: nu
       kantaka: saturnZone(sa, start, end, s.transits.kantaka.reference, kantakaRef, SATURN_ZONES.kantaka, false),
       dhaiya: saturnZone(sa, start, end, 'moon', moonSign, SATURN_ZONES.dhaiya, false),
     },
+    saturnByMoonSign: byMoonSign,
     warnings: [],
   }
 }
@@ -1104,6 +1276,71 @@ const TARA: TaraName[] = ['Janma', 'Sampat', 'Vipat', 'Kshema', 'Pratyari', 'Sad
 const REQUIRED: Record<SevenPlanetId, number> = { Su: 390, Mo: 360, Ma: 300, Me: 420, Ju: 390, Ve: 330, Sa: 300 }
 const NAISARGIKA: Record<SevenPlanetId, number> = { Su: 60, Mo: 51.43, Ve: 42.86, Ju: 34.29, Me: 25.71, Ma: 17.14, Sa: 8.57 }
 const DIG_POINT: Record<SevenPlanetId, number> = { Su: 10, Ma: 10, Ju: 1, Me: 1, Mo: 4, Ve: 4, Sa: 7 }
+
+// ---------------------------------------------------------------------------------------------------
+// Bhāveśa (mock of IR-OV §2–§5, the engine's `bhaveshaFrom` in src/engine/bhavesha.ts)
+// ---------------------------------------------------------------------------------------------------
+// The engine's rule over the mock's own signs, so the browser preview's Bhāveśa card draws its table:
+// test/integration/instrument-contracts.test.ts checks it against `bhaveshaFrom` on the same signs. The mock chart has
+// no `yogas`, so an exchange's `yogaKey` is null, as the engine's is for a chart without them.
+
+const BHAVESHA_SOURCE: Readonly<Record<BhaveshaResult['reference'], string>> = {
+  lagna: 'BPHS 24; lords BPHS 4.6–4.24; count from the bhāva PD 15.4, 15.20; 6/8/12 PD 15.5; exchange PD 6.32',
+  moon: 'BPHS 74.5–9 (from the Candra lagna); BPHS 24; lords BPHS 4.6–4.24; count from the bhāva PD 15.4, 15.20; 6/8/12 PD 15.5; exchange PD 6.32',
+}
+
+/**
+ * IR-OV §2–§5: the twelve bhāvas counted from `refSign` with their lords, and where each chain of lords ends. A
+ * house's occupants by ascending longitude, ties in CANON order (§2.4).
+ */
+export function mockBhavesha(reference: BhaveshaResult['reference'], refSign: number, bodies: Readonly<Record<PlanetId, { sign: number; lon: number }>>): BhaveshaResult {
+  const canon = (p: PlanetId): number => PLANET_IDS.indexOf(p)
+  const byLon = [...PLANET_IDS].sort((a, b) => bodies[a].lon - bodies[b].lon || canon(a) - canon(b))
+  const houses: BhaveshaHouse[] = []
+  for (let h = 1; h <= 12; h++) {
+    const sign = mod12(refSign + h - 1)
+    const lord = SIGN_LORD[sign] as SevenPlanetId
+    const lordHouse = houseFrom(bodies[lord].sign, refSign)
+    const countFromHouse = houseFrom(bodies[lord].sign, sign)
+    const dusthanaFrom = countFromHouse === 6 || countFromHouse === 8 || countFromHouse === 12 ? countFromHouse : null
+    houses.push({ h, sign, lord, lordHouse, countFromHouse, ownHouse: lordHouse === h, dusthanaFrom, occupants: byLon.filter((p) => bodies[p].sign === sign) })
+  }
+  const f = (h: number): number => houses[h - 1]!.lordHouse
+  // §3.2: each house's walk up to and including its first repeated house; its cycle is named by the cycle's least house
+  const paths: number[][] = []
+  const cycleMin: number[] = []
+  for (let h = 1; h <= 12; h++) {
+    const path = [h]
+    let x = f(h)
+    while (!path.includes(x)) {
+      path.push(x)
+      x = f(x)
+    }
+    path.push(x)
+    paths.push(path)
+    let m = x
+    for (let y = f(x); y !== x; y = f(y)) m = Math.min(m, y)
+    cycleMin.push(m)
+  }
+  // §3.3, §3.4: terminals by least member, members in the map's direction; one exchange per two-member terminal
+  const firsts = [...new Set(cycleMin)].sort((a, b) => a - b)
+  const terminals: BhaveshaResult['cycles']['terminals'] = firsts.map((m0) => {
+    const members = [m0]
+    for (let y = f(m0); y !== m0; y = f(y)) members.push(y)
+    const basin = cycleMin.flatMap((m, i) => (m === m0 ? [i + 1] : []))
+    return { members, kind: members.length === 1 ? 'own' : members.length === 2 ? 'exchange' : 'cycle', basin }
+  })
+  const exchanges = terminals.filter((t) => t.kind === 'exchange').map((t) => ({ a: t.members[0]!, b: t.members[1]!, yogaKey: null }))
+  return { reference, houses, cycles: { terminals, terminalOf: cycleMin.map((m) => firsts.indexOf(m)), paths }, exchanges, source: BHAVESHA_SOURCE[reference] }
+}
+
+/**
+ * IR-OV §4.1 under an unknown birth time: counted from the Candra lagna when no graha's sign is among the day's
+ * varying keys, and no record otherwise.
+ */
+export function mockUnknownBhavesha(chart: Pick<ChartResult, 'bodies'>, indeterminate: readonly string[]): BhaveshaResult | null {
+  return PLANET_IDS.some((p) => indeterminate.includes(`bodies.${p}.sign`)) ? null : mockBhavesha('moon', chart.bodies.Mo.sign, chart.bodies)
+}
 
 export function buildMockChart(input: ChartInput, settings: CalcSettings, time: MockTimeInfo): ChartResult {
   const jd = time.jdUt
@@ -1340,7 +1577,7 @@ export function buildMockChart(input: ChartInput, settings: CalcSettings, time: 
     chara: buildTree('chara', jd, bodies.Mo.lon, settings, lagnaSign, charaYears),
   }
 
-  const avSigns: Record<AvContributor, number> = { As: lagnaSign, Su: bodies.Su.sign, Mo: bodies.Mo.sign, Ma: bodies.Ma.sign, Me: bodies.Me.sign, Ju: bodies.Ju.sign, Ve: bodies.Ve.sign, Sa: bodies.Sa.sign }
+  const avSigns: Record<AvContributor | 'Ra' | 'Ke', number> = { As: lagnaSign, Su: bodies.Su.sign, Mo: bodies.Mo.sign, Ma: bodies.Ma.sign, Me: bodies.Me.sign, Ju: bodies.Ju.sign, Ve: bodies.Ve.sign, Sa: bodies.Sa.sign, Ra: bodies.Ra.sign, Ke: bodies.Ke.sign }
 
   // Strength (plausible magnitudes only)
   const shadbala = {} as Record<SevenPlanetId, ShadbalaPlanet>
@@ -1435,8 +1672,10 @@ export function buildMockChart(input: ChartInput, settings: CalcSettings, time: 
     avasthas: { baladi, jagradadi },
     dashas,
     panchanga: sunrise,
-    ashtakavarga: ashtakavarga(avSigns, settings),
+    ashtakavarga: ashtakavarga(avSigns, settings, input.timeKnown !== false),
     strength: { shadbala, bhavaBala, context: { abdaLord: 'Ju', masaLord: 'Ve', varaLord: sunrise.vara?.lord ?? null, horaLord: 'Me', birthTimeClass: sunrise.dayNight } },
+    // IR-OV §4.1: from the Lagna under a known time; an unknown time's record is decided with its day (mockApi)
+    ...(input.timeKnown === false ? {} : { bhavesha: mockBhavesha('lagna', lagnaSign, bodies) }),
     warnings,
   }
 }

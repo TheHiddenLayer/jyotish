@@ -3,8 +3,10 @@
    Every selector is scoped under .view-ashtakavarga (test/ui/css-scope.test.ts).
 
    Grid values sit on the data-ink ramp, steps 1–5 (plan-final D27), each with its own text token --ink-on-N so a
-   figure keeps ≥ 4.5:1 in both themes; the Lagna's column has a 2 px --lagna bar on its head; the accent marks only
-   the pressed graha row and keyboard focus. Bands in the chart form are chart.css's (ink, hatch, dots).
+   figure keeps ≥ 4.5:1 in both themes; the Lagna's column has a 2 px --lagna bar on its head; the accent marks
+   interaction (the pressed graha row and toggle, keyboard focus, a stepped control, the loupe's sign) and the view
+   instant (the Kakṣyā Field's transit pins and the loupe's transit ticks). Bands in the chart form are chart.css's
+   (ink, hatch, dots).
    ============================================================================================= */
 
 /* ------------------------------------------------------------------ layout */
@@ -62,6 +64,14 @@
 
 .view-ashtakavarga .kx-host > .inst-card.inst-collapsed {
   height: auto;
+}
+
+/* The card's side inset is the host panels' 14 px rail (SCOPE C12; `.view-ashtakavarga .panel` above): the Chart form
+   under the card and the tables beside it set their texts 14 px in, so the card's title, rule line and drawing stand
+   on that rail too (F = 488 and 388, IN-kakshya §1). Top and bottom stay the kit card's. */
+.view-ashtakavarga .kx-host > .inst-card:not(.inst-collapsed) {
+  padding-right: 14px;
+  padding-left: 14px;
 }
 
 .view-ashtakavarga .av-side {
@@ -844,9 +854,12 @@
   color: var(--ink-on-2);
 }
 
+/* A cell the unknown birth time moves (`td.ud`, its own engine key, ruling C9) keeps the cell's outline and no fill: its
+   value is the shared Varies mark (below), never a point. */
 .view-ashtakavarga .pr-digit td.off,
 .view-ashtakavarga .pr-rekha-bindu td.on,
-.view-ashtakavarga .pr-rekha-bindu td.off {
+.view-ashtakavarga .pr-rekha-bindu td.off,
+.view-ashtakavarga .pr td.ud {
   box-shadow: inset 0 0 0 1px var(--line-faint);
 }
 
@@ -1056,12 +1069,14 @@
 
 /* ------------------------------------------------------------------ the Kakṣyā Field (S10, T1-05; IN-kakshya)
 
-   The card is 683 px tall, its body 607 (card − 76: instruments.css); the body's pointer layer fills it. Inside the
-   drawing, one meaning per token (INSTRUMENTS §1.5): facts in --text-1 (a point's stroke, the numerals, the readout),
-   the SAV bar in the frame ink, furniture in the line inks (lanes, ticks, ring edges, the mean and band circles), the
-   Lagna in --lagna, an open slot in --caution (dotted), a value the birth time leaves undetermined the Varies grey over
-   a dotted rule. The accent marks only interaction: the loupe's sign (its wash), the Śodhana stepper while stepped and
-   keyboard focus. Text sizes and weights are the scene's longhands; these rules set ink only. */
+   The card is --kx-h tall: its field as tall as it needs, and its chrome (Kakshya.tsx); the body's pointer layer
+   fills it. Inside the drawing, one meaning per token (INSTRUMENTS §1.5): facts in --text-1 (a point's stroke, the
+   numerals, the readout), the SAV bar in the frame ink, furniture in the line inks (lanes, ticks, ring edges, the
+   mean and band circles), the Lagna in --lagna, an open slot in --caution (dotted), a value the birth time leaves
+   undetermined the Varies grey over a dotted rule. The accent marks interaction and the view instant: the loupe's sign
+   (its wash), the steppers while stepped, keyboard focus, and the transit pins with their slot's ticks in the loupe
+   (the time bar's instant, INSTRUMENTS §1.5). Text sizes and weights are the scene's longhands; these rules set ink
+   only. */
 .view-ashtakavarga .kx-body {
   position: absolute;
   inset: 0;
@@ -1070,9 +1085,25 @@
 /* The Śodhana stepper: the app's small button (controls.css `.btn.small`, pressed `.btn.on`) after the Graha | Field
    switch, so it reads as a control of its own, not as the switch's label (the grid's `Śodhana` label is a span). One
    width in every step: its label is the word alone (IN-kakshya §5). It keeps to the title row's 24 px height. */
-.view-ashtakavarga .btn.small.kx-shod {
+.view-ashtakavarga .btn.small:is(.kx-shod, .kx-stamp) {
   flex: none;
   white-space: nowrap;
+}
+
+/* The 1280 card with both steppers (IN-kakshya §16): the gloss gone, the row's gaps close up to 4 px and its three
+   controls take one inset, 7 px from the control's outer edge to its words (the Graha | Field options 5 px inside the
+   track's 2 px, the steppers 6 px inside their 1 px border), or the row would overflow the card by about 22 px
+   (Collapse pushed out of it). */
+.view-ashtakavarga .kx-card.kx-tight > .inst-h {
+  gap: 4px;
+}
+
+.view-ashtakavarga .kx-card.kx-tight .segmented.small label {
+  padding-inline: 5px;
+}
+
+.view-ashtakavarga .kx-card.kx-tight .btn.small:is(.kx-shod, .kx-stamp) {
+  padding-inline: 6px;
 }
 
 .view-ashtakavarga .inst-svg .kx-num,
@@ -1186,6 +1217,113 @@
   fill: var(--chart-fill);
 }
 
+/* The transit pins (IN-kakshya §14): the transit is the instant's, so the accent marks it (INSTRUMENTS §1.5: the time
+   bar's instant is the interaction's); its fill says the slot gives a point, a closed outline that it gives none, an
+   open --caution chevron (its base left out, round ends) that the slot is open. The shape (solid, closed, open; dashed
+   for the next point) is the cue other than colour. */
+.view-ashtakavarga .inst-svg .kx-pin {
+  fill: var(--accent);
+  stroke: none;
+}
+
+.view-ashtakavarga .inst-svg .kx-pin:is(.kx-pin-off, .kx-pin-unk, .kx-nx) {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linejoin: miter;
+}
+
+.view-ashtakavarga .inst-svg .kx-pin:is(.kx-pin-off, .kx-pin-unk, .kx-nx).kx-g {
+  stroke-width: 1.5;
+}
+
+.view-ashtakavarga .inst-svg .kx-pin:is(.kx-pin-off, .kx-pin-unk, .kx-nx).kx-f {
+  stroke-width: 1;
+}
+
+.view-ashtakavarga .inst-svg .kx-pin.kx-pin-unk {
+  stroke: var(--caution);
+  stroke-linecap: round;
+}
+
+.view-ashtakavarga .inst-svg .kx-pin.kx-nx {
+  stroke: var(--text-2);
+  stroke-dasharray: 3 1.5;
+}
+
+/* In the loupe, the transit's slot in its sign: a 1 px accent tick at each edge on both rims of the mark band, never
+   a fill (a washed slot reads as a filled one); its lord set 600 (layout.ts) in --text-1, the Lagna's lord keeping
+   --lagna (`.kx-lg`: the weight changes, not the ink). */
+.view-ashtakavarga .inst-svg .kx-tw {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.view-ashtakavarga .inst-svg .kx-lord.kx-tw-l:not(.kx-lg) {
+  fill: var(--text-1);
+}
+
+/* Śodhana's account: the one sign changed by the convention, outlined (`conv`; its title names the convention). */
+.view-ashtakavarga .inst-svg .kx-cv {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+/* Śodhana's account: before and after joined by the shared arrow (W3: no U+2192 in a text), in the figures' ink. */
+.view-ashtakavarga .inst-svg .kx-arw {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1;
+}
+
+/* The nodes' line in the account: `nodes count`, then the shared Unverified badge in SVG (W6; SCOPE C102; controls.css
+   `.badge.badge-unverified`): its sunken fill and --line-strong outline around the 600 --caution word `Unverified`, its
+   corners the badge's --r-xs and its word 4 px in (layout UB_PAD). Its word stays the hub's 10 px, not the badge's 10.5:
+   every hub line is set at one size and pitch, which the account's fit to the hub reads (IN-kakshya §15). */
+.view-ashtakavarga .inst-svg .kx-ub {
+  fill: var(--bg-sunken);
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  rx: var(--r-xs);
+  ry: var(--r-xs);
+}
+
+.view-ashtakavarga .inst-svg .kx-cap.kx-ub-t {
+  fill: var(--caution);
+}
+
+/* The Stamp (IN-kakshya §16): the contributor's twelve houses at the hub's edge, those that give a point washed and
+   their numerals 600; an open contributor's cells dotted in --caution. */
+.view-ashtakavarga .inst-svg .kx-pat {
+  fill: var(--chart-fill);
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.view-ashtakavarga .inst-svg .kx-pat.kx-pat-on {
+  fill: var(--bg-active);
+}
+
+.view-ashtakavarga .inst-svg .kx-pat.kx-pat-o {
+  stroke: var(--caution);
+  stroke-dasharray: 1.5 2;
+}
+
+.view-ashtakavarga .inst-svg .kx-pat-n {
+  fill: var(--text-2);
+}
+
+.view-ashtakavarga .inst-svg .kx-pat-n.kx-pat-k {
+  fill: var(--text-1);
+}
+
+@media (prefers-contrast: more) {
+  .view-ashtakavarga .inst-svg :is(.kx-cv, .kx-ub, .kx-pat) {
+    stroke: var(--chart-line);
+  }
+}
+
 /* The companion link (T-LINK, IN-kakshya §10): what the field's hover names, marked in the tables by shape as well as
    ink (an outline on a cell, the row head's wash, the column head's ink), the prototype's `.hc` / `.rv`. Nothing is
    marked while nothing is linked. */
@@ -1273,6 +1411,7 @@
 .view-ashtakavarga .avg td.pl.vy,
 .view-ashtakavarga .avg .t.vy,
 .view-ashtakavarga .pr tr.sum td.vy,
+.view-ashtakavarga .pr td.ud .vy,
 .view-ashtakavarga .av-pinda td.vy {
   color: var(--text-3);
   text-decoration-line: underline;

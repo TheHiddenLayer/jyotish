@@ -23,7 +23,9 @@ import {
   abbrFont,
   ARROW_W,
   avoidGap,
+  avoidSpan,
   BASE_K,
+  bandInterval,
   baselineRise,
   crowdedClass,
   DENSE_GAP,
@@ -349,7 +351,126 @@ export interface SceneCell {
   /** SAV band of the AV form. */
   band: 'A' | 'B' | 'C' | null
   rect: boolean
+  /** The figure's marks on this bhāva (`SceneOptions.marks`, IN-yoga §13.1). Absent without marks. */
+  fig?: CellFig
 }
+
+/**
+ * A bhāva's figure marks (IN-yoga §13.1), each with the Show how steps of the clauses that mark it (ascending; empty:
+ * not marked): lit (a shown passing clause's), dashed (a failing one's), dotted (a clause the birth time decides);
+ * `veto` the steps of the cancellations that hatch it, each shown at its own step only; `vetoDot` those of them whose
+ * condition here the birth time decides, its edge dotted at that step with the hatch; `vetoOpen` those whose
+ * cancellation does not apply (or, on an absent item, does not hold), its hatch broken.
+ */
+export interface CellFig {
+  lit: readonly number[]
+  dash: readonly number[]
+  dot: readonly number[]
+  veto: readonly number[]
+  vetoDot: readonly number[]
+  vetoOpen: readonly number[]
+}
+
+/**
+ * A figure mark of Show how step `step` shows at step `upTo` (IN-yoga §13.4): from its step on; at rest (null) always.
+ * With `only` (a clause isolated from the legend, §13.10), at that step alone.
+ */
+export function stepShown(step: number, upTo: number | null, only = false): boolean {
+  return upTo === null || (only ? step === upTo : step <= upTo)
+}
+
+/**
+ * Which of a bhāva's figure marks show at Show how step `upTo` (IN-yoga §13.1, §13.4; null: at rest): the lit fill and
+ * the dotted edge from their steps on; the dashed edge from its step until a dotted edge shows there (the dotted edge
+ * replaces it); the veto hatch at its cancellation's step only, whole (`veto`) where the cancellation applies or holds,
+ * broken (`open`) where it does not (`vetoOpen`), and with it the dotted edge where that cancellation's condition varies
+ * (`vetoDot`). With `only` (a clause isolated, §13.10), the marks of step `upTo`'s clause alone. ChartView draws by it
+ * and the key reads it (§13.7).
+ */
+export function figShown(f: CellFig, upTo: number | null, only = false): { lit: boolean; dash: boolean; dot: boolean; veto: boolean; open: boolean } {
+  const shows = (steps: readonly number[]): boolean => steps.some((k) => stepShown(k, upTo, only))
+  const at = (steps: readonly number[]): boolean => upTo !== null && steps.includes(upTo)
+  const dot = shows(f.dot) || at(f.vetoDot)
+  const open = at(f.vetoOpen)
+  return { lit: shows(f.lit), dash: !dot && shows(f.dash), dot, veto: at(f.veto) && !open, open }
+}
+
+/**
+ * A polygon's sides (`x,y x,y …`), each as a subpath drawn from its lesser end (by x, then y), so a dash pattern, which
+ * starts again at each subpath, starts at the same end of a line whichever bhāva's edge draws it: two bhāvas edged on
+ * one line dash it in one phase, their halves meeting dash to dash (IN-yoga §13.1). A side's `key` is its subpath, the
+ * same for the two cells that share it (their sides meet end to end on one line or not at all).
+ */
+export function polygonSides(points: string): string[] {
+  const pts = points
+    .trim()
+    .split(/\s+/)
+    .map((p) => p.split(',').map(Number) as [number, number])
+  return pts.map((a, i) => {
+    const b = pts[(i + 1) % pts.length]!
+    const [p, q] = a[0] < b[0] || (a[0] === b[0] && a[1] <= b[1]) ? [a, b] : [b, a]
+    return `M${p[0]} ${p[1]}L${q[0]} ${q[1]}`
+  })
+}
+
+/** A polygon's sides as one path of subpaths (`polygonSides`). */
+export function sidesPath(points: string): string {
+  return polygonSides(points).join('')
+}
+
+/**
+ * A figure edge's sides at a step (IN-yoga §13.1), so every side is drawn at one weight: `halves`, the sides a
+ * neighbouring cell also edges at this step (`shared`: its side shown by another cell), each drawn by both cells
+ * clipped inside itself, the two halves making the stroke; `whole`, every other side, drawn whole by its one cell. Each
+ * a path of subpaths (`polygonSides`), '' where it has none.
+ */
+export function edgeSides(points: string, shared: (side: string) => boolean): { whole: string; halves: string } {
+  const sides = polygonSides(points)
+  return { whole: sides.filter((d) => !shared(d)).join(''), halves: sides.filter(shared).join('') }
+}
+
+/** A bhāva the figure edges at some step (IN-yoga §13.1): a dashed or a dotted edge, a cancellation's dotted one included. */
+export function edged(f: CellFig | undefined): f is CellFig {
+  return !!f && (f.dash.length > 0 || f.dot.length > 0 || f.vetoDot.length > 0)
+}
+
+/**
+ * Every edged cell's sides at Show how step `upTo` (IN-yoga §13.1), by sign (`edgeSides`): a side another cell edges
+ * at this step (`figShown`: dashed or dotted), or a side of East's Lagna cell (`lagna`, its sign: its edge stands on
+ * its Lagna band), as two halves, each clipped inside its cell; every other side whole by its one cell. The cells'
+ * sides meet end to end on one line or not at all, so a side's neighbour is the cell with the same side.
+ */
+export function figureEdgeSides(cells: readonly Pick<SceneCell, 'sign' | 'hover' | 'fig'>[], lagna: number | null, upTo: number | null, only = false): Map<number, { whole: string; halves: string }> {
+  const shows = (c: Pick<SceneCell, 'sign' | 'fig'>): boolean => {
+    if (c.sign === lagna) return true
+    if (!edged(c.fig)) return false
+    const o = figShown(c.fig, upTo, only)
+    return o.dash || o.dot
+  }
+  const showing = cells.filter(shows).map((c) => ({ sign: c.sign, sides: polygonSides(c.hover) }))
+  return new Map(cells.filter((c) => edged(c.fig)).map((c) => [c.sign, edgeSides(c.hover, (d) => showing.some((n) => n.sign !== c.sign && n.sides.some((e) => sameSide(d, e))))]))
+}
+
+/** A side's ends (`polygonSides`'s subpath `Mx yLx y`). */
+function sideEnds(d: string): [number, number, number, number] {
+  const v = d.match(/-?[\d.]+/g)?.map(Number) ?? []
+  return [v[0] ?? 0, v[1] ?? 0, v[2] ?? 0, v[3] ?? 0]
+}
+
+/**
+ * Two cells' sides are one side (IN-yoga §13.1): on one line and meeting end to end, to the snapping of the cells'
+ * corners (each end within SIDE_SNAP of the other's: East's corner triangles end their sides on the unsnapped third,
+ * the squares beside them on the snapped one, 0.17 px apart at 395).
+ */
+export function sameSide(a: string, b: string): boolean {
+  const [ax, ay, bx, by] = sideEnds(a)
+  const [cx, cy, dx, dy] = sideEnds(b)
+  const near = (x: number, y: number, u: number, v: number): boolean => Math.hypot(x - u, y - v) <= SIDE_SNAP
+  return (near(ax, ay, cx, cy) && near(bx, by, dx, dy)) || (near(ax, ay, dx, dy) && near(bx, by, cx, cy))
+}
+
+/** How far apart two cells' ends of one side may stand (the snapping of their corners; IN-yoga §13.1). */
+export const SIDE_SNAP = 0.5
 
 export interface SceneText {
   x: number
@@ -366,7 +487,8 @@ export interface SceneText {
   lang?: string
   /**
    * The dotted rule of the shared varies mark (W14) under a part of the run the birth time leaves open: the centre
-   * caption's Lagna under an unknown time (`ctrLagna`), whole dashes under that part's ink.
+   * caption's Lagna under an unknown time (`ctrLagna`), a number counted from an open lagna (`numVaries`, C17), whole
+   * dashes under that part's ink.
    */
   vu?: { x1: number; x2: number; y: number } | null
 }
@@ -544,6 +666,26 @@ export interface AuditRegion {
   pill?: Box & { id: string }
   /** The figure overlay's ring pills in this region (`SceneOptions.ring`; docs/spec/redesign/IN-yoga.md §2). */
   rings?: (Box & { id: string })[]
+  /** The figure's badges placed in this region (IN-yoga §13.2): each with what it must read as (its anchor). */
+  badges?: AuditBadge[]
+  /** The furniture's own boxes where `avoid` reserves more for the rows (`CellPlan.furniture`): a badge keeps clear of these. */
+  furniture?: AvoidBox[]
+}
+
+/** A placed badge as verify() holds it (IN-yoga §13.2): its box, its anchor's box and the grahas its clause names. */
+export interface AuditBadge extends Box {
+  id: string
+  anchor: Box
+  /** Its graha's mark (the token's ink, ring and chip), which its leader ends LEADER_SHORT short of; else its anchor. */
+  mark: Box
+  /** Its leader, where it reads as its graha's by the leader rather than by nearness (IN-yoga §13.2). */
+  leader: Leader | null
+  subject: string | null
+  names: readonly string[]
+  /** The graha tokens of its cell (their ink), which it must stand farther from than from its anchor unless named. */
+  grahas: readonly (Box & { id: string })[]
+  /** Every token's ink in its cell: a row its box reaches into it stands on (`onRows`). */
+  rows: readonly Box[]
 }
 
 export interface NumClear {
@@ -643,7 +785,355 @@ export interface Scene {
    * line never takes a neighbour's dots. Empty without bands.
    */
   koDots: (KoShape & { sign: number })[]
+  /** The figure's badges placed on the chart (IN-yoga §13.2), in the order given; empty without marks. */
+  badges: SceneBadge[]
+  /** The figure's badges that found no place (listed in words by the card, IN-yoga §13.3). */
+  unplaced: UnplacedBadge[]
   audit: Audit
+}
+
+/**
+ * A badge of the figure (IN-yoga §13.2): one shown clause's words in a bhāva, by the graha it is about (`subject`) or,
+ * with none, by the number of bhāva `house` or, where `cellOf` names a graha, of the cell that graha's token stands in;
+ * `names` the grahas its clause names, its subject first (it may stand nearer those, and a relation's badge stands by
+ * another of them where its own has no room, in that graha's words `by`); `step` the Show how step from which it shows.
+ */
+export interface BadgeSpec {
+  key: string
+  text: string
+  /** The words' title where they hold a term S2 titles (`no tārāgraha`: the five it names, S2 §6), its hover title. */
+  title?: string
+  house: number
+  subject: string | null
+  cellOf: string | null
+  names: readonly string[]
+  /** A relation's words where it stands by another graha its clause names (`aspected by Sa` by Jupiter). */
+  by: Readonly<Record<string, string>>
+  pass: boolean
+  varies: boolean
+  step: number
+}
+
+/** A badge that found no place (IN-yoga §13.3), with the bhāva it would have stood in: its graha's, else its own. */
+export interface UnplacedBadge extends BadgeSpec {
+  at: number
+}
+
+/** What the chart drew of a figure's marks (IN-yoga §13.5, §13.7): its placed badges, the unplaced, its marked bhāvas. */
+export interface FigureDrawn {
+  placed: readonly { key: string; pass: boolean; step: number }[]
+  unplaced: readonly UnplacedBadge[]
+  cells: readonly { house: number; fig: CellFig }[]
+}
+
+/** A scene's figure marks as drawn (ChartView's report, IN-yoga §13.5): the badges it placed and could not, each marked bhāva. */
+export function figureDrawn(scene: Pick<Scene, 'badges' | 'unplaced' | 'cells'>): FigureDrawn {
+  return {
+    placed: scene.badges.map((b) => ({ key: b.key, pass: b.pass, step: b.step })),
+    unplaced: scene.unplaced,
+    cells: scene.cells.flatMap((c) => (c.fig && (c.fig.lit.length > 0 || c.fig.dash.length > 0 || c.fig.dot.length > 0 || c.fig.veto.length > 0) ? [{ house: c.house, fig: c.fig }] : [])),
+  }
+}
+
+/** A placed badge: its outer box (the 1 px outline inside it), its leader, and its text's start and baseline. */
+export interface SceneBadge extends BadgeSpec {
+  box: Box
+  leader: Leader | null
+  tx: number
+  ty: number
+  sign: number
+}
+
+/**
+ * One bhāva a clause marks, from Show how step `step` (IN-yoga §13.1); a cancellation's (`veto`) with whether the birth
+ * time decides its condition there (`varies`: its edge dotted at its step) and whether it applies or holds (`holds`
+ * false: its hatch broken).
+ */
+export interface FigureMark {
+  house: number
+  step: number
+  varies?: boolean
+  holds?: boolean
+}
+
+/** The figure's marks (IN-yoga §13.1): unions of the engine's refs, formed by the card; the scene only places them. */
+export interface FigureMarks {
+  lit: readonly FigureMark[]
+  dash: readonly FigureMark[]
+  dot: readonly FigureMark[]
+  /** Bhāvas hatched: each cancellation's, with its Show how step (drawn at that step only, `figShown`). */
+  veto: readonly FigureMark[]
+  badges: readonly BadgeSpec[]
+}
+
+/** The badge's type and box (IN-yoga §13.2): 500 10 px, 4 px padding each side, 14 px high, radius 3. */
+export const BADGE_PX = 10
+export const BADGE_PAD = 4
+export const BADGE_H = 14
+export const BADGE_RX = 3
+/** Ground between a badge's outer edge and any other ink, ring, number, furniture or badge. */
+export const BADGE_CLEAR = 2
+/** The badge search's vertical step. */
+const BADGE_STEP = 0.5
+/** How far a badge's centre may stand from the centre of a token row its box reaches into (verify()'s bound). */
+export const BADGE_ROW_TOL = 1
+
+/**
+ * Whether a badge at `box` stands on the rows it reaches into (IN-yoga §13.2): where its height overlaps a token's ink
+ * (`rows`), its centre within `tol` of that ink's centre, so its words share the row's line; where it overlaps a badge
+ * placed in its cell, the same top. Two rows it would overlap at different centres leave it no place there.
+ */
+function onRows(box: Box, rows: readonly Box[], placed: readonly Box[], tol: number): boolean {
+  const cy = (box.y0 + box.y1) / 2
+  const over = (q: Box): boolean => q.y1 > box.y0 + 1e-6 && q.y0 < box.y1 - 1e-6
+  return rows.every((r) => !over(r) || Math.abs((r.y0 + r.y1) / 2 - cy) <= tol + 1e-6) && placed.every((q) => !over(q) || Math.abs(q.y0 - box.y0) < 1e-6)
+}
+
+/**
+ * A badge's leader (IN-yoga §13.2): a 1 px rule, straight down or across, from the badge's outline to LEADER_SHORT
+ * short of its graha's mark, crisp on the device grid (`leaderTo`). Drawn where no place by the graha reads as its own by
+ * nearness alone (a row of tokens as wide as the badge, whose neighbours stand as near).
+ */
+export interface Leader {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+}
+/** Leaders end 2 px short of the mark they point to (T1-09 Labels), and are at least 3 px long. */
+export const LEADER_SHORT = 2
+const LEADER_MIN = 3
+
+/** A leader's 1 px ink as a box. */
+export function leaderBox(l: Leader): Box {
+  const across = l.y1 === l.y2
+  return { x0: Math.min(l.x1, l.x2) - (across ? 0 : 0.5), y0: Math.min(l.y1, l.y2) - (across ? 0.5 : 0), x1: Math.max(l.x1, l.x2) + (across ? 0 : 0.5), y1: Math.max(l.y1, l.y2) + (across ? 0.5 : 0) }
+}
+
+/** The smallest box holding both. */
+function union(a: Box, b: Box): Box {
+  return { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) }
+}
+
+/** The gap between two boxes (0 where they touch or overlap). */
+export function boxGap(a: Box, b: Box): number {
+  return Math.hypot(Math.max(0, a.x0 - b.x1, b.x0 - a.x1), Math.max(0, a.y0 - b.y1, b.y0 - a.y1))
+}
+
+/** The signed axis gap between two boxes (negative where they overlap), as the rings' audit measures it. */
+function axisGap(a: Box, b: Box): number {
+  return Math.max(a.x0 - b.x1, b.x0 - a.x1, a.y0 - b.y1, b.y0 - a.y1)
+}
+
+/**
+ * Whether a badge at `box` reads as its own by nearness (IN-yoga §13.2): every graha token its clause does not name,
+ * and every badge drawn as another graha's that its clause does not name, lies farther from it than its anchor.
+ */
+function readsNear(box: Box, anchorGap: number, b: Pick<BadgeSpec, 'names'>, grahas: readonly (Box & { id: string })[], placed: readonly AuditBadge[]): boolean {
+  for (const g of grahas) if (!b.names.includes(g.id) && boxGap(box, g) <= anchorGap) return false
+  for (const p of placed) if (p.subject !== null && !b.names.includes(p.subject) && boxGap(box, p) <= anchorGap) return false
+  return true
+}
+
+/** Whether a badge at `box` leaves every badge placed before it that reads by nearness still reading as its own. */
+function keepsReading(box: Box, b: Pick<BadgeSpec, 'subject'>, placed: readonly AuditBadge[]): boolean {
+  return placed.every((p) => p.leader !== null || b.subject === null || p.names.includes(b.subject) || boxGap(p, box) > boxGap(p, p.anchor))
+}
+
+/**
+ * How far inside a badge's ends its leader's foot stands at least (IN-yoga §13.2): past the outline's rounded corner
+ * (BADGE_RX) by a pixel, so the leader meets the outline's straight run, never its corner or its extreme end.
+ */
+export const LEADER_FOOT = BADGE_RX + 1
+
+/** Whether a leader stands vertical (down or up from its badge) rather than across. */
+export function leaderDown(l: Leader): boolean {
+  return l.x1 === l.x2 && l.y1 !== l.y2
+}
+
+/**
+ * The leader from a badge at `box` to its graha's mark (IN-yoga §13.2): down or up where they share LEADER_SHORT of the
+ * mark's width each side and LEADER_FOOT of the badge's (at the mark's centre where the badge spans it), across where
+ * they share height so; crisp on the device grid inside that range (its 1 px centred on a device pixel at DPR 1, on a
+ * boundary between two at DPR 2); null where they share neither or stand too close for a leader of LEADER_MIN.
+ */
+function leaderTo(box: Box, mark: Box, dpr: number): Leader | null {
+  // the centre of a 1 px rule on the device grid nearest `v` inside [a, b] (a device pixel's centre where the rule is an
+  // odd count of device pixels wide, DPR 1; a boundary between two where it is even, DPR 2), or null where none is
+  const off = (Math.round(dpr) % 2) / 2
+  const mid = (v: number, a: number, b: number): number | null => {
+    for (const k of [Math.floor(v * dpr), Math.floor(v * dpr) + 1, Math.floor(v * dpr) - 1]) {
+      const m = (k + off) / dpr
+      if (m >= a - 1e-9 && m <= b + 1e-9) return m
+    }
+    return null
+  }
+  const x0 = Math.max(box.x0 + LEADER_FOOT, mark.x0 + LEADER_SHORT)
+  const x1 = Math.min(box.x1 - LEADER_FOOT, mark.x1 - LEADER_SHORT)
+  const x = x1 >= x0 ? mid(Math.min(Math.max((mark.x0 + mark.x1) / 2, x0), x1), x0, x1) : null
+  if (x !== null) {
+    if (box.y1 + LEADER_MIN + LEADER_SHORT <= mark.y0) return { x1: x, y1: box.y1, x2: x, y2: mark.y0 - LEADER_SHORT }
+    if (mark.y1 + LEADER_MIN + LEADER_SHORT <= box.y0) return { x1: x, y1: box.y0, x2: x, y2: mark.y1 + LEADER_SHORT }
+  }
+  const y0 = Math.max(box.y0 + LEADER_FOOT, mark.y0 + LEADER_SHORT)
+  const y1 = Math.min(box.y1 - LEADER_FOOT, mark.y1 - LEADER_SHORT)
+  const y = y1 >= y0 ? mid(Math.min(Math.max((mark.y0 + mark.y1) / 2, y0), y1), y0, y1) : null
+  if (y !== null) {
+    if (box.x1 + LEADER_MIN + LEADER_SHORT <= mark.x0) return { x1: box.x1, y1: y, x2: mark.x0 - LEADER_SHORT, y2: y }
+    if (mark.x1 + LEADER_MIN + LEADER_SHORT <= box.x0) return { x1: box.x0, y1: y, x2: mark.x1 + LEADER_SHORT, y2: y }
+  }
+  return null
+}
+
+/**
+ * The graha a led badge stands centred on (IN-yoga §13.2), or null: a token of its cell its clause does not name whose
+ * span across the leader (its ink's x span under a vertical leader, its y span beside a horizontal one) holds the
+ * badge's centre and which stands at least as near the badge as the badge's own graha's ink. Such a badge reads as that
+ * graha's, its leader the only tie to its own.
+ */
+function centredOn(box: Box, leader: Leader, anchor: Box, names: readonly string[], grahas: readonly (Box & { id: string })[]): string | null {
+  const down = leaderDown(leader)
+  const c = down ? (box.x0 + box.x1) / 2 : (box.y0 + box.y1) / 2
+  const own = boxGap(box, anchor)
+  const g = grahas.find((t) => !names.includes(t.id) && (down ? t.x0 <= c && c <= t.x1 : t.y0 <= c && c <= t.y1) && boxGap(box, t) <= own)
+  return g?.id ?? null
+}
+
+/**
+ * The graha a badge without a leader stands centred on rather than its own (IN-yoga §13.2), or null, measured on its
+ * drawn box: null where its centre lies in its own mark's span (`mark`: its graha's ink, ring and chip, or the bhāva's
+ * number; over or under it the x span, beside it the y span), or nearer its anchor's centre than the centre of every
+ * token its clause does not name; else the nearest such token. Box gaps alone let a wide badge whose end came near its
+ * own graha stand centred over another (Delhi 1962 North at 1440: the Moon's `7 from As` over the Sun's ink).
+ */
+function centredElsewhere(box: Box, mark: Box, anchor: Box, names: readonly string[], grahas: readonly (Box & { id: string })[]): string | null {
+  const cx = (box.x0 + box.x1) / 2
+  const cy = (box.y0 + box.y1) / 2
+  if ((mark.x0 <= cx && cx <= mark.x1) || (mark.y0 <= cy && cy <= mark.y1)) return null
+  const dist = (b: Box): number => Math.hypot((b.x0 + b.x1) / 2 - cx, (b.y0 + b.y1) / 2 - cy)
+  const own = dist(anchor)
+  const near = grahas.filter((g) => !names.includes(g.id) && dist(g) <= own).sort((a, b) => dist(a) - dist(b))
+  return near[0]?.id ?? null
+}
+
+/** Whether a led badge's centre lies inside its own graha's mark span across the leader (IN-yoga §13.2). */
+function centredOver(box: Box, leader: Leader, mark: Box): boolean {
+  if (leaderDown(leader)) {
+    const c = (box.x0 + box.x1) / 2
+    return mark.x0 <= c && c <= mark.x1
+  }
+  const c = (box.y0 + box.y1) / 2
+  return mark.y0 <= c && c <= mark.y1
+}
+
+/**
+ * The room a badge may stand in (IN-yoga §13.2): the cell's whole crowded room where it has one (South's whole cell, its
+ * furniture boxed; East's shared triangle), LINE_CLEAR in from its lines, else the packing region. A badge is a mark,
+ * not a row of tokens, so it may stand beside a piece of furniture that keeps a band of its own from the rows: where the
+ * cell gives its furniture's own boxes (`furniture`: East's square cells, whose packing reserves the band from their
+ * furniture to the cell's foot), the badge keeps clear of those boxes alone.
+ */
+function badgeRoom(r: PackRegion, furniture?: readonly AvoidBox[]): PackRegion {
+  const d = r.dense
+  const room = d ? { ...r, poly: d.poly, anchor: d.anchor, inset: Math.max(r.inset, LINE_CLEAR), ymin: d.ymin + LINE_CLEAR, ymax: d.ymax - LINE_CLEAR, avoid: d.avoid } : r
+  return furniture ? { ...room, avoid: furniture } : room
+}
+
+/** Where a badge's search may stand it: the ink to keep clear of, and what it must read as. */
+interface BadgeRoom {
+  region: PackRegion
+  cell: Poly
+  /** Every token's mark (ink, ring, chip) of the cell and the badges and leaders placed before it. */
+  obstacles: readonly Box[]
+  /** Its graha's mark, which a leader may point to; null for a badge by its bhāva's number (no leader). */
+  mark: Box | null
+  anchor: Box
+  grahas: readonly (Box & { id: string })[]
+  /** Every token's ink in the cell: the rows a badge beside them stands on (`onRows`). */
+  rows: readonly Box[]
+  placed: readonly AuditBadge[]
+}
+
+/**
+ * Place one badge in its cell (IN-yoga §13.2): in the cell's region (the packing room, its lines' inset kept), clear by
+ * BADGE_CLEAR of every token's ring place and ink, of the furniture and of the badges and leaders placed before it;
+ * LINE_CLEAR from the cell's lines; on the rows it stands beside (`onRows`: centred on a token row's ink within half the
+ * search's step, so on the nearest place to that centre, and on the top of a badge beside it). Each row's free spans are tried at the place centred on the anchor and at each place
+ * just past a token or badge it must not read as. A place reads as its own by nearness, or by a leader to its graha's
+ * mark that keeps BADGE_CLEAR of every other mark, meets the badge LEADER_FOOT or more from its ends, leaves it not
+ * centred on a graha its clause does not name and stands it centred over its graha's mark; a place by nearness stands it
+ * centred as its own (`centredElsewhere` null). Then the place nearest its anchor by the gap between the boxes, one that
+ * reads by nearness before one that needs a leader, the nearer row, the nearer across. Null when no place is left: the
+ * clause is listed in words (§13.3).
+ */
+function placeBadge(b: Pick<BadgeSpec, 'subject' | 'names'>, w: number, room: BadgeRoom, dpr: number): { box: Box; leader: Leader | null } | null {
+  const { region, cell, obstacles, mark, anchor, grahas, rows, placed } = room
+  const h = BADGE_H
+  const bare: PackRegion = { ...region, avoid: [] }
+  const acx = (anchor.x0 + anchor.x1) / 2
+  const acy = (anchor.y0 + anchor.y1) / 2
+  // the box on whole device pixels, so its 1 px outline is crisp
+  const step = Math.max(BADGE_STEP, 1 / dpr)
+  const grid = (v: number, f: (u: number) => number): number => f(v * dpr) / dpr
+  const others = mark ? obstacles.filter((o) => o !== mark) : obstacles
+  const clear = (l: Leader): boolean => {
+    const lb = leaderBox(l)
+    return others.every((o) => axisGap(lb, o) >= BADGE_CLEAR - 1e-6) && region.avoid.every((a) => avoidGap(lb, a) >= BADGE_CLEAR - 1e-6)
+  }
+  // a place ranks by the gap, then nearness before a leader, the row and the badge's centre nearest its anchor's across
+  let best: { box: Box; leader: Leader | null; gap: number; dy: number; dx: number } | null = null
+  const better = (gap: number, led: boolean, dy: number, dx: number): boolean => {
+    if (!best) return true
+    if (Math.abs(gap - best.gap) > 1e-9) return gap < best.gap
+    if (led !== (best.leader !== null)) return !led
+    if (Math.abs(dy - best.dy) > 1e-9) return dy < best.dy
+    return dx < best.dx - 1e-9
+  }
+  // the places across a free span: the one centred on its anchor, and each just past a token or badge it must not read
+  // as (the nearest place that clears it), on whole device pixels
+  const rivals = [...grahas.filter((g) => !b.names.includes(g.id)), ...placed.filter((p) => p.subject !== null && !b.names.includes(p.subject))]
+  const across = (lo: number, hi: number): number[] => {
+    const xs = [grid(acx - w / 2, Math.round), ...rivals.flatMap((g) => [grid(g.x1 + 1e-6, Math.ceil) + step, grid(g.x0 - w - 1e-6, Math.floor) - step])]
+    return [...new Set(xs.map((x) => Math.min(Math.max(x, lo), hi)))]
+  }
+  for (let y0 = grid(region.ymin, Math.ceil); y0 + h <= region.ymax + 1e-9; y0 += step) {
+    const iv = bandInterval(bare, y0, y0 + h, 0)
+    if (!iv) continue
+    // the free spans of the row: the room's chord less every obstacle (grown by BADGE_CLEAR) and the furniture
+    let spans: [number, number][] = [[iv[0], iv[1]]]
+    const cut = (x0: number, x1: number): void => {
+      spans = spans.flatMap(([l, r]): [number, number][] => (x1 <= l || x0 >= r ? [[l, r]] : [...(x0 > l ? [[l, x0] as [number, number]] : []), ...(x1 < r ? [[x1, r] as [number, number]] : [])]))
+    }
+    for (const o of obstacles) if (o.y1 + BADGE_CLEAR > y0 && o.y0 - BADGE_CLEAR < y0 + h) cut(o.x0 - BADGE_CLEAR, o.x1 + BADGE_CLEAR)
+    for (const a of region.avoid) {
+      const sp = avoidSpan(a, y0 - BADGE_CLEAR, y0 + h + BADGE_CLEAR)
+      if (sp) cut(sp[0] - BADGE_CLEAR, sp[1] + BADGE_CLEAR)
+    }
+    for (const [l, r] of spans) {
+      const lo = grid(l, Math.ceil)
+      const hi = grid(r - w, Math.floor)
+      if (hi < lo) continue
+      for (const x0 of across(lo, hi)) {
+        const box = { x0, y0, x1: x0 + w, y1: y0 + h }
+        const gap = boxGap(box, anchor)
+        const dy = Math.abs(y0 + h / 2 - acy)
+        const dx = Math.abs(x0 + w / 2 - acx)
+        if (!better(gap, false, dy, dx)) continue
+        if (numClearance(cell, x0 + w / 2, y0 + h / 2, w / 2, h / 2, 0) < LINE_CLEAR + 0.01) continue
+        if (region.avoid.some((a) => avoidGap(box, a) < BADGE_CLEAR - 1e-6)) continue
+        if (!onRows(box, rows, placed, step / 2)) continue
+        if (!keepsReading(box, b, placed)) continue
+        if (readsNear(box, gap, b, grahas, placed) && centredElsewhere(box, mark ?? anchor, anchor, b.names, grahas) === null) {
+          best = { box, leader: null, gap, dy, dx }
+          continue
+        }
+        const leader = mark ? leaderTo(box, mark, dpr) : null
+        if (!leader || !mark || !centredOver(box, leader, mark)) continue
+        if (better(gap, true, dy, dx) && clear(leader) && centredOn(box, leader, anchor, b.names, grahas) === null) best = { box, leader, gap, dy, dx }
+      }
+    }
+  }
+  return best ? { box: best.box, leader: best.leader } : null
 }
 
 export interface CentreCaption {
@@ -721,9 +1211,11 @@ function ctrLagna(text: string, x: number, y: number, size: number, varies: bool
   const t: SceneText = { x, y, text, cls: varies ? 'ctr-l vy' : 'ctr-l', size, anchor: 'middle', ...(measured ? { w: tw(text, size, 500) } : {}) }
   const parts = /^(\S+ )(.+)$/.exec(text)
   if (!varies || !parts) return t
+  // the value's start from the line's end: the measure drops a text's trailing space, so `Lagna ` would measure `Lagna`
+  // and start the rule a word space early, under the space before the value
   const w = t.w ?? tw(text, size, 500)
-  const lo = x - w / 2 + tw(parts[1]!, size, 500)
   const hi = x + w / 2
+  const lo = hi - tw(parts[2]!, size, 500)
   const g = ink(parts[2]!, size, 500)
   const dash = wholeDashes(lo + g.lsb, hi - g.rsb, lo, hi, DOT_RULE, dpr)
   return { ...t, vu: { ...dash, y: y + avRuleDepth(g, dpr) } }
@@ -752,6 +1244,12 @@ export interface SceneOptions {
    * whichever set rings it, and two rings never touch. Absent: no figure.
    */
   ring?: ReadonlySet<string>
+  /**
+   * The figure's marks (IN-yoga §13): lit, dashed and dotted bhāvas, hatched (veto) bhāvas and badges, by bhāva number.
+   * Only with `ring`. They never move a token: the packing does not read them, and each badge is placed in the room
+   * the packed cell leaves (`placeBadge`).
+   */
+  marks?: FigureMarks
   /** Extra hatched signs 1..12 (e.g. rāśi-dṛṣṭi targets from a table row). */
   extraHatch: readonly number[]
   /** Signs 1..12 lit like the focus bhāva (inspector Related chips, kārakāṃśa). */
@@ -770,6 +1268,7 @@ export interface SceneOptions {
   /** South / East centre caption; null draws none (always none in XS). */
   centre: CentreCaption | null
   detailCap: Detail
+  /** The natal tokens' order inside a cell (ChartView's `cellOrder`); a transit band keeps `ChartTokenSet.transitOrder`. */
   order: 'longitude' | 'canonical'
   markerLetters: { R: string; C: string }
   degText: (deg: number | null, d: Detail) => string
@@ -896,24 +1395,89 @@ export function roundRectClearance(poly: Poly, cx: number, cy: number, hw: numbe
   return m
 }
 
-/** Push a numeral away from its nearest cell vertex until its box (or ring) clears every edge by NUM_CLEAR. */
-export function clearNumeral(poly: Poly, nx: number, ny: number, hw: number, hh: number, ringR: number): Pt {
+/**
+ * The dotted rule a North numeral carries on an open lagna (`numRule`), as `clearNumeral` reserves it: its centre `dy`
+ * under the numeral's centre and its half-length `hw` (at most the numeral's half advance).
+ */
+export interface NumeralRule {
+  dy: number
+  hw: number
+}
+
+/**
+ * Push a numeral away from its nearest cell vertex until its box (or ring) clears every edge by NUM_CLEAR, and the
+ * dotted rule under it (`rule`, an open lagna's numeral: U2 §5 deviation 8) by the same.
+ */
+export function clearNumeral(poly: Poly, nx: number, ny: number, hw: number, hh: number, ringR: number, rule: NumeralRule | null = null): Pt {
   const V = poly.reduce((b, p) => (Math.hypot(p[0] - nx, p[1] - ny) < Math.hypot(b[0] - nx, b[1] - ny) ? p : b))
   const d0 = Math.hypot(nx - V[0], ny - V[1]) || 1
   const ux = (nx - V[0]) / d0
   const uy = (ny - V[1]) / d0
+  const clear = (x: number, y: number): number => Math.min(numClearance(poly, x, y, hw, hh, ringR), rule ? numClearance(poly, x, y + rule.dy, rule.hw, 0.5, 0) : Infinity)
   let best: Pt = [nx, ny]
-  let bc = numClearance(poly, nx, ny, hw, hh, ringR)
+  let bc = clear(nx, ny)
   for (let d = d0; bc < NUM_CLEAR && d < d0 + 40; d += 0.25) {
     const x = V[0] + ux * d
     const y = V[1] + uy * d
-    const c = numClearance(poly, x, y, hw, hh, ringR)
+    const c = clear(x, y)
     if (c > bc) {
       bc = c
       best = [x, y]
     }
   }
   return best
+}
+
+/**
+ * The shared varies mark's dotted rule under a drawn number counted from an open lagna (U2 §5 deviation 8, ruling C17:
+ * North's sign numeral, South's and East's bhāva number, the tail of East's `Sg 1`): whole dashes of DOT_RULE under
+ * the number's ink inside its advance, at `avRuleDepth` under its baseline.
+ */
+function numRule(t: SceneText, tw: TextWidth, ink: InkOf, dpr: number): { x1: number; x2: number; y: number } {
+  const num = t.tail ? t.tail.text : t.text
+  const size = t.tail?.size ?? t.size
+  const wNum = tw(num, size, 400)
+  const all = t.tail ? (t.w ?? tw(t.text, t.size, 400)) + t.tail.dx + wNum : (t.w ?? wNum)
+  const left = t.anchor === 'start' ? t.x : t.anchor === 'middle' ? t.x - all / 2 : t.x - all
+  const lo = left + all - wNum
+  const g = ink(num, size, 400)
+  return { ...wholeDashes(lo + g.lsb, lo + wNum - g.rsb, lo, lo + wNum, DOT_RULE, dpr), y: t.y + avRuleDepth(g, dpr) }
+}
+
+/** The most a marked bhāva number rises inside its furniture box, and the ground it keeps under the box's top. */
+export const NUM_RISE_MAX = 2
+const NUM_RISE_KEEP = 1.5
+
+/**
+ * South's and East's bhāva number on an open lagna (U2 §5 deviation 8, ruling C17) with its rule (`numRule`), at no
+ * room: its furniture box is the one an unmarked chart reserves (`boxTop`, that box's top; the rule lies inside its
+ * foot), and the run rises inside it, a device pixel at a time and by NUM_RISE_MAX at most (keeping NUM_RISE_KEEP under
+ * the box's top), by the least that keeps the rule's ink NUM_CLEAR from its cell's lines, never bringing its own ink
+ * nearer them than NUM_CLEAR (or than it stood). Where no rise does, the one that clears the rule most (verify() then
+ * names it).
+ */
+function numVaries(t: SceneText, poly: Poly, boxTop: number, tw: TextWidth, ink: InkOf, dpr: number): SceneText {
+  const r = numRule(t, tw, ink, dpr)
+  const inkAt = (up: number): number => {
+    const b = textInkBox({ ...t, y: t.y - up }, 400, tw, ink)
+    return numClearance(poly, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.x1 - b.x0) / 2, (b.y1 - b.y0) / 2, 0)
+  }
+  const ruleAt = (up: number): number => numClearance(poly, (r.x1 + r.x2) / 2, r.y - up, (r.x2 - r.x1) / 2, 0.5, 0)
+  const inkFloor = Math.min(NUM_CLEAR, inkAt(0))
+  const step = 1 / Math.max(1, dpr)
+  const most = Math.min(NUM_RISE_MAX, textInkBox(t, 400, tw, ink).y0 - boxTop - NUM_RISE_KEEP)
+  let rise = 0
+  let best = -Infinity
+  for (let up = 0; up <= most + 1e-9; up += step) {
+    if (inkAt(up) < inkFloor - 1e-9) break
+    const c = ruleAt(up)
+    if (c > best + 1e-9) {
+      best = c
+      rise = up
+    }
+    if (c >= NUM_CLEAR - 1e-9) break
+  }
+  return { ...t, y: t.y - rise, vu: { ...r, y: r.y - rise } }
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -1426,6 +1990,11 @@ interface CellPlan {
   /** Row band height override (South: min(row, ab + 2.5)). */
   row: number | null
   rect: boolean
+  /**
+   * The furniture's own boxes, where the region's `avoid` reserves more than them for the token rows (East's square
+   * cells: the band from the furniture to the cell's foot, whole width): a figure's badge keeps clear of these alone.
+   */
+  furniture?: AvoidBox[]
 }
 
 /** Pack a cell: its natal tokens, or (display §9.4, D26) natal rows, a dashed separator and the transit rows as one stack. */
@@ -1480,10 +2049,19 @@ export function buildScene(o: SceneOptions): Scene {
   const litSet = new Set(o.lit)
   const meta = new Map<string, TokenMeta>()
   for (const t of [...set.tokens, ...set.transit]) meta.set(t.id, { t, sel: o.ring ? o.ring.has(t.id) : o.focus.sel === t.id, dim: o.focus.dim.has(t.id) })
-  const bySign = (list: readonly ChartToken[], sign: number): PackToken[] => inCell(list, sign, o.order).map((t) => packToken(t, meta.get(t.id) as TokenMeta, z, o))
+  // a cell's natal tokens in the cells' order (`o.order`), its transit band in the band's (labels `cellTokens`)
+  const bySign = (list: readonly ChartToken[], sign: number, order: 'longitude' | 'canonical'): PackToken[] => inCell(list, sign, order).map((t) => packToken(t, meta.get(t.id) as TokenMeta, z, o))
   // unknown birth time: the Moon's sign in this chart is open where its token's is (`vargas.<K>.Mo.sign`, D1 `bodies.Mo.sign`),
   // and the ring that marks it says so as the token does (ruling W8)
   const moonOpen = set.tokens.some((t) => t.kind === 'natal' && t.point === 'Mo' && t.varies)
+  // South's and East's bhāva number (`boxTop`, its furniture box's top): on an open lagna it carries the varies mark
+  // (C17), and verify() holds its rule off the cell's lines
+  const markNum = (t: SceneText, poly: Pt[], boxTop: number, house: number): SceneText => {
+    if (!set.lagnaVaries) return t
+    const m = numVaries(t, poly, boxTop, o.tw, ink, dpr)
+    if (m.vu) audit.numClear.push({ poly, x: (m.vu.x1 + m.vu.x2) / 2, y: m.vu.y, hw: (m.vu.x2 - m.vu.x1) / 2, hh: 0.5, r: 0, label: `bhāva ${house} rule` })
+    return m
+  }
   const plans: CellPlan[] = []
 
   // ------------------------------------------------------------------------------------------- geometry per style
@@ -1516,9 +2094,15 @@ export function buildScene(o: SceneOptions): Scene {
       // the ring marks the Moon's sign (D26); the aṣṭakavarga form draws no graha, so no ring
       const hasRing = o.moonRing && sign === set.moonSign && set.from !== 'moon' && !o.numbers
       const ringR = z.sn * 0.92
-      const [nx, ny] = clearNumeral(poly, pad + Hn.n[0] * s, pad + Hn.n[1] * sh, nw / 2, 0.37 * z.sn, hasRing ? ringR + RING_INK : 0)
-      const num: SceneText = { x: nx, y: snapBase(ny + BASE_K * z.sn, dpr), text: nt, cls: 'snum sign-num', size: z.sn, anchor: 'middle', w: nw, sign }
+      // an open lagna (C17): which sign stands in this house is the working chart's, so its numeral carries the varies
+      // mark, its rule cleared from the cell's lines with it (its centre under the baseline's lowest snap, its length at
+      // most the advance); the Moon's sign's lies inside the ring, which clears for both
+      const rule: NumeralRule | null = set.lagnaVaries && !hasRing ? { dy: BASE_K * z.sn + 0.5 / Math.max(1, dpr) + avRuleDepth(ink(nt, z.sn, 400), dpr), hw: nw / 2 } : null
+      const [nx, ny] = clearNumeral(poly, pad + Hn.n[0] * s, pad + Hn.n[1] * sh, nw / 2, 0.37 * z.sn, hasRing ? ringR + RING_INK : 0, rule)
+      const num0: SceneText = { x: nx, y: snapBase(ny + BASE_K * z.sn, dpr), text: nt, cls: 'snum sign-num', size: z.sn, anchor: 'middle', w: nw, sign }
+      const num: SceneText = set.lagnaVaries ? { ...num0, vu: numRule(num0, o.tw, ink, dpr) } : num0
       numerals.push(num)
+      if (rule && num.vu) audit.numClear.push({ poly, x: (num.vu.x1 + num.vu.x2) / 2, y: num.vu.y, hw: (num.vu.x2 - num.vu.x1) / 2, hh: 0.5, r: 0, label: `${sign} rule` })
       if (hasRing) ring = { cx: nx, cy: ny, r: ringR, varies: moonOpen }
       const bp = z.k === 'XS' ? 2 : 3
       // the numeral's box (DESIGN §4.2 `avoid`); for the Moon's sign the ring itself, round, widened by 1.5 px (the ring
@@ -1581,13 +2165,15 @@ export function buildScene(o: SceneOptions): Scene {
         furnBox.push({ x0: fx - 2, y0: fy - fsz * 0.75 - 3, x1: fx + o.tw(o.signAbbr(sign), fsz, 400) + 2, y1: fy + 3, full: true })
       }
       const nx = x0 + cs - (z.k === 'XS' ? 0.07 : 0.08) * cs
-      furniture.push({ x: nx, y: fy, text: o.numeral(bh), cls: 'bnum', size: fsz, anchor: 'end' })
-      furnBox.push({ x0: nx - o.tw(o.numeral(bh), fsz, 400) - 2, y0: fy - fsz * 0.75 - 3, x1: nx + 2, y1: fy + 3, full: true })
+      const nb: AvoidBox = { x0: nx - o.tw(o.numeral(bh), fsz, 400) - 2, y0: fy - fsz * 0.75 - 3, x1: nx + 2, y1: fy + 3, full: true }
+      furniture.push(markNum({ x: nx, y: fy, text: o.numeral(bh), cls: 'bnum', size: fsz, anchor: 'end' }, poly, nb.y0, bh))
+      furnBox.push(nb)
       const isL = sign === set.lagnaSign
       const chamfer = isL && o.southLagnaMarker === 'corner-slash'
       if (isL) {
         if (o.southLagnaMarker === 'corner-slash') for (const d of [0.2 * cm, 0.27 * cm]) lagnaLines.push({ x1: x0 + d, y1: y0 + 0.5, x2: x0 + 0.5, y2: y0 + d })
-        else if (o.southLagnaMarker === 'full-diagonal') lagnaLines.push({ x1: x0 + 0.5, y1: y0 + 0.5, x2: x0 + cs - 0.5, y2: y0 + cy - 0.5 })
+        // display §5.3's `/`, (x, y + 95)–(x + 95, y), from the bottom-left corner (SCOPE C100)
+        else if (o.southLagnaMarker === 'full-diagonal') lagnaLines.push({ x1: x0 + 0.5, y1: y0 + cy - 0.5, x2: x0 + cs - 0.5, y2: y0 + 0.5 })
       }
       const rpoly: Pt[] = chamfer
         ? [
@@ -1655,14 +2241,22 @@ export function buildScene(o: SceneOptions): Scene {
       const poly = E.poly.map(([u, v]) => P(u, v))
       const bh = houseOfSign(sign, set.lagnaSign)
       const avoid: AvoidBox[] = []
+      let own: AvoidBox[] | undefined
       const abbr = o.signAbbr(sign)
       const num = o.numeral(bh)
       if (E.rect) {
         const [x0, y0] = poly[0] as Pt
         const fy = snapBase(y0 + ty - 0.07 * ty, dpr)
         if (o.signLabels) furniture.push({ x: x0 + 0.07 * t, y: fy, text: abbr, cls: 'sabbr', size: fsz, anchor: 'start' })
-        furniture.push({ x: x0 + t - 0.07 * t, y: fy, text: num, cls: 'bnum', size: fsz, anchor: 'end' })
+        furniture.push(markNum({ x: x0 + t - 0.07 * t, y: fy, text: num, cls: 'bnum', size: fsz, anchor: 'end' }, poly, fy - fsz * 0.75 - 3, bh))
         avoid.push({ x0, y0: fy - fsz - 2, x1: x0 + t, y1: y0 + ty })
+        // the furniture's own boxes (a badge's, IN-yoga §13.2), as South boxes its furniture: ink and 2–3 px
+        const sx = x0 + 0.07 * t
+        const nx = x0 + t - 0.07 * t
+        own = [
+          ...(o.signLabels ? [{ x0: sx - 2, y0: fy - fsz * 0.75 - 3, x1: sx + o.tw(abbr, fsz, 400) + 2, y1: fy + 3 }] : []),
+          { x0: nx - o.tw(num, fsz, 400) - 2, y0: fy - fsz * 0.75 - 3, x1: nx + 2, y1: fy + 3 },
+        ]
       } else if (E.f) {
         const [fx, fy0, corner] = E.f
         const [px, py] = P(fx, fy0)
@@ -1682,8 +2276,8 @@ export function buildScene(o: SceneOptions): Scene {
         const bottom = corner.includes('b')
         const x = right ? px - fi : px + fi
         const y = snapBase(bottom ? py - fi : py + fi + fsz * 0.74, dpr)
-        if (bare) furniture.push({ x, y, text: num, cls: 'efurn bnum', size: fsz, anchor: right ? 'end' : 'start' })
-        else furniture.push({ x, y, text: abbr, cls: 'efurn sabbr', size: fsz, anchor: right ? 'end' : 'start', tail: { text: num, cls: 'bnum', dx: 3 } })
+        if (bare) furniture.push(markNum({ x, y, text: num, cls: 'efurn bnum', size: fsz, anchor: right ? 'end' : 'start' }, poly, y - fsz * 0.75 - 3, bh))
+        else furniture.push(markNum({ x, y, text: abbr, cls: 'efurn sabbr', size: fsz, anchor: right ? 'end' : 'start', tail: { text: num, cls: 'bnum', dx: 3 } }, poly, y - fsz * 0.75 - 3, bh))
         // above XS the corner furniture reserves its whole band (ink + 3 px): tokens start on the next row, never beside
         // it, so no token cut to one side reads as part of "Sg 1"
         avoid.push({ x0: right ? x - w - 2 : x - 2, y0: y - fsz * 0.75 - 3, x1: right ? x + 2 : x + w + 2, y1: y + 3, full: !xs })
@@ -1701,6 +2295,7 @@ export function buildScene(o: SceneOptions): Scene {
         poly,
         rect: E.rect,
         row: null,
+        ...(own ? { furniture: own } : {}),
         region: {
           poly,
           anchor,
@@ -1724,6 +2319,10 @@ export function buildScene(o: SceneOptions): Scene {
       centre.push(ctrLagna(lg.text, mx, snapBase(my + 0.1 * sh, dpr), lg.size, set.lagnaVaries, true, o.tw, ink, dpr))
     }
   }
+
+  // the figure's marks (IN-yoga §13.1) by the chart's own bhāva numbering; the veto hatch is its own mark (`fig.veto`)
+  const marks = o.ring ? o.marks : undefined
+  const stepsOf = (list: readonly FigureMark[], house: number): number[] => [...new Set(list.filter((m) => m.house === house).map((m) => m.step))].sort((a, b) => a - b)
 
   // ------------------------------------------------------------------------------------------- frame and clip
   // the frame's centre lines are the cells' own square, pad … pad + s (issue U2-qa2-3: on pad … pad + s − 1, as DESIGN
@@ -1749,8 +2348,8 @@ export function buildScene(o: SceneOptions): Scene {
     plans.map((plan) => {
       if (o.numbers) return null
       const zr = plan.row === null ? zc : { ...zc, row: plan.row }
-      const natal = bySign(set.tokens, plan.sign)
-      const transit = bySign(set.transit, plan.sign)
+      const natal = bySign(set.tokens, plan.sign, o.order)
+      const transit = bySign(set.transit, plan.sign, set.transitOrder)
       const plain = (): ReturnType<typeof packCell> => packCell(plan, natal, transit, zr, { ...o, packLog: log })
       if (!o.ring) return plain()
       // the figure (IN-yoga §2): the ring's room, unlogged; a cell it cannot hold whole (a chip, a graha drawn without
@@ -1773,6 +2372,7 @@ export function buildScene(o: SceneOptions): Scene {
     // the log records the type every cell was packed at (§4.4 test vectors)
     if (log) o.packLog?.push(...log.map((e) => ({ ...e, ab: crowdAb })))
   } else if (firstLog) o.packLog?.push(...firstLog)
+  const regionOf = new Map<number, AuditRegion>()
   for (const [pi, plan] of plans.entries()) {
     const { sign, poly } = plan
     const cut = clipToRect(poly, clip.x, clip.y, clip.x + clip.w, clip.y + clip.h)
@@ -1800,6 +2400,18 @@ export function buildScene(o: SceneOptions): Scene {
       from: (o.hoverHatch.get(sign) ?? []).join(' '),
       band: bandOf(sign),
       rect: plan.rect,
+      ...(marks
+        ? {
+            fig: {
+              lit: stepsOf(marks.lit, plan.house),
+              dash: stepsOf(marks.dash, plan.house),
+              dot: stepsOf(marks.dot, plan.house),
+              veto: stepsOf(marks.veto, plan.house),
+              vetoDot: stepsOf(marks.veto.filter((m) => m.varies === true), plan.house),
+              vetoOpen: stepsOf(marks.veto.filter((m) => m.holds === false), plan.house),
+            },
+          }
+        : {}),
     })
     if (o.kbdSign === sign) kring = vis
     if (o.style === 'east' && sign === set.lagnaSign) lagnaEdge = vis
@@ -1828,7 +2440,7 @@ export function buildScene(o: SceneOptions): Scene {
     const packed = packs[pi] as ReturnType<typeof packCell>
     // a cell packed on the crowded rung is audited in the room that rung used (South: down to the bhāva number's band)
     const room = packed.L.dense && plan.region.dense ? plan.region.dense : plan.region
-    const aregion: AuditRegion = { poly: [...room.poly], avoid: [...room.avoid], boxes: [], cell: poly }
+    const aregion: AuditRegion = { poly: [...room.poly], avoid: [...room.avoid], boxes: [], cell: poly, ...(plan.furniture ? { furniture: plan.furniture } : {}) }
     if (packed.L.rows.length && packed.L.detail !== 'none') drewDegrees = true
     const first = tokens.length
     renderRows(packed.L, zz, { sign, anchorX: plan.region.anchor[0], lagnaLord: o.lagnaLordUnderline, lagnaVaries: set.lagnaVaries, dark: o.dark, dpr, tw: o.tw, ink, meta, letters: o.markerLetters }, tokens, aregion)
@@ -1837,9 +2449,17 @@ export function buildScene(o: SceneOptions): Scene {
     const st = o.ring ? undefined : mine.find((t) => t.sel)
     if (o.ring) {
       // the figure's rings (IN-yoga §2): every ring-able token's, drawn whatever the ring set (the ringed shown, the rest
-      // at no opacity, so a yoga change cross-fades them, chart.css) and audited all together
-      for (const t of mine.filter(ringable)) {
-        const pill = ringPill(t.ink)
+      // at no opacity, so a yoga change cross-fades them, chart.css) and audited all together. The rings of one row share
+      // one top and one bottom, its tallest ring-able ink's and its lowest's, so a row's rings are one height
+      const rings = mine.filter(ringable)
+      const rowInk = new Map<number, { y0: number; y1: number }>()
+      for (const t of rings) {
+        const e = rowInk.get(t.base)
+        rowInk.set(t.base, e ? { y0: Math.min(e.y0, t.ink.y0), y1: Math.max(e.y1, t.ink.y1) } : { y0: t.ink.y0, y1: t.ink.y1 })
+      }
+      for (const t of rings) {
+        const row = rowInk.get(t.base) ?? t.ink
+        const pill = ringPill({ ...t.ink, y0: row.y0, y1: row.y1 })
         t.pill = pill
         t.ring = true
         ;(aregion.rings ??= []).push({ x0: pill.x, y0: pill.y, x1: pill.x + pill.w, y1: pill.y + pill.h, id: t.id })
@@ -1873,6 +2493,60 @@ export function buildScene(o: SceneOptions): Scene {
       aregion.sep = sep
     }
     audit.regions.push(aregion)
+    regionOf.set(sign, aregion)
+  }
+
+  // ------------------------------------------------------------------------------------------- the figure's badges
+  // IN-yoga §13.2: in clause order, each by its graha's token (or, with none, by its bhāva's number) in the room its
+  // packed cell leaves; a badge with no place is handed back for the card to list in words
+  const badges: SceneBadge[] = []
+  const unplaced: UnplacedBadge[] = []
+  // a badge about two grahas (a relation: conjunct, aspect, exchange) stands by either: its own graha's token where
+  // there is room, else another graha's its clause names, in the words that stand there (T1-09: an exchange's badge in
+  // both bhāvas). A badge about no graha stands by its bhāva's number: `house`'s, or the cell `cellOf`'s token stands in
+  const natalOf = (id: string | null): SceneToken | undefined => (id === null ? undefined : tokens.find((t) => t.kind === 'natal' && t.id === id))
+  const homeOf = (b: BadgeSpec): number => {
+    const t = natalOf(b.subject ?? b.cellOf)
+    return (t && plans.find((p) => p.sign === t.sign)?.house) || b.house
+  }
+  const place = (b: BadgeSpec, subject: string | null): boolean => {
+    const own = natalOf(subject)
+    const plan = subject === null ? plans.find((p) => p.house === homeOf(b)) : own ? plans.find((p) => p.sign === own.sign) : undefined
+    const ar = plan ? regionOf.get(plan.sign) : undefined
+    if (!plan || !ar) return false
+    const mine = tokens.filter((t) => t.sign === plan.sign)
+    const region = badgeRoom(plan.region, plan.furniture)
+    // a badge about no graha stands by its cell's number: the numeral's box (the Moon's ring round it, where it has one)
+    // or, South, the furniture its bhāva number stands in
+    const furn = region.avoid
+    const ax = region.anchor
+    const anchor: Box = own ? own.ink : furn.length ? furn.reduce<Box>((u, a) => union(u, a), furn[0] as Box) : { x0: ax[0], y0: ax[1], x1: ax[0], y1: ax[1] }
+    // each token's mark: its ink, its ring's outer edge and its chip
+    const markOf = (t: SceneToken): Box => {
+      const p = t.pill
+      const c = t.chip
+      const k = p ? union(t.ink, { x0: p.x - RING_HALF, y0: p.y - RING_HALF, x1: p.x + p.w + RING_HALF, y1: p.y + p.h + RING_HALF }) : t.ink
+      return c ? union(k, { x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h }) : k
+    }
+    const marksOf = mine.map((t) => ({ id: t.id, box: markOf(t) }))
+    const mark = own ? (marksOf.find((m) => m.id === own.id)?.box ?? null) : null
+    const placed = ar.badges ?? []
+    const obstacles: Box[] = [...marksOf.map((m) => m.box), ...placed, ...placed.flatMap((q) => (q.leader ? [leaderBox(q.leader)] : []))]
+    const grahas = mine.filter(ringable).map((t) => ({ ...t.ink, id: t.id }))
+    const rows = mine.map((t) => t.ink)
+    const text = subject === null || subject === b.subject ? b.text : (b.by[subject] ?? b.text)
+    const w = Math.ceil((o.tw(text, BADGE_PX, 500) + 2 * BADGE_PAD) * dpr) / dpr
+    const at = placeBadge({ subject, names: b.names }, w, { region, cell: plan.poly, obstacles, mark, anchor, grahas, rows, placed }, dpr)
+    if (!at) return false
+    const { box, leader } = at
+    ;(ar.badges ??= []).push({ ...box, id: b.key, anchor, mark: mark ?? anchor, leader, subject, names: b.names, grahas, rows })
+    badges.push({ ...b, text, subject, box, leader, tx: box.x0 + BADGE_PAD, ty: snapBase(box.y0 + BADGE_H / 2 + BASE_K * BADGE_PX, dpr), sign: plan.sign })
+    return true
+  }
+  for (const b of marks?.badges ?? []) {
+    const by = b.subject === null ? [null] : [b.subject, ...b.names.filter((n) => n !== b.subject && n in b.by)]
+    if (by.some((subject) => place(b, subject))) continue
+    unplaced.push({ ...b, at: homeOf(b) })
   }
 
   // ------------------------------------------------------------------------------------------- knock-out windows
@@ -1886,15 +2560,16 @@ export function buildScene(o: SceneOptions): Scene {
     wins.set(sg, [...(wins.get(sg) ?? []), koWindow(b, dpr)])
     inks.set(sg, [...(inks.get(sg) ?? []), b])
   }
-  for (const t of numerals) win(t.sign, textInkBox(t, 400, o.tw, ink))
-  for (const t of furniture) win(undefined, textInkBox(t, 400, o.tw, ink))
+  // a marked number's window holds its dotted rule (C17), as an open aṣṭakavarga number's does
+  const withRule = (t: SceneText, g: Box): Box => (t.vu ? { x0: Math.min(g.x0, t.vu.x1), y0: g.y0, x1: Math.max(g.x1, t.vu.x2), y1: Math.max(g.y1, t.vu.y + 0.5) } : g)
+  for (const t of numerals) win(t.sign, withRule(t, textInkBox(t, 400, o.tw, ink)))
+  for (const t of furniture) win(undefined, withRule(t, textInkBox(t, 400, o.tw, ink)))
   // an open number's window holds its dotted rule too, so no hatch line or dot runs through the rule
   for (const t of av) {
     const g = textInkBox(t, 600, o.tw, ink)
     win(t.sign, t.vu ? { x0: Math.min(g.x0, t.vu.x1), y0: g.y0, x1: Math.max(g.x1, t.vu.x2), y1: Math.max(g.y1, t.vu.y + 0.5) } : g)
   }
   for (const l of separators) win(undefined, { x0: l.x1, y0: l.y - SEP_W / 2, x1: l.x2, y1: l.y + SEP_W / 2 })
-  const union = (a: Box, b: Box): Box => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) })
   const rows = new Map<string, { sign: number; b: Box }>()
   for (const t of tokens) {
     const p = t.pill
@@ -1951,7 +2626,7 @@ export function buildScene(o: SceneOptions): Scene {
     }
   }
   return {
-    style: o.style, lagnaVaries: set.lagnaVaries, s, sh, pad, W, H, z, dpr, drewDegrees, cells, ortho, diag, frame, clip, ground, lagnaLines, lagnaEdge, ring, numerals, furniture, centre, tokens, separators, kring, av, ko, koDots, audit,
+    style: o.style, lagnaVaries: set.lagnaVaries, s, sh, pad, W, H, z, dpr, drewDegrees, cells, ortho, diag, frame, clip, ground, lagnaLines, lagnaEdge, ring, numerals, furniture, centre, tokens, separators, kring, av, ko, koDots, badges, unplaced, audit,
   }
 }
 
@@ -2197,6 +2872,57 @@ export function verifyScene(A: Audit): string[] {
       }
       for (const nb of r.avoid) if (avoidGap(pl, nb) < RING_HALF - 1e-6) out.push(`${tag}: the ring of ${pl.id} touches furniture`)
       if (r.cell && roundRectClearance(r.cell, (pl.x0 + pl.x1) / 2, (pl.y0 + pl.y1) / 2, (pl.x1 - pl.x0) / 2, (pl.y1 - pl.y0) / 2, PILL_RX) < PILL_EDGE + RING_HALF - PILL_HALF - 0.01) out.push(`${tag}: the ring of ${pl.id} crowds its cell's lines`)
+    }
+  }
+  // the figure's badges (IN-yoga §13.2): inside the cell by LINE_CLEAR, BADGE_CLEAR from every ink, ring, piece of
+  // furniture, other badge and leader, and reading as its own: by nearness (no graha its clause does not name, and no
+  // badge of such a graha, nearer than its anchor; its centre in its mark's span or nearer its anchor's centre than any
+  // such graha's), or by its leader, which ends LEADER_SHORT short of its graha's mark, keeps BADGE_CLEAR of every other
+  // mark and stands the badge centred over that mark
+  for (const r of A.regions) {
+    const bs = r.badges ?? []
+    for (const [i, bd] of bs.entries()) {
+      const at = `${tag}: the badge ${bd.id}`
+      const inks: { box: Box; what: string; own: boolean }[] = [
+        ...r.boxes.map((b) => ({ box: b.ink ?? b, what: b.id, own: b.id === bd.subject })),
+        ...(r.rings ?? []).map((q) => ({ box: { x0: q.x0 - RING_HALF, y0: q.y0 - RING_HALF, x1: q.x1 + RING_HALF, y1: q.y1 + RING_HALF }, what: `the ring of ${q.id}`, own: q.id === bd.subject })),
+      ]
+      if (r.cell && numClearance(r.cell, (bd.x0 + bd.x1) / 2, (bd.y0 + bd.y1) / 2, (bd.x1 - bd.x0) / 2, (bd.y1 - bd.y0) / 2, 0) < LINE_CLEAR - 0.01) out.push(`${at} crowds its cell's lines`)
+      for (const k of inks) {
+        const g = axisGap(bd, k.box)
+        if (g < BADGE_CLEAR - 0.01) out.push(`${at} crowds ${k.what} (${r2(g)} px)`)
+      }
+      const furn = r.furniture ?? r.avoid
+      for (const a of furn) if (avoidGap(bd, a) < BADGE_CLEAR - 0.01) out.push(`${at} touches furniture`)
+      for (const q of bs.slice(i + 1)) if (axisGap(bd, q) < BADGE_CLEAR - 0.01) out.push(`${at} and the badge ${q.id} touch`)
+      // on its rows: its centre within BADGE_ROW_TOL of each token row's it reaches into, its top a badge's beside it
+      for (const t of bd.rows) if (t.y1 > bd.y0 + 1e-6 && t.y0 < bd.y1 - 1e-6 && Math.abs((t.y0 + t.y1) / 2 - (bd.y0 + bd.y1) / 2) > BADGE_ROW_TOL + 0.01) out.push(`${at} stands ${r2(Math.abs((t.y0 + t.y1) / 2 - (bd.y0 + bd.y1) / 2))} px off the centre of the token row beside it`)
+      for (const q of bs.slice(i + 1)) if (q.y1 > bd.y0 + 1e-6 && q.y0 < bd.y1 - 1e-6 && Math.abs(q.y0 - bd.y0) > 0.01) out.push(`${at} and the badge ${q.id} beside it have tops ${r2(Math.abs(q.y0 - bd.y0))} px apart`)
+      for (const q of bs) if (q !== bd && q.leader && axisGap(bd, leaderBox(q.leader)) < BADGE_CLEAR - 0.01) out.push(`${at} crowds the leader of ${q.id}`)
+      if (bd.leader) {
+        const l = bd.leader
+        const lb = leaderBox(l)
+        const end = l.y1 === l.y2 ? Math.min(Math.abs(l.x2 - bd.mark.x0), Math.abs(l.x2 - bd.mark.x1)) : Math.min(Math.abs(l.y2 - bd.mark.y0), Math.abs(l.y2 - bd.mark.y1))
+        const starts = l.y1 === l.y2 ? l.x1 === bd.x0 || l.x1 === bd.x1 : l.y1 === bd.y0 || l.y1 === bd.y1
+        if (!starts || Math.abs(end - LEADER_SHORT) > 0.01 || boxGap(lb, bd.mark) < LEADER_SHORT - 0.01) out.push(`${at}: its leader does not run from the badge to ${LEADER_SHORT} px short of its graha`)
+        // its foot on the outline's straight run, LEADER_FOOT inside the badge's ends (never its rounded corner)
+        const foot = leaderDown(l) ? Math.min(l.x1 - bd.x0, bd.x1 - l.x1) : Math.min(l.y1 - bd.y0, bd.y1 - l.y1)
+        if (foot < LEADER_FOOT - 0.01) out.push(`${at}: its leader meets the badge ${r2(foot)} px from its end (${LEADER_FOOT} at least)`)
+        // centred on another graha at least as near as its own, it reads as that graha's
+        const on = centredOn(bd, l, bd.anchor, bd.names, bd.grahas)
+        if (on !== null) out.push(`${at} stands centred on ${on}, which its clause does not name, as near as its own graha`)
+        if (!centredOver(bd, l, bd.mark)) out.push(`${at} is not centred over its graha's mark across its leader`)
+        for (const k of inks) if (!k.own && axisGap(lb, k.box) < BADGE_CLEAR - 0.01) out.push(`${at}: its leader crowds ${k.what}`)
+        for (const a of furn) if (avoidGap(lb, a) < BADGE_CLEAR - 0.01) out.push(`${at}: its leader touches furniture`)
+        for (const q of bs) if (q !== bd && axisGap(lb, q) < BADGE_CLEAR - 0.01) out.push(`${at}: its leader crowds the badge ${q.id}`)
+        for (const q of bs) if (q !== bd && q.leader && axisGap(lb, leaderBox(q.leader)) < BADGE_CLEAR - 0.01) out.push(`${at}: its leader and the leader of ${q.id} touch`)
+        continue
+      }
+      const own = boxGap(bd, bd.anchor)
+      for (const g of bd.grahas) if (!bd.names.includes(g.id) && boxGap(bd, g) <= own) out.push(`${at} stands nearer ${g.id}, which its clause does not name, than its own mark`)
+      const off = centredElsewhere(bd, bd.mark, bd.anchor, bd.names, bd.grahas)
+      if (off !== null) out.push(`${at} stands centred nearer ${off}, which its clause does not name, than its own mark`)
+      for (const q of bs) if (q !== bd && q.subject !== null && !bd.names.includes(q.subject) && boxGap(bd, q) <= own) out.push(`${at} stands nearer the badge ${q.id} of ${q.subject} than its own mark`)
     }
   }
   for (const n of A.numClear) {

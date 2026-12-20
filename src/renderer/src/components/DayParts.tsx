@@ -7,7 +7,7 @@
  * An end past midnight reads on the day's own clock as `04:13 +1d`; the full date and zone are in `title`. A field the
  * record does not carry is absent, never guessed.
  */
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { formatClock, formatCountdown, toNumerals, wallDateAt, wallMs, wallPartsOfWallMs, type Numerals } from '@shared/format'
 import type { ChartResult, ChartWarning, DayPanchanga, DisplaySettings, SevenPlanetId } from '@shared/types'
 import { Badge } from './ui'
@@ -21,9 +21,7 @@ import {
   ADHIKA_WORD,
   AYANA_SYSTEM_WORDS,
   BHADRA_WORD,
-  KSHAYA_FOLLOWS_TITLE,
-  KSHAYA_FOLLOWS_WORD,
-  FOLLOWS_WORD,
+  KSHAYA_MONTH_WORD,
   KSHAYA_WORD,
   LIMB_WORDS,
   MASA_SYSTEM_WORDS,
@@ -42,6 +40,7 @@ import {
   dateSunriseOf,
   dayHolds,
   dayNoteText,
+  kshayaMonthTitle,
   spanLength,
   karanaParts,
   langOf,
@@ -80,6 +79,11 @@ export interface DayCtx {
    * dropped the Horā row and the choghaḍiyā's now).
    */
   now: number | null
+  /**
+   * `now` is a view instant other than the clock's (the Pañcāṅga view's dial moved it): the companion says `at the
+   * instant`, never `now` (IN-orrery §5). Absent: the clock's now.
+   */
+  atInstant?: boolean
   zone: ZoneSpec
   /** `IST`, else `UTC+05:30`. */
   zoneName: string
@@ -89,12 +93,12 @@ export interface DayCtx {
   masaShow: 'both' | 'amanta' | 'purnimanta'
 }
 
-export function dayCtx(p: DayPanchanga, nowRaw: number, zone: ZoneSpec, mode: LabelMode, d: DisplaySettings, masaShow: DayCtx['masaShow']): DayCtx {
+export function dayCtx(p: DayPanchanga, nowRaw: number, zone: ZoneSpec, mode: LabelMode, d: DisplaySettings, masaShow: DayCtx['masaShow'], atInstant = false): DayCtx {
   const sr = p.sun.sunrise
   const now = dayHolds(p, nowRaw) ? nowRaw : null
   const at = now ?? sr ?? nowRaw
   const zoneName = zoneAbbr(at, zone, p.place.countryCode, p.civilOffset.minutes) ?? toNumerals(formatOffset(p.civilOffset.minutes), d.format.numerals)
-  return { p, now, zone, zoneName, mode, d, masaShow }
+  return { p, now, atInstant, zone, zoneName, mode, d, masaShow }
 }
 
 /**
@@ -282,8 +286,8 @@ export function Ltag({ children, title, tone, lang }: { children: ReactNode; tit
 
 /**
  * The word chips of a day-list element, side by side: Bhadrā (the Viṣṭi karaṇa), Kṣaya (a tithi, nakṣatra or yoga
- * that holds no sunrise; never a karaṇa, panchanga §15.13) and Vṛddhi (the current tithi or nakṣatra holds this sunrise
- * and the next). Every chip takes this one path, so each keeps a word space from the ink before it (U5 q1: the Vṛddhi
+ * that holds no sunrise; never a karaṇa, panchanga §15.13) and Vṛddhi (the current tithi, nakṣatra or yoga holds this
+ * sunrise and the next). Every chip takes this one path, so each keeps a word space from the ink before it (U5 q1: the Vṛddhi
  * chip, written beside the name without one, touched the Devanagari gloss at 0 px).
  */
 function ElemTags({ mode, kshaya, bhadra = false, vrddhi = false, name, limb }: { mode: LabelMode; kshaya: boolean; bhadra?: boolean; vrddhi?: boolean; name: string; limb: string }): React.JSX.Element | null {
@@ -354,10 +358,62 @@ function Since({ c, jd, w }: { c: DayCtx; jd: number; w: Connectives }): React.J
   )
 }
 
-function Limb({ k, main, next, end, endWord = 'ends' }: { k: ReactNode; main: ReactNode; next?: ReactNode; end: ReactNode; endWord?: string }): React.JSX.Element {
+/** The limbs with a ring on the Pañcāṅga Orrery. */
+export type RingLimb = 'tithi' | 'nakshatra' | 'yoga' | 'karana'
+/** A cell of an Orrery ring as the limb list names it. */
+export interface LimbCell {
+  limb: RingLimb
+  index: number
+}
+/**
+ * The Orrery's marks on the limb list: the cell hovered on the dial (REVEAL), the ring its keys focus, and the selected
+ * cell (IN-orrery §5, ruling C70); with `onSelect`, each ring row's key is a button that selects the row's element.
+ */
+export interface LimbMarks {
+  link: LimbCell | null
+  focus: RingLimb | null
+  sel: LimbCell | null
+  onSelect?: (l: LimbCell | null) => void
+}
+
+/**
+ * One row of the limb list. A limb with a ring on the Pañcāṅga Orrery names it and the element shown (`data-limb`,
+ * `data-index`, 0-based), so the dial's cell and this row link both ways (T-LINK) and T-EQ reads the same element.
+ * Where the Orrery selects, the row's key is a toggle button (in the Tab order; Enter or a click selects the element's
+ * cell on the dial, again clears it, Escape clears it), pressed while the element is the selected cell, and marked as
+ * the row is (`data-linked`, `data-selected`).
+ */
+function Limb({ k, main, next, end, endWord = 'ends', limb, index, mark }: { k: ReactNode; main: ReactNode; next?: ReactNode; end: ReactNode; endWord?: string; limb?: RingLimb; index?: number; mark?: LimbMarks }): React.JSX.Element {
+  const on = (l: LimbCell | null | undefined): boolean => limb !== undefined && l?.limb === limb && l.index === index
+  const rv = on(mark?.link)
+  const fx = limb !== undefined && mark?.focus === limb
+  const sel = on(mark?.sel)
+  const onSelect = mark?.onSelect
   return (
-    <div className="limb" role="listitem">
-      <span className="k">{k}</span>
+    <div className={`limb${rv ? ' rv' : ''}${fx ? ' fx' : ''}${sel ? ' sel' : ''}`} role="listitem" data-limb={limb} data-index={index} data-selected={sel ? '' : undefined}>
+      <span className="k">
+        {onSelect && limb !== undefined && index !== undefined ? (
+          <button
+            type="button"
+            className="limb-k"
+            aria-pressed={sel}
+            title="Select its cell on the dial (Enter)"
+            data-linked={rv ? '' : undefined}
+            data-selected={sel ? '' : undefined}
+            onClick={() => onSelect(sel ? null : { limb, index })}
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape' || !mark?.sel) return
+              e.preventDefault()
+              e.stopPropagation()
+              onSelect(null)
+            }}
+          >
+            {k}
+          </button>
+        ) : (
+          k
+        )}
+      </span>
       <div className="v">
         <div className="main">{main}</div>
         {next && <div className="next">{next}</div>}
@@ -380,10 +436,10 @@ function tithiText(t: DayPanchanga['tithi'][number], mode: LabelMode): string {
 /**
  * The limb list (DESIGN §5 Today). The Horā row shows only while the day holds now. Every tithi, nakṣatra and yoga the
  * record marks kṣaya carries the word wherever it is named (the current element and "then …"); a karaṇa carries only
- * Bhadrā, on the Viṣṭi karaṇa (panchanga §15.13: karaṇas are never kṣaya); the udaya tithi and nakṣatra carry Vṛddhi
- * when the record says so.
+ * Bhadrā, on the Viṣṭi karaṇa (panchanga §15.13: karaṇas are never kṣaya); the udaya tithi, nakṣatra and yoga carry
+ * Vṛddhi when the record says so.
  */
-export function DayLimbs({ c, withHora = true, withVara = false }: { c: DayCtx; withHora?: boolean; withVara?: boolean }): React.JSX.Element {
+export function DayLimbs({ c, withHora = true, withVara = false, mark, fixedEnds = false }: { c: DayCtx; withHora?: boolean; withVara?: boolean; mark?: LimbMarks; fixedEnds?: boolean }): React.JSX.Element {
   const { p, now, mode } = c
   const w = connectivesOf(mode)
   const rows: React.JSX.Element[] = []
@@ -430,6 +486,9 @@ export function DayLimbs({ c, withHora = true, withVara = false }: { c: DayCtx; 
     rows.push(
       <Limb
         key="tithi"
+        limb="tithi"
+        index={ti.item.index}
+        mark={mark}
         k={<span lang="sa-Latn">Tithi</span>}
         main={
           <>
@@ -490,6 +549,9 @@ export function DayLimbs({ c, withHora = true, withVara = false }: { c: DayCtx; 
     rows.push(
       <Limb
         key="nak"
+        limb="nakshatra"
+        index={na.item.index}
+        mark={mark}
         k={<span lang="sa-Latn">Nakṣatra</span>}
         main={
           <>
@@ -497,7 +559,9 @@ export function DayLimbs({ c, withHora = true, withVara = false }: { c: DayCtx; 
             <ElemTags mode={mode} kshaya={n.kshaya} vrddhi={na.index === 0 && p.nakshatraVriddhi} name={name} limb="nakṣatra" />
             <span className="dp-lord">
               <Sep />
-              {w.lord} <Code g={n.lord} c={c} />
+              <span className="nowrap">
+                {w.lord} <Code g={n.lord} c={c} />
+              </span>
             </span>
           </>
         }
@@ -541,11 +605,14 @@ export function DayLimbs({ c, withHora = true, withVara = false }: { c: DayCtx; 
     rows.push(
       <Limb
         key="yoga"
+        limb="yoga"
+        index={yo.item.index}
+        mark={mark}
         k={<span lang="sa-Latn">Yoga</span>}
         main={
           <>
             <Named text={name} deva={yogaDeva(yo.item.index)} mode={mode} />
-            <ElemTags mode={mode} kshaya={yo.item.kshaya} name={name} limb="yoga" />
+            <ElemTags mode={mode} kshaya={yo.item.kshaya} vrddhi={yo.index === 0 && p.yogaVriddhi} name={name} limb="yoga" />
           </>
         }
         next={
@@ -584,6 +651,9 @@ export function DayLimbs({ c, withHora = true, withVara = false }: { c: DayCtx; 
     rows.push(
       <Limb
         key="karana"
+        limb="karana"
+        index={ka.item.index}
+        mark={mark}
         k={<span lang="sa-Latn">Karaṇa</span>}
         main={
           <>
@@ -615,8 +685,30 @@ export function DayLimbs({ c, withHora = true, withVara = false }: { c: DayCtx; 
     )
   }
   return (
-    <div className="limbs" role="list" aria-label="The five limbs">
+    <div className={`limbs${fixedEnds ? ' limbs-fx' : ''}`} role="list" aria-label="The five limbs">
+      {fixedEnds && <EndSizer c={c} />}
       {rows}
+    </div>
+  )
+}
+
+/**
+ * The limb list's end column sized independent of the day's values (`DayLimbs`' `fixedEnds`, the Pañcāṅga view's; ruling
+ * C62): the widest end the clock format and the numerals write, a time at either half of the day with `+1d` or `−1d`,
+ * stacked in one invisible cell of the list's shared end column, so a record whose ends carry an offset and one whose
+ * ends do not set the value column at one width.
+ */
+function EndSizer({ c }: { c: DayCtx }): React.JSX.Element {
+  const o = clockOpts(c.d)
+  const forms = [0, 12].flatMap((hour) => ['+1d', '−1d'].map((plus) => ({ time: formatClock({ hour, minute: 0, second: 0 }, o), plus: toNumerals(plus, o.numerals) })))
+  return (
+    <div className="limb-sz" aria-hidden="true">
+      {forms.map((f) => (
+        <b key={`${f.time} ${f.plus}`} className="num">
+          {f.time}
+          <span className="plus"> {f.plus}</span>
+        </b>
+      ))}
     </div>
   )
 }
@@ -659,21 +751,28 @@ export function DayFlagLine({ c }: { c: DayCtx }): React.JSX.Element | null {
   )
 }
 
-/** The month flag `kṣaya follows` (the next lunar month's name is skipped) in the label mode. */
-export function KshayaFollowsTag({ mode }: { mode: LabelMode }): React.JSX.Element {
-  // The term in the label mode's script (`kṣaya` / `क्षय`, sa-Latn / sa-Deva); the connective `follows` stays English.
-  const t = qual(KSHAYA_FOLLOWS_WORD, mode)
+/**
+ * The kṣaya-month tag (ruling C35): `kṣaya` alone, in the label mode's script, on the lunation `name` that holds two
+ * saṃkrāntis; its title names the month dropped from the year.
+ */
+export function KshayaMonthTag({ mode, name }: { mode: LabelMode; name: number }): React.JSX.Element {
+  const t = qual(KSHAYA_MONTH_WORD, mode)
   return (
-    <Ltag tone="caution" title={KSHAYA_FOLLOWS_TITLE}>
-      <span lang={t.lang}>{t.text}</span> {FOLLOWS_WORD}
+    <Ltag tone="caution" title={kshayaMonthTitle(name)}>
+      <span lang={t.lang}>{t.text}</span>
     </Ltag>
   )
 }
 
-/** Kāla state: `passed`, `now` (accent) or `in 2h 36m` (DESIGN §5 Kālas); none when the day does not hold now. */
+/**
+ * Kāla state: `passed`, `now` (accent) or `in 2h 36m` (DESIGN §5 Kālas); at a view instant other than now `before the
+ * instant`, `at the instant` (accent) or `after the instant`; none when the day does not hold the instant.
+ */
 function KalaState({ c, s }: { c: DayCtx; s: { start: number; end: number } }): React.JSX.Element | null {
   if (c.now === null) return null
-  if (c.now >= s.start && c.now < s.end) return <span className="state now">now</span>
+  const holds = c.now >= s.start && c.now < s.end
+  if (c.atInstant) return <span className={`state${holds ? ' now' : ''}`}>{holds ? 'at the instant' : c.now >= s.end ? 'before the instant' : 'after the instant'}</span>
+  if (holds) return <span className="state now">now</span>
   if (c.now >= s.end) return <span className="state">passed</span>
   const cd = formatCountdown(c.now, s.start, c.zone, { numerals: c.d.format.numerals })
   return (
@@ -739,7 +838,7 @@ export function DayKalas({ c }: { c: DayCtx }): React.JSX.Element | null {
   )
 }
 
-/** `now Roga until 12:00 · then Udvega` while the day holds now; nothing otherwise. */
+/** `now Roga until 12:00 · then Udvega` while the day holds now (`at 14:24 Roga …` at another view instant); nothing otherwise. */
 export function ChoghadiyaNow({ c }: { c: DayCtx }): React.JSX.Element | null {
   const { p, now, mode } = c
   const all = p.choghadiya ? [...p.choghadiya.day, ...p.choghadiya.night] : []
@@ -750,7 +849,14 @@ export function ChoghadiyaNow({ c }: { c: DayCtx }): React.JSX.Element | null {
   const w = connectivesOf(mode)
   return (
     <span className="chog-now">
-      {w.now} <b lang={sa(mode)}>{choghadiyaName(cur.name, mode)}</b> <span className="t3">{w.until}</span> <At jd={cur.end} c={c} />
+      {c.atInstant && now !== null ? (
+        <>
+          at <At jd={now} c={c} />
+        </>
+      ) : (
+        w.now
+      )}{' '}
+      <b lang={sa(mode)}>{choghadiyaName(cur.name, mode)}</b> <span className="t3">{w.until}</span> <At jd={cur.end} c={c} />
       {nx && (
         <span className="t3">
           <Sep />
@@ -822,7 +928,7 @@ export function DayCalendar({ c }: { c: DayCtx }): React.JSX.Element {
             {c.masaShow !== 'purnimanta' && masa.amanta.kshayaFollows && (
               <>
                 {' '}
-                <KshayaFollowsTag mode={mode} />
+                <KshayaMonthTag mode={mode} name={masa.amanta.name} />
               </>
             )}
           </span>
@@ -913,12 +1019,15 @@ const VARA_FULL = 0
 const VARA_NO_DEFINITION = 1
 const VARA_WRAPPED = 2
 
-/** One item of the vāra line; every item after the first opens with its separator (clipped when it starts a line). */
-function VaraItem({ first = false, className, title, children }: { first?: boolean; className?: string; title?: string; children: ReactNode }): React.JSX.Element {
+/**
+ * One item of the vāra line; every item after the first opens with its separator (clipped when it starts a line), its
+ * box `sepPad` px wider, the dot centred in it, where the head holds the place still (`fixedName`).
+ */
+function VaraItem({ first = false, className, title, itemRef, minWidth, sepPad, children }: { first?: boolean; className?: string; title?: string; itemRef?: Ref<HTMLSpanElement>; minWidth?: number; sepPad?: number; children: ReactNode }): React.JSX.Element {
   return (
-    <span className={`vi${className ? ` ${className}` : ''}`} title={title}>
+    <span ref={itemRef} className={`vi${className ? ` ${className}` : ''}`} title={title} style={minWidth === undefined ? undefined : { minWidth }}>
       {!first && (
-        <span className="vsep" aria-hidden="true">
+        <span className="vsep" aria-hidden="true" style={sepPad ? { width: `calc(var(--vsep) + ${sepPad}px)` } : undefined}>
           ·
         </span>
       )}
@@ -933,10 +1042,16 @@ function VaraItem({ first = false, className, title, children }: { first?: boole
  * definition (it stays in the sunrise's `title`, and the view's foot names it); when that does not fit either, the
  * whole line wrapped at item boundaries, a separator never starting a line. The vāra, the place and the sunrise time
  * are never dropped or cut. The rung is chosen before paint and again whenever the width, the fonts or the text change.
+ * With `fixedName` (the Pañcāṅga view's head; ruling C62) the place stands where the widest of the seven vāra items in
+ * the label mode would put it, so the place and the sunrise after it stand still from one day to the next: the
+ * difference widens the place's separator, its dot centred between the vāra's word and the place (review 1 of wave 3:
+ * the difference before the dot; review 2: after it, the dot against the word); on the wrapped rung the vāra item is
+ * held at the widest width instead.
  */
-export function VaraLine({ c, place, sunriseTitle }: { c: DayCtx; place: string; sunriseTitle: string }): React.JSX.Element {
+export function VaraLine({ c, place, sunriseTitle, fixedName = false }: { c: DayCtx; place: string; sunriseTitle: string; fixedName?: boolean }): React.JSX.Element {
   const { p, mode, d } = c
   const ref = useRef<HTMLDivElement>(null)
+  const nameRef = useRef<HTMLSpanElement>(null)
   const width = useWidth(ref)
   const fonts = useFontsReady()
   const sr = p.sun.sunrise
@@ -944,9 +1059,22 @@ export function VaraLine({ c, place, sunriseTitle }: { c: DayCtx; place: string;
   // `sunrise 06:13 Hindu geometric` in every label mode: the definition is English prose, so it stays English beside
   // Devanagari names (cohesion #5, U5 w2r #6); the place keeps its own name.
   const sw = sunriseWords(p.sunriseDefinition)
-  const key = [width, fonts, p.vara?.index ?? '-', mode, place, sw.definition, sr ?? '-', dateSr ?? '-', d.format.clock, d.format.numerals, d.format.pastMidnight].join('|')
+  // the seven vāra items' widths (fixedName), measured before paint for the faces and the label mode in use
+  const nameKey = `${fonts}|${mode}`
+  const [nameW, setNameW] = useState<({ key: string } & VaraItemWidths) | null>(null)
+  const held = fixedName && p.vara && nameW?.key === nameKey ? nameW : null
+  const widest = held && held.ws.length ? Math.max(...held.ws) : null
+  useLayoutEffect(() => {
+    const el = nameRef.current
+    if (!fixedName || !el || nameW?.key === nameKey) return
+    setNameW({ key: nameKey, ...varaItemWidths(el, mode) })
+  }, [fixedName, nameKey, nameW, mode])
+  const key = [width, fonts, p.vara?.index ?? '-', mode, place, sw.definition, sr ?? '-', dateSr ?? '-', d.format.clock, d.format.numerals, d.format.pastMidnight, widest ?? '-'].join('|')
   const [fit, setFit] = useState<{ key: string; rung: number }>({ key: '', rung: VARA_FULL })
   const rung = fit.key === key ? fit.rung : VARA_FULL
+  // the widest item's width less this one's: in the place's separator on one line, in the held item when wrapped
+  const slack = held && widest !== null && p.vara ? widest - (held.ws[p.vara.index] ?? widest) : 0
+  const minName = held && widest !== null && rung === VARA_WRAPPED ? widest + held.pad : undefined
   useLayoutEffect(() => {
     const el = ref.current
     if (!el || rung >= VARA_WRAPPED) return
@@ -962,7 +1090,7 @@ export function VaraLine({ c, place, sunriseTitle }: { c: DayCtx; place: string;
     <div ref={ref} className={`vara${rung === VARA_WRAPPED ? ' wrap' : ''}`} data-rung={rung}>
       <div className="vara-in">
         {p.vara && (
-          <VaraItem first>
+          <VaraItem first itemRef={nameRef} minWidth={minName}>
             <span className="vn" lang={sa(mode)}>
               {varaName}
             </span>
@@ -973,7 +1101,7 @@ export function VaraLine({ c, place, sunriseTitle }: { c: DayCtx; place: string;
             )}
           </VaraItem>
         )}
-        <VaraItem first={!p.vara} className="place">
+        <VaraItem first={!p.vara} className="place" sepPad={rung === VARA_WRAPPED ? 0 : slack}>
           {place}
         </VaraItem>
         {sr !== null ? (
@@ -999,16 +1127,44 @@ export function VaraLine({ c, place, sunriseTitle }: { c: DayCtx; place: string;
   )
 }
 
+/** The seven vāra items' widths by vāra index, and the first item's left padding (the line's leading separator box). */
+type VaraItemWidths = { ws: number[]; pad: number }
+
+/**
+ * The seven vāra items as the line sets its first (the name, and outside Devanagari mode its Devanagari gloss): copies
+ * of the item with each name, laid out beside it and removed before paint; their widths without the item's own left
+ * padding, and that padding.
+ */
+function varaItemWidths(item: HTMLElement, mode: LabelMode): VaraItemWidths {
+  const pad = parseFloat(getComputedStyle(item).paddingLeft)
+  const row = item.parentElement
+  if (!row) return { ws: [], pad }
+  const copies = Array.from({ length: 7 }, (_, i) => {
+    const q = item.cloneNode(true) as HTMLElement
+    q.style.cssText = 'position: absolute; visibility: hidden; min-width: 0; padding-left: 0'
+    const vn = q.querySelector('.vn')
+    if (vn) vn.textContent = varaLineName(i, mode, (j) => varaLabel(j, 'iast'), (j) => varaLabel(j, 'hi'))
+    const dv = q.querySelector('.deva-v')
+    if (dv) dv.textContent = varaLabel(i, 'hi')
+    row.appendChild(q)
+    return q
+  })
+  const ws = copies.map((q) => q.getBoundingClientRect().width)
+  for (const q of copies) q.remove()
+  return { ws, pad }
+}
+
 /**
  * The note under the vāra line (`dayNoteText`): between midnight and the next sunrise the day shown is the Vedic day
  * that began on the civil date before now's, and the line says so in the chart header's words, so the heading's date
  * and the time bar's Now chip never disagree without a word (cohesion review); a date with no sunrise of its own says
- * the same of local mean midnight. Nothing otherwise: where no Vedic day is running the engine's `SUNRISE_POLAR`
- * message says so (W4), never a sentence of the renderer's.
+ * the same of local mean midnight. Nothing otherwise (with `reserve`, an empty row of the note's height): where no
+ * Vedic day is running the engine's `SUNRISE_POLAR` message says so (W4), never a sentence of the renderer's.
  */
-export function DayShiftNote({ c, id }: { c: DayCtx; id?: string }): React.JSX.Element | null {
+export function DayShiftNote({ c, id, reserve = false }: { c: DayCtx; id?: string; reserve?: boolean }): React.JSX.Element | null {
   const text = dayNoteText(c.p, c.now, c.zone, c.d.format.numerals)
-  if (text === null) return null
+  // (the Pañcāṅga view's head: a new day record moves nothing below it, ruling C62)
+  if (text === null) return reserve ? <div className="hday-sp" aria-hidden="true" /> : null
   return (
     <p className="hday" id={id}>
       {text}

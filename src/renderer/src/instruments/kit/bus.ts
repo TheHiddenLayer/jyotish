@@ -1,15 +1,43 @@
 /**
  * The per-tab instrument store (INSTRUMENTS-PORT §4.8, R-Q; docs/spec/redesign/IK.md §10). One record per chart tab:
- * the view instant (the time bar's instant, I5: `'now'` or a JD UT), the Sandhi ladder's trial offset, which cards are
- * opened, and each instrument's segment, X, reference, zoom, window and mode, kept while the tab lives so a view switch
+ * the view instant (the time bar's instant, I5: `'now'` or a JD UT), the Sandhi ladder's trial offset, the observer
+ * place picked in the Transits view, which cards are opened, and each instrument's segment, X, reference, zoom, window
+ * and mode, kept while the tab lives so a view switch
  * or a tab switch returns to them. Nothing crosses tabs; a tab never written reads the defaults. Read with
  * `useTabBus` (useSyncExternalStore); the record of a closed tab is dropped by `pruneTabs`.
  */
 import { useSyncExternalStore } from 'react'
-import { TRIAL_OFFSET_MAX_MS } from '@shared/types'
+import { CIVIL_DATE_MAX, CIVIL_DATE_MIN } from '@shared/constants'
+import { instantMs } from '@shared/format'
+import { TRIAL_OFFSET_MAX_MS, type Place } from '@shared/types'
 
 /** A view instant: the running moment, or a JD UT. */
 export type Instant = 'now' | number
+
+/** The ms since 1970-01-01T00:00Z of 00:00 UT on a civil date (proleptic Gregorian; `Date.UTC` rolls a day past the month's end over). */
+const msAtMidnight = (d: { year: number; month: number; day: number }): number => Date.UTC(d.year, d.month - 1, d.day)
+
+/** The span's ends in ms: 1800-02-01 00:00:00.000 UT (taken) and 2399-12-01 00:00:00.000 UT (refused). */
+const SPAN_MS = [msAtMidnight(CIVIL_DATE_MIN), msAtMidnight({ ...CIVIL_DATE_MAX, day: CIVIL_DATE_MAX.day + 1 })] as const
+
+/**
+ * The span a tab's view instant is held to (SCOPE C90; IR-SU §4.1, Request 14): the transit chart's, from 00:00 UT of
+ * the first supported civil date to 00:00 UT of the day after the last, [1800-02-01 00:00:00, 2399-12-01 00:00:00) UT:
+ * JD 2378527.5 (included) to 2597610.5 (excluded).
+ */
+export const INSTANT_MIN = SPAN_MS[0] / 86_400_000 + 2440587.5
+export const INSTANT_END = SPAN_MS[1] / 86_400_000 + 2440587.5
+
+/**
+ * Whether a view instant may be set: `'now'`, or a JD UT that reads, to the millisecond (`instantMs`, the reading
+ * `transitInput` dates the transit chart by), as an instant in [1800-02-01 00:00:00.000, 2399-12-01 00:00:00.000) UT
+ * (IR-SU Request 23: a JD less than 0.5 ms below either bound reads as the bound). NaN and ±∞ may not.
+ */
+export function instantInRange(instant: Instant): boolean {
+  if (instant === 'now') return true
+  const ms = instantMs(instant)
+  return ms >= SPAN_MS[0] && ms < SPAN_MS[1]
+}
 
 export interface TimeWindow {
   start: number
@@ -30,18 +58,24 @@ export interface TabBus {
   instant: Instant
   /** The Sandhi ladder's trial offset from the recorded birth time, in whole ms within ±TRIAL_OFFSET_MAX_MS (0: none). */
   trialOffsetMs: number
+  /**
+   * The observer place picked in the Transits view (IK.md §10); null for none picked, where a view shows the display's
+   * home place, else the birthplace. An instrument computed at the observer's place follows it.
+   */
+  place: Place | null
   /** Opened cards and sections, by key. */
   open: Readonly<Record<string, boolean>>
   /** Each instrument's state, by instrument id. */
   views: Readonly<Record<string, InstrumentView>>
 }
 
-export const TAB_DEFAULTS: TabBus = Object.freeze({ instant: 'now', trialOffsetMs: 0, open: Object.freeze({}), views: Object.freeze({}) })
+export const TAB_DEFAULTS: TabBus = Object.freeze({ instant: 'now', trialOffsetMs: 0, place: null, open: Object.freeze({}), views: Object.freeze({}) })
 
 const NO_VIEW: InstrumentView = Object.freeze({})
 
 let tabs = new Map<string, TabBus>()
 const listeners = new Set<() => void>()
+const refusals = new Set<(tabId: string) => void>()
 
 function emit(): void {
   for (const l of [...listeners]) l()
@@ -70,8 +104,26 @@ export function instrumentView(tabId: string | null, id: string): InstrumentView
   return tabBus(tabId).views[id] ?? NO_VIEW
 }
 
-export function setInstant(tabId: string, instant: Instant): void {
+/**
+ * Sets a tab's view instant (I5) and returns true; a move outside [INSTANT_MIN, INSTANT_END), the instant read to the
+ * millisecond as `transitInput` dates the chart (`instantInRange`), or to NaN or ±∞, is refused (SCOPE C90): the
+ * instant stays where it was, every listener of `onInstantRefused` hears the tab (the kit's status announces
+ * DATE_RANGE_MESSAGE), and it returns false. Every writer is bound, the dial's day step and the
+ * River's boundary step among them, so every instant a tab holds has a transit chart.
+ */
+export function setInstant(tabId: string, instant: Instant): boolean {
+  if (!instantInRange(instant)) {
+    for (const l of [...refusals]) l(tabId)
+    return false
+  }
   write(tabId, (b) => (b.instant === instant ? b : { ...b, instant }))
+  return true
+}
+
+/** Hears each refused move of a view instant (`setInstant`), with its tab; returns the unsubscribe. */
+export function onInstantRefused(l: (tabId: string) => void): () => void {
+  refusals.add(l)
+  return () => refusals.delete(l)
 }
 
 /** `N`: the view instant returns to now. */
@@ -89,6 +141,17 @@ export function setTrialOffset(tabId: string, ms: number): void {
   const whole = Math.trunc(ms) + 0
   if (!Number.isFinite(whole) || Math.abs(whole) > TRIAL_OFFSET_MAX_MS) throw new RangeError(`setTrialOffset: a trial offset is a finite number of ms within ±${TRIAL_OFFSET_MAX_MS}, got ${ms}`)
   write(tabId, (b) => (b.trialOffsetMs === whole ? b : { ...b, trialOffsetMs: whole }))
+}
+
+/** The observer place picked in the Transits view, or null (none picked); a place equal field by field is no change. */
+export function setPlace(tabId: string, place: Place | null): void {
+  write(tabId, (b) => (samePlace(b.place, place) ? b : { ...b, place }))
+}
+
+function samePlace(a: Place | null, b: Place | null): boolean {
+  if (a === null || b === null) return a === b
+  const ka = Object.keys(a) as (keyof Place)[]
+  return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k])
 }
 
 export function setOpen(tabId: string, key: string, open: boolean): void {

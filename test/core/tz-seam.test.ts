@@ -147,10 +147,10 @@ describe('time-input seams: the landed packages (E4b pin, E4c iṣṭakāla, E15
   it('ishtakala time input (plan E4c, astro-core §4.1.1): sunrise + 10 ghaṭī, as the oracle counts it', () => {
     const ik: ChartInput = { ...input, timeMode: 'ishtakala', ishtakala: { vedicDayDate: { year: 1990, month: 5, day: 14 }, ghati: 10, vighati: 0 } }
     const r = resolveChartTime(ik, DEFAULT_CALC_SETTINGS)
-    // oracle/py/timeinput.py resolve(inp, 330): S = 2448025.5140230004 (IK-3), t = S + 600/3600 d (IK-4, mean24min)
+    // oracle/py/timeinput.py resolve(inp, 330): S = 2448025.514022989 (IK-3, SE's slow search: astro-core §6.2, Port-C C51), t = S + 600/3600 d (IK-4, mean24min)
     expect(r.status).toBe('ok')
-    expect(r.jdUt).toBeCloseTo(2448025.680689667, 8)
-    expect(r.ishtakala?.sunriseJdUt).toBeCloseTo(2448025.5140230004, 8)
+    expect(r.jdUt).toBeCloseTo(2448025.680689655, 8)
+    expect(r.ishtakala?.sunriseJdUt).toBeCloseTo(2448025.514022989, 8)
     expect(r.offsetMinutes).toBe(IST)
     expect(r.ishtakala?.wall).toEqual({ year: 1990, month: 5, day: 14, hour: 9, minute: 50, second: 11 })
     expect(r.warnings.map((w) => [w.code, w.severity, w.message])).toEqual([

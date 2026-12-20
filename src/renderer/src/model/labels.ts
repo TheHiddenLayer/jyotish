@@ -13,7 +13,7 @@
  * The only arithmetic here is house counting and the sign-lord table lookup (`SIGN_LORD`).
  */
 import { SIGN_LORD } from '@shared/constants'
-import { formatLongitude, toNumerals, type Numerals } from '@shared/format'
+import { formatLongitude, norm360, splitZodiacal, toNumerals, type Numerals } from '@shared/format'
 import type { CalcSettings, ChartResult, DisplaySettings, PlanetId, PointId, SpecialPointCode, VargaKey } from '@shared/types'
 import { PLANET_IDS } from '@shared/types'
 import { degMin, degMinSec, spokenDeg } from './format'
@@ -367,7 +367,7 @@ export function rasiChartNote(chart: Pick<ChartResult, 'settings'>): string {
 export const VARGA_IAST: Readonly<Record<VargaKey, VargaName>> = {
   D1: { iast: 'Rāśi', deva: 'राशि', note: RASI_CHART_NOTE.wholeSign },
   D2: { iast: 'Horā', deva: 'होरा', note: 'Su/Mo halves' },
-  D3: { iast: 'Drekkāṇa', deva: 'द्रेष्काण', note: '1·5·9' },
+  D3: { iast: 'Drekkāṇa', deva: 'द्रेक्काण', note: '1·5·9' },
   D4: { iast: 'Caturthāṃśa', deva: 'चतुर्थांश', note: 'kendras' },
   D5: { iast: 'Pañcāṃśa', deva: 'पञ्चांश', note: '' },
   D6: { iast: 'Ṣaṣṭhāṃśa', deva: 'षष्ठांश', note: '' },
@@ -493,8 +493,18 @@ export interface ChartToken {
    * dotted underline and spoken "sign varies with birth time". False on a known-time chart.
    */
   varies: boolean
-  /** The dignity arrow is open while the sign is not (D1 only: `vargas.D1.<P>.dignity`; a varga's arrow is its sign's). */
+  /**
+   * The dignity arrow is open (D1 and the Candra chart only; a varga's arrow is its sign's, open with `varies`): with an
+   * open sign, or on a held sign an up arrow by the engine's exaltation key `dignity.<P>.exalted` (SCOPE C98, C127;
+   * IR-BT §6.3), a down arrow never there (debilitation is the whole sign, open only with it).
+   */
   arrowVaries: boolean
+  /**
+   * The third arrow case (SCOPE C127, as the Matrix and the strata draw it): no arrow at the working moment, while the
+   * engine says the graha is exalted for part of the birth day (`dignity.<P>.exalted`, its sign held). `arrow` is then
+   * the exaltation's, `up`, drawn open (`arrowVaries`) and said in `EXALT_OPEN_WORDS`, never as `exalted`.
+   */
+  exaltOpen: boolean
   /** The retrograde mark is open (`bodies.<P>.motion`: a station inside the window). */
   retroVaries: boolean
   /**
@@ -567,6 +577,12 @@ export interface ChartTokenSet {
   /** Natal tokens (As + nine grahas, then the optional secondary points), each cell's order kept by `sortInCell`. */
   tokens: ChartToken[]
   transit: ChartToken[]
+  /**
+   * The order a cell lists its transit band in: the setting's (`display.labels.order`) under any birth time. The band's
+   * places are the transit instant's, a time the user gave, so the reason for graha order (`inGrahaOrder`) does not
+   * reach them, and the Transit view's SAV strip (`savStrip`) lists the same transits in the same order (U2 §2).
+   */
+  transitOrder: 'longitude' | 'canonical'
 }
 
 /** What the spoken text says of a fact the birth time decides (U8 uses the same words). */
@@ -588,13 +604,20 @@ export function devaLang(text: string): 'sa-Deva' | undefined {
 export interface Indeterminate {
   /** The sign of point `p` (As, a graha, or a secondary code) in chart `vk`. */
   sign: (vk: VargaKey, p: string) => boolean
-  /** The D1 dignity class of graha `p` (the D1 arrow). */
+  /** The D1 dignity label of graha `p` (`vargas.D1.<P>.dignity`, or its sign): which strong dignity it states. */
   d1Dignity: (p: PlanetId) => boolean
+  /**
+   * Whether graha `p` is exalted for part of the birth day and not for the rest (`dignity.<P>.exalted`, IR-BT §6.3;
+   * SCOPE C98, C127): the D1 exaltation arrow's own key. `vargas.D1.<P>.dignity` also moves between two labels short of
+   * exaltation (Chennai 16 Sep 1987: Mercury in Virgo, mūlatrikoṇa then its own sign, never exalted).
+   */
+  exalted: (p: PlanetId) => boolean
   /** Retrograde / stationary of graha `p`. */
   motion: (p: PlanetId) => boolean
   /**
    * The combustion of graha `p` (its C): the engine's per-graha key `dignity.combustion.<P>` (unknown-time UT-7.2 test
-   * (c): P's `combust` differs between two samples of the birth day, the kalāṃśa measure, or P's orb key is flagged),
+   * (c): P's `combust` differs between two of P's combustion points, the samples, a conjunction or greatest elongation
+   * inside a step and P's stations read with both orbs; or the kalāṃśa measure),
    * as the Grahas table's State C reads it (planetFacts `stateTagVaryKeys`), so the chart and the table mark the same
    * drawn C. The orb alone keeps its own key (`dignity.combustion.<P>.orb`). It replaced the coarse `dignity` record
    * (U2.md §5 deviation 7, retired at the Wave 2A close, ruling W8), which another graha's sign or dignity raised: on
@@ -607,7 +630,7 @@ export interface Indeterminate {
 
 export function indeterminateOf(chart: ChartResult): Indeterminate {
   const k = new Set(chart.indeterminate ?? [])
-  if (!k.size) return { sign: () => false, d1Dignity: () => false, motion: () => false, combust: () => false }
+  if (!k.size) return { sign: () => false, d1Dignity: () => false, exalted: () => false, motion: () => false, combust: () => false }
   // A varga chart states the point's sign, not its part: the engine's sign-only key `vargas.<K>.<P>.sign` (unknown-time
   // UT-7.2) where the engine sign-keys that point, as vargaView `signVaries` reads it, so the chart, the horā tile and
   // the Matrix agree (on Chennai 15 Mar 1980 Saturn keeps Cancer, the Moon's horā, all day while its D2 part changes).
@@ -633,6 +656,7 @@ export function indeterminateOf(chart: ChartResult): Indeterminate {
       return k.has(`vargas.${vk}.${p}${signKeyed.has(p) ? '.sign' : ''}`)
     },
     d1Dignity: (p) => k.has(`vargas.D1.${p}.dignity`) || k.has(`bodies.${p}.sign`),
+    exalted: (p) => k.has(`dignity.${p}.exalted`),
     motion: (p) => k.has(`bodies.${p}.motion`),
     combust: (p) => k.has(`dignity.combustion.${p}`),
   }
@@ -658,8 +682,13 @@ function isRetroShown(chart: ChartResult, p: PlanetId, d: DisplaySettings): bool
   return d.markers.retrograde && b.retrograde && (!isNode(p) || chart.settings.core.nodes.type === 'true' || d.markers.nodesRetro)
 }
 
+/** Whether the charts draw graha `p`'s exalted / debilitated arrow at all (the markers' settings). */
+function arrowShown(p: PlanetId, d: DisplaySettings): boolean {
+  return d.markers.exaltDebil && (!isNode(p) || d.markers.nodesDignity)
+}
+
 function arrowOf(chart: ChartResult, varga: VargaKey, p: PlanetId, d: DisplaySettings): 'up' | 'down' | null {
-  if (!d.markers.exaltDebil || (isNode(p) && !d.markers.nodesDignity)) return null
+  if (!arrowShown(p, d)) return null
   if (varga === 'D1') {
     const dig = chart.dignity.dignity[p]
     return dig === 'exalted' ? 'up' : dig === 'debilitated' ? 'down' : null
@@ -673,6 +702,8 @@ function arrowOf(chart: ChartResult, varga: VargaKey, p: PlanetId, d: DisplaySet
 interface Open {
   sign: boolean
   arrow: boolean
+  /** The drawn arrow is the exaltation the day decides, none at the working moment (`ChartToken.exaltOpen`). */
+  exaltOpen: boolean
   retro: boolean
   /**
    * Its drawn C (a D1-like chart with the C marker on, the graha combust at the working moment) under the engine's
@@ -684,7 +715,23 @@ interface Open {
   deg: boolean
 }
 
-const SHUT: Open = { sign: false, arrow: false, retro: false, combust: false, deg: false }
+const SHUT: Open = { sign: false, arrow: false, exaltOpen: false, retro: false, combust: false, deg: false }
+
+/**
+ * The third arrow case's words (IN-strata §3; SCOPE C98, C127): no arrow at the working moment while the day decides
+ * one, said so wherever the open exaltation arrow is drawn (the chart, the Matrix, the strata).
+ */
+export const EXALT_OPEN_WORDS = 'whether it is exalted varies with birth time'
+
+/**
+ * The words of a drawn arrow, one source for the spoken token and "Show as table" (SCOPE C140): `exalted` or
+ * `debilitated`; with the varies words where it is drawn open, by its own key or by its sign (SCOPE C133, C107's
+ * wording); `EXALT_OPEN_WORDS` where the working moment has none and the day decides one (SCOPE C127).
+ */
+export function arrowWords(arrow: 'up' | 'down', open: { exaltOpen: boolean; arrow: boolean; sign: boolean }): string {
+  if (open.exaltOpen) return EXALT_OPEN_WORDS
+  return `${arrow === 'up' ? 'exalted' : 'debilitated'}${open.arrow || open.sign ? ` (${VARIES})` : ''}`
+}
 
 /**
  * Spoken words of a token (spokenDeg: never °′″, DESIGN §6). An open fact says so where it is named: `Mercury retrograde
@@ -694,21 +741,60 @@ const SHUT: Open = { sign: false, arrow: false, retro: false, combust: false, de
  * birth time`: the graha's own motion key, `bodies.<P>.motion`, flagged where its motion can change that day). A
  * combustion not drawn is never spoken open (Wave 2A U2-f3 item 1, ruling W8: a fact that cannot vary is never
  * marked): the engine's only combustion key is the whole dignity record's, flagged by any graha's sign or combustion,
- * so "(combustion varies with birth time)" was false for every graha it was said of on Chennai 16 Mar 1980.
+ * so "(combustion varies with birth time)" was false for every graha it was said of on Chennai 16 Mar 1980. The open
+ * exaltation arrow drawn where the working moment has none (`Open.exaltOpen`, SCOPE C127) is said in EXALT_OPEN_WORDS:
+ * `Moon whether it is exalted varies with birth time 7 degrees 52 minutes`. Any other arrow drawn open, by its own key
+ * or by its sign, says its word with the varies words (SCOPE C133, C107's wording; R-K: another birth time gives another
+ * sign, and with it another dignity or none), its open sign still said at the end: `Mercury exalted (varies with birth
+ * time) from Siṃha 29 degrees 16 minutes to Kanyā 0 degrees 43 minutes over the birth day (sign varies with birth time)`.
+ * `path`: the graha's day path under an unknown time (`dayPathSpoken`), said in place of its degree (U2 §2).
  */
-function spokenToken(name: string, retro: boolean, combust: boolean, arrow: 'up' | 'down' | null, deg: number | null, open: Open = SHUT): string {
+function spokenToken(name: string, retro: boolean, combust: boolean, arrow: 'up' | 'down' | null, deg: number | null, open: Open = SHUT, path: string | null = null): string {
   const parts = [name]
   if (retro) parts.push(open.retro ? `retrograde (${VARIES})` : 'retrograde')
   if (combust) parts.push(open.combust ? `combust (${VARIES})` : 'combust')
-  if (arrow) parts.push(`${arrow === 'up' ? 'exalted' : 'debilitated'}${open.arrow && !open.sign ? ` (${VARIES})` : ''}`)
-  if (deg !== null) parts.push(spokenDeg(deg))
-  if (deg !== null && open.deg && !open.sign) parts.push(`(degree ${VARIES})`)
+  if (arrow) parts.push(arrowWords(arrow, open))
+  // the day's path in place of the degree (R-K: never the working moment's one value), which says itself how it varies
+  if (path !== null) parts.push(path)
+  else if (deg !== null) parts.push(spokenDeg(deg))
+  if (path === null && deg !== null && open.deg && !open.sign) parts.push(`(degree ${VARIES})`)
   if (open.retro && !retro) parts.push(`(motion ${VARIES})`)
   if (open.sign) parts.push(`(sign ${VARIES})`)
   return parts.join(' ')
 }
 
 const CANONICAL_POINTS: readonly PointId[] = ['As', ...PLANET_IDS]
+
+/**
+ * The least day range the spoken path is said for (1′, as the instruments' `RANGE_MIN_DEG`, kit/ring): a graha that
+ * moves less keeps its degree, which then reads alike all day or carries `(degree varies with birth time)`. The
+ * instrument kit's `lonSpoken` says the same words (`… over the birth day`) but gates on its printed ends instead: a
+ * path wherever the two ends are said differently, never by PATH_MIN_DEG. IK.md §9 records the difference (W17): the
+ * chart's spoken form follows the chart's drawing.
+ */
+const PATH_MIN_DEG = 1 / 60
+
+/** A day path's end spoken: `Karka 16 degrees 28 minutes`, the sign's IAST name and the degree in it, truncated. */
+function endSpoken(lon: number): string {
+  const a = splitZodiacal(norm360(lon), false)
+  const said = (v: number, w: string): string => `${v} ${w}${v === 1 ? '' : 's'}`
+  return `${signName(a.sign, 'iast')} ${said(a.deg, 'degree')} ${said(a.min, 'minute')}`
+}
+
+/**
+ * A graha's D1 longitude over the birth day of an unknown time, spoken (R-K, U2 §2 Unknown birth time): `from Karka 16
+ * degrees 28 minutes to Karka 28 degrees 23 minutes over the birth day`, or `between … and … over the birth day` where
+ * it stations that day (the engine's `unknownTime.arcs`: its ends, or its least and greatest longitude). The ends are
+ * those the instruments' `lonSpoken` says, so the noon scan finds a path there, never a value. Null on a known-time
+ * chart and for a graha that moves less than PATH_MIN_DEG over the day.
+ */
+function dayPathSpoken(chart: ChartResult, p: PlanetId): string | null {
+  const arc = chart.unknownTime?.arcs[p]
+  if (!arc || arc.hi - arc.lo < PATH_MIN_DEG) return null
+  return arc.stations.length === 0
+    ? `from ${endSpoken(arc.startLon)} to ${endSpoken(arc.endLon)} over the birth day`
+    : `between ${endSpoken(arc.lo)} and ${endSpoken(arc.hi)} over the birth day`
+}
 
 /** Order inside one cell (DESIGN §4.1): As first, then ascending degree (or canonical), then secondary points. */
 export function sortInCell(list: readonly ChartToken[], order: 'longitude' | 'canonical'): ChartToken[] {
@@ -733,12 +819,48 @@ export function inCell(list: readonly ChartToken[], sign: number, order: 'longit
 }
 
 /**
- * A house's bodies in the order its cell draws them (chartScene `bySign`): the natal tokens, then the transit ones
- * under the band's separator, each in the cell's order. "Show as table", the chip popover and the spoken house read
- * them so (issue U2-q1: they listed the canonical Su … Ke order while the cell read As first, then by degree).
+ * A house's bodies in the order its cell draws them (chartScene `bySign`): the natal tokens in the cell's order
+ * (`order`, ChartView's `cellOrder`), then the transit ones under the band's separator in the band's (`transitOrder`, the
+ * setting's). "Show as table", the chip popover and the spoken house read them so (issue U2-q1: they listed the
+ * canonical Su … Ke order while the cell read As first, then by degree).
  */
-export function cellTokens(set: Pick<ChartTokenSet, 'tokens' | 'transit'>, sign: number, order: 'longitude' | 'canonical'): ChartToken[] {
-  return [...inCell(set.tokens, sign, order), ...inCell(set.transit, sign, order)]
+export function cellTokens(set: Pick<ChartTokenSet, 'tokens' | 'transit' | 'transitOrder'>, sign: number, order: 'longitude' | 'canonical'): ChartToken[] {
+  return [...inCell(set.tokens, sign, order), ...inCell(set.transit, sign, set.transitOrder)]
+}
+
+/** The basis each graha of a cell states in its title where the cell lists its grahas in graha order (SCOPE C80). */
+export const GRAHA_ORDER_TITLE = 'graha order: birth time unknown'
+
+/** The chart's spoken list says the same basis once, in the Bhāveśa web's words (IN-bhavesha §2). */
+export const GRAHA_ORDER_SPOKEN = 'Occupants are listed in graha order, as the birth time is unknown.'
+
+/**
+ * The basis a chart's house list and its table's caption state once where its cells list their natal grahas in graha
+ * order (U2 §2 Unknown birth time): `GRAHA_ORDER_SPOKEN`, or, where the set holds a transit band, which keeps the
+ * setting's order (`transitOrder`), the natal grahas' basis and then the band's order in the setting's words (`By
+ * degree`, `Sun to Ketu`). Port-C wave 4 review 2: the Transit view's D1 said every occupant was in graha order while
+ * its band listed `transit Mercury, transit Sun` by degree.
+ */
+export function grahaOrderSpoken(set: Pick<ChartTokenSet, 'transit' | 'transitOrder'>): string {
+  if (set.transit.length === 0) return GRAHA_ORDER_SPOKEN
+  return `The natal grahas are listed in graha order, as the birth time is unknown; the transits ${set.transitOrder === 'longitude' ? 'by degree' : 'Sun to Ketu'}.`
+}
+
+/**
+ * Whether a chart's cells list their natal grahas in graha order (Su Mo Ma Me Ju Ve Sa Ra Ke) whatever
+ * `display.labels.order` says (SCOPE C80, C100; U2 §2 Unknown birth time): every chart card of an unknown birth time,
+ * the D1, the Candra lagna chart and each varga. Their grahas' degrees are the working moment's, and the birth day can
+ * reverse their order in a sign (the Sun passes Venus on 23 Aug 1987), so a degree order there is not a birth fact.
+ * Their grahas are then titled `GRAHA_ORDER_TITLE`. Under a known time the order is the setting's. A transit band keeps
+ * the setting's order under any birth time (`ChartTokenSet.transitOrder`).
+ */
+export function inGrahaOrder(chart: Pick<ChartResult, 'unknownTime'>): boolean {
+  return chart.unknownTime !== undefined
+}
+
+/** The order a chart's cells list their natal bodies in: `canonical` where `inGrahaOrder`, else `order` (the setting's). */
+export function cellOrder(chart: Pick<ChartResult, 'unknownTime'>, order: 'longitude' | 'canonical'): 'longitude' | 'canonical' {
+  return inGrahaOrder(chart) ? 'canonical' : order
 }
 
 /**
@@ -768,30 +890,41 @@ export function chartTokenSet(
     const at = placeOf(chart, vk, p)
     if (!at) continue
     if (p === 'As') {
+      // under an unknown time the Candra lagna chart has no As: its sign is any of the twelve over the day (U2 §2)
+      if (from === 'moon' && chart.unknownTime) continue
       const sign = ind.sign(vk, 'As')
       const degVaries = at.deg === null ? DEG_FIXED : degreeVaries(chart, vk, 'As', sign)
       const open = { ...SHUT, sign, deg: degVaries.dm }
-      tokens.push({ id: 'As', point: 'As', kind: 'natal', abbr: pointAbbr('As', d), sign: at.sign, deg: at.deg, retro: false, combust: false, arrow: null, as: true, ll: false, spoken: spokenToken(pointEnglish('As'), false, false, null, at.deg, open), name: pointName('As', 'iast'), varies: open.sign, arrowVaries: false, retroVaries: false, combustVaries: false, degVaries })
+      // the Lagna crosses the zodiac in a day: under an unknown time its degree is never spoken (R-K)
+      const said = chart.unknownTime ? null : at.deg
+      tokens.push({ id: 'As', point: 'As', kind: 'natal', abbr: pointAbbr('As', d), sign: at.sign, deg: at.deg, retro: false, combust: false, arrow: null, as: true, ll: false, spoken: spokenToken(pointEnglish('As'), false, false, null, said, open), name: pointName('As', 'iast'), varies: open.sign, arrowVaries: false, exaltOpen: false, retroVaries: false, combustVaries: false, degVaries })
       continue
     }
     const retro = isRetroShown(chart, p, d)
     const cb = chart.dignity.combustion[p]
     const combust = d1Like && d.markers.combust && cb?.combust === true
-    const arrow = arrowOf(chart, vk, p, d)
     // a varga's arrow is a function of its sign alone (vargas §1.5 `inExaltSign`); D1's reads the degree too. Combustion
     // is a D1 fact, marked open only on a drawn C (`Open.combust`, by the graha's own `dignity.combustion.<P>`)
     const sign = ind.sign(vk, p)
+    // D1 and Candra (SCOPE C98, C127): the up arrow is open by the exaltation's own key, the down arrow only with its
+    // sign; with no arrow at the working moment, a held sign whose graha the engine says is exalted for part of the day
+    // draws the exaltation's arrow open (the third case), never a plain "not exalted"
+    const now = arrowOf(chart, vk, p, d)
+    const exaltOpen = d1Like && now === null && !sign && arrowShown(p, d) && ind.exalted(p)
+    const arrow = exaltOpen ? 'up' : now
     // its degree at each unit a chart writes it (D1 and Candra: the engine's day arc, compared at the unit)
     const degVaries = at.deg === null ? DEG_FIXED : degreeVaries(chart, vk, p, sign)
-    const open: Open = { sign, arrow: d1Like && ind.d1Dignity(p), retro: d.markers.retrograde && ind.motion(p), combust: combust && ind.combust(p), deg: degVaries.dm }
-    tokens.push({ id: p, point: p, kind: 'natal', abbr: pointAbbr(p, d), sign: at.sign, deg: at.deg, retro, combust, arrow, as: false, ll: p === lagnaLord, spoken: spokenToken(pointEnglish(p), retro, combust, arrow, at.deg, open), name: pointName(p, 'iast'), varies: open.sign, arrowVaries: open.arrow && arrow !== null, retroVaries: open.retro && retro, combustVaries: open.combust && combust, degVaries })
+    const open: Open = { sign, arrow: d1Like && arrow !== null && (sign || (arrow === 'up' && ind.exalted(p))), exaltOpen, retro: d.markers.retrograde && ind.motion(p), combust: combust && ind.combust(p), deg: degVaries.dm }
+    // a D1 position (D1 and Candra) that moves over the birth day is spoken as its day path (R-K)
+    const path = d1Like ? dayPathSpoken(chart, p) : null
+    tokens.push({ id: p, point: p, kind: 'natal', abbr: pointAbbr(p, d), sign: at.sign, deg: at.deg, retro, combust, arrow, as: false, ll: p === lagnaLord, spoken: spokenToken(pointEnglish(p), retro, combust, arrow, at.deg, open, path), name: pointName(p, 'iast'), varies: open.sign, arrowVaries: open.arrow, exaltOpen, retroVaries: open.retro && retro, combustVaries: open.combust && combust, degVaries })
   }
   if (groups.specialLagnas || groups.arudhas || groups.upagrahas) {
     for (const b of buildChartBodies(chart, vk, d, groups)) {
       if (b.group === 'lagna' || b.group === 'graha') continue
       const nm = b.accessibleName.split(',')[0] ?? b.key
       const v = ind.sign(vk, b.key)
-      tokens.push({ id: b.key, point: null, kind: 'secondary', abbr: b.name, sign: b.sign, deg: null, retro: false, combust: false, arrow: null, as: false, ll: false, spoken: v ? `${nm} (sign ${VARIES})` : nm, name: nm, varies: v, arrowVaries: false, retroVaries: false, combustVaries: false, degVaries: DEG_FIXED })
+      tokens.push({ id: b.key, point: null, kind: 'secondary', abbr: b.name, sign: b.sign, deg: null, retro: false, combust: false, arrow: null, as: false, ll: false, spoken: v ? `${nm} (sign ${VARIES})` : nm, name: nm, varies: v, arrowVaries: false, exaltOpen: false, retroVaries: false, combustVaries: false, degVaries: DEG_FIXED })
     }
   }
   const tr: ChartToken[] = []
@@ -801,10 +934,10 @@ export function chartTokenSet(
       const retro = isRetroShown(transit, p, d)
       // the transit chart's own R and C (its combustion is a fact of that chart, as the gocara table shows it)
       const combust = transitCombust(transit, p, d)
-      tr.push({ id: `t:${p}`, point: p, kind: 'transit', abbr: `t${pointAbbr(p, d)}`, sign: b.sign + 1, deg: b.degInSign, retro, combust, arrow: null, as: false, ll: false, spoken: spokenToken(`transit ${pointEnglish(p)}`, retro, combust, null, b.degInSign), name: `${pointName(p, 'iast')}, transit`, varies: false, arrowVaries: false, retroVaries: false, combustVaries: false, degVaries: DEG_FIXED })
+      tr.push({ id: `t:${p}`, point: p, kind: 'transit', abbr: `t${pointAbbr(p, d)}`, sign: b.sign + 1, deg: b.degInSign, retro, combust, arrow: null, as: false, ll: false, spoken: spokenToken(`transit ${pointEnglish(p)}`, retro, combust, null, b.degInSign), name: `${pointName(p, 'iast')}, transit`, varies: false, arrowVaries: false, exaltOpen: false, retroVaries: false, combustVaries: false, degVaries: DEG_FIXED })
     }
   }
-  return { varga: vk, from, lagnaSign, lagnaLord, ascSign: asc.sign, ascDeg: asc.deg, moonSign: moon.sign, lagnaVaries, tokens, transit: tr }
+  return { varga: vk, from, lagnaSign, lagnaLord, ascSign: asc.sign, ascDeg: asc.deg, moonSign: moon.sign, lagnaVaries, tokens, transit: tr, transitOrder: d.labels.order }
 }
 
 /** Degree text of a token at a detail level (truncated; DESIGN §4.3 `degText`), in the active numerals. */
@@ -911,7 +1044,8 @@ export function focusFlags(chart: ChartResult, set: ChartTokenSet, focus: FocusO
 
 /**
  * Accessible description of one house (DESIGN §6: "House 10, Meṣa (Aries), lord Mars in house 2; Jupiter …"), its
- * bodies in the order the cell draws them under `order` (`cellTokens`; the canonical order where none is given).
+ * bodies in the order the cell draws them, its natal ones under `order` (`cellTokens`; the canonical order where none is
+ * given).
  */
 export function houseLabel(set: ChartTokenSet, h: number, order: 'longitude' | 'canonical' = 'canonical'): string {
   const sign = signOfHouse(h, set.lagnaSign)
@@ -942,28 +1076,42 @@ export function candraLagnaText(signAbbr: string): string {
 }
 
 /**
+ * The Lagna's degree as a chart's r2 caption and its South / East centre write it, or null where they name its sign
+ * alone: where the chart has no degree for it (`ascDeg` null), and where the degree varies over the birth day (the As
+ * token's `degVaries.dm`): under an unknown time the Lagna crosses the zodiac in a day and the engine gives it no day
+ * range, so no working degree is printed or spoken (R-U, U2 §2). The caption, the centre, the Grahas table's As row
+ * (`undetermined`) and the Inspector's Birth block (`Lagna Ge`) then give the one fact one treatment (U3 §3).
+ */
+export function lagnaDegShown(set: Pick<ChartTokenSet, 'ascDeg' | 'tokens'>): number | null {
+  return set.tokens.some((t) => t.as && t.degVaries.dm) ? null : set.ascDeg
+}
+
+/**
  * The South / East centre's lagna line (DESIGN §5 Chart card, §4.2): `Lagna Cn 19°24′`, the heading caption's own
  * wording, in both styles. East's had been the chart's As token and the sign, `As Cn 19°24′`, which under Devanagari
  * read `ल मी 8°38′` (two one-letter abbreviations as if a word, the review's item 4); its square is narrower, so it also
  * has the short `Lagna Cn` without the degree (`fitCentreLagna`). For Candra lagna `Lagna = Moon Aq` in both, with the
- * short `Lagna Aq`.
+ * short `Lagna Aq`. Under an unknown time it is `Lagna Cn` alone (`lagnaDegShown`).
  */
-export function centreLagna(set: Pick<ChartTokenSet, 'ascSign' | 'ascDeg' | 'lagnaSign'>, style: 'south' | 'east', from: ChartFrom, script: 'en' | 'hi', numerals: Numerals): { lagna: string; lagnaShort?: string } {
+export function centreLagna(set: Pick<ChartTokenSet, 'ascSign' | 'ascDeg' | 'lagnaSign' | 'tokens'>, style: 'south' | 'east', from: ChartFrom, script: 'en' | 'hi', numerals: Numerals): { lagna: string; lagnaShort?: string } {
   if (from === 'moon') {
     const moonSign = signAbbr(set.lagnaSign - 1, script)
     return { lagna: `Lagna ${candraLagnaText(moonSign)}`, lagnaShort: `Lagna ${moonSign}` }
   }
   const sign = signAbbr(set.ascSign - 1, script)
-  const lagna = `Lagna ${sign}${set.ascDeg === null ? '' : ` ${toNumerals(degMin(set.ascDeg), numerals)}`}`
+  const deg = lagnaDegShown(set)
+  const lagna = `Lagna ${sign}${deg === null ? '' : ` ${toNumerals(degMin(deg), numerals)}`}`
   return style === 'south' || lagna === `Lagna ${sign}` ? { lagna } : { lagna, lagnaShort: `Lagna ${sign}` }
 }
 
 /** The r2 caption facts (DESIGN §5 Chart card): `Lagna Cn 19°24′ · lord Mo in 1 · Moon in 1`. */
 export interface ChartCaption {
-  /** `Cn 19°24′`, or `= Moon Cn` for Candra lagna (`candraLagnaText`). */
+  /** `Cn 19°24′` (`Cn` where no degree is shown, `lagnaDegShown`), or `= Moon Cn` for Candra lagna (`candraLagnaText`). */
   lagna: string
   /** The sign the lagna fact names: the ascendant's, or the Moon's for Candra lagna (`Cn`). */
   sign: string
+  /** The Lagna's degree as written after its sign (`19°24′`), or null where none is shown (Candra lagna, `lagnaDegShown`). */
+  deg: string | null
   lord: string
   lordHouse: number
   /** `Moon` (or `Sun` in the Moon chart) and its house. */
@@ -980,9 +1128,10 @@ export function chartCaption(chart: ChartResult, set: ChartTokenSet, d: DisplayS
   const lord = pointAbbr(set.lagnaLord, d)
   if (set.from === 'moon') {
     const moon = signAbbr(set.lagnaSign - 1, script)
-    return { lagna: candraLagnaText(moon), sign: moon, lord, lordHouse: houseOf(set.lagnaLord), other: 'Sun', otherHouse: houseOf('Su') }
+    return { lagna: candraLagnaText(moon), sign: moon, deg: null, lord, lordHouse: houseOf(set.lagnaLord), other: 'Sun', otherHouse: houseOf('Su') }
   }
-  const deg = set.ascDeg === null ? '' : ` ${toNumerals(degMin(set.ascDeg), d.format.numerals)}`
+  const shown = lagnaDegShown(set)
+  const deg = shown === null ? null : toNumerals(degMin(shown), d.format.numerals)
   const asc = signAbbr(set.ascSign - 1, script)
-  return { lagna: `${asc}${deg}`, sign: asc, lord, lordHouse: houseOf(set.lagnaLord), other: 'Moon', otherHouse: houseOf('Mo') }
+  return { lagna: deg === null ? asc : `${asc} ${deg}`, sign: asc, deg, lord, lordHouse: houseOf(set.lagnaLord), other: 'Moon', otherHouse: houseOf('Mo') }
 }

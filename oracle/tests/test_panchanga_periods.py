@@ -35,6 +35,7 @@ import tempfile
 import swisseph as swe
 
 import _vec
+import astro
 import compare  # oracle/compare.py: the cross-check tolerances
 import dump  # oracle/dump.py: resolves the registry entry
 import dump_registry
@@ -402,7 +403,18 @@ def test_moon_definition():
         c.eq("%s worst |Δ| %.2f min within ±1 min" % (place, w), w <= 1.0, True)
     c.eq("definition text", v["expected"]["definition"].startswith(
         "rise_trans(SE_MOON, SE_CALC_RISE|SE_BIT_DISC_CENTER|SE_BIT_NO_REFRACTION)"), True)
-    c.eq("module bits", pp.MOON_BITS, swe.BIT_DISC_CENTER | swe.BIT_NO_REFRACTION)
+    c.eq("module definition (bits, altitude 0)",
+         (astro.MOON_DEFINITIONS[pp.MOON_OPTS.definition], pp.MOON_OPTS.use_elevation),
+         (swe.BIT_DISC_CENTER | swe.BIT_NO_REFRACTION, False))
+    # one Moon search (PS §15.11, AC §6.5): the record's search is astro's, whatever core.sunrise.* says, so a change
+    # to AC §6.5's SE call (C51's slow search) reaches the record through astro alone
+    s = pp.settings({"core.sunrise.definition": "upperLimbRefracted", "core.sunrise.useElevation": True})
+    t0 = swe.julday(2025, 1, 12, 0.0, swe.GREG_CAL)
+    for lat, lon in ((28.6139, 77.209), (60.0, 10.0), (63.4305, 10.3951)):
+        sky = pp.SunSky(lat, lon, 2500.0, 0, s)
+        for kind in ("rise", "set"):
+            c.eq("moon_search %s at %g° = astro.moon_search (hinduGeometric, altitude 0)" % (kind, lat),
+                 sky.moon_search(t0, kind), astro.moon_search(t0, lat, lon, kind))
     c.done()
 
 

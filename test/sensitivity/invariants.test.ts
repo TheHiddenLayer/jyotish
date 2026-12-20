@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { CalcSettings, ChartResult, SensitivityFact, SensitivityResult, VargaKey } from '@shared/types'
 import { EXTRA_VARGA_KEYS, SHODASHAVARGA_KEYS } from '@shared/types'
 import { computeChart, type InstantCase } from '@engine/index'
-import { lagnaTracks } from '@engine/sensitivity'
+import { lagnaTrackSet } from '@engine/sensitivity'
 import {
   chartAtInstant,
   directC,
@@ -267,7 +267,7 @@ describe('§1.4.12 full rotation (vargas §1.3 sign-change edges)', () => {
       chart = chartAtInstant({ ...DELHI, jd_ut: jdAt(chart.time.jdUt, 7000) }, settings)
     }
     const base = { jdUt: chart.time.jdUt, geo: geoOf(chart), settings }
-    const tracks = lagnaTracks(
+    const { tracks } = lagnaTrackSet(
       base,
       EDGES.map(([v]) => v),
     )

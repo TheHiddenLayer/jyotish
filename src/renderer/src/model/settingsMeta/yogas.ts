@@ -12,15 +12,15 @@ export const ITEMS: readonly SettingMeta[] = [
     'yogas.gajakesari',
     'Gajakesarī rule',
     'yogas §3.4',
-    'BPHS 36.3: Jupiter in a kendra from the Lagna or the Moon, joined or aspected by a benefic, and not debilitated, combust or in an inimical sign. B. V. Raman, Three Hundred Important Combinations, yoga 1: Jupiter in a kendra from the Moon only.',
+    'BPHS 36.3–4: Jupiter in a kendra from the Lagna or the Moon, joined or aspected by a benefic, and not debilitated, combust or in an inimical sign. B. V. Raman, Three Hundred Important Combinations, yoga 1: Jupiter in a kendra from the Moon only.',
     [
-      ['bphs-36.3', 'BPHS 36.3'],
+      ['bphs-36.3', 'BPHS 36.3–4'],
       ['moon-kendra', 'Raman, yoga 1 (from the Moon only)'],
     ],
     {
       disputed: {
         sources: [
-          'BPHS 36.3: kendra from the Lagna or the Moon, with benefic support, free of debilitation, combustion and an inimical sign',
+          'BPHS 36.3–4: kendra from the Lagna or the Moon, joined or aspected by a benefic, not debilitated, combust or in an inimical sign',
           'B. V. Raman, Three Hundred Important Combinations, yoga 1; Phaladīpikā 6.14 (Kesarī): Jupiter in a kendra from the Moon only',
         ],
       },
@@ -30,15 +30,15 @@ export const ITEMS: readonly SettingMeta[] = [
     'yogas.kemadruma',
     'Kemadruma rule',
     'yogas §3.6',
-    'BPHS 37.11: no planet other than the Sun with the Moon or in the 2nd or 12th from it, and none other than the Moon in a kendra from the Lagna. Bṛhat Jātaka 13.3: no planet other than the Sun in the 2nd or 12th from the Moon. Rāhu and Ketu never count.',
+    'BPHS 37.11–13: no planet other than the Sun with the Moon or in the 2nd or 12th from it, and none other than the Moon in a kendra from the Lagna. Bṛhat Jātaka 13.3: no planet other than the Sun in the 2nd or 12th from the Moon. Rāhu and Ketu never count.',
     [
-      ['bphs-37.11', 'BPHS 37.11'],
+      ['bphs-37.11', 'BPHS 37.11–13'],
       ['bj-13.3', 'Bṛhat Jātaka 13.3'],
     ],
     {
       disputed: {
         sources: [
-          'BPHS 37.11 (Sanskrit; P. V. R. Narasimha Rao reads it the same way): the Moon’s sign, 2nd and 12th empty, and the kendras from the Lagna empty',
+          'BPHS 37.11–13 (Sanskrit; P. V. R. Narasimha Rao reads it the same way): the Moon’s sign, 2nd and 12th empty, and the kendras from the Lagna empty',
           'Bṛhat Jātaka 13.3; B. V. Raman, Three Hundred Important Combinations, yoga 5: the 2nd and 12th from the Moon empty',
         ],
       },

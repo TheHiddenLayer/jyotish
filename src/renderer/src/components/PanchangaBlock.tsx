@@ -44,6 +44,7 @@
 import { formatClock, formatDate, toNumerals, wallPartsAt } from '@shared/format'
 import { karanaName, SUNRISE_DEFINITION_LABELS } from '@shared/constants'
 import type { AyanamsaMode, BirthPanchanga, ChartResult, DisplaySettings, IshtakalaGhatiUnit, PanchangaSettings, SunriseDefinition } from '@shared/types'
+import { ayanamsaVariesTitle } from '../model/ayanamsaVaries'
 import { ayanamsaName } from '../model/format'
 import { karanaLabel, langOf, masaLabel, nakshatraName, saName, sanskritMode, pointAbbr, pointEnglish, signName, tithiLabel, varaLabel, weekdayEnglish, yogaLabel, type LabelMode } from '../model/names'
 import { AYANA_SYSTEM_WORDS, ayanaName, dayClock, ERA_WORDS, MASA_SYSTEM_WORDS, RITU_SYSTEM_WORDS, rituName, SUNRISE_SHORT } from '../model/panchangaDay'
@@ -467,6 +468,8 @@ export function PanchangaBlock({ chart, zone }: { chart: ChartResult; zone: Zone
   }
   const ayDisplay = chart.settings.core.ayanamsa.display
   const f = angleFmt(display)
+  // the working moment's value, marked where its range over the birth date prints two values (UT-8.1, C149)
+  const ayVaries = ayanamsaVariesTitle(chart, (d) => angleText(d, f))
   const northRule = SAMVATSARA_NORTH_RULE[chart.settings.panchanga.samvatsara.north]
   /** `12 ghaṭīs`: the unit in the label mode (Devanagari has no plural ending here: `१२ घटी`). */
   const plural = (k: number, w: Tri): React.JSX.Element => <Nm mode={sm}>{k === 1 || mode === 'hi' ? tri(w, sm) : `${tri(w, sm)}s`}</Nm>
@@ -641,10 +644,20 @@ export function PanchangaBlock({ chart, zone }: { chart: ChartResult; zone: Zone
         <Nm mode="iast">Ayanāṃśa</Nm>
       </dt>
       <dd>
+        {/* The Varies mark on the value, its words after the kind, as the status bar says them (U1 C149): `… 28 seconds
+            true, varies with birth time`, never `… varies with birth time true`. */}
         <span className="nw">
-          <Txt>{ayanamsaName(chartMode)}</Txt> <Spoken text={angleText(chart.ayanamsa.displayDeg, f)} spoken={angleSpoken(chart.ayanamsa.displayDeg, f)} className="num" />
+          <Txt>{ayanamsaName(chartMode)}</Txt>{' '}
+          {ayVaries !== null ? (
+            <span className="vy" title={ayVaries}>
+              <Spoken text={angleText(chart.ayanamsa.displayDeg, f)} spoken={angleSpoken(chart.ayanamsa.displayDeg, f)} className="num" />
+            </span>
+          ) : (
+            <Spoken text={angleText(chart.ayanamsa.displayDeg, f)} spoken={angleSpoken(chart.ayanamsa.displayDeg, f)} className="num" />
+          )}
         </span>
         <Facts items={[ayDisplay === 'mean' ? BIRTH_WORDS.mean : BIRTH_WORDS.true]} />
+        {ayVaries !== null && <span className="visually-hidden sr-text">{VARIES_SR}</span>}
       </dd>
       {showBasis && calMode && (
         <>

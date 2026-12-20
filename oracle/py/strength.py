@@ -5,10 +5,11 @@ docs/spec/vargas.md, docs/spec/jaimini-misc.md and docs/spec/astro-core.md that 
 Apart from sunwin.py (the canonical sunrise windows of astro-core §6.2 Review log 7) and dump_settings.py (the
 per-case calc patch), Parts A and B import no other oracle module, so that they stay independent.
 
-IR-AV (Wave 2A, "+O"): the next bindu entry AV1, the śodhana trace AV2, the BAV offsets AV3, the kakṣyā citation AV4,
-the `bphsLiteralText` table of strength §A2.2 and the `av-trace-ext` cross-check section, written only from
-docs/spec/redesign/IR-AV.md (cited "AV §x"); the TypeScript sources of the package (src/engine/kakshyaNext.ts,
-ashtakavarga.ts, dumpExt/avTrace.ts) were NOT read. As AV §8 allows, AV1 uses transits.py's T §3.2 sample set (`grid`),
+IR-AV (Wave 2A, "+O"): the next bindu entry AV1, the śodhana trace AV2, the BAV offsets AV3 and their flag
+`bav_offsets_hold` (AV §4.1, ruling C92, Port-C wave 4), the kakṣyā citation AV4, the `bphsLiteralText` table of
+strength §A2.2 and the `av-trace-ext` cross-check section, written only from docs/spec/redesign/IR-AV.md (cited
+"AV §x"); the TypeScript sources of the package (src/engine/kakshyaNext.ts, ashtakavarga.ts, dumpExt/avTrace.ts) were
+NOT read. As AV §8 allows, AV1 uses transits.py's T §3.2 sample set (`grid`),
 T §3.5 reference bisection (`refine`), T §6.1 `kakshya_of` and `TransitError`, and astro.py's chart positions and
 Lagna (AC §2.7, §5.1); the oracle's transits.py imports this module too, which is safe because neither module reads
 the other's names while it is being imported.
@@ -543,7 +544,7 @@ def ashtakavarga_full(signs, settings=None):
 
 
 # ---------------------------------------------------------------------------
-# IR-AV: the śodhana trace AV2, the BAV offsets AV3 and the kakṣyā citation AV4 (AV §3-§5)
+# IR-AV: the śodhana trace AV2, the BAV offsets AV3 and their flag, and the kakṣyā citation AV4 (AV §3-§5)
 # ---------------------------------------------------------------------------
 
 # AV §3.4: the occupants setting without the nodes (the other two settings count no node)
@@ -642,6 +643,40 @@ def bav_offsets(variant="bphs"):
             "table": {t: {("As" if c == "La" else c): list(table[t][c]) for c in CONTRIB} for t in PLANETS}}
 
 
+def _is_int(x):
+    """An int that is not a bool (True == 1 in Python; AV §4.1 compares exactly)."""
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+def bav_offsets_hold(rows, table, signs):
+    """AV §4.1 (AV3's flag, ruling C92): whether AV §4's identity holds on these fields. rows: {T: the prastāra of T,
+    8 rows of 12 cells in CONTRIB order}; table: bav_offsets' {T: {C: houses}} (contributor As); signs: the D1 signs
+    {Su..Sa, La: 0..11} that turned the rows (La read as As). True iff for every T in Su..Sa and C in CONTRIB the list
+    is integers in 1..12, strictly ascending, and every cell s in 0..11 equals 1 if ((s − sign_C) mod 12) + 1 is
+    listed, else 0, compared exactly. A missing list, row or cell, or a cell other than 0 or 1, makes it False.
+    The count is GO6's houseFrom(s, sign_C) (IR-SKY §5.1), whose domain is a sign index 0..11: a contributor's sign
+    outside it raises ValueError."""
+    for c in CONTRIB:
+        if not (_is_int(signs[c]) and 0 <= signs[c] <= 11):
+            raise ValueError("refSign must be a sign index 0..11 (%s: %r)" % (c, signs[c]))
+    for t in PLANETS:
+        t_rows, t_table = rows.get(t), table.get(t)
+        if not isinstance(t_rows, list) or len(t_rows) < len(CONTRIB) or not isinstance(t_table, dict):
+            return False
+        for c, row in zip(CONTRIB, t_rows):
+            houses = t_table.get("As" if c == "La" else c)
+            if not (isinstance(houses, list) and all(_is_int(h) and 1 <= h <= 12 for h in houses)
+                    and all(a < b for a, b in zip(houses, houses[1:]))):
+                return False
+            if not isinstance(row, list) or len(row) < 12:
+                return False
+            for s in range(12):
+                cell = row[s]
+                if not (_is_int(cell) and cell == (1 if ((s - signs[c]) % 12) + 1 in houses else 0)):
+                    return False
+    return True
+
+
 # ---------------------------------------------------------------------------
 # Ephemeris layer (astro-core.md 1.1-1.3, 2, 3, 5.1, 6.4, 7.1-7.2; strength.md B12.2 inputs)
 # ---------------------------------------------------------------------------
@@ -651,33 +686,26 @@ USABLE_JD = (2378496.548, 2597641.493)   # astro-core.md 1.3
 
 def _init(settings):
     swe.set_ephe_path(EPHE_PATH)
-    swe.set_sid_mode(settings["ayanamsa.mode"], 0, 0)
+    astro.set_sid_mode(settings["ayanamsa.mode"])
 
 
 def _calc(jd, ipl, flags):
-    """astro-core.md 1.3: never accept a silent Moshier fallback."""
+    """astro-core.md 1.3: never accept a silent Moshier fallback. Sidereal flags go through astro.calc_ut
+    (astro-core 2.2.1 (4) under the star-anchored modes); the other flags are SE's own call."""
     if not (USABLE_JD[0] <= jd <= USABLE_JD[1]):
         raise ValueError("JD outside the usable SE file range: %r" % jd)
-    xx, ret = swe.calc_ut(jd, ipl, flags)
+    xx, ret = astro.calc_ut(jd, ipl, flags)
     if ret < 0 or (ret & swe.FLG_SWIEPH) == 0:
         raise RuntimeError("Swiss Ephemeris file not used for body %d" % ipl)
     return xx
 
 
 def _rise_set(jd_start, lat, lon, event, settings):
-    """astro-core.md 6.2 nextRise / next set. Returns JD_UT or None (circumpolar)."""
-    definition = settings["sunrise.definition"]
-    bits = {"hinduGeometric": swe.BIT_HINDU_RISING,
-            "discCentreRefracted": swe.BIT_DISC_CENTER,
-            "upperLimbRefracted": 0}[definition]
-    res, tret = swe.rise_trans(jd_start, swe.SUN, event | bits, (lon, lat, 0.0),
-                               settings["sunrise.pressureHPa"], settings["sunrise.temperatureC"],
-                               swe.FLG_SWIEPH)
-    if res == -2:
-        return None
-    if res < 0:
-        raise RuntimeError("rise_trans failed")
-    return tret[0]
+    """astro-core.md 6.2 nextRise / next set, through astro.next_rise / next_set (AC §6.2.1's accepted events, C27; the
+    §6.2 observer range), the observer at altitude 0. Returns JD_UT or None (circumpolar)."""
+    opts = astro.SunOpts(settings["sunrise.definition"], settings["sunrise.pressureHPa"],
+                         settings["sunrise.temperatureC"])
+    return (astro.next_rise if event == swe.CALC_RISE else astro.next_set)(jd_start, lat, lon, opts)
 
 
 # astro-core.md 6.4.3: weekday 0 = Sunday ... (VARA_LORDS)
@@ -795,8 +823,8 @@ def chart_inputs(case, settings=None):
     node_id = swe.MEAN_NODE if s["nodes.type"] == "mean" else swe.TRUE_NODE
     rahu = norm360(_calc(jd, node_id, fl_sid)[0])
     sid["Ra"], sid["Ke"] = rahu, norm360(rahu + 180.0)
-    cusps, ascmc = swe.houses_ex(jd, lat, lon, b"O", swe.FLG_SIDEREAL)
-    asc, mc = norm360(ascmc[0]), norm360(ascmc[1])
+    _cusps, asc, mc, _armc = astro.houses(jd, lat, lon, b"O")  # astro-core 5.1, 2.2.1 (5)
+    asc, mc = norm360(asc), norm360(mc)
     # strength.md B3.1: H = 15*GAST + lon - RA_sun (apparent, true equator of date)
     ra_sun = _calc(jd, swe.SUN, swe.FLG_SWIEPH | swe.FLG_SPEED | swe.FLG_EQUATORIAL)[0]
     hour_angle = norm180(swe.sidtime(jd) * 15.0 + lon - ra_sun)
@@ -1604,23 +1632,27 @@ def _trace_row(rec):
 
 def av_trace_ext(case):
     """ARCHITECTURE "Extension registry" entry for `av-trace-ext` (AV §9): AV1 for the seven grahas from the case's
-    chart instant, AV2's trace, AV3's offsets and AV4's citation, under the case's calc patch (dump.py has already
-    nulled the section for any leaf outside VARIANTS["av-trace-ext"]) and its fixed ΔT."""
+    chart instant, AV2's trace, AV3's offsets and their flag (AV §4.1, from the case's own prastāra rows, offsets and
+    signs) and AV4's citation, under the case's calc patch (dump.py has already nulled the section for any leaf outside
+    VARIANTS["av-trace-ext"]) and its fixed ΔT."""
     sky = astro.sky_settings()
     s = _settings(settings_from_dump(AV_CALC_PATHS))
     variant = s["strength.ashtakavarga.bavVariant"]
     place = {"lat": case["lat"], "lon": case["lon"], "alt": float(case.get("alt", 0.0) or 0.0)}
     try:
         signs = av_natal_signs(case, sky)
+        rows = {p: prastara(p, signs, variant) for p in PLANETS}
         next_bindu = {}
         for p in PLANETS:
-            r = next_kakshya_bindu(p, prastara(p, signs, variant), case["jd_ut"], sky, place)
+            r = next_kakshya_bindu(p, rows[p], case["jd_ut"], sky, place)
             n = r["next"]
             next_bindu[p] = {"search_end_jd": r["searchEnd"],
                              "next": None if n is None else {"t_jd": n["jdUt"], "sign": n["sign"], "slot": n["slot"],
                                                              "lord": n["lord"], "motion": n["motion"]}}
         trace = {t: [_trace_row(rec) for rec in recs] for t, recs in shodhana_trace(signs, s).items()}
-        return {"next_bindu": next_bindu, "trace": trace, "bav_offsets": bav_offsets(variant),
+        offsets = bav_offsets(variant)
+        return {"next_bindu": next_bindu, "trace": trace, "bav_offsets": offsets,
+                "bav_offsets_hold": bav_offsets_hold(rows, offsets["table"], signs),
                 "kakshya_source": KAKSHYA_SOURCE}
     finally:
         astro.init()

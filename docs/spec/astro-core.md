@@ -62,14 +62,17 @@ sweph.set_sid_mode(SIDM[settings.ayanamsa.mode], t0, ayan_t0)   // before EVERY 
 
 | Purpose | Flags |
 |---|---|
-| Sidereal ecliptic longitude/latitude/speed of a body | `SEFLG_SWIEPH \| SEFLG_SPEED \| SEFLG_SIDEREAL` (= 2 \| 256 \| 65536) |
+| Sidereal ecliptic longitude/latitude/speed of a body | `SEFLG_SWIEPH \| SEFLG_SPEED \| SEFLG_SIDEREAL` (= 2 \| 256 \| 65536); under `TRUE_CITRA`, `TRUE_REVATI`, `TRUE_PUSHYA`: `SEFLG_SWIEPH \| SEFLG_SPEED \| SEFLG_NONUT` minus the ayanāṃśa by hand (§2.2.1) |
 | Declination / right ascension (true equator & equinox of date) | `SEFLG_SWIEPH \| SEFLG_SPEED \| SEFLG_EQUATORIAL` — WITHOUT `SEFLG_SIDEREAL` (SE-PRG 2.3.4: with sidereal modes RA/Dec are referred to the mean equinox of date) |
-| Houses / Lagna | `houses_ex2(jdUt, SEFLG_SIDEREAL, lat, lon, hsys)` |
-| Ayanamsa for display | `get_ayanamsa_ex_ut(jdUt, SEFLG_SWIEPH)` (true, includes nutation) |
+| Houses / Lagna | `houses_ex2(jdUt, SEFLG_SIDEREAL, lat, lon, hsys)`; under the three modes above `houses_ex2(jdUt, 0, …)` minus the ayanāṃśa by hand (§2.2.1) |
+| Ayanamsa for display | `get_ayanamsa_ex_ut(jdUt, SEFLG_SWIEPH)` (true, includes nutation); `\| SEFLG_NOGDEFL` under the three modes above (§2.2.1) |
 
 Not set by default: `SEFLG_TOPOCTR` (Jyotish uses geocentric positions: SE-PRG 2.3.5.1 "Astrology uses to work
 with ... the positions we would see, if we stood at the center of the Earth"), `SEFLG_TRUEPOS`,
 `SEFLG_NOABERR`, `SEFLG_NOGDEFL`, `SEFLG_NONUT` (they would change the result away from the apparent position).
+The star-anchored modes are the exception of §2.2.1: `SEFLG_NOGDEFL` in their ayanāṃśa calls leaves out the Sun's
+deflection of the reference star only, and `SEFLG_NONUT` in their position calls is cancelled by their mean
+ayanāṃśa, as in SE's own `SEFLG_SIDEREAL` path (§2.2).
 
 ### 1.3 Ephemeris-file failure detection (MANDATORY)
 
@@ -882,13 +885,147 @@ EXPERIMENT (COMPUTED, pyswisseph 2.10.03, `sid.py`): 2000 random instants 1900�
   (New Delhi 2000-01-01 06:00 UT).
 
 Engine rule: obtain sidereal values only via `SEFLG_SIDEREAL` (planets) and `houses_ex2(..., SEFLG_SIDEREAL)`
-(cusps). Display ayanamsa = `get_ayanamsa_ex_ut(jdUt, SEFLG_SWIEPH)` (true); setting
-`ayanamsa.display = "true" | "mean"` (default `"true"`, per SE-PRG 11.2). The display choice never affects positions.
+(cusps), except under the star-anchored ayanāṃśas `TRUE_CITRA`, `TRUE_REVATI` and `TRUE_PUSHYA`, which form them by
+hand (§2.2.1). Display ayanamsa = `get_ayanamsa_ex_ut(jdUt, SEFLG_SWIEPH)` (true; `| SEFLG_NOGDEFL` under those three,
+§2.2.1); setting `ayanamsa.display = "true" | "mean"` (default `"true"`, per SE-PRG 11.2). The display choice never
+affects positions.
 
 Speeds: the sidereal speed returned with `SEFLG_SIDEREAL|SEFLG_SPEED` is tropical speed minus the rate of the
 (true) ayanamsa: at J2000 Sun tropical 1.0194340°/d, sidereal 1.0193938°/d, difference 4.02e-5 °/d
 (≈52.9"/yr = precession 50.3"/yr + nutation rate at that date). True Lahiri ayanamsa changed by 46.97" over the
 year centred on J2000, mean by 50.29" (COMPUTED, `sp.py`).
+
+#### 2.2.1 The star-anchored ayanāṃśas leave out the Sun's light deflection of their star (Port-C ruling C1)
+
+**Modes.** `TRUE_CITRA` (SE 27, Spica at 180°), `TRUE_REVATI` (SE 28, ζ Psc at 359°50′) and `TRUE_PUSHYA` (SE 29, δ Cnc
+at 106°), the "star-anchored" modes below. SE forms their ayanāṃśa from the reference star's apparent place:
+precession, nutation, annual aberration and the Sun's light deflection of the star (`swi_get_ayanamsa_ex` in
+`sweph.c` calls `swe_fixstar` and subtracts the fixed longitude; IR-GO §10 R8, its `realize.py`: 0.000″ at eight
+instants).
+
+**Rule (C1, final).** Under these three modes the ayanāṃśa is the star's place without the Sun's deflection of its
+light. The star's precession, nutation and annual aberration stay. A station is the planet's reversal against the stars,
+and the bending of one star's light near the Sun is not a motion of the zodiac. With the deflection, SE's sidereal
+speed of a slow planet changes sign several times within hours of the Sun's passage of δ Cnc: Saturn's five times
+from 1997-07-31 15:59 to 08-01 10:33 UT, against once (08-01 16:16) without it (IR-GO F5). The rule gives one value
+everywhere: positions, speeds, the motion predicate (§7.1, transits §2), the displayed ayanāṃśa
+(`ChartResult.ayanamsa`), the Lagna and the houses, and every scan.
+
+**Size.** (1) differs from SE's value by the Sun's deflection of the star's light. The term falls off with the Sun's
+distance from the star and changes sign at the Sun's passage of it (their conjunction in longitude): before the
+passage the light is bent east and SE's value is the larger, after it west. (1) − SE's value in 2026 (COMPUTED, sweph
+2.10.04, `$SCRATCH/port/c/c1g/size2.mjs`, the passage found where the Sun's apparent longitude minus (1) equals the
+star's fixed longitude; IR-PA3 R14 and IR-GO R20 measured the same with pyswisseph 2.10.03):
+
+| days from the passage | −45 | −30 | −20 | −10 | −2 | +2 | +10 | +20 | +30 | +45 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `TRUE_PUSHYA` (2026-08-01 07:34 UT) | −0.0102″ | −0.0157″ | −0.0238″ | −0.0480″ | −0.2400″ | +0.2399″ | +0.0479″ | +0.0238″ | +0.0157″ | +0.0102″ |
+| `TRUE_REVATI` (2026-04-10 02:35 UT) | −0.0100″ | −0.0155″ | −0.0235″ | −0.0473″ | −0.2344″ | +0.2344″ | +0.0473″ | +0.0235″ | +0.0155″ | +0.0100″ |
+| `TRUE_CITRA` (2026-10-17 13:50 UT) | −0.0100″ | −0.0153″ | −0.0231″ | −0.0452″ | −0.1138″ | +0.1139″ | +0.0452″ | +0.0231″ | +0.0153″ | +0.0099″ |
+
+Its extremes are ∓2.668″ 2.3 h either side of the passage for δ Cnc, ∓1.096″ 5.2 h either side for ζ Psc, and ∓0.114″
+about 2 d either side for Spica, which passes about 2° from the Sun. It exceeds 0.01″ on 91.5 d of 2026 under
+`TRUE_PUSHYA`, 90.1 d under `TRUE_REVATI` and 89.3 d under `TRUE_CITRA` (every 0.01 d, `size.mjs`). The extreme over
+the years is 2.41″–2.85″ for δ Cnc, 1.07″–1.15″ for ζ Psc and 0.11″ for Spica (passages of 1800, 1900, 2026, 2200 and
+2399; IR-SKY §3.10). On 1 January of 1900, 1950, 2000 and 2025, 2.5 to 5 months from the passages, (1) − SE's value
+is +0.0051″ to +0.0053″ (`TRUE_CITRA`), +0.0010″ to +0.0011″ (`TRUE_PUSHYA`) and −0.0036″ to −0.0035″
+(`TRUE_REVATI`) (`$SCRATCH/port/c/c1/table25.mjs`). Roots move with it: a saṃkrānti 20 d from the δ Cnc passage by
+0.58 s (IR-PA3 §2.5), Saturn's stations 8 d after the 2027 passage and 21 d after the 2028 one by +100 s and +13 s
+(IR-GO §6.1). At JD 2484630.30 (2090-08-01, the Sun 0.08° from δ Cnc), SE's `TRUE_PUSHYA` value minus (1) is
+−2.60″: SE honours `SEFLG_NOGDEFL` for these modes (`swi_get_ayanamsa_ex` passes it to the star).
+
+**Realization (normative; both twins, IEEE binary64).** With `t` the JD UT and `[jdUtMin, jdUtMax]` the usable range
+(§1.3.1):
+
+1. True ayanāṃśa `A(t) = get_ayanamsa_ex_ut(t, SEFLG_SWIEPH | SEFLG_NOGDEFL)`; at a TT instant `get_ayanamsa_ex` with
+   the same flags.
+2. Mean ayanāṃśa `M(t) = get_ayanamsa_ex_ut(t, SEFLG_SWIEPH | SEFLG_NOGDEFL | SEFLG_NONUT)`. SE forms (1) as (2) plus
+   its nutation in longitude Δψ, as for every mode.
+3. Rate of (2):
+   ```
+   h  = 2^-10 d (84.375 s)
+   lo = max(t − h, jdUtMin);  hi = min(t + h, jdUtMax)
+   Ṁ(t) = (M(hi) − M(lo)) / (hi − lo)
+   ```
+   Inside the range this is the central difference: for JD in [2^21, 2^22) (years 1029–6771) every double is a
+   multiple of 2^-31, so `t ± h` are exact and `hi − lo = 2^-9`. Near an end of the range it is one-sided, so no
+   evaluation falls outside the files. M takes values in [17°, 27°] over the range, so the difference needs no wrap.
+4. Position of a body:
+   ```
+   r = calc_ut(t, ipl, SEFLG_SWIEPH | SEFLG_SPEED | SEFLG_NONUT)          // | SEFLG_TOPOCTR when positions are topocentric
+   lon      = norm(r[0] − M(t))
+   speedLon = r[3] − Ṁ(t)
+   lat, distanceAu, speedLat, speedDistAu = r[1], r[2], r[4], r[5]        // the nodes: lat = speedLat = +0 (§2.7)
+   ```
+   Ketu is derived from Rāhu (§3.1). The position's flag is `r`'s. The planet's own light deflection stays.
+5. Lagna, MC and house cusps: `houses_ex2(t, 0, lat, lon, hsys)` (tropical), then `norm(x − A(t))` for every cusp and
+   for the Ascendant and the MC; ARMC as returned.
+6. A fixed star's sidereal longitude (§2.5's Spica table): `norm(fixstar2_ut(name, t, SEFLG_SWIEPH | SEFLG_NONUT)[0] −
+   M(t))`.
+7. The displayed ayanāṃśa: `trueDeg` = (1), `meanDeg` = (2); `ayanamsa.display` chooses as before.
+
+`SEFLG_SIDEREAL` is not used under these three modes: SE's sidereal path takes the call's own flags for the planet and
+for the star together, so it cannot keep the planet's deflection while leaving out the star's. Every other mode is
+unchanged, bit for bit.
+
+**Cost (IR-PA3 R15, IR-GO R21).** (2) costs one SE call at a new instant and its rate two more. A longitude alone
+(`siderealLongitude`, the path of the root finders, and (6)) takes (2) without its rate. The engine keeps (2), and its
+rate once a speed asks for it, per instant, in two tables of up to 2^16 instants each, both emptied when the sidereal
+mode, the ΔT model or the ephemeris path changes. A lookup reads both; when the current table is full it becomes the
+previous one and the previous one is dropped (IR-GO R23 (3), Port-C ruling C55). So a request with at most 2^16
+distinct instants never computes (2) twice at one instant, whatever earlier requests left in the memo. Its rate can be
+computed twice at one instant in one case: the request finds the instant in the previous table without its rate,
+computes the rate there, a turn-over later in the request drops that table, and a speed asked again at the instant
+computes (2) and its rate anew (IR-GO §9.3 "R23 (3) as landed", R24 (2); no value changes). The largest
+benched request, IC §14 line 11 (a 120-year sign-span scan of five bodies), has 37 340. A larger request can drop its
+own earlier instants on the way (GO4's 120-year `transitSeries` with elongation holds 68 311 under `TRUE_CITRA`, a
+topocentric scan of the Moon 701 281), which costs SE calls and changes no value. A single table emptied when full
+(before C55) cleared itself partway through about every other line-11 request, at up to 16.7 % more ayanāṃśa calls.
+No value changes.
+
+**Why (4) and (5) take these forms.** C1 states the position as the tropical apparent position minus (1), and its
+speed as the tropical speed minus (1)'s rate. Steps 4 and 5 compute exactly these, in the frames SE's own
+`SEFLG_SIDEREAL` path uses (`sweph.c`, `swehouse.c` `sidereal_houses_trad`), with SE's ayanāṃśa replaced by (1) or
+(2):
+- For a body, SE adds `SEFLG_NONUT` to a sidereal call and subtracts its mean ayanāṃśa and that ayanāṃśa's rate (§2.2).
+  The nutation Δψ is in both the apparent position and (1), and its rate in both the tropical speed and (1)'s rate, so
+  it cancels exactly; (4) leaves it out of both. The longitude of (4) equals `norm(λ_apparent − A(t))` to 4.1e-10″
+  (§2.2's figure). The speed does better than the literal difference. SE's speed with nutation differs from its speed
+  without it by SE's rate of nutation, which is off the derivative of Δψ by up to 9.9e-7 °/d (`probe7.mjs`). Taken as
+  the literal difference, the speed would carry up to 1.1e-6 °/d of that error and move a Saturn station by up to
+  about a minute (`probe5.mjs`). (4)'s speed departs from the derivative of (4)'s longitude exactly as SE's own
+  sidereal speed departs from the derivative of its longitude under `LAHIRI`: the two departures agree to 7.5e-10 °/d
+  (COMPUTED, Su, Me, Ve, Ma, Ju, Sa and the true node at 307 instants 1800–2399 under each of the three modes, against
+  a fourth-order difference of the longitude with step 2^-6 d; `probe9.mjs`). The departure itself is SE's precision
+  of the planet's speed, for example at most 7.0e-8 °/d for Saturn and 4.9e-7 for Mars (`probe8.mjs`; SE-GEN 2.1.3
+  gives 0.002″/d = 5.6e-7 °/d).
+- SE's sidereal houses subtract the true ayanāṃśa from the tropical cusps and angles; (5) does the same with (1). It
+  equals `houses_ex2(t, SEFLG_SIDEREAL | SEFLG_NOGDEFL, …)` bit for bit (COMPUTED, Placidus cusps, Ascendant and MC at
+  600 random instants and places, `probe6.mjs`).
+
+**The construction checked against SE.** Run with SE's own ayanāṃśa flags (without `SEFLG_NOGDEFL`), steps 2–5
+reproduce `SEFLG_SIDEREAL`: under `LAHIRI` the longitude to 4.1e-10″, the speed to 1.1e-10 °/d, the latitude to
+1.7e-11″ and the houses bit for bit; under `TRUE_PUSHYA` the same, except the speed differs by up to 2.5e-7 °/d near a
+passage, where SE's backward difference over 0.001 d and the central one of (3) see the deflection differently
+(COMPUTED, nine bodies at 600 random instants 1800–2399, `probe6.mjs`). The central difference of (3) differs from a
+fourth-order difference of M by at most 6.2e-11 °/d (300 random instants per mode, `probe2.mjs`).
+
+**Smoothness.** Without the deflection these ayanāṃśas are as smooth as `LAHIRI`'s. The largest second derivative of
+(1) over 1800–2399 is 2.53e-5 °/d² (`TRUE_CITRA`), 2.49e-5 (`TRUE_REVATI`) and 2.54e-5 (`TRUE_PUSHYA`), against
+2.36e-5 for `LAHIRI` (nutation), and of (2) 1.89e-6, 1.88e-6 and 1.96e-6 (mostly the star's annual aberration, κω² =
+1.685e-6 °/d²: 20.4955″ × (2π / 365.25 d)² = 0.00569319° × 2.95923e-4 d⁻²; IR-GO R24 (1)), against under 1e-11
+for `LAHIRI` (COMPUTED, `$SCRATCH/port/c/c1-w3/accel25.mjs`: a 0.25-d grid over the usable range, second difference over 0.25 d; a 1-d step gives the same to 3%; IR-GO R23 (1) found the same on its own
+0.25-d grid). An earlier scan took the second difference over 1/64 d and gave 3.0e-6, 2.8e-6 and 3.7e-6 for (2): over
+so short a step SE's irregularities of about 5e-10° in the value dominate (C1 wave 3). With the deflection SE's
+`TRUE_PUSHYA` value reaches 2.55e-1 °/d² over the same years (`accel.mjs`; IR-GO §1: 2.35e-1 over 1956, 2026 and
+2090). The least `|v′|` at a station over 1900–2100 is 1.60e-3 °/d² for Saturn and 1.88e-4 for the true node (IR-GO
+§1), so near each station the sidereal speed is strictly monotonic and changes sign once, as under `LAHIRI`: IR-GO
+§1's uniqueness bound holds under all three modes, and transits §3.2's coarse-pass premise holds again.
+
+**The second question of IR-GO R8 (C1, ruled).** The star's annual aberration and nutation stay. TEMPORA's
+unexplained offset of about +6″ (IR-GO §6.1) is recorded, not fitted.
+
+**Pinned vectors.** §2.5's rows of these modes are recomputed under (1), (2) and (6) and marked "C1".
 
 ### 2.3 Lahiri / Chitrapaksha family in SE 2.10
 
@@ -943,7 +1080,8 @@ PYJH). Jagannatha Hora's factory default is UNVERIFIED (see §10).
 | `USER` | 255 | `t0` (JD TT), value V at t0 (deg), and whether V is true or mean, all supplied by the user | SE-PRG 11.1; §2.4.1 |
 
 The fixed-star ayanamsas (27, 28, 29) work with the shipped files without `sefstars.txt` (COMPUTED: both
-libraries returned Spica via `fixstar2_ut('Spica')` and computed TRUE_CITRA/TRUE_PUSHYA without a star file).
+libraries returned Spica via `fixstar2_ut('Spica')` and computed TRUE_CITRA/TRUE_PUSHYA without a star file). They
+leave out the Sun's light deflection of their star (§2.2.1, Port-C ruling C1).
 
 #### 2.4.1 `USER` mode (E5; plan D17, PF E5 item 4)
 
@@ -1066,13 +1204,13 @@ True ayanamsa:
 | 46 LAHIRI_ICRC | 22.465069886 = 22°27'54.2516" | 23.157504239 = 23°09'27.0153" | 23.852900156 = 23°51'10.4406" | 24.206094798 = 24°12'21.9413" |
 | 43 LAHIRI_1940 | 22.450603977 = 22°27'02.1743" | 23.143038414 = 23°08'34.9383" | 23.838434400 = 23°50'18.3638" | 24.191629070 = 24°11'29.8647" |
 | 44 LAHIRI_VP285 | 22.471767479 = 22°28'18.3629" | 23.164199399 = 23°09'51.1178" | 23.859592370 = 23°51'34.5325" | 24.212785347 = 24°12'46.0273" |
-| 27 TRUE_CITRA | 22.449595139 = 22°26'58.5425" | 23.141359636 = 23°08'28.8947" | 23.836079859 = 23°50'09.8875" | 24.189037123 = 24°11'20.5336" |
+| 27 TRUE_CITRA (C1) | 22.449596567 = 22°26'58.5476" | 23.141361086 = 23°08'28.8999" | 23.836081331 = 23°50'09.8928" | 24.189038579 = 24°11'20.5389" |
 | 5 KRISHNAMURTI | 22.368520757 = 22°22'06.6747" | 23.060955194 = 23°03'39.4387" | 23.756351180 = 23°45'22.8642" | 24.109545850 = 24°06'34.3651" |
 | 45 KRISHNAMURTI_VP291 | 22.388651176 = 22°23'19.1442" | 23.081083124 = 23°04'51.8992" | 23.776476124 = 23°46'35.3140" | 24.129669117 = 24°07'46.8088" |
 | 3 RAMAN | 21.019071757 = 21°01'08.6583" | 21.711506194 = 21°42'41.4223" | 22.406902180 = 22°24'24.8478" | 22.760096850 = 22°45'36.3487" |
 | 7 YUKTESHWAR | 21.087083744 = 21°05'13.5015" | 21.779518182 = 21°46'46.2655" | 22.474914167 = 22°28'29.6910" | 22.828108837 = 22°49'41.1918" |
-| 29 TRUE_PUSHYA | 21.334223489 = 21°20'03.2046" | 22.027220103 = 22°01'37.9924" | 22.723178405 = 22°43'23.4423" | 23.076704178 = 23°04'36.1350" |
-| 28 TRUE_REVATI | 18.650140827 | 19.344248205 | 20.041322780 | 20.395254936 |
+| 29 TRUE_PUSHYA (C1) | 21.334223767 = 21°20'03.2056" | 22.027220390 = 22°01'37.9934" | 22.723178701 = 22°43'23.4433" | 23.076704467 = 23°04'36.1361" |
+| 28 TRUE_REVATI (C1) | 18.650139833 | 19.344247225 | 20.041321815 | 20.395253961 |
 | 21 SURYASIDDHANTA | 19.503343233 | 20.195776054 | 20.891169992 | 21.244363477 |
 | 26 SS_CITRA | 21.614047673 | 22.306480494 | 23.001874432 | 23.355067917 |
 | 0 FAGAN_BRADLEY (E5) | 23.348580846 = 23°20'54.8910" | 24.041015209 = 24°02'27.6548" | 24.736411134 = 24°44'11.0801" | 25.0896057795 = 25°05'22.5808" |
@@ -1086,15 +1224,16 @@ Mean ayanamsa (no nutation), Lahiri family plus the E5 modes:
 | 46 LAHIRI_ICRC | 22.460227255 = 22°27'36.8181" | 23.158421806 = 23°09'30.3185" | 23.856769894 = 23°51'24.3716" | 24.206039759 = 24°12'21.7431" |
 | 43 LAHIRI_1940 | 22.445761346 = 22°26'44.7408" | 23.143955982 = 23°08'38.2415" | 23.842304138 = 23°50'32.2949" | 24.191574031 = 24°11'29.6665" |
 | 44 LAHIRI_VP285 | 22.466924848 = 22°28'00.9295" | 23.165116966 = 23°09'54.4211" | 23.863462108 = 23°51'48.4636" | 24.212730309 = 24°12'45.8291" |
-| 27 TRUE_CITRA | 22.444752508 | 23.142277204 | 23.839949597 | 24.188982084 |
+| 27 TRUE_CITRA (C1) | 22.444753936 | 23.142278654 | 23.839951069 | 24.188983540 |
 | 0 FAGAN_BRADLEY (E5) | 23.343738215 = 23°20'37.4576" | 24.041932776 = 24°02'30.9580" | 24.740280872 = 24°44'25.0111" | 25.089550741 = 25°05'22.3827" |
 | 4 USHA_SHASHI (E5) | 18.660979113 = 18°39'39.5248" | 19.359173750 = 19°21'33.0255" | 20.057521905 = 20°03'27.0789" | 20.406791799 = 20°24'24.4505" |
 
 Differences from `LAHIRI` (true, 2000-01-01 0h UT): ICRC −1.092", 1940 −53.169", VP285 +22.999",
-TRUE_CITRA −61.645", KRISHNAMURTI −348.668" (−5'48.67"), KRISHNAMURTI_VP291 −276.218" (−4'36.22"),
-RAMAN −1°26'46.68".
+TRUE_CITRA −61.640" (C1; SE's own value −61.645"), KRISHNAMURTI −348.668" (−5'48.67"), KRISHNAMURTI_VP291
+−276.218" (−4'36.22"), RAMAN −1°26'46.68".
 
-Sidereal longitude of Spica (`fixstar2_ut('Spica', jd, SWIEPH|SIDEREAL)`), same dates:
+Sidereal longitude of Spica (`fixstar2_ut('Spica', jd, SWIEPH|SIDEREAL)`; under the C1 rows §2.2.1 (6)), same
+dates:
 
 | Mode | 1900 | 1950 | 2000 | 2025 |
 |---|---|---|---|---|
@@ -1102,12 +1241,12 @@ Sidereal longitude of Spica (`fixstar2_ut('Spica', jd, SWIEPH|SIDEREAL)`), same 
 | 46 LAHIRI_ICRC | 179°59'04.2909" | 179°59'01.8794" | 179°58'59.4469" | 179°58'58.5924" |
 | 43 LAHIRI_1940 | 179°59'56.3682" | 179°59'53.9564" | 179°59'51.5237" | 179°59'50.6690" |
 | 44 LAHIRI_VP285 | 179°58'40.1796" | 179°58'37.7769" | 179°58'35.3550" | 179°58'34.5064" |
-| 27 TRUE_CITRA | 180°00'00.0000" | 180°00'00.0000" | 180°00'00.0000" | 180°00'00.0000" |
+| 27 TRUE_CITRA (C1) | 179°59'59.9949" | 179°59'59.9948" | 179°59'59.9947" | 179°59'59.9948" |
 | 5 KRISHNAMURTI | 180°04'51.8678" | 180°04'49.4560" | 180°04'47.0232" | 180°04'46.1686" |
 | 45 KRISHNAMURTI_VP291 | 180°03'39.3983" | 180°03'36.9954" | 180°03'34.5734" | 180°03'33.7248" |
 | 3 RAMAN | 181°25'49.8842" | 181°25'47.4724" | 181°25'45.0396" | 181°25'44.1850" |
 | 7 YUKTESHWAR | 181°21'45.0410" | 181°21'42.6292" | 181°21'40.1965" | 181°21'39.3418" |
-| 29 TRUE_PUSHYA | 181°06'55.3379" | 181°06'50.9023" | 181°06'46.4452" | 181°06'44.3986" |
+| 29 TRUE_PUSHYA (C1) | 181°06'55.3369" | 181°06'50.9013" | 181°06'46.4442" | 181°06'44.3976" |
 | 0 FAGAN_BRADLEY (E5) | 179°06'03.6515" | 179°06'01.2399" | 179°05'58.8074" | 179°05'57.9528" |
 | 4 USHA_SHASHI (E5) | 183°47'01.5842" | 183°46'59.1724" | 183°46'56.7397" | 183°46'55.8850" |
 
@@ -1116,7 +1255,17 @@ E5 rows (FAGAN_BRADLEY, USHA_SHASHI): COMPUTED with sweph 2.10.04 (`p3.cjs`) and
 libraries straddle the 9th-decimal rounding (sweph 25.0896057795304, pyswisseph 25.0896057794036).
 Under FAGAN_BRADLEY Spica is near 29°06' Virgo, as the definition intends (§2.4.2). Under USHA_SHASHI it is
 near 3°47' Libra, and ζ Psc (Revatī) is near 29°49' Pisces: 359°49'18" in 2025, derived from TRUE_REVATI, which
-fixes ζ Psc at 359°50' (20.395254936° − 20.406846837° = −41.7"). SE-GEN 2.8.3 says "29pi50' (today)".
+fixes ζ Psc at 359°50' (20.395254936° − 20.406846837° = −41.7"; SE's own TRUE_REVATI value, which follows the
+star's apparent place, deflection included: the C1 row is 0.0035" lower). SE-GEN 2.8.3 says "29pi50' (today)".
+
+Rows marked C1 are the star-anchored modes under Port-C ruling C1 (§2.2.1): (1), (2) and (6) there, recomputed on
+2026-12-12 with sweph 2.10.04 (`$SCRATCH/port/c/c1/table25.mjs`) and pyswisseph 2.10.03 (`dms.py`), which agree to
+the last printed digit. SE's own values (with the Sun's deflection of the star) were: true TRUE_CITRA
+22.449595139, 23.141359636, 23.836079859, 24.189037123; TRUE_PUSHYA 21.334223489, 22.027220103, 22.723178405,
+23.076704178; TRUE_REVATI 18.650140827, 19.344248205, 20.041322780, 20.395254936; mean TRUE_CITRA 22.444752508,
+23.142277204, 23.839949597, 24.188982084; Spica under TRUE_CITRA 180°00'00.0000" and under TRUE_PUSHYA
+181°06'55.3379", 181°06'50.9023", 181°06'46.4452", 181°06'44.3986". Under C1, TRUE_CITRA puts Spica at 180° plus
+Spica's own deflection, −0.005" on these dates and up to about ±0.11" at the Sun's passage of Spica.
 
 #### 2.5.1 Published values of the E5 modes vs SE
 
@@ -1377,8 +1526,13 @@ value as JavaScript `String(x)` prints it.
     1637 → 1637; Józsefváros 0, 110 → 110; Bukit Bintang (Kuala Lumpur) 0, 56 → 56; Loboc 0, 47 → 47; New Orleans 0,
     18 → 0 (the city lies at about −2 to +6 m); Bandar Sunway 0, −18 → 0; Tromsø empty, −9999 → `null`. The 29
     explicit zeros have `dem` from −18 to 18 or from 47 up, nothing between (`test/integration/main-places.test.ts`).
-  - The IPC validator (`src/main/validate/places.ts`) and the stored home place (`display.home.place`,
-    `src/shared/settings/display.ts`) accept the same `null` and bound a number to −1000 … 9000 m.
+  - The IPC validators (`src/main/validate/places.ts`, the place of `src/main/validate/engine.ts`) and the stored
+    home place (`display.home.place`, `src/shared/settings/display.ts`) accept the same `null` and bound a number to
+    −500 … 9000 m. The floor is the rise and set searches' own (§6.2 "Observer range", SE's range −500 to 25 000 m;
+    Port-C ruling C49): one height floor, so an elevation the validators pass never makes a search throw, and the
+    engine's typed `INVALID_INPUT` below −500 m is reached only by a caller that skips them. The lowest dry land, the
+    Dead Sea shore, is about −430 m. The input form's `ELEVATION_MIN` (`src/renderer/src/model/parseInput.ts`) is
+    −500 m too (C49's requests, landed; checked in C1 wave 4).
 - Changed 2026-12-09 (Wave 2A engine pass; QA: Tromsø, Maracaibo and Monaco showed "0 m above sea level"): an unknown
   elevation was stored as 0, indistinguishable from a place at sea level, and `null` was rejected. The rule was first
   written only in IK-7 step 5 (the iṣṭakāla input) and cited elsewhere as "§5.1 step 5", which is the Lagna section;
@@ -2730,8 +2884,9 @@ records are unchanged; `beforeRuling8`, an assertion of oracle/tools/e4b_territo
    - Threshold: 30 s is half the one-minute resolution of a recorded birth time, so a smaller difference cannot
      change the recorded minute. In the city whose mean time the line is, the two readings differ by seconds (Moscow:
      11 s) and the warning stays silent.
-   - India: §4.5's alternatives already offer LMT and the Madras, Calcutta and Bombay times, so the same choice is
-     not asked twice. With `time.indiaHistoricalWarning = false` this warning appears for Asia/Kolkata, Asia/Dhaka and
+   - India: §4.5's alternatives already offer LMT (and Madras time from 1870 to 1905, and Calcutta or Bombay time
+     within 50 km of those cities in their periods, Port-C rulings C87 and C123), so the same choice is not asked
+     twice. With `time.indiaHistoricalWarning = false` this warning appears for Asia/Kolkata, Asia/Dhaka and
      Asia/Colombo city mean times.
 5. `TIME_TERRITORY_LEGAL_TIME`: LM-10. It follows item 3 and precedes item 4. An unresolved result carries it too,
    after the §4.3 warning (LM-10 "Unresolved results", fix round 3).
@@ -3734,7 +3889,7 @@ IANA `Zone Asia/Kolkata` (verbatim, IANA):
 |---|---|---|---|
 | +5:53:28 | LMT | 1854-06-28 | Kolkata |
 | +5:53:20 | HMT | 1870 | "Howrah Mean Time?" |
-| +5:21:10 | MMT | 1906-01-01 | Madras local time (railway time used 1870–1941) |
+| +5:21:10 | MMT | 1906-01-01 | "Madras local time"; the railway and telegraph clock across India from 1870 to 1906-01-01, when they switched to +0530 (IANA's sources, quoted under "Which clocks are offered") |
 | +5:30 | IST | 1941-10 | |
 | +6:30 (5:30 + 1:00) | %z | 1942-05-15 | from Shanks, "our only (and dubious) source for the 1941-1945 data" |
 | +5:30 | IST | 1942-09 | |
@@ -3752,16 +3907,124 @@ Known gaps in IANA coverage (must trigger an informational warning for Indian pl
   appropriate for our purposes ... So, use railway time for 1870-1941" (IANA). A birth recorded in Bombay civil
   time in 1950 would be off by 39 minutes if Asia/Kolkata were applied blindly.
 - WP-TII gives war time only 1942-09-01 to 1945-10-15; IANA additionally has 1941-10-01 to 1942-05-15 (Shanks,
-  marked dubious by IANA). UNVERIFIED which is correct.
+  marked dubious by IANA). UNVERIFIED which is correct; both spans are offered (Port-C ruling C87, below).
 - WP-TII mentions brief DST in 1962, 1965, 1971 "[citation needed]"; IANA has none. UNVERIFIED.
 - Places now in Pakistan/Bangladesh use Asia/Karachi / Asia/Dhaka with different histories (e.g. Asia/Karachi
   has no 1941-42 war time; Asia/Dhaka uses +6:30 from 1941-10-01 to 1942-05-15 as standard time (`isdst=0`)).
 
 Setting `time.indiaHistoricalWarning` (default `true`): for zones Asia/Kolkata, Asia/Karachi, Asia/Dhaka,
-Asia/Colombo and dates < 1956-01-01, display the resolved offset and offer Calcutta (+5:53:20), Bombay (+4:51:00),
-Madras (+5:21:10), IST (+5:30), war time (+6:30) and LMT as one-click `fixedOffset` alternatives. The zone test
+Asia/Colombo and dates < 1956-01-01, display the resolved offset and offer, as one-click `fixedOffset` alternatives,
+the clocks of the table below whose period and place hold (Port-C rulings C87 and C123). The zone test
 compares `runtimeZoneOf` ids case-insensitively (§4.4 LM-1; fix round 1), so the backward names `Asia/Calcutta` and
 `Asia/Dacca`, the legacy ids `IST`, `BST` and `PLT`, and any letter case (`asia/kolkata`) are these zones.
+
+**Which clocks are offered (Port-C rulings C87 and C123).** The date and time tested are the reading as entered
+(`input.dateTime`, the birthplace's clock reading), and the place is `input.place`. Each clock whose condition holds
+is offered, in the order of the table (`historicalAlternatives`, labels as in `HistoricalOffsetAlternative`):
+
+| Label | Offset | Offered when (a date before 1956-01-01, in one of the four zones) | Source |
+|---|---|---|---|
+| `Calcutta` | +5:53:20 | the year is 1884 to 1948, both included, and the place lies within 50 km of Calcutta's reference point | WP-TII's table of historical zones: Calcutta Time, UTC+05:53:20, 1884–1948, "Official until 1906, later continued in Calcutta". IANA gives the same offset (HMT, and Calcutta's government time "+055320 (according to Shanks)") |
+| `Bombay` | +4:51:00 | the year is 1884 to 1955, both included, and the place lies within 50 km of Bombay's reference point | WP-TII's table: Bombay Time, UTC+04:51, 1884–1955, "Official until 1906, later continued in Bombay". IANA has no Bombay line |
+| `Madras` | +5:21:10 | 1870-01-01 00:00 ≤ reading < 1906-01-01 00:00, at any place (C123) | IANA's Zone Asia/Kolkata line `5:21:10 - MMT 1906 Jan 1 # Madras local time`, which follows the HMT line ending `1870`; its offset is that line's. IANA's comments (From Paul Eggert, 2017-04-20) give its use: "In 1870 ... Madras time - 'now used by the telegraph and regulated from the only government observatory' - was suggested as a standard railway time" (Prasad R., *Tracks of Change: Railways and Everyday Life in Colonial India*, Cambridge University Press 2016, p. 145), and Reed S. and Low F., *The Indian Year Book 1936-37*, pp. 27–28, "lists +052110 as Madras local time used in railways, and says that on 1906-01-01 railways and telegraphs in India switched to +0530" |
+| `IST` | +5:30 | every date | IANA |
+| `WarTime` | +6:30 | 1941-10-01 00:00 ≤ reading < 1942-05-15 00:00, or 1942-09-01 00:00 ≤ reading < 1945-10-15 00:00 | IANA's Zone Asia/Kolkata lines; the first span rests on Shanks alone, which IANA calls "our only (and dubious) source for the 1941-1945 data". WP-TII gives the second span only |
+| `LMT` | the place's longitude × 4 min | every date (as before C87) | §4.4 |
+
+- **Periods.** The sources give Calcutta's and Bombay's ends to the year only, so the ends are years, both included
+  (Calcutta 1884-01-01 00:00 to 1948-12-31 23:59:59, Bombay to 1955-12-31 23:59:59). War time's ends are IANA's
+  transitions, compared with the reading as entered, half-open. Its starts are clock gaps in Asia/Kolkata (00:00 to
+  00:59 of 1941-10-01 and of 1942-09-01 do not exist, §4.3) and its ends are overlaps (23:00 to 23:59 of 1942-05-14
+  and of 1945-10-14 occur twice); a reading in a gap or an overlap is compared like any other, so each is offered
+  War time. The spans are the same in all four zones (C87), whatever the zone's own offset: tzdb gives Asia/Karachi
+  +6:30 only from 1942-09 to 1945-10-15, Asia/Dhaka +6:30 as its standard time from 1941-10 to 1942-05-15 and from
+  1942-09 to 1951-09-30, and Asia/Colombo +6:00 from 1942-01-05 and +6:30 from 1942-09 to 1945-10-16 02:00. The
+  resolved offset is the zone's, as always; the table adds alternatives only.
+- **Madras time's period (C123).** Its ends are IANA's: the HMT line's `Until` (1870, so 1870-01-01 00:00) and the
+  MMT line's (1906-01-01 00:00), compared with the reading as entered, half-open, as War time's are. In
+  Asia/Kolkata the start follows an overlap: at 1870-01-01 00:00 HMT the clocks went back 32 min 10 s, to
+  1869-12-31 23:27:50 MMT, so the readings 1869-12-31 23:27:50 to 23:59:59 occur twice (§4.3). They come before the
+  start, so they are not offered Madras time; the zone's own two readings (§4.3) cover them. The end is a gap: at
+  1906-01-01 00:00 MMT the clocks went forward 8 min 50 s, to 00:08:50 IST, so the readings 1906-01-01 00:00:00 to
+  00:08:49 do not exist (§4.3). They come at the end or after it, so they are not offered Madras time: the Madras clock
+  stopped at 00:00 and never showed them. The period is the same in all four zones (C123: "wherever the India
+  historical clocks are offered"), whatever the zone's own line then. In Asia/Kolkata the zone's own offset over the
+  whole period is MMT's, so a zone-mode chart there reads Madras time itself: Madras time is offered at the chart's
+  own offset (as before C123), and a view that lists other clocks leaves it out for such a chart (IN-sandhi §4's
+  `otherClocks` drops the chart's own clock). A chart there entered on another clock (a fixed offset, such as
+  Calcutta time chosen from these alternatives, or LMT) carries the same list, since the test reads the zone, the
+  reading and the place, not the time mode, so such a view lists Madras time. For Kolkata 1900-06-01 12:00 on
+  Calcutta time (+5:53:20), the same reading falls 7.130 s before the chart's instant on LMT, 23 min 20 s after it
+  on IST and 32 min 10 s after it on Madras time; on the zone's own clock (+5:21:10) the list is IST, Calcutta time
+  and LMT, with no Madras time. Under Asia/Karachi (LMT +4:28:12), Asia/Dhaka (HMT +5:53:20 from 1890) and
+  Asia/Colombo (MMT +5:19:32 from 1880) it differs from the zone's.
+- **Madras time has no place condition (C123).** It was the railway and telegraph clock across India, not one city's
+  clock (the sources in the table), so no reference point or radius applies to it, unlike Calcutta's and Bombay's.
+- **Madras time's title (C123).** The form's Madras time choice carries the title (tooltip and accessible
+  description) `The railway and telegraph clock across India, 1870–1905; dates from tzdb` (U+2013 in 1870–1905; the
+  years are those of the readings offered it).
+- **Reference points** (C1's choice under C87, [IMPL]). Calcutta: GeoNames 1275004 "Kolkata", 22.56263° N
+  88.36304° E. Bombay: GeoNames 1275339 "Mumbai", 19.07283° N 72.88261° E. They are the rows of the app's gazetteer
+  (`resources/geo/places.json`, GeoNames cities15000, CC BY 4.0) that answer the names "Calcutta" and "Bombay" (its
+  curated aliases), so a birth entered at either city lies 0 km from its point. The sources name the cities and give
+  no point or boundary.
+- **The place test.** d = 2R · asin(min(1, √(sin²(Δφ/2) + cos φ₁ cos φ₂ sin²(Δλ/2)))), the great-circle distance on
+  the mean Earth radius R = 6371.0088 km (the gazetteer's, `src/main/places.ts` `EARTH_RADIUS_KM`), from the place
+  to the point; the city's clock is offered when d ≤ 50 km. The 50 km is an [IMPL] convention (C87), from no source:
+  the sources say only that the clocks were kept in Calcutta and in Bombay. It takes in each city and its suburbs
+  (Howrah lies 4.8 km from Calcutta's point).
+- **War time's title.** The form's War time choice carries the title (tooltip and accessible description) `Dates
+  from tzdb, which calls its only source for 1941–1945 dubious`.
+- **No clock out of reach.** An explicit UTC offset stays available everywhere (§4.1, Port-C ruling C82), so a clock
+  this table does not offer can still be entered.
+- `TIME_INDIA_HISTORICAL` is raised as before in zone mode, whenever the list is not empty: for every date before
+  1956 in these zones with the setting on, since IST and LMT are offered for each. A chart entered on a fixed offset
+  or on LMT carries the list without the warning (`resolve.ts` returns before it in those modes; the C123 case in
+  `test/core/time.test.ts` pins the list in all three modes).
+- **Vectors** (derived from the table: the dates are IANA's and WP-TII's, the places GeoNames rows of the gazetteer,
+  the distances worked by the formula above with R = 6371.0088 km, `$SCRATCH/port/c/c1-w4/c87vec.py`; C123's
+  periods applied by `$SCRATCH/port/c/c1-w6/c123vec.py`, output `c123vec.out`). Zone Asia/Kolkata unless named;
+  settings the defaults; LMT is lon × 4 min. Under C123 the C87 rows dated after 1905 no longer list Madras time.
+
+  | Id | Reading | Place (GeoNames id; distance to the nearer point) | Offered, in order |
+  |---|---|---|---|
+  | C87-01 | 1950-03-10 10:00 | Mumbai (1275339; 0 km, Bombay) | Bombay, IST, LMT (+4:51:31.826) |
+  | C87-02 | 1948-12-31 23:59 | Kolkata (1275004; 0 km, Calcutta) | Calcutta, IST, LMT (+5:53:27.130) |
+  | C87-03 | 1949-01-01 00:00 | Kolkata | IST, LMT |
+  | C87-04 | 1883-12-31 23:59 | Kolkata | Madras, IST, LMT |
+  | C87-05 | 1884-01-01 00:00 | Kolkata | Calcutta, Madras, IST, LMT |
+  | C87-06 | 1955-12-31 23:59 | Mumbai | Bombay, IST, LMT |
+  | C87-07 | 1956-01-01 00:00 | Mumbai | none, and no `TIME_INDIA_HISTORICAL` |
+  | C87-08 | 1941-09-30 23:59 | Delhi (1273294; 1153 km, Bombay) | IST, LMT |
+  | C87-09 | 1941-10-01 00:00 (does not exist) | Delhi | IST, WarTime, LMT |
+  | C87-10 | 1942-05-14 23:59 (occurs twice) | Delhi | IST, WarTime, LMT |
+  | C87-11 | 1942-05-15 00:00 | Delhi | IST, LMT |
+  | C87-12 | 1942-08-31 23:59 | Delhi | IST, LMT |
+  | C87-13 | 1942-09-01 00:00 (does not exist) | Delhi | IST, WarTime, LMT |
+  | C87-14 | 1945-10-14 23:59 (occurs twice) | Delhi | IST, WarTime, LMT |
+  | C87-15 | 1945-10-15 00:00 | Delhi | IST, LMT |
+  | C87-16 | 1900-06-01 12:00 | Badūria (1277950; 47.925 km, Calcutta) | Calcutta, Madras, IST, LMT |
+  | C87-17 | 1900-06-01 12:00 | Tarakeswar (1254912; 50.770 km, Calcutta) | Madras, IST, LMT |
+  | C87-18 | 1900-06-01 12:00 | Karjat (1267742; 49.742 km, Bombay) | Bombay, Madras, IST, LMT |
+  | C87-19 | 1900-06-01 12:00 | Vasind (1253363; 54.646 km, Bombay) | Madras, IST, LMT |
+  | C87-20 | 1900-06-01 12:00 | 23.011391° N 88.36304° E (due north of Calcutta's point, 49.900 km) | Calcutta, Madras, IST, LMT |
+  | C87-21 | 1900-06-01 12:00 | 23.013190° N 88.36304° E (50.100 km) | Madras, IST, LMT |
+  | C87-22 | 1900-06-01 12:00 | 19.521591° N 72.88261° E (due north of Bombay's point, 49.900 km) | Bombay, Madras, IST, LMT |
+  | C87-23 | 1900-06-01 12:00 | 19.523390° N 72.88261° E (50.100 km) | Madras, IST, LMT |
+  | C87-24 | Asia/Karachi, 1943-06-01 12:00 | Karachi (1174872; 883 km, Bombay) | IST, WarTime, LMT |
+  | C87-25 | Asia/Dhaka, 1946-06-01 12:00 | Dhaka (1185241; 245 km, Calcutta) | IST, LMT (the zone gives +6:30, Dhaka's standard time then) |
+  | C87-26 | 1943-06-01 12:00 | Kolkata | Calcutta, IST, WarTime, LMT |
+  | C123-01 | 1869-12-31 23:59:59 (occurs twice: HMT, then MMT) | Delhi | IST, LMT |
+  | C123-02 | 1870-01-01 00:00 | Delhi | Madras, IST, LMT |
+  | C123-03 | 1905-12-31 23:59:59 | Delhi | Madras, IST, LMT |
+  | C123-04 | 1906-01-01 00:00 (does not exist) | Delhi | IST, LMT |
+  | C123-05 | 1900-01-01 12:00 (the zone gives +5:21:10, MMT) | Chennai (1264527; 1033 km, Bombay) | Madras, IST, LMT (+5:21:06.833) |
+  | C123-06 | Asia/Karachi, 1900-06-01 12:00 | Karachi | Madras, IST, LMT |
+  | C123-07 | Asia/Dhaka, 1890-06-01 12:00 | Dhaka | Madras, IST, LMT |
+  | C123-08 | Asia/Colombo, 1890-06-01 12:00 | Colombo (1248991; 1545 km, Bombay) | Madras, IST, LMT |
+
+  Working for C87-20: Δφ = 49.9 / 6371.0088 rad = 0.448761°, so φ = 22.56263° + 0.448761° = 23.011391° (rounded to
+  1e-6°; the distance back is 49.900015 km). The 50.1-km rows add 0.450560° (back: 50.100055 km). Due north, Δλ = 0.
 
 ### 4.6 Test vectors (COMPUTED, luxon 3.7.2 on Node 25.8.1 ICU tz 2026a; `tz.cjs`, `tz2.cjs`)
 
@@ -4305,6 +4568,10 @@ mc    = r.data.points[1]   // SE_MC, sidereal
 lagnaSign = signIndex(lagna)
 ```
 
+Under `TRUE_CITRA`, `TRUE_REVATI` and `TRUE_PUSHYA` the call is tropical (flag 0) and the true ayanāṃśa without the
+Sun's deflection of the star is subtracted by hand from every cusp and from the Ascendant and the MC (§2.2.1 (5));
+ARMC is as returned.
+
 East longitude positive, north latitude positive (SE-PRG 14.2). SE always places the Ascendant on the eastern
 horizon, also beyond the polar circles (SE-GEN 6.4).
 
@@ -4456,6 +4723,7 @@ Rashtriya Panchang tables is UNVERIFIED.
 ```
 riseFlags = { hinduGeometric: SE_CALC_RISE|SE_BIT_HINDU_RISING, discCentreRefracted: SE_CALC_RISE|SE_BIT_DISC_CENTER,
               upperLimbRefracted: SE_CALC_RISE }    (set: replace SE_CALC_RISE by SE_CALC_SET)
+              | SE_BIT_FORCE_SLOW_METHOD in every one   // Port-C ruling C51, "SE's slow search" below
 nextRise(jdStartUt) = sweph.rise_trans(jdStartUt, SE_SUN, null, SEFLG_SWIEPH, riseFlags, [lon, lat, alt], P, T)
    r.flag == 0  -> if r.error non-empty ("not found"/"Moshier"): throw EphemerisError   // §1.3: silent Moshier
                    assert jdStartUt and r.data inside the usable range (§1.3)
@@ -4475,6 +4743,81 @@ sunriseBefore(jdUt):                               // the sunrise that starts th
 
 > **Search starts superseded:** Review log change 7 replaces the search starts above (`jd0`, `jdUt − 1`,
 > `jdUt − 2`, `r + 1e-4`) with one canonical start per local-mean day. The events selected are the same.
+
+> **Refracted events (Port-C ruling C27):** §6.2.1 accepts a refracted result only when it is a rising or a setting;
+> otherwise the search goes on.
+
+**SE's slow search at every latitude (Port-C ruling C51).** Every rise and set search, the Sun's here and the Moon's
+in §6.5, under every definition, sets `SE_BIT_FORCE_SLOW_METHOD` (32768) in its `rsmi`. Without it `swe_rise_trans`
+runs its fast search (`rise_set_fast`) for the Sun within 65° of the equator and for the Moon within 60°, both limits
+included (the test `fabs(geopos[1]) <= 60 || (ipl == SE_SUN && fabs(geopos[1]) <= 65)` in `swe_rise_trans`,
+`swecl.c`), and its slow search (`swe_rise_trans_true_hor`, which the dip rule calls directly) elsewhere. With the flag
+`swe_rise_trans` always runs the slow search; `swe_rise_trans_true_hor` reads no such bit, so the flag changes nothing
+under the dip rule. `swephexp.h` calls the flag an in-house test flag; the search it selects is the one SE itself uses
+beyond those latitudes.
+- **Why.** The fast search estimates the event from the body's hour angle at its start, then takes two Newton steps
+  on the true altitude (four for the Moon) and stops. Where the body crosses the horizon at a shallow angle it stops
+  far from the crossing. The slow search samples the apparent altitude 2 h apart and halves each crossing 20 times,
+  to 6.9 ms. Accuracy comes first (C51).
+- **Fast minus slow** (COMPUTED, sweph 2.10.04, `$SCRATCH/port/c/c1-w3/slowfast.mjs`; every day of 2026 at 77° E,
+  sea level, 1013.25 hPa and 15 °C; rises from A(n), sets from A(n); the largest |fast − slow|):
+
+  | Latitude | Sun, `hinduGeometric` | Sun, `discCentreRefracted` | Sun, `upperLimbRefracted` | Moon, every definition |
+  |---|---|---|---|---|
+  | 0° to 28.61° | 0.019 s | 0.009 s | 0.012 s | 0.049 s |
+  | 45° | 0.018 s | 0.015 s | 0.021 s | 0.13 s |
+  | 55° | 0.012 s | 0.033 s | 0.060 s | 0.40 s |
+  | 60° | 0.019 s | 0.085 s | 0.18 s | 7.0 s |
+  | 64° | 0.024 s | 0.66 s | 2.1 s | (slow search already) |
+  | 65° | 0.016 s | 2.7 s | 12.0 s | (slow search already) |
+
+  In colder air the gap is wider: 116 s at 64.9° N in 1100 hPa and −60 °C (upper limb, the grazing sunrises of
+  §6.2.1 "Measured" before C51). With the slow search the event lies within 6.9 ms of the crossing it halves.
+- **Cost.** About 0.4 to 0.9 ms more per search than the fast one, in process on a shared, loaded machine: noisy
+  figures, which the lead's quiet bench below supersedes (COMPUTED, `$SCRATCH/port/c/c1-w3/perfslow.mjs`, two runs
+  of 40 and 60 rounds, and the C1 wave 3 review's `$SCRATCH/port/c/c1-w3-adv-ccp/perflines.mjs` and `cold.mjs`: IC
+  §14's lines at the bench's natal place, Chennai, default settings, fast and slow interleaved in one process). SE
+  searches per request, then medians fast → slow (and p95 where it bears on a budget):
+  - Judged at 15 ms (host A p95): line 1, BT6's trial chart (7 searches), 19.3 → 24.8 ms (p95 34.0 → 37.1 ms);
+    line 5, the chart without sensitivity (7), 14.4–19.0 → 18.1–22.2 ms.
+  - Judged at 35 ms (D36): the natal chart with sensitivity (13), 22.2–24.6 → 29.9–30.3 ms (p95 33.9–35.1 →
+    46.5–49.7 ms).
+  - Judged at 150 ms: line 20, BT1 `sensitivityWindow` (19), 54.2 → 70.9 ms (p95 65.3 → 102.4 ms); line 3
+    `dayPanchanga` (18), 14.9–19.0 → 25.9–28.0 ms; line 8 `panchangaCycle` (40, and 50 on a request for a new
+    year), 26.6–34.4 → 44.8–52.1 ms (29.7 → 54.4 ms on a new year; p95 at most 76.4 ms).
+  - Lines 7 (`sunMoonSeries`) and 9 (`calendarYear`) make no `rise_trans` search, even on a request for a new year.
+  - The lead's quiet bench of 2026-12-14 (load 3.5, host p95; Port-C ruling C88) settles C51's condition: line 1
+    (BT6) 14.1 ms and the chart without sensitivity 14.3 ms, each against 15 ms; the chart with sensitivity 19.2 ms
+    against 35 ms; line 20 34.9 ms, line 7 3.2 ms and line 9 12.6 ms, each against 150 ms. The margin under 15 ms is
+    thin, so the final gate's bench judges these lines again. No budget changes (C55).
+  - So the flag is set at every latitude, with no fallback (C88): neither twin runs SE's fast search anywhere, and
+    h_f is an end of the band nowhere (§6.2.1 rules 3 and 5b).
+- **Twins.** Landed: the oracle sets the same bit on every rise and set search (`oracle/py/astro.py` `_rise_trans`,
+  and `oracle/py/panchanga.py`, the one other module that calls `rise_trans` itself), with `_air` without h_f and
+  `_rise_trans` without a fast branch. The cross-check of 100 cases (seed 4242, C1 wave 4) shows no mismatch, and
+  every key derived from a sunrise, a sunset or a Moon event differs by 0 (`time-ext`, `sky-ext`, `panchanga`,
+  `panchanga2-ext`, `panchanga-cycle-ext`, `jaimini2-ext`; before the twin, 4334 leaves in 31 key patterns differed,
+  up to 1.03e-7 d in `time-ext.sunrise`, C1 wave 3 review). §6.5's value v(m) of a boundary event has landed in the
+  oracle too (`oracle/py/sunwin.py` `MoonWindows._boundary`: F(m) when it is not NONE and ≥ A(m) − 2β, else b(m)),
+  with its tests (`oracle/tests/test_astro.py` `test_mw_boundary_events`, `test_mw_boundary_one_value`,
+  `test_mw_boundary_planted_b`, `test_mw_fold_side`). In C88's case (§6.5 "The crossing's side") both twins list the
+  moonrise at A(n) + 6.880 ms, in window n, and give it from A(n) − 1 h and from A(n) alike (COMPUTED, C1 wave 5,
+  `$SCRATCH/port/c/c1-w5/oracle_dup.py`, output `oracle_dup.out`). Before it landed the oracle listed it at
+  A(n) − 1.851 ms, b(n)'s value, in window n − 1, and its `next_event` from A(n) was the next day's moonrise, 23.6 h
+  later (`$SCRATCH/port/c/c1-w4-fix1/oracle_dup.out`). Such events are 2 of the 83 858 in §6.5's independent rows;
+  the cross-check's 100 cases hold none.
+
+**Observer range.** Every rise and set search (the Sun's here, the Moon's in §6.5; every definition) takes the
+observer's altitude a = `useElevation ? elevation : 0` from −500 m to 25 000 m, both included. That is the range of
+SE's slow search, which every search uses (C51 above): `swe_rise_trans_true_hor` returns flag −1 for any other
+altitude (`SEI_ECL_GEOALT_MIN` −500 and `SEI_ECL_GEOALT_MAX` 25 000 in `sweph.h`; the check is in `swecl.c`). The
+engine checks the range itself first: outside it the search throws an input error (`EphemerisError` code
+`INVALID_INPUT`, message `elevation <a> m out of range for rise and set (-500 … 25000 m)`) before any SE call, at
+every latitude, so the error is typed and names the elevation. No place on land lies below −500 m (the Dead Sea
+shore, the lowest, is about −430 m). The IPC validators (`src/main/validate/engine.ts`, `src/main/validate/places.ts`),
+the stored home place (`src/shared/settings/display.ts`) and the input form (`src/renderer/src/model/parseInput.ts`)
+bound an elevation to −500 … 9000 m, the same floor (Port-C ruling C49; PL-3), so an elevation they pass never makes
+a search throw.
 
 Vara (weekday) of an instant = weekday of the civil date (local mean time) of `sunriseBefore(jdUt)`:
 
@@ -4498,20 +4841,399 @@ out of scope).
 > `vedicDayAt` contract. It replaces the `sunriseOnCivilDate`, `sunriseBefore` and `nextSunriseAfter` lines of Review
 > log change 7. §6.5 adds moonrise and moonset.
 
+#### 6.2.1 A refracted rise or set counts only when it is one (Port-C ruling C27; request R14 of IR-PA §11)
+
+**The defect.** In cold air (rule 6 says how cold) SE's refracted search can return an instant that is not a rising
+or a setting, or miss a real one. SE's refraction from true to apparent altitude (`refrac_extended`, which `swe_azalt`
+and the search use) is not monotonic there: at 1100 hPa and −100 °C a true altitude of −4.151° gives an apparent one
+of +6.697°, and one of −5.422° gives +54.407°. So below the real crossing there is a range of true altitudes, 2° to 4°
+lower, where the apparent altitude is back at or above the horizon line; this spec calls it a *fold* (rule 6). The
+apparent altitude crosses the horizon again at each edge of a fold. Examples (COMPUTED, sweph 2.10.04, `$SCRATCH/port/c/c1/r14a.mjs`): 89.14° N 0° E, `discCentreRefracted`,
+1100 hPa, −100 °C, SE's R(2579448) = 2350-03-10 17:55:50.14 UT, with the Sun's true altitude (its centre's,
+topocentric, as (4) below) at −4.053° and falling at 5.0 °/d. 89.07° N 100° E, `upperLimbRefracted`, SE's
+R(2461107) = 2026-03-06 13:18:26.80 UT, the centre at −5.954° and falling.
+Both places have no event at 1013.25 hPa and 15 °C. About half of the false events have the true altitude rising,
+inside the fold, so a test on the direction alone cannot tell them from a rising (table below, "SE's first result").
+It happens away from the poles too (COMPUTED, `$SCRATCH/port/c/c1g/lowp.mjs`, `lowp3.mjs`): at 64.9° N 75.7683° E,
+300 m with the dip rule, 1013.25 hPa, −100 °C, `upperLimbRefracted`, SE's first sunrise after JD 2460676.5 (2025-01-01
+00:00 UT) is JD 2460676.6660891, with the upper limb at −4.263°; the real one, at the horizon crossing below, follows
+31.9 min later at −2.201°. At Ujjain (23.1765° N 75.7683° E) at 500 m with the dip rule, 1 hPa and −100 °C, SE's is
+JD 2460676.5611858, the upper limb at −2.693°, 9.4 min before the real one.
+
+**Rule (normative, both twins).** It applies to the refracted definitions `discCentreRefracted` and
+`upperLimbRefracted`, for the Sun (`nextRise`, `nextSet`) and for the Moon (§6.5 `moonSearch`). `hinduGeometric`
+takes no refraction, so its apparent altitude is the true one and every crossing SE finds is a real one: its result
+is SE's, unchanged. With `pos = [λ, φ, a]` the search's geopos (a = `useElevation ? elevation : 0`), P and T the
+settings, and t an instant SE returns:
+
+1. **Horizon line** H: 0 for `rise_trans`. Under Review log change 11's dip rule (`rise_trans_true_hor`, horhgt −100)
+   H = 0.0001° + D, with D (< 0) SE's dip of the horizon for (a, P, T): `refrac_extended(0, a, P, T, 0.0065,
+   SE_TRUE_TO_APP).extended[3]`, the `calc_dip` value `swe_rise_trans_true_hor` takes (0.0065 K/m is SE's lapse rate
+   `SE_LAPSE_RATE`).
+2. **SE's apparent altitude** of a point at true altitude h: `app(h) = refrac_extended(h, a, P′, T, 0.0065,
+   SE_TRUE_TO_APP).data`, with P′ = P, or SE's estimate `1013.25 · (1 − 0.0065 · a / 288)^5.255` when P = 0, as
+   `swe_azalt` does.
+3. **The horizon crossing** h_g, the highest true altitude at which a point meets the horizon line: from h_0 = H + 1°,
+   step h_k = h_0 − k · 2^-10 ° (k = 1, 2, …) to the first k with app(h_k) < H; then halve [h_k, h_(k−1)] 50 times,
+   keeping app ≥ H at the upper end; h_g is the upper end. SE's refraction near the horizon is never below −0.14°, so
+   app(h_0) ≥ H holds and no crossing lies above h_0; SE applies no refraction below −10°, so the steps end by
+   k ≈ 11 · 1024. R0 = H − h_g is the refraction at the horizon. Without the dip it is SE's refraction at apparent
+   altitude 0, (34.46′ · (P′ − 80)/930) / (1 + 0.00008 · 73.46 · (T − 10)), to the convergence of SE's iteration
+   (3e-4° at −100 °C): 0.5599° at 1013.25 hPa and 15 °C, 0.8903° at −50 °C, 1.7817° at 1100 hPa and −100 °C. With the
+   dip it is the refraction where the apparent altitude meets the dipped horizon, larger than at 0 (0.7990° at 1000 m,
+   1013.25 hPa, 15 °C, where D = −0.8784°): the ruling's "R0(P, T) plus the semidiameter and the dip" read with R0 at
+   apparent altitude 0 would put a real sunrise seen from 1000 m 0.24° outside the band. Below 80 hPa SE's refraction
+   is negative (its factor (P′ − 80)/930); then `refrac_extended` keeps the true altitude wherever the apparent one
+   would fall below the dip, so the apparent altitude jumps, meets H at H itself and again up to 0.14° above it, and
+   h_g ≥ H.
+   Every search is SE's slow one (§6.2, C51), which halves a crossing of app = H, so its events lie at h_g. (SE's fast
+   search, which C51 leaves out, solved a different equation: it put the reference point at the true altitude
+   h_f = −r, r being SE's refraction at the sea-level horizon, within 3e-4° of h_g from 80 hPa up but up to 0.14°
+   above it below 80 hPa. Until C51 h_f was an end of the band too.)
+4. **The body's true altitude** h(t), the centre's, computed as SE's search computes it: `calc_ut(t, ipl, SEFLG_SWIEPH
+   | SEFLG_EQUATORIAL | SEFLG_TOPOCTR)` after `set_topo(pos)`, then `azalt(t, SE_EQU2HOR, pos, P, T, [ra, dec,
+   dist])[1]`. The reference point's: h_ref = h + s for `upperLimbRefracted`, h for `discCentreRefracted`, with the
+   semidiameter s = asin(r / (149 597 870.7 · dist)) in degrees, r = 696 000 km for the Sun and 1 737.5 km for the Moon
+   (SE's radii, `pla_diam` / 2, and its au in km).
+5. **Accepted** when both hold:
+   - (a) it moves the right way: h(hi) > h(lo) for a rise, h(hi) < h(lo) for a set, with lo = max(t − 2^-13 d,
+     jdUtMin) and hi = min(t + 2^-13 d, jdUtMax);
+   - (b) it lies at the horizon: L − 0.01° ≤ h_ref(t) ≤ U + 0.01°, with L and U the least and the greatest of H and
+     h_g. From 80 hPa up L is h_g and U is H: the Sun's centre then lies within R0 plus the semidiameter and the dip
+     |D| of the horizon (D = 0 without the dip rule), as C27 states, with 0.01° to spare. Below 80 hPa the band runs
+     from H to h_g and holds every crossing SE's slow search can stop at. SE's real events lie within 3.1e-4° of the
+     band (the convergence above and SE's bisection to about 7 ms); the false ones lie 2.03° or more below it at
+     1100 hPa and −100 °C, 2.75° at −50 °C, and 0.59° with the dip at 1000 m, 1100 hPa and −100 °C
+     (`$SCRATCH/port/c/c1g/r14e.mjs`).
+6. **The fold.** The air (a, P, T and the dip rule) has a fold when app(h_j) ≥ H at some h_j = L − 0.01° − j ·
+   2^-10 ° (j = 1, 2, …, while h_j ≥ −10°; SE applies no refraction below −10°, so no fold lies lower), with L of
+   (5b). The fold is computed with the band, once per air. Cold air has one, and where it begins depends on the
+   altitude irregularly. Below, "from T" is the warmest temperature from which the test finds a fold at every point
+   of a 0.01 °C grid down to at least 5 °C colder, and the temperatures in brackets are the warmer grid points at
+   which it finds one too. At such a point the test hits a narrow run of app ≥ H (Known limit 1), as at sea level,
+   1013.25 hPa and −21.73 °C: a run 2e-7° wide at −5.06415°, which at −21.72 °C lies at −5.06403°, between the
+   test's points. Every row is scanned on the 0.01 °C grid from 100 °C down (COMPUTED,
+   C1 wave 3 review, `$SCRATCH/port/c/c1-w3r/onset3.mjs`, `onset4.mjs`, `spike3.mjs`). The onsets first given here
+   came from a 0.5 °C grid refined to 0.01 °C (`$SCRATCH/port/c/c1-r3/foldonset.mjs`, `c1-w3/foldonset.mjs`), which
+   missed every bracketed point and took −19.50 °C and −17.95 °C for the onsets at 9000 m.
+   - At sea level, from −46.18 °C at 1013.25 hPa and at P = 0 (−21.73, −36.06, −36.32, −37.31, −38.07, −38.42,
+     −40.58, −43.99 °C), and from −42.77 °C at 1100 hPa (−9.86, −27.53, −29.47, −34.63, −34.80 °C).
+   - With the dip rule at 1013.25 hPa, from −36.19 °C at 1000 m (−23.77, −35.93 °C), −26.34 °C at 3000 m (−15.04,
+     −20.59, −25.31 °C), −21.58 °C at 4500 m (−16.08, −20.96 °C) and −23.51 °C at 9000 m (−18.33, −19.50, −20.21,
+     −20.67 to −20.81, −22.41 °C).
+   - With the dip rule at 1100 hPa, from −17.14 °C at 4500 m (−10.74 °C) and −18.40 °C at 9000 m (−9.76, −15.41,
+     −16.32, −17.95 to −18.30 °C). The warmest found up to 9000 m, the validators' limit (PL-3), is −7.73 °C at
+     7800 m (a 25-m grid from 7700 to 7900 m; −11.44 °C at 8000 m), with no warmer point at 7800 m. The warmest found
+     in the observer range is +2.34 °C at 13 800 m (a 50-m grid from 13 550 to 13 950 m), with no warmer point at
+     13 800 m.
+   - At −100 °C there is one at every pressure, except 79 hPa from 4500 m up (`$SCRATCH/port/c/c1-fix1/foldmap.mjs`:
+     a = 0 m without the dip rule and 100 to 9000 m with it; P 1, 50, 79, 500, 900, 1013.25, 1100 hPa and 0).
+7. **The search** from the caller's start s0. SE's search is its slow one at every latitude (§6.2, C51).
+   - (a) **Air without a fold.** SE's search from s0. Its result is the event when it is NONE or passes (5); otherwise
+     the march (c) runs from s0.
+   - (b) **A rising from inside the band, in air with a fold.** When s0 itself passes (5) for a rising (the reference
+     point lies in the band and the centre rises), SE's search runs from s0. Its result is the event when it is not
+     NONE, lies before s0 + 2 h and passes (5); otherwise the march (c) runs from s0.
+   - (c) **The march**, for every other search in air with a fold. x_0 = s0 and x_(k+1) =
+     min(x_k + max(2^-16 d, |h_ref(x_k) − L| / ρ), jdUtMax), with ρ of (8). When the reference point crosses L the
+     event's way from x_k to x_(k+1) (a set: h_ref(x_k) ≥ L > h_ref(x_(k+1)); a rise: h_ref(x_k) < L ≤
+     h_ref(x_(k+1))), let p be the sample below L (x_(k+1) for a set, x_k for a rise) and run SE's search once: from
+     max(p − 2 h, jdUtMin) for a set, from p for a rise. Its result is the event when it is not NONE, lies after s0
+     and passes (5); otherwise the march goes on. The march ends with NONE once x_k ≥ min(s0 + 2 d, jdUtMax), so it
+     evaluates no altitude past jdUtMax. No caller reads an event that late (R(n) < A(n) + 1 and a day's sunset <
+     R(n + 1) < A(n) + 2 in §6.4; E(n) < A(n + 1) in §6.5). The SE searches it starts take the checks of §6.2 like
+     any other: SE's slow search reads the body up to 26 h after its start, so within about 3 d of jdUtMax a search
+     in air with a fold can still throw `DATE_OUT_OF_RANGE` where one in usual air would not. No date the validators
+     accept comes that near: the civil range ends 30 days before jdUtMax (§1.3.1 item 4).
+8. **The rate bound** ρ = 361 · |cos φ| + 20, in degrees per day. From sin h = sin φ sin δ + cos φ cos δ cos H a
+   body's altitude changes by at most |dδ/dt| + |cos φ| · |dH/dt| per day, with |dH/dt| ≤ 361°/d and |dδ/dt| ≤ 20°/d
+   for the Sun and the Moon, topocentric parallax included (the largest |dh/dt| at 200 000 random instants and places
+   1800–2399 is 0.945 of the bound for the Sun and 0.926 for the Moon, `$SCRATCH/port/c/c1g/rate.mjs`). So within a
+   step of the march longer than 2^-16 d the reference point cannot reach L, and the march sees a crossing only from a
+   sample within ρ · 2^-16 d (at most 0.0058°) of L: p lies at most that far below L. The least step, 2^-16 d (1.3 s),
+   keeps the march moving where the reference point stays at L.
+
+**Why rule 7 takes this form.** SE's slow search (`swe_rise_trans_true_hor` in `swecl.c`) samples app − H at 15
+instants 2 h apart from 2 h before its start, adds the body's culminations among them, bisects (20 halvings, 6.9 ms)
+each sign change of the event's way in turn, and returns the first result after its start; with none it returns
+NONE. A fold gives it false
+crossings to bisect onto; a sample inside a fold hides the real crossing of its step (both ends then have the same
+sign), and a culmination inside one can leave SE no sign change at all, so it returns NONE (63.5° N 0° E, 1000 m
+with the dip rule, 1013.25 hPa, −40 °C, the sunrise of 2026-07-05, where the Sun's lowest point lies in the fold). In
+(c) p lies above every fold (by (6) the nearest lies more than 0.01° below L) and app(p) < H. A set searched from
+p − 2 h has its first step end at p: the real crossing lies in that step, and a false one after p cannot come first.
+A rise searched from p takes no crossing before p, since a bisection stays inside its step, and the real one
+follows within the step. (b) serves a start inside the band where the rising is still ahead though the reference
+point is already above L, so the march would see no crossing before the next day. The rising lies at h_g, which
+from 80 hPa up is L (rule 5b), but below 80 hPa it can lie higher: at −500 m under `useElevation` (no dip rule),
+1 hPa and −100 °C, h_g = 0.138° and L = H = 0, so a rising searched 15 s before such a sunrise at 70° N would
+otherwise give the next day's (`$SCRATCH/port/c/c1-r3/p7b2.mjs`). In air without a fold SE finds no crossing below
+the band, and (a) keeps its result, bit for bit.
+
+Until C51 SE's fast search ran without the dip rule within 65° (the Sun) and 60° (the Moon), and (a) took its result
+there in any air: it reads the true altitude only, so a fold could not affect it, and the march lost events there.
+Started from p, at most 1.3 s before the crossing, the fast search converged on an instant off the crossing by its
+own error (at −50 °C up to 0.13 s at 55.75° N and 40 s at 64.84° N), which could fall before its start; SE then
+searched again from the start + 0.5 d and returned the next day's event (C1 review 2: 36 of 365 sunrises of 2026
+lost at Fairbanks, 64.84° N, 1013.25 hPa, −50 °C, upper limb). Under the slow search a rise searched from p takes no
+crossing before p, so the march serves every latitude ("Measured", the table of the places the fast search served).
+
+**No true event lies between a rejected result and the next search (Port-C rulings C47, C88, C115).** C47 asks that
+no true event be lost to a false one that (5) rejects. C88, as C115 amends it, lets rule 7 meet it with SE's searches
+alone, with no bisection of the engine's own and nothing to mark in the dump, on two conditions: the spec states why
+no true event can lie between a rejected result and the march's next search (this paragraph), and a planted test in
+both twins finds the true event after a rejection in (a). For (c), which no plant can test, the argument below meets
+the second condition on its computed extrema, and a repo test checks its premise over the rows of "Measured"
+("Checked" below). The reasons:
+- A result of (a) or (b) that (5) rejects starts the march from s0 itself. The march starts before the rejected
+  result and before every true event after s0, and it takes nothing from the rejected result; a false setting just
+  before a true one, or just after it, costs one more search.
+- The march's own searches return the real crossing. The march sees a crossing of L only on a least step (8): over
+  [s0, x_k] the reference point stays on the start's side of L, above every fold for a set (6), and over
+  (x_k, x_(k+1)] it moves at most 0.0058°. Take a set (a rise is the mirror case, from p). SE's search from p − 2 h has
+  its first step end at p. Between SE's samples, which include the body's culminations, the altitude moves one way:
+  the least time from a maximum to a minimum of the altitude is 12.1 h at 60°, 7.3 h at 88° and 3.05 h at 88.7° for
+  the Moon, and at least 11.0 h at every latitude up to 89.5° for the Sun (COMPUTED, sweph 2.10.04,
+  `$SCRATCH/port/c/c1-w4/extrema2.mjs`, outputs `extrema-moon.out` and `extrema-sun.out`: the true topocentric
+  altitude every minute of 2024–2025 at 0° E). So in the falling part of that step the reference point lies above the
+  fold and app falls through H once, at the real crossing. In a rising part before a culmination, app ends above H
+  at the culmination, so no sign change of a set is seen there. SE returns the real crossing, which lies after
+  x_k ≥ s0, and (5) passes.
+- So (5) rejects nothing in (c) except at Known limit 2's grazes under 1.3 s, and after each search the march goes on
+  from x_(k+1), seeing every later crossing of L the event's way. The argument does not reach the Moon poleward of
+  88.8°, where a maximum and a minimum of its altitude can lie 8 minutes apart (0.87° above the horizon at 88.8° N),
+  so a step of SE's can hold a turn with no sample; air with a fold there is Known limit 2's case too.
+- The march has no step back. Were (5) to reject a result of (c)'s own search, the march would go on from x_(k+1),
+  past the crossing, and return the next event of the kind, about a day later. Only the argument above rules that
+  out, and no plant can test it: a plant replaces the very search the argument is about. Planted so (COMPUTED, C1
+  wave 4 review 1, `$SCRATCH/port/c/c1-w4-rev1/plant_c.mjs`, output `plant_c.out`, run again in `c1-w4-fix1/`): at
+  Ujjain (23.18° N 75.77° E, 1000 m with the dip rule) in air with a fold, 1013.25 hPa and −50 °C or 1100 hPa and
+  −100 °C, under both refracted definitions, the sunset after s0 = 2461119.8 comes from the march's one search; a
+  false setting planted as that search's result 900 s before the true one, or 300 s after it, is rejected, and the
+  engine returns the next day's sunset, 86 423 s later. A plant 300 s before the true setting puts the reference point
+  inside the band, which is 1.35° and 1.93° wide in those airs, so (5) accepts it; no result of SE's lies there, since
+  each of its halvings ends where app meets H, at h_g or at a fold's edge below the band
+  (`$SCRATCH/port/c/c1-w4-fix1/band_fold.mjs`, output `band_fold.out`).
+Checked:
+- (c), the search of every setting and of nearly every rising in air with a fold, where C47's false settings occur:
+  in every row of the three tables of "Measured" (the Sun, the Moon, and SE's slow search) in air with a fold, which
+  is every row but the one without a fold, (5) rejects no result of the march's search
+  (`test/core/ephemeris-march-measured.test.ts`, Port-C ruling C115: the check of C1 wave 3's `slowrows.mjs`, moved
+  into the repo). The test logs every SE search the engine makes for the row's windows, places, air and observer
+  under both refracted definitions: the sunrises from A(n) and the sunsets from R(n), and each Moon window's chains
+  (§6.5). Every setting search in air with a fold is the march's; a rising search is the march's when
+  the reference point lies below L at its start and not 2^-16 d later (the march's crossing, on its least step), and
+  otherwise (b)'s, from a start in the band. Each search of the march returns an event, (5) holds there (written again
+  in the test from this section), and for the Sun the engine's event is the result of the march's first search. Measured
+  (COMPUTED, sweph 2.10.04, C1 wave 5, `$SCRATCH/port/c/c1-w5/counts.out`): 60 519 searches of the march, 41 034 for
+  the Sun and 19 485 for the Moon, none rejected; 2303 moonrise searches are (b)'s. A rejected result planted as the
+  march's (300 s after SE's, the disc centre's sunset of window 2461120, 23.18° N 75.77° E, 1000 m with the dip rule,
+  1013.25 hPa, −50 °C) fails the test (`$SCRATCH/port/c/c1-w5/neg/negative.test.ts`).
+- (a): a synthetic test in both twins plants a false setting 5 minutes before or after the true one as the result of
+  (a)'s first search, at Ujjain (23.1765° N 75.7683° E, sea level) in usual air (1013.25 hPa, 15 °C) from
+  s0 = 2461119.8, under both refracted definitions. The true one is found, within 6.9 ms of the brute-force crossing,
+  by the engine's second and last search: the march's, from p − 2 h, with p the march's sample below L, which lies
+  within 2^-16 d after the crossing (`test/core/ephemeris-planted-search.test.ts`; the oracle's twin,
+  `oracle/tests/test_astro.py` `test_sr_planted_rule_7a`). A rejection in (b) restarts the march from s0 in the same
+  way.
+
+**C88's conditions, as C115 amends them, are met.** The lead ruled (Port-C ruling C115) that the argument above meets
+C88's second condition for (c) on its computed extrema (the least times between a maximum and a minimum of the
+altitude), so the planted test is owed for (a) only, in both twins, and (c) has the repo test of its own above. So C47
+is met by rule 7 with SE's searches alone: no bisection of the engine's own, and no mark in the dump.
+
+Every check of §6.2 above (flags, error text, range) applies to each SE search, and every altitude evaluation must
+lie in the usable range. In every scan below, SE's first result in air without a fold passed (5): the event is SE's,
+bit for bit.
+
+**Measured** (COMPUTED, sweph 2.10.04, `$SCRATCH/port/c/c1-fix1/`). `scan2.mjs` (with `LEVEL=L`) runs rules 1–8 from
+SE's own calls, standalone; `scan.mjs` runs the rule as C27 first stated it (SE's first result, then a restart after
+each rejection), "before" below. 2026–2027 every 3 days (244 windows; 730 daily windows in the rows marked daily),
+sunrises from A(n), sunsets from R(n) (§6.4.2), moon events from A(n). Every window is checked against a brute-force
+scan: the first crossing of H by app(h_ref) the event's way, with the reference point in the band and the centre
+moving the event's way (60-s steps, 2-s steps near the band, then bisection; in the daily rows only the windows
+where the rule has no event). Lost: the scan finds an event in the window and the rule none. False: the rule returns
+an event the scan does not find. Counts are centre / upper limb; "steps" is the march's mean and largest number of
+steps per search.
+
+| Air | Place, observer | Sunrises lost before | Sunsets lost before | Lost and false now | SE searches per event; steps |
+|---|---|---|---|---|---|
+| 1013.25 hPa, −40 °C | 45° N 0° E, 1000 m, dip | 0 / 0 | 8 / 5 | 0 | 1; 21–24 (35) |
+| 1013.25 hPa, −40 °C | 60° N 0° E, 1000 m, dip | 0 / 0 | 7 / 6 | 0 | 1; 26–29 (57) |
+| 1013.25 hPa, −40 °C, daily | 63.5°, 64.5°, 66°, 68° N 0° E, 1000 m, dip | — | — | 0 | 1; 32–42 (514) |
+| 1013.25 hPa, −50 °C, daily | 66° and 68° N 0° E, sea level | — | — | 0 | 1; 38–42 (611) |
+| 1013.25 hPa, −50 °C | 23.18° N 75.77° E, 1000 m, dip | 0 / 0 | 17 / 25 | 0 | 1; 20–22 (29) |
+| 1100 hPa, −50 °C | 45° N 0° E, 1000 m, dip | 0 / 0 | 37 / 33 | 0 | 1; 21–24 (35) |
+| 1100 hPa, −100 °C | 23.18° N 75.77° E, 1000 m, dip | 0 / 0 | 53 / 58 | 0 | 1; 20–22 (30) |
+| 1100 hPa, −100 °C | 64.9° N 75.7683° E, 1000 m, dip | 6 / 5 | 34 / 35 | 0 | 1; 35–39 (523) |
+| 1013.25 hPa, −100 °C | 64.9° N 75.7683° E, 300 m, dip | — | — | 0 | 1; 35–41 (506) |
+| 1013.25 hPa, −25 °C | Nagqu 31.48° N 92.06° E, 4500 m, dip | 0 / 0 | 168 / 174 | 0 | 1; 21–23 (31) |
+| 1013.25 hPa, −25 °C | 47.9° N 77° E, 4500 m, dip | 20 / 10 | 161 / 170 | 0 | 1; 22–25 (38) |
+| 1013.25 hPa, −30 °C | 30° N 0° E, 3000 m, dip | 0 / 0 | 29 / 28 | 0 | 1; 21–23 (31) |
+| 1013.25 hPa, −30 °C | 45° N 0° E, 5000 m, dip | 0 / 0 | 33 / 40 | 0 (one sunset differs, below) | 1; 22–24 (36) |
+| 1100 hPa, −100 °C | 89.0° N 0°, 89.6° N 135° E, 89.4° S 270° E, sea level; 89.0° N, 1000 m, dip | 0 | 0 | 0 (2 to 8 events a row) | 1; 9–12 (639) |
+| 1013.25 hPa, −50 °C | 89.6° N 135° E, sea level | 0 | 0 | 0 | 1; 9 (302) |
+| P = 0, −100 °C | 23.18° N 75.77° E, 1000 m, dip | 0 / 0 | 39 / 33 | 0 | 1; 20–22 (29) |
+| P = 0, −100 °C | 64.9° N 0° E, 1000 m, dip | 6 / 3 | 23 / 38 | 0 | 1; 34–39 (452) |
+| 1 hPa, −100 °C | 23.18° N 75.77° E, 1000 m and 500 m, dip | 29 / 25, 10 / 7 | 133 / 144, 97 / 101 | 0 | 1; 19–22 (29) |
+| 1 hPa, −100 °C | 64.9° N 0° E, 1000 m, dip | 50 / 46 | 116 / 118 | 0 | 1; 34–37 (141) |
+| no fold: 1013.25 hPa at −20 °C (30° N 0° E, 4500 m, dip) and 15 °C (45° N 0° E, sea level; 23.18° N 75.77° E, 1000 m, dip); 15 °C at 79 hPa (23.18° N, 500 m, dip), 50 and 1 hPa (23.18° N, sea level) | as in the first column | 0 | 0 | 0, SE's first result, bit for bit | 1; 0 |
+
+The Moon (moonrises and moonsets from A(n); before / now, centre and upper limb together):
+
+| Air | Place, observer | Moonrises lost before | Moonsets lost before | Lost and false now | SE searches per event; steps |
+|---|---|---|---|---|---|
+| 1013.25 hPa, −25 °C | 30° N 0° E, 4500 m, dip | 0 / 0 | 174 / 181 | 0 | 1 or 2; 19–20 (42) |
+| 1013.25 hPa, −40 °C | 45° N 0° E, 1000 m, dip | 1 / 0 | 8 / 8 | 0 | 1 or 2; 21–22 (47) |
+| 1013.25 hPa, −40 °C | 63.5° N 0° E, 1000 m, dip | — | — | 0 | 1 or 2; 40–46 (379) |
+| 1100 hPa, −100 °C | 89.0° N 0°, sea level | 0 | 0 | 0 | 1; 12–15 (655) |
+| 1100 hPa, −100 °C | 70° N 0°, sea level | 1 / 0 | 13 / 18 | 0 | 1 or 2; 31–38 (463) |
+| 1100 hPa, −100 °C | 64.9° N 0°, sea level | 3 / 1 | 26 / 22 | 0 | 1 or 2; 40–43 (294) |
+
+In every row, rises and sets, no event is false, and every event lies within 7 ms of the brute-force crossing, except
+at 79 hPa with the dip rule, where SE's apparent altitude crosses H more than once within the band (up to 0.24 s). The
+sea-level rows below 80 hPa (50 and 1 hPa at 15 °C, 23.18° N 75.77° E) were off by up to 5.2 s and 13.7 s while SE's
+fast search served them, as it stopped at its own level h_f; under the slow search (C51) they lie within 6.8 ms (C1
+wave 3, `$SCRATCH/port/c/c1-w3/slowrows.mjs`, every 3 days of 2026–2027, as the 45° N row at 15 °C). One sunset
+differs from the scan's by 59.6 s (45° N 0° E, 5000 m, −30 °C, disc centre, 2026-09-13): SE's apparent altitude falls
+below H on a sliver of true altitude near −3.778°, inside the band and narrower than 10 s of the Sun's motion; the
+scan takes the sliver, rule 7 the crossing at h_g, and both pass (5). A second SE search for a moonrise is (b)
+rejected, then the march. The engine's `nextSunEvent` and `nextMoonEvent` equal the standalone rule bit for bit in
+every window compared (`engcmp.mjs`: 45° N at −40 °C, Nagqu, 64.9° N at 1100 hPa and −100 °C and at 1 hPa, 89° N,
+Ujjain at 1 hPa, 45° N in 1013.25 hPa and 15 °C; the Moon at 30° N, 64.9° N and 45° N; every 6 days, rises from A(n),
+sets from A(n) and from R(n)). Those comparisons predate C1 review 2. The Moon's rows were measured again under C50's
+chains and C51 (C1 wave 3, `slowrows.mjs`, the same windows and air, the first moonrise and moonset of each window
+against the brute-force scan below), and again under §6.5's chain as the C1 wave 3 review amended it
+(`$SCRATCH/port/c/c1-w3r/srm3.out`, `srm4.out`): none lost, none false, each within 6.9 ms of the crossing, the same
+number of events. The rows SE's fast search served are measured again in the table below.
+
+SE's slow search where its fast search ran before C51 (C1 wave 3; COMPUTED, sweph 2.10.04,
+`$SCRATCH/port/c/c1-w3/slowrows.mjs`). Sea level, no dip rule; sunrises from A(n), sunsets from R(n), and the first
+moonrise and moonset of each Moon window (§6.5's chain, as the C1 wave 3 review amended it: the Moon's rows again
+in `$SCRATCH/port/c/c1-w3r/srm1.out`, `srm2.out`, with the same events, losses and offsets); every window checked
+against a brute-force scan written there (the first crossing of H by app(h_ref) the event's way, with (5) holding there; 30-s
+steps, then 50 halvings), and every SE call logged. "Before" is C1 review 2's (`$SCRATCH/port/c/c1-r3/fastrows.mjs`
+and the review's own scans): the events the march lost under SE's fast search (C1 review 1's rule), centre / upper
+limb, and the largest offset from the crossing of SE's fast-search result, rises / sets, which review 2 then took.
+"SE searches" is per event for the Sun, and per window and kind for the Moon (its chain's searches, the one that ends
+the chain included): the mean and, in brackets, the largest.
+
+| Air | Place, windows | Before: lost under the march; largest offset | Now: lost and false | SE searches |
+|---|---|---|---|---|
+| 1013.25 hPa, −50 °C | Fairbanks 64.84° N 147.72° W, 2026 daily | — / 36 of 365 sunrises; 40 s / 27 s | 0 | 1 (1) |
+| 1013.25 hPa, −50 °C | Yakutsk 62.03° N 129.73° E, 2026 daily | 3 / 2 of 365 sunrises; 1.07 s / 0.44 s | 0 | 1 (1) |
+| 1013.25 hPa, −50 °C | Moscow 55.75° N 37.62° E, 2026 daily | 0 / 1 of 365 sunrises; 0.13 s / 0.06 s | 0 | 1 (1) |
+| 1013.25 hPa, −55 °C | 58° N 30° E, 2026–2027 every 3 days | 1 / 2 of 244 sunrises; 0.23 s / 0.11 s | 0 | 1 (1) |
+| 1013.25 hPa, −60 °C | 65.0° N 0° E, 2026 daily | 29 / 41 of 365 sunrises; 107 s / 84 s | 0 | 1 (1) |
+| 1100 hPa, −60 °C | 64.9° N 0° E, 2026–2027 every 3 days | 23 / 30 of 244 sunrises; 116 s / 91 s | 0 | 1 (1) |
+| 1100 hPa, −100 °C | 23.18° N 75.77° E, 2026–2027 every 3 days | —; 0.019 s / 0.013 s | 0 | 1 (1) |
+| 1 hPa, −100 °C | 23.18° N 75.77° E, 2026–2027 every 3 days | —; 40 s / 40 s (the event at h_f) | 0 | 1 (1) |
+| the Moon: 1013.25 hPa, −55 °C | 45° N 0° E, 2026 daily | —; 0.04 s / 0.11 s | 0 | 2.05 (3) |
+| the Moon: 1013.25 hPa, −50 °C | 59.5° N 0° E, 2026 daily | 1 moonrise (upper limb); 1.3 s / 3.5 s and 1 moonset skipped | 0 | rises 2.51 (4), sets 2.05 (3) |
+| the Moon: 1100 hPa, −60 °C | 59.9° N 100° E, 2026 daily | —; 1.4 s / 6.1 s and 3 moonsets skipped | 0 | rises 2.72 (4), sets 2.04–2.05 (3) |
+| the Moon: 1100 hPa, −60 °C | 60.0° N 0° E, 2026–2027 every 3 days | —; 1 moonset skipped | 0 | rises 2.71–2.72 (4), sets 2.04 (3) |
+
+Every event now lies within 6.9 ms of the brute-force crossing, in every row and both definitions. Each Sun event
+took one SE search, so no result was rejected: in air without a fold SE's first result passed (5), and in air with a
+fold the march's one search did. No SE result for a moonset was rejected below the band. The five moonsets SE's fast
+search skipped (Known limit 4) are found: they follow A(n) by 43 s (59.5° N, 2026-12-11), 105 s, 56 s and 3.3 min
+(59.9° N) and 2.7 min (60.0° N).
+
+SE's first results in the polar grid (the defect; `r14b.mjs`, 2026–2027 every 3 days, |φ| 89.0°–89.8°, 8 longitudes,
+15 616 canonical windows per row; sunrises):
+
+| P, T | definition | SE's first result | false: falling / rising below −2.5° |
+|---|---|---|---|
+| 1100 hPa, −100 °C | disc centre | 757 | 242 / 254 |
+| 1100 hPa, −100 °C | upper limb | 786 | 262 / 256 |
+| 1013.25 hPa, −50 °C | disc centre | 385 | 53 / 61 |
+| 1013.25 hPa, −50 °C | upper limb | 384 | 55 / 69 |
+| 1013.25 hPa, −20 °C and 15 °C | both | 264–271 | 0 / 0 |
+
+**Known limits.**
+1. The fold is looked for on a grid of 2^-10°. In air whose only folds are narrower, rule 7 (a) takes SE's first
+   result, and a real event that SE's slow search steps over is lost. Such air exists: at sea level, 1013.25 hPa and
+   −45.52 °C (no fold on the grid; rule 6's onset there is −46.18 °C), app ≥ H for true altitudes from −5.0620797°
+   to −5.0620791°, a run 6.6e-7° wide (1.9e-7° wide near −5.11440° at 1100 hPa and −42.5 °C;
+   `$SCRATCH/port/c/c1-r3/spike2.mjs`). Such runs lie in far warmer air too: at sea level and 1013.25 hPa, from
+   −5.0640264° to −5.0640262° at −21.72 °C and near −5.06134° at −21.5 °C; rule 6's bracketed temperatures are the
+   grid points at which its test hits one (C1 wave 3 review, `$SCRATCH/port/c/c1-w3r/spike3.mjs`). A sample of SE's
+   slow search lands in such a run with a chance of its width over the altitude the body covers in SE's 2-h step:
+   about 2e-8 at the equator, 5e-8 at 66° N and up to 2e-5 near the pole, where the Sun's altitude changes slowest.
+2. The march's least step is 2^-16 d. A reference point that dips under L for less than 1.3 s (a graze under about
+   3e-8° deep at 64.9° N) can be missed, and so can a graze the 2-s steps of the brute-force scan miss. The scans
+   above have one graze, 7 minutes under L (64.9° N 75.7683° E, 1000 m with the dip rule, 1100 hPa, −100 °C, the upper
+   limb's rising of 2026-07-09), and rule 7 takes it; a march on a level 0.01° below L missed that one. Where h_g lies
+   above L with no crossing between, an event at h_g can be lost two more ways: a setting, when the body takes more
+   than 2 h to fall from h_g to L, so that SE's search from p − 2 h starts after it; and a rising or a setting whose
+   reference point dips under h_g but not under L, so that the march sees no crossing. From 80 hPa up h_g is L (rule
+   5b). Below 80 hPa without the dip rule h_g lies above L = H only at a negative altitude: by up to 0.138° at −500 m,
+   1 hPa and −100 °C, 0.0018° at 79 hPa (COMPUTED, `$SCRATCH/port/c/c1-w3/hgabove.mjs`, `hgmax.mjs`: a from −500 to
+   25 000 m, P 0 to 1100 hPa, T −100 to 100 °C). Measured at 70° N 0° E, −500 m under `useElevation`, 1 hPa and
+   −100 °C, 2026–2027 every 3 days: 2 of 638 events lost so, the disc centre's sunset of 2027-05-20 (the centre's
+   least altitude 0.092°) and the upper limb's sunrise of 2027-07-25 (the limb's least altitude 0.0019°), both at the
+   edge of the polar day; none of 976 at 23.18° N 75.77° E in the same air (`slowrows.mjs`, `graze70.mjs`). With the
+   dip rule below 80 hPa h_g can lie up to 0.915° above L (9000 m, 1 hPa, −75 °C), but there it is the top of a notch
+   about 0.0002° wide in SE's apparent altitude, and the crossing near H follows, so the event is that one, as the
+   59.6-s sunset of "Measured".
+3. The P and T accepted (`sky.ts`: P 0–1100 hPa, T −100–100 °C) are unchanged (C27). Air as warm as −7.73 °C can
+   have a fold within the validators' 9000 m, and air at +2.34 °C within the observer range (rule 6). There the
+   march runs.
+4. Gone with C51. SE's fast search could skip an event that followed its start closely and return the next one: its
+   first estimate is the geometric event (the hour angle reaching acos(−tan φ tan δ)), and when that lay more than 2°
+   of hour angle before the start it took the next day's (`swecl.c`: `if (dmd > 358) dmd -= 360`); an event within
+   its convergence error after the start could be skipped too. Five moonsets of 2026 were lost so, 43 s to 3.3 min
+   after A(n) ("Measured"). SE's slow search passes over no event just after its start: its first step after the start
+   begins at the start, and a halving stays inside its step. Its result can lie up to 6.9 ms before the crossing it
+   halves, but always after its start: a crossing before the start lies in the step that ends there, every midpoint
+   of whose halving lies before the start too, and SE returns only a result after its start (within the rounding of
+   its sample at the start, about 40 µs). Checked: 1200 searches started 0.5 to 6.5 ms after 200 sunrise crossings
+   of 2026 at Ujjain (upper limb) each returned the next day's sunrise (C1 wave 3 review,
+   `$SCRATCH/port/c/c1-w3-adv-astro/kl4.py`).
+
+**Cost.** None under `hinduGeometric` (the default). Under a refracted definition the band and the fold are computed
+once per air (a, P, T, dip rule): at most about 11 300 `refrac_extended` calls, a few ms (the fold scan runs to −10°
+when there is no fold, about 9 600 of them). Each event then costs three more `calc_ut` and `azalt` calls for (5).
+In air with a fold the march costs about 20 to 30 `calc_ut` and `azalt` calls per search at mid-latitudes, up to
+about 650 near the poles, and one SE search (two for some moonrises), against SE's single search in usual air: about
+1 to 3 ms per Sun event and 2.5 to 9 ms per Moon event in the comparisons of `engcmp.mjs`, against 0.1 to 0.3 ms in
+usual air under SE's fast search (noisy figures, a shared machine); the slow search adds about 0.5 ms to each SE
+search (§6.2 "SE's slow search").
+
 ### 6.3 Test vectors (COMPUTED, pyswisseph `nodes_sun.py`, `vec.py`; P = 1013.25 hPa, T = 15 °C, alt 0)
+
+Every search here is SE's slow one (§6.2, Port-C ruling C51). The vectors were recomputed with
+`SE_BIT_FORCE_SLOW_METHOD` (COMPUTED, `$SCRATCH/port/c/c1-w3/vec63.py`, pyswisseph 2.10.03, from A(n), each sunset
+searched from its sunrise). Against SE's fast search, which they used before, four upper-limb times moved by 0.01 s,
+London's of 2025-06-21 by 0.04 s, and the upper-limb sunset of the Drik cross-check below from 17:35:36.549 to
+17:35:36.552 IST, now 17:35:36.6 at the precision shown (C1 wave 3 review, `$SCRATCH/port/c/c1-w3-adv-astro/drik.mjs`,
+`drik.py`); in pyswisseph every other value is the same at the precision shown.
+
+**ΔT.** The vectors are pyswisseph 2.10.03's under its own ΔT (`swe_deltat_ex(jd, SEFLG_SWIEPH)`; 68.954 s on
+2025-06-21). The engine's SE 2.10.04 takes a ΔT 0.13 to 0.15 s larger in 2025 (69.088 s on 2025-06-21). Under SE's
+fast search that moved an event by about 0.4 ms; under the slow search it can flip one of SE's 20 halvings and move
+the event by 13.7 ms (C1 wave 3 review 2, `$SCRATCH/port/c/c1-w3r2-ccp/vec63.mjs`, `vec63py.py`; the engine's own
+values in `$SCRATCH/port/c/c1-w3r3/vec63dt.out`). It does so for four values here: London's Hindu sunset of
+2025-06-21, which the engine gives at 20:14:34.457 UT under its own ΔT (pyswisseph 20:14:34.443, shown 34.4), and,
+within the digits shown, Chennai's Hindu sunrise of 2025-01-01 and the Hindu sunsets of Kolkata on 2025-06-21 and
+Sydney on 2025-01-01. Under pyswisseph's ΔT of the date (`withUserDeltaT`) the engine gives every value below as
+pyswisseph does, to the last digit printed (`vec63dt.out`), as one build gives the other's results under one fixed ΔT
+(`twins.mjs`, `twins.py`: 300 cases, the Hindu and the upper-limb Sun, rise and set, slow and fast search, 0
+differ). The TS tests check each value under pyswisseph's ΔT to half its last digit, and the engine's own within one
+halving of it.
 
 Differences between definitions (minutes after upper-limb sunrise):
 
 | Place | Date | upper+refr (UT) | centre+refr | hindu (centre, no refr) |
 |---|---|---|---|---|
 | Ujjain 23.1765N 75.7683E | 2025-01-01 | 01:38:17.44 | +1.30 | +3.98 |
-| Ujjain | 2025-03-21 | 01:00:05.15 | +1.16 | +3.59 |
-| Ujjain | 2025-06-21 | 00:11:55.72 | +1.27 | +3.96 |
-| Ujjain | 2025-12-21 | 01:33:41.10 | +1.30 | +3.99 |
+| Ujjain | 2025-03-21 | 01:00:05.14 | +1.16 | +3.59 |
+| Ujjain | 2025-06-21 | 00:11:55.71 | +1.27 | +3.96 |
+| Ujjain | 2025-12-21 | 01:33:41.09 | +1.30 | +3.99 |
 | New Delhi 28.6139N 77.2090E | 2025-01-01 | 01:43:58.22 | +1.37 | +4.21 |
-| New Delhi | 2025-06-21 | 2025-06-20 23:53:59.39 | +1.35 | +4.20 |
+| New Delhi | 2025-06-21 | 2025-06-20 23:53:59.38 | +1.35 | +4.20 |
 | Chennai 13.0827N 80.2707E | 2025-03-21 | 00:42:29.52 | +1.10 | +3.39 |
-| London 51.5072N 0.1276W | 2025-06-21 | 03:43:13.82 | +2.23 | +6.92 |
+| London 51.5072N 0.1276W | 2025-06-21 | 03:43:13.78 | +2.23 | +6.92 |
 | Tromsø 69.6492N | 2025-03-21 | 04:38:21.38 | +3.07 | +9.46 |
 | Tromsø | 2025-01-01, 2025-06-21, 2025-12-21 | NONE (flag −2, circumpolar) | NONE | NONE |
 
@@ -4519,7 +5241,7 @@ PUBLISHED cross-check (DRIK-SR, New Delhi, 2025-01-01, values in IST, rounded to
 
 | Drik label | Drik sunrise | SE (this spec) | Drik sunset | SE |
 |---|---|---|---|---|
-| Edge (default) | 07:14 | upperLimbRefracted 07:13:58.2 | 17:36 | 17:35:36.5 |
+| Edge (default) | 07:14 | upperLimbRefracted 07:13:58.2 | 17:36 | 17:35:36.6 |
 | Middle Limb | 07:15 | discCentreRefracted 07:15:20.7 | 17:34 | 17:34:14.1 |
 | — | — | hinduGeometric 07:18:10.6 | — | 17:31:24.2 |
 
@@ -4870,22 +5592,43 @@ Python `zoneinfo`; script `$SCRATCH/e5f1/zonegrid.py`).**
     2025-07-01 at 2500 m: 0.10 s; `test/regression/sunrise-elevation.test.ts`).
 - **The SE call.**
   ```
-  moonSearch(t, kind) = rise_trans(t, SE_MOON, null, SEFLG_SWIEPH, (kind = rise ? SE_CALC_RISE : SE_CALC_SET) | bits,
-                                   geopos, P, T)          // or rise_trans_true_hor per the dip rule
+  moonSearch(t, kind) = rise_trans(t, SE_MOON, null, SEFLG_SWIEPH, (kind = rise ? SE_CALC_RISE : SE_CALC_SET) | bits
+                                   | SE_BIT_FORCE_SLOW_METHOD, geopos, P, T)    // or rise_trans_true_hor per the dip rule
   ```
+  - SE's slow search at every latitude (§6.2, Port-C ruling C51). SE's fast search, which `rise_trans` otherwise runs
+    within 60° of the equator, put a moonrise or moonset up to 7.0 s from the crossing at 60° (§6.2's table).
   - Flag −2 (no event: circumpolar, or nothing within SE's search horizon) gives NONE. Flag −1 throws.
   - The §1.3 error-text and range assertions apply exactly as for the Sun.
+  - Under `discCentreRefracted` and `upperLimbRefracted` the search is §6.2.1's rule 7 (Port-C ruling C27) with the
+    Moon's radius: in air without a fold SE's first result when it is NONE or passes (5), else the march. The chain of E(n) below
+    sees only accepted events.
+  - The observer's altitude lies from −500 to 25 000 m, else the search throws `INVALID_INPUT` (§6.2 "Observer
+    range").
 
-**Canonical windows.** These are the Sun's windows: same `w(t)` and `A(n)`, with the place longitude. Every Moon
-event comes from one chained search per window, so its value does not depend on the query instant.
+**Canonical windows.** These are the Sun's windows: same `w(t)` and `A(n)`, with the place longitude. The events of a
+window come from one chained search, and an event within β = 1 s of a window start takes its value from one search
+that both windows share, v below (Port-C ruling C88). So every Moon event has one value and lies in one window,
+whatever the query instant.
 ```
-E(n, kind):                          // the events of one kind in window n, ascending
+β = 1 s
+F(m, kind) = moonSearch(A(m) − 2/24, kind) // window m's first search (C50); one SE search per request
+b(m, kind) = moonSearch(A(m) − 2β, kind)   // the boundary search of A(m); one SE search per request
+v(m, kind) = F(m) if F(m) ≠ NONE and F(m) ≥ A(m) − 2β, else b(m)
+                                           // the one value of an event within β of A(m) (C88)
+E(n, kind):                                // the events of one kind in window n, ascending
   list = []
-  e = moonSearch(A(n), kind)
-  while e ≠ NONE and e < A(n + 1):
-    append e to list
-    e = moonSearch(e + 10/1440, kind)     // restart 10 minutes after the event found
-  return list
+  s = A(n) − 2/24                          // Port-C ruling C50: the chain starts 2 h before the window (F(n))
+  loop:
+    e = moonSearch(s, kind)
+    if e = NONE:                           // no event from s to s + 24 h ("What one search sees" below)
+      if s + 1 ≥ A(n + 1) + β: return list
+      s = (s < A(n) − 2β) ? A(n) − 2β : A(n + 1) − 2β   // search on from b(n), else from b(n + 1)
+      continue
+    if |e − A(n)| < β: e = v(n)             // a boundary event takes one value
+    if |e − A(n + 1)| < β: e = v(n + 1)     //   ("Boundary events" below)
+    if e ≥ A(n + 1): return list
+    if e ≥ A(n): append e to list           // an event before A(n) belongs to window n − 1 and is dropped
+    s = max(e + 10/1440, A(n) − 2β)        // restart 10 minutes after the event, never before b(n)'s start
 nextMoonEvent(t, geo, s, kind) = the first e ≥ t in E(w(t), kind) ++ E(w(t) + 1, kind),  else null
 moonEventsBetween(t0, t1, geo, s) = every e of both kinds in windows w(t0) … w(t1) with t0 ≤ e < t1,
                                     as [{ kind: 'rise' | 'set', jdUt: e }] sorted by jdUt, a rise before
@@ -4901,8 +5644,166 @@ moonEventsBetween(t0, t1, geo, s) = every e of both kinds in windows w(t0) … w
 - **Why the 10-minute restart.** A Moon event never follows another of the same kind within 10 minutes, because a
   rise needs a set in between. The restart avoids the post-event search quirk (Review log change 7) and still lets a
   window hold two events of one kind: near the poles a window can contain two rises.
-  - SE uses its sampling method (2-hour steps over a 26-hour horizon) beyond |φ| 60°. A rise and set pair less than
-    about 2 hours apart at grazing incidence could be missed. None was missed in validation.
+- **What one search sees.** SE's slow search from s, the search at every latitude (C51), samples the altitude 2 h
+  apart from s − 2 h to s + 26 h and halves each crossing between two samples of opposite sign. A rise and set (or a
+  set and rise) less than 2 h apart, the Moon grazing the horizon, can have no sample between them. SE finds such a
+  pair only through the culmination between them, and it looks for a culmination only at the samples from s to
+  s + 24 h: one above (or below) both its neighbours (`swe_rise_trans_true_hor`, `swecl.c`). So a search from s finds
+  every event from s to s + 24 h. After s + 24 h it can miss such a pair, when the sample at s + 26 h lies nearer the
+  culmination than the one at s + 24 h. Each result lies within 6.9 ms of the crossing it halves (20 halvings of a
+  2-h step) and after s (`t > tjd_ut` in `swecl.c`).
+- **Boundary events (C1 wave 3 review 2; Port-C ruling C88).** Windows n − 1 and n both search the hours around A(n),
+  each halving a crossing on its own 2-h grid: window n's first search samples at A(n) − 2 h + 2k h, and window
+  n − 1's restart 10 minutes after an event samples elsewhere. When the crossing lies within 6.9 ms of A(n), one
+  window's value can fall before A(n) and the other's after it, so both windows list it (or neither does). E(n)
+  therefore gives an event whose value lies within β of A(m) one value in both windows, v(m): window m's first search
+  F(m), memoised in the request (C88), or b(m) where F(m) returns an earlier event of the kind. Window m − 1 keeps it
+  when v(m) < A(m), window m when v(m) ≥ A(m).
+  - Measured before (COMPUTED, sweph 2.10.04, the review's `$SCRATCH/port/c/c1-w3r2-astro/dup.mjs` and `edge.mjs`;
+    `hinduGeometric`): at 67.07741172° N 25° E the moonrise whose crossing lies 1.0 ms after A(2460574)
+    (2024-09-19 18:00 LMT, 16:20 UT) was listed at A(n) − 4.4 ms by window 2460573, whose chain had restarted
+    10 minutes after a moonrise less than 24 h earlier, and at A(n) + 6.9 ms by window 2460574: two rises 11.3 ms
+    apart with no set between. `nextMoonEvent` returned the first from A(n) − 1 h and the second from A(n). With the
+    latitude tuned so that the crossing runs from 10 ms before A(n) to 10 ms after it in 0.25-ms steps, 9 of 81 rows
+    listed it twice, at 67.0774° N (window 2460574) and at 62.7308° N (window 2460576), and none lost it.
+  - **One value.** Two values of one crossing lie within 13.7 ms of each other, and two events of one kind lie more
+    than 10 minutes apart ("Why the 10-minute restart"). An event X with a value within β of A(m) has its crossing
+    within β + 6.9 ms of A(m). F(m) finds every event from its start, A(m) − 2 h, to A(m) + 22 h and returns the
+    first, so it returns X unless an earlier event of X's kind lies less than 2 h before X. That one lies more than
+    10 minutes before X, so before A(m) − 2β, and v(m) is then b(m), which starts after it and 1 to 3 s before X, so it
+    returns X. Either way v(m) is a value of X. An event whose values could fall on both sides of A(m) lies within
+    6.9 ms of it, so every value of it lies within β of A(m) and both windows take v(m). An event with a value
+    farther than β from A(m) lies more than 6.9 ms from A(m), so all its values lie on the same side of A(m).
+  - **The crossing's side (C88).** Where F(m) is SE's own search from A(m) − 2 h, its value lies on the same side of
+    A(m) as the crossing: that search samples at A(m) − 2 h + 2k h, one sample at A(m) (to SE's rounding of its sample
+    instants, about 40 µs), and a halving stays inside its step. F(m) is that search under `hinduGeometric`, and under
+    a refracted definition where §6.2.1 rule 7 keeps that search's result: by (a) in air without a fold when (5)
+    accepts it, and by (b) in air with a fold for a moonrise when A(m) − 2 h itself passes (5) and the result lies
+    before A(m) and passes (5). There a boundary event belongs to the window that holds its crossing, and
+    `nextMoonEvent` gives it from every instant up to its value, from A(m) − 1 h and from A(m) alike when the crossing
+    follows A(m). Only the side of A(m) is kept: the value lies up to 6.9 ms on either side of the crossing itself,
+    and from an instant between a value and its later crossing `nextMoonEvent` gives the next event of the kind
+    (COMPUTED, sweph 2.10.04, C1 wave 4 review 2, `$SCRATCH/port/c/c1-w4-rev2-ccp/valbefore.mjs` on the engine, run
+    again in `$SCRATCH/port/c/c1-w4-fix2/`, output `valbefore.out`: the moonset under `hinduGeometric` near
+    49.8069° N 25° E, window 2460590, with crossings A(n) + 7.202 to 7.926 ms and the value A(n) + 6.880 ms, gives
+    A(n) + 87 572.894 s from an instant between them).
+    - **In air with a fold the side is not kept.** There F(m) is the result of rule 7's march (c) for every moonset
+      and for every moonrise but one searched from inside the band (7b), as it is in any air where (5) rejects SE's
+      first result. The march's search starts at its sample p (a rise) or 2 h before it (a set), on a grid that need
+      not hold A(m). So F(m) lies within 6.9 ms of the crossing but on either side of A(m): a boundary event can lie
+      in the window of its value rather than of its crossing, and where the crossing follows A(m) and the value
+      precedes it, `nextMoonEvent` from A(m) gives the next event of the kind, about a day later, while from
+      A(m) − 1 h it gives this one. One value per event, and rises and sets alternating, still hold.
+    - Measured (COMPUTED, sweph 2.10.04, C1 wave 4 review 1, `$SCRATCH/port/c/c1w4r1-adv/foldside2.mjs` and, for
+      `hinduGeometric`, `foldside3.mjs`, on the engine, run again in `$SCRATCH/port/c/c1-w4-fix1/`, outputs
+      `fs_*.out`). Sea level, 1013.25 hPa, 25° E. The latitude is tuned so that the crossing (the reference point at
+      h_g, found from SE's own calls) runs from 10 ms before A(n) to 10 ms after it in 0.25-ms steps: 81 rows each.
+      - The disc centre's moonset at −50 °C near 51.489° N, window 2460590 (A(n) 2024-10-05 18:00 LMT): in 7 rows
+        the crossing follows A(n) and the value precedes it, and `nextMoonEvent` from A(n) gives the next day's
+        moonset. At 51.489162681° N the crossing is A(n) + 1.006 ms and the value A(n) − 0.523 ms, listed by
+        window n − 1; `nextMoonEvent` gives it from A(n) − 1 h and gives A(n) + 87 485.44 s from A(n). SE's own
+        search from A(n) − 2 h, which rule 7 does not take there, gives A(n) + 6.880 ms (`se_from_A2h.out`).
+      - The crossing before A(n) and the value after it, so the event lies in window n: 28 rows of the upper limb's
+        moonrise at −50 °C near 63.729° N, 22 of the disc centre's at −50 °C near 64.525° N and 14 of the upper
+        limb's at −100 °C near 61.606° N (window 2460574), and 22 of the upper limb's moonset at −50 °C near
+        51.955° N (window 2460590).
+      - In every row the event is listed once, and rises and sets alternate. In air without a fold none of 81 rows
+        has the value on the other side: the upper limb's moonset at 15 °C near 51.331° N, and the moonset under
+        `hinduGeometric` near 49.807° N.
+    - **Ruled (C124).** In air with a fold F(m) stays rule 7's result, as built: SE's own search from A(m) − 2 h is
+      not taken for such an event, and the side of A(m) is not kept there, as this item states. The "One value"
+      reading stands with it: v(m) is F(m), or b(m) where F(m) returns an earlier event of the same kind less than
+      2 h before. Both readings are confirmed as built, so the engine and the oracle twin are unchanged.
+    - b(m)'s samples lie 2 s off A(m), so its value can fall on the other side of A(m) by up to 6.9 ms. Until C88 every
+      boundary event took b(m): the review's moonrise at 67.07741172° N, 1.0 ms after A(n), was listed at
+      A(n) − 1.85 ms, so `nextMoonEvent` from A(n) gave the next day's moonrise (`$SCRATCH/port/c/c1-w3r3/dup.out`).
+      b(m) now serves only where two events of one kind lie less than 2 h apart. That needs a maximum and a minimum of
+      the Moon's altitude less than 2 h apart, where the Moon's declination changes nearly as fast as the daily swing of
+      its altitude (about 347.8° · cos φ per day): measured poleward of 88.8° only (COMPUTED, sweph 2.10.04,
+      `$SCRATCH/port/c/c1-w4/extrema2.mjs`, output `extrema-moon.out`: the Moon's true topocentric altitude every minute
+      of 2024–2025 at 0° E; the least time between a maximum and a minimum is 12.1 h at 60° N, 10.5 h at 85°, 7.3 h at
+      88°, 5.05 h at 88.5°, 3.05 h at 88.7°, and 8 minutes at 88.8° N, with the Moon's centre 0.87° above the horizon).
+  - **Both windows see it.** Window m − 1's chain runs until a value at or after A(m); window m's searches after its
+    first start at A(m) − 2β or later. A NONE from s means no event from s to s + 24 h; where that falls short of
+    A(n + 1) + β the chain searches on from the next boundary search, so window n sees every event from A(n) − 2β to
+    A(n + 1) + β. The one exception is a search that skips a short appearance past s + 24 h and returns a later
+    event: both would lie in its last 2-h step, three crossings in 2 h, which SE's halving does not separate.
+  - b(m) is never NONE where E(n) asks for it: the event lies 1 to 3 s after b(m)'s start. The engine throws
+    `INTERNAL` if it were. F(m) is not NONE there either, since the event lies about 2 h after its start; v(m) takes
+    b(m) should it be.
+  - Measured after C88 (COMPUTED, sweph 2.10.04, `$SCRATCH/port/c/c1-w4/edge4.mjs`, output `edge4.out`: the C1 wave 3
+    review 2's `edge3.mjs` on the engine, the same 81 rows at each latitude, with the side checked; these rows and the
+    independent ones below are `hinduGeometric`, and air with a fold is measured above): every one of the 162 rows lists
+    the moonrise once, in one window, at F(n)'s value, within 6.9 ms of the crossing (6.84 ms at most), with rises and
+    sets alternating from A(n) − 1 d to A(n) + 1 d. In every row the value lies on the crossing's side of A(n): 82 rows
+    before A(n), listed by window n − 1, and 80 after, listed by window n. In every row `nextMoonEvent` gives that value
+    from A(n) − 1 h, A(n) − 1 min, the earlier of A(n) and the value, and the value itself, and the next day's moonrise
+    from just after it; from A(n) − 1 h and from A(n) it gives the same event whenever the crossing follows A(n). The
+    review's case (`dup.mjs` again, `$SCRATCH/port/c/c1-w4/dup.out`) lists one rise, at A(n) + 6.88 ms, from A(n) − 1 h
+    and from A(n) alike. The review's 47 independent rows (2024–2026 at 59.5° to 64.5° N and 60.5° to 63.5° S, 2033–2034
+    at 70.5° to 73.5° N), with E(n) written again from this pseudo-code in pyswisseph
+    (`$SCRATCH/port/c/c1-w4/indep4/indep4.py`, output `c1-w4/indep4.out`), list 83 858 events against as many
+    brute-force crossings: none lost, added or repeated, none on the other side of a window start from its crossing,
+    each within 6.9 ms of it. Two are boundary events, each valued from F(m): a moonrise at 64.5° N 170° E 0.62 s before
+    a window start and a moonset at 63.0° N 170° E 0.68 s after one (each counted twice in the output's `boundaryFromF`,
+    once by each window's chain; C1 wave 4 review 1, `$SCRATCH/port/c/c1w4r1-adv/indep4_bnd.py`, `bnd645.err`,
+    `bnd630.err`). Away from such boundaries nothing changes: every window of 2026 at the four places of "Why the chain
+    starts 2 h early" has the events of the chain before C88, bit for bit, at the same cost
+    (`$SCRATCH/port/c/c1-w4/chain4.mjs`, output `chain4-2026.out`: no event of that year lies within β of a window start
+    there).
+- **Why the chain never restarts before b(n)'s start (C1 wave 3 review).** The first search, from A(n) − 2 h, finds
+  every event only to A(n) + 22 h. A restart 10 minutes after an event e finds every event only to e + 24 h 10 min,
+  short of A(n + 1) when e lies more than 10 minutes before A(n). C50 as first written restarted there, and stopped
+  at a first NONE, so it lost a short appearance or disappearance in the last hours of the window: window n + 1's
+  chain found it and dropped it as before A(n + 1). The chain therefore restarts at A(n) − 2β at the earliest, and
+  after a NONE it searches on from the next boundary search ("Both windows see it" above). It restarted at A(n)
+  until the C1 wave 3 review 2, which moved the floor to b(n)'s start, so that a boundary event before A(n) that
+  follows an event of its kind within the first search's 2 h is seen by window n too.
+  - Measured (COMPUTED, sweph 2.10.04, `$SCRATCH/port/c/c1-w3-adv-astro/moongraze.mjs`, the review's; outputs
+    `c1-w3-adv-astro/batch1.out` before and `$SCRATCH/port/c/c1-w3r/after.out` with the floor at A(n)): every
+    moonrise and moonset of 2024–2026, the years of the major lunar standstill, at 1013.25 hPa and 15 °C, against a
+    brute-force scan of the quantity SE halves (60-s steps, every extremum within 1° of the horizon refined, so no
+    short appearance is stepped over).
+  - C50 as first written, under `hinduGeometric`, lost one moonrise each at 60.5°, 61° and 62° N 25° E and at
+    Trondheim (63.4305° N 10.3951° E, 2025-08-30 15:48:49 UT, the Moon's centre above the horizon for 80 minutes),
+    two at Anchorage (61.2181° N 149.9003° W), and one moonset at 63° N 25° E. Under `upperLimbRefracted` it lost a
+    moonset at 62° N 25° E. Each lay 22.5 to 23.5 h after A(n). At 25° E it lost none at 23.18°, 45°, 60.0°, 60.2°,
+    61.5°, 64.15°, 65° or 68° N, nor at 60.8° S 45.6° W.
+  - The losses reach farther (C1 wave 3 review 2, an independent pyswisseph run,
+    `$SCRATCH/port/c/c1-w3r2-astro/indep_moon.py`, output `indep_moon.out`: 47 rows, 83 858 events, `hinduGeometric`
+    at 59.5° to 64.5° N 120° W, 60° E and 170° E and 60.5° to 63.5° S 140° E in 2024–2026, and 70.5° to 73.5° N 25° E
+    in 2033–2034, the minor standstill). C50 as first written lost 39 events there: at 60.0° to 64.5° N, at 60.5° to
+    63.5° S, and at 70.5° and 72° N, from 22.08 to 23.98 h after A(n). The chain with its floor at A(n) lost none of
+    them and added none.
+  - The chain above loses none, adds none and lists none twice. On the engine (`moongraze.mjs` again, output
+    `$SCRATCH/port/c/c1-w3r3/graze.out`): 28 rows of 2024–2026, every latitude at 25° E just named, 62.5° and
+    63.5° N, Anchorage, Trondheim and 60.8° S 45.6° W, and 62° S 25° E under `hinduGeometric`; 60° to 63° N 25° E
+    under both refracted definitions; Anchorage and Trondheim under `upperLimbRefracted`: 53 301 events, the
+    engine's count equal to the scan's in every row. In pyswisseph, from the pseudo-code above without the engine
+    (`$SCRATCH/port/c/c1-w3r3/indep3/indep3.py`, the review's script with this chain, output `indep3.out`): the
+    review's 47 rows, 83 858 events. Every event lies within 6.9 ms of the crossing.
+- **Why the chain starts 2 h early (Port-C ruling C50).** A Sun window's search starts hours from any sunrise, but
+  the Moon's events fall at any hour, so an event can follow A(n) by seconds. SE's fast search, which served the Moon
+  within 60° of latitude before C51, lost such events: it took the next day's when its first estimate lay more than
+  2° of hour angle before the start (§6.2.1 Known limit 4: five moonsets of 2026 at 59.5° to 60.0° N, 43 s to 3.3 min
+  after A(n), in −50 °C and −60 °C air). C50 starts the chain 2 h early so that a search begun before such an event
+  finds it. Under SE's slow search (C51) a search from A(n) loses no such event either (§6.2.1 Known limit 4), and
+  the chain above searches from b(n)'s start where a restart would fall before it. The early start stays, as ruled.
+  - Against a chain from A(n) (a first search from A(n), restarts 10 minutes after each event; COMPUTED,
+    `$SCRATCH/port/c/c1-w3r3/chain3.mjs`, output `chain3-2026.out`: every window of 2026, rises and sets,
+    `hinduGeometric` and `upperLimbRefracted` at 1013.25 hPa and 15 °C, at Ujjain, London, 59.5° N 0° E and
+    Trondheim) every window has the same events. The values differ in 31 to 36 of the 705 events at Ujjain, London
+    and 59.5° N and in 25 and 26 of the 577 and 569 at Trondheim, up to 8.7 ms apart (11.4 ms at Trondheim under
+    `hinduGeometric`), where the two chains halve the crossing on different brackets: mostly an event found from
+    b(n)'s start, whose grid lies 2 s from A(n)'s. Each result is SE's halving of the crossing, within 6.9 ms of it.
+  - Cost, in SE searches per window and kind (the same runs, one request per place and year): 2.04 to 2.05 at
+    Ujjain, London and 59.5° N, against 1.97 for the chain from A(n): one more search in a window whose first search
+    returns an event before A(n) (56 to 61 of 730 windows and kinds, about 8%). 2.10 at Trondheim, against 1.78 and
+    1.79: there the first search also returns NONE in 133 and 143 of 730, and the chain then searches from b(n) and,
+    when that returns NONE too (129 and 135), from b(n + 1). A request makes each boundary search once, so b(n + 1)
+    is also window n + 1's search after its own first NONE, and the F(m) a boundary event takes (C88) is window m's
+    first search, which the request makes anyway when it covers window m. The chain as amended in the C1 wave 3 review, with its
+    floor at A(n), made 2.04 to 2.05 and 2.04 (`$SCRATCH/port/c/c1-w3r/c50b-hg.out`, `c50b-ul.out`).
 - **Validation** (COMPUTED, `p11.cjs`): 90 days at New Delhi, Tromsø and Reykjavík against a brute-force 2-minute
   altitude scan. 0 missing, 0 extra, max |Δ| 1.99 min (the grid step); 395 events. The canonical result does not
   depend on the query instant. By contrast, a raw `rise_trans` started 0.5–5 min after an event at Tromsø returned
@@ -5022,7 +5923,8 @@ steps are interpolated linearly.
 
 - Speed = `calc_ut(..., SEFLG_SWIEPH|SEFLG_SPEED|SEFLG_SIDEREAL).data[3]` (°/day, sidereal; differs from tropical
   speed by ~4.0e-5 °/day, §2.2). SE-GEN 2.1.3: "The precision of daily motion is now better than 0.002" for
-  all planets".
+  all planets". Under `TRUE_CITRA`, `TRUE_REVATI` and `TRUE_PUSHYA` it is §2.2.1 (4)'s speed: the speed relative to
+  the mean equinox of date minus the rate of the mean ayanāṃśa without the Sun's deflection of the star.
 - `retrograde = speed < 0` for Mercury, Venus, Mars, Jupiter, Saturn. Sun and Moon: never retrograde (speed always
   > 0; engine asserts this). Nodes: §3.2.
 - Station instant: root of speed(t) = 0 by bisection on a bracket where the sign changes (tolerance 1 s).
@@ -5112,12 +6014,30 @@ Alternatives:
 - `combustion.measure = "longitude"` (DEFAULT; mainstream software practice — that JHora uses longitude is
   UNVERIFIED) or `"kalamsha"` (SS/Burgess): distance in oblique ascension at the birthplace:
   `OA(x) = RA(x) − asin(tan φ · tan δ(x))` (rising side; use oblique descension `RA + asin(tan φ tan δ)` when both
-  are on the western side), `d = |signedDiff(OA_planet, OA_sun)|`, compared with the same orbs. RA/δ from §1.2
-  equatorial flags. Undefined when |tan φ tan δ| > 1 → fall back to `"longitude"` with a warning. This variant is
-  provided for research; its exact Siddhantic procedure (SS 9.10–9.16, drkkarma) is UNVERIFIED in detail.
+  are on the western side, by the hour-angle rule below), `d = |signedDiff(OA_planet, OA_sun)|`, compared with the
+  same orbs. RA/δ from §1.2 equatorial flags. Undefined when |tan φ tan δ| > 1 → fall back to `"longitude"` with a
+  warning. This variant is provided for research; its exact Siddhantic procedure (SS 9.10–9.16, drkkarma) is
+  UNVERIFIED in detail.
   The warning is `COMBUSTION_KALAMSHA_FALLBACK` (info, `data: {body}`), message `No kālāṃśa distance for <id> at this
   latitude (it or the Sun does not rise and set here); ecliptic longitude used` (until 2026-12-09 "Kālāṃśa distance
   undefined for <id> …": "undefined" is a developer's word in a message).
+  - **The horizon: the hour-angle rule, a stated deviation from SS 9.2–9.5 (Port-C ruling C33).** "Both on the
+    western side" means that both hour angles H = LST − α lie in the open interval (0°, 180°) at the instant (LST the
+    local apparent sidereal time `sidtime(t) · 15 + λ`, α the right ascension; `ephemeris.ts` `combustion`);
+    otherwise the distance is taken in oblique ascension. This is not SS's rule. SS 9.2–9.5 (Burgess, re-read at
+    swaveda.com; IR-YO §11 R9) choose the horizon by the order of the longitudes: a graha whose longitude is less than
+    the Sun's is taken on the eastern horizon at sunrise (ascension), one whose longitude is greater on the western
+    horizon at sunset (descension; SS 9.5 adds six signs to both). Under SS's rule the horizon never changes with the
+    clock. Under the hour-angle rule a kālāṃśa flag can change where the graha or the Sun passes the meridian (yogas
+    §4.1 "The horizon": on New York 2021-02-15 Jupiter, Venus and Saturn leave combustion at 12:10:06.714 EST and
+    enter it again where each passes the lower meridian, while under SS's rule all three are combust all day).
+  - **Why the app keeps it.** The variant measures the distance at the chart's instant, as every other combustion
+    value here is a function of that instant, and the hour-angle rule reads "both on the western side" from where the
+    two bodies stand at that instant. SS 9.2–9.5 belong to the heliacal setting and rising at dusk and dawn, and fix
+    the horizon by the order of the longitudes whatever the hour. The variant is a research option, not the default,
+    and the rest of SS's procedure (SS 9.10–9.16, the dṛkkarma) is not followed, so the app claims neither horizon as
+    SS's whole procedure. A change of rule changes shown kālāṃśa flags and yogas §4.1's instants, so C33 keeps the
+    rule as built: adopting SS's rule is an open choice for the user, listed in the final report and not made here.
 - `combustion.saturnOrb` 15 (default, SS 9.6) or 16 (possible Santhanam reading, UNVERIFIED).
 
 Test vectors (COMPUTED, `motion.py`, `comb.py`; d = elongation in degrees):
@@ -5544,6 +6464,54 @@ by absolute path. All set `set_ephe_path(jyotish/resources/ephe)`.
 | `motion.py`, `st2.py`, `comb.py`, `yud.py`, `sp.py`, `app.py` | speeds, stations, elongations, combustion boundaries, yuddha pairs, sidereal speed, apparent-position effects |
 | `tz.cjs`, `tz2.cjs`, `n6.cjs`, `n7.cjs` | luxon gap/overlap detection, LMT-era detection, file-range probe, utc_to_jd |
 
+Port-C ruling C1 (§2.2.1), under `$SCRATCH/port/c/c1/` (2026-12-12):
+
+| Script | What it does |
+|---|---|
+| `probe1.mjs` | SE honours `SEFLG_NOGDEFL` in `get_ayanamsa_ex_ut` for modes 27, 28, 29 (and changes nothing for `LAHIRI`) |
+| `probe2.mjs` | the central difference of (2) at h = 2^-6 … 2^-16 d against a fourth-order difference: noise and truncation |
+| `probe3.mjs` | the usable range; the ayanāṃśa flags at and beyond its ends |
+| `probe5.mjs`, `probe7.mjs`, `probe8.mjs`, `probe9.mjs` | speed forms against the derivative of the longitude, by body and against `LAHIRI`'s; SE's rate of nutation against the derivative of Δψ |
+| `probe6.mjs` | §2.2.1's construction against `SEFLG_SIDEREAL` (nine bodies, 600 instants) and the houses against `houses_ex2(SIDEREAL\|NOGDEFL)` |
+| `accel.mjs` | the largest second derivative of (1) and (2) over 1800–2399, and around every passage of the star |
+| `table25.mjs`, `table25.py`, `dms.py` | §2.5's C1 rows in both libraries |
+
+Port-C rulings C27 (§6.2.1) and the C1 follow-ups, under `$SCRATCH/port/c/c1/`, `$SCRATCH/port/c/c1g/`, `$SCRATCH/port/c/c1-fix1/` and `$SCRATCH/port/c/c1-r3/` (2026-12-13):
+
+| Script | What it does |
+|---|---|
+| `c1/r14a.mjs`, `c1/r14b.mjs` | §6.2.1's polar examples; SE's first results in the polar grid of the measured table |
+| `c1g/r14e.mjs`, `c1g/band.mjs` | how far below h_g the false events lie; H, h_g and h_f over altitude, pressure and temperature |
+| `c1g/r14engine.mjs` | §6.2.1's rule run from SE's own calls beside the engine's `nextSunEvent` / `nextMoonEvent`, window by window, with a brute-force scan of the crossing (`BRUTE=1`) and the lost events (`DIAG=1`) |
+| `c1g/lowp.mjs`, `lowp2.mjs`, `lowp3.mjs`, `examples.mjs` | the engine against SE below 80 hPa and at negative elevations; the examples away from the poles |
+| `c1g/rate.mjs` | the largest altitude rate of the Sun and the Moon against rule 8's bound (rule 6's before C1 review 1) |
+| `c1g/size.mjs`, `size2.mjs` | §2.2.1 "Size": the deflection term against the distance from the passage |
+| `c1g/snap.mjs`, `cmp.mjs` | the engine's values before and after the memo change of §2.2.1 "Cost" |
+| `c1-fix1/rule.mjs` | §6.2.1 (1)–(5) and the band's fold (6) from SE's own calls; the rule as C27 first stated it; the brute-force crossing scan |
+| `c1-fix1/rule2.mjs`, `scan2.mjs` | rules 1–8 standalone (`LEVEL=L`), and the measured table's lost and false events against the brute-force scan |
+| `c1-fix1/scan.mjs` | the "before" columns: the rule as C27 first stated it against the same scan |
+| `c1-fix1/engcmp.mjs` | the engine's `nextSunEvent` / `nextMoonEvent` against `rule2.mjs`, bit for bit |
+| `c1-fix1/foldmap.mjs`, `bandcost.mjs` | which air has a fold (rule 6); the band's `refrac_extended` calls |
+| `c1-fix1/diag2.mjs`, `probe.mjs`, `prof.mjs`, `far.mjs`, `p7b.mjs`, `fastdiff.mjs` | single windows: the march's crossings, SE's first result, the graze, the sliver, (7b), the fast search's start dependence |
+| `c1-r3/fastrows.mjs`, `named.mjs` | C1 review 2: the fast search's table of "Measured" (the engine against SE's first result and a brute-force scan); the windows the march lost |
+| `c1-r3/foldonset.mjs`, `band.mjs`, `lead.mjs` | rule 6's onsets (the warmest T with a fold, by the engine's test); H, h_g, h_f, L, U of an air; airs with a fold where h_g lies above L (Known limit 2) |
+| `c1-r3/spike.mjs`, `spike2.mjs` | Known limit 1: a fold narrower than the 2^-10° grid |
+| `c1-r3/p7b.mjs`, `p7b2.mjs`, `moon595.mjs`, `truth45.mjs` | (7b) under the slow search; the 59.5° N moonrise; the 45° N sunset's brute-force crossing |
+| `c1-w3/slowfast.mjs` | §6.2 C51: SE's fast search against its slow one, every definition, by latitude |
+| `c1-w3/perfslow.mjs` | §6.2 C51 "Cost": IC §14's rise and set lines with and without the flag, in process |
+| `c1-w3/slowrows.mjs` | §6.2.1 "Measured" under the slow search, every SE call logged (C47's rejections), and the Moon's rows under C50 |
+| `c1-w3/hgabove.mjs`, `hgmax.mjs`, `graze70.mjs` | Known limit 2 without h_f: h_g − L over the observer range; the two grazes lost at 70° N, −500 m |
+| `c1-w3/foldonset.mjs` | rule 6's onsets with the band of C51 |
+| `c1-w3/c50diff.mjs` | §6.5 C50: the window chain from A(n) − 2 h against a search from A(n) |
+| `c1-w3/vec63.py` | §6.3's vectors under the slow search (pyswisseph) |
+| `c1-w3/accel25.mjs` | §2.2.1 "Smoothness": second differences over 0.25 d and 1 d |
+| `c1-w3-adv-astro/moongraze.mjs` (the C1 wave 3 review's) | §6.5: every moonrise and moonset of a span from the engine against a brute-force scan that refines every extremum near the horizon; `batch1.out` before the review's fix, `c1-w3r/after.out` after |
+| `c1-w3-adv-astro/kl4.py`, `drik.mjs`, `drik.py` (the review's) | Known limit 4: searches started just after a crossing; §6.3's Drik cell under both searches |
+| `c1-w3-adv-ccp/perflines.mjs`, `cold.mjs`, `fallback.mjs` (the review's) | §6.2 "Cost": lines 1 and 20 and the chart with sensitivity; lines 7 to 9 on a new year; the fast search's sunrises against C51's band |
+| `c1-w3r/c50b.mjs`, `win.mjs` | §6.5: the chain against a chain from A(n) and C50 as first written (events, bits, SE searches); single windows |
+| `c1-w3r/onset3.mjs`, `onset4.mjs`, `spike3.mjs` | rule 6 on a 0.01 °C grid from 100 °C; the grid points without a fold below an onset; an isolated point's run |
+| `c1-w3r/p7b.mjs` | (7b)'s 2-h bound: the windows where SE's result passes (5) |
+
 Node API shapes observed (sweph 2.10.04): `calc_ut → {flag, error, data:[lon,lat,dist,lonSpd,latSpd,distSpd]}`;
 `houses_ex2(jdUt, iflag, lat, lon, hsys) → {flag, error, data:{houses[12], points[8], housesSpeed, pointsSpeed}}`
 (note: `houses` is 0-based, 12 entries); `rise_trans(jd, ipl, starname|null, epheflag, rsmi, [lon,lat,alt],
@@ -5599,7 +6567,8 @@ press, temp) → {flag, error, data: jd}`; `utc_to_jd(y,m,d,h,mi,s,greg) → {fl
 4. Santhanam combustion table OCR readings for Saturn (15 vs 16) and Mars retrograde.
 5. Rashtriya Panchang's sunrise definition; the RP 2019 ayanamsa value (image in SE-GEN, not transcribed).
 6. Indian civil-time history beyond IANA: Calcutta Time until 1948, Bombay Time until 1955, war-time start
-   1941 vs 1942, DST 1962/1965/1971 (WP-TII secondary, partly "[citation needed]").
+   1941 vs 1942, DST 1962/1965/1971 (WP-TII secondary, partly "[citation needed]"). §4.5 offers these clocks only in
+   those periods and, for the two city clocks, within 50 km of each city ([IMPL], Port-C ruling C87).
 7. Measurement plane for graha-yuddha victory (latitude vs declination vs prime-vertical secondary).
 8. KP use of Placidus (KP Reader page reference not retrieved).
 9. Drik Panchang's Mean-node default (seen only in a search-result snippet).
@@ -6754,6 +7723,517 @@ Source: the review of the fifth follow-up (one minor finding, from before ruling
   - `oracle/tests/test_unknown_time.py` checks the vector on the oracle: its clock (this machine's tz database through
     LM-5) and the zone's LMT line as calendar zones, the ends and their 1 168 809 ms distance, and the hand relation
     with the oracle's Moon.
+
+### Port-C ruling C1: the star-anchored ayanāṃśas without the Sun's deflection of their star (2026-12-12)
+
+Answers IR-GO §10 R8 and IR-SKY §10 R17 (option a), which asked one question from one cause.
+- **Spec.** §2.2.1 is new: the rule, its size, the realization (1)–(7) with the rate of (3), why steps (4) and (5)
+  take their forms, the construction checked against SE, and the smoothness that restores IR-GO §1's uniqueness bound
+  and transits §3.2's coarse-pass premise. §1.2's flag table, §2.2's engine rule, §2.4's note, §5.1 and §7.1 point to
+  it. §2.5's rows of `TRUE_CITRA`, `TRUE_PUSHYA` and `TRUE_REVATI` are recomputed and marked "C1"; SE's former values
+  are kept in the note under the Spica table. §9 lists the scripts.
+- **Choices left to this spec by C1, and why.**
+  - The rate of the ayanāṃśa is a central difference of (2) over ±2^-10 d, clamped to the usable range. It is exact
+    arithmetic on the instants, second-order accurate (6.2e-11 °/d from a fourth-order difference), and never calls
+    SE outside the files. SE's own sidereal speed uses a backward difference over 0.001 d at TT; that form lags by
+    0.0005 d, and at the first instant of the range it would read the Earth from outside the files.
+  - Positions and speeds take the mean-equinox call minus (2) and (2)'s rate, the frame SE's own sidereal path uses.
+    The longitude equals the apparent longitude minus (1) to 4.1e-10″. The speed equals the tropical speed minus
+    (1)'s rate mathematically, and avoids SE's error in its rate of nutation (up to 9.9e-7 °/d).
+  - Lagna, MC and cusps take the tropical call minus (1), the frame SE's own sidereal houses use (bit for bit equal to
+    `houses_ex2(SIDEREAL | NOGDEFL)`).
+- **Engine** (`src/engine/ephemeris.ts`): `trueAyanamsaUt`, `meanAyanamsaUt`, `ayanamsaTt`, `siderealPosition`,
+  `bodyPositions`, `fixedStarSiderealLongitude` and the houses follow §2.2.1 under the three modes; one memo holds (2)
+  and its rate for the last instant, keyed by the instant, the sidereal mode, the ΔT model and the ephemeris path.
+  Every other mode takes the same SE calls as before.
+- **Tests** (`test/core/ephemeris.test.ts`): §2.5's C1 rows; a new block checks (1)–(5) against SE called directly
+  with the spec's flags and arithmetic, bit for bit (geocentric and topocentric, mean and true nodes, Ketu, the range
+  ends); every other mode against `SEFLG_SIDEREAL` bit for bit (positions, Lagna, MC, Placidus cusps); the speed's
+  departure from the derivative of the longitude equal to `LAHIRI`'s within 5e-9 °/d; Saturn 1997 under
+  `TRUE_PUSHYA` turning once, at 1997-08-01 16:16 UT within 4 min, where SE's own speed turns five times; and the
+  second derivative of (1) below 5e-5 °/d² around the 2026 passage of δ Cnc, where SE's exceeds 1e-2.
+- **Oracle twin.** `oracle/py/astro.py` and every oracle module that calls SE with `SEFLG_SIDEREAL` directly
+  (requests to C1-oracle) implement the same (1)–(7).
+- **Other files' tests that pinned the old values** (requests to their owners). IR-SKY §3.10's passage cases
+  (`test/engine/series.test.ts`, six) and IR-PA3 §2.5's (`test/panchanga/calendar-year.test.ts`, five) assert the
+  swing "until R17"; under C1 it is gone: GO4's Sun at the 2026 passage of δ Cnc departs from its series by at most
+  3.76e-8° (1.476e-3° before), PA1's sunLon by 8.87e-9° (5.239e-4° before). `test/integration/jpl-de440.test.ts`
+  asserted Spica at 180° within 6e-5″ under `TRUE_CITRA`; it is now 180° less Spica's own deflection (0.0061″ at r000),
+  which (6) keeps. IR-GO's V-GO1-04 holds SE's deflected instants as COMPUTED (`transits.md` Review log).
+- **Evidence.** `test/core/ephemeris.test.ts` 188 passed; the 100-case cross-check and the 324 match pairs have no
+  mismatches; `test/engine/transitSpans.test.ts` 145 of 146 (above).
+
+### Request R15 of IR-PA §11: two exports (2026-12-12)
+
+`src/engine/ephemeris.ts` exports `vedicDayIndexWith` (§6.4.2) and its type `WindowSunrise` (§6.4.3 "Search range")
+unchanged, so that IR-PA computes its p with the entry's own memoised R(n). No rule changed.
+
+### Port-C rulings C27 and C33; IR-PA3 R14, R15 and IR-GO R20, R21 (2026-12-13)
+
+- **C27 (request R14 of IR-PA §11).** §6.2.1 is new: the defect, with the polar examples and two away from the poles
+  (64.9° N at 300 m; Ujjain in 1 hPa and −100 °C); the rule (1)–(6) (its rule 6, a restart after each rejection, is
+  replaced by rules 6–8 in C1 review 1, entry below); the measured scan; the brute-force check; the known limit; the
+  cost. §6.2's former "Known defect" note points to it, and so does §6.5's SE call.
+  - **Choices left to this spec by C27, and why.** The band's lower end is SE's own horizon crossing h_g, found from
+    `refrac_extended` as SE's search finds it, not R0 read at apparent altitude 0: with the dip rule a real sunrise
+    seen from 1000 m lies 0.24° below R0 + s + |D| read that way. The band's ends are the least and the greatest of
+    H, h_g and (without the dip rule) the fast search's h_f, because below 80 hPa SE's refraction is negative: a band
+    [h_g − 0.01°, H + 0.01°] rejected every sunrise at Ujjain from 1 to 79 hPa (found while implementing,
+    `$SCRATCH/port/c/c1g/lowp.mjs`; a test now holds it). The scan starts 1° above H: from 0.1° it started below the
+    crossing at 1 hPa, −100 °C and a negative elevation (h_g read 0.1000° for 0.1380°). The restart step comes from a
+    bound on the altitude rate, so a rejection near the pole does not cost dozens of searches; its least value 2^-16 d
+    only has to exceed SE's bisection error, and 2^-10 d stepped over real risings (rule 6). The loop stops 2 d after
+    its start, beyond any caller's need.
+  - **Open (to the lead); closed by C1 review 1 (entry below).** A setting whose false crossings follow it inside SE's
+    2-hour step is lost (the known limit in §6.2.1 as first written). The rate given here was too low: it is none at
+    sea level near the poles, but 2 to 3 % of sunsets with the dip rule at 1000 m in −40 °C air, 11 to 16 % at 3000
+    to 5000 m in −30 °C air, 69 to 73 % at 4500 m in −25 °C air with the default 1013.25 hPa (Nagqu, 31.48° N, and
+    47.9° N), 16 to 24 % in 1100 hPa and −100 °C, and up to 66 % in 1 hPa and −100 °C; sunrises were lost too (up to 8 % at 47.9° N,
+    4500 m, −25 °C; 20 % in 1 hPa), and SE's search can return NONE where a sunrise exists (§6.2.1 "Measured",
+    "before" columns, of 244 windows a row). This entry also said that recovering the setting would take a root found
+    by the engine itself, so that the event would no longer be SE's. That was wrong: rule 7's march starts SE's own
+    search where its first step holds the real crossing alone, and every event is still one SE returns.
+  - **Engine** (`src/engine/ephemeris.ts`): `riseSetEvent` applies (1)–(6) under the two refracted definitions, for
+    the Sun and the Moon; `hinduGeometric` takes SE's result unchanged. The band is kept for the last (a, P, T, dip
+    rule).
+  - **Tests** (`test/core/ephemeris.test.ts`, block "§6.2.1"): the two polar examples give no sunrise, where the
+    Sun never reaches h_g; the two examples away from the poles give the crossing (31.9 and 9.4 min after SE's
+    rising false one); below 80 hPa and in usual air (Sun and Moon, rise and set, with and without the dip rule) the
+    events are SE's bit for bit; a polar sample in 1100 hPa and −100 °C has false SE events and none from the engine.
+  - **Oracle twin.** `oracle/py/astro.py` `_rise_trans` and its callers implement (1)–(6) (C1-oracle; done, and
+    rules 7–8 since: `_air`, `_rise_trans`).
+  - **Evidence.** `test/core/ephemeris.test.ts` 194 passed, `test/engine/transitSpans.test.ts` 146; in every scan of
+    §6.2.1 (all its rows, the known limit's and the Moon's) the engine's event equals the rule's in every window and
+    no false event is accepted; the 100-case cross-check has no mismatch in this spec's keys (its one mismatching
+    pattern, `series-ext.transit.elongation[*].sense`, is ruling C30's dump field, not yet in the oracle).
+- **C33.** §7.2 states the hour-angle horizon of `kalamsha` as a stated deviation from SS 9.2–9.5, with why the app
+  keeps it; the engine's comment says so. No value changes.
+- **IR-PA3 R14, IR-GO R20.** §2.2.1 "Size" said the term is under 0.01″ away from the passage; it changes sign at the
+  passage and is over 0.01″ for about 90 days a year. The paragraph now gives its value against the distance from the
+  passage for each star in 2026 (`size.mjs`, `size2.mjs`). No pinned vector of this spec or of transits.md relied on the
+  old bound; the test of 1 January 2000 (under 0.01″ there) still holds.
+- **IR-PA3 R15, IR-GO R21.** §2.2.1 "Cost" is new. The engine's memo of (2) and its rate is now by instant (it held the
+  last instant, C1 entry above), and a longitude alone no longer forms the rate. Every value is unchanged: charts,
+  transit lines 2 and 10–14 and the 2026 calendar year under the three modes and `LAHIRI` are equal before and after
+  (`snap.mjs`, `cmp.mjs`); a test checks the values against SE with the modes and instants in mixed order.
+
+### C1 review 1: §6.2.1 rules 6–8, the observer range, the memo's tests (2026-12-13)
+
+- **Lost events (review 1, two blockers).** The known limit of §6.2.1 was far wider than it said (the C27 entry above
+  now gives the measured rates): at Nagqu (31.48° N 92.06° E, 4500 m with the dip rule, 1013.25 hPa, −25 °C) most
+  days had no sunset, at 47.9° N 77° E in the same air sunrises were lost, and at 45° N, 1000 m, −40 °C the sunset of
+  2026-02-02 was lost. Cause: SE's slow search bisects onto a crossing at the edge of a fold, steps over the real
+  crossing when a sample lies inside a fold, or returns NONE when a culmination does. Remedy: rule 6 (the fold) and
+  rule 7: in air without a fold SE's first result, checked by (5); in air with a fold a march of the reference point
+  to the band's lower end L at the rate bound of rule 8, with one SE search from a start whose first step holds the
+  real crossing alone (and, for a rising whose start lies in the band, SE's search from the start first). Every event
+  is still SE's own result. The former rule 6 (a restart after each rejection) is gone. Measured: no lost and no
+  false event in any row of §6.2.1 "Measured", Sun and Moon, rises and sets, including every row of the former known
+  limit; the "Known limit" table is replaced by that table and by "Known limits". The march's level is L itself: on
+  L − 0.01° it missed the grazing sunrise of 2026-07-09 at 64.9° N (found while measuring, a test now holds it).
+- **Observer range (review 1, major).** An elevation from −1000 to below −500 m under `useElevation` threw
+  `EPHEMERIS_ERROR` beyond 65° of latitude (SE's slow search refuses it) and gave an event nearer the equator. §6.2
+  "Observer range" now bounds every rise and set search to SE's −500 … 25 000 m, with a typed `INVALID_INPUT` at every
+  latitude; PL-3 and §6.5 point to it. The IPC validators still accept −1000 m (a request to their owner).
+- **Wording (review 1, minors).** "The defect" called the region of false crossings a band, as (5b) calls the
+  acceptance band; it is now a fold, defined in rule 6. The R14 line under "Not changed, still open" pointed to an
+  entry "below" that is above, and was not open: it is removed.
+- **Engine** (`src/engine/ephemeris.ts`): `horizonBand` also finds the fold; `refractedEvent` applies rules 5–8;
+  `riseSetEvent` throws `INVALID_INPUT` outside the observer range; `EphemerisErrorCode` takes `INVALID_INPUT`, which
+  the IPC layer passes on by its code.
+- **Tests** (`test/core/ephemeris.test.ts`): the 45° N sunset (2461074.219727 within 7 ms), Nagqu (every civil day of
+  2026 has a sunrise and a sunset crossing h_g the right way, both refracted definitions), the sunrise at 47.9° N, a
+  sunrise where SE returns NONE (63.5° N), the graze, (7b) at 1 hPa; rule 7 rerun from SE's own calls equals the
+  engine bit for bit in each, and below 80 hPa at −100 °C; the polar test counts false SE sunrises and sunsets
+  separately; the observer range at 70° N and 45° N, −600 and 25 001 m, Sun and Moon, all three definitions, and its
+  ends. `test/core/ephemeris-ayanamsa-memo.test.ts` (new) counts SE's ayanāṃśa calls: one for a longitude or a
+  star at a new instant, three for a position, none on a repeat; a new mode, a fixed ΔT or a new ephemeris path
+  empties the memo; it holds 2^16 instants. The R15 test of §2.2.1 (4) now names only the values it checks.
+- **Oracle twin.** `oracle/py/astro.py` `_rise_trans` and its callers implement rules 6–8 and the observer range
+  (C1-oracle; done: `_air`, `_rise_trans`, `OBSERVER_ALT_MIN` / `OBSERVER_ALT_MAX`, `oracle/tests/test_astro.py`).
+
+### C1 review 2: §6.2.1 rule 7 under SE's fast search, the march at the range end, rule 6's onsets (2026-12-13)
+
+- **Lost sunrises under SE's fast search (review 2, two blockers).** Rule 7 ran the march in every air with a fold.
+  Under SE's fast search (no dip rule, the Sun at |φ| ≤ 65°, the Moon at |φ| ≤ 60°) its rising search from p, at
+  most 1.3 s before the crossing, returned the next day's rising whenever the fast search's own error put its
+  result before p (SE then searches again from the start + 0.5 d). At Fairbanks (64.84° N, sea level, 1013.25 hPa,
+  −50 °C, upper limb) 36 of the 365 Vedic days of 2026 had no sunrise, and so no sunset, vara, hora or ghaṭī; days
+  were lost at Yakutsk, Moscow, 58° N, 64.9° N and 65.0° N too, and a moonrise at 59.5° N. The former "Why rule 7"
+  said the march only moved the event by SE's start dependence (3.3 ms); that held only for the slow search. Remedy:
+  rule 7 (a) applies under the fast search in any air, since that search reads the true altitude only and a fold
+  cannot affect it; (b) and (c) apply under the slow search. Rule 3 states the fast search's latitude test and that
+  its steps read the true altitude; "Why rule 7" gives the reason and the loss; "Measured" has a table for the fast
+  search in air with a fold (no event lost or false, the engine equal to SE's first result in every window); (7b)'s
+  example is now one under the slow search (70° N at −500 m, 1 hPa, −100 °C). Known limit 4 is new: the fast search
+  can skip a setting that follows its start by a few minutes in cold dense air (SE's own result, kept in every air);
+  no canonical sunrise or sunset met it in the scans, and five moonsets of 2026 did.
+- **The march at the range end (review 2, minor).** The march evaluated the body's altitude up to s0 + 2 d and
+  beyond, so a polar window in the last days of the range threw `DATE_OUT_OF_RANGE` in air with a fold where usual
+  air gives no sunrise. Rule 7 (c) now stops at min(s0 + 2 d, jdUtMax), never evaluating past jdUtMax, and says
+  that the SE searches it starts still check the range.
+- **Rule 6 and the known limits (review 2, minor).** Rule 6's onsets were values on a coarse grid (−100, −60, −50,
+  −45, … −20, −10, 0, 15, 35, 100 °C; `foldmap.mjs`, up to 9000 m), and "none at −10 °C or warmer" was false, in
+  the observer range and within 9000 m too (7800 m with the dip rule, 1100 hPa, from −7.73 °C). Rule 6 now gives the onsets by the engine's own test on a
+  0.5-°C grid refined to 0.01 °C, the warmest up to 9000 m (−7.73 °C at 7800 m, 1100 hPa) and in the observer range
+  (+2.34 °C at 13 800 m, 1100 hPa). Known limit 1 said no air with only sub-grid folds was found; such air exists
+  (sea level, 1013.25 hPa, −45.52 °C, a run 6.6e-7° wide), with the chance that SE's slow search meets it. Known
+  limit 2 adds a setting whose crossing h_g lies above L below 80 hPa with the dip rule. Known limit 3 gives the
+  warmest folds.
+- **Engine** (`src/engine/ephemeris.ts`): `refractedEvent` takes SE's first result under the fast search
+  (`RISE_FAST_SEARCH_MAX_LAT_SUN` 65, `RISE_FAST_SEARCH_MAX_LAT_MOON` 60) and clamps the march to jdUtMax; the
+  comments of `refractedEvent` and `nextSunEvent` state the contract (null also when the march finds no accepted
+  event within 2 d).
+- **Tests** (`test/core/ephemeris.test.ts`, block "§6.2.1"): the windows the march lost (Fairbanks, Yakutsk twice,
+  Moscow, 64.9° N) equal SE's first result, lie within 1.5 s of a brute-force crossing written in the test, and have
+  a sunset and a vara; every 2026 sunrise at Fairbanks exists and is SE's first result; 65.0° N (fast search, SE's
+  first result) against 65.0001° N (slow search, the march, the crossing); the 59.5° N moonrise; (7b) under the slow
+  search beside (7a) under the fast one; the last windows of the range at 89° N in fold air give no sunrise; the
+  45° N sunset is checked against its brute-force crossing at full precision (2461074.2197269294, 7 ms; it was
+  pinned to 6 decimals, 6.1 ms from the crossing). The test's rule replica takes the fast search and the range clamp.
+- **Oracle twin.** The same rule 7 and the range clamp (C1-oracle; done: `_rise_trans` (7a)–(7c), the march ending
+  at min(s0 + 2 d, `JD_MAX`)).
+
+### C1 wave 3: SE's slow search at every latitude, the Moon chain, the memo, the height floor (2026-12-13)
+
+Rulings C47–C51 and C55 of `docs/plan/SCOPE.md`, and requests IR-GO R23 (1)–(3) and IR-SKY F5.
+
+- **SE's slow search at every latitude (C51).** Every rise and set search sets `SE_BIT_FORCE_SLOW_METHOD` (§6.2
+  "SE's slow search"). SE's fast search put a grazing event up to 116 s from the crossing (12 s in 1100 hPa at
+  15 °C at 65° N; 7.0 s for the Moon at 60° N in standard air); the slow search halves the crossing to 6.9 ms. The
+  rise and set series stay within their budgets in process (§6.2 "Cost"; noisy figures for the lead's quiet run),
+  so the flag is set at every latitude, not only poleward of 55°. Consequences:
+  - h_f, the fast search's level, is no longer an end of the band (rule 3, rule 5b): L and U are the least and the
+    greatest of H and h_g. Rule 6's onsets are unchanged (`c1-w3/foldonset.mjs`).
+  - Rule 7 (a) is the rule for air without a fold only; its fast-search branch is gone, and with it Known limit 4
+    (the fast search's skip), kept as a record. "Why rule 7" says why the march now serves every latitude.
+  - "Measured": the table of the fast search's places is measured again under the slow search (no event lost or
+    false, each within 6.9 ms of the crossing, one SE search per Sun event); the sea-level rows below 80 hPa, off by
+    up to 13.7 s at h_f before, lie within 6.8 ms.
+  - Known limit 2 is measured again without h_f: h_g lies above L = H below 80 hPa without the dip rule at a negative
+    altitude only (0.138° at −500 m, 1 hPa, −100 °C), and a graze between L and h_g is lost there (2 of 638 events at
+    70° N in that air). With the dip rule h_g can lie 0.915° above L, at the top of a narrow notch, and the crossing
+    near H follows it.
+  - §6.3's vectors are recomputed with the flag: four upper-limb times move by 0.01 s and London's of 2025-06-21 by
+    0.04 s; in pyswisseph every other value is the same at the precision shown. (One more moved: see the C1 wave 3
+    review below. The engine's SE 2.10.04 differs in ΔT and moves four more by one halving: §6.3 "ΔT".)
+- **The Moon's chain from A(n) − 2 h (C50).** §6.5 E(n) starts its chain 2 h before A(n) and keeps the events from
+  A(n) on. Under the slow search it loses no event against a chain from A(n); it changes the last bits of an event in
+  about 5% of windows (up to 11.5 ms, `c50diff.mjs`). (False: it lost short appearances late in a window; see the C1
+  wave 3 review below.)
+- **C47 (no event lost to a rejected false one): read as met by rule 7, no new rule** (C88 later set two
+  conditions on that reading; see the wave 4 review 2 entry). The ruling answered a question asked
+  against C27's first rule (a restart after each rejection), under which 2 to 3% of sunsets with the dip rule were
+  lost after a rejected false setting. Rule 7's march (C1 review 1, confirmed by C48) replaced that restart: it starts
+  SE's own search where its first step holds the real crossing alone. In every row of "Measured" (C1 wave 3,
+  `slowrows.mjs`, every SE call logged: 30 rows of the Sun and the Moon, sea level, 1000 m and 4500 m with the dip
+  rule, −500 m, 1 to 1100 hPa, −100 to 15 °C) no SE result for a setting was rejected below the band and no event
+  was lost to one, so the bisection C47 adds would never run there; every event is SE's own, and none needs marking
+  in the dump. The losses that remain (Known limits 1 and 2) follow no rejection. Raised with the lead.
+- **C48.** Rule 7 stands as confirmed, including SE's result from a later start (up to 3.3 ms from its first result).
+- **C49.** PL-3: the IPC validators and the stored home place bound an elevation to −500 … 9000 m, the searches'
+  own floor (requests to their owners).
+- **The memo (C55: IR-GO R23 (3); R23 (2) and IR-SKY F5).** §2.2.1 "Cost": two tables of 2^16 instants, a lookup
+  reading both; the current one becomes the previous one when full, so a run of line-11-sized requests no longer
+  clears it partway through. The comment and the spec name GO4's 68 311 instants and a topocentric Moon's 701 281 as
+  larger than one table, at no cost in values.
+- **Smoothness (IR-GO R23 (1)).** §2.2.1's second derivatives of (2) are recomputed on a 0.25-d step (1.89e-6,
+  1.88e-6, 1.96e-6 °/d²); the 1/64-d step read SE's own irregularities.
+- **Engine** (`src/engine/ephemeris.ts`): `riseSetEvent` ors `SE_BIT_FORCE_SLOW_METHOD` into every `rsmi`;
+  `horizonBand` drops h_f; `refractedEvent` loses its fast-search branch (`RISE_FAST_SEARCH_MAX_LAT_SUN`,
+  `RISE_FAST_SEARCH_MAX_LAT_MOON` removed); `moonWindowEvents` starts at A(n) − 2 h; `starAyanamsaEntry` keeps two
+  tables.
+- **Tests** (`test/core/ephemeris.test.ts`, block "§6.2.1"; `test/core/ephemeris-ayanamsa-memo.test.ts`): the test's
+  replica of SE's call sets the flag and its band has no h_f; (7b) at 70° N and Ujjain at −500 m within 7 ms of a
+  brute-force crossing, and its 2-h bound (C1-oracle's case, 3 s after a 70° N sunrise); the sunrises the march lost
+  under the fast search are each within 7 ms of the crossing, with a sunset and a vara; every 2026 sunrise at
+  Fairbanks crosses h_g; at 65.0° N every third sunrise of 2026–2027 is rule 7's and crosses h_g, where the fast search
+  was over a minute off; the 59.5° N moonrise is the window chain's; a Moon window whose chain changes the event's
+  last bits (C50); §6.3's upper-limb pins recomputed; the memo holds an instant across a table's rotation.
+- **Oracle twin** (request to C1-oracle): the flag on every `rise_trans` call (`oracle/py/astro.py`, and every
+  module that calls `rise_trans` itself), `_air` without h_f, `_rise_trans` without its fast branch, `MoonWindows`
+  from A(n) − 2 h, and the §6.3 pins of `oracle/tests/test_astro.py`.
+
+### C1 wave 3 review: the Moon chain's reach, C51's cost and twin, the fold's onsets (2026-12-14)
+
+- **Lost moonrises and moonsets (review, blocker).** C50's chain as first written restarted 10 minutes after an event
+  before A(n), and stopped when its first search, from A(n) − 2 h, returned NONE. SE's slow search finds a short
+  appearance or disappearance (a rise and set with none of its 2-h samples between them) only through a culmination
+  at one of its samples from the start to 24 h after it, so both searches could miss one in the last 2 h of the
+  window, which window n + 1's chain then found and dropped. In 2024–2026, the years of the major lunar standstill,
+  seven moonrises and moonsets were lost so under the default `hinduGeometric` at 60.5° to 63.4° N (Trondheim and
+  Anchorage among them), and one moonset under `upperLimbRefracted` at 62° N. The wave 3 entry's "it loses no event
+  against a chain from A(n)" was false: `c50diff.mjs` measured 23.18°, 51.5° and 59.5° N only, where the Moon never
+  grazes, and `slowrows.mjs` the first event of each window only. Remedy, C50 kept (the chain still starts at
+  A(n) − 2 h and drops the events before A(n)): the chain never restarts before A(n), and when its first search
+  returns NONE it searches again from A(n). §6.5 gives "What one search sees", the reason and the measurements: no
+  event lost or false at 60° to 68° N, 60.8° and 62° S and the review's places in 2024–2026, and the same events as
+  a chain from A(n) in every window of 2026 at four places, bit for bit in all but 1 or 2 of 730. The C50 entry's
+  cost, one SE search per window and kind, is one in a window whose first search returns an event before A(n) or
+  NONE: about 8% of windows and kinds away from the poles. The Moon's rows of §6.2.1 "Measured" are measured again
+  under this chain.
+- **C51's cost (review, majors).** §6.2 "Cost" left out the lines that run rise and set searches against tighter
+  budgets: line 1 (BT6's trial chart, 7 searches, 15 ms), the natal chart with sensitivity (13 searches, D36's
+  35 ms) and line 20 (BT1, 19 searches, 150 ms). It now gives them, says that lines 7 and 9 make no `rise_trans`
+  search at all, and states C51's condition as pending the lead's quiet bench run. It also says what the fallback
+  (the flag poleward of 55° only) takes besides the flag: h_f back as an end of the band where the fast search runs,
+  and rule 7 (a)'s fast branch, in both twins.
+- **Twins (review, blocker).** §6.2 "Twins" said the oracle sets the flag; it does not yet. It now says the twin is
+  pending (requests to C1-oracle) and what the cross-check shows until it lands.
+- **Rule 6's onsets (review, minor).** At 1000 m with the dip rule the test finds a fold at −35.93 °C, above the
+  −36.19 °C given. A scan of each row on a 0.01 °C grid from 100 °C (`c1-w3r/onset3.mjs`, `onset4.mjs`) finds such
+  isolated points in every row but 7800 m and 13 800 m, the warmest at −9.76 °C (9000 m, 1100 hPa, dip rule): narrow
+  runs of app ≥ H that the grid hits. Known limit 1 now says such runs lie in far warmer air too (at −21.72 °C and
+  −21.5 °C at sea level and 1013.25 hPa) and that rule 6's bracketed temperatures, up to −9.76 °C, are the points
+  where the test hits one (this entry first gave −9.86 °C and "as warm as −21.5 °C"; corrected in the C1 wave 3
+  review 2, whose independent scan of the rows matches rule 6). It moves the onset at
+  9000 m with the dip rule from −19.50 to −23.51 °C at 1013.25 hPa and from −17.95 to −18.40 °C at 1100 hPa. Rule 6
+  gives every row's points.
+- **Known limit 4 (review, minor).** It said SE's slow search can return an event whose crossing lies up to 6.9 ms
+  before its start. A halving stays inside its step and SE returns only a result after its start: corrected, with
+  the review's check.
+- **§6.3 (review, minor).** The upper-limb sunset of the Drik cross-check moved under the slow search from
+  17:35:36.549 to 17:35:36.552 IST, 17:35:36.6 at the precision shown; the wave 3 entry missed it. Both hold for
+  pyswisseph's values; the engine's own ΔT moves London's Hindu sunset of 2025-06-21 past the digit shown (§6.3 "ΔT",
+  C1 wave 3 review 2).
+- **Wording (review, minors).** Rule 3 names h_f, which "Measured" and its table use. §6.5's bullet on rule 7 says
+  that SE's NONE is the event too, as (7a) does.
+- **Engine** (`src/engine/ephemeris.ts`): `moonWindowEvents` searches again from A(n) after a first NONE and
+  restarts at max(e + 10 min, A(n)); the comments of `moonWindowEvents` and `refractedEvent` state the rule.
+- **Tests** (`test/core/ephemeris.test.ts`): the review's six windows (Trondheim, Anchorage twice, 60.5°, 63° and
+  62° N), each with every event against a brute-force scan of the window, within 7 ms, and SE's first search of the
+  window shown to miss the event; the C50 test rewritten (Ujjain: the restart at A(n) gives SE's search from A(n),
+  bit for bit; Trondheim: a restart that follows A(n) changes the last bits only, each within 7 ms of the crossing);
+  (7b)'s 2-h bound with SE's result passing (5) in both rows (disc centre from window 2461075, upper limb from
+  2461074);
+  the 65.0° N test says every third sunrise; the 59.5° N moonrise is 2026-04-07's; the Drik pin is 17:35:36.6, each
+  within half its last digit.
+- **Oracle twin** (request to C1-oracle): `oracle/py/sunwin.py` `MoonWindows.E` as §6.5 now gives it, with the
+  wave 3 requests.
+
+### C1 wave 3 review 2: the Moon's boundary events, §6.3's ΔT, C51's pins elsewhere (2026-12-14)
+
+- **Boundary events (review 2, blocker).** E(n) could list one moonrise twice when its crossing lay within 6.9 ms
+  after A(n): window n − 1, restarting 10 minutes after a moonrise less than 24 h earlier, and window n, from
+  A(n) − 2 h, halved it on different 2-h grids and each kept its own value. At 67.07741172° N 25° E the rises lay
+  11.3 ms apart with no set between, and `nextMoonEvent` gave one from A(n) − 1 h and the other from A(n). C50 as
+  first written and the oracle's chain from A(n) do the same. The mirror case, an event in neither window, was not
+  seen, but the same values allow it. §6.5 "Boundary events" now gives an event within β = 1 s of A(m) one value in
+  both windows, b(m), the search from A(m) − 2β; the chain's floor moves from A(n) to A(n) − 2β, b(n)'s start; after
+  a NONE whose 24 h end before A(n + 1) + β the chain searches on from b(n) (when before it) or b(n + 1); a request
+  makes each search once. "What one search sees" adds that each result lies after its start and within 6.9 ms of its
+  crossing. Measured (§6.5): the review's 162 boundary rows list the moonrise once, in one window, with one
+  `nextMoonEvent` from every instant before it (`c1-w3r3/edge.out`); the rows of "Why the chain never restarts" on
+  the engine (`graze.out`, 28 rows of 2024–2026) and the review's 47 independent rows in pyswisseph from the spec's
+  pseudo-code (`indep3.out`) lose, add and repeat no event; against a chain from A(n) every window of 2026 at four
+  places has the same events, at 2.04 to 2.10 searches per window and kind (`chain3-2026.out`).
+- **The record (review 2, minor).** "Why the chain never restarts" gave the places where C50 as first written lost
+  no event as if by latitude: they were measured at 25° E. It now says so and adds the review's sweep, which found
+  39 losses from 60.0° to 64.5° N and S and at 70.5° and 72° N in 2033–2034, 22.08 to 23.98 h after A(n).
+- **Cross-references (review 2, minors).** E(n)'s comment and the `moonWindowEvents` comment cited a "Coverage"
+  bullet that §6.5 does not have (§6.4.4's is another); both cite "What one search sees".
+- **§6.3's ΔT (review 2, minor).** The vectors are pyswisseph 2.10.03's under its ΔT; the engine's SE 2.10.04 takes
+  0.13 to 0.15 s more in 2025, and under the slow search that moves four of the values by one halving, London's Hindu
+  sunset of 2025-06-21 across the digit shown (engine 20:14:34.457, pyswisseph 20:14:34.443). §6.3 "ΔT" says so, and
+  the wave 3 entry and its review now say which build each statement holds for. The tests check each value under
+  pyswisseph's ΔT (`withUserDeltaT`) to half its last digit (they allowed a little more: 0.06 s for the sunsets of
+  0.1-s precision, 6e-7 d for the sunrise JDs), and the engine's own ΔT within one halving of that.
+- **Observer range (review 2, blocker on the validators).** §6.2 said the validators accept the −500 m floor; they
+  do not yet. It now says they are to, what passes until they do (an elevation from −1000 m to below −500 m that
+  makes every rise and set search throw with `useElevation`), and PL-3 names the four places. C49's requests stand.
+- **Rule 6's onsets (review 2, minor).** The wave 3 review's entry gave −9.86 °C as the warmest isolated point and
+  paraphrased Known limit 1 as "as warm as −21.5 °C"; both corrected (−9.76 °C at 9000 m, 1100 hPa, dip rule).
+- **C51's pins in other lanes (review 2, blocker and major).** C51 moves every rise and set by milliseconds, and the
+  package check fails until these move with it (requests to their owners, with the oracle twin's): the epoch-0
+  golden's sunrise and sunset fields (`test/fixtures/settings-epoch0-golden.json`, read by
+  `test/core/settings-epoch.test.ts` and `test/panchanga/calendar-ayanamsa.test.ts` P4); BT6's vara changes R0023,
+  R0026 and R0043 (`test/core/trial-offset.test.ts`); `test/core/time.test.ts` :1684, :1789 and :1909;
+  `test/core/tz-seam.test.ts:152`; and Trondheim 2025-06-21 under `upperLimbRefracted`, which C51's first requests
+  left out of the panchanga spec and the oracle: panchanga.md §17.4's U row becomes 03:02:37 / 23:37:53 / 03:02:54
+  CEST (from 03:02:38 / 23:37:53 / 03:02:55) and §17.8's U segments Rahu 08:11:26–10:45:50, Yamaganda
+  15:54:39–18:29:04, Gulika 03:02:37–05:37:01 and Abhijit 12:39:04–14:01:25 (COMPUTED, the engine's `dayPanchanga`,
+  `$SCRATCH/port/c/c1-w3r3/trondheim17.mjs`; the H row and segments keep every second), then
+  `test/panchanga/day.test.ts` :89, :214 and :283 and `oracle/tests/test_panchanga.py:211`.
+- **C47 (review 2, minor).** The wave 3 entry's reading, C47 met by rule 7's march with no engine bisection and no
+  mark in the dump, is still the lead's to confirm or amend; SCOPE's C47 is unchanged.
+- **Engine** (`src/engine/ephemeris.ts`): `moonWindowEvents` takes the request's searches (a map by kind and start),
+  gives an event within 1 s of A(n) or A(n + 1) that boundary's search value, restarts at
+  max(e + 10 min, A(n) − 2 s), searches on after a NONE as above, and throws `INTERNAL` should a boundary search
+  return NONE; `nextMoonEvent` and `moonEventsBetween` make one map per call.
+- **Tests** (`test/core/ephemeris.test.ts`): the review's two boundary windows (67.0774° N and 62.7308° N 25° E,
+  September 2024): the crossing within 2 ms of A(n), the two windows' own searches on either side of it, the
+  moonrise listed once at b(n)'s value and in one window, rises and sets alternating, and `nextMoonEvent` giving it
+  from every instant up to it and the next day's after it; the C50 test (Ujjain's event is the search from
+  A(n) − 2 s) and the late-window test as amended; the test's replica of E(n) with the boundary rule; §6.3 under
+  both ΔT.
+- **Oracle twin** (request to C1-oracle): `MoonWindows.E` as §6.5's pseudo-code now gives it (β, b(m) once per
+  request, the floor, the NONE tail), with the requests of the wave 3 entry and its review, and
+  `oracle/tests/test_panchanga.py:211`.
+
+### C1 wave 4: the historical clocks, the boundary value, C47 by rule 7, C51 without a fallback (2026-12-14)
+
+Rulings C87 and C88 of `docs/plan/SCOPE.md` (C88 settles C47, C50, C51 and, with the same bench, C55), and requests
+IR-GO R24 and IR-SKY R18 and R22.
+- **India's historical clocks (C87; S12 items 28–30, review items "§4.5").** §4.5 "Which clocks are offered" gives
+  each clock its period and place: Calcutta time 1884–1948 and Bombay time 1884–1955 within 50 km of the city's
+  reference point (GeoNames 1275004 Kolkata, 1275339 Mumbai; haversine on R = 6371.0088 km; the 50 km an [IMPL]
+  convention), War time on tzdb's two spans compared on the reading as entered, Madras time, IST and LMT on every
+  date. Sources: WP-TII and IANA's Asia/Kolkata lines and notes, as §4.5 quotes them; the vectors C87-01 to C87-26
+  are derived, with their working. A Bombay birth of 1950-03-10 is offered Bombay time, Madras time, IST and
+  LMT, no longer War time or Calcutta time. LM-10 item 4 and §11 item 6 follow. The engine, the oracle, the renderer
+  mock, the vectors and S12's example follow by requests (`resolve.ts` and `src/shared/constants/time.ts` to the hub).
+  S12 has landed C87 in its example (IN-sandhi.md §4), unit tests (`test/ui/instruments/sandhi.test.ts`, "other
+  clocks") and e2e step (`test/e2e/steps/instruments/sandhi.mjs`): the Bombay chart of 1950 is offered Madras time,
+  its mean time and Bombay time, no War time and no Calcutta time.
+- **The boundary value (C88; review 2's blocker, item "Boundary events").** C88 gives an event within β of A(m) one
+  value, window m's first search F(m), memoised in the request. Review 2's rule took b(m), the search from A(m) − 2β,
+  whose samples lie 2 s off A(m): at 67.07741172° N it listed the moonrise of 2024-09-19 at A(n) − 1.85 ms though its
+  crossing lies 1.0 ms after A(n), so `nextMoonEvent` from A(n) gave the next day's moonrise, against C88's test. F(m)
+  has a sample at A(m), so its value lies on the crossing's side of A(m) (§6.5 "The crossing's side"), where F(m) is
+  SE's own search from A(m) − 2 h; in air with a fold it is not (the wave 4 review 1 entry). v(m) is F(m) unless F(m)
+  returns an earlier event of the kind, which needs a maximum and a minimum of the Moon's altitude less than 2 h apart,
+  poleward of 88.8° only; there v(m) is b(m), and the chain keeps b(m) and the NONE tail of C50 (b), which C88 confirms.
+  Measured (§6.5 "Measured after C88"): the review's 162 rows, each on the crossing's side; the review's 47 independent
+  rows from the pseudo-code in pyswisseph, 83 858 events with none lost, added, repeated or on the wrong side; 2026 at
+  four places bit for bit as before.
+- **C47 by rule 7 (C88).** §6.2.1 "No true event lies between a rejected result and the next search" states
+  why: a rejected result of (a) or (b) starts the march from s0, and the march's own searches return the real
+  crossing, so (5) rejects nothing there but Known limit 2's grazes (and, for the Moon, nothing is claimed poleward
+  of 88.8°). The synthetic test plants a false setting 5 minutes before and 5 minutes after the true one at
+  Ujjain; the true one is found within 6.9 ms of the brute-force crossing. The oracle's synthetic test is requested
+  of C1-oracle. No engine bisection, no dump mark. C88's second condition is not met: the wave 4 review 2 entry.
+- **C51 without a fallback (C88).** §6.2 "Cost" gives the lead's quiet bench of 2026-12-14 and drops the fallback
+  (the flag poleward of 55° only) with what it would have taken. The figures under 15 ms are thin, so the final
+  gate's bench judges them again. No budget changes (C55: line 2 94.1 ms against 150, line 11 259 ms against 500,
+  GO5 24.0 ms under the default settings; no slow series named).
+- **Twins and the validators (review items, verified).** The oracle's C51 twin has landed: the cross-check of 100
+  cases shows no mismatch and a difference of 0 on every key derived from a sunrise or a Moon event (§6.2 "Twins").
+  The validators, the stored home place and the input form bound an elevation to −500 … 9000 m (§6.2 "Observer
+  range", PL-3). The oracle's v(m) is still pending (`oracle/py/sunwin.py` `MoonWindows._boundary`).
+- **Memo wording (IR-GO R24).** §2.2.1 "Smoothness" prints κω² = 1.685e-6 °/d² with its working; "Cost" and the
+  `starAyanamsaMemo` comment say the rate can be computed twice at one instant in the one case IR-GO §9.3 names.
+- **GO6's count (IR-SKY R18, R22).** `wholeSignHouse` and the transit house of `src/engine/transits.ts` call
+  `houseFrom` of `@shared/astro/houseFrom`; no value changes. R19 to R21 are other files' (`matching.ts`, `kuja.ts`,
+  `panchangaPeriods.ts`).
+- **Engine** (`src/engine/ephemeris.ts`): `moonWindowEvents` takes v(m) for a boundary event; the import of
+  `houseFrom`; comments. (`src/engine/transits.ts`): the local `houseFrom` copy is gone.
+- **Tests** (`test/core/ephemeris.test.ts`): the boundary test at 67.0774° N and 62.7308° N asserts F(n)'s value on
+  the crossing's side of A(n), in window n, rises and sets alternating, and `nextMoonEvent` the same from A(n) − 1 h,
+  A(n) − 1 min, A(n) and the event; the test's replica of E(n) takes v(m). New
+  `test/core/ephemeris-planted-search.test.ts`: C47's synthetic test, and v(m) = b(m) with an earlier moonrise
+  planted as F(n)'s result.
+
+### C1 wave 4 review 1: the boundary value's side in air with a fold, C47's test narrowed (2026-12-14)
+
+Each item verified first, by running the review's scripts again (`$SCRATCH/port/c/c1-w4-fix1/`, the same outputs).
+- **The crossing's side (review items 1 and 16).** It holds only where F(m) is SE's own search from A(m) − 2 h:
+  under `hinduGeometric`, and under a refracted definition in air without a fold whose first result (5) accepts. In
+  air with a fold F(m) is rule 7's march, whose SE search lies on a grid that need not hold A(m), so a boundary value
+  can fall up to 6.9 ms on the other side of A(m), and `nextMoonEvent` from A(m) can skip an event whose crossing
+  follows A(m). §6.5 "The crossing's side" states the limit with the review's measurements: 7 of 81 rows of the
+  disc centre's moonset at −50 °C near 51.489° N, 14 to 28 of 81 rows in each of four cases with the crossing before A(n), and none
+  in usual air or under `hinduGeometric`. C88's two test places, under `hinduGeometric`, keep the side. The other
+  option, SE's own search from A(m) − 2 h where its result lies within β of A(m) and (5) accepts it, is a rule change
+  beyond C88's words, raised with the lead; the engine is unchanged meanwhile. `moonWindowEvents`'s comment says the
+  same. New test: the 51.489162681° N moonset of window 2460590, listed once, by window n − 1, at F(n)'s value
+  A(n) − 0.523 ms, within 6.9 ms of its crossing at A(n) + 1.006 ms, rises and sets alternating, and `nextMoonEvent`
+  giving it from A(n) − 1 h and the next day's from A(n), as the limit states.
+- **C47's synthetic test covers rule 7 (a) (review item 12).** In air with a fold a setting comes from the march (c),
+  which has no step back: planted as the march's own result, a rejected false setting loses the true one (the next
+  day's sunset, 86 423 s later, at Ujjain at 1000 m with the dip rule in two airs with a fold). §6.2.1 states this,
+  says which rules the test covers, and that for (c) C47 rests on the argument alone. Whether that meets C88's second
+  condition for (c), or C47's bisection is owed there, is raised with the lead. The test's title names rule 7 (a).
+- **Counts, dates and words (review items 13, 14, 15 and 17).** The independent rows hold 2 boundary events, not 4:
+  each was counted once by each window's chain. A(2460574) is 2024-09-19 18:00 LMT (16:20 UT), and its moonrise is
+  that day's. §6.2 "Twins" says that until the oracle's v(m) lands the twins can list a boundary event in different
+  windows, with `nextMoonEvent` from A(m) a whole event apart (23.6 h in C88's case). The planted test's comments:
+  the moonrise's crossing lies 1.0 ms after A(n); 5 minutes early the reference point stands about 0.6° above the
+  band, 5 minutes late about 1.1° below it.
+- **Other lanes' items, filed again (review items 2 to 11).** The oracle's v(m), its C88 boundary test and its
+  planted C47 test (C1-oracle). C51's re-pins: panchanga.md §15.11, §17.4 and §17.8 first, then `day.test.ts` and
+  the epoch-0 golden. C87's War time title in the form (§4.5 "War time's title"). S12 had already landed C87 in its
+  sandhi example, unit tests and e2e step (the wave 4 entry), so nothing is filed for it.
+- **Engine** (`src/engine/ephemeris.ts`): comments only (`moonWindowEvents`). **Tests**: `test/core/ephemeris.test.ts`
+  (the boundary moonset in air with a fold); `test/core/ephemeris-planted-search.test.ts` (title and comments).
+
+### C1 wave 4 review 2: C88's open condition stated, the side up to the value, the planted test's start (2026-12-15)
+
+Each item verified first (`$SCRATCH/port/c/c1-w4-fix2/`).
+- **C88's second condition (review blockers on C47).** §6.2.1 no longer reads as if C88's amendment of C47 held: its
+  opening names C88's two conditions, and "Checked" says the second is not met (the oracle's planted test has not
+  landed, and for (c) no plant can pass), so that by C88's words C47's bisection is owed for a rejected result of
+  (c). It is not built: the lead is asked again to rule, and "Checked" names what a bisection rule would have to
+  settle below 80 hPa, where the real crossing can lie up to 0.14° above L. The wave 4 entry's "C47 met" now reads
+  "C47 by rule 7", with a pointer here.
+- **The crossing's side (review item on §6.5).** `nextMoonEvent` gives a boundary event from every instant up to its
+  value, not up to its crossing: the value lies up to 6.9 ms on either side of the crossing, and from an instant
+  between a value and its later crossing the next event of the kind is given (the review's `valbefore.mjs`, run
+  again: the moonset under `hinduGeometric` near 49.8069° N, window 2460590, crossings A(n) + 7.202 to 7.926 ms, value
+  A(n) + 6.880 ms, next event A(n) + 87 572.894 s). Rule 7 (b)'s case is named beside (a)'s. `moonWindowEvents`'s
+  comment says the march's search starts at its sample for a rise and 2 h before it for a set, and that the march
+  also runs where (5) rejects SE's first result.
+- **The planted test's start (review items on `p`).** The test calls the march's search start `searchStart`, p − 2 h
+  with p the march's sample below L, and asserts that p follows the crossing by at most the least step, 2^-16 d
+  (measured 0.251 s for the disc centre and 0.252 s for the upper limb, `plantmargin.mjs`, output `plantmargin.out`).
+  Its Ujjain is §5.5's (23.1765° N 75.7683° E, was 75.7885° E), and §6.2.1 "Checked" gives the place, air and start.
+- **Words.** The wave 4 review 1 entry's "in four rows" reads "in each of four cases". The wave 4 entry and the
+  wave 4 review 1 entry no longer say that S12's sandhi example and tests assert pre-C87 clocks: S12 had landed C87
+  (IN-sandhi.md §4, `sandhi.test.ts` "other clocks", `sandhi.mjs`).
+- **Other lanes' items, filed again.** The oracle's v(m), its C88 boundary test, its planted test for rule 7 (a)
+  (C1-oracle). C51's re-pins: panchanga.md §15.11, §17.4 and §17.8 first, then `day.test.ts` and the epoch-0 golden.
+  C87's War time title in the form (§4.5 "War time's title").
+- **Engine** (`src/engine/ephemeris.ts`): a comment (`moonWindowEvents`). **Tests**:
+  `test/core/ephemeris-planted-search.test.ts` (the search start and the place).
+
+### C1 wave 5: C47 met under C115, the oracle's v(m) and planted twin landed (2026-12-15)
+
+Ruling C115 of `docs/plan/SCOPE.md` and the close-out items, each verified first against the files as they stand.
+- **C47 by rule 7 (C115).** C88 is amended: §6.2.1's argument meets its second condition for (c), on its computed
+  extrema; the planted test is owed for (a) only, in both twins. §6.2.1 "No true event lies between a rejected result
+  and the next search" and "Checked" now say so, and the paragraph "C88's second condition is not met" is gone. The
+  oracle's planted twin has landed (`oracle/tests/test_astro.py` `test_sr_planted_rule_7a`, C1-oracle). (c) has a
+  repo test of its own: `test/core/ephemeris-march-measured.test.ts` checks, in every row of "Measured" in air with a
+  fold, that (5) rejects no result of the march's search (60 519 searches, none rejected); a rejected result planted
+  as the march's fails it. No bisection, and no dump mark.
+- **Twins (§6.2).** The oracle's v(m) has landed (`oracle/py/sunwin.py` `MoonWindows._boundary`, C1-oracle): in
+  C88's case both twins list the moonrise at A(n) + 6.880 ms, in window n. §6.2 "Twins" says so, with the oracle's
+  tests; the 54 tests of `oracle/tests/test_astro.py` pass.
+- **Found already done** (wave 4's last fix): the planted test's `searchStart` and Ujjain; §6.5 "up to its value"
+  and rule 7 (b) named; `moonWindowEvents`'s comment; the log's S12 lines and "in each of four cases"; IR-GO R24 (1)
+  and (2); IR-SKY R18 and R22. Landed by other lanes: C51's Trondheim re-pins in panchanga.md §17.4 and §17.8 and in
+  `test/panchanga/day.test.ts` :89, :214 and :283 (the hub, C111); C87's War time title in the form
+  (`BirthForm.tsx` `HIST_TITLE`, `test/ui/historical-choices.test.ts`); IR-SKY R19 to R21.
+- **Other lanes' items, filed again.** panchanga.md §15.11's SE call still lacks `SE_BIT_FORCE_SLOW_METHOD`, and the
+  epoch-0 golden (`test/fixtures/settings-epoch0-golden.json`) still holds the fast search's sunrise, sunset and next
+  sunrise, so 18 tests of `test/core/settings-epoch.test.ts` and `test/panchanga/calendar-ayanamsa.test.ts` fail.
+- **Still asked of the lead:** Madras time's period (§4.5); C88's reading of the b(m) fallback (§6.5 "One value");
+  v(m) in air with a fold (§6.5 "Raised with the lead").
+- **Engine**: unchanged. **Tests**: new `test/core/ephemeris-march-measured.test.ts`.
+
+### C1 freeze pass: Madras time bounded, v(m) ruled (2026-12-16)
+
+Rulings C123 and C124 of `docs/plan/SCOPE.md`, the two questions wave 5 left with the lead.
+- **Madras time (C123).** §4.5 "Which clocks are offered" bounds Madras time to readings in [1870-01-01 00:00,
+  1906-01-01 00:00), IANA's MMT line, in all four zones and at any place: it was the railway and telegraph clock
+  across India. The table cites IANA's line and the two works its comments quote (Prasad 2016 for 1870, Reed and Low
+  1936 for the switch to +0530 on 1906-01-01). "Madras time's period" states the edges in Asia/Kolkata: the start
+  follows an overlap (1869-12-31 23:27:50 to 23:59:59 occur twice) and the end is a gap (1906-01-01 00:00:00 to
+  00:08:49 do not exist), both outside the period (checked on Node's ICU data). "Madras time's title" gives the
+  form's words. The C87 vectors dated after 1905 drop Madras time, and C123-01 to C123-08 test the ends and the four
+  zones. `TIME_INDIA_HISTORICAL` is raised as before (IST and LMT are offered for every date before 1956). LM-8 item
+  4's India line and IANA's MMT note follow. The hub (`src/shared/constants/time.ts`, `resolve.ts`'s tests), the
+  oracle twin (`oracle/py/timeinput.py`), the form's title, the settings description, the renderer mock's test and
+  IN-sandhi's examples follow by requests.
+- **Madras time among the other clocks (freeze-pass review 2).** "Madras time's period" said a view of other clocks
+  leaves Madras time out in Asia/Kolkata; that holds only for a zone-mode chart. A chart entered on another clock
+  (the dialog's one-click fixed offset, or LMT) carries the same `historicalAlternatives`, since the test does not
+  read the time mode, and IN-sandhi §4's `otherClocks` drops only the chart's own clock (`ms === 0`), so it lists
+  Madras time. The paragraph now says so, with Kolkata 1900-06-01 12:00 worked both ways (measured on the real
+  `resolveTime` and `otherClocks`, `$SCRATCH/port/c/c1-w6-v2/madras.probe.test.ts`). No rule changed.
+- **v(m) (C124).** §6.5's "Raised with the lead" is now "Ruled (C124)": in air with a fold F(m) stays rule 7's result,
+  and the "One value" reading (b(m) where F(m) returns an earlier event of the kind less than 2 h before) stands.
+  Both are confirmed as built; `moonWindowEvents` and `MoonWindows._boundary` are unchanged.
+- **Engine**: unchanged (C123's code is the hub's). **Tests**: none of C1's change.
 
 ### Not changed, still open (see §11)
 

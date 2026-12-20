@@ -10,6 +10,8 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { cutWords, shownUnion, visibleBox } from './boxes.mjs'
+import { killAtExit, removeAtExit, sweep } from './cleanup.mjs'
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 /**
@@ -18,6 +20,38 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..',
  * test their own build while another agent rebuilds out/. Source files and fixtures are always read from ROOT.
  */
 export const APP_DIR = process.env['E2E_APP_DIR'] ? resolve(process.env['E2E_APP_DIR']) : ROOT
+
+/** E2E_GPU_RASTER=1 keeps GPU raster, for perf figures only: the pixel checks are then not deterministic. */
+const GPU_RASTER = process.env['E2E_GPU_RASTER'] === '1'
+/**
+ * The switches every instance of the app is launched with: the harness's own and each one a step launches itself (a
+ * fresh profile in a second app; also `ctx.LAUNCH_SWITCHES`). The page is rastered on the CPU (SCOPE C16, IK.md §16):
+ * two captures of a page that has not changed are then byte-identical, which the zero-tolerance pixel checks need (GPU
+ * raster drew one row of a 1 px line with two different coverages between captures of one DOM). A tile is rastered
+ * whole, never only its changed part (`--disable-partial-raster`, SCOPE C181): with partial raster the Orrery's frame
+ * after a MORPH to Sun differed from its cold render by one level in 19 to 27 pixels along two ring arcs, its DOM the
+ * cold render's, in every run of 2026-12-19; with whole tiles the two are byte-identical. The page is drawn in
+ * sRGB whatever the display's colour profile (IN-sandhi §10, S12's request of wave 5): a shot's pixels are then the
+ * page's own colours. Under the display's profile a shot stored that profile's values with the profile embedded
+ * (`iCCP`; in run IK-w6-r1, "Display P3 Gamut with sRGB Transfer"), so the accent #0A64D8 (tokens.css) was stored as
+ * #2c62d1, and a profile changed during a run would shift its later shots.
+ */
+export const LAUNCH_SWITCHES = [...(GPU_RASTER ? [] : ['--disable-gpu-rasterization', '--disable-partial-raster']), '--force-color-profile=srgb']
+
+/**
+ * The PNG chunk types before the first `IDAT` (each chunk: a 4-byte length, its type, its data and a 4-byte CRC, after
+ * the 8-byte signature), so a shot that embeds a colour profile (`iCCP`) is told from one stored in sRGB.
+ */
+const headChunks = (png) => {
+  const types = []
+  for (let at = 8; at + 8 <= png.length; ) {
+    const type = png.toString('latin1', at + 4, at + 8)
+    if (type === 'IDAT') break
+    types.push(type)
+    at += 12 + png.readUInt32BE(at)
+  }
+  return types
+}
 
 /** The files this harness writes into the screenshot folder: `shot()` names (`<NN>-<step>.png`) and the report. */
 const SHOT_FILE = /^\d{2,}-[A-Za-z0-9-]+\.png$/
@@ -99,12 +133,86 @@ const HIT_TARGET_TOLERANCES = []
  * `Rāhu kāla`, `Rāhu and Ketu` and the Daśā tree's `Rāhu`; model/names.ts `pointEnglish` writes a point with no English
  * name of its own in its IAST, in every label mode. `chakra` (INT-R Wave 2A close, W7 and ruling 14: cakra, never
  * chakra) reached the Compare screen as `Pītāmbarā chakra` (settingsMeta/matching.ts) with no audit to catch it; a
- * quotation keeps its source's spelling (asciiNameHits).
+ * quotation keeps its source's spelling (asciiNameHits). The parts of a varga's sign follow: the engine names them in
+ * Santhanam's ASCII (engine/vargas.ts, BPHS ch. 6) and every surface writes them through model/vargaNames.ts `partName`
+ * (vargas §5); a surface that prints the engine's spelling raw (BT2's part name, S12-BT-b2fix1) is a third spelling.
+ * After them, every other pair of the tables the app writes in IAST in every label mode (vargaNames.ts: the parts'
+ * deities, D20's goddesses, the Viṃśopaka grades, the aṃśa groups, the D60 aṃśas; planetFacts.ts: the saṃvatsaras,
+ * which every caller writes in `sanskritMode`, never the English mode's spelling) whose ASCII holds a letter run IAST
+ * never writes (`sh`, `w`, `ee`, `oo`, `aa`, `chch`, `ng`, `nj`) and is no IAST of the tables: no other table
+ * spelling is surely wrong, as `Maya`, `Kali` or `Bhadra` is itself IAST, and `th` (`Apampathi`) is IAST's थ. Each
+ * pair is the app's own (`Pingala` is D20's Piṅgalā and the saṃvatsara Piṅgala: one ASCII, two IAST), and the list
+ * holds every pair of that rule (e2eHelpers.test.ts reads both from the tables; review 2 of wave 3: the D60 and
+ * saṃvatsara spellings were left out on a claim of English mode that no caller makes).
  */
 const ASCII_NAMES = [
   ['Rahu', 'Rāhu'],
   ['chakra', 'cakra'],
   ['Chakra', 'Cakra'],
+  ['Durvasa', 'Durvāsā'],
+  ['Sanatana', 'Sanātana'],
+  ['Manushya', 'Manuṣya'],
+  ['Rakshasa', 'Rākṣasa'],
+  ['Varuna', 'Varuṇa'],
+  ['Vayu', 'Vāyu'],
+  ['Isana', 'Īśāna'],
+  ['Ganesa', 'Gaṇeśa'],
+  ['Aswini Kumara', 'Aśvinīkumāra'],
+  ['Vishnu', 'Viṣṇu'],
+  ['Kshara', 'Kṣāra'],
+  ['Ksheera', 'Kṣīra'],
+  ['Ikshurasa', 'Ikṣurasa'],
+  ['Shuddhajala', 'Śuddhajala'],
+  ['Viswakarma', 'Viśvakarmā'],
+  ['Vrishadhwaja', 'Vṛṣadhvaja'],
+  ['Tvashta', 'Tvaṣṭā'],
+  ['Pusha', 'Pūṣā'],
+  ['Lakshmi', 'Lakṣmī'],
+  ['Pratyangira', 'Pratyaṅgirā'],
+  ['Chuchchuka', 'Cucchukā'],
+  ['Dhoomavathi', 'Dhūmāvatī'],
+  ['Matangi', 'Mātaṅgī'],
+  ['Vaarahi', 'Vārāhī'],
+  ['Vaishnavi', 'Vaiṣṇavī'],
+  ['Mangala', 'Maṅgalā'],
+  ['Atipoorna', 'Atipūrṇa'],
+  ['Poorna', 'Pūrṇa'],
+  ['Swalpa', 'Svalpa'],
+  ['Atiswalpa', 'Atisvalpa'],
+  ['Heena', 'Hīna'],
+  ['Atiheena', 'Atihīna'],
+  ['Vyanjana', 'Vyañjana'],
+  ['Nagapushpa', 'Nāgapuṣpa'],
+  ['Kalpavriksha', 'Kalpavṛkṣa'],
+  ['Uchchaisrava', 'Uccaiḥśravas'],
+  ['Yaksha', 'Yakṣa'],
+  ['Pingala', 'Piṅgalā'],
+  ['Poornachandra', 'Pūrṇacandra'],
+  ['Bhrashta', 'Bhraṣṭa'],
+  ['Purishaka', 'Purīṣaka'],
+  ['Marutwan', 'Marutvān'],
+  ['Kaala', 'Kāla'],
+  ['Maheswara', 'Maheśvara'],
+  ['Kshiteesa', 'Kṣitīśa'],
+  ['Vishadagdha', 'Viṣadagdha'],
+  ['Vamsakshaya', 'Vaṃśakṣaya'],
+  ['Seetala', 'Śītala'],
+  ['Karaladamshtra', 'Karāladaṃṣṭra'],
+  ['Praveena', 'Pravīṇa'],
+  ['Kroora', 'Krūra'],
+  ['Atiseetala', 'Atiśītala'],
+  ['Shukla', 'Śukla'],
+  ['Angirasa', 'Āṅgirasa'],
+  ['Shrimukha', 'Śrīmukha'],
+  ['Ishvara', 'Īśvara'],
+  ['Vrisha', 'Vṛṣa'],
+  ['Sharvari', 'Śārvarī'],
+  ['Shubhakrit', 'Śubhakṛt'],
+  ['Shobhakrit', 'Śobhakṛt'],
+  ['Vishvavasu', 'Viśvāvasu'],
+  ['Plavanga', 'Plavaṅga'],
+  ['Raktakshi', 'Raktākṣī'],
+  ['Akshaya', 'Akṣaya'],
 ]
 /**
  * ASCII names a view still writes, by owner, as DEV_STRING_TOLERANCES: each entry names its owner and the request
@@ -116,6 +224,65 @@ const ASCII_NAME_TOLERANCES = [
   // dropped in INT-R w2a: it wrote POINT_NAMES english, and that is `Rāhu` now, display §2.1; so was U8a's, Vargas.tsx
   // and VargaMatrix.tsx POINT_WORD `Ra: Rahu`, once no renderer source wrote ASCII `Rahu`)
 ]
+
+/**
+ * The label languages `ctx.setMode` takes, by the view bar's option name, with the display settings each stores (the
+ * renderer's model/names.ts `labelModePatch`, which e2eHelpers.test.ts holds these equal to).
+ */
+export const LABEL_LANGUAGES = {
+  English: { script: 'en', nameStyle: 'simple' },
+  IAST: { script: 'en', nameStyle: 'iast' },
+  hi: { script: 'hi', nameStyle: 'devanagari' },
+}
+
+/**
+ * How far apart two reads of the stored settings must agree before a step takes them as saved (ms), and how many reads
+ * after the first it makes at most (about 3 s): a display change is saved only once the display has been idle for
+ * state.tsx's 300 ms `DISPLAY_SAVE_IDLE_MS` (the shell's request, wave 3: a change made in the last 300 ms of a step was
+ * read unsaved as the next step began, and a recovery put back a value the app had already left).
+ */
+export const SETTINGS_SETTLE_MS = 350
+export const SETTINGS_SETTLE_TRIES = 8
+
+/** Reads `read()` until two reads `SETTINGS_SETTLE_MS` apart (`wait(ms)` between) agree, at most `SETTINGS_SETTLE_TRIES` more; the last read otherwise. */
+export async function settledRead(read, wait) {
+  let was = await read()
+  for (let i = 0; i < SETTINGS_SETTLE_TRIES; i++) {
+    await wait(SETTINGS_SETTLE_MS)
+    const now = await read()
+    if (JSON.stringify(now) === JSON.stringify(was)) return now
+    was = now
+  }
+  return was
+}
+
+/**
+ * The settings as saved when a step begins: where the app flushes its pending display save on asking (`flush()` true:
+ * `window.__verify.flushDisplay()`, resolved once the save is stored), one read after it; else `settledRead`, whose
+ * two equal reads 350 ms apart a save later than that under load still reads unsaved (review 1: the app saves 300 ms
+ * after the last change, a margin of 50 ms). `{ settings, flushed }`.
+ */
+export async function savedSettings(flush, read, wait) {
+  if (await flush()) return { settings: await read(), flushed: true }
+  return { settings: await settledRead(read, wait), flushed: false }
+}
+
+/**
+ * In the page: flushes the app's pending display save (`window.__verify.flushDisplay()`, IK.md §16) and says whether
+ * the save is stored: false where the app gives no hook, and where the hook resolves to false (it stored nothing), so
+ * the step's settings are then read as two reads that agree, never taken as saved.
+ */
+export async function flushDisplayHook() {
+  const f = window.__verify?.flushDisplay
+  if (typeof f !== 'function') return false
+  return (await f()) !== false
+}
+
+/** Whether stored settings (`getSettings`' value, or null) hold the label language `v` (`LABEL_LANGUAGES`). */
+export function labelsStored(settings, v) {
+  const want = LABEL_LANGUAGES[v]
+  return !!want && settings?.display.labels.script === want.script && settings?.display.nakshatra.nameStyle === want.nameStyle
+}
 
 /** Owner-tagged tolerance lists: `finish` names every entry that matched nothing in the run (it should be removed). */
 const TOLERANCE_LISTS = [
@@ -376,18 +543,20 @@ export async function launch() {
   for (const f of readdirSync(SHOTS)) if (SHOT_FILE.test(f)) rmSync(join(SHOTS, f)) // this harness's stale shots of earlier runs
 
   const userData = realpathSync(mkdtempSync(join(tmpdir(), 'jyotish-e2e-')))
+  removeAtExit(userData) // on every way out, a launch that fails included (cleanup.mjs)
   const log = { console: [], pageErrors: [], mainOut: [], mainErr: [], failures: [], shots: [], checks: [] }
 
   const app = await electron.launch({
     // Source build: launch the app directory (package.json "main" = out/main/index.js) so app.getAppPath() is the
     // project root. Packaged build: launch the bundle's executable.
     ...(PACKAGED ? { executablePath: PACKAGED } : {}),
-    args: PACKAGED ? [`--user-data-dir=${userData}`] : [APP_DIR, `--user-data-dir=${userData}`],
+    args: PACKAGED ? [`--user-data-dir=${userData}`, ...LAUNCH_SWITCHES] : [APP_DIR, `--user-data-dir=${userData}`, ...LAUNCH_SWITCHES],
     cwd: APP_DIR,
     env: { ...process.env, ELECTRON_ENABLE_LOGGING: '1', NODE_ENV: 'production', JYOTISH_E2E: '1' },
     timeout: 60_000,
   })
   const proc = app.process()
+  killAtExit(proc)
   proc.stdout?.on('data', (d) => log.mainOut.push(...String(d).split('\n').filter(Boolean)))
   proc.stderr?.on('data', (d) => log.mainErr.push(...String(d).split('\n').filter(Boolean)))
 
@@ -396,7 +565,7 @@ export async function launch() {
   page.on('pageerror', (e) => log.pageErrors.push(String(e?.stack ?? e)))
   page.setDefaultTimeout(20_000)
 
-  const ctx = { app, page, userData, log, SHOTS, ROOT, APP_DIR, engine: null }
+  const ctx = { app, page, userData, log, SHOTS, ROOT, APP_DIR, LAUNCH_SWITCHES, engine: null }
 
   ctx.fail = (msg) => {
     log.failures.push(msg)
@@ -412,10 +581,27 @@ export async function launch() {
     return cond
   }
 
+  // Whether the raster flag holds: Electron's feature status, read once its GPU information is in.
+  const rasterization = await app.evaluate(async ({ app: a }) => {
+    await a.getGPUInfo('basic').catch(() => undefined)
+    return a.getGPUFeatureStatus().rasterization ?? null
+  })
+  if (GPU_RASTER) console.log(`  note E2E_GPU_RASTER=1: rasterization ${rasterization ?? 'not known'}; the pixel checks are not deterministic in this run`)
+  else {
+    ctx.check(typeof rasterization === 'string' && !rasterization.startsWith('enabled'), `the page is rastered on the CPU (--disable-gpu-rasterization; Electron's rasterization status: ${rasterization ?? 'not known'})`)
+    // Whether the whole-tile switch reached the app (SCOPE C181), read as the sRGB switch is below.
+    const whole = await app.evaluate(({ app: a }) => a.commandLine.hasSwitch('disable-partial-raster'))
+    ctx.check(whole, `each tile is rastered whole (--disable-partial-raster; the app's command line: ${whole ? 'disable-partial-raster' : 'no such switch'})`)
+  }
+  // Whether the sRGB switch reached the app: its own command line holds it, on the source and the packaged branch alike.
+  const profile = await app.evaluate(({ app: a }) => a.commandLine.getSwitchValue('force-color-profile'))
+  ctx.check(profile === 'srgb', `the page is drawn in sRGB (--force-color-profile=srgb; the app's command line: ${profile ? `force-color-profile=${profile}` : 'no such switch'})`)
+
   let shotNo = 0
   /**
-   * `target`: a locator (its box), an array of locators (the box that holds them all, 8 px round it, inside the
-   * viewport: a figure and the popover it opened, which reaches past the figure), nothing (the viewport), or 'window':
+   * `target`: a locator (its box), an array of locators (the box that holds what the window shows of them all, 8 px
+   * round it, inside the region they show in: a figure and the popover it opened, which reaches past the figure),
+   * nothing (the viewport), or 'window':
    * the window as macOS shows it, captured by Electron (webContents.capturePage). Use 'window' under a zoom factor,
    * where Playwright's capture clips to the CSS viewport measured in device pixels and so shows only part of the
    * zoomed page.
@@ -469,20 +655,31 @@ export async function launch() {
       if (!png) throw new Error('E2E: no visible window to capture')
       writeFileSync(file, Buffer.from(png, 'base64'))
     } else if (Array.isArray(target)) {
-      const boxes = (await Promise.all(target.map((t) => t.boundingBox()))).filter(Boolean)
-      if (!boxes.length) throw new Error(`E2E: shot ${name}: none of its targets is on screen`)
-      const vp = await page.evaluate(() => ({ w: document.documentElement.clientWidth, h: document.documentElement.clientHeight }))
-      const x = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.x)) - 8))
-      const y = Math.max(0, Math.floor(Math.min(...boxes.map((b) => b.y)) - 8))
-      const r = Math.min(vp.w, Math.ceil(Math.max(...boxes.map((b) => b.x + b.width)) + 8))
-      const b = Math.min(vp.h, Math.ceil(Math.max(...boxes.map((q) => q.y + q.height)) + 8))
-      await page.screenshot({ path: file, clip: { x, y, width: r - x, height: b - y } })
-    } else if (target) await target.screenshot({ path: file })
-    else await page.screenshot({ path: file })
+      // what the window shows of each target, as for one (below), and the region they show in: the box that holds the
+      // shown parts, 8 px round it, cut to that region, so the chrome over a part they hide (the time bar and status
+      // under a card that runs past the main area's foot) is never in the shot (review 2: the karaka shots held it)
+      const u = shownUnion(await Promise.all(target.map((t) => t.evaluate(visibleBox))))
+      if (!u) throw new Error(`E2E: shot ${name}: none of its targets is in view`)
+      if (u.cut.length) console.log(`  note ${name}: the shot is the part of its targets the window shows (${u.cut.join(', ')} not in it)`)
+      await page.screenshot({ path: file, clip: u.clip })
+    } else if (target) {
+      // what the window shows of the target: its box clipped by the viewport and by every ancestor that clips (the main
+      // area's foot above the time bar and status), never the chrome painted over the part it hides (review 1: a tall
+      // card's shot ended in the time bar and the status strip, read as the card's last rows)
+      await target.scrollIntoViewIfNeeded()
+      const { box, v } = await target.evaluate(visibleBox)
+      if (v.right - v.left < 1 || v.bottom - v.top < 1) throw new Error(`E2E: shot ${name}: its target is not in view`)
+      const hidden = cutWords(box, v)
+      if (hidden.length) console.log(`  note ${name}: the shot is the part of its target the window shows (${hidden.join(', ')} not in it)`)
+      await target.page().screenshot({ path: file, clip: { x: v.left, y: v.top, width: v.right - v.left, height: v.bottom - v.top } })
+    } else await page.screenshot({ path: file })
     log.shots.push(file)
     console.log(`  shot ${shown(file)}`)
-    // The PNG's IHDR: width and height, big-endian, at bytes 16 and 20.
     const png = readFileSync(file)
+    // Stored in sRGB, with no colour profile embedded: its instance was launched with LAUNCH_SWITCHES (IK.md §16; a
+    // second app a step launched without them stored the display's Display P3 values, run IKe-w6-v1-r1)
+    if (headChunks(png).includes('iCCP')) ctx.fail(`shot ${name} embeds a colour profile (iCCP), so its pixels are not the page's sRGB colours: launch its app with LAUNCH_SWITCHES (--force-color-profile=srgb)`)
+    // The PNG's IHDR: width and height, big-endian, at bytes 16 and 20.
     return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
   }
 
@@ -496,17 +693,24 @@ export async function launch() {
   /** The chart tab (or Home) showing when the step that threw began: recovery shows it again. */
   let startedOn = null
   /**
-   * The settings (calc and display) stored when the step began: a step that throws may leave one it changed (q1: the
-   * transits step threw with Rāhu and Ketu's gocara set to asSaturn, and every later step ran on "Custom calculation"
-   * with a saved-chart chip, five checks failing by cascade), so recovery puts them back.
+   * The settings (calc and display) stored when the step began, once saved (`settledRead`): a step that throws may
+   * leave one it changed (q1: the transits step threw with Rāhu and Ketu's gocara set to asSaturn, and every later step
+   * ran on "Custom calculation" with a saved-chart chip, five checks failing by cascade), so recovery puts them back.
    */
   let settingsBefore = null
+  /** Whether the run has said once that the app gives no flush of its display save. */
+  let saidNoFlush = false
   ctx.step = async (name, fn) => {
     console.log(`- ${name}`)
     if (lastThrew) await recover(startedOn, settingsBefore).catch((e) => console.log(`  note: recovery after the failed step: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`))
     lastThrew = false
     startedOn = await selectedTab()
-    settingsBefore = await readSettings()
+    const saved = await savedSettings(flushDisplay, readSettings, (ms) => page.waitForTimeout(ms))
+    settingsBefore = saved.settings
+    if (!saved.flushed && !saidNoFlush) {
+      saidNoFlush = true
+      console.log(`  note: the app's display save was not flushed (no window.__verify.flushDisplay, or the hook said it stored nothing), so the step reads the settings it begins on as two equal reads ${SETTINGS_SETTLE_MS} ms apart (a display save later than that is read unsaved)`)
+    }
     try {
       await fn()
     } catch (e) {
@@ -546,6 +750,10 @@ export async function launch() {
       .first()
       .getAttribute('aria-label', { timeout: 2000 })
       .catch(() => null)
+  }
+  /** Flushes the app's pending display save and waits for it to be stored (`flushDisplayHook`); whether it was. */
+  async function flushDisplay() {
+    return page.evaluate(flushDisplayHook).catch(() => false)
   }
   /** The stored settings ({ calc, display }), or null when they cannot be read (no window). */
   async function readSettings() {
@@ -721,17 +929,48 @@ export async function launch() {
     await page.locator(`.tab-panel:visible:is(:has(figure.chart-${v.toLowerCase()}), :not(:has(figure.chart)))`).first().waitFor()
   }
   /**
-   * The label language. The view bar carries its segmented control on Overview only (DESIGN §5 view bar table: Vargas
-   * has the chart style, Grid / Matrix and Scheme); from any other section the helper runs the palette's "Labels: …"
-   * command, as a user would, and the section stays.
+   * The label language by its option's name (`English`, `IAST`, `hi`; `LABEL_LANGUAGES`). The view bar carries its
+   * segmented control on Overview only (DESIGN §5 view bar table: Vargas has the chart style, Grid / Matrix and Scheme);
+   * from any other section the helper runs the palette's "Labels: …" command, as a user would, and the section stays.
+   * Waited for in the stored settings (up to 3 s; a check fails, naming what is stored, when they never say it), as
+   * `setNumerals` is (review 2: T-STATE's `labels=hi` was audited with nothing to show the switch took).
    */
   ctx.setMode = async (v) => {
+    const want = LABEL_LANGUAGES[v]
+    if (!want) throw new Error(`setMode: unknown label language ${v} (${Object.keys(LABEL_LANGUAGES).join(', ')})`)
     const g = page.getByRole('radiogroup', { name: 'Label language' })
     if (await g.isVisible()) await g.getByRole('radio', { name: v === 'hi' ? 'देवनागरी' : v, exact: true }).click()
     else {
       const name = v === 'hi' ? 'Devanagari' : v
       await ctx.palette(`labels ${name}`, `Labels: ${name}`)
     }
+    let got = await readSettings()
+    for (let t = 0; t < 30 && !labelsStored(got, v); t += 1) {
+      await page.waitForTimeout(100)
+      got = await readSettings()
+    }
+    if (!labelsStored(got, v)) ctx.check(false, `the label language set to ${v} is stored (labels ${got?.display.labels.script ?? 'unreadable'}, names ${got?.display.nakshatra.nameStyle ?? 'unreadable'} after 3 s)`)
+  }
+  /**
+   * The display's numerals by the option's value (`latin` | `devanagari`), through Settings → Numerals
+   * (`display.format.numerals`) as a user sets it, waited for in the stored settings (up to 3 s; a check fails, naming
+   * what is stored, when they never say it), then back to the chart tab, where the view shown before stays shown.
+   */
+  ctx.setNumerals = async (v) => {
+    await ctx.openSettings()
+    const find = page.getByRole('searchbox', { name: 'Find a setting' })
+    await find.fill('Numerals')
+    const row = page.locator('.view-settings .st-results .st-row[data-key="display.format.numerals"]')
+    await row.waitFor()
+    await row.locator('select').selectOption(v)
+    let got = (await readSettings())?.display.format.numerals
+    for (let t = 0; t < 30 && got !== v; t += 1) {
+      await page.waitForTimeout(100)
+      got = (await readSettings())?.display.format.numerals
+    }
+    if (got !== v) ctx.check(false, `the numerals set to ${v} through Settings are stored (${got ?? 'unreadable'} after 3 s)`)
+    await find.fill('')
+    await ctx.toWorkspace()
   }
   /** The theme by its stored id, through the palette's "Theme: …" commands (U1b: the shell has no theme picker). */
   const THEME_NAME = { system: 'Follow system', 'parchment-light': 'Light', 'parchment-dark': 'Dark', 'hc-light': 'High contrast light', 'hc-dark': 'High contrast dark' }
@@ -1240,12 +1479,15 @@ export async function viewTabStep(ctx, label, slug, extra) {
   })
 }
 
-/** Close the app, fold console / page / main-process errors into the failures, write the report, exit. */
+/**
+ * Close the app, remove its profile dir (cleanup.mjs, as every other way out of the run does), fold console / page /
+ * main-process errors into the failures, write the report, exit.
+ */
 export async function finish(ctx) {
-  const { app, log, userData, SHOTS } = ctx
+  const { app, log, SHOTS } = ctx
   await app.close().catch(() => undefined)
   await new Promise((r) => setTimeout(r, 300))
-  rmSync(userData, { recursive: true, force: true })
+  sweep()
 
   if (!ctx.partial) for (const [kind, list] of TOLERANCE_LISTS) for (const t of list) if (!t.used) console.log(`note: ${kind} tolerance "${t.owner}" matched nothing in this run (remove it)`)
   const consoleErrors = log.console.filter((m) => m.type === 'error')

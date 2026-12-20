@@ -52,8 +52,12 @@ import {
   recordMarks,
   polarReason,
   shownLongitude,
+  UNDETERMINED_MARKED,
+  KARAKAMSHA_UNDETERMINED_MARKED,
+  karakamshaTag,
   type PointRowCode,
 } from '../../src/renderer/src/model/jaiminiView'
+import { UNDETERMINED_TITLE } from '../../src/renderer/src/model/vargaView'
 import { VARGA_ORDER } from '../../src/renderer/src/model/vargaNames'
 import { relationName } from '../../src/renderer/src/model/dasha'
 import { ITEMS as AVASTHA_ITEMS } from '../../src/renderer/src/model/settingsMeta/avastha'
@@ -642,17 +646,24 @@ describe('W14: a record the engine judges only as a whole (recordMarks)', () => 
     const others = (base.indeterminate ?? []).filter((k) => !/^(karakas|arudhas|argala)(\.|$)/.test(k))
     const items = ['karakas', 'karakas.AK', 'karakas.Ju.advancement', 'karakas.karakamsha', 'arudhas', 'arudhas.D1.A1', 'arudhas.D1.A5.lord', 'arudhas.D1.colord.scorpio', 'argala', 'argala.1', 'argala.1.4/10']
     const h = render({ ...base, indeterminate: [...others, ...items] })
-    // Kārakas: the AK row's graha and advancement (the role's key), the PK row's advancement (Jupiter's own key)
+    // Kārakas (changed, Port-C, IN-karaka §7 and §12, R-U): the table shows no working-chart value under the unknown
+    // time: the AK row's holder (its role's key) and every advancement read `undetermined` in the shared Varies mark
+    // (W16), so no value cell carries the working-chart mark; each other row names its holder
     const k = marks(h, 'jm-k')
-    expect([k.heads, k.cells, k.facts]).toEqual([[], 3, 0])
-    expect(k.tag).toBe('The birth time is unknown. Values with a dotted underline are the working chart’s, and they change with the birth time; the others hold all day.')
+    expect([k.heads, k.cells, k.facts]).toEqual([[], 0, 0])
+    expect(k.tag).toBe(UNDETERMINED_MARKED)
+    const und = new RegExp(`<span class="vy" title="${UNDETERMINED_TITLE}">undetermined</span>`, 'g')
     const kRows = section(h, 'jm-k').split('<tr').filter((r) => r.includes('<th scope="row"'))
-    expect(kRows.map((r) => (r.match(/<td class="[^"]*\bvy\b/g) ?? []).length)).toEqual([2, 0, 0, 0, 0, 1, 0, 0])
-    expect(section(h, 'jm-k')).toContain(`title="${VARIES_TITLE}"`)
-    expect((section(h, 'jm-k').match(new RegExp(VARIES_SR, 'g')) ?? []).length).toBe(3)
-    // Kārakāṃśa: both facts by their keys, with the unknown-time title, never the "may change" words
+    expect(kRows.map((r) => (r.match(und) ?? []).length)).toEqual([2, 1, 1, 1, 1, 1, 1, 1])
+    expect(kRows.map((r) => /data-graha="([^"]+)"/.exec(r)?.[1] ?? null)).toEqual([null, ...karakaRows(base.karakas).slice(1).map((r) => r.planets.join(' ') || null)])
+    expect(section(h, 'jm-k')).not.toContain(`title="${VARIES_TITLE}"`)
+    expect(section(h, 'jm-k')).not.toContain(VARIES_SR)
+    // Kārakāṃśa: both facts `undetermined` by their keys, with the unknown-time title, never the "may change" words
     const kk = marks(h, 'jm-kk')
     expect([kk.heads, kk.cells, kk.facts]).toEqual([[], 0, 2])
+    // the tag scoped to the two kāraka lines, then what the card's D9 chart's dots mean (IN-karaka §13.6)
+    expect(kk.tag).toBe(karakamshaTag(KARAKAMSHA_UNDETERMINED_MARKED, true))
+    expect((section(h, 'jm-kk').match(und) ?? []).length).toBe(2)
     expect(section(h, 'jm-kk')).not.toContain('may change')
     // Ārūḍhas: A1's sign (its cell and the AL fact), A5's lord, the Scorpio co-lord decision; A12 (UL) stays plain
     const a = marks(h, 'jm-a')

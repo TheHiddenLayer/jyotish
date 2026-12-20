@@ -7,26 +7,29 @@
  * (§5), whose sign rows select a sign (the inspector follows) and hatch the signs it aspects in the chart. Every value
  * is the engine's (D24). On an unknown-time chart, a panel whose facts the birth time decides says so.
  */
-import { createContext, useContext, useId, useState, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, useId, useState, type ReactNode } from 'react'
 import type { ArgalaAtReference, ArgalaEntry, ArgalaReference, ArudhaSet, ChartResult, PlanetId, PointId, TimeUpagraha, VargaKey } from '@shared/types'
 import { PLANET_IDS } from '@shared/types'
 import { KARAKA_NAMES } from '@shared/constants/labels'
 import { toNumerals } from '@shared/format'
 import { ChartView } from '../components/ChartView'
+import { Icon } from '../components/Icon'
 import { Badge, Nm, None, Segmented, SrText, Txt } from '../components/ui'
 import { VARIES_SR, VARIES_TITLE } from '../components/planetFacts'
 import { mappedSign } from '../model/interaction'
-import { Ab, GrahaShort, useNamesOnly } from '../components/NameForms'
-import { ARGALA_OUTCOME_WORDS, ARGALA_RULE_TEXT, KARAKA_SCHEME_TEXT, POINT_ROW_NAMES, TARA_NAMES, UNDETERMINED_MARKED, VARIES_MARKED, VARIES_MARKED_VALUES, arcInSignText, argalaReferenceLabel, arudhaSetOf, arudhaVargas, karakaRows, karakaSchemeUnverified, pointRowCode, polarReason, rahuTruncation, recordMarks, saLabel, shownLongitude, type PointRowCode } from '../model/jaiminiView'
-import { arudhaRowLabel } from '../model/labels'
+import { Ab, GrahaShort, SignShort, useNamesOnly } from '../components/NameForms'
+import { ARGALA_OUTCOME_WORDS, ARGALA_RULE_TEXT, KARAKA_DAY_MARKED, KARAKA_DAY_TITLE, KARAKA_SCHEME_TEXT, KARAKAMSHA_DAY_MARKED, KARAKAMSHA_UNDETERMINED_MARKED, POINT_ROW_NAMES, TARA_NAMES, UNDETERMINED_MARKED, VARIES_MARKED, VARIES_MARKED_VALUES, arcInSignAt, argalaReferenceLabel, arudhaSetOf, arudhaVargas, karakaDayRange, karakaFmt, karakamshaTag, karakaRows, karakaSchemeUnverified, pointRowCode, polarReason, rahuConvention, recordMarks, saLabel, shownLongitude, type PointRowCode } from '../model/jaiminiView'
+import { arudhaRowLabel, chartTokenSet } from '../model/labels'
 import { chartsForm, grahaName, grahaTitle, signTitle } from '../model/nameForms'
 import { pointAbbr, sanskritMode, signAbbr, signName } from '../model/names'
 import { displayZone, fmtTime } from '../model/time'
+import { onUtcScale } from '../model/intakeView'
 import { vargaTitle } from '../model/vargaNames'
 import { truncFixed, UNDETERMINED_TITLE } from '../model/vargaView'
 import { useApp, useSelection, useSelectionOnly } from '../state'
 import { tabIdOf } from '../instruments/kit/bus'
-import { KarakaLadder } from '../instruments/karaka/KarakaLadder'
+import { KarakaLadder, useKarakaDay } from '../instruments/karaka/KarakaLadder'
+import { dayOf, holderAllDay, holdersWords, karakamshaDayWords, karakamshaGroups, karakamshaVaries, type Clock, type KlDay, type KlDayRank } from '../instruments/karaka/layout'
 
 type ProsePart = string | { n: string } | { g: PointId }
 
@@ -263,12 +266,6 @@ function AbsentCells({ reason, vy = false }: { reason: { text: string | null; ti
   )
 }
 
-/** A kāraka's advancement or Rāhu's degree in its sign, in the longitudes' figures (`arcInSignText`). */
-function useArcFormatter(): (x: number) => string {
-  const { display } = useApp()
-  return (x) => arcInSignText(x, display)
-}
-
 /**
  * A panel's head: the IAST name or an English title with its Devanagari gloss, the unknown-time tag, and a note (its
  * full wording, when it has one, in the tooltip). Every title is in the UI face, as on every screen's panels (the
@@ -374,16 +371,17 @@ function SignText({ s, slot }: { s: number; slot?: boolean }): React.JSX.Element
  * table.
  */
 export function Jaimini({ chart, idPrefix = '' }: { chart: ChartResult; idPrefix?: string }): React.JSX.Element {
+  const tabId = tabIdOf(idPrefix)
   return (
     <div className="view-jaimini jm-root">
       <div className="jm-row">
-        <Karakas chart={chart} />
+        <Karakas chart={chart} tabId={tabId} />
         <Tara chart={chart} />
       </div>
-      <KarakaLadder chart={chart} tabId={tabIdOf(idPrefix)} />
+      <KarakaLadder chart={chart} tabId={tabId} />
       <div className="jm-row">
         <Arudhas chart={chart} />
-        <Karakamsha chart={chart} />
+        <Karakamsha chart={chart} tabId={tabId} />
       </div>
       <div className="jm-row r3">
         <SpecialLagnas chart={chart} />
@@ -404,10 +402,98 @@ function tieMessages(chart: ChartResult): Map<string, string> {
   return new Map(chart.warnings.filter((w) => w.code === 'KARAKA_TIE').map((w) => [String(w.data?.karaka ?? ''), w.message]))
 }
 
-function Karakas({ chart }: { chart: ChartResult }): React.JSX.Element {
+/**
+ * JA4's day ladder for the Cara kāraka table and the Kārakāṃśa card (IN-karaka §13.6): under an unknown birth time,
+ * once it has landed, each role's holders and advancement over the birth day, as the Kāraka Ladder reads them (the
+ * same request), and the app's clock for their times. Null on a known time, while it runs, or if it failed.
+ */
+function useKarakaDayOf(chart: ChartResult, tabId: string | null): { day: KlDay; clock: Clock } | null {
+  const { display } = useApp()
+  const ja4 = useKarakaDay(chart, tabId)
+  if (chart.unknownTime === undefined || ja4.s !== 'done') return null
+  const zone = displayZone(chart.input, chart.time, display)
+  // JA4's instants are UT1: a time to the second is the UTC instant's, as the ladder's (display §9.6.0)
+  return { day: dayOf(ja4.v), clock: (jd, seconds = false) => fmtTime(onUtcScale(jd, chart.time.jdUt, chart.time.utcIso), zone, display, seconds) }
+}
+
+/**
+ * A role's holders in turn over the birth day (IN-karaka §13.6): their codes in the shared varies mark, a tied run
+ * followed by `tie` (as the kārakāṃśa's; review 3 of the JA layers), the shared arrow between them (`then` for a screen
+ * reader, as the spoken list says them), the times in the title. A tie is heard as the ladder says it, `Mo and Sa
+ * tied`: the slash and the tag are hidden from the screen reader, which hears ` and ` and ` tied`.
+ */
+function DayHolders({ karaka, rk, clock }: { karaka: string; rk: KlDayRank; clock: Clock }): React.JSX.Element {
+  return (
+    <span className="vy kh" data-holders={rk.runs.map((run) => run.planets.join('/') || '-').join(' ')} title={`${karaka}: ${holdersWords(clock, rk)}. ${KARAKA_DAY_TITLE}`}>
+      {rk.runs.map((run, i) => (
+        <Fragment key={i}>
+          {i > 0 && (
+            <>
+              <Icon name="arrowr" size={10} className="kh-arw" />
+              <SrText> then </SrText>
+            </>
+          )}
+          {run.planets.length ? (
+            run.planets.map((p, j) => (
+              <Fragment key={p}>
+                {j > 0 && <TieSlash />}
+                <GrahaShort p={p} className="gab" />
+              </Fragment>
+            ))
+          ) : (
+            <None />
+          )}
+          {run.planets.length > 1 && (
+            <>
+              {' '}
+              <span className="tag" aria-hidden="true">
+                tie
+              </span>
+              <SrText> tied</SrText>
+            </>
+          )}
+        </Fragment>
+      ))}
+      <SrText>{VARIES_SR}</SrText>
+    </span>
+  )
+}
+
+/** The slash between tied grahas, heard as ` and ` (IN-karaka §13.6). */
+function TieSlash(): React.JSX.Element {
+  return (
+    <>
+      <span aria-hidden="true">/</span>
+      <SrText> and </SrText>
+    </>
+  )
+}
+
+/** A role's advancement over the birth day, truncated to the minute, in the varies mark where its two ends differ. */
+function DayRange({ karaka, rk }: { karaka: string; rk: KlDayRank }): React.JSX.Element {
+  const { display } = useApp()
+  if (rk.lo === null || rk.hi === null) return <None />
+  const text = toNumerals(karakaDayRange(rk.lo, rk.hi), display.format.numerals)
+  if (karakaDayRange(rk.lo, rk.lo) === karakaDayRange(rk.lo, rk.hi)) return <>{text}</>
+  return (
+    <span className="vy" title={`${karaka} over the birth day: advanced ${text}. ${KARAKA_DAY_TITLE}`}>
+      {text}
+      <SrText>{VARIES_SR}</SrText>
+    </span>
+  )
+}
+
+function Karakas({ chart, tabId }: { chart: ChartResult; tabId: string | null }): React.JSX.Element {
   const { display, mode } = useApp()
   const num = (x: string): string => toNumerals(x, display.format.numerals)
-  const arc = useArcFormatter()
+  // a kāraka's advancement or Rāhu's degree in its sign in the longitudes' figures, a tied role's as the engine compares
+  // it, to the whole second (`karakaFmt`: one figure for the role on the table and the ladder, IN-karaka §2)
+  const arc = (x: number, tied: boolean): string => arcInSignAt(x, karakaFmt(display, tied))
+  /** How Rāhu's two figures relate under that rule (IN-karaka §2). */
+  const rahuFigures = (tied: boolean): string => {
+    const c = rahuConvention(karakaFmt(display, tied))
+    return `each figure is ${c.rule} as computed, so the two ${c.sum}`
+  }
   const rahuName = grahaName('Ra', mode)
   const saMode = sanskritMode(mode)
   const k = chart.karakas
@@ -431,7 +517,12 @@ function Karakas({ chart }: { chart: ChartResult }): React.JSX.Element {
   // tag stands over the undetermined values.
   const vm = recordMarks(chart, 'karakas')
   const rows = karakaRows(k)
-  const holderOpen = (r: (typeof rows)[number]): boolean => unknown && !r.vacant && (vm.whole || vm.item(r.karaka))
+  // once JA4 has landed, each role over the birth day as the ladder reads it (IN-karaka §13.6); before, as §7
+  const dayOfChart = useKarakaDayOf(chart, tabId)
+  // every role by its kāraka, one vacant at the working instant too (a tie at noon): JA4 has its holders over the day;
+  // only the scheme's own vacant PiK has no rank (IN-karaka §13.6)
+  const rankOf = (r: (typeof rows)[number]): KlDayRank | undefined => dayOfChart?.day.ranks.get(r.karaka)
+  const holderOpen = (r: (typeof rows)[number]): boolean => !dayOfChart && unknown && !r.vacant && (vm.whole || vm.item(r.karaka))
   const open = unknown && rows.some((r) => r.advancement !== null)
   return (
     <section className="panel jm-k" aria-labelledby={headId}>
@@ -450,11 +541,13 @@ function Karakas({ chart }: { chart: ChartResult }): React.JSX.Element {
           </>
         }
         noteTitle={`${scheme.long(rahuName)}.`}
-        varies={vm.whole || open}
-        variesTitle={vm.whole ? wholeTag(KARAKAS_WHOLE, false) : UNDETERMINED_MARKED}
+        varies={dayOfChart !== null || vm.whole || open}
+        variesTitle={dayOfChart ? KARAKA_DAY_MARKED : vm.whole ? wholeTag(KARAKAS_WHOLE, false) : UNDETERMINED_MARKED}
       />
       <div className="jm-body">
-        <table className="ptable jm-kt">
+        {/* the day ranges' 112 px Advanced column from the first paint under an unknown time, not from JA4's landing: the
+            column grew as the layer landed (R-R, C62; IN-karaka §13.6) */}
+        <table className={`ptable jm-kt${unknown ? ' kt-day' : ''}`}>
           <colgroup>
             <col className="c-k" />
             <col />
@@ -465,17 +558,20 @@ function Karakas({ chart }: { chart: ChartResult }): React.JSX.Element {
               <th scope="col">
                 <Txt>Kāraka</Txt>
               </th>
-              <WholeHead on={vm.whole} subject="The graha holding each role" record={KARAKAS_WHOLE}>
+              {/* the whole-record words only before JA4 lands: the day ladder then states each role (IN-karaka §13.6) */}
+              <WholeHead on={vm.whole && !dayOfChart} subject="The graha holding each role" record={KARAKAS_WHOLE}>
                 Graha
               </WholeHead>
-              <WholeHead on={vm.whole} subject="The advancements" record={KARAKAS_WHOLE} className="r">
+              <WholeHead on={vm.whole && !dayOfChart} subject="The advancements" record={KARAKAS_WHOLE} className="r">
                 Advanced
               </WholeHead>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => {
-              const held = holderOpen(r) ? [] : r.planets
+              const rk = rankOf(r)
+              const one = rk ? holderAllDay(rk) : null
+              const held = rk ? (one ? [one] : []) : holderOpen(r) ? [] : r.planets
               const sel = selection?.kind === 'graha' && held.includes(selection.code as PlanetId)
               const tie = r.planets.length > 1
               const fromEnd = held.includes('Ra') && r.advancement !== null
@@ -483,7 +579,7 @@ function Karakas({ chart }: { chart: ChartResult }): React.JSX.Element {
                 <tr
                   key={r.karaka}
                   data-k={r.karaka}
-                  className={`${sel ? 'sel' : ''}${r.vacant ? ' dim' : ''}${held.some((p) => p === hovered) ? ' kl-on' : ''}`.trim() || undefined}
+                  className={`${sel ? 'sel' : ''}${r.vacant && !rk ? ' dim' : ''}${held.some((p) => p === hovered) ? ' kl-on' : ''}`.trim() || undefined}
                   onMouseEnter={held.length ? () => setHover({ kind: 'graha', code: held[0]! }) : undefined}
                   onMouseLeave={held.length ? () => setHover(null) : undefined}
                 >
@@ -494,7 +590,15 @@ function Karakas({ chart }: { chart: ChartResult }): React.JSX.Element {
                     <Nm mode={saMode}>{saMode === 'hi' ? KARAKA_NAMES[r.karaka].devanagari : KARAKA_NAMES[r.karaka].iast}</Nm>
                   </th>
                   <td>
-                    {r.vacant ? (
+                    {rk && dayOfChart ? (
+                      one ? (
+                        <span className="gs">
+                          <GrahaBtn p={one} />
+                        </span>
+                      ) : (
+                        <DayHolders karaka={r.karaka} rk={rk} clock={dayOfChart.clock} />
+                      )
+                    ) : r.vacant ? (
                       <span className="vacant">
                         <Txt>{num(r.vacant)}</Txt>
                       </span>
@@ -513,13 +617,17 @@ function Karakas({ chart }: { chart: ChartResult }): React.JSX.Element {
                       </span>
                     )}
                   </td>
-                  {unknown && r.advancement !== null ? (
+                  {rk ? (
+                    <td className="r t1">
+                      <DayRange karaka={r.karaka} rk={rk} />
+                    </td>
+                  ) : unknown && r.advancement !== null ? (
                     <td className="r" title={fromEnd ? `${rahuName}’s advancement counts from the end of its sign` : undefined}>
                       <Undetermined />
                     </td>
                   ) : (
-                    <td className="r t1" title={fromEnd ? `${rahuName} stands at ${arc(chart.bodies.Ra.degInSign)} in its sign; its advancement counts from the end of the sign; ${rahuTruncation(num)}` : undefined}>
-                      {r.advancement === null ? <None /> : arc(r.advancement)}
+                    <td className="r t1" title={fromEnd ? `${rahuName} stands at ${arc(chart.bodies.Ra.degInSign, tie)} in its sign; its advancement counts from the end of the sign; ${rahuFigures(tie)}` : undefined}>
+                      {r.advancement === null ? <None /> : arc(r.advancement, tie)}
                     </td>
                   )}
                 </tr>
@@ -537,9 +645,90 @@ function Karakas({ chart }: { chart: ChartResult }): React.JSX.Element {
   )
 }
 
-function Karakamsha({ chart }: { chart: ChartResult }): React.JSX.Element {
+/**
+ * The kārakāṃśa over the birth day (IN-karaka §13.6), its `dd`: each Ātmakāraka of the day with the D9 signs of its
+ * stretches, the shared arrow and `D9` between, as the ladder's row writes them (`in navāṃśa` for a screen reader), a tie
+ * for the AK its own item (`Mo/Sa tie`, heard `Mo and Sa tied as AK`: JA4 gives no sign there), the times in the title.
+ * Each fact is in the varies mark where it varies, as the ladder decides it (`karakamshaVaries`, W8, W14; review 1 of
+ * the S11 wave 3: one mark over the whole day marked an AK held all day, and a sign held all day): an item's grahas (with
+ * a tie's `tie`) and its signs each a mark of their own, a child of the `dd` (a box mark, which keeps the view's
+ * underline, base.css), each saying it varies after its own words (review 2 of the S11 wave 3: one `varies` after the
+ * whole value did not say which fact varies), and a marked item's grahas set off from its signs by `; in navāṃśa`;
+ * `D9` and ` · ` outside every mark (W8; review b2r2 of the S11 green-up:
+ * the underline ran under them), each keeping its spaces (`.kk-fix`: a flex item trims them).
+ */
+function DayKarakamsha({ d, clock }: { d: KlDay; clock: Clock }): React.JSX.Element {
+  const vary = karakamshaVaries(d)
+  const marked = vary.grahas || vary.signs
+  const words = `${karakamshaDayWords(clock, d)}.`
+  // each mark titled as a marked value is (`KARAKA_DAY_TITLE`), the day's words on the whole value
+  const mark = (on: boolean, node: React.ReactNode): React.ReactNode =>
+    on ? (
+      <span className="vy" title={`${words} ${KARAKA_DAY_TITLE}`}>
+        {node}
+        <SrText>{VARIES_SR}</SrText>
+      </span>
+    ) : (
+      node
+    )
+  return (
+    <dd className="kk" title={marked ? `${words} ${KARAKA_DAY_TITLE}` : words}>
+      {karakamshaGroups(d).map((gp, i) => (
+        <Fragment key={gp.planets.join('/')}>
+          {i > 0 && <span className="t3 kk-fix"> · </span>}
+          {mark(
+            vary.grahas,
+            <>
+              {gp.planets.map((p, j) => (
+                <Fragment key={p}>
+                  {j > 0 && <TieSlash />}
+                  <GrahaShort p={p} className="gab" />
+                </Fragment>
+              ))}
+              {gp.planets.length > 1 && (
+                <>
+                  {' '}
+                  <span className="tag" data-kk="tie" aria-hidden="true">
+                    tie
+                  </span>
+                  <SrText> tied as AK</SrText>
+                </>
+              )}
+            </>,
+          )}
+          {/* a tie's item has no sign (JA4 gives none there): no arrow, no `D9` and no mark (review 2 of the S11 wave
+              3: an empty titled mark stood there where the signs vary) */}
+          {gp.signs.length > 0 && (
+            <>
+              <Icon name="arrowr" size={10} className="kh-arw" />
+              {/* after the grahas' own `varies`, a clause break: `Sa, varies with birth time; in navāṃśa Cp` (review 1
+                  of the S11 wave 4: `… varies with birth time in navāṃśa Cp` said Sa varies within the sign) */}
+              <SrText>{vary.grahas ? '; in navāṃśa ' : ' in navāṃśa '}</SrText>
+              <span className="t3 kk-fix" aria-hidden="true">
+                {'D9 '}
+              </span>
+              {mark(
+                vary.signs,
+                gp.signs.map((s, j) => (
+                  <Fragment key={s}>
+                    {j > 0 && ' '}
+                    <b data-kk={s}>
+                      <SignShort s={s} />
+                    </b>
+                  </Fragment>
+                )),
+              )}
+            </>
+          )}
+        </Fragment>
+      ))}
+    </dd>
+  )
+}
+
+function Karakamsha({ chart, tabId }: { chart: ChartResult; tabId: string | null }): React.JSX.Element {
   const kk = chart.karakas.karakamsha
-  const { mode } = useApp()
+  const { mode, display } = useApp()
   const headId = useId()
   // A tie for the Ātmakāraka is several AK assignments: every one is a candidate (jaimini-misc §6.1–6.2).
   const aks = chart.karakas.assignments.flatMap((a) => (a.karaka === 'AK' && a.planet ? [a.planet] : []))
@@ -549,16 +738,38 @@ function Karakamsha({ chart }: { chart: ChartResult }): React.JSX.Element {
   // AK's key, as do both where the engine lists the record alone; the others hold all day.
   const vm = recordMarks(chart, 'karakas')
   const unknown = chart.unknownTime !== undefined
-  const akOpen = unknown && aks.length > 0 && (vm.whole || vm.item('AK'))
-  const kkOpen = unknown && Boolean(kk) && (vm.whole || vm.item('karakamsha') || vm.item('AK'))
+  // once JA4 has landed, the day's Ātmakāraka and kārakāṃśa as the ladder reads them (IN-karaka §13.6); before, as §7
+  const dayOfChart = useKarakaDayOf(chart, tabId)
+  const akRank = dayOfChart?.day.ranks.get(chart.karakas.assignments[0]?.karaka ?? 'AK')
+  const akAllDay = akRank ? holderAllDay(akRank) : null
+  const akOpen = !dayOfChart && unknown && aks.length > 0 && (vm.whole || vm.item('AK'))
+  const kkOpen = !dayOfChart && unknown && Boolean(kk) && (vm.whole || vm.item('karakamsha') || vm.item('AK'))
+  // The head's tag stands over the card's own kāraka facts that vary (W14, never a card-wide tag over facts that cannot
+  // vary): once JA4 has landed, the Ātmakāraka where it changes hands and each fact of the kārakāṃśa that varies, as the
+  // ladder decides it (`karakamshaVaries`); before, the facts that read undetermined (review 2 of the S11 wave 3: on a
+  // steady day, the AK held all day in one D9 sign, the tag stood over plain values once JA4 landed). Its title names
+  // what the D9 chart's own dotted values mean too, where it has any (W16, W17: the card's two kinds of mark).
+  const kv = dayOfChart ? karakamshaVaries(dayOfChart.day) : null
+  const tagged = kv ? (akRank !== undefined && akAllDay === null) || kv.grahas || kv.signs : akOpen || kkOpen
+  const d9 = chartTokenSet(chart, 'D9', 'lagna', display)
+  const d9Marked = d9 !== null && (d9.lagnaVaries || d9.tokens.some((t) => t.varies))
+  const lines = dayOfChart ? KARAKAMSHA_DAY_MARKED : vm.whole ? wholeTag(KARAKAS_WHOLE, false) : KARAKAMSHA_UNDETERMINED_MARKED
   return (
     <section className="panel jm-kk" aria-labelledby={headId}>
-      <PanelHead id={headId} iast="Kārakāṃśa" deva="कारकांश" note="the Ātmakāraka’s navāṃśa" varies={akOpen || kkOpen} variesTitle={vm.whole ? wholeTag(KARAKAS_WHOLE, false) : UNDETERMINED_MARKED} />
+      <PanelHead id={headId} iast="Kārakāṃśa" deva="कारकांश" note="the Ātmakāraka’s navāṃśa" varies={tagged} variesTitle={karakamshaTag(lines, d9Marked)} />
       <div className="jm-body">
         <dl className="jm-kv">
           <dt lang="sa-Latn">Ātmakāraka</dt>
           <dd>
-            {aks.length === 0 ? (
+            {dayOfChart && akRank ? (
+              akAllDay ? (
+                <span className="gs">
+                  <GrahaBtn p={akAllDay} />
+                </span>
+              ) : (
+                <DayHolders karaka="AK" rk={akRank} clock={dayOfChart.clock} />
+              )
+            ) : aks.length === 0 ? (
               <None />
             ) : akOpen ? (
               <Undetermined />
@@ -576,33 +787,37 @@ function Karakamsha({ chart }: { chart: ChartResult }): React.JSX.Element {
             )}
           </dd>
           <dt lang="sa-Latn">Kārakāṃśa</dt>
-          <dd className="kk">
-            {!kk ? (
-              <None />
-            ) : kkOpen ? (
-              <Undetermined />
-            ) : (
-              <>
-                {kk.candidates.map((c, i) => (
-                  <span key={c.planet} className="cand">
-                    {i > 0 && <span className="t3"> or </span>}
-                    <SignText s={c.d9Sign} slot />
-                    {kk.ambiguous && (
-                      <span className="t3">
-                        {' '}
-                        (<Nm>{grahaName(c.planet, mode)}</Nm>)
-                      </span>
-                    )}
-                  </span>
-                ))}
-                {kk.ambiguous && (
-                  <span className="tag" title="The Ātmakāraka is tied: each tied graha’s navāṃśa is a candidate.">
-                    tie
-                  </span>
-                )}
-              </>
-            )}
-          </dd>
+          {dayOfChart ? (
+            <DayKarakamsha d={dayOfChart.day} clock={dayOfChart.clock} />
+          ) : (
+            <dd className="kk">
+              {!kk ? (
+                <None />
+              ) : kkOpen ? (
+                <Undetermined />
+              ) : (
+                <>
+                  {kk.candidates.map((c, i) => (
+                    <span key={c.planet} className="cand">
+                      {i > 0 && <span className="t3"> or </span>}
+                      <SignText s={c.d9Sign} slot />
+                      {kk.ambiguous && (
+                        <span className="t3">
+                          {' '}
+                          (<Nm>{grahaName(c.planet, mode)}</Nm>)
+                        </span>
+                      )}
+                    </span>
+                  ))}
+                  {kk.ambiguous && (
+                    <span className="tag" title="The Ātmakāraka is tied: each tied graha’s navāṃśa is a candidate.">
+                      tie
+                    </span>
+                  )}
+                </>
+              )}
+            </dd>
+          )}
         </dl>
         {/* The kārakāṃśa is a fixed fact, not a selection: the chart does not light it (the accent wash is the focus
             bhāva's); the fact above names the sign. */}

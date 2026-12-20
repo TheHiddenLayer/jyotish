@@ -5,7 +5,7 @@
  * worked out by hand from the spec clause named next to it; none was read from the engine.
  */
 import { describe, expect, it } from 'vitest'
-import type { SevenPlanetId } from '@shared/types'
+import type { SevenPlanetId, YogaCondition } from '@shared/types'
 import { CORE_1_IDS, evaluateYogas } from '@engine/yogas'
 import { all, any, cond, count, evaluateRule, hemmed, inHouseFrom, not, onlyNature, passes, rasiAspectsNode, validateRule, type Rule } from '@engine/yogas/dsl'
 import { factKey, factKeysRead, readFact, type Fact } from '@engine/yogas/facts'
@@ -342,7 +342,7 @@ describe('§3.12 Rāja and §3.13 Dhana', () => {
     expect(oneWay.present).toBe(false)
     expect(condOf(oneWay, 'mutualAspect')).toMatchObject({ value: false, pass: false })
   })
-  it('Rāja by conjunction in a dusthāna: present with no cancellation (any house, BPHS 41.28 and 39.37, §11 Q1)', () => {
+  it('Rāja by conjunction in a duḥsthāna: present with no cancellation (any house, BPHS 41.28 and 39.37, §11 Q1)', () => {
     // Su (5th lord) and Mo (4th lord) together in Vi, the 6th from Ar: BPHS 39.37 pair (1), the 4th lord joining the 5th
     const y = item(yogasOf(place(BASE, { Su: at('Vi', 3), Mo: at('Vi', 20) })), 'raja:Su-Mo')
     expect(y).toMatchObject({ present: true, participants: ['Su', 'Mo'], cancellations: [], source: { text: 'BPHS', ref: '41.28' } })
@@ -376,7 +376,7 @@ describe('§3.12 Rāja and §3.13 Dhana', () => {
     const mv = item(r, 'raja:Ma-Ve')
     expect([mv.present, condOf(mv, 'mutualAspect').value, mv.cancellations]).toEqual([false, false, []])
   })
-  it('§3.12: an exchange in a dusthāna is an association; a pair with no association is absent; no item lists a cancellation', () => {
+  it('§3.12: an exchange in a duḥsthāna is an association; a pair with no association is absent; no item lists a cancellation', () => {
     // exchange: Ju (9th/12th lord) in Sc (8th) and Ma (1st/8th lord) in Pi (12th)
     const ex = item(yogasOf(place(BASE, { Ju: at('Sc', 10), Ma: at('Pi', 10) })), 'raja:Ma-Ju')
     expect([ex.present, condOf(ex, 'exchange').pass, ex.cancellations]).toEqual([true, true, []])
@@ -580,10 +580,22 @@ describe('§4 applicability (unknown birth time)', () => {
           const k = known.yogas[i]
           // §4.1 (Wave 2A close, S2 R14): an undetermined item carries the presence-level fields; with no window both
           // are true. Updated: the comparison with the known item leaves them out (a known item has neither).
+          // IR-YO §4.4 (2026-12-12): likewise each condition's valueVaries and passVaries and each cancellation's
+          // appliesVaries; with no window each is true, but a null value's two and a lordship's passVaries are false.
           const { presenceVaries, participantsVary, ...rest } = y
           expect([presenceVaries, participantsVary], y.key).toEqual([true, true])
           expect(k !== undefined && ('presenceVaries' in k || 'participantsVary' in k)).toBe(false)
-          expect({ ...rest, applicable: true, applicabilityReason: undefined }).toEqual({ ...k, applicabilityReason: undefined })
+          const lordship = (c: YogaCondition): boolean => /^(lordOf|housesRuled)\(/.test(c.factKey)
+          const plain = (c: YogaCondition): YogaCondition => {
+            const { valueVaries, passVaries, ...base } = c
+            expect([valueVaries, passVaries], `${y.key} ${c.id}`).toEqual([c.value !== null, c.value !== null && !lordship(c)])
+            return base
+          }
+          const cancellations = rest.cancellations.map(({ appliesVaries, ...r }) => {
+            expect(appliesVaries, `${y.key} ${r.ruleId}`).toBe(true)
+            return { ...r, conditions: r.conditions.map(plain) }
+          })
+          expect({ ...rest, conditions: rest.conditions.map(plain), cancellations, applicable: true, applicabilityReason: undefined }).toEqual({ ...k, applicabilityReason: undefined })
           expect(k?.applicable).toBe(true)
           expect(k !== undefined && 'applicabilityReason' in k).toBe(false)
         })

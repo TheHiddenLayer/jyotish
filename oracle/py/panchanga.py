@@ -2,8 +2,10 @@
 
 Written ONLY from docs/spec/panchanga.md, docs/spec/astro-core.md and the
 "Cross-check canonical dump" section of docs/ARCHITECTURE.md.  Positions are computed here with pyswisseph
-directly; the only oracle modules imported are sunwin.py (canonical sunrise search) and dump_settings.py (the
-dump harness's per-case calc patch).
+directly; the only oracle modules imported are sunwin.py (canonical sunrise search), dump_settings.py (the
+dump harness's per-case calc patch) and astro.py, through which the sidereal mode is set and the sidereal positions
+are read (astro-core §2.2.1, Port-C ruling C1: under TRUE_CITRA, TRUE_REVATI and TRUE_PUSHYA they leave out the
+Sun's light deflection of the reference star; every other mode is SE's own call).
 
 Main entry point: panchanga(case) -> dump object
   { sunrise_jd, sunset_jd, next_sunrise_jd, vara 0..6, tithi 1..30, tithi_end_jd,
@@ -30,6 +32,7 @@ import os
 
 import swisseph as swe
 
+import astro
 import dump_settings
 import sunwin
 
@@ -64,7 +67,7 @@ def _init_ephemeris():
     # astro-core §1.1: path + sidereal mode set before every computation. The mode is the current basis (§2.5),
     # LAHIRI unless a `with basis(s):` block is active.
     swe.set_ephe_path(EPHE_PATH)
-    swe.set_sid_mode(*_SID[0])
+    astro.set_sid_mode(*_SID[0])
 
 
 # ---------------------------------------------------------------------------
@@ -207,9 +210,10 @@ def _check_range(jd_ut):
 
 
 def _sid_lon(jd_ut, body):
-    """panchanga.md Conventions: calc_ut(jdUt, body, SWIEPH|SIDEREAL|SPEED) longitude."""
+    """panchanga.md Conventions: calc_ut(jdUt, body, SWIEPH|SIDEREAL|SPEED) longitude (astro.calc_ut: astro-core
+    §2.2.1 (4) under the star-anchored modes)."""
     _check_range(jd_ut)
-    xx, retflag = swe.calc_ut(jd_ut, body, FLAGS_SID)
+    xx, retflag = astro.calc_ut(jd_ut, body, FLAGS_SID)
     if retflag < 0 or (retflag & swe.FLG_SWIEPH) == 0:
         raise EphemerisError("Swiss Ephemeris file not used (flag %d)" % retflag)
     return xx[0]
@@ -382,10 +386,11 @@ def transition_before(f, target, t0):
 # ---------------------------------------------------------------------------
 
 def _rise_set(jd_start, lat, lon, event, definition):
-    """astro-core §6.2 nextRise / nextSet; returns None for circumpolar (flag -2)."""
+    """astro-core §6.2 nextRise / nextSet, SE's slow search (SE_BIT_FORCE_SLOW_METHOD, Port-C ruling C51); returns None
+    for circumpolar (flag -2)."""
     _init_ephemeris()
     _check_range(jd_start)
-    rsmi = event | SUNRISE_BITS[definition]
+    rsmi = event | SUNRISE_BITS[definition] | swe.BIT_FORCE_SLOW_METHOD
     res, tret = swe.rise_trans(jd_start, swe.SUN, rsmi, (lon, lat, 0.0), PRESSURE_HPA, TEMPERATURE_C,
                                swe.FLG_SWIEPH)
     if res == -2:
@@ -538,7 +543,7 @@ def topo_sun_moon(jd_ut, lat, lon, elevation_m):
     swe.set_topo(lon, lat, elevation_m)
     out = []
     for body in (swe.SUN, swe.MOON):
-        xx, retflag = swe.calc_ut(jd_ut, body, FLAGS_TOPO)
+        xx, retflag = astro.calc_ut(jd_ut, body, FLAGS_TOPO)
         if retflag < 0 or (retflag & swe.FLG_SWIEPH) == 0:
             raise EphemerisError("Swiss Ephemeris file not used (flag %d)" % retflag)
         out.append(norm(xx[0]))

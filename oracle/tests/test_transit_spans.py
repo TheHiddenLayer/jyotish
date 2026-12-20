@@ -14,18 +14,24 @@ step 4), the true node's vakra from inside V-GO5-06's direct stretch (GO §1, §
 on two dates whose sign changes unknown_time computes (1987-08-17 and 18 at the reference place).
 Each literal instant and date of a vector is also asserted to appear in the spec text, so the transcription cannot drift
 from GO §6; LOVA's ten printed dates and three gaps (V-GO3-02) are matched to the rows of GO §6.3's table and to the
-fixture's `expected` (test/fixtures/external/IR-GO.json, GO §10 R9). V-GO5-05's printed edges are the Moon's longitudes
-at U0 and U1 read as UTC; the chart's own window is UT1, which moves the edges by 6.3e-5° and the contacts by up to
-43 s, inside the vector's 60 s (test_go5_unknown_time).
-The spec's COMPUTED figures (the SE instants of V-GO1-04 and V-GO3-02, the informational SE − PAC differences of
-GO §6.4, F5's deflection-free reversals and LAHIRI stations at INV-GO1-4's passages) are reproduced to the precision
-printed: an independent implementation of the same text gives the same figures.
+fixture's `expected` (test/fixtures/external/IR-GO.json, GO §10 R9). V-GO5-05 reads the chart's own edges, at its U0
+and U1 in UT1 (GO §6.4, fix round 3).
+The spec's COMPUTED figures (V-GO1-04's instants under Port-C ruling C1 (AC §2.2.1), the SE instants of V-GO3-02, the
+informational SE − PAC differences of GO §6.4, V-GO5-05's and V-GO5-06's instants to the 0.1 s printed, and GO §2.4's
+table of the stations against the stars and LAHIRI's at the passages) are reproduced to the precision printed: an
+independent implementation of the same text gives the same figures.
 The invariants (GO §2.4, §5.5) and GO §4.3's elementary-interval check run on the oracle's own output: INV-GO1-1/2 and
-INV-GO5-1 against transits.transit_ledger on the bench chart (V-GO-D-03), INV-GO5-4 on the same chart (F2), INV-GO1-4
-at F5's five passages of the Sun by δ Cnc under LAHIRI and TRUE_PUSHYA, and GO3 against a brute force that reads
-Jupiter's and Saturn's signs from the ephemeris at each elementary interval's midpoint, on 20 generated charts x every
-x x both references x both variants (GO §7.2). INV-GO1-4 under TRUE_PUSHYA fails at every passage until R8 is ruled and
-applied in oracle/py/astro.py and oracle/py/transits.py (GO §2.3, §10 R8, R9).
+INV-GO5-1 against transits.transit_ledger on the bench chart (V-GO-D-03); INV-GO5-4 on the same chart (F2); INV-GO5-5
+under an unknown and a known time (F7, D11); INV-GO5-6 on GO §5.5's seven births over 24 hourly window starts, an edge
+touched at a station in the birth day or within 5 min of it (D12, F9, F10; R14, R16), and GO §5.3's topocentric own edge
+(F11) at phase 0 + 10 min and phase 1, not at phase 0, whose reply SE's noise decides (R18); INV-GO1-4, with INV-GO1-1
+in each window, at the eleven passages of GO §2.4 (eight of δ Cnc under LAHIRI and TRUE_PUSHYA, two of Spica under
+TRUE_CITRA, one of ζ Psc under TRUE_REVATI) and INV-GO1-5 at its two true-node passages, each window's stations within
+2 s of the reference of its mode (R18); and GO3 against a brute force that reads Jupiter's and Saturn's signs
+from the ephemeris at each elementary interval's midpoint, on 20 generated charts x every x x both references x both
+variants (GO §7.2). INV-GO1-4 and INV-GO1-5 under TRUE_PUSHYA and TRUE_REVATI, the eleven cases GO §10 R11 names, are
+R8's acceptance (a) and (e): they hold since Port-C ruling C1 (AC §2.2.1, oracle/py/astro.py), as INV-GO1-4 under
+TRUE_CITRA, R8's (d), does.
 
 Run: python -I -m pytest oracle/tests/test_transit_spans.py
 """
@@ -117,14 +123,18 @@ def utc(c, stamp):
     return _parse(stamp)
 
 
-def tt(c, stamp):
-    """A TT instant printed in GO §6 -> JD UT with SE's ΔT (GO §7.1 item 5: the engine's ΔT)."""
-    c.eq("%s TT printed in GO §6" % stamp, stamp in SPEC, True)
-    jd_tt = _parse(stamp)
+def ut_of_tt(jd_tt):
+    """JD TT -> JD UT with SE's ΔT, the oracle's own (GO §2.4, §7.1 item 5)."""
     ut_ = jd_tt
     for _ in range(4):
         ut_ = jd_tt - swe.deltat(ut_)
     return ut_
+
+
+def tt(c, stamp):
+    """A TT instant printed in GO §6 -> JD UT with SE's ΔT (GO §7.1 item 5: the engine's ΔT)."""
+    c.eq("%s TT printed in GO §6" % stamp, stamp in SPEC, True)
+    return ut_of_tt(_parse(stamp))
 
 
 def ist_date(jd):
@@ -164,11 +174,16 @@ def bench_case():
     return G.birth_case(inp, zone_offset("Asia/Kolkata"))
 
 
-def unknown_natal(ymd, place, tz, s=GEO):
-    """GO §1 natal chart of an unknown-time input: unknown_time's window, working moment and analysis (UT-3 .. UT-8),
-    with the chart at the working moment."""
-    res = ut.resolve_unknown({"date": ymd, "place": place, "timeMode": "zone", "timeKnown": False}, ut.settings(),
-                             zone_offset(tz))
+def unknown_natal(ymd, place, tz, s=GEO, fixed=None):
+    """GO §1 natal chart of an unknown-time input under s: unknown_time's window, working moment and analysis (UT-3 ..
+    UT-8) under s's sky settings, with the chart at the working moment. The clock is the zone tz (timeMode 'zone'), or
+    with `fixed` (minutes east of UTC) timeMode 'fixedOffset'."""
+    inp = {"date": ymd, "place": place, "timeKnown": False}
+    if fixed is None:
+        inp["timeMode"], off = "zone", zone_offset(tz)
+    else:
+        inp["timeMode"], inp["fixedOffsetMinutes"], off = "fixedOffset", fixed, None
+    res = ut.resolve_unknown(inp, ut.settings({k: s[k] for k in astro.SKY_DEFAULTS}), off)
     analysis = ut.analyse(res, place, full=False)
     case = {"jd_ut": res["working"]["jd"], "lat": place["lat"], "lon": place["lon"],
             "alt": float(place.get("elevation") or 0.0)}
@@ -324,14 +339,15 @@ def test_go1_published():
 
 
 def test_go1_computed_notes():
-    """GO §6.1 V-GO1-04 notes: the COMPUTED SE TRUE_PUSHYA instants a1 .. b3 and the vakra spans (printed to the second,
-    so within 1 s), and the smallest margin of an end to an IST midnight, 69 min (b2, 22:51 IST)."""
+    """GO §6.1 V-GO1-04 notes: the COMPUTED TRUE_PUSHYA instants a1 .. b3 and the vakra spans under Port-C ruling C1
+    (AC §2.2.1: the ayanāṃśa without the Sun's light deflection of δ Cnc; printed to the second, so within 1 s), and the
+    smallest margin of an end to an IST midnight, 69 min (b2, 22:51 IST)."""
     c = Checker("GO §6.1 V-GO1-04 COMPUTED")
     t0, t1 = swe.julday(2026, 12, 31, 18.5), swe.julday(2028, 12, 31, 18.5)
     go1 = G.transit_sign_spans(PUSHYA, None, ["Ju", "Sa"], t0, t1)
     ends = [g["end"] for b in ("Ju", "Sa") for g in spans_of(go1, b)["signs"][:-1]]
-    printed = ["2027-02-02T21:28:18Z", "2027-06-19T05:17:10Z", "2027-11-18T10:03:38Z", "2028-03-08T12:22:16Z",
-               "2028-07-17T09:24:19Z", "2028-12-18T02:43:18Z", "2027-05-22T23:49:01Z", "2027-11-03T17:21:23Z",
+    printed = ["2027-02-02T21:28:18Z", "2027-06-19T05:17:09Z", "2027-11-18T10:03:39Z", "2028-03-08T12:22:17Z",
+               "2028-07-17T09:24:14Z", "2028-12-18T02:43:18Z", "2027-05-22T23:48:59Z", "2027-11-03T17:21:22Z",
                "2028-02-10T22:59:15Z"]
     c.eq("nine ends", len(ends), 9)
     for name, got, stamp in zip(("a1", "a2", "a3", "a4", "a5", "a6", "b1", "b2", "b3"), ends, printed):
@@ -341,8 +357,8 @@ def test_go1_computed_notes():
     c.eq("smallest margin to an IST midnight is 69 min (to the minute), at b2",
          (round(min(margins) * 1440), margins.index(min(margins))), (69, 7))
     c.eq("b2 at 22:51 IST", int(since[7] * 1440) // 60 * 100 + int(since[7] * 1440) % 60, 2251)
-    vakra = {"Ju": [("t0", "2027-04-13T02:00:05Z"), ("2028-01-12T08:03:51Z", "2028-05-13T19:42:59Z")],
-             "Sa": [("2027-08-09T17:11:27Z", "2027-12-24T04:21:59Z"), ("2028-08-22T21:46:10Z", "t1")]}
+    vakra = {"Ju": [("t0", "2027-04-13T02:00:04Z"), ("2028-01-12T08:03:51Z", "2028-05-13T19:42:58Z")],
+             "Sa": [("2027-08-09T17:13:08Z", "2027-12-24T04:21:58Z"), ("2028-08-22T21:46:23Z", "t1")]}
     for body, exp in vakra.items():
         got = spans_of(go1, body)["vakra"]
         c.eq("%s vakra count" % body, len(got), len(exp))
@@ -356,20 +372,65 @@ def test_go1_computed_notes():
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# GO §2.4 INV-GO1-4 (F4, F5): vakra does not depend on the window start
+# GO §2.4 INV-GO1-4 (F4, F5) and INV-GO1-5 (F8): vakra does not depend on the window start
 # ---------------------------------------------------------------------------------------------------------------------
 
-# GO §2.4 and §10 F5: the five passages of the Sun by δ Cnc, the star of TRUE_PUSHYA, at which a planet is slow:
-# (test id, label, body, tc as F5 prints it, the planet's reversal against the stars within 1 d of tc as
-# (direction, F5's UT minute) or None, the LAHIRI station F5 (3) prints at that reversal or None).
+DELTA_CNC_MODES = ("LAHIRI", "TRUE_PUSHYA")
+# GO §2.4: the passages of the Sun by a reference star at which a planet is slow (INV-GO1-4) and INV-GO1-5's two
+# true-node passages: (test id, body, tc as GO §2.4 prints it, the passage's star-anchored mode, the modes tested, the
+# reversals against the stars within 1.5 d of tc [(R | D, UT stamp, TT JD)] (the table's first column), LAHIRI's
+# stations there [(R | D, TT JD)] (the LAHIRI column), the spec texts that print them). The UT is pyswisseph's, to the
+# second; each TT JD is printed to 1e-7 d.
+NODE_TT = "In TT the four are JD 2461620.0237995, 2461620.0224541, 2446530.6453037 and 2446530.6452141"
 PASSAGES = [
-    ("Ju-2090", "Jupiter 2090-08-01", "Ju", "2484630.21", None, None),
-    ("Sa-1997", "Saturn 1997-08-01", "Sa", "2450661.38", ("R", "1997-08-01T16:16"), "1997-08-01T16:15"),
-    ("Sa-1956", "Saturn 1956-07-31", "Sa", "2435685.88", ("D", "1956-07-30T19:09"), "1956-07-30T19:07"),
-    ("Ju-2078", "Jupiter 2078-08-01", "Ju", "2480247.14", ("D", "2078-08-01T17:16"), "2078-08-01T17:14"),
-    ("Sa-2026", "Saturn 2026-08-01", "Sa", "2461253.8", None, None),
+    ("Ju-2090", "Ju", "2484630.21", "TRUE_PUSHYA", DELTA_CNC_MODES, [], [], ("| Jupiter 2090-08-01 | none | none |",)),
+    ("Sa-1997", "Sa", "2450661.38", "TRUE_PUSHYA", DELTA_CNC_MODES, [("R", "1997-08-01T16:14:00Z", "2450662.1771155")],
+     [("R", "2450662.1778375")],
+     ("| Saturn 1997-08-01 | R 1997-08-01T16:14:00Z (2450662.1771155) | 16:15:02 (2450662.1778375) |",)),
+    ("Sa-1956", "Sa", "2435685.88", "TRUE_PUSHYA", DELTA_CNC_MODES, [("D", "1956-07-30T19:06:37Z", "2435685.2966290")],
+     [("D", "2435685.2974391")],
+     ("| Saturn 1956-07-31 | D 1956-07-30T19:06:37Z (2435685.2966290) | 19:07:47 (2435685.2974391) |",)),
+    ("Ju-2078", "Ju", "2480247.14", "TRUE_PUSHYA", DELTA_CNC_MODES, [("D", "2078-08-01T17:14:01Z", "2480247.2190391")],
+     [("D", "2480247.2191303")],
+     ("| Jupiter 2078-08-01 | D 2078-08-01T17:14:01Z (2480247.2190391) | 17:14:09 (2480247.2191303) |",)),
+    ("Sa-2026", "Sa", "2461253.8", "TRUE_PUSHYA", DELTA_CNC_MODES, [], [],
+     ("| Saturn 2026-08-01 | none (its station is on 2026-07-26) | none |",)),
+    ("Ma-2033", "Ma", "2463810.61", "TRUE_PUSHYA", DELTA_CNC_MODES, [("D", "2033-08-01T14:26:23Z", "2463811.1024712")],
+     [("D", "2463811.1023703")],
+     ("| Mars 2033-08-01 | D 2033-08-01T14:26:23Z (2463811.1024712) | 14:26:15 (2463811.1023703) |",)),
+    ("Me-2065", "Me", "2475498.81", "TRUE_PUSHYA", DELTA_CNC_MODES, [("D", "2065-08-01T10:05:55Z", "2475498.9216982")],
+     [("D", "2475498.9216963")],
+     ("| Mercury 2065-08-01 | D 2065-08-01T10:05:55Z (2475498.9216982) | 10:05:55 (2475498.9216963) |",)),
+    ("Ju-1995", "Ju", "2449930.87", "TRUE_PUSHYA", DELTA_CNC_MODES, [("D", "1995-08-02T16:54:07Z", "2449932.2049576")],
+     [("D", "2449932.2040394")],
+     ("| Jupiter 1995-08-01 | D 1995-08-02T16:54:07Z (2449932.2049576) | 16:52:48 (2449932.2040394) |",)),
+    ("Sa-1973", "Sa", "2441972.50", "TRUE_CITRA", ("TRUE_CITRA",), [("R", "1973-10-17T04:58:06Z", "2441972.7075293")],
+     [("R", "2441972.7074543")],
+     ("| Saturn 1973-10-17 (Spica) | R 1973-10-17T04:58:06Z (2441972.7075293) | 04:58:00 (2441972.7074543) |",)),
+    ("Ju-2021", "Ju", "2459504.80", "TRUE_CITRA", ("TRUE_CITRA",), [("D", "2021-10-18T05:31:16Z", "2459505.7308529")],
+     [("D", "2459505.7302952")],
+     ("| Jupiter 2021-10-17 (Spica) | D 2021-10-18T05:31:16Z (2459505.7308529) | 05:30:28 (2459505.7302952) |",)),
+    ("Sa-1918", "Sa", "2421692.91", "TRUE_REVATI", ("TRUE_REVATI",),
+     [("D", "1918-04-09T13:31:47Z", "2421693.0639734")], [("D", "2421693.0638587")],
+     ("| Saturn 1918-04-09 (ζ Psc) | D 1918-04-09T13:31:47Z (2421693.0639734) | 13:31:37 (2421693.0638587) |",)),
+    ("Ra-2027", "Ra", "2461619.07", "TRUE_PUSHYA", ("LAHIRI", "TRUE_PUSHYA"),
+     [("D", "2027-08-02T12:33:07Z", "2461620.0237995")], [("D", "2461620.0224541")],
+     ("the node's station D 2027-08-02T12:33:07Z, LAHIRI 12:31:11", NODE_TT)),
+    ("Ra-1986", "Ra", "2446530.34", "TRUE_REVATI", ("LAHIRI", "TRUE_REVATI"),
+     [("D", "1986-04-10T03:28:19Z", "2446530.6453037")], [("D", "2446530.6452141")],
+     ("deflection term; D 1986-04-10T03:28:19Z, LAHIRI 03:28:12", NODE_TT)),
 ]
-_SE_BODY = {"Ju": swe.JUPITER, "Sa": swe.SATURN}
+PLANET_PASSAGES = [p for p in PASSAGES if p[1] != "Ra"]
+NODE_PASSAGES = [p for p in PASSAGES if p[1] == "Ra"]
+# F5 (2) and (3) for its five passages: the deflection-free reversal as F5 prints it (direction, UT minute) and the
+# LAHIRI station's minute
+F5 = {"Ju-2090": (None, None), "Sa-1997": (("R", "1997-08-01T16:16"), "1997-08-01T16:15"),
+      "Sa-1956": (("D", "1956-07-30T19:09"), "1956-07-30T19:07"),
+      "Ju-2078": (("D", "2078-08-01T17:16"), "2078-08-01T17:14"), "Sa-2026": (None, None)}
+_SE_BODY = {"Ma": swe.MARS, "Me": swe.MERCURY, "Ju": swe.JUPITER, "Sa": swe.SATURN, "Ra": swe.TRUE_NODE}
+NEAR_TC = 1.5  # GO §2.4: the stations within 1.5 d of tc
+STATION_TOL = 2.0  # GO §2.4: each within 2 s of the reference of the window's mode (T §3.5's station noise band)
+REVERSAL_STEP = 1.0 / 64  # GO §2.4: the step of the fourth-order central difference
 
 
 def stamp(jd):
@@ -378,32 +439,53 @@ def stamp(jd):
     return (EPOCH + timedelta(seconds=round((jd - 2440587.5) * 86400.0))).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def free_reversals(body, tc):
-    """F5 (2): the instants over [tc − 3 d, tc + 3 d] at which the planet's speed against δ Cnc with the deflection
-    left out (its tropical speed minus the rate of the star's longitude computed with SEFLG_NOGDEFL) changes sign:
-    [(jd, 'R' | 'D')]. F5 samples every 0.002 d; each change found between two samples is then bisected to 1e-7 d."""
-    def speed(t):
-        planet = swe.calc_ut(t, _SE_BODY[body], swe.FLG_SWIEPH | swe.FLG_SPEED)[0][3]
-        star = swe.fixstar2_ut(",deCnc", t, swe.FLG_SWIEPH | swe.FLG_NOGDEFL | swe.FLG_SPEED)[0][3]
-        return planet - star
+def free_reversals(body, tc, mode):
+    """GO §2.4: the body's reversals against the stars over [tc − 1.5 d, tc + 1.5 d] under the passage's star-anchored
+    mode: the zeros of the derivative of its C1 sidereal longitude L(t) = λ(t) − M(t), with λ = calc_ut(t, ipl,
+    SEFLG_SWIEPH | SEFLG_NONUT)[0] and M = get_ayanamsa_ex_ut(t, SEFLG_SWIEPH | SEFLG_NOGDEFL | SEFLG_NONUT), the mean
+    ayanāṃśa without the deflection (AC §2.2.1 (2)). The derivative is a fourth-order central difference with step
+    1/64 d, so no speed output of SE enters. [(jd UT, 'R' | 'D')], sampled every 0.002 d and each change of sign
+    bisected to 1 ms. Leaves SE's sidereal mode at `mode` (the caller restores it)."""
+    astro.set_sid_mode(getattr(swe, "SIDM_" + mode))
+    ipl, h = _SE_BODY[body], REVERSAL_STEP
+
+    def lon(t):
+        return (swe.calc_ut(t, ipl, swe.FLG_SWIEPH | swe.FLG_NONUT)[0][0]
+                - swe.get_ayanamsa_ex_ut(t, swe.FLG_SWIEPH | swe.FLG_NOGDEFL | swe.FLG_NONUT)[1])
+
+    def diff(a, b):
+        """a − b in [−180°, 180°): L wraps at 360°."""
+        return (a - b + 180.0) % 360.0 - 180.0
+
+    def rate(t):
+        return (8.0 * diff(lon(t + h), lon(t - h)) - diff(lon(t + 2.0 * h), lon(t - 2.0 * h))) / (12.0 * h)
 
     out = []
-    a = tc - 3.0
-    va = speed(a)
-    for k in range(1, 3001):
-        b = tc - 3.0 + k * 0.002
-        vb = speed(b)
+    a = tc - NEAR_TC
+    va = rate(a)
+    for k in range(1, 1501):
+        b = tc - NEAR_TC + k * 0.002
+        vb = rate(b)
         if (va < 0) != (vb < 0):
             lo, hi = a, b
-            while hi - lo > 1e-7:
+            while hi - lo > SEC / 1000.0:
                 mid = 0.5 * (lo + hi)
-                if (speed(mid) < 0) == (va < 0):
+                if (rate(mid) < 0) == (va < 0):
                     lo = mid
                 else:
                     hi = mid
-            out.append((hi, "R" if vb < 0 else "D"))
+            out.append((0.5 * (lo + hi), "R" if vb < 0 else "D"))
         a, va = b, vb
     return out
+
+
+def references(passage, mode):
+    """GO §2.4 (fix round 7): the stations against which a window under `mode` is checked, [(jd UT, R | D)]: under the
+    passage's star-anchored mode the reversals of the first column, under LAHIRI the zeros of SE's LAHIRI sidereal
+    speed (the LAHIRI column), each the printed TT JD converted to UT with the oracle's ΔT."""
+    _pid, _body, _tc, star_mode, _modes, reversals, lahiri, _texts = passage
+    rows = [(d, x) for d, _s, x in reversals] if mode == star_mode else lahiri
+    return [(ut_of_tt(float(x)), d) for d, x in rows]
 
 
 def listed_stations(vakra, t0, t1):
@@ -412,37 +494,71 @@ def listed_stations(vakra, t0, t1):
                   + [(v["end"], "D") for v in vakra if t0 < v["end"] < t1])
 
 
-def test_delta_cnc_passages():
-    """INV-GO1-4's passages (GO §2.4, F5 (2) and (3)), reproduced: the planet's reversals against the stars over
-    tc ± 3 d (F5 samples every 0.002 d, so ±3 min): none for Jupiter 2090 and Saturn 2026, one for the other three,
-    at F5's direction and minute and within 1 d of tc; and the LAHIRI station GO1 lists within 1 d of tc: the same
-    count, the same direction, at F5's minute (60 s) and within 3 min of the deflection-free reversal."""
-    c = Checker("GO §2.4 INV-GO1-4 passages (F5)")
+def passage_settings(body, mode):
+    """INV-GO1-4: the mode, geocentric; INV-GO1-5: the true node with alwaysRetrograde false."""
+    if body == "Ra":
+        return G.settings({"core.ayanamsa.mode": mode, "core.nodes.type": "true",
+                           "core.nodes.alwaysRetrograde": False})
+    return G.settings({"core.ayanamsa.mode": mode})
+
+
+def test_star_passages():
+    """GO §2.4's stations against the stars, reproduced at the eleven passages of INV-GO1-4 and the two of INV-GO1-5:
+    each row as the spec prints it; the reversals against the stars within 1.5 d of tc under the passage's mode
+    (free_reversals) are the first column's, direction and instant within 1 s of its UT (printed to the second) and its
+    TT JD within 1e-7 d (printed to 1e-7 d; TT is UT plus the oracle's ΔT); GO1 under LAHIRI, one 80-d window from
+    floor(tc) − 40.5, lists within 1.5 d of tc the LAHIRI column's stations, each within 2 s (T §3.5's station noise
+    band) of its TT JD converted with the oracle's ΔT, and for the planets within 80 s of the reversals (GO §2.4). For
+    F5's five passages also F5 (2)'s deflection-free minute (±3 min: F5 sampled the tropical speed less δ Cnc's rate
+    every 0.002 d) and F5 (3)'s LAHIRI minute (60 s)."""
+    c = Checker("GO §2.4 the stations against the stars")
     for text in ("Jupiter 2090-08-01 and 2078-08-01, Saturn 1997-08-01, 1956-07-31 and 2026-08-01",
                  "none for Jupiter 2090 and Saturn 2026 (its station is on 2026-07-26), one for the other three",
                  "LAHIRI puts these stations at 08-01 16:15, 07-30 19:07 and 08-01 17:14, within 3 min of the "
-                 "deflection-free ones"):
+                 "deflection-free ones",
+                 "LAHIRI's stations, which lie within 80 s of the deflection-free ones at these passages",
+                 "The reversal is the zero of the derivative of the C1 longitude `L(t) = λ(t) − M(t)`, with λ from "
+                 "`calc_ut(t, ipl, SEFLG_SWIEPH | SEFLG_NONUT)` and M the mean ayanāṃśa without the deflection",
+                 "The derivative is a fourth-order central difference with step 1/64 d, so no speed output of SE "
+                 "enters",
+                 "The LAHIRI column is the zero of `calc_ut(t, ipl, SEFLG_SWIEPH | SEFLG_SPEED | SEFLG_SIDEREAL)[3]` "
+                 "under SIDM 1",
+                 "Each is found by a 0.002-d scan of `tc ± 1.5 d` and bisected to 1 ms, with pyswisseph alone",
+                 "Each reference is a TT instant, the table's TT JD (pyswisseph's UT plus its ΔT)"):
         c.eq("'%s' in GO §2.4 or F5" % text, text in SPEC_WORDS, True)
-    for _id, label, body, tc_text, free, lahiri in PASSAGES:
+    for passage in PASSAGES:
+        pid, body, tc_text, star_mode, _modes, reversals, lahiri, texts = passage
         tc = float(tc_text)
+        for text in texts:
+            c.eq("%s: '%s' in GO §2.4" % (pid, text), text in SPEC_WORDS, True)
+        c.eq("%s: tc JD %s in GO §2.4 or F5" % (pid, tc_text), "JD %s" % tc_text in SPEC, True)
+        got = free_reversals(body, tc, star_mode)
+        c.eq("%s: reversals against the stars within 1.5 d of tc" % pid, [d for _t, d in got],
+             [d for d, _s, _x in reversals])
+        for (t, _d), (_d2, ut_stamp, tt_jd) in zip(got, reversals):
+            near(c, "%s: reversal %s" % (pid, ut_stamp), t, _parse(ut_stamp), 1.0)
+            c.close("%s: reversal's TT JD %s (d)" % (pid, tt_jd), t + swe.deltat(t), float(tt_jd), 1e-7)
+        astro.init()
+        s = passage_settings(body, "LAHIRI")
+        t0 = math.floor(tc) - 40.5
+        listed = [x for x in listed_stations(spans_of(G.transit_sign_spans(s, None, [body], t0, t0 + 80.0), body)
+                                             ["vakra"], t0, t0 + 80.0) if abs(x[0] - tc) <= NEAR_TC]
+        c.eq("%s: LAHIRI stations within 1.5 d of tc" % pid, [d for _t, d in listed], [d for d, _x in lahiri])
+        for (t, _d), (u, _d2), (_d3, tt_jd) in zip(listed, references(passage, "LAHIRI"), lahiri):
+            near(c, "%s: LAHIRI station, TT JD %s" % (pid, tt_jd), t, u, STATION_TOL)
+        if body != "Ra":
+            for (t, _d), (u, _d2) in zip(listed, got):
+                near(c, "%s: LAHIRI station to the reversal" % pid, t, u, 80.0)
+        if pid not in F5:
+            continue
+        free, minute = F5[pid]
         m = re.search(r"JD %s\): SE [^.]*?; deflection-free (none|[RD] \d\d-\d\d \d\d:\d\d)" % re.escape(tc_text),
                       SPEC)
-        c.eq("%s: F5's deflection-free reversal at tc JD %s" % (label, tc_text), m.group(1) if m else None,
+        c.eq("%s: F5's deflection-free reversal" % pid, m.group(1) if m else None,
              "none" if free is None else "%s %s" % (free[0], free[1][5:].replace("T", " ")))
-        got = free_reversals(body, tc)
-        c.eq("%s: deflection-free reversals over tc ± 3 d" % label, [d for _t, d in got],
-             [] if free is None else [free[0]])
-        t0 = math.floor(tc) - 40.5
-        listed = [x for x in listed_stations(spans_of(G.transit_sign_spans(GEO, None, [body], t0, t0 + 80.0), body)
-                                             ["vakra"], t0, t0 + 80.0) if abs(x[0] - tc) <= 1.0]
-        c.eq("%s: LAHIRI stations within 1 d of tc" % label, [d for _t, d in listed],
-             [] if free is None else [free[0]])
-        if free is None or len(got) != 1 or len(listed) != 1:
-            continue
-        near(c, "%s: deflection-free reversal %s" % (label, stamp(got[0][0])), got[0][0], _parse(free[1]), 180)
-        c.eq("%s: deflection-free reversal within 1 d of tc" % label, abs(got[0][0] - tc) <= 1.0, True)
-        near(c, "%s: LAHIRI station %s" % (label, stamp(listed[0][0])), listed[0][0], _parse(lahiri), 60)
-        near(c, "%s: LAHIRI station to the deflection-free reversal" % label, listed[0][0], got[0][0], 180)
+        if free is not None and got and listed:
+            near(c, "%s: F5's deflection-free minute %s" % (pid, free[1]), got[0][0], _parse(free[1]), 180)
+            near(c, "%s: F5's LAHIRI minute %s" % (pid, minute), listed[0][0], _parse(minute), 60)
     c.done()
 
 
@@ -451,28 +567,58 @@ def clip(vakra, a, b):
     return [(max(v["start"], a), min(v["end"], b)) for v in vakra if v["start"] < b and a < v["end"]]
 
 
-@pytest.mark.parametrize("passage", PASSAGES, ids=[p[0] for p in PASSAGES])
-@pytest.mark.parametrize("mode", ["LAHIRI", "TRUE_PUSHYA"])
-def test_inv_go1_4(mode, passage):
-    """GO §2.4 INV-GO1-4 (F4, F5): GO1's vakra of the passage's planet, geocentric, over 80-d windows that start at
-    floor(tc) − 40.5 + k/24 (k = 0 .. 23) and at tc − 1, tc − 0.25, tc − 0.1, tc and tc + 0.1. For each of the 406 pairs
-    of windows, the two lists clipped to the part both windows cover have the same number of spans, and each pair of
-    ends agrees within 2 s. No window lists more stations within 1 d of tc than the planet makes there against the
-    stars (test_delta_cnc_passages). It holds under LAHIRI. Under TRUE_PUSHYA it fails at every passage until R8 is
-    ruled and applied in oracle/py/astro.py and oracle/py/transits.py (GO §2.3, §10 R8, R9): SE's TRUE_PUSHYA ayanāṃśa
-    carries the Sun's light deflection of δ Cnc, which reverses the planet's sidereal speed for hours at the passage."""
-    _id, label, body, tc_text, free, _lahiri = passage
-    c = Checker("GO §2.4 INV-GO1-4 %s %s" % (mode, label))
+def ledger_mismatches(rec, led, t0, t1):
+    """INV-GO1-1 for one body's GO1 record against the ledger over the same window (transits.ledger: the `initial` and
+    `events` of transits.transit_ledger, without the Saturn cycle GO1 does not read): the sign crossings (instant, from,
+    to, motion) bit for bit, the initial sign and retrograde state, and the stations (instant and kind). The names of
+    the parts that differ."""
+    b, sp = rec["body"], rec["signs"]
+    ev = [e for e in led["events"] if e["body"] == b]
+    init = next(x for x in led["initial"] if x["body"] == b)
+    out = []
+    if ([(sp[i]["end"], sp[i]["sign"], sp[i + 1]["sign"], sp[i]["leftBy"]) for i in range(len(sp) - 1)]
+            != [(e["jdUt"], e["from"], e["to"], e["motion"]) for e in ev if e["kind"] == "sign"]):
+        out.append("crossings")
+    if (sp[0]["sign"], bool(rec["vakra"]) and rec["vakra"][0]["start"] == t0) != (init["sign"], init["retrograde"]):
+        out.append("initial state")
+    if listed_stations(rec["vakra"], t0, t1) != [(e["jdUt"], "R" if e["station"] == "retrograde" else "D")
+                                                 for e in ev if e["kind"] == "station"]:
+        out.append("stations")
+    return out
+
+
+def check_window_starts(c, s, body, tc, refs):
+    """INV-GO1-4's checks of GO §2.4 for one body over the 29 windows of 80 d that start at floor(tc) − 40.5 + k/24
+    (k = 0 .. 23) and at tc − 1, tc − 0.25, tc − 0.1, tc and tc + 0.1: (1) for each of the 406 pairs of windows the two
+    vakra lists, clipped to the part both windows cover, have the same number of spans, and each pair of ends agrees
+    within 2 s; (2) two-sided, in each window the stations listed within 1.5 d of tc are, one for one, the references
+    of the window's mode `refs` [(jd UT, R | D)] (references) that lie inside the window, same kind, each within 2 s;
+    (3) in each window GO1 equals the ledger (INV-GO1-1)."""
     for text in ("the 80-d windows start at `floor(tc) − 40.5 + k/24` for k = 0 … 23",
                  "and at `tc − 1`, `tc − 0.25`, `tc − 0.1`, `tc` and `tc + 0.1`: 29 windows, 406 pairs",
-                 "the two `vakra` lists have the same number of spans, and each pair of ends agrees within 2 s"):
+                 "the two `vakra` lists have the same number of spans, and each pair of ends agrees within 2 s",
+                 "the stations GO1 lists within 1.5 d of `tc` are, one for one and each within 2 s, the planet's "
+                 "stations against the stars that lie inside the window",
+                 "under the passage's star-anchored mode the reversals of its C1 sidereal longitude (the table's first "
+                 "column), under `LAHIRI` the zeros of SE's `LAHIRI` sidereal speed",
+                 "The test converts it to UT with the engine's ΔT, as §6 does for TT values, and the oracle twin with "
+                 "its own",
+                 "in each window GO1's crossings, initial state and stations equal the ledger's for the same body"):
         c.eq("'%s' in GO §2.4" % text, text in SPEC_WORDS, True)
-    tc = float(tc_text)
-    allowed = 0 if free is None else 1
-    s = G.settings({"core.ayanamsa.mode": mode})
     starts = [math.floor(tc) - 40.5 + k / 24.0 for k in range(24)] + [tc + d for d in (-1.0, -0.25, -0.1, 0.0, 0.1)]
-    replies = [(t0, t0 + 80.0, spans_of(G.transit_sign_spans(s, None, [body], t0, t0 + 80.0), body)["vakra"])
-               for t0 in starts]
+    replies, other, unequal = [], [], []
+    for t0 in starts:
+        t1 = t0 + 80.0
+        rec = spans_of(G.transit_sign_spans(s, None, [body], t0, t1), body)
+        replies.append((t0, t1, rec["vakra"]))
+        listed = [x for x in listed_stations(rec["vakra"], t0, t1) if abs(x[0] - tc) <= NEAR_TC]
+        want = [x for x in refs if t0 < x[0] < t1]
+        if len(listed) != len(want) or any(a[1] != b[1] or abs(a[0] - b[0]) > STATION_TOL * SEC
+                                           for a, b in zip(listed, want)):
+            other.append("from %s: %s" % (stamp(t0), ", ".join("%s %s" % (d, stamp(t)) for t, d in listed) or "none"))
+        bad = ledger_mismatches(rec, transits.ledger(t0, t1, s, [body]), t0, t1)
+        if bad:
+            unequal.append("from %s: %s" % (stamp(t0), ", ".join(bad)))
 
     def show(spans):
         return " ".join("[%s, %s)" % (stamp(a), stamp(b)) for a, b in spans) or "[]"
@@ -488,12 +634,47 @@ def test_inv_go1_4(mode, passage):
     c.eq("pairs of windows", pairs, 406)
     c.eq("pairs whose vakra, clipped to both windows, differ in count or by more than 2 s at an end (the first three)",
          (len(disagree), disagree[:3]), (0, []))
-    extra = []
-    for t0, t1, vakra in replies:
-        st = [x for x in listed_stations(vakra, t0, t1) if abs(x[0] - tc) <= 1.0]
-        if len(st) > allowed:
-            extra.append("from %s: %s" % (stamp(t0), ", ".join("%s %s" % (d, stamp(t)) for t, d in st)))
-    c.eq("windows listing more than %d station(s) within 1 d of tc" % allowed, extra, [])
+    c.eq("windows whose stations within 1.5 d of tc are not the references of the mode (two-sided, 2 s; the first "
+         "three)", (len(other), other[:3]), (0, []))
+    c.eq("windows where GO1 differs from the ledger (INV-GO1-1)", unequal, [])
+
+
+@pytest.mark.parametrize("mode, passage", [(m, p) for p in PLANET_PASSAGES for m in p[4]],
+                         ids=["%s-%s" % (m, p[0]) for p in PLANET_PASSAGES for m in p[4]])
+def test_inv_go1_4(mode, passage):
+    """GO §2.4 INV-GO1-4 (F4, F5): GO1's vakra of the passage's planet, geocentric, does not depend on the window start;
+    its stations near the passage are, two-sided and each within 2 s, the references of the window's mode (fix round 7,
+    R18: under the passage's star-anchored mode the reversals of the C1 longitude, under LAHIRI the zeros of SE's
+    LAHIRI sidereal speed, each GO §2.4's TT JD converted with the oracle's ΔT); GO1 equals the ledger in every window
+    (INV-GO1-1); check_window_starts. The passages of δ Cnc are tested under LAHIRI and TRUE_PUSHYA, Spica's under
+    TRUE_CITRA and ζ Psc's under TRUE_REVATI (GO §7.2, §10 R10, R12): R8's acceptance (a) and (d), which Port-C
+    ruling C1 rules (AC §2.2.1: the star-anchored ayanāṃśa leaves out the Sun's light deflection of its star, whose rate
+    reversed a slow planet's sidereal speed for hours at the passage, GO §2.3). The 2 s tells a station moved by the
+    deflection from the reversal: under TRUE_CITRA SE's deflected ayanāṃśa put it 22.8 min later (Saturn 1973) and
+    7.3 min earlier (Jupiter 2021), and C1 takes Spica's deflection out with the others."""
+    pid, body, tc_text = passage[:3]
+    c = Checker("GO §2.4 INV-GO1-4 %s %s" % (mode, pid))
+    check_window_starts(c, passage_settings(body, mode), body, float(tc_text), references(passage, mode))
+    c.done()
+
+
+@pytest.mark.parametrize("mode, passage", [(m, p) for p in NODE_PASSAGES for m in p[4]],
+                         ids=["%s-%s" % (m, p[0]) for p in NODE_PASSAGES for m in p[4]])
+def test_inv_go1_5(mode, passage):
+    """GO §2.4 INV-GO1-5 (F8): the true node (Rāhu) with alwaysRetrograde false, geocentric, on INV-GO1-4's 29 windows
+    at the passage of δ Cnc on 2027-08-01 (LAHIRI, TRUE_PUSHYA) and of ζ Psc on 1986-04-09 (LAHIRI, TRUE_REVATI): the
+    stations listed within 1.5 d of tc are the node's one station, within 2 s of the reference of the window's mode
+    (the reversal of the C1 longitude under the star's mode, the zero of SE's speed under LAHIRI; fix round 7, R18), in
+    every window; the vakra of every two windows agree; GO1 equals the ledger (check_window_starts). It holds under
+    LAHIRI, and under TRUE_PUSHYA and TRUE_REVATI since Port-C ruling C1 (AC §2.2.1; R8's acceptance (e), GO §10 R8,
+    R11, R12)."""
+    pid, body, tc_text = passage[:3]
+    c = Checker("GO §2.4 INV-GO1-5 %s %s" % (mode, pid))
+    text = ("For the true node with `core.nodes.alwaysRetrograde` false, under geocentric positions, the stations GO1 "
+            "lists within 1.5 d of a passage where the node makes one station against the stars are that station, "
+            "within 2 s, in every window")
+    c.eq("'%s' in GO §2.4" % text, text in SPEC_WORDS, True)
+    check_window_starts(c, passage_settings(body, mode), body, float(tc_text), references(passage, mode))
     c.done()
 
 
@@ -940,11 +1121,12 @@ def test_go5_published():
 
 def test_go5_unknown_time():
     """V-GO5-05: the unknownTime state, Jupiter against the Moon's two day-range edges over [1990-06-01, 1992-01-01);
-    'As' refused with GO §5.1's message. The edges are the chart's own (GO §6.4: "the test reads the chart's own"):
-    norm(arcs.Mo.lo) and norm(arcs.Mo.hi) at the window's U0 and U1. GO §6.4 prints 106.469910° and 118.385384°, the
-    Moon's longitudes at 1987-08-22T18:30 and 1987-08-23T18:30 read as UT; the chart's window is in UT1 (UT1 − UTC =
-    −0.455 s then), which puts the edges 0.23″ lower. Both readings are checked: the printed figures at the UT-read
-    instants to 1e-6°, the chart's own edges within the Moon's motion in 1 s of them."""
+    'As' refused with GO §5.1's message. The edges are the chart's own (GO §6.4: "the test reads the chart's edges"),
+    norm(arcs.Mo.lo) and norm(arcs.Mo.hi), the Moon at the chart's U0 = JD 2447030.2708280645 and U1 =
+    JD 2447031.2708280482 (UT1), held to GO §6.4's 106.469847° and 118.385321° within 1e-6°; each edge carries the
+    birth day [U0, U1] as its time of birth (GO §5.1 step 4). The four contacts within the vector's 60 s, and within the
+    0.1 s printed (COMPUTED: GO §6.4 says the oracle twin's bisection and the engine agree to it). The values printed
+    before fix round 3, 106.469910° and 118.385384°, are the Moon at 18:30:00 read as UT (5e-7°)."""
     c = Checker("GO §6.4 V-GO5-05")
     st = STATES["unknownTime"]
     place = st["input"]["place"]
@@ -954,48 +1136,62 @@ def test_go5_unknown_time():
     c.eq("window", (t0, t1), (_parse("1990-06-01T00:00Z"), _parse("1992-01-01T00:00Z")))
     c.eq("'As' refused", refused(G.transit_contacts, natal, GEO, ["Ju"], ["As"], t0, t1),
          ("INVALID_INPUT", G.MSG_AS))
+    u0, u1 = analysis["ctx"]["U0"], analysis["ctx"]["U1"]
+    for label, got, printed in (("U0", u0, "2447030.2708280645"), ("U1", u1, "2447031.2708280482")):
+        c.eq("%s JD %s printed in GO §6.4" % (label, printed), "JD %s" % printed in SPEC, True)
+        c.close("the chart's %s = JD %s (s)" % (label, printed), (got - float(printed)) / SEC, 0.0, 1e-3)
     points = G.natal_points(natal, ["Mo"])
     lo, hi = astro.norm(analysis["arcs"]["Mo"]["lo"]), astro.norm(analysis["arcs"]["Mo"]["hi"])
-    c.eq("two edges, ascending", [(p["point"], p["lon"]) for p in points], [("Mo", lo), ("Mo", hi)])
-    moon_per_s = 13.5 / 86400  # the Moon's speed bound here, degrees per second
-    for printed, utc_stamp, got in (("106.469910", (1987, 8, 22, 18.5), lo), ("118.385384", (1987, 8, 23, 18.5), hi)):
+    c.eq("two edges, ascending, each with the birth day", [(p["point"], p["lon"], p["birth"]) for p in points],
+         [("Mo", lo, {"start": u0, "end": u1}), ("Mo", hi, {"start": u0, "end": u1})])
+    for printed, got in (("106.469847", lo), ("118.385321", hi)):
         c.eq("%s printed in GO §6.4" % printed, printed in SPEC, True)
-        c.close("printed edge %s = λ_Mo at %s read as UT" % (printed, utc_stamp),
+        c.close("the chart's edge %s" % printed, got, float(printed), 1e-6)
+    for printed, utc_stamp in (("106.469910", (1987, 8, 22, 18.5)), ("118.385384", (1987, 8, 23, 18.5))):
+        c.eq("%s printed in GO §6.4" % printed, printed in SPEC, True)
+        c.close("%s = λ_Mo at %s read as UT" % (printed, utc_stamp),
                 astro.body_position(swe.julday(*utc_stamp), "Mo")["lon"], float(printed), 5e-7)
-        c.close("chart edge within the Moon's motion in 1 s of %s" % printed, got, float(printed), moon_per_s)
     got = G.transit_contacts(natal, GEO, ["Ju"], ["Mo"], t0, t1)["contacts"]
-    exp = [(lo, "direct", 1, "1990-10-13T21:18:54Z"), (lo, "retrograde", 2, "1991-01-16T16:10:37Z"),
-           (lo, "direct", 3, "1991-06-08T10:12:27Z"), (hi, "direct", 1, "1991-08-07T00:43:22Z")]
+    exp = [(lo, "direct", 1, "1990-10-13T21:18:13.7Z"), (lo, "retrograde", 2, "1991-01-16T16:11:19.6Z"),
+           (lo, "direct", 3, "1991-06-08T10:11:54.6Z"), (hi, "direct", 1, "1991-08-07T00:42:56.7Z")]
     c.eq("contacts in order", [(g["point"], g["pointLon"], g["motion"], g["pass"]) for g in got],
          [("Mo", e[0], e[1], e[2]) for e in exp])
     for g, e in zip(got, exp):
         near(c, "contact %s" % e[3], g["jdUt"], utc(c, e[3]), 60)
+        near(c, "contact %s to the 0.1 s printed (COMPUTED)" % e[3], g["jdUt"], _parse(e[3]), 0.1)
     # Jupiter's stations: R 1990-11-30T04:40:40Z at 109.862°, D 1991-03-30T13:15:42Z at 99.810°
     rec = spans_of(G.transit_sign_spans(GEO, None, ["Ju"], t0, t1), "Ju")
     c.eq("the next loop opens after the last contact", [v["start"] > got[-1]["jdUt"] for v in rec["vakra"]],
          [False, True])
-    for side, stamp, lon in (("start", "1990-11-30T04:40:40Z", 109.862), ("end", "1991-03-30T13:15:42Z", 99.810)):
-        near(c, "Jupiter station %s" % stamp, rec["vakra"][0][side], utc(c, stamp), 60)
-        c.close("Jupiter station longitude %s" % stamp, astro.body_position(rec["vakra"][0][side], "Ju")["lon"], lon,
-                5e-4)
+    for side, at, lon in (("start", "1990-11-30T04:40:40Z", 109.862), ("end", "1991-03-30T13:15:42Z", 99.810)):
+        near(c, "Jupiter station %s" % at, rec["vakra"][0][side], utc(c, at), 60)
+        c.close("Jupiter station longitude %s" % at, astro.body_position(rec["vakra"][0][side], "Ju")["lon"], lon, 5e-4)
     c.eq("the lower edge inside the loop, the upper above it", 99.810 < lo < 109.862 < hi, True)
+    nxt = rec["vakra"][1]["start"]
+    near(c, "Jupiter's next loop opens 1991-12-30T21:10:15Z", nxt, utc(c, "1991-12-30T21:10:15Z"), 60)
+    c.close("at 140.879°", astro.body_position(nxt, "Ju")["lon"], 140.879, 5e-4)
     c.done()
 
 
 def test_go5_true_node_run():
     """V-GO5-06: the true node (alwaysRetrograde true and false), Rāhu over P = 351.428114°: seven contacts, passes 1 to
-    7, within 60 s, and no other crossing of P in [2022-11-27, 2024-06-01) (the whole lookback)."""
+    7, within 60 s, and no other crossing of P in [2022-11-27, 2024-06-01) (the whole lookback). The instants are the
+    crossings of the printed P (GO §6.4, fix round 2), and the oracle reproduces them to the 0.1 s printed (COMPUTED:
+    GO §6.4's two independent ways agree to 0.1 s)."""
     c = Checker("GO §6.4 V-GO5-06")
     t0, t1 = 2460310.5, 2460462.5  # [2024-01-01T00:00Z, 2024-06-01T00:00Z)
     c.eq("window", (t0, t1), (_parse("2024-01-01T00:00Z"), _parse("2024-06-01T00:00Z")))
     p = 351.428114
     c.eq("351.428114 printed in GO §6.4", "351.428114" in SPEC, True)
-    stamps = ["2024-03-22T23:50:55.9Z", "2024-04-01T02:46:39.1Z", "2024-04-03T11:21:50.5Z", "2024-04-06T05:44:10.6Z",
-              "2024-04-09T23:29:25.1Z", "2024-04-19T23:12:50.5Z", "2024-04-24T12:30:12.6Z"]
+    stamps = ["2024-03-22T23:50:57.1Z", "2024-04-01T02:46:27.1Z", "2024-04-03T11:22:14.4Z", "2024-04-06T05:43:52.6Z",
+              "2024-04-09T23:29:31.0Z", "2024-04-19T23:12:48.8Z", "2024-04-24T12:30:13.7Z"]
     exp = [("retrograde" if i % 2 == 0 else "direct", i + 1, utc(c, x)) for i, x in enumerate(stamps)]
     for always in (True, False):
         s = G.settings({"core.nodes.type": "true", "core.nodes.alwaysRetrograde": always})
-        check_contacts(c, "alwaysRetrograde %s" % always, contacts_at(s, "Ra", p, t0, t1), exp, (60,) * 7)
+        got = contacts_at(s, "Ra", p, t0, t1)
+        check_contacts(c, "alwaysRetrograde %s" % always, got, exp, (60,) * 7)
+        for g, x in zip(got, stamps):
+            near(c, "alwaysRetrograde %s: %s to the 0.1 s printed (COMPUTED)" % (always, x), g["jdUt"], _parse(x), 0.1)
         ctx = G._Ctx(s)
 
         def arc(lon):
@@ -1134,15 +1330,19 @@ def test_invariants_against_the_ledger():
 
 
 def test_pass_invariants():
-    """INV-GO5-2: for Ma-Sa under geocentric positions pass <= 3 and pass 2 is retrograde; Su, Mo and the mean nodes
-    pass 1. Each run alternates and opens with pass 1. INV-GO5-3: the contacts inside (t0, t1) do not depend on the
-    lookback (a scan of [t0, t1] alone finds the same instants, less the contact at t0 of GO §5.2 step 5), and passes
-    do not depend on t1. The order of GO §5.2 step 6. Run on the bench chart's 36 months against its ten natal
-    points."""
+    """INV-GO5-2: for Ma-Sa under geocentric positions pass <= 3 and, the lookback not clipped (t0 − 400 >= jdUtMin),
+    pass 2 is retrograde; Su, Mo and the mean nodes pass 1. Each run alternates and opens with pass 1. INV-GO5-3: the
+    contacts inside (t0, t1) do not depend on the lookback (a scan of [t0, t1] alone finds the same instants, less the
+    contact at t0 of GO §5.2 step 5), and passes do not depend on t1. The order of GO §5.2 step 6. Run on the bench
+    chart's 36 months against its ten natal points. The bench chart (1980) has a lookback that is not clipped, as the
+    first check asserts: INV-GO5-2's exception, a run already under way at a lookback clipped by jdUtMin, which counts
+    from 1 at its first crossing after jdUtMin and so can have a retrograde pass 1 and a direct pass 2 (GO §5.4, D7,
+    §7.1 item 4 (b)), does not arise on it."""
     c = Checker("GO §5.5 INV-GO5-2, 3")
     case = bench_case()
     t0 = case["jd_ut"]
     t1 = t0 + 1095.75
+    c.eq("the lookback is not clipped (t0 − 400 >= jdUtMin)", t0 - G.LOOKBACK_DAYS >= astro.JD_MIN, True)
     natal = G.natal_chart(case, GEO)
     got = G.transit_contacts(natal, GEO, NINE, list(G.POINTS), t0, t1)["contacts"]
     c.eq("contacts found", len(got) > 50, True)
@@ -1189,6 +1389,11 @@ def test_pass_invariants():
     c.done()
 
 
+def without_birth(points):
+    """GO §5.2: the same points as plain longitudes, without their time of birth (step 5's own-passage rule off)."""
+    return [{"point": p["point"], "lon": p["lon"]} for p in points]
+
+
 def _departure(tr, stations, crossings, lon, t0):
     """GO §5.2 step 5 (F2, F3): the departure among one arc scan's crossings, or None. When the body is on P at t0 bit
     for bit, its first crossing at P after t0, if retrograde and before its first located station after t0."""
@@ -1207,7 +1412,10 @@ def test_contact_at_t0():
     graha has a listed contact with its own natal point within 1 s after t0. Under geocentric positions the scan does
     have a departure just after t0 for each body moving retrograde at t0 (Ma, Me, Ju and Sa, retrograde at birth, and
     the mean nodes): it is counted, so the first listed contact of each of the four with its natal point is direct with
-    pass 3."""
+    pass 3, as INV-GO5-4 states it for a lookback that is not clipped (the bench chart's, test_pass_invariants; with a
+    run under way at a lookback clipped by jdUtMin it would be pass 2, GO §5.5, D7). The points are given without their
+    time of birth, so that the departure rule alone is tested (D11 would drop the same crossings); the reply with the
+    time of birth is the same (GO §5.2 step 5: both rules drop the departure)."""
     c = Checker("GO §5.5 INV-GO5-4")
     case = bench_case()
     t0 = case["jd_ut"]
@@ -1217,7 +1425,10 @@ def test_contact_at_t0():
         ctx = G._Ctx(s, natal["place"])
         c.eq("%s: natal longitudes = positions at t0 (bit for bit)" % name,
              [ctx.position(b, t0)[0] for b in NINE], [natal["lons"][b] for b in NINE])
-        own = [x for x in G.transit_contacts(natal, s, NINE, NINE, t0, t1)["contacts"] if x["body"] == x["point"]]
+        plain = G.transit_contacts_at(s, natal["place"], NINE, without_birth(G.natal_points(natal, NINE)), t0, t1)
+        c.eq("%s: the reply with the time of birth is the same" % name,
+             G.transit_contacts(natal, s, NINE, NINE, t0, t1)["contacts"], plain)
+        own = [x for x in plain if x["body"] == x["point"]]
         c.eq("%s: no contact with its own natal point within 1 s after t0" % name,
              [x for x in own if x["jdUt"] - t0 <= SEC], [])
         if s["core.positions.topocentric"]:
@@ -1236,6 +1447,240 @@ def test_contact_at_t0():
             first = next(x for x in own if x["body"] == b)
             c.eq("%s %s: the next contact is direct, pass 3" % (name, b), (first["motion"], first["pass"]),
                  ("direct", 3))
+    c.done()
+
+
+def own_passages(c, label, natal, s, t0, t1, all_nine):
+    """INV-GO5-5 in one window: GO5 for the nine against the nine (natal_points, with their time of birth [T0, T1])
+    equals the same request with the points given without it, less exactly the crossings of a graha's own point within
+    [T0 − 1 s, T1 + 1 s], every other contact with its pass unchanged; none of those is listed. With `all_nine`, each of
+    the nine grahas has such a crossing. The crossings left out, [(body, jdUt)]."""
+    got = G.transit_contacts(natal, s, NINE, NINE, t0, t1)["contacts"]
+    plain = G.transit_contacts_at(s, natal["place"], NINE, without_birth(G.natal_points(natal, NINE)), t0, t1)
+    lo, hi = natal["birth"][0] - 1 / 86400, natal["birth"][1] + 1 / 86400
+
+    def own_at_birth(x):
+        return x["body"] == x["point"] and lo <= x["jdUt"] <= hi
+
+    left_out = [x for x in plain if own_at_birth(x)]
+    c.eq("%s: the reply = the reply without the time of birth, less the own crossings at birth" % label,
+         got, [x for x in plain if not own_at_birth(x)])
+    c.eq("%s: no own crossing at birth listed" % label, [x for x in got if own_at_birth(x)], [])
+    if all_nine:
+        c.eq("%s: each of the nine grahas has such a crossing" % label,
+             sorted({x["body"] for x in left_out}, key=NINE.index), NINE)
+    return [(x["body"], x["jdUt"]) for x in left_out]
+
+
+def test_own_passage_at_birth():
+    """INV-GO5-5 (GO §5.2 step 5, §5.5, F7, D11), 400-d windows: under an unknown time (the unknownTime state) from the
+    working instant, from U0 and from 10 d before U0; under a known time (the bench chart) from 10 d before the chart
+    instant (own_passages). From the working instant, from U0 and from before the chart instant each of the nine
+    grahas has such a crossing (F7: the nine arrivals at U1). From the working instant they all lie within 1 s after
+    U1."""
+    c = Checker("GO §5.5 INV-GO5-5")
+    for text in ("no contact of B with that point is listed within `[T0 − 1 s, T1 + 1 s]`",
+                 "every other contact has the pass it has when the points are given without their time of birth",
+                 "Tested under an unknown time from the working instant, from U0 and from 10 d before U0, and under a "
+                 "known time from 10 d before the chart instant",
+                 "From the working instant, from U0, and from before the chart instant, each of the nine grahas has "
+                 "such a crossing"):
+        c.eq("'%s' in GO §5.5" % text, text in SPEC_WORDS, True)
+    st = STATES["unknownTime"]
+    place = st["input"]["place"]
+    d = st["input"]["dateTime"]
+    natal, analysis = unknown_natal((d["year"], d["month"], d["day"]), place, place["tz"])
+    u0, u1, w = analysis["ctx"]["U0"], analysis["ctx"]["U1"], analysis["ctx"]["W"]
+    c.eq("unknown time: the time of birth is the birth day", natal["birth"], (u0, u1))
+    for label, t0, all_nine in (("from the working instant", w, True), ("from U0", u0, True),
+                                ("from U0 − 10 d", u0 - 10.0, False)):
+        left_out = own_passages(c, "unknown time, " + label, natal, GEO, t0, t0 + 400.0, all_nine)
+        if t0 == w:
+            c.eq("from the working instant: the own crossings lie in (U1, U1 + 1 s]",
+                 [b for b, t in left_out if not u1 < t <= u1 + SEC], [])
+    case = bench_case()
+    known = G.natal_chart(case, GEO)
+    c.eq("known time: the time of birth is the chart instant", known["birth"], (case["jd_ut"], case["jd_ut"]))
+    own_passages(c, "known time, from 10 d before the chart instant", known, GEO, case["jd_ut"] - 10.0,
+                 case["jd_ut"] + 390.0, True)
+    c.done()
+
+
+# GO §5.5 INV-GO5-6: the places of its births
+TOUCH_PLACES = {"Chennai": {"lat": 13.0878, "lon": 80.2785, "elevation": 6},
+                "Tokyo": {"lat": 35.6895, "lon": 139.6917, "elevation": 0},
+                "Kolkata": {"lat": 22.5726, "lon": 88.3639, "elevation": 0},
+                "Greenwich": {"lat": 51.4779, "lon": 0.0, "elevation": 0}}
+# GO §5.5 INV-GO5-6, fix round 4's three births and fix round 5's four: (place, zone, fixed offset in minutes, birth
+# date, graha, the station as GO §5.5 prints it, retrograde, where it lies (None: in the day; else the end of the day
+# and the seconds from it, as GO §5.5 states them), the touched edge, the instant whose longitude that edge is,
+# [(edge, motion, pass, UTC date) of the first contact with that edge after the day])
+TOUCH_BIRTHS = [
+    ("Chennai", "Asia/Kolkata", None, (2026, 6, 29), "Me", "2026-06-29T17:34:30Z", True, None, "upper", "station",
+     [("upper", "direct", 3, "2026-08-07")]),
+    ("Chennai", "Asia/Kolkata", None, (2026, 7, 27), "Sa", "2026-07-26T18:57:34Z", True, None, "upper", "station",
+     [("upper", "direct", 3, "2027-03-15"), ("lower", "direct", 3, "2027-03-15")]),
+    ("Chennai", "Asia/Kolkata", None, (2026, 7, 24), "Me", "2026-07-23T22:58:44Z", False, None, "lower", "station",
+     [("lower", "direct", 1, "2027-07-26"), ("upper", "direct", 1, "2027-07-26")]),
+    ("Tokyo", "Asia/Tokyo", None, (2010, 1, 14), "Sa", "2010-01-13T15:00:03.781Z", True, ("U0", 3.7), "upper", "U0",
+     [("upper", "direct", 3, "2010-09-05")]),
+    ("Kolkata", "Asia/Kolkata", None, (1998, 8, 15), "Sa", "1998-08-15T18:30:02Z", True, ("U1", 2.0), "upper", "U1",
+     [("upper", "direct", 3, "1999-04-02")]),
+    ("Greenwich", None, 302.769167, (2026, 7, 26), "Sa", "2026-07-26T18:57:33.85Z", True, ("U1", 20.0), "upper", "U1",
+     [("upper", "direct", 3, "2027-03-15")]),
+    ("Greenwich", None, 302.1025, (2026, 7, 27), "Sa", "2026-07-26T18:57:33.85Z", True, ("U0", -20.0), "upper", "U0",
+     [("upper", "direct", 3, "2027-03-15")]),
+]
+
+
+def _reply(contacts):
+    return [(x["pointLon"], x["motion"], x["pass"]) for x in contacts]
+
+
+def test_edge_touched_at_a_station():
+    """INV-GO5-6 (GO §5.1 step 4, §5.2 step 5, §5.5; D12, F9, F10) on fix round 4's three births at Chennai and fix
+    round 5's four births of Saturn, unknown time, default settings, GO5 of the graha against its own point over the 24
+    windows [U0 − 10 d + k/24, U0 + 400 d):
+    - the touched edge's point carries the station, within 2 s of GO §5.5's instant, with its direction; the other edge
+      none. The edge is the station's longitude, or the graha's at U0 or U1, within 1e-9°. The tolerance: Tokyo's
+      station, 3.7 s after U0, lies below λ(U0) in float64, by less than ε. The band: the stations of Kolkata and of
+      the two fixed offsets lie seconds outside the day, where UT-7.1(a) has none, and within 5 min of it;
+    - every window lists the same contacts with the same motions and passes, each instant within 1 ms of the first
+      window's; none lies in [U0 − 1 s, U1 + 1 s] or within 10 min of the station (the drop of GO §5.2 step 5); the
+      first contact with each edge GO §5.5 names after the day has its motion, pass and UTC date;
+    - without the touch (the same points with the birth day alone) the windows give two replies at each retrograde
+      station and one at the direct station (GO §7.1 item 4: the cases reach the noise band)."""
+    c = Checker("GO §5.5 INV-GO5-6")
+    for text, got, exp in (('"5 min" is the float64 expression `5 / 1440` d, `transitSpans.ts` `TOUCH_BAND_DAYS`',
+                            G.TOUCH_BAND_DAYS, 5 / 1440),
+                           ('"1 ms" is `1 / 86400000` d', G.BISECT_MS, 1 / 86400000),
+                           ("Let `ε = 1e-9`° (`TOUCH_TOLERANCE_DEG`)", G.TOUCH_TOLERANCE_DEG, 1e-9),
+                           ('"10 min" is the float64 expression `10 / 1440` d, `transitSpans.ts` `TOUCH_DROP_DAYS`',
+                            G.TOUCH_DROP_DAYS, 10 / 1440),
+                           ("over the windows `[U0 − 10 d + k/24, U0 + 400 d)` for k = 0 … 23", None, None)):
+        c.eq("'%s' in GO §5.1-§5.5" % text, text in SPEC_WORDS, True)
+        c.eq("the constant of '%s'" % text, got, exp)
+    for (where, tz, fixed, ymd, body, station, retro, offset, edge, source, firsts) in TOUCH_BIRTHS:
+        label = "%s %s %04d-%02d-%02d %s" % (where, tz or "fixedOffset %r min" % fixed, ymd[0], ymd[1], ymd[2], body)
+        place = TOUCH_PLACES[where]
+        natal, analysis = unknown_natal(ymd, place, tz, fixed=fixed)
+        u0, u1 = analysis["ctx"]["U0"], analysis["ctx"]["U1"]
+        arc = natal["arcs"][body]
+        points = G.natal_points(natal, [body])
+        edges = {"lower": astro.norm(arc["lo"]), "upper": astro.norm(arc["hi"])}
+        by_edge = {k: next(p for p in points if p["lon"] == v) for k, v in edges.items()}
+        touch = by_edge[edge]["birth"].get("touch")
+        other = "lower" if edge == "upper" else "upper"
+        c.eq("%s: the %s edge carries the touch, retrograde %s; the other none" % (label, edge, retro),
+             (touch is not None and touch["retrograde"], "touch" in by_edge[other]["birth"]), (retro, False))
+        if touch is None:
+            continue
+        near(c, "%s: the touch at the station %s" % (label, station), touch["jdUt"], utc(c, station), 2.0)
+        lam = G._Ctx(GEO).position(body, touch["jdUt"])[0]
+        ref = {"station": lam, "U0": arc["startLon"], "U1": arc["endLon"]}[source]
+        c.close("%s: the %s edge is λ at the %s" % (label, edge, source), edges[edge], ref, 1e-9)
+        if offset is None:
+            c.eq("%s: the station is UT-7.1(a)'s, in the day" % label, arc["stations"], [touch["jdUt"]])
+        elif offset[0] == "U0" and offset[1] > 0:
+            x_s = arc["startLon"] + ut.wrap180(lam - arc["startLon"])
+            c.eq("%s: UT-7.1(a)'s station, below λ(U0) in float64 by less than ε" % label,
+                 (arc["stations"] == [touch["jdUt"]], -G.TOUCH_TOLERANCE_DEG <= x_s - arc["startLon"] < 0),
+                 (True, True))
+        else:
+            c.eq("%s: in the band, outside the day (UT-7.1(a) has no station)" % label,
+                 (arc["stations"], 0 < abs(touch["jdUt"] - (u0 if offset[0] == "U0" else u1)) <= G.TOUCH_BAND_DAYS),
+                 ([], True))
+        if offset is not None:
+            c.close("%s: the station %r s from %s (s)" % (label, offset[1], offset[0]),
+                    (touch["jdUt"] - (u0 if offset[0] == "U0" else u1)) / SEC, offset[1], 0.5)
+        plain = [dict(p, birth={"start": p["birth"]["start"], "end": p["birth"]["end"]}) for p in points]
+        first, plain_replies = None, set()
+        for k in range(24):
+            t0, t1 = u0 - 10.0 + k / 24, u0 + 400.0
+            got = G.transit_contacts(natal, GEO, [body], [body], t0, t1)["contacts"]
+            plain_replies.add(tuple(_reply(G.transit_contacts_at(GEO, natal["place"], [body], plain, t0, t1))))
+            c.eq("%s phase %d: none in [U0 − 1 s, U1 + 1 s] or within 10 min of the station" % (label, k),
+                 [x for x in got if u0 - SEC <= x["jdUt"] <= u1 + SEC
+                  or abs(x["jdUt"] - touch["jdUt"]) <= G.TOUCH_DROP_DAYS], [])
+            if first is None:
+                first = got
+                for e, motion, pass_, date in firsts:
+                    nxt = next((x for x in got if x["pointLon"] == edges[e] and x["jdUt"] > u1), None)
+                    c.eq("%s: the %s edge's next contact (GO §5.5)" % (label, e),
+                         None if nxt is None else (nxt["motion"], nxt["pass"], ut_date(nxt["jdUt"])),
+                         (motion, pass_, date))
+                    c.eq("%s: %s printed in GO §5.5" % (label, date), date in SPEC, True)
+                continue
+            c.eq("%s phase %d: the same contacts, motions and passes" % (label, k), _reply(got), _reply(first))
+            c.eq("%s phase %d: each instant within 1 ms of phase 0's" % (label, k),
+                 [x["jdUt"] for x, y in zip(got, first) if abs(x["jdUt"] - y["jdUt"]) > SEC / 1000], [])
+        c.eq("%s: without the touch, %d replies" % (label, 2 if retro else 1), len(plain_replies), 2 if retro else 1)
+    c.done()
+
+
+def test_topocentric_edge_on_the_wobble():
+    """GO §5.3, §5.4, §7.1 item 4 (F11): Saturn born at Chennai on 2026-07-26, an unknown time, topocentric positions.
+    Its upper edge 350.519395359 is its longitude at U1 and carries no touch: its geocentric station
+    2026-07-26T18:57:34Z lies 27 min after U1, outside the band. GO5 of Saturn against its own point over
+    [U0 − 10 d + δ, U0 + 400 d):
+    - from phase 1 (δ = 1 h) the upper edge's contact of 2027-03-15T08:45:27Z is direct with pass 1, and no pass 2 is
+      listed;
+    - from phase 0 + 10 min (δ = 10 min), whose daily grid has a point between U1 and 2026-07-26T18:51:57Z, where the
+      topocentric longitude stands above the edge, the scan reports the edge's retrograde crossing at 18:51:57Z, listed
+      with pass 2, and the 2027-03-15 contact is direct with pass 3;
+    - under geocentric positions phase 0 (δ = 0), phase 1 and phase 0 + 10 min give one reply, with pass 3.
+    Phase 0's topocentric reply is not asserted: its grid point lies within a millisecond of U1, where the longitude
+    and the edge differ by less than SE's noise, so SE's noise decides it in both twins (GO §5.3, fix round 7, R18).
+    This pins the exception: it fails when a change makes the topocentric replies agree (GO §7.1 item 4)."""
+    c = Checker("GO §5.3 topocentric own edge")
+    for text in ("its upper edge 350.519395359 (λ at U1)", "`retrograde` pass 2 on 2026-07-26T18:51:57Z",
+                 "2027-03-15T08:45:27Z is `direct` pass 3",
+                 "its geocentric station 2026-07-26T18:57:34Z 27 min after U1",
+                 "So neither twin pins phase 0: both pin the pass-3 reply at U0 − 10 d + 10 min",
+                 "and the pass-1 reply at phase 1",
+                 "Under geocentric positions phases 0 and 1 give the same reply, with pass 3, and so does phase 0 + 10 "
+                 "min. Phase 0's topocentric reply is not asserted in either twin"):
+        c.eq("'%s' in GO §5.3 or §7.1" % text, text in SPEC_WORDS, True)
+    place = TOUCH_PLACES["Chennai"]
+    phase_1, plus_10 = ("phase 1", 1 / 24), ("phase 0 + 10 min", 10 / 1440)
+    replies = {}
+    for name, s, starts in (("topocentric", TOPO, (phase_1, plus_10)),
+                            ("geocentric", GEO, (("phase 0", 0.0), phase_1, plus_10))):
+        natal, analysis = unknown_natal((2026, 7, 26), place, "Asia/Kolkata", s)
+        u0 = analysis["ctx"]["U0"]
+        points = G.natal_points(natal, ["Sa"])
+        c.eq("%s: no edge carries a touch" % name, ["touch" in p["birth"] for p in points], [False, False])
+        upper = astro.norm(natal["arcs"]["Sa"]["hi"])
+        c.close("%s: the upper edge is λ at U1" % name, upper, natal["arcs"]["Sa"]["endLon"], 1e-9)
+        if name == "topocentric":
+            c.close("the upper edge 350.519395359", upper, 350.519395359, 1e-9)
+        for start, delta in starts:
+            got = G.transit_contacts(natal, s, ["Sa"], ["Sa"], u0 - 10.0 + delta, u0 + 400.0)["contacts"]
+            replies[(name, start)] = _reply(got)
+            mine = [x for x in got if x["pointLon"] == upper]
+            two = [x for x in mine if x["pass"] == 2]
+            last = [x for x in mine if ut_date(x["jdUt"]) == "2027-03-15"]
+            c.eq("%s %s: one contact with the upper edge on 2027-03-15" % (name, start), len(last), 1)
+            if len(last) != 1:
+                continue
+            last = last[0]
+            if name == "topocentric":
+                near(c, "%s %s: the 2027-03-15 contact" % (name, start), last["jdUt"], utc(c, "2027-03-15T08:45:27Z"),
+                     2.0)
+            if name == "geocentric":
+                c.eq("%s %s: pass 3" % (name, start), (last["motion"], last["pass"]), ("direct", 3))
+            elif start == "phase 0 + 10 min":
+                c.eq("%s %s: retrograde pass 2 listed, then direct pass 3" % (name, start),
+                     ([(x["motion"], x["pass"]) for x in two], last["motion"], last["pass"]),
+                     ([("retrograde", 2)], "direct", 3))
+                near(c, "%s %s: the pass-2 contact" % (name, start), two[0]["jdUt"], utc(c, "2026-07-26T18:51:57Z"),
+                     2.0)
+            else:
+                c.eq("%s %s: no pass 2 listed, then direct pass 1" % (name, start),
+                     (two, last["motion"], last["pass"]), ([], "direct", 1))
+    c.eq("geocentric: one reply from the three starts",
+         replies[("geocentric", "phase 1")] == replies[("geocentric", "phase 0")]
+         == replies[("geocentric", "phase 0 + 10 min")], True)
     c.done()
 
 
@@ -1306,8 +1751,13 @@ def test_brute_force_on_generated_charts():
 
 
 def test_errors_and_cancellation():
-    """Each row of GO §2.1, §3.2, §4.2 and §5.1 with its code, for the four entries and transit_contacts_at; an aborted
-    signal gives CANCELLED."""
+    """Each row of GO §2.1, §3.2, §4.2 and §5.1 with its code, for the four entries and transit_contacts_at; GO §5.2's
+    refusals of `points` (not a list, an element that is not an object, a label outside As and CANON, a longitude
+    outside [0, 360), a time of birth that is not a finite closed interval, a touch that is not an object, not a station
+    within 5 min of the time of birth or without a boolean direction: GO §7.1 item 4, a touch 1e-6 d before start or
+    1.44 min after end accepted, 14.4 min outside refused); the order of the checks (GO §2.1, R14): in each entry a
+    request with an invalid field and a window over 120 years is INVALID_INPUT, while the window alone is
+    DATE_OUT_OF_RANGE; an aborted signal gives CANCELLED."""
     c = Checker("GO errors and cancellation")
     t0, t1 = 2460676.5, 2461041.5
     natal = G.natal_chart(state_case("reference"), GEO)
@@ -1347,6 +1797,52 @@ def test_errors_and_cancellation():
              "INVALID_INPUT")
     c.eq("GO5 at lon 0 and 359.999 accepted", isinstance(G.transit_contacts_at(
         GEO, None, ["Sa"], [{"point": "Su", "lon": 0.0}, {"point": "Su", "lon": 359.999}], t0, t1), list), True)
+    point = {"point": "Su", "lon": 1.0}
+    for pts in ("Su", point, (point,), None, [1.0], [None]):
+        c.eq("GO5 at points %r" % (pts,),
+             (refused(G.transit_contacts_at, GEO, None, ["Sa"], pts, t0, t1) or ("",))[0], "INVALID_INPUT")
+    for label in ("Xx", "as", "Lagna", "", None, 3, ["Su"]):
+        c.eq("GO5 at label %r" % (label,),
+             (refused(G.transit_contacts_at, GEO, None, ["Sa"], [{"point": label, "lon": 1.0}], t0, t1)
+              or ("",))[0], "INVALID_INPUT")
+    for birth in ({"start": float("nan"), "end": t0}, {"start": t0, "end": float("inf")},
+                  {"start": t0 + 1.0, "end": t0}, {"start": t0}, {"start": True, "end": t0}, {"start": "2026", "end": t0},
+                  None, [t0, t0]):
+        c.eq("GO5 at birth %r" % (birth,),
+             (refused(G.transit_contacts_at, GEO, None, ["Sa"], [{"point": "Sa", "lon": 1.0, "birth": birth}], t0, t1)
+              or ("",))[0], "INVALID_INPUT")
+    day = {"start": t0 + 10.0, "end": t0 + 11.0}
+    for touch in (None, [t0 + 10.5, True], "touch", {"retrograde": True}, {"jdUt": float("nan"), "retrograde": True},
+                  {"jdUt": float("inf"), "retrograde": True}, {"jdUt": None, "retrograde": True},
+                  {"jdUt": True, "retrograde": True}, {"jdUt": "2460686", "retrograde": True},
+                  {"jdUt": day["start"] - 0.01, "retrograde": True}, {"jdUt": day["end"] + 0.01, "retrograde": False},
+                  {"jdUt": t0 + 10.5}, {"jdUt": t0 + 10.5, "retrograde": None}, {"jdUt": t0 + 10.5, "retrograde": 1},
+                  {"jdUt": t0 + 10.5, "retrograde": "true"}):
+        c.eq("GO5 at touch %r" % (touch,),
+             (refused(G.transit_contacts_at, GEO, None, ["Sa"],
+                      [{"point": "Sa", "lon": 1.0, "birth": dict(day, touch=touch)}], t0, t1) or ("",))[0],
+             "INVALID_INPUT")
+    for touch in ({"jdUt": day["start"] - 1e-6, "retrograde": True}, {"jdUt": day["end"] + 0.001, "retrograde": False},
+                  {"jdUt": t0 + 10.5, "retrograde": False}):
+        c.eq("GO5 at touch %r accepted" % (touch,), isinstance(G.transit_contacts_at(
+            GEO, None, ["Sa"], [{"point": "Sa", "lon": 1.0, "birth": dict(day, touch=touch)}], t0, t1), list), True)
+    accepted = [{"point": p, "lon": 1.0} for p in G.POINTS]
+    accepted.append({"point": "Sa", "lon": 2.0, "birth": {"start": t0, "end": t0}})
+    c.eq("GO5 at: As, every graha id and a birth of one instant accepted",
+         isinstance(G.transit_contacts_at(GEO, None, ["Sa"], accepted, t0, t1), list), True)
+    c.eq("GO5 at: the points are checked before the window",
+         refused(G.transit_contacts_at, GEO, None, ["Sa"], "Su", t0, astro.JD_MAX + 1.0)[0], "INVALID_INPUT")
+    long_window = (t0, t0 + 120 * 365.25 + 1.0)
+    for name, fn, args in (("GO1 bodies", G.transit_sign_spans, (GEO, None, ["Xx"]) + long_window),
+                           ("GO2 body", G.gocara_aspect_spans, (GEO, None, "Ma", 0) + long_window),
+                           ("GO2 targetSign", G.gocara_aspect_spans, (GEO, None, "Sa", 12) + long_window),
+                           ("GO3 x", G.double_transit_spans, (natal, GEO, 0, "lagna", "x") + long_window),
+                           ("GO3 variant", G.double_transit_spans, (natal, GEO, 1, "lagna", "lord") + long_window),
+                           ("GO5 bodies", G.transit_contacts, (natal, GEO, ["Xx"], ["Mo"]) + long_window),
+                           ("GO5 natalPoints", G.transit_contacts, (natal, GEO, ["Sa"], ["Xx"]) + long_window),
+                           ("GO5 at points", G.transit_contacts_at, (GEO, None, ["Sa"], [None]) + long_window)):
+        c.eq("%s invalid with a window over 120 years: the field first" % name,
+             (refused(fn, *args) or ("",))[0], "INVALID_INPUT")
     stop = transits.Signal(aborted=True)
     for name, fn, args in (("GO1", G.transit_sign_spans, (GEO, None, ["Sa"], t0, t1, stop)),
                            ("GO2", G.gocara_aspect_spans, (GEO, None, "Sa", 0, t0, t1, stop)),

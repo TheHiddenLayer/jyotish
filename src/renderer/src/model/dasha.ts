@@ -61,12 +61,12 @@ export function sourceNote(tree: Pick<DashaTree, 'levelsComputed' | 'maxLevels'>
  * Year in the compact tier only (`.f.yr`, under 1440 CSS px, where the line is then 698 of 747 px), so there it goes
  * first. At 1440 and up DESIGN's line keeps Year (Seed, Birth balance, Year, source levels, Times); the birth-time
  * sensitivity chip (E14) it did not have needs the room of one chip, so the source levels go first (QA cohesion: Year
- * was left out at 1440 on the reference chart). Year goes as well, at 1440 and up, only when a longer chip leaves no
- * room for it once the source levels are out, as Aṣṭottarī's seed does (`… 32.83% of its group elapsed`, whose words
- * are the fact: the share runs over the lord's group, not the nakṣatra). The sensitivity chip never goes: plan-final U4
- * requires it whenever the engine supplies it, and nothing else on the screen states it. (The Kolkata 1863 Viṃśottarī
- * line, which the QA saw without Year at 1440, lost it to the region's own scroll bar, 11 px of the header's width:
- * `viewFit`; it keeps Year now.)
+ * was left out at 1440 on the reference chart). When that is not enough at 1440 and up, as with Aṣṭottarī's longer seed
+ * (`… 32.83% of its group elapsed`, whose words are the fact: the share runs over the lord's group, not the nakṣatra),
+ * Year goes instead where Year alone frees the room, so one chip leaves rather than two, else both go. The sensitivity
+ * chip never goes: plan-final U4 requires it whenever the engine supplies it, and nothing else on the screen states it.
+ * (The Kolkata 1863 Viṃśottarī line, which the QA saw without Year at 1440, lost it to the region's own scroll bar,
+ * 11 px of the header's width: `viewFit`; it keeps Year now.)
  */
 export const FACT_DROPS: { readonly wide: readonly (readonly string[])[]; readonly compact: readonly (readonly string[])[] } = {
   wide: [[], ['src'], ['year'], ['src', 'year']],
@@ -243,6 +243,18 @@ export function treeSpan(periods: readonly DashaPeriod[]): { jd0: number; jd1: n
   return { jd0: first.startJdUt, jd1: last.endJdUt }
 }
 
+/**
+ * How far an unknown birth time's picked seed lets every boundary of its tree fall from where the tree has it (R-K, W8;
+ * IN-river §8): each boundary follows the first mahādaśā's end by the tree's own lengths, so over the seed's span it
+ * moves as that end does, from the engine's earliest to its latest (unknown-time UT-6.3 `md1EndEarliest`,
+ * `md1EndLatest`). The shift from the tree's own first end (`md1End`), earlier (≤ 0) and later (≥ 0), in days; null
+ * where the engine gives no ends.
+ */
+export function seedShift(md1End: number, earliest: number | null, latest: number | null): readonly [number, number] | null {
+  if (earliest === null || latest === null) return null
+  return [earliest - md1End, latest - md1End]
+}
+
 // ---------------------------------------------------------------------------------------------------
 // Tree expansion (plan-redesign §3.3 "re-expand every 30 s"; plan-final U4 "the re-expand fix")
 // ---------------------------------------------------------------------------------------------------
@@ -348,6 +360,16 @@ export function periodStatus(p: Pick<DashaPeriod, 'startJdUt' | 'endJdUt'>, now:
   if (p.endJdUt <= now) return 'past'
   if (p.startJdUt > now) return 'future'
   return runningChildShown ? 'running' : 'now'
+}
+
+/**
+ * A period's phase at `now` with every boundary moved `d` days (a picked seed's shift, `seedShift`; R-K, IN-river §8), in
+ * the words a Varies title says it in: `past`, `running` or `still to come`. The phase only moves on as d grows (past,
+ * then running, then still to come), so its phases over a shift are those at the shift's two ends.
+ */
+export function phaseAt(p: Pick<DashaPeriod, 'startJdUt' | 'endJdUt'>, now: number, d = 0): 'past' | 'running' | 'still to come' {
+  const s = periodStatus({ startJdUt: p.startJdUt + d, endJdUt: p.endJdUt + d }, now, true)
+  return s === 'past' ? 'past' : s === 'future' ? 'still to come' : 'running'
 }
 
 /**
@@ -515,11 +537,6 @@ export function periodLord(system: DashaSystem, p: Pick<DashaPeriod, 'key' | 'pl
   if (typeof p.key === 'number') return charaLord?.(p.key) ?? null
   if (system === 'yogini') return p.planet ?? null
   return PLANET_KEYS.has(p.key) ? (p.key as PointId) : null
-}
-
-/** Signs counted from a to b, inclusive (b in the nth from a): same sign 1, next 2 … 12. Indices 0 … 11. */
-export function signCount(a: number, b: number): number {
-  return ((((b - a) % 12) + 12) % 12) + 1
 }
 
 /** The prototype's names for the count n of a pair n/m (core.js POS_NAME): a fixed lookup of the number. */
@@ -804,6 +821,16 @@ export const TREE_MIN = VIEW_FIT.head + 2 * TREE_FIT.row + 5 * TREE_FIT.row + 2 
 export const TREE_FLOOR = VIEW_FIT.head + 2 * TREE_FIT.row + TREE_FIT.row + 2 + TREE_FIT.pad
 
 /**
+ * The height the Bhāva River's card body may take (IN-river §11.3): what the region leaves the lanes panel above the
+ * gap and TREE_MIN, less the panel's own chrome around the body (`lanes − body`, both as laid out), so the river's
+ * opt-in rows never grow the view past the region (whose scroll bar took 11 px from the card and narrowed the river's
+ * W); the card scrolls its drawing past it instead. The river keeps its drawing without a block whatever this gives.
+ */
+export function riverBodyRoom(region: number, lanes: number, body: number): number {
+  return Math.floor(region - VIEW_FIT.gap - TREE_MIN - (lanes - body))
+}
+
+/**
  * The explorer's height in the content region (U4.md §2), from the region's height inside its padding and the lanes
  * panel's height, both as laid out (to the fraction of a pixel, never rounded first), and the tree panel's chrome (its
  * border, and a horizontal scroll bar when the tree scrolls sideways). The tree panel takes the whole pixels the lanes
@@ -908,7 +935,21 @@ export interface LanesInput {
    * dot's box is its advance over the em box, as any text's.
    */
   dotInk?: readonly [number, number, number, number]
+  /**
+   * A picked seed's shift of every boundary over its span (`seedShift`, R-K, W8; IN-river §8), null or absent for a
+   * known time. A zoomed lane's line-2 date whose form at the shift's two ends differs is drawn in the Varies mark, as
+   * the Bhāva River draws its lane labels' dates: greyed, a dotted rule (`seg-vy`) under the date alone; the lane's
+   * two-line labels then stand LANE_VY_LIFT px higher, so the rule clears the lane's bottom edge.
+   */
+  shift?: readonly [number, number] | null
 }
+
+/**
+ * How much higher a zoomed lane's two-line labels stand under a picked seed (`LanesInput.shift`): the date's rule, 0.5 px
+ * under its box (the em box's 2.4 px under a 10 px baseline), would cover the lane's bottom stroke by 0.4 px; lifted,
+ * it stands 1.6 px clear of it, and the key's box 1.3 px clear of the lane's top stroke.
+ */
+export const LANE_VY_LIFT = 2
 
 /** A text's ink [above, below] its baseline in px, set at `px` px and weight `w`. */
 export type Ink = (s: string, px: number, w: 400 | 500 | 600) => readonly [number, number]
@@ -1310,6 +1351,8 @@ export function layoutLanes(inp: LanesInput): LanesLayout {
     s: string
     f: Font
     cls: string
+    /** A date a picked seed's shift moves (`LanesInput.shift`): drawn in the Varies mark, its rule under it. */
+    vy?: boolean
   }
   /** A drawn segment (one period, ≥ 2 px) or a band of periods under 2 px, with its label rows once placed. */
   interface Item {
@@ -1385,11 +1428,25 @@ export function layoutLanes(inp: LanesInput): LanesLayout {
       return wallAt(jd).year > statedAt(tx) ? [wallDate(jd, day, true), wallDate(jd, day)] : [wallDate(jd, day)]
     }
     /**
+     * Whether the date `datesOf(jd, tx)[i]` changes over a picked seed's span (`LanesInput.shift`): its form, in the same
+     * grammar (with or without its year), at the shift's two ends differs (R-K, W8: marked where it varies, never where
+     * it cannot).
+     */
+    const shift = inp.shift ?? null
+    const dateVaries = (jd: number, tx: number, i: number): boolean => {
+      if (!shift) return false
+      const withYear = day !== 'month' && i === 0 && datesOf(jd, tx).length > 1
+      const form = (t: number): string => (day === 'month' ? (i === 0 ? wallDate(t, 'month') : String(wallAt(t).year)) : wallDate(t, day, withYear))
+      return form(jd + shift[0]) !== form(jd + shift[1])
+    }
+    // the two-line labels stand LANE_VY_LIFT higher under a picked seed, so a date's rule clears the lane's bottom edge
+    const lift = shift && two ? LANE_VY_LIFT : 0
+    /**
      * The ladder at tx (rule 7): `key` over the longest date that fits (the key 2 px clear of the segment's end, the
      * date DATE_CLEAR), then the key alone (centred on the lane), each key form in turn. A label of a lane of months
      * that keeps only its year is reported in `yearOnly`, one with the key alone in `keyOnly`.
      */
-    const ladder = (keys: readonly string[], dates: readonly string[], cls: string, tx: number, end: number, path: string | null): Row[] | null => {
+    const ladder = (keys: readonly string[], dates: readonly string[], cls: string, tx: number, end: number, path: string | null, varies: (i: number) => boolean): Row[] | null => {
       const room = end - tx
       for (const k of keys) {
         const kw = tw(k, LANE_FONT.key)
@@ -1397,9 +1454,10 @@ export function layoutLanes(inp: LanesInput): LanesLayout {
         const date = dates[i]
         if (date !== undefined) {
           if (day === 'month' && i > 0 && path) yearOnly.push(`${path} year only (room ${r1(room)})`)
+          const vy = varies(i)
           return [
-            { x: tx, y: y + h / 2 - 1.5, s: k, f: LANE_FONT.key, cls },
-            { x: tx, y: y + h / 2 + 10, s: date, f: LANE_FONT.date, cls: 'seg-d' },
+            { x: tx, y: y + h / 2 - 1.5 - lift, s: k, f: LANE_FONT.key, cls },
+            { x: tx, y: y + h / 2 + 10 - lift, s: date, f: LANE_FONT.date, cls: vy ? 'seg-d vy' : 'seg-d', ...(vy ? { vy } : {}) },
           ]
         }
         if (room >= kw + 2) {
@@ -1481,7 +1539,7 @@ export function layoutLanes(inp: LanesInput): LanesLayout {
       const placed = labelAt(it, end, (tx) => {
         const dates = datesOf(p.startJdUt, tx)
         due = day !== 'month' && dates.length > 1
-        return ladder(keysOf(p), dates, textCls([p]), tx, end, p.path.join('›'))
+        return ladder(keysOf(p), dates, textCls([p]), tx, end, p.path.join('›'), (i) => dateVaries(p.startJdUt, tx, i))
       })
       if (keyOnly.length > had) it.keyOnly = keyOnly.splice(had).pop()
       if (yearOnly.length > hadYear) it.yearOnly = yearOnly.splice(hadYear).pop()
@@ -1520,9 +1578,11 @@ export function layoutLanes(inp: LanesInput): LanesLayout {
      * it (U4-f3, `सू` at 1366); never past the unit's own strokes (its boundary and its current outline stay whole).
      */
     const labelChips = (rows: readonly Row[], whole: boolean, inner: Box): { hc: Box | null; ko: Box | null; hit: boolean[] } => {
+      // a marked date's box reaches its Varies rule's foot (the `seg-vy` line, 0.5 px under the date's box, 1 px
+      // wide), so a chip under it holds the rule too
       const ink = rows.map((r): Box => {
         const b = boxAt(r.x, r.y, r.s, r.f)
-        return [b[0] - 1.5, b[1] - 0.5, b[2] + 1.5, b[3] + 0.5]
+        return [b[0] - 1.5, b[1] - 0.5, b[2] + 1.5, b[3] + (r.vy ? 1.5 : 0.5)]
       })
       const hc = whole ? clampChip(union(ink), inner) : null
       const hit = pin ? ink.map((bx) => pin.x1 + 1 > bx[0] && pin.x0 - 1 < bx[2]) : ink.map(() => false)
@@ -1594,7 +1654,7 @@ export function layoutLanes(inp: LanesInput): LanesLayout {
       const cls = textCls(ps, ' mark')
       const dotRow = (tx: number): Row[] => [{ x: tx, y: y + h / 2 + 4, s: RUN_DOT, f: LANE_FONT.key, cls }]
       // `+n` says "n periods here": a run of one period is never `+1` (it reads as one more hidden), always the dot.
-      const placed = labelAt(first, end, (tx) => (ps.length > 1 ? ladder([digits(`+${ps.length}`)], datesOf(ps[0]!.startJdUt, tx), cls, tx, end, null) : null) ?? (end - tx >= dotBox[2] + 2 ? dotRow(tx) : null))
+      const placed = labelAt(first, end, (tx) => (ps.length > 1 ? ladder([digits(`+${ps.length}`)], datesOf(ps[0]!.startJdUt, tx), cls, tx, end, null, (i) => dateVaries(ps[0]!.startJdUt, tx, i)) : null) ?? (end - tx >= dotBox[2] + 2 ? dotRow(tx) : null))
       // The strokes either side: the boundary at the run's start (or the birth line it straddles; the lane outline
       // for the first; the current outline's left stroke is in the same column), and the next boundary (never left of
       // `end`), the current outline's right stroke, or the lane outline.
@@ -1676,7 +1736,11 @@ export function layoutLanes(inp: LanesInput): LanesLayout {
       }
       chips += hit.filter(Boolean).length
       labs.push({ k: 'label', title, rows: rows.map((r) => ({ cls: r.cls, x: r1(r.x), y: r.y, text: r.s })) })
-      rows.forEach((r, k) => textBox(r.x, r.y, r.s, r.f, 'start', hit[k] ? ko : null, hc, own ?? []))
+      rows.forEach((r, k) => {
+        const b = textBox(r.x, r.y, r.s, r.f, 'start', hit[k] ? ko : null, hc, own ?? [])
+        // a marked date's Varies rule: 1 px dotted, 0.5 px under its box, under the date alone (the river's `br-vy`)
+        if (r.vy) labs.push({ k: 'line', cls: 'seg-vy', x1: r1(b[0]), y1: r1(b[3] + 0.5), x2: r1(b[2]), y2: r1(b[3] + 0.5) })
+      })
     }
 
     /** The selected period's own span in a unit (at least 2 px, centred on a narrower one), or null. */
@@ -1922,8 +1986,9 @@ export interface DashaNote {
   /** The Aṣṭottarī applicability that could not be decided (the view words its own note then, once). */
   undecided?: boolean
   /**
-   * The words of the note the unknown birth time leaves open, `text.slice(start, end)`: written in the shared Varies
-   * mark (W8, W16), `title` its title (whose value it is: the birth the periods assume, W10).
+   * The words of the note the birth time leaves open (an unknown time, or ±U about a known one), `text.slice(start,
+   * end)`: written in the shared Varies mark (W8, W16), `title` its title (whose value it is: the birth the periods
+   * assume, W10; or why it varies within ±U).
    */
   open?: { start: number; end: number; title: string }
   /** The engine warning this note words: its code and spec source (the explorer's `data-code` / `data-src`). */
@@ -1991,16 +2056,21 @@ export function applicabilityRuleName(rule: string, names: Pick<NoteNames, 'poin
  * the rule “Rāhu from the Lagna lord” depends on the birth time; for a birth at 2025-10-08 12:00 it applies.` (QA w2r
  * U4: New Delhi 2025-10-08 read `applies to this chart` as a plain fact, though it does not apply from 00:10 to 04:48
  * or from 13:46 to 16:56 IST). An undecided flag (null: no day or night at the birth, or no pakṣa) is `undecided`, the
- * engine's own note saying it and why. Lookups only (D24): the engine's flag.
+ * engine's own note saying it and why. A known time whose flag the engine reads otherwise within ±U (`open` with no
+ * birth: the river's `useAshtottariSpread`, IN-river §11.3) keeps the known time's words and marks its value in the
+ * shared Varies mark, `title` saying why, so the text does not change when those reads land. Lookups only (D24): the
+ * engine's flag.
  */
-export function ashtottariApplicabilityNote(tree: Pick<DashaTree, 'applicable' | 'applicabilityRule'>, rule: string, names: Pick<NoteNames, 'point'>, open: { birth: string; title: string } | null): DashaNote | null {
+export function ashtottariApplicabilityNote(tree: Pick<DashaTree, 'applicable' | 'applicabilityRule'>, rule: string, names: Pick<NoteNames, 'point'>, open: { birth?: string; title: string } | null): DashaNote | null {
   const id = tree.applicabilityRule ?? rule
   if (tree.applicable === undefined || id === 'always') return null
   const name = applicabilityRuleName(id, names)
   if (tree.applicable === null) return { text: `Whether Aṣṭottarī applies under the rule “${name}” cannot be decided for this chart; the periods are shown regardless.`, severity: 'info', unverified: false, undecided: true }
-  if (!open) {
-    const text = tree.applicable ? `Aṣṭottarī applies to this chart under the rule “${name}”.` : `Aṣṭottarī does not apply to this chart under the rule “${name}”; the periods are shown regardless.`
-    return { text, severity: 'info', unverified: false }
+  if (!open?.birth) {
+    const value = tree.applicable ? 'applies' : 'does not apply'
+    const text = `Aṣṭottarī ${value} to this chart under the rule “${name}”${tree.applicable ? '.' : '; the periods are shown regardless.'}`
+    const start = 'Aṣṭottarī '.length
+    return { text, severity: 'info', unverified: false, ...(open ? { open: { start, end: start + value.length, title: open.title } } : {}) }
   }
   const head = `Whether Aṣṭottarī applies under the rule “${name}” depends on the birth time; for a birth at ${open.birth} it `
   const value = tree.applicable ? 'applies' : 'does not apply'

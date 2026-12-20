@@ -1,7 +1,8 @@
 /**
- * Motion (INSTRUMENTS §1.6, A2; INSTRUMENTS-PORT §4.11 "motion"): with the durations forced to 0 the final frame is
- * committed synchronously and nothing in between is drawn; a retarget mid-tween starts from the frame on screen; the
- * last frame committed is the target itself. Durations and easing are read from the computed style at each tween's
+ * Motion (INSTRUMENTS §1.6, A2; INSTRUMENTS-PORT §4.11 "motion"; IK.md §8): with the durations forced to 0 the final
+ * frame is committed synchronously and nothing is drawn; a retarget mid-tween starts from the frame on screen; the last
+ * frame is the target itself, drawn at p = 1 and committed at the next frame; the registry counts the tweens running and
+ * at p = 1 (`window.__verify.motion`). Durations and easing are read from the computed style at each tween's
  * start (one source for reduced motion and the OS preference). MORPH moves angles along the shorter arc; a
  * discontinuous value snaps half-way. The verbs over the motion layer (`layerTween`, `shiftTween`, `crossFade`) draw,
  * time each frame and end in one `settle`; cancelled, they settle once with nothing committed, so no frame is left on
@@ -164,11 +165,18 @@ describe('tween', () => {
     // linear easing: a quarter and a half of the 20° arc through 0°, never back the long way
     expect(drawn[0]).toBeCloseTo(355, 9)
     expect(drawn[1]).toBeCloseTo(360, 9)
+    // past the duration: the frame at p = 1 is the target itself (not an interpolated value), committed a frame later
     clock.tick(250)
+    expect(drawn).toHaveLength(3)
+    expect(drawn[2]).toBe(10)
+    expect(committed).toEqual([])
+    expect(tw.done).toBe(false)
+    clock.tick(16)
     expect(committed).toEqual([10])
+    expect(drawn).toHaveLength(3)
     expect(tw.done).toBe(true)
     expect(tw.current()).toBe(10)
-    expect(frames).toHaveLength(3)
+    expect(frames).toHaveLength(4)
     expect(clock.queued()).toBe(0)
   })
 
@@ -188,6 +196,8 @@ describe('tween', () => {
     // a quarter of the way from 25 (the frame on screen) to −100
     expect(tw.current()).toBeCloseTo(25 + (-100 - 25) * 0.25, 9)
     clock.tick(400)
+    expect(drawn.at(-1)).toBe(-100)
+    clock.tick(16)
     expect(committed).toEqual([-100])
     expect(drawn.every((v) => Number.isFinite(v))).toBe(true)
   })
@@ -226,9 +236,56 @@ describe('tween', () => {
     expect(cancels).toBe(1)
     const ended = M.tween({ verb: 'shift', from: 0, to: 100, interp: M.lerp, draw: () => undefined, commit: () => undefined, onCancel: () => (cancels += 1), clock })
     clock.tick(500)
+    clock.tick(16)
     expect(ended.done).toBe(true)
     ended.cancel()
     expect(cancels).toBe(1)
+  })
+
+  it('the registry counts each tween running until its commit or cancel, and at p = 1 for the one frame before its commit', () => {
+    stubStyle({ '--dur-shift': '200ms', '--ease-standard': 'cubic-bezier(0, 0, 1, 1)' })
+    const g = globalThis as unknown as { window?: { __verify?: { motion?: { running: number; final: number } } } }
+    g.window = {}
+    try {
+      const counts = (): { running: number; final: number } | undefined => g.window!.__verify?.motion
+      const clock = fakeClock()
+      const committed: number[] = []
+      const make = (): Tween<number> => M.tween({ verb: 'shift', from: 0, to: 100, interp: M.lerp, draw: () => undefined, commit: (s) => committed.push(s), clock })
+      const a = make()
+      expect(counts()).toEqual({ running: 1, final: 0 })
+      clock.tick(100)
+      expect(counts()).toEqual({ running: 1, final: 0 })
+      clock.tick(150)
+      expect(counts()).toEqual({ running: 1, final: 1 })
+      clock.tick(16)
+      expect(committed).toEqual([100])
+      expect(a.done).toBe(true)
+      expect(counts()).toEqual({ running: 0, final: 0 })
+      // cancelled at p = 1: nothing committed, counted out
+      const b = make()
+      clock.tick(250)
+      expect(counts()).toEqual({ running: 1, final: 1 })
+      b.cancel()
+      clock.tick(16)
+      expect(committed).toEqual([100])
+      expect(counts()).toEqual({ running: 0, final: 0 })
+      // retargeted at p = 1: running again from the target on screen, no longer at p = 1
+      const c = make()
+      clock.tick(250)
+      c.retarget(50)
+      expect(counts()).toEqual({ running: 1, final: 0 })
+      clock.tick(250)
+      clock.tick(16)
+      expect(committed).toEqual([100, 50])
+      expect(counts()).toEqual({ running: 0, final: 0 })
+      // a 0 ms tween is counted in neither
+      stubStyle({ '--dur-shift': '0ms' })
+      make()
+      expect(committed).toEqual([100, 50, 100])
+      expect(counts()).toEqual({ running: 0, final: 0 })
+    } finally {
+      delete g.window
+    }
   })
 })
 
@@ -252,11 +309,16 @@ describe('the verbs over the motion layer', () => {
     expect(layer.log).toEqual([drawn, drawn])
     expect(states[0]).toBeCloseTo(10, 9)
     expect(states[1]).toBeCloseTo(20, 9)
+    // the frame at p = 1 is the instrument's frame of the target, drawn before the settle
     clock.tick(300)
+    expect(layer.log).toEqual([drawn, drawn, drawn])
+    expect(states[2]).toBe(40)
+    expect(layer.settles).toBe(0)
+    clock.tick(16)
     expect(layer.log.at(-1)).toBe('settle')
     expect(layer.settles).toBe(1)
     expect(committed).toEqual([40])
-    expect(layer.frames).toHaveLength(3)
+    expect(layer.frames).toHaveLength(4)
   })
 
   it('a cancelled verb settles once with nothing committed, so its frame or shift is not left on screen', () => {
@@ -316,6 +378,9 @@ describe('the verbs over the motion layer', () => {
     expect(turns[0]!.deg).toBeCloseTo(-7.5, 9)
     expect(turns[1]!.deg).toBeCloseTo(-15, 9)
     clock.tick(200)
+    expect(layer.log.at(-1)).toEqual({ deg: -30, cx: 300, cy: 300 })
+    expect(committed).toEqual([])
+    clock.tick(16)
     expect(layer.log.at(-1)).toBe('settle')
     expect(committed).toEqual([{ deg: -30, cx: 300, cy: 300 }])
     // a translation, and a retarget from the frame on screen
@@ -353,10 +418,18 @@ describe('the verbs over the motion layer', () => {
     clock.tick(60)
     const mid = layer.log[1] as MotionFrame
     for (const t of mid.texts!) expect(t.opacity).toBeCloseTo(0.5, 9)
+    // the frame at p = 1: the old text gone, the new at full opacity, its own node still hidden; then the settle
     clock.tick(100)
+    const end = layer.log.at(-1) as MotionFrame
+    expect(end.texts!.map((t) => [t.id, t.opacity])).toEqual([
+      ['lbl-out', 0],
+      ['lbl-in', 1],
+    ])
+    expect(end.hideTexts).toEqual(['lbl'])
+    clock.tick(16)
     expect(layer.log.at(-1)).toBe('settle')
     expect(layer.settles).toBe(1)
-    expect(layer.frames).toHaveLength(2)
+    expect(layer.frames).toHaveLength(3)
   })
 
   it('crossFade under reduced motion draws nothing and returns null', () => {

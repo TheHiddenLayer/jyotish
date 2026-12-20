@@ -4,7 +4,7 @@ import { en, type SettingMeta } from './meta'
 export const ITEMS: readonly SettingMeta[] = [
   en(
     'transits.sadeSati.basis',
-    'Sāḍe Sātī',
+    'Sāṛhe Sātī',
     'transits §4.3',
     'When Saturn’s seven and a half years are counted: by sign, or by an arc of degrees around the natal Moon.',
     [
@@ -25,7 +25,7 @@ export const ITEMS: readonly SettingMeta[] = [
       [
         'moon',
         'Moon',
-        'The 4th, 7th and 10th from the natal Moon sign, the frame of all transits (Phaladīpikā 26.1); the 1st is shown as the peak of Sāḍe Sātī.',
+        'The 4th, 7th and 10th from the natal Moon sign, the frame of all transits (Phaladīpikā 26.1); the 1st is shown as the peak of Sāṛhe Sātī.',
       ],
       ['lagna', 'Lagna', 'The 1st, 4th, 7th and 10th from the Lagna sign. Unverified: found only in modern secondary sources.'],
     ],

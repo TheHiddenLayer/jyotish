@@ -6,28 +6,34 @@
  * - VA1-D-01 … D-04 (test/fixtures/external/IR-BT.json): the Ṣoḍaśavarga entries of the reference chart at U = 300 s
  *   and 3600 s, and Mars's at the 2020 station, geocentric and topocentric (D-04 with ΔT pinned to SWE's, §10.2).
  * - §5.2 step 2's bounded, accepted exception: SE's true-node artifacts reverse the speed for under 30 s and jump the
- *   node by below 6e-5°, with one speed sign at ±15 and ±30 min around each; and a birth whose k = 0 sample falls
- *   inside the 2024 reversal, Rāhu's and Ketu's cells complete against a 1-s scan of every charted varga.
+ *   node by below 6e-5°, with one speed sign at ±15 and ±30 min around each.
+ * - §5.2 steps 1–2 (`stationCuts`) on synthetic speeds: a k = 0 sample inside an 18-s reversal is cut at both of the
+ *   reversal's ends, one station in each adjacent step; a reversal between two samples is not cut (the exception); a
+ *   step with three sign changes is cut where the bisection lands; on 2 000 seeded sign patterns the cuts run from −U
+ *   to U, strictly ascending, each inner one a sample with speed 0 or a sign change.
+ *   On the real node, a birth whose k = 0 sample falls inside the 2024 reversal: the two stations SE's speed gives;
+ *   no edge lies on the node's arc, so no Rāhu or Ketu entry and their signs constant at a 1-s scan.
  * - On 50 seeded charts with both node types: each change re-derived from the body's longitude (Ketu as Rāhu + 180°,
  *   never through src/engine/sensitivity.ts); the sign at −U the first `from` and at +U the last `to`; completeness at
  *   10-s samples of every graha and charted varga and at each station ± 1 ms; the order; no empty entry and no 'As';
  *   the lists at U = 300 s and 3600 s the 21 600 s lists restricted; `[]` at U = 0; computed at Tromsø.
  */
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { ChartInput, ChartResult, LocalDateTime, PlanetId, SensitivityChange, VargaKey } from '@shared/types'
+import type { ChartInput, ChartResult, LocalDateTime, PlanetId, SensitivityChange, SensitivityResult, VargaKey } from '@shared/types'
 import { PLANET_IDS, SHODASHAVARGA_KEYS } from '@shared/types'
 import { computeChart } from '@engine/index'
 import { siderealPosition, withUserDeltaT } from '@engine/ephemeris'
+import { stationCuts } from '@engine/sensitivity'
 import { norm } from '@engine/math'
 import { utcMsToJd } from '@engine/time'
 import { chartedVargaKeys, vargaPosition, vargaSign } from '@engine/vargas'
-import { chartAtInstant, geoOf, initEphe, jdAt, randomCases, sensitivityOf, settingsOf } from './helpers'
+import { chartAtInstant, geoOf, initEphe, jdAt, prng, randomCases, sensitivityOf, settingsOf } from './helpers'
 import { changeRows, irbtIds, irbtVector, type Rec } from './irbt'
 
 beforeAll(initEphe)
 
 const tested = new Set<string>()
-type Cell = { varga: VargaKey; body: PlanetId | 'As'; changes: SensitivityChange[] }
+type Cell = NonNullable<SensitivityResult['vargaCells']>[number]
 const cellsOf = (chart: ChartResult): Cell[] => {
   const cells = sensitivityOf(chart).vargaCells
   if (cells === undefined) throw new Error(`${chart.input.name}: no vargaCells`)
@@ -134,7 +140,10 @@ function bodyLon(chart: ChartResult, body: PlanetId): { lon: (k: number) => numb
   return { lon: (k) => at(k).lon, speed: (k) => at(k).speed }
 }
 
-/** The first grid instant after `a` whose speed sign is not `a`'s (a station inside (a, b]). */
+/**
+ * A station inside (a, b] by bisection (IR-BT §5.2 step 2): a k with sign v(k − 1) = sign v(a) ≠ sign v(k), the first
+ * such k when the sign changes once in the step, otherwise the change the bisection reaches.
+ */
 function station(speed: (k: number) => number, a: number, b: number): number {
   const s = Math.sign(speed(a))
   let lo = a
@@ -158,9 +167,9 @@ function cellFailures(chart: ChartResult, stepMs = 10_000, bodies: readonly Plan
   const vargas = chartedVargaKeys(settings.vargas)
   const bad: string[] = []
   // the order: chart order of vargas, then PLANET_IDS; no empty entry, no 'As'
-  const rank = (c: Cell): number => vargas.indexOf(c.varga) * 16 + PLANET_IDS.indexOf(c.body as PlanetId)
+  const rank = (c: Cell): number => vargas.indexOf(c.varga) * 16 + PLANET_IDS.indexOf(c.body)
   cells.forEach((c, i) => {
-    if (c.body === 'As' || !PLANET_IDS.includes(c.body) || !vargas.includes(c.varga)) bad.push(`an entry ${c.varga} ${c.body}`)
+    if (!PLANET_IDS.includes(c.body) || !vargas.includes(c.varga)) bad.push(`an entry ${c.varga} ${c.body}`)
     if (c.changes.length === 0) bad.push(`${c.varga} ${c.body}: an empty entry`)
     if (i > 0 && rank(c) <= rank(cells[i - 1] as Cell)) bad.push(`${c.varga} ${c.body} out of order`)
   })
@@ -246,19 +255,105 @@ describe('§5.2 step 2: the bounded, accepted exception (IR-BT §12 Q16)', () =>
       expect(back).toBeGreaterThan(0)
       expect(back).toBeLessThan(6e-5)
       // samples 15 and 30 min from it see one speed sign, so a sampling with no sample inside the reversal sees no
-      // station there. VA1's samples fall at −U + j·3 600 000 from the birth, so one can fall inside (the next describe)
+      // station there. VA1's samples fall at −U + j·3 600 000 from the birth, so one can fall inside (below)
       for (const sec of [-1800, -900, 900, 1800]) expect(Math.sign(at(sec).speedLon), `${sec} s`).toBe(dir)
     })
   }
 })
 
-describe('§5.2 step 2: a sample inside an artifact\'s reversal', () => {
-  // With U = 3600 s VA1 samples k = −3 600 000, 0 and 3 600 000, and k = 0 is the birth. A birth inside the
-  // 2024-04-06 reversal puts that sample's speed against the other two: each hourly step then holds one station,
-  // found by bisection, and the walk cuts the node's arc at both
+describe('§5.2 steps 1–2: the cuts of [−U, U] on synthetic speeds (stationCuts)', () => {
+  const U = 3_600_000
+  /** A speed of one sign except on the reversal [r0, r1), where it has the other. */
+  const reversal = (r0: number, r1: number) => (k: number): number => (k >= r0 && k < r1 ? -0.5 : 0.5)
+  /** Every piece between consecutive cuts holds one speed sign: checked at each ms of the pieces near the reversal. */
+  const oneSignPerPiece = (speed: (k: number) => number, cuts: number[], from: number, to: number): string[] => {
+    const bad: string[] = []
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const a = cuts[i] as number
+      const b = cuts[i + 1] as number
+      const s = Math.sign(speed(a))
+      for (let k = Math.max(a, from); k < Math.min(b, to); k++) {
+        if (Math.sign(speed(k)) !== s) {
+          bad.push(`the piece [${a}, ${b}] turns at ${k}`)
+          break
+        }
+      }
+    }
+    return bad
+  }
+
+  it('a k = 0 sample inside an 18-s reversal: one station in each adjacent hourly step, at the reversal\'s ends', () => {
+    // U = 3600 s samples k = −3 600 000, 0 and 3 600 000; only k = 0 sees the reversed speed
+    const speed = reversal(-8_000, 10_000)
+    const cuts = stationCuts(speed, U)
+    expect(cuts).toEqual([-U, -8_000, 10_000, U])
+    expect(oneSignPerPiece(speed, cuts, -60_000, 60_000)).toEqual([])
+    // at U = 21 600 s the k = 0 sample is one of thirteen: the same two stations
+    expect(stationCuts(speed, 6 * U)).toEqual([-6 * U, -8_000, 10_000, 6 * U])
+  })
+
+  it('a reversal that begins and ends between two samples gives no cut (§5.2 step 2\'s bounded exception)', () => {
+    expect(stationCuts(reversal(1_000, 19_000), U)).toEqual([-U, U])
+  })
+
+  it('a sample with speed exactly 0 is a cut; −U and U are never repeated', () => {
+    expect(stationCuts((k) => (k < 0 ? 0.5 : k === 0 ? 0 : -0.5), U)).toEqual([-U, 0, U])
+    expect(stationCuts((k) => (k === -U || k === U ? 0 : 0.5), U)).toEqual([-U, U])
+    // the speed's sign first differs at U itself: the bisection's station is U, the last cut already
+    expect(stationCuts((k) => (k < U ? 0.5 : -0.5), U)).toEqual([-U, U])
+    expect(stationCuts((k) => (k < 6 * U ? 0.5 : -0.5), 6 * U)).toEqual([-6 * U, 6 * U])
+    // and one ms earlier it is a station
+    expect(stationCuts((k) => (k < U - 1 ? 0.5 : -0.5), U)).toEqual([-U, U - 1, U])
+    // one sign change between samples (a planet's station, VA1-D-03's shape): one cut, to the ms
+    expect(stationCuts((k) => (k < 5_586 ? 0.5 : -0.5), 6 * U)).toEqual([-6 * U, 5_586, 6 * U])
+  })
+
+  it('a step with three sign changes is cut at the change the bisection reaches, not the first', () => {
+    // the samples −U, 0 and U; the step (−U, 0] changes sign at −3 000 000, −2 999 000 and −1 000. The bisection's
+    // first midpoint, −1 800 000, has the sign of −U, so it never sees the first reversal (the bounded exception)
+    const speed = (k: number): number => ((k >= -3_000_000 && k < -2_999_000) || (k >= -1_000 && k < 3_000_000) ? -0.5 : 0.5)
+    expect(stationCuts(speed, U)).toEqual([-U, -1_000, 3_000_000, U])
+  })
+
+  it('2 000 seeded sign patterns: the cuts run from −U to U, strictly ascending; each inner cut is a sample with speed 0 or a sign change', () => {
+    const rand = prng(52)
+    const int = (n: number): number => Math.floor(rand() * n)
+    const bad: string[] = []
+    for (let t = 0; t < 2_000; t++) {
+      const u = [300_000, U, 6 * U][int(3)] as number
+      const samples: number[] = []
+      for (let k = -u; k < u; k += U) samples.push(k)
+      samples.push(u)
+      // the instants where the sign flips: anywhere, at a sample, 1 ms either side of one, or at U
+      const flips = Array.from({ length: int(7) }, () => {
+        const at = samples[int(samples.length)] as number
+        return [-u + 1 + int(2 * u), at, at - 1, at + 1, u][int(5)] as number
+      })
+      const zeros = new Set(samples.filter(() => rand() < 0.15))
+      const s0 = rand() < 0.5 ? 1 : -1
+      const speed = (k: number): number => (zeros.has(k) ? 0 : (flips.filter((f) => f <= k).length % 2 === 0 ? s0 : -s0) * 0.5)
+      const cuts = stationCuts(speed, u)
+      const name = `pattern ${t} (U ${u}, flips ${JSON.stringify(flips)}, zeros ${JSON.stringify([...zeros])}): ${JSON.stringify(cuts)}`
+      if (cuts[0] !== -u || cuts[cuts.length - 1] !== u) bad.push(`${name} does not run from −U to U`)
+      cuts.forEach((k, i) => {
+        if (i > 0 && !(k > (cuts[i - 1] as number))) bad.push(`${name} is not strictly ascending at ${k}`)
+        if (i === 0 || i === cuts.length - 1) return
+        const zeroSample = zeros.has(k) && samples.includes(k)
+        if (!zeroSample && Math.sign(speed(k - 1)) === Math.sign(speed(k))) bad.push(`${name}: ${k} is no sign change`)
+      })
+    }
+    expect(bad).toEqual([])
+  })
+})
+
+describe('§5.2 step 2: a sample inside a real reversal of the true node (2024-04-06 17:39:41 UT)', () => {
+  // With U = 3600 s VA1 samples k = −3 600 000, 0 and 3 600 000, and k = 0 is the birth. A birth inside the reversal
+  // puts that sample's speed against the other two, so each hourly step holds one station and the arc is cut at both.
+  // The node moves only 2.0e-4° over ±1 h here (SWE: 351.42913° to 351.42933°) and no sign-change edge of a charted
+  // varga lies on that arc: the cuts change no list, and the cells are checked to be empty and the signs constant
   const settings = settingsOf({ 'core.birthTimeUncertaintySec': 3600, 'core.nodes.type': 'true', 'vargas.experimental': true })
   for (const second of [45, 50]) {
-    it(`a birth at 2024-04-06 17:39:${second} UT: Rāhu's and Ketu's cells complete against a 1-s scan of every charted varga`, () => {
+    it(`a birth at 2024-04-06 17:39:${second} UT: SE's speed gives one station in each adjacent step; no Rāhu or Ketu entry, their signs constant at a 1-s scan`, () => {
       const chart = computeChart(
         {
           name: `true-node reversal ${second}`,
@@ -270,11 +365,21 @@ describe('§5.2 step 2: a sample inside an artifact\'s reversal', () => {
         settings,
         { sensitivity: true },
       )
+      const U = 3_600_000
       const { speed } = bodyLon(chart, 'Ra')
-      const dir = Math.sign(speed(-3_600_000))
+      const dir = Math.sign(speed(-U))
       expect(dir).not.toBe(0)
-      expect(Math.sign(speed(3_600_000))).toBe(dir)
+      expect(Math.sign(speed(U))).toBe(dir)
       expect(Math.sign(speed(0)), 'the k = 0 sample inside the reversal').toBe(-dir)
+      const cuts = stationCuts(speed, U)
+      expect(cuts.length, `cuts ${JSON.stringify(cuts)}`).toBe(4)
+      const [, enter, leave] = cuts as [number, number, number, number]
+      expect(enter).toBeGreaterThan(-U)
+      expect(enter).toBeLessThanOrEqual(0)
+      expect(leave).toBeGreaterThan(0)
+      expect(leave - enter).toBeLessThan(30_000)
+      expect([speed(enter - 1), speed(enter), speed(leave - 1), speed(leave)].map(Math.sign)).toEqual([dir, -dir, -dir, dir])
+      expect(cellsOf(chart).filter((c) => c.body === 'Ra' || c.body === 'Ke')).toEqual([])
       expect(cellFailures(chart, 1000, ['Ra', 'Ke'])).toEqual([])
     })
   }

@@ -7,6 +7,7 @@
  * sheet.
  */
 import { rovingIndex } from '../../model/wheel'
+import { PAGE, type PageElement } from './page'
 
 /** One element key of an instrument. */
 export interface InstrumentKey {
@@ -23,6 +24,8 @@ export interface ElementKeyEvent {
   metaKey: boolean
   ctrlKey: boolean
   altKey: boolean
+  /** True when an element inside the instrument already handled the key (an Escape the chart used for itself). */
+  defaultPrevented?: boolean
   preventDefault: () => void
   stopPropagation: () => void
 }
@@ -34,10 +37,11 @@ export function isPlainKey(key: string): boolean {
 
 /**
  * Runs the first binding of an unmodified key, honouring D29; returns true (and stops the event) when one ran. Keys
- * with ⌘, Ctrl or ⌥ always pass through to the shell.
+ * with ⌘, Ctrl or ⌥ always pass through to the shell; a key an element inside the instrument already handled
+ * (`defaultPrevented`) is left to that element's handling (IK.md §11).
  */
 export function handleInstrumentKey(e: ElementKeyEvent, bindings: readonly InstrumentKey[], singleKeys: boolean): boolean {
-  if (e.metaKey || e.ctrlKey || e.altKey) return false
+  if (e.defaultPrevented === true || e.metaKey || e.ctrlKey || e.altKey) return false
   const b = bindings.find((k) => k.keys.includes(e.key))
   if (!b) return false
   if ((b.gated ?? isPlainKey(e.key)) && !singleKeys) return false
@@ -72,7 +76,7 @@ export interface FocusMark {
 }
 
 /** Records whether focus is inside `root`, and the `data-key` of the focused item. */
-export function markFocus(root: Element | null, active: Element | null = typeof document === 'undefined' ? null : document.activeElement): FocusMark {
+export function markFocus(root: PageElement | null, active: PageElement | null = PAGE.document?.activeElement ?? null): FocusMark {
   if (!root || !active || !root.contains(active)) return { inside: false, key: null }
   return { inside: true, key: active.closest('[data-key]')?.getAttribute('data-key') ?? null }
 }
@@ -83,11 +87,11 @@ export function markFocus(root: Element | null, active: Element | null = typeof 
  * to the instrument's roving item. Focus that was elsewhere before the event (on `<body>` included), or that is now on
  * another control, is never taken.
  */
-export function restoreFocus(root: Element | null, mark: FocusMark, active: Element | null = typeof document === 'undefined' ? null : document.activeElement): HTMLElement | null {
+export function restoreFocus(root: PageElement | null, mark: FocusMark, active: PageElement | null = PAGE.document?.activeElement ?? null): PageElement | null {
   if (!root || !mark.inside) return null
   if (active && active !== active.ownerDocument?.body) return null
-  const same = mark.key === null ? null : root.querySelector<HTMLElement>(`[data-key="${mark.key.replace(/["\\]/g, '\\$&')}"]`)
-  const target = same ?? root.querySelector<HTMLElement>('[tabindex="0"]')
-  target?.focus()
+  const same = mark.key === null ? null : root.querySelector(`[data-key="${mark.key.replace(/["\\]/g, '\\$&')}"]`)
+  const target = same ?? root.querySelector('[tabindex="0"]')
+  target?.focus?.()
   return target
 }

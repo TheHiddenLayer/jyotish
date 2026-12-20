@@ -35,6 +35,7 @@ import type {
   KarakaSwapEvent,
   PlanetId,
 } from '@shared/types'
+import { LADDER_WINDOW_SEC_MAX, UNCERTAINTY_SEC_MAX } from '@shared/types'
 import { resolveChartTime } from './chart'
 import { siderealPosition } from './ephemeris'
 import { karakaAdvancement, karakaNames, karakaParticipants } from './jaimini'
@@ -50,10 +51,16 @@ import { vargaSign } from './vargas'
 type Scheme = JaiminiSettings['karaka']['scheme']
 type TiePrecision = JaiminiSettings['karaka']['tiePrecision']
 
-/** IR-JA §2.1: the widest JA1 window, 2 h (IC §6's validator bound, checked again for an in-process caller; §11 Q6). */
-const MAX_WINDOW_SEC = 7200
-/** IR-JA §3.1: the widest JA2 bound, 6 h (IC §6's validator bound, checked again for an in-process caller). */
-const MAX_UNCERTAINTY_SEC = 21_600
+/**
+ * IR-JA §2.1: the widest JA1 window, IC §6's validator bound (`LADDER_WINDOW_SEC_MAX`, 2 h, shared with BT1), checked
+ * again for an in-process caller. The dump's `window_sec` reads it too (§8; §11 Q6).
+ */
+export const MAX_WINDOW_SEC = LADDER_WINDOW_SEC_MAX
+/**
+ * IR-JA §3.1: the widest JA2 bound, IC §6's validator bound (`UNCERTAINTY_SEC_MAX`, 6 h, the largest birth-time
+ * uncertainty U), checked again for an in-process caller. The dump's `uncertainty_sec` reads it too (§8).
+ */
+export const MAX_UNCERTAINTY_SEC = UNCERTAINTY_SEC_MAX
 /** IR-JA §1: the grid step; every change lies between the grid instants k − 1 and k. */
 export const KARAKA_EPS_MS = 1
 /** IR-JA §2.3 item 1: the sample step. */
@@ -96,10 +103,9 @@ export interface SkyPoint {
 /** Participant i's position at the integer grid instant k. */
 export type Sky = (i: number, k: number) => SkyPoint
 
-/** IR-JA §1 at one grid instant: each participant's D1 sign, advancement and key, and its slot. */
+/** IR-JA §1 at one grid instant: each participant's D1 sign, key and slot. */
 interface KarakaState {
   signs: number[]
-  advs: number[]
   keys: number[]
   slots: number[]
 }
@@ -143,10 +149,7 @@ export class KarakaTrack {
 
   /** §1: the advancement under `full`, its whole arcseconds under `arcsecond` (the float64 product, then the floor). */
   key(i: number, k: number): number {
-    return this.keyOf(this.adv(i, k))
-  }
-
-  keyOf(adv: number): number {
+    const adv = this.adv(i, k)
     return this.arcsecond ? Math.floor(adv * 3600) : adv
   }
 
@@ -162,16 +165,14 @@ export class KarakaTrack {
     return 9 * sign + partIndex(deg, 9)
   }
 
-  /** §1: every participant's sign, advancement, key and slot `#{Q : key_Q > key_P}` at grid instant k. */
+  /** §1: every participant's sign, key and slot `#{Q : key_Q > key_P}` at grid instant k. */
   state(k: number): KarakaState {
     let s = this.states.get(k)
     if (s === undefined) {
       const idx = this.parts.map((_, i) => i)
-      const advs = idx.map((i) => this.adv(i, k))
-      const keys = advs.map((a) => this.keyOf(a))
+      const keys = idx.map((i) => this.key(i, k))
       s = {
         signs: idx.map((i) => this.sign(i, k)),
-        advs,
         keys,
         slots: keys.map((x) => keys.filter((y) => y > x).length),
       }
@@ -450,7 +451,8 @@ export function orderStabilityAt(t0: JdUt, geo: GeoPosition, settings: CalcSetti
 
 /**
  * JA1 (IR-JA §2): INVALID_INPUT for an unknown birth time or a `windowSec` that is not an integer from 1 to 7200; the
- * time resolution's and the positions' errors unchanged; CANCELLED when `opts.signal` is aborted before a candidate.
+ * time resolution's and the positions' errors unchanged; CANCELLED when `opts.signal` is aborted before a participant
+ * or a pair of the search, or before a candidate.
  */
 export function karakaOrderStability(req: KarakaOrderStabilityRequest, opts: { signal?: CancelSignal } = {}): KarakaOrderStability {
   if (req.input.timeKnown === false) throw new TimeError('INVALID_INPUT', 'karakaOrderStability: the birth time is unknown')
@@ -637,8 +639,8 @@ function karakaDayOf(g: KarakaDayGrid): KarakaDay {
 /**
  * JA4 (IR-JA §5): INVALID_INPUT for a known birth time; the refusals `computeChart` raises before its first position
  * for an unknown-time input unchanged (an iṣṭakāla with `timeKnown: false`; a date the clocks skipped or that did not
- * reach noon); CANCELLED when `opts.signal` is aborted before a candidate. The window is `unknownDay`'s [U0, U1), the
- * chart's `unknownTime.window`; the chart itself is not computed.
+ * reach noon); CANCELLED when `opts.signal` is aborted before a participant or a pair of the search, or before a
+ * candidate. The window is `unknownDay`'s [U0, U1), the chart's `unknownTime.window`; the chart itself is not computed.
  */
 export function karakaDay(req: KarakaDayRequest, opts: { signal?: CancelSignal } = {}): KarakaDay {
   const { input, settings } = req

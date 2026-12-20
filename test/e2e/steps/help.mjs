@@ -103,8 +103,15 @@ export async function run(ctx) {
     // Pañcāṅga and Transit (, . < > G N) have groups of their own and Daśā lists N and the arrows.
     // Updated (INT-R w2a f2, S2 §12 R4): the Yogas view is registered, so its list keys (keymap `yogas.move`,
     // `yogas.ends`) have a group of their own after Vargas, in the view bar's order.
+    // Updated (Port-C, U1.md Instrument keys): each instrument card's keys have a group of their own, headed by the
+    // card's name, after the views' groups in the view bar's order of their hosts (Overview, Vargas, Transit, Strength's
+    // Aṣṭakavarga then Gati, Jaimini, Pañcāṅga; review 1: they ran in the order the cards landed).
+    // Updated (S13, IN-yoga §13.4): the Yoga Figures card's Show how keys, after Strength's cards (Yogas is view 6).
+    // Updated (Port-C green, IN-bhavesha §10): the Bhāveśa Web's keys after the Sandhi Ladder's (both Overview's cards),
+    // and the Bhāva River's after the Varga Strata (Daśā is view 3): the sheet showed the River's group and this list,
+    // stale, did not; the Web's five rows were in the table and in no group of the sheet.
     ctx.check(
-      groups.join(', ') === 'General, Charts and tabs, Views, Inside a chart, Daśā, Vargas, Yogas, Pañcāṅga and Transit, Command palette',
+      groups.join(', ') === 'General, Charts and tabs, Views, Inside a chart, Daśā, Vargas, Yogas, Pañcāṅga and Transit, Sandhi Ladder, Bhāveśa Web, Varga Strata, Bhāva River, Gocara Strands, Kakṣyā Field, Sūryāntara Dial, Yoga Figures, Kāraka Ladder, Pañcāṅga Orrery, Command palette',
       `shortcut groups: ${groups.join(', ')}`,
     )
     // Added (INT-R cohesion): the group headings are the app's subsection style (Inter 600 13), the title the display serif.
@@ -115,12 +122,23 @@ export async function run(ctx) {
       return (await row.count()) === 1 ? (await row.locator('th kbd').allTextContents()).map((t) => t.trim()).filter(Boolean).join(' ') : null
     }
     const advertised = [
+      // Added (Port-C green, IK §14): the time bar's N, outside the views that bind N themselves
+      ['Views', 'instant back to now', 'N'],
       ['Daśā', 'Focus the running period', 'N'],
       ['Daśā', 'same level', null], // ← → (icon caps)
       ['Daśā', 'parent period', null], // ↑ ↓
       ['Vargas', 'Grid', 'G'],
       ['Vargas', 'Matrix', 'M'],
       ['Vargas', 'enlarged chart', '[ ]'],
+      ['Vargas', 'Strata', 'S'],
+      ['Sandhi Ladder', 'listed flip', '[ ]'],
+      ['Sandhi Ladder', 'Pin', 'P'],
+      ['Sandhi Ladder', '10 minutes later', null],
+      ['Bhāveśa Web', 'Follow the chain one hop', 'F'],
+      ['Kakṣyā Field', 'Graha or Field', 'G'],
+      ['Kakṣyā Field', 'Śodhana', 'D D'],
+      ['Yoga Figures', 'Show how: the next', 'D D'],
+      ['Kāraka Ladder', 'Show how: the next', 'D D'],
       ['Pañcāṅga and Transit', 'A day earlier', ', .'],
       ['Pañcāṅga and Transit', 'A week earlier', ', .'],
       ['Pañcāṅga and Transit', 'Go to a date', 'G'],

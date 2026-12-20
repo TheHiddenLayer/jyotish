@@ -429,7 +429,7 @@ describe('coarse pass (transits §3.2): the events are those of the full grid', 
   it.each([
     { name: 'defaults 2000–2024', s: DEFAULTS, start: '2000-01-01T00:00:00Z', end: '2024-01-01T00:00:00Z' },
     {
-      name: 'Raman, degree-window Sāḍe Sātī 1801–1821 (search cut at the ephemeris start)',
+      name: 'Raman, degree-window Sāṛhe Sātī 1801–1821 (search cut at the ephemeris start)',
       s: settingsOf({ 'core.ayanamsa.mode': 'RAMAN', 'transits.sadeSati.basis': 'degreeWindow' }),
       start: '1801-01-01T00:00:00Z',
       end: '1821-01-01T00:00:00Z',
@@ -779,7 +779,7 @@ describe('Saturn cycle structure (INV-T2, INV-T3, INV-059 on raw edges)', () => 
       expect(c.ashtama.raw.every((r) => r.house === 8 && r.phase === null)).toBe(true)
       expect(c.kantaka.raw.every((r) => [4, 7, 10].includes(r.house ?? 0))).toBe(true)
       expect(c.dhaiya.raw.every((r) => [4, 8].includes(r.house ?? 0))).toBe(true)
-      // two full Sāḍe Sātīs fall in a 60-year window (Saturn's period is 29.5 years)
+      // two full Sāṛhe Sātīs fall in a 60-year window (Saturn's period is 29.5 years)
       expect(c.sadeSati.merged.length).toBeGreaterThanOrEqual(2)
       for (const m of c.sadeSati.merged) expect(m.phases.map((p) => p.phase)).toEqual([1, 2, 3])
     })
@@ -789,7 +789,7 @@ describe('Saturn cycle structure (INV-T2, INV-T3, INV-059 on raw edges)', () => 
     const t0 = jdOfUtc('1990-01-01T00:00:00Z')
     const t1 = jdOfUtc('2050-01-01T00:00:00Z')
     const L = settingsOf({ 'transits.kantaka.reference': 'lagna' })
-    // Lagna sign = Moon sign: the 1st from the Lagna is then the Sāḍe Sātī peak sign, so those raws must coincide
+    // Lagna sign = Moon sign: the 1st from the Lagna is then the Sāṛhe Sātī peak sign, so those raws must coincide
     const same = saturnCycle({ moonSign: 4, moonLon: 130, lagnaSign: 4 }, t0, t1, L)
     expect(same.kantaka.reference).toBe('lagna')
     expect([...new Set(same.kantaka.raw.map((r) => r.house))].sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([1, 4, 7, 10])

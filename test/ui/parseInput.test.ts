@@ -420,8 +420,14 @@ describe('elevation, zone, ghaṭī, vighaṭī', () => {
     expect(Object.is(valueOf(parseElevationText('-0')), 0)).toBe(true)
     expect(parseElevationText('')).toEqual({ kind: 'empty' })
     expect(errOf(parseElevationText('20 ft'))).toBe('Elevation is in metres: 20 ft is 6.0 m.')
-    expect(errOf(parseElevationText('9001'))).toBe('Elevation runs from −1000 m to 9000 m.')
-    expect(errOf(parseElevationText('-1001'))).toBe('Elevation runs from −1000 m to 9000 m.')
+    // one height floor, the rise and set searches' own (SCOPE C49): −500 m is taken, −501 m and −1000 m are not
+    expect(errOf(parseElevationText('9001'))).toBe('Elevation runs from −500 m to 9000 m.')
+    expect(valueOf(parseElevationText('9000'))).toBe(9000)
+    expect(valueOf(parseElevationText('-500'))).toBe(-500)
+    expect(valueOf(parseElevationText('-430 m'))).toBe(-430)
+    expect(errOf(parseElevationText('-500.5'))).toBe('Elevation runs from −500 m to 9000 m.')
+    expect(errOf(parseElevationText('-501'))).toBe('Elevation runs from −500 m to 9000 m.')
+    expect(errOf(parseElevationText('-1000'))).toBe('Elevation runs from −500 m to 9000 m.')
     expect(errOf(parseElevationText('1,284'))).toBe('Write the elevation in metres, e.g. 216.')
   })
 

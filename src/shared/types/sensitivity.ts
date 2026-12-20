@@ -46,7 +46,10 @@ export interface SensitivityChange {
   from: number | null
   /** Value from `atMs` on; null only for the vāra on a polar day without a sunrise. */
   to: number | null
-  /** BT2 (IR-BT; absent until it lands, IC §5): the names of the parts on either side, e.g. the D60 ṣaṣṭyaṃśas. */
+  /**
+   * BT2 (IR-BT §3.1): the names of the parts on either side, e.g. the D60 ṣaṣṭyaṃśas; on `lagna` and VA1 changes under
+   * the varga's default method, absent elsewhere.
+   */
   part?: { fromName: string; toName: string }
 }
 
@@ -93,6 +96,10 @@ export interface SensitivityResult {
   lagnaComputed: boolean
   /** `lagna` facts in chart varga order, then moonSign, moonNakshatra, moonPada and vara (astro-core §1.4.1). */
   facts: SensitivityFact[]
-  /** VA1 (IR-BT; absent until it lands, IC §5): the changes of each graha's and the Lagna's sign in each varga. */
-  vargaCells?: { varga: VargaKey; body: PlanetId | 'As'; changes: SensitivityChange[] }[]
+  /**
+   * VA1 (IR-BT §5.1): the changes of each graha's sign in each varga, per charted varga (chart order) and graha
+   * (PLANET_IDS), only the cells with a change inside (−U, U]; no cap; `[]` at U = 0. Never 'As': the Lagna's varga
+   * changes are the `lagna` facts. Set by the engine on every chart that has `sensitivity`.
+   */
+  vargaCells?: { varga: VargaKey; body: PlanetId; changes: SensitivityChange[] }[]
 }

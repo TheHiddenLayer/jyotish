@@ -5,20 +5,22 @@
  *   nearBoundary and date labels exact.
  * - X1–X5, X8, X9 (§6.2): Drik Panchang day and month pages (DRIK-DP3, DRIK-MP), at panchanga §17's tolerances,
  *   under `upperLimbRefracted` with Lahiri, Drik's convention (R-J); the flags are also checked under the default
- *   `hinduGeometric` against the derived values the rows give.
+ *   `hinduGeometric` against the derived values the rows give. panchanga §17.2's New Delhi 2026-06-15 (yoga Gaṇḍa and
+ *   Pratipadā kṣaya) and 2026-06-05 (Śravaṇa vṛddhi), read again through the cycle record (§6.2).
  * - D2, D3 (derived): Tromsø's polar night (with §2.6's divergence from the day record and the labels across the gap)
  *   and the poles (with their equinox sunrise); D4: the karaṇa table (with X12) and the refusal; the nearBoundary
  *   shortcut's rate bound.
- * - A boundary instant, the date label of a sunrise before civil midnight (Vorkuta), cancellation, and the identities
- *   I1–I7 (§2.8) on weekly cycles of 2025–2027 at Chennai, New Delhi, London, Tromsø and both poles under
- *   `hinduGeometric` and `upperLimbRefracted`.
+ * - A boundary instant, the date label of a sunrise before civil midnight (Vorkuta), a sunrise before local mean
+ *   midnight (Norilsk, E5-VD-15), cancellation, and the identities I1–I7 (§2.8) on weekly cycles of 2025–2027 at
+ *   Chennai, New Delhi, London, Tromsø and both poles under `hinduGeometric` and `upperLimbRefracted`.
  * - §7: the almanac comparison against the Drik Panchang transcription of 2025–2027 at New Delhi and London
  *   (test/fixtures/panchanga-cycle/drik-2025-2027.json): the coverage of the three yoga sets, the pages compared and
- *   not read per place, and the boundary cases with their recomputed margins and printed minutes. While a page or a
- *   printed end is not read, a `todo` names what stays open (§7 Status, R8), so a green run never reads as accepted.
+ *   not read per place, and the boundary cases with their recomputed margins and printed minutes. The acceptance needs
+ *   every page read and every boundary case's printed end (§7 Status): a page or an end listed as not read fails.
  *
  * Expected values are the spec's (published, or derived with the oracle's helpers and pyswisseph's built-in ΔT, which
- * differs from the app's by up to 0.33 s here: hence 1 s); none is computed with this repository's TypeScript.
+ * differs from the app's by up to 0.33 s in an instant here and 0.54 s in a §7 boundary margin: hence 1 s, IR-PA §7);
+ * none is computed with this repository's TypeScript.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -27,7 +29,7 @@ import type { CalcSettings, CycleElement, CycleRecord, DayPanchanga, PanchangaCy
 import { JD_UT_MAX, JD_UT_MIN } from '@shared/constants'
 import { canonicalSunrise, initEphemeris, siderealPosition } from '@engine/ephemeris'
 import { calendarSettings, dayPanchanga, newMoonAtOrBefore, nextNewMoon } from '@engine/panchanga'
-import { CYCLE_LIMBS, panchangaCycle, panchangaCycleDetail, type CycleLimb } from '@engine/panchangaCycle'
+import { CYCLE_LIMBS, panchangaCycle, type CycleLimb } from '@engine/panchangaCycle'
 import { mergeCalcSettings } from '@engine/settings'
 import { TimeError } from '@engine/time'
 import { TransitError } from '@engine/transits'
@@ -77,6 +79,13 @@ function element(c: PanchangaCycle, limb: CycleLimb, index: number): CycleElemen
   return e
 }
 
+/** Each record's own `classified` (IR-PA §2.6), by limb. */
+const classifiedOf = (c: PanchangaCycle): Record<CycleLimb, boolean> => ({
+  tithi: c.tithi.classified,
+  nakshatra: c.nakshatra.classified,
+  yoga: c.yoga.classified,
+})
+
 const flagged = (c: PanchangaCycle): string[] =>
   CYCLE_LIMBS.flatMap((l) => c[l].elements.filter((e) => e.kshaya || e.vriddhi).map((e) => `${l} ${e.index} ${e.kshaya ? 'kshaya' : 'vriddhi'}`))
 
@@ -110,6 +119,7 @@ describe('D1: R-J at Chennai, 2026-12-08 12:00 IST, under the three sunrise defi
       expect(c.sunriseDefinition).toBe(def)
       expect(c.calendarAyanamsa).toBe('LAHIRI')
       expect(c.polarUndefined, def).toBe(false)
+      expect(classifiedOf(c), def).toEqual({ tithi: true, nakshatra: true, yoga: true })
       for (const l of CYCLE_LIMBS) {
         within1s(c[l].start, records[l][0], `${def} ${l} start`)
         within1s(c[l].end, records[l][1], `${def} ${l} end`)
@@ -121,7 +131,6 @@ describe('D1: R-J at Chennai, 2026-12-08 12:00 IST, under the three sunrise defi
       // INSTRUMENTS-PORT §5.3 R-J: the new moon is JD 2461383.536008808 (06:21:51.16 IST) at the app's ΔT; PAC-PH 06:22.
       within1s(c.newMoons[1], 2461383.536008808, `${def} R-J new moon`)
     }
-    expect(panchangaCycleDetail(CHENNAI, H, RJ).classified).toEqual({ tithi: true, nakshatra: true, yoga: true })
   })
 
   it('47 sunrises, 2026-11-10 … 12-26, under each definition', () => {
@@ -274,12 +283,16 @@ describe('D1: R-J at Chennai, 2026-12-08 12:00 IST, under the three sunrise defi
 })
 
 describe('the nearBoundary shortcut (IR-PA §2.4)', () => {
-  it('its rate bound: the Moon is fastest in 1800–2400 near 2257-01-01 13:17 UT, above 15.4°/d and at most 15.41°/d sidereal, under ρ = 17°/d', () => {
-    // derived: pyswisseph FLG_SPEED, sampled every 0.25 d over JD 2378500–2597600, refined to the minute: 15.401047°/d
-    const v = siderealPosition(2545413.0534722, 'Mo', calendarSettings(H)).speedLon
+  it('its rate bound: at 2257-01-01 13:17 UT, the derived fastest instant of 1800–2400, the Moon’s sidereal speed is a local maximum, above 15.4°/d and at most 15.41°/d, under ρ = 17°/d', () => {
+    // derived: pyswisseph FLG_SPEED, sampled every 0.25 d over JD 2378500–2597600, refined to the minute: 15.401047°/d.
+    // The scan is the spec's (§2.4); here the engine's speed must peak at that instant, 1 min and 0.25 d either side.
+    const T = 2545413.0534722
+    const speed = (t: number): number => siderealPosition(t, 'Mo', calendarSettings(H)).speedLon
+    const v = speed(T)
     expect(v).toBeGreaterThan(15.4)
     expect(v).toBeLessThanOrEqual(15.41)
     expect(Math.abs(v - 15.401047)).toBeLessThanOrEqual(1e-5)
+    for (const dt of [-0.25, -1 / 1440, 1 / 1440, 0.25]) expect(speed(T + dt), `speed at ${dt} d`).toBeLessThan(v)
   })
 })
 
@@ -295,7 +308,7 @@ describe('X1–X5: Drik Panchang, Chennai (geoname-id 1264527), 2026-11 and 2026
     h = cycleAt(CHENNAI, H, RJ)
   })
 
-  it('X1 (DRIK-DP3 2026-12-08, -09): sunrises 06:19 and 06:20; Amāvāsyā holds both (vṛddhi); the udaya limbs; the ends of Anurādhā, Jyeṣṭhā, Sukarman, Dhṛti and of karaṇa Nāga', () => {
+  it('X1 (DRIK-DP3 2026-12-08, -09): sunrises 06:19 and 06:20; Amāvāsyā holds both (vṛddhi); the udaya limbs; the ends of Anurādhā, Jyeṣṭhā, Sukarmā, Dhṛti and of karaṇa Nāga', () => {
     const d8 = sunriseOn(c, '2026-12-08')
     const d9 = sunriseOn(c, '2026-12-09')
     nearMinutes(d8.jdUt, '2026-12-08 06:19', IST, TOL.sunrise, '12-08 sunrise')
@@ -308,7 +321,7 @@ describe('X1–X5: Drik Panchang, Chennai (geoname-id 1264527), 2026-11 and 2026
     nearMinutes(element(c, 'tithi', 29).end, '2026-12-09 06:21', IST, TOL.tithi, 'Amāvāsyā end')
     nearMinutes(element(c, 'nakshatra', 16).end, '2026-12-08 18:16', IST, TOL.nakshatra, 'Anurādhā end')
     nearMinutes(element(c, 'nakshatra', 17).end, '2026-12-09 21:00', IST, TOL.nakshatra, 'Jyeṣṭhā end')
-    nearMinutes(element(c, 'yoga', 6).end, '2026-12-08 08:07', IST, TOL.yoga, 'Sukarman end')
+    nearMinutes(element(c, 'yoga', 6).end, '2026-12-08 08:07', IST, TOL.yoga, 'Sukarmā end')
     nearMinutes(element(c, 'yoga', 7).end, '2026-12-09 08:40', IST, TOL.yoga, 'Dhṛti end')
     // PA4: karaṇa 59 is Nāga under the default order and ends with the tithi cycle (the new moon)
     expect(c.karana.names[59]).toBe('Naga')
@@ -375,7 +388,7 @@ describe('X1–X5: Drik Panchang, Chennai (geoname-id 1264527), 2026-11 and 2026
     nearMinutes(element(c, 'yoga', 18).end, '2026-12-20 08:10', IST, TOL.yoga, 'Parigha end')
     nearMinutes(element(c, 'yoga', 19).end, '2026-12-21 05:07', IST, TOL.yoga, 'Śiva end')
     nearMinutes(sunriseOn(c, '2026-12-25').jdUt, '2026-12-25 06:28', IST, TOL.sunrise, '12-25 sunrise')
-    nearMinutes(element(c, 'yoga', 24).end, '2026-12-25 08:28', IST, TOL.yoga, 'Brahman end')
+    nearMinutes(element(c, 'yoga', 24).end, '2026-12-25 08:28', IST, TOL.yoga, 'Brahmā end')
     nearMinutes(element(c, 'yoga', 25).end, '2026-12-26 04:16', IST, TOL.yoga, 'Indra end')
     expect(element(c, 'yoga', 19).kshaya).toBe(true)
     expect(element(c, 'yoga', 25).kshaya).toBe(true)
@@ -421,14 +434,48 @@ describe('X8, X9: Drik Panchang, New Delhi (geoname-id 1261481): a tithi and a n
   })
 })
 
+describe('panchanga §17.2 through the cycle record: New Delhi 2026-06-15 and 2026-06-05, under both conventions (IR-PA §6.2)', () => {
+  it('2026-06-15: yoga Gaṇḍa [08:55:46, 06-16 04:39:12) and Pratipadā [08:24:10, 06-16 04:31:22) hold no sunrise (DRIK-DP: Gaṇḍa 08:56 → 04:39; Amāvāsyā → 08:23, Pratipadā → 04:30)', () => {
+    for (const s of [U, H]) {
+      const c = cycleAt(DELHI, s, jdAt('2026-06-15 12:00', IST))
+      const what = c.sunriseDefinition
+      const ganda = element(c, 'yoga', 9)
+      within1s(ganda.start, jdAt('2026-06-15 08:55:46', IST), `${what} Gaṇḍa start`)
+      within1s(ganda.end, jdAt('2026-06-16 04:39:12', IST), `${what} Gaṇḍa end`)
+      nearMinutes(ganda.start, '2026-06-15 08:56', IST, TOL.yoga, `${what} Śūla end`)
+      nearMinutes(ganda.end, '2026-06-16 04:39', IST, TOL.yoga, `${what} Gaṇḍa end`)
+      expect(ganda.kshaya, `${what} Gaṇḍa kṣaya`).toBe(true)
+      const pratipada = element(c, 'tithi', 0)
+      within1s(pratipada.start, jdAt('2026-06-15 08:24:10', IST), `${what} Pratipadā start`)
+      within1s(pratipada.end, jdAt('2026-06-16 04:31:22', IST), `${what} Pratipadā end`)
+      nearMinutes(pratipada.start, '2026-06-15 08:23', IST, TOL.tithi, `${what} Amāvāsyā end`)
+      nearMinutes(pratipada.end, '2026-06-16 04:30', IST, TOL.tithi, `${what} Pratipadā end`)
+      expect(pratipada.kshaya, `${what} Pratipadā kṣaya`).toBe(true)
+      expect([sunriseOn(c, '2026-06-15').udaya.yoga, sunriseOn(c, '2026-06-16').udaya.yoga], what).toEqual([8, 10])
+    }
+    nearMinutes(sunriseOn(cycleAt(DELHI, U, jdAt('2026-06-15 12:00', IST)), '2026-06-15').jdUt, '2026-06-15 05:23', IST, TOL.sunrise, 'sunrise 06-15')
+  })
+
+  it('2026-06-05: Śravaṇa `upto Full Night`, holding the sunrises of 06-05 and 06-06, ends 06-06 06:03:34', () => {
+    for (const s of [U, H]) {
+      const c = cycleAt(DELHI, s, jdAt('2026-06-05 12:00', IST))
+      const what = c.sunriseDefinition
+      const sravana = element(c, 'nakshatra', 21)
+      within1s(sravana.end, jdAt('2026-06-06 06:03:34', IST), `${what} Śravaṇa end`)
+      expect(sravana.vriddhi, `${what} Śravaṇa vṛddhi`).toBe(true)
+      expect(sravana.sunrises, what).toEqual([sunriseOn(c, '2026-06-05').jdUt, sunriseOn(c, '2026-06-06').jdUt])
+    }
+    nearMinutes(sunriseOn(cycleAt(DELHI, U, jdAt('2026-06-05 12:00', IST)), '2026-06-05').jdUt, '2026-06-05 05:23', IST, TOL.sunrise, 'sunrise 06-05')
+  })
+})
+
 // ---------------------------------------------------------------------------------------------------
 // D2, D3 (derived): polar night and the poles
 // ---------------------------------------------------------------------------------------------------
 
 describe('D2: Tromsø, polar night, hinduGeometric (IR-PA §6.3)', () => {
   it('at 2026-11-12 13:00 CET: tithi and yoga unclassified, nakṣatra classified; 28 sunrises, the last without a next sunrise', () => {
-    const d = panchangaCycleDetail(TROMSO, H, 2461357.0)
-    const c = d.cycle
+    const c = cycleAt(TROMSO, H, 2461357.0)
     const cet = (s: string): number => jdAt(s, CET)
     within1s(c.tithi.start, cet('2026-11-09 08:02:07.29'), 'tithi start')
     within1s(c.tithi.end, cet('2026-12-09 01:51:51.49'), 'tithi end')
@@ -436,7 +483,7 @@ describe('D2: Tromsø, polar night, hinduGeometric (IR-PA §6.3)', () => {
     within1s(c.nakshatra.end, cet('2026-11-22 01:25:08.32'), 'nakshatra end')
     within1s(c.yoga.start, cet('2026-11-06 00:39:45.57'), 'yoga start')
     within1s(c.yoga.end, cet('2026-12-01 07:45:14.50'), 'yoga end')
-    expect(d.classified).toEqual({ tithi: false, nakshatra: true, yoga: false })
+    expect(classifiedOf(c)).toEqual({ tithi: false, nakshatra: true, yoga: false })
     expect(c.polarUndefined).toBe(true)
     // tithi: unclassified, so no flag; Pratipadā counts two sunrises, indices 13–29 none
     const t0 = element(c, 'tithi', 0)
@@ -461,9 +508,9 @@ describe('D2: Tromsø, polar night, hinduGeometric (IR-PA §6.3)', () => {
   })
 
   it('§2.6: the unclassified tithi record withholds a flag the day record makes; Pratipadā holds the sunrises of 11-09 and 11-10, and the day record of 2026-11-09 has tithiVriddhi (R10)', () => {
-    const d = panchangaCycleDetail(TROMSO, H, 2461357.0)
-    const t0 = element(d.cycle, 'tithi', 0)
-    expect(d.classified.tithi).toBe(false)
+    const c = cycleAt(TROMSO, H, 2461357.0)
+    const t0 = element(c, 'tithi', 0)
+    expect(c.tithi.classified).toBe(false)
     expect(t0.sunrises.length).toBe(2)
     expect(t0.vriddhi).toBe(false)
     // the day record of the element's first sunrise: an ordinary day, with both sunrises and the flag
@@ -490,8 +537,7 @@ describe('D2: Tromsø, polar night, hinduGeometric (IR-PA §6.3)', () => {
   })
 
   it('at 2026-12-20 12:00 CET: all three records unclassified and no sunrise', () => {
-    const d = panchangaCycleDetail(TROMSO, H, 2461394.9583333)
-    const c = d.cycle
+    const c = cycleAt(TROMSO, H, 2461394.9583333)
     const cet = (s: string): number => jdAt(s, CET)
     within1s(c.tithi.start, cet('2026-12-09 01:51:51.49'), 'tithi start')
     within1s(c.tithi.end, cet('2027-01-07 21:24:23.61'), 'tithi end')
@@ -499,7 +545,7 @@ describe('D2: Tromsø, polar night, hinduGeometric (IR-PA §6.3)', () => {
     within1s(c.nakshatra.end, cet('2027-01-15 19:21:18.21'), 'nakshatra end')
     within1s(c.yoga.start, cet('2026-12-01 07:45:14.50'), 'yoga start')
     within1s(c.yoga.end, cet('2026-12-26 19:52:35.50'), 'yoga end')
-    expect(d.classified).toEqual({ tithi: false, nakshatra: false, yoga: false })
+    expect(classifiedOf(c)).toEqual({ tithi: false, nakshatra: false, yoga: false })
     expect(c.sunrises).toEqual([])
     expect(c.polarUndefined).toBe(true)
     expect(flagged(c)).toEqual([])
@@ -509,8 +555,7 @@ describe('D2: Tromsø, polar night, hinduGeometric (IR-PA §6.3)', () => {
 
 describe('D3: the poles (IR-PA §6.4)', () => {
   it.each([NORTH_POLE, SOUTH_POLE])('$name: no sunrise; the records are D1’s in UT; all unclassified', (pole) => {
-    const d = panchangaCycleDetail(pole, H, RJ)
-    const c = d.cycle
+    const c = cycleAt(pole, H, RJ)
     const ut = (s: string): number => jdAt(s, GMT)
     within1s(c.tithi.start, ut('2026-11-09 07:02:07.29'), 'tithi start')
     within1s(c.tithi.end, ut('2026-12-09 00:51:51.49'), 'tithi end')
@@ -518,7 +563,7 @@ describe('D3: the poles (IR-PA §6.4)', () => {
     within1s(c.nakshatra.end, ut('2026-12-19 10:28:14.38'), 'nakshatra end')
     within1s(c.yoga.start, ut('2026-12-01 06:45:14.50'), 'yoga start')
     within1s(c.yoga.end, ut('2026-12-26 18:52:35.50'), 'yoga end')
-    expect(d.classified).toEqual({ tithi: false, nakshatra: false, yoga: false })
+    expect(classifiedOf(c)).toEqual({ tithi: false, nakshatra: false, yoga: false })
     expect(c.sunrises).toEqual([])
     expect(c.polarUndefined).toBe(true)
     // the records do not depend on the place (I7)
@@ -539,12 +584,12 @@ describe('D3: the poles (IR-PA §6.4)', () => {
     const n0 = Math.floor(jdAt(`${x.date} 12:00`, GMT) + 0.5) // k = 0 at longitude 0 on UTC: window n is the date of JDN n
     const windows = Array.from({ length: 400 }, (_, i) => n0 - 200 + i).filter((n) => canonicalSunrise(n, geoOf(x.pole), H) !== null)
     expect(windows).toEqual([n0])
-    const d = panchangaCycleDetail(x.pole, H, x.jdUt)
-    expect(d.cycle.sunrises.map((s) => s.date)).toEqual([x.date])
-    within1s(d.cycle.sunrises[0]?.jdUt, jdAt(x.at, GMT), `${x.name} sunrise`)
-    expect(d.classified).toEqual({ tithi: false, nakshatra: false, yoga: false })
-    expect(d.cycle.polarUndefined).toBe(true)
-    expect(flagged(d.cycle)).toEqual([])
+    const c = cycleAt(x.pole, H, x.jdUt)
+    expect(c.sunrises.map((s) => s.date)).toEqual([x.date])
+    within1s(c.sunrises[0]?.jdUt, jdAt(x.at, GMT), `${x.name} sunrise`)
+    expect(classifiedOf(c)).toEqual({ tithi: false, nakshatra: false, yoga: false })
+    expect(c.polarUndefined).toBe(true)
+    expect(flagged(c)).toEqual([])
   })
 })
 
@@ -622,7 +667,10 @@ describe('a boundary instant (IR-PA §2.1, §5)', () => {
 })
 
 describe('the date label (IR-PA §2.4; astro-core §6.4.1 G1)', () => {
-  /** Vorkuta, 67.4974 N 64.0611 E, on Moscow time (UTC+3 all year since 2014), 4 h 16 min ahead of local mean time. */
+  /**
+   * Vorkuta, 67.4974 N 64.0611 E, on Moscow time (UTC+3 all year since 2014), 1 h 16 min behind its local mean time
+   * (UTC+4:16): δ = 180 − 4·64.0611 = −76.2 min (astro-core §6.4.1).
+   */
   const VORKUTA: Place = { name: 'Vorkuta', lat: 67.4974, lon: 64.0611, elevation: 0, tz: 'Europe/Moscow' }
   const MSK = 3
 
@@ -638,6 +686,34 @@ describe('the date label (IR-PA §2.4; astro-core §6.4.1 G1)', () => {
       expect(s.date, `the sunrise at ${civil} ${hhmmFloor(s.jdUt, MSK)} MSK`).toBe(nextDate(civil))
       expect(dayPanchanga(s.date, VORKUTA, H).sun.sunrise, s.date).toBe(s.jdUt)
     }
+  })
+})
+
+describe('a sunrise before local mean midnight (IR-PA §5, §6.6; astro-core §6.4.1 kind (b))', () => {
+  /** Norilsk, 69.3558 N 88.1893 E, on Krasnoyarsk time (UTC+7), 67 min ahead of its local mean time (E5-VD-15). */
+  const NORILSK: Place = { name: 'Norilsk', lat: 69.3558, lon: 88.1893, elevation: 0, tz: 'Asia/Krasnoyarsk' }
+  const KRAT = 7
+
+  it('Norilsk, 2031-05-24, hinduGeometric: listed and labelled with the day it starts; that day’s record has no sunrise, and the day before has it as its next sunrise', () => {
+    const c = cycleAt(NORILSK, H, jdAt('2031-05-24 12:00', KRAT))
+    // E5-VD-15 (JPL Horizons, geocentric): 2031-05-23 18:07:09.9 UT, 4.7 s before the local mean midnight of 05-24
+    const R = 2463010.2549757
+    const i = c.sunrises.findIndex((s) => Math.abs(dsec(s.jdUt, R)) <= 10)
+    const s = c.sunrises[i]
+    if (s === undefined) throw new Error('the 2031-05-24 sunrise is not listed')
+    expect(hhmmFloor(s.jdUt, KRAT)).toBe('01:07')
+    expect(localDate(s.jdUt, KRAT)).toBe('2031-05-24')
+    expect(s.date).toBe('2031-05-24')
+    // the midnight sun follows: no next sunrise, so no near check (§2.4)
+    expect(c.sunrises[i + 1]).toBeUndefined()
+    expect(s.nearBoundary).toEqual([])
+    expect(c.polarUndefined).toBe(true)
+    const day = dayPanchanga('2031-05-24', NORILSK, H)
+    expect([day.sun.sunrise, day.flags.polarUndefined]).toEqual([null, true])
+    const before = dayPanchanga('2031-05-23', NORILSK, H)
+    expect(before.sun.sunrise).toBe(c.sunrises[i - 1]?.jdUt)
+    expect(c.sunrises[i - 1]?.date).toBe('2031-05-23')
+    expect(before.sun.nextSunrise).toBe(s.jdUt)
   })
 })
 
@@ -663,6 +739,8 @@ describe('cancellation (IR-PA §1)', () => {
       },
     }
     expect(() => panchangaCycle({ place: CHENNAI, settings: H, jdUt: RJ }, { signal })).toThrow('The pañcāṅga cycle was cancelled')
+    // three root-chain polls, then the third sunrise search's
+    expect(polls).toBe(6)
   })
 })
 
@@ -673,15 +751,14 @@ describe('cancellation (IR-PA §1)', () => {
 /** Every 7th day of 2025–2027, at 12:00 UT. */
 const WEEKS: number[] = Array.from({ length: 157 }, (_, k) => 2460677 + 7 * k)
 
-/** One weekly cycle with the classification of its records. */
+/** One weekly cycle. */
 interface Sweep {
   jdUt: number
   cycle: PanchangaCycle
-  classified: Record<CycleLimb, boolean>
 }
 
 /** The limb's vṛddhi flag of a day record. */
-const dayVriddhi = (rec: DayPanchanga, limb: CycleLimb): boolean | undefined =>
+const dayVriddhi = (rec: DayPanchanga, limb: CycleLimb): boolean =>
   limb === 'tithi' ? rec.tithiVriddhi : limb === 'nakshatra' ? rec.nakshatraVriddhi : rec.yogaVriddhi
 
 /** The smallest |end − sunrise| over the element's two ends and the listed sunrises, in seconds (I3's exception). */
@@ -693,7 +770,7 @@ describe('I1–I7 on weekly cycles of 2025–2027 (IR-PA §2.8)', () => {
   const PLACES: Place[] = [CHENNAI, DELHI, LONDON, TROMSO, NORTH_POLE, SOUTH_POLE]
   const CONVENTIONS = { hinduGeometric: H, upperLimbRefracted: U } as const
 
-  it('WEEKS spans 2025-01-01 … 2027-12-31', () => {
+  it('WEEKS is every 7th day from 2025-01-01 to 2027-12-29', () => {
     expect(WEEKS[0]).toBe(2460677) // 2025-01-01 12:00 UT
     expect(WEEKS[156]).toBe(2461769) // 2027-12-29 12:00 UT
   })
@@ -703,10 +780,7 @@ describe('I1–I7 on weekly cycles of 2025–2027 (IR-PA §2.8)', () => {
     const sweep = (conv: keyof typeof CONVENTIONS): Sweep[] => {
       let s = sweeps.get(conv)
       if (s === undefined) {
-        s = WEEKS.map((jdUt) => {
-          const d = panchangaCycleDetail(place, CONVENTIONS[conv], jdUt)
-          return { jdUt, cycle: d.cycle, classified: { ...d.classified } }
-        })
+        s = WEEKS.map((jdUt) => ({ jdUt, cycle: cycleAt(place, CONVENTIONS[conv], jdUt) }))
         sweeps.set(conv, s)
       }
       return s
@@ -746,7 +820,7 @@ describe('I1–I7 on weekly cycles of 2025–2027 (IR-PA §2.8)', () => {
       const other = mergeCalcSettings({ core: { sunrise: { definition: 'discCentreRefracted', pressureHPa: 900, temperatureC: -20, useElevation: true } } })
       const first = h[0]
       if (first === undefined) throw new Error('unreachable')
-      expect(spans(panchangaCycleDetail({ ...place, elevation: 2000 }, other, first.jdUt).cycle)).toEqual(spans(first.cycle))
+      expect(spans(cycleAt({ ...place, elevation: 2000 }, other, first.jdUt))).toEqual(spans(first.cycle))
     })
 
     it.each(Object.keys(CONVENTIONS) as (keyof typeof CONVENTIONS)[])(
@@ -792,7 +866,7 @@ describe('I1–I7 on weekly cycles of 2025–2027 (IR-PA §2.8)', () => {
               expect(Math.abs(dsec(first.start, e.start)), `${what} ${l} ${e.index} start`).toBeLessThanOrEqual(1)
               expect(Math.abs(dsec(first.end, e.end)), `${what} ${l} ${e.index} end`).toBeLessThanOrEqual(1)
               // I3 (vṛddhi): the day record of the element's first sunrise
-              if (x.classified[l] && e.sunrises[0] === sr.jdUt && dayVriddhi(rec, l) !== e.vriddhi) {
+              if (r.classified && e.sunrises[0] === sr.jdUt && dayVriddhi(rec, l) !== e.vriddhi) {
                 expect(boundaryMargin(c, e), `${what} ${l} ${e.index} vṛddhi`).toBeLessThan(0.01)
               }
             }
@@ -801,7 +875,7 @@ describe('I1–I7 on weekly cycles of 2025–2027 (IR-PA §2.8)', () => {
               const e = element(c, l, k.index)
               expect(Math.abs(dsec(k.start, e.start)), `${what} ${l} ${k.index} kṣaya start`).toBeLessThanOrEqual(1)
               expect(Math.abs(dsec(k.end, e.end)), `${what} ${l} ${k.index} kṣaya end`).toBeLessThanOrEqual(1)
-              if (x.classified[l] && !e.kshaya) expect(boundaryMargin(c, e), `${what} ${l} ${e.index} kṣaya`).toBeLessThan(0.01)
+              if (r.classified && !e.kshaya) expect(boundaryMargin(c, e), `${what} ${l} ${e.index} kṣaya`).toBeLessThan(0.01)
             }
           }
           checked++
@@ -814,7 +888,7 @@ describe('I1–I7 on weekly cycles of 2025–2027 (IR-PA §2.8)', () => {
           if (own !== undefined) checkSunrise(x, own)
           // I3 for every flagged element of a classified record, from the day record it reads
           for (const l of CYCLE_LIMBS) {
-            if (!x.classified[l]) continue
+            if (!c[l].classified) continue
             for (const e of c[l].elements) {
               if (e.vriddhi) {
                 // checkSunrise compares the flag at the element's first sunrise
@@ -868,6 +942,7 @@ interface DrikFixture {
     element: string
     drik: string
     engine: string
+    /** Minutes from the element's end to the nearer of the date's sunrise and next sunrise (derived: the oracle's day_panchanga). */
     margin: number
     printed: { sunrise: PrintedTime | null; end: PrintedTime | null; note?: string }
   }[]
@@ -980,22 +1055,22 @@ function walkCycles(place: Place): CycleWalk {
   const until = 2461771 // 2027-12-31 12:00 UT
   let jd = 2460676 // 2024-12-31 12:00 UT
   while (jd <= until) {
-    const d = panchangaCycleDetail(place, U, jd)
-    expect(d.classified, `${place.name} ${jd}`).toEqual({ tithi: true, nakshatra: true, yoga: true })
-    for (const s of d.cycle.sunrises) {
+    const c = cycleAt(place, U, jd)
+    expect(classifiedOf(c), `${place.name} ${jd}`).toEqual({ tithi: true, nakshatra: true, yoga: true })
+    for (const s of c.sunrises) {
       const seen = sunrises.get(s.date)
       if (seen === undefined) sunrises.set(s.date, s)
       else expect(s.jdUt, `${place.name} ${s.date}: R(n) is the same in every call`).toBe(seen.jdUt)
     }
     for (const l of CYCLE_LIMBS) {
-      const r = d.cycle[l]
+      const r = c[l]
       const last = records[l].at(-1)
       if (last !== undefined && Math.abs(dsec(r.start, last.start)) <= 1) continue
       // consecutive records meet within the 10 ms root tolerance: the walk leaves no gap
       if (last !== undefined) expect(Math.abs(dsec(r.start, last.end)), `${place.name} ${l} records meet`).toBeLessThanOrEqual(0.01)
       records[l].push(r)
     }
-    jd = Math.min(d.cycle.tithi.end, d.cycle.nakshatra.end, d.cycle.yoga.end)
+    jd = Math.min(c.tithi.end, c.nakshatra.end, c.yoga.end)
   }
   return { sunrises, records }
 }
@@ -1166,6 +1241,15 @@ describe('§7: the almanac comparison against Drik Panchang, New Delhi and Londo
 
     const pages = yogaPages(name)
     const notRead = DRIK.notRead.dayPages[name] ?? []
+    const sunrisePages = DRIK.dayPages.filter((p) => p.place === name)
+
+    it(`every printed DRIK-DP3 sunrise (${sunrisePages.length} pages) within 1 min`, () => {
+      for (const p of sunrisePages) {
+        const sr0 = dayPanchanga(p.date, place, U).sun.sunrise ?? NaN
+        const ds = dsec(sr0, printedJd(p.date, p.sunrise, tz)) / 60
+        expect(Math.abs(ds), `${name} ${p.date} sunrise: engine − printed ${p.sunrise} = ${ds.toFixed(2)} min`).toBeLessThanOrEqual(TOL.sunrise)
+      }
+    })
 
     it('the DRIK-DP3 yoga pages: read and not read are exactly §7’s three sets with the boundary cases’ pages; the day-level yoga counts are §7’s', () => {
       const sets = yogaSets(walk)
@@ -1179,15 +1263,13 @@ describe('§7: the almanac comparison against Drik Panchang, New Delhi and Londo
       expect([...read, ...notRead].sort()).toEqual([...want].sort())
     })
 
-    it(`yoga on the DRIK-DP3 day pages (PA5): ${pages.length} pages compared, ${notRead.length} not read; udaya yoga, yogaVriddhi and the kṣaya yogas: 0 mismatches; the printed sunrise within 1 min and every printed yoga end within 3 min`, () => {
+    it(`yoga on the DRIK-DP3 day pages (PA5): ${pages.length} pages compared, ${notRead.length} not read; udaya yoga, yogaVriddhi and the kṣaya yogas: 0 mismatches; every printed yoga end within 3 min`, () => {
       const mismatches: string[] = []
       for (const p of pages) {
         const rec = dayPanchanga(p.date, place, U)
         const what = `${name} ${p.date}`
         const sr0 = rec.sun.sunrise ?? NaN
         const sr1 = rec.sun.nextSunrise ?? NaN
-        const ds = dsec(sr0, printedJd(p.date, p.sunrise, tz)) / 60
-        expect(Math.abs(ds), `${what} sunrise: engine − printed ${p.sunrise} = ${ds.toFixed(2)} min`).toBeLessThanOrEqual(TOL.sunrise)
         const entries = (p.yoga ?? '').split('; ').map((s) => {
           const m = /^(\S+)(?: (FN|\d{2}:\d{2}\+?))?$/.exec(s)
           if (m === null) throw new Error(`${what}: bad yoga entry ${s}`)
@@ -1212,10 +1294,10 @@ describe('§7: the almanac comparison against Drik Panchang, New Delhi and Londo
       expect(mismatches).toEqual([])
     })
 
-    // §7 Status: while a page is not read, the acceptance of PA2's yoga flags and PA5 at this place is open (R8)
-    if (notRead.length > 0) {
-      it.todo(`PA2 yoga and PA5 acceptance open (IR-PA §7, R8): ${pages.length} DRIK-DP3 pages compared, ${notRead.length} not read`)
-    }
+    // §7 acceptance: a day page not read leaves its day open
+    it('every DRIK-DP3 page of the three yoga sets and of the boundary cases is read: none is listed as not read', () => {
+      expect(notRead).toEqual([])
+    })
   })
 
   describe('the boundary cases (§7: each disagreement inside its limb’s margin, with Drik’s printed minutes)', () => {
@@ -1227,7 +1309,7 @@ describe('§7: the almanac comparison against Drik Panchang, New Delhi and Londo
       limb === 'tithi' ? drikTithi(name) : nameIndex(limb === 'nakshatra' ? DRIK_NAKSHATRA : DRIK_YOGA, name, limb)
 
     it.each(DRIK.boundaryCases.map((b) => [`${b.place} ${b.date} ${b.limb} (${b.element})`, b] as const))(
-      '%s: the engine’s margin, recomputed, under the limit; every printed minute within panchanga §17’s tolerance',
+      '%s: the engine’s margin within 1 s of the derived one and under the limit; the printed sunrise of a read page; every printed minute within panchanga §17’s tolerance',
       (_, b) => {
         const place = DRIK_PLACES[b.place] as Place
         const rec = dayPanchanga(b.date, place, U)
@@ -1237,8 +1319,13 @@ describe('§7: the almanac comparison against Drik Panchang, New Delhi and Londo
         const e = rec[b.limb].find((x) => x.index === index)
         if (e === undefined) throw new Error(`${b.place} ${b.date}: no ${b.limb} ${b.element} in the day record`)
         const margin = Math.min(Math.abs(e.end - sr0), Math.abs(e.end - sr1)) * 1440
-        expect(Math.abs(margin - b.margin), `margin ${margin.toFixed(4)} min, recorded ${b.margin}`).toBeLessThanOrEqual(0.005)
+        // the recorded margin is derived (the oracle's day_panchanga), so it is compared as a derived instant: 1 s
+        expect(Math.abs(margin - b.margin) * 60, `margin ${margin.toFixed(4)} min, derived ${b.margin}`).toBeLessThanOrEqual(1)
         expect(margin).toBeLessThan(LIMIT[b.limb])
+        // the sunrise in dispute is the one nearer the end; when its date's page is read, its printed sunrise is recorded
+        const on = Math.abs(e.end - sr0) <= Math.abs(e.end - sr1) ? b.date : nextDate(b.date)
+        const page = DRIK.dayPages.find((p) => p.place === b.place && p.date === on)
+        if (page !== undefined) expect(b.printed.sunrise, `the ${on} page is read`).toEqual({ on, time: page.sunrise, source: 'DRIK-DP3' })
         if (b.limb !== 'yoga') {
           // the engine holds the element at the date's sunrise; Drik, the next one: its end is before Drik's sunrise
           const d = drikDays(b.place).get(b.date)
@@ -1260,15 +1347,9 @@ describe('§7: the almanac comparison against Drik Panchang, New Delhi and Londo
       },
     )
 
-    it('a case without its printed end is listed as not read, with the page that prints it: the day before (the element ends before Drik’s sunrise of the date)', () => {
-      const open = DRIK.boundaryCases.filter((b) => b.printed.end === null).map((b) => ({ place: b.place, date: b.date, limb: b.limb, page: previousDate(b.date) }))
-      expect(DRIK.notRead.boundaryEnds).toEqual(open)
+    it('every boundary case has Drik’s printed end (§7 acceptance), and none is listed as not read', () => {
+      expect(DRIK.boundaryCases.filter((b) => b.printed.end === null).map((b) => `${b.place} ${b.date} ${b.limb}`)).toEqual([])
+      expect(DRIK.notRead.boundaryEnds).toEqual([])
     })
-
-    // §7 Status: while a printed end is not transcribed, its case's acceptance is open (R8)
-    if (DRIK.notRead.boundaryEnds.length > 0) {
-      const ends = DRIK.notRead.boundaryEnds.map((b) => `${b.place} ${b.date} ${b.limb}`).join(', ')
-      it.todo(`boundary-case acceptance open (IR-PA §7, R8): ${DRIK.notRead.boundaryEnds.length} printed ends not transcribed (${ends})`)
-    }
   })
 })

@@ -29,7 +29,7 @@
           "label": "Mārgaśīrṣa (Kṣaya - Aṃhaspati) or Second Kārtika",
           "labelName": 8,
           "status": "amhaspati",
-          "convention": "the kṣaya lunation is named by its second saṃkrānti (Dhanu), which is the engine's dropped name; the engine names it by its first (Vṛścika), Kārtika with kshayaFollows, which is the page's alternative 'Second Kārtika'"
+          "convention": "the kṣaya lunation is named by its second saṃkrānti (Dhanu), which is the engine's dropped name; the engine names it by its first (Vṛścika), Kārttika with kshayaFollows, which is the page's alternative 'Second Kārtika' (the page spells the name Kārtika, the app Kārttika)"
         },
         { "date": "1963-11-16", "time": "16h09.5m", "kind": "sankranti", "sign": 7 },
         { "date": "1963-12-16", "time": "6h46.4m", "kind": "sankranti", "sign": 8 },
@@ -73,7 +73,7 @@
           "label": "Mārgaśīrṣa",
           "labelName": 8,
           "status": null,
-          "convention": "between the saṃsarpa and the aṃhaspati the page names each lunation one month ahead (the engine: Kārtika)"
+          "convention": "between the saṃsarpa and the aṃhaspati the page names each lunation one month ahead (the engine: Kārttika)"
         },
         { "date": "1982-11-16", "time": "13h01.5m", "kind": "sankranti", "sign": 7 },
         {

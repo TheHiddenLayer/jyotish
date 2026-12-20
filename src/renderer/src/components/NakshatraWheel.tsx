@@ -35,6 +35,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Keyb
 import { NAKSHATRA_NAMES } from '@shared/constants'
 import type { ChartResult, DisplaySettings, PlanetId, PointId } from '@shared/types'
 import { PLANET_IDS } from '@shared/types'
+import { dayArc } from '../instruments/kit/format'
 import { resolveDirection } from '../instruments/kit/frames'
 import { measureText, useFontsReady } from '../measure'
 import { retroShown } from '../model/gochara'
@@ -44,6 +45,7 @@ import { termLang } from '../model/panchangaDay'
 import {
   LABEL_HALF_H,
   WHEEL_C,
+  arcPath,
   WHEEL_R,
   breakSegment,
   labelBox,
@@ -100,6 +102,9 @@ function useDpr(): number {
 /** The sign (0 = Meṣa) a longitude falls in: a lookup for the audits' data attributes, not a reckoning (D24). */
 const signOfLon = (lon: number): number => Math.floor((((lon % 360) + 360) % 360) / 30) % 12
 
+/** The middle of an engine day arc (unwrapped lo ≤ hi), where its graha's natal label is placed; null for none. */
+const arcMid = (a: { lo: number; hi: number } | null): number | null => (a ? (((a.lo + a.hi) / 2) % 360 + 360) % 360 : null)
+
 type Placed = PlacedLabel<PointId> & {
   abbr: string
   /** The retrograde marker letter (`R`, `व`), or '' when none, and its grammar (`wheelMarker`). */
@@ -116,35 +121,61 @@ function labelWidth(abbr: string, mk: string, weight: 500 | 600, m: WheelMarker)
   return measureText(abbr, PX, weight) + (mk ? m.lead + measureText(mk, m.px, 600) + MK_TRACK * [...mk].length : 0)
 }
 
+/**
+ * A ring's layout found before from the same input (`key`), else `lay()` kept under it (the oldest of 24 goes first). A
+ * layout is a pure function of its items, its band and the wheel's turn, so a wheel mounted again (a view switched,
+ * Traditional ⇄ Strands) reuses it.
+ */
+function laidOut<V>(cache: Map<string, V>, key: string, lay: () => V): V {
+  const hit = cache.get(key)
+  if (hit) return hit
+  const r = lay()
+  const oldest = cache.keys().next()
+  if (cache.size >= 24 && !oldest.done) cache.delete(oldest.value)
+  cache.set(key, r)
+  return r
+}
+
+/** What a ring's layout is found from: the wheel's turn and each label's longitude, widths and rise. */
+const ringKey = (items: readonly RingItem<PointId>[], o: WheelOrientation, d: WheelDirection, asc: number): string => `${o} ${d} ${asc} ${items.map((it) => `${it.item}:${it.lon}:${it.w}:${it.bare}:${it.top}`).join(' ')}`
+
 /** The natal layouts already found (`placeNatalRing` searches up to three bands), by what they were laid out from. */
 const natalCache = new Map<string, { labels: PlacedLabel<PointId>[]; sep: number }>()
 
 /** The natal ring and its separator (`placeNatalRing`), from the cache when the same labels were laid out before. */
 function natalPlaced(items: readonly RingItem<PointId>[], o: WheelOrientation, d: WheelDirection, asc: number): { labels: PlacedLabel<PointId>[]; sep: number } {
-  const key = `${o} ${d} ${asc} ${items.map((it) => `${it.item}:${it.lon}:${it.w}:${it.top}`).join(' ')}`
-  const hit = natalCache.get(key)
-  if (hit) return hit
-  const r = placeNatalRing(items, o, d, asc, asc)
-  const oldest = natalCache.keys().next()
-  if (natalCache.size >= 24 && !oldest.done) natalCache.delete(oldest.value)
-  natalCache.set(key, r)
-  return r
+  return laidOut(natalCache, ringKey(items, o, d, asc), () => placeNatalRing(items, o, d, asc, asc))
+}
+
+/**
+ * The transit layouts already found (`placeRing`), by what they were laid out from (review 2 of the close-out wave: laid
+ * out afresh on every mount, the reference chart's transit ring took about 80 ms of each Strands first paint, IN-strands
+ * §11).
+ */
+const transitCache = new Map<string, PlacedLabel<PointId>[]>()
+
+/** The transit ring's labels in the band inside the separator `sep` (`placeRing`), from the cache when laid out before. */
+function transitPlaced(items: readonly RingItem<PointId>[], sep: number, o: WheelOrientation, d: WheelDirection, asc: number): PlacedLabel<PointId>[] {
+  return laidOut(transitCache, `${sep} ${ringKey(items, o, d, asc)}`, () => placeRing(items, transitRing(sep), o, d, asc, asc))
 }
 
 /**
  * One ring's labels, measured (`items`, to place) and named (`named`, once placed): natal 600 with the Lagna; transits
- * 500 with the chart's `t` prefix (D26, display §9.4), so the wheel names a transit as the D1 beside it does.
+ * 500 with the chart's `t` prefix (D26, display §9.4), so the wheel names a transit as the D1 beside it does. Under an
+ * unknown birth time the natal ring has no Lagna, and a natal graha with a day arc is placed about the arc's middle and
+ * named by its arc's signs where they differ (R-K; IN-strands §9): never at, or by, the working chart's noon value.
  */
 function ringItems(chart: ChartResult, isTransit: boolean, display: DisplaySettings, marker: WheelMarker): { items: RingItem<PointId>[]; named: (placed: readonly PlacedLabel<PointId>[]) => Placed[] } {
   const weight = isTransit ? 500 : 600
-  const codes: PointId[] = [...(isTransit ? [] : (['As'] as PointId[])), ...PLANET_IDS]
+  const arcOf = (code: PointId): ReturnType<typeof dayArc> => (isTransit || code === 'As' ? null : dayArc(chart, code))
+  const codes: PointId[] = [...(isTransit || chart.unknownTime ? [] : (['As'] as PointId[])), ...PLANET_IDS]
   const retroOf = (code: PointId): boolean => code !== 'As' && retroShown(chart, code as PlanetId, display)
   const mkOf = (code: PointId): string => (retroOf(code) ? (display.labels.script === 'hi' ? 'व' : 'R') : '')
   const abbrOf = (code: PointId): string => `${isTransit ? 't' : ''}${pointAbbr(code, display)}`
   // A transit's width without its `t` too (`RingItem.bare`): a sign too crowded for its labels sets them so (`LADDER`).
   const items = codes.map((code) => ({
     item: code,
-    lon: code === 'As' ? chart.lagna.lon : chart.bodies[code as PlanetId].lon,
+    lon: code === 'As' ? chart.lagna.lon : arcMid(arcOf(code)) ?? chart.bodies[code as PlanetId].lon,
     w: labelWidth(abbrOf(code), mkOf(code), weight, marker),
     ...(isTransit ? { bare: labelWidth(pointAbbr(code, display), mkOf(code), weight, marker) } : {}),
     top: labelTop(mkOf(code), marker),
@@ -153,9 +184,12 @@ function ringItems(chart: ChartResult, isTransit: boolean, display: DisplaySetti
     placed.map((l) => {
       const code = l.item
       const mk = mkOf(code)
-      const sign = code === 'As' ? chart.lagna.sign : chart.bodies[code as PlanetId].sign
       const who = code === 'As' ? 'Lagna' : pointEnglish(code)
-      return { ...l, abbr: l.bare ? pointAbbr(code, display) : abbrOf(code), mk, marker, name: `${isTransit ? 'transit ' : ''}${who} in ${signEnglish(sign)}${mk ? ', retrograde' : ''}` }
+      const arc = arcOf(code)
+      const lo = arc ? signOfLon(arc.lo) : null
+      const hi = arc ? signOfLon(arc.hi) : null
+      const where = lo !== null && hi !== null && lo !== hi ? `in ${signEnglish(lo)} to ${signEnglish(hi)} over the birth date` : `in ${signEnglish(code === 'As' ? chart.lagna.sign : chart.bodies[code as PlanetId].sign)}`
+      return { ...l, abbr: l.bare ? pointAbbr(code, display) : abbrOf(code), mk, marker, name: `${isTransit ? 'transit ' : ''}${who} ${where}${mk ? ', retrograde' : ''}` }
     })
   return { items, named }
 }
@@ -227,9 +261,9 @@ export function swatch(width: number, inner: React.ReactNode): React.JSX.Element
  * rings); with an unknown birth time the Lagna is the working chart's.
  */
 export function wheelCaption(withTransits: boolean, lagnaVaries: boolean): CaptionKey[] {
-  const unknown = lagnaVaries ? ' (time unknown)' : ''
+  // under an unknown birth time the wheel draws no Lagna (R-K; IN-strands §9), so the caption keys none
   return [
-    { text: `Lagna${unknown}`, swatch: swatch(16, <line className="lg-lagna" x1="4" y1="13" x2="12" y2="1" />), words: `Lagna${unknown}` },
+    ...(lagnaVaries ? [] : [{ text: 'Lagna', swatch: swatch(16, <line className="lg-lagna" x1="4" y1="13" x2="12" y2="1" />), words: 'Lagna' }]),
     withTransits
       ? { text: 'transits inside', swatch: swatch(16, <path className="lg-sep" d="M1 12.5A16 16 0 0 1 15 2.5" />), words: 'transits inside' }
       : {
@@ -345,7 +379,9 @@ export function NakshatraWheel({ natal, transit, title, caption, chartEdge = WHE
   const { display, mode } = useApp()
   const { selection, select } = useSelectionOnly()
   const fonts = useFontsReady()
-  const o = display.wheel.orientation
+  // under an unknown time the Lagna varies over the date: no Lagna turns the wheel, Meṣa stands at the top (IN-strands §9)
+  const lagnaTurn = display.wheel.orientation === 'lagna-left' && !!natal.unknownTime
+  const o = lagnaTurn ? 'aries-top' : display.wheel.orientation
   // ruling I2 (docs/spec/redesign/IC.md §15.2): 'auto' turns the wheel the way the chart style reads
   const d = useMemo(() => resolveDirection(display.chartStyle, display.wheel.direction), [display.chartStyle, display.wheel.direction])
   const asc = natal.lagna.lon
@@ -370,8 +406,8 @@ export function NakshatraWheel({ natal, transit, title, caption, chartEdge = WHE
     void fonts
     if (!transit) return []
     const ring = ringItems(transit, true, display, marker)
-    return ring.named(placeRing(ring.items, transitG, o, d, asc, asc))
-  }, [transit, fonts, display, marker, transitG, o, d, asc])
+    return ring.named(transitPlaced(ring.items, sep, o, d, asc))
+  }, [transit, fonts, display, marker, sep, o, d, asc])
 
   // Roving focus over the natal labels in angular order.
   const [active, setActive] = useState(0)
@@ -400,24 +436,28 @@ export function NakshatraWheel({ natal, transit, title, caption, chartEdge = WHE
   // name; the labels already stand 3 px off it, and it breaks around any it would still meet (1 px).
   const lagnaSegs = useMemo(() => {
     void fonts
+    // no Lagna under an unknown birth time (R-K; T1-03, T1-05 States: no Lagna radial)
+    if (natal.unknownTime) return []
     const boxes: Box[] = [...natalLabels, ...transitLabels].map((l) => labelBox(l, 1)).concat(signTextBoxes(signLons, script, o, d, asc))
     return lagnaIntervals(asc, (i) => measureText(nakRingLabel(i, mode), PX, 400), lagnaStart(transitLabels)).flatMap(([r0, r1]) => {
       const a = wheelPoint(asc, r0, o, d, asc)
       const b = wheelPoint(asc, r1, o, d, asc)
       return breakSegment(a, b, boxes).map(([t0, t1]) => [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0, a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1] as const)
     })
-  }, [fonts, natalLabels, transitLabels, signLons, script, mode, o, d, asc])
+  }, [fonts, natal.unknownTime, natalLabels, transitLabels, signLons, script, mode, o, d, asc])
   // One tick per group of close grahas (none for the Lagna, its line is its mark), each with one pointer: the tick, then
   // its leader on the same line.
   const natalStrokes = useMemo(() => ringStrokes(natalLabels, natalRing(sep), o, d, asc, asc, (l) => l.item === 'As'), [natalLabels, sep, o, d, asc])
   const transitStrokes = useMemo(() => ringStrokes(transitLabels, transitG, o, d, asc, asc), [transitLabels, transitG, o, d, asc])
   // A sign's group (`LADDER`): its ticks each at its graha's own longitude, and the bracket on their inner ends that its
   // one pointer starts from.
-  const ticks = (s: typeof natalStrokes, cls: string): React.JSX.Element[] =>
-    s.ticks.flatMap((t) => [
+  // Under an unknown birth time a natal graha with a day arc has no tick: the arc is its mark (R-K; IN-strands §9).
+  const ranged = (item: PointId): boolean => item !== 'As' && dayArc(natal, item) !== null
+  const ticks = (s: typeof natalStrokes, cls: string, skip: (item: PointId) => boolean = () => false): React.JSX.Element[] =>
+    s.ticks.flatMap((t) => (t.members.every((m) => skip(m.item)) ? [] : [t])).flatMap((t) => [
       ...t.pieces.map(([[x1, y1], [x2, y2]], k) => (
-        // The signs of the tick's grahas (one: a tick never holds two signs, U5 cf2 #12), for the audits.
-        <line key={`${t.lon}-${k}`} x1={x1} y1={y1} x2={x2} y2={y2} className={`wheel-tick ${cls}`} data-signs={[...new Set(t.members.map((m) => signOfLon(m.lon)))].join(' ')} />
+        // The signs of the tick's grahas (one: a tick never holds two signs, U5 cf2 #12) and the grahas, for the audits.
+        <line key={`${t.lon}-${k}`} x1={x1} y1={y1} x2={x2} y2={y2} className={`wheel-tick ${cls}`} data-signs={[...new Set(t.members.map((m) => signOfLon(m.lon)))].join(' ')} data-bodies={t.members.map((m) => m.item).join(' ')} />
       )),
       ...(t.bracket ? [<path key={`${t.lon}-b`} d={t.bracket.d} className={`wheel-bracket ${cls}`} data-r={t.bracket.r} data-signs={[...new Set(t.members.map((m) => signOfLon(m.lon)))].join(' ')} data-span={t.span?.map((x) => x.toFixed(4)).join(' ')} />] : []),
     ])
@@ -425,6 +465,25 @@ export function NakshatraWheel({ natal, transit, title, caption, chartEdge = WHE
     const ld = s.leaders.get(l)
     return ld ? <path d={ld.d} className={`wheel-leader ${cls}`} data-kind={ld.kind} /> : null
   }
+  // A natal graha drawn as its day arc: its label leads to the arc's middle, one leader line from the arc (where its tick
+  // would start) to the label, in the leader's ink; a sign's group from its bracket's anchor (IN-strands §9).
+  const rangeLeader = (l: Placed): React.JSX.Element | null => {
+    const t = natalStrokes.ticks.find((x) => x.members.includes(l))
+    if (!t?.pointer || t.members[0] !== l) return null
+    const g = 'bracket' in t
+    const a = g ? wheelPoint(t.lon, WHEEL_R.nakInner, o, d, asc) : t.pieces[0]![0]
+    const pts = g ? [a, t.pointer.t, t.pointer.e] : [a, t.pointer.e]
+    return <path d={pts.map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`).join('')} className="wheel-leader natal" data-kind="range" data-body={l.item} />
+  }
+  // Under an unknown birth time a natal graha that moves 1′ or more over the birth date is drawn as its day range on the
+  // natal ring's rim in the caution ink (R-K; INSTRUMENTS-PORT §6.6 States), its tick and label where the working chart
+  // has it; the range ends are the engine's (`unknownTime.arcs`), never a noon value.
+  const ranges = natal.unknownTime
+    ? PLANET_IDS.flatMap((p) => {
+        const a = dayArc(natal, p)
+        return a ? [{ p, a }] : []
+      })
+    : []
   const hintId = `${useId().replace(/[^a-zA-Z0-9_-]/g, '')}-hint`
   const activeIdx = Math.min(active, Math.max(0, natalLabels.length - 1))
   const nakLang = termLang(mode)
@@ -432,7 +491,7 @@ export function NakshatraWheel({ natal, transit, title, caption, chartEdge = WHE
   return (
     <figure className="wheel">
       <svg viewBox="0 0 400 400" role="group" aria-label={title} className="wheel-svg">
-        <title>{title}</title>
+        <title>{lagnaTurn ? `${title}; Meṣa at the top: the Lagna that would turn the wheel varies over the birth date` : title}</title>
         <circle cx={WHEEL_C} cy={WHEEL_C} r={WHEEL_R.signOuter} className="wheel-bg" />
         {Array.from({ length: 12 }, (_, s) => {
           const [x, y] = pt(signLons[s] ?? s * 30 + 15, WHEEL_R.signLabel)
@@ -472,13 +531,18 @@ export function NakshatraWheel({ natal, transit, title, caption, chartEdge = WHE
           <line key={k} x1={x1} y1={y1} x2={x2} y2={y2} className="wheel-lagna" />
         ))}
         <g className="wheel-natal">
-          {ticks(natalStrokes, 'natal')}
+          {ranges.map(({ p, a }) => (
+            <path key={`range-${p}`} d={arcPath(a.lo, a.hi, WHEEL_R.nakInner - 1, o, d, asc)} className="wheel-range" data-body={p}>
+              <title>{`Natal ${pointEnglish(p)}: its range over the birth date`}</title>
+            </path>
+          ))}
+          {ticks(natalStrokes, 'natal', ranged)}
           {natalLabels.map((l, i) => {
             const code = l.item
             const sel = selection?.kind === 'graha' && selection.code === code
             return (
               <g key={code} className={`wheel-body${sel ? ' sel' : ''}`} data-sign={signOfLon(l.lon)} data-shown-sign={signOfLon(l.shownLon)} data-over={l.over}>
-                {leader(natalStrokes, l, 'natal')}
+                {ranged(code) ? rangeLeader(l) : leader(natalStrokes, l, 'natal')}
                 {/* The focus ring: 3 px round the whole label, its raised marker included. */}
                 {focused === i && <rect className="wheel-focus" x={l.x - l.w / 2 - 3} y={l.y - l.top - 3} width={l.w + 6} height={l.top + LABEL_HALF_H + 6} rx="3" />}
                 <g

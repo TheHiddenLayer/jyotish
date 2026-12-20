@@ -3,7 +3,8 @@
  * every case's dump, with §8.1's keys in order at every level; its window is [jd_ut, jd_ut + 730.5); its lists keep the
  * order of §8.1, the contacts in the dump order of §8.1 (D10); on the reference chart it equals the four engine
  * entries, GO5's reply re-sorted into that order; a departure is not listed even when the scan reports it more than
- * 1 ms after t0 (F3); it is null when the window, with GO5's lookback, leaves the ephemeris range.
+ * 1 ms after t0 (F3), by the departure rule alone (D9) when the point carries no time of birth; it is null when the
+ * window, with GO5's lookback, leaves the ephemeris range.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -13,8 +14,8 @@ import { PLANET_IDS } from '@shared/types'
 import type { InstantCase } from '@engine/index'
 import { computeChart, computeChartForInstant, DEFAULT_CALC_SETTINGS } from '@engine/index'
 import { ephemerisRange, initEphemeris, sweDeltaTSeconds, withUserDeltaT } from '@engine/ephemeris'
-import { ONE_MS_DAYS, PASSAGE_EDGE_DAYS, scanTransits } from '@engine/transits'
-import { doubleTransitSpans, gocaraAspectSpans, transitContacts, transitSignSpans } from '@engine/transitSpans'
+import { ONE_MS_DAYS, scanTransits } from '@engine/transits'
+import { CONTACT_LOOKBACK_DAYS, doubleTransitSpans, gocaraAspectSpans, transitContacts, transitContactsAt, transitSignSpans } from '@engine/transitSpans'
 import { TRANSIT_SPANS_EXT_WINDOW_DAYS, transitSpansExtDump, type DumpTransitSpansExt } from '@engine/dumpExt/transitSpans'
 import { caseCalcSettings, dumpCases, EPHE_DIR, type DumpCase } from '../integration/dump-runner'
 
@@ -172,7 +173,7 @@ describe('transit-spans-ext (IR-GO §8)', () => {
     expect(x.contacts.filter((c) => c.body === c.point && c.t_jd - x.window.start_jd <= ONE_SECOND_DAYS)).toEqual([])
   })
 
-  it('F3: case R0091 of the 500-case run (seed 4242): Ketu’s departure lies past t0 + 1 ms and is still not listed', () => {
+  it('F3: case R0091 of the 500-case run (seed 4242): Ketu’s departure lies past t0 + 1 ms and is still not listed, by D9 alone too', () => {
     const R0091: DumpCase = { id: 'R0091', jd_ut: 2487486.755070573, lat: 43.51950516922916, lon: 136.17345909311945, alt: 0, tz_offset_hours: 9, delta_t: 0.001073614012305994 }
     const [e] = dumpCases([R0091])
     if (e === undefined || 'error' in e) throw new Error(`R0091: ${e === undefined ? 'no entry' : e.error}`)
@@ -183,17 +184,27 @@ describe('transit-spans-ext (IR-GO §8)', () => {
     // in the dump's frame, the scan reports that departure 1.006 ms after t0: SE's mean node holds Ketu's natal longitude
     // for a while after t0 (IR-GO §5.2 step 5)
     const dt = R0091.delta_t as number
-    const departure = withUserDeltaT(dt, () => {
+    const { departure, plain } = withUserDeltaT(dt, () => {
       const chart = computeChartForInstant(R0091, DEFAULT_CALC_SETTINGS, () => dt * 86400)
       expect(chart.time.jdUt).toBe(t0)
       const P = chart.bodies.Ke.lon
-      const [scan] = scanTransits(chart.settings, chart.input.place, ['Ke'], t0 - PASSAGE_EDGE_DAYS, t0, t0 + TRANSIT_SPANS_EXT_WINDOW_DAYS, { kind: 'arc', b0: [P] })
+      const end = t0 + TRANSIT_SPANS_EXT_WINDOW_DAYS
+      const [scan] = scanTransits(chart.settings, chart.input.place, ['Ke'], t0 - CONTACT_LOOKBACK_DAYS, t0, end, { kind: 'arc', b0: [P] })
       expect(scan?.initial.lon).toBe(P)
-      return scan?.crossings[0]?.find((c) => c.jdUt > t0 && c.from === 0 && c.to === 11)
+      // Ketu's natal longitude as a plain point, without its time of birth, so that only the departure rule (D9) can
+      // drop the departure (IR-GO §5.2 step 5)
+      return {
+        departure: scan?.crossings[0]?.find((c) => c.jdUt > t0 && c.from === 0 && c.to === 11),
+        plain: transitContactsAt(chart.settings, chart.input.place, ['Ke'], [{ point: 'Ke', lon: P }], t0, end).contacts,
+      }
     })
     expect(departure?.motion).toBe('retrograde')
     const delay = (departure?.jdUt ?? t0) - t0
     expect(delay > ONE_MS_DAYS && delay < ONE_SECOND_DAYS, `delay ${delay * 86_400_000} ms`).toBe(true)
+    expect(plain.filter((c) => c.jdUt - t0 <= ONE_SECOND_DAYS)).toEqual([])
+    expect(plain.map((c) => ({ body: c.body, point: c.point, point_lon: c.pointLon, t_jd: c.jdUt, motion: c.motion, pass: c.pass }))).toEqual(
+      x.contacts.filter((c) => c.body === 'Ke' && c.point === 'Ke'),
+    )
   })
 
   it('is null when the window, with the 400-day lookback, leaves the ephemeris range, and not null just inside it', () => {
@@ -204,13 +215,13 @@ describe('transit-spans-ext (IR-GO §8)', () => {
       const chart = computeChartForInstant(c, DEFAULT_CALC_SETTINGS, sweDeltaTSeconds)
       return { jd: chart.time.jdUt, x: transitSpansExtDump({ id: c.id, chart, dumpSettings: undefined, case: null }) }
     }
-    const early = at(jdUtMin + PASSAGE_EDGE_DAYS - 1)
-    expect(early.jd - PASSAGE_EDGE_DAYS).toBeLessThan(jdUtMin)
+    const early = at(jdUtMin + CONTACT_LOOKBACK_DAYS - 1)
+    expect(early.jd - CONTACT_LOOKBACK_DAYS).toBeLessThan(jdUtMin)
     expect(early.x).toBeNull()
     const late = at(jdUtMax - TRANSIT_SPANS_EXT_WINDOW_DAYS + 1)
     expect(late.jd + TRANSIT_SPANS_EXT_WINDOW_DAYS).toBeGreaterThan(jdUtMax)
     expect(late.x).toBeNull()
-    for (const inside of [at(jdUtMin + PASSAGE_EDGE_DAYS + 1), at(jdUtMax - TRANSIT_SPANS_EXT_WINDOW_DAYS - 1)]) {
+    for (const inside of [at(jdUtMin + CONTACT_LOOKBACK_DAYS + 1), at(jdUtMax - TRANSIT_SPANS_EXT_WINDOW_DAYS - 1)]) {
       expect(inside.x).not.toBeNull()
       expect(inside.x?.window.start_jd).toBe(inside.jd)
     }

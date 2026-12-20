@@ -96,7 +96,10 @@ export interface MasaInfo {
   /** 0 = Chaitra … 11 = Phalguna. */
   name: number
   adhika: boolean
-  /** Amanta only: the following month name is kshaya (panchanga §12.2). */
+  /**
+   * Amanta only: this lunation holds two saṃkrāntis: it is the kṣaya month, and the name `name+1` (mod 12) is dropped
+   * (panchanga §12.2).
+   */
   kshayaFollows?: boolean
   /** New/full moon bounds of the month. */
   start?: JdUt

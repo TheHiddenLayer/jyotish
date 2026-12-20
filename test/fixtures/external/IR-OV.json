@@ -338,14 +338,14 @@
       "id": "OV-D-02",
       "provenance": "derived",
       "source": "the reference chart with timeKnown false (instrument-states 'unknownTime'): window 1987-08-23 00:00 to 24:00 IST",
-      "working": "SWE at every 10 minutes and at both ends: Su, Ma, Me, Ve in Leo, Mo in Cancer, Ju in Aries, Sa in Scorpio, Ra in Pisces, Ke in Virgo all day, so case 2 of §4.1: reference 'moon', R = Cancer (the Moon), also the known-time Lagna sign. Every field equals OV-D-01's except the source and the order of house 2 at the working instant, local noon (Su 125.9273, Ve 125.9283: Venus passes the Sun at about 11:54:37 IST).",
+      "working": "SWE at every 10 minutes and at both ends: Su, Ma, Me, Ve in Leo, Mo in Cancer, Ju in Aries, Sa in Scorpio, Ra in Pisces, Ke in Virgo all day, so case 2 of §4.1: reference 'moon', R = Cancer (the Moon), also the known-time Lagna sign. Every field equals OV-D-01's except the source and the order of house 2 at the working instant, local noon on the app's clock (Su 125.9273, Ve 125.9283: Venus passes the Sun at 11:54:37 IST on the app's clock, 11:54:36 on a UT1 clock at +05:30).",
       "chart": "unknownTime",
       "expectedFromChart": "moon",
       "expectedIndeterminate": { "excludes": ["bodies.Su.sign", "bodies.Mo.sign", "bodies.Ma.sign", "bodies.Me.sign", "bodies.Ju.sign", "bodies.Ve.sign", "bodies.Sa.sign", "bodies.Ra.sign", "bodies.Ke.sign"], "moonSigns": 1 },
       "input": {
-        "positions": "pyswisseph 2.10.03 at local noon, 1987-08-23 12:00 IST (jdUt 2447030.7708333335), 13.0878 N 80.2785 E",
-        "lagna": 212.741854,
-        "lon": { "Su": 125.927364, "Mo": 112.419336, "Ma": 126.597734, "Me": 129.001163, "Ju": 6.027117, "Ve": 125.92839, "Sa": 230.861564, "Ra": 340.405537, "Ke": 160.405537 }
+        "positions": "pyswisseph 2.10.03 at the working instant, local noon on the app's clock: 1987-08-23 12:00:00 IST = 06:30:00 UTC (swe.utc_to_jd: jdUt 2447030.770828056), 13.0878 N 80.2785 E",
+        "lagna": 212.740109,
+        "lon": { "Su": 125.927359, "Mo": 112.419273, "Ma": 126.597731, "Me": 129.001153, "Ju": 6.027117, "Ve": 125.928384, "Sa": 230.861564, "Ra": 340.405538, "Ke": 160.405538 }
       },
       "expected": {
         "moon": {
@@ -370,7 +370,7 @@
       "id": "OV-D-03",
       "provenance": "derived",
       "source": "unknown time, the Moon changes sign: Chennai 1987-08-24, timeKnown false",
-      "working": "The Moon enters Leo at about 03:14:27 IST (SWE), so bodies.Mo.sign is listed and moonSigns has two entries: case 3 of §4.1, no bhavesha field.",
+      "working": "The Moon enters Leo at 03:14:27 IST on the app's clock (SWE: 03:14:27.778; 03:14:27.321 on a UT1 clock at +05:30), so bodies.Mo.sign is listed and moonSigns has two entries: case 3 of §4.1, no bhavesha field.",
       "chartInput": {
         "name": "Chennai 1987-08-24, time unknown",
         "dateTime": { "year": 1987, "month": 8, "day": 24, "hour": 12, "minute": 0, "second": 0 },
@@ -388,7 +388,7 @@
       "id": "OV-D-04",
       "provenance": "derived",
       "source": "unknown time, a retrograde re-entry: Chennai 1980-03-15, timeKnown false",
-      "working": "The Moon is in Aquarius all day; Saturn moves retrograde from Virgo into Leo at 05:07:39 IST (SWE: 05:07:39.29 IST, the app's clock, UTC+05:30; 05:07:39.76 on a UT1 clock at +05:30, UT1 - UTC being +0.467 s that day; UT §7.2's vector), so bodies.Sa.sign is listed: case 3 of §4.1, no field, although the Moon's sign holds.",
+      "working": "The Moon is in Aquarius all day; Saturn moves retrograde from Virgo into Leo at 05:07:39 IST on the app's clock (SWE: 05:07:39.289 IST, the app's clock, UTC+05:30; 05:07:39.756 on a UT1 clock at +05:30, UT1 - UTC being +0.467 s that day; UT §7.2's vector), so bodies.Sa.sign is listed: case 3 of §4.1, no field, although the Moon's sign holds.",
       "chartInput": {
         "name": "Chennai 1980-03-15, time unknown",
         "dateTime": { "year": 1980, "month": 3, "day": 15, "hour": 12, "minute": 0, "second": 0 },
@@ -410,9 +410,9 @@
       "chart": "polar",
       "expectedFromChart": "lagna",
       "input": {
-        "positions": "pyswisseph 2.10.03 at 1995-06-21 01:30 UT (jdUt 2449889.5625), 69.6489 N 18.95508 E",
-        "lagna": 96.136384,
-        "lon": { "Su": 65.445223, "Mo": 348.81318, "Ma": 139.204824, "Me": 46.56128, "Ju": 224.328745, "Ve": 48.846778, "Sa": 330.760383, "Ra": 188.912391, "Ke": 8.912391 }
+        "positions": "pyswisseph 2.10.03 at 1995-06-21 01:30:00 UTC on the app's clock (swe.utc_to_jd: jdUt 2449889.5624999315), 69.6489 N 18.95508 E",
+        "lagna": 96.136379,
+        "lon": { "Su": 65.445223, "Mo": 348.813179, "Ma": 139.204824, "Me": 46.56128, "Ju": 224.328745, "Ve": 48.846778, "Sa": 330.760383, "Ra": 188.912391, "Ke": 8.912391 }
       },
       "expected": {
         "lagna": {
@@ -462,7 +462,7 @@
       "id": "OV-D-08",
       "provenance": "derived",
       "source": "unknown time, a sign left and re-entered within the day: London 1913-12-02, timeKnown false (zone Europe/London, GMT that day: the window is 00:00 to 24:00 UT)",
-      "working": "pyswisseph 2.10.03 and resources/ephe (Lahiri) at every minute of the window, the crossings and the station bisected: Mercury, retrograde, is in Scorpio at both ends (210.04 at 00:00 UT, 210.00 at 24:00 UT), enters Libra at 14:03:12 UT, stations at 16:26:00 UT at 209.9991 and re-enters Scorpio at 18:49:06 UT. Venus enters Scorpio at 12:11:15 UT. The instants are truncated to the second (SWE: 14:03:12.038, 16:26:00.074, 18:49:06.675; Venus 12:11:15.016); civil GMT in 1913 is read as UT. The Moon is in Capricorn all day. So bodies.Me.sign and bodies.Ve.sign are listed, bodies.Mo.sign is not, and moonSigns has one entry: case 3 of §4.1, no field. The signs at the two ends of the window agree for Mercury; only the walk over the window lists its key, which the vector asserts (the absence of the record alone would follow from Venus).",
+      "working": "pyswisseph 2.10.03 and resources/ephe (Lahiri) at every minute of the window, the crossings and the station bisected: Mercury, retrograde at 00:00 UT and direct after its station, is in Scorpio at both ends (210.04 at 00:00 UT, 210.00 at 24:00 UT), enters Libra at 14:03:12 UT, stations at 16:26:00 UT at 209.9991 and re-enters Scorpio at 18:49:06 UT. Venus enters Scorpio at 12:11:15 UT. The instants are truncated to the second (SWE, truncated to the millisecond: 14:03:12.037, 18:49:06.675; Venus 12:11:15.015); civil GMT in 1913 is read as UT. The station is given to the second only. SWE's speed is not exactly the derivative of its longitude: its noise there, up to about 2.5e-8 °/d, exceeds Mercury's change of speed over 10 ms, so its sign changes 25 times within 11 ms (sampled every 100 µs) and a bisection's millisecond depends on its bracket; it also runs about 9e-8 °/d below the derivative of the longitude, so its zero, the station, falls about 40 ms after the instant at which the longitude turns, within the same second. The quoted station instant is one bisection's root of the speed within those 11 ms, about 40 ms after the longitude turns; over those 11 ms and the 40 ms before them Mercury's longitude does not change at nine decimals. The Moon is in Capricorn all day. So bodies.Me.sign and bodies.Ve.sign are listed, bodies.Mo.sign is not, and moonSigns has one entry: case 3 of §4.1, no field. The signs at the two ends of the window agree for Mercury; only the walk over the window lists its key, which the vector asserts (the absence of the record alone would follow from Venus).",
       "chartInput": {
         "name": "London 1913-12-02, time unknown",
         "dateTime": { "year": 1913, "month": 12, "day": 2, "hour": 12, "minute": 0, "second": 0 },
@@ -474,7 +474,7 @@
       "quotedLongitudes": [
         { "body": "Me", "jdUt": 2420103.5, "lon": 210.041055501, "at": "1913-12-02 00:00:00 UT, the window's start" },
         { "body": "Me", "jdUt": 2420104.5, "lon": 210.007832061, "at": "1913-12-03 00:00:00 UT, the window's end" },
-        { "body": "Me", "jdUt": 2420104.184723083, "lon": 209.999131233, "at": "1913-12-02 16:26:00.074 UT, the station" }
+        { "body": "Me", "jdUt": 2420104.184723083, "lon": 209.999131233, "at": "1913-12-02 16:26:00 UT, the station" }
       ],
       "expectedFromChart": "absent",
       "expectedIndeterminate": { "includes": ["bodies.Me.sign", "bodies.Ve.sign"], "excludes": ["bodies.Su.sign", "bodies.Mo.sign", "bodies.Ma.sign", "bodies.Ju.sign", "bodies.Sa.sign", "bodies.Ra.sign", "bodies.Ke.sign"], "moonSigns": 1 },
@@ -535,7 +535,7 @@
     {
       "id": "OV-T-03",
       "provenance": "text",
-      "source": "the count from the bhava (IR-OV §10 Q1): PD 15.7, 15.20 count from the bhava, PD 15.5 names the 6th, 8th and 12th; BPHS-G 24.21 reads the 2nd lord in the 9th from the Lagna",
+      "source": "the count from the bhava (IR-OV §10 Q1): PD 15.4, 15.20 count from the bhava, PD 15.5 names the 6th, 8th and 12th; BPHS-G 24.21 reads the 2nd lord in the 9th from the Lagna",
       "working": "As OV-T-01 but Venus at 250.0 (Sagittarius). Venus rules Taurus (2) and Libra (7) and stands in the 9th: the 8th from the 2nd, while the 9th from the Lagna is a trikona. Mercury, lord of Gemini (3), in Taurus: the 12th from the 3rd, where the Lagna reading sees no dusthana.",
       "input": {
         "lagna": 5.0,

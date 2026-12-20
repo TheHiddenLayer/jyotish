@@ -20,6 +20,7 @@ import { dayIndex } from '@shared/format'
 import type { ChartInput, ChartSummary, ChartWarning, CivilDate, NearestPlace, Place, TimeMode, TimeResolution, ZoneRulesProvenance } from '@shared/types'
 import { elevationText, latLonText } from './format'
 import { placeFullText } from './intakeView'
+import { msToJd } from './time'
 
 // ---------------------------------------------------------------------------------------------------
 // Distance and the picked place
@@ -520,6 +521,81 @@ export function offsetGapText(lmtMinutes: number, zoneMinutes: number, clock: st
   const t = wholeSeconds(zoneMinutes - lmtMinutes)
   if (t === 0) return `same as ${clock}`
   return `${spanText(t * 1000)} ${lmtMinutes < zoneMinutes ? 'behind' : 'ahead of'} ${clock}`
+}
+
+/** One end of the civil date under an unknown birth time (SCOPE C164): the clock's offset there, and the instant. */
+export interface DayEnd {
+  offsetMinutes: number
+  jdUt: number
+}
+
+/**
+ * The first (`first`) or the last (`last`) instant at which the clock reads a date, from the engine's resolution of that
+ * date's 00:00:00 or 23:59:59 as a clock time (`resolveTime`, D35): its one reading; of two readings, the earlier at the
+ * start and the later at the end (the engine lists them earlier instant first); across a jump, the first reading after
+ * it at the start (the new offset, from the jump's instant) and the last one before it at the end (the old offset, a
+ * second before the jump). Null where the engine gave no reading. The instant serves only to name the zone's clock there.
+ */
+export function dayEnd(res: Pick<TimeResolution, 'status' | 'offsetMinutes' | 'jdUt' | 'candidates' | 'gap'>, end: 'first' | 'last'): DayEnd | null {
+  if (res.status === 'ok' && res.offsetMinutes !== null && res.jdUt !== null) return { offsetMinutes: res.offsetMinutes, jdUt: res.jdUt }
+  if (res.gap) {
+    const ms = Date.parse(res.gap.transitionUtcIso) - (end === 'last' ? 1000 : 0)
+    return { offsetMinutes: end === 'first' ? res.gap.offsetAfter : res.gap.offsetBefore, jdUt: msToJd(ms) }
+  }
+  const c = end === 'first' ? res.candidates[0] : res.candidates[res.candidates.length - 1]
+  return c ? { offsetMinutes: c.offsetMinutes, jdUt: c.jdUt } : null
+}
+
+/** An unknown birth time's civil date that holds more than one UTC offset (`dayClockChange`). */
+export interface DayClockChange {
+  /** The offset at the date's first instant and at its last, in time order; null where the engine gave no reading. */
+  first: DayEnd | null
+  last: DayEnd | null
+  /** The engine's sentence on the day (unknown-time UT-9), or null where its message has none. */
+  sentence: string | null
+}
+
+/** unknown-time UT-9's sentence on a day that is not 24 h long. */
+const DAY_LENGTH_SENTENCE = /The civil day \S+ lasted [^.]+ at this place \(clock change\)\./
+
+/**
+ * SCOPE C164: the civil date of an unknown birth time holds more than one UTC offset when its first and last instants
+ * differ in offset; where the engine gave no reading of an end, when its length is not 24 h (the engine's `TIME_UNKNOWN`
+ * `windowSeconds`, which counts no leap second, unknown-time UT-3). Then the Resolved panel's Zone row prints both
+ * offsets under the Varies mark, titled with the engine's sentence (`The civil day 2021-11-07 lasted 25 h 0 min at this
+ * place (clock change).`), and the LMT row its gap against each, never the working moment's offset alone as known.
+ * Null for a date on one offset, and for a record without `TIME_UNKNOWN` (a known time). A jump at midnight leaves a
+ * date shorter than 24 h on one offset (São Paulo 2018-11-04 runs 01:00 to 24:00 on UTC−02:00): its ends agree, and it
+ * is plain, as any date on one offset.
+ */
+export function dayClockChange(res: Pick<TimeResolution, 'warnings'>, first: DayEnd | null, last: DayEnd | null): DayClockChange | null {
+  const w = res.warnings.find((x) => x.code === 'TIME_UNKNOWN')
+  if (!w) return null
+  const seconds = w.data?.['windowSeconds']
+  const changes = first !== null && last !== null ? first.offsetMinutes !== last.offsetMinutes : typeof seconds === 'number' && seconds !== 86400
+  return changes ? { first, last, sentence: DAY_LENGTH_SENTENCE.exec(w.message)?.[0] ?? null } : null
+}
+
+/** The Varies mark's title on the Zone row's two clocks (SCOPE C164): the change, then the engine's sentence on the day. */
+export function dayClockTitle(change: Pick<DayClockChange, 'sentence'>): string {
+  return `The birth time is unknown: the clock’s offset changes over the birth date.${change.sentence ? ` ${change.sentence}` : ''}`
+}
+
+/**
+ * A date's two clocks (`dayClockChange`) in time order, each named where its zone names it at the end's instant
+ * (`names`, the time echo's `zoneAbbr`): the Zone row's `UTC−04:00 EDT` and `UTC−05:00 EST`, and from local mean time's
+ * offset `lmt` the LMT row's gap against each, `56 min 1 s behind EDT` and `3 min 59 s ahead of EST` (a clock without a
+ * name by its bare offset, as the one-clock row writes it). Null without both ends.
+ */
+export function dayClockTexts(change: DayClockChange, names: readonly [string | null, string | null], lmt: number | null): { clocks: [string, string]; gaps: [string, string] | null } | null {
+  const { first, last } = change
+  if (!first || !last) return null
+  const clock = (e: DayEnd, name: string | null): string => `${offsetLabel(e.offsetMinutes, true)}${name ? ` ${name}` : ''}`
+  const gap = (e: DayEnd, name: string | null, m: number): string => offsetGapText(m, e.offsetMinutes, name ?? offsetLabel(e.offsetMinutes))
+  return {
+    clocks: [clock(first, names[0]), clock(last, names[1])],
+    gaps: lmt === null ? null : [gap(first, names[0], lmt), gap(last, names[1], lmt)],
+  }
 }
 
 /** The civil date the engine echoed for an input (the iṣṭakāla wall time, else the entered date). */

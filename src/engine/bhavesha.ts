@@ -23,8 +23,8 @@ type BhaveshaReference = BhaveshaResult['reference']
 
 /** §5: the rule line's sources, one fixed string per reference. */
 const BHAVESHA_SOURCE: Readonly<Record<BhaveshaReference, string>> = {
-  lagna: 'BPHS 24; lords BPHS 4.6–4.24; count from the bhāva PD 15.7, 15.20; 6/8/12 PD 15.5; exchange PD 6.32',
-  moon: 'BPHS 74.5–9 (from the Candra lagna); BPHS 24; lords BPHS 4.6–4.24; count from the bhāva PD 15.7, 15.20; 6/8/12 PD 15.5; exchange PD 6.32',
+  lagna: 'BPHS 24; lords BPHS 4.6–4.24; count from the bhāva PD 15.4, 15.20; 6/8/12 PD 15.5; exchange PD 6.32',
+  moon: 'BPHS 74.5–9 (from the Candra lagna); BPHS 24; lords BPHS 4.6–4.24; count from the bhāva PD 15.4, 15.20; 6/8/12 PD 15.5; exchange PD 6.32',
 }
 
 /** §4.1: the unknown-time keys that withhold the record when any of them varies (all nine grahas, the nodes included). */

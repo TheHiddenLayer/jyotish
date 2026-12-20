@@ -12,8 +12,7 @@
 import type { AyanamsaMode, PlanetId, SignSpan, TransitContact } from '@shared/types'
 import { PLANET_IDS } from '@shared/types'
 import { ephemerisRange } from '../ephemeris'
-import { PASSAGE_EDGE_DAYS } from '../transits'
-import { doubleTransitReply, doubleTransitTargetsOf, gocaraAspectSpansOf, transitContactsFrom, transitSignSpans } from '../transitSpans'
+import { CONTACT_LOOKBACK_DAYS, doubleTransitReply, doubleTransitTargetsOf, gocaraAspectSpansOf, signsOf, transitContactsFrom, transitSignSpans } from '../transitSpans'
 import type { DumpExtContext } from './context'
 
 /** IR-GO §8.1: the window length in days, that of "transits-ext". */
@@ -86,16 +85,11 @@ export function transitSpansExtDump(ctx: DumpExtContext): DumpTransitSpansExt | 
   const start = chart.time.jdUt
   const end = start + TRANSIT_SPANS_EXT_WINDOW_DAYS
   const range = ephemerisRange()
-  if (start - PASSAGE_EDGE_DAYS < range.jdUtMin || end > range.jdUtMax) return null
+  if (start - CONTACT_LOOKBACK_DAYS < range.jdUtMin || end > range.jdUtMax) return null
 
   const go1 = transitSignSpans({ input: chart.input, settings: chart.settings, bodies: [...PLANET_IDS], startJdUt: start, endJdUt: end })
-  const signsOf = (body: PlanetId): SignSpan[] => {
-    const entry = go1.spans.find((s) => s.body === body)
-    if (entry === undefined) throw new Error(`transit-spans-ext: GO1 gave no spans for ${body}`)
-    return entry.signs
-  }
-  const ju = signsOf('Ju')
-  const sa = signsOf('Sa')
+  const ju = signsOf(go1, 'Ju')
+  const sa = signsOf(go1, 'Sa')
   const moonSign = chart.bodies.Mo.sign
   const lagnaSign = chart.lagna.sign
   const aspectCases: [('Ju' | 'Sa'), number, SignSpan[]][] = [

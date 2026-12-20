@@ -13,9 +13,12 @@
  *
  * An unknown birth time (shell/identity.ts) states nothing the birth time decides: the sub line reads `Lagna varies ·
  * Moon Puṣya or Āśleṣā` (the birth date's nakṣatras; `Moon Āśleṣā, pāda varies` when only the pāda changes), the
- * words that vary dotted and titled; Born reads `Sun 1987-08-23 · time unknown · working 12:00 IST · UTC+05:30`
+ * words that vary dotted and titled; Born reads `Sun 1987-08-23 · time unknown · working 12:00 IST (UTC+05:30)`
  * (titled `… computed for local noon, 12:00:00 IST, as a working assumption.`), the working moment from the engine's
- * UTC echo (never its UT1 JD), and no vāra where it changes over the day.
+ * UTC echo (never its UT1 JD), and no vāra where it changes over the day. The UTC offset is inside the working span, on
+ * every date: it is the working moment's, not the date's, and a date the clocks change on holds two (New York
+ * 2021-11-07 began on EDT; SCOPE C170). A known time's offset is a field of its own (`· UTC+05:30`), titled with the
+ * zone id.
  *
  * Every figure follows `display.format.numerals` (date, clock, UTC offset, degrees, pada, coordinates, elevation, the
  * time uncertainty and the ayanāṃśa chip), so one line never mixes numeral systems.
@@ -38,12 +41,14 @@
  * ever cut short. The decisions are measured (`useRowFit`), not breakpoints, because the row's width depends on the
  * name, the place and the chips.
  */
-import { Fragment, useEffect, useId, useRef, useState, type RefObject } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { ChartResult } from '@shared/types'
 import { Icon } from '../components/Icon'
 import { SavedChartChip } from '../components/SavedChartChip'
-import { Deg, Keys, LatLon, Nm } from '../components/ui'
+import { VARIES_SR } from '../components/planetFacts'
+import { Deg, Keys, LatLon, Nm, SrText } from '../components/ui'
 import { useFontsReady, useWholePixelWidths } from '../measure'
+import { ayanamsaVariesTitle } from '../model/ayanamsaVaries'
 import { accuracyText, ayanamsaName, degMinSec, elevationText, latLonText, placeText, weekdayShort } from '../model/format'
 import { nakshatraName, nakshatraNameMode, signName, signNameFull, varaLabel } from '../model/names'
 import { weekdayOf } from '../model/parseInput'
@@ -73,6 +78,11 @@ export interface ChartHeaderProps {
    */
   onRestated?: (said: Restated) => void
   onEdit: () => void
+  /**
+   * Opens the Overview's Sandhi state (IN-sandhi §2): given when the chart has a ladder (its sensitivity windows or an
+   * unknown time), and then the Time chip is a button that calls it.
+   */
+  onSandhi?: () => void
   onSettings: () => void
   onShortcuts: () => void
   onHelp: () => void
@@ -128,8 +138,11 @@ function overflowOf(el: HTMLElement): number {
  *
  * The row is measured on every resize and whenever `content` changes. A one-line row's box is a fixed 44 px, so new,
  * wider content (another chart tab's name and place, a label-mode switch, a new ayanāṃśa value) never resizes it and
- * a ResizeObserver alone would not notice: `content` is every text the row shows (ChartHeader `rowContent`), and a
- * change re-subscribes the observer, whose first callback, on observe, measures again.
+ * a ResizeObserver alone would not notice: `content` is every text the row shows (ChartHeader `rowContent`). A commit
+ * of new content or a new form is measured in its layout effect, before the paint, and the form it sets is drawn and
+ * measured in turn before the frame (U1 Zoom): the observer's first callback came a frame after each form was painted,
+ * so a new chart drew its row in every form it passed through (S12's R-R report, Port-C wave 4). The observer follows
+ * resizes.
  */
 type RowFit = 'full' | 'compact' | 'folded' | 'tight' | 'brief' | 'lean' | 'terse' | 'bare' | 'stacked'
 /** The one-line forms, widest first. */
@@ -153,10 +166,9 @@ const ROW_CLASS: Record<RowFit, string> = {
   stacked: ' stacked',
 }
 
-function useRowFit(row: RefObject<HTMLElement | null>, content: string): RowFit {
-  const [fit, setFit] = useState<RowFit>('full')
+function useRowFit(row: RefObject<HTMLElement | null>, content: string, fit: RowFit, setFit: (f: RowFit) => void): void {
   const need = useRef<{ text: string } & Partial<Record<LineFit, number>>>({ text: '' })
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = row.current
     if (!el) return
     const measure = (): void => {
@@ -181,11 +193,34 @@ function useRowFit(row: RefObject<HTMLElement | null>, content: string): RowFit 
       } else if (n.bare === undefined) setFit('full') // stacked before the narrowest line was measured
       else if (widest !== undefined) setFit(widest)
     }
+    measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [row, fit, content])
-  return fit
+  }, [row, fit, content, setFit])
+}
+
+/**
+ * The identity row of a tab whose chart is still computed and saved (workspace `OpeningTab`; SCOPE C129): the name the
+ * sheet gave, and `Computing…` in the sub line's place. It is the chart's row at the chart's height, so nothing under
+ * it moves when the chart lands; the name keeps its place and the rest of the row then comes in. Under it, the warning
+ * banner the chart will carry, from the intake's preview of the same instant (`OpeningTab.preview`): a Lagna that
+ * changes inside the birth-time window, the very case an Expand opens, carries one.
+ */
+export function OpeningHeader({ name, preview }: { name: string; preview: ChartResult | null }): React.JSX.Element {
+  return (
+    <>
+      <div className="idrow chart-header" aria-busy="true">
+        <div className="id-name">
+          <h1 className="chart-name" tabIndex={-1}>
+            {name}
+          </h1>
+          <div className="sub">Computing…</div>
+        </div>
+      </div>
+      {preview && <WarningBanner chart={preview} />}
+    </>
+  )
 }
 
 export function ChartHeader(props: ChartHeaderProps): React.JSX.Element {
@@ -276,7 +311,11 @@ export function ChartHeader(props: ChartHeaderProps): React.JSX.Element {
     // only while drawn, so the row's content is exactly as it was without a trial offset
     ...(instrumentChip ? [instrumentChip] : []),
   ].join('|')
-  const fit = useRowFit(row, rowContent)
+  const [fit, setFit] = useState<RowFit>('full')
+  // Whole-pixel chip widths, so every chip edge lies on a pixel (the chips are pushed to the row's integral end). Their
+  // layout effect runs before the fit's, so each form is measured with its own chips' widths, not the last form's.
+  useWholePixelWidths(row, '.id-chips > .hchip, .id-chips > .pop-anchor > .hchip', `${rowContent}|${fit}`)
+  useRowFit(row, rowContent, fit, setFit)
   // The folded row's Born / Place disclosure: closed until asked for, and left as it was while the row stays folded.
   const [metaOpen, setMetaOpen] = useState(false)
   const metaId = useId()
@@ -287,6 +326,9 @@ export function ChartHeader(props: ChartHeaderProps): React.JSX.Element {
   // The ayanāṃśa chip keeps its name and gives its value to its tooltip and the status bar in a `bare` (or stacked)
   // row: the status bar then keeps the ayanāṃśa, which it lets go first only while the chip shows the value.
   const ayValue = fit !== 'bare' && fit !== 'stacked'
+  // Under an unknown birth time the value is the working moment's: where the range over the birth date prints two values
+  // (UT-8.1, C149) it takes the Varies mark in every form (heard and titled where the row gives it to the tooltip).
+  const ayVaries = ayanamsaVariesTitle(chart, (d) => num(degMinSec(d)))
   const seen = useChipsSeen(row)
   const { onRestated } = props
   const sayProfile = calcName !== 'icon' && seen.profile
@@ -303,7 +345,8 @@ export function ChartHeader(props: ChartHeaderProps): React.JSX.Element {
         <span className="num">{date}</span>
         <span className="sep">·</span>
         {working ? (
-          // An unknown birth time: no born clock; the working moment, said as such (the banner's words in its title).
+          // An unknown birth time: no born clock; the working moment, said as such (the banner's words in its title),
+          // its offset inside it, the working moment's and not the date's (SCOPE C170).
           <>
             <b>time unknown</b>
             <span className="sep">·</span>
@@ -311,20 +354,22 @@ export function ChartHeader(props: ChartHeaderProps): React.JSX.Element {
               working{' '}
               <span className="num">
                 {workingClock}
-                {abbr && ` ${abbr}`}
+                {abbr && ` ${abbr}`} ({offset})
               </span>
             </span>
           </>
         ) : (
-          <b className="num">
-            {clock}
-            {abbr && <span title={zone.kind === 'iana' ? zone.zone : undefined}> {abbr}</span>}
-          </b>
+          <>
+            <b className="num">
+              {clock}
+              {abbr && <span title={zone.kind === 'iana' ? zone.zone : undefined}> {abbr}</span>}
+            </b>
+            <span className="sep">·</span>
+            <span className="num" title={zone.kind === 'iana' ? zone.zone : undefined}>
+              {offset}
+            </span>
+          </>
         )}
-        <span className="sep">·</span>
-        <span className="num" title={zone.kind === 'iana' ? zone.zone : undefined}>
-          {offset}
-        </span>
         {vara && showVara && (
           <>
             <span className="sep">·</span>
@@ -349,8 +394,6 @@ export function ChartHeader(props: ChartHeaderProps): React.JSX.Element {
       </dd>
     </dl>
   )
-  // Whole-pixel chip widths, so every chip edge lies on a pixel (the chips are pushed to the row's integral end).
-  useWholePixelWidths(row, '.id-chips > .hchip, .id-chips > .pop-anchor > .hchip', `${rowContent}|${fit}`)
   return (
     <>
       <div ref={row} className={`idrow chart-header${ROW_CLASS[fit]}`}>
@@ -449,19 +492,41 @@ export function ChartHeader(props: ChartHeaderProps): React.JSX.Element {
             <span className="hchip-t">Edit</span>
             <Keys chord="mod+e" />
           </button>
-          {/* A tight or stacked row keeps the clock and the value; the word stays in the tooltip. */}
-          {acc && (
-            <span className="hchip acc" title={acc === 'unknown' ? 'Birth time unknown' : `Birth time accurate to ${acc}`}>
-              <Icon name="clock" size={12} />
-              <span className="hchip-t">Time</span> <b className="num">{accText}</b>
-            </span>
-          )}
+          {/* A tight or stacked row keeps the clock and the value; the word stays in the tooltip (and, on the button, in
+              its accessible name, which starts with the words drawn). With a ladder to show, the chip opens the
+              Overview's Sandhi state (IN-sandhi §2). */}
+          {acc &&
+            (props.onSandhi ? (
+              <button
+                type="button"
+                className="hchip acc"
+                aria-label={`Time ${acc === 'unknown' ? 'unknown' : acc}: birth-time sensitivity`}
+                title={`${acc === 'unknown' ? 'Birth time unknown' : `Birth time accurate to ${acc}`}: show the birth-time sensitivity (Sandhi Ladder)`}
+                onClick={props.onSandhi}
+              >
+                <Icon name="clock" size={12} />
+                <span className="hchip-t">Time</span> <b className="num">{accText}</b>
+              </button>
+            ) : (
+              <span className="hchip acc" title={acc === 'unknown' ? 'Birth time unknown' : `Birth time accurate to ${acc}`}>
+                <Icon name="clock" size={12} />
+                <span className="hchip-t">Time</span> <b className="num">{accText}</b>
+              </span>
+            ))}
           <InstrumentHeaderChips tabId={activeTab?.id ?? null} />
           <span
             className="hchip ayan"
-            title={`Ayanāṃśa${ayValue ? '' : ` ${ayanamsaName(ayanamsa.mode)} ${num(degMinSec(ayanamsa.displayDeg))}`}, ${chart.settings.core.ayanamsa.display === 'true' ? 'true (with nutation)' : 'mean'}`}
+            title={`Ayanāṃśa${ayValue ? '' : ` ${ayanamsaName(ayanamsa.mode)} ${num(degMinSec(ayanamsa.displayDeg))}`}, ${chart.settings.core.ayanamsa.display === 'true' ? 'true (with nutation)' : 'mean'}${ayVaries ? `. ${ayVaries}` : ''}`}
           >
-            {ayanamsaName(ayanamsa.mode)} <Deg value={ayanamsa.displayDeg} unit="dms" bold className={ayValue ? 'num' : 'num visually-hidden'} />
+            {ayanamsaName(ayanamsa.mode)}{' '}
+            {ayVaries ? (
+              <span className={ayValue ? 'vy' : 'vy visually-hidden'} title={ayVaries}>
+                <Deg value={ayanamsa.displayDeg} unit="dms" bold />
+                <SrText>{VARIES_SR}</SrText>
+              </span>
+            ) : (
+              <Deg value={ayanamsa.displayDeg} unit="dms" bold className={ayValue ? 'num' : 'num visually-hidden'} />
+            )}
           </span>
           <SavedChartChip />
           <InfoNotes chart={chart} />

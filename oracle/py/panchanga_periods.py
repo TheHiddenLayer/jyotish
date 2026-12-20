@@ -99,6 +99,7 @@ import math
 
 import swisseph as swe
 
+import astro
 import dump_settings
 import panchanga as p
 import panchanga_ext as x
@@ -128,17 +129,9 @@ _CHOICES = {
     "panchanga.karana.fixedOrder": ("shakuniChatushpadaNaga", "suryaSiddhanta"),
 }
 
-# AC §6.1 table: definition -> SE rsmi bits for the Sun
-SUN_BITS = {
-    "hinduGeometric": swe.BIT_HINDU_RISING,
-    "discCentreRefracted": swe.BIT_DISC_CENTER,
-    "upperLimbRefracted": 0,
-}
-
-# PS §15.11: the Moon's definition is fixed (topocentric centre, no refraction), whatever core.sunrise.* says
-MOON_BITS = swe.BIT_DISC_CENTER | swe.BIT_NO_REFRACTION
-MOON_PRESSURE = 1013.25
-MOON_TEMPERATURE = 15.0
+# PS §15.11: the Moon's definition is fixed (topocentric centre, no refraction), whatever core.sunrise.* says: AC §6.5's
+# hinduGeometric family (rsmi bits 768) with useElevation false (geopos altitude 0); P and T have no effect
+MOON_OPTS = astro.SunOpts("hinduGeometric", 1013.25, 15.0)
 
 
 def settings(patch=None):
@@ -293,31 +286,19 @@ class SunSky:
         self.elevation = 0.0 if elevation is None else float(elevation)
         self.k = int(k)
         self._days = sunwin.SunDays(self.lon, self.next_rise, self.next_set, self.k)
-        self._moon = sunwin.MoonWindows(self.lon, lambda t: self.moon_search(t, "rise")[1],
-                                        lambda t: self.moon_search(t, "set")[1])
+        self._moon = sunwin.MoonWindows(self.lon, lambda t: self.moon_search(t, "rise"),
+                                        lambda t: self.moon_search(t, "set"))
 
     def _event(self, t, event):
-        """AC §6.2 nextRise / nextSet from t (flag -2 -> None; an error raises). Review log 11: with useElevation,
-        elevation > 0 and a refracted definition, rise_trans_true_hor with horhgt = -100; geopos altitude is the
-        elevation only when useElevation is on (AC §6.1)."""
+        """AC §6.2 nextRise / nextSet from t, through astro.next_rise / next_set (None where there is no event; an
+        error raises): AC §6.2.1's accepted events (C27) and the §6.2 observer range; Review log 11's horizon dip
+        (useElevation, elevation > 0 and a refracted definition); geopos altitude is the elevation only when
+        useElevation is on (AC §6.1)."""
         s = self.s
         p._init_ephemeris()
-        p._check_range(t)
-        definition = s["core.sunrise.definition"]
-        rsmi = event | SUN_BITS[definition]
-        use_el = s["core.sunrise.useElevation"]
-        geopos = (self.lon, self.lat, self.elevation if use_el else 0.0)
-        P, T = float(s["core.sunrise.pressureHPa"]), float(s["core.sunrise.temperatureC"])
-        if use_el and self.elevation > 0 and definition != "hinduGeometric":
-            res, tret = swe.rise_trans_true_hor(t, swe.SUN, rsmi, geopos, P, T, -100.0, swe.FLG_SWIEPH)
-        else:
-            res, tret = swe.rise_trans(t, swe.SUN, rsmi, geopos, P, T, swe.FLG_SWIEPH)
-        if res == -2:
-            return None
-        if res < 0:
-            raise p.EphemerisError("rise_trans error %d" % res)
-        p._check_range(tret[0])
-        return tret[0]
+        opts = astro.SunOpts(s["core.sunrise.definition"], float(s["core.sunrise.pressureHPa"]),
+                             float(s["core.sunrise.temperatureC"]), s["core.sunrise.useElevation"], self.elevation)
+        return (astro.next_rise if event == swe.CALC_RISE else astro.next_set)(t, self.lat, self.lon, opts)
 
     def next_rise(self, t):
         return self._event(t, swe.CALC_RISE)
@@ -410,20 +391,11 @@ class SunSky:
     # ---------------------------------------------------------------- the Moon (PS §15.11)
 
     def moon_search(self, t, kind):
-        """AC §6.5 moonSearch(t, kind) under the PS §15.11 fixed definition: rise_trans(t, SE_MOON,
-        CALC_RISE|SET | DISC_CENTER | NO_REFRACTION, SWIEPH, [λ, φ, 0], 1013.25, 15) (AC §6.5 hinduGeometric family
-        with useElevation = false). Returns (flag, jd): flag -2 -> (-2, None); an error raises."""
+        """AC §6.5 moonSearch(t, kind) under the PS §15.11 fixed definition (MOON_OPTS), through astro.moon_search, so
+        the record has no SE call of its own (PS §15.11: one Moon search): None where SE finds no event (flag -2); an
+        error raises."""
         p._init_ephemeris()
-        p._check_range(t)
-        rsmi = (swe.CALC_RISE if kind == "rise" else swe.CALC_SET) | MOON_BITS
-        res, tret = swe.rise_trans(t, swe.MOON, rsmi, (self.lon, self.lat, 0.0), MOON_PRESSURE, MOON_TEMPERATURE,
-                                   swe.FLG_SWIEPH)
-        if res == -2:
-            return -2, None
-        if res < 0:
-            raise p.EphemerisError("rise_trans (Moon) error %d" % res)
-        p._check_range(tret[0])
-        return 0, tret[0]
+        return astro.moon_search(t, self.lat, self.lon, kind, MOON_OPTS)
 
     def moon_events(self, w_start, w_end):
         """PS §15.11: moonEventsBetween(W.start, W.end) of AC §6.5 (canonical windows, chained 10-minute restarts;

@@ -12,6 +12,11 @@
  * (tabIndex −1): a digit or a palette view command focuses the panel itself, which always lies in the content region
  * ("Strength, tab panel"), never a heading further down that may be scrolled out of view. Ids are per chart tab
  * (`idPrefix`), so no id repeats across the kept tabs.
+ *
+ * An opening tab (workspace `OpeningTab`; SCOPE C129, IN-sandhi §2 The opening tab) has no chart while it is computed
+ * and saved: its Overview renders from the intake's preview (`Overview` with `chart` null), in the same `Section` and
+ * `ErrorBoundary` at the same place as the landed chart's Overview, so React keeps the Overview's elements when the
+ * chart lands. Every other view renders only once the chart is there.
  */
 import { Activity, memo, useCallback, useEffect, type ComponentType } from 'react'
 import type { ChartResult } from '@shared/types'
@@ -43,18 +48,29 @@ export function hasView(id: SectionId): boolean {
   return VIEWS[id] !== undefined
 }
 
-const Section = memo(function Section(props: { id: SectionId; View: ComponentType<ViewProps>; chart: ChartResult; sub: string | undefined; onSub: (section: SectionId, sub: string) => void; idPrefix: string }): React.JSX.Element {
+/**
+ * One section's view in its error boundary. `chart` null: the opening tab's Overview (only the overview section renders
+ * then), drawn from `preview`; the landing gives the same `Overview` element its chart, and the boundary's new reset key
+ * only clears an error.
+ */
+const Section = memo(function Section(props: { id: SectionId; View: ComponentType<ViewProps>; chart: ChartResult | null; preview: ChartResult | null; sub: string | undefined; onSub: (section: SectionId, sub: string) => void; idPrefix: string }): React.JSX.Element {
   const { id, View, chart, onSub } = props
   const onThisSub = useCallback((s: string) => onSub(id, s), [onSub, id])
   return (
-    <ErrorBoundary resetKey={`${id}|${chart.time.jdUt}|${chart.input.place.name}`} label={sectionDef(id).label}>
-      <View chart={chart} sub={props.sub} onSub={onThisSub} idPrefix={props.idPrefix} />
+    <ErrorBoundary resetKey={`${id}|${chart ? `${chart.time.jdUt}|${chart.input.place.name}` : 'opening'}`} label={sectionDef(id).label}>
+      {chart ? <View chart={chart} sub={props.sub} onSub={onThisSub} idPrefix={props.idPrefix} /> : <Overview chart={null} preview={props.preview} idPrefix={props.idPrefix} />}
     </ErrorBoundary>
   )
 })
 
 export const TabContent = memo(function TabContent(props: {
-  chart: ChartResult
+  /**
+   * Null while the tab's chart is computed and saved (an opening tab, workspace `OpeningTab`; SCOPE C129): its panel is
+   * there and busy, its Overview drawn from `preview`, and every other view mounts when the chart lands.
+   */
+  chart: ChartResult | null
+  /** The opening tab's preview (workspace `OpeningTab.preview`), null where none is current or the tab has its chart. */
+  preview: ChartResult | null
   section: SectionId
   visited: readonly SectionId[]
   sub: Partial<Record<SectionId, string>>
@@ -64,7 +80,7 @@ export const TabContent = memo(function TabContent(props: {
   /** The view bar's id prefix: each panel is labelled by its view-bar tab. */
   labelPrefix: string
 }): React.JSX.Element {
-  const { chart, section, visited, idPrefix } = props
+  const { chart, preview, section, visited, idPrefix } = props
   useEffect(() => {
     performance.mark(`tab:${section}`)
   }, [section])
@@ -76,8 +92,8 @@ export const TabContent = memo(function TabContent(props: {
         const on = id === section
         return (
           <Activity key={id} mode={on ? 'visible' : 'hidden'}>
-            <div role="tabpanel" id={panelId(idPrefix, id)} aria-labelledby={`${props.labelPrefix}-tab-${id}`} className="tab-panel" tabIndex={-1}>
-              <Section id={id} View={View} chart={chart} sub={props.sub[id]} onSub={props.onSub} idPrefix={idPrefix} />
+            <div role="tabpanel" id={panelId(idPrefix, id)} aria-labelledby={`${props.labelPrefix}-tab-${id}`} aria-busy={chart === null || undefined} className="tab-panel" tabIndex={-1}>
+              {(chart || id === 'overview') && <Section id={id} View={View} chart={chart} preview={preview} sub={props.sub[id]} onSub={props.onSub} idPrefix={idPrefix} />}
             </div>
           </Activity>
         )

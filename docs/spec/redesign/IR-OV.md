@@ -22,6 +22,40 @@ clock and on a UT1 clock, and OV-D-08's quoted Mercury degrees their instants; �
 instants, the allow-list of the degree check and OV-D-08's probes to the second; §11 records IC §14 lines 1 and 5
 measured with the seam landed.
 
+Changed 2026-12-11 (fix round 3): §0, §5 and §10 Q1 no longer cite PD 15.7 for the count from the bhāva: 15.7 lists the
+planets that destroy a bhāva in their daśās, so the §5 source strings cite PD 15.4 and 15.20, and §0 and Q1 record
+PD 15.3 (a lord in the 8th, the point not named) and say what 15.7 is about; §8.2 names the clock of every instant it
+gives (OV-D-02, -03, -04), its sub-second readings are truncated as its degrees are (OV-D-04, OV-D-08), and the
+fixture's positions for OV-D-02 and OV-D-05 are taken on the app's clock, as OV-D-01's and OV-D-07's already were (no
+quoted degree changes); §4.2 cites §12 item 2; §9 numbers the properties P-1 to P-6, checks every sub-second reading
+against the engine, and records the variant sweep and the true-node path (item 9); §12 items 1 and 6 are applied, and
+item 7 is new.
+
+Changed 2026-12-12 (fix round 4): §8.2 OV-D-08 gives Mercury's station to the second only and withdraws its
+millisecond figure, because SWE's speed, and the engine's, changes sign 25 times within 11 ms there, so the millisecond
+a bisection finds depends on its bracket; its motion sentence says that Mercury is retrograde at 00:00 UT and direct
+after its station (it called Mercury retrograde for the whole window, which is not so at 24:00 UT); the fixture's
+`quotedLongitudes` labels the station's instant `16:26:00 UT, the station`, and its `working` says the same as §8.2.
+OV-D-04 drops its clause on UT §7.2's two rows, which printed the UT1 reading rounded until INT corrected them
+(§12 item 7). §9 item 1 checks the chart's station to the second, and the fixture's quoted station instant against it,
+and lists SWE's millisecond figures for the three crossings only. §12 items 3, 7 and the T1-08 half of item 4 are
+marked applied, and item 8 (the comments of INSTRUMENTS-PORT §5.4's `BhaveshaResult`) is new.
+
+Changed 2026-12-12 (fix round 5; no rule changes): §8.2 OV-D-08 says why the station is not fixed to the millisecond
+in full: besides its noise (up to about 2.5e-8 °/d, the measured maximum; it said about 2e-8), SWE's speed, and the
+engine's, runs about 9e-8 °/d below the derivative of the longitude, so the station (the speed's zero, which the
+quoted instant is) falls about 40 ms after the longitude turns, in the same second; the fixture's `working` says the
+same. Its ΔT sentence gives the app's ΔT at the working instant and its
+range over the window (it gave one figure for the day). §9 item 1 adds the engine check of that offset and says that
+SWE's millisecond figures are checked by the oracle's OV-D-08 test.
+
+Changed 2026-12-12 (Port-C, ruling C4 of `docs/plan/SCOPE.md`; no rule changes): the lead rewords INSTRUMENTS-PORT
+§5.3's OV row, which closes the plan half of §12 item 4. The row's acceptance is the per-house published entries of
+§8.1 and `houses[].lord` equal to the derived lords on the 500-case cross-check. §10 Q7 and §12 item 4 record the
+ruling. §9 item 8 says how the 500-case cross-check covers the lords, and adds a check to each twin's dump test: the
+lords it dumps are the lords derived from the dumped signs. After review 1 (no rule changes), §9 item 8 also says where
+the oracle test reads R when its dump prints `bodies` as `null` (the yogas, jaimini and `RAMAN` patches).
+
 Labels, as in `docs/spec/yogas.md`:
 - **[VERIFIED x]**: the cited text was read in this session at the place given.
 - **[IMPL]**: an implementation choice where the sources are silent; §10 records the choice and its reason.
@@ -39,7 +73,7 @@ Labels, as in `docs/spec/yogas.md`:
 | BPHS-G | *Brihat Parasara Hora Sastra*, English e-text (G.C. Sharma rendering; attribution as in strength §0), archive.org `ParasharaHoraSastra`, djvu text | contents (ch. 1–30, 74); ch. 13 vv. 1–2; ch. 18 v. 2; ch. 24 vv. 1, 6, 14, 21, 32, 45, 60, 78, 104, 118, 126, 131; ch. 74 vv. 4–9 |
 | BPHS-S | R. Santhanam (tr.), *Brihat Parasara Hora Sastra*, vols. 1–2 (Ranjan), archive.org `BPHSEnglish`, djvu text | vol. 1 contents (ch. 11 "Judgement of Houses", ch. 24 "Effects of the Bhava Lords"); ch. 11 vv. 14–16 with notes; vol. 2 contents (ch. 74 "Effects of the Sudarshana Chakra"); 2026-12-11: vol. 1 ch. 36 vv. 5–6 notes (the Amala example, OV-P-SAN) |
 | RAMAN-300 | B.V. Raman, *Three Hundred Important Combinations* (Motilal Banarsidass ed.), archive.org `300-important-combinations-b.v.-raman`, djvu text | 2026-12-11: the remarks on Charts 10, 11, 20, 21, 67 and 68 and the text of combination 121 (the claims of OV-P-R10 … OV-P-R68) |
-| PD | Mantreśvara, *Phaladīpikā*, tr. V. Subrahmanya Sastri (2nd ed., 1950), wisdomlib `phaladeepika-by-mantreswara-text-and-translation`, doc1621587 (ch. 15, OCR not proofread) | ch. 15 ślokas 5, 7, 9, 20; 2026-12-11: ch. 15 ślokas 4–7 and the absence of a translator's note under them; ch. 6 v. 32 as read for `docs/spec/yogas.md` §3.16 |
+| PD | Mantreśvara, *Phaladīpikā*, tr. V. Subrahmanya Sastri (2nd ed., 1950), wisdomlib `phaladeepika-by-mantreswara-text-and-translation`, doc1621587 (ch. 15, OCR not proofread) | ch. 15 ślokas 5, 7, 9, 20; 2026-12-11: ch. 15 ślokas 4–7 and the absence of a translator's note under them; ch. 6 v. 32 as read for `docs/spec/yogas.md` §3.16; 2026-12-11 (fix round 3): ch. 15 ślokas 1–10 in the same translation's text at siva.sh `phaladeepika/15/1-5` and `phaladeepika/15/6-10` (ślokas 3 and 7 read whole) |
 | JM | `docs/spec/jaimini-misc.md` §1 (the single Parāśarī sign lords, [VERIFIED BPHS 4.6–4.24], PVR Table 6; co-lords) | |
 | Y | `docs/spec/yogas.md` §1.1 (counting), §1.2 (lordship; nodes own no sign), §3.16 (parivartana), §4 (unknown time), §5.2 (instance keys) | |
 | AC | `docs/spec/astro-core.md` §5.1 (Lagna; SE places the ascendant on the eastern horizon also beyond the polar circles), §5.2 (whole-sign houses), §5.4 (high latitudes) | |
@@ -55,13 +89,19 @@ What the sources say, in short:
 - **Lords**: [VERIFIED JM §1, BPHS 4.6–4.24] one Parāśarī lord per sign; Rāhu and Ketu own no sign for this purpose
   (Y §1.2: co-lords are never used).
 - **From the bhāva**: [VERIFIED PD 15.20] "that Bhava should be considered as the Lagna and the effects of the 12
-  houses reckoned therefrom"; [VERIFIED PD 15.7] "the lord of the 8 th house reckoned from the Bhava"; [VERIFIED PD
-  15.4], the verse before 15.5 and the chapter's most explicit statement that its 6th, 8th and 12th are counted from
-  each bhāva: "Mal-fics posited in the 6 th, 8 th and 12 th places counted from the Lagna or other Bhava under
-  consideration cause the destruction of the said Bhava" (OCR "Mal-fics", and a stray "myma" before "consideration"
-  at the page break); [VERIFIED PD 15.5] "When a Bhava has its lord in the 6 th, the 8 th or the 12 th … it suffers
-  annihilation" (the verse does not name the point it counts from, and no translator's note stands under ślokas 4–7;
-  §10 Q1, DISPUTED).
+  houses reckoned therefrom"; [VERIFIED PD 15.4], the verse before 15.5 and the chapter's most explicit statement that
+  its 6th, 8th and 12th are counted from each bhāva: "Mal-fics posited in the 6 th, 8 th and 12 th places counted from
+  the Lagna or other Bhava under consideration cause the destruction of the said Bhava" (OCR "Mal-fics", and a stray
+  "myma" before "consideration" at the page break); [VERIFIED PD 15.3], a placement of a bhāva's own lord: "Of the
+  Lagna and other Bhavas examined in succession, whichever Bhava has its lord occupying the 8 th place" (or a lord
+  combust, debilitated or in an enemy's sign, "while no benefic planets aspect or are associated with it"), "the total
+  destruction of such a Bhava"; it examines each bhāva in turn but does not name the point its 8th is counted from;
+  [VERIFIED PD 15.5] "When a Bhava has its lord in the 6 th, the 8 th or the 12 th … it suffers annihilation" (the
+  verse does not name the point it counts from either, and no translator's note stands under ślokas 4–7; §10 Q1,
+  DISPUTED). [VERIFIED PD 15.7] is a daśā clause, not a rule about where a bhāva's lord stands: "In the case of any
+  Bhava, the following planets cause the destruction of the Bhava during their Dasa periods", the first of them "the
+  lord of the 8 th house reckoned from the Bhava". It counts from the bhāva, but of a lord's daśā, so the §5 source
+  strings do not cite it.
 - **From the Moon**: [VERIFIED BPHS-G 74.5–9] the Sudarśana cakra places "the 12 Bhavas from the Rasi of" Candra in a
   circle of their own, and "Lagn, Candr and Surya represent the first Bhava", the bhāvas from each carrying the same
   significations. Ruling R-N (INSTRUMENTS-PORT §9.2) makes the Candra lagna the web's reference under an unknown birth
@@ -114,7 +154,7 @@ What the sources say, in short:
 | `occupants` | the grahas P of CANON with `sign(P) = sign`, ordered by §2.4; `[]` when none |
 
 - `dusthanaFrom` is a count, never a verdict: it says that the lord stands 6th, 8th or 12th **from the bhāva it
-  rules** (the count from the bhāva of PD 15.7 and 15.20, applied to the 6th, 8th and 12th that PD 15.5 names). The
+  rules** (the count from the bhāva of PD 15.4 and 15.20, applied to the 6th, 8th and 12th that PD 15.5 names). The
   other reading, the lord in the 6th, 8th or 12th **from the Lagna**,
   is `lordHouse ∈ DUSTHANA` and needs no field of its own (§10 Q1, DISPUTED).
 - The Lagna (`As`) is not an occupant: `occupants` holds grahas only (`PlanetId[]`, IC §4). The chart beside the web
@@ -138,8 +178,8 @@ doubles) broken by CANON order. This is the order of the D1 chart's cell under t
 then canonical), because in one sign the order of `lon` and of `degInSign = lon − 30·sign` are the same (the
 subtraction is exact for doubles in `[30k, 30k + 30)`). Under an unknown birth time the order is the working instant's
 (local noon by default, UT §4) and is a listing only: two occupants of one sign can change places during the day
-(§8.2 vector OV-D-02: Venus passes the Sun at about 11:54:37 IST on 1987-08-23), and ruling R-N says that nothing claims
-an order kept (§4.3).
+(§8.2 vector OV-D-02: Venus passes the Sun at 11:54:37 IST on 1987-08-23, on the app's clock), and ruling R-N says
+that nothing claims an order kept (§4.3).
 
 ---
 
@@ -190,7 +230,7 @@ sign). Both directions hold whatever the reference: the map is the same map of s
 with X before Y in CANON (Y §5.2). The engine builds that string from A and B, and `yogaKey` is the string only when the
 chart's yoga items include an item with that key, otherwise `null`: the engine never emits a key the yoga items do not
 carry. Because Y §3.16 emits one item per exchange of the D1 signs, `null` occurs only for a chart without its `yogas`
-field, which `computeChart` never returns; the T1-08 check `exchanges = engine` (and §9 test P-5) reads both fields and fails closed if they ever differ.
+field, which `computeChart` never returns; the T1-08 check `exchanges = engine` (and §9 test P-4) reads both fields and fails closed if they ever differ.
 The class word (Mahā, Khala, Dainya) is the item's `id`, read by the renderer through `yogaKey`; this record carries
 no class, because Y §3.16 reads the class from the houses counted from the Lagna.
 
@@ -224,7 +264,7 @@ In case 2 the Moon's sign holds, so R holds; every lord's sign holds, so every `
 The record is therefore the same at every instant of the window `[U0, U1)` except for the order of `occupants`
 (§2.4), within the exceptions UT §7 already states for SE's numerics (a true node's boundary within 6e-5° of its arc).
 No `indeterminate` key is added for `bhavesha` (this answers IC §18.9): a key would mark as varying a record whose
-facts cannot vary (ruling W8), and the order is a listing that no surface states as a fact (R-N). §11 item 2 asks INT to
+facts cannot vary (ruling W8), and the order is a listing that no surface states as a fact (R-N). §12 item 2 asks INT to
 say so in UT §7.2.
 
 ### 4.3 States
@@ -250,7 +290,9 @@ say so in UT §7.2.
 - **Sign boundaries.** A graha or Lagna at exactly 30k° is in sign k (AC, via the chart's `sign` fields; OV-T-02).
 - **Nakṣatra boundaries.** Not read.
 - **Settings.** No setting of its own. Any setting that moves a sign (ayanāṃśa, node type, topocentric positions)
-  moves the map with it, because OV1 reads the chart's signs.
+  moves the map with it, because OV1 reads the chart's signs. The cross-check sweeps the ayanāṃśa and topocentric
+  positions; the node type is checked on the TypeScript side only, because the oracle computes the mean node only
+  (§9 item 9).
 
 ---
 
@@ -272,12 +314,14 @@ interface BhaveshaResult {
 `source` is one of two fixed strings (UTF-8; `ā` U+0101, `–` U+2013, no other non-ASCII character), shown by T1-08
 on its rule line after `f(X) = bhāva of X's lord · whole sign · counted inclusively`:
 
-- `reference = 'lagna'`: `BPHS 24; lords BPHS 4.6–4.24; count from the bhāva PD 15.7, 15.20; 6/8/12 PD 15.5; exchange PD 6.32`
-- `reference = 'moon'`: `BPHS 74.5–9 (from the Candra lagna); BPHS 24; lords BPHS 4.6–4.24; count from the bhāva PD 15.7, 15.20; 6/8/12 PD 15.5; exchange PD 6.32`
+- `reference = 'lagna'`: `BPHS 24; lords BPHS 4.6–4.24; count from the bhāva PD 15.4, 15.20; 6/8/12 PD 15.5; exchange PD 6.32`
+- `reference = 'moon'`: `BPHS 74.5–9 (from the Candra lagna); BPHS 24; lords BPHS 4.6–4.24; count from the bhāva PD 15.4, 15.20; 6/8/12 PD 15.5; exchange PD 6.32`
 
-Each citation is a verse that says what it is cited for (§0): PD 15.7 ("reckoned from the Bhava") and 15.20 ("that
-Bhava should be considered as the Lagna") name the bhāva as the point counted from; PD 15.5 names the 6th, 8th and
-12th and no reference point, so it is cited for those three counts only (§10 Q1).
+Each citation is a verse that says what it is cited for (§0): PD 15.4 ("counted from the Lagna or other Bhava under
+consideration") and 15.20 ("that Bhava should be considered as the Lagna") name the bhāva as the point counted from;
+PD 15.5 names the 6th, 8th and 12th and no reference point, so it is cited for those three counts only (§10 Q1).
+PD 15.3 (a lord in the 8th, no point named) adds nothing 15.5 does not say, and PD 15.7 is a daśā clause (§0): neither
+is cited.
 
 The record carries no degree, no strength, no class word and no judgement ("harmed", "strong"): T1-08 states counts
 and lordships, and the yoga items state the classes.
@@ -350,8 +394,11 @@ states is marked **[P]** (one house's lord placement, its own-house flag, or the
 other value, the other entries of the same field included, is derived by §2–§3 with the working shown. A published
 claim quotes the author's own words (an OCR slip corrected and noted); a sign or a house number the working adds to
 them (counted from the Lagna recomputed from the printed birth data) is the working's, not the author's. Degrees are
-truncated, as the app writes angles, from the fixture's longitudes. Notation: `f` = `lordHouse` for h = 1..12; `c` =
-`countFromHouse` for h = 1..12; `occ` lists the non-empty houses; a terminal is written `kind [members] ← basin`.
+truncated, as the app writes angles, from the fixture's longitudes. Clock readings are truncated too, and each names
+its clock: the app's (the zone's civil time, the UTC the app converts to JD UT1 with ΔT and leap seconds) or a UT1
+clock (a JD UT1 read as if it were UTC, at the same offset); the two differ by UT1 − UTC. Notation: `f` = `lordHouse`
+for h = 1..12; `c` = `countFromHouse` for h = 1..12; `occ` lists the non-empty houses; a terminal is written
+`kind [members] ← basin`.
 
 The fixture's `published` list has one marker per stated entry: `<reference>.<field>:<h>` names house h's entry of
 a field (an element of `ownHouse`; the value at h of `lords`, `lordHouse`, `countFromHouse`, `lordsOf` or
@@ -482,16 +529,20 @@ fixture's `window`); SWE at every 10 minutes and at both ends: Su, Ma, Me, Ve in
 Scorpio, Ra in Pisces, Ke in Virgo all day (as Y §4.1's vector states), so no `bodies.<P>.sign` key and one
 `moonSigns` entry: case 2, `reference: 'moon'`, R = Cancer (the Moon), which is also the known-time Lagna sign.
 - Every field equals OV-D-01's except `reference`, `source` (the `'moon'` string) and `occ` 2 = [Su, Ve, Ma, Me] at the
-  working instant, local noon (Su 125.9273°, Ve 125.9283°: Ve − Su = +0.00102°). Venus passes the Sun at about
-  1987-08-23 11:54:37 IST (SWE bisection), so the order differs from the 04:52 chart's: the listing order of §2.4.
+  working instant, local noon on the app's clock (JD UT1 2447030.770828056; Su 125.9273°, Ve 125.9283°:
+  Ve − Su = +0.00102°). Venus passes the Sun at 1987-08-23 11:54:37 IST on the app's clock (SWE bisection:
+  11:54:37.365, and 11:54:36.909 on a UT1 clock at +05:30, UT1 − UTC being −0.455 s that day), so the order differs
+  from the 04:52 chart's: the listing order of §2.4.
 
-**OV-D-03** (unknown time, the Moon changes sign: Chennai 1987-08-24, `timeKnown: false`). The Moon enters Leo at about
-03:14:27 IST (SWE), so `bodies.Mo.sign` is listed and `moonSigns` has two entries: case 3, no `bhavesha` field.
+**OV-D-03** (unknown time, the Moon changes sign: Chennai 1987-08-24, `timeKnown: false`). The Moon enters Leo at
+03:14:27 IST on the app's clock (SWE: 03:14:27.778; 03:14:27.321 on a UT1 clock at +05:30), so `bodies.Mo.sign` is
+listed and `moonSigns` has two entries: case 3, no `bhavesha` field.
 
 **OV-D-04** (unknown time, a retrograde re-entry: Chennai 1980-03-15, `timeKnown: false`). The Moon is in Aquarius all
-day; Saturn moves retrograde from Virgo into Leo at 05:07:39 IST (SWE: 05:07:39.29 IST, the app's clock, UTC+05:30;
-05:07:39.76 on a UT1 clock at +05:30, UT1 − UTC being +0.467 s that day; UT §7.2's vector), so `bodies.Sa.sign` is
-listed: case 3, no field, although the Moon's sign holds (the lord of the 1st and 12th from Aquarius changes house).
+day; Saturn moves retrograde from Virgo into Leo at 05:07:39 IST on the app's clock (SWE: 05:07:39.289 IST, the
+app's clock, UTC+05:30; 05:07:39.756 on a UT1 clock at +05:30, UT1 − UTC being +0.467 s that day; UT §7.2's vector),
+so `bodies.Sa.sign` is listed: case 3, no field, although the Moon's sign holds (the lord of the 1st and 12th from
+Aquarius changes house).
 
 **OV-D-05** (polar: Tromsø 1995-06-21 03:30 CEST, the fixture's `polar`; `SENSITIVITY_LAGNA_POLAR`). The Lagna is
 computed (AC §5.1): Cancer 96.13°. Su Ge, Mo Pi 348.81°, Ma Le, Me Ta 46.56°, Ju Sc, Ve Ta 48.84°, Sa Pi 330.76°,
@@ -511,12 +562,21 @@ Ra Li, Ke Ar. `reference: 'lagna'`.
 
 **OV-D-08** (unknown time, a sign left and re-entered within the day: London 1913-12-02, `timeKnown: false`, zone
 Europe/London, on GMT that day, so the window is 00:00 to 24:00 UT; not an instrument state, so the fixture carries
-its `chartInput`). SWE at every minute, the crossings and the station bisected: Mercury, retrograde, is in Scorpio at
-both ends of the window (210.04° at 00:00 UT, 210.00° at 24:00 UT), enters Libra at 14:03:12 UT, stations at
-16:26:00 UT at 209.9991°, and re-enters Scorpio at 18:49:06 UT. Venus enters Scorpio at 12:11:15 UT. The Moon is in
-Capricorn all day. The instants are truncated to the second (SWE: 14:03:12.038, 16:26:00.074, 18:49:06.675; Venus
-12:11:15.016); civil GMT in 1913 is read as UT, as the app's window is. The fixture's `quotedLongitudes` holds the three
-Mercury longitudes quoted here, to nine decimals, with their instants (SWE).
+its `chartInput`). SWE at every minute, the crossings and the station bisected: Mercury, retrograde at 00:00 UT and
+direct after its station, is in Scorpio at both ends of the window (210.04° at 00:00 UT, 210.00° at 24:00 UT), enters
+Libra at 14:03:12 UT, stations at 16:26:00 UT at 209.9991°, and re-enters Scorpio at 18:49:06 UT. Venus enters Scorpio
+at 12:11:15 UT. The Moon is in Capricorn all day. The instants are truncated to the second (SWE, truncated to the
+millisecond: 14:03:12.037, 18:49:06.675; Venus 12:11:15.015); civil GMT in 1913 is read as UT, as the app's window is.
+The station is given to the second only. SWE's speed is not exactly the derivative of its longitude: its noise there,
+up to about 2.5e-8 °/d, exceeds Mercury's change of speed over 10 ms, so its sign changes 25 times within 11 ms
+(sampled every 100 µs) and a bisection's millisecond depends on its bracket; it also runs about 9e-8 °/d below the
+derivative of the longitude, so its zero, the station, falls about 40 ms after the instant at which the longitude
+turns, within the same second. The engine's speed behaves the same way. The app's ΔT at the working instant (local
+noon) is 16.235 s; over the window it runs from 16.234 s at 00:00 UT to 16.237 s at 24:00 UT, 0.005 s more than
+SWE's default throughout, so the app's crossings fall 0.005 s earlier, within the same seconds. The fixture's
+`quotedLongitudes` holds the three Mercury longitudes quoted here, to nine decimals, with their instants (SWE; the
+station's instant is one bisection's root of the speed within those 11 ms, about 40 ms after the longitude turns;
+over those 11 ms and the 40 ms before them Mercury's longitude does not change at nine decimals).
 - So `moonSigns` has one entry, `bodies.Mo.sign` is not listed, and `bodies.Me.sign` and `bodies.Ve.sign` are: case 3,
   no `bhavesha` field. A rule that compared the signs at the window's two ends would leave Mercury's key out. The
   vector asserts the `bodies.Me.sign` key itself, not only the absence of the record, which Venus alone would cause.
@@ -541,14 +601,14 @@ Aries there would be no exchange: Venus in Gemini alone is a one-way placement).
 - Venus rules Taurus (2) and Libra (7) and stands in the 9th: row 2 (`houses[1]`): `lordHouse` 9, `countFromHouse` 8,
   `dusthanaFrom` 8 (the 8th from the 2nd), while the 9th from the Lagna is a trikoṇa. BPHS-G 24.21 reads this
   placement from the Lagna ("If Dhan's Lord is in Dharm Bhava, the native will be wealthy …"): the field states the
-  count from the bhāva (PD 15.7, 15.20) at a count PD 15.5 names, and `lordHouse` keeps the Lagna reading.
+  count from the bhāva (PD 15.4, 15.20) at a count PD 15.5 names, and `lordHouse` keeps the Lagna reading.
 - Row 3 (`houses[2]`; Gemini, Mercury in Taurus): `lordHouse` 2, `countFromHouse` 12, `dusthanaFrom` 12: again a count from
-  the bhāva where the Lagna reading sees no dusthāna.
+  the bhāva where the Lagna reading sees no duḥsthāna.
 - `f = [3, 9, 2, 5, 2, 2, 9, 3, 10, 9, 9, 10]`; `terminals`: exchange [9, 10] ← 1..12.
 
 **OV-T-04** (text; BPHS-G 24.78, "If Yuvati's Lord is in Ari Bhava, the native will beget a sickly wife"). Aries
 Lagna 5.0°; as OV-T-01 but Venus at 160.0° (Virgo, the 6th). Row 7 (`houses[6]`; Libra): `lordHouse` 6, `countFromHouse`
-12, `dusthanaFrom` 12, a placement both readings of Q1 call a dusthāna: a check of the count's arithmetic.
+12, `dusthanaFrom` 12, a placement both readings of Q1 call a duḥsthāna: a check of the count's arithmetic.
 `f = [3, 6, 2, 5, 2, 2, 6, 3, 10, 9, 9, 10]`; `occ` 6 [Ve, Ke]; `terminals`: exchange [2, 6] ← [1..8]; exchange
 [9, 10] ← [9, 10, 11, 12]; `exchanges`: `{a: 2, b: 6, yogaKey: 'parivartana:Me-Ve'}` (Venus in Virgo, Mercury in
 Taurus; the item's `id` is `parivartana.dainya`), `{a: 9, b: 10, yogaKey: 'parivartana:Ju-Sa'}`.
@@ -566,13 +626,25 @@ TypeScript (`test/bhavesha/*.test.ts`, new) and oracle (`oracle/tests/test_bhave
    degree §8 and the fixture's strings quote is the truncation of one of the vector's longitudes (its Lagna and nine
    grahas, or its `quotedLongitudes`, OV-D-08): every decimal of a vector's text is checked, and a decimal that is no
    longitude fails unless the test's allow-list names it for that vector, as a verse or section number, a time in
-   seconds (OV-D-04's UT1 − UTC), or a difference of two of the vector's longitudes checked as the truncation of that
-   difference (OV-D-02's Ve − Su).
-   OV-D-08 is probed to the second: Mercury is in Scorpio at 14:03:12 and in Libra at 14:03:13 UT, in Libra at
-   18:49:06 and in Scorpio at 18:49:07 UT; Venus is in Libra at 12:11:15 and in Scorpio at 12:11:16 UT; the chart's
-   `unknownTime.arcs.Me.stations` is one instant within 1 s of 16:26:00 UT; and the engine's Mercury at each
-   `quotedLongitudes` instant is within 5e-7° of the fixture's. OV-D-04's crossing is probed the same way, on the IST
-   clock: Saturn is in Virgo at 05:07:39.28 and in Leo at 05:07:39.30 IST.
+   seconds (OV-D-02's and OV-D-04's UT1 − UTC), a JD UT1 (OV-D-02's working instant), or a difference of two of the
+   vector's longitudes checked as the truncation of that difference (OV-D-02's Ve − Su).
+   OV-D-08 is probed to the second: Mercury is retrograde at 00:00 UT and direct at 24:00 UT; it is in Scorpio at
+   14:03:12 and in Libra at 14:03:13 UT, in Libra at 18:49:06 and in Scorpio at 18:49:07 UT; Venus is in Libra at
+   12:11:15 and in Scorpio at 12:11:16 UT; the chart's `unknownTime.arcs.Me.stations` is one instant within 1 s of
+   16:26:00 UT, and the fixture's quoted station instant is in that second and within 1 s of the chart's (the station
+   is defined to the second only, §8.2); at that station the derivative of Mercury's longitude (central differences
+   over ±600 s and ±1 200 s, extrapolated by Richardson's rule) exceeds the speed by 6e-8 to 1.2e-7 °/d (about
+   9e-8 °/d, give or take the speed's noise), and that derivative divided by the change of speed per second (the
+   speed's central difference over ±600 s) puts the longitude's turn 30 ms to 55 ms before the station, in the same
+   second (§8.2; the engine's speed on the TypeScript side, SWE's on the oracle's); and the engine's Mercury at each
+   `quotedLongitudes` instant is within 5e-7° of the fixture's. The app's ΔT §8.2 gives at the working instant, at 00:00
+   UT and at 24:00 UT is the engine's, truncated to the millisecond. Every sub-second clock reading of §8.2 is the
+   truncation, to its printed decimals, of the engine's instant bisected to 1e-5 s and read on the clock the text names:
+   OV-D-02's Venus–Sun crossing (the app's clock and a UT1 clock), OV-D-03's Moon and OV-D-04's Saturn (both clocks);
+   the test reads the figures from §8.2's text, so a figure §8.2 rounds fails. OV-D-08's millisecond figures, the three
+   crossings (the station has none), are SWE's, whose ΔT differs from the app's that day: each is the engine's crossing
+   plus 0.004 s to 0.006 s, and the same second (its truncation is checked against SWE by the oracle's OV-D-08 test,
+   `test_state_unknown_time_reentry`, not by the engine).
 2. **P-1 rows.** On 317 charts: 300 random known-time charts (instants over the ephemeris range, latitudes −60° to
    66°; each side draws its own with its own seed: TypeScript from 12:00 UT of 1800-02-01 to 12:00 UT of 2399-11-30,
    the civil dates the app accepts (astro-core §1.3), so that every chart's zone date is inside them; the oracle from
@@ -587,20 +659,38 @@ TypeScript (`test/bhavesha/*.test.ts`, new) and oracle (`oracle/tests/test_bhave
 4. **P-3 rotation.** For each chart, the `'moon'` record equals the `'lagna'` record with every house number h
    replaced by `((h − 1 − δ) mod 12) + 1`, δ = `(bodies.Mo.sign − lagna.sign) mod 12`, and its terminals and exchanges
    re-sorted by §3.3 and §3.4 (signs, lords, counts, occupants and kinds unchanged).
-5. **P-5 exchanges = yoga items.** The `yogaKey` of `exchanges` equal, as a set, the keys of the `parivartana.*`
+5. **P-4 exchanges = yoga items.** The `yogaKey` of `exchanges` equal, as a set, the keys of the `parivartana.*`
    items of the chart's yoga evaluation (`chart.yogas` on a computed chart; the yoga evaluator on the placed charts;
    INSTRUMENTS-PORT §5.3), on every chart of P-1, under both references; `yogaKey` is never `null` there.
-6. **P-6 unknown time.** Over 60 Chennai unknown-time dates (1987-08-01 to 1987-09-29), the field is present exactly
+6. **P-5 unknown time.** Over 60 Chennai unknown-time dates (1987-08-01 to 1987-09-29), the field is present exactly
    when no `bodies.<P>.sign` is in `chart.indeterminate`; where present, its `reference` is `'moon'` and the §4.2
    claim holds: the record of known-time charts at 49 instants of the window `[U0, U1)` (`U0 + j(U1 − U0)/48` for
    j = 0..47, and U1 − 1e-9 d, the window being half-open) counted from their Moon has the same fields, `occupants`
    compared as sets. OV-D-08 (item 1) is the case where the signs at the two ends agree and a graha's key is still
    listed.
-7. **P-7 trial chart.** `computeChart` with `opts.trialOffsetMs` gives the record of the trial chart's signs
+7. **P-6 trial chart.** `computeChart` with `opts.trialOffsetMs` gives the record of the trial chart's signs
    (`reference: 'lagna'`).
 8. **Dump.** `bhavesha-ext` present in every case, with the §7 keys; `test/integration/dump.test.ts`'s row
    `'bhavesha-ext': ['lagna', 'moon']` and its oracle twin's row (ruling 16); the 500-case cross-check at
-   0 mismatches with the key.
+   0 mismatches with the key. That cross-check is ruling C4's acceptance of the lords (§10 Q7). On every case it
+   compares each `houses[].lord` of both records exactly with the other twin's value, and each twin derives its lords
+   independently (§7). Each twin's dump test also checks that the lords it dumps are the derived lords. In every case
+   the test dumps, for both records, house h's `sign` must be `(R + h − 1) mod 12` and its `lord` must be `LORD[sign]`.
+   R is `floor(lon / 30)` of the Lagna (`lagna`) or of the Moon (`moon`), read from the same case's `bodies` section.
+   Where the oracle dump prints `bodies` as `null` because that section does not declare the leaves of the case's calc
+   patch (the yogas and jaimini patches of `test_dump_settings`, and its ayanāṃśa `RAMAN` patch while
+   `core.ayanamsa.mode` is in `astro.PENDING_LEAVES`), the oracle test reads R from the positions `dump.core_dump`
+   computes for that case (`astro.positions` under the case's calc patch and ΔT). `LORD` is read from §1's text, not
+   from the twin's own table. The tests are `test/bhavesha/dump.test.ts` and, in `oracle/tests/test_bhavesha.py`,
+   every `bhavesha-ext` section that `test_dump_section`, `test_dump_settings` and `test_trial_chart` dump, a `null`
+   one excepted (the true node's, item 9).
+9. **Settings (§4.3).** The variant sweep `oracle/variants/bhavesha.json` cross-checks `bhavesha-ext` under four calc
+   patches: ayanāṃśa `RAMAN` and `KRISHNAMURTI`, topocentric positions (each moves signs and the Lagna) and a yogas
+   setting (it changes no parivartana key), at 0 mismatches. The true node (`core.nodes.type: 'true'`) is not swept:
+   the oracle's `astro.positions` computes the mean node only, so its `bhavesha-ext` is `null` under that patch
+   (`test_dump_settings`). The true-node path is therefore checked on the TypeScript side only: on a chart whose true
+   and mean Rāhu are in different signs, the record under each node type has P-1's identities against that chart's
+   own signs, and the two records differ in the nodes' occupancy.
 
 The oracle's tests 1–6 use its own positions, Lagna, yoga items and unknown-time keys (`oracle/py/unknown_time.py`).
 
@@ -610,13 +700,13 @@ The oracle's tests 1–6 use its own positions, Lagna, yoga items and unknown-ti
 
 | Q | Question | Sources | Label | Decision |
 |---|---|---|---|---|
-| Q1 | Is a lord "in the 6th, 8th or 12th" counted from the bhāva it rules or from the Lagna? | From the bhāva: PD 15.20 (the bhāva taken as the Lagna), PD 15.7 ("the lord of the 8 th house reckoned from the Bhava"), [VERIFIED PD 15.4] (the verse before 15.5: "Mal-fics posited in the 6 th, 8 th and 12 th places counted from the Lagna or other Bhava under consideration cause the destruction of the said Bhava"), PD 15.5 (no reference named; no translator's note under ślokas 4–7). From the Lagna: BPHS-G 13.1–2 ("Should he be in Ari/8th/12th, financial conditions will decline"), 18.2 ("Should Yuvati Lord be in Ari, 8th, or Vyaya, the wife will be sickly"), and BPHS 24's results for placements that are 6th or 8th from the bhāva but not dusthānas from the Lagna: 24.21 (the 2nd lord in the 9th, "wealthy"), 24.45 (the 4th lord in the 9th, "dear to one and all"). BPHS-S 11.14–16 (with notes) names the lord's association with the lords of 6, 8, 12, not its place. | **DISPUTED** | **Decision:** `dusthanaFrom` is the count from the bhāva (INSTRUMENTS T1-08's question, "which lords fall 6/8/12 from their own house?"), a count and never a verdict. **Reason:** PD 15.20 and 15.7 count from the bhāva; T1-08 asks that question; the field names its reference. **Other reading:** from the Lagna, which is `lordHouse ∈ {6, 8, 12}`: kept as the `lordHouse` field itself (the thread's target), no field of its own. OV-T-03 records a case where the two differ. |
+| Q1 | Is a lord "in the 6th, 8th or 12th" counted from the bhāva it rules or from the Lagna? | From the bhāva: PD 15.20 (the bhāva taken as the Lagna), [VERIFIED PD 15.4] (the verse before 15.5: "Mal-fics posited in the 6 th, 8 th and 12 th places counted from the Lagna or other Bhava under consideration cause the destruction of the said Bhava"). No reference named: [VERIFIED PD 15.3] ("Of the Lagna and other Bhavas examined in succession, whichever Bhava has its lord occupying the 8 th place": each bhāva is examined in turn, but the point its 8th is counted from is not named), PD 15.5 (no translator's note under ślokas 4–7). Not about a lord's place: [VERIFIED PD 15.7] lists the planets that destroy a bhāva "during their Dasa periods", among them "the lord of the 8 th house reckoned from the Bhava", a count from the bhāva of a daśā lord (§0). From the Lagna: BPHS-G 13.1–2 ("Should he be in Ari/8th/12th, financial conditions will decline"), 18.2 ("Should Yuvati Lord be in Ari, 8th, or Vyaya, the wife will be sickly"), and BPHS 24's results for placements that are 6th or 8th from the bhāva but not duḥsthānas from the Lagna: 24.21 (the 2nd lord in the 9th, "wealthy"), 24.45 (the 4th lord in the 9th, "dear to one and all"). BPHS-S 11.14–16 (with notes) names the lord's association with the lords of 6, 8, 12, not its place. | **DISPUTED** | **Decision:** `dusthanaFrom` is the count from the bhāva (INSTRUMENTS T1-08's question, "which lords fall 6/8/12 from their own house?"), a count and never a verdict. **Reason:** PD 15.20 and 15.4 count from the bhāva, and 15.3 and 15.5, which name no point, stand in the same chapter between them; T1-08 asks that question; the field names its reference. **Other reading:** from the Lagna, which is `lordHouse ∈ {6, 8, 12}`: kept as the `lordHouse` field itself (the thread's target), no field of its own. OV-T-03 records a case where the two differ. |
 | Q2 | Do Rāhu and Ketu rule Aquarius and Scorpio (co-lords)? | JM §1 (co-lords: PVR §9.2, BPHS 47.34–39½; used only where a section says so); Y §1.2 (co-lords never used); BPHS 24 (lords of the bhāvas, the seven) | [VERIFIED JM §1]; decision as Y §1.2 | Single Parāśarī lords; nodes own no sign; T1-08's rule line says `[nodes: no lordship]`. Co-lords would give Scorpio and Aquarius two threads each; not applied. |
 | Q3 | Which reference under an unknown birth time? | R-N; BPHS-G 74.5–9 (bhāvas from Candra's rāśi); UT §7 | ruling | §4.1. The Lagna is never assumed (it is undetermined); the Candra lagna only when every sign holds; otherwise no record. |
 | Q4 | A cycle of three or more lords: a named relation? | No source read names one; PD 6.32 names the two-lord exchange only | [IMPL] | Kind `'cycle'`, no class and no yoga item; T1-08 draws it as a cycle. |
 | Q5 | Bhāva chalit lordship (OV3) | INSTRUMENTS §5 OV3 | SCOPE | Not in this wave; this record is whole-sign only. |
 | Q6 | Orders: members from the smallest house in the map's direction; terminals by first member; exchanges in terminal order; occupants by longitude | none | [IMPL] | As §2.4, §3.3, §3.4: one deterministic order for both sides; the occupant order matches the D1 cell. |
-| Q7 | INSTRUMENTS-PORT §5.3 asks for a JHora lordship table on 5 charts | Searched 2026-12-11 for a published source that states every bhāva lord's placement for one chart, reading web pages only (no downloads): B.V. Raman, *Astrology for Beginners* (archive.org djvu text; its worked charts discuss only the lords a topic needs, e.g. the 4th, 9th, 3rd and 6th lords of one chart); Raman, *How to Judge a Horoscope* vol. 1 (archive.org djvu text, ch. I–IV; Charts 9 and 11 discuss the Lagna lord and the 1st house only); *Three Hundred Important Combinations* and BPHS-S (one to seven stated entries per chart, §8.1). No JHora or other software printout in the literature could be read without downloading it. Searched again 2026-12-11 (fix round 2), web search for a worked chart that places all twelve lords: the one page found with such a table (ishvaram.com "houses in astrology") is an unattributed web guide whose example chart comes from the site's own calculation engine and whose text the page says is machine-drafted and unreviewed: not a book, an almanac page or a printout cited in the literature, so not used. | [IMPL] | No source read states a complete lordship table, so no complete field is marked published (§8). §8.1 uses nine printed charts whose authors state single entries (lords' placements, own houses, one exchange), marked per house; every other entry is derived, by the spec's working and by each implementation independently. The plan's acceptance item stays with the lead (§12 item 4). |
+| Q7 | INSTRUMENTS-PORT §5.3 asks for a JHora lordship table on 5 charts | Searched 2026-12-11 for a published source that states every bhāva lord's placement for one chart, reading web pages only (no downloads): B.V. Raman, *Astrology for Beginners* (archive.org djvu text; its worked charts discuss only the lords a topic needs, e.g. the 4th, 9th, 3rd and 6th lords of one chart); Raman, *How to Judge a Horoscope* vol. 1 (archive.org djvu text, ch. I–IV; Charts 9 and 11 discuss the Lagna lord and the 1st house only); *Three Hundred Important Combinations* and BPHS-S (one to seven stated entries per chart, §8.1). No JHora or other software printout in the literature could be read without downloading it. Searched again 2026-12-11 (fix round 2), web search for a worked chart that places all twelve lords: the one page found with such a table (ishvaram.com "houses in astrology") is an unattributed web guide whose example chart comes from the site's own calculation engine and whose text the page says is machine-drafted and unreviewed: not a book, an almanac page or a printout cited in the literature, so not used. | ruling C4 | No source read states a complete lordship table, so no complete field is marked published (§8). §8.1 uses nine printed charts whose authors state single entries (lords' placements, own houses, one exchange), marked per house; every other entry is derived, by the spec's working and by each implementation independently. **Ruled** (C4, `docs/plan/SCOPE.md`, 2026-12-12): INSTRUMENTS-PORT §5.3's OV row reads "the lordship entries the authors of nine printed charts state, marked per house (IR-OV §8.1), and `houses[].lord` equal to the derived lords on the 500-case cross-check; no complete published lordship table could be read without downloading (IR-OV §10 Q7)". The cross-check half is §9 item 8. A JHora printout is a download, which needs the user's permission, and C4 does not seek one for this pass (§12 item 4). |
 
 ---
 
@@ -650,7 +740,8 @@ The oracle's tests 1–6 use its own positions, Lagna, yoga items and unknown-ti
    `ChartResult.bhavesha is absent until IR-OV lands (IC §9)` (lines 353–355) fails once the seam lands. Replace it
    with `it('ChartResult.bhavesha is present from IR-OV (IR-OV §4.1)', () => { expect(computeChart(INPUT,
    settings).bhavesha?.reference).toBe('lagna') })`, and in the header comment (line 16) drop "`ChartResult.bhavesha`
-   and" so that it names VA2's field only.
+   and" so that it names VA2's field only. Applied by INT (fix round 3 found the test `ChartResult.bhavesha is present
+   from IR-OV (IR-OV §4.1)` in the tree, passing).
 2. **Unknown-time spec** (`docs/spec/unknown-time.md` §7.2, after the "Always flagged" table; INT, answering IC
    §18.9): add "Not keyed: `bhavesha` (IR-OV §4.2). Under an unknown time the record exists only when no
    `bodies.<P>.sign` key is listed, and then every field holds over the window except the order of each house's
@@ -659,12 +750,15 @@ The oracle's tests 1–6 use its own positions, Lagna, yoga items and unknown-ti
    smallest house in the map's direction; sorted by first member (IR-OV §3.3)"; `paths` "per house h (index h − 1):
    h, f(h), … up to and including the first repeated house (IR-OV §3.2)"; `exchanges` "one per terminal of kind
    'exchange', a < b; yogaKey the chart's `parivartana:X-Y` item key, null only without `yogas` (IR-OV §3.4)".
-4. **Plan text** (the lead; not yet ruled): INSTRUMENTS-PORT §5.3's OV row, "JHora lordship table for 5 charts",
-   becomes "the lordship entries the authors of nine printed charts state, marked per house (IR-OV §8.1); no complete
-   published lordship table was found that could be read without downloading (IR-OV §10 Q7)"; INSTRUMENTS T1-08's
-   "engine `countFromX`" becomes "engine `countFromHouse`". Until the lead rules, the acceptance item is open: a
-   complete table from a source that can be read (a book page or a printout cited in the literature) would be added
-   as a vector with every entry marked published.
+   Applied by INT (fix round 4 found the three comments in `instruments.ts` and in IC §4).
+4. **Plan text** (the lead; ruled, C4): INSTRUMENTS-PORT §5.3's OV row, "JHora lordship table for 5 charts",
+   becomes "the lordship entries the authors of nine printed charts state, marked per house (IR-OV §8.1), and
+   `houses[].lord` equal to the derived lords on the 500-case cross-check; no complete published lordship table could
+   be read without downloading (IR-OV §10 Q7)". This is ruling C4's wording (`docs/plan/SCOPE.md`, Port-C rulings,
+   2026-12-12), which closes the item. The lead applies it to the row, because INSTRUMENTS-PORT.md is the lead's
+   file. The cross-check half is §9 item 8. A JHora printout is a download, which needs the user's permission, and
+   C4 does not seek one for this pass. INSTRUMENTS T1-08's "engine `countFromX`" becomes "engine `countFromHouse`"
+   (applied: fix round 4 found T1-08 reading `countFromHouse`).
 5. **S17** (informative, no file change now): the count tag is a count from the bhāva (`12th from 3`), never a word of
    harm (§10 Q1); the class word comes from the yoga item named by `yogaKey`, hidden under `reference: 'moon'`; the
    planet table's Owns column reads `houses[].lord`, and under `'moon'` those are houses counted from the Candra lagna,
@@ -676,4 +770,18 @@ The oracle's tests 1–6 use its own positions, Lagna, yoga items and unknown-ti
    the chart has the field; and compare it, known-time chart against unknown-time chart, as the record counted from
    the Moon with each house's `occupants` as a set (the extractor `/^bhavesha$/`: the chart's own record when its
    reference is `'moon'`, otherwise `bhaveshaFrom('moon', c.bodies.Mo.sign, c.bodies, chartYogaKeys(c))`). The diff
-   is in the landing evidence (`irov/request-soundness.diff`); it claims what §4.2 claims and nothing more.
+   is in the landing evidence (`irov/request-soundness.diff`); it claims what §4.2 claims and nothing more. Applied
+   by INT (fix round 3 found `KEYED_TOP` listing `bhavesha`, with the `/^bhavesha$/` extractor; 31 of 31 cases pass).
+7. **The unknown-time spec's Saturn vector** (`docs/spec/unknown-time.md` §7.2, the rows `vargas.<K>.<P>.sign` and
+   `vargas.<K>.<P>.sameAsD1`; INT): both rows give Saturn's Leo ingress on 1980-03-15 as "05:07:40 IST", the UT1
+   reading rounded. On the app's clock, truncated as the app writes times, it is 05:07:39 IST (OV-D-04, §8.2), as the
+   spec's other rows for that date give it: write "05:07:39 IST" in both rows. Applied by INT (fix round 4 found both
+   rows printing 05:07:39 IST).
+8. **Plan contract text** (the lead): INSTRUMENTS-PORT §5.4's `BhaveshaResult` still comments `paths` as "per house,
+   the hops to its terminal", which is not this record's path (§3.2: for a house on a cycle the path goes once round
+   the cycle, as house 3's [3, 10, 4, 3] in OV-P-R11, although the house is zero hops from its terminal), and has no
+   comment on `terminals` or `exchanges`. Replace the three with IC §4's comments, word for word: `terminals`
+   "members from the smallest house in the map's direction; sorted by first member (IR-OV §3.3)"; `paths` "per house
+   h (index h − 1): h, f(h), … up to and including the first repeated house (IR-OV §3.2)"; `exchanges` "one per
+   terminal of kind 'exchange', a < b; yogaKey the chart's `parivartana:X-Y` item key, null only without `yogas`
+   (IR-OV §3.4)".

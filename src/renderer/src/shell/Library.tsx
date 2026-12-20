@@ -704,11 +704,14 @@ const LibRow = memo(function LibRow({ s, entry, facts, now, selected, active, op
   const zone = chart ? chartZone(chart.input, chart.time) : null
   // Every figure in the display's numerals (`UTC+०५:३०`, `±६० min`), as the chart header writes the same offset and chip.
   const num = (x: string): string => toNumerals(x, fmt.numerals)
-  const offset = chart && zone ? num(zone.kind === 'iana' ? (chart.time.offsetMinutes !== null ? formatOffset(chart.time.offsetMinutes) : zone.label) : zone.label) : null
   // Whether the clock is a birth time: the computed chart's input says, or for a chart the engine refused the saved
   // input (the clock is the user's entry, not a computation); null only while the chart is still on its way (the summary
   // does not say; Requests: E1), or when a refused chart's file could not be read again.
   const known = chart ? chart.input.timeKnown !== false : entry?.error !== undefined ? (entry.timeKnown ?? null) : null
+  // Under an unknown birth time the chart's offset is the working moment's, not the date's (a date the clocks change on
+  // holds two, New York 2021-11-07: SCOPE C175), and the row has no clock for it to belong to, so it states none; the
+  // title keeps the zone id.
+  const offset = chart && zone && known !== false ? num(zone.kind === 'iana' ? (chart.time.offsetMinutes !== null ? formatOffset(chart.time.offsetMinutes) : zone.label) : zone.label) : null
   const waiting = entry === null
   const accRaw = chart && known ? accuracyText(chart.input) : null
   const acc = accRaw !== null ? num(accRaw) : null
@@ -727,7 +730,13 @@ const LibRow = memo(function LibRow({ s, entry, facts, now, selected, active, op
   const frac = prog ? elapsedFraction(prog.startJdUt, prog.endJdUt, now) : 0
   const bornTitle = [
     wall ? `${date}${known === false ? ', birth time unknown' : known ? ` ${clock}` : ''}` : s.wallTime,
-    [wd !== null ? weekdayEnglish(wd) : null, offset ? `${offset}${zone?.kind === 'iana' ? ` (${zone.zone})` : ''}` : null, acc ? `${acc} birth-time uncertainty` : null].filter(Boolean).join(' · '),
+    [
+      wd !== null ? weekdayEnglish(wd) : null,
+      offset ? `${offset}${zone?.kind === 'iana' ? ` (${zone.zone})` : ''}` : known === false && zone?.kind === 'iana' ? zone.zone : null,
+      acc ? `${acc} birth-time uncertainty` : null,
+    ]
+      .filter(Boolean)
+      .join(' · '),
   ]
   return (
     <li

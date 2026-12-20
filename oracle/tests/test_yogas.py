@@ -6,9 +6,10 @@ published-example, enumeration), never from the TypeScript engine. The 300-chart
 shipped predicates against the a-priori bands of Y §9.4.
 
 Package IR-YO (docs/spec/redesign/IR-YO.md, cited YO §x): the refs, label, fact and figure template of every condition
-and item. Its §1 conventions, §2.4 test and label table and §3.1 template table are read from that markdown at test
-time; its §7 vectors (RAMAN-300 Charts 2, 6, 8, 10, 12, 20, 66; the text clauses; the derived Ananya chart) are
-transcribed below from §7, on E10b's placed longitudes.
+and item, and the §4.4 varies fields of an undetermined item, decided on the oracle's own window. Its §1 conventions,
+§2.4 test and label table and §3.1 template table are read from that markdown at test time; its §7 vectors (RAMAN-300
+Charts 2, 6, 8, 10, 12, 20, 66; the text clauses; the derived Ananya charts YO-D-AN and YO-D-AN-Sc) are transcribed
+below from §7, on E10b's placed longitudes, and its §4.4 vectors from §4.4.
 
 Run: python -I -m pytest oracle/tests/test_yogas.py
 """
@@ -23,6 +24,7 @@ if __name__ == "__main__":
 
     raise SystemExit(pytest.main(["-q", "-p", "no:cacheprovider", __file__, *sys.argv[1:]]))
 
+import bisect
 import json
 import os
 import random
@@ -653,25 +655,43 @@ POSITION_ITEMS = ["sunapha", "anapha", "durudhara", "vesi", "vasi", "ubhayachari
                   "budhaditya"]
 
 
-def _ut_day(date):
+_UT_WINDOWS = {}
+
+
+def _ut_window(date):
     """An unknown-time chart of Chennai (13.0878 N, 80.2785 E, 14 m; IST, UTC+05:30 with no DST in 1987, so the
-    zone's window equals the fixed-offset one) on `date`: the oracle's own unknown-time analysis (UT-3 … UT-7) and the
-    oracle's yogas at the working moment with the chart's keys. The sixth value is the pair of charts at the window's
-    first and last instants U0 and U1, each (Lagna, longitudes, retrograde flags)."""
-    import unknown_time as ut  # the unknown-time oracle, an independent module of its own spec
-    place = {"lat": 13.0878, "lon": 80.2785, "elevation": 14.0}
-    s = ut.settings()
-    res = ut.resolve_unknown({"date": date, "place": place, "timeMode": "fixedOffset", "fixedOffsetMinutes": 330,
-                              "timeKnown": False}, s)
-    a = ut.analyse(res, place, True)
-    sky, w = a["sky"], res["working"]["jd"]
-    lons = {p: sky.body(w, p)["lon"] for p in NINE}
-    retro = {p: sky.body(w, p)["retro"] for p in NINE}
-    lagna = astro.lagna(w, place["lat"], place["lon"])
-    signs = [{p: int(sky.body(t, p)["lon"] // 30) for p in NINE} for t in (res["U0"], res["U1"])]
-    ends = tuple((astro.lagna(u, place["lat"], place["lon"]), {p: sky.body(u, p)["lon"] for p in NINE},
-                  {p: sky.body(u, p)["retro"] for p in NINE}) for u in (res["U0"], res["U1"]))
-    return lagna, lons, retro, a["indeterminate"], signs, ends
+    zone's window equals the fixed-offset one) on `date`: the oracle's own unknown-time analysis (UT-3 … UT-7), with its
+    sky, and the Y §4.1 window of its day (unknown_time.yoga_window), computed once per date: (resolution, analysis,
+    place, window)."""
+    if date not in _UT_WINDOWS:
+        import unknown_time as ut  # the unknown-time oracle, an independent module of its own spec
+        place = {"lat": 13.0878, "lon": 80.2785, "elevation": 14.0}
+        s = ut.settings()
+        res = ut.resolve_unknown({"date": date, "place": place, "timeMode": "fixedOffset", "fixedOffsetMinutes": 330,
+                                  "timeKnown": False}, s)
+        a = ut.analyse(res, place, True)
+        win = ut.yoga_window(a["sky"], a["arcs"], res["U0"], res["U1"], place["lat"], place["lon"], s)
+        _UT_WINDOWS[date] = (res, a, place, win)
+    return _UT_WINDOWS[date]
+
+
+def _ut_at(date, t):
+    """`_ut_window(date)`'s chart at the instant `t` (JD UT): (Lagna, longitudes, retrograde flags)."""
+    _res, a, place, _win = _ut_window(date)
+    sky = a["sky"]
+    astro.set_sid_mode(*sky._sid)  # the chart's mode (helpers change it), recorded for astro.lagna (IR-PA3 R13)
+    return (astro.lagna(t, place["lat"], place["lon"]), {p: sky.body(t, p)["lon"] for p in NINE},
+            {p: sky.body(t, p)["retro"] for p in NINE})
+
+
+def _ut_day(date):
+    """`_ut_window(date)`'s chart at its working moment, with what the oracle's yogas read of it: (Lagna, longitudes,
+    retrograde flags, the chart's unknown-time keys, the D1 signs at the window's first and last instants U0 and
+    U1)."""
+    res, a, _place, _win = _ut_window(date)
+    lagna, lons, retro = _ut_at(date, res["working"]["jd"])
+    signs = [{p: int(a["sky"].body(t, p)["lon"] // 30) for p in NINE} for t in (res["U0"], res["U1"])]
+    return lagna, lons, retro, a["indeterminate"], signs
 
 
 def test_applicability_per_item():
@@ -706,7 +726,7 @@ def test_applicability_per_item():
             for it in rr["items"]:
                 c.eq("UT1 %s %s reason only when undetermined" % (label, it["key"]),
                      it["applicabilityReason"] is None, it["applicable"] is True)
-    lagna, lons, retro, keys, signs, _ends = _ut_day((1987, 8, 23))
+    lagna, lons, retro, keys, signs = _ut_day((1987, 8, 23))
     c.eq("Ananya: signs at U0 and U1", signs, [{"Su": 4, "Mo": 3, "Ma": 4, "Me": 4, "Ju": 0, "Ve": 4, "Sa": 7, "Ra": 11,
                                                 "Ke": 5}] * 2)
     # the D1 sign keys only: since the Wave 2A close the varga sign keys vargas.<K>.<P>.sign (K != D1) end in ".sign"
@@ -726,7 +746,7 @@ def test_applicability_per_item():
         c.eq("Ananya %r: every other item reads the Lagna" % patch,
              {x["applicabilityReason"] for x in it.values() if x["applicable"] is not True}, {"birth-time-unknown"})
         c.eq("Ananya %r: presentCount" % patch, r["presentCount"], None)
-    lagna, lons, retro, keys, signs, _ends = _ut_day((1987, 8, 24))
+    lagna, lons, retro, keys, signs = _ut_day((1987, 8, 24))
     c.eq("next day: the Moon Cn -> Le", (signs[0]["Mo"], signs[1]["Mo"]), (3, 4))
     c.eq("next day: Moon sign key", "bodies.Mo.sign" in keys, True)
     it = _items(yg.evaluate(lagna, lons, yg.settings(), False, retro, keys))
@@ -743,18 +763,10 @@ def test_applicability_per_item():
 # differ between instants of the window; every other undetermined item is false/false
 ANANYA_VARY = {"raja:Su-Ma", "raja:Ma-Ve", "raja:Ma-Sa", "dhana:Ma-Me", "viparita.harsha", "viparita.sarala",
                "viparita.vimala"}
-
-
-def _ut_window(date):
-    """`_ut_day`'s chart with the Y §4.1 window of its day (unknown_time.yoga_window) and the oracle's own sky."""
-    import unknown_time as ut  # the unknown-time oracle, an independent module of its own spec
-    place = {"lat": 13.0878, "lon": 80.2785, "elevation": 14.0}
-    s = ut.settings()
-    res = ut.resolve_unknown({"date": date, "place": place, "timeMode": "fixedOffset", "fixedOffsetMinutes": 330,
-                              "timeKnown": False}, s)
-    a = ut.analyse(res, place, True)
-    win = ut.yoga_window(a["sky"], a["arcs"], res["U0"], res["U1"], place["lat"], place["lon"], s)
-    return res, a, place, win
+# A Mercury whose nature comes from the nearest-tie rule: in Libra with Mars, Jupiter, Venus and Saturn (two malefics,
+# two benefics), Venus and Saturn equidistant (5 degrees each side); the Moon in Aries, the Sun in Cancer
+MERCURY_TIE = {"Su": 100.0, "Mo": 5.0, "Ma": 205.0, "Me": 195.0, "Ju": 185.0, "Ve": 190.0, "Sa": 200.0, "Ra": 50.0,
+               "Ke": 230.0}
 
 
 def _outcome(it):
@@ -776,10 +788,8 @@ def test_presence_over_window():
       benefic); under mercuryTieRule = benefic they do not."""
     c = Checker("Y §4.1 presence over the window")
     res, a, place, win = _ut_window((1987, 8, 23))
-    sky, w = a["sky"], res["working"]["jd"]
-    lons = {p: sky.body(w, p)["lon"] for p in NINE}
-    retro = {p: sky.body(w, p)["retro"] for p in NINE}
-    lagna = astro.lagna(w, place["lat"], place["lon"])
+    sky = a["sky"]
+    lagna, lons, retro = _ut_at((1987, 8, 23), res["working"]["jd"])
     c.eq("Ananya: Lagna stable", win["lagnaFree"], False)
     c.eq("Ananya: every Lagna sign has a segment", sorted({int(L // 30) for L, _l, _r in win["points"]}),
          list(range(12)))
@@ -805,7 +815,7 @@ def test_presence_over_window():
         for t in sweep_t:
             kl = {p: sky.body(t, p)["lon"] for p in NINE}
             kr = {p: sky.body(t, p)["retro"] for p in NINE}
-            swe.set_sid_mode(*sky._sid)
+            astro.set_sid_mode(*sky._sid)
             known = _items(yg.evaluate(astro.lagna(t, place["lat"], place["lon"]), kl, s, True, kr))
             for k in und:
                 o, pp = _outcome(known.get(k))
@@ -824,15 +834,115 @@ def test_presence_over_window():
     c.eq("free Lagna: raja:Su-Ma varies, Rucaka does not", free,
          {"raja:Su-Ma": {"presenceVaries": True, "participantsVary": True},
           "mahapurusha.ruchaka": {"presenceVaries": False, "participantsVary": False}})
-    tie = {"Su": 100.0, "Mo": 5.0, "Ma": 205.0, "Me": 195.0, "Ju": 185.0, "Ve": 190.0, "Sa": 200.0, "Ra": 50.0,
-           "Ke": 230.0}
-    one = {"points": [(10.0, tie, {})], "lagnaFree": False}
-    c.eq("Mercury tie: the rule", functional.chart_natures(tie)["Me"]["ruleId"], "mercury-tie-nearest-equidistant")
+    one = {"points": [(10.0, MERCURY_TIE, {})], "lagnaFree": False}
+    c.eq("Mercury tie: the rule", functional.chart_natures(MERCURY_TIE)["Me"]["ruleId"],
+         "mercury-tie-nearest-equidistant")
     c.eq("Mercury tie: Adhi's participants vary", yg.window_presence(one, s, ["adhi"]),
          {"adhi": {"presenceVaries": False, "participantsVary": True}})
     c.eq("Mercury tie broken by the benefic rule", yg.window_presence(
         one, yg.settings({"strength.common.mercuryTieRule": "benefic"}), ["adhi"]),
         {"adhi": {"presenceVaries": False, "participantsVary": False}})
+    c.done()
+
+
+def _combust_reads(items):
+    """The grahas X whose key dignity.combustion.<X> (Y §4 table: combust(X)) some rule or listed cancellation of the
+    items reads."""
+    return {k.rsplit(".", 1)[1] for it in items for k in yg.item_keys(it["conditions"], it["cancellations"])
+            if k.startswith("dignity.combustion.")}
+
+
+def test_combust_read():
+    """Y §4.1 Decision: COMBUST_READ, the grahas at whose combust flag changes the window cuts, is the set of grahas
+    whose flag the catalog reads, under either Gajakesari variant: Jupiter's, through Gajakesari's notCombust under
+    bphs-36.3 (§3.4), and none under moon-kendra. Checked over the 300 charts under the defaults and every sweep patch
+    (each emits every catalog id there) and over the facts of every segment of E2E Ananya's window under both
+    Gajakesari variants."""
+    c = Checker("Y §4.1 COMBUST_READ")
+    want = {"bphs-36.3": ["Ju"], "moon-kendra": []}
+    seen = set()
+    for patch in [{}] + variants.load_variant(os.path.join(_vec.ORACLE, "variants", "yogas.json"))["patches"]:
+        lab = json.dumps(patch, sort_keys=True)
+        results = _case_results(patch)
+        c.eq("%s: every catalog id emitted" % lab,
+             sorted(set(yg.TEMPLATE) - {it["id"] for r in results for it in r["items"]}), [])
+        reads = set().union(*(_combust_reads(r["items"]) for r in results))
+        c.eq("%s: the flags read" % lab, sorted(reads), want[yg.settings(_flat(patch))["yogas.gajakesari"]])
+        seen |= reads
+    _res, _a, _place, win = _ut_window((1987, 8, 23))
+    for patch in ({}, VARIANT_RUN):
+        s = yg.settings(_flat(patch))
+        reads = set().union(*(_combust_reads(yg.catalog_items(yg.Facts(lagna, lons, s, retro), True, s))
+                              for lagna, lons, retro in win["points"]))
+        c.eq("Ananya's window %s: the flags read" % json.dumps(patch), sorted(reads), want[s["yogas.gajakesari"]])
+        seen |= reads
+    c.eq("COMBUST_READ: the flags read under either variant", yg.COMBUST_READ, sorted(seen))
+    c.done()
+
+
+def _window_ends(date):
+    """The ends of the segments of `_ut_window(date)`'s window, recovered from its points: each midpoint's instant from
+    the Moon's longitude there (it increases strictly; bisection on the chart's own Moon over the window), then
+    e_0 = U0 and e_k+1 = 2 m_k - e_k. The last end equals U1 up to the rounding of the instants."""
+    res, a, _place, win = _ut_window(date)
+    sky, U0, U1 = a["sky"], res["U0"], res["U1"]
+    m0 = sky.body(U0, "Mo")["lon"]
+
+    def advance(lon):
+        return (lon - m0) % 360.0
+
+    ends = [U0]
+    for _lagna, lons, _retro in win["points"]:
+        target, lo, hi = advance(lons["Mo"]), U0, U1
+        for _ in range(50):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if advance(sky.body(mid, "Mo")["lon"]) < target else (lo, mid)
+        ends.append(2 * ((lo + hi) / 2) - ends[-1])
+    return ends
+
+
+def test_window_combust_cuts():
+    """Y §4.1 Decision: the window cuts at each change of a combust flag that the catalog reads (COMBUST_READ:
+    Jupiter's) and at no other graha's, whose flags are read at the segments' midpoints and can change inside one.
+    Chennai 1994-11-04 with an unknown time (the oracle's own facts under the default longitude measure, read every
+    minute of the civil day): Jupiter becomes combust at about 00:47:21 IST (its distance from the Sun falls below
+    11°) and the Moon leaves combustion at about 15:22:36 IST (its distance passes 12°); no other flag changes. The
+    segment ends come from _window_ends.
+    - Jupiter's flag at every minute inside a segment, and 1 s inside each of its ends, is its flag at the segment's
+      midpoint, so each change of it lies within 1 s of an end; its flags at the midpoints, with repeats folded, equal
+      the minutes' folded.
+    - No end lies between the two minutes around the Moon's change: its segment holds both of its values."""
+    c = Checker("Y §4.1 window combust cuts")
+    date = (1994, 11, 4)
+    res, _a, _place, win = _ut_window(date)
+    U0, U1 = res["U0"], res["U1"]
+    s = yg.settings()
+
+    def flags(t):
+        lagna, lons, retro = _ut_at(date, t)
+        return yg.Facts(lagna, lons, s, retro).combust
+
+    minutes = [U0 + j / 1440.0 for j in range(1440)] + [U1 - 1e-9]
+    by_minute = [flags(t) for t in minutes]
+    changes = {P: [(j, by_minute[j][P]) for j in range(1440) if by_minute[j][P] != by_minute[j + 1][P]]
+               for P in ("Mo", "Ma", "Me", "Ju", "Ve", "Sa")}
+    c.eq("the flag changes of the day (minute, value before)", changes,
+         {"Mo": [(922, True)], "Ma": [], "Me": [], "Ju": [(47, False)], "Ve": [], "Sa": []})
+    ends = _window_ends(date)
+    c.close("the last recovered end is U1 (s)", (ends[-1] - U1) * 86400.0, 0.0, 1e-3)
+    one_s = 1.0 / 86400.0
+    at_mid = [yg.Facts(lagna, lons, s, retro).combust["Ju"] for lagna, lons, retro in win["points"]]
+    off = []
+    for k, (ea, eb) in enumerate(zip(ends, ends[1:])):
+        reads = [(t, f) for t, f in zip(minutes, by_minute) if ea + one_s < t < eb - one_s]
+        reads += [(t, flags(t)) for t in (ea + one_s, eb - one_s)] if eb - ea > 2 * one_s else []
+        off += [(k, t) for t, f in reads if f["Ju"] != at_mid[k]]
+    c.eq("Jupiter's flag holds on each segment", off, [])
+
+    def fold(xs):
+        return [x for i, x in enumerate(xs) if i == 0 or x != xs[i - 1]]
+    c.eq("Jupiter's flags at the midpoints, folded", fold(at_mid), fold([f["Ju"] for f in by_minute]))
+    c.eq("the Moon's change inside one segment", bisect.bisect(ends, minutes[922]), bisect.bisect(ends, minutes[923]))
     c.done()
 
 
@@ -1358,16 +1468,22 @@ def test_yo_spec_tables():
     c.done()
 
 
+# YO §3.2 A clause with no place, §8 (b): the fact keys of core@1's conditions whose value is null
+_YO_NO_PLACE = ["houseFrom(Mo,Mo)", "houseFrom(none,La)", "houseFrom(none,Mo)"]
+
+
 def _yo_strings_ok(s):
     """YO §1 Encoding: NFC, and every character ASCII or one of the listed six."""
     return unicodedata.normalize("NFC", s) == s and all(ord(ch) < 128 or ch in YOS.chars for ch in s)
 
 
-def _yo_check(c, lab, it, f, constant=None):
+def _yo_check(c, lab, it, f, constant=None, noplace=None):
     """YO §2.5 Y1-Y6 and the §8 (b) checks on one item evaluated with the Facts `f`: refs present and well formed,
     the role in §2.2's set, `from` and `count` by §2.1, the factKey and the label from §2.4, `pass` = the §2.4 test of
-    the value, the strings NFC, the figure template from §3.1. `constant` collects the labels for §8 (c) by
-    ("id", catalog id, condition id, factKey) and by ("key", item key, condition id)."""
+    the value, the strings NFC, the figure template from §3.1, and a condition with no place (§3.2: houses and signs
+    empty, count and role null) exactly when its value is null. `constant` collects the labels for §8 (c) by
+    ("id", catalog id, condition id, factKey) and by ("key", item key, condition id); `noplace` collects the fact keys
+    of the conditions with no place."""
     bind = YOS.bindings(it)
     c.eq(lab + " figure", it["figure"], {"template": YOS.templates[it["id"]]})
 
@@ -1384,6 +1500,8 @@ def _yo_check(c, lab, it, f, constant=None):
         c.eq(w + " factKey (§2.4)", x["factKey"], YOS.fact_key(scope, x["id"], bind))
         c.eq(w + " label (§2.4, §4.1)", x["label"], YOS.label(scope, x["id"], bind))
         c.eq(w + " pass = test(value)", ok, YOS.holds(test, v, f.nature, bind))
+        # the evaluator that YO §4.4 runs on the window's alternatives gives the catalog's value and pass here
+        c.eq(w + " §4.4 evaluator", (yg.fact_value(f, x["factKey"]), yg.holds(f, x["factKey"], test, v)), (v, ok))
         c.eq(w + " strings", (_yo_strings_ok(x["label"]), _yo_strings_ok(x["fact"]), x["label"][:1].isupper(),
                               x["fact"][:1].isupper()), (True, True, True, True))
         c.eq(w + " grahas", r["grahas"], sorted(set(r["grahas"]) & set(NINE), key=NINE.index))
@@ -1411,8 +1529,14 @@ def _yo_check(c, lab, it, f, constant=None):
             if test in ("≥ 1", "= 0"):
                 c.eq(w + " Y2 pass", ok, (r["grahas"] != []) == (test == "≥ 1"))
             c.eq(w + " Y2 members lit", all(bh(f.sign[g]) in r["houses"] for g in r["grahas"]), True)
-        if name == "dignity" and test.startswith("∈"):  # Y3
+        if name == "dignity" and test.startswith("∈"):  # Y3, D1 signs
             c.eq(w + " Y3", ok, f.sign[args[0]] in r["signs"])
+        if name == "d9Sign":  # Y3, navāṃśa signs (YO §2.2, what `signs` holds by role)
+            c.eq(w + " Y3 d9Sign", ok, v in r["signs"])
+        place = (r["houses"], r["signs"], r["count"], r["role"]) != ([], [], None, None)
+        c.eq(w + " no place (§3.2) = value null", place, v is not None)
+        if not place and noplace is not None:
+            noplace.add(x["factKey"])
         if name == "sameSign":  # Y4
             c.eq(w + " Y4", ok, len(r["houses"]) == 1)
         if ok and not veto:
@@ -1421,12 +1545,21 @@ def _yo_check(c, lab, it, f, constant=None):
             constant.setdefault(("id", scope, x["id"], x["factKey"]), set()).add(x["label"])
             constant.setdefault(("key", it["key"], scope, x["id"]), set()).add(x["label"])
     c.eq(lab + " Y5 participants reached", set(it["participants"]) <= reach, True)
+    # YO §4.4 "Where they are set" (IC §4): valueVaries and passVaries on every condition of an undetermined item's own
+    # rule and cancellations, appliesVaries on each of its cancellations; none of the three on an applicable item
+    names = {"valueVaries", "passVaries", "appliesVaries"}
+    undetermined = it["applicable"] is not True
+    c.eq(lab + " §4.4 fields present exactly when undetermined",
+         ([names & set(x) for _s, x, _v in own + vetoes], [names & set(q) for q in it["cancellations"]]),
+         ([{"valueVaries", "passVaries"} if undetermined else set()] * len(own + vetoes),
+          [{"appliesVaries"} if undetermined else set()] * len(it["cancellations"])))
 
 
 def test_yo_invariants():
     """YO §8 (b), (c) on the 300 charts of Y §9.4 under the defaults and every Y §9.5 sweep patch: every condition of
     every item and cancellation has refs, label and fact; Y1-Y6; lists sorted and in range; roles in §2.2's set; labels
-    and fact keys from §2.4; strings NFC; the §3.1 template on every item.
+    and fact keys from §2.4; strings NFC; the §3.1 template on every item; the conditions with no place (§3.2) are
+    those whose value is null, and their fact keys are exactly houseFrom(Mo,Mo), houseFrom(none,La), houseFrom(none,Mo).
     (c): one label per (catalog id, condition id, fact key) across all charts and settings, but for Neecha-bhanga's
     b.*, the one exception of YO §4.1: their label names P, and their fact key houseFrom(Ve,·) serves two keys (Venus
     rules Taurus, the Moon's exaltation sign, and Libra, Saturn's). For Neecha-bhanga, YO §8 (c) asks one label per
@@ -1438,15 +1571,16 @@ def test_yo_invariants():
     for case in _seeded_cases():
         _aya, b = astro.positions(case)
         positions.append((b["As"]["lon"], {p: b[p]["lon"] for p in NINE}, {p: b[p]["retro"] for p in NINE}))
-    constant = {}
+    constant, noplace = {}, set()
     templates = set()
     for patch in patches:
         s = yg.settings(_flat(patch))
         for i, r in enumerate(_case_results(patch)):
             f = yg.Facts(positions[i][0], positions[i][1], s, positions[i][2])
             for it in r["items"]:
-                _yo_check(c, "%s c%d %s" % (json.dumps(patch), i, it["key"]), it, f, constant)
+                _yo_check(c, "%s c%d %s" % (json.dumps(patch), i, it["key"]), it, f, constant, noplace)
                 templates.add(it["figure"]["template"])
+    c.eq("(b) the fact keys of the conditions with no place", sorted(noplace), _YO_NO_PLACE)
     varies = {k: v for k, v in constant.items() if len(v) != 1}
     c.eq("(c) one label per (id, condition, factKey)", {k for k in varies if k[0] == "id"},
          {("id", "neechabhanga", b, "houseFrom(Ve,%s)" % r) for b, r in (("b.lagna", "La"), ("b.moon", "Mo"))})
@@ -1462,8 +1596,9 @@ def test_yo_invariants():
 
 # YO §7: the external vectors. Each entry: (vector id, input, {item key: expectation}); an expectation lists the item's
 # template and, per condition (own, or `cancellations` by ruleId), the fields asserted; `refs` is partial.
-_AN = _chart("Cn", {"Mo": "Cn", "Su": "Le", "Ma": "Le", "Me": "Le", "Ve": "Le", "Ju": "Ar", "Sa": "Sc", "Ra": "Pi",
-                    "Ke": "Vi"})
+_AN_SIGNS = {"Mo": "Cn", "Su": "Le", "Ma": "Le", "Me": "Le", "Ve": "Le", "Ju": "Ar", "Sa": "Sc", "Ra": "Pi", "Ke": "Vi"}
+_AN = _chart("Cn", _AN_SIGNS)  # YO-D-AN: CHART1's signs, Lagna Cancer
+_AN_SC = _chart("Sc", _AN_SIGNS)  # YO-D-AN-Sc: the same graha signs, the Lagna in Scorpio (E2E Ananya's working moment)
 YO_VECTORS = [
     ("YO-P-R02", "E10b-P-R02", {"gajakesari": {"template": "gajakesari", "participants": ["Mo", "Ju"], "conditions": {
         "kendraFromMoon": {"value": 7, "pass": True, "fact": "Jupiter in house 7 from the Moon",
@@ -1549,7 +1684,11 @@ YO_VECTORS = [
             "mercuryMalefic": {"value": "malefic", "pass": True, "fact": "Mercury a natural malefic",
                                "label": "Mercury a malefic, so not required",
                                "refs": {"grahas": ["Me"], "role": "nature"}}}},
-        "neechabhanga:Ve": {"conditions": {"debilitated": {"refs": {"signs": [5]}}}}}),
+        "neechabhanga:Ve": {"conditions": {"debilitated": {"refs": {"signs": [5]}}}},
+        # the default panchadha value beside Raman's "inimical house", a recorded disagreement (YO §0, §7.1; §8 (a))
+        "gajakesari": {"conditions": {"notEnemySign": {
+            "value": "neutral", "pass": True, "label": "Jupiter not in an inimical sign",
+            "fact": "Jupiter in a neutral sign", "refs": {"grahas": ["Ju"], "signs": [], "role": "dignity"}}}}}),
     ("YO-P-R20", "E10b-P-R20", {
         "mahapurusha.hamsa": {"template": "mahapurusha", "conditions": {
             "kendraFromLagna": {"value": 10, "pass": True, "fact": "Jupiter in house 10 from the Lagna",
@@ -1643,6 +1782,20 @@ YO_VECTORS = [
                                                       "refs": {"houses": [3, 5, 9], "from": "Ju", "count": 4}}},
                    "cancellations": {"sakata.cancel.moonKendraFromLagna": {"moonKendraFromLagna": {
                        "value": 1, "pass": True, "refs": {"count": 1, "houses": [1, 4, 7, 10], "veto": True}}}}}}),
+    ("YO-D-AN-Sc", _AN_SC, {
+        # YO §7.3: absent under bphs-36.3; the kendra group holds through kendraFromMoon (the bhāvas from Sc: Cp 3,
+        # Ar 6, Cn 9, Le 10, Li 12), the benefic group fails
+        "gajakesari": {"present": False, "conditions": {
+            "kendraFromLagna": {"group": "kendra", "value": 6, "pass": False,
+                                "fact": "Jupiter in house 6 from the Lagna",
+                                "refs": {"grahas": ["Ju"], "houses": [1, 4, 7, 10], "from": "As", "count": 6}},
+            "kendraFromMoon": {"group": "kendra", "value": 10, "pass": True,
+                               "fact": "Jupiter in house 10 from the Moon",
+                               "refs": {"houses": [3, 6, 9, 12], "from": "Mo", "count": 10}},
+            "beneficConjunct": {"group": "benefic", "pass": False, "fact": "No benefic with Jupiter",
+                                "refs": {"grahas": ["Ju"], "houses": [6], "role": "conjunct"}},
+            "beneficAspect": {"group": "benefic", "pass": False, "fact": "No benefic aspecting Jupiter",
+                              "refs": {"grahas": ["Ju"], "houses": [6], "role": "aspect"}}}}}),
 ]
 
 
@@ -1657,7 +1810,8 @@ def _yo_expect_condition(c, w, x, exp):
 
 def test_yo_vectors():
     """YO §7: the published (RAMAN-300 Charts 2, 6, 8, 10, 12, 20, 66), text-clause and derived vectors, on the
-    placed longitudes of E10b (and Y §4.1's Ananya signs for YO-D-AN), under the default settings."""
+    placed longitudes of E10b (and Y §4.1's Ananya signs for YO-D-AN, with the Lagna in Cancer, and YO-D-AN-Sc, with
+    it in Scorpio), under the default settings."""
     c = Checker("YO §7 vectors")
     for vid, src, items in YO_VECTORS:
         inp = VEC[src]["input"] if isinstance(src, str) else src
@@ -1686,6 +1840,22 @@ def test_yo_vectors():
     block = re.search(r"```json\n(.*?)```", _yo_part("## 6. Output", "## 7."), re.S).group(1)
     r02 = _items(_eval(VEC["E10b-P-R02"]["input"]))["gajakesari"]
     c.eq("YO §6 example", {x["id"]: x for x in r02["conditions"]}["kendraFromMoon"], json.loads(block))
+    c.done()
+
+
+def test_yo_relationship_mode():
+    """YO §0, §7.1, §8 (a): Gajakesari's notEnemySign on Raman's Charts 12 and 2 under both relation modes (JM
+    §3.1-§3.3). Under the default panchadha Jupiter is in a neutral sign on both: on Chart 12 Venus, Jupiter's natural
+    enemy, is its temporal friend in Vi, the 12th from Li; on Chart 2 Mercury, its natural enemy, is its temporal
+    friend in Cn, the 2nd from Ge. Under naisargika the natural enmity alone gives an enemy's sign on both, and the
+    clause fails. Raman says "inimical" on Chart 12 and "neutral" on Chart 2, so no setting reproduces both."""
+    c = Checker("YO §8 (a) relationship mode")
+    for vid in ("E10b-P-R12", "E10b-P-R02"):
+        for mode, want in (("panchadha", ("neutral", True, "Jupiter in a neutral sign")),
+                           ("naisargika", ("enemy", False, "Jupiter in an enemy’s sign"))):
+            gk = _items(_eval(VEC[vid]["input"], {"jaimini": {"dignity": {"relationshipMode": mode}}}))["gajakesari"]
+            x = {y["id"]: y for y in gk["conditions"]}["notEnemySign"]
+            c.eq("%s %s notEnemySign" % (vid, mode), (x["value"], x["pass"], x["fact"]), want)
     c.done()
 
 
@@ -1815,25 +1985,122 @@ def test_yo_navamsha_boundaries():
     c.done()
 
 
+_YO_VARIES = ", varies with birth time"  # YO §4.2 Unknown birth time: the shared varies words
+
+
+def _yo_fold(s):
+    """YO §4.2 `fold`: the marks folded into Latin letters ("tārāgraha" -> "taragraha", "navāṃśa" -> "navamsa")."""
+    return "".join(ch for ch in unicodedata.normalize("NFD", s) if not unicodedata.combining(ch))
+
+
+def _yo_drawn(it):
+    """YO §3.2 The drawn clauses (SCOPE C94, §9 D21): a group of the item's own conditions holds when one of them
+    passes and fails when none does (Y §3: one group OR-ed, the groups AND-ed). A present item draws its own
+    conditions that pass; an absent item the own conditions of the groups that fail. A failing alternative of a group
+    that holds is drawn in neither case."""
+    holds = {x["group"] for x in it["conditions"] if x["pass"]}
+    return [x for x in it["conditions"] if (x["pass"] if it["present"] else x["group"] not in holds)]
+
+
+def _yo_marks(it):
+    """YO §3.2's table, lit and dashed bhāvas: the union of refs.houses over the drawn clauses (_yo_drawn), lit for a
+    present item and dashed for an absent one; the other set is empty. (lit, dashed), each sorted."""
+    houses = sorted({h for x in _yo_drawn(it) for h in x["refs"]["houses"]})
+    return (houses, []) if it["present"] else ([], houses)
+
+
 def _yo_spoken(it):
-    """YO §4.2, §9 D17: the clauses the accessible line speaks, each its fact with the marks folded and its result:
-    every own clause of a present item, the failing ones of an absent item, then the cancellations' clauses."""
-    own = [x for x in it["conditions"] if it["present"] or not x["pass"]]
-    return ["%s: %s" % ("".join(ch for ch in unicodedata.normalize("NFD", x["fact"]) if not unicodedata.combining(ch)),
-                        "passes" if x["pass"] else "fails")
-            for x in own + [y for q in it["cancellations"] for y in q["conditions"]]]
+    """YO §4.2 The clauses spoken, A clause and Unknown birth time, §9 D17, D19 and D21: the clauses the accessible
+    line speaks, each as two sentences, the requirement and its result, then the fact found ("<fold(label)>: passes.
+    <fold(fact)>." or "<fold(label)>: fails. <fold(fact)>."): the clauses the figure draws (_yo_drawn: of a present
+    item its passing own clauses, of an absent one the own clauses of the groups that fail), in the order of the
+    fields, then the cancellations' clauses. An undetermined item's YO §4.4 fields place the varies words, which applicable
+    items never carry: after the result where `passVaries`, after the fact where `valueVaries`, and before the colon
+    of Viparīta's `lordInDusthana` label where the item's `lord` condition has `valueVaries` (Unknown birth time,
+    item 3)."""
+    lord_varies = it["figure"]["template"] == "viparita" and any(
+        x["id"] == "lord" and x.get("valueVaries") for x in it["conditions"])
+
+    def say(x, label_varies):
+        return "%s%s: %s%s. %s%s." % (_yo_fold(x["label"]), _YO_VARIES if label_varies else "",
+                                      "passes" if x["pass"] else "fails", _YO_VARIES if x.get("passVaries") else "",
+                                      _yo_fold(x["fact"]), _YO_VARIES if x.get("valueVaries") else "")
+    return ([say(x, lord_varies and x["id"] == "lordInDusthana") for x in _yo_drawn(it)]
+            + [say(y, False) for q in it["cancellations"] for y in q["conditions"]])
 
 
 def test_yo_spoken_clauses():
-    """YO §4.2, §7.3, §8 (h): on YO-D-AN Gajakesari is absent under bphs-36.3 and its line speaks its two failing
-    clauses; under moon-kendra it is present and its line is T1-09's example, one passing clause."""
+    """YO §4.2 The clauses spoken, A clause and Unknown birth time, §7.3, §8 (h), §9 D19 and D21 (SCOPE C94):
+    - YO-D-AN: Gajakesari is absent under bphs-36.3 and its line speaks the two clauses of its failing benefic group;
+      under moon-kendra it is present and its line speaks its one passing clause, T1-09's example in D19's form.
+    - YO-D-AN-Sc: Gajakesari under bphs-36.3 is absent and speaks the same two clauses, not the failing
+      kendraFromLagna, an alternative of the kendra group, which holds through kendraFromMoon.
+    - YO-P-R02: the present Gajakesari speaks its five passing clauses in the order of the fields, and neither failing
+      alternative (kendraFromLagna, beneficConjunct).
+    - CHART1 computed (Chennai 1987-08-23 04:52 IST, a known time): Lagna Cancer, and the same two clauses under
+      bphs-36.3.
+    - E2E Ananya (the same date and place, unknown time; working moment local noon, Lagna Scorpio), with the oracle's
+      own window (YO §4.4): Gajakesari under bphs-36.3 is absent and undetermined, and speaks beneficConjunct and
+      beneficAspect plain. Its kendraFromLagna fails, with both varies fields true, but its kendra group holds
+      through kendraFromMoon, so it is not spoken, and the figure dashes [6], Jupiter's bhāva, not the kendras from
+      the Lagna. Haṃsa (absent) speaks its two failing groups, the dignity clause plain, then kendraFromLagna with
+      its result and fact marked. Viparīta's Harṣa (the lord of the 6th from Scorpio is Mars, in Leo, the 10th)
+      speaks its failing lordInDusthana, its label, result and fact marked. Its absent Anaphā, an applicable item,
+      speaks its two failing clauses plain, each fact true of the chart: the 12th from the Moon holds no tārāgraha,
+      and Mars, Mercury and Venus stand in the 2nd (D19's reason)."""
     c = Checker("YO spoken clauses")
+    benefic = ["A benefic with Jupiter: fails. No benefic with Jupiter.",
+               "A benefic aspecting Jupiter: fails. No benefic aspecting Jupiter."]
     by_default = _items(_eval(_AN))["gajakesari"]
-    c.eq("bphs-36.3", (by_default["ruleVariant"], by_default["present"], _yo_spoken(by_default)),
-         ("bphs-36.3", False, ["No benefic with Jupiter: fails", "No benefic aspecting Jupiter: fails"]))
+    c.eq("YO-D-AN bphs-36.3", (by_default["ruleVariant"], by_default["present"], _yo_spoken(by_default)),
+         ("bphs-36.3", False, benefic))
     moon_kendra = _items(_eval(_AN, {"yogas": {"gajakesari": "moon-kendra"}}))["gajakesari"]
-    c.eq("moon-kendra", (moon_kendra["present"], _yo_spoken(moon_kendra)),
-         (True, ["Jupiter in house 10 from the Moon: passes"]))
+    c.eq("YO-D-AN moon-kendra", (moon_kendra["present"], _yo_spoken(moon_kendra)),
+         (True, ["Jupiter in a kendra from the Moon: passes. Jupiter in house 10 from the Moon."]))
+    sc = _items(_eval(_AN_SC))["gajakesari"]
+    c.eq("YO-D-AN-Sc bphs-36.3", (sc["ruleVariant"], sc["present"], _yo_spoken(sc)), ("bphs-36.3", False, benefic))
+    r02 = _items(_eval(VEC["E10b-P-R02"]["input"]))["gajakesari"]
+    c.eq("YO-P-R02 present", (r02["ruleVariant"], r02["present"], _yo_spoken(r02)),
+         ("bphs-36.3", True, ["Jupiter in a kendra from the Moon: passes. Jupiter in house 7 from the Moon.",
+                              "A benefic aspecting Jupiter: passes. The Moon aspecting Jupiter.",
+                              "Jupiter not debilitated: passes. Jupiter in a neutral sign.",
+                              "Jupiter not combust: passes. Jupiter not combust.",
+                              "Jupiter not in an inimical sign: passes. Jupiter in a neutral sign."]))
+    # CHART1: 04:52 IST (UTC+05:30) = 1987-08-22 23:22 UT, at _ut_window's Chennai
+    _aya, b = astro.positions({"jd_ut": swe.julday(1987, 8, 22, 23 + 22 / 60), "lat": 13.0878, "lon": 80.2785,
+                               "alt": 14.0})
+    chart1 = _items(yg.evaluate(b["As"]["lon"], {p: b[p]["lon"] for p in NINE}, yg.settings(), True,
+                                {p: b[p]["retro"] for p in NINE}))["gajakesari"]
+    c.eq("CHART1 Lagna Cancer, bphs-36.3",
+         (yg.sign_of(b["As"]["lon"]), chart1["ruleVariant"], chart1["present"], _yo_spoken(chart1)),
+         (3, "bphs-36.3", False, benefic))
+    lagna, lons, retro, keys, _signs = _ut_day((1987, 8, 23))
+    ananya = _items(yg.evaluate(lagna, lons, yg.settings(), False, retro, keys, _ut_window((1987, 8, 23))[3]))
+    gk = ananya["gajakesari"]
+    c.eq("E2E Ananya Lagna Scorpio, Gajakesari",
+         (yg.sign_of(lagna), gk["ruleVariant"], gk["applicable"], gk["present"], _yo_spoken(gk)),
+         (7, "bphs-36.3", "undetermined", False, benefic))
+    gkc = {x["id"]: x for x in gk["conditions"]}
+    c.eq("E2E Ananya Gajakesari: kendraFromLagna fails and varies, its kendra group holds, the figure dashes [6]",
+         ([gkc["kendraFromLagna"][k] for k in ("group", "pass", "valueVaries", "passVaries", "fact")],
+          [gkc["kendraFromMoon"][k] for k in ("group", "pass")], _yo_marks(gk)),
+         (["kendra", False, True, True, "Jupiter in house 6 from the Lagna"], ["kendra", True], ([], [6])))
+    hamsa = ananya["mahapurusha.hamsa"]
+    c.eq("E2E Ananya Hamsa", (hamsa["applicable"], hamsa["present"], _yo_spoken(hamsa)),
+         ("undetermined", False,
+          ["Jupiter in own, mulatrikona or exaltation sign: fails. Jupiter in a neutral sign.",
+           "Jupiter in a kendra from the Lagna: fails, varies with birth time. Jupiter in house 6 from the Lagna, "
+           "varies with birth time."]))
+    harsha = ananya["viparita.harsha"]
+    c.eq("E2E Ananya Harsha", (harsha["applicable"], harsha["present"], _yo_spoken(harsha)),
+         ("undetermined", False,
+          ["Mars in the 6th, 8th or 12th, varies with birth time: fails, varies with birth time. Mars in house 10 from "
+           "the Lagna, varies with birth time."]))
+    c.eq("E2E Ananya Anapha", (ananya["anapha"]["applicable"], ananya["anapha"]["present"],
+                               _yo_spoken(ananya["anapha"])),
+         (True, False, ["A taragraha in the 12th from the Moon: fails. No taragraha in house 12 from the Moon.",
+                        "No taragraha in the 2nd from the Moon: fails. Mars, Mercury and Venus in house 2 from the "
+                        "Moon."]))
     c.done()
 
 
@@ -1848,113 +2115,313 @@ def test_yo_rasi_aspect_throws():
         raise AssertionError("refs(%s) did not raise" % key)
 
 
+def _yo_scoped(it):
+    """An item's conditions with their YO §2.4 scope: its own (scope its catalog id), then each cancellation's (scope
+    the ruleId)."""
+    return [(it["id"], x) for x in it["conditions"]] + [(q["ruleId"], x) for q in it["cancellations"]
+                                                       for x in q["conditions"]]
+
+
 def test_yo_unknown_time():
     """YO §4.3, §5, §8 (b) and (d): under an unknown birth time refs, label and fact are built from the working moment
     (E2E Ananya, Chennai 1987-08-23; the next day, when the Moon changes sign; and 1987-08-04, the Moon and Mars
-    debilitated), and pass the §8 (b) checks. For
-    every applicable item the signs of its lit and dashed bhāvas, its labels and its facts equal those of the same item
-    evaluated at the window's last instant U1."""
+    debilitated), and pass the §8 (b) checks; the YO §4.4 fields come from the oracle's own window. For every
+    applicable item the signs of its lit and dashed bhāvas (YO §3.2, over the drawn clauses: _yo_marks), and the
+    labels and facts of its conditions and of each cancellation's conditions, equal those of the same item evaluated
+    at the window's last instant U1. R-K (_yo_rk)
+    holds against known-time charts at each hour of the window from U0 and at U1."""
     c = Checker("YO unknown time")
-    varying_off_lagna, nulls = set(), set()
+    varying_off_lagna, nulls, noplace = set(), set(), set()
+
+    def clauses(it):
+        return [x for _s, x in _yo_scoped(it)]
     # 1987-08-04: the Moon debilitated in Scorpio and Mars in Cancer, so Neecha-bhanga lists conditions whose value is
-    # null (YO §4.2 item 3)
+    # null (YO §4.4 Consequences; §5 `none` and Self-reference)
     for date in ((1987, 8, 23), (1987, 8, 24), (1987, 8, 4)):
-        lagna, lons, retro, keys, _signs, (first, (lagna1, lons1, retro1)) = _ut_day(date)
+        res, _a, _place, win = _ut_window(date)
+        lagna, lons, retro, keys, _signs = _ut_day(date)
+        U0, U1 = res["U0"], res["U1"]
+        charts = [_ut_at(date, t) for t in [U0 + j * (U1 - U0) / 24 for j in range(24)] + [U1]]
+        lam1 = yg.sign_of(charts[-1][0])
         for patch in ({}, VARIANT_RUN):
             s = yg.settings(_flat(patch))
             f = yg.Facts(lagna, lons, s, retro)
-            work = yg.evaluate(lagna, lons, s, False, retro, keys)
-            last = _items(yg.evaluate(lagna1, lons1, s, True, retro1))
-            ends = (_items(yg.evaluate(first[0], first[1], s, True, first[2])), last)
-            lam1 = yg.sign_of(lagna1)
+            work = yg.evaluate(lagna, lons, s, False, retro, keys, win)
+            samples = [_items(yg.evaluate(L, ls, s, True, rs)) for L, ls, rs in charts]
+            last = samples[-1]
             compared = 0
             for it in work["items"]:
                 lab = "%s %s %s" % (date, json.dumps(patch), it["key"])
-                _yo_check(c, lab, it, f)
-                _yo_rk(c, lab, date, it, ends, varying_off_lagna, nulls)
+                _yo_check(c, lab, it, f, noplace=noplace)
+                _yo_rk(c, lab, date, it, samples, varying_off_lagna, nulls)
                 if it["applicable"] is not True:
                     continue
                 compared += 1
                 other = last[it["key"]]
-                for want in (True, False):
-                    marks = [{(lam + h - 1) % 12 for x in y["conditions"] if x["pass"] is want
-                              for h in x["refs"]["houses"]} for y, lam in ((it, f.sign["La"]), (other, lam1))]
-                    c.eq(lab + (" lit signs" if want else " dashed signs"), marks[0], marks[1])
-                c.eq(lab + " labels", [x["label"] for x in it["conditions"]], [x["label"] for x in other["conditions"]])
-                c.eq(lab + " facts", [x["fact"] for x in it["conditions"]], [x["fact"] for x in other["conditions"]])
+                signs = [[{(lam + h - 1) % 12 for h in hs} for hs in _yo_marks(y)]
+                         for y, lam in ((it, f.sign["La"]), (other, lam1))]
+                for i, what in enumerate((" lit signs", " dashed signs")):
+                    c.eq(lab + what, signs[0][i], signs[1][i])
+                c.eq(lab + " labels", [x["label"] for x in clauses(it)], [x["label"] for x in clauses(other)])
+                c.eq(lab + " facts", [x["fact"] for x in clauses(it)], [x["fact"] for x in clauses(other)])
             c.eq("%s %s applicable items compared" % (date, json.dumps(patch)), compared >= 4, True)
-    # YO §4.2 item 2: on 1987-08-24 the Moon moves Cn -> Le, and facts that read no Lagna vary, Sunaphā's `second`
-    # among them (S2 R16's vector, YO §11 R5)
+    # YO §4.4's 1987-08-24 vector: the Moon moves Cn -> Le, and a fact that reads no Lagna varies, Sunaphā's `second`
     c.eq("08-24: Sunapha's second varies and reads no Lagna",
          ((1987, 8, 24), "sunapha sunapha second") in varying_off_lagna, True)
-    c.eq("conditions whose value is null were checked", sorted(nulls),
-         ["houseFrom(Mo,Mo)", "houseFrom(none,La)", "houseFrom(none,Mo)"])
+    c.eq("conditions whose value is null were checked", sorted(nulls), _YO_NO_PLACE)
+    c.eq("(b) the fact keys of the conditions with no place", sorted(noplace), _YO_NO_PLACE)
     c.done()
 
 
 def _yo_reads_lagna(fact_key):
-    """YO §4.2 Unknown birth time, item 1: the fact key counts from the Lagna or is a lordship."""
+    """YO §4.3 and §4.4's E2E Ananya vector: the fact key counts from the Lagna (houseFrom(X,La), grahasIn(n,La,·),
+    grahasInKendra(La,·)) or is a lordship (lordOf, housesRuled)."""
     name, args = re.fullmatch(r"(\w+)\((.*)\)", fact_key).groups()
     return name in ("lordOf", "housesRuled") or (name in ("houseFrom", "grahasIn", "grahasInKendra")
                                                   and "La" in args.split(","))
 
 
-def _yo_rk(c, lab, date, it, ends, varying_off_lagna, nulls):
-    """YO §4.2 Unknown birth time (R-K) between the working moment and the window's two ends: a condition whose fact or
-    pass differs (or whose item is not listed there) is an undetermined item's; a lordship's pass and
-    houseFrom(none,La)'s never differ; the ones that read no Lagna are collected as (date, "key owner id"). A condition
-    whose value is null (item 3) has, wherever it is listed, the working moment's null, fact and pass; its fact key is
-    collected in `nulls`."""
-    own = [(it["id"], x) for x in it["conditions"]] + [(q["ruleId"], x) for q in it["cancellations"]
-                                                       for x in q["conditions"]]
-    for scope, x in own:
+def _yo_rk(c, lab, date, it, samples, varying_off_lagna, nulls):
+    """YO §8 (d), R-K, between the working moment and known-time charts at instants spread across the window
+    (`samples`, each {item key: item}); a sample can miss a change but never invent one (YO §4.4):
+    - a condition whose fact or pass differs at a sample, or whose item or condition is not listed there, is an
+      undetermined item's;
+    - where the sample's condition has the working moment's fact key, a differing fact needs `valueVaries` and a
+      differing pass `passVaries`; where it has another (Viparīta's {L}), the condition needs `valueVaries` or
+      `passVaries`, and the item's `lord` condition `valueVaries`, so S13 marks the label (YO §4.2 Unknown birth
+      time, item 3);
+    - a lordship's pass and houseFrom(none,La)'s never differ;
+    - the varying conditions that read no Lagna are collected as (date, "key owner id").
+    A condition whose value is null (YO §4.4 Consequences; §5 `none` and Self-reference) has, wherever it is listed,
+    the working moment's null, fact and pass, and both fields false; its fact key is collected in `nulls`."""
+    lord = next((x for x in it["conditions"] if x["id"] == "lord"), None)
+    undetermined = it["applicable"] is not True
+    for scope, x in _yo_scoped(it):
         seen = []
-        for end in ends:
-            other = end.get(it["key"])
-            conds = [] if other is None else ([(other["id"], y) for y in other["conditions"]]
-                                              + [(q["ruleId"], y) for q in other["cancellations"]
-                                                 for y in q["conditions"]])
+        for sample in samples:
+            other = sample.get(it["key"])
+            conds = [] if other is None else _yo_scoped(other)
             seen.append(next((y for sc, y in conds if sc == scope and y["id"] == x["id"]), None))
+        w = "%s %s/%s (%s)" % (lab, scope, x["id"], x["factKey"])
         if x["value"] is None:
             nulls.add(x["factKey"])
-            c.eq("%s %s/%s at the ends" % (lab, scope, x["id"]),
+            c.eq(w + " null wherever listed",
                  {(y["value"], y["fact"], y["pass"]) for y in seen if y is not None} - {(None, x["fact"], x["pass"])},
                  set())
+            if undetermined:
+                c.eq(w + " null: both fields false", (x["valueVaries"], x["passVaries"]), (False, False))
         if all(y is not None and (y["fact"], y["pass"]) == (x["fact"], x["pass"]) for y in seen):
             continue
-        w = "%s %s/%s (%s)" % (lab, scope, x["id"], x["factKey"])
         c.eq(w + " varies, so its item is undetermined", it["applicable"], "undetermined")
+        if undetermined:
+            same = [y for y in seen if y is not None and y["factKey"] == x["factKey"]]
+            c.eq(w + " a sampled change left unmarked (fact, pass)",
+                 (any(y["fact"] != x["fact"] for y in same) and not x["valueVaries"],
+                  any(y["pass"] != x["pass"] for y in same) and not x["passVaries"]), (False, False))
+            if any(y is not None and y["factKey"] != x["factKey"] for y in seen):
+                c.eq(w + " another fact key at a sample: marked, and the lord's value marked",
+                     (x["valueVaries"] or x["passVaries"], lord is not None and lord["valueVaries"]), (True, True))
         if re.match(r"(lordOf|housesRuled)\(|houseFrom\(none,", x["factKey"]):
             c.eq(w + " pass never varies", {y["pass"] for y in seen if y is not None} - {x["pass"]}, set())
         if not _yo_reads_lagna(x["factKey"]):
             varying_off_lagna.add((date, "%s %s %s" % (it["key"], scope, x["id"])))
 
 
+def _yo_fields(it):
+    """An undetermined item's YO §4.4 fields: {(scope, condition id): (valueVaries, passVaries)} and {ruleId:
+    appliesVaries}."""
+    return ({(s, x["id"]): (x["valueVaries"], x["passVaries"]) for s, x in _yo_scoped(it)},
+            {q["ruleId"]: q["appliesVaries"] for q in it["cancellations"]})
+
+
+def _yo_no_window_ok(c, lab, result):
+    """YO §4.4 "A chart with no window" on every undetermined item of `result`: every field true, but a null value's
+    two fields and an `always` test's passVaries false. Returns the fact keys of the null-valued conditions seen."""
+    nulls = set()
+    for it in result["items"]:
+        if it["applicable"] is True:
+            continue
+        for scope, x in _yo_scoped(it):
+            known = x["value"] is not None
+            nulls |= set() if known else {x["factKey"]}
+            c.eq("%s %s %s/%s" % (lab, it["key"], scope, x["id"]), (x["valueVaries"], x["passVaries"]),
+                 (known, known and YOS.rules[(scope, x["id"])][1] != "always"))
+        c.eq("%s %s appliesVaries" % (lab, it["key"]), [q["appliesVaries"] for q in it["cancellations"]],
+             [True] * len(it["cancellations"]))
+    return nulls
+
+
+def test_yo_varies_fields():
+    """YO §4.4 and §8 (i), from the oracle's own window (unknown_time.yoga_window, Y §4.1's segments, each with its
+    conservative alternatives); the fields' placement (present exactly on an undetermined item) is _yo_check's:
+    - E2E Ananya (Chennai 1987-08-23) under both Gajakesari variants: valueVaries exactly where the fact key reads the
+      Lagna and the value is not null; passVaries exactly there but for the tests `always`; appliesVaries exactly for
+      the cancellations with a condition that reads the Lagna, kemadruma.cancel.kendraFromLagna and
+      sakata.cancel.moonKendraFromLagna. On the spoken line (bphs-36.3) Gajakesari's beneficConjunct and
+      beneficAspect are false/false and its kendraFromLagna true/true. The same holds on a window of one segment at
+      the working moment with a free Lagna (every Lagna sign taken).
+    - Chennai 1987-08-24 (the Moon Cn 28.39° at 00:00, Le 10.38° at 24:00): Sunaphā's `second` true/true (Mars,
+      Mercury and Venus in the 2nd before the Moon leaves Cancer, none after), its `twelfthEmpty` false/false.
+    - Chennai 1987-08-04 and 08-05: neechabhanga:Mo's `debilitated` (dignity(Mo)) true/true on the 4th, decided in
+      the first segment, where the Moon is still in Libra and the catalog emits no neechabhanga:Mo, and false/false
+      on the 5th, the Moon in Scorpio all day. On both days its `e` (d9Sign(Mo)) is true/false: the Moon crosses
+      navāṃśa boundaries, and Scorpio holds no Taurus navāṃśa, so `e` fails all day (YO §5, Nakṣatra and pāda
+      boundaries).
+    - Without a window (E2E Ananya and 1987-08-04 with their keys, and E10b-T-UT1 with none): every field true, but a
+      null value's two fields (houseFrom(none,La), houseFrom(none,Mo), houseFrom(Mo,Mo) on 1987-08-04) and an
+      `always` test's passVaries false.
+    - Mercury's nearest tie (MERCURY_TIE, one segment): Y §4.1 takes both natures, so Adhi's mercuryMalefic
+      (nature(Me)) is true/true and its other conditions false/false (§4.4 Known over-marks: a nearest-tie Mercury).
+      With the Moon moved to Capricorn, Amala's tenthFromMoon (grahasIn(10,Mo,ALL): Mars, Mercury, Jupiter, Venus and
+      Saturn in Libra under both natures) has valueVaries true from Mercury's ` (benefic)`/` (malefic)` note alone,
+      and passVaries false (Mars and Saturn are malefic either way): §4.4 compares the fact, not the value alone (§9
+      D20). Under mercuryTieRule = benefic both are false/false."""
+    c = Checker("YO §4.4 varies fields")
+    lagna, lons, retro, keys, _signs = _ut_day((1987, 8, 23))
+    windows = (("window", _ut_window((1987, 8, 23))[3]),
+               ("free Lagna", {"points": [(lagna, lons, retro)], "lagnaFree": True}))
+    for (wlab, win), patch in [(w, p) for w in windows for p in ({}, VARIANT_RUN)]:
+        s = yg.settings(_flat(patch))
+        lab = "Ananya %s %s" % (wlab, json.dumps(patch))
+        r = yg.evaluate(lagna, lons, s, False, retro, keys, win)
+        und = [it for it in r["items"] if it["applicable"] is not True]
+        for it in und:
+            conds, cancels = _yo_fields(it)
+            want = {}
+            for scope, x in _yo_scoped(it):
+                reads = _yo_reads_lagna(x["factKey"]) and x["value"] is not None
+                want[(scope, x["id"])] = (reads, reads and YOS.rules[(scope, x["id"])][1] != "always")
+            c.eq("%s %s conditions" % (lab, it["key"]), conds, want)
+            c.eq("%s %s cancellations" % (lab, it["key"]), cancels,
+                 {q["ruleId"]: any(_yo_reads_lagna(y["factKey"]) for y in q["conditions"])
+                  for q in it["cancellations"]})
+        c.eq(lab + " the cancellations whose applies varies",
+             sorted({q["ruleId"] for it in und for q in it["cancellations"] if q["appliesVaries"]}),
+             ["kemadruma.cancel.kendraFromLagna", "sakata.cancel.moonKendraFromLagna"])
+        if wlab != "window":
+            continue
+        if not patch:
+            gk = _yo_fields(_items(r)["gajakesari"])[0]
+            c.eq("Ananya Gajakesari's spoken clauses", [gk[("gajakesari", k)] for k in (
+                "kendraFromLagna", "beneficConjunct", "beneficAspect")], [(True, True), (False, False), (False, False)])
+        _yo_no_window_ok(c, "Ananya no window %s" % json.dumps(patch), yg.evaluate(lagna, lons, s, False, retro, keys))
+    s = yg.settings()
+    lagna, lons, retro, keys, _signs = _ut_day((1987, 8, 24))
+    sunapha = _items(yg.evaluate(lagna, lons, s, False, retro, keys, _ut_window((1987, 8, 24))[3]))["sunapha"]
+    c.eq("08-24 Sunapha", _yo_fields(sunapha)[0],
+         {("sunapha", "second"): (True, True), ("sunapha", "twelfthEmpty"): (False, False)})
+    for day, want in ((4, (True, True)), (5, (False, False))):
+        lagna, lons, retro, keys, _signs = _ut_day((1987, 8, day))
+        win = _ut_window((1987, 8, day))[3]
+        moon = _items(yg.evaluate(lagna, lons, s, False, retro, keys, win))["neechabhanga:Mo"]
+        c.eq("08-%02d neechabhanga:Mo debilitated" % day, _yo_fields(moon)[0][("neechabhanga", "debilitated")], want)
+        c.eq("08-%02d neechabhanga:Mo e (YO §5)" % day, _yo_fields(moon)[0][("neechabhanga", "e")], (True, False))
+        lagna0, lons0, retro0 = win["points"][0]
+        c.eq("08-%02d first segment: the Moon's sign, and whether neechabhanga:Mo is emitted" % day,
+             (yg.sign_of(lons0["Mo"]), "neechabhanga:Mo" in _items(yg.evaluate(lagna0, lons0, s, True, retro0))),
+             (6, False) if day == 4 else (7, True))
+        if day == 4:
+            c.eq("08-04 no window: the null-valued conditions met",
+                 sorted(_yo_no_window_ok(c, "08-04 no window", yg.evaluate(lagna, lons, s, False, retro, keys))),
+                 _YO_NO_PLACE)
+    inp = VEC["E10b-T-UT1"]["input"]
+    _yo_no_window_ok(c, "UT1 no keys", yg.evaluate(inp["lagna"], inp["lon"], s, False))
+    capricorn = dict(MERCURY_TIE, Mo=285.0)
+    c.eq("Mercury tie, the Moon in Capricorn: the rule", functional.chart_natures(capricorn)["Me"]["ruleId"],
+         "mercury-tie-nearest-equidistant")
+    for rule, adhi_want, amala_want in (("nearest", (True, True), (True, False)),
+                                        ("benefic", (False, False), (False, False))):
+        s = yg.settings({"strength.common.mercuryTieRule": rule})
+        adhi = _items(yg.evaluate(10.0, MERCURY_TIE, s, False, {}, None,
+                                  {"points": [(10.0, MERCURY_TIE, {})], "lagnaFree": False}))["adhi"]
+        conds = _yo_fields(adhi)[0]
+        c.eq("Mercury tie (%s): Adhi's mercuryMalefic" % rule, conds.pop(("adhi", "mercuryMalefic")), adhi_want)
+        c.eq("Mercury tie (%s): Adhi's other conditions" % rule, set(conds.values()), {(False, False)})
+        amala = _items(yg.evaluate(10.0, capricorn, s, False, {}, None,
+                                   {"points": [(10.0, capricorn, {})], "lagnaFree": False}))["amala"]
+        tenth = {x["id"]: x for x in amala["conditions"]}["tenthFromMoon"]
+        c.eq("Mercury tie (%s), the Moon in Capricorn: Amala's tenthFromMoon" % rule,
+             (tenth["value"], tenth["pass"], tenth["valueVaries"], tenth["passVaries"]),
+             (["Ma", "Me", "Ju", "Ve", "Sa"], False) + amala_want)
+    c.done()
+
+
 with open(os.path.join(_vec.ROOT, "test", "fixtures", "external", "IR-YO.json"), encoding="utf-8") as _f:
     YO_FIX = json.load(_f)
+_YO_VECTOR_FIELDS = {"id", "provenance", "source", "publishedClaim", "agreement", "agreementSetting", "agreementNote",
+                     "working", "input", "expected"}
+_YO_AGREEMENT_FIELDS = ["agreement", "agreementNote", "agreementSetting"]
 _YO_ITEM_FIELDS = {"id", "present", "figure", "conditions", "cancellations", "marks"}
 _YO_COND_FIELDS = {"value", "pass", "refs", "label", "fact"}
 
 
-def _yo_fixture_condition(c, w, x, exp):
-    """One condition of IR-YO.json `expected` (each field only when present; an unknown field fails)."""
-    c.eq(w + " fields known", set(exp) - _YO_COND_FIELDS, set())
-    for k in _YO_COND_FIELDS & set(exp):
+def _yo_fixture_condition(w, x, exp):
+    """(what, got, want) for one condition of IR-YO.json `expected` (each field only when present; an unknown field
+    fails)."""
+    out = [(w + " fields known", set(exp) - _YO_COND_FIELDS, set())]
+    for k in sorted(_YO_COND_FIELDS & set(exp)):
         got = {kk: x["refs"][kk] for kk in exp["refs"]} if k == "refs" else x[k]
-        c.eq("%s %s" % (w, k), got, exp[k])
+        out.append(("%s %s" % (w, k), got, exp[k]))
+    return out
+
+
+def _yo_fixture_pairs(vid, got, expected):
+    """(what, got, want) for every field a vector's `expected` states, on the items `got` (item key -> item): the
+    schema's conditions, cancellations, figure, present and id, and the YO §3.2 marks lit, litExcludes, dashed and
+    hatched, formed here from refs, pass, group and present as §3.2 defines them (lit and dashed over the drawn
+    clauses, _yo_marks)."""
+    out = []
+    for key, exp in expected.items():
+        w = "%s %s" % (vid, key)
+        it = got[key]
+        out.append((w + " fields known", set(exp) - _YO_ITEM_FIELDS, set()))
+        out += [("%s %s" % (w, k), it[k], exp[k]) for k in ("id", "present") if k in exp]
+        if "figure" in exp:
+            out.append((w + " figure", it["figure"]["template"], exp["figure"]))
+        cd = {x["id"]: x for x in it["conditions"]}
+        for cid, ce in exp.get("conditions", {}).items():
+            out += _yo_fixture_condition("%s %s" % (w, cid), cd[cid], ce)
+        rc = {q["ruleId"]: q for q in it["cancellations"]}
+        for rid, re_ in exp.get("cancellations", {}).items():
+            out.append(("%s %s fields known" % (w, rid), set(re_) - {"applies", "conditions"}, set()))
+            if "applies" in re_:
+                out.append(("%s %s applies" % (w, rid), rc[rid]["applies"], re_["applies"]))
+            qd = {x["id"]: x for x in rc[rid]["conditions"]}
+            for cid, ce in re_.get("conditions", {}).items():
+                out += _yo_fixture_condition("%s %s %s" % (w, rid, cid), qd[cid], ce)
+        marks = exp.get("marks", {})
+        out.append((w + " marks known", set(marks) - {"lit", "litExcludes", "dashed", "hatched"}, set()))
+        lit, dashed = _yo_marks(it)  # YO §3.2 over the drawn clauses (SCOPE C94)
+        if "lit" in marks:
+            out.append((w + " lit (YO §3.2)", lit, marks["lit"]))
+        if "litExcludes" in marks:
+            out.append((w + " lit excludes", sorted(set(lit) & set(marks["litExcludes"])), []))
+        if "dashed" in marks:
+            out.append((w + " dashed (YO §3.2)", dashed, marks["dashed"]))
+        for rid, hs in marks.get("hatched", {}).items():
+            out.append(("%s hatched %s (YO §3.2)" % (w, rid),
+                        sorted({h for x in rc[rid]["conditions"] for h in x["refs"]["houses"]}), hs))
+    return out
 
 
 def test_yo_fixture():
     """Every vector of test/fixtures/external/IR-YO.json (a second transcription of YO §7, beside YO_VECTORS): its
-    input through the oracle under the default settings, each stated field (schema: conditions, cancellations, figure,
-    present, id, and the YO §3.2 marks lit, litExcludes, dashed and hatched, formed here from refs, pass and present as
-    §3.2 defines them); the
-    positions copied from E10b exactly; the same vector ids as YO §7; a source's parenthesised quote of yogas is
-    yogas' own words (YO-T-NB-moon: "no graha among the seven", YO §5 `none`)."""
+    input through the oracle under the default settings, each field `expected` states (_yo_fixture_pairs); the
+    positions copied from E10b exactly, and a derived vector's graha longitudes YO-D-AN's with its own Lagna (YO-D-AN
+    Cancer, YO-D-AN-Sc Scorpio, YO §7.3); the same vector ids as YO §7; a source's parenthesised quote of yogas is
+    yogas' own words (YO-T-NB-moon: "no graha among the seven", YO §5 `none`).
+    A vector with `agreement` (the schema: published only, 'disagrees-by-setting', with `agreementSetting` and
+    `agreementNote`) is YO-P-R12 alone, the one statement YO §7.1 records as a disagreement (YO §8 (a)). Evaluated
+    under its agreementSetting, relationshipMode naisargika, its expectation fails exactly at Gajakesari's
+    notEnemySign value, pass and fact: Raman's "inimical house" is that setting's value (test_yo_relationship_mode
+    asserts the values)."""
     c = Checker("IR-YO.json vectors")
     c.eq("vector ids = YO §7", [v["id"] for v in YO_FIX["vectors"]], [vid for vid, _src, _exp in YO_VECTORS])
+    own = {vid: src for vid, src, _exp in YO_VECTORS}
     quotes = 0
+    disagreements = {}
     for v in YO_FIX["vectors"]:
+        c.eq(v["id"] + " fields known", set(v) - _YO_VECTOR_FIELDS, set())
         for q in re.findall(r"yogas §[\d.]+ \(([^)]+)\)", v["source"]):  # a quote of yogas is its own words
             c.eq("%s quotes yogas: %s" % (v["id"], q), q.lower() in SPEC.lower(), True)
             quotes += 1
@@ -1963,42 +2430,21 @@ def test_yo_fixture():
             src = VEC[inp["positionsFrom"]]["input"]
             c.eq("%s positions = %s" % (v["id"], inp["positionsFrom"]), (inp["lagna"], inp["lon"]),
                  (src["lagna"], src["lon"]))
-        else:
-            c.eq("%s positions = YO-D-AN's" % v["id"], (inp["lagna"], inp["lon"]), (_AN["lagna"], _AN["lon"]))
-        got = _items(_eval(inp))
-        for key, exp in v["expected"].items():
-            w = "%s %s" % (v["id"], key)
-            it = got[key]
-            c.eq(w + " fields known", set(exp) - _YO_ITEM_FIELDS, set())
-            for k in ("id", "present"):
-                if k in exp:
-                    c.eq("%s %s" % (w, k), it[k], exp[k])
-            if "figure" in exp:
-                c.eq(w + " figure", it["figure"]["template"], exp["figure"])
-            cd = {x["id"]: x for x in it["conditions"]}
-            for cid, ce in exp.get("conditions", {}).items():
-                _yo_fixture_condition(c, "%s %s" % (w, cid), cd[cid], ce)
-            rc = {q["ruleId"]: q for q in it["cancellations"]}
-            for rid, re_ in exp.get("cancellations", {}).items():
-                c.eq("%s %s fields known" % (w, rid), set(re_) - {"applies", "conditions"}, set())
-                if "applies" in re_:
-                    c.eq("%s %s applies" % (w, rid), rc[rid]["applies"], re_["applies"])
-                qd = {x["id"]: x for x in rc[rid]["conditions"]}
-                for cid, ce in re_.get("conditions", {}).items():
-                    _yo_fixture_condition(c, "%s %s %s" % (w, rid, cid), qd[cid], ce)
-            marks = exp.get("marks", {})
-            c.eq(w + " marks known", set(marks) - {"lit", "litExcludes", "dashed", "hatched"}, set())
-            # YO §3.2: an absent item lights nothing and draws its failing clauses only
-            lit = sorted({h for x in it["conditions"] if x["pass"] for h in x["refs"]["houses"]}) if it["present"] else []
-            dashed = sorted({h for x in it["conditions"] if not x["pass"] for h in x["refs"]["houses"]})
-            if "lit" in marks:
-                c.eq(w + " lit (YO §3.2)", lit, marks["lit"])
-            if "litExcludes" in marks:
-                c.eq(w + " lit excludes", sorted(set(lit) & set(marks["litExcludes"])), [])
-            if "dashed" in marks:
-                c.eq(w + " dashed (YO §3.2)", dashed, marks["dashed"])
-            for rid, hs in marks.get("hatched", {}).items():
-                c.eq("%s hatched %s (YO §3.2)" % (w, rid),
-                     sorted({h for x in rc[rid]["conditions"] for h in x["refs"]["houses"]}), hs)
+        else:  # a derived vector (YO §7.3): YO-D-AN's graha longitudes, and the Lagna of its own transcription
+            c.eq("%s graha positions = YO-D-AN's" % v["id"], inp["lon"], _AN["lon"])
+            c.eq("%s Lagna = YO §7.3's" % v["id"], inp["lagna"], own[v["id"]]["lagna"])
+        for what, got, want in _yo_fixture_pairs(v["id"], _items(_eval(inp)), v["expected"]):
+            c.eq(what, got, want)
+        present = sorted(set(_YO_AGREEMENT_FIELDS) & set(v))
+        if present:
+            c.eq(v["id"] + " agreement", (present, v["provenance"], v["agreement"], v["agreementNote"].strip() != ""),
+                 (_YO_AGREEMENT_FIELDS, "published", "disagrees-by-setting", True))
+            alt = _items(yg.evaluate(inp["lagna"], inp["lon"], yg.settings(v["agreementSetting"]),
+                                     inp.get("timeKnown", True)))
+            disagreements[v["id"]] = (v["agreementSetting"], sorted(
+                what for what, got, want in _yo_fixture_pairs(v["id"], alt, v["expected"]) if got != want))
+    c.eq("the disagreements by setting (YO §7.1)", disagreements,
+         {"YO-P-R12": ({"jaimini.dignity.relationshipMode": "naisargika"},
+                       ["YO-P-R12 gajakesari notEnemySign %s" % k for k in ("fact", "pass", "value")])})
     c.eq("a vector quotes yogas", quotes > 0, True)
     c.done()

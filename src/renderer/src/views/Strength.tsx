@@ -8,9 +8,9 @@
  *
  * Every figure is the engine's (D24). Bars are in rūpas (virūpa ÷ 60): a unit conversion, never a new quantity.
  *
- * `StrengthSection` is the whole section (view bar 5): Ṣaḍbala or Aṣṭakavarga, switched on the view bar's right side.
+ * `StrengthSection` is the whole section (view bar 5): Ṣaḍbala, Aṣṭakavarga or Gati, switched on the view bar's right side.
  */
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import type { BhavaBalaRow, ChartResult, PlanetId, PointId, SevenPlanetId, ShadbalaPlanet, VimshopakaScheme } from '@shared/types'
 import { PLANET_IDS, SEVEN_PLANET_IDS } from '@shared/types'
 import { toNumerals, type Numerals } from '@shared/format'
@@ -23,12 +23,16 @@ import { GrahaLabel, GrahaShort, SignShort } from '../components/NameForms'
 import { grahaName, grahaShort, grahaTip, namesOnly, signHeadTip } from '../model/nameForms'
 import { baladiLabel, jagradadiLabel, sanskritMode, type LabelMode } from '../model/names'
 import { DEEPTADI_SCHEME_UNVERIFIED, VARIES_MARKED, VARIES_MARKED_VALUES, deeptadiBasis, deeptadiClauseWords, deeptadiDisputes, deeptadiUnverifiedReason, type DeeptadiClauseWord } from '../model/jaiminiView'
-import { variesOf, vimshopakaVaries } from '../model/vargaView'
+import { UNDETERMINED, UNDETERMINED_TITLE, scoreDayText, scoreRangeTitle, truncFixed, variesOf, vimshopakaDay, type DayRange, type VimshopakaDay } from '../model/vargaView'
+import { kitMeasure } from '../instruments/kit/measure'
+import { unverifiedRules } from '../instruments/strata/layout'
 import { curly } from '../shell/defaultsText'
 import { ViewBarSlot } from '../shell/ViewBar'
 import { sectionDef } from '../shell/viewRegistry'
 import { useApp, useSelectionOnly } from '../state'
 import { Ashtakavarga } from './Ashtakavarga'
+import { RuleItems } from './Vargas'
+import { SuryantaraDial } from '../instruments/suryantara/SuryantaraDial'
 
 // ---------------------------------------------------------------------------------------------------
 // Parts, profiles, labels (display words only)
@@ -288,15 +292,15 @@ function useSelectedGraha(): PlanetId | null {
 // ---------------------------------------------------------------------------------------------------
 
 /**
- * The Strength section (view bar 5): Ṣaḍbala or Aṣṭakavarga, chosen with a small segmented control (a radio group,
+ * The Strength section (view bar 5): Ṣaḍbala, Aṣṭakavarga or Gati, chosen with a small segmented control (a radio group,
  * "Strength view") on the view bar's right side, through the slot Daśā's system and the Vargas' Grid / Matrix use
  * (DESIGN §5 View bar table). The sub-views and their names are the registry's (`sectionDef('strength').subs`); the
  * choice is the section's sub-view (`sub`, kept per chart tab by the shell). Tabs inside the canvas were a component
  * found nowhere else and took a 44 px row from every Strength screen.
  */
-export function StrengthSection({ chart, sub, onSub }: { chart: ChartResult; sub?: string; onSub?: (s: string) => void }): React.JSX.Element {
+export function StrengthSection({ chart, sub, onSub, idPrefix }: { chart: ChartResult; sub?: string; onSub?: (s: string) => void; idPrefix: string }): React.JSX.Element {
   const subs = sectionDef('strength').subs ?? []
-  const cur = sub === 'ashtakavarga' ? 'ashtakavarga' : 'strength'
+  const cur = sub === 'ashtakavarga' || sub === 'gati' ? sub : 'strength'
   return (
     <>
       <ViewBarSlot>
@@ -304,7 +308,15 @@ export function StrengthSection({ chart, sub, onSub }: { chart: ChartResult; sub
           <Segmented label="Strength view" small value={cur} onChange={(v) => onSub?.(v)} options={subs.map((s) => ({ value: s.id, label: <Txt>{s.label}</Txt> }))} />
         </div>
       </ViewBarSlot>
-      {cur === 'ashtakavarga' ? <Ashtakavarga chart={chart} /> : <Strength chart={chart} />}
+      {cur === 'ashtakavarga' ? (
+        <Ashtakavarga chart={chart} idPrefix={idPrefix} />
+      ) : cur === 'gati' ? (
+        <div className="view-strength st-root sy-root">
+          <SuryantaraDial chart={chart} idPrefix={idPrefix} />
+        </div>
+      ) : (
+        <Strength chart={chart} />
+      )}
     </>
   )
 }
@@ -519,7 +531,7 @@ function Shadbala({ chart, sb }: { chart: ChartResult; sb: Record<SevenPlanetId,
   // W14: each figure by its own engine key (`strengthMarks`): a total and its ratio by the graha's
   // `strength.shadbala.total.<P>`, a rank (it orders all seven ratios) by the row's `strength.shadbala.total`, the
   // requirement by its own key (listed only where the record exists at some birth times only). The bars keep their ink
-  // (a picture of the working chart).
+  // (a picture of the working chart), and their titles take the mark where a value they state is listed (SCOPE C143).
   const m = strengthMarks(chart)
   const v = m.rank || SEVEN_PLANET_IDS.some((p) => m.total(p) || m.required(p))
   const rows = SEVEN_PLANET_IDS.map((p) => {
@@ -574,7 +586,8 @@ function Shadbala({ chart, sb }: { chart: ChartResult; sb: Record<SevenPlanetId,
           {rows.map((r, i) => {
             const ok = r.s.ratio >= 1
             const tv = m.total(r.p)
-            const title = `${grahaName(r.p, mode)}: ${r.parts.map((x) => `${x.label} ${f2(x.value)}`).join(', ')}; total ${f2(r.s.rupas)} of ${f2(r.s.required / 60)} required`
+            const own = `${grahaName(r.p, mode)}: ${r.parts.map((x) => `${x.label} ${f2(x.value)}`).join(', ')}; total ${f2(r.s.rupas)} of ${f2(r.s.required / 60)} required`
+            const title = tv || m.required(r.p) || SB_PARTS.some((d) => m.component(d.key, r.p)) ? variesTip(own) : own
             const rankTip = rankTitle(collide, i, ratios, 'ratio', '×', numerals)
             return (
               <tr key={r.p} className={sel === r.p ? 'sel' : undefined}>
@@ -600,9 +613,10 @@ function Shadbala({ chart, sb }: { chart: ChartResult; sb: Record<SevenPlanetId,
                   ) : (
                     <span className="ck" aria-hidden="true" />
                   )}
-                  {!ok && <span className="visually-hidden">below the required minimum</span>}
+                  {/* a marked ratio says no verdict, as it draws no check (SCOPE C143) */}
+                  {!ok && !tv && <span className="visually-hidden">below the required minimum</span>}
                 </td>
-                <td className="r rank" title={rankTip}>
+                <td className="r rank" title={m.rank ? variesTip(rankTip) : rankTip}>
                   <Varies on={m.rank} own={rankTip}>
                     {ranks[i]}
                   </Varies>
@@ -748,17 +762,21 @@ function Components({ chart, sb }: { chart: ChartResult; sb: Record<SevenPlanetI
   )
 }
 
-/** A 0–max mini bar with ticks (the Vargas Viṃśopaka grammar, DESIGN §5): track, ink fill, ticks every `every`. */
-function MiniBar({ value, max, every, title }: { value: number; max: number; every: number; title?: string }): React.JSX.Element {
+/**
+ * A 0–max mini bar with ticks (the Vargas Viṃśopaka grammar, DESIGN §5): track, ink fill, ticks every `every`. `to`: the
+ * birth day's highest value, drawn from `value` as the Vargas view's span (`.mb-span`); `value` null: no fill (none known).
+ */
+function MiniBar({ value, to, max, every, title }: { value: number | null; to?: number; max: number; every: number; title?: string }): React.JSX.Element {
   const ticks: number[] = []
   for (let t = every; t < max; t += every) ticks.push(t)
-  const w = Math.max(0, Math.min(100, (value / max) * 100))
+  const pct = (x: number): number => Math.round(Math.max(0, Math.min(100, (x / max) * 100)) * 1000) / 1000
   return (
     <span className="mb" title={title} aria-hidden="true">
       {ticks.map((t) => (
         <s key={t} style={{ left: `${(t / max) * 100}%` }} />
       ))}
-      <i style={{ width: `${Math.round(w * 1000) / 1000}%` }} />
+      {value !== null && <i style={{ width: `${pct(value)}%` }} />}
+      {value !== null && to !== undefined && <i className="mb-span" style={{ left: `${pct(value)}%`, width: `${pct(to) - pct(value)}%` }} />}
     </span>
   )
 }
@@ -1209,8 +1227,10 @@ function BhavaBala({ chart, rows }: { chart: ChartResult; rows: readonly BhavaBa
   const system = settingInForce(chart, 'strength.bhavaBala.bhavaSystem')
   // The engine judges Bhāva bala only as part of the whole record (`strength`: no bhāva has a key of its own), and every
   // bhāva's total moves with the Lagna, as does the sign of its madhya: each total, rank and sign takes the mark, the
-  // bhāva's number never. The bars keep their ink (a picture of the working chart).
+  // bhāva's number never. The bars keep their ink (a picture of the working chart); every title in the row, the bar's
+  // and the row head's included, takes the mark (SCOPE C143).
   const v = varies(chart, 'strength')
+  const tip = (own: string | undefined): string | undefined => (v ? variesTip(own) : own)
   return (
     <section className="panel st-bb" aria-labelledby={headId}>
       <PanelHead id={headId} iast="Bhāva bala" deva="भावबल" note={`${system ? `${system.label} bhāvas · ` : ''}rūpas`} varies={v} />
@@ -1239,27 +1259,31 @@ function BhavaBala({ chart, rows }: { chart: ChartResult; rows: readonly BhavaBa
           </tr>
         </thead>
         <tbody>
-          {lays.map(({ r, parts, layout }, i) => (
-            <tr key={r.bhava}>
-              <th scope="row" title={`Bhāva ${n(r.bhava)}: ${signHeadTip(r.sign, mode, display)}`}>
-                <span className="bh">{n(r.bhava)}</span>
-                <Varies on={v} own={`Bhāva ${n(r.bhava)}: ${signHeadTip(r.sign, mode, display)}`}>
-                  <SignShort s={r.sign} className="gname" />
-                </Varies>
-              </th>
-              <td className="bar">
-                <StrengthBar layout={layout} domain={domain} ticks={ticks} title={`Bhāva ${n(r.bhava)}: ${parts.map((x) => `${x.label} ${f2(x.value)}`).join(', ')}; total ${f2(r.total / 60)}`} />
-              </td>
-              <td className="r t1">
-                <Varies on={v}>{f2(r.total / 60)}</Varies>
-              </td>
-              <td className="r rank" title={rankTitle(collide, i, totals, 'total', '', numerals)}>
-                <Varies on={v} own={rankTitle(collide, i, totals, 'total', '', numerals)}>
-                  {ranks[i]}
-                </Varies>
-              </td>
-            </tr>
-          ))}
+          {lays.map(({ r, parts, layout }, i) => {
+            const head = `Bhāva ${n(r.bhava)}: ${signHeadTip(r.sign, mode, display)}`
+            const rankTip = rankTitle(collide, i, totals, 'total', '', numerals)
+            return (
+              <tr key={r.bhava}>
+                <th scope="row" title={tip(head)}>
+                  <span className="bh">{n(r.bhava)}</span>
+                  <Varies on={v} own={head}>
+                    <SignShort s={r.sign} className="gname" />
+                  </Varies>
+                </th>
+                <td className="bar">
+                  <StrengthBar layout={layout} domain={domain} ticks={ticks} title={tip(`Bhāva ${n(r.bhava)}: ${parts.map((x) => `${x.label} ${f2(x.value)}`).join(', ')}; total ${f2(r.total / 60)}`)} />
+                </td>
+                <td className="r t1">
+                  <Varies on={v}>{f2(r.total / 60)}</Varies>
+                </td>
+                <td className="r rank" title={tip(rankTip)}>
+                  <Varies on={v} own={rankTip}>
+                    {ranks[i]}
+                  </Varies>
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
       <StrengthLegend parts={BB_PARTS} deduction={deducted.length ? `Negative ${deducted.join(' and ')}, deducted` : undefined} />
@@ -1274,18 +1298,32 @@ function Vimshopaka({ chart }: { chart: ChartResult }): React.JSX.Element | null
   const headId = useId()
   const vs = chart.vargas.vimshopaka
   const grahas = PLANET_IDS.filter((p) => SCHEMES.some((s) => vs[s.key][p]))
-  // Each score is marked by the engine's own key for that graha and scheme (vargaView `vimshopakaVaries`), as the Vargas
-  // view marks it. The coarse `vargas.vimshopaka` had greyed every score, five the day cannot move among them on the
-  // e2e unknown-time chart (W8; QA: Su and Ve in Saptavarga, Su, Me and Ve in Ṣaḍvarga). The tag only when one is marked.
+  // Each score over the birth day by the one lookup the Vargas view and the strata read (vargaView `vimshopakaDay`;
+  // ruling C7): under a known time the score; under an unknown time VA2's day range, printed plain (`9.15–14.00`), the
+  // score alone where the day holds it, and `undetermined` in the shared mark where the engine gives none. None prints
+  // the working moment's score: one number misstates an unknown-time chart. The tag only where a cell is undetermined.
   const vr = variesOf(chart)
-  const scoreVaries = (scheme: VimshopakaScheme, p: PlanetId): boolean => vs[scheme][p] !== undefined && vimshopakaVaries('score', scheme, p, vr)
-  const v = grahas.some((p) => SCHEMES.some((s) => scoreVaries(s.key, p)))
+  const dayOf = (scheme: VimshopakaScheme, p: PlanetId): VimshopakaDay | null => vimshopakaDay(chart, scheme, p, vr)
+  const text = (sd: DayRange | null): string => (sd === null ? UNDETERMINED : sd.lo === sd.hi ? f2(sd.lo) : num(scoreDayText(sd)))
+  const days = grahas.flatMap((p) => SCHEMES.map((s) => dayOf(s.key, p))).filter((d): d is VimshopakaDay => d !== null)
+  const v = days.some((d) => d.score === null)
+  // the figures' column takes the widest figure (a range is wider than a score), one width in every column, so the four
+  // bar tracks stay one width and their lengths compare
+  const figW = Math.max(40, ...days.map((d) => Math.ceil(kitMeasure(text(d.score), 12, 400)) + 1))
+  // the UNVERIFIED Viṃśopaka settings in force, named with their Badges under the head as the Vargas table's note names
+  // them (SCOPE C151, C142): the scores below are those settings' (U6 §2.3)
+  const rules = unverifiedRules(chart.settings.vargas.vimshopaka)
   if (grahas.length === 0) return null
-  // The Vargas view's Viṃśopaka bars (DESIGN §5 `.vb`): one quantity, one drawing on both tabs, the varies marks included.
+  // The Vargas view's Viṃśopaka bars (DESIGN §5 `.vb`): one quantity, one drawing on both tabs, the day's span included.
   return (
     <section className="panel st-vs" aria-labelledby={headId}>
       <PanelHead id={headId} iast="Viṃśopaka bala" deva="विंशोपक" note={num('of 20 · ticks at 5, 10 and 15')} varies={v} variesTitle={VARIES_MARKED} />
-      <table className="ptable st-vst">
+      {rules.length > 0 && (
+        <p className="h-note st-vs-rules">
+          Rules in force: <RuleItems rules={rules} />.
+        </p>
+      )}
+      <table className="ptable st-vst" style={{ '--vs-fig': `${figW}px` } as CSSProperties}>
         <colgroup>
           <col className="c-g" />
           {SCHEMES.map((s) => (
@@ -1307,24 +1345,36 @@ function Vimshopaka({ chart }: { chart: ChartResult }): React.JSX.Element | null
             <tr key={p} className={sel === p ? 'sel' : undefined}>
               <GrahaCell p={p} />
               {SCHEMES.map((s) => {
-                const v = vs[s.key][p]
-                const sv = scoreVaries(s.key, p)
-                const gv = v !== undefined && vimshopakaVaries('grade', s.key, p, vr)
-                const grade = v ? GRADE_WORDS[v.grade] : undefined
-                return (
-                  <td key={s.key} className={sv ? 'is-varies' : undefined}>
-                    {v ? (
-                      <span className="vb" title={`${s.label}: ${f2(v.score)} of ${n(20)}${sv ? VARIES_SR : ''}${grade ? `, ${grade}${gv ? VARIES_SR : ''}` : ''}`}>
-                        <MiniBar value={v.score} max={20} every={5} />
-                        <span className="v">
-                          <Varies on={sv} own={`${s.label}: ${f2(v.score)} of ${n(20)}${grade ? `, ${grade}${gv ? VARIES_SR : ''}` : ''}`}>
-                            {f2(v.score)}
-                          </Varies>
-                        </span>
-                      </span>
-                    ) : (
+                const d = dayOf(s.key, p)
+                if (!d)
+                  return (
+                    <td key={s.key}>
                       <None />
-                    )}
+                    </td>
+                  )
+                const sd = d.score
+                const grades = d.grades === null ? UNDETERMINED : d.grades.map((g) => GRADE_WORDS[g] ?? g).join(' or ')
+                const said = sd === null ? UNDETERMINED : sd.lo === sd.hi ? `${f2(sd.lo)} of ${n(20)}` : `${num(truncFixed(sd.lo, 2))} to ${num(truncFixed(sd.hi, 2))} of ${n(20)} over the birth day`
+                return (
+                  <td key={s.key} className={sd === null ? 'is-varies' : undefined}>
+                    <span className="vb" title={`${s.label}: ${said}, ${grades}`}>
+                      <MiniBar value={sd?.lo ?? null} to={sd && sd.lo < sd.hi ? sd.hi : undefined} max={20} every={5} />
+                      <span className="v">
+                        {sd === null ? (
+                          // the shared mark with its own title: no value is shown, so not the varies mark's (W16)
+                          <span className="st-undet vy" title={UNDETERMINED_TITLE}>
+                            {UNDETERMINED}
+                          </span>
+                        ) : sd.lo === sd.hi ? (
+                          f2(sd.lo)
+                        ) : (
+                          <span className="st-rng" title={num(scoreRangeTitle(sd))}>
+                            {num(scoreDayText(sd))}
+                            <span className="visually-hidden"> over the birth day</span>
+                          </span>
+                        )}
+                      </span>
+                    </span>
                   </td>
                 )
               })}

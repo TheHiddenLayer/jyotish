@@ -890,13 +890,14 @@ const capRuns = (runs: SayRun[]): SayRun[] => {
  * when only the pada moves, the nakṣatra holds (`Āśleṣā`) and the pada is said to move. With U = 0 (an exact time) it
  * says how long each value lasts instead, with the day when an edge falls on another date.
  *
- * Beyond the polar rule (`lagnaComputed` false, astro-core §1.4.4, the `SENSITIVITY_LAGNA_POLAR` note) the engine reports
- * no lagna fact, and the sentence says so first: the lagna is never left out without a word. A window the chart does
- * not record (`uncertaintySource` `settings`: the Settings default) is said as assumed ("Within the assumed ±5 min …"),
- * never as the native's own uncertainty.
+ * Beyond the polar rule (`lagnaComputed` false, astro-core §1.4.4) the engine reports no lagna fact, and the sentence
+ * says so first, in the engine's own words, its `SENSITIVITY_LAGNA_POLAR` note up to the colon (W4, W17: the Sandhi
+ * Ladder's polar row says the whole note; the caution under the sentence gives its second half): the lagna is never
+ * left out without a word. A window the chart does not record (`uncertaintySource` `settings`: the Settings default)
+ * is said as assumed ("Within the assumed ±5 min …"), never as the native's own uncertainty.
  */
 export function sensitivitySentence(s: SensitivityResult, n: SensitivityNames): SayRun[] {
-  const polar: SayRun[] = s.lagnaComputed ? [] : [plain('The Lagna is not tested this close to the pole.')]
+  const polar: SayRun[] = s.lagnaComputed ? [] : [plain('Lagna stability windows are not computed this close to the pole.')]
   const said = moonAndLagnaRuns(s, n)
   if (said.length === 0) return polar
   if (polar.length === 0) return said

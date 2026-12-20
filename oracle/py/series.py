@@ -7,9 +7,12 @@ spec delegates elsewhere:
   core.positions.topocentric, read from the dump case's calc patch), the sidereal-mode set-up `apply_sidereal_mode`
   (AC §2.4, the USER parameters of §2.4.1 included), the range assertion `check_range` and the usable range
   JD_MIN / JD_MAX (AC §1.3.1: 2378496.548 / 2597641.493), and the Moon phase `moon_phase` (AC §2.8);
-- dump_settings.py: the dump case's calc patch.
+- dump_settings.py: the dump case's calc patch;
+- synodic.py: `leg_sense`, the `sense` of each elongation series (IR-SU §4.1, SCOPE C3, C29; field owner IR-SU),
+  written from docs/spec/redesign/IR-SU.md with SU1's own r and bisection.
 The TypeScript sources of the package (src/engine/series.ts, src/engine/dumpExt/series.ts,
-src/shared/astro/houseFrom.ts) were NOT read (N-version discipline, plan-fixes §0.2 rule 2).
+src/shared/astro/houseFrom.ts, and src/engine/synodic.ts for `sense`) were NOT read (N-version discipline,
+plan-fixes §0.2 rule 2).
 
 Instants are JD UT (float64). Every expression is evaluated as SKY §1 writes it, one IEEE-754 rounding per operation,
 so the patches and the sample instants equal the engine's bit for bit (SKY §2.1).
@@ -34,6 +37,7 @@ import swisseph as swe
 
 import astro
 import dump_settings
+import synodic
 
 # ---------------------------------------------------------------------------------------------
 # SKY §1 conventions
@@ -44,7 +48,10 @@ JD_MIN = astro.JD_MIN  # jdUtMin, the static copy of ephemerisRange() (AC §1.3.
 JD_MAX = astro.JD_MAX
 MAX_WINDOW_DAYS = 120 * 365.25  # SKY §3.1
 
-# SKY §1 P(t, B, s, geo): swe_calc_ut(t, ipl, SEFLG_SWIEPH | SEFLG_SPEED | SEFLG_SIDEREAL [| SEFLG_TOPOCTR])
+# SKY §1 P(t, B, s, geo): swe_calc_ut(t, ipl, SEFLG_SWIEPH | SEFLG_SPEED | SEFLG_SIDEREAL [| SEFLG_TOPOCTR]). Under
+# TRUE_CITRA, TRUE_REVATI and TRUE_PUSHYA, SKY §1 gives P as AC §2.2.1 (4) (Port-C ruling C1): the call with
+# SEFLG_NONUT in place of SEFLG_SIDEREAL, lon = norm(xx[0] − M(t)), speedLon = xx[3] − Ṁ(t). astro.calc_ut forms
+# either from these flags.
 FLAGS = swe.FLG_SWIEPH | swe.FLG_SPEED | swe.FLG_SIDEREAL
 SE_ID = {"Su": swe.SUN, "Mo": swe.MOON, "Ma": swe.MARS, "Me": swe.MERCURY, "Ju": swe.JUPITER, "Ve": swe.VENUS,
          "Sa": swe.SATURN}
@@ -86,7 +93,8 @@ VARIANTS = {"series-ext": [
 
 
 class SeriesError(Exception):
-    """An engine error with an EngineErrorCode (`INVALID_INPUT`, `DATE_OUT_OF_RANGE`, `EPHEMERIS_ERROR`)."""
+    """An engine error with an EngineErrorCode (`INVALID_INPUT`, `DATE_OUT_OF_RANGE`, `EPHEMERIS_ERROR`,
+    `EPHEMERIS_FILE`)."""
 
     def __init__(self, code, message):
         Exception.__init__(self, "%s: %s" % (code, message))
@@ -133,15 +141,17 @@ def cal_settings(s):
 
 def position(t, ipl, flags):
     """SKY §1 P(t, B): one swe_calc_ut under the sidereal mode (and the observer, with SEFLG_TOPOCTR in `flags`) set by
-    the caller. lon = norm(xx[0]); lat = xx[1] (nodes +0); distanceAu = xx[2]; speedLon = xx[3]; speedLat = xx[4]
-    (nodes +0); speedDist = xx[5] (AU/day). An SE error or a result without SEFLG_SWIEPH is EPHEMERIS_ERROR."""
+    the caller, through astro.calc_ut (AC §2.2.1 (4) under TRUE_CITRA, TRUE_REVATI and TRUE_PUSHYA). lon = norm(xx[0]);
+    lat = xx[1] (nodes +0); distanceAu = xx[2]; speedLon = xx[3]; speedLat = xx[4] (nodes +0); speedDist = xx[5]
+    (AU/day). An SE error (flag < 0) is EPHEMERIS_ERROR; a result without
+    SEFLG_SWIEPH (the Moshier fallback, never accepted) is EPHEMERIS_FILE (SKY §1, §3.1; AC §1.3)."""
     astro.check_range(t)
     try:
-        xx, ret = swe.calc_ut(t, ipl, flags)
+        xx, ret = astro.calc_ut(t, ipl, flags)
     except swe.Error as e:  # pyswisseph raises where SE returns a negative flag
         raise SeriesError("EPHEMERIS_ERROR", str(e))
     if (ret & swe.FLG_SWIEPH) == 0:
-        raise SeriesError("EPHEMERIS_ERROR", "calc_ut gave no Swiss Ephemeris result for body %d (flag %d)"
+        raise SeriesError("EPHEMERIS_FILE", "calc_ut gave no Swiss Ephemeris result for body %d (flag %d)"
                           % (ipl, ret))
     node = ipl in (swe.MEAN_NODE, swe.TRUE_NODE)
     return {"lon": astro.norm(xx[0]), "lat": 0.0 if node else xx[1], "distanceAu": xx[2], "speedLon": xx[3],
@@ -352,7 +362,8 @@ def _sample(t, body, node_type, flags):
 
 def transit_series(bodies, start, end, s=None, place=None, elongation=False):
     """SKY §3 TransitSeries for `bodies` over [start, end] under the settings snapshot s (settings() when None); the
-    observer is `place` ({lat, lon, alt}, the natal place) when s is topocentric. Raises SeriesError."""
+    observer is `place` ({lat, lon, alt}, the natal place) when s is topocentric. Each elongation series carries its
+    `sense` (SKY §3.5; IR-SU §4.1). Raises SeriesError."""
     s = settings() if s is None else s
     _check_window(start, end)
     _check_bodies(bodies)
@@ -380,6 +391,8 @@ def transit_series(bodies, start, end, s=None, place=None, elongation=False):
         series.append({"body": body, "patches": patches, "maxErrorDeg": m})
         if elongation and body != "Su":
             elong.append({"body": body, "patches": epatches, "maxErrorDeg": m + max_error("Su", topo, node_type)})
+    for b in elong:  # SKY §3.5 `sense` (IR-SU §4.1), after every sample, so it never interleaves with their SE state
+        b["sense"] = synodic.leg_sense(b["body"], start, end, s)
     return {"start": start, "end": end,
             "basis": {"ayanamsa": s["core.ayanamsa.mode"], "nodes": node_type, "topocentric": topo},
             "series": series, "elongation": elong if elongation else None}
@@ -496,9 +509,17 @@ def _transit_json(tr):
                     "patches": [patch(p, "lon", "speed", ("lon", "speed")) for p in b["patches"]]}
                    for b in tr["series"]],
         "elongation": [{"body": b["body"], "max_error_deg": b["maxErrorDeg"],
-                        "patches": [patch(p, "e", "eRate", ("e", "e_rate")) for p in b["patches"]]}
+                        "patches": [patch(p, "e", "eRate", ("e", "e_rate")) for p in b["patches"]],
+                        "sense": _sense_json(b["sense"])}
                        for b in tr["elongation"]],
     }
+
+
+def _sense_json(sense):
+    """IR-SU §8.4: the `sense` leaf, null or {at_start, turns: [{t_jd, sense}]}."""
+    if sense is None:
+        return None
+    return {"at_start": sense["atStart"], "turns": [{"t_jd": t["jdUt"], "sense": t["sense"]} for t in sense["turns"]]}
 
 
 SUN_MOON_KEYS = (("sun_lon", "sunLon"), ("sun_speed", "sunSpeed"), ("moon_lon", "moonLon"), ("moon_speed", "moonSpeed"),
@@ -542,11 +563,15 @@ RATE_LEAVES = ("speed", "e_rate", "sun_speed", "moon_speed", "elong_rate", "yoga
 def TOLERANCE(path):
     """SKY §8.3 / compare.py hook, by the last key name of the path (a list element's path ends in its index, an int
     when compared and a digit string in compare.print_stats): the angle lists 1e-6° circular; the rate lists 1e-6 °/d;
+    a turn's `t_jd` 1e-5 d (IR-SU §8.4: both sides bisect the same brackets, as `synodic-ext`'s `_jd` keys);
     everything else that is a float (phase_k, phase_k_rate, start_jd, end_jd, t0_jd, step_days, max_error_deg,
-    max_error_phase) 1e-9. Ints, bools, strings and list lengths are compared exactly by compare.py."""
+    max_error_phase) 1e-9. Ints, bools, strings (`at_start`, `sense`) and list lengths are compared exactly by
+    compare.py."""
     name = next((p for p in reversed(path) if isinstance(p, str) and not p.isdigit()), "")
     if name in ANGLE_LEAVES:
         return 1e-6, True
     if name in RATE_LEAVES:
         return 1e-6, False
+    if name == "t_jd":
+        return 1e-5, False
     return 1e-9, False

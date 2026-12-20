@@ -11,6 +11,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { constants as C, fixstar2_ut } from 'sweph'
 import type { AyanamsaMode, CalcSettings, SevenPlanetId } from '@shared/types'
 import {
   ayanamsaTt,
@@ -22,6 +23,7 @@ import {
   swissEphemerisVersion,
   trueAyanamsaUt,
 } from '@engine/ephemeris'
+import { signedDiff } from '@engine/math'
 import { DEFAULT_CALC_SETTINGS, mergeCalcSettings } from '@engine/settings'
 
 export const EPHE_DIR = resolve('resources/ephe')
@@ -62,6 +64,12 @@ export interface JplAppInstant {
   spica_lahiri: number
   ayan_true_citra: number
   spica_true_citra: number
+  /**
+   * SE's light deflection of Spica by the Sun, degrees: its tropical apparent longitude less the same with
+   * SEFLG_NOGDEFL. Under C1 the TRUE_CITRA ayanāṃśa leaves it out (astro-core §2.2.1), so an apparent Spica (DE440's,
+   * and the app's sidereal one) stands at 180° plus it.
+   */
+  spica_deflection: number
 }
 
 export interface JplAppOutput {
@@ -95,7 +103,15 @@ export function appInstant(c: JplInstantIn): JplAppInstant {
     spica_lahiri: fixedStarSiderealLongitude('Spica', c.jd_ut, S),
     ayan_true_citra: trueAyanamsaUt(c.jd_ut, TRUE_CITRA),
     spica_true_citra: fixedStarSiderealLongitude('Spica', c.jd_ut, TRUE_CITRA),
+    spica_deflection: signedDiff(spicaTropical(c.jd_ut, C.SEFLG_SWIEPH), spicaTropical(c.jd_ut, C.SEFLG_SWIEPH | C.SEFLG_NOGDEFL)),
   }
+}
+
+/** fixstar2_ut('Spica') tropical apparent longitude under `flags`. */
+function spicaTropical(jdUt: number, flags: number): number {
+  const r = fixstar2_ut('Spica', jdUt, flags)
+  if (r.flag < 0) throw new Error(`fixstar2_ut(Spica): ${r.error}`)
+  return (r.data as number[])[0]!
 }
 
 export function appAyanamsa(r: AyanamsaRowIn): number {

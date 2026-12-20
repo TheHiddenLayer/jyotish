@@ -75,7 +75,7 @@ export const ENGINE_ERROR_CODES = [
   'NOT_FOUND', //            chart file not found
   'IO_ERROR', //             storage failure
   'VAULT_LOCKED', //         the chart library is locked or its key does not match; nothing is written (plan E1)
-  'NOT_IMPLEMENTED', //      an IPC channel whose package has not landed yet (plan C2)
+  'NOT_IMPLEMENTED', //      a vault action without its host, or a request the browser preview cannot answer (plan C2)
   'CANCELLED', //            a long request was cancelled by a newer one or by the user (plan E18)
   'TIMEOUT', //              an engine host did not answer in time (plan E18)
   'ENGINE_UNAVAILABLE', //   the engine host crashed and its one replay failed (plan E18)

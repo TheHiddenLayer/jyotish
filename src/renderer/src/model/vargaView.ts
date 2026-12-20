@@ -5,11 +5,12 @@
  * `VargaPosition.dignity`, Viṃśopaka scores and grades from `chart.vargas.vimshopaka`, amśa groups from
  * `chart.vargas.amsaGroups`, the Ṣaṣṭyaṃśa from `chart.vargas.shashtiamsa` and the D60 part from the D60 chart. The
  * only operations here are equality of two engine signs ("same sign as D1", where the engine's `vargas.vargottama`
- * does not already give it), counting those, truncating a number for display, looking up words, and looking a key up in
- * `chart.indeterminate` (an unknown birth time, unknown-time UT-7).
+ * does not already give it), counting those, truncating a number for display, looking up words, looking a key up in
+ * `chart.indeterminate` (an unknown birth time, unknown-time UT-7), and looking up the engine's day range of a
+ * Viṃśopaka record (`unknownTime.vimshopakaDayRange`, VA2) and comparing it with the record it ranges over.
  */
 import { SIGN_LORD } from '@shared/constants'
-import type { CalcSettings, ChartResult, DisplaySettings, PlanetId, PointId, VargaKey, VimshopakaScheme } from '@shared/types'
+import type { CalcSettings, ChartResult, DisplaySettings, PlanetId, PointId, VargaKey, VimshopakaDayRange, VimshopakaScheme } from '@shared/types'
 import { PLANET_IDS, SHODASHAVARGA_KEYS } from '@shared/types'
 import { SHASHTIAMSA_SPELLED } from '../components/planetFacts'
 import { markParts, TILE_DOUBLE_MAX, TILE_EDGE, type MarkPart, type SizeClass } from './chartScene'
@@ -135,6 +136,16 @@ export function amsaVaries(v: Varies, k: VargaKey, p: PointId): boolean {
   return p === 'As' ? v.has(`vargas.${k}.As`) : v.has(`vargas.${k}.${p}.amsa`)
 }
 
+/**
+ * The lord of a graha's varga sign changes with an unknown birth time (the Viṃśopaka contributions' Lord column): the
+ * engine's `vargas.<K>.<P>.signLord` (unknown-time UT-7.2), listed only where the day gives the sign more than one lord,
+ * so a graha whose day's signs share a lord (Capricorn and Aquarius, Saturn's) has its sign marked and its lord plain
+ * (W8; IN-strata §4, The host surfaces).
+ */
+export function signLordVaries(v: Varies, k: VargaKey, p: PlanetId): boolean {
+  return v.has(`vargas.${k}.${p}.signLord`)
+}
+
 /** The engine's sign (0..11) of a point in a varga, or null when that varga was not charted. */
 export function vargaSign(chart: ChartResult, v: VargaKey, p: PointId): number | null {
   const s = chart.vargas.charts[v]?.positions[p]?.sign
@@ -216,21 +227,44 @@ export function vargaArrow(chart: ChartResult, v: VargaKey, p: PointId, d: Pick<
  *
  * What the cell shows decides it, not the whole dignity: the matrix draws only the sign and this arrow. A varga's arrow
  * is its sign's (`inExaltSign`, `inDebilSign`), so it moves only with the sign, and the sign's own key already marks
- * the cell. The D1 arrow is the D1 dignity label (`dignity.dignity`), and debilitation is the whole sign, but
- * "exalted" can end inside the exaltation sign (the D1 `partition`, e.g. the Moon in Taurus before and after 3°). The
- * engine reports that change inside `vargas.D1.<P>.dignity`, a key that also covers what the cell does not show (the
- * compound relation to the sign's lord, which moves when the lord changes sign), so here it counts only while the graha
- * is in its exaltation sign. Arrows that are not drawn (markers off, a node's dignity hidden, the Lagna) never vary.
- * A key for the arrow alone is requested from the engine (U8a cf3, E15); until then a lord changing sign that day can
- * mark an exalted graha whose arrow stays (a "may vary", never a missed one).
+ * the cell. The D1 arrow is the D1 dignity label (`dignity.dignity`): debilitation is the whole sign, but "exalted" can
+ * end inside the exaltation sign (the D1 partition, e.g. the Moon in Taurus before and after 3°). The engine's key for
+ * that label alone, `dignity.<P>.exalted` (IR-BT §6.3, unknown-time UT-7.2; SCOPE C98), says it: listed iff P is
+ * exalted at some instant of the day and not at another. Arrows that are not drawn (markers off, a node's dignity
+ * hidden, the Lagna) never vary. The callers ask it only of a held sign: an open sign's arrow is grey with its sign.
+ *
+ * Updated (S9 close-out, SCOPE C98): this read `vargas.D1.<P>.dignity` while P stood in its exaltation sign, a key that
+ * also lists a change between two labels short of exaltation (16 September 1987, Chennai: Mercury in Virgo past its
+ * exaltation degrees all day, mūlatrikoṇa then own, was said to vary).
  */
-export function arrowVaries(chart: ChartResult, vr: Varies, v: VargaKey, p: PointId, d: Pick<DisplaySettings, 'markers'>): boolean {
+export function arrowVaries(vr: Varies, v: VargaKey, p: PointId, d: Pick<DisplaySettings, 'markers'>): boolean {
   if (v !== 'D1' || !vr.any || p === 'As' || !d.markers.exaltDebil || ((p === 'Ra' || p === 'Ke') && !d.markers.nodesDignity)) return false
-  const vd = chart.vargas.charts.D1?.positions[p]?.dignity
-  // no D1 varga dignity to read (never for the nine grahas): fall back on the chart's dignity key, which covers every label
-  if (!vd) return vr.has('dignity')
-  return vd.inExaltSign && vr.has(`vargas.D1.${p}.dignity`)
+  return vr.has(`dignity.${p}.exalted`)
 }
+
+/**
+ * The third arrow case's words (IN-strata §3): no arrow at the working moment while the day decides one (`arrowVaries`
+ * on a cell with no arrow), as the Matrix's cell and the strata's cell name and glyph line say it (W17). One constant
+ * with the main chart's tokens (labels, SCOPE C127), re-exported for the Matrix and the strata.
+ */
+export { EXALT_OPEN_WORDS } from './labels'
+
+/**
+ * The arrow a cell draws (IN-strata §3; SCOPE C98): the working moment's (`vargaArrow`), or, where there is none and
+ * the day decides one (`arrowVaries`, the engine's `dignity.<P>.exalted`), the exaltation's, drawn open with the Varies
+ * mark and said in `EXALT_OPEN_WORDS`. The Matrix and the strata draw it alike.
+ */
+export const drawnArrow = (arrow: DignityArrow, varies: boolean): DignityArrow => arrow ?? (varies ? 'up' : null)
+
+/**
+ * What the same-sign ring states, as the tradition names it where it has a name (IN-strata §3; ruling W17, one wording
+ * on the Matrix and the strata): `vargottama` on the D9, as its enlarged dialog heads the column, `same sign as D1` in
+ * every other varga.
+ */
+export const sameWords = (varga: VargaKey): string => (varga === 'D9' ? 'vargottama' : 'same sign as D1')
+
+/** A dotted ring's words (§3): `whether it is vargottama varies with birth time` on the D9, `… the D1 sign …` elsewhere. */
+export const sameOpenWords = (varga: VargaKey): string => `whether it is ${varga === 'D9' ? 'vargottama' : 'the D1 sign'} varies with birth time`
 
 export interface MatrixCell {
   varga: VargaKey
@@ -247,7 +281,7 @@ export interface MatrixCell {
    * sign is the D1 sign), or an open sign that is the D1 sign at the working moment (its ring is drawn).
    */
   outlineVaries: boolean
-  /** The arrow alone changes, the sign fixed (`arrowVaries`: the D1 arrow inside the exaltation sign). */
+  /** The arrow alone changes, the sign fixed (`arrowVaries`: the D1 exaltation, the engine's `dignity.<P>.exalted`). */
   arrowVaries: boolean
   /**
    * Something the cell shows changes with an unknown birth time: its sign, its outline or its arrow, each marked on its
@@ -281,8 +315,11 @@ export interface MatrixRow {
   cells: MatrixCell[]
   /** Viṃśopaka score (Ṣoḍaśavarga scheme) truncated to 2 decimals, or null (the Lagna; nodes unless included). */
   vimshopaka: string | null
-  /** The score changes with an unknown birth time (`vimshopakaVaries`: per graha where the engine says so). */
-  vimshopakaVaries: boolean
+  /**
+   * The score over the birth day (`vimshopakaDay`): the record's under a known time and where it holds, VA2's range
+   * where the day changes it; null where there is no score or none is known (IN-strata §4, The host surfaces).
+   */
+  vimshopakaDay: DayRange | null
 }
 
 /** The Matrix (DESIGN §5 Vargas, M): ten rows × the sixteen vargas, then the Ṣoḍaśavarga Viṃśopaka. */
@@ -294,7 +331,7 @@ export function matrixRows(chart: ChartResult, d: Pick<DisplaySettings, 'markers
       const sign = vargaSign(chart, varga, point)
       const open = signVaries(vr, varga, point)
       const outline = outlineVaries(vr, varga, point, sign, d1)
-      const arrow = !open && arrowVaries(chart, vr, varga, point, d)
+      const arrow = !open && arrowVaries(vr, varga, point, d)
       return {
         varga,
         sign,
@@ -311,7 +348,7 @@ export function matrixRows(chart: ChartResult, d: Pick<DisplaySettings, 'markers
       point,
       cells,
       vimshopaka: v ? truncFixed(v.score, 2) : null,
-      vimshopakaVaries: v !== undefined && point !== 'As' && vimshopakaVaries('score', 'shodasavarga', point, vr),
+      vimshopakaDay: point === 'As' ? null : (vimshopakaDay(chart, 'shodasavarga', point, vr)?.score ?? null),
     }
   })
 }
@@ -374,7 +411,8 @@ export const GRADE_BANDS: Readonly<Record<CalcSettings['vargas']['vimshopaka']['
 
 /**
  * The Grade column's title: every grade of the chosen grading with its score band, lowest first, so the words read in
- * their order ("Middling" above "Some good effects"). Numbers are plain ASCII digits for the caller's `num`.
+ * their order ("Middling" above "Some good effects"). Numbers are plain ASCII digits for the caller's
+ * `citedNumerals` (`@shared/format`, ruling C23).
  */
 export function gradeBandsTitle(grading: CalcSettings['vargas']['vimshopaka']['grading']): string {
   const head = grading === 'bphs4' ? 'Grades of BPHS 7.26–27, lowest first' : 'Grades of BPHS 7.30–32 on R. Santhanam’s bands, lowest first'
@@ -437,21 +475,20 @@ export function gradeWords(grade: string): string {
 export interface VimshopakaRow {
   planet: PlanetId
   score: number
-  /** Truncated to 2 decimals (DESIGN: never rounded up). */
-  text: string
-  /** Bar fill as a percentage of 20. */
-  pct: number
   grade: string
   /** `en` for the bphs4 grade words, `sa` for the santhanam8 names. */
   gradeLang: 'en' | 'sa'
   /** Amśa group of the seven grahas: count of good vargas and its name, or null. */
   group: { count: number; name: string | null } | null
-  /** The score changes with an unknown birth time (`vimshopakaVaries`: per graha where the engine says so). */
-  varies: boolean
-  /** The grade changes with an unknown birth time (a score can move inside its grade). */
-  gradeVaries: boolean
   /** The amśa group changes with an unknown birth time. */
   groupVaries: boolean
+  /**
+   * The score over the birth day (`vimshopakaDay`): the record's under a known time and where it holds, VA2's range
+   * where the day changes it; null where none is known (IN-strata §4, The host surfaces).
+   */
+  day: DayRange | null
+  /** Every grade the day takes, in band order (`vimshopakaDay`); the record's alone where it holds; null where none is known. */
+  grades: string[] | null
 }
 
 /** One row per graha the engine scored in a scheme (nodes only under `vimshopaka.includeNodes`). */
@@ -465,20 +502,100 @@ export function vimshopakaRows(chart: ChartResult, scheme: VimshopakaScheme): Vi
     if (!v) continue
     const g = planet !== 'Ra' && planet !== 'Ke' ? groups[planet] : undefined
     const grade = gradeText(v.grade)
+    const day = vimshopakaDay(chart, scheme, planet, vr)
     out.push({
       planet,
       score: v.score,
-      text: truncFixed(v.score, 2),
-      pct: Math.max(0, Math.min(100, (v.score / 20) * 100)),
       grade: grade.text,
       gradeLang: grade.lang,
       group: g ? { count: g.goodCount, name: g.name === null ? null : amsaGroupName(g.name) } : null,
-      varies: vimshopakaVaries('score', scheme, planet, vr),
-      gradeVaries: vimshopakaVaries('grade', scheme, planet, vr),
       groupVaries: g !== undefined && vimshopakaVaries('group', scheme, planet, vr),
+      day: day?.score ?? null,
+      grades: day?.grades ?? null,
     })
   }
   return out
+}
+
+/** A value over the birth day (VA2): its lowest and highest; `lo` = `hi` where it holds, and under a known time. */
+export interface DayRange {
+  lo: number
+  hi: number
+}
+
+/**
+ * Whether the engine's day range (VA2) is of the record (IN-strata §4): the record's columns in their order, each range
+ * holding the record's viśva; a score range holding the record's score, a range exactly where the score's key is listed
+ * (`listed`); grades holding the record's grade, several exactly where the grade's key is listed (`gradeListed`).
+ */
+export function dayRangeOf(record: { score: number; grade: string; contributions: readonly { varga: VargaKey; vishwa: number }[] }, r: VimshopakaDayRange, listed: boolean, gradeListed: boolean): boolean {
+  const cs = r.contributions
+  return (
+    cs.length === record.contributions.length &&
+    cs.every((x, j) => x.varga === record.contributions[j]!.varga && x.vishwa.lo <= record.contributions[j]!.vishwa && record.contributions[j]!.vishwa <= x.vishwa.hi) &&
+    r.score.lo <= record.score + 1e-9 &&
+    record.score <= r.score.hi + 1e-9 &&
+    r.score.lo < r.score.hi === listed &&
+    r.grades.includes(record.grade) &&
+    r.grades.length > 1 === gradeListed
+  )
+}
+
+/** A graha's Viṃśopaka over the birth day in one scheme (`vimshopakaDay`). */
+export interface VimshopakaDay {
+  /** The engine's day range (VA2) where it is of the record (`dayRangeOf`); undefined under a known time or with none. */
+  range: VimshopakaDayRange | undefined
+  /** True under a known time; under an unknown time, whether the engine gave a day range of the record. */
+  dayRange: boolean
+  /** The score over the day: VA2's; the record's where there is none and its key is not listed; else null. */
+  score: DayRange | null
+  /** The grades over the day, in band order: VA2's; the record's where there are none and its key is not listed; else null. */
+  grades: string[] | null
+}
+
+/**
+ * A graha's Viṃśopaka over the birth day in one scheme, by lookup (D24; IN-strata §4): under a known time the record's
+ * score and grade; under an unknown time the engine's day range (VA2) where it is of the record, else the record's value
+ * where the engine does not list it as changing and none (null: `undetermined`, R-U) where it does. One lookup for the
+ * strata and the Vargas view's own surfaces (the Viṃśopaka bala table, the Matrix's score cell, the Grid's card), so one
+ * quantity reads one way on one screen. Null where the scheme does not score the graha.
+ */
+export function vimshopakaDay(chart: ChartResult, scheme: VimshopakaScheme, p: PlanetId, vr: Varies = variesOf(chart)): VimshopakaDay | null {
+  const v = chart.vargas.vimshopaka[scheme][p]
+  if (!v) return null
+  const listed = vimshopakaVaries('score', scheme, p, vr)
+  const gradeListed = vimshopakaVaries('grade', scheme, p, vr)
+  const r = vr.any ? chart.unknownTime?.vimshopakaDayRange?.[scheme]?.[p] : undefined
+  const dayRange = !vr.any || (r !== undefined && dayRangeOf(v, r, listed, gradeListed))
+  const range = dayRange ? r : undefined
+  return {
+    range,
+    dayRange,
+    score: range ? range.score : dayRange || !listed ? { lo: v.score, hi: v.score } : null,
+    grades: range ? range.grades : dayRange || !gradeListed ? [v.grade] : null,
+  }
+}
+
+/**
+ * A score over the birth day as the strata and the Vargas view's tables print it (IN-strata §4): `9.82` where it holds,
+ * the day's `9.15–14.00` (each truncated to 2 decimals, an en dash, no spaces) where the day changes it, `undetermined`
+ * where none is known.
+ */
+export function scoreDayText(sd: DayRange | null): string {
+  return sd === null ? UNDETERMINED : sd.lo === sd.hi ? truncFixed(sd.lo, 2) : `${truncFixed(sd.lo, 2)}–${truncFixed(sd.hi, 2)}`
+}
+
+/** The title of a score the birth day changes (IN-strata §4): `Over the birth day: 9.15 to 14.00 (the birth time is unknown).` */
+export function scoreRangeTitle(sd: DayRange): string {
+  return `Over the birth day: ${truncFixed(sd.lo, 2)} to ${truncFixed(sd.hi, 2)} (the birth time is unknown).`
+}
+
+/**
+ * The title of a grade the birth day changes, printed as the bands it spans (IN-strata §4): `Over the birth day: Some
+ * good effects and Middling. Grades of BPHS 7.26–27, …`, the grades' words as the caller joins them.
+ */
+export function gradesDayTitle(grading: CalcSettings['vargas']['vimshopaka']['grading'], words: string): string {
+  return `Over the birth day: ${words}. ${gradeBandsTitle(grading)}`
 }
 
 /**
@@ -538,7 +655,7 @@ export function shashtiamsaRows(chart: ChartResult): ShashtiamsaRow[] {
       nature: s.nature,
       varies: vr.has(`vargas.shashtiamsa.${point}`),
       natureVaries: vr.has(`vargas.shashtiamsa.${point}${vr.natureKeyed ? '.nature' : ''}`),
-      partVaries: vr.has(`vargas.D60.${point}`),
+      partVaries: partVaries(vr, 'D60', point),
     })
   }
   return out

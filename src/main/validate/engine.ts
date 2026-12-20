@@ -53,7 +53,7 @@ import type {
   WallAtRequest,
 } from '@shared/types'
 import { JD_UT_MAX, JD_UT_MIN } from '@shared/constants'
-import { MAX_CLOCK_SEGMENTS, OFFSET_SOURCES, PLANET_IDS, TRIAL_OFFSET_MAX_MS } from '@shared/types'
+import { LADDER_WINDOW_SEC_MAX, MAX_CLOCK_SEGMENTS, OFFSET_SOURCES, PLANET_IDS, TRIAL_OFFSET_MAX_MS, UNCERTAINTY_SEC_MAX } from '@shared/types'
 import { assertCalcSettings } from '@engine/settings'
 import { bool, fail, int, list, num, oneOf, optional, record, str } from './core'
 import { place } from './places'
@@ -253,13 +253,13 @@ export function dashaPeriod(v: unknown, path = 'parent'): DashaPeriod {
   return out
 }
 
-/** Observer position (same bounds as `place`). */
+/** Observer position (same bounds as `place`, the −500 m floor of SCOPE C49 included). */
 export function geoPosition(v: unknown, path = 'geo'): GeoPosition {
   const r = record(v, path)
   return {
     lat: num(r['lat'], `${path}.lat`, -90, 90),
     lon: num(r['lon'], `${path}.lon`, -180, 180),
-    elevation: num(r['elevation'], `${path}.elevation`, -1000, 9000),
+    elevation: num(r['elevation'], `${path}.elevation`, -500, 9000),
   }
 }
 
@@ -359,10 +359,6 @@ export function transitLedgerRequest(v: unknown): TransitLedgerRequest {
 
 /** IC §6: the longest instrument window, 120 Julian years in days (the transit ledger's). */
 export const INSTRUMENT_WINDOW_MAX_DAYS = TRANSIT_LEDGER_MAX_DAYS
-/** IC §6: the range of the birth-time uncertainty U in seconds (astro-core §1.4.2; `core.birthTimeUncertaintySec`). */
-const UNCERTAINTY_SEC_MAX = 21_600
-/** IC §6: the widest ladder window W in seconds (±2 h, BT1 and JA1). */
-const LADDER_WINDOW_SEC_MAX = 7_200
 /** IC §6: the most offsets one `wallAt` request reads. */
 const WALL_AT_MAX_COUNT = 512
 const NATAL_POINTS: readonly (PlanetId | 'As')[] = ['As', ...PLANET_IDS]
@@ -523,7 +519,15 @@ export function karakaDayRequest(v: unknown): KarakaDayRequest {
   return coalesceKey(r, out)
 }
 
+/**
+ * IC §6: `observer` when present and not null is a place at `request.observer`; null is dropped, so a request without
+ * one reaches the engine (like an absent one, the birthplace; IR-AV §2.2). `optional` is not used: it passes null on
+ * to `place`, which refuses it.
+ */
 export function nextKakshyaBinduRequest(v: unknown): NextKakshyaBinduRequest {
   const r = record(v, 'request')
-  return coalesceKey<NextKakshyaBinduRequest>(r, { ...chartScoped(r), body: oneOf(r['body'], 'request.body', PLANET_IDS), jdUt: instant(r['jdUt'], 'request.jdUt') })
+  const out: NextKakshyaBinduRequest = { ...chartScoped(r), body: oneOf(r['body'], 'request.body', PLANET_IDS), jdUt: instant(r['jdUt'], 'request.jdUt') }
+  const observer = r['observer']
+  if (observer !== undefined && observer !== null) out.observer = place(observer, 'request.observer')
+  return coalesceKey(r, out)
 }

@@ -89,7 +89,7 @@ export function checkCalendarZone(z: DashaCalendarZone): void {
  * §1.2.2 `offMs(u)`: the offset of Z at the UTC instant u (integer ms), in integer ms east of UTC; for a birthplace clock,
  * the offset of the segment in force at u (`clockSegmentAt`).
  */
-function offsetMsFn(z: DashaCalendarZone): (u: number) => number {
+export function offsetMsFn(z: DashaCalendarZone): (u: number) => number {
   if (z.kind === 'fixed') {
     const o = Math.round(60000 * z.offsetMinutes) // constant
     return () => o

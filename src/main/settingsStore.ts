@@ -2,7 +2,8 @@
  * Persisted settings: `<userData>/settings.json` = { schemaVersion: 1, defaultsEpoch, calc, display }.
  *
  * - Saves go through the engine's validating merge and are serialized (each save merges onto the result of the
- *   previous one), and are written atomically (temp file + rename).
+ *   previous one), and are written atomically (temp file + rename). A read waits for every save asked before it, so a
+ *   page that reloads right after a save reads it (`get`, `pendingDefaultChanges`).
  * - Loading is tolerant of other app versions: keys added since the file's `defaultsEpoch` are filled silently with
  *   their behaviour-preserving value and declared removals are dropped silently (D21, D37, src/shared/settings/epochs.ts);
  *   then known valid keys are kept, and missing / unknown / invalid keys fall back to the defaults with a warning per
@@ -78,13 +79,14 @@ export class SettingsStore {
     private readonly opts: { warn?: (message: string) => void; now?: () => Date } = {},
   ) {}
 
+  /** The settings as stored once every save asked before this call has finished (a read never overtakes a save). */
   async get(): Promise<AppSettings> {
-    return structuredClone((await this.current()).settings)
+    return structuredClone((await this.settled()).settings)
   }
 
   /** Default changes waiting for the user's answer (D21); empty once adopted or kept, and on a fresh install. */
   async pendingDefaultChanges(): Promise<PendingDefaultChange[]> {
-    const cur = await this.current()
+    const cur = await this.settled()
     return pendingDefaultChanges(cur.settings, cur.epoch)
   }
 
@@ -114,6 +116,12 @@ export class SettingsStore {
     const run = this.queue.then(task)
     this.queue = run.catch(() => undefined)
     return run
+  }
+
+  /** The state after the saves queued so far: a read waits for them, never for a save asked after it. */
+  private async settled(): Promise<Loaded> {
+    await this.queue
+    return this.current()
   }
 
   private async current(): Promise<Loaded> {

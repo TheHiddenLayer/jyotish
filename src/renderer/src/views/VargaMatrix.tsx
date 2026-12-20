@@ -12,30 +12,40 @@
  * engine's comparison over the day, the Same-sign card's hollow mark) is a dotted ring in place of the solid one, on a
  * fixed sign whether or not the working moment's sign is the D1 sign, and on an open sign wherever its ring is drawn
  * (vargaView `outlineVaries`: a ring is a fact the day can undo); an open arrow on a fixed sign is grey over a dotted
- * rule of its own. Every such mark is the shared varies mark (ruling W16): its dotted rule or ring and the unknown-time
- * title (`VARIES_TITLE`), the sign's, the ring's, the arrow's and the Viṃśopaka score's alike.
+ * rule of its own, and so is the exaltation arrow the day decides where the working moment has none (vargaView
+ * `drawnArrow`, the engine's `dignity.<P>.exalted`; SCOPE C98). Every such mark is the shared varies mark (ruling W16): its dotted rule or ring and the unknown-time
+ * title (`VARIES_TITLE`), the sign's, the ring's and the arrow's alike. The Viṃśopaka score the day changes is its range
+ * over the day, as the strata and the table below print it (IN-strata §4, The host surfaces), or `undetermined` in the
+ * varies mark where the engine gave no range.
  */
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { toNumerals } from '@shared/format'
 import type { ChartResult, VargaKey } from '@shared/types'
 import { Icon } from '../components/Icon'
-import { VARIES_SR, VARIES_TITLE } from '../components/planetFacts'
+import { VARIES_TITLE } from '../components/planetFacts'
 import { pointAbbr, signAbbr, signEnglish } from '../model/names'
 import { VARGA_NAMES, vargaTitle } from '../model/vargaNames'
-import { matrixRows, pointWord, SAME_SIGN_VARGAS, VIMSHOPAKA_SCHEMES, type MatrixCell } from '../model/vargaView'
+import { drawnArrow, EXALT_OPEN_WORDS, matrixRows, pointWord, SAME_SIGN_VARGAS, sameOpenWords, sameWords, scoreRangeTitle, truncFixed, UNDETERMINED, UNDETERMINED_TITLE, VIMSHOPAKA_SCHEMES, type MatrixCell } from '../model/vargaView'
 import { useApp } from '../state'
 
 /**
  * A cell in words, each open fact said where it is named (ruling W8: a fact the birth time decides is marked where it is
  * stated, and only that fact): `Cancer, sign varies with birth time`; `Cancer, exalted (varies with birth time)`;
  * `Cancer, same sign as D1 (varies with birth time)`; `Leo, whether it is the D1 sign varies with birth time`; an open
- * sign under a dotted ring, `Gemini, sign varies with birth time, same sign as D1 (varies with birth time)`.
+ * sign under a dotted ring, `Gemini, sign varies with birth time, same sign as D1 (varies with birth time)`. The ring's
+ * words are the tradition's on the D9 (`Leo, vargottama`, `Leo, whether it is vargottama varies with birth time`), as
+ * the Varga Strata say them (`sameWords`, ruling W17; IN-strata §3). The arrow of a sign the day decides is drawn grey
+ * with its sign and said to vary, `Cancer, sign varies with birth time, exalted (varies with birth time)`: the day's
+ * other signs are not the exaltation sign (SCOPE C107; IN-strata §8).
  */
 function cellWords(cell: MatrixCell, sign: string): string {
   const open = ' (varies with birth time)'
-  // no arrow drawn while the D1 arrow may be (inside the exaltation sign, `arrowVaries`): the words still say it
-  const arrow = cell.arrow === 'up' ? `, exalted${cell.arrowVaries ? open : ''}` : cell.arrow === 'down' ? `, debilitated${cell.arrowVaries ? open : ''}` : cell.arrowVaries ? ', whether it is exalted varies with birth time' : ''
-  const same = cell.sameAsD1 ? `, same sign as D1${cell.outlineVaries ? open : ''}` : cell.outlineVaries ? ', whether it is the D1 sign varies with birth time' : ''
+  // the arrow drawn open: its own fact (`arrowVaries`, the sign held) or its sign's (`signVaries`)
+  const arrowOpen = cell.arrowVaries || cell.signVaries ? open : ''
+  // no arrow at the working moment while the day decides one (`arrowVaries`): its open arrow is drawn (`drawnArrow`), and
+  // the words say whether it is exalted varies, never `exalted`
+  const arrow = cell.arrow === 'up' ? `, exalted${arrowOpen}` : cell.arrow === 'down' ? `, debilitated${arrowOpen}` : cell.arrowVaries ? `, ${EXALT_OPEN_WORDS}` : ''
+  const same = cell.sameAsD1 ? `, ${sameWords(cell.varga)}${cell.outlineVaries ? open : ''}` : cell.outlineVaries ? `, ${sameOpenWords(cell.varga)}` : ''
   return `${sign}${cell.signVaries ? ', sign varies with birth time' : ''}${arrow}${same}`
 }
 
@@ -122,6 +132,7 @@ export function VargaMatrix({ chart, onOpen }: { chart: ChartResult; onOpen: (v:
               {row.cells.map((cell, c) => {
                 const on = at.r === r && at.c === c
                 const sign = cell.sign
+                const arrow = drawnArrow(cell.arrow, cell.arrowVaries)
                 const label = sign === null ? `${pointWord(row.point)} in ${cell.varga}: not charted` : `${pointWord(row.point)} in ${cell.varga}: ${cellWords(cell, signEnglish(sign))}`
                 return (
                   <td
@@ -149,15 +160,15 @@ export function VargaMatrix({ chart, onOpen }: { chart: ChartResult; onOpen: (v:
                       >
                         {sign === null ? '—' : signAbbr(sign, script)}
                       </span>
-                      {cell.arrow &&
+                      {arrow &&
                         (cell.arrowVaries ? (
-                          // the open arrow's dotted rule with its title; the wrapper draws no box (`display: contents`),
-                          // so the arrow stays the cell grid's third column
+                          // the open arrow's dotted rule with its title (the third case's too, SCOPE C98); the wrapper
+                          // draws no box (`display: contents`), so the arrow stays the cell grid's third column
                           <span className="vm-at" title={VARIES_TITLE}>
-                            <Icon name={cell.arrow === 'up' ? 'arrowu' : 'arrowd'} size={10} className={`vm-arrow ${cell.arrow}`} />
+                            <Icon name={arrow === 'up' ? 'arrowu' : 'arrowd'} size={10} className={`vm-arrow ${arrow}`} />
                           </span>
                         ) : (
-                          <Icon name={cell.arrow === 'up' ? 'arrowu' : 'arrowd'} size={10} className={`vm-arrow ${cell.arrow}`} />
+                          <Icon name={arrow === 'up' ? 'arrowu' : 'arrowd'} size={10} className={`vm-arrow ${arrow}`} />
                         ))}
                     </span>
                   </td>
@@ -165,12 +176,18 @@ export function VargaMatrix({ chart, onOpen }: { chart: ChartResult; onOpen: (v:
               })}
               <td className="num vm-vim">
                 {row.vimshopaka !== null ? (
-                  row.vimshopakaVaries ? (
-                    // the shared varies mark (W16), as the Viṃśopaka bala table below writes the same score: grey over a
-                    // dotted underline, the unknown-time title, said to vary
-                    <span className="vg-varies vy" title={VARIES_TITLE}>
-                      {toNumerals(row.vimshopaka, display.format.numerals)}
-                      <span className="visually-hidden">{VARIES_SR}</span>
+                  row.vimshopakaDay === null ? (
+                    // no day range of a score the day changes: undetermined in the shared varies mark (R-U, W16)
+                    <span className="vg-varies vy" title={UNDETERMINED_TITLE}>
+                      {UNDETERMINED}
+                    </span>
+                  ) : row.vimshopakaDay.lo < row.vimshopakaDay.hi ? (
+                    // the day's range, as the strata and the table below print it; under a narrow container it breaks
+                    // after its dash onto two lines (vargas.css)
+                    <span className="vg-rng" title={toNumerals(scoreRangeTitle(row.vimshopakaDay), display.format.numerals)}>
+                      <span>{toNumerals(`${truncFixed(row.vimshopakaDay.lo, 2)}–`, display.format.numerals)}</span>
+                      <span>{toNumerals(truncFixed(row.vimshopakaDay.hi, 2), display.format.numerals)}</span>
+                      <span className="visually-hidden"> over the birth day</span>
                     </span>
                   ) : (
                     toNumerals(row.vimshopaka, display.format.numerals)

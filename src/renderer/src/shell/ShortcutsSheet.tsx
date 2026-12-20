@@ -1,18 +1,16 @@
 /**
  * Keyboard shortcuts (`?`): every binding in the keymap table, grouped, with key caps (glyph keys are icons): the
- * shell's, a focused chart's, and every key a view advertises with a keycap (Daśā, Vargas, Yogas, Pañcāṅga and
- * Transit), so no cap on screen names a key the sheet leaves out. When `display.ui.singleKeyShortcuts` is off (D29) the plain-key rows
- * (the shell's and the views') are dimmed and the note says so.
+ * shell's, a focused chart's, every key a view advertises with a keycap (Daśā, Vargas, Yogas, Pañcāṅga and Transit) and
+ * every key an instrument card handles (a group per card), so no cap on screen names a key the sheet leaves out. When
+ * `display.ui.singleKeyShortcuts` is off (D29) the plain-key rows (the shell's, the views' and the cards') are dimmed
+ * and the note says so.
  *
  * The caps are pictures (aria-hidden); each row header carries its keys in words (`spokenKeys`: `Command-K`,
  * `1 to 8`, `Left arrow, Right arrow, …`), so a screen reader hears the key with its action.
  */
 import { Fragment } from 'react'
 import { Dialog, Keys, SrText, Txt } from '../components/ui'
-import { isSingleKey, KEYMAP, spokenKeys, type KeyBinding, type KeyGroup } from './keymap'
-
-/** The groups in reading order: two balanced columns, the shell and a chart's keys, then each view's and the palette's. */
-const GROUPS: readonly KeyGroup[] = ['General', 'Charts and tabs', 'Views', 'Inside a chart', 'Daśā', 'Vargas', 'Yogas', 'Pañcāṅga and Transit', 'Command palette']
+import { isSingleKey, KEYMAP, SHEET_GROUPS, spokenKeys, type KeyBinding, type KeyGroup } from './keymap'
 
 /** A row that does nothing while single-key shortcuts are off (D29): a shell plain key, or a view's (`gated`). */
 function inert(b: KeyBinding): boolean {
@@ -106,7 +104,7 @@ export function ShortcutsSheet({ onClose, singleKeys, views, opener }: { onClose
     <Dialog title="Keyboard shortcuts" onClose={onClose} wide className="shortcuts" opener={opener}>
       {!singleKeys && <p className="muted small">Single-key shortcuts are off: the dimmed rows do nothing until they are turned back on (command palette, “Turn on single-key shortcuts”).</p>}
       <div className="sc-grid">
-        {GROUPS.map((g) => (
+        {SHEET_GROUPS.map((g) => (
           <section key={g} className="sc-group" aria-label={g}>
             <h3 className="h-small">
               <Txt>{g}</Txt>

@@ -1,6 +1,6 @@
 /**
- * The per-tab instrument store (INSTRUMENTS-PORT §4.8, §4.11 "bus", R-Q): two tabs keep separate instants; `N`
- * restores `'now'`; each instrument's segment, X, reference, zoom, window and mode survive a view switch and a tab
+ * The per-tab instrument store (INSTRUMENTS-PORT §4.8, §4.11 "bus", R-Q; IK.md §10): two tabs keep separate instants
+ * and picked observer places; `N` restores `'now'`; each instrument's segment, X, reference, zoom, window and mode survive a view switch and a tab
  * switch in their own tab and never cross tabs; a new tab opens at the defaults; a closed tab's record is dropped, so
  * a chart reopened in a new tab starts again at the defaults.
  */
@@ -8,11 +8,16 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
+  INSTANT_END,
+  INSTANT_MIN,
   TAB_DEFAULTS,
+  instantInRange,
   instrumentView,
+  onInstantRefused,
   pruneTabs,
   setInstant,
   setOpen,
+  setPlace,
   setTrialOffset,
   setView,
   subscribe,
@@ -23,7 +28,7 @@ import {
   useTabBus,
   type InstrumentView,
 } from '../../../../src/renderer/src/instruments/kit/bus'
-import { TRIAL_OFFSET_MAX_MS } from '@shared/types'
+import { TRIAL_OFFSET_MAX_MS, type Place } from '@shared/types'
 
 afterEach(() => pruneTabs([]))
 
@@ -48,6 +53,26 @@ describe('two tabs, kept apart', () => {
     expect(tabBus('tab-3')).toBe(TAB_DEFAULTS)
     expect(tabBus(null)).toBe(TAB_DEFAULTS)
     expect(Object.isFrozen(TAB_DEFAULTS)).toBe(true)
+  })
+
+  it('the observer place picked in the Transits view is per tab; none picked is null; an equal place is no change', () => {
+    const delhi: Place = { name: 'Delhi', lat: 28.61, lon: 77.21, elevation: 216, tz: 'Asia/Kolkata', countryCode: 'IN' }
+    expect(TAB_DEFAULTS.place).toBeNull()
+    let writes = 0
+    const off = subscribe(() => (writes += 1))
+    setPlace('tab-1', delhi)
+    expect(tabBus('tab-1').place).toEqual(delhi)
+    expect(tabBus('tab-2').place).toBeNull()
+    // the same place, field by field (a new object): nothing written
+    const kept = tabBus('tab-1')
+    setPlace('tab-1', { ...delhi })
+    expect(tabBus('tab-1')).toBe(kept)
+    // another place, then none picked (the view's Reset)
+    setPlace('tab-1', { ...delhi, name: 'New Delhi' })
+    setPlace('tab-1', null)
+    expect(tabBus('tab-1').place).toBeNull()
+    expect(writes).toBe(3)
+    off()
   })
 
   it('the trial offset and the opened cards are per tab', () => {
@@ -98,6 +123,65 @@ describe('the trial offset as the engine takes it (IK §10, IC §10.1)', () => {
     expect(calls).toBe(0)
     expect(tabBus('tab-1')).toBe(before)
     expect(tabBus('tab-2')).toBe(TAB_DEFAULTS)
+  })
+})
+
+describe('the view instant is held to the transit chart’s span (SCOPE C90; IR-SU Request 14)', () => {
+  it('is [1800-02-01 00:00:00, 2399-12-01 00:00:00) UT: JD 2378527.5 included, 2597610.5 excluded', () => {
+    // 1800-02-01 is 31 days after JD 2378496.5 (1800-01-01 00:00 UT); 2399-12-01 is 31 days before JD 2597641.5
+    // (2400-01-01 00:00 UT, 400 Gregorian years of 146097 days after JD 2451544.5, 2000-01-01 00:00 UT)
+    expect([INSTANT_MIN, INSTANT_END]).toEqual([2378496.5 + 31, 2451544.5 + 146097 - 31])
+    expect([INSTANT_MIN, INSTANT_END - 1e-6, 'now' as const].map(instantInRange)).toEqual([true, true, true])
+    expect([INSTANT_MIN - 1e-6, INSTANT_END, NaN, Infinity, -Infinity].map(instantInRange)).toEqual([false, false, false, false, false])
+    // read to the millisecond, as transitInput dates the chart (IR-SU Request 23): a JD less than 0.5 ms below a bound
+    // reads as the bound, so 1e-9 d (0.09 ms) below the start is taken and below the end refused
+    expect([INSTANT_MIN - 1e-9, INSTANT_END - 1e-9].map(instantInRange)).toEqual([true, false])
+  })
+
+  it('setInstant reads the instant to the millisecond: it takes what dates a served transit chart and refuses, the record unchanged, what does not (IR-SU Request 23: the raw JD took 12 JDs whose chart is refused)', () => {
+    const jd = (ms: number): number => ms / 86_400_000 + 2440587.5
+    const writes: number[] = []
+    const off = subscribe(() => writes.push(1))
+    // taken: the span's last millisecond, its first, and a JD 0.08 ms before the first, read as 1800-02-01 00:00:00.000
+    for (const t of [jd(Date.UTC(2399, 10, 30, 23, 59, 59, 999)), jd(Date.UTC(1800, 1, 1)), 2378527.499999999]) {
+      expect(setInstant('tab-1', t), `JD ${t}`).toBe(true)
+      expect(tabBus('tab-1').instant).toBe(t)
+    }
+    expect(writes).toHaveLength(3)
+    // refused: 2399-12-01 00:00:00.000 UT, a JD read as it, the millisecond before the span, a day beyond either end,
+    // NaN and ±∞
+    const held = tabBus('tab-1')
+    writes.length = 0
+    for (const t of [jd(Date.UTC(2399, 11, 1)), 2597610.499999999, jd(Date.UTC(1800, 0, 31, 23, 59, 59, 999)), jd(Date.UTC(2400, 0, 1, 12)), jd(Date.UTC(1799, 11, 31, 12)), NaN, Infinity, -Infinity])
+      expect(setInstant('tab-1', t), `JD ${t}`).toBe(false)
+    expect(tabBus('tab-1')).toBe(held)
+    expect(writes).toEqual([])
+    off()
+  })
+
+  it('every writer is bound: a move outside leaves the instant where it was, returns false and is heard with its tab; one inside is set', () => {
+    expect(setInstant('tab-1', 2461000.25)).toBe(true)
+    const before = tabBus('tab-1')
+    const heard: string[] = []
+    let writes = 0
+    const off = onInstantRefused((tab) => heard.push(tab))
+    const offW = subscribe(() => writes++)
+    // the end itself; the dial's → from 2399-11-30 12:00 UT; the River's boundary steps past either end (IR-SU §4.1: a
+    // chart of 2399-11-30 has its next mahādaśā at 2404-08-20 13:03:24 UT, one of 1800-02-01 its first at 1793-10-17
+    // 14:46:37 UT); just before the start; a NaN
+    const jd = (ms: number): number => ms / 86_400_000 + 2440587.5
+    for (const t of [INSTANT_END, INSTANT_END + 0.5, jd(Date.UTC(2404, 7, 20, 13, 3, 24)), jd(Date.UTC(1793, 9, 17, 14, 46, 37)), INSTANT_MIN - 1e-6, NaN]) expect(setInstant('tab-1', t)).toBe(false)
+    expect(tabBus('tab-1')).toBe(before)
+    expect([writes, heard]).toEqual([0, ['tab-1', 'tab-1', 'tab-1', 'tab-1', 'tab-1', 'tab-1']])
+    // the ends: the first instant is set, the last before the end too
+    expect([setInstant('tab-1', INSTANT_MIN), tabBus('tab-1').instant]).toEqual([true, INSTANT_MIN])
+    expect([setInstant('tab-2', INSTANT_END - 1 / 86400), tabBus('tab-2').instant]).toEqual([true, INSTANT_END - 1 / 86400])
+    expect([setInstant('tab-1', 'now'), tabBus('tab-1').instant]).toEqual([true, 'now'])
+    off()
+    offW()
+    // unsubscribed: no longer heard
+    expect(setInstant('tab-1', INSTANT_END)).toBe(false)
+    expect(heard).toHaveLength(6)
   })
 })
 

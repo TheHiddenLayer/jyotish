@@ -83,7 +83,8 @@ opts     = { signal?: { readonly aborted: boolean } }      // saturnCycle also t
   The Saturn cycle is always computed (it depends on Saturn alone).
 - `transitLedgerForChart` is the same ledger for an already computed natal chart: it uses `natal.settings`, the natal
   place as observer and the chart's Moon, Lagna and Aṣṭakavarga, and equals `transitLedger(natal.input,
-  natal.settings, …)`.
+  natal.settings, …)`. Under an unknown birth time it reads the chart's `unknownTime.moonSigns` for
+  `saturnByMoonSign` (§4.6).
 - `saturnCycle` needs `opts.geo` (the natal place) when `core.positions.topocentric` is on; without it the call is
   `INVALID_INPUT`. Geocentric settings ignore `geo`.
 - `gochara` and `kakshyaOf`/`kakshyaRow` are pure and DOM-safe; the renderer imports them (D24: one implementation).
@@ -140,15 +141,19 @@ For a body B and instant t, with `λ = λ_B(t)`:
 |---|---|---|---|
 | `sign` | `splitLongitude(λ).sign` | 12 | 30° |
 | `nakshatra` | `floor(min(107, floor(norm(λ)·108/360)) / 4)` | 27 | 13°20′ |
-| `arc(b0)` (Sāḍe Sātī degree window, §4.3) | `splitLongitude(λ − b0).sign` | 12 | 30° from `b0` |
+| `arc(b0)` (Sāṛhe Sātī degree window, §4.3) | `splitLongitude(λ − b0).sign` | 12 | 30° from `b0` |
 
 - These are the chart's own classifiers, so the ledger and a chart computed at the same instant always agree
   (INV-T4).
 - **Motion predicate.** `retro_B(t) = v_geo,B(t) < 0` (`v = 0` counts as direct), where `v_geo` is the **geocentric
-  sidereal** speed: the speed of the same `calc_ut` call as the chart's position (same ayanāṃśa and node settings)
-  without `SEFLG_TOPOCTR`. Under geocentric settings it is the chart's own speed `v`, the quantity that sets the chart's
-  R flag (astro-core §7.1). The station of a body is a change of `retro_B`. Stations are roots of the **sidereal**
-  speed, not of the tropical speed; for Saturn the two differ by up to about an hour (§11.3, open question 1).
+  sidereal** speed: the speed of the chart's own position function (same ayanāṃśa and node settings) without
+  `SEFLG_TOPOCTR`, that is the `SEFLG_SIDEREAL` call's speed, or under the star-anchored ayanāṃśas `TRUE_CITRA`,
+  `TRUE_REVATI` and `TRUE_PUSHYA` the speed of astro-core §2.2.1 (4) (Port-C ruling C1: the mean-equinox speed minus
+  the rate of the ayanāṃśa without the Sun's deflection of the star). Under geocentric settings it is the chart's own
+  speed `v`, the quantity that sets the chart's R flag (astro-core §7.1). The station of a body is a change of
+  `retro_B`. Stations are roots of the **sidereal** speed, not of the tropical speed; for Saturn the two differ by up
+  to about 76 min over 1990–2049 (59 min at both 2026 stations), and by near zero where the nutation rate cancels the
+  precession rate (IR-SU §0.3; COMPUTED, pyswisseph 2.10.03, Lahiri, geocentric; §11.3, open question 1).
 - **Why geocentric under topocentric positions.** Vakra is the planet's own apparent motion against the stars. The
   diurnal parallax swings a planet's topocentric speed through zero several times a day for up to 2.5 days around a
   station (§3.1); that is the observer turning with the Earth, not a reversal of the planet. SE's topocentric speed of
@@ -211,7 +216,7 @@ topocentric. (Before fix round 1 the predicate was the topocentric speed: a grid
 sign changes gave one station, so a Mars station fell up to 1.9 d from the geocentric one and moved with the window
 start.) Inside a geocentric monotonic sub-interval the topocentric longitude is monotonic except in the wobble next to
 a station, where a class boundary lying inside the wobble is crossed three times. No sign or nakṣatra boundary did so
-in the 9 800 station passages of the table; a boundary of the degree-window Sāḍe Sātī (§4.3) can, since it lies
+in the 9 800 station passages of the table; a boundary of the degree-window Sāṛhe Sātī (§4.3) can, since it lies
 anywhere (the §3.5 evidence was built that way). §3.5 therefore fixes the refinement of every predicate of these bodies
 to the reference bisection, which lists one of the three changes. The Sun's and the Moon's topocentric speeds never
 change sign (COMPUTED, 1-h scan 1990–2030 at latitudes 0°, 28.6° N, 33.9° S, 66° N, 78.2° N: Sun 0.938–1.035 °/d,
@@ -265,6 +270,17 @@ and at `hi`; the oracle scans the full grid, and the 500-case cross-check compar
 - to the Moon, which changes nakṣatra about every second grid step.
 
 [CONVENTION, fix round 2; the Sun and the mean nodes added in fix round 5.]
+
+**Under the star-anchored ayanāṃśas** (`TRUE_CITRA`, `TRUE_REVATI`, `TRUE_PUSHYA`) the premise above holds since
+Port-C ruling C1 (astro-core §2.2.1). The premise needs each station to be single: near a station the sidereal speed
+`w = v − ā′` must be monotonic, which holds while the ayanāṃśa's `|ā″|` stays below the planet's `|v′|` there (IR-GO
+§1). SE's own ayanāṃśa of these modes follows the star's apparent place with the Sun's light deflection, which reaches
+`|ā″|` = 2.35e-1 °/d² for δ Cnc and 1.92e-2 for ζ Psc (IR-GO §1). A slow planet's speed then changed sign several
+times within hours of the Sun's passage of the star, so a stretch could hold two stations and equal ends hid them
+(IR-GO F4–F6). Since C1 the ayanāṃśa leaves the deflection out: its `|ā″|` over 1800–2399 is at most 2.54e-5 °/d²
+for all three modes, against 2.36e-5 for `LAHIRI` (astro-core §2.2.1 "Smoothness"). The least `|v′|` at a station over
+1900–2100 is 1.60e-3 °/d² (Saturn), so every station of Ma–Sa is single under these modes as under `LAHIRI`, and the
+coarse pass applies to them unchanged. The true node stays out of the pass under every mode, as above. [C1, 2026-12-12.]
 
 ### 3.3 Stations
 
@@ -402,6 +418,7 @@ interface TransitLedger {
   initial: TransitBodyState[]          // graha order, filtered by `bodies`
   events: TransitEvent[]
   saturn: SaturnCycle                  // §4
+  saturnByMoonSign: SaturnMoonSignZones[]   // §4.6: [] at a known birth time or under one Moon sign
   warnings: ChartWarning[]
 }
 ```
@@ -590,7 +607,7 @@ and across a restart (2). Measured 2026-12-08 on a copy of the sources in `$SCRA
 
 ### 4.1 Search range
 
-Intervals are reported in full, not clipped to the window, because a Sāḍe Sātī that started before `t0` must show its
+Intervals are reported in full, not clipped to the window, because a Sāṛhe Sātī that started before `t0` must show its
 real start.
 
 ```
@@ -616,7 +633,7 @@ A **zone** is a set of consecutive classes of Saturn's position: signs (or arcs,
 - **Raw interval**: a maximal interval in `[lo, hi)` during which Saturn's class stays one fixed member of the zone.
   Its ends are Saturn crossing instants (§3.4), or `lo`/`hi` when Saturn is already/still there (`openStart`,
   `openEnd`). A crossing refined to exactly `hi` (a change in the last ms of the range) lies outside `[lo, hi)`: the
-  interval then ends at `hi` with `openEnd`. It carries `sign` (null for arcs), `house = h(R, sign)` (null for arcs), and `phase` (Sāḍe Sātī only).
+  interval then ends at `hi` with `openEnd`. It carries `sign` (null for arcs), `house = h(R, sign)` (null for arcs), and `phase` (Sāṛhe Sātī only).
 - **Passage**: consecutive raw intervals of the zone are joined into one passage when Saturn left the zone and came
   back **through the same edge** (a retrograde exit through the near edge followed by a direct re-entry, or a direct
   exit through the far edge followed by a retrograde re-entry). Adjacent raw intervals with no gap (a phase change
@@ -629,7 +646,7 @@ A **zone** is a set of consecutive classes of Saturn's position: signs (or arcs,
 - **Reported**: every passage whose merged span intersects `[t0, t1)` (`start < t1` and `end > t0`), with all of its raw
   intervals (also those outside the window). Lists are sorted by start.
 
-### 4.3 Sāḍe Sātī (`transits.sadeSati.basis`)
+### 4.3 Sāṛhe Sātī (`transits.sadeSati.basis`)
 
 **`sign` (DEFAULT).** Reference R = natal Moon sign. Zone = signs 12th, 1st, 2nd from R; `phase = 1, 2, 3`
 respectively (rising, peak, setting). Sources: DRIK-SS (Saturn in the Moon sign and in the signs before and after it;
@@ -652,13 +669,13 @@ authoritative for where Saturn actually is (e.g. it shows Saturn back in the 1st
 | Output | Reference R | Zones (each a separate one-sign zone) | Source |
 |---|---|---|---|
 | `ashtama` | natal Moon sign | {8} | DRIK-SS, WP-SS (Aṣṭama Śani), AS-SS |
-| `kantaka` | natal Moon sign (DEFAULT) or natal Lagna sign (`transits.kantaka.reference = 'lagna'`) | from the Moon {4}, {7}, {10}; from the Lagna {1}, {4}, {7}, {10} | PD 1.17 (p. 46): the 1st, 10th, 7th and 4th houses are called kendra, kaṇṭaka and catuṣṭaya. From the Moon the 1st is the Sāḍe Sātī peak (reported in `sadeSati`), so Kaṇṭaka Śani lists 4, 7, 10; from the Lagna no other output reports the 1st, so all four kendras are listed (fix round 1) |
+| `kantaka` | natal Moon sign (DEFAULT) or natal Lagna sign (`transits.kantaka.reference = 'lagna'`) | from the Moon {4}, {7}, {10}; from the Lagna {1}, {4}, {7}, {10} | PD 1.17 (p. 46): the 1st, 10th, 7th and 4th houses are called kendra, kaṇṭaka and catuṣṭaya. From the Moon the 1st is the Sāṛhe Sātī peak (reported in `sadeSati`), so Kaṇṭaka Śani lists 4, 7, 10; from the Lagna no other output reports the 1st, so all four kendras are listed (fix round 1) |
 | `dhaiya` | natal Moon sign | {4}, {8} | DRIK-SS (Laghu Kalyāṇī Ḍhaiyā: Saturn 4th or 8th from the Moon), AS-SS (Small Panoti: 4th and 8th from the Moon), WP-SS (Ḍhaiyā / Small Panoti) |
 
 Each output has `{ reference: 'moon' | 'lagna', referenceSign, raw, merged }` (§4.2); `house` tells the zones apart.
 Sources disagree on which houses "Kaṇṭaka" names (§11.3, open question 4): the 8th is always available as `ashtama`.
 With the Lagna sign equal to the Moon sign, the 1st-house raws of `kantaka` (Lagna) are exactly the phase-2 raws of
-the sign-basis Sāḍe Sātī (test on both sides).
+the sign-basis Sāṛhe Sātī (test on both sides).
 
 ### 4.5 Output record
 
@@ -666,12 +683,71 @@ the sign-basis Sāḍe Sātī (test on both sides).
 interface SaturnRaw    { start: JdUt; end: JdUt; openStart: boolean; openEnd: boolean
                          sign: SignIndex | null; house: number | null; phase: 1 | 2 | 3 | null }
 interface SaturnMerged { start: JdUt; end: JdUt; openStart: boolean; openEnd: boolean
-                         phases: { phase: 1 | 2 | 3; start: JdUt; end: JdUt }[] }   // [] outside Sāḍe Sātī
+                         phases: { phase: 1 | 2 | 3; start: JdUt; end: JdUt }[] }   // [] outside Sāṛhe Sātī
 interface SaturnZone   { reference: 'moon' | 'lagna'; referenceSign: SignIndex; raw: SaturnRaw[]; merged: SaturnMerged[] }
 interface SaturnCycle  { search: { lo: JdUt; hi: JdUt; clippedLo: boolean; clippedHi: boolean }
                          sadeSati: SaturnZone & { basis: 'sign' | 'degreeWindow' }
                          ashtama: SaturnZone; kantaka: SaturnZone; dhaiya: SaturnZone }
+interface SaturnMoonSignZones { moonSign: SignIndex                      // §4.6
+                         sadeSati: SaturnZone | null                  // null under 'degreeWindow'
+                         ashtama: SaturnZone
+                         kantaka: SaturnZone | null                   // null when counted from the Lagna
+                         dhaiya: SaturnZone }
 ```
+
+### 4.6 Per Moon sign under an unknown birth time (`TransitLedger.saturnByMoonSign`)
+
+Under an unknown birth time the natal Moon can change sign within the birth date: `unknownTime.moonSigns` lists the
+signs it holds over the birth window, in time order, each with the stretch of birth instants that gives it
+(unknown-time UT-5). The Moon-counted zones (Sāṛhe Sātī on the sign basis, Aṣṭama, Ḍhaiyā, and Kaṇṭaka from the
+Moon) then turn on a sign the date does not settle, and `saturn`, counted from the chart's working-moment Moon, would
+state as known what the birth time decides (R-K). So the ledger also returns `saturnByMoonSign` (Port-C close-out,
+2026-12-15; IN-strands §9's request):
+
+- When the natal chart has `unknownTime` and its `moonSigns` lists two or more alternatives: one entry per
+  alternative, in that order. Each entry's zones are §4.2–§4.4's, from the same search range and the same Saturn sign
+  crossings as `saturn`, with R = the entry's `moonSign`: the same reported passages, raw intervals, merged spans and
+  phases, `reference: 'moon'` and `referenceSign = moonSign`.
+  - `sadeSati` is the sign basis's zone when `transits.sadeSati.basis = 'sign'`, and null under `'degreeWindow'`,
+    whose window turns on the Moon's degree, which its sign does not settle (`saturn.sadeSati` stays the window of
+    the working-moment degree; IN-strands §9 draws it from the Moon's day arc).
+  - `kantaka` is the Moon's when `transits.kantaka.reference = 'moon'`, and null when Kaṇṭaka is counted from the
+    Lagna (`saturn.kantaka` is then the Lagna's; under an unknown time the Lagna varies, `lagna` in
+    `chart.indeterminate`).
+- Otherwise `[]`: at a known birth time, and where the Moon holds one sign over the whole window (`saturn` is then
+  counted from the sign every birth instant gives).
+
+A stretch inside a zone under every entry holds whatever the birth time; a stretch inside it under some entries only
+holds for those Moon signs, and `moonSigns` gives the birth instants of each. The engine returns each sign's zones as
+the rule gives them and forms no intersection. An entry equals the same zones of `saturnCycle` called with that
+`moonSign` (any `moonLon` in it under the sign basis) and the same window, settings and observer (INV-T10).
+
+Vectors (COMPUTED: `transitLedgerForChart` and the oracle's `transit_ledger` given the chart's Moon signs; the two
+twins agree within 1 ms). IN-strands §9's worked example: Chennai 13.0878 N 80.2785 E, elevation 6 m, 1987-08-24,
+time unknown, zone Asia/Kolkata, default settings. `moonSigns`: Karka (3) to 1987-08-23 21:44:27.323 UT (03:14:27
+IST), then Siṃha (4). The ledger is computed under a fixed ΔT of 8e-4 d (69.12 s, `swe_set_delta_t_userdef`, as the
+dump fixes it per case, §8), because SE 2.10.03 (the oracle) and SE 2.10.04 (the engine) extrapolate ΔT up to 0.95 s
+apart over these years. Merged spans, UT to the millisecond, `start → end`, passages joined by `;`; `none` is an
+empty zone. The tests read these tables and hold each end within 5 ms.
+
+Window [2025-01-01, 2030-01-01) UT (JD 2460676.5 … 2462502.5):
+
+| Moon sign | `sadeSati` | `ashtama` | `kantaka` | `dhaiya` |
+|---|---|---|---|---|
+| 3 Karka | none | 2022-04-29 02:23:42.119 → 2025-03-29 16:15:09.070 | 2027-06-02 23:58:13.780 → 2030-04-17 03:37:47.006 | 2022-04-29 02:23:42.119 → 2025-03-29 16:15:09.070 |
+| 4 Siṃha | none | 2025-03-29 16:15:09.070 → 2028-02-23 13:53:56.165 | 2022-04-29 02:23:42.119 → 2025-03-29 16:15:09.070; 2029-08-08 07:01:59.857 → 2032-05-30 21:30:53.717 | 2025-03-29 16:15:09.070 → 2028-02-23 13:53:56.165 |
+
+Window [2002-01-01, 2040-01-01) UT (JD 2452275.5 … 2466154.5), Sāṛhe Sātī:
+
+| Moon sign | `sadeSati` |
+|---|---|
+| 3 Karka | 2002-07-23 02:39:41.269 → 2009-09-09 18:30:42.226; 2032-05-30 21:30:53.717 → 2039-07-12 20:28:44.944 |
+| 4 Siṃha | 2004-09-05 23:03:59.427 → 2012-08-04 03:17:59.290; 2034-07-12 22:53:03.456 → 2041-09-26 00:52:25.506 |
+
+In the first window no Moon sign of the date gives Sāṛhe Sātī, so the zone holds under no birth time; Aṣṭama runs to
+2025-03-29 under Karka and from that day to 2028-02-23 under Siṃha; Kaṇṭaka from 2027-06-02 23:58:13.780 UT is Karka's
+alone. In the second, Sāṛhe Sātī holds under both signs only where the raw intervals of both entries overlap.
+
 
 ---------------------------------------------------------------------------------------------------
 
@@ -844,13 +920,14 @@ U8a/S8 (request §12); no computed number depends on it.
 | INV-042 | (a) Chain: for each body and kind, events in time order satisfy `e1.from = initial class`, `e_i.to = e_{i+1}.from`, and the last `to` equals `c_K(λ(t1 − 1 ms))` when no event lies in the last ms. (b) Each `to ≡ from ± 1 (mod N_K)` and `motion` matches the sign. (c) Parity: let `U = #direct − #retrograde` for (body, kind). For each boundary k (between class k−1 and class k), the number of crossings of k is odd exactly when k occurs an odd number of times in the net path `c0+1, …, c0+U` (U > 0) or `c0, c0−1, …, c0+U+1` (U < 0), indices mod N_K, `c0` the initial class. (d) Within each monotonic sub-interval a boundary is crossed at most once. Fixtures: 3-crossing retrograde loops and windows that cut them to 2 crossings (E13A-X `PAC-ME-LOOP-90`, `PAC-ME-LOOP-90-CUT`, `PAC-VE-LOOP-180`, `PAC-VE-LOOP-180-CUT`). |
 | INV-T1 | Saturn crossings inside `(t0, t1)` in the ledger equal the Saturn-cycle raw edges inside `(t0, t1)`, bit for bit. |
 | INV-T2 | Raw intervals of one zone are disjoint and sorted; each lies inside its passage's merged span; `phases` partition the span (contiguous, first start = span start, last end = span end). |
-| INV-T3 | Sign-basis Sāḍe Sātī raw: `sign ∈ {R−1, R, R+1} (mod 12)` with phase 1, 2, 3 respectively; `house` 12, 1, 2. |
+| INV-T3 | Sign-basis Sāṛhe Sātī raw: `sign ∈ {R−1, R, R+1} (mod 12)` with phase 1, 2, 3 respectively; `house` 12, 1, 2. |
 | INV-T4 | `initial` equals the classification of a chart computed at `t0` with the same input place and settings; `retrograde` equals the R flag of that chart computed with geocentric positions (§3.6). |
 | INV-T5 | Stations: `retro(s − 10 s) ≠ retro(s)` for Ma–Sa (§3.5: not `s − 1 ms`, inside the noise band; INV-059); the first emitted station of a body turns away from `initial.retrograde`, and consecutive emitted stations alternate between `'retrograde'` and `'direct'`; every crossing between two stations has the motion the earlier one turns to. The last clause holds for geocentric Ma–Sa; for the true node a crossing made during an unlisted reversal (two sign changes of the speed inside one grid interval, §3.1), and under `core.positions.topocentric` a crossing of a boundary that lies inside the parallax wobble next to a station (§3.1), can have the other motion. |
 | INV-T6 | `kakshyaOf(λ).index = partIndex(deg, 8)` (vargas §1.3) for every λ; §6.5 vectors. |
 | INV-T7 | §6.3 kakṣyā bindu sum. |
 | INV-T8 | The FAV and VEDHA tables equal §5.2–§5.3 (fixture E13A-X `PD26-*`). |
 | INV-T9 | Ketu sign events equal Rahu sign events within 1 ms, with the same `motion` and `contrary`. |
+| INV-T10 | §4.6: `saturnByMoonSign` is `[]` unless the natal chart has `unknownTime` with two or more `moonSigns`; then its entries' `moonSign` are those alternatives' values in order, and each entry's `sadeSati` (sign basis), `ashtama`, `kantaka` (from the Moon) and `dhaiya` equal those of `saturnCycle({ moonSign, moonLon, lagnaSign }, t0, t1, settings, { geo })` with `moonLon` inside `moonSign`; `sadeSati` is null under `'degreeWindow'` and `kantaka` null under `kantaka.reference = 'lagna'`. |
 
 ---------------------------------------------------------------------------------------------------
 
@@ -883,6 +960,9 @@ transits-ext = {
 - Tolerances (the `TOLERANCE` hook of `oracle/py/transits.py`, read by compare.py): keys ending in `_jd` 1e-5 d; `lon`
   and `moon_lon` 1e-6° circular; any other float 1e-9; integers, booleans and strings exact; list lengths exact.
 - The case's fixed ΔT (`swe_set_delta_t_userdef`) applies to the whole ledger and Saturn search on both sides.
+- `saturnByMoonSign` (§4.6) is not dumped: every case has a known birth time, so it is `[]` on both sides. Its zones
+  are §4.2–§4.4's with R = each Moon sign, which `saturn` already compares for every case's own R; INV-T10 ties an
+  entry to `saturnCycle` in each twin, and both twins' tests read §4.6's vectors.
 - `oracle/py/transits.py` declares in `VARIANTS['transits-ext']` the calc leaves it implements, at least
   `transits.sadeSati.basis`, `transits.kantaka.reference`, `transits.gochara.nodes`, `transits.vedha.nodes`, and
   `core.nodes.type`, `core.nodes.alwaysRetrograde`, `core.positions.topocentric` if its position module supports true
@@ -952,16 +1032,16 @@ crossing, and Jupiter "Aug 13 12:00 AM Enters Punarvasu" (2025) is about 24 min 
 | 1 | Station frame: sidereal speed (VAYA, PAC sidereal tables) vs tropical speed (DRIK-TR: Saturn R 2025-07-13 09:36 IST, D 2025-11-28 09:20 IST, within 2 min of the tropical-speed roots 09:37 / 09:21 IST, while the sidereal roots are 08:58 / 09:45 IST per VAYA) | Sidereal | It is the quantity behind the chart's R flag (astro-core §7.1), so the ledger never contradicts a geocentric chart (topocentric: #9); it is the motion relative to the stars; VAYA (13 Saturn stations 2022–2030) and the PAC-derived stations agree with it within 1 min. |
 | 2 | Drik Panchang ingress times vs Lahiri (Saturn → Pisces 2025: Drik 23:01 IST, VAYA 21:45 IST) | Engine = SE `LAHIRI` (official PAC values); Drik used for civil dates only | panchanga §1.4: Drik ≈ `LAHIRI_VP285` mean ayanamsa on apparent longitude (Δψ drift ≈ 5″/yr), not reproducible by any engine mode; for Saturn this is 1–4 h. |
 | 3 | Gocara of the nodes: like the Sun (PD 26.2) vs like Saturn (NS §2.23 ★ and plan-fixes E13 item 3: both nodes as Saturn, 3, 6, 11; no classical source located for it) | DEFAULT like the Sun (both nodes); Saturn is the DISPUTED variant, raising `UNVERIFIED_RULE` when chosen; DISPUTED in the settings catalogue | **Orchestrator ruling 1 (2026-12-08, `docs/plan/SCOPE.md`, which ranks above plan-final): a classical text beats an unsourced convention.** The cited text says *tigmāṃśuvad bhoginau* (PD-SKT 26.2; Sastri tr., Adhyāya XXVI śloka 2, printed p. 286 in the archive.org 1950 scan and p. 321 in wisdomlib's numbering: the nodes "similar to the Sun"); no verse for "both nodes as Saturn" was located, so plan-final E13a's adoption of PF E13 item 3 ("nodes as Saturn by default", applied in fix rounds 5–6) is overridden. NS §2.9's "Rāhu as Saturn, Ketu as Mars" (VER-001) is the nodes' natural relationship, not a gocara rule (§5.2). |
-| 4 | Which houses "Kaṇṭaka Śani" names: 4, 7, 10 (NS, PF), 4, 8, 10 (DRIK-SS), 4 only (WP-SS), 4, 10 | 4, 7, 10 from the Moon (DEFAULT); 1, 4, 7, 10 from the Lagna; 8th always available as `ashtama`, 4th/8th as `dhaiya` | PD 1.17 defines kaṇṭaka as the kendras. From the Moon the 1st is already Sāḍe Sātī; from the Lagna nothing else reports it, so it is listed. No information is lost under the other readings. |
-| 5 | Does the brief pre-retrograde stint count as the start of Sāḍe Sātī (Moon in Pisces: Saturn in Aquarius 2022-04-29 … 07-12)? AS-SS yes; HP-SS starts 2023-01-17 | Yes: it is a raw interval and the merged span starts 2022-04-29 | The sign rule is literal; the passage rule joins it (same edge). The raw list lets the reader see the gap. |
+| 4 | Which houses "Kaṇṭaka Śani" names: 4, 7, 10 (NS, PF), 4, 8, 10 (DRIK-SS), 4 only (WP-SS), 4, 10 | 4, 7, 10 from the Moon (DEFAULT); 1, 4, 7, 10 from the Lagna; 8th always available as `ashtama`, 4th/8th as `dhaiya` | PD 1.17 defines kaṇṭaka as the kendras. From the Moon the 1st is already Sāṛhe Sātī; from the Lagna nothing else reports it, so it is listed. No information is lost under the other readings. |
+| 5 | Does the brief pre-retrograde stint count as the start of Sāṛhe Sātī (Moon in Pisces: Saturn in Aquarius 2022-04-29 … 07-12)? AS-SS yes; HP-SS starts 2023-01-17 | Yes: it is a raw interval and the merged span starts 2022-04-29 | The sign rule is literal; the passage rule joins it (same edge). The raw list lets the reader see the gap. |
 | 6 | Venus vedha 11/12 pairs (NS vs PD) | PD 26.8 | §5.5. |
-| 7 | Sāḍe Sātī degree window phases | Thirds of the ±45° window | No source gives inner boundaries; [CONVENTION] flagged `UNVERIFIED_RULE`. |
+| 7 | Sāṛhe Sātī degree window phases | Thirds of the ±45° window | No source gives inner boundaries; [CONVENTION] flagged `UNVERIFIED_RULE`. |
 | 8 | True-node reversals shorter than the grid | Grid-defined (0.25-d grid): a reversal that begins and ends between two samples is not listed; one that spans a sample is (15 runs shorter than 6 h among 1 581 stations in 2000–2030, the shortest 17 s at 2029-06-20/21 across the 00:00 sample, a tangency of the speed to zero) | Some are numerical (speed sign opposite to the longitude change). Dropping listed pairs closer than one step would add a threshold of its own and a new dependence at the window ends (a pair that straddles `t0` or `t1` cannot be paired without scanning beyond the window); the warning states the grid dependence instead. |
 | 9 | Stations under topocentric positions: roots of the topocentric speed (the chart's speed then) vs of the geocentric speed | Geocentric (§2) | Vakra is the planet's motion; the parallax swing is the observer's (up to 11 sign changes of the topocentric speed within ±2.47 d of a Mars station, §3.1), and listing it made a station move by up to 1.9 d with the window start (fix round 1, reviewer probe). The geocentric predicate gives the geocentric station to the noise band of §3.5 at any window start and any place. |
 
 ### 11.4 UNVERIFIED register
 
-- The degree-window Sāḍe Sātī (WP-SS has no citation) and its thirds.
+- The degree-window Sāṛhe Sātī (WP-SS has no citation) and its thirds.
 - Kaṇṭaka from the Lagna (secondary mentions only).
 - Node vedha (`included`).
 - Nodes as Saturn in gocara, the DISPUTED variant `asSaturn` (both nodes take Saturn's row; PF E13 item 3, NS §2.23 ★;
@@ -1042,7 +1122,7 @@ crossing, and Jupiter "Aug 13 12:00 AM Enters Punarvasu" (2025) is about 24 min 
 6. S5 (corrected in fix round 3): draw the vakra mark (℞ / ↺) from `motion === 'retrograde'` only, never from
    `contrary`. For the Sun to Saturn the two coincide. For Rāhu and Ketu `contrary` is a direct (mārgī) crossing,
    against the nodes' mean retrograde direction (§3.4): label it "direct (mārgī)" or "against the mean direction", and
-   never give it the retrograde mark; their ordinary retrograde crossings are `contrary: false`. Also render the Sāḍe
+   never give it the retrograde mark; their ordinary retrograde crossings are `contrary: false`. Also render the Sāṛhe
    Sātī raw intervals and the merged span with its phases, `openStart`/`openEnd` as "before"/"after", the four
    `UNVERIFIED_RULE` notes (none under the DEFAULT settings; the `transits.gochara.nodes` one when `asSaturn` is
    chosen, §1.5) and the two grid/frame notes of §1.5 (`TRANSIT_TRUE_NODE_GRID`,
@@ -1182,7 +1262,7 @@ crossing, and Jupiter "Aug 13 12:00 AM Enters Punarvasu" (2025) is about 24 min 
   `oracle/variants/transits.json`; §3.9: topocentric cost.
 - Variant sweep `oracle/variants/transits.json` (100 cases × 8 patches: degree window, Kaṇṭaka from the Lagna, nodes as
   Saturn with node vedha, node vedha, true nodes, mean nodes not always retrograde, topocentric, topocentric with
-  true nodes and the degree window): 0 mismatches, 1 156 906 events per side; topocentric Ma–Sa crossings, Sāḍe Sātī
+  true nodes and the degree window): 0 mismatches, 1 156 906 events per side; topocentric Ma–Sa crossings, Sāṛhe Sātī
   raw edges and all stations identical bit for bit.
 
 ### E13a fix round 1 (2026-12-07)
@@ -1531,3 +1611,37 @@ The rest of this pass, from the open items of the integration review:
   `main-handlers.test.ts` 94 passed. Mutants run on a copy of the sources (`$SCRATCH/hostfix3/mut`, the repository
   untouched): keeping the count across a restart fails the 2 new tests (the review found that it passed every test
   before); the counts of the other mutants are in §3.9 "Tests".
+
+### Port-C ruling C1: the coarse pass under the star-anchored ayanāṃśas (2026-12-12)
+
+- **Rule.** Ruling C1 (`docs/spec/astro-core.md` §2.2.1): under `TRUE_CITRA`, `TRUE_REVATI` and `TRUE_PUSHYA` the
+  ayanāṃśa leaves out the Sun's deflection of the reference star's light, and a position's speed takes the
+  ayanāṃśa's rate by one rule. §2's motion predicate now names the chart's own position function and its speed, and
+  §3.2 says that the coarse pass's premise holds under these modes: |ā″| ≤ 2.54e-5 °/d² over 1900–2100 (`LAHIRI`
+  2.36e-5), where SE's deflected `TRUE_PUSHYA` reached 2.55e-1 °/d² near the Sun's passage of δ Cnc. The true node
+  stays out of the coarse pass as before.
+- **Text from IR-SU.** §2's sentence on how far Saturn's station moves with the frame no longer says "about an hour":
+  it gives the computed span (up to about 76 min over 1990–2049, 59 min at both 2026 stations, near zero where the rate
+  of nutation cancels the rate of precession), with its source.
+- **Code.** `src/engine/transits.ts` is unchanged: it reads positions and speeds through `siderealPosition`, which
+  carries C1.
+- **Evidence.** `test/core/ephemeris.test.ts`: Saturn's 1997 turn under `TRUE_PUSHYA` happens once, at 1997-08-01
+  16:16 UT within 4 min (SE's own speed turned five times), and the second derivative of the ayanāṃśa stays below
+  5e-5 °/d² through the 2026 passage. In `test/engine/transitSpans.test.ts` the eleven cases of IR-GO §10 R11 (R8's
+  acceptance (a), (d) and (e)) pass unchanged, 145 of 146 tests. The one failure is V-GO1-04's COMPUTED instants,
+  which are SE's deflected ones: under C1 Saturn's retrograde station of 2027-08-09 moves by +100 s (17:13:07 UT), past
+  their 60 s, and the other fourteen by −5 s to +14 s (IR-GO's fixture; request to IR-GO). The 100-case cross-check
+  has no mismatches. Status 2026-12-13: IR-GO has recomputed V-GO1-04 under C1, and `test/engine/transitSpans.test.ts`
+  passes in full.
+
+### Port-C ruling C79: one spelling, `Sāṛhe Sātī` (2026-12-14)
+
+- **Text.** Ruling C79 (ruling 14, spellings): the zone is `Sāṛhe Sātī` (साढ़े साती) everywhere. ढ़ is ṛh in ISO
+  15919, the scheme the app uses for letters IAST lacks; the form with ḍ dropped both the flap and the aspiration.
+  This file, the engine's degree-window note (`UNVERIFIED_RULE`, §4.3), the comments and error texts of
+  `src/engine/transits.ts` and `src/shared/types/transits.ts`, the tests under `test/transits/` and the oracle twin's
+  comments and check labels now use it. The source titles of §0 (AS-SS, WP-SS) are quoted as their publishers spell
+  them.
+- **Code.** No rule changed, and the dump is unchanged. `test/integration/spellings-c79.test.ts` fails on the old
+  forms (ḍ for ṛh, or the plain-ASCII pair) in the code, comments, tests and specs (`src/`, `docs/spec/`, the test
+  sources and `oracle/`), except a short list of quoted third-party titles.

@@ -37,7 +37,9 @@
  *     key and its value) beside the switches it needs, which the launch policy accepts. Smoke runs use the in-process
  *     engine (src/main/engineHost.ts
  *     `utilityHostsAvailable`), so check 8 starts the utility host. It runs with ELECTRON_RENDERER_URL set to a dead
- *     loopback URL, and the app must report that a packaged build ignores it.
+ *     loopback URL, and the app must report that a packaged build ignores it. Its `[smoke]` line must name the
+ *     `--user-data-dir` this check gives it as its userData (SCOPE C99: the caller removes it; this check does, with
+ *     its temporary folder), so the run made no `jyotish-smoke-<pid>` directory of its own.
  *  8. Engine host (plan-fixes E2 item 6, E18): an ordinary start of the release app (no smoke run;
  *     JYOTISH_HOST_METRICS=1) must fork the interactive utility host from app.asar, which loads sweph.node from
  *     app.asar.unpacked and passes the Swiss Ephemeris self-test (the Sun at J2000 from the files) under the fuses and
@@ -610,6 +612,10 @@ async function main() {
     const tithis = result?.result?.dayPanchanga
     check(Number.isInteger(tithis) && tithis > 0, `a day pañcāṅga through the bridge (${typeof tithis === 'string' ? tithis : `${tithis} tithi spans`})`)
     check(/ELECTRON_RENDERER_URL is ignored by a packaged build/.test(smoke.err), 'the packaged build ignored ELECTRON_RENDERER_URL (it said so on stderr)')
+    // The run's throw-away userData (src/main/smokeDir.ts, SCOPE C99), named in its line: the directory given by
+    // --user-data-dir, which this check removes with its temporary folder.
+    const smokeDir = typeof result?.userData === 'string' ? result.userData : null
+    check(smokeDir === smokeData, `the smoke run used the --user-data-dir it was given as its userData (${smokeDir ?? 'the [smoke] line names none'})`)
     if (failures.length > 0 && !result?.ok) console.log(smoke.err.split('\n').slice(-20).join('\n'))
 
     // 8. Engine host: the utility host of an ordinary start, under the fuses

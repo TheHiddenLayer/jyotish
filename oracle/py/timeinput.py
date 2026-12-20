@@ -25,10 +25,14 @@ What is here:
   during the clock date, and which kind).
 - `time_ext`: the "time-ext" cross-check section (IK-9), `VARIANTS` (dump_settings.calc leaves it implements) and
   `TOLERANCE` (floats at 1e-9).
+- `india_clocks_offered`: AC §4.5 "Which clocks are offered" (Port-C rulings C87 and C123), the one-click clocks of an
+  Indian zone's reading before 1956 by period and by place. The zone test is an argument (the oracle does no zone
+  lookup).
 """
 
 import math
 from decimal import Decimal
+from fractions import Fraction
 
 import swisseph as swe
 
@@ -144,29 +148,14 @@ class Sky:
         self._r = {}
 
     def next_rise(self, jd_start):
-        """AC §6.2 nextRise(jdStartUt) for the Sun.
-
-        geopos = [λ, φ, useElevation ? elevation : 0] (AC §6.5 "Elevation and dip", Review log 11). With
-        useElevation, elevation > 0 and a refracted definition, Review log 11 asks for the horizon dip:
-        rise_trans_true_hor with horhgt = -100. Flag -2 (circumpolar) is NONE; an error raises (pyswisseph raises
-        swe.Error for flag -1). AC §1.3: the search start and the result must lie in the usable range."""
+        """AC §6.2 nextRise(jdStartUt) for the Sun, through astro.next_rise: geopos = [λ, φ, useElevation ?
+        elevation : 0] (AC §6.5 "Elevation and dip", Review log 11; the §6.2 observer range), the horizon dip under
+        Review log 11's rule, and AC §6.2.1's accepted events (C27). NONE (circumpolar) is None; an error raises.
+        AC §1.3: the search start and the result must lie in the usable range."""
         s = self.sun
-        astro.check_range(jd_start)
-        rsmi = swe.CALC_RISE | astro.SUNRISE_DEFINITIONS[s.definition]
-        alt = float(self.elevation) if s.use_elevation else 0.0
-        geopos = (self.lon, self.lat, alt)
-        if s.use_elevation and self.elevation > 0 and s.definition != "hinduGeometric":
-            res, tret = swe.rise_trans_true_hor(jd_start, swe.SUN, rsmi, geopos, s.pressure_hpa, s.temperature_c,
-                                                -100.0, swe.FLG_SWIEPH)
-        else:
-            res, tret = swe.rise_trans(jd_start, swe.SUN, rsmi, geopos, s.pressure_hpa, s.temperature_c,
-                                       swe.FLG_SWIEPH)
-        if res == -2:
-            return None
-        if res < 0:
-            raise astro.EphemerisError("rise_trans error")
-        astro.check_range(tret[0])
-        return tret[0]
+        return astro.next_rise(jd_start, self.lat, self.lon,
+                               astro.SunOpts(s.definition, s.pressure_hpa, s.temperature_c, s.use_elevation,
+                                             self.elevation))
 
     def R(self, n):
         """AC §6.4 notation: R(n) = nextRise(A(n)) if not NONE and < A(n) + 1, else NONE (sunwin.canonical_sunrise)."""
@@ -708,6 +697,55 @@ def legacy_id_notice(legacy):
                          "The same letters can name another zone's time; if %s is not the birthplace's zone, enter the "
                          "birthplace's IANA zone name." % (i, z, z)),
              "data": {"id": i, "zone": z}}]
+
+
+# ------------------------------------------------------------------------------ AC §4.5 India's clocks (C87, C123)
+
+EARTH_RADIUS_KM = 6371.0088  # AC §4.5 "The place test": the gazetteer's mean Earth radius R
+CITY_CLOCK_KM = 50  # AC §4.5 "The place test": an [IMPL] convention (Port-C ruling C87)
+CALCUTTA_POINT = (22.56263, 88.36304)  # AC §4.5 "Reference points": GeoNames 1275004 "Kolkata"
+BOMBAY_POINT = (19.07283, 72.88261)  # GeoNames 1275339 "Mumbai"
+# AC §4.5 table, IANA's Zone Asia/Kolkata war-time lines: half-open spans of the reading as entered
+WAR_TIME_SPANS = (((1941, 10, 1, 0, 0, 0), (1942, 5, 15, 0, 0, 0)), ((1942, 9, 1, 0, 0, 0), (1945, 10, 15, 0, 0, 0)))
+# AC §4.5 "Madras time's period" (C123): IANA's Zone Asia/Kolkata MMT line, half-open on the reading as entered, at any
+# place ("Madras time has no place condition")
+MADRAS_SPAN = ((1870, 1, 1, 0, 0, 0), (1906, 1, 1, 0, 0, 0))
+CLOCK_MINUTES = {  # AC §4.5 table "Offset", minutes east of UTC, exact
+    "Calcutta": Fraction(5 * 3600 + 53 * 60 + 20, 60),
+    "Bombay": Fraction(4 * 3600 + 51 * 60, 60),
+    "Madras": Fraction(5 * 3600 + 21 * 60 + 10, 60),
+    "IST": Fraction(5 * 3600 + 30 * 60, 60),
+    "WarTime": Fraction(6 * 3600 + 30 * 60, 60),
+}
+
+
+def great_circle_km(lat1, lon1, lat2, lon2):
+    """AC §4.5 "The place test": d = 2R asin(min(1, sqrt(sin^2(dphi/2) + cos phi1 cos phi2 sin^2(dlambda/2))))."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
+    return 2 * EARTH_RADIUS_KM * math.asin(min(1.0, math.sqrt(h)))
+
+
+def india_clocks_offered(reading, lat, lon, india_zone=True, enabled=True):
+    """AC §4.5 "Which clocks are offered" (Port-C rulings C87 and C123): [(label, offset minutes)] in the table's
+    order, LMT (lon x 4 min) last; [] unless the setting `time.indiaHistoricalWarning` is on (enabled), the zone is one
+    of Asia/Kolkata, Asia/Karachi, Asia/Dhaka, Asia/Colombo (india_zone) and the reading is before 1956-01-01.
+    reading: (Y, M, D, h, m, s), the birthplace's clock reading as entered."""
+    reading = tuple(reading)
+    if not enabled or not india_zone or reading[0] >= 1956:
+        return []
+    year = reading[0]
+    out = []
+    if 1884 <= year <= 1948 and great_circle_km(lat, lon, *CALCUTTA_POINT) <= CITY_CLOCK_KM:
+        out.append("Calcutta")
+    if 1884 <= year <= 1955 and great_circle_km(lat, lon, *BOMBAY_POINT) <= CITY_CLOCK_KM:
+        out.append("Bombay")
+    if MADRAS_SPAN[0] <= reading < MADRAS_SPAN[1]:
+        out.append("Madras")
+    out.append("IST")
+    if any(start <= reading < end for start, end in WAR_TIME_SPANS):
+        out.append("WarTime")
+    return [(k, CLOCK_MINUTES[k]) for k in out] + [("LMT", lon * 4)]
 
 
 def territory_legal_notice(territory, utc_ms, o, subject="the birth", sunrise=None):

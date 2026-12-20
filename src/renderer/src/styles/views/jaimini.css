@@ -501,6 +501,14 @@
   width: 96px;
 }
 
+/* Under an unknown birth time, once JA4 has landed (IN-karaka §13.6), the Advanced cell is the role's range over the day,
+   two figures (`20°51′–28°23′`, 84 px at 13 px) and the cell's padding: wider than the column at either tier (this rule
+   outranks the compact tier's). The table takes `kt-day` from its first paint under an unknown time, so the column does
+   not grow as JA4 lands (R-R, C62). */
+.view-jaimini .jm-kt.kt-day col.c-adv {
+  width: 112px;
+}
+
 .view-jaimini .jm-at col.c-pada {
   width: 92px;
 }
@@ -633,7 +641,10 @@
   margin-right: 6px;
 }
 
-.view-jaimini .jm-kv .gab.deva {
+/* The Devanagari slot is the buttons' and the sign slot's alone: the day's holders, and a code before an arrow, drop
+   theirs (below; detail-QA round 2: written `.jm-kv .gab.deva`, this rule outranked that one, and the Ātmakāraka's
+   holders kept 2.1 em under the Devanagari labels, 14 px before the arrow and 3 after). */
+.view-jaimini .jm-kv :is(.jm-g, .sg.slot) .gab.deva {
   min-width: 2.1em;
 }
 
@@ -729,8 +740,14 @@
 
    The card is its body and the kit's 76 px of chrome (instruments.css: card − 76); the body's height is fixed by the
    rows (KarakaLadder.tsx sets --kl-body from layout.ts `bodyHeight`), so a scheme change never resizes it. Collapsed,
-   it is the kit's rail. Inside the drawing: facts in the text ink (the graha, its advancement, the tick), the kāraka
-   key in --text-2 (the AK's in --text-1), furniture in --text-3 and the line inks; the accent marks only the selected
+   it is the kit's rail. Open, it keeps the view's 14 px side inset (`.panel`; SCOPE C12), not the kit card's 16 px, so its title,
+   rule line and the drawing's texts stand on the Cara kāraka table's rail directly above (the table's cell text is
+   14 px in: the panel's 14, the table's −8 px margin, its first cell's 8 px; review: the ladder's stood 2 px right of
+   it). The drawing bleeds 14 px into that padding (layout.ts KL_BLEED): its texts stand on the card's content edges,
+   its rules and washes 8 px beyond them, as the companion table's. Inside the drawing, the companion's inks: the
+   kāraka, the graha's abbreviation, its advancement and the tick in the text ink (the table's 600 codes and its `.t1`
+   Advanced cells), the graha's and the sign's names in --text-2 (the table's `.gname`), heads and furniture in
+   --text-3, the head rule --line and the row rules --line-faint; the accent marks only the selected
    graha's row (its wash and 2 px edge, the table's), a linked row the hover grey. An undetermined value is the varies
    grey over its dotted rule (the table's mark). */
 .view-jaimini .kl-host > .jm-kl {
@@ -741,46 +758,42 @@
   height: auto;
 }
 
+.view-jaimini .kl-host > .jm-kl:not(.inst-collapsed) {
+  padding-right: 14px;
+  padding-left: 14px;
+}
+
 .view-jaimini .kl-body {
   position: absolute;
   inset: 0;
 }
 
-.view-jaimini .kl-how {
+/* The bleed: the body holding the drawing (not a Withheld panel, which keeps the card's inset) widens into the padding. */
+.view-jaimini .jm-kl > .inst-b:has(> .kl-body) {
+  margin: 0 -14px;
+}
+
+/* Show how is the app's small button (controls.css `.btn.small`), as wide for `Show how`, `Next step` and `Done`, so
+   stepping never moves it; disabled as `.btn:disabled` (no birth time, or a check withholding the drawing), its name
+   saying why. */
+.view-jaimini .btn.kl-how {
   flex: none;
-  height: 24px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: none;
-  box-shadow: 0 0 0 1px var(--line);
+  justify-content: center;
+  min-width: 84px;
   font-weight: 500;
-  font-size: var(--fs-xs);
-  line-height: 24px;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
   font-family: var(--font-ui);
-  color: var(--text-2);
   white-space: nowrap;
-  cursor: pointer;
 }
 
-.view-jaimini .kl-how:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
-}
-
-/* Disabled (Show how needs a birth time): a dashed ring where the enabled button's is solid, so the state never rests
-   on the ink alone; the border keeps the 24 px box (the padding gives back its 1 px). */
-.view-jaimini .kl-how[aria-disabled='true'] {
-  padding: 0 7px;
-  border: 1px dashed var(--line-strong);
-  box-shadow: none;
-  line-height: 22px;
-  color: var(--text-3);
-  background: none;
+.view-jaimini .btn.kl-how[aria-disabled='true'] {
+  opacity: 0.55;
+  background: var(--bg-raised);
   cursor: default;
 }
 
-.view-jaimini .kl-how:focus-visible {
+.view-jaimini .btn.kl-how:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -789,15 +802,15 @@
   stroke-width: 2;
 }
 
-.view-jaimini .inst-svg :is(.kl-ak, .kl-g, .kl-gn, .kl-av) {
+.view-jaimini .inst-svg :is(.kl-k, .kl-g, .kl-av) {
   fill: var(--text-1);
 }
 
-.view-jaimini .inst-svg .kl-k:not(.kl-ak) {
+.view-jaimini .inst-svg .kl-gn {
   fill: var(--text-2);
 }
 
-.view-jaimini .inst-svg :is(.kl-h, .kl-dl, .kl-cn, .kl-vac, .kl-vy) {
+.view-jaimini .inst-svg :is(.kl-h, .kl-dl, .kl-cn, .kl-vac, .kl-vy, .kl-note) {
   fill: var(--text-3);
 }
 
@@ -811,6 +824,11 @@
 .view-jaimini .inst-svg .kl-mg {
   fill: none;
   stroke: var(--text-3);
+  stroke-width: 1;
+}
+
+.view-jaimini .inst-svg .kl-hr {
+  stroke: var(--line);
   stroke-width: 1;
 }
 
@@ -843,6 +861,140 @@
   stroke-width: 1;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* The JA layers (IN-karaka §13). Caution (--caution, --caution-wash) marks what may change within the birth-time
+   tolerance or over the birth day, always with words or a shape beside it (colour is never the only signal): the
+   Margin cell's `may swap`, the ±U bands' caps, the dotted margin step, the day ladder's `2 changes`. The Changes
+   column's hairlines and birth rule are frame lines; its diamonds the text ink, caution within ±U. The magnifier is an
+   inset on the card's surface, framed as a ruler. The Other schemes column is secondary text (--text-2). */
+.view-jaimini .inst-svg .kl-cau {
+  fill: var(--caution);
+}
+
+.view-jaimini .inst-svg .kl-alt {
+  fill: var(--text-2);
+}
+
+.view-jaimini .inst-svg .kl-alt.kl-none {
+  fill: var(--text-3);
+}
+
+.view-jaimini .inst-svg .kl-band {
+  fill: var(--caution-wash);
+}
+
+/* The ±U zone is the rects left once each label is cut out of it (IN-karaka §13.3): crisp edges, so two that meet at a
+   fractional coordinate tile it with no anti-aliased seam. */
+.view-jaimini .inst-svg .kl-uz {
+  fill: var(--caution-wash);
+  shape-rendering: crispEdges;
+}
+
+.view-jaimini .inst-svg .kl-band-e {
+  fill: none;
+  stroke: var(--caution);
+  stroke-width: 1;
+}
+
+.view-jaimini .inst-svg .kl-mg.kl-vary {
+  stroke: var(--caution);
+  stroke-dasharray: 1 2;
+}
+
+.view-jaimini .inst-svg :is(.kl-tl, .kl-tlc) {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+.view-jaimini .inst-svg .kl-t0 {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1;
+}
+
+.view-jaimini .inst-svg .kl-ev {
+  fill: var(--text-1);
+}
+
+.view-jaimini .inst-svg .kl-ev.kl-cau {
+  fill: var(--caution);
+}
+
+.view-jaimini .inst-svg .kl-evt {
+  fill: var(--text-2);
+}
+
+.view-jaimini .inst-svg .kl-evt.kl-cau {
+  fill: var(--caution);
+}
+
+.view-jaimini .inst-svg .kl-mag {
+  fill: var(--bg-surface);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.view-jaimini .inst-svg .kl-mag-tk {
+  stroke: var(--text-1);
+  stroke-width: 2;
+}
+
+.view-jaimini .inst-svg .kl-mag-t {
+  fill: var(--text-3);
+}
+
+/* The day's holders in the Cara kāraka table and the Kārakāṃśa card: the shared arrow (Icon `arrowr`) between codes, in
+   the line with them (the app's `.ico` is a block, which stacked the codes one per line), 3 px from each. A code in the
+   holders' list, and the Kārakāṃśa card's Ātmakāraka before its arrow, drop the 20 px slot that lines the table's
+   codes up over their names (`.view-jaimini .gab`), which left a wide gap before each arrow and a narrow one after. The
+   arrow's ink is the ladder's (`.kl-arw`, --text-2): one arrow on every surface (W17; review 2). */
+.view-jaimini .kh-arw {
+  display: inline-block;
+  margin: 0 3px;
+  vertical-align: -1px;
+  color: var(--text-2);
+}
+
+.view-jaimini :is(.kh .gab, .gab:has(+ .kh-arw)) {
+  min-width: 0;
+}
+
+/* The Kārakāṃśa card's day (Jaimini.tsx `DayKarakamsha`): each fact that varies is a mark of its own, a flex item of
+   the `dd`, so the code before an arrow is the last code of its mark, not the arrow's sibling, and drops its slot all
+   the same, whatever words for the screen reader follow it in the mark (review 2 of the S11 wave 3: with `varies` said
+   inside each mark, the code was no longer the mark's last child and kept its slot, 8.3 px before the arrow); `D9 `
+   and ` · ` between the marks are flex items too, which trim a trailing space and a leading one, so they keep theirs
+   (review 1 of the S11 wave 3, the fix's run: the card read `Sa  → D9Cp·Mo`). */
+.view-jaimini :where(.vy:has(+ .kh-arw)) > .gab:nth-last-child(1 of .gab) {
+  min-width: 0;
+}
+
+.view-jaimini .jm-kv .kk-fix {
+  white-space: pre;
+}
+
+/* Increase Contrast (the OS preference, or a High contrast theme): the kit raises --line-faint to the frame ink inside a
+   drawing (instruments.css), so the row rules would be solid ink and the margin staircase, whose legs run along them,
+   lighter than the rule it rides on (review: (0,0,0) rules under a (37,44,61) staircase). The rules step up to --line
+   only, and the staircase to the text ink: it stays the strongest line on a row boundary. */
+@media (prefers-contrast: more) {
+  .view-jaimini .inst-svg .kl-rr {
+    stroke: var(--line);
+  }
+
+  .view-jaimini .inst-svg .kl-mg {
+    stroke: var(--text-1);
+  }
+}
+
+.view-jaimini:where(:root[data-contrast='more'] *) .inst-svg .kl-rr {
+  stroke: var(--line);
+}
+
+.view-jaimini:where(:root[data-contrast='more'] *) .inst-svg .kl-mg {
+  stroke: var(--text-1);
 }
 
 .view-jaimini .inst-svg .kl-hov {

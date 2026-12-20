@@ -62,7 +62,8 @@ export const BAND_CLEAR_PX = 1
  * longitude (T-ANG). A band's labels are drawn only when every one of them fits: its advance and 2 px within its
  * sector's chord at mid-band, and its box (upright, so it reaches furthest across the band at the diagonals) inside the
  * band 1 px clear of both circles. Otherwise the band is drawn without labels, never with a partial set, and the
- * labels are counted (`ringLabelsDropped`). Each sign label names its sign (`data-sign`, 0 for Meṣa) and the frame
+ * labels are counted (`ringLabelsDropped`); the instrument names a band left without its labels in its card's note,
+ * title, spoken list and Copy as text (SCOPE C21). Each sign label names its sign (`data-sign`, 0 for Meṣa) and the frame
  * (`data-circle`): the e2e's T-DIR reads the way the frame turns from where they are drawn.
  */
 export function bezel(sb: SceneBuilder, frameName: string, o: BezelOptions): void {

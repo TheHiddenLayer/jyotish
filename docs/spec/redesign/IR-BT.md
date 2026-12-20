@@ -1,21 +1,35 @@
-# IR-BT: the sensitivity window, part names, wall-clock readings, varga cells and the Viṃśopaka day range (BT1 `sensitivityWindow`, BT2 `SensitivityChange.part`, BT5 `wallAt`, VA1 `SensitivityResult.vargaCells`, VA2 `UnknownTimeResult.vimshopakaDayRange`)
+# IR-BT: the sensitivity window, part names, wall-clock readings, varga cells, the Viṃśopaka day range and the D1 exaltation key (BT1 `sensitivityWindow`, BT2 `SensitivityChange.part`, BT5 `wallAt`, VA1 `SensitivityResult.vargaCells`, VA2 `UnknownTimeResult.vimshopakaDayRange`, the UT-7.2 key `dignity.<P>.exalted`)
 
 Status: spec delta of Wave 2A package IR-BT (phase 2A-1; `docs/plan/INSTRUMENTS-PORT.md` §3.1, §5.3, §5.4;
 `docs/plan/INSTRUMENTS.md` T1-04 and T1-06), written 2026-12-11 before any code; the code landed the same day and was
 reviewed, and fix round 1 added VA1-P-01 (§10.2), the method of the derived values (§10.0), the leap-second row of
-§4.3 and the landing figures of §13. Fix round 2 states the leap-second error for both signs of k (§1, §4.3, §14
-item 8), the comparison as compare.py makes it (§9, Q13), the oracle's own VA2 walk (§8), the seams' signatures (§8)
-and Q12's topocentric bound. No unit spec section owns these five
-requests: astro-core §1.4 (E12) owns the birth-time sensitivity of the chart, vargas §5 and §7 own the part names and
-the Viṃśopaka score, and unknown-time UT-7.2 owns the Viṃśopaka walk. This file reads them and changes none of their
-values. So the rules live here. This file is the single source for the TypeScript engine (`src/engine/sensitivity.ts`
-for BT2 and VA1, `src/engine/sensitivityWindow.ts` for BT1 and BT5, `src/engine/unknownTime.ts` for VA2,
-`src/engine/dumpExt/sensitivityWindow.ts`) and for the independent oracle (`oracle/py/sensitivity.py`,
-`oracle/py/unknown_time.py`). Two programmers working only from this text must produce the same
-`sensitivity-window-ext` dump (§9). The contract is IC's and is not changed here: `docs/spec/redesign/IC.md` §3 rows
-13 and 14, §4 and §5 (the types), §6 (the validators), §7 (the stubs), §13 (the dump key), §14 lines 20 and 21 (the
-bench). INT folds this file into `docs/ARCHITECTURE.md` ("Extension: sensitivity-window-ext", §9 here), astro-core
-§1.4.6 and unknown-time §7.2 and §11 in 2B.
+§4.3 and the landing figures of §13. Fix round 2 states the leap-second error for both signs of k (§1, §4.3, §14 item
+8), the comparison as compare.py makes it (§9, Q13), the oracle's own VA2 walk (§8), the seams' signatures (§8) and
+Q12's topocentric bound. Fix round 3 tests §5.2's cuts on a synthetic reversal (§5.2, §11 item 3), states the record's
+order of the contributions (§6.1, §9), the D2 method of the sweep (§9) and the sign noise of SE's topocentric speed at
+a station (§5.2, VA1-D-04), and corrects wording (§2.4, §14 items 3 and 9). Port-C fix round 1 states that a
+station the bisection finds at U adds no cut, so the cuts never repeat U (§5.2 step 2, §11 item 3), and records the
+landed requests (§14). Port-C fix round 2 defines the station as the bisection's result, which is the step's first
+sign change only when the sign changes once, and states that the cuts ascend strictly (§5.2 step 2, §11 item 3); tests
+BT1's check of the signal before each fact (§11 item 1); and corrects Q10's source (§12). The close-out wave
+(2026-12-15, SCOPE C98) adds the UT-7.2 key `dignity.<P>.exalted`, whether a graha's D1 label is `exalted`, which
+the Vargas surfaces read for the D1 exaltation arrow (§6.3, §10.5, §11 item 9, §12 Q17, §14 items 12–15). The
+freeze pass (2026-12-16, SCOPE C127) adds the main chart's D1 and Candra tokens to the key's readers (§6.3, §14 item
+16), states that no arrow is drawn where P's sign varies and the working moment has none (§6.3), states the words of
+an arrow open with its sign (§6.3, §14 item 17; SCOPE C107), shows the whole working of §6.3's example (§14 item
+13), and brings §14's status up to date. The land pass (2026-12-16, SCOPE C133) lands §14 item 17.
+On 2026-12-18 §14's head counts item 12 as landed, and item 13's working says which of its longitudes are rounded.
+No unit spec section owns the first five requests: astro-core §1.4 (E12) owns the birth-time
+sensitivity of the chart, vargas §5 and §7 own the part names and the Viṃśopaka score, and unknown-time UT-7.2 owns
+the Viṃśopaka walk. This file reads them and changes none of their values. So the rules live here. The exaltation key
+is a UT-7.2 row, written there with this file's §6.3 in one change; the two state one rule. This file is the single
+source for the TypeScript engine (`src/engine/sensitivity.ts` for BT2 and VA1, `src/engine/sensitivityWindow.ts` for
+BT1 and BT5, `src/engine/unknownTime.ts` for VA2 and the exaltation key, `src/engine/dumpExt/sensitivityWindow.ts`)
+and for the independent oracle (`oracle/py/sensitivity.py`, `oracle/py/unknown_time.py`). Two programmers working only
+from this text must produce the same `sensitivity-window-ext` dump (§9). The contract is IC's and is not changed here:
+`docs/spec/redesign/IC.md` §3 rows 13 and 14, §4 and §5 (the types), §6 (the validators), §7 (the stubs), §13 (the
+dump key), §14 lines 20 and 21 (the bench). INT folds this file into `docs/ARCHITECTURE.md` ("Extension:
+sensitivity-window-ext", §9 here), astro-core §1.4.6 and unknown-time §7.2 and §11 in 2B.
 
 Labels, as in `docs/spec/yogas.md`, IR-OV and IR-DA:
 - **[VERIFIED x]**: the cited text was read in this session at the place given.
@@ -143,7 +157,7 @@ distinct reported k.
 | Case | Result |
 |---|---|
 | Unknown time | INVALID_INPUT (§2.1). |
-| Polar, `|lat| + ε_true ≥ 89.99°` (AC §1.4.4) | No `lagna` fact, as the chart; the Moon facts and the vāra are listed. |
+| Polar, `|lat| + ε_true ≥ 89.99°` (AC §1.4.4) | No `lagna` fact, as the chart; the Moon facts are listed, and the vāra when `day.vara` is non-null (§2.2; none in Tromsø's midnight sun). |
 | A clock change inside ±W (DST, the end of an LMT era) | `wallMs` carries it (AC §1.4.7; BT5 §4); `atMs` is elapsed time and never jumps. |
 | A birth exactly on a boundary (`prevMs = 0`) | The change at k = 0 is listed (`0 > −W_ms`). |
 | A sign or nakṣatra junction | One change per fact at the shared k (the Moon's sign change is also a nakṣatra and a pāda change; a Lagna sign start is a change of most vargas, V §1.3); each fact lists its own. |
@@ -267,16 +281,27 @@ Ch(V, b)   = [ {atMs: k, wallMs: wall(k), from: c_{V,b}(k − 1), to: c_{V,b}(k)
 For each body b:
 1. **Samples.** `k_j = −U_ms + j·3 600 000` for `j = 0, 1, …` while below `U_ms`, then `U_ms` itself; λ_b and its
    speed (SE's speed of the same call) at each.
-2. **Stations.** In each step whose end speeds have opposite non-zero signs, find the station by bisection of the
-   speed's sign on the integer grid; a sample with speed exactly 0 is a station. The stations cut `[−U_ms, U_ms]` into
-   pieces on which λ_b is monotonic.
+2. **Stations.** In each step whose end speeds have opposite non-zero signs, the station is an integer k of the
+   step's `(k_j, k_{j+1}]` with sign v(k − 1) = sign v(k_j) ≠ sign v(k) (v the speed), found by bisection on the
+   integer grid: lo = `k_j`, hi = `k_{j+1}`; while hi − lo > 1, m = ⌊(lo + hi)/2⌋, then lo ← m if sign v(m) =
+   sign v(k_j), else hi ← m; the station is hi. When the speed's sign changes once in the step, that is the first k
+   of the step whose speed's sign is not the sign at `k_j`; when it changes more than once, it is the change the
+   bisection reaches, which need not be the first. A sample with speed exactly 0 is a station, except `−U_ms` and
+   `U_ms`. The stations cut `[−U_ms, U_ms]` into pieces on which λ_b is monotonic: the cuts are `−U_ms`, the stations
+   in ascending order, then `U_ms`, each once. A station the bisection finds at `U_ms` (hi never moved) is `U_ms`,
+   which is already the last cut, so it adds no cut. For U > 0 the cuts ascend strictly, so no piece is empty: a
+   bisected station lies in `(k_j, k_{j+1}]`, and the speed at `k_{j+1}` is not 0, so no instant is cut both as a
+   bisected station and as a sample with speed 0.
    - One station per 1-h step is assumed. It holds for the Sun, the Moon and the mean node (no station), for Me–Sa
      geocentric (stations at least 19.75 d apart, UT-7.1(a)), and for the topocentric diurnal stations near a
      planet's station, which are hours apart (VA1-D-04: 454 to 984 min). It fails for the true node's near-stations
      and 17-second artifacts (UT-7.1(a): the node moves below 6e-5° between the two stations in its survey; SWE puts
      the jump of the 2024-04-06 17:39:41 UT artifact at −3.1e-6° and of the 1950-05-02 06:37:22 UT one at +1.4e-5°,
      each inside 18 s of reversed speed) and for a merging pair of topocentric stations (two stations in one step,
-     whose arc is below about 1.4e-5°, as worked below).
+     whose arc is below about 1.4e-5°, as worked below). At a topocentric station SE's speed itself changes sign 9
+     to 13 times within about 12 s (VA1-D-04), over an arc below 2.1e-9°: an odd count gives one station, the one the
+     bisection reaches (not always the cluster's first change), and the motion inside the cluster is the same
+     bounded exception.
      - The merging-pair bound (derived). Let the two zeros of the speed f = λ′ lie Δ ≤ 1 h = 1/24 d apart. With
        |f″| ≤ M, |f(t)| ≤ M·(t − a)(b − t)/2 between them, so the arc between the stations is at most M·Δ³/12. Near a
        station the diurnal term dominates λ‴: M ≈ p·ω³ with the planet's horizontal parallax p ≤ 34″ (Venus at
@@ -291,8 +316,12 @@ For each body b:
    - **A sample inside a reversal.** The samples lie at `−U_ms + j·3 600 000` from the birth, so one can fall inside
      a reversal (when U is a multiple of 3 600 s the birth itself, k = 0, is a sample). Then each step on either side
      of it ends in speeds of opposite signs and holds one station, found by bisection, and the arc is cut at both. A
-     crossing inside the hidden arc stays the exception above. §11 item 3 checks two such births (2024-04-06 17:39:45
-     and 17:39:50 UT, true node, U = 3 600 s, `vargas.experimental`) against a 1-s scan.
+     crossing inside the hidden arc stays the exception above. Steps 1–2 are one function of the speed and U (the
+     cuts: −U_ms, the stations ascending, U_ms), so §11 item 3 tests them on a synthetic speed whose k = 0 sample lies
+     inside an 18-s reversal: one station in each adjacent step, each piece of one speed sign. The real reversals give
+     no crossing to test: at the births 2024-04-06 17:39:45 and 17:39:50 UT (true node, U = 3 600 s) the node moves
+     2.0e-4° over ±1 h (SWE: 351.42913° to 351.42933°) and no sign-change edge of a charted varga lies on that arc;
+     there §11 item 3 checks the two stations SE's speed gives and that Rāhu's and Ketu's signs hold.
 3. **Crossings.** On each piece, every part start of every charted varga between the piece's end longitudes (in its
    direction of motion) that is a sign-change edge of its varga (V §1.3): one root per distinct boundary longitude
    (bracketed in the piece, to below 0.1 ms), shared by the vargas that change there.
@@ -338,7 +367,10 @@ order (the seven; Rāhu and Ketu too under `vargas.vimshopaka.includeNodes`):
   scores in ascending order, since the grade is non-decreasing in the score. A band the day skips is not listed.
 - **Contributions.** One entry per varga of `chart.vargas.vimshopaka[S][P].contributions`, in that order:
   `{ varga, weight, vishwa: { lo, hi } }`, `weight` the record's and `lo` / `hi` the least and greatest
-  `contributions[j].vishwa` over `E(S, P)` (integers 0–20).
+  `contributions[j].vishwa` over `E(S, P)` (integers 0–20). The record's order is V §7.1's rows (D1, D2, D3, D4, D7,
+  D9, D10, D12, D16, D20, D24, D27, D30, D40, D45, D60, the scheme's members only), except the Saptavarga under
+  `santhanamTable`, which follows Santhanam's printed sequence D1, D2, D3, D9, D12, D30, D7 (V §7.1: the Shadvarga
+  order with D7 appended); under `chapter6Order` the Saptavarga keeps the rows' order, D7 after D3.
 - **Consequences** (tested, §11):
   - `score.lo < score.hi` iff `vargas.vimshopaka.<S>.<P>` is listed in `indeterminate`, and `grades.length > 1` iff
     `vargas.vimshopaka.<S>.<P>.grade` is. So `lo = hi` exactly where the key is not listed (IC §5).
@@ -359,6 +391,57 @@ order (the seven; Rāhu and Ketu too under `vargas.vimshopaka.includeNodes`):
 | Polar | Computed: Viṃśopaka reads no Lagna and no sunrise. |
 | `dignityMode = exaltMtOwnFull` | Viśva 0 in debilitation, so a score below 5 and `notAuspicious` / `Heena` can occur. |
 | `horaSpecial` | The D2 part is read from x; every scheme holds D2, so its 15° boundaries are cell boundaries. |
+
+### 6.3 The D1 exaltation key (`dignity.<P>.exalted`, UT-7.2; SCOPE C98)
+
+**Rule (normative; the UT-7.2 row of the same name states the same rule).** On an unknown-time chart, for
+each graha P of `PLANET_IDS`, `indeterminate` holds `dignity.<P>.exalted` iff P's D1 dignity label
+`dignity.dignity[P]` (jaimini-misc §2.4 `dignityOf`) is `exalted` at some instant of `[U0, U1)` and not at another.
+- `exalted` heads `dignityOf`'s precedence and reads P's longitude alone, never another graha's sign. So
+  `exalted(P, x)` is:
+  - for P of the seven: `inExaltation(P, floor(x/30), x − 30·floor(x/30), jaimini.dignity.exaltationScope)`. The
+    exaltation sign is BPHS 3.49–50's; under `bphsSplit` the Moon is exalted only in Ta [0°, 3°) and Mercury only
+    in Vi [0°, 15°), the half-open ranges of jaimini-misc §2.4, and under `wholeSign` both in their whole sign;
+  - for Ra and Ke: `floor(x/30)` is the node's exaltation sign under `jaimini.dignity.nodeScheme` (jaimini-misc
+    §2.3: Ra Ta and Ke Sc under `bphs47` and `bphs47AltOwn`, Ra Ge and Ke Sg under `pvr`). Under `'none'` a node has
+    no exaltation and never has the key.
+- The walk: UT-7.1(b)'s cell walk over P's arc (UT-7.1(a)), `val = exalted(P, x)` at the midpoint x of every
+  touched cell. The cells are P's D1 partition for the seven (UT-7.1(b): the sign starts and the jaimini-misc §2.2
+  degree breaks, among them the Moon's 3° in Ta and Mercury's 15° in Vi), and the signs for Ra and Ke. On such a cell
+  `exalted` is constant, so the walk is exact on UT-7.1(a)'s arcs (with their stated near-station exception for the
+  true node).
+- Consequences: the key is never listed for a graha that stays outside its exaltation range all day, nor for one
+  inside it all day. `dignity` (UT-7.2 test (a) or (b)) is listed whenever the key is. Under a known birth time
+  there is no `indeterminate` and no key.
+- What it is for: the D1 exaltation arrow (the `up` arrow of `vargaView.vargaArrow`, and of the main chart's D1
+  tokens in `src/renderer/src/model/labels.ts`) is this label. Every surface that draws that arrow reads this key:
+  the Vargas surfaces, the Matrix and the strata (SCOPE C98), and the main chart's graha tokens on D1 and the Candra
+  chart (SCOPE C127).
+  - Where P's D1 sign is held, a surface marks the arrow as varying, or says that whether P is exalted varies with
+    the birth time, exactly where this key is listed. So a graha exalted for part of the birth day, but not at the
+    working moment (UT §3: noon, or sunrise under `core.time.unknownAnchor`), is never shown as not exalted: where
+    its sign is held, the working moment draws no arrow and the key is listed, the surface draws the open `up` arrow
+    with the Varies mark and says the words (`vargaView.arrowVaries` and `drawnArrow`; §14 items 14 and 16).
+  - Where P's D1 sign varies, the working moment's arrow, if it has one, is open with the sign: drawn with the Varies
+    mark, and its word said with the varies words, `exalted (varies with birth time)` or `debilitated (varies with
+    birth time)`, never a plain `exalted` or `debilitated`, because another birth time gives another sign, and with it
+    another dignity or none (R-K; SCOPE C107's wording on the Matrix and the strata; §14 item 17 for the main chart).
+    If it has none, no arrow is drawn, even where this key is listed: the sign's Varies mark (on the main chart, with
+    the spoken day path) says that the sign, and so whether P is exalted, varies with the birth time. The Matrix and
+    the strata do the same (IN-strata §3, U2 §2 "Unknown birth time" and the comment of `vargaView.arrowVaries`:
+    their callers ask `arrowVaries` only of a held sign; built under SCOPE C98), so SCOPE C127's "only where the
+    engine says" is a necessary condition for the open arrow, not a sufficient one. Example (derived: SWE,
+    `SIDM_KRISHNAMURTI`, §14 item 13's working): the birth of soundness chart 10 (`America/Sao_Paulo`, 1949-08-23,
+    UTC−3; T4 runs that chart under the default `localNoon`), taken under `unknownAnchor: 'sunrise'`. Mercury is in
+    Leo at sunrise (Le 29.66° at 06:25:55 local time, the default `hinduGeometric` sunrise) and enters Virgo, its
+    exaltation sign, at 11:58:03 local time, so `bodies.Me.sign` and `dignity.Me.exalted` are both listed and
+    Mercury's token draws no arrow, its sign open. Under the default `localNoon`, Mercury is at Vi 0.0019° at the
+    working moment, exalted, and its `up` arrow is drawn open with its sign and said `exalted (varies with birth
+    time)`.
+  - `vargas.D1.<P>.dignity` is not that fact: it also moves where the label passes between two labels neither of
+    which is `exalted` (Mercury on 1987-09-16, §10.5 EX-D-02, in mūlatrikoṇa then in its own sign).
+- Debilitation needs no key of its own: `debilitated` holds on the whole debilitation sign (jaimini-misc §2.4; for
+  the nodes, the sign 7th from the exaltation), so it changes only where P's D1 sign does (`bodies.<P>.sign`).
 
 ---
 
@@ -395,7 +478,9 @@ BT1, BT5, VA1 and VA2 return numbers, sign indices and the IC types; their only 
   reads the resolved JD, never `input.dateTime`).
 - `src/engine/unknownTime.ts`: the Viṃśopaka walk (UT-7.2) runs for VA2 whether or not a key is open, and collects
   `n`, the grades and the viśva extremes per (S, P) from the evaluations it already makes; the keys are then read off
-  the same evaluations (§6.1 consequences). Shared file with IR-AV (IC §18.9; §14 item 4).
+  the same evaluations (§6.1 consequences). The exaltation key (§6.3) is one more walk per graha beside the
+  `dignity` tests: `walkFlags` over P's D1 partition (the seven) or the signs (the nodes) on P's arc, with
+  `inExaltation` and the node scheme's exaltation sign. Shared file with IR-AV (IC §18.9; §14 item 4).
 - `src/engine/dumpExt/sensitivityWindow.ts`: `sensitivityWindowExtDump` (§9).
 - Oracle: `oracle/py/sensitivity.py` gains `sensitivity_window_ext(case)`, the BT1 window, the V §5 name tables (the
   oracle's `vargas.py` has none; written from V §5 and §5.1) and VA1; `oracle/py/unknown_time.py` gains
@@ -434,7 +519,8 @@ Python: `oracle/py/sensitivity.py` `sensitivity_window_ext(case)`, from the orac
 ```
 - Keys in exactly this order; `facts` in AC §1.4.1 order; `varga_cells` in §5.1's order; schemes in
   `VIMSHOPAKA_SCHEMES` order and grahas in CANON order, only those with a record; `contributions` in the record's
-  order. `from_name` and `to_name` are `null` where `part` is absent. `from` / `to` are `null` only for the vāra
+  order (§6.1 "Contributions": V §7.1's rows, the `santhanamTable` Saptavarga with D7 last). `from_name` and
+  `to_name` are `null` where `part` is absent. `from` / `to` are `null` only for the vāra
   (AC §1.4.6).
 - **Comparison.** Every leaf is an int, a string, `null`, a `weight` (a multiple of ½, exact in binary) or a VA2
   score bound (`n / 40` with integer n). Integers (a number both sides write as one), strings and `null` are
@@ -452,7 +538,9 @@ Python: `oracle/py/sensitivity.py` `sensitivity_window_ext(case)`, from the orac
 - **Variant sweep** (IR-BT's own new file `oracle/variants/sensitivityWindow.json`, `sections:
   ["sensitivity-window-ext"]`), patches: `core.birthTimeUncertaintySec` 0, 3600 and 21600 (U = 0, U = W, U > W);
   `vargas.experimental = true` (D150: BT1's cap and VA1's longest lists); `core.positions.topocentric = true`;
-  `core.nodes.type = 'true'`; `vargas.d3.method = 'jagannatha'` (D3 names absent); `vargas.d60.countFrom = 'aries'`;
+  `core.nodes.type = 'true'`; `vargas.d2.method = 'suprajarama'` (V §3.1: its halves merge only at Vi 0° and Pi 0°,
+  parashara's at every sign start; this sweeps the merged parts of BT1's D2 Lagna, VA1's D2 cells and VA2's D2
+  viśvas); `vargas.d3.method = 'jagannatha'` (D3 names absent); `vargas.d60.countFrom = 'aries'`;
   `vargas.shashtiamsa.natureSource = 'phaladeepika'`; `vargas.vimshopaka.saptavargaWeights = 'chapter6Order'`,
   `includeNodes = true`, `dignityMode = 'exaltMtOwnFull'`, `horaSpecial = true`, `grading = 'santhanam8'`;
   `core.sunrise.definition = 'upperLimbRefracted'` (the vāra changes); `core.ayanamsa.mode = 'RAMAN'`. Each module's
@@ -620,7 +708,10 @@ other Ṣoḍaśavarga varga. Mars's entries:
 
 **VA1-D-04** (derived; topocentric). VA1-D-03 with `core.positions.topocentric = true`. Over ±36 h the topocentric
 speed of Mars changes sign at −1 679, −1 225, −367, +350, +955 and +1 939 min from the birth (the diurnal parallax
-near the geocentric station; consecutive ones 454 to 984 min apart, so at most one per 1-h step). Inside ±6 h one
+near the geocentric station; consecutive ones 454 to 984 min apart, so at most one per 1-h step). Each is the first
+whole minute after the station: SE's topocentric speed, noisy at about 1e-5°/day, changes sign 9 to 13 times within 6
+to 12 s at each, while Mars moves below 2.1e-9° (SWE, 3-ms samples over ±60 s; the one inside ±6 h at +349.39 to
++349.51 min), so a bisection finds one of these changes, and +349.39 and +349.44 are both among them. Inside ±6 h one
 station falls (+350 min) and the longitude passes Ar 4° once: D45 −4 425 557 Li → Vi (`Brahma` → `Vishnu`) and D60
 −4 425 557 Sg → Sc (`Garala` → `Kulaghna`), wall 02:34:14.443. The geocentric re-entry pair of VA1-D-03 is gone: the
 same birth, two position settings, different lists.
@@ -734,6 +825,32 @@ whollyFavourable):
 Single grades: every score in [5, 10) is someGood, in [10, 15] mediocre. The Moon's Daśavarga on 03-16 reaches 15.05
 (`whollyFavourable`, over 15). The full viśva lists of every scheme, worked by §10.0's method, are in the fixture (VA2-D-03 `days[].expected`).
 
+### 10.5 The D1 exaltation key (derived; Chennai with an unknown time)
+
+Chennai as in §10.4, `timeKnown = false`, the IST civil day `[D−1 18:30Z, D 18:30Z)`, defaults (`bphsSplit`,
+`bphs47`, mean node), and the same days under `jaimini.dignity.exaltationScope = 'wholeSign'`. Worked with SWE (UT1
+from `swe.utc_to_jd`) from §6.3 and jaimini-misc §2.3–§2.4 only: each graha's longitude at 15-min steps over the
+window and at its end, the exaltation test of §6.3 at each, and every change of its value bisected to 60 halvings and
+printed through `swe.jdut1_to_utc` as an IST clock reading truncated to the second (as §10.4). Every longitude is
+truncated to the digits printed. The windows (UT1, at full precision as §10.1): 1987-03-06
+[JD 2446860.2708307453, 2446861.2708307295); 1987-09-16 [JD 2447054.270827682, 2447055.2708276664).
+
+**EX-D-01** (1987-03-06): the Moon moves Ta 1.7526° → Ta 13.9492°; her exaltation range under `bphsSplit` is
+Ta [0°, 3°), so she is exalted until Ta 3° at 02:25:58 IST (02:25:58.865) and in mūlatrikoṇa (Ta [3°, 30°)) after.
+The other eight stay outside their exaltation signs all day: the Sun Aq 20.97° → 21.97° (exaltation Ar), Mars Ar
+15.36° → 16.05° (Cp), Mercury Aq 9.02° → 8.30° R (Vi), Jupiter Pi 7.03° → 7.27° (Cn), Venus Cp 9.18° → 10.35° (Pi),
+Saturn Sc 26.94° → 26.99° (Li), Rāhu Pi 19.44° → 19.38° (Ta), Ketu Vi 19.44° → 19.38° (Sc). Listed:
+`dignity.Mo.exalted`, the only `dignity.<P>.exalted` key; `bodies.Mo.sign` is not (the Moon stays in Ta). Under
+`wholeSign` the Moon is exalted on the whole of Ta, so all day: no `dignity.<P>.exalted` key.
+
+**EX-D-02** (1987-09-16): Mercury moves Vi 18.9994° → Vi 20.4609°, in Virgo, its exaltation sign, all day but past
+15°: never exalted under `bphsSplit`. Its label is mūlatrikoṇa (Vi [15°, 20°)) until Vi 20° at 16:23:48 IST
+(16:23:48.576) and own sign after, so `vargas.D1.Me.dignity` is listed and `dignity.Me.exalted` is not. The other
+eight stay outside their exaltation signs: the Sun Le 28.69° → 29.66°, the Moon Ge 7.38° → 19.34°, Mars Le 21.56° →
+22.20°, Jupiter Ar 4.86° → 4.77° R, Venus Vi 5.08° → 6.33° (its debilitation sign), Saturn Sc 21.45° → 21.49°, Rāhu
+Pi 9.16° → 9.10°, Ketu Vi 9.16° → 9.10°. No `dignity.<P>.exalted` key. Under `wholeSign` Mercury is exalted all day:
+none either.
+
 ---
 
 ## 11. Tests
@@ -746,8 +863,9 @@ Single grades: every score in [5, 10) is someGood, in [10, 15] mediocre. The Moo
      re-derived by direct evaluation, `c(at − 1) = from ≠ to = c(at)`; completeness: c is constant between consecutive
      listed changes at 1-s samples (Lagna) and 10-s samples (Moon); a null list has more than 64 changes (counted by
      the 1-s scan); the vāra on Pacific/Apia 2011-12-31 (AC §1.4.5).
-   - Polar (Tromsø, AC E12-X-W01): no `lagna` fact. Unknown time: INVALID_INPUT with §2.1's message. A cancelled
-     signal aborts.
+   - Polar (Tromsø, AC E12-X-W01): no `lagna` fact. Unknown time: INVALID_INPUT with §2.1's message. Cancellation
+     (§2.1 item 4): a signal aborted at entry throws CANCELLED; a signal never aborted is read once per fact; a signal
+     that turns aborted at its third read throws CANCELLED after exactly three reads.
    - BT2: on every listed `lagna` change of those charts, `fromName` / `toName` equal `vargaPosition(λ_As(jd(at − 1)),
      V).deity` / at `at`, and the field is absent exactly where that is; §3.2's one-name-per-segment property; the
      chart's own ±U changes carry the same `part` as BT1's at the same `atMs`.
@@ -762,9 +880,18 @@ Single grades: every score in [5, 10) is someGood, in [10, 15] mediocre. The Moo
 3. `test/sensitivity/vargaCells.test.ts` (VA1): VA1-P-01 (the Moon's D1 and D9 entries: the published times within
    ±60 s, the signs, the names and the derived ms exactly); VA1-D-01 … D-04 (the Ṣoḍaśavarga entries; for D-03 and
    D-04 Mars's); the bounded exception of §5.2 step 2 (the two true-node artifacts: reversed speed for under 30 s,
-   a jump below 6e-5°, one speed sign at ±15 and ±30 min around each) and a sample inside a reversal (§5.2 step 2:
-   the births at 2024-04-06 17:39:45 and 17:39:50 UT, whose k = 0 sample has the reversed speed; Rāhu's and Ketu's
-   cells complete against a 1-s scan of every charted varga and at each station ± 1 ms);
+   a jump below 6e-5°, one speed sign at ±15 and ±30 min around each); the cuts of §5.2 steps 1–2
+   (`stationCuts`) on synthetic speeds: a k = 0 sample inside an 18-s reversal gives one station in each adjacent
+   step at the reversal's ends, each piece of one speed sign; a reversal between two samples gives none (the
+   exception); a sample with speed exactly 0 is a cut, −U and U are never repeated, also when the speed's sign first
+   differs at U itself (`[−U, U]`); a step with three sign changes is cut at the change the bisection reaches (U =
+   3 600 s, the speed reversed on [−3 000 000, −2 999 000) and [−1 000, 3 000 000): `[−U, −1 000, 3 000 000, U]`);
+   on 2 000 seeded sign patterns (U of 300, 3 600 or 21 600 s; sign flips anywhere, at samples, 1 ms off samples and
+   at U; zero speed at samples), the cuts run from −U to U, strictly ascending, and each inner cut is a sample with
+   speed 0 or has sign v(k − 1) ≠ sign v(k); a sample inside a reversal on the real node (§5.2 step 2: the births
+   at 2024-04-06 17:39:45 and 17:39:50 UT, whose k = 0 sample has the reversed speed): the two stations SE's speed gives, one in each adjacent step and under 30 s apart, and, no
+   sign-change edge lying on the node's arc, no Rāhu or Ketu entry, their signs constant at a 1-s scan of every
+   charted varga and at each station ± 1 ms;
    on 50 seeded charts at U ∈ {300, 3600, 21600} s and both `core.nodes.type`: each change re-derived at `at − 1` and
    `at`; the sign at −U equal to the first `from` and at +U to the last `to` (INSTRUMENTS-PORT §5.3); completeness
    at 10-s samples of every graha and charted varga, and at each station ± 1 ms; ordering; no empty entry; `[]` at
@@ -778,12 +905,24 @@ Single grades: every score in [5, 10) is someGood, in [10, 15] mediocre. The Moo
    truncated to the second.
 5. Oracle (+O): `oracle/tests/test_sensitivity_window.py` (BT1-P-01, BT2-T-01, VA1-P-01, VA1-D-01 … D-04, BT5-T-01
    … T-04 with the oracle's `clock_wall_ms` on zoneinfo; T-02's `birthplaceLongitude` reading with LM-4's `4λ` before
-   the zone's first non-LMT transition) and `oracle/tests/test_vimshopaka_day_range.py` (VA2-D-01 … D-03); the
+   the zone's first non-LMT transition; `test_d2_methods`: every D2 method's BT1 Lagna changes and VA1 graha changes
+   re-derived and complete, the merged half starts crossed without a change; the pieces of its own sampling on the
+   synthetic reversals of item 3) and `oracle/tests/test_vimshopaka_day_range.py` (VA2-D-01 … D-03); the
    section keys of §9.
 6. The cross-check: 500 cases, 0 mismatches for `sensitivity-window-ext`, and the variant sweep of §9.
 7. On landing (ruling 16): `test/integration/dump.test.ts`'s row `'sensitivity-window-ext': ['window',
    'varga_cells', 'vimshopaka_day_range']` and its oracle twin's row.
 8. Cost (§13): the two bench lines; the chart's sensitivity budget of AC §1.4.11 still met with VA1 and BT2.
+9. `test/unknown-time/exaltedKey.test.ts` (§6.3; UT-13 T13): EX-D-01 and EX-D-02 under both `exaltationScope`
+   values, every `dignity.<P>.exalted` key of the day exactly; EX-D-01's change at its IST clock reading, to the
+   second, by bisection on the Moon's longitude, and the known-time charts one second either side of it (`exalted`,
+   then `moolatrikona`); the working chart of each day (the Moon `moolatrikona` on 03-06: the noon value is not the
+   day's only one). The dual computation: on days chosen for each branch (the Moon entering Ta on 1987-03-05,
+   Mercury passing Vi 15° on 1987-09-13, the Sun entering Ar on 1987-04-14 and leaving it on 1987-05-15, the mean
+   Rāhu entering Ta and Ketu Sc on 2002-02-16 under each `nodeScheme`) and on 12 seeded random unknown-time charts
+   (`randomCases`), the key is listed iff `dignityOf`, read at P's longitude at 5-min steps over `[U0, U1)` and at
+   `U1 − 1 ms`, is `exalted` at some instants and not at others; each chosen day lists its graha's key (the test
+   is not empty). Oracle (+O): the same vectors and branch days.
 
 ---
 
@@ -797,16 +936,17 @@ Single grades: every score in [5, 10) is someGood, in [10, 15] mediocre. The Moo
 | Q4 | A flip whose two names are equal | V §5 (reversed lists) | [IMPL] | Both names kept (§3.2); the record does not hide a real sign change. |
 | Q5 | Names under non-default methods | V §5; `vargaPosition` | [VERIFIED V §5] | Absent, as `VargaPosition.deity`: the BPHS lists belong to the BPHS rules. |
 | Q6 | The D30 even-sign deity | V §2.1 (UNVERIFIED as a printed table) | inherited | Followed as V §2.1 gives it; its UNVERIFIED status is V's. |
-| Q7 | BT5 in the dump? | AC §1.4.10 (labels not dumped); IC §13 (key covers BT5) | [IMPL] | Not dumped: a dump case's clock is a fixed offset, so the reading is `birthWallMs + k`; BT5 is unit-tested on both sides on the §10.3 zone vectors. IC §13's coverage note changes (§14 item 3). |
+| Q7 | BT5 in the dump? | AC §1.4.10 (labels not dumped); IC §13 (key covers BT5) | [IMPL] | Not dumped: a dump case's clock is a fixed offset, so the reading is `birthWallMs + k`; BT5 is unit-tested on both sides on the §10.3 zone vectors. IC §13's coverage note says so (§14 item 3, landed). |
 | Q8 | BT5's ms beyond ±2 h | IC §6 | [VERIFIED IC] | The validator bounds them; the engine reads any integer the validator passes. |
 | Q9 | Unknown time | UT §3, §7.2 | [IMPL] | BT1 and BT5 refuse (no t₀). VA1 is absent (no sensitivity). VA2 exists only then. |
-| Q10 | VA1's `'As'` | IC §5 (`body: PlanetId \| 'As'`); T1-04 (strata for the grahas, node glyph rows) | [IMPL] | Never emitted: the Lagna's varga signs are the `lagna` facts, which carry the status, the 16-change cap and the polar rule that a non-nullable list cannot. **Other reading:** repeat each `lagna` fact as an `'As'` cell; rejected (a capped fact has no list to repeat). §14 item 2 asks INT to narrow the type. |
+| Q10 | VA1's `'As'` | INSTRUMENTS-PORT §5.4 (`body: PlanetId \| 'As'`; IC §5 before INT's narrowing); T1-04 (strata for the grahas, node glyph rows) | [IMPL] | Never emitted: the Lagna's varga signs are the `lagna` facts, which carry the status, the 16-change cap and the polar rule that a non-nullable list cannot. **Other reading:** repeat each `lagna` fact as an `'As'` cell; rejected (a capped fact has no list to repeat). §14 item 2 asked INT to narrow the type; landed (`body: PlanetId`). |
 | Q11 | VA1's vargas and bodies | T1-04 ("per varga and graha") | [IMPL] | Every charted varga and the nine grahas, whatever the scheme: the Strata columns, the node rows and any later Grid or Matrix layer read one record. |
 | Q12 | VA1's empty cells and cap | IC §5 (non-nullable list) | [IMPL] | Only cells with a change; no cap (at most 39, or about 54 under topocentric positions, §5.1). |
 | Q13 | VA2's score values | V §7.3 (multiples of 1/40 by construction) | [IMPL] | `n / 40` with `n = round(40·score)`: exact, so `lo = hi` holds bit for bit where the key is not listed, and both sides dump the same double (compare.py compares it at its 1e-9 float default, far below 1/40: §9). |
 | Q14 | VA2 when no key is open | IC §5; UT-7.2 (the walk runs only when a scheme varga moves) | [IMPL] | The walk runs for VA2 always; when nothing moves every evaluation equals the working chart's and `lo = hi`. |
 | Q15 | VA2's `grades` | IC §5 ("every grade the score takes over the window, in band order") | [VERIFIED IC] | The grades taken, lowest band first; a skipped band is not listed (T1-04 reads the first and last for `bands a–b of 4`). |
 | Q16 | VA1 and the true node's and topocentric stations | UT-7.1(a) survey; §10 VA1-D-04 | [IMPL] | The grid definition is normative; the reference algorithm's one-station-per-hour assumption and its bounded exceptions are stated (§5.2 step 2). A crossing hidden by them is reported only where the two sides' samplings differ; where both miss it, it is a bounded, accepted exception (an edge within 6e-5° of the true node or 1.4e-5° of a topocentric planet at a pair of stations), as UT-7.1(a)'s for the arcs. |
+| Q17 | The D1 exaltation key's name and extent (§6.3) | SCOPE C98 (the lead's route: `dignity.<P>.exalted` or `vargas.D1.<P>.exalted`); UT-7.2's key families; jaimini-misc §2.4 | [IMPL] | **Decision:** `dignity.<P>.exalted`, for the nine grahas, listed iff the label is `exalted` for part of the window. **Reason:** the arrow reads `dignity.dignity[P]` (the `DignityResult`), so the key sits in that record's family beside `dignity.combustion.<P>` and `dignity.yuddha.<P>`; the `vargas.<K>.<P>.*` keys cover the varga positions, whose own arrows follow their signs. **Other reading:** `vargas.D1.<P>.exalted`; rejected, as it would name a field of the D1 varga position that the arrow does not read. Debilitation gets no key (§6.3: the whole sign, under `bodies.<P>.sign`). |
 
 ---
 
@@ -863,31 +1003,32 @@ at the start; host = main accepts the request → main holds the decoded value; 
 
 ## 14. Requests (files IR-BT does not own)
 
-1. **IC's contracts test, with IR-BT's landing** (`test/integration/instrument-contracts.test.ts`; IC / INT):
-   `sensitivityWindow` and `wallAt` answer from the engine once IR-BT lands, so their NOT_IMPLEMENTED cases fail at
-   `:127` (the in-process host), `:139`–`:146` (`CHANNEL_HANDLERS` throws `NotImplementedError`) and `:393` (host A). Those
-   cases should iterate only the channels not yet landed; for these two assert `ok: true` with the engine function's
-   value for `REQUESTS[n]` (`:99`, `:100`), through both hosts. The browser-preview case (`:134`) is unchanged. The
-   seam case "UnknownTimeResult.vimshopakaDayRange has its §5.4 type and is absent until IR-BT lands" (`:357`–`:362`)
-   fails too: VA2 is present on every unknown-time chart (§6.1), so it should keep the type assertion and expect the
-   field present.
+Items 5–8 are open (6 and 7 informative). Items 1–4 and 9–17 have landed or closed; each says where (status of
+2026-12-16; items 12–15 filed 2026-12-15, items 16 and 17 on 2026-12-16, under SCOPE C127 and C107; item 12 names
+the check that failed until it landed). The lead routed the open items of the key (2026-12-16): items 12 and 13 to
+the hub (INT; both since landed), item 15 to IR-BT-oracle (since landed), item 16 to the shell (since landed).
+Item 17 was filed to the shell in the freeze pass and landed in the land pass (SCOPE C133). The numbers are kept,
+because other files cite them.
+
+1. **IC's contracts test, with IR-BT's landing** (`test/integration/instrument-contracts.test.ts`; IC / INT).
+   **Landed (IC).** `sensitivityWindow` and `wallAt` answer from the engine through `createHandlers`, the in-process
+   host and the utility hosts, like every landed channel (IC §17); only the browser-preview mock answers
+   NOT_IMPLEMENTED. The seam case now expects `UnknownTimeResult.vimshopakaDayRange` present for every scheme on an
+   unknown-time chart, with its §5.4 type.
 2. **Types** (`src/shared/types/sensitivity.ts`, `src/shared/types/instruments.ts`, `src/shared/types/unknownTime.ts`;
-   INT; IC §5 row):
-   - `vargaCells[].body`: narrow `PlanetId | 'As'` to `PlanetId` (§12 Q10), or else comment "never 'As': the Lagna's
-     varga changes are the `lagna` facts (IR-BT §5.1)";
-   - comments: `vargaCells` "per charted varga (chart order) and graha (PLANET_IDS), only cells with a change inside
-     (−U, U]; no cap (IR-BT §5.1)"; `part` "on `lagna` and VA1 changes under the varga's default method; absent
-     elsewhere (IR-BT §3.1)"; `SensitivityWindow.facts` "the chart's facts; `changes` over (−W, W], null beyond 64;
-     `status` the chart's, relative to U (IR-BT §2.2)"; `VimshopakaDayRange.score` "n/40, exact (IR-BT §6.1)";
-   - `UnknownTimeResult.vimshopakaDayRange` (`unknownTime.ts`, the comment ending "Absent until IR-BT fills it", now
-     false): "VA2 (IR-BT §6.1): always set by the engine on an unknown-time chart; optional in the type only because
-     the renderer mock (`mock/engineLite.ts`) does not fill it", as `vargaDegArcs` says above it.
-3. **IC §13 coverage** (`docs/spec/redesign/IC.md`; INT): `sensitivity-window-ext` covers BT1, BT2, VA1 and VA2;
-   BT5 is unit-tested on both sides (§12 Q7), as AC §1.4.10 does for the wall labels.
+   INT; IC §5 row). **Landed (INT, IC §18 item 17).** `vargaCells[].body` is `PlanetId` (§12 Q10); the comments on
+   `vargaCells`, `part`, `SensitivityWindow.facts` and `VimshopakaDayRange.score` are in place; the comment on
+   `UnknownTimeResult.vimshopakaDayRange` reads "always set by the engine on an unknown-time chart; optional in the
+   type only because the renderer mock (`mock/engineLite.ts`) does not fill it".
+3. **IC §13 coverage** (`docs/spec/redesign/IC.md`, `oracle/py/dump_registry.py`; INT). **Landed (INT, IC §18 item
+   17).** IC §13's row and note give `sensitivity-window-ext` as covering BT1, BT2, VA1 and VA2, with BT5 unit-tested
+   on both sides (§12 Q7); `oracle/py/dump_registry.py`'s comment reads `# IR-BT: BT1, BT2, VA1, VA2 (BT5
+   unit-tested on both sides, IR-BT §12 Q7)`.
 4. **`src/engine/unknownTime.ts` and `oracle/py/unknown_time.py`** (IC §18.9; INT): IR-BT's edits are confined to the
    Viṃśopaka walk block (`unknownTime.ts`, the `vimOpen` block after `unionPartition`) and a new
    `vimshopaka_day_range` beside `vimshopaka_keys`; serialise with IR-AV's AV6 edits or name one owner for both
-   files, the same order on both sides.
+   files, the same order on both sides. **Closed (IC §18.9).** AV6 is the shipped W14 code, so IR-AV's package edits
+   neither file and IR-BT alone edited them, for VA2. Any later edit to either file stays a targeted one.
 5. **Spec folds** (INT, 2B): astro-core §1.4.6 gains `part` and `vargaCells` (§3, §5) and §1.4.11 their cost;
    unknown-time §7.2's Viṃśopaka walk paragraph gains "always run; VA2's ranges are read from its evaluations" and
    §11 the field.
@@ -906,20 +1047,126 @@ at the start; host = main accepts the request → main holds the decoded value; 
    `wallLabeller` in `src/engine/sensitivity.ts`, which IR-BT then makes, with its oracle twin and the §4.3 tests), or
    state the 1-s limitation, for both signs of k, in AC §1.4.7 and its edge cases. Until INT rules, BT5 and every
    `wallMs` keep AC §1.4.7's definition.
-9. **Unknown-time spec, two ingress labels** (`docs/spec/unknown-time.md`; INT): the rows of `vargas.<K>.<P>.sign`
-   and `vargas.<K>.<P>.sameAsD1` print Saturn's Leo ingress on 1980-03-15 as "05:07:40 IST", the UT1 instant read as
-   a clock; the IST clock reading truncated to the second is 05:07:39 (§10.4; the same table's `karakas` and
-   `arudhas` rows already print 05:07:39).
+9. **Unknown-time spec, two ingress labels** (`docs/spec/unknown-time.md`; INT). **Landed** in
+   `docs/spec/unknown-time.md`: the rows of `vargas.<K>.<P>.sign` and `vargas.<K>.<P>.sameAsD1` print Saturn's Leo
+   ingress on 1980-03-15 as 05:07:39 IST, the IST clock reading truncated to the second (§10.4: 05:07:39.290), as the
+   same table's `karakas` and `arudhas` rows do.
 10. **Unknown-time spec, the 1950 true-node jump** (`docs/spec/unknown-time.md` UT-7.1(a), the "17-second artifacts"
-    item; INT): it gives the 1950-05-02 06:37:22 UT jump as +1.1e-5°, and the artifacts' jumps as "about 1e-5° or
-    less". SWE (pyswisseph 2.10.03, `TRUE_NODE`, 0.01-s steps from 30 s before to 30 s after the cited instant) puts
-    the largest 0.01-s step at +1.3641e-5° (8.73 s after it), and the 2024-04-06 one at −3.0775e-6° (8.37 s after
-    17:39:41 UT), as §5.2 step 2 cites them. Change "+1.1e-5°" to "+1.4e-5°" and "about 1e-5° or less" to "about
-    1.4e-5° or less"; the 2024 figure (−3e-6°) is right.
-11. **One shared bound for the ladder window** (`src/shared/types/ipc.ts`, `src/main/validate/engine.ts`; IC): the
-    validator's `LADDER_WINDOW_SEC_MAX = 7_200` (`src/main/validate/engine.ts`, file-local) and BT1's `MAX_WINDOW_SEC`
-    (`src/engine/sensitivityWindow.ts`, file-local) hold the same IC §6 bound twice. Export it once from
-    `src/shared/types/ipc.ts` beside `TRIAL_OFFSET_MAX_MS` and read it in the validator; IR-BT then replaces its
-    `MAX_WINDOW_SEC` with it (one targeted edit). Until then the two are kept equal by `test/sensitivity/window.test.ts`
-    (the engine refuses 7 201 and accepts 7 200) and `test/integration/instrument-contracts.test.ts` (the validator
-    refuses `windowSec: 7201`).
+    item; INT). **Landed** in `docs/spec/unknown-time.md`: the jump reads +1.4e-5° and the artifacts' jumps "about
+    1.4e-5° or less" (SWE, pyswisseph 2.10.03, `TRUE_NODE`, 0.01-s steps: the largest step +1.3641e-5°; the 2024
+    one −3.0775e-6°, as §5.2 step 2 cites them).
+11. **One shared bound for the ladder window** (`src/shared/types/ipc.ts`, `src/main/validate/engine.ts`; IC).
+    **Landed (IC, then IR-BT).** `src/shared/types/ipc.ts` exports `LADDER_WINDOW_SEC_MAX = 7_200` beside
+    `TRIAL_OFFSET_MAX_MS`; the validator reads it, and so does BT1's engine entry (`src/engine/sensitivityWindow.ts`,
+    whose own `MAX_WINDOW_SEC` is gone). `test/sensitivity/window.test.ts` (the engine refuses 7 201 and accepts
+    7 200) and `test/integration/instrument-contracts.test.ts` (the validator: the bound passes, one more fails) test
+    the one bound on both paths. The comment at `ipc.ts`'s export still calls BT1's half "requested" (IC's file; a
+    request to IC to say it landed).
+12. **The exaltation key in the cross-check** (`src/engine/dumpExt/unknownTime.ts`, `test/unknown-time/duties.test.ts`;
+    INT; UT-12, written in §6.3's change). In `OTHER_KEY`, add the alternative `|^dignity\\.${GRAHA}\\.exalted$`, so
+    that `unknown-ext` compares `dignity.<P>.exalted`; in `duties.test.ts`'s key pattern (the `expect(k).toMatch(…)`
+    of the 2026-12-25 case), add `|dignity\.\w\w\.exalted`. Land it in the same round as item 15: the oracle lists
+    every conditional key it computes, with no family filter, so the key reaches its `unknown-ext` once item 15 lands,
+    and the 100-case cross-check then differs until this filter takes it too. **Landed (INT, freeze pass,
+    2026-12-16):** both changes, as written. Before they landed, item 15 having landed on 2026-12-15, the 100-case
+    cross-checks (seed 4242) of 2026-12-16 00:11 and 12:26 showed 5 250 leaf differences in 7 cases, all in
+    `unknown-ext.indeterminate_conditional` (the oracle's list one key longer in each; the TS list holds no key the
+    oracle's lacks). The oracle's extra key: `dignity.Ve.exalted` on R0003 and R0074, `dignity.Ma.exalted` on R0007
+    and E0089-lagna-sign-1s, `dignity.Mo.exalted` on R0008, R0028 and E0093-moon-sign+0.001s. On all 7 the TS
+    engine's own unfiltered list (`caseUnknownFacts(…).conditional`) holds that same key and no other key of the
+    family, and on the controls R0001, R0002 and R0010 none (freeze pass, 2026-12-16), so the filter alone dropped
+    it.
+13. **Soundness** (`test/unknown-time/soundness.test.ts`, T4; the hub (INT) applies it, as C53 rules for the filed
+    diffs to this file). **Landed (INT, freeze pass, 2026-12-16):** the two changes below, as written; T4 passes all
+    37 cases on its default seed. Before they landed, the engine listed the key and T4 failed on its default seed,
+    at its key-to-extractor check: `chart 10 America/Sao_Paulo zone 1949-8-23` (KRISHNAMURTI), `indeterminate key
+    dignity.Me.exalted is not in the key-to-extractor map` (36 of the file's 37 cases passed). The key is right:
+    Mercury moves Le 29.2769° → Vi 0.7207° over that civil day and enters Virgo, its exaltation sign, at 11:58:03
+    local time, so it is exalted for part of the day; it is at Le 29.66° at sunrise (06:25:55 local time) and at Vi
+    0.0019° at noon (§6.3's example). The working (derived; pyswisseph 2.10.03, `resources/ephe`): chart 10 is
+    `randomCases(12, 4)[10]` of `test/unknown-time/helpers.ts`, born at latitude −23.210289°, longitude −45.813146°,
+    elevation 1 873 m, zone `America/Sao_Paulo`, at UTC−3 all that day, so its civil-day window is
+    [1949-08-23 03:00Z, 1949-08-24 03:00Z). `swe.set_sid_mode(swe.SIDM_KRISHNAMURTI)`; Mercury's longitude is
+    `swe.calc_ut(jd, swe.MERCURY, FLG_SWIEPH | FLG_SIDEREAL | FLG_SPEED)[0][0]` at the window's ends (Le 29.276970°, Vi
+    0.720712°) and at 12:00 local time (Vi 0.001952°); the Virgo ingress is that longitude's crossing of 150°,
+    bisected (80 halvings) between the window's start and noon: 11:58:03.206 local time. The sunrise is the default
+    `core.sunrise.definition`, `hinduGeometric` (astro-core §6.1: `SE_BIT_HINDU_RISING`), from the window's start:
+    `swe.rise_trans(jd, swe.SUN, CALC_RISE | BIT_HINDU_RISING, (lon, lat, elevation), 1013.25, 15, FLG_SWIEPH)` gives
+    06:25:55.281 local time (06:25:55.286 with `SE_BIT_FORCE_SLOW_METHOD` added; elevation 0 m gives the same
+    instant), where Mercury is at Le 29.666333°. The six-decimal longitudes are rounded to the digits printed; the
+    shorter ones above (Le 29.2769°, Vi 0.7207°, Le 29.66°, Vi 0.0019°) are truncated. The engine agrees: its
+    `bodies.Me` is at Le 29.66633281° under `unknownAnchor: 'sunrise'` and at Vi 0.00195166° under `'localNoon'`. Any
+    chart on which some graha is exalted for part of the day failed the same way. The two changes:
+    - after the `/^dignity\.yuddha\.(\w\w)$/` entry of the key-to-extractor map, add
+      `[/^dignity\.(\w\w)\.exalted$/, (c, m) => c.dignity.dignity[g(m, 1) as 'Su'] === 'exalted']`;
+    - in `universe`, after the line that pushes `dignity.yuddha.${p}`, add
+      ``for (const p of PLANET_IDS) k.push(`dignity.${p}.exalted`)``.
+14. **S9** (`src/renderer/src/model/vargaView.ts` `arrowVaries`, and the strata's `exaltOpen`; SCOPE C98). **Landed
+    (S9):** the D1 branch of `arrowVaries` reads the key alone, ``return vr.has(`dignity.${p}.exalted`)``, in place
+    of ``vd.inExaltSign && vr.has(`vargas.D1.${p}.dignity`)`` and of the `vr.has('dignity')` fallback; the strata's
+    `exaltOpen` reads it through `arrowVaries` (`strata/layout.ts` `arrowFacts`), and the comment names the key.
+    The old rule said that whether Mercury is exalted varies on Chennai 1987-09-16 (EX-D-02: Mercury in Virgo past
+    15° all day, `vargas.D1.Me.dignity` listed for its mūlatrikoṇa → own change); with the key it does not, and the
+    Moon on 1987-03-06 (EX-D-01) still does.
+15. **IR-BT-oracle** (`oracle/py/unknown_time.py`, and an oracle test of §10.5). **Landed (IR-BT-oracle,
+    2026-12-15):** `exalted_keys` in `oracle/py/unknown_time.py`, the guard below in `test_fixture_bt1_bt2`, and
+    `oracle/tests/test_exalted_key.py`; both test files pass (5 and 26 tests, 2026-12-16). Item 12 did not land with
+    it, so the cross-check differed until item 12 landed (2026-12-16). The request read: add the conditional key
+    `dignity.<P>.exalted` of §6.3 (UT-7.2's row): the oracle's own walk over each graha's arc, the cells of its D1
+    partition (the seven) or the signs (the nodes), `exalted(P, x)` as §6.3 defines it under the case's
+    `jaimini.dignity.exaltationScope` and `nodeScheme`. Test EX-D-01 and EX-D-02 (`test/fixtures/external/IR-BT.json`)
+    under both scopes, and the branch days of §11 item 9 against a direct scan. Land with item 12. The fixture holds
+    EX-D-01 and EX-D-02 now, so the oracle's fixture-id guard of BT1 and BT2 (`test_fixture_bt1_bt2` in
+    `oracle/tests/test_sensitivity_window.py`, which expects the ids that do not begin `VA2-` to be exactly the BT1,
+    BT2, VA1 and BT5 ids) failed. The fix: the guard also leaves out the ids that begin `EX-`, as it leaves out
+    `VA2-` (`sorted(i for i in fx if not i.startswith(("VA2-", "EX-")))`), and this item's own test reads them.
+16. **The shell** (`src/renderer/src/model/labels.ts`, owner U2; its spec U2.md / U8.md first; SCOPE C127, which
+    extends C98 to the main chart's D1 and Candra tokens). **Landed (the shell, freeze pass, 2026-12-16):** U2 §2
+    "Unknown birth time" states the rule, and `labels.ts` applies it. A graha exalted for part of the birth day, but
+    not at the working moment, had been drawn on D1 and the Candra chart with no arrow, no Varies mark and no words,
+    which stated the working moment's "not exalted" as known (R-K). What landed, by the rule of §6.3 that
+    `vargaView.arrowVaries` and `drawnArrow` apply on the Matrix and the strata:
+    - `indeterminateOf(chart).exalted(P)` reads ``dignity.${P}.exalted``. In `chartTokenSet`, on D1 and the Candra
+      chart, an `up` arrow is open by that key or by P's open sign, a `down` arrow by P's open sign alone (§6.3:
+      debilitation holds on the whole sign). `indeterminateOf(chart).d1Dignity(P)`, the key of the varga label
+      (``vargas.D1.${P}.dignity`` or P's sign), no longer opens an arrow; `library.ts` still reads it for the strong
+      dignity it names.
+    - `chartTokenSet`'s third case (`ChartToken.exaltOpen`): where P's sign is held, the working moment draws no
+      arrow, the markers draw P's arrow (`markers.exaltDebil`, and `markers.nodesDignity` for a node) and
+      ``dignity.${P}.exalted`` is listed, the token draws the open `up` arrow with the shared Varies mark
+      (`arrowVaries` true), as `drawnArrow` does. Where P's sign varies and the working moment draws no arrow, it
+      draws none, the key listed or not (§6.3: the sign's Varies mark and the spoken day path carry it).
+    - `spokenToken` says `EXALT_OPEN_WORDS` (`whether it is exalted varies with birth time`) for that case, as the
+      Matrix's cell words and the strata's glyph line do.
+    Tests (`test/ui/labels.test.ts`; both pass, run by IR-BT in the freeze pass): EX-D-01 (Chennai 1987-03-06, time
+    unknown; the Moon exalted until Ta 3° at 02:25:58 IST and in mūlatrikoṇa at noon) draws the Moon's open `up`
+    arrow with the Varies mark and says the words, on D1 and the Candra chart, and under `wholeSign` a plain `up`
+    arrow; EX-D-02 (Chennai 1987-09-16; Mercury never exalted that day, `vargas.D1.Me.dignity` listed) draws no arrow
+    and no Varies mark on Mercury.
+17. **The shell** (`src/renderer/src/model/labels.ts` `spokenToken`, owner U2; its spec U2 §2 "Unknown birth time"
+    first; R-K, SCOPE C107's wording, C127). Filed to the shell in the freeze pass (2026-12-16). Where P's
+    D1 sign varies and the working moment draws an arrow, `chartTokenSet` draws the arrow open with the sign
+    (`arrowVaries` true), but `spokenToken` says its word plain: it adds the varies words only where
+    `open.arrow && !open.sign`, so an open sign drops them. The token then says `exalted` (or `debilitated`) as known,
+    and only its trailing `(sign varies with birth time)` qualifies it; another birth time gives another sign, and
+    with it another dignity or none, the construction SCOPE C107 rules out on the Matrix and the strata (§6.3). Case
+    (derived, §6.3's example and item 13's working): soundness chart 10 (`randomCases(12, 4)[10]`, T4's settings for
+    it: `SIDM_KRISHNAMURTI`) under the default `localNoon`, D1 and the Candra chart. Mercury's token has arrow `up`,
+    `varies` and `arrowVaries` true, and says `Mercury exalted from Siṃha 29 degrees 16 minutes to Kanyā 0 degrees 43
+    minutes over the birth day (sign varies with birth time)`; Mercury is in Leo, not exalted, until 11:58:03 local
+    time. The Matrix's `cellWords` says `, exalted (varies with birth time)` for the same state. The change: say the
+    arrow's word with the varies words wherever the arrow is open, by its own key or by its sign,
+    ``${word}${open.arrow ? ` (${VARIES})` : ''}``; the trailing `(sign varies with birth time)` stays or goes as the
+    shell's spec rules (the Matrix keeps both). Test: chart 10 under `localNoon`, Mercury on D1 and the Candra chart,
+    spoken text contains `exalted (varies with birth time)`; under `unknownAnchor: 'sunrise'` the token draws no
+    arrow and says no exaltation word (§6.3). **Landed (land pass, 2026-12-16; SCOPE C133, which rules that C107's
+    wording holds on the main chart and that the trailing `(sign varies with birth time)` stays):** U2 §2 "Unknown
+    birth time" states it first. `spokenToken` says the word with the varies words where the arrow is open by its own
+    key or by its sign, ``${word}${open.arrow || open.sign ? ` (${VARIES})` : ''}``: a varga's arrow is its sign's and
+    opens with it (`open.arrow` is set on D1 and the Candra chart only), so `open.arrow` alone would have left the
+    vargas' plain `exalted` (chart 10's D3 said `Mercury exalted 0 degrees 0 minutes (sign varies with birth time)`).
+    Mercury on D1 and the Candra chart now says `Mercury exalted (varies with birth time) from Siṃha 29 degrees 16
+    minutes to Kanyā 0 degrees 43 minutes over the birth day (sign varies with birth time)`. Test
+    (`test/ui/labels.test.ts`, "an arrow open with its sign says its word with the varies words …"): that sentence on
+    D1 and the Candra chart, the D3's, all 17 open arrows of chart 10's D1, Candra chart and sixteen vargas said so
+    and none plain, and under `sunrise` no arrow and no exaltation word.

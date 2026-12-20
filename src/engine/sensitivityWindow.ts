@@ -8,6 +8,7 @@
  *   form for a resolved time, so a reading at any change's `atMs` equals that change's `wallMs`.
  */
 import type { ChartResult, SensitivityWindow, SensitivityWindowRequest, WallAt, WallAtRequest } from '@shared/types'
+import { LADDER_WINDOW_SEC_MAX } from '@shared/types'
 import { computeChart, resolveChartTime } from './chart'
 import { resolvedWallLabeller, sensitivityWindowFacts } from './sensitivity'
 import { assertCalcSettings } from './settings'
@@ -16,8 +17,6 @@ import { TransitError, type CancelSignal } from './transits'
 
 /** IR-BT §2.2: a fact with more changes than this inside (−W, W] lists `changes: null`. */
 export const MAX_BT1_CHANGES = 64
-/** IR-BT §2.1: the widest window, 2 h (IC §6's validator bound, checked again for an in-process caller). */
-const MAX_WINDOW_SEC = 7200
 
 function cancelled(what: string): TransitError {
   return new TransitError('CANCELLED', `${what} was cancelled`)
@@ -30,8 +29,9 @@ function cancelled(what: string): TransitError {
 export function sensitivityWindow(req: SensitivityWindowRequest, opts: { signal?: CancelSignal } = {}): SensitivityWindow {
   if (req.input.timeKnown === false) throw new TimeError('INVALID_INPUT', 'sensitivityWindow: the birth time is unknown')
   const w = req.windowSec
-  if (!Number.isInteger(w) || w < 1 || w > MAX_WINDOW_SEC) {
-    throw new TimeError('INVALID_INPUT', `sensitivityWindow: windowSec must be an integer from 1 to ${MAX_WINDOW_SEC}`)
+  // IR-BT §2.1: IC §6's validator bound (7200 s), checked again for an in-process caller
+  if (!Number.isInteger(w) || w < 1 || w > LADDER_WINDOW_SEC_MAX) {
+    throw new TimeError('INVALID_INPUT', `sensitivityWindow: windowSec must be an integer from 1 to ${LADDER_WINDOW_SEC_MAX}`)
   }
   return sensitivityWindowOf(computeChart(req.input, req.settings, { sensitivity: true }), w, opts.signal)
 }

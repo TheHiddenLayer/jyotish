@@ -553,6 +553,17 @@ says so, or when it raises (one stderr line, below):
 | `transits-ext` | `transits.ts` `transitsExtDump` | `transits.transits_ext` | E13a |
 | `unknown-ext` | `unknownTime.ts` `unknownExtDump` | `unknown_time.unknown_ext` | E15 |
 | `panchanga-birth-ext` | `panchangaBirth.ts` `panchangaBirthExtDump` | `panchanga_ext.panchanga_birth_ext` | E6a (panchanga §8.4) |
+| `series-ext` | `series.ts` `seriesExtDump` | `series.series_ext` | IR-SKY (GO4 + SU2, PA1; IR-SKY §8) |
+| `panchanga-cycle-ext` | `panchangaCycle.ts` `panchangaCycleExtDump` | `panchanga_cycle.panchanga_cycle_ext` | IR-PA (PA2 + PA4, PA5; IR-PA §8) |
+| `calendar-year-ext` | `calendarYear.ts` `calendarYearExtDump` | `calendar_year.calendar_year_ext` | IR-PA3 (PA3; IR-PA3 §6) |
+| `transit-spans-ext` | `transitSpans.ts` `transitSpansExtDump` | `transit_spans.transit_spans_ext` | IR-GO (GO1, GO2, GO3, GO5; IR-GO §8) |
+| `synodic-ext` | `synodic.ts` `synodicExtDump` | `synodic.synodic_ext` | IR-SU (SU1; IR-SU §8.1) |
+| `bhavesha-ext` | `bhavesha.ts` `bhaveshaExtDump` | `bhavesha.bhavesha_ext` | IR-OV (OV1 + OV2; IR-OV §7) |
+| `bhava-links-ext` | `bhavaLinks.ts` `bhavaLinksExtDump` | `bhava_links.bhava_links_ext` | IR-DA (DA1; IR-DA §7.1) |
+| `dasha-window-ext` | `dashaWindow.ts` `dashaWindowExtDump` | `dasha_window.dasha_window_ext` | IR-DA (DA2, DA3; IR-DA §7.2) |
+| `sensitivity-window-ext` | `sensitivityWindow.ts` `sensitivityWindowExtDump` | `sensitivity.sensitivity_window_ext` | IR-BT (BT1, BT2, VA1, VA2; BT5 unit-tested on both sides, IR-BT §9, §12 Q7) |
+| `karaka-stability-ext` | `karakaStability.ts` `karakaStabilityExtDump` | `karaka_stability.karaka_stability_ext` | IR-JA (JA1–JA4; IR-JA §8) |
+| `av-trace-ext` | `avTrace.ts` `avTraceExtDump` | `strength.av_trace_ext` | IR-AV (AV1–AV4, IR-AV §9; AV6 compared by `unknown-ext`, §12 Q10) |
 
 - TypeScript: `DUMP_EXT` in `dumpExt/index.ts` (the order) maps each key to `(ctx: DumpExtContext) => section | null`,
   with `ctx = { id, chart, dumpSettings, case }`. A section that throws becomes `null` with one stderr line.
@@ -567,6 +578,15 @@ says so, or when it raises (one stderr line, below):
   section (its seven calendar-ayanamsa, USER, topocentric and ayana/ṛtu-system patches). The oracle declares the
   calendar-ayanamsa, USER, topocentric, ayana/ṛtu-system and karaṇa-order leaves for it, not `core.ayanamsa.mode`, so
   a chart-ayanamsa patch nulls it on the oracle side.
+- The eleven keys from `series-ext` to `av-trace-ext` are the instrument port's (INSTRUMENTS-PORT §5.3; registered by
+  IC, `docs/spec/redesign/IC.md` §13, each filled by the IR package in the last column). A key whose unit has not landed
+  is left out of the dump on both sides rather than written `null` (IC §13 "Omitted until landed"); every one of them
+  has landed on both sides. Each key's shape, rules and tolerances are the "Extension: <key>" text in the section of
+  its IR spec (`docs/spec/redesign/IR-<id>.md`) named in the last column, until INT folds them into this file in 2B.
+- Two shipped sections gained fields in the port, with no change of key or order: `yogas-ext` gains each condition's
+  `refs`, `label` and `fact` and each item's `figure` (YO1–YO3; field owner IR-YO, rules IR-YO §2–§4, record IR-YO
+  §6), and `graha-ext` gains `combustionOrbs`, the nine grahas' `{direct, retrograde}` orbs or `null` (SU3; section
+  owner E7a, field owner IR-SU, IR-SU §8.2).
 - `oracle/py/dignity_jaimini.py` is a re-export shim over `dignity.py` (JM §1–§5) and `jaimini.py` (JM §6 onward), for
   modules that still import it.
 

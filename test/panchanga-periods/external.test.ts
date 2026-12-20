@@ -245,8 +245,9 @@ describe('E6B-X DAY-* day records against DRIK-DP2 (panchanga §15.1–§15.13)'
       expect(rec.yoga.filter((e) => e.kshaya).map((e) => e.index)).toEqual(kv.yoga.kshaya)
       expect(rec.tithiVriddhi).toBe(kv.tithi.vriddhi)
       expect(rec.nakshatraVriddhi).toBe(kv.nakshatra.vriddhi)
-      // §9.3: yoga vriddhi ⇔ the sunrise yoga still holds at the next sunrise (the record carries no yogaVriddhi field).
+      // §9.3: yoga vriddhi ⇔ the sunrise yoga still holds at the next sunrise; the record's PA5 field says the same
       expect(rec.yoga.length === 1 && rec.yoga[0]?.pastNextSunrise === true).toBe(kv.yoga.vriddhi)
+      expect(rec.yogaVriddhi).toBe(kv.yoga.vriddhi)
     })
   })
 

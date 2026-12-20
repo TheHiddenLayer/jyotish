@@ -15,23 +15,24 @@
  * Numbers follow the Numerals setting. On an unknown-time chart, a value the birth time decides (`chart.indeterminate`)
  * is greyed with a dotted underline (a hollow mark in the Same-sign strip) and read as "varies with birth time".
  */
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { toNumerals } from '@shared/format'
 import type { CalcSettings, ChartResult, DisplaySettings, PlanetId, PointId, VargaKey, VimshopakaScheme } from '@shared/types'
 import { EXTRA_VARGA_KEYS, SHODASHAVARGA_KEYS } from '@shared/types'
+import { citedNumerals } from '@shared/format'
 import { ChartView } from '../components/ChartView'
 import { Icon } from '../components/Icon'
 import { Badge, Chevron, Dialog, Graha, Nm, Segmented, Txt } from '../components/ui'
 import { arrowPath, hangsBelow, isDevanagariRun, sizeClass, snapBase, type Ink, type InkOf, type MarkPart } from '../model/chartScene'
+import { houseOfSign } from '../model/geometry'
 import { horaRules, ringBox, ruleInFrame, type HoraRule, type HoraTokLayout } from '../model/horaRules'
 import { mappedSign, selectionVisibleIn } from '../model/interaction'
-import { chartTokenSet, focusFlags, VARIES, type ChartToken, type ChartTokenSet, type FocusObject } from '../model/labels'
+import { cellOrder, chartTokenSet, focusFlags, GRAHA_ORDER_SPOKEN, GRAHA_ORDER_TITLE, inGrahaOrder, VARIES, type ChartToken, type ChartTokenSet, type FocusObject, type OptionalGroups } from '../model/labels'
 import { ARROW_W, baselineRise, rowExtra, SUP_CAP, SUP_RISE, type PackToken, type TextWidth } from '../model/layout'
 import { useFontsReady } from '../measure'
 import { signAbBeforeName, VARIES_SR, VARIES_TITLE } from '../components/planetFacts'
 import { dignityLabel, pointAbbr, pointEnglish, pointName, signAbbr, signEnglish, signName, type LabelMode } from '../model/names'
-import { deityName, methodInfo, methodName, methodTitle, VARGA_DEVA, VARGA_NAMES, VARGA_ORDER, vargaTitle } from '../model/vargaNames'
+import { methodInfo, methodName, methodTitle, partName, VARGA_DEVA, VARGA_NAMES, VARGA_ORDER, vargaTitle } from '../model/vargaNames'
 import {
   amsaVaries,
   edgeJudges,
@@ -40,6 +41,7 @@ import {
   edgeSearchStep,
   engineSameSign,
   gradeBandsTitle,
+  gradesDayTitle,
   horaHalves,
   horaMarks,
   markerLetters,
@@ -50,21 +52,31 @@ import {
   pointWord,
   sameSignRows,
   sameSignVaries,
+  scoreDayText,
+  scoreRangeTitle,
   shashtiamsaRows,
+  signLordVaries,
   signVaries,
   truncFixed,
+  UNDETERMINED,
+  UNDETERMINED_TITLE,
   vargaSign,
   variesOf,
   VIMSHOPAKA_SCHEMES,
   vimshopakaRows,
   weightsLabel,
+  type DayRange,
+  type VimshopakaRow,
   type EdgeSearch,
   type HoraHalf,
 } from '../model/vargaView'
 import type { Command } from '../shell/commands'
 import { ViewBarSlot } from '../shell/ViewBar'
-import { setView, tabIdOf, useInstrumentView } from '../instruments/kit/bus'
-import { isScheme, STRATA_ID } from '../instruments/strata/layout'
+import { instrumentView, setView, subscribe, tabIdOf, useInstrumentView } from '../instruments/kit/bus'
+import { kitMeasure, useKitFonts } from '../instruments/kit/measure'
+import type { MeasureFn } from '../instruments/kit/scene'
+import { dottedRingDrawn, isScheme, listSep, scoreWords, STRATA_ID, strataData, unverifiedRules, weightText, type StrataData, type UnverifiedRule } from '../instruments/strata/layout'
+import { setOptions } from '../instruments/strata/setControl'
 import { Strata } from '../instruments/strata/Strata'
 import { useWorkspace } from '../shell/workspace'
 import { useApp, useSelection, useSelectionOnly, useVargaSequence, useViewBarSlotElement, useViewCommands } from '../state'
@@ -105,11 +117,14 @@ function useSlotShown(el: HTMLElement | null): boolean {
   return shown
 }
 
-/** The view's numbers in the Numerals setting's digits (display §4.4), as every other view shows them. */
+/**
+ * The view's numbers in the Numerals setting's digits (display §4.4), as every other view shows them; a citation in a
+ * title (`Grades of BPHS 7.26–27`) and a varga's key keep their Latin digits (ruling C23, `@shared/format` `citedNumerals`).
+ */
 function useNum(): (x: string | number) => string {
   const { display } = useApp()
   const numerals = display.format.numerals
-  return useCallback((x: string | number) => toNumerals(String(x), numerals), [numerals])
+  return useCallback((x: string | number) => citedNumerals(String(x), numerals), [numerals])
 }
 
 /**
@@ -123,6 +138,56 @@ function Varies({ on, children }: { on: boolean; children: ReactNode }): React.J
     <span className="vg-varies vy" title={VARIES_TITLE}>
       {children}
       <span className="visually-hidden">{VARIES_SR}</span>
+    </span>
+  )
+}
+
+/**
+ * A value an unknown birth time leaves with none to show (R-K, W16): `undetermined` in the shared varies mark, titled so
+ * (vargaView `UNDETERMINED_TITLE`), as the strata and the inspector's section write it.
+ */
+function Undetermined(): React.JSX.Element {
+  return (
+    <span className="vg-varies vy" title={UNDETERMINED_TITLE}>
+      {UNDETERMINED}
+    </span>
+  )
+}
+
+/** The title of a viśva the birth day changes, written as its range over the day (VA2; IN-strata §4). */
+const VISHWA_RANGE_TITLE = 'Lowest and highest viśva over the birth day (the birth time is unknown)'
+
+/**
+ * A Viṃśopaka score the birth day changes, as every surface of the view prints it (IN-strata §4, The host surfaces):
+ * its range, plain, titled `Over the birth day: …`, the words said after it; `undetermined` in the varies mark where
+ * the engine gave no range of a listed score; the score where it holds. Exported for the strata's unit test of an engine
+ * without VA2 (the view itself renders only under a window).
+ */
+export function ScoreDay({ day, num }: { day: DayRange | null; num: (x: string | number) => string }): React.JSX.Element {
+  if (day === null) return <Undetermined />
+  if (day.lo === day.hi) return <>{num(scoreDayText(day))}</>
+  return (
+    <span className="vg-rng" title={num(scoreRangeTitle(day))}>
+      {num(scoreDayText(day))}
+      <span className="visually-hidden"> over the birth day</span>
+    </span>
+  )
+}
+
+/**
+ * A Viṃśopaka bar over the birth day (IN-strata §4, The host surfaces): solid to the day's lowest score, then a
+ * caution-washed span in a dotted outline to its highest, as the strata draw a band; no fill where no score is known.
+ * Ticks at 5, 10 and 15; `cls` is the card's `bar` or the table's `vg-bar`.
+ */
+function DayBar({ day, cls }: { day: DayRange | null; cls: string }): React.JSX.Element {
+  const pct = (x: number): number => Math.max(0, Math.min(100, (x / 20) * 100))
+  return (
+    <span className={cls}>
+      {[25, 50, 75].map((t) => (
+        <s key={t} style={{ left: `${t}%` }} />
+      ))}
+      {day && <i style={{ width: `${pct(day.lo)}%` }} />}
+      {day && day.lo < day.hi && <i className="vg-span" style={{ left: `${pct(day.lo)}%`, width: `${pct(day.hi) - pct(day.lo)}%` }} />}
     </span>
   )
 }
@@ -157,8 +222,9 @@ const VIM_CARD_WEIGHTS = 'Parāśara'
 /**
  * The note on an unknown-time chart, in plain sentences: what is marked as changing within the birth day, and what is
  * drawn for the working moment. Every hollow mark of "Same sign as D1" is the engine's comparison over the birth day
- * (vargaView `sameSignVaries`: `vargas.<K>.<P>.sameAsD1`, judged for every varga), and every Viṃśopaka mark its
- * per-graha key (vargaView `vimshopakaVaries`), so a grey value or a hollow mark does change.
+ * (vargaView `sameSignVaries`: `vargas.<K>.<P>.sameAsD1`, judged for every varga), so a hollow mark does change; the
+ * Viṃśopaka surfaces print the score's day range (vargaView `vimshopakaDay`, ruling C7), and `undetermined` in the
+ * varies mark where the engine gave none, so a grey value does change too.
  *
  * Updated (Wave 2A residue, QA): the engine judged the comparison only in the vargas it compares (D9 by default), and
  * the note said the card "shows the working moment for the other vargas"; it now judges it in all sixteen.
@@ -168,14 +234,93 @@ const VIM_CARD_WEIGHTS = 'Parāśara'
  * same comparison, vargaView `outlineVaries`) where one is drawn, and no chart. The shared sentence (`VARIES_NOTE`)
  * stays whole in both, as the Viṃśopaka bala note below repeats it.
  * Updated (S9, T1-04): the strata's note names its own marks, the `undetermined` score and the dotted band
- * (IN-strata §4).
+ * (IN-strata §4). Updated (S9 phase 2A-4): the strata draw VA2's day range, so the note names the range between two
+ * level lines and the band from the lowest viśva to the highest. Updated (S9-VA review 2): every surface prints a
+ * Viṃśopaka score and grade the day decides as its range and bands (IN-strata §4, The host surfaces), which each
+ * layout's note says first. Updated (S9 wave 4 review 1): the strata draw the Matrix's dotted ring too, and their note
+ * keys it where a cell of any set has one (one text whichever set is shown, IN-strata §4). Updated (S9 wave 4 review 2):
+ * the strata's note called that mark a `dotted ring` beside the Matrix's `dotted outline` and keyed the data, so it
+ * explained outlines no set drew where their signs were left out for want of room; it is now the Matrix's note, its
+ * outline sentence word for word where a set draws one at the card's width, with the strata's own sentence after it.
  */
+const VIM_RANGE_NOTE = 'A Viṃśopaka score the birth time decides is shown as its range over the day, and a grade it decides as the bands the range spans.'
+/** The Matrix's sentence for its dotted same-sign outline, which the strata's note says word for word (W17). */
+const OUTLINE_NOTE = 'So does a dotted outline: whether the sign is the D1 sign.'
+/** The strata's own sentence, after the Matrix's note. */
+const STRATA_MARKS = 'In the strata, a score’s range stands between two level lines, and a varga whose viśva the birth time decides rises from its lowest viśva to its highest in a dotted band.'
 const UNKNOWN_TIME_NOTE = {
-  grid: `${VARIES_NOTE} So do the hollow marks in “Same sign as D1”. Every chart’s Lagna and houses are drawn for the working moment.`,
-  matrix: VARIES_NOTE,
-  matrixOutline: `${VARIES_NOTE} So does a dotted outline: whether the sign is the D1 sign.`,
-  strata: `${VARIES_NOTE} In the strata, a score the birth time decides reads “undetermined”, and a varga whose viśva it decides is a dotted band.`,
+  grid: `${VIM_RANGE_NOTE} ${VARIES_NOTE} So do the hollow marks in “Same sign as D1”. Every chart’s Lagna and houses are drawn for the working moment.`,
+  matrix: `${VIM_RANGE_NOTE} ${VARIES_NOTE}`,
+  matrixOutline: `${VIM_RANGE_NOTE} ${VARIES_NOTE} ${OUTLINE_NOTE}`,
+  strata: `${VIM_RANGE_NOTE} ${VARIES_NOTE} ${STRATA_MARKS}`,
+  strataOutline: `${VIM_RANGE_NOTE} ${VARIES_NOTE} ${OUTLINE_NOTE} ${STRATA_MARKS}`,
 } as const
+
+/**
+ * The unknown-time note of a layout (IN-strata §4, ruling W9): the Matrix's and the strata's name their dotted same-sign
+ * outline only where they draw one (`dotted`: the Matrix's rows; the strata's drawn cells in any of the four sets), in
+ * one sentence (W17). The strata's is the Matrix's with the strata's own sentence after it.
+ */
+export function unknownTimeNote(layout: Layout, dotted: boolean): string {
+  if (layout === 'grid') return UNKNOWN_TIME_NOTE.grid
+  if (layout === 'strata') return dotted ? UNKNOWN_TIME_NOTE.strataOutline : UNKNOWN_TIME_NOTE.strata
+  return dotted ? UNKNOWN_TIME_NOTE.matrixOutline : UNKNOWN_TIME_NOTE.matrix
+}
+
+/**
+ * The UNVERIFIED Viṃśopaka settings in force (strata/layout `unverifiedRules`), each its words, a space and the shared
+ * Unverified Badge, the two titled with why, separated by ` · `: the items of the view's rules note, of the Viṃśopaka
+ * bala table's note (IN-strata §5, SCOPE C142) and of Strength's Viṃśopaka bala panel note (U6 §2.3, SCOPE C151). Their
+ * figures in the Numerals setting's digits, their citations in Latin (C23).
+ */
+export function RuleItems({ rules }: { rules: readonly UnverifiedRule[] }): React.JSX.Element {
+  const num = useNum()
+  return (
+    <>
+      {rules.map((r, i) => (
+        <Fragment key={r.text}>
+          {i > 0 && ' · '}
+          <span className="vg-rule" title={num(r.title)}>
+            <Txt>{num(r.text)}</Txt> <Badge kind="unverified">Unverified</Badge>
+          </span>
+        </Fragment>
+      ))}
+    </>
+  )
+}
+
+/**
+ * The view's rules note (IN-strata §5, SCOPE C118, C142), above the layout in every layout while an UNVERIFIED
+ * Viṃśopaka setting is in force: the Grid's card, the Matrix's column and the table below print the scores the strata
+ * draw. The rule line tags these settings and carries no Badge. One text for the chart, whichever set is shown, so a set
+ * change never moves the card.
+ */
+export function RulesNote({ rules }: { rules: readonly UnverifiedRule[] }): React.JSX.Element {
+  return (
+    <p className="vg-rules">
+      <Txt>Viṃśopaka rules in force:</Txt> <RuleItems rules={rules} />
+    </p>
+  )
+}
+
+/**
+ * A dotted same-sign outline is drawn in the strata of some set (IN-strata §4, The view's note), of the four sets' data:
+ * at the card's body width `w`, a scored row's or a glyph row's cell whose sign the label rule draws (`dottedRingDrawn`;
+ * a sign left out for want of room takes its outline with it); before the card has measured its body (null), any such
+ * cell of the data. The signs are measured by `measure` (the card's: the faces loaded now, the caller re-rendering as
+ * one arrives).
+ */
+export function strataRingDrawn(sets: readonly StrataData[], w: number | null, measure: MeasureFn): boolean {
+  return sets.some((d) => (w === null ? [...d.rows, ...d.glyphs].some((r) => r.cells.some((c) => c.outlineOpen && c.sign !== null)) : dottedRingDrawn(d, w, measure)))
+}
+
+/**
+ * The strata's note under a known time where a sign of any set changes within the time's uncertainty (VA1, IN-strata
+ * §4a): what the dotted caution rule means, and the sets that draw one (`where`), so one text stands whichever set is
+ * shown. `within` as the strata write it (W9: `the assumed ±5 min`).
+ */
+const sensitivityNote = (within: string, many: boolean, where: string): string =>
+  `In the strata, a sign over a dotted rule in the caution colour changes within ${within} of the recorded time; this chart has ${many ? 'such signs' : 'such a sign'} in ${where}. The cell’s tooltip and name say when.`
 
 /**
  * A sign as the Overview planet table writes it (PlanetTable `SignCell`): abbreviation + name (`Vi Virgo`, `Ta Vṛṣabha`,
@@ -217,31 +362,74 @@ function SignCells({ sign, mode, script, varies = false }: { sign: number; mode:
   )
 }
 
-export function Vargas({ chart, sub, onSub, idPrefix }: { chart: ChartResult; sub?: string; onSub?: (s: string) => void; idPrefix?: string }): React.JSX.Element {
-  const layout: Layout = sub === 'matrix' || sub === 'strata' ? sub : 'grid'
+/**
+ * The view's layout (IN-strata §1): in a chart tab the strata's segment on the tab's bus, kept while the tab lives (R-Q;
+ * Grid where none is set), read alone so the strata's other writes (its cursor, its set) do not render the view again;
+ * outside a tab the view's own. On the bus the e2e's cold view switch presets it before the view first shows (SCOPE
+ * C59; IK.md §13 `window.__verify.prepare`), so the view's key mounts the strata afresh.
+ */
+function useLayout(tabId: string | null): [Layout, (l: Layout) => void] {
+  const segmentOf = useCallback(() => instrumentView(tabId, STRATA_ID).segment, [tabId])
+  const segment = useSyncExternalStore(subscribe, segmentOf, segmentOf)
+  const [own, setOwn] = useState<Layout>('grid')
+  const layout: Layout = tabId === null ? own : segment === 'matrix' || segment === 'strata' ? segment : 'grid'
+  const setLayout = useCallback((l: Layout) => (tabId === null ? setOwn(l) : setView(tabId, STRATA_ID, { segment: l === 'grid' ? undefined : l })), [tabId])
+  return [layout, setLayout]
+}
+
+/**
+ * The horā figure's tokens (HoraFigure): the D2's token set and its two halves, each listing its natal grahas in the
+ * charts' cell order (labels `cellOrder`: graha order under an unknown birth time, whatever `display.labels.order`
+ * says, SCOPE C80, C100); null where the D2 is not drawn as its horās (vargaView `horaHalves`).
+ */
+export function horaFigureOf(chart: ChartResult, display: DisplaySettings, groups: OptionalGroups): { set: ChartTokenSet; halves: HoraHalf[] } | null {
+  const vc = chart.vargas.charts.D2
+  const set = vc ? chartTokenSet(chart, 'D2', 'lagna', display, groups) : null
+  const halves = vc ? horaHalves(set, vc.method, cellOrder(chart, display.labels.order)) : null
+  return set && halves ? { set, halves } : null
+}
+
+export function Vargas({ chart, idPrefix }: { chart: ChartResult; idPrefix?: string }): React.JSX.Element {
   const tabId = tabIdOf(idPrefix ?? '')
-  const { display, notify, groups } = useApp()
+  const [layout, setLayout] = useLayout(tabId)
+  const { display, mode, notify, groups } = useApp()
   const singleKeys = display.ui.singleKeyShortcuts
   const [enlarged, setEnlarged] = useState<VargaKey | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
-  const setLayout = useCallback((l: Layout) => onSub?.(l), [onSub])
   const charted = useMemo(() => VARGA_ORDER.filter((k) => chart.vargas.charts[k]), [chart])
   const sixteen = useMemo(() => SHODASHAVARGA_KEYS.filter((k) => chart.vargas.charts[k]), [chart])
   const extras = useMemo(() => EXTRA_VARGA_KEYS.filter((k) => chart.vargas.charts[k]), [chart])
   // the Parāśara D2 is drawn as its two horās (HoraFigure), every other tile as a chart
-  const hora = useMemo(() => {
-    const vc = chart.vargas.charts.D2
-    const set = vc ? chartTokenSet(chart, 'D2', 'lagna', display, groups) : null
-    const halves = vc ? horaHalves(set, vc.method, display.labels.order) : null
-    return set && halves ? { set, halves } : null
-  }, [chart, display, groups])
+  const hora = useMemo(() => horaFigureOf(chart, display, groups), [chart, display, groups])
   // the grid's one edge (U8.md §3): every chart tile judged, the horā figure drawn at it
   const chartTiles = useMemo(() => [...sixteen.filter((k) => !(k === 'D2' && hora)), ...extras], [sixteen, extras, hora])
   const dpr = useDpr()
   const { search, judge, onJudged } = useTileEdge(chartTiles, chart, display, groups, dpr)
   const unknownTime = chart.indeterminate !== undefined
-  // the Matrix draws a dotted outline somewhere (its note names it only then, ruling W9)
-  const dottedOutline = useMemo(() => unknownTime && layout === 'matrix' && matrixRows(chart, display).some((r) => r.cells.some((c) => c.outlineVaries)), [chart, display, layout, unknownTime])
+  // the strata card's body width, as its mount measures it (null until it has); a face that arrives re-renders the view,
+  // and the strata's signs are measured again in it (which signs fit can change)
+  const [strataW, setStrataW] = useState<number | null>(null)
+  useKitFonts()
+  const strataSets = useMemo(() => (unknownTime && layout === 'strata' ? VIMSHOPAKA_SCHEMES.map((s) => strataData(chart, s.id, display, mode)) : null), [chart, display, layout, mode, unknownTime])
+  const matrixDotted = useMemo(() => unknownTime && layout === 'matrix' && matrixRows(chart, display).some((r) => r.cells.some((c) => c.outlineVaries)), [chart, display, layout, unknownTime])
+  // the Matrix draws a dotted outline somewhere, or the strata one in some set at the card's width (each note names it
+  // only then, ruling W9; the strata's one text whichever set is shown, so a set change never moves the card)
+  const dotted = matrixDotted || (strataSets !== null && strataRingDrawn(strataSets, strataW, kitMeasure))
+  // under a known time in the strata, a sign of any set that changes within the time's uncertainty (VA1): the note names
+  // its dotted caution rule and the sets that draw it, one text whichever set is shown, so a set change never moves the
+  // card (IN-strata §4a)
+  const sensNote = useMemo(() => {
+    if (layout !== 'strata' || unknownTime) return null
+    const moving = VIMSHOPAKA_SCHEMES.map((s) => strataData(chart, s.id, display, mode)).filter((d) => [...d.rows, ...d.glyphs].some((r) => r.cells.some((c) => c.changes)))
+    const within = moving[0]?.within ?? null
+    if (within === null) return null
+    const cells = new Set(moving.flatMap((d) => [...d.rows, ...d.glyphs].flatMap((r) => r.cells.filter((c) => c.changes).map((c) => `${r.graha}:${c.varga}`))))
+    const where = moving.length === VIMSHOPAKA_SCHEMES.length ? 'every set' : moving.map((d, i) => `${listSep(i, moving.length)}the ${d.schemeName}`).join('')
+    return moving[0]!.figs(sensitivityNote(within, cells.size > 1, where))
+  }, [chart, display, layout, mode, unknownTime])
+  // in every layout, the UNVERIFIED Viṃśopaka settings in force, each beside its Badge (the strata's rule line carries
+  // none; SCOPE C118, C142, IN-strata §5): one text for the chart, whichever set is shown
+  const rules = useMemo(() => unverifiedRules(chart.settings.vargas.vimshopaka), [chart])
   // The varga whose control had focus when G / M replaced its layout: focus goes to that varga in the new one.
   const refocus = useRef<VargaKey | null>(null)
 
@@ -392,9 +580,21 @@ export function Vargas({ chart, sub, onSub, idPrefix }: { chart: ChartResult; su
       {unknownTime && (
         <p className="vg-ut">
           <span className="badge badge-varies">Birth time unknown</span>
-          <span>{layout === 'grid' ? UNKNOWN_TIME_NOTE.grid : layout === 'strata' ? UNKNOWN_TIME_NOTE.strata : dottedOutline ? UNKNOWN_TIME_NOTE.matrixOutline : UNKNOWN_TIME_NOTE.matrix}</span>
+          {/* the badge and the note are two sentences to a copy and a screen reader (IN-strata §4) */}
+          <span className="visually-hidden">. </span>
+          <span>
+            <Txt>{unknownTimeNote(layout, dotted)}</Txt>
+          </span>
         </p>
       )}
+      {sensNote && (
+        <p className="vg-ut vg-sens">
+          <span>
+            <Txt>{sensNote}</Txt>
+          </span>
+        </p>
+      )}
+      {rules.length > 0 && <RulesNote rules={rules} />}
       {layout === 'grid' ? (
         <section className="vg-sec" aria-label="Ṣoḍaśavarga" data-layout-part="grid">
           <div className="vgrid">
@@ -409,7 +609,7 @@ export function Vargas({ chart, sub, onSub, idPrefix }: { chart: ChartResult; su
         <VargaMatrix chart={chart} onOpen={setEnlarged} />
       ) : (
         <section className="vg-sec vg-strata" aria-label="Varga Strata" data-layout-part="strata">
-          <Strata chart={chart} tabId={tabId} onOpen={setEnlarged} />
+          <Strata chart={chart} tabId={tabId} onOpen={setEnlarged} onBodyWidth={setStrataW} />
         </section>
       )}
       {layout === 'grid' && extras.length > 0 && (
@@ -1114,6 +1314,9 @@ function HoraArrow({ dir, ab }: { dir: 'up' | 'down'; ab: number }): React.JSX.E
  * the half's house, Esc steps back from a token to its half. A click on a token selects its graha, elsewhere in a half
  * its house; a second click clears it ("Selection cleared"). The tokens are virtual items, as a chart's are.
  * Twelve-house D2 (the enlarged dialog, the Matrix, the Overview slots, and every other D2 method) is unchanged.
+ * Under an unknown birth time each half lists its natal grahas in graha order, as every chart card does (SCOPE C80,
+ * C100; labels `inGrahaOrder`): each such graha's token is titled `GRAHA_ORDER_TITLE`, and the figure's name ends once
+ * with `GRAHA_ORDER_SPOKEN` (it holds no transit band).
  */
 export function HoraFigure({ chart, halves, set, chartId, title, edge }: { chart: ChartResult; halves: readonly HoraHalf[]; set: ChartTokenSet; chartId: string; title: string; edge: number }): React.JSX.Element {
   const { display, mode, announce } = useApp()
@@ -1178,7 +1381,8 @@ export function HoraFigure({ chart, halves, set, chartId, title, edge }: { chart
   }, [selection, chartId, display.sync.selection, display.sync.houseMapping, set.lagnaSign])
   const flags = focusFlags(chart, set, focus, aspects)
   const selected = focus?.kind === 'graha' ? focus.code : null
-  const houseOf = (sign: number): number => ((sign - set.lagnaSign + 12) % 12) + 1
+  // the inclusive count from the Lagna's sign, both 1-based (IR-SKY R23: the shared count, not a copy of it)
+  const houseOf = (sign: number): number => houseOfSign(sign, set.lagnaSign)
 
   // keyboard: the half that is the Tab stop, and the token ringed in it (a virtual item)
   const [kbd, setKbd] = useState<number>(halves[0]?.sign ?? 5)
@@ -1240,7 +1444,9 @@ export function HoraFigure({ chart, halves, set, chartId, title, edge }: { chart
   }
   const half = s / 2
   const lagnaOpen = set.lagnaVaries ? ` (${VARIES})` : ''
-  const label = `${title}, the Sun’s and the Moon’s horās, Lagna ${signEnglish(set.lagnaSign - 1)}${lagnaOpen}`
+  // the order basis a natal graha states in its title where the halves list them in graha order (SCOPE C80, C100)
+  const basis = inGrahaOrder(chart) ? GRAHA_ORDER_TITLE : null
+  const label = `${title}, the Sun’s and the Moon’s horās, Lagna ${signEnglish(set.lagnaSign - 1)}${lagnaOpen}${basis !== null ? `. ${GRAHA_ORDER_SPOKEN}` : ''}`
   // SCOPE I4: data text is 10 px or more, so the R run and a secondary point keep that floor where the class's DPR 2
   // sizes are 9 px (the charts' own 9 px markers are U2's, tolerated in its type audit as an open item)
   const ab = Math.max(DATA_MIN, z.ab)
@@ -1271,10 +1477,11 @@ export function HoraFigure({ chart, halves, set, chartId, title, edge }: { chart
   const zDrawn = { ...z, ab, mk, sec: Math.max(DATA_MIN, z.sec), supTop: rise + SUP_CAP * mk + z.snapPad }
   // once the tokens are laid out (and again whenever what lays them out changes: the tokens, the class, the tile's edge,
   // the faces, the device pixel ratio, the track laid out anew): the rules and the rings from the tokens as laid out,
-  // set only when they move. A tile not laid out keeps what it had: a tab shown again runs its layout effects before
-  // its content is put back in the document (AppShell `TabPane`), where every box is 0 × 0 at the origin, and the w2r
-  // f3 run drew the unknown-time chart's dotted rules 1 px long at each token's corner on the way back from Settings.
-  // The track's ResizeObserver then sees the tile laid out and it is measured again (`laidOut`).
+  // set only when they move. A tile not laid out (out of the document, or under `display: none`) has no boxes, so
+  // `measureHora` gives nothing and the tile keeps what it had; the track's ResizeObserver measures it again once it is
+  // laid out (`laidOut`). A tab shown again is laid out before these effects run: its host joins the document first
+  // (AppShell `HostAttach`, SCOPE C147). Before C147 it joined after them, every box was 0 × 0 at the origin, and the
+  // w2r f3 run drew the unknown-time chart's dotted rules 1 px long at each token's corner on the way back from Settings.
   useLayoutEffect(() => {
     const map = measureHora(halves, tokEls.current, rulesRef.current, { lagnaVaries: set.lagnaVaries, superscript: z.superscript, dpr, llDrawn, gen: fontsGen, ab, marks: (t) => horaMarks(t, z, letters) })
     if (!map) return
@@ -1353,6 +1560,7 @@ export function HoraFigure({ chart, halves, set, chartId, title, edge }: { chart
                       className={cls}
                       data-id={t.id}
                       data-point={natal ? (t.point ?? undefined) : undefined}
+                      title={basis !== null && natal && !t.as ? basis : undefined}
                       style={ringAt}
                     >
                       {/* `.bl`: a 0 × 0 probe on the run's baseline, from which the rules are placed */}
@@ -1409,8 +1617,15 @@ function VimshopakaCard({ chart }: { chart: ChartResult }): React.JSX.Element {
   const { calc } = useApp()
   const num = useNum()
   const rows = vimshopakaRows(chart, 'shodasavarga')
+  // the UNVERIFIED settings in force, named in the foot's title: the one-line foot has no room for their Badges, which
+  // the view's rules note above the grid draws (SCOPE C142, IN-strata §5)
+  const rules = unverifiedRules(chart.settings.vargas.vimshopaka)
+  const rulesSaid = rules.length > 0 ? `. Unverified rules in force: ${rules.map((r) => r.text).join('; ')}.` : ''
+  // the score column as wide as the widest score text the card prints (a day's range is about twice a score's), at
+  // least its 34 px, so every bar of the card keeps one length (IN-strata §4, The host surfaces)
+  const scoreW = Math.max(34, ...rows.map((r) => Math.ceil(kitMeasure(num(scoreDayText(r.day)), 11, 400)) + 1))
   return (
-    <div className="vcell extra" role="group" aria-label="Viṃśopaka, Ṣoḍaśavarga, of 20">
+    <div className="vcell extra" role="group" aria-label="Viṃśopaka, Ṣoḍaśavarga, of 20" style={{ '--vb-r': `${scoreW}px` } as CSSProperties}>
       <div className="vcell-h is-label">
         <span className="k" lang="sa-Latn">
           Viṃśopaka
@@ -1421,20 +1636,13 @@ function VimshopakaCard({ chart }: { chart: ChartResult }): React.JSX.Element {
       </div>
       <div className={`xcard${rows.length > 7 ? ' dense' : ''}`}>
         {rows.map((r) => (
-          <div key={r.planet} className={`vb${r.varies ? ' varies' : ''}`} title={`${r.text} of 20${r.varies ? VARIES_SR : ''}: ${r.grade}${r.gradeVaries ? VARIES_SR : ''}`}>
+          <div key={r.planet} className="vb" title={num(cardTitle(r.day, r.grades, r.grade, calc.vargas.vimshopaka.grading))}>
             <b>
               <Graha code={r.planet} full={false} />
             </b>
-            <span className="bar" aria-hidden="true">
-              {[25, 50, 75].map((t) => (
-                <s key={t} style={{ left: `${t}%` }} />
-              ))}
-              <i style={{ width: `${r.pct}%` }} />
-            </span>
+            <DayBar day={r.day} cls="bar" />
             <span className="r num">
-              <Varies on={r.varies}>
-                {num(r.text)}
-              </Varies>
+              <ScoreDay day={r.day} num={num} />
             </span>
           </div>
         ))}
@@ -1448,12 +1656,41 @@ function VimshopakaCard({ chart }: { chart: ChartResult }): React.JSX.Element {
             weights are named by their author alone (VIM_CARD_WEIGHTS): "Parāśara weights · ticks at 5, 10 and 15" is
             205 px at 11 px, and the foot is one 177 px line (QA coh-q1: it was cut at "10 ar"). The table's note under
             the grid names them in full. */}
-        <div className="foot" title={num(`${weightsLabel('shodasavarga', calc.vargas.vimshopaka.saptavargaWeights)} · ${TICKS_AT}`)}>
+        <div className="foot" title={num(`${weightsLabel('shodasavarga', calc.vargas.vimshopaka.saptavargaWeights)} · ${TICKS_AT}${rulesSaid}`)}>
           <span lang="sa-Latn">{VIM_CARD_WEIGHTS}</span> · {num(TICKS_AT)}
         </div>
       </div>
     </div>
   )
+}
+
+/**
+ * A Viṃśopaka card row's title: the score and grade over the birth day, as the table prints them (`9.82 of 20: Some good
+ * effects`; `12.57 to 16.52 of 20 over the birth day: Middling and Wholly favourable`; `undetermined`).
+ */
+function cardTitle(day: DayRange | null, grades: readonly string[] | null, grade: string, grading: CalcSettings['vargas']['vimshopaka']['grading']): string {
+  const score = day === null ? UNDETERMINED : day.lo === day.hi ? `${scoreDayText(day)} of 20` : `${truncFixed(day.lo, 2)} to ${truncFixed(day.hi, 2)} of 20 over the birth day`
+  const g = scoreWords({ grading }, { scoreDay: day, grades: grades === null ? null : [...grades] })
+  return `${score}: ${grades === null ? UNDETERMINED : (g.grades ?? grade)}`
+}
+
+/**
+ * The Viṃśopaka bala table's grade over the birth day (IN-strata §4, The host surfaces; T1-04: the word alone, a day's
+ * span `bands a–b of 4`): the word where the day takes one grade; `bands a–b of 4`, titled with the grades' words, where
+ * it takes several; `undetermined` in the varies mark where the engine gave no grades of a listed grade. Exported as
+ * `ScoreDay` is.
+ */
+export function GradeDay({ r, grading, num }: { r: VimshopakaRow; grading: CalcSettings['vargas']['vimshopaka']['grading']; num: (x: string | number) => string }): React.JSX.Element {
+  if (r.grades === null) return <Undetermined />
+  const w = scoreWords({ grading }, { scoreDay: r.day, grades: [...r.grades] })
+  if (w.grades !== null && w.band !== null)
+    return (
+      <span className="vg-rng" title={num(gradesDayTitle(grading, w.grades))}>
+        {num(w.band)}
+        <span className="visually-hidden">{`: ${w.grades}, over the birth day`}</span>
+      </span>
+    )
+  return r.gradeLang === 'sa' ? <span lang="sa-Latn">{r.grade}</span> : <>{r.grade}</>
 }
 
 function SameSignCard({ chart, singleKeys }: { chart: ChartResult; singleKeys: boolean }): React.JSX.Element {
@@ -1543,8 +1780,17 @@ function VimshopakaPanel({ chart, tabId }: { chart: ChartResult; tabId: string |
   const [open, setOpen] = useState<{ scheme: VimshopakaScheme; planet: PlanetId } | null>(null)
   const detailId = useId()
   const rows = vimshopakaRows(chart, scheme)
+  const vr = useMemo(() => variesOf(chart), [chart])
   const sch = VIMSHOPAKA_SCHEMES.find((s) => s.id === scheme)
-  const anyVaries = rows.some((r) => r.varies || r.gradeVaries || r.groupVaries)
+  const grading = calc.vargas.vimshopaka.grading
+  // the varies mark drawn in the table: an aṃśa group the day changes, or a score or grade it changes that the engine
+  // gave no day range of (`undetermined`); a range is printed plain (IN-strata §4, The host surfaces)
+  const anyVaries = rows.some((r) => r.groupVaries || r.day === null || r.grades === null)
+  // the view's rules note's items, in the note under the heading (SCOPE C142, IN-strata §5); while one names the
+  // Saptavarga weights, the count phrase under the Saptavarga drops its weights clause, so the note names that setting
+  // once (C152)
+  const rules = unverifiedRules(chart.settings.vargas.vimshopaka)
+  const weightsRuled = scheme === 'saptavarga' && rules.some((r) => r.setting === 'weights')
   return (
     <section className="vg-sec vg-vim" aria-labelledby="vg-vim-h">
       <div className="vg-vim-in">
@@ -1558,6 +1804,7 @@ function VimshopakaPanel({ chart, tabId }: { chart: ChartResult; tabId: string |
             </span>
           </h2>
           <span className="vg-h2-note">{num(`of 20 · ${TICKS_AT}`)}</span>
+          {/* the card's control's options (one value per tab, one wording: IN-strata §7) */}
           <Segmented<VimshopakaScheme>
             label="Varga set"
             small
@@ -1565,15 +1812,23 @@ function VimshopakaPanel({ chart, tabId }: { chart: ChartResult; tabId: string |
             onChange={(v) => {
               if (tabId !== null) setView(tabId, STRATA_ID, { mode: v })
             }}
-            options={VIMSHOPAKA_SCHEMES.map((s) => ({
-              value: s.id,
-              label: <span lang="sa-Latn">{s.name}</span>,
-              title: num(`${s.count} vargas`),
-            }))}
+            options={setOptions(num)}
           />
         </div>
         <p className="vg-note">
-          {num(sch?.count ?? 0)} vargas, <Txt>{weightsLabel(scheme, calc.vargas.vimshopaka.saptavargaWeights)}</Txt>.
+          {num(sch?.count ?? 0)} vargas
+          {!weightsRuled && (
+            <>
+              , <Txt>{weightsLabel(scheme, calc.vargas.vimshopaka.saptavargaWeights)}</Txt>
+            </>
+          )}
+          .
+          {rules.length > 0 && (
+            <>
+              {' Rules in force: '}
+              <RuleItems rules={rules} />.
+            </>
+          )}
           {anyVaries && ` ${VARIES_NOTE}`}
         </p>
         {rows.length === 0 ? (
@@ -1611,29 +1866,25 @@ function VimshopakaPanel({ chart, tabId }: { chart: ChartResult; tabId: string |
               {rows.map((r) => {
                 const isOpen = open?.scheme === scheme && open.planet === r.planet
                 const detail = isOpen ? chart.vargas.vimshopaka[scheme][r.planet] : undefined
+                // under an unknown time, each contribution's sign and viśva as the strata read them (IN-strata §4)
+                const row = isOpen ? strataData(chart, scheme, display, mode).rows.find((x) => x.graha === r.planet) : undefined
+                const cells = row?.cells
                 const name = pointWord(r.planet)
                 return [
                   <tr key={r.planet} className={isOpen ? 'open' : undefined}>
                     <th scope="row">
                       <GrahaSel p={r.planet} />
                     </th>
+                    {/* the score and grade over the birth day, as the strata print them: a range and the bands it spans
+                        where the day changes them (IN-strata §4, The host surfaces) */}
                     <td className="num">
-                      <Varies on={r.varies}>
-                        {num(r.text)}
-                      </Varies>
+                      <ScoreDay day={r.day} num={num} />
                     </td>
                     <td className="vg-barcol" aria-hidden="true">
-                      <span className={`vg-bar${r.varies ? ' varies' : ''}`}>
-                        {[25, 50, 75].map((t) => (
-                          <s key={t} style={{ left: `${t}%` }} />
-                        ))}
-                        <i style={{ width: `${r.pct}%` }} />
-                      </span>
+                      <DayBar day={r.day} cls="vg-bar" />
                     </td>
                     <td>
-                      <Varies on={r.gradeVaries}>
-                        {r.gradeLang === 'sa' ? <span lang="sa-Latn">{r.grade}</span> : r.grade}
-                      </Varies>
+                      <GradeDay r={r} grading={grading} num={num} />
                     </td>
                     <td>
                       {/* the count of good vargas, then the group it makes; fewer than two make none: "no group", dim
@@ -1700,20 +1951,53 @@ function VimshopakaPanel({ chart, tabId }: { chart: ChartResult; tabId: string |
                             </tr>
                           </thead>
                           <tbody>
-                            {detail.contributions.map((c) => (
-                              <tr key={c.varga}>
-                                <th scope="row">
-                                  {c.varga} <span lang="sa-Latn">{VARGA_NAMES[c.varga]}</span>
-                                </th>
-                                <td className="num">{num(c.weight.toFixed(1))}</td>
-                                <SignCells sign={c.sign} mode={mode} script={display.labels.script} />
-                                <td>
-                                  <Graha code={c.signLord} full={false} />
-                                </td>
-                                <td className="num">{num(c.vishwa)}</td>
-                                <td className="num">{num(truncFixed(c.points, 3))}</td>
-                              </tr>
-                            ))}
+                            {detail.contributions.map((c, j) => {
+                              // a sign the birth day decides is the working moment's, marked (W16); its lord is marked
+                              // where the lord itself varies: in the D2 and the D30 the strata's lord (the engine's part
+                              // key), elsewhere the engine's sign-lord key, so a lord two of the day's signs share stays
+                              // plain beside its marked sign (W8); a viśva the day decides is the day's range (VA2), and
+                              // the points from it undetermined, the engine giving no range of them: no noon value (R-K,
+                              // R-U; IN-strata §3, §4)
+                              const cell = cells?.[j]
+                              const signOpen = cell?.signOpen ?? false
+                              const lordOpen = cell?.marks.lord ? cell.marks.lordOpen : signLordVaries(vr, c.varga, r.planet)
+                              return (
+                                <tr key={c.varga}>
+                                  <th scope="row">
+                                    {c.varga} <span lang="sa-Latn">{VARGA_NAMES[c.varga]}</span>
+                                  </th>
+                                  {/* a whole weight pads an invisible `.0` (vargas.css) so its units digit stands under a half weight's */}
+                                  <td className="num vg-w" data-pad={Number.isInteger(c.weight) ? `.${num(0)}` : undefined}>
+                                    {num(weightText(c.weight))}
+                                  </td>
+                                  <SignCells sign={c.sign} mode={mode} script={display.labels.script} varies={signOpen} />
+                                  <td>
+                                    <Varies on={lordOpen}>
+                                      <Graha code={c.signLord} full={false} />
+                                    </Varies>
+                                  </td>
+                                  {cell?.open ? (
+                                    <>
+                                      <td className="num">
+                                        {cell.day ? (
+                                          <span title={VISHWA_RANGE_TITLE}>{num(`${cell.day.lo}–${cell.day.hi}`)}</span>
+                                        ) : (
+                                          <Undetermined />
+                                        )}
+                                      </td>
+                                      <td className="num">
+                                        <Undetermined />
+                                      </td>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <td className="num">{num(c.vishwa)}</td>
+                                      <td className="num">{num(truncFixed(c.points, 3))}</td>
+                                    </>
+                                  )}
+                                </tr>
+                              )
+                            })}
                           </tbody>
                           <tfoot>
                             <tr>
@@ -1722,9 +2006,8 @@ function VimshopakaPanel({ chart, tabId }: { chart: ChartResult; tabId: string |
                               </th>
                               {/* two decimals, as the row above shows the score; a hidden third digit (vargas.css) lines its point up with the Points column's */}
                               <td className="num vg-total" data-pad={num(0)}>
-                                <Varies on={r.varies}>
-                                  {num(truncFixed(detail.score, 2))}
-                                </Varies>
+                                {/* the row's score: the day's range, plain, where the day changes it (IN-strata §4) */}
+                                <ScoreDay day={r.day} num={num} />
                               </td>
                             </tr>
                           </tfoot>
@@ -1954,10 +2237,18 @@ function Enlarged(props: { chart: ChartResult; varga: VargaKey; order: readonly 
                       </>
                     )}
                     {anyDeity && (
-                      <td>
+                      <td className="vg-deity">
+                        {/* the part's name in the label script, as the D60 column's and the Strata's (SCOPE C37,
+                            model/vargaNames partName): Devanagari under Devanagari labels, else IAST */}
                         {pos.deity ? (
                           <Varies on={amsaVaries(vr, varga, p)}>
-                            <span lang="sa-Latn">{deityName(varga, pos.deity)}</span>
+                            {mode === 'hi' ? (
+                              <span className="deva" lang="sa-Deva">
+                                {partName(varga, pos.deity, mode)}
+                              </span>
+                            ) : (
+                              <span lang="sa-Latn">{partName(varga, pos.deity, mode)}</span>
+                            )}
                           </Varies>
                         ) : (
                           <NoValue />

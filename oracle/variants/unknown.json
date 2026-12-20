@@ -1,5 +1,5 @@
 {
-  "$comment": "E15 variant sweep of unknown-ext (docs/spec/unknown-time.md §12 acceptance: 0 diffs over the standard sweep and over a sweep with core.time.unknownAnchor 'sunrise'). Rules: UT-4.1 sunrise anchor and its fallbacks (core.sunrise.* set the sunrise; elevation only with useElevation), UT-5 chart Moon (topocentric, node type), UT-6 seeds and first-MD bounds (vimshottari.seed lagna -> unavailable; startStar; ashtottari scheme; linear and calendar year lengths), UT-7.2 dump families (motion: nodes.type, alwaysRetrograde, stationaryFraction, fix round 2: 0.75 for the Ma/Me/Ve guard, and the true node under alwaysRetrograde, never flagged; run.py's default --cases 100 works as written: scripts/dump-ts.mjs writes the TypeScript dump entry by entry, outside the test runner, so the 1 200-case batch neither overflows one JSON string nor meets a test timeout (until INT's change it was run with --cases 50: RangeError in test/integration/dump-runner.ts); panchanga.yoga on the calendar basis). trueSolarSidereal is left out as in dashas.json (dashas §1.2.1 excludes it from the zero-mismatch gate). UT-6.3 with balanceMethod time (on the geocentric chart Moon: the oracle nulls the section for time together with topocentric, so the two are never patched together here). core.ayanamsa.mode and the varga method keys are not declared oracle variants (oracle/py/unknown_time.py VARIANTS). gen_cases draws latitudes up to 66 deg, so these patches never reach the polar edges of the UT-7.1(c) day walk: the fixed batch test/unknown-time/polar-cases.json (200 cases: 50 polar-edge place-dates x 4 sunrise patches) covers them and is run by hand (dump-ts.mjs, dump.py, compare.py on unknown-ext; spec §12), since run.py takes generated cases only. UT-7.2 dignity.combustion.<P>.orb (Wave 2A close) reads the per-graha orbs from the settings: the last two patches set unequal orbs where the defaults are equal (Mars, Jupiter), equal ones where they differ (Mercury, Venus), and turn useRetrogradeOrbs off.",
+  "$comment": "E15 variant sweep of unknown-ext (docs/spec/unknown-time.md §12 acceptance: 0 diffs over the standard sweep and over a sweep with core.time.unknownAnchor 'sunrise'). Rules: UT-4.1 sunrise anchor and its fallbacks (core.sunrise.* set the sunrise; elevation only with useElevation), UT-5 chart Moon (topocentric, node type), UT-6 seeds and first-MD bounds (vimshottari.seed lagna -> unavailable; startStar; ashtottari scheme; linear and calendar year lengths), UT-7.2 dump families (motion: nodes.type, alwaysRetrograde, stationaryFraction, fix round 2: 0.75 for the Ma/Me/Ve guard, and the true node under alwaysRetrograde, never flagged; run.py's default --cases 100 works as written: scripts/dump-ts.mjs writes the TypeScript dump entry by entry, outside the test runner, so the 1 200-case batch neither overflows one JSON string nor meets a test timeout (until INT's change it was run with --cases 50: RangeError in test/integration/dump-runner.ts); panchanga.yoga on the calendar basis). trueSolarSidereal is left out as in dashas.json (dashas §1.2.1 excludes it from the zero-mismatch gate). UT-6.3 with balanceMethod time (on the geocentric chart Moon: the oracle nulls the section for time together with topocentric, so the two are never patched together here). core.ayanamsa.mode and the varga method keys are not declared oracle variants (oracle/py/unknown_time.py VARIANTS). gen_cases draws latitudes up to 66 deg, so these patches never reach the polar edges of the UT-7.1(c) day walk: the fixed batch test/unknown-time/polar-cases.json (200 cases: 50 polar-edge place-dates x 4 sunrise patches) covers them and is run by hand (dump-ts.mjs, dump.py, compare.py on unknown-ext; spec §12), since run.py takes generated cases only. UT-7.2 dignity.combustion.<P>.orb (Wave 2A close) reads the per-graha orbs from the settings: the 15th and 16th patches set unequal orbs where the defaults are equal (Mars, Jupiter), equal ones where they differ (Mercury, Venus), and turn useRetrogradeOrbs off. UT-7.2 test (c)'s combustion points (2026-12-13, IR-SU Request 16): the 17th patch sets orbs small enough that a combust flag can change and return inside one sample step around a conjunction (rule A), and Mercury's orbs 20/0.05 near its greatest elongations (rule B) and unequal at its stations. Measured at the default (seed 4242, 100 cases): 0 mismatches; dignity.combustion.Mo listed on 5 cases, 3 of them with no sample combust (rule A alone). UT-8.1 ayanamsa_range (C149, 2026-12-18): the last patch sets core.ayanamsa.display 'mean', which the oracle declares in VARIANTS['unknown-ext'], so the mean range (SEFLG_NONUT) is compared as well as the true one.",
   "sections": [
     "unknown-ext"
   ],
@@ -148,6 +148,41 @@
       "core": {
         "combustion": {
           "useRetrogradeOrbs": false
+        }
+      }
+    },
+    {
+      "core": {
+        "combustion": {
+          "orbs": {
+            "Mo": {
+              "direct": 0.1,
+              "retrograde": 0.1
+            },
+            "Ma": {
+              "direct": 0.02,
+              "retrograde": 0.02
+            },
+            "Me": {
+              "direct": 20,
+              "retrograde": 0.05
+            },
+            "Ju": {
+              "direct": 0.01,
+              "retrograde": 0.01
+            },
+            "Ve": {
+              "direct": 0.03,
+              "retrograde": 0.03
+            }
+          }
+        }
+      }
+    },
+    {
+      "core": {
+        "ayanamsa": {
+          "display": "mean"
         }
       }
     }

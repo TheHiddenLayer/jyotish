@@ -254,11 +254,11 @@ export function seedMd1Ends(row: Pick<DashaCandidateRow, 'c'>, date: (jdUt: numb
  *
  * New Delhi 2025-10-08 (E15-V02): seed Budha [00:00, 01:28:12.94) ends between 2025-10-08 and 2026-12-09 (the share
  * from 93.10 % to 100 %, the balance from 1y 2m to 0d), the Aṣṭottarī seed Rāhu (all day) between 2028-08-05 and
- * 2031-12-23: both open. The chips' own two ends are not in the engine's record (requested of ENGINE: the share, the
- * balance and the sensitivity at the span's ends); until they are, the first mahādaśā's two dates decide. They can
- * differ from the chips' only on a span of minutes at the day's edge (the slowest case, a 1-year Maṅgalā seed, moves
- * its first mahādaśā's end at least 0.18 d per minute of birth), where a span holds the Moon for so short a time that
- * the dates and the chips may each straddle a boundary the other does not.
+ * 2031-12-23: both open. The chips' own two ends are not in the engine's record (requested of ENGINE: the share and the
+ * balance at the span's ends); until they are, the first mahādaśā's two dates decide. They can differ from the chips'
+ * only on a span of minutes at the day's edge (the slowest case, a 1-year Maṅgalā seed, moves its first mahādaśā's end
+ * at least 0.18 d per minute of birth), where a span holds the Moon for so short a time that the dates and the chips
+ * may each straddle a boundary the other does not.
  */
 export function seedBalanceOpen(row: Pick<DashaCandidateRow, 'c'> | null, system: DashaSystem, date: (jdUt: number) => string): boolean {
   if (row === null || row.c.system !== system) return false

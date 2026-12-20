@@ -13,8 +13,10 @@ What is here:
 - `civil_window` (UT-3), `working_moment` (UT-4.1), `time_unknown_warning` (UT-9) and `resolve_unknown` (UT-1 … UT-4,
   UT-9 for one input).
 - `ChartSky`: the chart longitude function λ_P(t) of UT §0.2 (chart ayanamsa, node type, topocentric per settings).
-- `transition_after` (panchanga §9.1 with an explicit STEP), `segments` (UT-5), `dasha_candidates` (UT-6).
+- `transition_after` (panchanga §9.1 with an explicit STEP), `segments` (UT-5), `dasha_candidates` (UT-6), each
+  candidate with its `sensitivity_range` (UT-6.5).
 - `graha_arc`, `touched_values` and `day_walk` (UT-7.1), `indeterminate` (UT-7.2, conditional and always-flagged keys).
+- `ayanamsa_range` (UT-8.1): the least and the greatest of the chart's displayed ayanāṃśa over the window.
 - `unknown_ext` (UT-12), `VARIANTS` (dump_settings.calc leaves it implements).
 """
 
@@ -36,6 +38,7 @@ import points as pts
 import strength as st
 import timeinput as ti
 import vargas as vg
+import yogas as yg
 
 # ------------------------------------------------------------------------------------------------- constants
 
@@ -109,6 +112,7 @@ SWEEPING_POINTS = ["As", "HL", "GL", "BL", "SL", "PP"]
 DEFAULTS = {
     "core.time.unknownAnchor": DEFAULT_ANCHOR,  # UT §0.3 (D14)
     "core.time.jdConversion": "utcToJd",  # astro-core §4.1
+    "core.ayanamsa.display": "true",  # astro-core §2.2, §10: true or mean, the value UT-8.1 reads
     "core.time.lmtPolicy": "birthplaceLongitude",  # astro-core §10 table
     "core.nodes.alwaysRetrograde": True,  # astro-core §3.2
     "core.motion.stationaryFraction": 0.05,  # astro-core §7.1
@@ -139,6 +143,7 @@ DEFAULTS["strength.shadbala.paksha.moonMode"] = st.DEFAULT_SETTINGS["strength.sh
 _ENUMS = {
     "core.time.unknownAnchor": ANCHORS,
     "core.time.jdConversion": ("utcToJd", "julday"),
+    "core.ayanamsa.display": ("true", "mean"),
     "core.time.lmtPolicy": ("birthplaceLongitude", "zoneLmt"),
     "dasha.dasha.yearLength": tuple(ds.YEAR_LENGTHS),
     "dasha.dasha.balanceMethod": ("longitude", "time"),
@@ -153,12 +158,13 @@ _ENUMS = {
 # Calc-patch leaves `unknown_ext` implements (py/dump_settings.py). Not declared, so a case patching them nulls the
 # section: core.ayanamsa.mode (implemented through astro.sky_settings, but the frozen test_dump_registry example leaf;
 # see astro.PENDING_LEAVES) and every varga method key (vargas.py implements the default methods only).
+# core.ayanamsa.display is read by `ayanamsa_range` alone (UT-8.1): it never changes a position (astro-core §2.2).
 # dasha.dasha.balanceMethod is declared, but `time` needs the ingress and egress of the CHART Moon, which the dashas
 # helpers compute on the geocentric Lahiri Moon (AMBIGUITIES 6): that equals the chart Moon only with topocentric off
 # (the chart ayanamsa is always the default Lahiri here, core.ayanamsa.mode being undeclared), so `unknown_ext` nulls
 # the section for `time` together with core.positions.topocentric = true.
 VARIANTS = {"unknown-ext": [
-    "core.time.unknownAnchor", "dasha.dasha.balanceMethod",
+    "core.time.unknownAnchor", "dasha.dasha.balanceMethod", "core.ayanamsa.display",
     "core.ayanamsa.userT0JdTt", "core.ayanamsa.userAyanT0Deg", "core.ayanamsa.userAyanT0Kind",
     "core.positions.topocentric", "core.nodes.type", "core.nodes.alwaysRetrograde", "core.motion.stationaryFraction",
     "core.sunrise.definition", "core.sunrise.pressureHPa", "core.sunrise.temperatureC", "core.sunrise.useElevation",
@@ -660,7 +666,7 @@ class ChartSky:
     def body(self, t, P):
         key = (t, P)
         if key not in self._cache:
-            swe.set_sid_mode(*self._sid)  # other helpers (dashas, panchanga) change the global sidereal mode
+            astro.set_sid_mode(*self._sid)  # other helpers (dashas, panchanga) change the global sidereal mode
             self._cache[key] = astro.body_position(t, P, self.topo, self.node_type)
         return self._cache[key]
 
@@ -737,6 +743,11 @@ def moon_nakshatras(sky, U0, U1):
     return segments(sky.moon, 40 / 3, 27, nak_idx, U0, U1)
 
 
+def moon_padas(sky, U0, U1):
+    """UT-5 moonPadas: the pāda index q = floor(λ·108/360), 0..107 (since 2026-12-13)."""
+    return segments(sky.moon, 10 / 3, 108, pada_global, U0, U1)
+
+
 # ------------------------------------------------------------------------------------------------- daśā (UT-6)
 
 
@@ -796,6 +807,122 @@ def first_md_end(system, t, lam, dst, calendar_zone=None):
     return mds[0]["end_jd"]
 
 
+SENS_STEPS = 48  # UT-6.5: grid steps over a candidate's read span
+SENS_HALVINGS = 40  # UT-6.5: halvings of a key change's bracket
+GOLDEN_STEPS = 20  # UT-6.5: golden-section steps at an extreme
+GOLDEN = (math.sqrt(5) - 1) / 2  # UT-6.5 g; g² = 1 − g, so the point kept keeps its read
+END_GUARD = 0.01 / 86400  # 10 ms: a computed transition's crossing lies in [e − 10 ms, e] (panchanga §9.1)
+
+
+def seed_span(system, t, lam, dst):
+    """dashas §1.8 for the seed of a birth at t with the chart Moon λ_Mo(t) = lam: (first lord, n, spanDeg, spanDays),
+    spanDeg under the longitude method and spanDays under the time method (the other None). The lord and the
+    nakṣatra are the dashas module's (nakshatraFraction, exact-first), as the tree of UT-6.3's firstMdEnd(t) reads
+    them."""
+    nak = ds.nakshatra_frac(lam)[0]
+    arc = None  # the bphs28Abhijit part [b[j], b[j+1]) of the Saturn group (dashas §4.2)
+    if system == "vimshottari":
+        lord = vim_lord(nak, dst["vimshottari.startStar"])
+        n, c = ds.VIM_YEARS[lord], 1
+    elif system == "yogini":
+        lord = yogini_of(nak)
+        n, c = ds.YOG_YEARS[lord], 1
+    else:
+        lord, _k, c = ds.ASH_GROUP[nak]
+        n = ds.ASH_YEARS[lord]
+        if dst["ashtottari.nakshatraScheme"] == "bphs28Abhijit" and lord == "Sa":
+            j = ds.abhijit_part(lam)
+            arc = (ds.ABHIJIT_B[j], ds.ABHIJIT_B[j + 1])
+    if dst["dasha.balanceMethod"] == "longitude":
+        return lord, n, (4 * (arc[1] - arc[0]) if arc else c * 40 / 3), None
+    if arc:  # the part's own ingress and egress (dashas §4.2 "use each part's ingress/egress times")
+        part = ds.ashtottari_seed(lam, t, "bphs28Abhijit", "time")["part"]
+        return lord, n, None, 4 * (part["egress"] - part["ingress"])
+    _elapsed, ingress, egress = ds.time_elapsed(t, nak)  # the janma nakṣatra's bhabhog (dashas §1.3)
+    return lord, n, None, c * (egress - ingress)
+
+
+def sensitivity_range(system, lord, s_, e_, U1, sky, dst):
+    """UT-6.5 sensitivityRange of a candidate: {lo, hi}, the least and the greatest seed sensitivity daysPerMinute
+    (dashas §1.8) over its read span [a, b], or None under a non-linear year or when no read is valid.
+
+    A read sens(t) is the seed sensitivity of a birth at t with the chart Moon and its speed from one SE call
+    (topocentric when on); it is valid when the tree's first mahādaśā is `lord`. Its key is (spanDeg, spanDays).
+    Reads: the 48-step grid; at a key change between two grid reads, 40 halvings and the reads at both ends of the
+    last bracket; in each piece of equal keys, at each strict discrete extreme, a golden-section search over its two
+    steps (20 steps, one new read each) and the read at the middle of its last bracket. The golden steps' own reads
+    are not among the reads of lo and hi (UT-6.5 adds the middle's read only)."""
+    if dst["dasha.yearLength"] in ds.NONLINEAR_YEAR_DAYS:
+        return None  # calendarYear and trueSolarSidereal (dashas §1.2.1, §1.2.2)
+    yd = ds.year_days(dst["dasha.yearLength"], dst["dasha.customYearDays"])
+    memo = {}
+
+    def read(t):
+        """(key, sens) at t, or None for an invalid read."""
+        if t not in memo:
+            b_ = sky.body(t, "Mo")
+            first, n, span_deg, span_days = seed_span(system, t, b_["lon"], dst)
+            edot = b_["speedLon"] / span_deg if span_days is None else 1 / span_days
+            memo[t] = ((span_deg, span_days), ds.days_per_minute(1, edot, n, yd)) if first == lord else None
+        return memo[t]
+
+    def sens(t):
+        return read(t)[1]
+
+    def golden(l, r, maximum):
+        """UT-6.5's golden-section search for a maximum (or a minimum) over [l, r]: the middle of its last bracket."""
+        c, d = r - GOLDEN * (r - l), l + GOLDEN * (r - l)
+        fc, fd = sens(c), sens(d)
+        for _ in range(GOLDEN_STEPS):
+            if (fc > fd) if maximum else (fc < fd):
+                r, d, fd = d, c, fc
+                c = r - GOLDEN * (r - l)
+                fc = sens(c)
+            else:
+                l, c, fc = c, d, fd
+                d = l + GOLDEN * (r - l)
+                fd = sens(d)
+        return (l + r) / 2
+
+    a = s_
+    b = e_ - END_GUARD if e_ < U1 else U1
+    grid = [a + j * (b - a) / SENS_STEPS for j in range(SENS_STEPS)] + [b]
+    reads = {t for t in grid if read(t) is not None}
+    for t0, t1 in zip(grid, grid[1:]):
+        r0, r1 = read(t0), read(t1)
+        if r0 is None or r1 is None or r0[0] == r1[0]:
+            continue
+        l, r = t0, t1
+        for _ in range(SENS_HALVINGS):  # keep the end whose key is t0's
+            mid = (l + r) / 2
+            x = read(mid)
+            if x is not None and x[0] == r0[0]:
+                l = mid
+            else:
+                r = mid
+        reads.update(t for t in (l, r) if read(t) is not None)
+    if not reads:
+        return None
+    ts = sorted(reads)
+    pieces = [[ts[0]]]
+    for t in ts[1:]:
+        if read(t)[0] == read(pieces[-1][-1])[0]:
+            pieces[-1].append(t)
+        else:
+            pieces.append([t])
+    middles = []
+    for piece in pieces:
+        for i, t in enumerate(piece):
+            v = sens(t)
+            nb = [sens(u) for u in piece[max(i - 1, 0):i] + piece[i + 1:i + 2]]
+            maximum = all(v >= w for w in nb) and any(v > w for w in nb)
+            if maximum or (all(v <= w for w in nb) and any(v < w for w in nb)):
+                middles.append(golden(piece[i - 1] if i > 0 else t, piece[i + 1] if i + 1 < len(piece) else t,
+                                      maximum))
+    values = [sens(t) for t in reads.union(middles)]
+    return {"lo": min(values), "hi": max(values)}
+
+
 def _candidate(system, lord, years, naks, s_, e_, U0, U1, sky, dst, calendar_zone):
     latest = md_end(s_, years, dst, calendar_zone) if s_ > U0 else \
         first_md_end(system, U0, sky.moon(U0), dst, calendar_zone)
@@ -806,7 +933,8 @@ def _candidate(system, lord, years, naks, s_, e_, U0, U1, sky, dst, calendar_zon
     else:
         earliest = U1
     return {"system": system, "seedLord": lord, "years": years, "nakshatras": list(naks),
-            "utWindow": {"start": s_, "end": e_}, "md1EndEarliest": earliest, "md1EndLatest": latest}
+            "utWindow": {"start": s_, "end": e_}, "md1EndEarliest": earliest, "md1EndLatest": latest,
+            "sensitivityRange": sensitivity_range(system, lord, s_, e_, U1, sky, dst)}
 
 
 def dasha_candidates(naks, U0, U1, sky, s, calendar_zone=None):
@@ -882,6 +1010,53 @@ def graha_arc(lam, v, U0, U1):
     lo_n = norm360(lo)
     return {"startLon": lams[0], "endLon": lams[-1], "lo": lo_n, "hi": lo_n + (hi - lo), "stations": stations,
             "kind": kind, "a": a_, "b": b_, "samples": list(zip(ts, lams, vs))}
+
+
+# ------------------------------------------------------------------------------------------- ayanāṃśa (UT-8.1)
+
+AYANAMSA_RATE_STEP = 2.0 ** -10  # UT-8.1 h (astro-core §2.2.1 (3)), in days
+
+
+def ayanamsa_range(s, U0, U1):
+    """UT-8.1 ayanamsaRange {lo, hi}, in degrees: the least and the greatest over [U0, U1] of the chart's displayed
+    ayanāṃśa A(t) = get_ayanamsa_ex_ut(t, SEFLG_SWIEPH), with SEFLG_NOGDEFL under the star-anchored modes and
+    SEFLG_NONUT when core.ayanamsa.display is 'mean' (astro-core §2.2, §2.2.1). The place is not read. A is read at
+    the UT-7.1(a) samples and, on each step whose ends' rate signs are nonzero and differ, at the midpoint of the
+    final bracket of 40 halvings, each keeping the end whose rate sign is the step start's. The rate sign at t is the
+    sign of A(min(t + h, jdUtMax)) − A(max(t − h, jdUtMin)), h = 2^-10 d."""
+    astro.apply_sidereal_mode(sky_part(s))
+    flags = swe.FLG_SWIEPH
+    if s["core.ayanamsa.display"] == "mean":
+        flags |= swe.FLG_NONUT
+    if astro.star_anchored():
+        flags |= swe.FLG_NOGDEFL
+
+    def A(t):
+        astro.check_range(t)
+        flag, aya = swe.get_ayanamsa_ex_ut(t, flags)
+        if flag < 0:
+            raise astro.EphemerisError("get_ayanamsa_ex_ut failed (flag %d)" % flag)
+        return aya
+
+    def rate_sign(t):
+        return _sign(A(min(t + AYANAMSA_RATE_STEP, astro.JD_MAX)) - A(max(t - AYANAMSA_RATE_STEP, astro.JD_MIN)))
+
+    L = U1 - U0
+    ts = [U0 + j * L / SAMPLES for j in range(SAMPLES)] + [U1]
+    reads = [A(t) for t in ts]
+    signs = [rate_sign(t) for t in ts]
+    for j in range(SAMPLES):
+        sj = signs[j]
+        if sj != 0 and signs[j + 1] != 0 and sj != signs[j + 1]:
+            a, b = ts[j], ts[j + 1]
+            for _ in range(STATION_HALVINGS):
+                m = (a + b) / 2
+                if rate_sign(m) == sj:
+                    a = m
+                else:
+                    b = m
+            reads.append(A((a + b) / 2))
+    return {"lo": min(reads), "hi": max(reads)}
 
 
 # ------------------------------------------------------------------------------------------ cell walk (UT-7.1(b))
@@ -1044,6 +1219,22 @@ def day_facts(days, t):
     return {"sunrise": sr, "sunset": ss, "next_sunrise": d["next_sunrise"], "vara": d["vara"], "day_night": day_night}
 
 
+def vara_runs(dw, U1):
+    """UT-5.1 varas: one entry per maximal run of the day walk's points (UT-7.1(c), sorted) with the same sunrise
+    (panchangaSunriseBefore; None equal to None), from the run's first point to the next run's first point (U1 for the
+    last); the value is the vāra of that sunrise (the walk's, with its one date-line shift k), None for an instant in
+    no Vedic day."""
+    out = []
+    for j, t in enumerate(dw["points"]):
+        sr = dw["sun"][j][0]
+        if j > 0 and sr == dw["sun"][j - 1][0]:
+            continue
+        if out:
+            out[-1]["end"] = t
+        out.append({"value": None if sr is None else dw["vara"][j], "start": t, "end": U1})
+    return out
+
+
 def day_walk(ymd, U0, U1, lat, lon, elevation, k, s):
     """UT-7.1(c): the breakpoints P and (vara, sun triple, dayNight) at each. Returns {points, vara, sun, dayNight}.
 
@@ -1175,6 +1366,15 @@ def indeterminate(ctx, full=True):
             # vargas.<K>.<P>.sameAsD1 (K != D1, ruling W14): the vargottama walk, for every K of the section
             if K != "D1" and walk_flag(arcs[P], partition_varga(K), lambda x, K=K: sign_idx(x) == vg.varga_sign(x, K)):
                 cond.add("vargas.%s.%s.sameAsD1" % (K, P))
+            # vargas.<K>.<P>.signLord (every K, D1 included; 2026-12-13): the lords of the signs the sign walk gives (D1:
+            # the signs on P's arc; the Moon's, the values of moonSigns)
+            if K == "D1" and P == "Mo":
+                lord_moves = len({dg.LORD[m["value"]] for m in ctx["signs"]}) > 1
+            else:
+                lord_moves = walk_flag(arcs[P], PARTITION_SIGNS if K == "D1" else partition_varga(K),
+                                       lambda x, K=K: dg.LORD[varga_sign_of(x, K)])
+            if lord_moves:
+                cond.add("vargas.%s.%s.signLord" % (K, P))
     # vargas.<K>.<P>.dignity (ruling W14): the label shown (vargas §1.5.2 display) at every cell P's arc touches
     gs = graha_part(s)
     cond |= varga_dignity_keys(ctx, arcs, sign_flag, gs, vkeys)
@@ -1243,20 +1443,25 @@ def indeterminate(ctx, full=True):
             retro = cs["core.combustion.orbs.%s.retrograde" % P]
             if direct != retro and arcs[P]["stations"]:
                 cond.add("dignity.combustion.%s.orb" % P)
-    # dignity.combustion.<P> (UT-7.2 test (c), Wave 2A close, ruling W8): P's combust flag at the samples t_0 … t_24 of
-    # UT-7.1(a) (the arcs' own sample instants), with the settings' per-graha orbs and each sample's retrograde flag
-    # (astro-core §7.2, avastha.combustion); or P's orb key. The longitude measure only: kalāṃśa is not a declared
-    # variant of this module (VARIANTS), so a case patching it nulls the section.
+    # dignity.combustion.<P> (UT-7.2 test (c), Wave 2A close, ruling W8; the combustion points since 2026-12-13, IR-SU
+    # Request 16): P's combust flag at P's combustion points (combust_points: the samples t_0 … t_24 of UT-7.1(a), the
+    # arcs' own sample instants, and rules A and B inside a sample step; station_points: P's stations, read with both
+    # orbs), with the settings' per-graha orbs and each point's retrograde flag (astro-core §7.2, avastha.combustion).
+    # The longitude measure only: kalāṃśa is not a declared variant of this module (VARIANTS), so a case patching it
+    # nulls the section.
     ts = [t for t, _l, _v in arcs["Su"]["samples"]]
     flags = [av.combustion({P: sky.body(t, P)["lon"] for P in SEVEN}, {P: sky.body(t, P)["retro"] for P in SEVEN}, cs)
              for t in ts]
     for P in COMBUST:
-        if len({f_[P] for f_ in flags}) > 1 or "dignity.combustion.%s.orb" % P in cond:
+        points = combust_points(sky, ts, flags, cs, P) + station_points(sky, cs, P, arcs[P]["stations"])
+        if len({c_ for _t, c_ in points}) > 1:
             cond.add("dignity.combustion.%s" % P)
     # dignity.yuddha.<P> (UT-7.2 test (d) per pair, Wave 2A close): both members of a pair test (d) flags whose outcome
-    # can change: entering or leaving the orb, an orb key, or (inside the orb all window) an outcome that differs between
-    # the samples or a sample close to a tie of its victor chain
+    # can change: entering or leaving the orb, a member's combust flag key under excludeCombust, or (inside the orb all
+    # window) an outcome that differs between the samples or a sample close to a tie of its victor chain
     cond |= yuddha_keys(sky, U0, U1, graha_part(s), ts, flags, cond)
+    # dignity.<P>.exalted (UT-7.2, IR-BT §6.3; SCOPE C98, 2026-12-15): whether P's D1 label is `exalted`
+    cond |= exalted_keys(arcs, gs)
     # avasthas.jagradadi.<P> and avasthas.deeptadi.<P> (UT-7.2, Wave 2A close, ruling W8): the state at every cell P's
     # arc touches, under every value the other inputs can take in the window
     cond |= {"avasthas.jagradadi.%s" % P for P in jagradadi_keys(arcs, sign_flag, ctx["signs"], graha_part(s))}
@@ -1365,7 +1570,8 @@ def indeterminate(ctx, full=True):
     keys.update(vim_keys)
 
     # dignity (tests a-d) and jagradadi
-    dig = dignity_flag(arcs, sign_flag, d1_walk, sky, U0, U1, gs)
+    dig = dignity_flag(arcs, sign_flag, d1_walk, sky, U0, U1, gs,
+                       [k for k in cond if k.startswith("dignity.combustion.") and not k.endswith(".orb")])
     detail["dignity"] = dig
     if any(dig.values()):
         keys.add("dignity")
@@ -1591,6 +1797,69 @@ def topocentric_changes(sky, U0, U1, ps, moon_arc):
     return walk_flag(ya, PARTITION_NAKSHATRAS, nak_idx)
 
 
+def combust_points(sky, ts, flags, cs, P):
+    """UT-7.2 test (c), the longitude measure: P's combustion points in time order, as (t, combust). The samples ts
+    (t_0 … t_24) with their flags ({P: bool}, avastha.combustion) and, inside each sample step, the zero of P's signed
+    elongation e = wrap180(lon_P - lon_Su) where e has opposite nonzero signs at the two samples with |e| < 90 at both
+    (rule A, a conjunction: |e| = 0 there, so P is combust iff its orb there is above 0), and the zero of its rate
+    r = v_P - v_Su where r has opposite nonzero signs at the two samples (rule B, a greatest elongation: P's flag read
+    there), each bisected as a station is (STATION_HALVINGS; the bracket end with t_j's sign is kept; the midpoint of
+    the final bracket). Under topocentric settings (sky.topo) rule B reads Mercury's and Venus's r on the state walk's
+    STATE_SUBSTEPS equal sub-steps of the step (SCOPE C68): a zero in each sub-step whose ends give r opposite nonzero
+    signs, and an inner end where r = 0 (the others' r never turns). cs: the combustion settings (combustion_part)."""
+    def er(t):
+        b, su = sky.body(t, P), sky.body(t, "Su")
+        return wrap180(b["lon"] - su["lon"]), b["speedLon"] - su["speedLon"]
+
+    def zero(a, b, g, s0):
+        for _ in range(STATION_HALVINGS):
+            m = (a + b) / 2
+            if _sign(g(m)) == s0:
+                a = m
+            else:
+                b = m
+        return (a + b) / 2
+
+    def flag(z):
+        return av.combustion({Q: sky.body(z, Q)["lon"] for Q in SEVEN}, {Q: sky.body(z, Q)["retro"] for Q in SEVEN},
+                             cs)[P]
+    out = []
+    for j, t in enumerate(ts):
+        out.append((t, flags[j][P]))
+        if j + 1 == len(ts):
+            break
+        (e0, r0), (e1, r1) = er(t), er(ts[j + 1])
+        inner = []
+        if e0 != 0 and e1 != 0 and _sign(e0) != _sign(e1) and abs(e0) < 90 and abs(e1) < 90:
+            z = zero(t, ts[j + 1], lambda m: er(m)[0], _sign(e0))
+            inner.append((z, av.combust_orb(P, sky.body(z, P)["retro"], cs) > 0))
+        b = ts[j + 1]
+        sub = sky.topo is not None and P in ("Me", "Ve")
+        inner_ends = [t + (b - t) * k / STATE_SUBSTEPS for k in range(1, STATE_SUBSTEPS)] if sub else []
+        ends = [t] + inner_ends + [b]
+        rs = [r0] + [er(m)[1] for m in ends[1:-1]] + [r1]
+        for k in range(len(ends) - 1):
+            if k > 0 and rs[k] == 0:
+                inner.append((ends[k], flag(ends[k])))
+            if rs[k] != 0 and rs[k + 1] != 0 and _sign(rs[k]) != _sign(rs[k + 1]):
+                z = zero(ends[k], ends[k + 1], lambda m: er(m)[1], _sign(rs[k]))
+                inner.append((z, flag(z)))
+        out += sorted(inner)
+    return out
+
+
+def station_points(sky, cs, P, stations):
+    """UT-7.2 test (c), the longitude measure: P's stations (UT-7.1(a) ST) as combustion points, two readings each, as
+    (t, combust): P's flag there with its retrograde flag False and True, so with its direct and its retrograde orb
+    (astro-core §7.2, avastha.combustion). They are the flag's values on the station's two sides: |e| is continuous, and
+    the orb turns only there. cs: the combustion settings (combustion_part)."""
+    out = []
+    for t in stations:
+        lons = {Q: sky.body(t, Q)["lon"] for Q in SEVEN}
+        out += [(t, av.combustion(lons, {P: retro}, cs)[P]) for retro in (False, True)]
+    return out
+
+
 def separation_range(sky, ts, pa, pb):
     """UT-7.2 test (d): (meets, least, greatest) separation |delta| of the pair over the window, delta = wrap180(la - lb)
     of the chart bodies, read at the points E in time order: the samples ts (t_0 … t_24) and, in each step whose
@@ -1643,9 +1912,11 @@ YUDDHA_MAG_RATE = {"Ma": 0.071, "Me": 2.7, "Ju": 0.017, "Ve": 0.81, "Sa": 0.083}
 def yuddha_keys(sky, U0, U1, gs, ts, comb, cond):
     """UT-7.2 dignity.yuddha.<P>: for each pair test (d) flags, both members unless the pair is inside the orb all window
     (its greatest separation over the samples and turns below maxSeparationDeg, and not meeting unless the victor chain
-    reads no longitude), neither member's orb key is flagged and its outcome is decided (yuddha_outcome_moves). ts:
-    the samples t_0 … t_24; comb: the combust flags at them ({P: bool}, avastha.combustion); cond: the conditional
-    keys so far (orb keys)."""
+    reads no longitude), neither member's dignity.combustion.<P> is flagged under excludeCombust (the record reads the
+    combust flags then, which can change and return inside one sample step, test (c)) and its outcome is decided
+    (yuddha_outcome_moves). The record holds no orb: the orb reaches it only through the combust flags. ts: the samples
+    t_0 … t_24; comb: the combust flags at them ({P: bool}, avastha.combustion); cond: the conditional keys so far (the
+    combust flag keys)."""
     mx = gs["core.grahaYuddha.maxSeparationDeg"]
     h = (U1 - U0) / 24
     reads_longitude = any(step in ("lesserLongitude", "higherLongitude")
@@ -1653,8 +1924,9 @@ def yuddha_keys(sky, U0, U1, gs, ts, comb, cond):
     out = set()
     for a, b, meets, greatest in yuddha_pairs(sky, ts, gs):
         inside = greatest < mx and not (meets and reads_longitude)
-        orb = "dignity.combustion.%s.orb" % a in cond or "dignity.combustion.%s.orb" % b in cond
-        if not inside or orb or yuddha_outcome_moves(sky, a, b, gs, ts, comb, h):
+        flag = gs["core.grahaYuddha.excludeCombust"] and ("dignity.combustion.%s" % a in cond
+                                                          or "dignity.combustion.%s" % b in cond)
+        if not inside or flag or yuddha_outcome_moves(sky, a, b, gs, ts, comb, h):
             out |= {"dignity.yuddha.%s" % a, "dignity.yuddha.%s" % b}
     return out
 
@@ -1759,7 +2031,7 @@ def time_upagraha_keys(ctx, points, vkeys):
     js = dict(jm.DEFAULTS)
     js.update({k: v for k, v in s.items() if k.startswith("jaimini.upagraha.")})
     days, day_at = closed_days(ctx, points)
-    swe.set_sid_mode(*ctx["sky"]._sid)  # the chart's sidereal mode (helpers change the global one)
+    astro.set_sid_mode(*ctx["sky"]._sid)  # the chart's sidereal mode (helpers change the global one)
 
     def records_at(t, d):
         day = {"sunrise": d["sunrise"], "sunset": d["sunset"], "next_sunrise": d["next_sunrise"], "vara": d["vara"],
@@ -2130,8 +2402,9 @@ def deeptadi_keys(arcs, sign_flag, moon_signs, s, cond, comb0, sky, U0):
     return out
 
 
-def dignity_flag(arcs, sign_flag, d1_walk, sky, U0, U1, gs):
-    """UT-7.2 `dignity` tests (a) - (d)."""
+def dignity_flag(arcs, sign_flag, d1_walk, sky, U0, U1, gs, comb_keys):
+    """UT-7.2 `dignity` tests (a) - (d). comb_keys: the flagged dignity.combustion.<P> keys (test (c): a combust flag
+    that changes and returns inside one sample step flags its graha's key)."""
     a = any(sign_flag[P] for P in PLANET_IDS)
     b = any(d1_walk.values())
     lons0 = {P: sky.body(U0, P)["lon"] for P in PLANET_IDS}
@@ -2143,9 +2416,33 @@ def dignity_flag(arcs, sign_flag, d1_walk, sky, U0, U1, gs):
     c = any(c0[P]["combust"] != c1[P]["combust"] for P in PLANET_IDS)
     if gs["core.combustion.useRetrogradeOrbs"] and (arcs["Me"]["stations"] or arcs["Ve"]["stations"]):
         c = True
+    if comb_keys:
+        c = True
     # (d) some eligible pair's least separation over the samples and the turns of its relative speed is below the orb
     d = bool(yuddha_pairs(sky, [t for t, _l, _v in arcs["Su"]["samples"]], gs))
     return {"a": a, "b": b, "c": c, "d": d}
+
+
+def exalted_of(P, gs):
+    """IR-BT §6.3 exalted(P, x): jaimini-misc §2.4 inExaltation(P, s, x − 30 s) with s = floor(x/30), under the
+    settings' exaltationScope (the seven: the Moon only Ta [0°, 3°) and Mercury only Vi [0°, 15°) under bphsSplit) and
+    nodeScheme (Ra, Ke: s is the node's exaltation sign, whatever the scope; never under 'none')."""
+    scope, ns = gs["jaimini.dignity.exaltationScope"], gs["jaimini.dignity.nodeScheme"]
+
+    def val(x):
+        s_ = int(math.floor(x / 30))
+        return dg.in_exaltation(P, s_, x - 30 * s_, scope, ns)
+    return val
+
+
+def exalted_keys(arcs, gs):
+    """UT-7.2 `dignity.<P>.exalted` (IR-BT §6.3; SCOPE C98, 2026-12-15): UT-7.1(b)'s cell walk over P's arc with
+    val = exalted(P, x) at the midpoint of every touched cell, on P's D1 partition for the seven (the sign starts and
+    the jaimini-misc §2.2 degree breaks, among them the Moon's Ta 3° and Mercury's Vi 15° under bphsSplit) and on the
+    signs for Ra and Ke; exalted is constant on each such cell. The keys whose walk gives both values."""
+    scope = gs["jaimini.dignity.exaltationScope"]
+    return {"dignity.%s.exalted" % P for P in PLANET_IDS
+            if walk_flag(arcs[P], partition_d1(P, scope) if P in SEVEN else PARTITION_SIGNS, exalted_of(P, gs))}
 
 
 def _adv(P, lam):
@@ -2200,15 +2497,17 @@ def yoga_window(sky, arcs, U0, U1, lat, lon, s):
     astro-core §1.4.4: L_j + norm360(L(t) - L_j) increases on [t_j, t_j+1], bisection); each boundary of a graha's
     cells (sign starts; for the seven, the D1 partition breaks of jaimini-misc §2.2 and the equal D9 parts) crossed on
     a piece of its arc between stations (λ monotonic there); the Moon's pakṣa turn (elongation 180 or 360); each change
-    of a combust flag between consecutive points of the samples and the combust grahas' stations (one orb holds there,
-    UT-7.2 test (c)), and those stations. Returns {"points": [(lagna_lon, lons, retro)] at the midpoints of the
-    segments, "lagnaFree": the Lagna is not stable} (the input of yogas.window_presence)."""
+    of a combust flag that the catalog reads (yogas.COMBUST_READ; the other flags are read at the midpoints and can
+    change inside a segment, but no rule reads them) between consecutive instants of the graha's combustion points
+    (UT-7.2 test (c), combust_points) and its stations (one orb holds there and the flag changes at most once), and
+    those stations. Returns {"points": [(lagna_lon, lons, retro)]
+    at the midpoints of the segments, "lagnaFree": the Lagna is not stable} (the input of yogas.window_presence)."""
     import sensitivity as sens  # the oracle's AC §1.4.4 polar rule
     ts = [U0 + j * (U1 - U0) / SAMPLES for j in range(SAMPLES)] + [U1]
     cuts = []
 
     def lagna_at(t):
-        swe.set_sid_mode(*sky._sid)  # the chart's sidereal mode (helpers change the global one)
+        astro.set_sid_mode(*sky._sid)  # the chart's sidereal mode (helpers change the global one)
         return astro.lagna(t, lat, lon)
     stable = sens.lagna_computed_at(U0, lat) and sens.lagna_computed_at(U1, lat)
     if stable:
@@ -2253,15 +2552,13 @@ def yoga_window(sky, arcs, U0, U1, lat, lon, s):
 
     def combust_at(t):
         return av.combustion({P: sky.body(t, P)["lon"] for P in SEVEN}, {P: sky.body(t, P)["retro"] for P in SEVEN}, cs)
-    stations = [st for P in COMBUST for st in arcs[P]["stations"]]
-    grid = sorted(set(ts) | set(stations))
-    flags = [combust_at(t) for t in grid]
-    cuts += stations
-    for j in range(len(grid) - 1):
-        for P in COMBUST:
-            c0 = flags[j][P]
-            if c0 != flags[j + 1][P]:
-                cuts.append(_bisect_reach(grid[j], grid[j + 1], lambda t, P=P, c0=c0: combust_at(t)[P] != c0))
+    flags = [combust_at(t) for t in ts]
+    for P in yg.COMBUST_READ:
+        cuts += arcs[P]["stations"]
+        cpts = sorted(combust_points(sky, ts, flags, cs, P) + [(st, combust_at(st)[P]) for st in arcs[P]["stations"]])
+        for (ta, c0), (tb, c1) in zip(cpts, cpts[1:]):
+            if c0 != c1:
+                cuts.append(_bisect_reach(ta, tb, lambda t, P=P, c0=c0: combust_at(t)[P] != c0))
     ends = [U0] + sorted({t for t in cuts if U0 < t < U1}) + [U1]
     points = []
     for ta, tb in zip(ends, ends[1:]):
@@ -2357,10 +2654,9 @@ class StateWalk:
     def houses(self, t):
         """The chart's call at t: (Lagna, MC, ARMC), sidereal, houses_ex(..., 'W') ascmc[0], [1], [2]."""
         if t not in self._houses:
-            swe.set_sid_mode(*self.sky._sid)  # the chart's sidereal mode (helpers change the global one)
-            astro.check_range(t)
-            _cusps, ascmc = swe.houses_ex(t, self.lat, self.lon, b"W", swe.FLG_SIDEREAL)
-            self._houses[t] = (norm360(ascmc[0]), norm360(ascmc[1]), norm360(ascmc[2]))
+            astro.set_sid_mode(*self.sky._sid)  # the chart's sidereal mode (helpers change the global one)
+            _cusps, asc, mc, armc = astro.houses(t, self.lat, self.lon, b"W")  # AC §5.1, §2.2.1 (5)
+            self._houses[t] = (norm360(asc), norm360(mc), norm360(armc))
         return self._houses[t]
 
     def lagna_at(self, t):
@@ -2649,9 +2945,13 @@ def d1_state_keys(sw, s):
             for x in range(12):
                 kv.add("ashtakavarga.sav.%d" % x, av_["sav"][x])
             dl = dict(signs, La=L)
+            pr = {T: st.prastara(T, dl) for T in SEVEN}
             for ci, C in enumerate(st.CONTRIB):
-                kv.add("ashtakavarga.prastara.%s" % ("As" if C == "La" else C),
-                       [st.prastara(T, dl)[ci] for T in SEVEN])
+                name = "As" if C == "La" else C
+                kv.add("ashtakavarga.prastara.%s" % name, [pr[T][ci] for T in SEVEN])
+                for T in SEVEN:  # IR-AV §6.5 (ruling C9): each cell P[T][C][x] by its own key
+                    for x in range(12):
+                        kv.add("ashtakavarga.prastara.%s.%s.%d" % (T, name, x), pr[T][ci][x])
         # argalā: the natures at the midpoint (nodes malefic); Mercury's both ways under the nearest tie-break
         nat = fn.chart_natures(lons, fs)
         mal = {P: P in ("Ra", "Ke") or nat[P]["nature"] == fn.MALEFIC for P in PLANET_IDS}
@@ -2745,10 +3045,11 @@ def sunrise_record_notes(noon_notes, territory, utc_ms, o):
 
 
 def analyse(res, place, full=True, calendar_zone=None):
-    """UT-5 … UT-9 on a resolve_unknown result: Moon alternatives, daśā candidates, indeterminate keys and the
-    warning. calendar_zone is UT-6.3's (read by calendarYear only): the chart's calendar zone without the birth instant,
-    i.e. the birthplace clock when the chart carries one (astro-core §4.4 LM-10 "Which charts"; E15-V36), else the
-    zone's offsets in zone mode, else the fixed offset; the caller passes it (the oracle does no zone lookup)."""
+    """UT-5 … UT-9 on a resolve_unknown result: Moon alternatives, daśā candidates, indeterminate keys, the
+    ayanāṃśa range (UT-8.1) and the warning. calendar_zone is UT-6.3's (read by calendarYear only): the chart's
+    calendar zone without the birth instant, i.e. the birthplace clock when the chart carries one (astro-core §4.4
+    LM-10 "Which charts"; E15-V36), else the zone's offsets in zone mode, else the fixed offset; the caller passes it
+    (the oracle does no zone lookup)."""
     s, U0, U1, ymd = res["settings"], res["U0"], res["U1"], res["date"]
     elevation = 0.0 if place.get("elevation") is None else place["elevation"]  # astro-core §4.1 PL-3: null is 0 m
     sky = ChartSky(s, place["lat"], place["lon"], elevation)
@@ -2764,7 +3065,8 @@ def analyse(res, place, full=True, calendar_zone=None):
     warning = time_unknown_warning(ymd, w, U0, U1, res["w0_ms"], res["w1_ms"], len(signs), len(naks), s)
     return {"moonSigns": signs, "moonNakshatras": naks, "dashaCandidates": cands, "unavailable": unavailable,
             "indeterminate": ind["keys"], "conditional": ind["conditional"], "arcs": ind["arcs"],
-            "detail": ind["detail"], "warning": warning, "sky": sky, "ctx": ctx}
+            "detail": ind["detail"], "ayanamsaRange": ayanamsa_range(s, U0, U1), "warning": warning, "sky": sky,
+            "ctx": ctx}
 
 
 def candidate_facts(a, full=True):
@@ -2862,23 +3164,35 @@ def unknown_ext(case):
         "dasha_candidates": [{"system": c["system"], "seed_lord": c["seedLord"], "years": c["years"],
                               "nakshatras": c["nakshatras"], "start_jd": c["utWindow"]["start"],
                               "end_jd": c["utWindow"]["end"], "md1_end_earliest_jd": c["md1EndEarliest"],
-                              "md1_end_latest_jd": c["md1EndLatest"]} for c in cands],
+                              "md1_end_latest_jd": c["md1EndLatest"],
+                              "sensitivity_range": c["sensitivityRange"]} for c in cands],  # UT-6.5, since C145
         "unavailable": unavailable,
         "indeterminate_conditional": ind["conditional"],
         "lat_range": {P: {"lat_lo": lat_range[P][0], "lat_hi": lat_range[P][1]} for P in PLANET_IDS},
         "varga_deg_arcs": {K: {P: varga_deg_arc(ind["arcs"][P], K) for P in PLANET_IDS} for K in vg.DUMP_VARGAS},
+        # UT-5 moonPadas and UT-5.1 varas on the case's clock (one date-line shift k all window), since 2026-12-13
+        "moon_padas": [{"value": g["value"], "start_jd": g["start"], "end_jd": g["end"]} for g in moon_padas(sky, U0, U1)],
+        "varas": [{"value": g["value"], "start_jd": g["start"], "end_jd": g["end"]}
+                  for g in vara_runs(ind["detail"]["dayWalk"], U1)],
+        "ayanamsa_range": ayanamsa_range(s, U0, U1),  # UT-8.1, since 2026-12-17 (C149)
     }
 
 
 def TOLERANCE(path):
     """compare.py hook for "unknown-ext" (UT-12): `lat_lo`, `lat_hi` 1e-6 degree (the latitudes of one SE, read at
-    turns bisected to 40 halvings on either side); `varga_deg_arcs` 1e-6; keys ending in `_jd` 1e-5 d; other floats
-    1e-9. Integers, strings,
-    booleans, nulls and lists of them are exact (compare.py never asks for those)."""
+    turns bisected to 40 halvings on either side); `varga_deg_arcs` 1e-6; `sensitivity_range` `lo` and `hi` 1e-6 d per
+    minute (UT-6.5: the same reads of one SE call, a turn's value within 1e-9 at its last bracket); `ayanamsa_range`
+    `lo` and `hi` 1e-6 degree (UT-8.1: the class of the core dump's `ayanamsa`); keys ending in `_jd` 1e-5 d; other
+    floats 1e-9. Integers, strings, booleans, nulls and lists of them are exact (compare.py never
+    asks for those)."""
     last = path[-1] if path else ""
     if last in ("lat_lo", "lat_hi"):
         return 1e-6, False
     if "varga_deg_arcs" in path:  # N times a longitude (N <= 60 in the dump): 1e-6 as the longitudes' class
+        return 1e-6, False
+    if "sensitivity_range" in path:
+        return 1e-6, False
+    if "ayanamsa_range" in path:
         return 1e-6, False
     if isinstance(last, str) and last.endswith("_jd"):
         return 1e-5, False
@@ -2951,4 +3265,12 @@ AMBIGUITIES = [
     "grahas, ownOrRelationship, no hora rule, santhanamTable, bphs4, ownExaltMt, default varga methods), the only ones "
     "vargas.py implements; it evaluates every piece and cell (no shortcut through the coarse keys), and a piece's arc "
     "is graha_arc over the piece (its own samples and stations).",
+    "22. UT-6.5 (C145) ends with 'lo = the least sens of the reads' after a procedure that adds to the reads the grid's, "
+    "both ends of a bisection's last bracket and each golden-section search's middle; the golden steps' own reads (c, "
+    "d) are read but not added. The oracle takes lo and hi over the added reads only. Counting c and d too moves lo or "
+    "hi by the topocentric speed's sub-second jumps alone: at most 2.4e-7 d per minute over four New Delhi days, below "
+    "1e-9 geocentric.",
+    "23. UT-8.1 (C149) bisects 'keeping the bracket end whose s is s(t_j)' and does not say where a midpoint whose s is "
+    "0 goes. The oracle makes it the other end, as its UT-7.1(a) station bisection does (10). The bracket then still "
+    "holds a turn, since a zero rate is one.",
 ]

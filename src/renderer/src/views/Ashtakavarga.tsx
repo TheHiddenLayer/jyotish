@@ -25,11 +25,13 @@ import { Ab, GrahaLabel } from '../components/NameForms'
 import { grahaName, grahaTip, grahaTitle, signHeadTitle, signShort } from '../model/nameForms'
 import { indeterminateOf } from '../model/labels'
 import { VARIES_MARKED } from '../model/jaiminiView'
+import { UNDETERMINED_TITLE } from '../model/compare'
+import { UNDETERMINED } from '../model/vargaView'
 import { pointAbbr } from '../model/names'
 import { useApp, useSelectionOnly, useViewCommands } from '../state'
 import { setView, tabIdOf, useInstrumentView } from '../instruments/kit/bus'
 import { KAKSHYA_ORDER } from '@shared/astro/kakshya'
-import { KAKSHYA_ID, Kakshya, type KxLink } from '../instruments/kakshya/Kakshya'
+import { KAKSHYA_ID, Kakshya, tabFocus, type KxLink } from '../instruments/kakshya/Kakshya'
 import { SHOD_STEPS, gridReduction, settingWords, stepOfReduction, type ShodStep } from '../instruments/kakshya/model'
 
 type Reduction = 'raw' | 'trikona' | 'ekadhipatya'
@@ -137,7 +139,9 @@ export function Ashtakavarga({ chart, idPrefix }: { chart: ChartResult; idPrefix
   const setStep = (s: ShodStep): void => (tabId ? setView(tabId, KAKSHYA_ID, { segment: s }) : setLocalStep(s))
   const reduction: Reduction = gridReduction(step)
   const setReduction = (r: Reduction): void => setStep(stepOfReduction(r, step))
-  const [picked, setPicked] = useState<SevenPlanetId>('Su')
+  // the graha last shown here, seeded from the tab's (the field keeps its focus graha per tab, R-Q, `tabFocus`), so the
+  // Strength segment's switch, which unmounts this view, brings back the graha and the field's ring with it
+  const [picked, setPicked] = useState<SevenPlanetId>(() => tabFocus(kxView) ?? 'Su')
   const [form, setForm] = useState<FormSel>('SAV')
   const lagna0 = chart.lagna.sign
   const cols = columnSigns(byHouse, lagna0)
@@ -469,11 +473,14 @@ function Prastara({ chart, p, cols, byHouse, link, onLink }: { chart: ChartResul
   const lagna0 = chart.lagna.sign
   const lagnaVaries = lagnaOpen(chart)
   // W14: a contributor's row by its own key (`ashtakavarga.prastara.<C>`, one key for its row in every prastāra: on a
-  // given day only the rows of the contributors whose sign the day moves, the Lagna's and perhaps a graha's), the column
-  // sums by the graha's raw cells (`ashtakavarga.bav.<P>.<s>`); the totals count the table's points and never move.
-  // Where the engine judges the record only as a whole, the row heads take the "may change" mark, and no value does.
+  // given day only the rows of the contributors whose sign the day moves, the Lagna's and perhaps a graha's), each cell
+  // by its own (`ashtakavarga.prastara.<P>.<C>.<s>`, ruling C9: listed exactly where that point differs over the day,
+  // its row's key their union), the column sums by the graha's raw cells (`ashtakavarga.bav.<P>.<s>`); the totals count
+  // the table's points and never move. Where the engine judges the record only as a whole, the row heads take the "may
+  // change" mark, and no value does.
   const vm = avMarks(chart)
   const rowOn = (c: AvContributor): boolean => vm.prastara(c)
+  const cellOn = (c: AvContributor, s: number): boolean => vm.prastaraCell(p, c, s)
   const sumOn = (s: number): boolean => vm.cell('bav', p, s)
   const marked = vm.whole || rows.some((r) => rowOn(r.contributor)) || cols.some(sumOn)
   const rowTip = (c: AvContributor): string => {
@@ -550,11 +557,24 @@ function Prastara({ chart, p, cols, byHouse, link, onLink }: { chart: ChartResul
                   <Ab>{pointAbbr(r.contributor, display)}</Ab>
                 </Marked>
               </th>
-              {r.marks.map((m, i) => (
-                <td key={cols[i]} className={`${m ? 'on' : 'off'}${link && link.c === r.contributor && link.s === cols[i] ? ' lk' : ''}`} onPointerEnter={() => onLink(r.contributor, cols[i] ?? null)}>
-                  <PointMark on={m === 1} inCell />
-                </td>
-              ))}
+              {/* a cell the engine lists (C9) prints no point and no fill: the shared Varies mark, a figure wide over its
+                  dotted rule, titled and said `undetermined` (W16); every other cell its point (IN-kakshya §9) */}
+              {r.marks.map((m, i) => {
+                const s = cols[i]!
+                const ud = cellOn(r.contributor, s)
+                return (
+                  <td key={s} className={`${ud ? 'ud' : m ? 'on' : 'off'}${link && link.c === r.contributor && link.s === s ? ' lk' : ''}`} title={ud ? UNDETERMINED_TITLE : undefined} onPointerEnter={() => onLink(r.contributor, s)}>
+                    {ud ? (
+                      <span className="vy">
+                        {'\u2007'}
+                        <SrText>{`${UNDETERMINED}${VARIES_SR}`}</SrText>
+                      </span>
+                    ) : (
+                      <PointMark on={m === 1} inCell />
+                    )}
+                  </td>
+                )
+              })}
               {/* The empty slot keeps the row totals' right edges on the column sum's, whose check symbol follows. */}
               <td className="tot">
                 <span className="t">{n(r.marks.reduce((a, b) => a + b, 0))}</span>

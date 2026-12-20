@@ -10,11 +10,21 @@
  * a face that finished loading in between would otherwise be missed (IK.md §5). Every Latin
  * digit is read as `0` first (tabular digits share one advance), so a time or an angle that changes each frame hits
  * the cache. Widths are fractional pixels and every fit compares them with fractional room, the figures the `clipped`
- * audit reads, so a text a fit accepts never clips. This module needs the DOM library; the kit's unit tests lay out
- * with model/layout's `testTextWidth`, the same rule as the fallback.
+ * audit reads, so a text a fit accepts never clips. A text is measured in the UI family, or in the Devanagari family
+ * (`deva`: an SVG text keeps its size; an HTML run under `[lang='sa-Deva']` is set at `DEVA_EM` times it, base.css). The
+ * probe is an SVG text, which drops a lone space and a space at either end of a text: `wordGap` gives a word space's
+ * advance. This module needs the DOM library (the fit ladder's rule and `DEVA_EM`, which do not, are kit/fit.ts'); the kit's unit tests
+ * lay out with model/layout's `testTextWidth`, the same rule as the fallback.
  */
 import { useSyncExternalStore } from 'react'
 import { testMeasure } from '../../model/layout'
+
+export { DEVA_EM, fitLadder } from './fit'
+
+/** The face a text is measured in: the UI family (Inter) or the Devanagari family (`--font-deva`). */
+export type KitFamily = 'ui' | 'deva'
+
+const FAMILY_VAR: Readonly<Record<KitFamily, string>> = { ui: 'var(--font-ui)', deva: 'var(--font-deva)' }
 
 /** A text with every Latin digit read as `0` (tabular figures: one advance for all ten). */
 export function digitNormal(text: string): string {
@@ -37,7 +47,6 @@ function textProbe(): SVGTextElement | null {
   svg.setAttribute('height', '1')
   svg.style.cssText = 'position:absolute;left:-10000px;top:0;visibility:hidden;pointer-events:none'
   const t = document.createElementNS(SVG_NS, 'text')
-  t.style.fontFamily = 'var(--font-ui)'
   t.style.fontVariantNumeric = 'tabular-nums'
   t.style.letterSpacing = 'normal'
   svg.appendChild(t)
@@ -46,17 +55,21 @@ function textProbe(): SVGTextElement | null {
   return t
 }
 
-/** The advance of `text` at `size` px and `weight`, in fractional px (digits normalised; cached per kit generation). */
-export function kitMeasure(text: string, size: number, weight: 400 | 500 | 600): number {
+/**
+ * The advance of `text` at `size` px and `weight` in `family` (the UI family by default), in fractional px (digits
+ * normalised; cached per kit generation). A lone space, and a space at either end of `text`, measure nothing.
+ */
+export function kitMeasure(text: string, size: number, weight: 400 | 500 | 600, family: KitFamily = 'ui'): number {
   // watch before the first width is read: a face that finishes loading after it turns the generation (IK.md §5)
   watch()
   const s = digitNormal(text)
-  const key = `${generation}|${weight}|${size}|${s}`
+  const key = `${generation}|${family}|${weight}|${size}|${s}`
   const hit = cache.get(key)
   if (hit !== undefined) return hit
   const t = textProbe()
   let w: number
   if (t) {
+    t.style.fontFamily = FAMILY_VAR[family]
     t.style.fontWeight = String(weight)
     t.style.fontSize = `${size}px`
     t.textContent = s
@@ -64,6 +77,11 @@ export function kitMeasure(text: string, size: number, weight: 400 | 500 | 600):
   } else w = testMeasure(s, size)
   cache.set(key, w)
   return w
+}
+
+/** The advance of one word space at `size` px and `weight` in `family`: read between two figures, as the probe drops a lone space. */
+export function wordGap(size: number, weight: 400 | 500 | 600 = 400, family: KitFamily = 'ui'): number {
+  return kitMeasure('0 0', size, weight, family) - kitMeasure('00', size, weight, family)
 }
 
 function bump(): void {
@@ -97,13 +115,4 @@ export function useKitFonts(): number {
     () => generation,
     () => 0,
   )
-}
-
-/**
- * The first option of a fit ladder that fits `room` (fractional px, no rounding: 99.6 px never fits 99.5), or -1 when
- * none does (the caller then drops the text; never an ellipsis).
- */
-export function fitLadder(options: readonly string[], room: number, width: (text: string) => number): number {
-  for (let i = 0; i < options.length; i++) if (width(options[i]!) <= room + 1e-9) return i
-  return -1
 }

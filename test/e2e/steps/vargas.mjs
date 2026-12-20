@@ -82,6 +82,35 @@ const METHOD_IDS = /\b(parashara|parivritti|pvrEvenReverse|kashinatha|suprajaram
 const SHODASHA = ['D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12', 'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60']
 const GRAHAS = ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'Ra', 'Ke']
 const POINTS = ['As', ...GRAHAS]
+/** The signs in English, by the engine's 0-based sign (model/names `signEnglish`, the Matrix cells' and the horā figure's words). */
+const SIGN_EN = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces']
+/** Each point as the Matrix cells name it (vargaView `pointWord`). */
+const POINT_WORD = { As: 'Lagna', Su: 'Sun', Mo: 'Moon', Ma: 'Mars', Me: 'Mercury', Ju: 'Jupiter', Ve: 'Venus', Sa: 'Saturn', Ra: 'Rāhu', Ke: 'Ketu' }
+
+/**
+ * The Matrix as read (`rows`: per point in POINTS order, per varga in SHODASHA order, each cell's aria-label and its
+ * `same` class) against the engine's signs (`engineVargas`): each cell names its point, its varga and the engine's sign
+ * (`<Point> in <Dn>: <Sign>`, then its other facts after a comma; `not charted` where the engine has none), and is
+ * outlined exactly where that sign is the point's D1 sign, the D1 column never. The Lagna's row included.
+ */
+function matrixOffences(rows, eng) {
+  const out = []
+  if (rows.length !== POINTS.length) out.push(`${rows.length} rows for ${POINTS.length} points`)
+  rows.forEach((r, i) => {
+    const p = POINTS[i]
+    if (r.cells.length !== SHODASHA.length) out.push(`${p}: ${r.cells.length} cells`)
+    r.cells.forEach((c, j) => {
+      const v = SHODASHA[j]
+      const sign = eng.signs[v]?.[p]
+      const want = `${POINT_WORD[p]} in ${v}: ${sign === undefined ? 'not charted' : SIGN_EN[sign]}`
+      const label = c.label ?? ''
+      if (label !== want && !label.startsWith(`${want}, `)) out.push(`${p} ${v}: “${label}” for the engine's “${want}”`)
+      const same = v !== 'D1' && sign !== undefined && sign === eng.signs.D1?.[p]
+      if (c.same !== same) out.push(`${p} ${v}: ${c.same ? 'outlined' : 'not outlined'} where the engine's ${SIGN_EN[sign] ?? 'no sign'} ${same ? 'is' : 'is not'} the D1 sign`)
+    })
+  })
+  return out
+}
 
 async function setWindow(ctx, w, h) {
   const { app, page } = ctx
@@ -163,21 +192,44 @@ async function utEngine(page, chartName = 'E2E Vargas unknown time') {
     const signs = {}
     for (const [v, c] of Object.entries(r.value.vargas.charts)) signs[v] = Object.fromEntries(Object.entries(c.positions).map(([p, pos]) => [p, pos.sign]))
     const vargottama = r.value.vargas.vargottama
-    // the D1 arrow can change inside the exaltation sign only (the D1 partition); arrows drawn per the Display markers
-    const d1Exalt = Object.fromEntries(Object.entries(r.value.vargas.charts.D1?.positions ?? {}).map(([p, pos]) => [p, pos.dignity?.inExaltSign === true]))
+    // arrows drawn per the Display markers
     return {
       timeKnown: f.value.input.timeKnown,
       keys: r.value.indeterminate ?? null,
       vargottama,
       signs,
-      d1Exalt,
       markers: s.value.display.markers,
       // the grahas the engine scored and grouped in the Ṣoḍaśavarga, in its order (the Viṃśopaka table's rows)
       vim: Object.keys(r.value.vargas.vimshopaka.shodasavarga ?? {}),
+      // each scored graha's record (its score and grade) and the engine's day range of it (VA2), the Ṣoḍaśavarga
+      vimRec: Object.fromEntries(Object.entries(r.value.vargas.vimshopaka.shodasavarga ?? {}).map(([p, v]) => [p, { score: v.score, grade: v.grade }])),
+      vimDay: r.value.unknownTime?.vimshopakaDayRange?.shodasavarga ?? null,
+      grading: s.value.calc.vargas.vimshopaka.grading,
       groups: Object.keys(r.value.vargas.amsaGroups.shodasavarga ?? {}),
       // of the fifteen Ṣoḍaśavarga after D1 (the card's columns); the engine also compares any extra varga ticked
       compared: SH.filter((v) => v !== 'D1' && vargottama[v] !== undefined).length,
     }
+  }, chartName)
+}
+
+/**
+ * The unknown-time oracle of the Viṃśopaka scores the view prints (ruling C7), independent of the engine's day range and
+ * of the renderer's rule: the saved chart's input with the time known at every 3 hours of its birth day and its last
+ * minute (the strata step's times), under the settings in force, and each scored graha's Ṣoḍaśavarga scores over them.
+ */
+async function vimDaySamples(page, chartName = 'E2E Vargas unknown time') {
+  return page.evaluate(async (name) => {
+    const api = window.jyotish
+    const id = (await api.listCharts()).value.find((c) => c.name === name)?.id
+    const input = (await api.loadChart(id)).value.input
+    const settings = (await api.getSettings()).value.calc
+    const out = {}
+    for (const [hour, minute] of [[0, 0], [3, 0], [6, 0], [9, 0], [12, 0], [15, 0], [18, 0], [21, 0], [23, 59]]) {
+      const r = await api.computeChart({ input: { ...input, timeKnown: true, dateTime: { ...input.dateTime, hour, minute, second: 0 } }, settings })
+      if (!r.ok) throw new Error(r.error.message)
+      for (const [p, v] of Object.entries(r.value.vargas.vimshopaka.shodasavarga ?? {})) (out[p] ??= []).push(v.score)
+    }
+    return out
   }, chartName)
 }
 
@@ -747,7 +799,6 @@ async function horaFacts(page, setMode) {
 
 /** The horā figure against the engine's D2 (0-based signs from engineVargas): every point in the half of its sign. */
 function checkHora(ctx, h, eng, where) {
-  const SIGN_EN = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces']
   const d2 = eng.signs.D2
   const off = []
   if (!h) off.push('no horā figure in the D2 tile')
@@ -2362,6 +2413,8 @@ export async function run(ctx) {
           const once = []
           const gaps = new Set()
           let saShown = ''
+          let nDeity = 0
+          let deityShown = []
           let d60 = null
           const asDigs = new Set()
           const w15 = []
@@ -2420,6 +2473,8 @@ export async function run(ctx) {
                 })(),
                 // the D60's Ṣaṣṭyaṃśa names: their language tag and text
                 sa: [...tb.querySelectorAll('td.vg-sa-name')].map((c) => ({ lang: c.querySelector('[lang]')?.getAttribute('lang') ?? null, text: c.textContent.trim() })),
+                // the other vargas' Deity column (SCOPE C37): each name's language tag and its text as drawn
+                deity: [...tb.querySelectorAll('td.vg-deity')].filter((c) => c.querySelector('[lang]')).map((c) => ({ lang: c.querySelector('[lang]').getAttribute('lang'), text: shownText(c) })),
                 // ruling W15 (final2 #36: the Lagna's Dignity cell was blank, a "no" in the Same-sign column said nothing):
                 // the Lagna row's Dignity as shown and as spoken, and every body cell that shows nothing and says
                 // nothing. The check column keeps its blank look for "no" but speaks it; the Rāśi pair's abbreviation
@@ -2452,10 +2507,16 @@ export async function run(ctx) {
             if (t.abGap === null || t.abGap < 3.5 || t.abGap > 4.5) bad.push(`${t.v}: Rāśi names ${t.abGap} px after the widest abbreviation (4)`)
             gaps.add(t.abGap)
             once.push(...t.once)
+            const want = mode === 'hi' ? 'sa-Deva' : 'sa-Latn'
+            // a name with its other name in brackets (`चन्द्ररेखा (इन्दुरेखा)`, `Candrarekhā (Indurekhā)`) is one name
+            const script = mode === 'hi' ? /^[\u0900-\u097F]+(?: \([\u0900-\u097F]+\))?$/ : /^[A-Za-zĀāĪīŪūṚṛṜṝḶḷṄṅÑñṬṭḌḍṆṇŚśṢṣḤḥṂṃ-]+(?: \([A-Za-zĀāĪīŪūṚṛṜṝḶḷṄṅÑñṬṭḌḍṆṇŚśṢṣḤḥṂṃ-]+\))?$/
+            // SCOPE C37: every varga's part names in the label script, as the D60's (S9 green-up review 2: the Deity
+            // column stayed IAST beside Devanagari grahas, signs and dignities)
+            const deityOff = t.deity.filter((x) => x.lang !== want || !script.test(x.text))
+            if (deityOff.length) bad.push(`${t.v}: Deity names not ${want} (${deityOff.map((x) => `${x.lang} "${x.text}"`).join(', ')})`)
+            nDeity += t.deity.length
+            if (t.deity.length && !deityShown.length) deityShown = t.deity.slice(0, 3).map((x) => `${t.v} ${x.text}`)
             if (t.v === 'D60') {
-              const want = mode === 'hi' ? 'sa-Deva' : 'sa-Latn'
-              // a name with its other name in brackets (`चन्द्ररेखा (इन्दुरेखा)`, `Candrarekhā (Indurekhā)`) is one name
-              const script = mode === 'hi' ? /^[\u0900-\u097F]+(?: \([\u0900-\u097F]+\))?$/ : /^[A-Za-zĀāĪīŪūṚṛṜṝḶḷṄṅÑñṬṭḌḍṆṇŚśṢṣḤḥṂṃ-]+(?: \([A-Za-zĀāĪīŪūṚṛṜṝḶḷṄṅÑñṬṭḌḍṆṇŚśṢṣḤḥṂṃ-]+\))?$/
               const off = t.sa.filter((x) => x.lang !== want || !script.test(x.text))
               if (t.sa.length !== 10 || off.length) bad.push(`D60: Ṣaṣṭyaṃśa names not ${want} (${t.sa.length} cells; ${off.map((x) => `${x.lang} "${x.text}"`).join(', ')})`)
               saShown = t.sa.map((x) => x.text).join(', ')
@@ -2496,8 +2557,8 @@ export async function run(ctx) {
           // QA f1 item 6: the Rāśi names start on one line in every table, a name written once among them (Devanagari
           // labels: the e2e chart's 23 vargas hold Cancer or Virgo), and the D60 names are in the label script
           ctx.check(
-            !bad.some((b) => /Rāśi names|Ṣaṣṭyaṃśa/.test(b)) && (mode !== 'hi' || once.length > 0) && (mode === 'hi' || once.length === 0),
-            `${mode} labels at ${w} × ${h}: in every enlarged varga the Rāśi names start at one x, ${[...gaps].join(' / ')} px after the widest abbreviation (${once.length} written once, without an abbreviation: ${[...new Set(once)].join(', ') || 'none'}), and the D60's Ṣaṣṭyaṃśa names are ${mode === 'hi' ? 'Devanagari' : 'IAST'} (${saShown})`,
+            !bad.some((b) => /Rāśi names|Ṣaṣṭyaṃśa|Deity names/.test(b)) && nDeity > 0 && (mode !== 'hi' || once.length > 0) && (mode === 'hi' || once.length === 0),
+            `${mode} labels at ${w} × ${h}: in every enlarged varga the Rāśi names start at one x, ${[...gaps].join(' / ')} px after the widest abbreviation (${once.length} written once, without an abbreviation: ${[...new Set(once)].join(', ') || 'none'}), and the D60's Ṣaṣṭyaṃśa names and the ${nDeity} Deity names of the other vargas are ${mode === 'hi' ? 'Devanagari' : 'IAST'} (${saShown}; ${deityShown.join(', ')}…)${bad.some((b) => /Deity names/.test(b)) ? `; wrong: ${bad.filter((b) => /Deity names/.test(b)).join('; ')}` : ''}`,
           )
         }
       }
@@ -2539,10 +2600,16 @@ export async function run(ctx) {
       m.head.slice(0, 16).join(' ') === SHODASHA.join(' ') && m.rows.length === 10 && m.rows.every((r) => r.cells.length === 16),
       `the matrix is ten points by the sixteen vargas (${m.head.length} columns, ${m.rows.length} rows)`,
     )
+    // each cell against the engine, the Lagna's row included (detail-QA round 1: this check compared only the number of
+    // outlined cells with the engine's, so outlines on the wrong cells passed, and no check read a rendered sign)
     let expectSame = 0
     for (const p of POINTS) for (const v of SHODASHA) if (v !== 'D1' && eng.signs[v]?.[p] !== undefined && eng.signs[v][p] === eng.signs.D1[p]) expectSame += 1
     const same = m.rows.flatMap((r) => r.cells).filter((c) => c.same).length
-    ctx.check(same === expectSame, `the matrix outlines every sign that is the point's D1 sign, as the engine has it (${same} cells; engine ${expectSame})`)
+    const cellOff = matrixOffences(m.rows, eng)
+    ctx.check(
+      cellOff.length === 0,
+      `the matrix holds the engine's sign for every point and varga, the Lagna's row included (${m.rows.flatMap((r) => r.cells).length} cells; Lagna ${m.rows[0]?.cells.map((c) => (c.label ?? '').split(': ')[1]?.split(',')[0]).join(' ')}), and outlines exactly the cells whose sign is the point's D1 sign (${same} cells; engine ${expectSame})${cellOff.length ? ` (${cellOff.slice(0, 6).join('; ')})` : ''}`,
+    )
     const matrixFit = (t) => {
       const ws = t.closest('.workspace')?.getBoundingClientRect()
       const vimTh = t.querySelector('thead th.vm-vim')
@@ -3090,49 +3157,117 @@ export async function run(ctx) {
       `the view says what the grey, underlined values and the hollow marks mean: every hollow mark changes within the day (${note})`,
     )
     // Wave 2A close (QA): one mark, one sentence. The Viṃśopaka bala note said "Values in grey change with the birth
-    // time.", dropping the dotted underline (the cue that is not colour) and rewording the top note's sentence.
+    // time.", dropping the dotted underline (the cue that is not colour) and rewording the top note's sentence. S9-VA
+    // review 2 (IN-strata §4, The host surfaces): the table's note says it only where the table draws the mark (W9), and
+    // the top note first says how a Viṃśopaka score and grade the day decides are shown.
     const marked = 'Values in grey with a dotted underline change within the birth day.'
-    const balaNote = await page
-      .locator(`${ROOT} .vg-vim .vg-note`)
-      .first()
-      .evaluate((p) => p.textContent.replace(/\s+/g, ' ').trim())
-      .catch(() => '')
+    const vimRange = 'A Viṃśopaka score the birth time decides is shown as its range over the day, and a grade it decides as the bands the range spans.'
+    const bala = await page.locator(`${ROOT} .vg-vim`).first().evaluate((sec) => ({
+      note: sec.querySelector('.vg-note')?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+      marks: sec.querySelectorAll('.vg-vtable .vg-varies').length,
+    }))
     ctx.check(
-      note.includes(marked) && balaNote.endsWith(` ${marked}`) && !/change with the birth time/.test(`${note} ${balaNote}`),
-      `the Viṃśopaka bala note says what the mark means in the top note's own sentence, the dotted underline named (top "${note.slice(0, 90)}…"; bala "${balaNote}")`,
+      note.includes(`Birth time unknown. ${vimRange} ${marked}`) && bala.note.endsWith(` ${marked}`) === bala.marks > 0 && !/change with the birth time/.test(`${note} ${bala.note}`),
+      `the top note, its badge a sentence of its own (a visually hidden “. ”, IN-strata §4), says how a score and grade the day decides are shown, then what the mark means; the Viṃśopaka bala note names the mark exactly where the table draws one (${bala.marks} marked; top "${note.slice(0, 160)}…"; bala "${bala.note}")`,
     )
-    // Wave 2A f2 (QA q1: every card score carried the mark, read from the coarse key): a Viṃśopaka score, grade or aṃśa
-    // group is grey exactly where the engine lists its own per-graha key (unknown-time UT-7.2: the value takes more than
-    // one value within the birth day), in the table, the card and the Matrix's last column, and the view never says a
-    // grey value only "may" change.
+    // S9-VA review 2 (IN-strata §4, The host surfaces; INSTRUMENTS T1-04 Tests: no noon score or grade in the Matrix cell
+    // or the side card): a score the day changes reads the engine's day range (VA2) wherever the view prints it, plain
+    // and titled, its bar a span from the lowest to the highest; a grade the day changes reads `bands a–b of 4` titled
+    // with the grades; a value that holds is shown plain; an aṃśa group the day changes keeps the varies mark (W16), where
+    // the engine lists its key. Updated from Wave 2A f2's check, which held each listed score as the varies-marked
+    // working-moment numeral (the one change to this step's assertions, INSTRUMENTS-PORT §6.1, IN-strata §9).
+    const t2 = (x) => {
+      const n = Math.floor(Math.abs(x) * 100 + 1e-9)
+      return `${Math.floor(n / 100)}.${String(n % 100).padStart(2, '0')}`
+    }
+    const BANDS = { bphs4: ['notAuspicious', 'someGood', 'mediocre', 'whollyFavourable'] }[keys.grading] ?? null
+    // ruling C7: what a surface prints, read against the birth day's known-time charts (`vimDaySamples`): a range holds
+    // every score of the day, a plain score is the day's only one; a day with two scores prints a range
+    const samples = await vimDaySamples(page)
+    const dayWrong = (p, shown) => {
+      const sc = samples[p] ?? []
+      if (!sc.length) return `${p}: no known-time score of the day`
+      const m = /^(\d+\.\d\d)–(\d+\.\d\d)$/.exec(shown)
+      if (m) return sc.every((x) => Number(t2(x)) >= Number(m[1]) && Number(t2(x)) <= Number(m[2])) ? null : `${p}: ${shown} leaves out the day's ${sc.map(t2).join(', ')}`
+      return sc.every((x) => t2(x) === shown) ? null : `${p}: ${shown} printed alone, the day's ${[...new Set(sc.map(t2))].join(', ')}`
+    }
+    const want = (p) => {
+      const rec = keys.vimRec[p]
+      const day = keys.vimDay?.[p] ?? null
+      const listed = k.has(`vargas.vimshopaka.shodasavarga.${p}`)
+      const gradeListed = k.has(`vargas.vimshopaka.shodasavarga.${p}.grade`)
+      const range = listed && day && day.score.lo < day.score.hi ? day.score : null
+      const grades = gradeListed && day ? day.grades : null
+      return {
+        score: range ? `${t2(range.lo)}–${t2(range.hi)}` : t2(rec.score),
+        title: range ? `Over the birth day: ${t2(range.lo)} to ${t2(range.hi)} (the birth time is unknown).` : null,
+        span: range ? [(range.lo / 20) * 100, (range.hi / 20) * 100] : null,
+        bands: grades && BANDS ? `bands ${BANDS.indexOf(grades[0]) + 1}–${BANDS.indexOf(grades[grades.length - 1]) + 1} of 4` : null,
+        noon: range ? t2(rec.score) : null,
+      }
+    }
     const vim = await page.locator(ROOT).evaluate((root) => {
-      const grey = (el) => !!el?.querySelector('.vg-varies')
+      const read = (scoreEl, barEl) => {
+        const rng = scoreEl?.querySelector('.vg-rng')
+        const shown = scoreEl ? [...scoreEl.childNodes].map((n) => (n.nodeType === 1 && n.classList.contains('visually-hidden') ? '' : n.nodeType === 1 ? [...n.childNodes].filter((m) => !(m.nodeType === 1 && m.classList.contains('visually-hidden'))).map((m) => m.textContent).join('') : n.textContent)).join('').trim() : ''
+        const bar = barEl?.getBoundingClientRect()
+        const span = barEl?.querySelector('i.vg-span')?.getBoundingClientRect()
+        const st = barEl?.querySelector('i.vg-span') ? getComputedStyle(barEl.querySelector('i.vg-span')) : null
+        // the solid the span follows: square at its right end, meeting the span's left side (IN-strata §4, The host surfaces)
+        const solid = span ? barEl.querySelector('i:not(.vg-span)') : null
+        const ss = solid ? getComputedStyle(solid) : null
+        return {
+          flush: solid ? ss.borderTopRightRadius === '0px' && ss.borderBottomRightRadius === '0px' && Math.abs(solid.getBoundingClientRect().right - span.left) <= 0.5 : null,
+          shown,
+          grey: !!scoreEl?.querySelector('.vg-varies'),
+          title: rng?.getAttribute('title') ?? null,
+          said: scoreEl?.textContent.trim().endsWith(' over the birth day') ?? false,
+          span: span && bar ? [((span.left - bar.left) / bar.width) * 100, ((span.right - bar.left) / bar.width) * 100] : null,
+          dotted: st ? st.borderTopStyle === 'dotted' : null,
+        }
+      }
       const rows = [...root.querySelectorAll('.vg-vtable > tbody > tr:not(.vg-detail)')].map((tr) => ({
-        score: grey(tr.children[1]),
-        said: /, varies with birth time$/.test(tr.children[1]?.textContent.trim() ?? ''),
-        grade: grey(tr.children[3]),
-        group: grey(tr.children[4]),
+        ...read(tr.children[1], tr.querySelector('.vg-bar')),
+        grade: tr.children[3]?.querySelector('.vg-rng')?.firstChild?.textContent ?? tr.children[3]?.textContent.trim() ?? '',
+        gradeTitle: tr.children[3]?.querySelector('.vg-rng')?.getAttribute('title') ?? null,
+        gradeGrey: !!tr.children[3]?.querySelector('.vg-varies'),
+        group: !!tr.children[4]?.querySelector('.vg-varies'),
       }))
-      const card = [...root.querySelectorAll('section[aria-label="Ṣoḍaśavarga"] .xcard .vb')].map((b) => b.classList.contains('varies') && grey(b))
+      const card = [...root.querySelectorAll('section[aria-label="Ṣoḍaśavarga"] .xcard .vb')].map((b) => {
+        const r = b.querySelector('.r')
+        return { ...read(r, b.querySelector('.bar')), whole: !!r && r.scrollWidth <= r.clientWidth + 0.5, barW: b.querySelector('.bar')?.getBoundingClientRect().width ?? 0 }
+      })
       return { rows, card, may: /\bmay (?:change|vary)\b/.test(root.textContent) }
     })
     {
       const wrong = []
-      let greyN = 0
+      let ranged = 0
       keys.vim.forEach((p, i) => {
-        const want = {
-          score: k.has(`vargas.vimshopaka.shodasavarga.${p}`),
-          grade: k.has(`vargas.vimshopaka.shodasavarga.${p}.grade`),
-          group: keys.groups.includes(p) && p !== 'Ra' && p !== 'Ke' && k.has(`vargas.amsaGroups.shodasavarga.${p}`),
+        const w = want(p)
+        const group = keys.groups.includes(p) && p !== 'Ra' && p !== 'Ke' && k.has(`vargas.amsaGroups.shodasavarga.${p}`)
+        if (w.title) ranged += 1
+        for (const [where, got] of [
+          ['table', vim.rows[i]],
+          ['card', vim.card[i]],
+        ]) {
+          if (!got) {
+            wrong.push(`${p} ${where}: no row`)
+            continue
+          }
+          const spanOk = w.span === null ? got.span === null : !!got.span && Math.abs(got.span[0] - w.span[0]) <= 1.5 && Math.abs(got.span[1] - w.span[1]) <= 1.5 && got.dotted
+          if (got.shown !== w.score || got.grey || got.title !== w.title || got.said !== (w.title !== null) || !spanOk) wrong.push(`${p} ${where}: want ${JSON.stringify(w)} got ${JSON.stringify(got)}`)
+          const off = dayWrong(p, got.shown)
+          if (off) wrong.push(`${where} ${off}`)
+          if (w.span !== null && got.flush !== true) wrong.push(`${p} ${where}: the solid and the span do not meet flush (${JSON.stringify(got.flush)})`)
         }
-        const got = vim.rows[i]
-        if (want.score) greyN += 1
-        if (!got || got.score !== want.score || got.said !== want.score || got.grade !== want.grade || got.group !== want.group || vim.card[i] !== want.score)
-          wrong.push(`${p} want ${JSON.stringify(want)} got ${JSON.stringify(got)} card ${vim.card[i]}`)
+        const row = vim.rows[i]
+        if (row && (w.bands ? row.grade !== w.bands || !row.gradeTitle?.startsWith('Over the birth day: ') : row.gradeTitle !== null || row.gradeGrey)) wrong.push(`${p} grade: want ${w.bands ?? 'the word'} got ${row.grade} (${row.gradeTitle})`)
+        if (row && row.group !== group) wrong.push(`${p} group: marked ${row.group}, want ${group}`)
       })
+      const barWs = [...new Set(vim.card.map((c) => c.barW.toFixed(2)))]
       ctx.check(
-        vim.rows.length === keys.vim.length && vim.card.length === keys.vim.length && wrong.length === 0 && greyN > 0 && !vim.may,
-        `Viṃśopaka (Ṣoḍaśavarga): a score, grade or aṃśa group is grey exactly where the engine lists its per-graha key, in the table and the card (${greyN} of ${keys.vim.length} scores grey: ${keys.vim.filter((p) => k.has(`vargas.vimshopaka.shodasavarga.${p}`)).join(' ') || 'none'}); no "may change" wording${wrong.length ? `; wrong: ${wrong.join('; ')}` : ''}`,
+        vim.rows.length === keys.vim.length && vim.card.length === keys.vim.length && wrong.length === 0 && ranged > 0 && barWs.length === 1 && vim.card.every((c) => c.whole) && !vim.may,
+        `Viṃśopaka (Ṣoḍaśavarga) over the birth day, in the table and the Grid's card: ${ranged} of ${keys.vim.length} scores the day changes read VA2's range (${keys.vim.filter((p) => want(p).title).map((p) => `${p} ${want(p).score}, not the noon ${want(p).noon}`).join('; ') || 'none'}), plain and titled, each holding the day's known-time scores (${keys.vim.map((p) => `${p} ${[...new Set((samples[p] ?? []).map(t2))].join('/')}`).join(', ')}) and each other score the day's only one (ruling C7), each bar a dotted span to the highest, the solid meeting it flush; grades the day changes read their bands; the card's bars one length (${barWs.join(', ')} px), its scores whole; aṃśa groups marked by their keys; no "may change" wording${wrong.length ? `; wrong: ${wrong.join('; ')}` : ''}`,
       )
     }
     // The oracle is the engine: a mark is hollow exactly where its comparison key is open (`vargas.<K>.<P>.sameAsD1`, every
@@ -3465,7 +3600,8 @@ export async function run(ctx) {
             cls: { sign: c.classList.contains('varies'), outline: c.classList.contains('ovar'), arrow: c.classList.contains('avar') },
             said: {
               sign: /, sign varies with birth time(,|$)/.test(label),
-              outline: /, same sign as D1 \(varies with birth time\)|, whether it is the D1 sign varies with birth time/.test(label),
+              // the D9's ring said as the tradition names it (`vargottama`, IN-strata §3, W17)
+              outline: /, (same sign as D1|vargottama) \(varies with birth time\)|, whether it is (the D1 sign|vargottama) varies with birth time/.test(label),
               arrow: /, (exalted|debilitated) \(varies with birth time\)|, whether it is exalted varies with birth time/.test(label),
             },
             drawn: {
@@ -3496,8 +3632,13 @@ export async function run(ctx) {
     // D30 (Aquarius), whose comparison the engine says moves and the Same-sign card drew hollow. The ring is a shown
     // fact: it is open wherever the engine's comparison is and a ring is drawn (the sign fixed, or the working moment's
     // sign the D1 sign; the engine's signs, `keys.signs`). And every marked fact carries the unknown-time title (W16).
+    // Updated (S9 close-out, SCOPE C98): the D1 arrow is open by the engine's key for the exaltation alone,
+    // `dignity.<P>.exalted`, no longer by the D1 dignity key inside the exaltation sign; where the working moment has no
+    // arrow the day's exaltation arrow is drawn open, so every open arrow is drawn with its rule and title.
     let wantCells = 0
     let dignityOnly = 0
+    // the arrows drawn on a sign the day decides, each said to vary (C107)
+    let openSignArrows = 0
     const n = { sign: 0, outline: 0, arrow: 0 }
     const wrong = []
     const ringOverOpen = []
@@ -3508,7 +3649,8 @@ export async function run(ctx) {
         // the working moment's sign is the D1 sign: the ring the cell draws
         const sameNow = v !== 'D1' && keys.signs[v]?.[p] !== undefined && keys.signs[v][p] === keys.signs.D1?.[p]
         const outline = sameOpen(k, v, p) && (!sign || sameNow)
-        const arrow = !sign && v === 'D1' && arrowShown(p) && keys.d1Exalt[p] === true && k.has(`vargas.D1.${p}.dignity`)
+        // the D1 exaltation alone, by the engine's own key (IR-BT §6.3; SCOPE C98)
+        const arrow = !sign && v === 'D1' && arrowShown(p) && k.has(`dignity.${p}.exalted`)
         const want = { sign, outline, arrow }
         if (!sign && !outline && !arrow && k.has(`vargas.${v}.${p}.dignity`)) dignityOnly += 1
         const c = cells[r]?.[i]
@@ -3517,9 +3659,14 @@ export async function run(ctx) {
         if (c && c.same !== sameNow) wrong.push(`${p} ${v} ring ${c.same ? 'drawn' : 'not drawn'}, the engine's signs ${sameNow ? 'the same' : 'different'}`)
         for (const f of ['sign', 'outline', 'arrow']) {
           if (want[f]) n[f] += 1
-          // the arrow's rule (and its title) is drawn only where an arrow is
-          const drawn = f === 'arrow' && !c?.hasArrow ? false : want[f]
-          if (!c || c.cls[f] !== want[f] || c.said[f] !== want[f] || c.drawn[f] !== drawn) wrong.push(`${p} ${v} ${f} ${c ? `class ${c.cls[f]}, said ${c.said[f]}, drawn ${c.drawn[f]}` : 'missing'} (want ${want[f]})`)
+          // an open arrow is drawn with its rule and title, the working moment's or, where it has none, the day's
+          // exaltation (SCOPE C98)
+          const drawn = want[f]
+          // an arrow drawn on a sign the day decides is grey with its sign and said to vary too (SCOPE C107, IN-strata
+          // §8): the day's other signs are not the exaltation sign
+          const said = f === 'arrow' ? want.arrow || (sign && !!c?.hasArrow) : want[f]
+          if (f === 'arrow' && sign && c?.hasArrow) openSignArrows += 1
+          if (!c || c.cls[f] !== want[f] || c.said[f] !== said || c.drawn[f] !== drawn) wrong.push(`${p} ${v} ${f} ${c ? `class ${c.cls[f]}, said ${c.said[f]}, drawn ${c.drawn[f]}` : 'missing'} (want ${want[f]}, said ${said})`)
           else if (drawn && c.title[f] !== VARIES_TITLE) wrong.push(`${p} ${v} ${f} marked with no unknown-time title ("${c.title[f]}")`)
         }
         // a sign box with no open sign or ring states nothing open: no title
@@ -3538,31 +3685,34 @@ export async function run(ctx) {
     if (qaRings.length) wrong.push(`${qaRings.join(', ')}: no dotted ring over the open sign`)
     ctx.check(
       wantCells > 16 && wantCells < 160 && wrong.length === 0 && dignityOnly > 0 && moD1?.cls.sign === false && moD1?.cls.arrow === false,
-      `the matrix marks each fact of a cell on its own, exactly where the birth time decides it, says so and titles it (${wantCells} of 160 cells: ${n.sign} signs by the ${signKeyed(k) ? 'sign-only key' : 'sign-and-part key (the engine lists no sign-only key)'}, ${n.outline} outlines (${ringOverOpen.length} dotted rings over an open sign that is the D1 sign now: ${ringOverOpen.join(', ') || 'none'}), ${n.arrow} arrows; ${dignityOnly} cells whose unshown dignity alone varies stay plain, Mo D1 ${moD1?.cls.sign || moD1?.cls.arrow ? 'marked' : 'plain'}, Sa D2 D10 D24 plain${wrong.length ? `; wrong: ${wrong.slice(0, 8).join(', ')}` : ''})`,
+      `the matrix marks each fact of a cell on its own, exactly where the birth time decides it, says so and titles it (${wantCells} of 160 cells: ${n.sign} signs by the ${signKeyed(k) ? 'sign-only key' : 'sign-and-part key (the engine lists no sign-only key)'}, ${n.outline} outlines (${ringOverOpen.length} dotted rings over an open sign that is the D1 sign now: ${ringOverOpen.join(', ') || 'none'}), ${n.arrow} arrows, and ${openSignArrows} arrows on an open sign said to vary with it; ${dignityOnly} cells whose unshown dignity alone varies stay plain, Mo D1 ${moD1?.cls.sign || moD1?.cls.arrow ? 'marked' : 'plain'}, Sa D2 D10 D24 plain${wrong.length ? `; wrong: ${wrong.slice(0, 8).join(', ')}` : ''})`,
     )
-    // the Matrix's Viṃśopaka column reads the same per-graha keys as the table (Wave 2A f2), and a marked score is the
-    // shared varies mark as the table writes it (Wave 2A residue round 2, ruling W16: the column's dotted underline was
-    // the cell's own, with no title): grey over the dotted underline, the unknown-time title, said to vary
+    // the Matrix's Viṃśopaka column reads the score over the birth day as the table does (S9-VA review 2, IN-strata §4, The
+    // host surfaces; T1-04 Tests: no noon score in the Matrix cell): VA2's range, plain, titled and said over the birth
+    // day, where the engine lists the score's per-graha key; the score where it holds. Updated from Wave 2A residue
+    // round 2's check, which held the listed score as the varies-marked working-moment numeral.
     const vmVim = await grid.evaluate((t) =>
       [...t.querySelectorAll('tbody tr')].map((tr) => {
         const c = tr.querySelector('td.vm-vim')
-        const m = c?.querySelector('.vg-varies.vy')
-        const st = m ? getComputedStyle(m) : null
+        const rng = c?.querySelector('.vg-rng')
         return {
-          varies: !!m,
-          dotted: !!st && st.textDecorationStyle === 'dotted' && st.textDecorationLine.includes('underline'),
-          title: m?.getAttribute('title') ?? '',
-          said: /, varies with birth time$/.test(c?.textContent.trim() ?? ''),
+          shown: rng ? [...rng.children].filter((x) => !x.classList.contains('visually-hidden')).map((x) => x.textContent).join('') : (c?.textContent.trim() ?? ''),
+          grey: !!c?.querySelector('.vg-varies'),
+          title: rng?.getAttribute('title') ?? null,
+          said: c?.textContent.trim().endsWith(' over the birth day') ?? false,
+          whole: !!c && c.scrollWidth <= c.clientWidth + 0.5,
         }
       }),
     )
     const vmWrong = POINTS.filter((p, r) => {
-      const want = p !== 'As' && k.has(`vargas.vimshopaka.shodasavarga.${p}`)
-      return vmVim[r]?.varies !== want || vmVim[r]?.said !== want || vmVim[r]?.dotted !== want || (want && vmVim[r]?.title !== VARIES_TITLE)
+      const got = vmVim[r]
+      if (p === 'As' || !keys.vimRec[p]) return got?.title !== null || got?.grey
+      const w = want(p)
+      return got?.shown !== w.score || got?.grey || got?.title !== w.title || got?.said !== (w.title !== null) || !got?.whole || dayWrong(p, got?.shown ?? '') !== null
     })
     ctx.check(
-      vmVim.length === POINTS.length && vmWrong.length === 0,
-      `the Matrix's Viṃśopaka column is the shared varies mark (grey, dotted underline, the unknown-time title) and said to vary exactly where the engine lists the score's per-graha key (${POINTS.filter((p, r) => vmVim[r]?.varies).join(' ') || 'none'}${vmWrong.length ? `; wrong: ${vmWrong.map((p) => `${p} ${JSON.stringify(vmVim[POINTS.indexOf(p)])}`).join(' ')}` : ''})`,
+      vmVim.length === POINTS.length && vmWrong.length === 0 && POINTS.some((p) => keys.vimRec[p] && want(p).title),
+      `the Matrix's Viṃśopaka column reads the score over the birth day as the table does: VA2's range, plain, titled and said, holding the day's known-time scores and else the day's only one (ruling C7), where the engine lists the score's per-graha key (${POINTS.filter((p) => keys.vimRec[p] && want(p).title).map((p) => `${p} ${want(p).score}`).join('; ') || 'none'}), whole in its cell${vmWrong.length ? `; wrong: ${vmWrong.map((p) => `${p} ${JSON.stringify(vmVim[POINTS.indexOf(p)])}`).join(' ')}` : ''}`,
     )
     // Wave 2A residue round 2 (QA, ruling W9): the note above the Matrix named the Grid's “Same sign as D1” card and its
     // charts, neither on screen, and the Matrix's own marks had no key. In the Matrix the top note names the dotted

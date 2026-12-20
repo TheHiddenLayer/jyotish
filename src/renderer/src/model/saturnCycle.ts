@@ -1,6 +1,7 @@
 /**
- * The Transit view's Saturn cycle (transits §4; plan-final S5 "the Sade Sati panel lists raw intervals plus the merged
- * span"): the lifetime ledger window, how a failed ledger shows, the zones in display order and the timeline geometry.
+ * The Transit view's Saturn cycle (transits §4; plan-final S5: the Sāṛhe Sātī panel lists the raw intervals and the
+ * merged span): the lifetime ledger window, how a failed ledger shows, the zones in display order and the timeline
+ * geometry.
  * Formatting and layout only (D24): every interval is the engine's `TransitLedger.saturn`.
  *
  * The timeline is the instrument (the raw intervals filled where Saturn is in the zone, each passage's merged span
@@ -151,14 +152,16 @@ export type ZoneKey = 'sadeSati' | 'ashtama' | 'kantaka' | 'dhaiya'
 
 /** The four zones in display order, each with its name in both scripts and the name's language (DESIGN I8). */
 export const ZONES: readonly { key: ZoneKey; iast: string; deva: string; langLatn: string; langDeva: string }[] = [
-  // Sāḍe Sātī and Ḍhaiyā are Hindi words (seven and a half; two and a half), Aṣṭama and Kaṇṭaka Sanskrit terms.
-  { key: 'sadeSati', iast: 'Sāḍe Sātī', deva: 'साढ़े साती', langLatn: 'hi-Latn', langDeva: 'hi' },
+  // Sāṛhe Sātī and Ḍhaiyā are Hindi words (seven and a half; two and a half), Aṣṭama and Kaṇṭaka Sanskrit terms. The
+  // flap ढ़ of साढ़े is ṛh (ISO 15919, the scheme the app uses for letters IAST lacks; SCOPE C79), so the Latin form and
+  // the Devanagari spell one word.
+  { key: 'sadeSati', iast: 'Sāṛhe Sātī', deva: 'साढ़े साती', langLatn: 'hi-Latn', langDeva: 'hi' },
   { key: 'ashtama', iast: 'Aṣṭama', deva: 'अष्टम', langLatn: 'sa-Latn', langDeva: 'sa-Deva' },
   { key: 'kantaka', iast: 'Kaṇṭaka', deva: 'कण्टक', langLatn: 'sa-Latn', langDeva: 'sa-Deva' },
   { key: 'dhaiya', iast: 'Ḍhaiyā', deva: 'ढैया', langLatn: 'hi-Latn', langDeva: 'hi' },
 ]
 
-/** Sāḍe Sātī's phases (transits §4.3, AS-SS: rising, peak, setting on the 12th, 1st and 2nd sign from the Moon). */
+/** Sāṛhe Sātī's phases (transits §4.3, AS-SS: rising, peak, setting on the 12th, 1st and 2nd sign from the Moon). */
 export const PHASE_WORDS: Readonly<Record<1 | 2 | 3, string>> = { 1: 'rising', 2: 'peak', 3: 'setting' }
 
 /** `4th`, `8th`, `12th`: an English ordinal (house counts). */
@@ -174,7 +177,7 @@ export function rawsOf(span: Pick<SaturnMerged, 'start' | 'end'>, raw: readonly 
 }
 
 /**
- * The houses Saturn holds in one passage, in order of first entry (Kaṇṭaka, Ḍhaiyā: one per passage; Sāḍe Sātī's are
+ * The houses Saturn holds in one passage, in order of first entry (Kaṇṭaka, Ḍhaiyā: one per passage; Sāṛhe Sātī's are
  * its phases). Empty under the degree-window basis (no sign, no house).
  */
 export function passageHouses(span: Pick<SaturnMerged, 'start' | 'end'>, raw: readonly SaturnRaw[]): number[] {
@@ -246,7 +249,7 @@ export type SatBox = [number, number, number, number]
 export interface SatBar {
   x: number
   w: number
-  /** Sāḍe Sātī's phase (1, 2, 3), else null. */
+  /** Sāṛhe Sātī's phase (1, 2, 3), else null. */
   phase: 1 | 2 | 3 | null
   house: number | null
   /** Run out before now (faded), and running now (outlined: `cur`, the 1 px accent outline `.cur-o`, §4.7 rule 2). */
@@ -317,7 +320,7 @@ const inkBox = (x: number, y: number, w: number, px: number): SatBox => [x, y - 
 const meets = (a: SatBox, b: SatBox, pad = 0): boolean => a[0] < b[2] + pad && b[0] < a[2] + pad && a[1] < b[3] + pad && b[1] < a[3] + pad
 
 /**
- * Lays the zones out on one time axis. Each raw interval is a filled bar (Sāḍe Sātī's in its phase's tone, with the
+ * Lays the zones out on one time axis. Each raw interval is a filled bar (Sāṛhe Sātī's in its phase's tone, with the
  * phase number inside where it fits; the others with their house), each passage's merged span a frame round its bars,
  * open where it runs past the window. Year ticks every 10 years, or 20 or 40 where 10 would crowd their labels (a label
  * is centred on its tick and ST.TICK_GAP clear of the next; one that would leave the plot is dropped, its tick kept).

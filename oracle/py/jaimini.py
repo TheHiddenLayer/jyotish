@@ -777,7 +777,7 @@ def chart_longitudes(jd, node_type="mean"):
     lons = {p: astro.body(jd, p)["lon"] for p in SEVEN}
     if node_type == "true":
         astro.check_range(jd)
-        xx, flag = swe.calc_ut(jd, swe.TRUE_NODE, astro.FLAGS_SID)
+        xx, flag = astro.calc_ut(jd, swe.TRUE_NODE, astro.FLAGS_SID)  # AC §2.2.1 (4) under the star-anchored modes
         if flag < 0 or (flag & swe.FLG_SWIEPH) == 0:
             raise astro.EphemerisError("true node: Swiss Ephemeris file not used (flag %d)" % flag)
         ra = norm(xx[0])

@@ -4,13 +4,15 @@
 import { resolve } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { CalcSettings, DashaPeriod, DashaTree, PlanetId } from '@shared/types'
-import { initEphemeris, siderealLongitude } from '@engine/ephemeris'
+import { computeChartForInstant } from '@engine/chart'
+import { initEphemeris, siderealLongitude, withUserDeltaT } from '@engine/ephemeris'
 import { nakshatraOf } from '@engine/math'
 import {
   expandDasha,
   nakshatraFraction,
   runningPath,
   seDashaEphemeris,
+  timeFractionInArc,
   vimLordOfNak,
   vimshottari,
   VIM_ORDER,
@@ -582,5 +584,45 @@ describe('§2.6 vimshottari.seed = lagna and settings interplay', () => {
     expect(t2.periods.length).toBe(16) // 9 MDs = 120 y, then KE 127 VE 147 SU 153 MO 163 MA 170 RA 188 JU 204
     expect((t2.periods.at(-1) as DashaPeriod).endYearsFromBirth).toBeGreaterThanOrEqual(200)
     expect((t2.periods.at(-2) as DashaPeriod).endYearsFromBirth).toBeLessThan(200)
+  })
+})
+
+describe('§1.3 time method: a birth at the end of its nakṣatra (elapsed 1, balance 0)', () => {
+  const sTime = S({ dasha: { dasha: { balanceMethod: 'time' } } })
+  /** The first MD at full length, ending at the birth; the next lord's MD from there. */
+  function endsAtBirth(t: DashaTree, jd: number, lord: PlanetId, next: PlanetId): void {
+    expect(t.elapsedAtBirth).toBe(1)
+    expect(t.balanceYears).toBe(0)
+    const [first, second] = t.periods as [DashaPeriod, DashaPeriod]
+    expect([first.key, second.key]).toEqual([lord, next])
+    expect(Math.abs(first.endJdUt - jd)).toBeLessThan(1e-9)
+    expect(second.startJdUt).toBe(first.endJdUt)
+  }
+
+  it('a uniform Moon 1e-12° short of Śatabhiṣā: the egress root rounds onto the birth, Dhaniṣṭhā elapsed 1', () => {
+    const b = (23 * 40) / 3
+    const lon = b - 1e-12
+    const eph = { moon: (t: number) => ({ lon: lon + 13.2 * (t - JD0), speed: 13.2 }), sun: () => ({ lon: 0, speed: 1 }) }
+    const tf = timeFractionInArc(eph, JD0, (22 * 40) / 3, b)
+    expect(tf.egress).toBe(JD0)
+    expect(tf.elapsed).toBe(1)
+    endsAtBirth(vimshottari({ jdBirthUt: JD0, moonLon: lon, lagnaLon: 0 }, sTime, eph), JD0, 'Ma', 'Ra')
+  })
+
+  it('cross-check case R0022 (seed 4242), its trial chart at −20 525 361 ms: computes, Mars balance 0', () => {
+    const c = { id: 'R0022', jd_ut: 2474968.284995602, lat: 39.950042810769546, lon: -89.1033168659466, alt: 0, tz_offset_hours: -6 }
+    const dt = 0.0009218955301240456 // days
+    const at = (ms: number) => withUserDeltaT(dt, () => computeChartForInstant(c, sTime, () => dt * 86400, { sensitivity: false, trialOffsetMs: ms }))
+    const chart = at(-20_525_361)
+    const jd = chart.time.jdUt
+    expect(jd).toBe(2474968.0474335533)
+    expect(chart.dashas.vimshottari.seedNakshatra).toBe(22)
+    endsAtBirth(chart.dashas.vimshottari, jd, 'Ma', 'Ra')
+    // 1 ms later the Moon is in Śatabhiṣā, and Rāhu's MD runs at the birth in both charts
+    const later = at(-20_525_360).dashas.vimshottari
+    expect(later.seedNakshatra).toBe(23)
+    expect(later.periods[0]?.key).toBe('Ra')
+    expect(later.elapsedAtBirth).toBeGreaterThan(0)
+    expect(later.elapsedAtBirth).toBeLessThan(2e-8)
   })
 })

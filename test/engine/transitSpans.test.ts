@@ -1,10 +1,12 @@
 /**
  * GO1 `transitSignSpans`, GO2 `gocaraAspectSpans`, GO3 `doubleTransitSpans` and GO5 `transitContacts`
  * (docs/spec/redesign/IR-GO.md §7.1): the invariants INV-GO1-1…3 and INV-GO5-1…3 against the transit ledger on the
- * three instrument states and the bench chart under four settings, INV-GO1-4 (window-start independence) at five passages
- * of the Sun by δ Cnc, GO2 and GO3 against independent forms of their rules,
- * the external vectors of §6 (test/fixtures/external/IR-GO.json) and their provenance classes, and the errors and
- * cancellation of §2.1, §3.2, §4.2 and §5.1, for direct callers and through main's handler.
+ * three instrument states and the bench chart under four settings, INV-GO1-4 (window-start independence) at eight passages
+ * of the Sun by δ Cnc under LAHIRI and TRUE_PUSHYA, two of Spica under TRUE_CITRA and one of ζ Psc under TRUE_REVATI,
+ * the true node's stations at one passage of δ Cnc and one of ζ Psc, INV-GO5-4…6 (the departure, a graha's own passage
+ * at birth, an edge touched at a station), GO2 and GO3 against independent forms of their rules, the external vectors of
+ * §6 (test/fixtures/external/IR-GO.json) and their provenance classes, and the errors, the order of the checks and
+ * cancellation of §2.1, §3.2, §4.2, §5.1 and §5.2, for direct callers and through main's handler.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -17,8 +19,9 @@ import { PLANET_IDS } from '@shared/types'
 import { computeChart } from '@engine/chart'
 import { ephemerisRange } from '@engine/ephemeris'
 import { norm } from '@engine/math'
-import { ONE_MS_DAYS, PASSAGE_EDGE_DAYS, scanTransits, TRANSIT_MAX_WINDOW_DAYS, transitLedger, transitLedgerForChart, TransitError, type TransitScan } from '@engine/transits'
+import { ONE_MS_DAYS, scanTransits, TRANSIT_MAX_WINDOW_DAYS, transitLedger, transitLedgerForChart, TransitError, type TransitScan } from '@engine/transits'
 import {
+  CONTACT_LOOKBACK_DAYS,
   doubleTransitSpans,
   gocaraAspectSpans,
   natalContactPoints,
@@ -26,6 +29,8 @@ import {
   transitContactsAt,
   transitContactsFrom,
   transitSignSpans,
+  TOUCH_BAND_DAYS,
+  TOUCH_DROP_DAYS,
   type ContactPoint,
 } from '@engine/transitSpans'
 import { invokeHandler } from '../../src/main/handlers'
@@ -321,79 +326,109 @@ describe('GO1 transitSignSpans: the ledger’s crossings and stations (INV-GO1-1
     expect(spansOf(sub, 'Ke')).toEqual(spansOf(go1Of(c), 'Ke'))
   })
 
-  it('INV-GO1-3 (V-GO-D-02): the reply does not read the birth instant, nor the place under geocentric settings', () => {
-    const t0 = 2460676.5
-    const ask = (input: ChartInput, s: CalcSettings): TransitSignSpans =>
-      transitSignSpans({ input, settings: s, bodies: [...PLANET_IDS], startJdUt: t0, endJdUt: t0 + 400 })
-    const atReference = (i: ChartInput): ChartInput => ({ ...i, place: REFERENCE.place })
-    const charts = (vec('V-GO-D-02').request['charts'] as string[]).map((n) => atReference(INPUTS[n] as ChartInput))
-    expect(charts).toHaveLength(3)
-    const base = ask(REFERENCE, DEFAULT)
-    for (const i of charts) expect(ask(i, DEFAULT)).toEqual(base)
-    expect(ask(POLAR, DEFAULT)).toEqual(base)
-    expect(ask({ ...REFERENCE, offsetChoice: { offsetMinutes: 330 }, timeMode: 'zone' }, DEFAULT)).toEqual(base)
-    // GO2 too
-    for (const body of ['Ju', 'Sa'] as const) {
-      const g = (i: ChartInput): unknown => gocaraAspectSpans({ input: i, settings: DEFAULT, body, targetSign: 4, startJdUt: t0, endJdUt: t0 + 400 })
-      for (const i of charts) expect(g(i)).toEqual(g(REFERENCE))
-    }
-    // under topocentric positions the place is the observer: the same place gives the same reply whatever the instant
-    expect(ask(atReference(POLAR), TOPO)).toEqual(ask(REFERENCE, TOPO))
-  })
+  it.each(SETTINGS.map(({ name, s }) => [name, s] as const))(
+    'INV-GO1-3 (V-GO-D-02), %s, 36 months: the reply does not read the birth instant, nor the place under geocentric settings',
+    (_n, s) => {
+      // the reference case's window; every other input asks for the same one
+      const c = INV_CASES.find((x) => x.input === REFERENCE && x.s === s) as InvCase
+      const ask = (input: ChartInput): TransitSignSpans => transitSignSpans({ input, settings: s, bodies: [...PLANET_IDS], startJdUt: c.t0, endJdUt: c.t1 })
+      const atReference = (i: ChartInput): ChartInput => ({ ...i, place: REFERENCE.place })
+      const charts = (vec('V-GO-D-02').request['charts'] as string[]).map((n) => INPUTS[n] as ChartInput)
+      expect(charts).toHaveLength(3)
+      const base = go1Of(c)
+      // the three states and the bench chart at the reference place: under topocentric positions the place is the
+      // observer, so the same place gives the same reply whatever the instant
+      for (const i of [...charts, BENCH]) expect(ask(atReference(i)), i.name).toEqual(base)
+      expect(ask({ ...REFERENCE, offsetChoice: { offsetMinutes: 330 }, timeMode: 'zone' })).toEqual(base)
+      // under geocentric positions the place is not read either
+      if (!s.core.positions.topocentric) for (const i of [POLAR, BENCH]) expect(ask(i), i.name).toEqual(base)
+      // GO2 too
+      for (const body of ['Ju', 'Sa'] as const) {
+        const g = (i: ChartInput): unknown => gocaraAspectSpans({ input: i, settings: s, body, targetSign: 4, startJdUt: c.t0, endJdUt: c.t1 })
+        const g0 = g(REFERENCE)
+        for (const i of charts) expect(g(atReference(i)), `${body} ${i.name}`).toEqual(g0)
+      }
+    },
+  )
 })
 
 /** A passage of the Sun by an ayanāṃśa's reference star at which `body` is slow near a station (IR-GO §2.4 INV-GO1-4). */
 interface Passage {
   label: string
-  body: 'Ma' | 'Me' | 'Ju' | 'Sa'
+  body: 'Ma' | 'Me' | 'Ju' | 'Sa' | 'Ra'
   /** The passage, to 0.01 d. */
   tc: number
-  /** The planet's reversals against the stars within 1 d of `tc` (the deflection-free predicate, §12 `nodefl.py`, `passages.py`). */
-  near: number
+  /**
+   * The body's reversals against the stars within 1.5 d of `tc`, JD TT: the zeros of the derivative of its C1 sidereal
+   * longitude under the passage's star-anchored mode (IR-GO §2.4's first column; §12 `irgo-c4/reversals.py`).
+   */
+  starsTt: number[]
+  /** The zeros of the body's SE `LAHIRI` sidereal speed within 1.5 d of `tc`, JD TT (§2.4's LAHIRI column). */
+  lahiriTt: number[]
 }
 /**
- * IR-GO §2.4 INV-GO1-4 (F4, F5): seven passages of the Sun by δ Cnc, the star of TRUE_PUSHYA. `tc` is the instant of
- * the steepest fall of the TRUE_PUSHYA ayanāṃśa. Mars and Mercury were added in fix round 2: the invariant is stated
- * for Ma–Sa.
+ * IR-GO §2.4 INV-GO1-4 (F4, F5): eight passages of the Sun by δ Cnc, the star of TRUE_PUSHYA. `tc` is the instant of
+ * the steepest fall of SE's own SIDM 29 ayanāṃśa, which carries δ Cnc's light deflection (C1's has no fall there). Mars
+ * and Mercury were added in fix round 2 (the invariant is stated for Ma–Sa), and Jupiter 1995 in fix round 3 (the polar
+ * state's 36-month window meets it, §7.1 item 1).
  */
 const DELTA_CNC_PASSAGES: Passage[] = [
-  { label: 'Jupiter 2090-08-01', body: 'Ju', tc: 2484630.21, near: 0 },
-  { label: 'Saturn 1997-08-01', body: 'Sa', tc: 2450661.38, near: 1 },
-  { label: 'Saturn 1956-07-31', body: 'Sa', tc: 2435685.88, near: 1 },
-  { label: 'Jupiter 2078-08-01', body: 'Ju', tc: 2480247.14, near: 1 },
-  { label: 'Saturn 2026-08-01', body: 'Sa', tc: 2461253.8, near: 0 },
-  { label: 'Mars 2033-08-01', body: 'Ma', tc: 2463810.61, near: 1 },
-  { label: 'Mercury 2065-08-01', body: 'Me', tc: 2475498.81, near: 1 },
+  { label: 'Jupiter 2090-08-01', body: 'Ju', tc: 2484630.21, starsTt: [], lahiriTt: [] },
+  { label: 'Saturn 1997-08-01', body: 'Sa', tc: 2450661.38, starsTt: [2450662.1771155], lahiriTt: [2450662.1778375] },
+  { label: 'Saturn 1956-07-31', body: 'Sa', tc: 2435685.88, starsTt: [2435685.296629], lahiriTt: [2435685.2974391] },
+  { label: 'Jupiter 2078-08-01', body: 'Ju', tc: 2480247.14, starsTt: [2480247.2190391], lahiriTt: [2480247.2191303] },
+  { label: 'Saturn 2026-08-01', body: 'Sa', tc: 2461253.8, starsTt: [], lahiriTt: [] },
+  { label: 'Mars 2033-08-01', body: 'Ma', tc: 2463810.61, starsTt: [2463811.1024712], lahiriTt: [2463811.1023703] },
+  { label: 'Mercury 2065-08-01', body: 'Me', tc: 2475498.81, starsTt: [2475498.9216982], lahiriTt: [2475498.9216963] },
+  { label: 'Jupiter 1995-08-01', body: 'Ju', tc: 2449930.87, starsTt: [2449932.2049576], lahiriTt: [2449932.2040394] },
 ]
 /**
  * IR-GO §1 (the uniqueness bound), §2.4 (fix round 2): two passages of the Sun by Spica, the star of TRUE_CITRA, each
- * within a day of a station. `tc` is the instant of the fastest change of the deflection term of the TRUE_CITRA
- * ayanāṃśa (§12 `spica_passages.py`).
+ * within a day of a station. `tc` is the instant of the fastest change of the Sun's light deflection of Spica, SE's star
+ * with less without `SEFLG_NOGDEFL`, which SE's own SIDM 27 ayanāṃśa carried before C1 (§12 `spica_passages.py`).
  */
 const SPICA_PASSAGES: Passage[] = [
-  { label: 'Saturn 1973-10-17', body: 'Sa', tc: 2441972.5, near: 1 },
-  { label: 'Jupiter 2021-10-17', body: 'Ju', tc: 2459504.8, near: 1 },
+  { label: 'Saturn 1973-10-17', body: 'Sa', tc: 2441972.5, starsTt: [2441972.7075293], lahiriTt: [2441972.7074543] },
+  { label: 'Jupiter 2021-10-17', body: 'Ju', tc: 2459504.8, starsTt: [2459505.7308529], lahiriTt: [2459505.7302952] },
 ]
 const CITRA = settingsOf({ 'core.ayanamsa.mode': 'TRUE_CITRA' })
 /**
- * IR-GO §1, §2.4, R8 (fix round 2): a passage of the Sun by ζ Psc, the star of TRUE_REVATI, under which §1's bound fails
- * for Ma, Ju and Sa: SE's sidereal speed of Saturn changes sign three times within 12 h of it, against one
- * deflection-free station (§12 `revati_passages.py`). `tc` as for Spica.
+ * IR-GO §1, §2.4, R8 (fix round 2): a passage of the Sun by ζ Psc, the star of TRUE_REVATI. With SE's deflected
+ * ayanāṃśa §1's bound failed there for Ma, Ju and Sa, and Saturn's sidereal speed changed sign three times within 12 h
+ * of it, against one deflection-free station (§12 `revati_passages.py`); since Port-C ruling C1 the bound holds.
+ * `tc` as for Spica.
  */
-const ZETA_PSC_PASSAGES: Passage[] = [{ label: 'Saturn 1918-04-09', body: 'Sa', tc: 2421692.91, near: 1 }]
+const ZETA_PSC_PASSAGES: Passage[] = [{ label: 'Saturn 1918-04-09', body: 'Sa', tc: 2421692.91, starsTt: [2421693.0639734], lahiriTt: [2421693.0638587] }]
 const REVATI = settingsOf({ 'core.ayanamsa.mode': 'TRUE_REVATI' })
-/** 2 s in days: INV-GO1-4's bound, the station noise band of transits §3.5 (Saturn 1.5 s). */
+/**
+ * IR-GO §1, §2.3, R8 (fix round 3): the true node's stations shape `vakra` when it is not always retrograde. With SE's
+ * deflected ayanāṃśa §1's bound failed for it under TRUE_PUSHYA and TRUE_REVATI (it holds since Port-C ruling C1), and
+ * these two passages, one of each star, have one station of the node against the stars within 1.5 d (§12
+ * `tn_bound.py`, `passages3.py`; `tc` as for δ Cnc and for ζ Psc).
+ */
+const NODE_PASSAGES: { passage: Passage; mode: 'TRUE_PUSHYA' | 'TRUE_REVATI' }[] = [
+  { passage: { label: 'the true node 2027-08-01 (δ Cnc)', body: 'Ra', tc: 2461619.07, starsTt: [2461620.0237995], lahiriTt: [2461620.0224541] }, mode: 'TRUE_PUSHYA' },
+  { passage: { label: 'the true node 1986-04-09 (ζ Psc)', body: 'Ra', tc: 2446530.34, starsTt: [2446530.6453037], lahiriTt: [2446530.6452141] }, mode: 'TRUE_REVATI' },
+]
+const trueNodesUnder = (mode: string): CalcSettings => settingsOf({ 'core.ayanamsa.mode': mode, 'core.nodes.type': 'true', 'core.nodes.alwaysRetrograde': false })
+/**
+ * 2 s in days: INV-GO1-4's bound between two windows, and (fix round 7) between a listed station and its reference, the
+ * station noise band of transits §3.5 (Saturn 1.5 s). The engine's stations lie within 0.95 s of the references
+ * (§12 `irgo-c4/stations.mjs`); the spurious stations of F5 lie hours away.
+ */
 const TWO_SECONDS_DAYS = 2 / 86_400
 const isoOf = (jd: number): string => new Date(Math.round((jd - 2440587.5) * 86_400_000)).toISOString().slice(0, 19)
 
 /**
- * INV-GO1-4 at one passage under one ayanāṃśa: GO1's `vakra` of the passage's planet over 80-d windows that start at 24
- * hourly phases 40.5 d before it and at five instants within a day of it. Returns the pairs of windows whose `vakra`,
- * clipped to the part both cover, differ in count or by more than 2 s at an end; the windows that list more stations
- * within 1 d of the passage than the planet makes there; and (INV-GO1-1, fix round 2) the windows in which GO1's
- * crossings, initial state or stations differ from the ledger's over the same window.
+ * INV-GO1-4 at one passage under one settings snapshot: GO1's `vakra` of the passage's body over 80-d windows that start
+ * at 24 hourly phases 40.5 d before it and at five instants within a day of it. Returns the pairs of windows whose
+ * `vakra`, clipped to the part both cover, differ in count or by more than 2 s at an end; the windows whose stations
+ * within 1.5 d of the passage are not, one for one and within 2 s, the references of the mode that lie inside the window:
+ * under LAHIRI the zeros of SE's sidereal speed, under a star-anchored mode the reversals against the stars (fix round 3:
+ * a lost station counts as much as an extra one; fix round 7: 2 s, was 30 min); and (INV-GO1-1, fix round 2) the windows
+ * in which GO1's crossings, initial state or stations differ from the ledger's over the same window.
  */
-function windowStartCheck(p: Passage, s: CalcSettings): { pairs: number; disagree: string[]; extraStations: string[]; notLedger: string[] } {
+function windowStartCheck(p: Passage, s: CalcSettings): { pairs: number; disagree: string[]; wrongStations: string[]; notLedger: string[] } {
   const starts = [...Array.from({ length: 24 }, (_, k) => Math.floor(p.tc) - 40.5 + k / 24), ...[-1, -0.25, -0.1, 0, 0.1].map((d) => p.tc + d)]
   const natal = natalOf(ANY, s)
   const notLedger: string[] = []
@@ -427,47 +462,67 @@ function windowStartCheck(p: Passage, s: CalcSettings): { pairs: number; disagre
       }
     })
   })
-  const extraStations: string[] = []
+  const wrongStations: string[] = []
+  const references = (s.core.ayanamsa.mode === 'LAHIRI' ? p.lahiriTt : p.starsTt).map(utOfTt)
   for (const r of replies) {
-    const near = r.vakra.flatMap((x) => [x.start, x.end]).filter((t) => t !== r.t0 && t !== r.t1 && Math.abs(t - p.tc) <= 1)
-    if (near.length > p.near) extraStations.push(`from ${isoOf(r.t0)}: ${near.map(isoOf).join(', ')}`)
+    const listed = r.vakra.flatMap((x) => [x.start, x.end]).filter((t) => t !== r.t0 && t !== r.t1 && Math.abs(t - p.tc) <= 1.5)
+    const own = references.filter((t) => r.t0 < t && t < r.t1)
+    const same = listed.length === own.length && listed.every((t, k) => Math.abs(t - (own[k] as number)) <= TWO_SECONDS_DAYS)
+    if (!same) wrongStations.push(`from ${isoOf(r.t0)}: ${listed.map(isoOf).join(', ') || 'none'} | reference ${own.map(isoOf).join(', ') || 'none'}`)
   }
-  return { pairs, disagree, extraStations, notLedger }
+  return { pairs, disagree, wrongStations, notLedger }
 }
 const passageSummary = (r: ReturnType<typeof windowStartCheck>): unknown => ({
   disagreeing: r.disagree.length,
   first: r.disagree.slice(0, 3),
-  extraStations: r.extraStations,
+  wrongStations: r.wrongStations,
   notLedger: r.notLedger,
 })
-const PASSAGE_OK = { disagreeing: 0, first: [], extraStations: [], notLedger: [] }
+const PASSAGE_OK = { disagreeing: 0, first: [], wrongStations: [], notLedger: [] }
 
 describe('GO1 vakra does not depend on the window start (INV-GO1-4; F4, F5), and equals the ledger’s at each window (INV-GO1-1)', () => {
-  it.each(DELTA_CNC_PASSAGES.map((p) => [p.label, p] as const))('LAHIRI, %s: every pair of windows agrees, no extra station near the passage, GO1 equals the ledger', (_l, p) => {
+  it.each(DELTA_CNC_PASSAGES.map((p) => [p.label, p] as const))('LAHIRI, %s: every pair of windows agrees, each window lists the planet’s own stations near the passage, GO1 equals the ledger', (_l, p) => {
     const r = windowStartCheck(p, DEFAULT)
     expect(r.pairs).toBe(406)
     expect(passageSummary(r)).toEqual(PASSAGE_OK)
   })
 
-  // R8 (blocking; IR-GO §2.3, §10): SE's TRUE_PUSHYA ayanāṃśa carries the Sun's light deflection of δ Cnc, which
-  // reverses the planet's sidereal speed for hours at the passage. These cases fail until R8 is ruled and applied.
-  it.each(DELTA_CNC_PASSAGES.map((p) => [p.label, p] as const))('TRUE_PUSHYA, %s: every pair of windows agrees, no extra station near the passage, GO1 equals the ledger (R8)', (_l, p) => {
+  // R8's acceptance (a) (IR-GO §2.4, §10): SE's own TRUE_PUSHYA ayanāṃśa carries the Sun's light deflection of δ Cnc,
+  // which reversed the planet's sidereal speed for hours at the passage. Port-C ruling C1 leaves it out (AC §2.2.1)
+  it.each(DELTA_CNC_PASSAGES.map((p) => [p.label, p] as const))('TRUE_PUSHYA, %s: every pair of windows agrees, each window lists the planet’s own stations near the passage, GO1 equals the ledger (R8)', (_l, p) => {
     const r = windowStartCheck(p, PUSHYA)
     expect(r.pairs).toBe(406)
     expect(passageSummary(r)).toEqual(PASSAGE_OK)
   })
 
-  // R8 (blocking): under TRUE_REVATI §1's bound fails for Ma, Ju and Sa, as under TRUE_PUSHYA. Fails until R8 is applied
-  it.each(ZETA_PSC_PASSAGES.map((p) => [p.label, p] as const))('TRUE_REVATI, %s (a passage of ζ Psc): every pair of windows agrees, no extra station, GO1 equals the ledger (R8)', (_l, p) => {
+  // R8's acceptance (a): with SE's deflected ayanāṃśa §1's bound failed under TRUE_REVATI for Ma, Ju and Sa; it holds
+  // since Port-C ruling C1
+  it.each(ZETA_PSC_PASSAGES.map((p) => [p.label, p] as const))('TRUE_REVATI, %s (a passage of ζ Psc): every pair of windows agrees, each window lists the planet’s own stations, GO1 equals the ledger (R8)', (_l, p) => {
     const r = windowStartCheck(p, REVATI)
     expect(r.pairs).toBe(406)
     expect(passageSummary(r)).toEqual(PASSAGE_OK)
   })
 
-  // §1's uniqueness bound holds under TRUE_CITRA (fix round 2): Spica's deflection moves a station by minutes, never
-  // adds or removes one, so GO1 is accepted under that mode
-  it.each(SPICA_PASSAGES.map((p) => [p.label, p] as const))('TRUE_CITRA, %s (a passage of Spica): every pair of windows agrees, no extra station, GO1 equals the ledger', (_l, p) => {
+  // R8's acceptance (d): §1's uniqueness bound held under TRUE_CITRA even with Spica's deflection, which moved a
+  // station by minutes (fix round 2); since Port-C ruling C1 the station is the reversal against the stars, to 2 s
+  it.each(SPICA_PASSAGES.map((p) => [p.label, p] as const))('TRUE_CITRA, %s (a passage of Spica): every pair of windows agrees, each window lists the planet’s own stations, GO1 equals the ledger', (_l, p) => {
     const r = windowStartCheck(p, CITRA)
+    expect(r.pairs).toBe(406)
+    expect(passageSummary(r)).toEqual(PASSAGE_OK)
+  })
+})
+
+describe('the true node’s stations near a passage do not depend on the window start (IR-GO §1, §2.3; fix round 3)', () => {
+  it.each(NODE_PASSAGES.map((n) => [n.passage.label, n.passage] as const))('LAHIRI, %s, not always retrograde: each window lists the node’s own station near the passage, GO1 equals the ledger', (_l, p) => {
+    const r = windowStartCheck(p, trueNodesUnder('LAHIRI'))
+    expect(r.pairs).toBe(406)
+    expect(passageSummary(r)).toEqual(PASSAGE_OK)
+  })
+
+  // R8's acceptance (e) (fix round 3): the deflection of δ Cnc and ζ Psc reversed the true node's sidereal speed too,
+  // until Port-C ruling C1 left it out
+  it.each(NODE_PASSAGES.map((n) => [`${n.mode}, ${n.passage.label}`, n] as const))('%s, not always retrograde: each window lists the node’s own station near the passage, GO1 equals the ledger (R8)', (_l, n) => {
+    const r = windowStartCheck(n.passage, trueNodesUnder(n.mode))
     expect(r.pairs).toBe(406)
     expect(passageSummary(r)).toEqual(PASSAGE_OK)
   })
@@ -680,6 +735,13 @@ describe('GO5 transitContacts: INV-GO5-1, INV-GO5-2, runs, order (§5.5; §7.1 i
       for (const b of PLANET_IDS) expect(initial.find((x) => x.body === b)?.lon, `${c.label} ${b}`).toBe(natal.bodies[b].lon)
       const own = go5Of(c).contacts.filter((x) => x.point === x.body)
       expect(own.filter((x) => x.jdUt - c.t0 <= ONE_SECOND_DAYS), c.label).toEqual([])
+      // the departure rule alone (D9): the same points as plain longitudes, without their time of birth, so that the
+      // own-passage rule (D11) cannot drop the departure. Still nothing is listed within 1 s after t0, and the reply is
+      // the same, passes included
+      const plainPoints = natalContactPoints(natal, ['As', ...PLANET_IDS]).map(({ point, lon }) => ({ point, lon }))
+      const plain = transitContactsAt(natal.settings, natal.input.place, [...PLANET_IDS], plainPoints, c.t0, c.t1)
+      expect(plain.contacts.filter((x) => x.point === x.body && x.jdUt - c.t0 <= ONE_SECOND_DAYS), c.label).toEqual([])
+      expect(plain, c.label).toEqual(go5Of(c))
       if (c.s.core.positions.topocentric) return
       // under geocentric positions the scan of each body moving retrograde at t0 (Ma–Sa retrograde at birth, the mean
       // nodes) has the departure just after t0 (§5.2 step 5)
@@ -687,7 +749,7 @@ describe('GO5 transitContacts: INV-GO5-1, INV-GO5-2, runs, order (§5.5; §7.1 i
       const movers = [...retroStars, ...(c.s.core.nodes.type === 'mean' ? NODES : [])]
       // every known-time state here has Jupiter retrograde at birth, so the check is never empty
       expect(retroStars, c.label).toContain('Ju')
-      const lo = Math.max(ephemerisRange().jdUtMin, c.t0 - PASSAGE_EDGE_DAYS)
+      const lo = Math.max(ephemerisRange().jdUtMin, c.t0 - CONTACT_LOOKBACK_DAYS)
       const points = movers.map((b) => ({ point: b, lon: natal.bodies[b].lon }))
       const scans = scanTransits(natal.settings, natal.input.place, movers, lo, c.t0, c.t1, { kind: 'arc', b0: points.map((p) => p.lon) })
       for (const sc of scans) {
@@ -769,6 +831,120 @@ describe('GO5 transitContacts: INV-GO5-1, INV-GO5-2, runs, order (§5.5; §7.1 i
     }
   })
 
+  /** An unknown-time birth on `date` at `place`, by its zone or by a fixed offset in minutes (§5.5 INV-GO5-6). */
+  const unknownBirth = (place: ChartInput['place'], [year, month, day]: readonly [number, number, number], fixedOffsetMinutes?: number): ChartInput => ({
+    name: `${place.name} ${year}-${month}-${day}`,
+    dateTime: { year, month, day, hour: 12, minute: 0, second: 0 },
+    place,
+    timeMode: fixedOffsetMinutes === undefined ? 'zone' : 'fixedOffset',
+    ...(fixedOffsetMinutes === undefined ? {} : { fixedOffsetMinutes }),
+    offsetChoice: null,
+    timeKnown: false,
+  })
+  const CHENNAI = { name: 'Chennai', lat: 13.0878, lon: 80.2785, elevation: 6, tz: 'Asia/Kolkata' }
+  const TOKYO = { name: 'Tokyo', lat: 35.6895, lon: 139.6917, elevation: 0, tz: 'Asia/Tokyo' }
+  const KOLKATA = { name: 'Kolkata', lat: 22.5726, lon: 88.3639, elevation: 0, tz: 'Asia/Kolkata' }
+  const GREENWICH = { name: 'Greenwich', lat: 51.4779, lon: 0, elevation: 0, tz: 'UTC' }
+
+  it.each([
+    // [graha, birth, the station of the touch, its edge, the first contact with that edge after the day, the distinct
+    // replies (contacts, motions and passes) of the 24 windows without the touch, and (fix round 7) the other edge's
+    // first contact after the day where §5.5 names it]
+    // fix round 4: stations well inside the day
+    ['Me', unknownBirth(CHENNAI, [2026, 6, 29]), '2026-06-29T17:34:30.312Z', 'upper', 'direct', 3, '2026-08-07', 2, null],
+    ['Sa', unknownBirth(CHENNAI, [2026, 7, 27]), '2026-07-26T18:57:33.999Z', 'upper', 'direct', 3, '2027-03-15', 2, ['direct', 3, '2027-03-15']],
+    ['Me', unknownBirth(CHENNAI, [2026, 7, 24]), '2026-07-23T22:58:44.188Z', 'lower', 'direct', 1, '2027-07-26', 1, ['direct', 1, '2027-07-26']],
+    // fix round 5 (F10): 3.7 s after U0, below λ(U0) in float64; 2 s after U1; 20 s after U1; 20 s before U0
+    ['Sa', unknownBirth(TOKYO, [2010, 1, 14]), '2010-01-13T15:00:03.781Z', 'upper', 'direct', 3, '2010-09-05', 2, null],
+    ['Sa', unknownBirth(KOLKATA, [1998, 8, 15]), '1998-08-15T18:30:01.917Z', 'upper', 'direct', 3, '1999-04-02', 2, null],
+    ['Sa', unknownBirth(GREENWICH, [2026, 7, 26], 302.769167), '2026-07-26T18:57:33.810Z', 'upper', 'direct', 3, '2027-03-15', 2, null],
+    ['Sa', unknownBirth(GREENWICH, [2026, 7, 27], 302.1025), '2026-07-26T18:57:33.849Z', 'upper', 'direct', 3, '2027-03-15', 2, null],
+  ] as const)(
+    'INV-GO5-6 (D12): %s, case %#, born at an unknown time, stations in or within 5 min of the day; its contacts with its own edges and their passes do not depend on the window start',
+    (body, input, station, edge, motion, pass, date, untouchedReplies, other) => {
+      const natal = natalOf(input, DEFAULT)
+      const ut = natal.unknownTime as NonNullable<ChartResult['unknownTime']>
+      const arc = ut.arcs[body]
+      // §5.1 step 4: the edge the graha touches at the station carries it, within SE's 2-s station noise band (T §3.5);
+      // the other edge is its longitude at an end
+      const points = natalContactPoints(natal, [body])
+      const touched = edge === 'upper' ? norm(arc.hi) : norm(arc.lo)
+      const touch = points.find((p) => p.lon === touched)?.birth?.touch
+      if (touch === undefined) throw new Error(`${input.name}: no touch at the ${edge} edge`)
+      expect([touch.retrograde, Math.abs(touch.jdUt - jdOfUtc(station)) <= TWO_SECONDS_DAYS], station).toEqual([edge === 'upper', true])
+      expect(points.map((p) => p.birth), body).toEqual(points.map((p) => ({ start: ut.window.start, end: ut.window.end, ...(p.lon === touched ? { touch } : {}) })))
+      // 24 hourly grid phases: every window lists the same contacts with the same motions and passes, each within the
+      // scan's 1 ms of the first window's (the grid's phase moves a refined crossing within it), none within the day or
+      // within 10 min of the station
+      const U0 = ut.window.start
+      const ask = (ps: readonly ContactPoint[], k: number): TransitContact[] => transitContactsAt(DEFAULT, input.place, [body], ps, U0 - 10 + k / 24, U0 + 400).contacts
+      const shape = (r: readonly TransitContact[]): unknown[] => r.map((x) => [x.body, x.point, x.pointLon, x.motion, x.pass])
+      const replies = Array.from({ length: 24 }, (_, k) => ask(points, k))
+      const first = replies[0] as TransitContact[]
+      replies.forEach((r, k) => {
+        expect(shape(r), `phase ${k}`).toEqual(shape(first))
+        r.forEach((x, i) => expect(Math.abs(x.jdUt - (first[i] as TransitContact).jdUt), `phase ${k} #${i}`).toBeLessThanOrEqual(ONE_MS_DAYS))
+      })
+      const near = (x: TransitContact): boolean =>
+        (ut.window.start - ONE_SECOND_DAYS <= x.jdUt && x.jdUt <= ut.window.end + ONE_SECOND_DAYS) || Math.abs(x.jdUt - touch.jdUt) <= TOUCH_DROP_DAYS
+      expect(first.filter(near)).toEqual([])
+      // fix round 7 (§7.1 item 4): both edges, the touched one and the other, have contacts in the reply, so the phase
+      // check above covers each
+      for (const p of points) expect(first.some((x) => x.pointLon === p.lon), `contacts with ${p.lon === touched ? 'the touched' : 'the other'} edge`).toBe(true)
+      const nextAfterDay = (lon: number): unknown[] => {
+        const x = first.find((c) => c.pointLon === lon && c.jdUt > ut.window.end) as TransitContact
+        return [x.motion, x.pass, new Date((x.jdUt - 2440587.5) * 86_400_000).toISOString().slice(0, 10)]
+      }
+      expect(nextAfterDay(touched)).toEqual([motion, pass, date])
+      if (other !== null) expect(nextAfterDay(edge === 'upper' ? norm(arc.lo) : norm(arc.hi)), 'the other edge').toEqual(other)
+      // the scan alone (the touch removed) reaches the noise band: there the phases disagree, except at the direct
+      // station well inside the day
+      const untouched = points.map((p) => ({ ...p, birth: { start: ut.window.start, end: ut.window.end } }))
+      const split = new Set(Array.from({ length: 24 }, (_, k) => JSON.stringify(shape(ask(untouched, k))))).size
+      expect(split, 'replies without the touch').toBe(untouchedReplies)
+    },
+  )
+
+  it('§5.3, §5.4 (F11): under topocentric positions an unknown-time graha’s contacts with its own edges near a station can depend on the window start', () => {
+    // Saturn born at Chennai on 2026-07-26: its geocentric station 2026-07-26T18:57:34Z lies 27 min after U1
+    const input = unknownBirth(CHENNAI, [2026, 7, 26])
+    // the window starts U0 − 10 d + `after` days
+    const reply = (s: CalcSettings, after: number): unknown[] => {
+      const natal = natalOf(input, s)
+      const U0 = (natal.unknownTime as NonNullable<ChartResult['unknownTime']>).window.start
+      return transitContactsFrom(natal, ['Sa'], ['Sa'], U0 - 10 + after, U0 + 400).contacts.map((x) => [
+        x.pointLon.toFixed(9),
+        x.motion,
+        x.pass,
+        new Date((x.jdUt - 2440587.5) * 86_400_000).toISOString().slice(0, 16),
+      ])
+    }
+    // the upper edge, λ(U1) on the parallax wobble: listed as pass 2 from phase 0 + 10 min, and so its 2027-03-15
+    // contact is pass 3 from there and pass 1 from phase 1. Phase 0's own reply is decided by SE's noise (its grid point
+    // lies 0.28 ms after U1, 2.8e-13° above λ(U1)) and is not asserted (fix round 7, §5.3)
+    const TEN_MINUTES_DAYS = 10 / 1440
+    expect(reply(TOPO, TEN_MINUTES_DAYS)).toEqual([
+      ['350.519395359', 'retrograde', 2, '2026-07-26T18:51'],
+      ['350.518510385', 'retrograde', 2, '2026-07-27T19:21'],
+      ['350.518510385', 'direct', 3, '2027-03-15T08:34'],
+      ['350.519395359', 'direct', 3, '2027-03-15T08:45'],
+    ])
+    expect(reply(TOPO, 1 / 24)).toEqual([
+      ['350.518510385', 'retrograde', 2, '2026-07-27T19:21'],
+      ['350.518510385', 'direct', 3, '2027-03-15T08:34'],
+      ['350.519395359', 'direct', 1, '2027-03-15T08:45'],
+    ])
+    // geocentric, phases 0 and 1 and phase 0 + 10 min give the same reply: the station is 27 min past U1, outside the
+    // touch's band, so the return to λ(U1) is listed as pass 2 and the 2027-03-15 contact is pass 3
+    const geo = [
+      ['350.519163689', 'retrograde', 2, '2026-07-26T19:25'],
+      ['350.518279275', 'retrograde', 2, '2026-07-27T19:25'],
+      ['350.518279275', 'direct', 3, '2027-03-15T08:32'],
+      ['350.519163689', 'direct', 3, '2027-03-15T08:43'],
+    ]
+    for (const after of [0, TEN_MINUTES_DAYS, 1 / 24]) expect(reply(DEFAULT, after), `geocentric from phase 0 + ${after} d`).toEqual(geo)
+  })
+
   it('the natal points (§5.1): the chart’s Lagna and grahas; under an unknown time the two edges of each day range, and no Lagna', () => {
     const ref = natalOf(REFERENCE, DEFAULT)
     const instant = { start: ref.time.jdUt, end: ref.time.jdUt }
@@ -800,11 +976,73 @@ describe('GO5 transitContacts: INV-GO5-1, INV-GO5-2, runs, order (§5.5; §7.1 i
     expect([...new Set(r.contacts.map((x) => x.pointLon))].sort((a, b) => a - b)).toEqual(expected.filter((p) => p.point === 'Su').map((p) => p.lon))
   })
 
-  it('a lookback clipped by the ephemeris start counts passes from there (§5.4, §11 D7)', () => {
+  it('a lookback clipped by the ephemeris start counts passes from there (§5.4, §11 D7, §7.1 item 4)', () => {
+    // Derived from the scan (§7.1 item 4), Saturn under the default settings: retrograde at jdUtMin (JD 2378496.548) at
+    // 107.73°, it stations direct at jdUtMin + 93.5 d (102.26°), retrograde at + 338.1 d (122.95°) and direct at
+    // + 472.9 d (116.04°). Every scan instant below is checked to 0.1 d, as days after jdUtMin, and each listed contact
+    // is a scan crossing at the same instant.
     const { jdUtMin } = ephemerisRange()
-    const r = transitContactsAt(DEFAULT, REFERENCE.place, ['Sa'], [{ point: 'Su', lon: 0 }, { point: 'Mo', lon: 180 }], jdUtMin + 10, jdUtMin + 4000)
-    expect(r.contacts.length).toBeGreaterThan(0)
-    expect(r.contacts[0]?.pass).toBe(1)
+    const t1 = jdUtMin + 1000
+    // GO5's scan of one point: lo = max(jdUtMin, t0 − 400) for a twin with the lookback, lo = t0 for one without
+    const scanOf = (lon: number, lo: number, t0: number): TransitScan => {
+      const scan = scanTransits(DEFAULT, REFERENCE.place, ['Sa'], lo, t0, t1, { kind: 'arc', b0: [lon] })[0]
+      if (scan === undefined) throw new Error('no Saturn scan')
+      return scan
+    }
+    // the crossings at the point itself (§5.2 step 3), as [motion, instant]
+    const atPoint = (scan: TransitScan): [string, number][] => (scan.crossings[0] ?? []).filter(atPointOf).map((c) => [c.motion, c.jdUt])
+    const contacts = (lon: number, t0: number): [string, number, number][] =>
+      transitContactsAt(DEFAULT, REFERENCE.place, ['Sa'], [{ point: 'Su', lon }], t0, t1).contacts.map((c) => [c.motion, c.pass, c.jdUt])
+    const expectDays = (got: number[], want: number[], label: string): void => {
+      expect(got, label).toHaveLength(want.length)
+      got.forEach((x, i) => expect(Math.abs(x - jdUtMin - (want[i] as number)), `${label} #${i}`).toBeLessThan(0.1))
+    }
+    const atMin = scanOf(105, jdUtMin, jdUtMin)
+    expect(atMin.initial.retrograde).toBe(true)
+    expect(Math.abs(atMin.initial.lon - 107.73)).toBeLessThan(0.01)
+    expect(atMin.stations.slice(0, 3).map((h) => h.retrograde)).toEqual([false, true, false])
+    expectDays(atMin.stations.slice(0, 3).map((h) => h.jdUt), [93.5, 338.1, 472.9], 'stations')
+
+    // (a) A run inside the clipped lookback. 120° lies in the loop of + 338.1 d and above 107.73°, so Saturn crosses it
+    // only in that loop: direct at + 279.7 d, retrograde at + 398.8 d, direct at + 543.1 d. From t0 = jdUtMin + 300 the
+    // lookback is clipped to jdUtMin and holds the direct crossing, pass 1.
+    const t0a = jdUtMin + 300
+    expect(t0a - CONTACT_LOOKBACK_DAYS).toBeLessThan(jdUtMin)
+    const runA = atPoint(scanOf(120, jdUtMin, t0a))
+    expect(runA.map(([m]) => m)).toEqual(['direct', 'retrograde', 'direct'])
+    expectDays(runA.map(([, t]) => t), [279.7, 398.8, 543.1], '(a) crossings')
+    expect(contacts(120, t0a)).toEqual([
+      ['retrograde', 2, runA[1]?.[1]],
+      ['direct', 3, runA[2]?.[1]],
+    ])
+    // without the lookback the scan begins with the retrograde crossing, which a twin would then number 1
+    const runA0 = atPoint(scanOf(120, t0a, t0a))
+    expect(runA0.map(([m]) => m)).toEqual(['retrograde', 'direct'])
+    expectDays(runA0.map(([, t]) => t), [398.8, 543.1], '(a) crossings without the lookback')
+
+    // (b) A run under way at jdUtMin. Saturn is retrograde there above 105° and stations direct below it, so it crossed
+    // 105° direct before jdUtMin, outside the ephemeris: it reached its retrograde station, above 107.73°, moving direct
+    // from below. After jdUtMin it crosses 105° retrograde at + 35.0 d and direct at + 150.5 d.
+    const runB = atPoint(atMin)
+    expect(runB.map(([m]) => m)).toEqual(['retrograde', 'direct'])
+    expectDays(runB.map(([, t]) => t), [35.0, 150.5], '(b) crossings')
+    // from jdUtMin + 10 the run counts from 1 at its first crossing after jdUtMin, though that crossing is retrograde:
+    // the exception to INV-GO5-2 that D7 names (geometrically these are passes 2 and 3)
+    const runB10 = atPoint(scanOf(105, jdUtMin, jdUtMin + 10))
+    expect(runB10.map(([m]) => m)).toEqual(['retrograde', 'direct'])
+    expectDays(runB10.map(([, t]) => t), [35.0, 150.5], '(b) crossings from jdUtMin + 10')
+    expect(contacts(105, jdUtMin + 10)).toEqual([
+      ['retrograde', 1, runB10[0]?.[1]],
+      ['direct', 2, runB10[1]?.[1]],
+    ])
+    // from jdUtMin + 100 the retrograde crossing lies in the clipped lookback as pass 1, and the direct one is pass 2
+    const runB100 = atPoint(scanOf(105, jdUtMin, jdUtMin + 100))
+    expect(runB100.map(([m]) => m)).toEqual(['retrograde', 'direct'])
+    expectDays(runB100.map(([, t]) => t), [35.0, 150.5], '(b) crossings from jdUtMin + 100')
+    expect(contacts(105, jdUtMin + 100)).toEqual([['direct', 2, runB100[1]?.[1]]])
+    const runB0 = atPoint(scanOf(105, jdUtMin + 100, jdUtMin + 100))
+    expect(runB0.map(([m]) => m)).toEqual(['direct'])
+    expectDays(runB0.map(([, t]) => t), [150.5], '(b) crossings without the lookback')
   })
 })
 
@@ -864,10 +1102,12 @@ describe('GO1 external vectors (IR-GO §6.1)', () => {
     }
   })
 
-  it('V-GO1-04: Jupiter and Saturn under True Puṣya, the IST date of each end (TEMPORA), and SE’s instants (COMPUTED)', () => {
+  it('V-GO1-04: Jupiter and Saturn under True Puṣya, the IST date of each end (TEMPORA), and the instants under ruling C1 (COMPUTED)', () => {
     const v = vec('V-GO1-04')
     const r = expectGo1(v, settingsOfVector(v), v.expected as never)
     const computed = v.computed as { seconds: number } & Record<string, { ends: string[]; vakra: [Instant, Instant][] }>
+    // §6.1, §7.1 item 5 (fix round 7): 2 s, the ΔT difference, the rounding to the second and Saturn's station noise
+    expect(computed.seconds).toBe(2)
     const w = windowOf(v)
     for (const body of ['Ju', 'Sa'] as const) {
       const c = computed[body] as { ends: string[]; vakra: [Instant, Instant][] }
@@ -880,15 +1120,15 @@ describe('GO1 external vectors (IR-GO §6.1)', () => {
         expectInstant(x.end, (c.vakra[i] as [Instant, Instant])[1], w, computed.seconds, `${body} computed vakra #${i}`)
       })
     }
-    // §6.1 notes: the page's minute, label by label, minus SE's instant (a1…a6 Jupiter's ends, b1…b3 Saturn's)
-    const printed = v['printedMinutes'] as { ist: Record<string, string>; pageMinusSeMinutes: Record<string, number> }
-    const seEnds: Record<string, string> = {}
-    for (const [body, prefix] of [['Ju', 'a'], ['Sa', 'b']] as const) (computed[body] as { ends: string[] }).ends.forEach((e, i) => (seEnds[`${prefix}${i + 1}`] = e))
-    expect(Object.keys(printed.ist).sort()).toEqual(Object.keys(seEnds).sort())
+    // §6.1 notes: the page's minute, label by label, minus the C1 instant (a1…a6 Jupiter's ends, b1…b3 Saturn's)
+    const printed = v['printedMinutes'] as { ist: Record<string, string>; pageMinusComputedMinutes: Record<string, number> }
+    const computedEnds: Record<string, string> = {}
+    for (const [body, prefix] of [['Ju', 'a'], ['Sa', 'b']] as const) (computed[body] as { ends: string[] }).ends.forEach((e, i) => (computedEnds[`${prefix}${i + 1}`] = e))
+    expect(Object.keys(printed.ist).sort()).toEqual(Object.keys(computedEnds).sort())
     const minutes = Object.fromEntries(
-      Object.entries(printed.ist).map(([label, ist]) => [label, Math.round((Date.parse(`${ist}+05:30`) - Date.parse(seEnds[label] as string)) / 60_000)]),
+      Object.entries(printed.ist).map(([label, ist]) => [label, Math.round((Date.parse(`${ist}+05:30`) - Date.parse(computedEnds[label] as string)) / 60_000)]),
     )
-    expect(minutes).toEqual(printed.pageMinusSeMinutes)
+    expect(minutes).toEqual(printed.pageMinusComputedMinutes)
   })
 })
 
@@ -954,7 +1194,7 @@ describe('GO3 external vectors (IR-GO §6.3)', () => {
     for (const [x, want] of Object.entries(v.expected as Record<string, [Instant, Instant][]>)) expectSpans(v, ask(v, REFERENCE, Number(x), 'x'), want, `x=${x}`)
   })
 
-  it('V-GO3-02: LOVA’s five periods from a Cancer Lagna, with the splits it prints at Saturn’s retrograde re-entries, each date within one civil day; the rule’s spans as SE gives them', () => {
+  it('V-GO3-02: LOVA’s five periods of jointly held signs, read as bhāvas from the reference chart’s Cancer Lagna, with the splits it prints at Saturn’s retrograde re-entries, each date within one civil day; the rule’s spans as SE gives them', () => {
     const v = vec('V-GO3-02')
     const w = windowOf(v)
     const days = (a: string, b: string): number => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000
@@ -1043,9 +1283,9 @@ describe('GO5 external vectors (IR-GO §6.4)', () => {
     const want = v.expected as { points: number[]; contacts: ContactRow[]; asError: { natalPoints: (PlanetId | 'As')[]; code: string; message: string } }
     const natal = natalOf(UNKNOWN, DEFAULT)
     const points = natalContactPoints(natal, ['Mo']).map((p) => p.lon)
-    // the chart's own edges, within 0.36″ of SE's at U0 and U1 (IR-GO §6.4)
+    // the chart's own edges, as printed to 1e-6° (IR-GO §6.4: the Moon at the chart's U0 and U1, in UT1)
     expect(points).toHaveLength(2)
-    points.forEach((p, i) => expect(Math.abs(p - (want.points[i] as number)), `edge ${i}`).toBeLessThanOrEqual(1e-4))
+    points.forEach((p, i) => expect(Math.abs(p - (want.points[i] as number)), `edge ${i}`).toBeLessThanOrEqual(1e-6))
     const r = transitContacts({ input: UNKNOWN, settings: DEFAULT, bodies: ['Ju'], natalPoints: ['Mo'], startJdUt: w.t0, endJdUt: w.t1 })
     expectContacts(v, r.contacts, want.contacts, (row) => points[row[2]] as number)
     expect(errorOf(() => transitContacts({ input: UNKNOWN, settings: DEFAULT, bodies: ['Ju'], natalPoints: want.asError.natalPoints, startJdUt: w.t0, endJdUt: w.t1 }))).toEqual({
@@ -1137,6 +1377,17 @@ describe('errors and cancellation', () => {
     expect(codeOf(go1({ startJdUt: jdUtMax - TRANSIT_MAX_WINDOW_DAYS, endJdUt: jdUtMax, bodies: ['Sa'] }))).toBe('no error')
   })
 
+  it('the order of the checks (§2.1): an invalid field is refused before the window rule, in every entry', () => {
+    const long = { startJdUt: S, endJdUt: S + TRANSIT_MAX_WINDOW_DAYS + 1 }
+    // the window alone is DATE_OUT_OF_RANGE for a direct caller
+    for (const [name, f] of Object.entries(ENTRIES)) expect(codeOf(f(long)), name).toBe('DATE_OUT_OF_RANGE')
+    expect(codeOf(go1({ ...long, bodies: [] }))).toBe('INVALID_INPUT')
+    expect(codeOf(go2({ ...long, targetSign: 12 }))).toBe('INVALID_INPUT')
+    expect(codeOf(go3({ ...long, x: 0 }))).toBe('INVALID_INPUT')
+    expect(codeOf(go5({ ...long, natalPoints: [] }))).toBe('INVALID_INPUT')
+    expect(codeOf(() => transitContactsAt(DEFAULT, REFERENCE.place, ['Sa'], [{ point: 'Su', lon: 360 }], long.startJdUt, long.endJdUt))).toBe('INVALID_INPUT')
+  })
+
   it('the bodies of §2.1 (GO1, GO5) and the fields of §3.2, §4.2, §5.1', () => {
     for (const f of [go1, go5]) {
       expect(codeOf(f({ bodies: [] }))).toBe('INVALID_INPUT')
@@ -1155,15 +1406,28 @@ describe('errors and cancellation', () => {
     expect(codeOf(go5({ natalPoints: ['Mo', 'Mo'] }))).toBe('INVALID_INPUT')
     expect(codeOf(go5({ natalPoints: ['Md'] }))).toBe('INVALID_INPUT')
     expect(codeOf(go5({ natalPoints: ['As', ...PLANET_IDS] }))).toBe('no error')
-    // transitContactsAt: each longitude finite in [0, 360), each label a natal point
+    // transitContactsAt (§5.2): a list of points, each longitude finite in [0, 360), each label As or a graha id
     const at = (points: unknown) => () => transitContactsAt(DEFAULT, REFERENCE.place, ['Sa'], points as ContactPoint[], S, S + 30)
     for (const lon of [360, -1e-9, Number.NaN, Number.POSITIVE_INFINITY]) expect(codeOf(at([{ point: 'Su', lon }])), String(lon)).toBe('INVALID_INPUT')
     expect(codeOf(at([{ point: 'Xx', lon: 10 }]))).toBe('INVALID_INPUT')
-    // a time of birth, when given, is a finite span (§5.2)
-    for (const birth of [{ start: S, end: S - 1e-6 }, { start: Number.NaN, end: S }, { start: S, end: Number.POSITIVE_INFINITY }]) {
+    expect(codeOf(at({ point: 'Su', lon: 10 }))).toBe('INVALID_INPUT')
+    // an element that is not an object (fix round 4)
+    for (const p of [null, 1, 'Su']) expect(codeOf(at([p])), String(p)).toBe('INVALID_INPUT')
+    // a time of birth, when present, is a finite span (§5.2); null is present, undefined is not
+    for (const birth of [{ start: S, end: S - 1e-6 }, { start: Number.NaN, end: S }, { start: S, end: Number.POSITIVE_INFINITY }, null, 5]) {
       expect(codeOf(at([{ point: 'Sa', lon: 10, birth }])), JSON.stringify(birth)).toBe('INVALID_INPUT')
     }
     expect(codeOf(at([{ point: 'Sa', lon: 10, birth: { start: S, end: S } }]))).toBe('no error')
+    expect(codeOf(at([{ point: 'Sa', lon: 10, birth: undefined }]))).toBe('no error')
+    // a touch, when present, is a station {jdUt, retrograde} within 5 min of the time of birth (§5.2, D12; fix round 5)
+    const day = { start: S, end: S + 1 }
+    const outside = [{ jdUt: S + 1.01, retrograde: true }, { jdUt: S - 0.01, retrograde: false }]
+    for (const touch of [null, 5, { retrograde: true }, { jdUt: Number.NaN, retrograde: true }, { jdUt: S + 0.5, retrograde: 'yes' }, ...outside]) {
+      expect(codeOf(at([{ point: 'Sa', lon: 10, birth: { ...day, touch } }])), JSON.stringify(touch)).toBe('INVALID_INPUT')
+    }
+    for (const jdUt of [S - 1e-6, S, S + 0.5, S + 1, S + 1.001]) {
+      expect(codeOf(at([{ point: 'Sa', lon: 10, birth: { ...day, touch: { jdUt, retrograde: false } } }])), String(jdUt - S)).toBe('no error')
+    }
     expect(codeOf(at([{ point: 'As', lon: 0 }, { point: 'As', lon: 359.999 }]))).toBe('no error')
   })
 
@@ -1215,7 +1479,9 @@ describe('errors and cancellation', () => {
     }
     // the engine's own code for a direct caller (§1, IR-GO §11 D4)
     expect(codeOf(go1({ startJdUt: jdUtMin - 1e-6, endJdUt: jdUtMin + 10 }))).toBe('DATE_OUT_OF_RANGE')
-    // a lookback that would leave the range is clipped, never refused (§5.2 step 1)
-    expect(codeOf(() => transitContactsAt(DEFAULT, REFERENCE.place, ['Sa'], [{ point: 'Su', lon: 1 }], jdUtMin + PASSAGE_EDGE_DAYS / 2, jdUtMin + 1000))).toBe('no error')
+    // GO5's lookback is 400 d, longer than Saturn's longest loop shadow, 336.5 d (§5.2 step 1, §5.3); one that would leave
+    // the range is clipped, never refused. The touch's band is 5 min and its drop margin 10 min (§5.1 step 4, §5.2 step 5)
+    expect([CONTACT_LOOKBACK_DAYS, TOUCH_BAND_DAYS, TOUCH_DROP_DAYS]).toEqual([400, 5 / 1440, 10 / 1440])
+    expect(codeOf(() => transitContactsAt(DEFAULT, REFERENCE.place, ['Sa'], [{ point: 'Su', lon: 1 }], jdUtMin + CONTACT_LOOKBACK_DAYS / 2, jdUtMin + 1000))).toBe('no error')
   })
 })

@@ -342,13 +342,8 @@ function rateAt0(grid: LongitudeGrid): number {
   return arc(grid.at(-1000), grid.at(1000)) / 2000
 }
 
-/** The Lagna tracks of `vargas` (astro-core §1.4.1 fact 1), sharing one Lagna grid. */
-export function lagnaTracks(base: SensitivityBase, vargas: readonly VargaKey[]): Map<VargaKey, FactTrack> {
-  return lagnaTrackSet(base, vargas).tracks
-}
-
-/** `lagnaTracks` with the Lagna grid they share (BT2 reads the part names on it). */
-function lagnaTrackSet(base: SensitivityBase, vargas: readonly VargaKey[]): { grid: LongitudeGrid; tracks: Map<VargaKey, FactTrack> } {
+/** The Lagna tracks of `vargas` (astro-core §1.4.1 fact 1) and the one Lagna grid they share, BT2's for the part names. */
+export function lagnaTrackSet(base: SensitivityBase, vargas: readonly VargaKey[]): { grid: LongitudeGrid; tracks: Map<VargaKey, FactTrack> } {
   const grid = lagnaGrid(base)
   const lon0 = grid.at(0)
   const rate = rateAt0(grid)
@@ -876,7 +871,11 @@ export function vargaCellsOf(src: SensitivitySource, uMs: number, wall: WallLabe
   return out
 }
 
-/** The first grid instant in (a, b] whose speed's sign is not the sign at a (IR-BT §5.2 step 2; the station). */
+/**
+ * IR-BT §5.2 step 2: the station of a step (a, b] whose end speeds have opposite non-zero signs, by bisection on the
+ * integer grid: a k with sign v(k − 1) = sign v(a) ≠ sign v(k), the first such k when the sign changes once in the
+ * step, otherwise the change the bisection reaches.
+ */
 function stationIn(speed: (k: number) => number, a: number, b: number): number {
   const s = Math.sign(speed(a))
   let lo = a
@@ -887,6 +886,34 @@ function stationIn(speed: (k: number) => number, a: number, b: number): number {
     else hi = m
   }
   return hi
+}
+
+/**
+ * IR-BT §5.2 steps 1–2: the cuts of [−U, U] into pieces on which the longitude is monotonic: −U, the stations in
+ * ascending order, then U, each once, so for U > 0 they ascend strictly. The samples lie every hour from −U, then U
+ * itself; a step whose end speeds have opposite non-zero signs holds one station, found by bisection on the integer
+ * grid (one found at U is U, already the last cut), and a sample other than ±U whose speed is exactly 0 is one. A
+ * reversal that begins and ends between two samples gives no cut (§5.2 step 2's bounded exception).
+ */
+export function stationCuts(speed: (k: number) => number, uMs: number): number[] {
+  const samples: number[] = []
+  for (let k = -uMs; k < uMs; k += CELL_SAMPLE_STEP_MS) samples.push(k)
+  samples.push(uMs)
+  const cuts = [-uMs]
+  for (let j = 0; j + 1 < samples.length; j++) {
+    const a = samples[j] as number
+    const b = samples[j + 1] as number
+    const va = speed(a)
+    const vb = speed(b)
+    if (va === 0) {
+      if (a > -uMs) cuts.push(a)
+    } else if (vb !== 0 && Math.sign(va) !== Math.sign(vb)) {
+      const station = stationIn(speed, a, b)
+      if (station < uMs) cuts.push(station)
+    }
+  }
+  cuts.push(uMs)
+  return cuts
 }
 
 /**
@@ -915,23 +942,9 @@ function bodyCells(
     return p
   }
   const lon = (k: number): number => pos(k).lon
-  const speed = (k: number): number => pos(k).speed
 
   // Steps 1–2: the samples, and the stations between them (a sample whose speed is exactly 0 is one).
-  const samples: number[] = []
-  for (let k = -uMs; k < uMs; k += CELL_SAMPLE_STEP_MS) samples.push(k)
-  samples.push(uMs)
-  const cuts = [-uMs]
-  for (let j = 0; j + 1 < samples.length; j++) {
-    const a = samples[j] as number
-    const b = samples[j + 1] as number
-    const va = speed(a)
-    const vb = speed(b)
-    if (va === 0) {
-      if (a > -uMs) cuts.push(a)
-    } else if (vb !== 0 && Math.sign(va) !== Math.sign(vb)) cuts.push(stationIn(speed, a, b))
-  }
-  cuts.push(uMs)
+  const cuts = stationCuts((k) => pos(k).speed, uMs)
 
   const out = new Map<VargaKey, SensitivityChange[]>(vargas.map((v) => [v.key, []]))
   for (let i = 0; i + 1 < cuts.length; i++) {
@@ -939,7 +952,7 @@ function bodyCells(
     const kb = cuts[i + 1] as number
     const la = lon(ka)
     const moved = wrap180(lon(kb) - la)
-    if (!(kb > ka) || moved === 0) continue
+    if (moved === 0) continue
     const forward = moved > 0
     // Step 3: the sign-change edges each varga passes on the piece, by boundary longitude.
     const at = new Map<number, CellVarga[]>()

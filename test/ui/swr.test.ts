@@ -1,6 +1,12 @@
-/** Stale-while-revalidate with a request sequence guard (plan-redesign P8; U5 acceptance 1). */
-import { describe, expect, it } from 'vitest'
-import { swrInitial, swrReducer, type SwrAction, type SwrState } from '../../src/renderer/src/model/swr'
+/**
+ * Stale-while-revalidate with a request sequence guard (plan-redesign P8; U5 acceptance 1), and `useSwr` on a section
+ * shown again (U1 Chart tabs stay mounted, SCOPE C148).
+ */
+import { Activity, createElement, type ReactElement } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { swrInitial, swrReducer, useDelayed, useSwr, type SwrAction, type SwrState } from '../../src/renderer/src/model/swr'
+import { installDom, type Dom } from './instruments/kit/fixtures/fakeDom'
+import { acted, actNow, renderInto, type Rendered } from './instruments/kit/fixtures/render'
 
 const run = (actions: SwrAction<string>[]): SwrState<string> => actions.reduce((s, a) => swrReducer(s, a), swrInitial<string>())
 
@@ -82,5 +88,106 @@ describe('swrReducer', () => {
     expect(ok).toMatchObject({ value: 'day 2', valueKey: 'd2', pending: false, error: null })
     // the failed attempt answering late changes nothing
     expect(swrReducer(ok, { type: 'reject', seq: 2, error: 'late' })).toBe(ok)
+  })
+})
+
+/**
+ * A section shown again under `<Activity>` has its effects created again. `useSwr` asked its key again, so the answer
+ * it held showed as pending, and `useDelayed`, still holding that key from the first slow answer, was true from the
+ * first render, before its 150 ms: Transit's Saturn panel drew its progress row for two frames, 26 px too tall
+ * (detail-QA round 1, G1). Now an effect created again for the key and attempt it last asked asks nothing; a new key
+ * or a retry still asks.
+ */
+describe('useSwr on a section shown again', () => {
+  let dom: Dom
+  let view: Rendered
+  afterEach(() => {
+    view.unmount()
+    vi.useRealTimers()
+    dom.uninstall()
+  })
+
+  /** What one render of the section returned. */
+  interface Seen {
+    slow: boolean
+    value: string | null
+    pending: boolean
+  }
+
+  /**
+   * A section that asks its key, each answer left to the test (`answer`): the keys it asked, what each render returned,
+   * its retry, and the tree that shows or hides it.
+   */
+  function section(): { asked: string[]; seen: Seen[]; answer: (v: string) => void; retry: () => void; tree: (mode: 'visible' | 'hidden', key?: string) => ReactElement } {
+    const asked: string[] = []
+    const seen: Seen[] = []
+    let answer: (v: string) => void = () => undefined
+    let retry: () => void = () => undefined
+    function Section({ k }: { k: string }): null {
+      const swr = useSwr(k, () => {
+        asked.push(k)
+        return new Promise<string>((res) => (answer = res))
+      })
+      const slow = useDelayed(swr.pending ? swr.key : null, 150)
+      retry = swr.retry
+      seen.push({ slow, value: swr.value, pending: swr.pending })
+      return null
+    }
+    return {
+      asked,
+      seen,
+      answer: (v) => answer(v),
+      retry: () => retry(),
+      tree: (mode, key = 'k') => createElement(Activity, { mode, children: createElement(Section, { k: key }) }),
+    }
+  }
+
+  it('with its answer held, it asks nothing again and is not slow before 150 ms', async () => {
+    dom = installDom()
+    vi.useFakeTimers()
+    view = renderInto(dom)
+    const s = section()
+    view.render(s.tree('visible'))
+    actNow(() => vi.advanceTimersByTime(200)) // the first answer is slow: useDelayed holds the key
+    expect(s.seen.at(-1)).toEqual({ slow: true, value: null, pending: true })
+    await acted(() => s.answer('v'))
+    view.render(s.tree('hidden'))
+    s.seen.length = 0
+    view.render(s.tree('visible'))
+    expect(s.asked).toEqual(['k'])
+    expect(s.seen.length).toBeGreaterThan(0)
+    expect(s.seen.every((r) => !r.slow && !r.pending && r.value === 'v')).toBe(true)
+  })
+
+  it('with its answer still to come, it asks nothing again and the answer lands', async () => {
+    dom = installDom()
+    vi.useFakeTimers()
+    view = renderInto(dom)
+    const s = section()
+    view.render(s.tree('visible'))
+    view.render(s.tree('hidden'))
+    view.render(s.tree('visible'))
+    expect(s.asked).toEqual(['k'])
+    await acted(() => s.answer('v'))
+    expect(s.seen.at(-1)).toEqual({ slow: false, value: 'v', pending: false })
+  })
+
+  it('a retry and a new key still ask, and a slow retry shows its progress', async () => {
+    dom = installDom()
+    vi.useFakeTimers()
+    view = renderInto(dom)
+    const s = section()
+    view.render(s.tree('visible'))
+    await acted(() => s.answer('v'))
+    view.render(s.tree('hidden'))
+    view.render(s.tree('visible'))
+    actNow(() => s.retry())
+    expect(s.asked).toEqual(['k', 'k'])
+    actNow(() => vi.advanceTimersByTime(150))
+    expect(s.seen.at(-1)).toEqual({ slow: true, value: 'v', pending: true })
+    await acted(() => s.answer('w'))
+    view.render(s.tree('visible', 'k2'))
+    expect(s.asked).toEqual(['k', 'k', 'k2'])
+    expect(s.seen.at(-1)).toEqual({ slow: false, value: 'w', pending: true })
   })
 })

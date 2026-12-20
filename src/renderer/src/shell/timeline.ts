@@ -104,6 +104,49 @@ export function changesBetween(mds: readonly DashaPeriod[], t0: number, t1: numb
   return [...byJd.values()].sort((a, b) => a.jd - b.jd)
 }
 
+/** The ADs whose PDs `changesBetween` walks for the window (`t0`, `t1`]: every AD of the window, in time order. */
+export function windowAds(mds: readonly DashaPeriod[], t0: number, t1: number, childrenOf: (p: DashaPeriod) => readonly DashaPeriod[] | undefined): DashaPeriod[] {
+  const out: DashaPeriod[] = []
+  for (const md of mds) {
+    if (md.endJdUt <= t0 || md.startJdUt > t1) continue
+    for (const ad of childrenOf(md) ?? []) if (ad.endJdUt > t0 && ad.startJdUt <= t1) out.push(ad)
+  }
+  return out
+}
+
+/**
+ * The first AD that starts after `t1`: the next to enter a window that ends at `t1` as the clock moves it on. The time
+ * bar asks its PDs with the window's own, so the window's advance does not take the 24-month strip back to pending.
+ */
+export function nextAd(mds: readonly DashaPeriod[], t1: number, childrenOf: (p: DashaPeriod) => readonly DashaPeriod[] | undefined): DashaPeriod | null {
+  for (const md of mds) {
+    if (md.endJdUt <= t1) continue
+    for (const ad of childrenOf(md) ?? []) if (ad.startJdUt > t1) return ad
+  }
+  return null
+}
+
+/**
+ * What the 24-month strip shows (U1 Time bar, the strip paints whole; R-R: a partial paint is a wrong paint). The chart
+ * brings MD and AD, and each AD's PDs come one engine call later, so the strip waits for the PDs of every AD of the
+ * window: `pending` while any has neither come nor been refused (`awaited`); then `final`, every change of the window
+ * at once (`changesBetween`), with the ADs whose PDs the engine refused (`refused`), which the strip names.
+ */
+export type ChangesState = { kind: 'pending'; awaited: DashaPeriod[] } | { kind: 'final'; events: DashaChange[]; refused: DashaPeriod[] }
+
+export function changesState(
+  mds: readonly DashaPeriod[],
+  t0: number,
+  t1: number,
+  childrenOf: (p: DashaPeriod) => readonly DashaPeriod[] | undefined,
+  failed: (p: DashaPeriod) => boolean,
+): ChangesState {
+  const ads = windowAds(mds, t0, t1, childrenOf)
+  const awaited = ads.filter((ad) => !childrenOf(ad) && !failed(ad))
+  if (awaited.length) return { kind: 'pending', awaited }
+  return { kind: 'final', events: changesBetween(mds, t0, t1, childrenOf), refused: ads.filter((ad) => !childrenOf(ad)) }
+}
+
 export interface Cluster {
   items: DashaChange[]
   top: DashaChange
@@ -351,10 +394,10 @@ const YEAR_FONT = { tick: [10, 400], now: [10, 600] } as const
 export const CAPTION_FONT = [10, 400] as const
 
 /**
- * A strip's caption (`Life · Viṃśottarī Mahādaśā`, `Next 24 months · changes`): the first of `options`, longest first,
+ * A strip's caption (`Life · Viṃśottarī mahādaśā`, `Next 24 months · changes`): the first of `options`, longest first,
  * that fits the strip's width, else the last. A zoomed-in window narrows the strips (at 200 % of 1280 the ribbon is
  * 100 px and the 24-month strip 67 px), where the full caption ran past the strip's edge and over the rule between the
- * strips; a caption is never cut and never smaller than 10 px, so it says less instead (`Viṃśottarī Mahādaśā`,
+ * strips; a caption is never cut and never smaller than 10 px, so it says less instead (`Viṃśottarī mahādaśā`,
  * `24 months`).
  */
 export function fitCaption(options: readonly string[], W: number, measure: Measure): string {
@@ -363,6 +406,28 @@ export function fitCaption(options: readonly string[], W: number, measure: Measu
 
 /** The strips' side padding (shell.css `.tb-ribbon` / `.tb-events` padding 0 12px): a label may overhang into it. */
 export const STRIP_INSET = 12
+
+/** The rule before the 24-month strip (shell.css `.tb-events` border-left: 1px). */
+export const STRIP_RULE = 1
+
+/** The strips the time bar draws: both, the life ribbon alone (the 24-month strip has given way), or neither. */
+export type StripsFit = 'both' | 'ribbon' | 'none'
+
+/**
+ * Which strips the time bar draws beside the view instant (U1 Time bar, give-way). `room`: the bar's content width less
+ * its fixed parts (the chain, the instant, the Now pill, the ← → buttons, with their margins), which never move for the
+ * strips. Each strip takes its padding (and the 24-month strip its rule) from what is left, and they share the rest as
+ * their flex grows say (`grow`: the ribbon's against the 24-month strip's). A strip draws on whole pixels (`Strip`
+ * floors its width). The 24-month strip gives way first: where the ribbon beside it could not write its whole caption
+ * (`whole`), or the 24-month strip its own shortest (`changesLeast`); then the ribbon, where alone it could not write
+ * its shortest (`ribbonLeast`). Caption widths in the caption's face (`CAPTION_FONT`); all in CSS px.
+ */
+export function stripsFit(m: { room: number; grow: number; whole: number; ribbonLeast: number; changesLeast: number }): StripsFit {
+  const free = m.room - 4 * STRIP_INSET - STRIP_RULE
+  const ribbon = (free * m.grow) / (m.grow + 1)
+  if (Math.floor(ribbon) >= m.whole && Math.floor(free - ribbon) >= m.changesLeast) return 'both'
+  return Math.floor(m.room - 2 * STRIP_INSET) >= m.ribbonLeast ? 'ribbon' : 'none'
+}
 
 /**
  * The life ribbon's year row (DESIGN §5 Time bar, y 43.5: `1987 · 2026 · 2121`): birth year centred on the birth tick,

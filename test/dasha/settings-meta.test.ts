@@ -131,7 +131,7 @@ describe('dasha settings catalogue against the spec (E14 fix rounds 3 and 4)', (
       offeredChara: ready,
     })
     // The AIFAS position names the calendar-years reading; while it cannot be picked, the line says so.
-    const aifas = (item('dasha.chara.yearLength').disputed?.sources ?? []).filter((x) => x.startsWith('Birth anniversaries (calendar years): '))
+    const aifas = (item('dasha.chara.yearLength').disputed?.sources ?? []).filter((x) => x.startsWith('Calendar years (birth anniversaries): '))
     expect(aifas).toHaveLength(1)
     expect((aifas[0] as string).includes('Not offered yet'), 'the AIFAS position says "Not offered yet" exactly while calendarYear is hidden').toBe(!offeredChara)
     // Every other year length is offered, in the spec's order, default first.

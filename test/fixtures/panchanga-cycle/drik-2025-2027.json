@@ -4,9 +4,9 @@
   "Every page is under Drik's default convention: sunrise 'Edge' (upperLimbRefracted) with the Lahiri ayanamsa.",
   "monthPages (DRIK-MP): one line per day, 'DD <tithi> <paksha> | <nakshatra>[ <end>]': the sunrise tithi, and the sunrise nakshatra with its end on a 24-hour clock of the place's civil time ('27:04+' is 03:04 the next day; no time: it lasts past the next sunrise).",
   "dayPages (DRIK-DP3): 'sunrise' is the printed sunrise (civil time). 'yoga' is the Yoga row: '<name> <end>' entries in order, then the name of the yoga at the next sunrise without a time. The first entry is the yoga at sunrise; 'FN' is 'upto Full Night' (it holds the next sunrise too: vriddhi); every later entry with an end is a yoga that holds no sunrise (kshaya). Ends use the month pages' 24-hour clock. Drik prints 'Ayushmana' for the yoga written 'Ayushman' here.",
-  "Yoga pages read: the days of IR-PA §7's three sets (engine yoga kshaya or vriddhi; a yoga boundary within 4 min of either sunrise; the 15th of each month or the next day in neither set) and the pages of the boundary cases (the case's date and the day before): New Delhi up to 2027-04-16, read on 2026-12-11; London 2025-12-16 and 2026-06-04 only, the pages of IR-PA §6.2 X10 and X11, read on 2026-12-10 (both vriddhi days; the 2026-06-04 page prints BST). notRead.dayPages lists the rest: Drik answered every further request with a reCAPTCHA page, which was not attempted.",
-  "boundaryCases: the disagreements found at landing, each inside the limb's Drik tolerance plus the sunrise tolerance (3 min tithi and nakshatra, 4 min yoga). 'element' is the element whose end is in dispute, in Drik's spelling (a tithi with its paksha). 'margin' is the engine's |end - sunrise| in minutes. 'printed' holds Drik's printed sunrise of the date and the element's printed end where a page read gives them: 'on' is the date whose 24-hour clock the time uses, 'source' the page (DRIK-MP month cell or DRIK-DP3 day page); 'note' quotes the rows that bound the end, or the row the end is read from when it is not the element's own row.",
-  "notRead.boundaryEnds: the boundary cases whose element end was not transcribed, each with the day page that prints it. In each such case the engine holds the element at the date's sunrise and Drik the next one, so Drik's end falls before its sunrise of the date and is printed on the page of the day before (a day page lists the elements from its sunrise to the next). Each such page is in notRead.dayPages."
+  "Yoga pages read: the days of IR-PA §7's three sets (engine yoga kshaya or vriddhi; a yoga boundary within 4 min of either sunrise; the 15th of each month or the next day in neither set) and the pages of the boundary cases (the case's date and the day before): New Delhi up to 2027-04-16, read on 2026-12-11; London 2025-12-16 and 2026-06-04, the pages of IR-PA §6.2 X10 and X11, read on 2026-12-10 (both vriddhi days; the 2026-06-04 page prints BST); every other page, New Delhi from 2027-05-08 on and London, read on 2026-12-12 (Drik had answered those requests with a reCAPTCHA page on 2026-12-11). notRead.dayPages is empty.",
+  "boundaryCases: the disagreements found at landing, each inside the limb's Drik tolerance plus the sunrise tolerance (3 min tithi and nakshatra, 4 min yoga). 'element' is the element whose end is in dispute, in Drik's spelling (a tithi with its paksha). 'margin' is |end - sunrise| in minutes, against the nearer of the date's sunrise and next sunrise, derived with the oracle's day_panchanga (pyswisseph's built-in delta T, upperLimbRefracted, Lahiri) to 0.0001 min. 'printed' holds Drik's printed sunrise nearest the end (the date's own, or the next one where that is nearer: the 2026-09-28 yoga case) whenever the page of its date is read, and the element's printed end where a page read gives it: 'on' is the date whose 24-hour clock the time uses, 'source' the page (DRIK-MP month cell or DRIK-DP3 day page); 'note' quotes the rows that bound the end, or the row the end is read from when it is not the element's own row.",
+  "notRead.boundaryEnds: the boundary cases whose element end is not transcribed, each with the day page that prints it; empty. In each tithi and nakshatra case the engine holds the element at the date's sunrise and Drik the next one, so Drik's end falls before its sunrise of the date and is printed on the page of the day before (a day page lists the elements from its sunrise to the next)."
  ],
  "spec": "docs/spec/redesign/IR-PA.md §7",
  "convention": {
@@ -4371,6 +4371,858 @@
    "yoga": "Ganda 26:58+; Vriddhi"
   },
   {
+   "place": "New Delhi",
+   "date": "2027-05-08",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=08/05/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:35",
+   "yoga": "Shobhana 05:51; Atiganda 26:37+; Sukarma"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-05-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=15/05/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:31",
+   "yoga": "Vyaghata 06:33; Harshana 28:31+; Vajra"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-05-16",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=16/05/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:30",
+   "yoga": "Vajra 26:43+; Siddhi"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-06-06",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=06/06/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:23",
+   "yoga": "Shula 08:25; Ganda 28:38+; Vriddhi"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-06-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=15/06/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:23",
+   "yoga": "Parigha 06:46; Shiva"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-07-01",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=01/07/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:27",
+   "yoga": "Dhriti 05:57; Shula 26:50+; Ganda"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-07-06",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=06/07/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:29",
+   "yoga": "Harshana 07:15; Vajra 27:27+; Siddhi"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-07-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=15/07/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:33",
+   "yoga": "Shukla 13:03; Brahma"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-07-31",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=31/07/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:42",
+   "yoga": "Vyaghata 06:41; Harshana 26:48+; Vajra"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-08-05",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=05/08/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:45",
+   "yoga": "Parigha 06:48; Shiva 27:35+; Siddha"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-08-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=15/08/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:50",
+   "yoga": "Ayushman 23:36; Saubhagya"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-08-29",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=29/08/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:57",
+   "yoga": "Vyatipata 09:28; Variyana 29:35+; Parigha"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-09-05",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=05/09/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:01",
+   "yoga": "Brahma 06:06; Indra 28:37+; Vaidhriti"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-09-11",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=11/09/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:04",
+   "yoga": "Shobhana FN"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-09-12",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=12/09/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:04",
+   "yoga": "Shobhana 06:43; Atiganda"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-09-13",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=13/09/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:05",
+   "yoga": "Atiganda 07:45; Sukarma"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-09-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=15/09/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:06",
+   "yoga": "Dhriti 09:12; Shula"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-09-20",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=20/09/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:08",
+   "yoga": "Vyaghata 07:14; Harshana 29:49+; Vajra"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-09-28",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=28/09/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:12",
+   "yoga": "Sadhya 07:32; Shubha 27:56+; Shukla"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-10-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=15/10/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:22",
+   "yoga": "Vyaghata 15:35; Harshana"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-10-20",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=20/10/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:25",
+   "yoga": "Variyana 07:05; Parigha 28:42+; Shiva"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-10-27",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=27/10/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:29",
+   "yoga": "Indra 08:42; Vaidhriti 29:45+; Vishkambha"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-11-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=15/11/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:43",
+   "yoga": "Parigha 15:21; Shiva"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-11-18",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=18/11/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:46",
+   "yoga": "Sadhya 06:53; Shubha 27:57+; Shukla"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-11-26",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=26/11/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:52",
+   "yoga": "Saubhagya 07:19; Shobhana 29:32+; Atiganda"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-12-07",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=07/12/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:01",
+   "yoga": "Siddhi 30:57+; Vyatipata"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-12-08",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=08/12/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:01",
+   "yoga": "Vyatipata 30:35+; Variyana"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-12-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=15/12/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:06",
+   "yoga": "Shukla 13:15; Brahma"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-12-16",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=16/12/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:07",
+   "yoga": "Brahma 09:42; Indra 30:10+; Vaidhriti"
+  },
+  {
+   "place": "New Delhi",
+   "date": "2027-12-17",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=1261481&date=17/12/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:07",
+   "yoga": "Vaidhriti 26:47+; Vishkambha"
+  },
+  {
+   "place": "London",
+   "date": "2025-01-02",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=02/01/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "08:06",
+   "yoga": "Harshana 09:28; Vajra 31:08+; Siddhi"
+  },
+  {
+   "place": "London",
+   "date": "2025-01-10",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=10/01/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "08:03",
+   "yoga": "Shubha 09:07; Shukla 30:19+; Brahma"
+  },
+  {
+   "place": "London",
+   "date": "2025-01-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/01/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:59",
+   "yoga": "Priti 20:17; Ayushman"
+  },
+  {
+   "place": "London",
+   "date": "2025-01-31",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=31/01/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:40",
+   "yoga": "Variyana 10:03; Parigha 30:55+; Shiva"
+  },
+  {
+   "place": "London",
+   "date": "2025-02-08",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=08/02/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:27",
+   "yoga": "Vaidhriti 08:34; Vishkambha 30:37+; Priti"
+  },
+  {
+   "place": "London",
+   "date": "2025-02-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/02/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:14",
+   "yoga": "Dhriti 26:36+; Shula"
+  },
+  {
+   "place": "London",
+   "date": "2025-03-02",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=02/03/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:43",
+   "yoga": "Shubha 07:09; Shukla 27:27+; Brahma"
+  },
+  {
+   "place": "London",
+   "date": "2025-03-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/03/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:14",
+   "yoga": "Ganda 08:30; Vriddhi"
+  },
+  {
+   "place": "London",
+   "date": "2025-03-26",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=26/03/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:49",
+   "yoga": "Siddha 06:56; Sadhya 27:55+; Shubha"
+  },
+  {
+   "place": "London",
+   "date": "2025-03-31",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=31/03/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:38",
+   "yoga": "Vaidhriti 09:16; Vishkambha 29:18+; Priti"
+  },
+  {
+   "place": "London",
+   "date": "2025-04-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/04/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:04",
+   "yoga": "Siddhi 19:03; Vyatipata"
+  },
+  {
+   "place": "London",
+   "date": "2025-04-25",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=25/04/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:44",
+   "yoga": "Indra 08:01; Vaidhriti 28:12+; Vishkambha"
+  },
+  {
+   "place": "London",
+   "date": "2025-04-30",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=30/04/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:34",
+   "yoga": "Shobhana 07:32; Atiganda 28:04+; Sukarma"
+  },
+  {
+   "place": "London",
+   "date": "2025-05-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/05/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:08",
+   "yoga": "Siddha 26:45+; Sadhya"
+  },
+  {
+   "place": "London",
+   "date": "2025-05-25",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=25/05/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:56",
+   "yoga": "Saubhagya 06:37; Shobhana 26:32+; Atiganda"
+  },
+  {
+   "place": "London",
+   "date": "2025-05-31",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=31/05/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:50",
+   "yoga": "Vriddhi 06:14; Dhruva 28:41+; Vyaghata"
+  },
+  {
+   "place": "London",
+   "date": "2025-06-04",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=04/06/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:47",
+   "yoga": "Siddhi 28:44+; Vyatipata"
+  },
+  {
+   "place": "London",
+   "date": "2025-06-05",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=05/06/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:46",
+   "yoga": "Vyatipata FN"
+  },
+  {
+   "place": "London",
+   "date": "2025-06-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/06/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:43",
+   "yoga": "Indra 07:50; Vaidhriti"
+  },
+  {
+   "place": "London",
+   "date": "2025-06-17",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=17/06/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:43",
+   "yoga": "Vishkambha 05:04; Priti 27:10+; Ayushman"
+  },
+  {
+   "place": "London",
+   "date": "2025-06-24",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=24/06/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:44",
+   "yoga": "Shula 05:06; Ganda 25:30+; Vriddhi"
+  },
+  {
+   "place": "London",
+   "date": "2025-07-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/07/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:01",
+   "yoga": "Saubhagya 09:42; Shobhana"
+  },
+  {
+   "place": "London",
+   "date": "2025-07-16",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=16/07/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:02",
+   "yoga": "Shobhana 07:27; Atiganda 28:59+; Sukarma"
+  },
+  {
+   "place": "London",
+   "date": "2025-07-20",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=20/07/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:07",
+   "yoga": "Ganda 17:18; Vriddhi"
+  },
+  {
+   "place": "London",
+   "date": "2025-07-21",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=21/07/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:09",
+   "yoga": "Vriddhi 14:09; Dhruva"
+  },
+  {
+   "place": "London",
+   "date": "2025-07-24",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=24/07/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:13",
+   "yoga": "Harshana 05:21; Vajra 26:58+; Siddhi"
+  },
+  {
+   "place": "London",
+   "date": "2025-08-14",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=14/08/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:45",
+   "yoga": "Shula 08:42; Ganda"
+  },
+  {
+   "place": "London",
+   "date": "2025-08-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/08/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:46",
+   "yoga": "Ganda 05:47; Vriddhi 26:51+; Dhruva"
+  },
+  {
+   "place": "London",
+   "date": "2025-08-16",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=16/08/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:48",
+   "yoga": "Dhruva 23:58; Vyaghata"
+  },
+  {
+   "place": "London",
+   "date": "2025-09-06",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=06/09/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:21",
+   "yoga": "Atiganda 07:22; Sukarma 28:53+; Dhriti"
+  },
+  {
+   "place": "London",
+   "date": "2025-09-12",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=12/09/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:31",
+   "yoga": "Vyaghata 09:14; Harshana 30:03+; Vajra"
+  },
+  {
+   "place": "London",
+   "date": "2025-09-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/09/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:36",
+   "yoga": "Vyatipata 22:04; Variyana"
+  },
+  {
+   "place": "London",
+   "date": "2025-10-06",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=06/10/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:10",
+   "yoga": "Vriddhi 08:44; Dhruva 29:01+; Vyaghata"
+  },
+  {
+   "place": "London",
+   "date": "2025-10-11",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=11/10/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:18",
+   "yoga": "Vyatipata 09:37; Variyana 30:25+; Parigha"
+  },
+  {
+   "place": "London",
+   "date": "2025-10-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/10/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:25",
+   "yoga": "Sadhya 22:27; Shubha"
+  },
+  {
+   "place": "London",
+   "date": "2025-11-04",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=04/11/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:00",
+   "yoga": "Vajra 10:13; Siddhi 29:58+; Vyatipata"
+  },
+  {
+   "place": "London",
+   "date": "2025-11-09",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=09/11/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:08",
+   "yoga": "Siddha 09:32; Sadhya 30:35+; Shubha"
+  },
+  {
+   "place": "London",
+   "date": "2025-11-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/11/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:19",
+   "yoga": "Vishkambha 25:17+; Priti"
+  },
+  {
+   "place": "London",
+   "date": "2025-12-03",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=03/12/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:47",
+   "yoga": "Parigha 11:27; Shiva 31:04+; Siddha"
+  },
+  {
+   "place": "London",
+   "date": "2025-12-09",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=09/12/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:54",
+   "yoga": "Indra 09:03; Vaidhriti 31:16+; Vishkambha"
+  },
+  {
+   "place": "London",
+   "date": "2025-12-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/12/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "08:00",
+   "yoga": "Atiganda 31:53+; Sukarma"
+  },
+  {
    "place": "London",
    "date": "2025-12-16",
    "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=16/12/2025",
@@ -4384,6 +5236,198 @@
   },
   {
    "place": "London",
+   "date": "2025-12-26",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=26/12/2025",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "08:06",
+   "yoga": "Siddhi 08:31; Vyatipata 30:52+; Variyana"
+  },
+  {
+   "place": "London",
+   "date": "2026-01-01",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=01/01/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "08:06",
+   "yoga": "Shubha 11:42; Shukla 31:37+; Brahma"
+  },
+  {
+   "place": "London",
+   "date": "2026-01-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/01/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:59",
+   "yoga": "Vriddhi 15:08; Dhruva"
+  },
+  {
+   "place": "London",
+   "date": "2026-01-24",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=24/01/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:50",
+   "yoga": "Shiva 08:32; Siddha 30:16+; Sadhya"
+  },
+  {
+   "place": "London",
+   "date": "2026-01-31",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=31/01/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:40",
+   "yoga": "Vishkambha 08:03; Priti 28:49+; Ayushman"
+  },
+  {
+   "place": "London",
+   "date": "2026-02-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/02/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:14",
+   "yoga": "Vyatipata 21:17; Variyana"
+  },
+  {
+   "place": "London",
+   "date": "2026-02-22",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=22/02/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:01",
+   "yoga": "Shukla 07:39; Brahma 28:49+; Indra"
+  },
+  {
+   "place": "London",
+   "date": "2026-03-02",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=02/03/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:44",
+   "yoga": "Atiganda 06:49; Sukarma 28:55+; Dhriti"
+  },
+  {
+   "place": "London",
+   "date": "2026-03-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/03/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:15",
+   "yoga": "Shiva 28:07+; Siddha"
+  },
+  {
+   "place": "London",
+   "date": "2026-03-23",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=23/03/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:57",
+   "yoga": "Vishkambha 06:52; Priti 27:37+; Ayushman"
+  },
+  {
+   "place": "London",
+   "date": "2026-04-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/04/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:05",
+   "yoga": "Brahma 08:55; Indra"
+  },
+  {
+   "place": "London",
+   "date": "2026-04-16",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=16/04/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:03",
+   "yoga": "Indra 06:08; Vaidhriti 26:52+; Vishkambha"
+  },
+  {
+   "place": "London",
+   "date": "2026-04-21",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=21/04/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:52",
+   "yoga": "Shobhana 08:01; Atiganda 28:38+; Sukarma"
+  },
+  {
+   "place": "London",
+   "date": "2026-05-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/05/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:09",
+   "yoga": "Ayushman 09:51; Saubhagya"
+  },
+  {
+   "place": "London",
+   "date": "2026-05-16",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=16/05/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:07",
+   "yoga": "Saubhagya 05:56; Shobhana 25:45+; Atiganda"
+  },
+  {
+   "place": "London",
+   "date": "2026-05-21",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=21/05/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:01",
+   "yoga": "Ganda 06:28; Vriddhi 27:49+; Dhruva"
+  },
+  {
+   "place": "London",
    "date": "2026-06-04",
    "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=04/06/2026",
    "accessed": "2026-12-10",
@@ -4393,199 +5437,855 @@
    },
    "sunrise": "04:47",
    "yoga": "Brahma FN"
+  },
+  {
+   "place": "London",
+   "date": "2026-06-08",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=08/06/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:45",
+   "yoga": "Vishkambha 04:58; Priti 27:48+; Ayushman"
+  },
+  {
+   "place": "London",
+   "date": "2026-06-14",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=14/06/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:43",
+   "yoga": "Dhriti 08:45; Shula 28:26+; Ganda"
+  },
+  {
+   "place": "London",
+   "date": "2026-06-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/06/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:43",
+   "yoga": "Ganda 24:09+; Vriddhi"
+  },
+  {
+   "place": "London",
+   "date": "2026-07-09",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=09/07/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:54",
+   "yoga": "Sukarma 05:42; Dhriti 26:45+; Shula"
+  },
+  {
+   "place": "London",
+   "date": "2026-07-14",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=14/07/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:00",
+   "yoga": "Vyaghata 07:27; Harshana 27:34+; Vajra"
+  },
+  {
+   "place": "London",
+   "date": "2026-07-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/07/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:01",
+   "yoga": "Vajra 24:00+; Siddhi"
+  },
+  {
+   "place": "London",
+   "date": "2026-08-07",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=07/08/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:33",
+   "yoga": "Vriddhi 07:41; Dhruva 28:32+; Vyaghata"
+  },
+  {
+   "place": "London",
+   "date": "2026-08-10",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=10/08/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:38",
+   "yoga": "Vajra 17:57; Siddhi"
+  },
+  {
+   "place": "London",
+   "date": "2026-08-11",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=11/08/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:40",
+   "yoga": "Siddhi 14:21; Vyatipata"
+  },
+  {
+   "place": "London",
+   "date": "2026-08-13",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=13/08/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:43",
+   "yoga": "Variyana 07:46; Parigha 28:58+; Shiva"
+  },
+  {
+   "place": "London",
+   "date": "2026-08-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/08/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:46",
+   "yoga": "Siddha 24:51+; Sadhya"
+  },
+  {
+   "place": "London",
+   "date": "2026-09-05",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=05/09/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:19",
+   "yoga": "Vajra 08:17; Siddhi 29:15+; Vyatipata"
+  },
+  {
+   "place": "London",
+   "date": "2026-09-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/09/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:35",
+   "yoga": "Indra 07:50; Vaidhriti"
+  },
+  {
+   "place": "London",
+   "date": "2026-09-26",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=26/09/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:53",
+   "yoga": "Ganda 08:47; Vriddhi 30:47+; Dhruva"
+  },
+  {
+   "place": "London",
+   "date": "2026-10-04",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=04/10/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:06",
+   "yoga": "Parigha 08:02; Shiva 29:21+; Siddha"
+  },
+  {
+   "place": "London",
+   "date": "2026-10-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/10/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:24",
+   "yoga": "Saubhagya 16:45; Shobhana"
+  },
+  {
+   "place": "London",
+   "date": "2026-10-26",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=26/10/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:43",
+   "yoga": "Vajra 08:47; Siddhi 29:23+; Vyatipata"
+  },
+  {
+   "place": "London",
+   "date": "2026-11-01",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=01/11/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:54",
+   "yoga": "Sadhya 09:09; Shubha 30:37+; Shukla"
+  },
+  {
+   "place": "London",
+   "date": "2026-11-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/11/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:18",
+   "yoga": "Ganda 25:46+; Vriddhi"
+  },
+  {
+   "place": "London",
+   "date": "2026-11-24",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=24/11/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:33",
+   "yoga": "Parigha 10:36; Shiva 30:30+; Siddha"
+  },
+  {
+   "place": "London",
+   "date": "2026-11-30",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=30/11/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:42",
+   "yoga": "Indra 08:57; Vaidhriti 30:45+; Vishkambha"
+  },
+  {
+   "place": "London",
+   "date": "2026-12-14",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=14/12/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:59",
+   "yoga": "Harshana FN"
+  },
+  {
+   "place": "London",
+   "date": "2026-12-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/12/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "08:00",
+   "yoga": "Harshana 08:08; Vajra"
+  },
+  {
+   "place": "London",
+   "date": "2026-12-16",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=16/12/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "08:00",
+   "yoga": "Vajra 08:16; Siddhi 31:52+; Vyatipata"
+  },
+  {
+   "place": "London",
+   "date": "2026-12-23",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=23/12/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "08:05",
+   "yoga": "Shubha 11:45; Shukla 31:21+; Brahma"
+  },
+  {
+   "place": "London",
+   "date": "2026-12-30",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=30/12/2026",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "08:06",
+   "yoga": "Saubhagya 08:11; Shobhana 30:56+; Atiganda"
+  },
+  {
+   "place": "London",
+   "date": "2027-01-05",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=05/01/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "08:05",
+   "yoga": "Vriddhi 32:02+; Dhruva"
+  },
+  {
+   "place": "London",
+   "date": "2027-01-06",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=06/01/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "08:05",
+   "yoga": "Dhruva FN"
+  },
+  {
+   "place": "London",
+   "date": "2027-01-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/01/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "08:00",
+   "yoga": "Shiva 10:48; Siddha"
+  },
+  {
+   "place": "London",
+   "date": "2027-01-16",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=16/01/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:59",
+   "yoga": "Siddha 09:08; Sadhya 30:53+; Shubha"
+  },
+  {
+   "place": "London",
+   "date": "2027-01-20",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=20/01/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:55",
+   "yoga": "Indra 16:53; Vaidhriti"
+  },
+  {
+   "place": "London",
+   "date": "2027-01-21",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=21/01/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:54",
+   "yoga": "Vaidhriti 12:38; Vishkambha"
+  },
+  {
+   "place": "London",
+   "date": "2027-01-22",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=22/01/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:53",
+   "yoga": "Vishkambha 08:20; Priti 28:08+; Ayushman"
+  },
+  {
+   "place": "London",
+   "date": "2027-02-14",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=14/02/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:17",
+   "yoga": "Brahma 09:38; Indra 31:03+; Vaidhriti"
+  },
+  {
+   "place": "London",
+   "date": "2027-02-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/02/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:15",
+   "yoga": "Vaidhriti 28:03+; Vishkambha"
+  },
+  {
+   "place": "London",
+   "date": "2027-02-20",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=20/02/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:05",
+   "yoga": "Shobhana 09:38; Atiganda 29:57+; Sukarma"
+  },
+  {
+   "place": "London",
+   "date": "2027-03-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/03/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:15",
+   "yoga": "Priti 09:06; Ayushman"
+  },
+  {
+   "place": "London",
+   "date": "2027-03-16",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=16/03/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:13",
+   "yoga": "Ayushman 06:20; Saubhagya 27:23+; Shobhana"
+  },
+  {
+   "place": "London",
+   "date": "2027-03-22",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=22/03/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:59",
+   "yoga": "Ganda 08:34; Vriddhi"
+  },
+  {
+   "place": "London",
+   "date": "2027-03-23",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=23/03/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:57",
+   "yoga": "Vriddhi 05:57; Dhruva 27:45+; Vyaghata"
+  },
+  {
+   "place": "London",
+   "date": "2027-04-14",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=14/04/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:08",
+   "yoga": "Sukarma 06:40; Dhriti 27:53+; Shula"
+  },
+  {
+   "place": "London",
+   "date": "2027-04-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/04/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:06",
+   "yoga": "Shula 25:08+; Ganda"
+  },
+  {
+   "place": "London",
+   "date": "2027-05-06",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=06/05/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:24",
+   "yoga": "Ayushman 07:17; Saubhagya 28:27+; Shobhana"
+  },
+  {
+   "place": "London",
+   "date": "2027-05-13",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=13/05/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:12",
+   "yoga": "Vriddhi 06:50; Dhruva 28:20+; Vyaghata"
+  },
+  {
+   "place": "London",
+   "date": "2027-05-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/05/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:09",
+   "yoga": "Harshana 24:01+; Vajra"
+  },
+  {
+   "place": "London",
+   "date": "2027-06-05",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=05/06/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:46",
+   "yoga": "Dhriti 07:40; Shula 27:55+; Ganda"
+  },
+  {
+   "place": "London",
+   "date": "2027-06-12",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=12/06/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:43",
+   "yoga": "Siddhi 06:18; Vyatipata 28:35+; Variyana"
+  },
+  {
+   "place": "London",
+   "date": "2027-06-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/06/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:43",
+   "yoga": "Shiva 25:39+; Siddha"
+  },
+  {
+   "place": "London",
+   "date": "2027-06-22",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=22/06/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:43",
+   "yoga": "Vaidhriti FN"
+  },
+  {
+   "place": "London",
+   "date": "2027-06-29",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=29/06/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:46",
+   "yoga": "Atiganda 05:58; Sukarma 28:02+; Dhriti"
+  },
+  {
+   "place": "London",
+   "date": "2027-07-05",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=05/07/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "04:50",
+   "yoga": "Vyaghata 06:46; Harshana 26:45+; Vajra"
+  },
+  {
+   "place": "London",
+   "date": "2027-07-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/07/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:01",
+   "yoga": "Shukla 08:33; Brahma"
+  },
+  {
+   "place": "London",
+   "date": "2027-07-30",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=30/07/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:21",
+   "yoga": "Dhruva 05:43; Vyaghata 26:11+; Harshana"
+  },
+  {
+   "place": "London",
+   "date": "2027-08-04",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=04/08/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:28",
+   "yoga": "Variyana 05:57; Parigha 26:18+; Shiva"
+  },
+  {
+   "place": "London",
+   "date": "2027-08-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/08/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "05:46",
+   "yoga": "Ayushman 19:06; Saubhagya"
+  },
+  {
+   "place": "London",
+   "date": "2027-08-28",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=28/08/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:06",
+   "yoga": "Siddhi 08:36; Vyatipata 28:58+; Variyana"
+  },
+  {
+   "place": "London",
+   "date": "2027-09-03",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=03/09/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:16",
+   "yoga": "Shubha 06:26; Shukla 27:43+; Brahma"
+  },
+  {
+   "place": "London",
+   "date": "2027-09-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/09/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:35",
+   "yoga": "Shula 29:00+; Ganda"
+  },
+  {
+   "place": "London",
+   "date": "2027-09-26",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=26/09/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "06:53",
+   "yoga": "Shiva 10:05; Siddha 30:37+; Sadhya"
+  },
+  {
+   "place": "London",
+   "date": "2027-10-05",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=05/10/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:07",
+   "yoga": "Ayushman 07:13; Saubhagya 31:08+; Shobhana"
+  },
+  {
+   "place": "London",
+   "date": "2027-10-06",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=06/10/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:09",
+   "yoga": "Shobhana FN"
+  },
+  {
+   "place": "London",
+   "date": "2027-10-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/10/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:24",
+   "yoga": "Vyaghata 11:05; Harshana"
+  },
+  {
+   "place": "London",
+   "date": "2027-10-17",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=17/10/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:27",
+   "yoga": "Vajra 08:33; Siddhi 30:47+; Vyatipata"
+  },
+  {
+   "place": "London",
+   "date": "2027-10-25",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=25/10/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:41",
+   "yoga": "Shukla 10:17; Brahma 31:14+; Indra"
+  },
+  {
+   "place": "London",
+   "date": "2027-11-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/11/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:18",
+   "yoga": "Parigha 09:51; Shiva 31:09+; Siddha"
+  },
+  {
+   "place": "London",
+   "date": "2027-11-16",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=16/11/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:20",
+   "yoga": "Siddha 28:18+; Sadhya"
+  },
+  {
+   "place": "London",
+   "date": "2027-11-23",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=23/11/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:31",
+   "yoga": "Vishkambha 08:38; Priti 30:10+; Ayushman"
+  },
+  {
+   "place": "London",
+   "date": "2027-12-14",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=14/12/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:59",
+   "yoga": "Shubha 11:15; Shukla 31:45+; Brahma"
+  },
+  {
+   "place": "London",
+   "date": "2027-12-15",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=15/12/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "07:59",
+   "yoga": "Brahma 28:12+; Indra"
+  },
+  {
+   "place": "London",
+   "date": "2027-12-21",
+   "url": "https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=2643743&date=21/12/2027",
+   "accessed": "2026-12-12",
+   "convention": {
+    "sunrise": "upperLimbRefracted",
+    "ayanamsa": "LAHIRI"
+   },
+   "sunrise": "08:04",
+   "yoga": "Saubhagya 10:03; Shobhana 31:58+; Atiganda"
   }
  ],
  "notRead": {
-  "reason": "Drik Panchang answered with a reCAPTCHA page instead of the panchang from the New Delhi page of 2027-05-08 on (2026-12-11), and to every later request that day, London pages included; the DRIK-DP3 pages listed were not read, and the boundary ends listed were not transcribed.",
+  "reason": "None: every page of the three yoga sets and of the boundary cases is read. On 2026-12-11 Drik Panchang answered with a reCAPTCHA page from the New Delhi page of 2027-05-08 on; the 157 pages left were read on 2026-12-12, when it served them.",
   "dayPages": {
-   "New Delhi": [
-    "2027-05-08",
-    "2027-05-15",
-    "2027-05-16",
-    "2027-06-06",
-    "2027-06-15",
-    "2027-07-01",
-    "2027-07-06",
-    "2027-07-15",
-    "2027-07-31",
-    "2027-08-05",
-    "2027-08-15",
-    "2027-08-29",
-    "2027-09-05",
-    "2027-09-11",
-    "2027-09-12",
-    "2027-09-13",
-    "2027-09-15",
-    "2027-09-20",
-    "2027-09-28",
-    "2027-10-15",
-    "2027-10-20",
-    "2027-10-27",
-    "2027-11-15",
-    "2027-11-18",
-    "2027-11-26",
-    "2027-12-07",
-    "2027-12-08",
-    "2027-12-15",
-    "2027-12-16",
-    "2027-12-17"
-   ],
-   "London": [
-    "2025-01-02",
-    "2025-01-10",
-    "2025-01-15",
-    "2025-01-31",
-    "2025-02-08",
-    "2025-02-15",
-    "2025-03-02",
-    "2025-03-15",
-    "2025-03-26",
-    "2025-03-31",
-    "2025-04-15",
-    "2025-04-25",
-    "2025-04-30",
-    "2025-05-15",
-    "2025-05-25",
-    "2025-05-31",
-    "2025-06-04",
-    "2025-06-05",
-    "2025-06-15",
-    "2025-06-17",
-    "2025-06-24",
-    "2025-07-15",
-    "2025-07-16",
-    "2025-07-20",
-    "2025-07-21",
-    "2025-07-24",
-    "2025-08-14",
-    "2025-08-15",
-    "2025-08-16",
-    "2025-09-06",
-    "2025-09-12",
-    "2025-09-15",
-    "2025-10-06",
-    "2025-10-11",
-    "2025-10-15",
-    "2025-11-04",
-    "2025-11-09",
-    "2025-11-15",
-    "2025-12-03",
-    "2025-12-09",
-    "2025-12-15",
-    "2025-12-26",
-    "2026-01-01",
-    "2026-01-15",
-    "2026-01-24",
-    "2026-01-31",
-    "2026-02-15",
-    "2026-02-22",
-    "2026-03-02",
-    "2026-03-15",
-    "2026-03-23",
-    "2026-04-15",
-    "2026-04-16",
-    "2026-04-21",
-    "2026-05-15",
-    "2026-05-16",
-    "2026-05-21",
-    "2026-06-08",
-    "2026-06-14",
-    "2026-06-15",
-    "2026-07-09",
-    "2026-07-14",
-    "2026-07-15",
-    "2026-08-07",
-    "2026-08-10",
-    "2026-08-11",
-    "2026-08-13",
-    "2026-08-15",
-    "2026-09-05",
-    "2026-09-15",
-    "2026-09-26",
-    "2026-10-04",
-    "2026-10-15",
-    "2026-10-26",
-    "2026-11-01",
-    "2026-11-15",
-    "2026-11-24",
-    "2026-11-30",
-    "2026-12-14",
-    "2026-12-15",
-    "2026-12-16",
-    "2026-12-23",
-    "2026-12-30",
-    "2027-01-05",
-    "2027-01-06",
-    "2027-01-15",
-    "2027-01-16",
-    "2027-01-20",
-    "2027-01-21",
-    "2027-01-22",
-    "2027-02-14",
-    "2027-02-15",
-    "2027-02-20",
-    "2027-03-15",
-    "2027-03-16",
-    "2027-03-22",
-    "2027-03-23",
-    "2027-04-14",
-    "2027-04-15",
-    "2027-05-06",
-    "2027-05-13",
-    "2027-05-15",
-    "2027-06-05",
-    "2027-06-12",
-    "2027-06-15",
-    "2027-06-22",
-    "2027-06-29",
-    "2027-07-05",
-    "2027-07-15",
-    "2027-07-30",
-    "2027-08-04",
-    "2027-08-15",
-    "2027-08-28",
-    "2027-09-03",
-    "2027-09-15",
-    "2027-09-26",
-    "2027-10-05",
-    "2027-10-06",
-    "2027-10-15",
-    "2027-10-17",
-    "2027-10-25",
-    "2027-11-15",
-    "2027-11-16",
-    "2027-11-23",
-    "2027-12-14",
-    "2027-12-15",
-    "2027-12-21"
-   ]
+   "New Delhi": [],
+   "London": []
   },
-  "boundaryEnds": [
-   {
-    "place": "New Delhi",
-    "date": "2027-12-17",
-    "limb": "nakshatra",
-    "page": "2027-12-16"
-   },
-   {
-    "place": "London",
-    "date": "2025-07-21",
-    "limb": "tithi",
-    "page": "2025-07-20"
-   },
-   {
-    "place": "London",
-    "date": "2026-08-11",
-    "limb": "nakshatra",
-    "page": "2026-08-10"
-   },
-   {
-    "place": "London",
-    "date": "2027-01-21",
-    "limb": "nakshatra",
-    "page": "2027-01-20"
-   }
-  ]
+  "boundaryEnds": []
  },
  "boundaryCases": [
   {
@@ -4595,7 +6295,7 @@
    "element": "Purnima Shukla",
    "drik": "Pratipada Krishna",
    "engine": "Purnima Shukla",
-   "margin": 0.26,
+   "margin": 0.2653,
    "printed": {
     "sunrise": {
      "on": "2026-06-30",
@@ -4617,9 +6317,13 @@
    "element": "Shravana",
    "drik": "Dhanishtha",
    "engine": "Shravana",
-   "margin": 0.27,
+   "margin": 0.2787,
    "printed": {
-    "sunrise": null,
+    "sunrise": {
+     "on": "2027-09-13",
+     "time": "06:05",
+     "source": "DRIK-DP3"
+    },
     "end": {
      "on": "2027-09-12",
      "time": "30:04+",
@@ -4634,10 +6338,19 @@
    "element": "Pushya",
    "drik": "Ashlesha",
    "engine": "Pushya",
-   "margin": 0.74,
+   "margin": 0.7503,
    "printed": {
-    "sunrise": null,
-    "end": null
+    "sunrise": {
+     "on": "2027-12-17",
+     "time": "07:07",
+     "source": "DRIK-DP3"
+    },
+    "end": {
+     "on": "2027-12-16",
+     "time": "31:07+",
+     "source": "DRIK-DP3"
+    },
+    "note": "The 2027-12-16 page's Nakshatra row reads 'Punarvasu upto 09:12 AM; Pushya upto 07:07 AM, Dec 17'; the 2027-12-17 page's reads 'Ashlesha upto 05:11 AM, Dec 18; Magha'."
    }
   },
   {
@@ -4647,10 +6360,19 @@
    "element": "Ekadashi Krishna",
    "drik": "Dwadashi Krishna",
    "engine": "Ekadashi Krishna",
-   "margin": 0.6,
+   "margin": 0.6022,
    "printed": {
-    "sunrise": null,
-    "end": null
+    "sunrise": {
+     "on": "2025-07-21",
+     "time": "05:09",
+     "source": "DRIK-DP3"
+    },
+    "end": {
+     "on": "2025-07-20",
+     "time": "29:08+",
+     "source": "DRIK-DP3"
+    },
+    "note": "The 2025-07-20 page's Tithi row reads 'Dashami upto 07:42 AM; Ekadashi upto 05:08 AM, Jul 21; Dwadashi'; the 2025-07-21 page's reads 'Dwadashi upto 02:35 AM, Jul 22; Trayodashi'."
    }
   },
   {
@@ -4660,10 +6382,19 @@
    "element": "Punarvasu",
    "drik": "Pushya",
    "engine": "Punarvasu",
-   "margin": 0.04,
+   "margin": 0.0488,
    "printed": {
-    "sunrise": null,
-    "end": null
+    "sunrise": {
+     "on": "2026-08-11",
+     "time": "05:40",
+     "source": "DRIK-DP3"
+    },
+    "end": {
+     "on": "2026-08-10",
+     "time": "29:39+",
+     "source": "DRIK-DP3"
+    },
+    "note": "The 2026-08-10 page's Nakshatra row reads 'Ardra upto 07:56 AM; Punarvasu upto 05:39 AM, Aug 11; Pushya'; the 2026-08-11 page's reads 'Pushya upto 03:29 AM, Aug 12; Ashlesha'."
    }
   },
   {
@@ -4673,10 +6404,19 @@
    "element": "Ardra",
    "drik": "Punarvasu",
    "engine": "Ardra",
-   "margin": 0.43,
+   "margin": 0.4323,
    "printed": {
-    "sunrise": null,
-    "end": null
+    "sunrise": {
+     "on": "2027-01-21",
+     "time": "07:54",
+     "source": "DRIK-DP3"
+    },
+    "end": {
+     "on": "2027-01-20",
+     "time": "31:53+",
+     "source": "DRIK-DP3"
+    },
+    "note": "The 2027-01-20 page's Nakshatra row reads 'Mrigashira upto 10:47 AM; Ardra upto 07:53 AM, Jan 21'; the 2027-01-21 page's reads 'Punarvasu upto 04:54 AM, Jan 22'."
    }
   },
   {
@@ -4686,7 +6426,7 @@
    "element": "Vyaghata",
    "drik": "Vyaghata kshaya",
    "engine": "no kshaya",
-   "margin": 0.33,
+   "margin": 0.3339,
    "printed": {
     "sunrise": {
      "on": "2026-09-29",
@@ -4707,7 +6447,7 @@
    "element": "Vyaghata",
    "drik": "Harshana",
    "engine": "Vyaghata",
-   "margin": 0.33,
+   "margin": 0.3339,
    "printed": {
     "sunrise": {
      "on": "2026-09-29",

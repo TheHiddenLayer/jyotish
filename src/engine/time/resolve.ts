@@ -40,7 +40,7 @@ import {
   type TimeGapInfo,
   type TimeResolution,
 } from '@shared/types'
-import { INDIA_HISTORICAL_OFFSETS, INDIA_HISTORICAL_ZONES } from '@shared/constants'
+import { INDIA_HISTORICAL_ZONES, indiaClocksOffered } from '@shared/constants'
 import { formatUtcOffsetBody } from '@shared/format'
 import { zoneRulesFor } from '@shared/tz'
 import { assertCivilDateInRange, isoOf, MIN_MS, TimeError, utcMsToJd, validateLocalDateTime, wallMs } from './civil'
@@ -99,15 +99,15 @@ function isIndiaZone(tz: string): boolean {
   return INDIA_HISTORICAL_ZONES.some((z) => runtimeZoneOf(z).toLowerCase() === key)
 }
 
-/** astro-core §4.5: Indian-subcontinent places before 1956-01-01. */
+/**
+ * astro-core §4.5: Indian-subcontinent places before 1956-01-01, the clocks whose period and place hold (Port-C rulings
+ * C87 and C123), read at the reading as entered.
+ */
 function indiaHistorical(input: ChartInput, settings: CalcSettings): HistoricalOffsetAlternative[] {
   const dt = input.dateTime
   const before1956 = dt.year < 1956
   if (!settings.core.time.indiaHistoricalWarning || !before1956 || !isIndiaZone(input.place.tz)) return []
-  return [
-    ...INDIA_HISTORICAL_OFFSETS.map((o) => ({ label: o.label, offsetMinutes: o.offsetMinutes })),
-    { label: 'LMT' as const, offsetMinutes: input.place.lon * 4 },
-  ]
+  return indiaClocksOffered(dt, input.place)
 }
 
 const OFFSET_MATCH_TOL = 1e-9

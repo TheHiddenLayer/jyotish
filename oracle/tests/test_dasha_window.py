@@ -6,8 +6,10 @@ inputs it cites (the fixture states of test/fixtures/instrument-states.json; PVR
 docs/spec/dashas.md V-13, V-17; PVR §16.3 and §32.2.2; New York's offsets for DA2-D-11 and D-12 from the system tz
 database through zoneinfo, as the spec's working took them), and from the DA §3.7 checks, which recompute every trial
 tree from the oracle's own dashas.py / chara.py; never from the TypeScript engine. DA §9 item 3: every DA2 and DA3
-vector with its pieces (DA §3.4), DA §9 item 2's chart born when Saturn's speed equals the mean node's (DA §3.5's
-knrao split, its edges against a 1-minute scan), and the section keys of DA §7.2 (the oracle twin row of ruling 16).
+vector with its pieces (DA §3.4); DA §9 item 2's two real Chara knrao charts, born when Saturn's speed equals the mean
+node's and 28.9 minutes after Mars passes Ketu in degree (DA §3.5's knrao split; E_struct against a 1-minute scan),
+and its two synthetic skies (the oracle's split points and chara_edges against a scan of every ms); and the section
+keys of DA §7.2 (the oracle twin row of ruling 16).
 Five extra checks are derived here (provenance 'derived', the working in each docstring or comment): DA2-O-DST, DS
 §1.2.2's oStar rule on a synthetic DST gap; the two knrao comparison edges of DA §3.5 on charts found by search; a
 station of the true node within U (DA §3.5's station split under core.nodes.type true) on a chart found by search; DA
@@ -40,6 +42,7 @@ from zoneinfo import ZoneInfo
 import _vec
 from _vec import Checker
 
+import numpy as np
 import pytest
 import swisseph as swe
 
@@ -1113,8 +1116,8 @@ def test_da2_true_node_station():
 def test_da2_sign_change_finder():
     """DA §3.5's sign-change finder (derived), on a synthetic speed over [-6 h, +6 h] that is negative on [a, a + 30
     min) only, a = -U + 2 h + 700000 ms (off the sample grid): at the 10-minute step (CHUNK_MS) both changes are found,
-    each the least ms with the later sign; at the 1-hour step both lie between the same two samples and cancel, the
-    limit DA §3.5 states for a pair of true-node stations closer than the step."""
+    each the least ms with the later sign; at the 1-hour step both lie between the same two samples and are not split,
+    the limit DA §3.5 states for two true-node stations between the same two samples (so less than the step apart)."""
     c = Checker("DA §3.5 sign-change finder")
     U = 21600 * 1000
     a = -U + 2 * 3600000 + 700000
@@ -1124,8 +1127,52 @@ def test_da2_sign_change_finder():
 
     c.eq("10-minute step: both changes", dw.sign_changes(positive, U, dw.CHUNK_MS), [a, a + 1800000])
     c.eq("CHUNK_MS is 10 minutes", dw.CHUNK_MS, 600000)
-    c.eq("1-hour step: the pair cancels between two samples", dw.sign_changes(positive, U, 3600000), [])
+    c.eq("1-hour step: the pair between two samples is not split", dw.sign_changes(positive, U, 3600000), [])
     c.done()
+
+
+def _chara_classify(jd, lat, lon):
+    """DA §3.5 Chara knrao E_struct's classification at k, from dashas.sidereal_body and dashas.ascendant_longitude
+    (Lahiri, the mean node, Ketu Rāhu + 180°), not through the module: (the Lagna's sign, the nine grahas' signs in
+    chara.GRAHAS order, degInSign(Ma) > degInSign(Ke), degInSign(Sa) > degInSign(Ra))."""
+    bodies = dict(zip(ch.GRAHAS[:7], [swe.SUN, swe.MOON, swe.MARS, swe.MERCURY, swe.JUPITER, swe.VENUS, swe.SATURN]))
+
+    def classify(k):
+        jk = dw.jd_at(jd, k)
+        lam = {g: d.sidereal_body(jk, body)[0] for g, body in bodies.items()}
+        lam["Ra"] = d.sidereal_body(jk, swe.MEAN_NODE)[0]
+        lam["Ke"] = d.norm(lam["Ra"] + 180.0)
+        signs = tuple(int(lam[g] // 30) for g in ch.GRAHAS)
+        return ((int(d.ascendant_longitude(jk, lat, lon) // 30),) + signs
+                + (lam["Ma"] % 30 > lam["Ke"] % 30, lam["Sa"] % 30 > lam["Ra"] % 30))
+
+    return classify
+
+
+# _chara_classify's components: 0 the Lagna's sign, 1..9 the grahas' signs, then the two knrao comparisons
+MA_KE, SA_RA = 10, 11
+
+
+def _minute_scan(c, label, classify, edges, U):
+    """DA §9 item 2: every edge of E_struct lies in a minute of a 1-minute scan of the classification whose ends
+    differ, every such minute holds exactly one edge, and each such minute's change bisected to the least ms is that
+    edge. Returns {edge: the components that change there}."""
+    grid = list(range(-U, U, 60000)) + [U]
+    changed = [(p, q) for p, q in zip(grid, grid[1:]) if classify(p) != classify(q)]
+    c.eq(label + ": edges found", len(edges) > 0, True)
+    c.eq(label + ": every edge lies in a changed minute", [x for x in edges if not any(p < x <= q for p, q in changed)],
+         [])
+    c.eq(label + ": every changed minute holds exactly one edge", [sum(p < x <= q for x in edges) for p, q in changed],
+         [1] * len(changed))
+    least = []
+    for p, q in changed:
+        before = classify(p)
+        while q - p > 1:
+            mid = (p + q) // 2
+            p, q = (mid, q) if classify(mid) == before else (p, mid)
+        least.append(q)
+    c.eq(label + ": each changed minute bisected to the least ms is its edge", least, edges)
+    return {e: [i for i, (x, y) in enumerate(zip(classify(e - 1), classify(e))) if x != y] for e in edges}
 
 
 def test_da2_saturn_mean_node_crossing():
@@ -1134,10 +1181,9 @@ def test_da2_saturn_mean_node_crossing():
     degInSign(Sa) - degInSign(Ra) stops being monotonic, so the crossing of the two speeds is a split point: the
     module's speed crossings of (Sa, Ra) hold one, within a second of that JD (the spec's JD and the birth's ΔT-held
     JD agree to 1e-5 d), where the sign of the speed difference (from dashas.sidereal_body, not through the module)
-    differs between e - 1 and e. Against a 1-minute scan of the classification (the Lagna's sign, the nine grahas'
-    signs, the two knrao comparisons, from dashas.sidereal_body and dashas.ascendant_longitude, not through the
-    module): every edge of E_struct lies in a minute whose ends differ, every such minute holds exactly one edge, and
-    each such minute's change bisected to the least ms is that edge."""
+    differs between e - 1 and e. Against a 1-minute scan of the classification (_minute_scan, not through the module):
+    every edge a change of the scan, and no comparison flips: every edge is a sign change, both comparisons the same
+    on either side (the chart claims only its sign edges)."""
     c = Checker("DA §3.5 Saturn and mean node speeds")
     lat, lon = CHENNAI
     jd, _ms = _birth(1997, 9, 4, 4, 30, 47, 330)
@@ -1156,32 +1202,210 @@ def test_da2_saturn_mean_node_crossing():
     c.close("the crossing (JD UT)", dw.jd_at(jd, e), crossing, 1e-5)
     c.eq("the speed difference's sign differs at e - 1 and e (SE)",
          (diff(dw.jd_at(jd, e - 1)) > 0) != (diff(dw.jd_at(jd, e)) > 0), True)
-    bodies = dict(zip(ch.GRAHAS[:7], [swe.SUN, swe.MOON, swe.MARS, swe.MERCURY, swe.JUPITER, swe.VENUS, swe.SATURN]))
+    changes = _minute_scan(c, "Saturn chart", _chara_classify(jd, lat, lon), sorted(ctx.edges), U)
+    c.eq("no comparison flips: every edge changes a sign and neither comparison",
+         {x: (bool(set(v) - {MA_KE, SA_RA}), bool(set(v) & {MA_KE, SA_RA})) for x, v in changes.items()},
+         {x: (True, False) for x in changes})
+    c.done()
 
-    def classify(k):
-        jk = dw.jd_at(jd, k)
-        lam = {g: d.sidereal_body(jk, body)[0] for g, body in bodies.items()}
-        lam["Ra"] = d.sidereal_body(jk, swe.MEAN_NODE)[0]
-        lam["Ke"] = d.norm(lam["Ra"] + 180.0)
-        signs = tuple(int(lam[g] // 30) for g in ch.GRAHAS)
-        return ((int(d.ascendant_longitude(jk, lat, lon) // 30),) + signs
-                + (lam["Ma"] % 30 > lam["Ke"] % 30, lam["Sa"] % 30 > lam["Ra"] % 30))
 
-    grid = list(range(-U, U, 60000)) + [U]
-    changed = [(p, q) for p, q in zip(grid, grid[1:]) if classify(p) != classify(q)]
-    edges = sorted(ctx.edges)
-    c.eq("edges found", len(edges) > 0, True)
-    c.eq("every edge lies in a changed minute", [x for x in edges if not any(p < x <= q for p, q in changed)], [])
-    c.eq("every changed minute holds exactly one edge", [sum(p < x <= q for x in edges) for p, q in changed],
-         [1] * len(changed))
-    least = []
-    for p, q in changed:
-        before = classify(p)
-        while q - p > 1:
-            mid = (p + q) // 2
-            p, q = (mid, q) if classify(mid) == before else (p, mid)
-        least.append(q)
-    c.eq("each changed minute bisected to the least ms is its edge", least, edges)
+def test_da2_mars_ketu_comparison_edge():
+    """DA §9 item 2's real comparison edge (derived; the spec's working, SWE with Lahiri and the mean node):
+    degInSign(Ma) = degInSign(Ke) = 10.734745° at JD 2451553.5424004770 (Mars 310.734745°, Ketu 280.734745°), Mars
+    gaining 0.828°/day on Ketu, and the birth 28.9 minutes later (Chennai 2000-01-10 07:00 IST), Chara knrao, U = 6 h,
+    mean nodes. Neither sign changes within ±U. The module's E_struct against a 1-minute scan of the classification
+    (_minute_scan, not through the module), and exactly one edge flips degInSign(Ma) > degInSign(Ke), from false to
+    true with every sign unchanged, within 1 s of SWE's instant (here the oracle's SE positions under ΔT held at the
+    birth's, which moves the instant by well under 1 ms)."""
+    c = Checker("DA §3.5 Mars and Ketu in degree")
+    lat, lon = CHENNAI
+    jd, _ms = _birth(2000, 1, 10, 7, 0, 0, 330)
+    crossing = 2451553.5424004770
+    ma, ra = d.sidereal_body(crossing, swe.MARS), d.sidereal_body(crossing, swe.MEAN_NODE)
+    ke = d.norm(ra[0] + 180.0)
+    c.close("Mars at the crossing (°)", ma[0], 310.734745, 1e-6)
+    c.close("Ketu at the crossing (°)", ke, 280.734745, 1e-6)
+    c.close("Mars gains on Ketu (°/day)", ma[2] - ra[2], 0.828, 1e-3)
+    c.close("the birth 28.9 minutes after the crossing", (jd - crossing) * 1440, 28.9, 0.05)
+    U = 21600 * 1000
+    ctx = dw.envelope_context("chara", jd, lat, lon, DEFAULTS, 21600)
+    classify = _chara_classify(jd, lat, lon)
+    ends = (classify(-U), classify(U))
+    c.eq("neither Mars's sign nor Ketu's changes within ±U (Aq, Cp)",
+         [(x[1 + ch.GRAHAS.index("Ma")], x[1 + ch.GRAHAS.index("Ke")]) for x in ends], [(10, 9)] * 2)
+    changes = _minute_scan(c, "Mars chart", classify, sorted(ctx.edges), U)
+    flips = [x for x, v in changes.items() if MA_KE in v]
+    c.eq("exactly one edge flips degInSign(Ma) > degInSign(Ke), nothing else changing there",
+         [changes[x] for x in flips], [[MA_KE]])
+    for e in flips:
+        c.eq("from false to true", (classify(e - 1)[MA_KE], classify(e)[MA_KE]), (False, True))
+        c.close("within 1 s of SWE's instant (JD UT)", dw.jd_at(jd, e), crossing, SEC)
+    c.done()
+
+
+# DA §9 item 2's synthetic skies: each body a longitude and a speed (°/day) of t, the trial offset in ms as a float
+# (exact: |t| < 2^53), written so that a Python float and a numpy float64 array give the same bits; the bodies not
+# named sit mid-sign and move linearly
+SYN_U = 21600 * 1000
+SYN_A, SYN_W = 1e-22, 900000.0
+SYN_C = (2 / 3) * SYN_A * SYN_W ** 3 - SYN_A * SYN_W * 1e10
+
+
+def _linear(lon0, speed):
+    return (lambda t: lon0 + speed * t / MS), (lambda t: speed + 0.0 * t)
+
+
+def _synthetic_bodies(sky):
+    """(a): Rāhu 145.5 - 0.053 t / MS, speed -0.053; Saturn 355.5 - 0.053 t / MS + 2.5e-18 (t - 1500000)^2 - 1e-7,
+    speed -0.053 + 5e-18 (t - 1500000) MS: degInSign(Sa) - degInSign(Ra) = 2.5e-18 (t - 1500000)^2 - 1e-7, below 0
+    for |t - 1500000| < 200000, and the two speeds equal at t = 1500000. (b): Rāhu 150 + A (w^2 tau - tau^3 / 3) + C,
+    tau = t - 1800000, w = 900000, A = 1e-22, C = (2/3) A w^3 - A w 1e10, speed A (w^2 - tau^2) MS: stations at
+    tau = -w (Rāhu 150 - A w 1e10 = 150 - 9e-7°, in Leo) and tau = w (Virgo), and Mars's speed 0.003°/day equal to
+    the node's twice between them."""
+    bodies = {"As": _linear(15.0, 0.0), "Su": _linear(45.0, 1.0), "Mo": _linear(75.0, 13.0),
+              "Ma": _linear(100.0, 0.003), "Me": _linear(195.0, 1.2), "Ju": _linear(225.0, 0.1),
+              "Ve": _linear(255.0, 1.1)}
+    if sky == "a":
+        bodies["Sa"] = (lambda t: 355.5 - 0.053 * t / MS + 2.5e-18 * ((t - 1500000.0) * (t - 1500000.0)) - 1e-7,
+                        lambda t: -0.053 + 5e-18 * (t - 1500000.0) * MS)
+        bodies["Ra"] = _linear(145.5, -0.053)
+    else:
+        bodies["Sa"] = _linear(285.0, 0.05)
+
+        def node(t):
+            tau = t - 1800000.0
+            return 150.0 + SYN_A * (SYN_W * SYN_W * tau - tau * tau * tau / 3.0) + SYN_C
+
+        bodies["Ra"] = (node, lambda t: SYN_A * (SYN_W * SYN_W - (t - 1800000.0) * (t - 1800000.0)) * MS)
+    return bodies
+
+
+class _SyntheticSky:
+    """A sky for dasha_window.chara_edges (DA §6's SkyAt): pos(g, k) -> (longitude, speed) of the formulas at t =
+    float(k), Ketu Rāhu + 180° with Rāhu's speed (DS §5.7; astro-core §3.1), and `nodes` (core.nodes.type), which sets
+    the nodes' sampling step."""
+
+    def __init__(self, bodies, nodes):
+        self.bodies, self.nodes = bodies, nodes
+
+    def pos(self, g, k):
+        if g == "Ke":
+            ra, speed = self.pos("Ra", k)
+            return d.norm(ra + 180.0), speed
+        lon, speed = self.bodies[g]
+        return d.norm(lon(float(k))), speed(float(k))
+
+    def lon_of(self, g, k):
+        return self.pos(g, k)[0]
+
+
+def _vnorm(x):
+    """dashas.norm on a numpy array, the same operations."""
+    r = np.fmod(x, 360.0)
+    r = np.where(r < 0, r + 360.0, r)
+    return np.where(r >= 360.0, r - 360.0, r)
+
+
+def _ms_scan(bodies, knrao, U, chunk=1 << 22):
+    """A scan of every integer ms of [-U, U] (numpy, the formulas evaluated as _SyntheticSky evaluates them, not
+    through the module): {"edges": the k with c(k) != c(k - 1), c the Chara classification (the ten signs, and under
+    knrao the two comparisons), "station <g>": the changes of speed < 0 of Ma, Me, Ju, Ve, Sa, Ra, "cross <A><B>":
+    the changes of speed(A) - speed(B) < 0 of the knrao pairs}, each the least ms with the later value."""
+    out = {}
+    for lo in range(-U, U + 1, chunk):
+        k = np.arange(max(lo - 1, -U), min(lo + chunk, U + 1), dtype=np.int64)
+        t = k.astype(np.float64)
+        lon = {g: _vnorm(f(t)) for g, (f, _s) in bodies.items()}
+        lon["Ke"] = _vnorm(lon["Ra"] + 180.0)
+        speed = {g: s(t) for g, (_f, s) in bodies.items()}
+        speed["Ke"] = speed["Ra"]
+        cols = {"sign %s" % g: np.floor(lon[g] / 30.0) for g in dw.CHARA_POINTS}
+        if knrao:
+            deg = {g: lon[g] - 30.0 * np.floor(lon[g] / 30.0) for g in ("Ma", "Ke", "Sa", "Ra")}
+            cols["Ma>Ke"], cols["Sa>Ra"] = deg["Ma"] > deg["Ke"], deg["Sa"] > deg["Ra"]
+        flags = {"station %s" % g: speed[g] < 0 for g in ("Ma", "Me", "Ju", "Ve", "Sa", "Ra")}
+        flags.update({"cross %s%s" % (A, B): speed[A] - speed[B] < 0 for A, B in dw.KNRAO_PAIRS})
+        moved = np.zeros(len(k) - 1, dtype=bool)
+        for col in cols.values():
+            moved |= col[1:] != col[:-1]
+        out.setdefault("edges", []).extend(k[1:][moved].tolist())
+        for name, col in flags.items():
+            out.setdefault(name, []).extend(k[1:][col[1:] != col[:-1]].tolist())
+    return out
+
+
+def test_da2_synthetic_sky_a():
+    """DA §9 item 2, synthetic sky (a) (derived, _synthetic_bodies), Chara knrao, mean nodes, U = 6 h: Saturn's degree
+    dips below Rāhu's for 400000 ms inside the 10-minute cell [1200000, 1800000], the two speeds equal at its middle
+    and no station. The module's split points are the stations (none) and the knrao speed crossings: (Sa, Ra)
+    [1500000], (Ma, Ke) none; its E_struct (chara_edges) is the two flips of degInSign(Sa) > degInSign(Ra), near
+    1300001 and 1700001, every sign unchanged; each equals a scan of every ms (_ms_scan). The classification is the
+    same at the cell's ends, so a sampling of the comparison alone, at 10 minutes, sees neither flip."""
+    c = Checker("DA §9 item 2 synthetic sky (a)")
+    bodies = _synthetic_bodies("a")
+    sky = _SyntheticSky(bodies, "mean")
+    scan = _ms_scan(bodies, True, SYN_U)
+    c.eq("stations: none (module), none (scan)",
+         ({g: dw.stations(sky, g, SYN_U) for g in dw.CHARA_POINTS if dw.stations(sky, g, SYN_U)},
+          {n: v for n, v in scan.items() if n.startswith("station") and v}), ({}, {}))
+    c.eq("the split: Sa/Ra speeds equal at 1500000 (module = scan)",
+         (dw.speed_crossings(sky, "Sa", "Ra", SYN_U), scan["cross SaRa"]), ([1500000], [1500000]))
+    c.eq("Ma/Ke speeds never equal (module = scan)", (dw.speed_crossings(sky, "Ma", "Ke", SYN_U), scan["cross MaKe"]),
+         ([], []))
+    edges = sorted(dw.chara_edges(sky, SYN_U, "knrao"))
+    c.eq("E_struct = the scan's edges", edges, scan["edges"])
+    c.eq("two edges, within 1 ms of 1300001 and 1700001, both in the cell (1200000, 1800000]",
+         (len(edges), [abs(e - x) <= 1 for e, x in zip(edges, (1300001, 1700001))],
+          all(1200000 < e <= 1800000 for e in edges)), (2, [True, True], True))
+
+    def flag(k):
+        return ch.deg_in_sign(sky.lon_of("Sa", k)) > ch.deg_in_sign(sky.lon_of("Ra", k))
+
+    c.eq("Sa > Ra: true, false, true across the edges (a dip of 400000 ms)",
+         [x for e in edges for x in (flag(e - 1), flag(e))] + [max(edges, default=0) - min(edges, default=0)],
+         [True, False, False, True, 400000])
+    c.eq("every sign unchanged on [-U, U]",
+         [ch.sign_of(sky.lon_of(g, -SYN_U)) == ch.sign_of(sky.lon_of(g, SYN_U)) for g in dw.CHARA_POINTS],
+         [True] * len(dw.CHARA_POINTS))
+    c.eq("the cell's ends agree", flag(1200000) == flag(1800000), True)
+    c.done()
+
+
+def test_da2_synthetic_sky_b():
+    """DA §9 item 2, synthetic sky (b) (derived, _synthetic_bodies), Chara bphs, U = 6 h: a node with stations at
+    900000 and 2700001 ms (the least ms of each change of the class speed < 0: for Rāhu the sign of its speed, not its
+    reported retrograde, AC §3.2), both in the clock hour [0, 3600000], and Mars's speed equal to the node's twice
+    between them. Under core.nodes.type 'true' (the nodes sampled every 10 minutes) the module's stations of Rāhu, and
+    Ketu's (Rāhu's), are those two and its (Ma, Ke) speed crossings the other two of the four splits; under 'mean'
+    (hourly) none. Its E_struct under 'true' equals a scan of every ms: three Le/Vi edges of Rāhu (with Ketu's Aq/Pi at
+    the same ms), two of them, the node's dip below the cusp around its first station, inside the 10-minute cell
+    (600000, 1200000]; under 'mean' neither of those two is found."""
+    c = Checker("DA §9 item 2 synthetic sky (b)")
+    bodies = _synthetic_bodies("b")
+    true, mean = _SyntheticSky(bodies, "true"), _SyntheticSky(bodies, "mean")
+    scan = _ms_scan(bodies, False, SYN_U)
+    c.eq("the scan's stations: Rāhu at 900000 and 2700001, no other", {n: v for n, v in scan.items()
+                                                                       if n.startswith("station") and v},
+         {"station Ra": [900000, 2700001]})
+    c.eq("true: the stations (module) = the scan's, Ketu's Rāhu's, no other",
+         {g: dw.stations(true, g, SYN_U) for g in dw.CHARA_POINTS if dw.stations(true, g, SYN_U)},
+         {"Ra": scan["station Ra"], "Ke": scan["station Ra"]})
+    crossings = dw.speed_crossings(true, "Ma", "Ke", SYN_U)
+    c.eq("true: the Ma/Ke speed crossings (module) = the scan's, two between the stations",
+         (crossings, len(crossings), all(900000 < x < 2700001 for x in crossings)), (scan["cross MaKe"], 2, True))
+    c.eq("mean (hourly): no station and no crossing",
+         ([g for g in dw.CHARA_POINTS if dw.stations(mean, g, SYN_U)], dw.speed_crossings(mean, "Ma", "Ke", SYN_U)),
+         ([], []))
+    edges = sorted(dw.chara_edges(true, SYN_U, "bphs"))
+    c.eq("true: E_struct = the scan's edges", edges, scan["edges"])
+    leo, virgo = SIGN["Le"], SIGN["Vi"]
+    c.eq("true: three edges, each Rāhu's Le/Vi (Vi, Le, Vi, Le) and Ketu's Aq/Pi at the same ms",
+         [(ch.sign_of(true.lon_of("Ra", e - 1)), ch.sign_of(true.lon_of("Ra", e)),
+           ch.sign_of(true.lon_of("Ke", e - 1)), ch.sign_of(true.lon_of("Ke", e))) for e in edges],
+         [(virgo, leo, SIGN["Pi"], SIGN["Aq"]), (leo, virgo, SIGN["Aq"], SIGN["Pi"]),
+          (virgo, leo, SIGN["Pi"], SIGN["Aq"])])
+    c.eq("true: two edges inside (600000, 1200000]", [e for e in edges if 600000 < e <= 1200000], edges[:2])
+    c.eq("mean: neither of those two", [e for e in dw.chara_edges(mean, SYN_U, "bphs") if 600000 < e <= 1200000], [])
     c.done()
 
 

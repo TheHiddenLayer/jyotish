@@ -552,7 +552,7 @@
    "ut": "2025-05-18T14:04Z",
    "fit": {
     "why": "The page names no node type, ayanāṃśa or time zone. The expected value reads the minute as UTC and the node as the mean node, which the fit identifies, under Lahiri, which the page does not name.",
-    "meanNode330Ut": "2025-05-18T14:04:34Z",
+    "meanNode330Ut": "2025-05-18T14:04:33Z",
     "trueNode330Ut": "2025-05-29T18:47:37Z",
     "istReadingUt": "2025-05-18T08:34Z",
     "istReading": "2:04 PM read as IST leaves the mean node 0.012° from 330°, outside the tolerance"
@@ -656,6 +656,12 @@
      "case": "ref-2000",
      "body": "Mo"
     }
+   },
+   "computed": {
+    "fields": [
+     "figures"
+    ],
+    "by": "the engine (SE 2.10.04) under vitest, IR-SKY §12 de440.probe.ts"
    }
   },
   {
@@ -917,7 +923,7 @@
    "printed": "new moon",
    "settings": {},
    "toleranceSeconds": 60,
-   "toleranceWhy": "the minute printed plus PAC/DRIK − SE offsets up to 0.57 min (panchanga §17.3)"
+   "toleranceWhy": "IR-SKY §6.2: the printed minute (up to 60 s from the instant when truncated, 30 s when rounded) and the almanac's offset from SE (panchanga §17.3: up to 0.57 min) can together exceed 60 s; the largest difference observed over V-PA1-01 … 06 is 38.3 s"
   },
   {
    "id": "V-PA1-02",
@@ -930,7 +936,7 @@
    "printed": "first quarter",
    "settings": {},
    "toleranceSeconds": 60,
-   "toleranceWhy": "the minute printed plus PAC/DRIK − SE offsets up to 0.57 min (panchanga §17.3)"
+   "toleranceWhy": "IR-SKY §6.2: the printed minute (up to 60 s from the instant when truncated, 30 s when rounded) and the almanac's offset from SE (panchanga §17.3: up to 0.57 min) can together exceed 60 s; the largest difference observed over V-PA1-01 … 06 is 38.3 s"
   },
   {
    "id": "V-PA1-03",
@@ -946,7 +952,7 @@
     "panchanga.calendarAyanamsa": "LAHIRI"
    },
    "toleranceSeconds": 60,
-   "toleranceWhy": "the minute printed plus PAC/DRIK − SE offsets up to 0.57 min (panchanga §17.3)",
+   "toleranceWhy": "IR-SKY §6.2: the printed minute (up to 60 s from the instant when truncated, 30 s when rounded) and the almanac's offset from SE (panchanga §17.3: up to 0.57 min) can together exceed 60 s; the largest difference observed over V-PA1-01 … 06 is 38.3 s",
    "contrast": {
     "settings": {
      "core.ayanamsa.mode": "RAMAN",
@@ -975,7 +981,7 @@
     "panchanga.calendarAyanamsa": "LAHIRI"
    },
    "toleranceSeconds": 60,
-   "toleranceWhy": "the minute printed plus PAC/DRIK − SE offsets up to 0.57 min (panchanga §17.3)"
+   "toleranceWhy": "IR-SKY §6.2: the printed minute (up to 60 s from the instant when truncated, 30 s when rounded) and the almanac's offset from SE (panchanga §17.3: up to 0.57 min) can together exceed 60 s; the largest difference observed over V-PA1-01 … 06 is 38.3 s"
   },
   {
    "id": "V-PA1-05",
@@ -988,7 +994,7 @@
    "printed": "2026-06-15 New Delhi: Śūla (yoga 9) ends",
    "settings": {},
    "toleranceSeconds": 60,
-   "toleranceWhy": "the minute printed plus PAC/DRIK − SE offsets up to 0.57 min (panchanga §17.3)"
+   "toleranceWhy": "IR-SKY §6.2: the printed minute (up to 60 s from the instant when truncated, 30 s when rounded) and the almanac's offset from SE (panchanga §17.3: up to 0.57 min) can together exceed 60 s; the largest difference observed over V-PA1-01 … 06 is 38.3 s"
   },
   {
    "id": "V-PA1-06",
@@ -1001,7 +1007,7 @@
    "printed": "2026-06-15 New Delhi: Mṛgaśirā ends (66°40′)",
    "settings": {},
    "toleranceSeconds": 60,
-   "toleranceWhy": "the minute printed plus PAC/DRIK − SE offsets up to 0.57 min (panchanga §17.3)"
+   "toleranceWhy": "IR-SKY §6.2: the printed minute (up to 60 s from the instant when truncated, 30 s when rounded) and the almanac's offset from SE (panchanga §17.3: up to 0.57 min) can together exceed 60 s; the largest difference observed over V-PA1-01 … 06 is 38.3 s"
   },
   {
    "id": "V-PA1-07",
@@ -1015,7 +1021,7 @@
    "working": "E13A-X's PAC-SU-2026: the root of the 8-point Lagrange interpolant of the printed daily Sun longitudes (test/fixtures/external/E13a.json), converted from TT to UT with the engine's ΔT",
    "settings": {},
    "toleranceSeconds": 10,
-   "toleranceWhy": "E13A-X's tolerance for the Sun's crossings (PAC-SU-2026)"
+   "toleranceWhy": "IR-SKY §6.2: E13A-X's tolerance for the Sun's crossings (PAC-SU-2026), which covers the Lagrange root of the printed daily values and the TT to UT conversion; observed +0.4 s"
   },
   {
    "id": "V-PA1-08",
@@ -1056,10 +1062,11 @@
    "rule": "IR-SKY §4.4",
    "provenance": "derived",
    "channel": "phaseKRate",
-   "jdUt": 2460682.4972222,
+   "ut": "2025-01-06T23:56Z",
    "working": "IR-SKY §6.2 V-PA1-10: k̇ = [R²(Dc − R)ċ + R²(1 − c²)Ḋ − RD(1 − c²)Ṙ] / (2ρ³) with SE's geocentric Lahiri positions and rates at the instant; a central difference of k over ±0.001 d agrees to 1.2e-8",
    "expected": 0.1139302,
    "tolerance": 1e-06,
+   "toleranceWhy": "IR-SKY §6.2: the §4.4 rate agrees with a central difference of k within 6.4e-7 per day (§4.4), and the expected value is printed to 7 decimals (5e-8)",
    "computed": {
     "fields": [
      "expected"

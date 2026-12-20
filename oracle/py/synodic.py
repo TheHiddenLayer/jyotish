@@ -1,5 +1,5 @@
-"""Independent oracle: the synodic cycle (request SU1 `synodicCycle`) and the `synodic-ext` cross-check section (package
-IR-SU, "+O").
+"""Independent oracle: the synodic cycle (request SU1 `synodicCycle`), the leg sense of SU1's six grahas that SU2's
+elongation series carries (SU §4.1, SCOPE C3, C29) and the `synodic-ext` cross-check section (package IR-SU, "+O").
 
 Written only from docs/spec/redesign/IR-SU.md (cited as SU §x), with existing oracle helpers for the quantities the
 spec delegates elsewhere:
@@ -16,6 +16,8 @@ Instants are jdUt (UT1 JD, float64). A grid point is an integer JD UT; grid inte
 Public entry points:
     settings(overrides)                                    -> flat settings dict (SU §1)
     synodic_cycle(body, jd_ut, overrides, place, signal)   -> SynodicCycle (SU §1-§2)
+    sense_points(start, end)                               -> the points of the step-1 grid over a window (SU §4.1)
+    leg_sense(body, start, end, s)                         -> ElongationSeries.sense, or None (SU §4.1)
     synodic_ext(case)                                      -> the `synodic-ext` dump object (SU §8.1)
     TOLERANCE(path), VARIANTS                              -> compare.py / dump.py hooks (SU §8.1)
 """
@@ -46,7 +48,7 @@ RANK_FLIP, RANK_CONJ, RANK_ELONG, RANK_STATION, RANK_SWITCH = range(5)
 
 # SU §2.8
 SOURCE = ("IR-SU §2: elongation from the Sun in the chart frame · combustion astro-core §7.2 (Sūrya Siddhānta "
-          "9.2–9.9) · stations transits §2–§3")
+          "9.2–9.9, 10.1) · stations transits §2–§3")
 
 # ---------------------------------------------------------------------------------------------
 # SU §1 settings; SU §8.1 the calc-patch leaves this section implements
@@ -128,8 +130,6 @@ class _Sky:
         self.jd_ut = jd_ut
         self.topo = None
         if s["core.positions.topocentric"]:
-            if place is None:
-                raise SynodicError("INVALID_INPUT", "topocentric positions need the chart's place")
             self.topo = (place["lon"], place["lat"], float(place.get("alt", 0.0) or 0.0))
         self.signal = signal
         self.evals = 0
@@ -318,7 +318,8 @@ def synodic_cycle(body, jd_ut, overrides=None, place=None, signal=None):
     """SU1 `synodicCycle` (SU §1-§2): the synodic cycle of `body` containing the instant `jd_ut`.
 
     overrides: {dotted calc path: value} over the defaults and the dump case's patch (settings()). place: the chart's
-    place {"lat", "lon", "alt"}, read only under core.positions.topocentric (SU §1). signal: any object with a boolean
+    place {"lat", "lon", "alt"}, read only under core.positions.topocentric (SU §1), where it is required: SU §1 names
+    no error for a missing place, since a chart always carries one. signal: any object with a boolean
     `aborted` (SU §1 cancellation). Returns {body, start, end, legs, events, arcs, legAt, source} (IC §4 SynodicCycle);
     raises SynodicError (SU §1)."""
     s = settings(overrides)
@@ -433,6 +434,56 @@ def synodic_cycle(body, jd_ut, overrides=None, place=None, signal=None):
 
     return {"body": body, "start": start, "end": end, "legs": legs, "events": out_events, "arcs": arcs,
             "legAt": leg_at, "source": SOURCE}
+
+
+# ---------------------------------------------------------------------------------------------
+# SU §4.1 the leg sense of SU1's six grahas over an SU2 window (SCOPE C3, C29)
+# ---------------------------------------------------------------------------------------------
+
+
+def sense_points(start, end):
+    """SU §4.1 item 1: the points p_0 < p_1 < … < p_m, the distinct sample instants of the step-1 grid of IR-SKY §2.1
+    over [start, end]: the integers from floor(start) to ceil(end), except that start replaces floor(start) when
+    floor(start) lies before the ephemeris range and end replaces ceil(end) when ceil(end) lies after it."""
+    lo, hi = math.floor(start), math.ceil(end)
+    points = [float(k) for k in range(lo, hi + 1)]
+    if lo < astro.JD_MIN:
+        points[0] = start
+    if hi > astro.JD_MAX:
+        points[-1] = end
+    return points
+
+
+def leg_sense(body, start, end, s):
+    """SU §4.1 `ElongationSeries.sense` over the window [start, end] (checked by the series, IR-SKY §3.1) under the
+    settings snapshot s: None for every body other than SU1's six grahas (SU §1: Mo, Ma, Me, Ju, Ve, Sa), so for Rāhu
+    and Ketu; for the six {atStart, turns: [{jdUt, sense}]}, by the one rule below with no special case: r is read at
+    every point for the Moon, Mars, Jupiter and Saturn too, although it keeps one sign for them over the whole range
+    (SU §4.1 "never turn"), so they never turn.
+
+    r, `rising` and `refine` are SU1's (SU §0.2, §2.1): r is the difference of the geocentric speeds under every
+    setting (SU §0.3), so the observer is never read and the result is the same under topocentric settings. Each pair
+    (p_i, p_(i+1)) of sense_points with rising(p_i) != rising(p_(i+1)) holds one turn g_i = refine(rising, p_i,
+    p_(i+1)), with the sense 'east' from g_i on when rising(p_(i+1)) and 'west' when not (item 2). atStart is the
+    sense from g_0 on when the pair (p_0, p_1) holds a turn with g_0 <= start, else 'east' when rising(p_0) and 'west'
+    when not (item 3); turns lists those with start < g_i < end, in time order (item 4)."""
+    if body not in BODIES:
+        return None
+    geo = dict(s)
+    geo["core.positions.topocentric"] = False
+    sky = _Sky(body, start, geo, None, None)
+    points = sense_points(start, end)
+    at_start = "east" if sky.rising(points[0]) else "west"
+    turns = []
+    for a, b in zip(points, points[1:]):
+        if sky.rising(a) != sky.rising(b):
+            g = refine(sky.rising, a, b)
+            sense = "east" if sky.rising(b) else "west"
+            if g <= start:  # only the pair (p_0, p_1) can hold it, since p_0 <= start < p_1
+                at_start = sense
+            elif g < end:
+                turns.append({"jdUt": g, "sense": sense})
+    return {"atStart": at_start, "turns": turns}
 
 
 # ---------------------------------------------------------------------------------------------

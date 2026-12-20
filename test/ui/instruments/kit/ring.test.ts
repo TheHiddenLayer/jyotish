@@ -18,7 +18,7 @@ import { circleTheta, wrap180, type CircleFrame, type RulerFrame } from '../../.
 import { testTextWidth as kitMeasure } from '../../../../src/renderer/src/model/layout'
 import { BEZEL, LEADER_CLEAR_PX, RANGE_MIN_DEG, bezel, grahaTick, placeRingLabels, ringMinSep } from '../../../../src/renderer/src/instruments/kit/ring'
 import { ruler, rulerMark } from '../../../../src/renderer/src/instruments/kit/ruler'
-import { SceneBuilder, sectorD, type Box, type Mark, type Pt } from '../../../../src/renderer/src/instruments/kit/scene'
+import { SceneBuilder, sectorD, type Box, type Mark, type Pt, type Scene } from '../../../../src/renderer/src/instruments/kit/scene'
 
 const SIGNS = ['Ar', 'Ta', 'Ge', 'Cn', 'Le', 'Vi', 'Li', 'Sc', 'Sg', 'Cp', 'Aq', 'Pi']
 const NAKS = ['Aśv', 'Bha', 'Kṛt', 'Roh', 'Mṛg', 'Ārd', 'Pun', 'Puṣ', 'Āśl', 'Mag', 'PPh', 'UPh', 'Has', 'Cit', 'Svā', 'Viś', 'Anu', 'Jye', 'Mūl', 'PĀṣ', 'UĀṣ', 'Śra', 'Dha', 'Śat', 'PBh', 'UBh', 'Rev']
@@ -205,6 +205,24 @@ describe('a mark of the state, over a base (the dynamic layer)', () => {
     const a = auditScene(s)
     expect(a.angleErrMax).toBeLessThan(1e-9)
     expect(() => grahaTick(SceneBuilder.over(b, kitMeasure), 'sky', f, 10, null, 200, 220, 'Su')).toThrow('a scene over a base adds no static mark')
+  })
+
+  it('ruler: labelled every 10° by default, every 5° with labelStep 5 (the Kāraka Ladder’s axis); the ticks the same', () => {
+    const rf: RulerFrame = { x0: 20, P: 540 }
+    const at = (step?: 5 | 10): Scene => {
+      const sb = new SceneBuilder(600, 100, kitMeasure)
+      sb.frame('F6', { kind: 'ruler', f: rf })
+      if (step === undefined) ruler(sb, 'F6', rf, 60)
+      else ruler(sb, 'F6', rf, 60, step)
+      return sb.build()
+    }
+    expect(at().text.map((t) => t.text)).toEqual(['0°', '10°', '20°', '30°'])
+    expect(at(10).text.map((t) => t.text)).toEqual(['0°', '10°', '20°', '30°'])
+    const five = at(5)
+    expect(five.text.map((t) => t.text)).toEqual(['0°', '5°', '10°', '15°', '20°', '25°', '30°'])
+    expect(five.static).toEqual(at().static)
+    expect(five.counts).toEqual(at().counts)
+    expect(auditPasses(auditScene(five))).toBe(true)
   })
 
   it('rulerMark: a tick or a range drawn into the dynamic layer over a base; the static default throws there', () => {

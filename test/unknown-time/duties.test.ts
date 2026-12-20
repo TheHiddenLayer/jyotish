@@ -375,6 +375,9 @@ describe('UT-12 unknown-ext', () => {
       'indeterminate_conditional',
       'lat_range',
       'varga_deg_arcs', // UT-12, since the Wave 2A residue (UT-8 vargaDegArcs)
+      'moon_padas', // UT-12, since 2026-12-13 (UT-5 moonPadas)
+      'varas', // UT-12, since 2026-12-13 (UT-5.1)
+      'ayanamsa_range', // UT-12, since 2026-12-17 (UT-8.1, C149)
     ])
     // x = 2461400.25 + 0.5 + 5.5/24 → JDN 2461400 (2026-12-25); U0 = JDN − 0.5 − 5.5/24
     expect(d.date).toBe('2026-12-25')
@@ -392,9 +395,10 @@ describe('UT-12 unknown-ext', () => {
       // Sun-based `upagrahas.<name>[.sign]`; in the same residue the strength keys `strength.shadbala.<C>[.<P>]`,
       // `strength.shadbala.saptavargaja.<V>[.<P>]` and `strength.ishtaKashta[.<P>]`; since 2026-12-10 the context's
       // `strength.ahargana` and `strength.moonPakshaBenefic`, the six time-based `upagrahas.<u>` with their points'
-      // `vargas.<K>.<X>.sign` / `.sameAsD1`, and the per-fact keys of the state walk UT-7.1(d))
+      // `vargas.<K>.<X>.sign` / `.sameAsD1`, and the per-fact keys of the state walk UT-7.1(d); since 2026-12-13 the
+      // sign's lord `vargas.<K>.<P>.signLord`; since 2026-12-15 the D1 exaltation key `dignity.<P>.exalted`, SCOPE C98)
       expect(k).toMatch(
-        /^(bodies\.\w\w\.(sign|nakshatra|pada|motion)|vargas\.D\d+\.\w\w(\.sign|\.dignity|\.sameAsD1)?|tara\.\w\w|avasthas\.(baladi|jagradadi|deeptadi)\.\w\w|natures\.(Mo|Me)|panchanga\.\w+|dignity\.combustion\.\w\w(\.orb)?|dignity\.yuddha\.\w\w|points\.pushkara\.\w\w|upagrahas\.(dhuma|vyatipata|parivesha|indrachapa|upaketu)(\.sign)?|upagrahas\.(gulika|mandi|kaala|mrityu|ardhaprahara|yamaghantaka)|strength\.((shadbala\.\w+(\.D\d+)?|ishtaKashta)(\.(Su|Mo|Ma|Me|Ju|Ve|Sa))?|ahargana|moonPakshaBenefic)|karakas\.(\w+|MK\/PK|\w\w\.advancement)|arudhas\.D\d+\.(A\d+(\.lord)?|UL|colord\.(scorpio|aquarius))|vargas\.D\d+\.occupants\.\d+|argala\.(\d+|AL)(\.\d+\/\d+)?|ashtakavarga\.[\w.]+|dignity\.aspects\.\w\w\.(full|partial))$/,
+        /^(bodies\.\w\w\.(sign|nakshatra|pada|motion)|vargas\.D\d+\.\w\w(\.sign|\.signLord|\.dignity|\.sameAsD1)?|tara\.\w\w|avasthas\.(baladi|jagradadi|deeptadi)\.\w\w|natures\.(Mo|Me)|panchanga\.\w+|dignity\.combustion\.\w\w(\.orb)?|dignity\.yuddha\.\w\w|dignity\.\w\w\.exalted|points\.pushkara\.\w\w|upagrahas\.(dhuma|vyatipata|parivesha|indrachapa|upaketu)(\.sign)?|upagrahas\.(gulika|mandi|kaala|mrityu|ardhaprahara|yamaghantaka)|strength\.((shadbala\.\w+(\.D\d+)?|ishtaKashta)(\.(Su|Mo|Ma|Me|Ju|Ve|Sa))?|ahargana|moonPakshaBenefic)|karakas\.(\w+|MK\/PK|\w\w\.advancement)|arudhas\.D\d+\.(A\d+(\.lord)?|UL|colord\.(scorpio|aquarius))|vargas\.D\d+\.occupants\.\d+|argala\.(\d+|AL)(\.\d+\/\d+)?|ashtakavarga\.[\w.]+|dignity\.aspects\.\w\w\.(full|partial))$/,
       )
     }
     expect(d.indeterminate_conditional).toContain('bodies.Mo.nakshatra')
@@ -404,6 +408,10 @@ describe('UT-12 unknown-ext', () => {
     expect(d.indeterminate_conditional).toContain('strength.ishtaKashta.Su')
     expect(d.indeterminate_conditional.filter((k) => k.startsWith('strength.shadbala.naisargika'))).toEqual([])
     expect(d.indeterminate_conditional).not.toContain('strength')
+    // UT-8.1 (C149): the displayed ayanāṃśa's range over the case window, the case instant's value inside it
+    expect(Object.keys(d.ayanamsa_range)).toEqual(['lo', 'hi'])
+    expect(d.ayanamsa_range.lo).toBeLessThanOrEqual(chart.ayanamsa.displayDeg)
+    expect(chart.ayanamsa.displayDeg).toBeLessThanOrEqual(d.ayanamsa_range.hi)
     // UT-8 latitude range per graha (Wave 2A residue): PLANET_IDS order, lo ≤ hi, the nodes 0
     expect(Object.keys(d.lat_range)).toEqual(['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'Ra', 'Ke'])
     for (const r of Object.values(d.lat_range)) expect(r.lat_lo).toBeLessThanOrEqual(r.lat_hi)

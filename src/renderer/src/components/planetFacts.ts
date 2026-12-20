@@ -5,6 +5,7 @@
  * years) read by index, or a whole-sign count between two engine signs (the same count a chart draws). The table's
  * pure formatters (longitude, motion, bhāva system name) live here too.
  */
+import { houseFrom } from '@shared/astro/houseFrom'
 import { OWN_SIGNS, POINT_NAMES, SIGN_LORD, VIMSHOTTARI_YEARS } from '@shared/constants'
 import { formatDashaDuration, formatLongitude, norm360, splitAbsolute, splitZodiacal, toNumerals, type AngleRounding, type Numerals } from '@shared/format'
 import { PLANET_IDS, POINT_IDS } from '@shared/types'
@@ -46,11 +47,6 @@ export const isNode = (p: PointId): p is 'Ra' | 'Ke' => p === 'Ra' || p === 'Ke'
 
 /** The ten table rows in canonical order (Lagna, then the grahas; a divider before Rāhu). */
 export const TABLE_POINTS: readonly PointId[] = POINT_IDS
-
-/** Whole-sign house (1..12) of sign `to` counted from sign `from` (both 0..11), inclusive. */
-export function houseFrom(from: number, to: number): number {
-  return ((((to - from) % 12) + 12) % 12) + 1
-}
 
 /** A point's D1 longitude record (the Lagna or a graha). */
 export function pointPos(chart: ChartResult, p: PointId): ChartResult['lagna'] | ChartResult['bodies'][PlanetId] {
@@ -524,16 +520,8 @@ export function aspectsOnVary(
   signVaries: boolean,
 ): AspectsVary {
   const out: AspectsVary = { full: [], partial: [], fullMayCome: false, partialMayCome: false }
-  const ut = chart.unknownTime
-  if (!ut) return out
-  // the signs a graha's day arc touches (0..11, in the arc's order); null without an arc
-  const daySigns = (q: PointId): number[] | null => {
-    const arc = q === 'As' ? undefined : ut.arcs[q]
-    if (!arc) return null
-    const s: number[] = []
-    for (let k = Math.floor(arc.lo / 30); k <= Math.floor(arc.hi / 30); k++) s.push(((k % 12) + 12) % 12)
-    return s
-  }
+  if (!chart.unknownTime) return out
+  const daySigns = (q: PointId): number[] | null => arcSigns(chart, q)
   const onSigns = signVaries ? daySigns(focus) : [sign]
   for (const q of PLANET_IDS) {
     if (q === focus) continue
@@ -542,7 +530,7 @@ export function aspectsOnVary(
     const fromSigns = factVaries(chart, `bodies.${q}.sign`) ? daySigns(q) : [chart.bodies[q].sign]
     const byCount = new Map(recs.map((a) => [a.houseFromPlanet, a.grade]))
     // every grade the day can give: unknown (an open sign without its arc) reads as any
-    const grades = onSigns && fromSigns ? new Set(fromSigns.flatMap((f) => onSigns.map((t) => byCount.get(houseFrom(f, t)) ?? 0))) : null
+    const grades = onSigns && fromSigns ? new Set(fromSigns.flatMap((f) => onSigns.map((t) => byCount.get(houseFrom(t, f)) ?? 0))) : null
     const isPartial = (g: number): boolean => g > 0 && g < 1
     if (g0 === 1 && (!grades || [...grades].some((g) => g !== 1))) out.full.push(q)
     if (isPartial(g0) && (!grades || [...grades].some((g) => g !== g0))) out.partial.push(q)
@@ -551,6 +539,31 @@ export function aspectsOnVary(
   }
   return out
 }
+
+/** The signs (0..11, in the arc's order) a graha's day arc touches on an unknown birth time (UT-8); null without one. */
+export function arcSigns(chart: Pick<ChartResult, 'unknownTime'>, q: PointId): number[] | null {
+  const arc = q === 'As' ? undefined : chart.unknownTime?.arcs[q]
+  if (!arc) return null
+  const s: number[] = []
+  for (let k = Math.floor(arc.lo / 30); k <= Math.floor(arc.hi / 30); k++) s.push(((k % 12) + 12) % 12)
+  return s
+}
+
+/**
+ * The grahas an unknown birth time may bring into sign `sign` (0..11) of varga `v` that the working moment does not
+ * place there (the Rāśi focus's Occupants, U3 §3.1): in D1 a graha whose sign the engine leaves open
+ * (`bodies.<P>.sign`) and whose day arc touches the sign (or that has no arc); in a varga a graha whose sign there the
+ * engine leaves open (`vargas.<v>.<P>`; the engine gives no varga arc). Canonical order; empty on a known time.
+ */
+export function occupantsMayCome(chart: ChartResult, v: VargaKey, sign: number): PlanetId[] {
+  if (!chart.unknownTime) return []
+  const here = vargaOccupants(chart, v, sign)
+  const open = (p: PlanetId): boolean => (v === 'D1' ? factVaries(chart, `bodies.${p}.sign`) && (arcSigns(chart, p)?.includes(sign) ?? true) : factVaries(chart, `vargas.${v}.${p}`))
+  return TABLE_POINTS.filter((p): p is PlanetId => p !== 'As').filter((p) => !here.includes(p) && open(p))
+}
+
+/** The title of the Rāśi focus's aside naming the grahas another birth time may bring into the sign (`occupantsMayCome`). */
+export const OCCUPANT_MAY_TITLE = 'The birth time is unknown: at another birth time each graha named here is in this sign, which it is not at the working moment.'
 
 /** The title of the Graha focus note's aside for a dṛṣṭi another birth time may bring (`aspectsMayText`). */
 export const ASPECT_MAY_TITLE = 'The birth time is unknown: at another birth time a graha casts a dṛṣṭi on this sign that it does not cast at the working moment.'
@@ -643,7 +656,7 @@ export function linkedD1Cell(chart: Pick<ChartResult, 'lagna'>, sign: number, h:
  */
 export function linkedCell(lagnaSign: number, sign: number, h: number, mapping: 'own-lagna' | 'same-sign'): { sign: number; bhava: number } {
   const s = mapping === 'own-lagna' ? (lagnaSign + h - 1) % 12 : sign
-  return { sign: s, bhava: houseFrom(lagnaSign, s) }
+  return { sign: s, bhava: houseFrom(s, lagnaSign) }
 }
 
 /** Occupants of sign `sign` (0..11) in varga `v` (D1: the rāśi chart), canonical order, the Lagna excluded. */
@@ -949,14 +962,15 @@ export function angleText(x: number, f: AngleFmt = TRUNCATED, o: AngleOpts = {})
 /**
  * The spoken form of `angleText` (DESIGN §6: spoken degrees never use °′″): `23 degrees 51 minutes 11 seconds`,
  * `6 degrees 28 minutes 7.77 seconds`, `minus 0 degrees 0 minutes 37 seconds`. The same split, so the two never
- * disagree; a unit is singular for exactly 1.
+ * disagree; a unit is singular for exactly 1. Its digits are the rule's numerals, as `angleText`'s (display §4.4,
+ * INSTRUMENTS §1.10; SCOPE C173(a): it wrote Latin digits under every setting): `६ degrees २८ minutes`.
  */
 export function angleSpoken(x: number, f: AngleFmt = TRUNCATED, o: AngleOpts = {}): string {
   const a = shownAngle(x, f, o.kind ?? 'arc')
   const said = (v: number | string, w: string): string => `${v} ${w}${v === 1 ? '' : 's'}`
   const parts = [said(a.deg, 'degree'), said(a.min, 'minute')]
   if ((o.unit ?? 'dms') === 'dms') parts.push(said(f.decimals ? `${a.sec}.${String(a.sub).padStart(f.decimals, '0')}` : a.sec, 'second'))
-  return `${a.neg ? 'minus ' : o.signed ? 'plus ' : ''}${parts.join(' ')}`
+  return toNumerals(`${a.neg ? 'minus ' : o.signed ? 'plus ' : ''}${parts.join(' ')}`, f.numerals)
 }
 
 /** The sign a longitude is written in under the rule (KEEP_SIGN: the engine's sign; for a cusp, the one its degrees show in). */
@@ -1065,8 +1079,10 @@ export type HintRun = string | { readonly sa: string }
  * (a house of a varga is its rāśi). Daśā: the period tree (the lanes follow the focus; they take no clicks), `Now` and
  * the view bar's Sibling and Level keys, which start from the running period when nothing is focused. Transit: the
  * natal grahas in the chart and on the nakṣatra wheel. Strength (and its Aṣṭakavarga tab): the graha cells of its
- * tables. Jaimini: its graha and rāśi buttons and its two charts. Pañcāṅga: nothing there takes the focus. Each is a
- * sentence without its full stop; `noFocusHint` ends it.
+ * tables. Jaimini: its graha and rāśi buttons and its two charts. Pañcāṅga: the Orrery's cells, selected on its dial or
+ * in its limb list and named in the inspector's `Selected cell` section (SCOPE C70; it said nothing there takes the
+ * focus beside the section naming the cell just selected). Each is a sentence without its full stop; `noFocusHint`
+ * ends it.
  */
 const NO_FOCUS_OWN: Readonly<Record<SectionId, readonly HintRun[]>> = {
   overview: ['Select a ', { sa: 'graha' }, ' or a ', { sa: 'bhāva' }, ' in a chart or the table'],
@@ -1076,8 +1092,14 @@ const NO_FOCUS_OWN: Readonly<Record<SectionId, readonly HintRun[]>> = {
   strength: ['Select a ', { sa: 'graha' }, ' in a table'],
   yogas: ['Select a ', { sa: 'graha' }, ' in a yoga’s Grahas row or in the functional natures'],
   jaimini: ['Select a ', { sa: 'graha' }, ' or a ', { sa: 'rāśi' }, ' in a table or a chart'],
-  panchanga: ['Nothing in this view takes the focus'],
+  panchanga: ['Select a cell on the dial or a row of the limb list: Selected cell names it'],
 }
+
+/**
+ * The Yogas view with the Yoga Figures card shown in column 2 (its `Yoga detail` segment on the figure, the card
+ * expanded): the figure's chart takes a graha, and no yoga's Grahas row is on the screen (W9, U3.md Nothing focused).
+ */
+const YOGA_FIGURE_OWN: readonly HintRun[] = ['Select a ', { sa: 'graha' }, ' in the figure’s chart or in the functional natures']
 
 /** The time bar's ← → (shell TimeBar), which focus the previous or next daśā change, after "step through". */
 const TIME_BAR_ARROWS: readonly HintRun[] = [{ sa: 'daśā' }, ' changes with the time bar’s arrows.']
@@ -1087,11 +1109,12 @@ const TIME_BAR_ARROWS: readonly HintRun[] = [{ sa: 'daśā' }, ' changes with th
  * `steps`: the time bar's arrows step to a daśā change, the predicate the bar itself uses for them (shell/timeline
  * `barDashaState(chart).kind === 'known'`; with the birth time unknown both arrows are aria-disabled). Every view but
  * the Daśā view, whose own keys step through its periods, then adds them: `, or step through daśā changes with the time
- * bar's arrows.` (the Pañcāṅga view, where they are the only way, as a sentence of its own); without them the view's
- * own advice stands alone, and the Pañcāṅga view says only that nothing in it takes the focus.
+ * bar's arrows.` (the Pañcāṅga view, whose cell selection is the Orrery's and not a focus, as a sentence of its own);
+ * without them the view's own advice stands alone. `yogaFigure`: the Yogas view shows its Yoga Figures card
+ * (`YOGA_FIGURE_OWN`).
  */
-export function noFocusHint(section: SectionId, steps: boolean): readonly HintRun[] {
-  const own = NO_FOCUS_OWN[section]
+export function noFocusHint(section: SectionId, steps: boolean, yogaFigure = false): readonly HintRun[] {
+  const own = section === 'yogas' && yogaFigure ? YOGA_FIGURE_OWN : NO_FOCUS_OWN[section]
   if (!steps || section === 'dashas') return [...own, '.']
   return [...own, section === 'panchanga' ? '. Step through ' : ', or step through ', ...TIME_BAR_ARROWS]
 }
@@ -1437,11 +1460,23 @@ export function stateTagMayCome(chart: Pick<ChartResult, 'indeterminate' | 'unkn
  * Dignity without `markers.nodesDignity`. The State cell varies when a tag it shows varies or one may come
  * (`stateTagMayCome`): by its graha's own keys for R / St, Vg, C and Yd (the Sun's and the nodes' cells stay certain
  * when another graha changes sign, and so does a graha combust all day).
+ *
+ * The daily motion (SCOPE C15, the one rule the Grahas table, the inspector and the Gati table read): it varies for
+ * every graha but the mean nodes, whose motion holds all day (`core.nodes.type = 'mean'`, a calculation setting, never
+ * decided here) and prints as with the time known (INSTRUMENTS T1-08 States). The mean node's speed moves by a few
+ * 1e-8° over a day (Swiss Ephemeris through the oracle, Chennai 23 Aug 1987 IST: −0.0529920330° at 00:00, −0.0529920082°
+ * at 04:52, −0.0529920413° at 12:00 and 23:59), far below the 1″ (2.8e-4°) it is printed to. A caller that passes no
+ * `settings` (a span's facts) is answered for true nodes: varying.
  */
-export function cellVaries(chart: Pick<ChartResult, 'indeterminate' | 'unknownTime' | 'karakas'>, p: PointId, col: TableColumn, d?: Pick<DisplaySettings, 'markers'>): boolean {
+export function cellVaries(
+  chart: Pick<ChartResult, 'indeterminate' | 'unknownTime' | 'karakas'> & Partial<Pick<ChartResult, 'settings'>>,
+  p: PointId,
+  col: TableColumn,
+  d?: Pick<DisplaySettings, 'markers'>,
+): boolean {
   if (!chart.unknownTime) return false
   if (col === 'lon') return true
-  if (col === 'mot') return p !== 'As'
+  if (col === 'mot') return p !== 'As' && !(isNode(p) && chart.settings?.core.nodes.type === 'mean')
   if (col === 'dig' && d && isNode(p) && !d.markers.nodesDignity) return false
   if (col === 'owns' && isNode(p)) return false
   if (col === 'karaka' && p !== 'As' && chart.karakas.byPlanet[p] === undefined) return false
@@ -1478,12 +1513,15 @@ export function arcShown(arc: Pick<GrahaArc, 'startLon' | 'endLon' | 'lo' | 'hi'
 
 /**
  * `arcShown` for a `title` only (the system's tooltip face draws U+2192, never the page's fonts): a path joined by the
- * arrow, a range by the en dash with its station instants (`stationAt` writes one on the birth day's clock).
+ * arrow, a range by the en dash with its station instants (`stationAt` writes one on the birth day's clock). Where the
+ * two ends print the same, path or range, the one value and `all day` (U3 §3.1 "No noon value"; never `Vi 6°51′–Vi
+ * 6°51′`: Jupiter's station day, Chennai 28 May 1981), as the inspector's ArcRange and the table's cell print it.
  */
 export function arcText(arc: Pick<GrahaArc, 'startLon' | 'endLon' | 'lo' | 'hi' | 'stations'>, f: AngleFmt, script: 'en' | 'hi', stationAt: (jd: number) => string): string {
   const a = arcShown(arc, f, script)
-  if (a.kind === 'path') return `${a.from} → ${a.to}`
-  return `${a.lo}–${a.hi}, ${stationWord(a.stations.length)} at ${a.stations.map(stationAt).join(', ')}`
+  if (a.kind === 'path') return a.from === a.to ? `${a.from} all day` : `${a.from} → ${a.to}`
+  const span = a.lo === a.hi ? `${a.lo} all day` : `${a.lo}–${a.hi}`
+  return `${span}, ${stationWord(a.stations.length)} at ${a.stations.map(stationAt).join(', ')}`
 }
 
 /** `station`, or `stations` for more than one (a range's aside: `station at 14:20`). */

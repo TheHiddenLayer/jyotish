@@ -5,16 +5,21 @@
   2029-03-20 Adhika Caitra, 2029-04-20 Caitra), X5 (NAOJ-R, the Indian Astronomical Ephemeris tables of 1963–64 and
   1982–83: every printed instant ±0.5 min in IST, the saṃsarpa, aṃhaspati, mala and śuddha labels as flags and
   names, the Kanyā 1982 row not compared, the 1982 naming convention recorded), X6 (the kṣaya years of OJ-K and HP-K),
-  X7 (SSŚ 6 and HP-K: a kṣaya month in Kārtika, Mārgaśīrṣa or Pauṣa with an adhika month on each side, and the record
-  that holds each of them under both startsAtAdhikaChaitra values, PA3 §4.8), X8 (12 or 13
-  months), X9 (Wikipedia: Adhika Kārtika once in 1901–2150, in 1963), and DRIK-DP's Mithuna saṃkrānti of 2026-06-15
-  (PA3 §4.2, inside panchanga §2.5.9's band).
+  X7 (SSŚ 6 and HP-K: a kṣaya month in Kārttika, Mārgaśīrṣa or Pauṣa with an adhika month on each side, its kept and
+  dropped names, and the record that holds each adhika month under both startsAtAdhikaChaitra values, PA3 §4.8), X8 (12
+  or 13 months), X9 (Wikipedia: Adhika Kārttika once in 1901–2150, in 1963; under Lahiri in 1800–2398 also in 2321 and
+  2340, PA3 §4.8), and DRIK-DP's Mithuna saṃkrānti of 2026-06-15 (PA3 §4.2, inside panchanga §2.5.9's band).
 - Derived vectors V1–V6 (PA3 §4.2–§4.7: computed by the spec's author with the oracle's helpers and pyswisseph's
   built-in ΔT, which these tests use too), at PA3 §4's tolerances: instants 1 s; hours 1 s / 3600; arcmin 1e-3′;
-  names, flags, signs and counts exact. The 10 ms vectors of PA3 §4.7 are built here on the oracle's own new moon, as
-  the spec describes the construction, and assert properties rather than numbers.
-- The identities of PA3 §2.7: I1–I5 and I8 for 2020–2030 and the kṣaya years of PA3 §4.8 (LAHIRI's five under LAHIRI,
-  RAMAN's five under RAMAN); I6 (the tiling of PA3 §2.1) for 2020–2030; I7 and I9 on V1 (2026).
+  names, flags, signs and counts exact. The 10 ms vectors and the float case at the start of PA3 §4.7 are built here
+  on the oracle's own new moon, as the spec describes the construction, and assert properties rather than numbers.
+- PA3 §2.5's TRUE_REVATI vectors derived under SCOPE ruling C1 (the Meṣa saṃkrānti of 2025, 1994 and 2032; the
+  Meṣa-boundary margins of 1994 and 2032), each also asserted apart from SE's deflected value (PA3 §7, R13).
+- The identities of PA3 §2.7, each where it is checked: I1–I5 and I8's interpolant checks (at each saṃkrānti and each
+  margin's new moon) for 2020–2030 and the kṣaya years of PA3 §4.8 (LAHIRI's five under LAHIRI, RAMAN's five under
+  RAMAN); I3 and I4 in the float cases of PA3 §4.7, as PA3 §2.7 states their exceptions; I6's tiling, end(year) =
+  start(year + 1), for 2020–2030; I7 and I9 on V1 (2026). I6's start = yearStart and I8's bit-for-bit equality with
+  transit_series are not asserted: calendar_year takes `start` from year_start and `sun` from transit_series.
 - The section "calendar-year-ext" (PA3 §6): key order, year, settings, refusal, tolerances, dump wiring, variant file.
 
 The NAOJ-R rows below are transcribed from PA3 §4.3–§4.4 and §5.1 and were read again on the page itself
@@ -91,11 +96,15 @@ def s_of(cal="LAHIRI", af=True, **extra):
     return cy.settings(patch)
 
 
+def _user(deg, af=True):
+    """PA3 §4.7's USER calendar ayanāṃśa: userAyanT0Deg `deg` at t0 J2000, mean."""
+    return s_of("USER", af, **dict(USER_T0, **{"core.ayanamsa.userAyanT0Deg": deg}))
+
+
 @functools.lru_cache(maxsize=None)
 def record(year, cal="LAHIRI", af=True, user_deg=None):
-    """The oracle's CalendarYear (pyswisseph's built-in ΔT, as the derived vectors)."""
-    extra = {} if user_deg is None else dict(USER_T0, **{"core.ayanamsa.userAyanT0Deg": user_deg})
-    return cy.calendar_year(year, s_of(cal, af, **extra))
+    """The oracle's CalendarYear (pyswisseph's built-in ΔT, as the derived vectors); `user_deg` with cal USER."""
+    return cy.calendar_year(year, s_of(cal, af) if user_deg is None else _user(user_deg, af))
 
 
 def month_at(rec, start):
@@ -155,14 +164,14 @@ def test_v1_2026_lahiri():
         c.close("sankranti %d" % k["sign"], k["jdUt"], at(text, IST), DERIVED)
     check_margins(c, "margin", r["margins"], V1_MARGINS)
     # PA3 §4.2 working: hours = (s − nm)·24; at the new moon λS = 59.821585961° (the series interpolant), so
-    # arcmin = (60 − 59.821585961)·60 = 10.7048. arcmin itself reads the ephemeris λS (PA3 §2.4), which differs from the
-    # interpolant by less than the series' declared error (SKY §3.4: 1e-6°).
+    # arcmin = (60 − 59.821585961)·60 = 10.7048. arcmin itself reads the ephemeris λS (PA3 §2.4), the same within 2e-8°:
+    # the interpolant exceeds it by 1.77e-8° in the oracle (PA3 §4.2), inside the series' declared error (SKY §3.4).
     mithuna = r["margins"][1]
     c.close("Mithuna hours working", mithuna["hours"], (mithuna["sankrantiJdUt"] - mithuna["newMoonJdUt"]) * 24, 1e-12)
     lam = S.interpolate(r["sun"]["patches"], "lon", "speed", mithuna["newMoonJdUt"], True)
     c.close("Mithuna λS at the new moon (interpolant)", lam, 59.821585961, 1e-9, angle=True)
-    c.close("Mithuna λS: ephemeris − interpolant", 60 - mithuna["arcmin"] / 60, lam, r["sun"]["maxErrorDeg"],
-            angle=True)
+    c.close("Mithuna λS: interpolant − ephemeris", lam - (60 - mithuna["arcmin"] / 60), 1.77e-8, 5e-11)
+    c.eq("Mithuna λS: within 2e-8° of the ephemeris", abs(lam - (60 - mithuna["arcmin"] / 60)) < 2e-8, True)
     c.close("Mithuna arcmin working", (60 - lam) * 60, 10.7048, 5e-5)
     c.eq("source", r["source"], cy.SOURCE)
     c.done()
@@ -204,14 +213,17 @@ def test_v1_sankrantis_against_solcross():
 
 
 # PA3 §4.2, the same year under the other calendar ayanāṃśas: (cal, adhika month index and name, margins (IST
-# saṃkrānti, the new moon it belongs to, sign, hours, arcmin))
+# saṃkrānti, the new moon it belongs to, sign, hours, arcmin)). The TRUE_PUSHYA row is §4.2's, derived under SCOPE
+# ruling C1. SE's deflected ayanāṃśa, which the oracle's roots read before they followed C1 (PA3 R13), gives
+# 08:17:25.46, −24.112497, −57.618657 and 18:58:59.74, +27.756240, +66.218987: 0.24 s and 0.72 s and 1.6e-4′ and
+# 4.4e-4′ from the row, inside DERIVED, HOURS_TOL and ARCMIN_TOL, so the row holds on both sides of R13 (PA3 §7).
 V1_OTHERS = [
     ("RAMAN", 3, ASADHA, [("2026-06-14 00:33:57.89", 3, MITHUNA, -31.836821, -76.073234),
                           ("2026-07-15 11:17:02.90", 4, KARKA, 20.057118, 47.849032)]),
     ("YUKTESHWAR", 3, ASADHA, [("2026-06-14 02:16:25.27", 3, MITHUNA, -30.129217, -71.992514),
                                ("2026-07-15 12:59:40.61", 4, KARKA, 21.767594, 51.929752)]),
-    ("TRUE_PUSHYA", 3, ASADHA, [("2026-06-14 08:17:25.46", 3, MITHUNA, -24.112497, -57.618657),
-                                ("2026-07-15 18:58:59.74", 4, KARKA, 27.756240, 66.218987)]),
+    ("TRUE_PUSHYA", 3, ASADHA, [("2026-06-14 08:17:25.22", 3, MITHUNA, -24.112563, -57.618819),
+                                ("2026-07-15 18:58:59.02", 4, KARKA, 27.756041, 66.218543)]),
     ("KRISHNAMURTI", 2, JYESTHA, [("2026-05-15 03:57:30.97", 2, VRSABHA, -45.558932, -109.874798),
                                   ("2026-06-15 10:27:04.29", 3, MITHUNA, 2.048288, 4.893706)]),
 ]
@@ -251,6 +263,53 @@ def test_v1_krishnamurti_arcmin_is_exact():
     assert round(diff, 2) == 5.81
     lahiri, kp = record(2026)["margins"][1]["arcmin"], record(2026, "KRISHNAMURTI")["margins"][1]["arcmin"]
     assert kp == pytest.approx(lahiri - diff, abs=1e-9) and round(kp, 2) == 4.89
+
+
+# --------------------------------------------------------------------- TRUE_REVATI under SCOPE ruling C1 (PA3 §2.5, §7)
+
+# PA3 §2.5 "The record's instants follow C1", derived under C1 (PA3 §0): the Meṣa saṃkrānti, 0.17 d after the ζ Psc
+# passage, (year, IST under C1, IST under SE's deflected ayanāṃśa, which the oracle's roots read before PA3 R13).
+REVATI_MESA = [(2025, "2025-04-10 05:54:49.84", "2025-04-10 05:54:23.87"),
+               (1994, "1994-04-10 07:06:20.85", "1994-04-10 07:05:55.02"),
+               (2032, "2032-04-10 00:48:05.62", "2032-04-10 00:47:39.66")]
+# The margin at the Adhika Vaiśākha's start, on the Meṣa boundary: (year, IST new moon, IST saṃkrānti, hours, arcmin
+# under C1, arcmin under SE's deflected ayanāṃśa).
+REVATI_MARGINS = [(1994, "1994-04-11 05:47:05.64", "1994-04-10 07:06:20.85", -22.679110, -55.677832, -55.684661),
+                  (2032, "2032-04-10 08:09:31.06", "2032-04-10 00:48:05.62", -7.357065, -18.066568, -18.080319)]
+
+
+@pytest.mark.parametrize("year, c1, deflected", REVATI_MESA, ids=[str(v[0]) for v in REVATI_MESA])
+def test_true_revati_mesa_sankranti_under_c1(year, c1, deflected):
+    """PA3 §2.5 and §7: under TRUE_REVATI the record's Meṣa saṃkrānti, s[0], is C1's to 1 s and lies over 25 s from SE's
+    deflected root. This test pins these instants on the oracle's side, as the engine's test does on its side, and fails
+    if PA3 R13 is undone. §6's TRUE_REVATI patch holds the twins to each other on the Meṣa saṃkrānti of the years its
+    cases fall in, and on a Meṣa-boundary margin where a swept year has one, not in these years (SCOPE ruling C34)."""
+    c = Checker("PA3 §2.5 TRUE_REVATI %d" % year)
+    s0 = record(year, "TRUE_REVATI")["sankrantis"][0]
+    c.eq("sign", s0["sign"], MESA)
+    c.close("Meṣa saṃkrānti", s0["jdUt"], at(c1, IST), DERIVED)
+    c.eq("over 25 s from SE's deflected root", abs(s0["jdUt"] - at(deflected, IST)) > 25 * SEC, True)
+    c.done()
+
+
+@pytest.mark.parametrize("year, nm, sk, hours, arcmin, deflected", REVATI_MARGINS,
+                         ids=[str(v[0]) for v in REVATI_MARGINS])
+def test_true_revati_mesa_margin_under_c1(year, nm, sk, hours, arcmin, deflected):
+    """PA3 §2.5 and §7: TRUE_REVATI 1994 and 2032 are each a Caitra then an Adhika Vaiśākha; the margin at the Adhika
+    Vaiśākha's start, of sign Meṣa, is C1's (saṃkrānti to 1 s, hours and arcmin to PA3 §4's tolerances), and its arcmin
+    lies over ARCMIN_TOL from SE's deflected value, so §6's arcmin tolerance cannot pass the deflected root. This test
+    pins these values on the oracle's side, as the engine's test does on its side, and fails if PA3 R13 is undone. §6's
+    TRUE_REVATI patch holds the twins to each other on a Meṣa-boundary margin only where a swept year has one, not in
+    these years (SCOPE ruling C34)."""
+    c = Checker("PA3 §2.5 TRUE_REVATI margin %d" % year)
+    r = record(year, "TRUE_REVATI")
+    c.eq("Caitra, Adhika Vaiśākha", [(m["name"], m["adhika"]) for m in r["months"][:2]],
+         [(CAITRA, False), (VAISAKHA, True)])
+    found = [g for g in r["margins"] if abs(g["newMoonJdUt"] - r["months"][1]["start"]) <= ROOT_TOL]
+    check_margins(c, "margin at the Adhika Vaiśākha's start", found, [(at(nm, IST), at(sk, IST), MESA, hours, arcmin)])
+    c.eq("arcmin over ARCMIN_TOL from SE's deflected value", [abs(g["arcmin"] - deflected) > ARCMIN_TOL for g in found],
+         [True])
+    c.done()
 
 
 # ------------------------------------------------------------------------------------------- X1–X4 (PA3 §4.1, §4.2)
@@ -498,6 +557,8 @@ KSHAYA_LAHIRI = [
     (2123, "2123-12-18", "2124-01-16", (ASVINA, "2123-09-20", 3), (CAITRA, "2124-03-16", 3)),
     (2283, "2284-01-18", "2284-02-17", (ASVINA, "2283-09-22", 4), (CAITRA, "2284-03-18", 2)),
 ]
+# PA3 §4.8's first table: the kept name of each of Lahiri's kṣaya months (the dropped name is the next one)
+KSHAYA_KEPT = {1822: MARGASIRSA, 1963: KARTIKA, 1982: PAUSA, 2123: MARGASIRSA, 2283: PAUSA}
 KSHAYA_RAMAN = [1814, 1955, 2096, 2115, 2256]  # PA3 §4.8
 
 
@@ -517,17 +578,19 @@ def test_x6_kshaya_years():
 
 
 def test_x7_sss_kshaya_pattern():
-    """X7: SSŚ 6 and HP-K: the kṣaya month falls in Kārtika, Mārgaśīrṣa or Pauṣa (the two-saṃkrānti lunation named by
-    its first saṃkrānti, PA3 §2.2), and an adhika month precedes it and another follows it, one to four lunations away
-    (PA3 §4.8's table, exactly)."""
+    """X7: SSŚ 6 and HP-K: the kṣaya month falls in Kārttika, Mārgaśīrṣa or Pauṣa (the two-saṃkrānti lunation named by
+    its first saṃkrānti, its kept name, PA3 §2.2), with the kept and dropped names of PA3 §4.8's table, and an adhika
+    month precedes it and another follows it, one to four lunations away (PA3 §4.8's table, exactly)."""
     c = Checker("PA3 X7 SSŚ")
     for year, start, _end, before, after in KSHAYA_LAHIRI:
+        kept = KSHAYA_KEPT[year]
         r0, r1 = record(year), record(year + 1)
         c.close("%d tiles %d" % (year, year + 1), r1["start"], r0["end"], ROOT_TOL)
         months = r0["months"] + r1["months"]
         k = next(i for i, m in enumerate(months) if m["kshayaFollows"])
         c.eq("%d kṣaya starts" % year, civil(months[k]["start"], IST), start)
-        c.eq("%d kṣaya name in Kārtika … Pauṣa" % year, months[k]["name"] in (KARTIKA, MARGASIRSA, PAUSA), True)
+        c.eq("%d kṣaya name in Kārttika … Pauṣa" % year, months[k]["name"] in (KARTIKA, MARGASIRSA, PAUSA), True)
+        c.eq("%d kept, dropped name" % year, (months[k]["name"], (months[k]["name"] + 1) % 12), (kept, (kept + 1) % 12))
         b = max(i for i in range(k) if months[i]["adhika"])
         a = min(i for i in range(k + 1, len(months)) if months[i]["adhika"])
         c.eq("%d adhika before" % year, (months[b]["name"], civil(months[b]["start"], IST), k - b), before)
@@ -535,7 +598,7 @@ def test_x7_sss_kshaya_pattern():
         c.eq("%d one to four lunations" % year, (1 <= k - b <= 4, 1 <= a - k <= 4), (True, True))
     for year in KSHAYA_RAMAN:  # SSŚ's months under RAMAN too (PA3 §4.8)
         k = [m["name"] for m in record(year, "RAMAN")["months"] if m["kshayaFollows"]]
-        c.eq("RAMAN %d kṣaya in Kārtika … Pauṣa" % year, len(k) == 1 and k[0] in (KARTIKA, MARGASIRSA, PAUSA), True)
+        c.eq("RAMAN %d kṣaya in Kārttika … Pauṣa" % year, len(k) == 1 and k[0] in (KARTIKA, MARGASIRSA, PAUSA), True)
     c.done()
 
 
@@ -562,11 +625,14 @@ def test_x7_records_by_starts_at_adhika_chaitra():
     c.done()
 
 
+# The TRUE_CITRA row is PA3 §4.8's, derived under SCOPE ruling C1. SE's deflected ayanāṃśa, which the oracle's roots
+# read before they followed C1 (PA3 R13), gives Siṃha 07:41:19.51, +810.85 s, +0.541422′ and −0.542312′ for 2359:
+# within these tolerances, so the test holds on both sides of R13.
 @pytest.mark.parametrize("cal, year, arc, table", [
     ("LAHIRI", 2137, ("2137-07-18 10:29:30.01", "2137-07-18 10:15:05.31", KARKA, -864.70, -0.573085),
      (2283, "2284-01-18 18:56:41.43", MAKARA, 822.98, 0.582284)),
-    ("TRUE_CITRA", 2389, ("2389-08-22 07:27:48.66", "2389-08-22 07:41:19.51", SIMHA, 810.85, 0.541422),
-     (2359, "2359-10-23 04:00:04.85", TULA, -787.23, -0.542312)),
+    ("TRUE_CITRA", 2389, ("2389-08-22 07:27:48.66", "2389-08-22 07:41:19.34", SIMHA, 810.68, 0.541306),
+     (2359, "2359-10-23 04:00:04.85", TULA, -787.23, -0.542296)),
 ])
 def test_nearest_pair_by_arc_is_decisive(cal, year, arc, table):
     """PA3 §4.8: under LAHIRI and TRUE_CITRA the pair nearest by arc bounds an Adhika Śrāvaṇa (decisive); the table lists
@@ -595,8 +661,8 @@ def test_nearest_pair_by_arc_is_decisive(cal, year, arc, table):
 
 
 def test_x9_adhika_kartika_1901_2150():
-    """X9: Wikipedia, "Adhika-masa": in 1901–2150 Adhika Kārtika occurs once, in 1963 (Lahiri). By panchanga §12.2 an
-    Adhika Kārtika is a lunation whose two new moons both have the Sun in Tulā; its first new moon is then the first
+    """X9: Wikipedia, "Adhika-masa": in 1901–2150 Adhika Kārttika occurs once, in 1963 (Lahiri). By panchanga §12.2 an
+    Adhika Kārttika is a lunation whose two new moons both have the Sun in Tulā; its first new moon is then the first
     one after the Tulā saṃkrānti. So each year needs only that new moon and the next."""
     found = []
     with p.basis(p.cal_settings(s_of())):
@@ -609,6 +675,33 @@ def test_x9_adhika_kartika_1901_2150():
     assert found == ["1963-10-17"]
     m = month_at(record(1963), at("1963-10-17 18:12:39.56", IST))
     assert (m["name"], m["adhika"]) == (KARTIKA, True)
+
+
+# PA3 §4.8, Adhika Kārttika under Lahiri after 2150 (the independent script's instants, IST): (record year, start, end,
+# (Tulā saṃkrānti, hours), (Vṛścika saṃkrānti, hours))
+ADHIKA_KARTTIKA_LATER = [
+    (2321, "2321-10-22 11:01:47.51", "2321-11-20 20:45:01.57", ("2321-10-22 10:43:40.08", -0.302066),
+     ("2321-11-21 11:01:54.76", 14.281443)),
+    (2340, "2340-10-22 10:32:24.11", "2340-11-20 21:16:43.21", ("2340-10-22 07:36:04.49", -2.938782),
+     ("2340-11-21 07:54:44.35", 10.633651)),
+]
+
+
+@pytest.mark.parametrize("year, start, end, tula, vrscika", ADHIKA_KARTTIKA_LATER,
+                         ids=[str(v[0]) for v in ADHIKA_KARTTIKA_LATER])
+def test_x9_adhika_kartika_2321_2340(year, start, end, tula, vrscika):
+    """PA3 §4.8: the Adhika Kārttika of 2321 and 2340 under Lahiri, its bounds (1 s) and its two margins, the Tulā
+    saṃkrānti before its start and the Vṛścika saṃkrānti after its end (instants 1 s, hours 1 s / 3600)."""
+    c = Checker("PA3 §4.8 Adhika Kārttika %d" % year)
+    r = record(year)
+    check_month(c, "Adhika Kārttika", month_at(r, at(start, IST)), at(start, IST), at(end, IST), KARTIKA, adhika=True)
+    for nm_text, (sk_text, hours), sign in ((start, tula, TULA), (end, vrscika, VRSCIKA)):
+        g = [g for g in r["margins"] if abs(g["newMoonJdUt"] - at(nm_text, IST)) <= DERIVED]
+        c.eq("one margin at %s" % nm_text, [q["sign"] for q in g], [sign])
+        if g:
+            c.close("saṃkrānti %d" % sign, g[0]["sankrantiJdUt"], at(sk_text, IST), DERIVED)
+            c.close("hours %d" % sign, g[0]["hours"], hours, HOURS_TOL)
+    c.done()
 
 
 # ------------------------------------------------------------------------------------------- V4–V6 (PA3 §4.5–§4.7)
@@ -655,14 +748,14 @@ def test_v4_2029_and_starts_at_adhika_chaitra():
 
 
 def test_v5_ss_citra_2020():
-    """PA3 §4.6 V5: SS_CITRA 2020, Adhika Kārtika decided by a Vṛścika saṃkrānti 30.45 s after the new moon (the
+    """PA3 §4.6 V5: SS_CITRA 2020, Adhika Kārttika decided by a Vṛścika saṃkrānti 30.45 s after the new moon (the
     near-boundary case of panchanga §12.2: within 60 s); Lahiri gives Adhika Āśvina in 2020 instead."""
     c = Checker("PA3 V5")
     r = record(2020, "SS_CITRA")
     c.close("start", r["start"], 2458932.894590497, DERIVED)
     c.close("end", r["end"], 2459316.604753196, DERIVED)
     c.eq("J", len(r["months"]), 13)
-    check_month(c, "Adhika Kārtika", month_at(r, at("2020-10-17 01:01:02.79", IST)), at("2020-10-17 01:01:02.79", IST),
+    check_month(c, "Adhika Kārttika", month_at(r, at("2020-10-17 01:01:02.79", IST)), at("2020-10-17 01:01:02.79", IST),
                 at("2020-11-15 10:37:11.09", IST), KARTIKA, adhika=True)
     c.eq("one adhika", sum(m["adhika"] for m in r["months"]), 1)
     check_margins(c, "margin", r["margins"], [
@@ -683,7 +776,7 @@ def test_v6_repeated_and_skipped_run():
     """PA3 §4.7 V6, USER −49.6° (mean, t0 J2000): the Mīna saṃkrānti falls near 1 January, so year 2021's anchor skips
     the run after 2020-12-31 and repeats year 2022's start; the chain still ends year 2020 at that skipped run."""
     c = Checker("PA3 V6 repeat")
-    s = s_of("USER", **dict(USER_T0, **{"core.ayanamsa.userAyanT0Deg": -49.6}))
+    s = _user(-49.6)
     with p.basis(p.cal_settings(s)):
         c.close("Mīna saṃkrānti after 2020-01-01",
                 p.transition_after(p.f_sun, 330.0, swe.julday(2020, 1, 1, 0.0, swe.GREG_CAL)),
@@ -705,24 +798,35 @@ def test_v6_repeated_and_skipped_run():
 DROPPED_CAITRA = -57.5
 
 
+def _check_dropped_caitra(c, year, nm_text, mina_text, mesa_text, nm2_text):
+    """PA3 §3 "Caitra dropped" under the current basis: the lunation from the new moon at `nm_text` (UT, the Sun in
+    Kumbha) to the next (the Sun in Meṣa) holds the Mīna and the Meṣa saṃkrāntis, so it is the kṣaya month Phālguna and
+    Caitra is its dropped name; year_start(year) refuses with R2's message, without the field path (PA3 §1 (a))."""
+    nm = cy.new_moon_after(at(nm_text, UT) - 1)
+    c.close("new moon", nm, at(nm_text, UT), DERIVED)
+    c.eq("Sun in Kumbha at it", cy.sun_sign(p.f_sun(nm)), KUMBHA)
+    c.close("Mīna saṃkrānti", p.transition_after(p.f_sun, 330.0, nm), at(mina_text, UT), DERIVED)
+    c.close("Meṣa saṃkrānti", p.transition_after(p.f_sun, 0.0, nm), at(mesa_text, UT), DERIVED)
+    nm2 = cy.new_moon_after(nm + cy.CHAIN_START_DAYS)
+    c.close("next new moon", nm2, at(nm2_text, UT), DERIVED)
+    c.eq("Sun in Meṣa at it", cy.sun_sign(p.f_sun(nm2)), MESA)
+    k = cy.months_of([nm, nm2], [p.f_sun(nm), p.f_sun(nm2)])[0]
+    c.eq("the kṣaya month Phālguna, Caitra dropped", (k["name"], k["adhika"], k["kshayaFollows"], (k["name"] + 1) % 12),
+         (PHALGUNA, False, True, CAITRA))
+    with pytest.raises(cy.CalendarYearError) as e:
+        cy.year_start(year, True, "USER")
+    c.eq("year_start(%d) refusal (a), no field path" % year, (e.value.code, e.value.message),
+         ("INVALID_INPUT", cy.NO_START % (year, "USER")))
+
+
 def test_v6_dropped_caitra():
     """PA3 §4.7 V6, USER −57.5°: Caitra dropped (the lunation from 2011-12-24 holds the Mīna and the Meṣa saṃkrāntis, so
     it is the kṣaya month Phālguna and Caitra is its dropped name, PA3 §3), so year 2011 has no start (refusal (a)) and
     year 2010 no end (refusal (b)); year 2012 is whole."""
     c = Checker("PA3 V6 Caitra dropped")
-    s = s_of("USER", **dict(USER_T0, **{"core.ayanamsa.userAyanT0Deg": DROPPED_CAITRA}))
-    with p.basis(p.cal_settings(s)):
-        nm = cy.new_moon_after(at("2011-12-20 00:00", UT))
-        c.close("new moon", nm, at("2011-12-24 18:06:23.31", UT), DERIVED)
-        c.eq("Sun in Kumbha at it", cy.sun_sign(p.f_sun(nm)), KUMBHA)
-        c.close("Mīna saṃkrānti", p.transition_after(p.f_sun, 330.0, nm), at("2011-12-24 20:26:04.14", UT), DERIVED)
-        c.close("Meṣa saṃkrānti", p.transition_after(p.f_sun, 0.0, nm), at("2012-01-23 07:11:37.60", UT), DERIVED)
-        nm2 = cy.new_moon_after(nm + cy.CHAIN_START_DAYS)
-        c.close("next new moon", nm2, at("2012-01-23 07:39:16.59", UT), DERIVED)
-        c.eq("Sun in Meṣa at it", cy.sun_sign(p.f_sun(nm2)), MESA)
-        k = cy.months_of([nm, nm2], [p.f_sun(nm), p.f_sun(nm2)])[0]
-        c.eq("the kṣaya month Phālguna, Caitra dropped", (k["name"], k["adhika"], k["kshayaFollows"], (k["name"] + 1) % 12),
-             (PHALGUNA, False, True, CAITRA))
+    with p.basis(p.cal_settings(_user(DROPPED_CAITRA))):
+        _check_dropped_caitra(c, 2011, "2011-12-24 18:06:23.31", "2011-12-24 20:26:04.14", "2012-01-23 07:11:37.60",
+                              "2012-01-23 07:39:16.59")
         start = cy.year_start(2010, True, "USER")
         c.close("start(2010)", start, at("2011-01-04 09:02:36.62", UT), DERIVED)
         chain, t = [], start
@@ -730,7 +834,8 @@ def test_v6_dropped_caitra():
             t = cy.new_moon_after(t + cy.CHAIN_START_DAYS)
             chain.append(cy.sun_sign(p.f_sun(t)))
         c.eq("signs of the chain's 13 new moons", chain, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 10, 0])
-    for year, message in ((2011, cy.NO_START % (2011, "USER")), (2010, cy.NO_END % (2010, "USER", 2010))):
+    for year, message in ((2011, "request.year: " + cy.NO_START % (2011, "USER")),
+                          (2010, cy.NO_END % (2010, "USER", 2010))):
         with pytest.raises(cy.CalendarYearError) as e:
             record(year, "USER", user_deg=DROPPED_CAITRA)
         c.eq("%d refusal" % year, (e.value.code, e.value.message), ("INVALID_INPUT", message))
@@ -741,10 +846,37 @@ def test_v6_dropped_caitra():
     c.done()
 
 
+# PA3 §4.7, Caitra dropped elsewhere (UT): (userAyanT0Deg, year, new moon, Mīna saṃkrānti, Meṣa saṃkrānti, next new
+# moon)
+DROPPED_CAITRA_ELSEWHERE = [
+    (-30.0, 1958, "1958-01-19 22:07:47.09", "1958-01-19 23:44:22.61", "1958-02-18 13:58:13.44",
+     "1958-02-18 15:38:10.10"),
+    (-90.0, 1938, "1938-11-22 00:04:40.44", "1938-11-22 02:54:47.50", "1938-12-21 16:13:36.35",
+     "1938-12-21 18:06:40.02"),
+]
+
+
+@pytest.mark.parametrize("deg, year, nm, mina, mesa, nm2", DROPPED_CAITRA_ELSEWHERE,
+                         ids=["%g" % v[0] for v in DROPPED_CAITRA_ELSEWHERE])
+def test_v6_dropped_caitra_elsewhere(deg, year, nm, mina, mesa, nm2):
+    """PA3 §4.7 V6, USER −30° (1958) and −90° (1938, Mīna in November and December): the same structure as at −57.5°,
+    a kṣaya Phālguna with Caitra dropped, and the entry refuses the year with refusal (a), prefixed with the field
+    path."""
+    c = Checker("PA3 V6 Caitra dropped at %g" % deg)
+    with p.basis(p.cal_settings(_user(deg))):
+        _check_dropped_caitra(c, year, nm, mina, mesa, nm2)
+    with pytest.raises(cy.CalendarYearError) as e:
+        cy.calendar_year(year, _user(deg))
+    c.eq("calendarYear(%d) refusal (a)" % year, (e.value.code, e.value.message),
+         ("INVALID_INPUT", "request.year: no amānta month of %d is named Caitra under the calendar ayanāṃśa USER "
+          "(Caitra is the dropped name of a kṣaya month)" % year))
+    c.done()
+
+
 def test_v6_range_refusal_start():
     """PA3 §4.7 V6, USER −45.6°: year 1800's new moon at or before its Mīna saṃkrānti precedes JD_UT_MIN, so the entry
     refuses with INVALID_INPUT (refusal (c1)), though the year's Caitra, the next new moon, lies inside the range."""
-    s = s_of("USER", **dict(USER_T0, **{"core.ayanamsa.userAyanT0Deg": -45.6}))
+    s = _user(-45.6)
     with p.basis(p.cal_settings(s)):
         tm = p.transition_after(p.f_sun, 330.0, p.JD_MIN_USABLE + 1e-3)
         caitra = cy.new_moon_after(tm)
@@ -760,7 +892,7 @@ def test_v6_range_refusal_start():
 def test_v6_range_refusal_end():
     """PA3 §4.7 V6, USER −57.5°: year 2398 starts at 2399-01-07, and the chain's twelfth new moon, 2399-12-27, has the
     Sun in Kumbha; the next search starts after JD_UT_MAX, so the entry refuses with INVALID_INPUT (refusal (c2))."""
-    s = s_of("USER", **dict(USER_T0, **{"core.ayanamsa.userAyanT0Deg": DROPPED_CAITRA}))
+    s = _user(DROPPED_CAITRA)
     with p.basis(p.cal_settings(s)):
         tm = p.transition_after(p.f_sun, 330.0, swe.julday(2398, 1, 1, 0.0, swe.GREG_CAL))
         start = cy.year_start(2398, True, "USER")
@@ -792,7 +924,7 @@ def _ten_ms_case(deg):
 
 
 def _lam_at(t, deg):
-    with p.basis(p.cal_settings(s_of("USER", **dict(USER_T0, **{"core.ayanamsa.userAyanT0Deg": deg})))):
+    with p.basis(p.cal_settings(_user(deg))):
         return p.f_sun(t)
 
 
@@ -851,6 +983,60 @@ def test_v6_ten_ms_float_case():
     assert all(inside == want for _i, inside, want in _i4(r, skip=(2, 3)))
 
 
+@functools.lru_cache(maxsize=None)
+def _float_start():
+    """PA3 §4.7 "The float case at the start": V1's start `nm` (the Caitra new moon of 2026-03-19) and a USER value
+    that puts λS(nm) a rounding error below 360°: d1 = 24 + λS(nm) − 360 (λS under USER 24°), moved by multiples of
+    4e-15° until floor(λS(nm) / 30) is 11 (Mīna) and wrap180(λS(nm) − 0) is 0. A value that puts λS(nm) at or above
+    360° reads Meṣa and is not taken."""
+    nm = record(2026)["start"]
+    d1 = 24 + _lam_at(nm, 24.0) - 360
+    found = [d for d in (d1 + k * 4e-15 for k in range(-64, 65))
+             if cy.sun_sign(_lam_at(nm, d)) == MINA and p.wrap180(_lam_at(nm, d) - 0) == 0]
+    assert found, "no calendar ayanāṃśa near d1 puts λS(nm) a rounding error below 360°"
+    return nm, found[0]
+
+
+def test_v6_float_case_at_the_start_af_false():
+    """PA3 §4.7, §2.3: in the float case at `start` (r reads Mīna, wrap180(λS − 0) and wrap180(λS − 360) are exactly 0),
+    with startsAtAdhikaChaitra false the year starts at nm, the nija Caitra: 12 months to the Mīna new moon of
+    2027-03-08, none adhika, no margin. s[0] = start by §2.3's guard; without it transitionAfter skips the crossing as
+    an exact hit at `start` (panchanga §9.1) and returns the next year's Meṣa saṃkrānti, 2027-03-19, which is also
+    I3's nextSankranti exception (request R10). I4 holds for every month but months[0]."""
+    nm, deg = _float_start()
+    lam = _lam_at(nm, deg)
+    assert (cy.sun_sign(lam), p.wrap180(lam - 0), p.wrap180(lam - 360)) == (MINA, 0, 0)
+    r = record(2026, "USER", af=False, user_deg=deg)
+    assert r["start"] == nm
+    assert [(m["name"], m["adhika"], m["kshayaFollows"]) for m in r["months"]] == [(k, False, False) for k in range(12)]
+    assert r["margins"] == [] and civil(r["end"], IST) == "2027-03-08"
+    sk = [k["jdUt"] for k in r["sankrantis"]]
+    assert sk[0] == r["start"] and sk[11] <= r["end"] + ROOT_TOL
+    assert all(a < b for a, b in zip(sk, sk[1:]))
+    with p.basis(p.cal_settings(_user(deg, af=False))):
+        vrsabha = p.transition_after(p.f_sun, 30.0, r["start"])  # the Vṛṣabha crossing after start
+        assert abs(sk[1] - vrsabha) <= ROOT_TOL
+        skipped = next_sankranti(r["start"])
+    assert civil(skipped, IST) == "2027-03-19" and skipped - r["start"] > 365
+    assert all(inside == want for _i, inside, want in _i4(r, skip=(0,)))
+
+
+def test_v6_float_case_at_the_start_af_true():
+    """PA3 §4.7: the same value with startsAtAdhikaChaitra true. The Caitra run is 2026-02-17 and nm, so the year starts
+    at 02-17 with Adhika Caitra, which ends at nm. The float case falls on that margin's new moon, in §2.4's second row
+    at the Meṣa boundary: sign Meṣa, the saṃkrānti nm itself, hours 0, arcmin 0 to rounding. s[0] lies within 10 ms of
+    nm, and I4 holds for every month but months[0] and months[1], whose shared bound has the saṃkrānti within 10 ms."""
+    nm, deg = _float_start()
+    r = record(2026, "USER", user_deg=deg)
+    assert civil(r["start"], IST) == "2026-02-17"
+    assert _labels(r, 0, 2) == [(CAITRA, True), (CAITRA, False)] and r["months"][0]["end"] == nm
+    m = [g for g in r["margins"] if g["newMoonJdUt"] == nm]
+    assert len(m) == 1 and (m[0]["sign"], m[0]["sankrantiJdUt"], m[0]["hours"]) == (MESA, nm, 0)
+    assert 0 <= m[0]["arcmin"] < 1e-9
+    assert abs(r["sankrantis"][MESA]["jdUt"] - nm) <= ROOT_TOL
+    assert all(inside == want for _i, inside, want in _i4(r, skip=(0, 1)))
+
+
 def test_range_edges_named_modes():
     """PA3 §1, §4.8: no named mode refuses 1800 or 2398. The earliest start is JD 2378579.848105 and the latest end
     JD 2597372.709507, the same new moons under every mode (PA3 §0); here LAHIRI and the two named modes farthest from
@@ -863,9 +1049,13 @@ def test_range_edges_named_modes():
 
 
 def test_refusal_messages():
-    """PA3 §1: the four refusal messages, with <year> and <calA> filled in."""
+    """PA3 §1: the four refusal messages, with <year> and <calA> filled in. Refusal (a) is year_start's message (request
+    R2's, without the field path), which the entry prefixes with it, as the other three are."""
     assert cy.NO_START % (2011, "USER") == ("no amānta month of 2011 is named Caitra under the calendar ayanāṃśa USER "
                                             "(Caitra is the dropped name of a kṣaya month)")
+    assert cy.FIELD + cy.NO_START % (2011, "USER") == (
+        "request.year: no amānta month of 2011 is named Caitra under the calendar ayanāṃśa USER (Caitra is the dropped "
+        "name of a kṣaya month)")
     assert cy.NO_END % (2010, "USER", 2010) == (
         "request.year: the year after 2010 has no Caitra under the calendar ayanāṃśa USER (Caitra is the dropped name "
         "of a kṣaya month), so the calendar year 2010 has no end")
@@ -1097,14 +1287,20 @@ def test_dump_wiring():
 
 
 def test_variant_file():
-    """PA3 §6 "Variant file": oracle/variants/calendarYear.json sweeps calendar-year-ext only, every patch leaf is
-    declared, every patch computes the section, and the topocentric patch changes nothing."""
+    """PA3 §6 "Variant file", in its state after R13 (the oracle's _sid_lon follows C1): calendarYear.json sweeps
+    calendar-year-ext only, with the nine patches #p0–#p8 and then TRUE_REVATI and TRUE_CITRA as #p9 and #p10,
+    which by SCOPE ruling C34 enter the sweep only once R13 has landed; every patch leaf is declared, every patch
+    computes the section, and the topocentric patch changes nothing. The TRUE_REVATI tests above hold the oracle's
+    roots to C1, so they fail if R13 is undone."""
     c = Checker("PA3 §6 variant file")
     v = variants.load_variant(os.path.join(_vec.ORACLE, "variants", "calendarYear.json"))
     c.eq("sections", v["sections"], ["calendar-year-ext"])
     cals = [q["panchanga"]["calendarAyanamsa"] for q in v["patches"] if "calendarAyanamsa" in q.get("panchanga", {})]
-    c.eq("calendar ayanāṃśas", cals, ["RAMAN", "KRISHNAMURTI", "YUKTESHWAR", "TRUE_PUSHYA", "SS_CITRA", "chart", "USER"])
-    c.eq("patches", len(v["patches"]), 9)
+    c.eq("calendar ayanāṃśas", cals, ["RAMAN", "KRISHNAMURTI", "YUKTESHWAR", "TRUE_PUSHYA", "SS_CITRA", "chart", "USER",
+                                      "TRUE_REVATI", "TRUE_CITRA"])
+    c.eq("patches", len(v["patches"]), 11)
+    c.eq("#p9, #p10", v["patches"][9:], [{"panchanga": {"calendarAyanamsa": "TRUE_REVATI"}},
+                                         {"panchanga": {"calendarAyanamsa": "TRUE_CITRA"}}])
     base = _ext(CASE)
     for i, patch in enumerate(v["patches"]):
         c.eq("patch %d leaves declared" % i,

@@ -1,5 +1,5 @@
 /** Unknown birth time (docs/spec/unknown-time.md UT-11; plan E15). Unit file: types/unknownTime (W1 owner E15). */
-import type { CivilDate, JdUt, PlanetId, SignIndex } from './core'
+import type { CivilDate, JdUt, PlanetId, SignIndex, WeekdayIndex } from './core'
 import type { YoginiName } from './dashas'
 import type { VimshopakaDayRange } from './instruments'
 import type { UnknownTimeAnchor } from './time'
@@ -41,12 +41,24 @@ export interface DashaSeedCandidate {
   md1EndEarliest: JdUt | null
   md1EndLatest: JdUt | null
   /**
+   * UT-6.5 (C145): the least and the greatest `seedSensitivity.daysPerMinute` (dashas §1.8) of a birth anywhere in the
+   * span, the Moon's speed turns inside it included. Null under a year that is not linear (`calendarYear`,
+   * `trueSolarSidereal`) and where dashas R1 leaves the first mahādaśā undefined.
+   */
+  sensitivityRange: SensitivityRange | null
+  /**
    * UT-6.4: the UT-7.2 keys of the chart with the window narrowed to `utWindow` (what can still vary once this seed is
    * picked); sorted. Set on the chart's candidates only (`unknownTimeAlternatives` has no chart).
    */
   indeterminate?: string[]
   /** UT-6.4: UT-8 arcs over `utWindow`; set with `indeterminate`. */
   arcs?: Record<PlanetId, GrahaArc>
+}
+
+/** UT-6.5: a range of `daysPerMinute` (signed days of boundary shift per minute of birth time), lo ≤ hi. */
+export interface SensitivityRange {
+  lo: number
+  hi: number
 }
 
 /** UT-6.1: a system that offers no candidates because its seed is the Lagna. */
@@ -106,6 +118,18 @@ export interface UnknownTimeResult {
   moonSigns: UnknownTimeAlternative<SignIndex>[]
   /** UT-5: the Moon's nakṣatras (0..26) over the window, in time order, tiling it exactly. */
   moonNakshatras: UnknownTimeAlternative<number>[]
+  /**
+   * UT-5: the Moon's pādas over the window, in time order, tiling it exactly; the value is the pāda index 0..107
+   * (`bodies.Mo.nakshatra.padaIndex`: nakṣatra floor(q/4), pāda q mod 4 + 1).
+   */
+  moonPadas: UnknownTimeAlternative<number>[]
+  /**
+   * UT-5.1: the vāra (`panchanga.vara.index`, 0 = Sunday) a birth in each span would carry, tiling the window
+   * exactly: one entry per Vedic day the window touches, starting at its sunrise; and null for a span in no Vedic day
+   * (a polar day or night), starting where the previous Vedic day ends, 1 d after its sunrise. The first entry starts
+   * at the window's start. More than one entry iff `panchanga.vara` is indeterminate.
+   */
+  varas: UnknownTimeAlternative<WeekdayIndex | null>[]
   /** UT-6: no daśā tree is chosen until the user picks a candidate (UX-011). */
   dashaCandidates: DashaSeedCandidate[]
   unavailable: DashaUnavailable[]
@@ -118,8 +142,20 @@ export interface UnknownTimeResult {
   vargaDegArcs?: Partial<Record<VargaKey, Record<PlanetId, VargaDegArc>>>
   /**
    * VA2 (INSTRUMENTS-PORT §5.4; docs/spec/redesign/IC.md §5): per Viṃśopaka scheme and graha, the score's range, its
-   * grades and each varga's contribution over the window, from the unknown-time Viṃśopaka walk. Absent until IR-BT
-   * fills it.
+   * grades and each varga's contribution over the window, from the unknown-time Viṃśopaka walk. VA2 (IR-BT §6.1):
+   * always set by the engine on an unknown-time chart; optional in the type only because the renderer mock
+   * (`mock/engineLite.ts`) does not fill it.
    */
   vimshopakaDayRange?: Record<VimshopakaScheme, Partial<Record<PlanetId, VimshopakaDayRange>>>
+  /**
+   * UT-8.1 (C149): the least and the greatest of the chart's displayed ayanāṃśa (`ayanamsa.displayDeg`, true or mean as
+   * `core.ayanamsa.display` chooses) over [U0, U1], the turns of its rate inside the window included.
+   */
+  ayanamsaRange: AyanamsaRange
+}
+
+/** UT-8.1: a range of the displayed ayanāṃśa, in degrees, lo ≤ hi. */
+export interface AyanamsaRange {
+  lo: number
+  hi: number
 }

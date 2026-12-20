@@ -86,7 +86,7 @@ const SUN_ROWS: SunRow[] = [
   { place: DELHI, date: '2026-06-20', offset: IST, vara: 6, U: ['05:23:38', '19:21:41', '05:23:50'], H: ['05:27:50', '19:17:29', '05:28:02'], drik: ['05:24', '19:22'], udayaTithi: 5, status: null, amanta: [2, false], purnimanta: [2, false] },
   { place: DELHI, date: '2026-07-05', offset: IST, vara: 0, U: ['05:28:23', '19:22:51', '05:28:49'], H: ['05:32:33', '19:18:40', '05:32:59'], drik: ['05:28', '19:23'], udayaTithi: 19, status: null, amanta: [2, false], purnimanta: [3, false] },
   { place: CHENNAI, date: '2025-01-14', offset: IST, vara: 2, U: ['06:34:59', '18:00:59', '06:35:09'], H: ['06:38:39', '17:57:20', '06:38:48'], drik: ['06:35', '18:01'], udayaTithi: 15, status: null, amanta: [9, false], purnimanta: [10, false] },
-  { place: TRONDHEIM, date: '2025-06-21', offset: CEST, vara: 6, U: ['03:02:38', '23:37:53', '03:02:55'], H: ['03:19:47', '23:20:43', '03:20:03'], drik: ['03:02', '23:38'], udayaTithi: 24, status: null, amanta: [2, false], purnimanta: [3, false] },
+  { place: TRONDHEIM, date: '2025-06-21', offset: CEST, vara: 6, U: ['03:02:37', '23:37:53', '03:02:54'], H: ['03:19:47', '23:20:43', '03:20:03'], drik: ['03:02', '23:38'], udayaTithi: 24, status: null, amanta: [2, false], purnimanta: [3, false] },
 ]
 
 function checkSun(d: DayPanchanga, row: SunRow, times: [string, string, string | null]): void {
@@ -211,7 +211,7 @@ describe('spec panchanga §17.4 sunrise-dependent day vectors', () => {
     const u = day('2025-06-21', TRONDHEIM, U)
     const h = day('2025-06-21', TRONDHEIM, H)
     const end = jdAt('2025-06-21 03:49:17', CEST)
-    expect(Math.round(dsec(end, u.sun.sunrise ?? NaN) / 60)).toBe(47) // 03:02:38 → 03:49:17 = 46 m 39 s
+    expect(Math.round(dsec(end, u.sun.sunrise ?? NaN) / 60)).toBe(47) // 03:02:36.9 → 03:49:17 = 46 m 40 s (C111)
     expect(Math.round(dsec(end, h.sun.sunrise ?? NaN) / 60)).toBe(30) // 03:19:47 → 03:49:17 = 29 m 30 s
     expect(dsec(end, u.sun.sunrise ?? NaN) / 60).toBeGreaterThan(46)
     expect(dsec(end, h.sun.sunrise ?? NaN) / 60).toBeGreaterThan(29)
@@ -280,7 +280,7 @@ const KAL_ROWS: KalRow[] = [
   { place: DELHI, date: '2026-06-20', offset: IST, U: [['08:53:09', '10:37:54'], ['14:07:25', '15:52:10'], ['05:23:38', '07:08:23'], ['11:54:43', '12:50:36']], drik: [null, null, null, ['11:55', '12:51']], H: [['08:55:15', '10:38:57'], ['14:06:22', '15:50:04'], ['05:27:50', '07:11:33'], ['11:55:00', '12:50:19']] },
   { place: DELHI, date: '2026-07-05', offset: IST, U: [['17:38:32', '19:22:51'], ['12:25:37', '14:09:55'], ['15:54:14', '17:38:32'], ['11:57:48', '12:53:26']], drik: [['17:39', '19:23'], ['12:26', '14:10'], ['15:54', '17:39'], ['11:58', '12:53']], H: [['17:35:24', '19:18:40'], ['12:25:37', '14:08:53'], ['15:52:09', '17:35:24'], ['11:58:05', '12:53:09']] },
   { place: CHENNAI, date: '2025-01-14', offset: IST, U: [['15:09:29', '16:35:14'], ['09:26:29', '10:52:14'], ['12:17:59', '13:43:44'], ['11:55:07', '12:40:51']], drik: [['15:10', '16:35'], ['09:27', '10:52'], ['12:18', '13:44'], ['11:55', '12:41']], H: [['15:07:39', '16:32:29'], ['09:28:19', '10:53:09'], ['12:17:59', '13:42:49'], ['11:55:22', '12:40:36']] },
-  { place: TRONDHEIM, date: '2025-06-21', offset: CEST, U: [['08:11:27', '10:45:51'], ['15:54:40', '18:29:04'], ['03:02:38', '05:37:02'], ['12:39:05', '14:01:26']], drik: [['08:11', '10:46'], ['15:55', '18:29'], ['03:02', '05:37'], ['12:39', '14:01']], H: [['08:20:01', '10:50:08'], ['15:50:22', '18:20:29'], ['03:19:47', '05:49:54'], ['12:40:13', '14:00:17']] },
+  { place: TRONDHEIM, date: '2025-06-21', offset: CEST, U: [['08:11:26', '10:45:50'], ['15:54:39', '18:29:04'], ['03:02:37', '05:37:01'], ['12:39:04', '14:01:25']], drik: [['08:11', '10:46'], ['15:55', '18:29'], ['03:02', '05:37'], ['12:39', '14:01']], H: [['08:20:01', '10:50:08'], ['15:50:22', '18:20:29'], ['03:19:47', '05:49:54'], ['12:40:13', '14:00:17']] },
 ]
 
 function checkSpan(actual: { start: number; end: number } | null, exp: Span, row: KalRow, sec: number): void {

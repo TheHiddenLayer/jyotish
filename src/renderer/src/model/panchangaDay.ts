@@ -7,7 +7,7 @@
 import { NAKSHATRA_NAMES, PAKSHA_NAMES, POINT_NAMES, YOGA_NAMES, tithiName } from '@shared/constants'
 import { formatClock, toNumerals, wallMs, type Numerals, type WallZone } from '@shared/format'
 import type { ChoghadiyaSpan, DayPanchanga, KaranaName, Ritu, SunriseDefinition } from '@shared/types'
-import { karanaLabel, sanskritMode, yogaLabel, type LabelMode } from './names'
+import { karanaLabel, masaLabel, sanskritMode, yogaLabel, type LabelMode } from './names'
 import { nakRingLabel } from './wheel'
 
 // ---------------------------------------------------------------------------------------------------
@@ -184,11 +184,10 @@ export const PAKSHA_WORD: QualTri = { en: 'pakṣa', iast: 'pakṣa', hi: 'प�
 export const SANKRANTI_WORD: QualTri = { en: 'saṃkrānti', iast: 'saṃkrānti', hi: 'संक्रान्ति', iastSa: true }
 
 /**
- * The month flag "the next month is skipped" (`kṣaya follows`): the term in the label mode's script, then the English
- * word (`क्षय follows` in Devanagari), each in its own language.
+ * The tag on the lunation that holds two saṃkrāntis, the kṣaya māsa: the one term `kṣaya` in the label mode's script
+ * (`क्षय` in Devanagari), never `kṣaya follows` (ruling C35).
  */
-export const KSHAYA_FOLLOWS_WORD: QualTri = { en: 'kṣaya', iast: 'kṣaya', hi: 'क्षय', iastSa: true }
-export const FOLLOWS_WORD = 'follows'
+export const KSHAYA_MONTH_WORD: QualTri = { en: 'kṣaya', iast: 'kṣaya', hi: 'क्षय', iastSa: true }
 
 /**
  * The sunrise definition as the header names it (DESIGN §5 Today: `sunrise 06:22 Hindu geometric`); the full label of
@@ -375,7 +374,7 @@ export const BHADRA_WORD: Readonly<Record<LabelMode, string>> = { iast: 'Bhadrā
 /** The limb flags: terms, IAST in both Latin modes (`termLang`), as the chrome writes them (DESIGN §2.2). */
 export const KSHAYA_WORD: Readonly<Record<LabelMode, string>> = { iast: 'Kṣaya', en: 'Kṣaya', hi: 'क्षय' }
 export const VRDDHI_WORD: Readonly<Record<LabelMode, string>> = { iast: 'Vṛddhi', en: 'Vṛddhi', hi: 'वृद्धि' }
-/** The month flags of the calendar lines, lower case as the prototype writes them (`adhika`, `kṣaya follows`). */
+/** The month flags of the calendar lines, lower case as the prototype writes them (`adhika`, `kṣaya`). */
 export const ADHIKA_WORD: Readonly<Record<LabelMode, string>> = { iast: 'adhika', en: 'adhika', hi: 'अधिक' }
 
 /**
@@ -389,7 +388,12 @@ export function langOf(mode: LabelMode): string | undefined {
 
 /** One sentence for each month flag, shared by the Pañcāṅga view and Home (panchanga §12.2). */
 export const ADHIKA_TITLE = 'An intercalary month: no saṃkrānti falls in it (adhika māsa)'
-export const KSHAYA_FOLLOWS_TITLE = 'This lunar month holds two saṃkrāntis, so the next month’s name is skipped (kṣaya māsa)'
+/**
+ * The kṣaya-month tag's title (ruling C35), one sentence everywhere: `name` is the kept month (the engine's
+ * `masa.amanta.name` / `CalendarMonth.name`) and the dropped one the month after it, named in IAST in every label mode.
+ */
+export const kshayaMonthTitle = (name: number): string =>
+  `Two saṃkrāntis fall in this lunar month, so it is the kṣaya māsa; the name ${masaLabel((name + 1) % 12, false, 'iast')} is dropped from the year (almanacs differ in which name they drop).`
 
 /** A limb whose sunrise status the record flags (panchanga §9.3). */
 export type FlagLimb = 'tithi' | 'nakshatra' | 'yoga'
@@ -1009,12 +1013,19 @@ export function nowLineX(x0: number, edges: readonly number[], inside: readonly 
   return x0
 }
 
+/**
+ * The day scroll's time axis: the x of an instant, held to [t0, t1], from the gutter to the scroll's last pixel. The one
+ * formula of `layoutDayScroll` and of `DayScroll`'s reveal rect (IK §14's request to INT; S15 item 97).
+ */
+export function dayScrollX(out: Pick<DayScrollOut, 'width' | 'gutter'>, t0: number, t1: number): (jd: number) => number {
+  return (jd) => out.gutter + ((Math.max(t0, Math.min(t1, jd)) - t0) / (t1 - t0)) * (out.width - out.gutter - 1)
+}
+
 export function layoutDayScroll(i: DayScrollIn): DayScrollOut {
   const { width: W, t0, t1, now, measure } = i
   const G = DS.G
   const LH = DS.LH
-  const span = t1 - t0
-  const X = (jd: number): number => G + ((Math.max(t0, Math.min(t1, jd)) - t0) / span) * (W - G - 1)
+  const X = dayScrollX({ width: W, gutter: G }, t0, t1)
   const errors: string[] = []
   const nowIn = now !== null && now >= t0 && now < t1 ? now : null
 

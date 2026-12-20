@@ -69,8 +69,11 @@ export interface WorkspaceApi {
   state: WorkspaceState
   activeTab: ChartTab | null
   dispatch: (a: Action) => void
-  /** `since`: the `overlayEpoch` when an async open started (see WorkspaceState.overlayEpoch). */
-  open: (chart: OpenedChart, opts?: { section?: SectionId; since?: number }) => void
+  /**
+   * `section` and `sub`: where a new tab opens (the `open` action); `since`: the `overlayEpoch` when an async open
+   * started (see WorkspaceState.overlayEpoch); `behind`: the boot's open, which lands behind a view chosen since.
+   */
+  open: (chart: OpenedChart, opts?: { section?: SectionId; sub?: string; since?: number; behind?: boolean }) => void
   setSection: (section: SectionId) => void
   setSelection: (id: string, selection: Selection) => void
   setPeriod: (period: DashaPeriod | null) => void
@@ -78,11 +81,12 @@ export interface WorkspaceApi {
 
 const WorkspaceContext = createContext<WorkspaceApi | null>(null)
 
-export function WorkspaceProvider({ children }: { children: ReactNode }): React.JSX.Element {
-  const [state, dispatch] = useReducer(workspaceReducer, INITIAL_WORKSPACE)
+/** `initial`: the state it starts from (the boot state by default; a test gives one with a chart tab open). */
+export function WorkspaceProvider({ children, initial = INITIAL_WORKSPACE }: { children: ReactNode; initial?: WorkspaceState }): React.JSX.Element {
+  const [state, dispatch] = useReducer(workspaceReducer, initial)
   const activeTab = state.tabs.find((t) => t.id === state.active) ?? null
   const activeId = activeTab?.id ?? null
-  const open = useCallback((chart: OpenedChart, opts?: { section?: SectionId; since?: number }) => dispatch({ t: 'open', chart, section: opts?.section, since: opts?.since }), [])
+  const open = useCallback((chart: OpenedChart, opts?: { section?: SectionId; sub?: string; since?: number; behind?: boolean }) => dispatch({ t: 'open', chart, section: opts?.section, sub: opts?.sub, since: opts?.since, behind: opts?.behind }), [])
   const setSection = useCallback((section: SectionId) => activeId && dispatch({ t: 'section', id: activeId, section }), [activeId])
   const setSelection = useCallback((id: string, selection: Selection) => dispatch({ t: 'selection', id, selection }), [])
   const setPeriod = useCallback((period: DashaPeriod | null) => activeId && dispatch({ t: 'period', id: activeId, period }), [activeId])

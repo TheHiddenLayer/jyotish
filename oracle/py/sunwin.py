@@ -24,18 +24,26 @@ nextSunriseAfter):
     vedicDayAt(t)             = the AC §6.4.3 contract (vara iff sunrise; dayParts iff sunset; night iff sunset and
                                 nextSunrise; ishta iff the day exists; dayNight; missing)
 
-Moon events (AC §6.5, E5): the Sun's windows, one chained search per window and kind, restarted 10 minutes after each
-event found; nextMoonEvent looks through windows w(t) and w(t) + 1 (>= 24 h); moonEventsBetween covers longer spans.
+Moon events (AC §6.5, E5): the Sun's windows, one chained search per window and kind from A(n) - 2 h (C50), restarted
+10 minutes after each event found and never before A(n) - 2β, an event within β = 1 s of a window start A(m) taking
+one value, v(m) (Port-C ruling C88): window m's first search F(m), or the boundary search b(m) from A(m) - 2β where F(m)
+returns an earlier event of the kind; nextMoonEvent looks through windows w(t) and w(t) + 1 (>= 24 h);
+moonEventsBetween covers longer spans.
 
 The primitives take `next_rise(jd_start) -> jd | None` (and `next_set`, `search`) callables, so the same rule serves every
-module and every definition. SE calls live in astro.py (imported lazily by `sky_ext`, because astro imports this
-module).
+module and every definition. SE calls live in astro.py (imported lazily by `sky_ext` and by `MoonWindows` for its
+INTERNAL error, because astro imports this module).
 """
 
 import math
 
 # AC §6.5: a chained Moon search restarts 10 minutes after the event it found (evaluated as JS `e + 10 / 1440`).
 MOON_RESTART_DAYS = 10 / 1440
+# AC §6.5 (Port-C ruling C50): a window's chain starts 2 h before A(n) (evaluated as JS `start - 2 / 24`).
+MOON_CHAIN_LEAD_DAYS = 2 / 24
+# AC §6.5 "Boundary events" (Port-C ruling C88): β = 1 s; an event within β of A(m) takes v(m): window m's first
+# search F(m), or b(m), the search from A(m) - 2β, where F(m) returns an earlier event of the kind.
+MOON_BOUNDARY_DAYS = 1 / 86400
 # AC §6.5 moonEventsBetween: requires t0 < t1 and t1 - t0 <= 32 d, else RangeError.
 MOON_SPAN_MAX_DAYS = 32
 
@@ -156,25 +164,71 @@ class SunDays:
 
 
 class MoonWindows:
-    """Moon events of one place (AC §6.5) in the Sun's canonical windows. E(n, kind) is memoised per window."""
+    """Moon events of one place (AC §6.5) in the Sun's canonical windows, for one request: each SE search is made once
+    (memoised by kind and start), and E(n, kind) is memoised per window."""
 
     def __init__(self, lon, search_rise, search_set):
         self.lon = lon
         self._search = {"rise": search_rise, "set": search_set}
+        self._found = {}
         self._e = {}
 
+    def _search_once(self, kind, s):
+        """AC §6.5: moonSearch(s, kind), made once per request for each (kind, start)."""
+        key = (kind, s)
+        if key not in self._found:
+            self._found[key] = self._search[kind](s)
+        return self._found[key]
+
+    def _boundary(self, m, kind):
+        """AC §6.5 v(m, kind) (Port-C ruling C88), the one value of an event within β of A(m): window m's first search
+        F(m) = moonSearch(A(m) - 2 h, kind), the chain's own first search and the same memo entry, when it is not None
+        and F(m) >= A(m) - 2β; else b(m) = moonSearch(A(m) - 2β, kind), the boundary search, where F(m) returns an
+        earlier event of the kind. b(m) is never None where E(n) asks for it (the event lies 1 to 3 s after its
+        start); INTERNAL if it were."""
+        a = search_start(m, self.lon)
+        f = self._search_once(kind, a - MOON_CHAIN_LEAD_DAYS)
+        if f is not None and f >= a - 2 * MOON_BOUNDARY_DAYS:
+            return f
+        e = self._search_once(kind, a - 2 * MOON_BOUNDARY_DAYS)
+        if e is None:
+            import astro
+
+            raise astro.EphemerisError("INTERNAL: the boundary search of window %d (%s) found no event" % (m, kind),
+                                       "INTERNAL")
+        return e
+
     def E(self, n, kind):
-        """AC §6.5 E(n, kind): the events of one kind in window n, ascending. Each search after the first restarts
-        10 minutes after the event found; the chain stops at the first event >= A(n + 1) (or none)."""
+        """AC §6.5 E(n, kind) ("Canonical windows"), the events of one kind in window n, ascending. The chain starts at
+        A(n) - 2 h (Port-C ruling C50) and keeps the events from A(n) on. An event within β = 1 s of A(n) or A(n + 1)
+        takes that window start's one value, v(n) or v(n + 1) (Port-C ruling C88): window m's first search F(m), or
+        b(m), the search from A(m) - 2β, where F(m) returns an earlier event of the kind. So the event has one value
+        and lies in one window. Each restart is max(e + 10 min, A(n) - 2β), never before b(n)'s start. A search finds
+        every event from its start to 24 h after it ("What one search sees"), so after a NONE whose 24 h end before
+        A(n + 1) + β the chain searches on from b(n)'s start (when it started before it), else from b(n + 1)'s. The
+        chain ends at the first event >= A(n + 1)."""
         key = (n, kind)
         if key not in self._e:
-            search = self._search[kind]
-            end = search_start(n + 1, self.lon)
+            a, a1 = search_start(n, self.lon), search_start(n + 1, self.lon)
+            floor = a - 2 * MOON_BOUNDARY_DAYS
             out = []
-            e = search(search_start(n, self.lon))
-            while e is not None and e < end:
-                out.append(e)
-                e = search(e + MOON_RESTART_DAYS)
+            s = a - MOON_CHAIN_LEAD_DAYS
+            while True:
+                e = self._search_once(kind, s)
+                if e is None:
+                    if s + 1 >= a1 + MOON_BOUNDARY_DAYS:
+                        break
+                    s = floor if s < floor else a1 - 2 * MOON_BOUNDARY_DAYS
+                    continue
+                if abs(e - a) < MOON_BOUNDARY_DAYS:
+                    e = self._boundary(n, kind)
+                if abs(e - a1) < MOON_BOUNDARY_DAYS:
+                    e = self._boundary(n + 1, kind)
+                if e >= a1:
+                    break
+                if e >= a:
+                    out.append(e)
+                s = max(e + MOON_RESTART_DAYS, floor)
             self._e[key] = out
         return self._e[key]
 

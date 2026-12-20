@@ -396,7 +396,7 @@
    "id": "DA1-D-01",
    "provenance": "derived",
    "source": "IR-DA §8.2: the instrument state 'reference' (Chennai 1987-08-23 04:52 IST), SWE positions",
-   "working": "Lagna Cn 109.40; Su Le 125.64, Mo Cn 108.88, Ma Le 126.40, Me Le 128.42, Ju Ar 6.03, Ve Le 125.56, Sa Sc 230.85, Ra Pi 340.42, Ke Vi 160.42 (truncated). D9: Lagna Sg (floor(109.40 x 9 / 30) = 32, 32 mod 12 = 8), Moon Sg; D10: Lagna Vi (Cn is even: from its 9th, Pi, plus floor(19.40 / 3) = 6), Moon Vi. x = 10 Ar: lord Ma in Le (the 2nd); Ju in Ar aspects Le (its 5th) and Sa in Sc aspects Le (its 10th); Su, Me, Ve are with Mars; Ma rules Sc, the 8th from Ar; Me rules Vi, the 6th; Ju rules Pi, the 12th. D10: the 10th from Vi is Ge, lord Me, D10 sign Li (Le is odd: from itself, plus floor(8.42 / 3) = 2), the 2nd. x = 7 Cp: lord Sa in Sc (the 5th); Mo in Cn and Sa in Sc aspect Cp (7th and 3rd); Ma in Le aspects Sc (its 4th); Su rules Le, the 8th from Cp; Me rules Ge, the 6th; Ju rules Sg, the 12th. D9: the 7th from Sg is Ge, lord Me, D9 sign Ge (floor(128.42 x 9 / 30) = 38, 38 mod 12 = 2), the 7th. x = 5 Sc: Mars rules it, aspects it (Le to Sc, its 4th) and rules Ar, the 6th from Sc. x = 2 Le: Jupiter in Ar aspects Le and the lord Su (its 5th) and rules Pi, the 8th from Le. The Moon is in Cn, the Lagna sign: the 'moon' table is the 'lagna' table but for reference, source and the reasons' {R}.",
+   "working": "Lagna Cn 109.40; Su Le 125.64, Mo Cn 108.88, Ma Le 126.40, Me Le 128.42, Ju Ar 6.03, Ve Le 125.56, Sa Sc 230.85, Ra Pi 340.42, Ke Vi 160.42 (truncated). D9: Lagna Sg (floor(109.40 x 9 / 30) = 32, 32 mod 12 = 8), Moon Sg; D10: Lagna Vi (Cn is even: from its 9th, Pi, plus floor(19.40 / 3) = 6), Moon Vi. x = 10 Ar: lord Ma in Le (the 2nd); Ju in Ar aspects Le (its 5th) and Sa in Sc aspects Le (its 10th); Su, Me, Ve are with Mars; Ma rules Sc, the 8th from Ar; Me rules Vi, the 6th; Ju rules Pi, the 12th (and Sg, the 9th: IR-DA §5 step 3, BPHS 34.2–7 against PD 15.5, string 7 without `rules`, 'disputed'). D10: the 10th from Vi is Ge, lord Me, D10 sign Li (Le is odd: from itself, plus floor(8.42 / 3) = 2), the 2nd. x = 7 Cp: lord Sa in Sc (the 5th); Mo in Cn and Sa in Sc aspect Cp (7th and 3rd); Ma in Le aspects Sc (its 4th); Su rules Le, the 8th from Cp; Me rules Ge, the 6th; Ju rules Sg, the 12th. D9: the 7th from Sg is Ge, lord Me, D9 sign Ge (floor(128.42 x 9 / 30) = 38, 38 mod 12 = 2), the 7th. x = 5 Sc: Mars rules it, aspects it (Le to Sc, its 4th) and rules Ar, the 6th from Sc. x = 2 Le: Jupiter in Ar aspects Le and the lord Su (its 5th) and rules Pi, the 8th from Le. The Moon is in Cn, the Lagna sign: the 'moon' table is the 'lagna' table but for reference, source and the reasons' {R}.",
    "chart": "reference",
    "reference": "lagna",
    "moonEqualsLagna": true,
@@ -634,10 +634,56 @@
    "id": "DA1-D-03",
    "provenance": "derived",
    "source": "IR-DA §8.2: the instrument state 'polar' (Tromsø 1995-06-21 03:30 CEST), SWE positions; computed (§2.1 item 2)",
-   "working": "Lagna Cn 96.13; Su Ge, Mo Pi, Ma Le, Me Ta, Ju Sc, Ve Ta, Sa Pi, Ra Li, Ke Ar. x = 10 is Ar: Ketu occupies it, Rahu in Li aspects it (7th); its lord Mars is in Le (the 2nd), and Ar is the 9th from Le (Mars's half dṛṣṭi). Ma rules Sc, the 8th from Ar; Me rules Vi, the 6th; Ju rules Pi, the 12th. D10 {Ta, Aq, Sa, Sc, 7}.",
+   "working": "Lagna Cn 96.13; Su Ge, Mo Pi, Ma Le, Me Ta, Ju Sc, Ve Ta, Sa Pi, Ra Li, Ke Ar. x = 10 is Ar: Ketu occupies it, Rahu in Li aspects it (7th); its lord Mars is in Le (the 2nd), and Ar is the 9th from Le (Mars's half dṛṣṭi). Ma rules Sc, the 8th from Ar; Me rules Vi, the 6th; Ju rules Pi, the 12th. D10 {Ta, Aq, Sa, Sc, 7}. x = 11 is Ta (SWE, Lahiri, mean node, JD 2449889.5625, truncated: Su 65.445, Ma 139.204, Me 46.561, Ju 224.328, Ve 48.846, Sa 330.760, Mo 348.813, Ra 188.912): its lord Venus is in Ta (the 11th), with Mercury (Me 46.56 before Ve 48.84); Ju in Sc aspects Ta (7th) and Sa in Pi aspects Ta (3rd, Saturn's full dṛṣṭi), both so aspecting the lord in Ta; Mo in Pi (the 3rd) and Ma in Le (the 10th) aspect Ta a quarter. Ve rules Li, the 6th from Ta; Ju rules Sg, the 8th (and Pi, the 11th); Ma rules Ar, the 12th. Venus's `dusthana` reason is IR-DA §5 step 3 (a 6th lord in the bhāva that also rules its 1st, the bhāva's own lord): PD 15.1 against PD 15.5, string 7 with `rules`, 'disputed'. x = 9 is Pi (the same positions): its lord Jupiter is in Sc (the 5th); Saturn (Sa 330.76) and the Moon (Mo 348.81) occupy it, in that order; Mars in Le aspects Pi (its 8th, full) and Sc (its 4th); Jupiter in Sc aspects Pi (its 5th); the Sun in Ge aspects Pi a quarter (its 10th); Mercury and Venus in Ta aspect Sc (the 7th). Su rules Le, the 6th from Pi; Ve rules Li, the 8th (and Ta, the 3rd); Sa rules Aq, the 12th (and Cp, the 11th). Saturn's `dusthana` reason is IR-DA §5 step 4 (in the bhāva, ruling no koṇa from it): PD 15.5, null. Under 'moon' (R = Pi) the same bhāvas are x = 3 (Ta: lordHouse 3, houseFromLagna 11, the rest as x = 11 under 'lagna') and x = 1 (Pi: lordHouse 9, houseFromLagna 9, the rest as x = 9 under 'lagna').",
    "chart": "polar",
    "byReference": {
     "lagna": {
+     "9": {
+      "sign": 11,
+      "lord": "Ju",
+      "lordSign": 7,
+      "lordHouse": 5,
+      "houseFromLagna": 9,
+      "occupants": [
+       "Sa",
+       "Mo"
+      ],
+      "fullDrishti": [
+       "Ma",
+       "Ju"
+      ],
+      "partialDrishti": [
+       "Su"
+      ],
+      "lords": {
+       "Su": [
+        "d6"
+       ],
+       "Mo": [
+        "occupies"
+       ],
+       "Ma": [
+        "aspects",
+        "aspectsLx"
+       ],
+       "Me": [
+        "aspectsLx"
+       ],
+       "Ju": [
+        "rules",
+        "aspects"
+       ],
+       "Ve": [
+        "aspectsLx",
+        "d8"
+       ],
+       "Sa": [
+        "occupies",
+        "d12"
+       ]
+      },
+      "matterVarga": null
+     },
      "10": {
       "sign": 0,
       "lord": "Ma",
@@ -679,6 +725,140 @@
        "lordSign": 7,
        "house": 7
       }
+     },
+     "11": {
+      "sign": 1,
+      "lord": "Ve",
+      "lordSign": 1,
+      "lordHouse": 11,
+      "houseFromLagna": 11,
+      "occupants": [
+       "Me",
+       "Ve"
+      ],
+      "fullDrishti": [
+       "Ju",
+       "Sa"
+      ],
+      "partialDrishti": [
+       "Mo",
+       "Ma"
+      ],
+      "lords": {
+       "Ma": [
+        "d12"
+       ],
+       "Me": [
+        "occupies",
+        "conjunctLx"
+       ],
+       "Ju": [
+        "aspects",
+        "aspectsLx",
+        "d8"
+       ],
+       "Ve": [
+        "rules",
+        "occupies",
+        "d6"
+       ],
+       "Sa": [
+        "aspects",
+        "aspectsLx"
+       ]
+      },
+      "matterVarga": null
+     }
+    },
+    "moon": {
+     "1": {
+      "sign": 11,
+      "lord": "Ju",
+      "lordSign": 7,
+      "lordHouse": 9,
+      "houseFromLagna": 9,
+      "occupants": [
+       "Sa",
+       "Mo"
+      ],
+      "fullDrishti": [
+       "Ma",
+       "Ju"
+      ],
+      "partialDrishti": [
+       "Su"
+      ],
+      "lords": {
+       "Su": [
+        "d6"
+       ],
+       "Mo": [
+        "occupies"
+       ],
+       "Ma": [
+        "aspects",
+        "aspectsLx"
+       ],
+       "Me": [
+        "aspectsLx"
+       ],
+       "Ju": [
+        "rules",
+        "aspects"
+       ],
+       "Ve": [
+        "aspectsLx",
+        "d8"
+       ],
+       "Sa": [
+        "occupies",
+        "d12"
+       ]
+      },
+      "matterVarga": null
+     },
+     "3": {
+      "sign": 1,
+      "lord": "Ve",
+      "lordSign": 1,
+      "lordHouse": 3,
+      "houseFromLagna": 11,
+      "occupants": [
+       "Me",
+       "Ve"
+      ],
+      "fullDrishti": [
+       "Ju",
+       "Sa"
+      ],
+      "partialDrishti": [
+       "Mo",
+       "Ma"
+      ],
+      "lords": {
+       "Ma": [
+        "d12"
+       ],
+       "Me": [
+        "occupies",
+        "conjunctLx"
+       ],
+       "Ju": [
+        "aspects",
+        "aspectsLx",
+        "d8"
+       ],
+       "Ve": [
+        "rules",
+        "occupies",
+        "d6"
+       ],
+       "Sa": [
+        "aspects",
+        "aspectsLx"
+       ]
+      },
+      "matterVarga": null
      }
     }
    },

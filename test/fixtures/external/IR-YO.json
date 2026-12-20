@@ -4,23 +4,26 @@
   "collected": "2026-12-11",
   "policy": [
     "No expected value was produced by this repository's code. Every expected value is the one docs/spec/redesign/IR-YO.md §7 states, transcribed field by field; the spec and each vector's 'working' show how it was worked from the signs.",
-    "Published vectors (provenance 'published') take their positions from test/fixtures/external/E10b.json ('positionsFrom', copied exactly), where the positions were recomputed with pyswisseph from the printed birth data and every placement the author states was compared with the recomputation. 'publishedClaim' is E10b's record of the author's statement; each vector locates the grahas and bhāvas of a condition that statement names, or words its fact.",
+    "Published vectors (provenance 'published') take their positions from test/fixtures/external/E10b.json ('positionsFrom', copied exactly), where the positions were recomputed with pyswisseph from the printed birth data and every placement the author states was compared with the recomputation. 'publishedClaim' is E10b's record of the author's statement; each vector locates the grahas and bhāvas of a condition that statement names, or words its fact. Where the author's statement disagrees with the value asserted under the default settings, the vector says so in 'agreement' (see schema) and keeps the statement in 'publishedClaim'; it is then a recorded disagreement, not a check.",
     "Text vectors (provenance 'text') take E10b's constructed chart for a rule clause; the clause decides the value (E10b), and the refs, label and fact are worked in IR-YO §7.2.",
-    "The derived vector (provenance 'derived') is worked by hand in IR-YO §7.3 on the sign positions of E2E Ananya with Lagna Cancer, each body at 15°00′ of its sign; only sign-level fields are asserted."
+    "The derived vectors (provenance 'derived') are worked by hand in IR-YO §7.3 at sign level, each body at 15°00′ of its sign. YO-D-AN is the reference chart CHART1: Ananya Rao, Chennai 1987-08-23 04:52 IST, Lagna Cancer. Its graha signs are also those of E2E Ananya (the unknown-time chart of the same date and place), but its Lagna is CHART1's: E2E Ananya's working-moment Lagna is Scorpio. YO-D-AN-Sc takes YO-D-AN's graha signs with that Scorpio Lagna, the case SCOPE C94 rules on (an absent item with a failing alternative in a group that holds). Only sign-level fields are asserted."
   ],
   "schema": {
     "input.lagna": "Sidereal Lagna longitude, degrees [0, 360).",
     "input.lon": "Sidereal longitudes of Su Mo Ma Me Ju Ve Sa Ra Ke, degrees [0, 360); sign(P) = floor(lon / 30).",
     "input.positionsFrom": "The E10b.json vector whose input.lagna and input.lon these are (copied exactly).",
     "input.positions": "Where the positions of the derived vector come from.",
+    "agreement": "Published vectors only, when present: 'disagrees-by-setting' = the author's statement in 'publishedClaim' matches the value under the setting 'agreementSetting' names, not under the default settings, which the vector asserts (IR-YO §0, §7.1).",
+    "agreementSetting": "The setting under which the author's statement holds, as a settings path and value.",
+    "agreementNote": "The disagreement worked out (IR-YO §7.1).",
     "expected.<item key>": "The item of the shipped evaluator with that key (default settings: gajakesari bphs-36.3, kemadruma bphs-37.11, relationshipMode panchadha). Each field below is checked only when present.",
     "id": "The item's catalog id.",
     "present": "The item's presence.",
     "figure": "figure.template (IR-YO §3.1).",
     "conditions.<id>": "{value, pass, refs, label, fact} of the item's own condition with that id; refs is partial (only the refs fields listed).",
     "cancellations.<ruleId>": "{applies, conditions: {<id>: as conditions.<id>}} of the listed cancellation.",
-    "marks.lit": "The lit bhāvas of IR-YO §3.2: the union of refs.houses over the item's own passing conditions when the item is present, none when it is absent; ascending.",
-    "marks.dashed": "The dashed bhāvas of IR-YO §3.2: the union of refs.houses over the item's own failing conditions, ascending.",
+    "marks.lit": "The lit bhāvas of IR-YO §3.2: the union of refs.houses over the drawn clauses (the item's own passing conditions) when the item is present, none when it is absent; ascending.",
+    "marks.dashed": "The dashed bhāvas of IR-YO §3.2 (SCOPE C94): the union of refs.houses over the drawn clauses (the item's own conditions of the groups that fail, a group failing when none of its conditions passes) when the item is absent, none when it is present; ascending.",
     "marks.litExcludes": "Bhāvas that the lit union must not hold.",
     "marks.hatched.<ruleId>": "The union of refs.houses over the conditions of that cancellation (IR-YO §3.2), ascending."
   },
@@ -34,7 +37,7 @@
       "provenance": "published",
       "source": "RAMAN-300 Chart 2 (yoga 1); E10b-P-R02",
       "publishedClaim": "Gajakesari (yoga 1); Lagna Scorpio; Jupiter \"in a neutral sign\" with no association.",
-      "working": "IR-YO §7.1 YO-P-R02. Lagna Sc (7); Mo Sg (8); Ju Ge (2). houseFrom(Ju,Mo) = ((2 - 8) mod 12) + 1 = 7; the kendras from the Moon (Sg, Pi, Ge, Vi) are bhāvas 2, 5, 8, 11. houseFrom(Ju,La) = ((2 - 7) mod 12) + 1 = 8. The waxing Moon in Sg fully aspects Ge (bhāva 8); no benefic of the seven is in Ge. Jupiter is neutral (Mercury: natural enemy, temporal friend).",
+      "working": "IR-YO §7.1 YO-P-R02. Lagna Sc (7); Mo Sg (8); Ju Ge (2). houseFrom(Ju,Mo) = ((2 - 8) mod 12) + 1 = 7; the kendras from the Moon (Sg, Pi, Ge, Vi) are bhāvas 2, 5, 8, 11. houseFrom(Ju,La) = ((2 - 7) mod 12) + 1 = 8. The waxing Moon in Sg fully aspects Ge (bhāva 8); no benefic of the seven is in Ge. Jupiter is neutral (Mercury: natural enemy, temporal friend). Raman's \"neutral\" matches this panchadha value but does not verify the relation rule: under naisargika Jupiter would be in an enemy's sign, and on Chart 12 Raman's word matches the natural relation (YO-P-R12). Gajakesari is present: kendraFromLagna fails but its kendra group holds through kendraFromMoon, and beneficConjunct fails but its benefic group holds through beneficAspect, so the figure draws neither (IR-YO §3.2, SCOPE C94): lit 2, 5, 8, 11 (kendraFromMoon's 2, 5, 8, 11 and beneficAspect's 8; the dignity and combustion clauses give no bhāvas), dashed none.",
       "input": {
         "positionsFrom": "E10b-P-R02",
         "lagna": 238.852162,
@@ -53,6 +56,7 @@
       "expected": {
         "gajakesari": {
           "figure": "gajakesari",
+          "present": true,
           "conditions": {
             "kendraFromMoon": {
               "value": 7,
@@ -136,6 +140,15 @@
               },
               "fact": "Jupiter not combust"
             }
+          },
+          "marks": {
+            "lit": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "dashed": []
           }
         }
       }
@@ -592,7 +605,12 @@
       "provenance": "published",
       "source": "RAMAN-300 Chart 12 (yoga 7); E10b-P-R12",
       "publishedClaim": "Adhi fairly powerful, Venus (neecha) and Jupiter occupying the 7th and 8th from the Moon; Jupiter in an inimical house.",
-      "working": "IR-YO §7.1 YO-P-R12. Lagna Sc (7); Mo Pi (11); Ju Li (6); Ve Vi (5); Me Cn (3). The 6th, 7th and 8th from Pi are Le, Vi, Li: bhāvas 10, 11, 12. Ju is the 8th from the Moon, Ve the 7th, Me the 5th; Mercury is malefic (E10b).",
+      "agreement": "disagrees-by-setting",
+      "agreementSetting": {
+        "jaimini.dignity.relationshipMode": "naisargika"
+      },
+      "agreementNote": "Raman: Jupiter \"in an inimical house\". Jupiter in Li: Venus, the lord, is Jupiter's natural enemy (jaimini-misc §3.1) and, in Vi, the 12th from Li, its temporal friend (§3.2), so the default panchadha compound is neutral (§3.3) and notEnemySign passes. Raman's word matches the natural relation alone (naisargika: enemy, and the clause fails). The vector asserts the default value.",
+      "working": "IR-YO §7.1 YO-P-R12. Lagna Sc (7); Mo Pi (11); Ju Li (6); Ve Vi (5); Me Cn (3). The 6th, 7th and 8th from Pi are Le, Vi, Li: bhāvas 10, 11, 12. Ju is the 8th from the Moon, Ve the 7th, Me the 5th; Mercury is malefic (E10b). Jupiter in Li: Venus a natural enemy, in Vi (the 12th from Li) a temporal friend; panchadha neutral. Adhi is present: mercury fails but its Me group holds through mercuryMalefic, so the figure does not draw it (IR-YO §3.2, SCOPE C94): lit 10, 11, 12 (jupiter and venus), dashed none.",
       "input": {
         "positionsFrom": "E10b-P-R12",
         "lagna": 224.778235,
@@ -611,6 +629,7 @@
       "expected": {
         "adhi": {
           "figure": "adhi",
+          "present": true,
           "conditions": {
             "jupiter": {
               "value": 8,
@@ -658,6 +677,14 @@
               "label": "Mercury a malefic, so not required",
               "fact": "Mercury a natural malefic"
             }
+          },
+          "marks": {
+            "lit": [
+              10,
+              11,
+              12
+            ],
+            "dashed": []
           }
         },
         "neechabhanga:Ve": {
@@ -670,6 +697,23 @@
                   5
                 ]
               }
+            }
+          }
+        },
+        "gajakesari": {
+          "conditions": {
+            "notEnemySign": {
+              "value": "neutral",
+              "pass": true,
+              "refs": {
+                "grahas": [
+                  "Ju"
+                ],
+                "signs": [],
+                "role": "dignity"
+              },
+              "label": "Jupiter not in an inimical sign",
+              "fact": "Jupiter in a neutral sign"
             }
           }
         }
@@ -1208,10 +1252,10 @@
     {
       "id": "YO-D-AN",
       "provenance": "derived",
-      "source": "IR-YO §7.3: the sign positions of E2E Ananya, Chennai 1987-08-23 (yogas §4, §4.1; pyswisseph), with Lagna Cancer",
+      "source": "IR-YO §7.3: the reference chart CHART1 at sign level (Ananya Rao, Chennai 1987-08-23 04:52 IST, Lagna Cancer); its graha signs hold all day on that date (yogas §4, §4.1; pyswisseph)",
       "working": "IR-YO §7.3 YO-D-AN. Lagna Cn (3); Mo Cn; Su, Ma, Me, Ve Le (4); Ju Ar (0); Sa Sc (7); Ra Pi; Ke Vi; each at 15°00′ of its sign. Lords from Cn: 1 Mo, 2 Su, 3 Me, 4 Ve, 5 Ma, 6 Ju, 7 Sa, 8 Sa, 9 Ju, 10 Ma, 11 Ve, 12 Me. houseFrom(Ju,Mo) = ((0 - 3) mod 12) + 1 = 10; the kendras from Cn are bhāvas 1, 4, 7, 10. Gajakesari (bphs-36.3) is absent: the Moon, 30° behind the Sun, is waning and a malefic; Mercury shares Le with two malefics (Su, Ma) and one benefic (Ve) and is a malefic; no benefic is in Ar (bhāva 10), and Venus in Le aspects Aq, so beneficConjunct and beneficAspect fail with houses [10]; lit none, dashed [10]. The 10th from Cn is Ar, holding Ju only. Rāja: Ma-Ve takes Ma's 5th and Ve's 4th; Ma-Sa Ma's 5th and Sa's 7th; Mo-Ma both orientations (Mo 1; Ma 5 and 10). Dhana: Su-Ma takes the Sun's 2nd and Ma's 5th. The 6th lord Ju is in bhāva 10: Harsha is absent, so its figure lights nothing and dashes 6, 8, 12. houseFrom(Ju,La) = ((0 - 3) mod 12) + 1 = 10 as well. houseFrom(Mo,Ju) = 4; the 6th, 8th, 12th from Ar (Vi, Sc, Pi) are bhāvas 3, 5, 9; the Moon is in bhāva 1.",
       "input": {
-        "positions": "IR-YO §7.3 (signs of E2E Ananya, each body at 15°00′ of its sign)",
+        "positions": "IR-YO §7.3 (the signs of CHART1, each body at 15°00′ of its sign)",
         "lagna": 105.0,
         "lon": {
           "Su": 135.0,
@@ -1475,6 +1519,99 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "id": "YO-D-AN-Sc",
+      "provenance": "derived",
+      "source": "IR-YO §7.3: YO-D-AN's graha signs with the Lagna in Scorpio, the working-moment Lagna of E2E Ananya (Chennai 1987-08-23, unknown time); the drawn clauses of IR-YO §3.2 (SCOPE C94)",
+      "working": "IR-YO §7.3 YO-D-AN-Sc. Lagna Sc (7); Mo Cn (3); Su, Ma, Me, Ve Le (4); Ju Ar (0); Sa Sc (7); Ra Pi (11); Ke Vi (5); each at 15°00′ of its sign. The bhāvas from Sc: Cp 3, Ar 6, Cn 9, Le 10, Li 12. Gajakesari (bphs-36.3): houseFrom(Ju,La) = ((0 - 7) mod 12) + 1 = 6, not a kendra, so kendraFromLagna fails (houses [1, 4, 7, 10], count 6); houseFrom(Ju,Mo) = ((0 - 3) mod 12) + 1 = 10, so kendraFromMoon passes; the kendras from Cn (Cn, Li, Cp, Ar) are bhāvas 9, 12, 3, 6. The kendra group holds through kendraFromMoon. The natures read no Lagna and are YO-D-AN's: the Moon and Mercury are malefics, Venus the only benefic besides Jupiter; no benefic is in Ar (bhāva 6), Li is empty and Venus in Le aspects Aq, so beneficConjunct and beneficAspect fail with houses [6], and the benefic group fails: the item is absent. The drawn clauses are the benefic group's two; kendraFromLagna is a failing alternative of the kendra group, which holds, and is not drawn: lit none, dashed [6] (every failing own clause would dash 1, 4, 6, 7, 10).",
+      "input": {
+        "positions": "IR-YO §7.3 (YO-D-AN's graha signs, the Lagna in Scorpio, each body at 15°00′ of its sign)",
+        "lagna": 225.0,
+        "lon": {
+          "Su": 135.0,
+          "Mo": 105.0,
+          "Ma": 135.0,
+          "Me": 135.0,
+          "Ju": 15.0,
+          "Ve": 135.0,
+          "Sa": 225.0,
+          "Ra": 345.0,
+          "Ke": 165.0
+        }
+      },
+      "expected": {
+        "gajakesari": {
+          "present": false,
+          "conditions": {
+            "kendraFromLagna": {
+              "value": 6,
+              "pass": false,
+              "refs": {
+                "grahas": [
+                  "Ju"
+                ],
+                "houses": [
+                  1,
+                  4,
+                  7,
+                  10
+                ],
+                "from": "As",
+                "count": 6
+              },
+              "fact": "Jupiter in house 6 from the Lagna"
+            },
+            "kendraFromMoon": {
+              "value": 10,
+              "pass": true,
+              "refs": {
+                "houses": [
+                  3,
+                  6,
+                  9,
+                  12
+                ],
+                "from": "Mo",
+                "count": 10
+              },
+              "fact": "Jupiter in house 10 from the Moon"
+            },
+            "beneficConjunct": {
+              "pass": false,
+              "refs": {
+                "grahas": [
+                  "Ju"
+                ],
+                "houses": [
+                  6
+                ],
+                "role": "conjunct"
+              },
+              "fact": "No benefic with Jupiter"
+            },
+            "beneficAspect": {
+              "pass": false,
+              "refs": {
+                "grahas": [
+                  "Ju"
+                ],
+                "houses": [
+                  6
+                ],
+                "role": "aspect"
+              },
+              "fact": "No benefic aspecting Jupiter"
+            }
+          },
+          "marks": {
+            "lit": [],
+            "dashed": [
+              6
+            ]
           }
         }
       }

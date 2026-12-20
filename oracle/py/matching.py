@@ -783,8 +783,7 @@ def bhava_starts(system, jd_ut, lat, lon, asc):
     if system == "equalMadhya":
         return [None] + [norm(norm(asc + 30 * (k - 1)) - 15) for k in range(1, 13)]
     hsys = {"placidus": b"P", "porphyry": b"O"}[system]
-    astro.check_range(jd_ut)
-    cusps, _ascmc = swe.houses_ex(jd_ut, lat, lon, hsys, swe.FLG_SIDEREAL)
+    cusps = astro.houses(jd_ut, lat, lon, hsys)[0]  # astro-core §5.3, §2.2.1 (5)
     return [None] + [norm(c) for c in cusps[:12]]
 
 

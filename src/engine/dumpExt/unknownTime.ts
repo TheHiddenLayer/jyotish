@@ -9,12 +9,12 @@
 import type { JdUt, PlanetId, UnknownTimeAnchor, UnknownTimeFallback } from '@shared/types'
 import { PLANET_IDS } from '@shared/types'
 import { formatCivilDate } from '../time/civil'
-import { caseUnknownFacts, caseWindow, vargaDegArcsOf } from '../unknownTime'
+import { ayanamsaRangeOf, caseUnknownFacts, caseWindow, vargaDegArcsOf } from '../unknownTime'
 import { chartedVargaKeys } from '../vargas'
 import type { DumpExtContext } from './context'
 
-export interface DumpUnknownAlternative {
-  value: number
+export interface DumpUnknownAlternative<T = number> {
+  value: T
   start_jd: JdUt
   end_jd: JdUt
 }
@@ -28,6 +28,8 @@ export interface DumpUnknownCandidate {
   end_jd: JdUt
   md1_end_earliest_jd: JdUt | null
   md1_end_latest_jd: JdUt | null
+  /** UT-6.5 `sensitivityRange` (C145); compared within 1e-6 d per minute. */
+  sensitivity_range: { lo: number; hi: number } | null
 }
 
 /** Output shape of "unknown-ext" (UT-12), in this key order. */
@@ -48,6 +50,12 @@ export interface DumpUnknownExt {
   lat_range: Record<PlanetId, { lat_lo: number; lat_hi: number }>
   /** UT-8 `vargaDegArcs` for the K of the core dump's `vargas` section, every graha; compared within 1e-6. */
   varga_deg_arcs: Record<string, Record<PlanetId, { lo: number; hi: number }>>
+  /** UT-5 `moonPadas` (pāda index 0..107). */
+  moon_padas: DumpUnknownAlternative[]
+  /** UT-5.1 `varas` on the case's clock (weekday index, or null in no Vedic day). */
+  varas: DumpUnknownAlternative<number | null>[]
+  /** UT-8.1 `ayanamsaRange` over the case window, degrees (C149); compared within 1e-6°. */
+  ayanamsa_range: { lo: number; hi: number }
 }
 
 /**
@@ -60,9 +68,9 @@ export const CORE_DUMP_VARGAS: ReadonlySet<string> = new Set([
 
 const GRAHA = '(Su|Mo|Ma|Me|Ju|Ve|Sa|Ra|Ke)'
 const BODY_KEY = new RegExp(`^bodies\\.${GRAHA}\\.(sign|nakshatra|pada|motion)$`)
-const VARGA_KEY = new RegExp(`^vargas\\.(D\\d+)\\.${GRAHA}(\\.sign|\\.dignity|\\.sameAsD1)?$|^vargas\\.(D\\d+)\\.(Gk|Md|Kl|Mr|Ap|Yg)\\.(sign|sameAsD1)$`)
+const VARGA_KEY = new RegExp(`^vargas\\.(D\\d+)\\.${GRAHA}(\\.sign|\\.signLord|\\.dignity|\\.sameAsD1)?$|^vargas\\.(D\\d+)\\.(Gk|Md|Kl|Mr|Ap|Yg)\\.(sign|sameAsD1)$`)
 const OTHER_KEY = new RegExp(
-  `^(tara|avasthas\\.baladi|avasthas\\.jagradadi|avasthas\\.deeptadi|dignity\\.combustion|dignity\\.yuddha|points\\.pushkara)\\.${GRAHA}$|^natures\\.(Mo|Me)$|^dignity\\.combustion\\.${GRAHA}\\.orb$|^upagrahas\\.(dhuma|vyatipata|parivesha|indrachapa|upaketu)(\\.sign)?$|^upagrahas\\.(gulika|mandi|kaala|mrityu|ardhaprahara|yamaghantaka)$`,
+  `^(tara|avasthas\\.baladi|avasthas\\.jagradadi|avasthas\\.deeptadi|dignity\\.combustion|dignity\\.yuddha|points\\.pushkara)\\.${GRAHA}$|^natures\\.(Mo|Me)$|^dignity\\.combustion\\.${GRAHA}\\.orb$|^dignity\\.${GRAHA}\\.exalted$|^upagrahas\\.(dhuma|vyatipata|parivesha|indrachapa|upaketu)(\\.sign)?$|^upagrahas\\.(gulika|mandi|kaala|mrityu|ardhaprahara|yamaghantaka)$`,
 )
 /**
  * The strength keys (the UT-7.2 strength keys paragraph), each graha's and each row's, and the context's Ahargaṇa and
@@ -74,7 +82,7 @@ const STRENGTH_KEY = /^strength\.((shadbala\.\w+(\.D\d+)?|ishtaKashta)(\.(Su|Mo|
  * each point; the ārūḍhas and the sign occupants of a core-dump varga (STATE_VARGA_KEY).
  */
 const STATE_KEY = new RegExp(
-  `^karakas\\.(AK|AmK|BK|MK|PiK|PK|GK|DK|MK/PK|karakamsha|${GRAHA}\\.advancement)$|^argala\\.(\\d+|AL)(\\.\\d+/\\d+)?$|^ashtakavarga\\.((bav|trikona|ekadhipatya)\\.\\w\\w\\.(\\d+|total)|sav\\.\\d+|prastara\\.\\w\\w|pinda\\.\\w\\w\\.(rasi|graha|shodhya))$|^dignity\\.aspects\\.(${GRAHA}|As)\\.(full|partial)$`,
+  `^karakas\\.(AK|AmK|BK|MK|PiK|PK|GK|DK|MK/PK|karakamsha|${GRAHA}\\.advancement)$|^argala\\.(\\d+|AL)(\\.\\d+/\\d+)?$|^ashtakavarga\\.((bav|trikona|ekadhipatya)\\.\\w\\w\\.(\\d+|total)|sav\\.\\d+|prastara\\.\\w\\w(\\.\\w\\w\\.\\d+)?|pinda\\.\\w\\w\\.(rasi|graha|shodhya))$|^dignity\\.aspects\\.(${GRAHA}|As)\\.(full|partial)$`,
 )
 const STATE_VARGA_KEY = /^(?:arudhas\.(D\d+)\.(?:A\d+(?:\.lord)?|UL|colord\.(?:scorpio|aquarius))|vargas\.(D\d+)\.occupants\.\d+)$/
 const PANCHANGA_KEYS: ReadonlySet<string> = new Set(
@@ -108,8 +116,8 @@ export function unknownExtDump(ctx: DumpExtContext): DumpUnknownExt | null {
   }
   const settings = ctx.chart.settings
   const w = caseWindow(kase, settings)
-  const { facts, candidates, unavailable, conditional } = caseUnknownFacts(w, ctx.chart, kase.tz_offset_hours * 60)
-  const alt = (a: { value: number; start: JdUt; end: JdUt }): DumpUnknownAlternative => ({ value: a.value, start_jd: a.start, end_jd: a.end })
+  const { facts, moonPadas, varas, candidates, unavailable, conditional } = caseUnknownFacts(w, ctx.chart, kase.tz_offset_hours * 60)
+  const alt = <T>(a: { value: T; start: JdUt; end: JdUt }): DumpUnknownAlternative<T> => ({ value: a.value, start_jd: a.start, end_jd: a.end })
   const latRange = {} as DumpUnknownExt['lat_range']
   for (const p of PLANET_IDS) latRange[p] = { lat_lo: facts.latRange[p][0], lat_hi: facts.latRange[p][1] }
   const vargaDegArcs: DumpUnknownExt['varga_deg_arcs'] = {}
@@ -135,10 +143,14 @@ export function unknownExtDump(ctx: DumpExtContext): DumpUnknownExt | null {
       end_jd: d.utWindow.end,
       md1_end_earliest_jd: d.md1EndEarliest,
       md1_end_latest_jd: d.md1EndLatest,
+      sensitivity_range: d.sensitivityRange === null ? null : { lo: d.sensitivityRange.lo, hi: d.sensitivityRange.hi },
     })),
     unavailable: unavailable.map((u) => ({ system: u.system, reason: u.reason })),
     indeterminate_conditional: conditional.filter(inDumpFamilies).sort(),
     lat_range: latRange,
     varga_deg_arcs: vargaDegArcs,
+    moon_padas: moonPadas.map(alt),
+    varas: varas.map(alt),
+    ayanamsa_range: ayanamsaRangeOf(settings, w.U0, w.U1),
   }
 }

@@ -12,10 +12,14 @@
  * - Every SE call asserts jdUtMin ≤ jdUt ≤ jdUtMax of `ephemerisRange()`, the range of the files present (astro-core
  *   §1.3, §1.3.1).
  * - SE_SIDBIT_PREC_ORIG (8192) is never used (astro-core §1.1).
+ * - Under the star-anchored ayanāṃśas (TRUE_CITRA, TRUE_REVATI, TRUE_PUSHYA) the ayanāṃśa leaves out the Sun's light
+ *   deflection of the reference star, and every sidereal value is formed from the tropical one by hand, never with
+ *   SEFLG_SIDEREAL (astro-core §2.2.1, Port-C ruling C1). Every other mode is unchanged.
  */
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  azalt,
   calc,
   calc_ut,
   close as sweClose,
@@ -27,6 +31,7 @@ import {
   houses_ex2,
   julday,
   pheno_ut,
+  refrac_extended,
   revjul,
   rise_trans,
   rise_trans_true_hor,
@@ -39,6 +44,7 @@ import {
   version as sweVersion,
 } from 'sweph'
 import type {
+  AyanamsaMode,
   BhavaHouses,
   BhavaSystem,
   BodyPosition,
@@ -62,6 +68,7 @@ import type {
   SunTimes,
 } from '@shared/types'
 import { AYANAMSA_SE_ID, MEAN_DAILY_MOTION } from '@shared/constants'
+import { houseFrom } from '@shared/astro/houseFrom'
 import { arc, findRootsInRange, mod, nakshatraOf, norm, signedDiff, splitLongitude } from './math'
 import { effectiveChalitSystem } from './settings'
 
@@ -69,7 +76,7 @@ import { effectiveChalitSystem } from './settings'
 // Errors
 // ---------------------------------------------------------------------------------------------------
 
-export type EphemerisErrorCode = 'EPHEMERIS_FILE' | 'EPHEMERIS_ERROR' | 'DATE_OUT_OF_RANGE' | 'INTERNAL'
+export type EphemerisErrorCode = 'EPHEMERIS_FILE' | 'EPHEMERIS_ERROR' | 'DATE_OUT_OF_RANGE' | 'INVALID_INPUT' | 'INTERNAL'
 
 export class EphemerisError extends Error {
   readonly code: EphemerisErrorCode
@@ -304,6 +311,95 @@ export function applySiderealMode(settings: CalcSettings): number {
   return id
 }
 
+/**
+ * astro-core §2.2.1 (Port-C ruling C1): the modes whose ayanāṃśa is the apparent place of a reference star (Spica, ζ Psc,
+ * δ Cnc). Their ayanāṃśa leaves out the Sun's light deflection of that star.
+ */
+const STAR_ANCHORED_MODES: ReadonlySet<AyanamsaMode> = new Set<AyanamsaMode>(['TRUE_CITRA', 'TRUE_REVATI', 'TRUE_PUSHYA'])
+
+function isStarAnchored(settings: CalcSettings): boolean {
+  return STAR_ANCHORED_MODES.has(settings.core.ayanamsa.mode)
+}
+
+/** astro-core §2.2.1 (1): the flags of every ayanāṃśa call, SEFLG_SWIEPH plus SEFLG_NOGDEFL under a star-anchored mode. */
+function ayanamsaFlags(settings: CalcSettings): number {
+  return isStarAnchored(settings) ? C.SEFLG_SWIEPH | C.SEFLG_NOGDEFL : C.SEFLG_SWIEPH
+}
+
+/** astro-core §2.2.1: the half-step h of the central difference that gives the rate of the mean ayanāṃśa (2), 2⁻¹⁰ d. */
+const STAR_AYANAMSA_RATE_HALF_STEP_DAYS = 2 ** -10
+
+/** (2) at one instant, and its rate once a full position has asked for it (a longitude alone never reads it). */
+interface StarAyanamsaEntry {
+  mean: number
+  rate: number | null
+}
+
+/**
+ * The memo of (2) and its rate by instant: a pure function of the instant under one sidereal mode, ΔT model and ephemeris
+ * path, so both tables are emptied when the mode or the generation changes. The bodies of one request share many
+ * instants (IR-GO §10 R21: a third of a transit scan's evaluations). A lookup reads the current table and the previous
+ * one; when the current one holds STAR_AYANAMSA_MEMO_MAX instants it becomes the previous one, and the previous one is
+ * dropped (IR-GO R23 (3), Port-C ruling C55). So a request with at most STAR_AYANAMSA_MEMO_MAX distinct instants never
+ * computes (2) twice at one instant (its rate twice only in the case IR-GO §9.3 "R23 (3) as landed" names), whatever
+ * earlier requests left in the memo; the largest benched request (IC §14 line 11) has 37 340. A larger request can drop its own earlier instants on the way (GO4's 120-year transitSeries with elongation
+ * holds 68 311 under TRUE_CITRA, a topocentric scan of the Moon 701 281): that costs calls and changes no value.
+ */
+const starAyanamsaMemo: {
+  generation: number
+  sid: string
+  current: Map<number, StarAyanamsaEntry>
+  previous: Map<number, StarAyanamsaEntry>
+} = { generation: -1, sid: '', current: new Map(), previous: new Map() }
+const STAR_AYANAMSA_MEMO_MAX = 2 ** 16
+
+/** astro-core §2.2.1 (2): get_ayanamsa_ex_ut(jdUt, SEFLG_SWIEPH | SEFLG_NOGDEFL | SEFLG_NONUT) under the mode set. */
+function meanStarAyanamsa(jdUt: number): number {
+  const r = get_ayanamsa_ex_ut(jdUt, C.SEFLG_SWIEPH | C.SEFLG_NOGDEFL | C.SEFLG_NONUT)
+  checkEphemerisFlag(r.flag, r.error, 'get_ayanamsa_ex_ut(NOGDEFL|NONUT)')
+  return r.data
+}
+
+/** The memo's entry for jdUt under the star-anchored mode `applySiderealMode` set; (2) is computed on a miss. */
+function starAyanamsaEntry(jdUt: number): StarAyanamsaEntry {
+  const m = starAyanamsaMemo
+  if (m.generation !== seGeneration || m.sid !== seState.sid) {
+    m.generation = seGeneration
+    m.sid = seState.sid
+    m.current.clear()
+    m.previous.clear()
+  }
+  const hit = m.current.get(jdUt) ?? m.previous.get(jdUt)
+  if (hit !== undefined) return hit
+  if (m.current.size >= STAR_AYANAMSA_MEMO_MAX) {
+    m.previous = m.current
+    m.current = new Map()
+  }
+  const entry: StarAyanamsaEntry = { mean: meanStarAyanamsa(jdUt), rate: null }
+  m.current.set(jdUt, entry)
+  return entry
+}
+
+/** astro-core §2.2.1 (2) at jdUt, without its rate (IR-PA3 R15: a longitude never reads it). The caller asserts the range. */
+function starMeanAyanamsaAt(jdUt: number): number {
+  return starAyanamsaEntry(jdUt).mean
+}
+
+/**
+ * astro-core §2.2.1: (2) at jdUt and its rate `(M(hi) − M(lo)) / (hi − lo)`, `lo = max(t − h, jdUtMin)`,
+ * `hi = min(t + h, jdUtMax)`, under the star-anchored mode `applySiderealMode` set. The caller asserts jdUt in range.
+ */
+function starAyanamsaAt(jdUt: number): { mean: number; rate: number } {
+  const entry = starAyanamsaEntry(jdUt)
+  if (entry.rate === null) {
+    const { jdUtMin, jdUtMax } = ephemerisRange()
+    const lo = Math.max(jdUt - STAR_AYANAMSA_RATE_HALF_STEP_DAYS, jdUtMin)
+    const hi = Math.min(jdUt + STAR_AYANAMSA_RATE_HALF_STEP_DAYS, jdUtMax)
+    entry.rate = (meanStarAyanamsa(hi) - meanStarAyanamsa(lo)) / (hi - lo)
+  }
+  return { mean: entry.mean, rate: entry.rate }
+}
+
 /** astro-core §2.1: topocentric positions only when the setting is on; returns the extra calc flag. */
 function applyTopo(settings: CalcSettings, geo: GeoPosition | null): number {
   if (!settings.core.positions.topocentric) return 0
@@ -395,6 +491,11 @@ function seBodyId(body: Exclude<PlanetId, 'Ke'>, settings: CalcSettings): number
 
 /** spec astro-core §1.2: sidereal ecliptic longitude/latitude/speed flags. */
 export const FLAGS_SIDEREAL = C.SEFLG_SWIEPH | C.SEFLG_SPEED | C.SEFLG_SIDEREAL
+/**
+ * spec astro-core §1.2, §2.2.1: under a star-anchored ayanāṃśa, the position relative to the mean equinox of date, the
+ * frame SE's own SEFLG_SIDEREAL path takes it in before subtracting the ayanāṃśa.
+ */
+const FLAGS_MEAN_EQUINOX = C.SEFLG_SWIEPH | C.SEFLG_SPEED | C.SEFLG_NONUT
 /** spec astro-core §1.2: declination / RA (true equator of date), WITHOUT SEFLG_SIDEREAL. */
 export const FLAGS_EQUATORIAL = C.SEFLG_SWIEPH | C.SEFLG_SPEED | C.SEFLG_EQUATORIAL
 
@@ -434,9 +535,9 @@ function at(arr: readonly number[], i: number): number {
 }
 
 /**
- * Sidereal ecliptic position of one body (astro-core §1.2, §2.2, §2.7). Rahu and Ketu lie on the ecliptic: latitude and
- * latitude speed exactly +0 (SE returns round-off near 1e-16). Ketu = Rahu + 180°, same longitude speed and distance
- * (astro-core §3.1). Sets the sidereal mode itself.
+ * Sidereal ecliptic position of one body (astro-core §1.2, §2.2, §2.2.1, §2.7). Rahu and Ketu lie on the ecliptic:
+ * latitude and latitude speed exactly +0 (SE returns round-off near 1e-16). Ketu = Rahu + 180°, same longitude speed
+ * and distance (astro-core §3.1). Sets the sidereal mode itself.
  */
 export function siderealPosition(
   jdUt: number,
@@ -455,23 +556,37 @@ function siderealPositionNoSetup(jdUt: number, body: PlanetId, settings: CalcSet
     // spec astro-core §3.1, §2.7: λ_Ketu = norm(λ_Rahu + 180), latitude +0, speed = Rahu's (same sign).
     return { lon: norm(ra.lon + 180), lat: 0, distanceAu: ra.distanceAu, speedLon: ra.speedLon, speedLat: 0, speedDistAu: ra.speedDistAu, flag: ra.flag }
   }
-  const { data, flag } = calcChecked(jdUt, seBodyId(body, settings), FLAGS_SIDEREAL | topoFlag, `calc_ut(${body})`)
+  const star = isStarAnchored(settings)
+  const { data, flag } = calcChecked(jdUt, seBodyId(body, settings), (star ? FLAGS_MEAN_EQUINOX : FLAGS_SIDEREAL) | topoFlag, `calc_ut(${body})`)
+  // spec astro-core §2.2.1 (C1): under a star-anchored ayanāṃśa, the mean-equinox longitude minus (2), its speed minus
+  // the rate of (2); latitude, distance and their speeds are the call's own, as SE's sidereal path leaves them.
+  const aya = star ? starAyanamsaAt(jdUt) : null
   // spec astro-core §2.7: a node is a point of the ecliptic, so its latitude and latitude speed are the literal +0.
   const node = body === 'Ra'
   return {
-    lon: norm(at(data, 0)),
+    lon: aya === null ? norm(at(data, 0)) : norm(at(data, 0) - aya.mean),
     lat: node ? 0 : at(data, 1),
     distanceAu: at(data, 2),
-    speedLon: at(data, 3),
+    speedLon: aya === null ? at(data, 3) : at(data, 3) - aya.rate,
     speedLat: node ? 0 : at(data, 4),
     speedDistAu: at(data, 5),
     flag,
   }
 }
 
-/** Sidereal longitude only (fast path for root finders in panchanga etc.). Sets the sidereal mode itself. */
+/**
+ * Sidereal longitude only (fast path for root finders in panchanga etc.), equal to `siderealPosition(…).lon` bit for bit.
+ * Sets the sidereal mode itself. Under a star-anchored mode it reads (2) alone and never forms its rate (astro-core
+ * §2.2.1 (4); IR-PA3 R15: the rate costs two of the three ayanāṃśa calls of a new instant).
+ */
 export function siderealLongitude(jdUt: number, body: PlanetId, settings: CalcSettings): number {
-  return siderealPosition(jdUt, body, settings, null).lon
+  applySiderealMode(settings)
+  const topo = applyTopo(settings, null)
+  if (!isStarAnchored(settings)) return siderealPositionNoSetup(jdUt, body, settings, topo).lon
+  const own = body === 'Ke' ? 'Ra' : body
+  const { data } = calcChecked(jdUt, seBodyId(own, settings), FLAGS_MEAN_EQUINOX | topo, `calc_ut(${own})`)
+  const lon = norm(at(data, 0) - starMeanAyanamsaAt(jdUt))
+  return body === 'Ke' ? norm(lon + 180) : lon // astro-core §3.1: Ketu = Rāhu + 180°
 }
 
 /** True obliquity of the ecliptic (deg) from SE_ECL_NUT (data[0]). */
@@ -627,29 +742,35 @@ export function apparentMagnitude(jdUt: number, body: 'Ma' | 'Me' | 'Ju' | 'Ve' 
 // Ayanamsa (astro-core §1.2, §2.2, §2.5–2.6)
 // ---------------------------------------------------------------------------------------------------
 
-/** True ayanamsa (with nutation): get_ayanamsa_ex_ut(jdUt, SEFLG_SWIEPH) (astro-core §1.2). */
+/**
+ * True ayanamsa (with nutation): get_ayanamsa_ex_ut(jdUt, SEFLG_SWIEPH), with SEFLG_NOGDEFL under a star-anchored mode
+ * (astro-core §1.2, §2.2.1 (1)).
+ */
 export function trueAyanamsaUt(jdUt: number, settings: CalcSettings): number {
   applySiderealMode(settings)
   assertJdUtInRange(jdUt, 'ayanamsa')
-  const r = get_ayanamsa_ex_ut(jdUt, C.SEFLG_SWIEPH)
+  const r = get_ayanamsa_ex_ut(jdUt, ayanamsaFlags(settings))
   checkEphemerisFlag(r.flag, r.error, 'get_ayanamsa_ex_ut')
   return r.data
 }
 
-/** Mean ayanamsa (no nutation): get_ayanamsa_ex_ut(jdUt, SEFLG_SWIEPH | SEFLG_NONUT) (astro-core §2.5). */
+/**
+ * Mean ayanamsa (no nutation): get_ayanamsa_ex_ut(jdUt, SEFLG_SWIEPH | SEFLG_NONUT), with SEFLG_NOGDEFL under a
+ * star-anchored mode (astro-core §2.5, §2.2.1 (2)).
+ */
 export function meanAyanamsaUt(jdUt: number, settings: CalcSettings): number {
   applySiderealMode(settings)
   assertJdUtInRange(jdUt, 'ayanamsa')
-  const r = get_ayanamsa_ex_ut(jdUt, C.SEFLG_SWIEPH | C.SEFLG_NONUT)
+  const r = get_ayanamsa_ex_ut(jdUt, ayanamsaFlags(settings) | C.SEFLG_NONUT)
   checkEphemerisFlag(r.flag, r.error, 'get_ayanamsa_ex_ut(NONUT)')
   return r.data
 }
 
-/** Ayanamsa at a TT instant (astro-core §2.6 IAE comparisons; §8 oracle export). */
+/** Ayanamsa at a TT instant (astro-core §2.6 IAE comparisons; §8 oracle export; §2.2.1 flags). */
 export function ayanamsaTt(jdTt: number, settings: CalcSettings, kind: 'true' | 'mean'): number {
   applySiderealMode(settings)
   assertJdUtInRange(jdTt, 'ayanamsa (TT)')
-  const r = get_ayanamsa_ex(jdTt, C.SEFLG_SWIEPH | (kind === 'mean' ? C.SEFLG_NONUT : 0))
+  const r = get_ayanamsa_ex(jdTt, ayanamsaFlags(settings) | (kind === 'mean' ? C.SEFLG_NONUT : 0))
   checkEphemerisFlag(r.flag, r.error, 'get_ayanamsa_ex')
   return r.data
 }
@@ -674,13 +795,18 @@ export function ayanamsaValue(jdUt: number, settings: CalcSettings): {
   }
 }
 
-/** Sidereal longitude of a fixed star (astro-core §2.5 Spica table): fixstar2_ut(name, jd, SWIEPH|SIDEREAL). */
+/**
+ * Sidereal longitude of a fixed star (astro-core §2.5 Spica table): fixstar2_ut(name, jd, SWIEPH|SIDEREAL); under a
+ * star-anchored mode the star relative to the mean equinox of date (SWIEPH|NONUT) minus (2) (§2.2.1).
+ */
 export function fixedStarSiderealLongitude(name: string, jdUt: number, settings: CalcSettings): number {
   applySiderealMode(settings)
   assertJdUtInRange(jdUt, `fixstar ${name}`)
-  const r = fixstar2_ut(name, jdUt, C.SEFLG_SWIEPH | C.SEFLG_SIDEREAL)
+  const star = isStarAnchored(settings)
+  const r = fixstar2_ut(name, jdUt, C.SEFLG_SWIEPH | (star ? C.SEFLG_NONUT : C.SEFLG_SIDEREAL))
   checkEphemerisFlag(r.flag, r.error, `fixstar2_ut(${name})`)
-  return norm(at(r.data as number[], 0))
+  const lon = at(r.data as number[], 0)
+  return star ? norm(lon - starMeanAyanamsaAt(jdUt)) : norm(lon)
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -696,17 +822,24 @@ interface RawHouses {
   armc: number
 }
 
-/** spec astro-core §1.2: houses_ex2(jdUt, SEFLG_SIDEREAL, lat, lon, hsys). Returns flag/error untouched. */
+/**
+ * spec astro-core §1.2: houses_ex2(jdUt, SEFLG_SIDEREAL, lat, lon, hsys). Under a star-anchored mode (§2.2.1, §5.1) the
+ * tropical call (flag 0), with (1) subtracted from every cusp and from the Ascendant and the MC, as SE's own sidereal
+ * houses subtract its true ayanāṃśa; ARMC unchanged. Returns flag/error untouched.
+ */
 function housesRaw(jdUt: number, geo: GeoPosition, settings: CalcSettings, hsys: string): RawHouses {
   applySiderealMode(settings)
   assertJdUtInRange(jdUt, 'houses')
-  const r = houses_ex2(jdUt, C.SEFLG_SIDEREAL, geo.lat, geo.lon, hsys)
+  const star = isStarAnchored(settings)
+  const r = houses_ex2(jdUt, star ? 0 : C.SEFLG_SIDEREAL, geo.lat, geo.lon, hsys)
   // houses_ex2 never reports SEFLG_SWIEPH in its flag (it returns 0 or −1), so only the error text can reveal a
   // missing ephemeris file (astro-core §1.3 "any SE function whose flag does not carry ephemeris bits").
   checkErrorText(r.error, `houses_ex2(${hsys})`)
-  const cusps = (r.data.houses as number[]).slice(0, 12).map((x) => norm(x))
+  const aya = star ? trueAyanamsaUt(jdUt, settings) : null
+  const sidereal = (x: number): number => (aya === null ? norm(x) : norm(x - aya))
+  const cusps = (r.data.houses as number[]).slice(0, 12).map(sidereal)
   const pts = r.data.points as number[]
-  return { flag: r.flag, error: r.error, cusps, asc: norm(at(pts, 0)), mc: norm(at(pts, 1)), armc: norm(at(pts, 2)) }
+  return { flag: r.flag, error: r.error, cusps, asc: sidereal(at(pts, 0)), mc: sidereal(at(pts, 1)), armc: norm(at(pts, 2)) }
 }
 
 /** astro-core §5.1: Lagna and MC from houses_ex2(..., 'W') points[0], points[1]. */
@@ -817,9 +950,9 @@ export function bhavaOf(lon: number, sandhis: readonly number[]): HouseNumber {
   throw new EphemerisError('INTERNAL', `bhavaOf: no bhava contains ${lon}`)
 }
 
-/** astro-core §5.2: whole-sign house = ((sign(body) − sign(lagna) + 12) mod 12) + 1. */
+/** astro-core §5.2: whole-sign house = ((sign(body) − sign(lagna) + 12) mod 12) + 1, GO6's inclusive count (IR-SKY R22). */
 export function wholeSignHouse(lon: number, lagna: number): HouseNumber {
-  return ((splitLongitude(lon).sign - splitLongitude(lagna).sign + 12) % 12) + 1
+  return houseFrom(splitLongitude(lon).sign, splitLongitude(lagna).sign)
 }
 
 /** HousesResult (astro-core §5.2–5.4) for the given point longitudes. Adds polar-fallback warnings to `warnings`. */
@@ -895,10 +1028,99 @@ function moonRiseBits(def: SunriseDefinition): number {
 /** swe_rise_trans_true_hor horhgt sentinel: "use the dip of the horizon for geopos[2]" (SE swecl.c). */
 const SE_HORIZON_DIP = -100
 
+/** SE's lapse rate for refraction, K/m (sweph.h SE_LAPSE_RATE; `swe_azalt` and `swe_rise_trans_true_hor` use it). */
+const SE_LAPSE_RATE = 0.0065
+/** astro-core §6.2.1 (4): SE's radii of the Sun and the Moon (`pla_diam` / 2), km. */
+const RISE_BODY_RADIUS_KM: Readonly<Record<number, number>> = { [C.SE_SUN]: 696000, [C.SE_MOON]: 1737.5 }
+/** astro-core §6.2.1 (3): the horizon scan starts 1° above the horizon line, in steps of 2⁻¹⁰°, then 50 halvings. */
+const RISE_SCAN_START_DEG = 1
+const RISE_SCAN_STEP_DEG = 2 ** -10
+const RISE_SCAN_HALVINGS = 50
+/** astro-core §6.2.1 (5a): the half-step of the direction test, 2⁻¹³ d. */
+const RISE_DIRECTION_HALF_STEP_DAYS = 2 ** -13
+/** astro-core §6.2.1 (5b): the band's margin, degrees. */
+const RISE_BAND_MARGIN_DEG = 0.01
+/** astro-core §6.2.1 (6): the fold scan stops at −10°, below which SE applies no refraction. */
+const RISE_FOLD_SCAN_FLOOR_DEG = -10
+/** astro-core §6.2.1 (7c), (8): the march's least step (2⁻¹⁶ d), and the bound on a body's altitude rate, 361·|cos φ| + 20 °/d. */
+const RISE_MARCH_MIN_DAYS = 2 ** -16
+const RISE_RATE_DIURNAL_DEG_PER_DAY = 361
+const RISE_RATE_DECLINATION_DEG_PER_DAY = 20
+/** astro-core §6.2.1 (7): the step of SE's slow search, 2 h (`twohrs` in swecl.c `swe_rise_trans_true_hor`). */
+const RISE_SE_STEP_DAYS = 1 / 12
+/** astro-core §6.2.1 (7c): the march ends 2 d after its start; no caller reads an event that late. */
+const RISE_SEARCH_HORIZON_DAYS = 2
+/** astro-core §6.2 "Observer range": SE's slow search takes an observer from −500 to 25 000 m (sweph.h). */
+const RISE_OBSERVER_MIN_M = -500
+const RISE_OBSERVER_MAX_M = 25000
+
+/** astro-core §6.2.1 (5b), (6): the ends L and U of the horizon band, degrees of true altitude, before the margin; the fold. */
+interface HorizonBand {
+  low: number
+  high: number
+  /** (6): SE's apparent altitude meets the horizon line again below the band, above −10°. */
+  fold: boolean
+}
+
+/** The last band computed: a pure function of its key (a, P, T, dip rule). */
+let horizonBandMemo: { key: string; value: HorizonBand } | null = null
+
 /**
- * One SE rise/set search for `ipl` from jdStartUt (astro-core §6.2, §6.5): the event JD UT, or null for flag −2 (no
- * event: circumpolar, or none within SE's search horizon). Flag −1 throws; flag 0 with a "not found"/"Moshier" text is a
- * silent Moshier fallback and throws (§1.3); the start and the result must lie in the ephemeris range.
+ * astro-core §6.2.1 (1)–(3), (5b), (6): L and U, the least and the greatest of the horizon line H (0, or 0.0001 + SE's
+ * dip under the dip rule) and h_g, the highest true altitude at which SE's apparent altitude (`refrac_extended`
+ * TRUE_TO_APP, with SE's estimate for P = 0 as `swe_azalt` takes it) meets H: steps of 2⁻¹⁰° down from H + 1°, then 50
+ * halvings keeping app ≥ H at the upper end. SE's slow search, the only one the engine runs (§6.2, C51), stops at h_g.
+ * The fold: app ≥ H again at some L − 0.01° − j·2⁻¹⁰° (j ≥ 1) not below −10°.
+ */
+function horizonBand(alt: number, P: number, T: number, dip: boolean): HorizonBand {
+  const key = `${alt}|${P}|${T}|${dip ? 1 : 0}`
+  if (horizonBandMemo !== null && horizonBandMemo.key === key) return horizonBandMemo.value
+  const H = dip ? 0.0001 + refrac_extended(0, alt, P, T, SE_LAPSE_RATE, C.SE_TRUE_TO_APP).extended[3] : 0
+  const Pa = P === 0 ? 1013.25 * Math.pow(1 - (0.0065 * alt) / 288, 5.255) : P
+  const app = (h: number): number => refrac_extended(h, alt, Pa, T, SE_LAPSE_RATE, C.SE_TRUE_TO_APP).data
+  const h0 = H + RISE_SCAN_START_DEG
+  // SE's refraction near the horizon is at least −0.14° (negative below 80 hPa), so the scan starts above every crossing.
+  if (!(app(h0) >= H)) throw new EphemerisError('INTERNAL', `horizon band: SE's apparent altitude 1° above the horizon is below it (P ${P}, T ${T})`)
+  let k = 1
+  while (app(h0 - k * RISE_SCAN_STEP_DEG) >= H) k += 1
+  let below = h0 - k * RISE_SCAN_STEP_DEG
+  let hg = h0 - (k - 1) * RISE_SCAN_STEP_DEG
+  for (let i = 0; i < RISE_SCAN_HALVINGS; i += 1) {
+    const m = (below + hg) / 2
+    if (app(m) >= H) hg = m
+    else below = m
+  }
+  const low = Math.min(H, hg)
+  let fold = false
+  for (let j = 1; !fold && low - RISE_BAND_MARGIN_DEG - j * RISE_SCAN_STEP_DEG >= RISE_FOLD_SCAN_FLOOR_DEG; j += 1) {
+    fold = app(low - RISE_BAND_MARGIN_DEG - j * RISE_SCAN_STEP_DEG) >= H
+  }
+  const value = { low, high: Math.max(H, hg), fold }
+  horizonBandMemo = { key, value }
+  return value
+}
+
+/**
+ * astro-core §6.2.1 (4): the body's true topocentric altitude at t, the centre's, as SE's search computes it
+ * (calc_ut EQUATORIAL | TOPOCTR, then azalt EQU2HOR), and its semidiameter in degrees.
+ */
+function riseBodyAltitude(t: number, ipl: number, pos: [number, number, number], P: number, T: number, what: string): { h: number; s: number } {
+  set_topo(pos[0], pos[1], pos[2])
+  seState.topo = pos.join('|')
+  const { data } = calcChecked(t, ipl, C.SEFLG_SWIEPH | C.SEFLG_EQUATORIAL | C.SEFLG_TOPOCTR, `calc_ut(${what}, horizon)`)
+  const dist = at(data, 2)
+  const radius = RISE_BODY_RADIUS_KM[ipl]
+  if (radius === undefined) throw new EphemerisError('INTERNAL', `no radius for body ${ipl}`)
+  const h = azalt(t, C.SE_EQU2HOR, pos, P, T, [at(data, 0), at(data, 1), dist])[1]
+  return { h, s: Math.asin(radius / (C.SE_AUNIT_TO_KM * dist)) / DEG }
+}
+
+/**
+ * One rise/set search for `ipl` from jdStartUt (astro-core §6.2, §6.5) under §6.2.1 (Port-C ruling C27): the event JD
+ * UT, or null for flag −2 (no event: circumpolar, or none within SE's search horizon) and for a refracted search that
+ * finds no real event within 2 d. Flag −1 throws; flag 0 with a "not found"/"Moshier" text is a silent Moshier fallback
+ * and throws (§1.3); every start, result and altitude evaluation must lie in the ephemeris range. An observer outside
+ * the range of SE's slow search (§6.2 "Observer range") throws INVALID_INPUT.
  */
 function riseSetEvent(
   jdStartUt: number,
@@ -910,10 +1132,15 @@ function riseSetEvent(
   what: string,
 ): number | null {
   requireInit()
-  assertJdUtInRange(jdStartUt, `${what} ${event} search start`)
   const sr = settings.core.sunrise
-  const rsmi = (event === 'rise' ? C.SE_CALC_RISE : C.SE_CALC_SET) | bits
+  // astro-core §6.2 (Port-C ruling C51): SE's slow search at every latitude, for every body and definition. Without
+  // the bit rise_trans runs its fast search for the Sun within 65° and the Moon within 60°, which stops far from a
+  // grazing crossing; rise_trans_true_hor (the dip rule) is the slow search already and reads no such bit.
+  const rsmi = (event === 'rise' ? C.SE_CALC_RISE : C.SE_CALC_SET) | bits | C.SE_BIT_FORCE_SLOW_METHOD
   const alt = sr.useElevation ? geo.elevation : 0
+  if (!(RISE_OBSERVER_MIN_M <= alt && alt <= RISE_OBSERVER_MAX_M)) {
+    throw new EphemerisError('INVALID_INPUT', `elevation ${String(alt)} m out of range for rise and set (${RISE_OBSERVER_MIN_M} … ${RISE_OBSERVER_MAX_M} m)`)
+  }
   // astro-core §6.1 Review log 11 (and §6.5 for the Moon): with sunrise.useElevation, the refracted (apparent,
   // topocentric) definitions use a horizon lowered by SE's dip of the horizon for the elevation:
   // swe_rise_trans_true_hor with horhgt = −100 (SE swecl.c calc_dip, after Thom 1973). hinduGeometric never is.
@@ -925,23 +1152,101 @@ function riseSetEvent(
     const hit = slot.get(jdStartUt)
     if (hit !== undefined) return hit
   }
-  seState.topo = null // rise_trans sets SE's observer to `pos` itself
-  const r = dip
-    ? rise_trans_true_hor(jdStartUt, ipl, null, C.SEFLG_SWIEPH, rsmi, pos, sr.pressureHPa, sr.temperatureC, SE_HORIZON_DIP)
-    : rise_trans(jdStartUt, ipl, null, C.SEFLG_SWIEPH, rsmi, pos, sr.pressureHPa, sr.temperatureC)
-  if (r.flag === -2) {
-    slot?.set(jdStartUt, null)
-    return null // no event (circumpolar)
+  const search = (start: number): number | null => {
+    assertJdUtInRange(start, `${what} ${event} search start`)
+    seState.topo = null // rise_trans sets SE's observer to `pos` itself
+    const r = dip
+      ? rise_trans_true_hor(start, ipl, null, C.SEFLG_SWIEPH, rsmi, pos, sr.pressureHPa, sr.temperatureC, SE_HORIZON_DIP)
+      : rise_trans(start, ipl, null, C.SEFLG_SWIEPH, rsmi, pos, sr.pressureHPa, sr.temperatureC)
+    if (r.flag === -2) return null // no event (circumpolar)
+    if (r.flag < 0) throw new EphemerisError('EPHEMERIS_ERROR', `rise_trans(${what}): ${r.error || 'error'}`)
+    checkErrorText(r.error, `rise_trans(${what})`) // flag 0 + "not found"/"Moshier" = silent Moshier (astro-core §1.3)
+    assertJdUtInRange(r.data, `${what} ${event} result`)
+    return r.data
   }
-  if (r.flag < 0) throw new EphemerisError('EPHEMERIS_ERROR', `rise_trans(${what}): ${r.error || 'error'}`)
-  checkErrorText(r.error, `rise_trans(${what})`) // flag 0 + "not found"/"Moshier" = silent Moshier (astro-core §1.3)
-  assertJdUtInRange(r.data, `${what} ${event} result`)
-  slot?.set(jdStartUt, r.data)
-  return r.data
+  // astro-core §6.2.1: without refraction every crossing SE finds is a real one, and its result is the event.
+  const t =
+    (bits & C.SE_BIT_NO_REFRACTION) !== 0
+      ? search(jdStartUt)
+      : refractedEvent(jdStartUt, { ipl, bits, event, what, pos, dip, P: sr.pressureHPa, T: sr.temperatureC, search })
+  slot?.set(jdStartUt, t)
+  return t
+}
+
+/** One refracted rise or set search of `riseSetEvent`: the body, the event, SE's geopos and air, and SE's own search. */
+interface RefractedQuery {
+  ipl: number
+  bits: number
+  event: 'rise' | 'set'
+  what: string
+  pos: [number, number, number]
+  dip: boolean
+  P: number
+  T: number
+  search: (start: number) => number | null
 }
 
 /**
- * astro-core §6.2 nextRise/nextSet: the first Sun rise (or set) after jdStartUt, or null when circumpolar (flag −2).
+ * astro-core §6.2.1 (Port-C ruling C27) under `discCentreRefracted` and `upperLimbRefracted`: an event counts only when
+ * the body moves the right way inside the horizon band (5). In air without a fold (6) SE's first result is the event
+ * when it is null or passes (5); otherwise the march (7c) runs from the start (7a). In air with a fold the march finds
+ * each crossing of the band's lower end L by the reference point and starts SE's slow search (the only one the engine
+ * runs, §6.2 C51) where its first 2-h step holds the real crossing alone; a rising whose start lies inside the band
+ * takes SE's search from that start first (7b). The march never evaluates an altitude past the ephemeris range.
+ */
+function refractedEvent(jdStartUt: number, q: RefractedQuery): number | null {
+  const { event, search } = q
+  const band = horizonBand(q.pos[2], q.P, q.T, q.dip)
+  const low = band.low - RISE_BAND_MARGIN_DEG
+  const high = band.high + RISE_BAND_MARGIN_DEG
+  const limb = (q.bits & C.SE_BIT_DISC_CENTER) === 0
+  const sign = event === 'rise' ? 1 : -1
+  const rate = RISE_RATE_DIURNAL_DEG_PER_DAY * Math.abs(Math.cos(q.pos[1] * DEG)) + RISE_RATE_DECLINATION_DEG_PER_DAY
+  const { jdUtMin, jdUtMax } = ephemerisRange()
+  const altitude = (x: number): { h: number; s: number } => riseBodyAltitude(x, q.ipl, q.pos, q.P, q.T, q.what)
+  const reference = (x: number): number => {
+    const a = altitude(x)
+    return a.h + (limb ? a.s : 0)
+  }
+  /** (5): the reference point lies in the band at x and the centre moves the event's way. */
+  const accepted = (x: number): boolean => {
+    const href = reference(x)
+    const before = altitude(Math.max(x - RISE_DIRECTION_HALF_STEP_DAYS, jdUtMin)).h
+    const after = altitude(Math.min(x + RISE_DIRECTION_HALF_STEP_DAYS, jdUtMax)).h
+    return sign * (after - before) > 0 && low <= href && href <= high
+  }
+  /** (7c): the march from jdStartUt toward L, with one SE search from the isolating start at each crossing the event's way. */
+  const march = (): number | null => {
+    const L = band.low
+    const end = Math.min(jdStartUt + RISE_SEARCH_HORIZON_DAYS, jdUtMax)
+    let x = jdStartUt
+    let h = reference(x)
+    while (x < end) {
+      const next = Math.min(x + Math.max(RISE_MARCH_MIN_DAYS, Math.abs(h - L) / rate), jdUtMax)
+      const hNext = reference(next)
+      if (sign < 0 ? h >= L && hNext < L : h < L && hNext >= L) {
+        const r = search(sign < 0 ? Math.max(next - RISE_SE_STEP_DAYS, jdUtMin) : x)
+        if (r !== null && r > jdStartUt && accepted(r)) return r
+      }
+      x = next
+      h = hNext
+    }
+    return null
+  }
+  if (!band.fold) {
+    const first = search(jdStartUt)
+    return first === null || accepted(first) ? first : march()
+  }
+  if (event === 'rise' && accepted(jdStartUt)) {
+    const r = search(jdStartUt)
+    if (r !== null && r < jdStartUt + RISE_SE_STEP_DAYS && accepted(r)) return r
+  }
+  return march()
+}
+
+/**
+ * astro-core §6.2 nextRise/nextSet: the first Sun rise (or set) after jdStartUt that §6.2.1 accepts, or null: for SE's
+ * flag −2 (circumpolar), and for a refracted search whose march finds no accepted event within 2 d.
  */
 export function nextSunEvent(jdStartUt: number, geo: GeoPosition, settings: CalcSettings, event: 'rise' | 'set'): number | null {
   return riseSetEvent(jdStartUt, C.SE_SUN, riseBits(settings.core.sunrise.definition), geo, settings, event, 'sun')
@@ -949,10 +1254,12 @@ export function nextSunEvent(jdStartUt: number, geo: GeoPosition, settings: Calc
 
 // Canonical sunrise windows (astro-core §6.2 Review log 7, §6.4).
 //
-// SE `rise_trans` is not start-independent: the same sunrise found from two different search starts differs by up
-// to ~0.17 s (even a 1e-9 d change of the start can change the result), and with SE_BIT_HINDU_RISING a search that
-// starts < ~10 min after a sunrise can return a wrong "next" sunrise (minutes off at high latitude). Every sunrise
-// the engine uses is therefore the result of ONE canonical search per local-mean day:
+// SE `rise_trans` is not start-independent: its slow search (astro-core §6.2, C51) halves each crossing on a 2-h grid
+// that starts 2 h before the search start, so the same sunrise found from two different starts differs by up to
+// 2 × 6.9 ms (even a 1e-9 d change of the start can change the result). Before C51 its fast search differed by up to
+// ~0.17 s, and with SE_BIT_HINDU_RISING a fast search started < ~10 min after a sunrise could return a wrong "next"
+// sunrise (minutes off at high latitude). Every sunrise the engine uses is therefore the result of ONE canonical
+// search per local-mean day:
 //
 //   window index   w(t) = floor(t + 0.75 + lon/360)          (instants from 18:00 LMT of day w−1 to 18:00 LMT of day w)
 //   search start   A(n) = (n − 0.75) − lon/360               (18:00 local mean time of the civil day before LMT day n)
@@ -982,7 +1289,7 @@ export function canonicalSunrise(n: number, geo: GeoPosition, settings: CalcSett
 }
 
 /** R(n) memoised for one query, so no window is searched twice (astro-core §6.4.3 "Search range"). */
-type WindowSunrise = (n: number) => number | null
+export type WindowSunrise = (n: number) => number | null
 
 function windowSunrises(geo: GeoPosition, settings: CalcSettings): WindowSunrise {
   const memo = new Map<number, number | null>()
@@ -1022,7 +1329,7 @@ export function sunriseOnCivilDate(year: number, month: number, day: number, geo
  * astro-core §6.4.2 vedicDayIndex: the window n whose Vedic day contains t, or null. No w − 2 look-back; when window
  * w has no sunrise, day w − 1 lasts at most 1 d (the same 1-day fallback as the iṣṭakāla flag).
  */
-function vedicDayIndexWith(t: number, lon: number, R: WindowSunrise): number | null {
+export function vedicDayIndexWith(t: number, lon: number, R: WindowSunrise): number | null {
   const w = sunriseWindowOf(t, lon)
   const rw = R(w)
   if (rw !== null && rw <= t) return w
@@ -1131,28 +1438,76 @@ function moonSearch(t: number, geo: GeoPosition, settings: CalcSettings, kind: M
 
 /** Restart 10 minutes after an event: a Moon event never follows another of its kind that soon (astro-core §6.5). */
 const MOON_RESTART_DAYS = 10 / 1440
+/** astro-core §6.5 (Port-C ruling C50): a window's chain starts 2 h before A(n). */
+const MOON_CHAIN_LEAD_DAYS = 2 / 24
+/** astro-core §6.5 β: an event within 1 s of a window start A(m) takes one value, v(m) (Port-C ruling C88). */
+const MOON_BOUNDARY_DAYS = 1 / 86400
 
-/** astro-core §6.5 E(n, kind): the events of one kind in canonical window n, ascending (one chained search). */
-function moonWindowEvents(n: number, geo: GeoPosition, settings: CalcSettings, kind: MoonEventKind): number[] {
-  const list: number[] = []
-  const end = sunriseSearchStart(n + 1, geo.lon)
-  let e = moonSearch(sunriseSearchStart(n, geo.lon), geo, settings, kind)
-  while (e !== null && e < end) {
-    list.push(e)
-    e = moonSearch(e + MOON_RESTART_DAYS, geo, settings, kind)
+/** One request's Moon searches, by kind and start: each runs once, F(m) and b(m) included (astro-core §6.5). */
+type MoonSearches = Map<string, number | null>
+
+/**
+ * astro-core §6.5 E(n, kind): the events of one kind in canonical window n, ascending. One chained search from
+ * A(n) − 2 h (C50) keeps the events from A(n) on. SE's slow search finds every event only up to 24 h after its start
+ * ("What one search sees"), so after a NONE whose 24 h end before A(n + 1) + β the chain searches on from the next
+ * boundary search's start, A(n) − 2β or A(n + 1) − 2β, and it never restarts before A(n) − 2β. An event within β of
+ * A(m) (m = n or n + 1) takes one value that both windows share, v(m): window m's first search, or b(m) where that
+ * search returns an earlier event of the kind (C88, "Boundary events"). Where the first search is SE's own from
+ * A(m) − 2 h, it has a sample at A(m) and so puts the event on its crossing's side of A(m). Where it is §6.2.1 rule 7's
+ * march (in air with a fold, or wherever (5) rejects SE's first result), its SE search starts at the march's sample (a
+ * rise) or 2 h before it (a set), off A(m)'s grid, and the value can lie up to 6.9 ms on the other side of A(m) ("The
+ * crossing's side").
+ */
+function moonWindowEvents(n: number, geo: GeoPosition, settings: CalcSettings, kind: MoonEventKind, searches: MoonSearches): number[] {
+  const search = (t: number): number | null => {
+    const key = `${kind}|${t}`
+    const hit = searches.get(key)
+    if (hit !== undefined) return hit
+    const e = moonSearch(t, geo, settings, kind)
+    searches.set(key, e)
+    return e
   }
-  return list
+  const start = sunriseSearchStart(n, geo.lon)
+  const end = sunriseSearchStart(n + 1, geo.lon)
+  const floor = start - 2 * MOON_BOUNDARY_DAYS
+  /**
+   * v(m) for the window start a: F(m), the window's first search from a − 2 h, when it returns an event from a − 2β on
+   * (the event within β of a), else b(m), the search from a − 2β, never NONE there (the event lies 1 to 3 s after it).
+   */
+  const boundaryValue = (a: number): number => {
+    const f = search(a - MOON_CHAIN_LEAD_DAYS)
+    if (f !== null && f >= a - 2 * MOON_BOUNDARY_DAYS) return f
+    const b = search(a - 2 * MOON_BOUNDARY_DAYS)
+    if (b === null) throw new EphemerisError('INTERNAL', `moon ${kind}: the boundary search of ${a} found no event`)
+    return b
+  }
+  const list: number[] = []
+  let s = start - MOON_CHAIN_LEAD_DAYS
+  for (;;) {
+    let e = search(s)
+    if (e === null) {
+      if (s + 1 >= end + MOON_BOUNDARY_DAYS) return list
+      s = s < floor ? floor : end - 2 * MOON_BOUNDARY_DAYS
+      continue
+    }
+    if (Math.abs(e - start) < MOON_BOUNDARY_DAYS) e = boundaryValue(start)
+    else if (Math.abs(e - end) < MOON_BOUNDARY_DAYS) e = boundaryValue(end)
+    if (e >= end) return list
+    if (e >= start) list.push(e)
+    s = Math.max(e + MOON_RESTART_DAYS, floor)
+  }
 }
 
 /**
  * astro-core §6.5 nextMoonEvent: the first moonrise (or moonset) at or after t among the canonical windows w(t) and
  * w(t) + 1, or null: "no event of this kind in at least the next 24 h", not "never". Independent of the query instant
- * (every event comes from its window's chained search). For later events use `moonEventsBetween`.
+ * (every event has one value and one window). For later events use `moonEventsBetween`.
  */
 export function nextMoonEvent(t: number, geo: GeoPosition, settings: CalcSettings, kind: MoonEventKind): number | null {
   const w = sunriseWindowOf(t, geo.lon)
+  const searches: MoonSearches = new Map()
   for (const n of [w, w + 1]) {
-    for (const e of moonWindowEvents(n, geo, settings, kind)) if (e >= t) return e
+    for (const e of moonWindowEvents(n, geo, settings, kind, searches)) if (e >= t) return e
   }
   return null
 }
@@ -1169,9 +1524,10 @@ export function moonEventsBetween(t0: number, t1: number, geo: GeoPosition, sett
     throw new RangeError(`moonEventsBetween: need t0 < t1 and t1 − t0 ≤ ${MOON_EVENTS_MAX_SPAN_DAYS} d (got ${t0}, ${t1})`)
   }
   const out: MoonEvent[] = []
+  const searches: MoonSearches = new Map()
   for (let n = sunriseWindowOf(t0, geo.lon); n <= sunriseWindowOf(t1, geo.lon); n++) {
     for (const kind of ['rise', 'set'] as const) {
-      for (const e of moonWindowEvents(n, geo, settings, kind)) if (t0 <= e && e < t1) out.push({ kind, jdUt: e })
+      for (const e of moonWindowEvents(n, geo, settings, kind, searches)) if (t0 <= e && e < t1) out.push({ kind, jdUt: e })
     }
   }
   return out.sort((a, b) => a.jdUt - b.jdUt || (a.kind === b.kind ? 0 : a.kind === 'rise' ? -1 : 1))
@@ -1196,8 +1552,8 @@ function ascensionalDifference(latDeg: number, decDeg: number): number | null {
 /**
  * Combustion of every graha (astro-core §7.2). `d = |signedDiff(λ_planet, λ_Sun)|`, combust = d < orb (strict).
  * Sun, Rahu, Ketu are never combust. `kalamsha` uses oblique ascension (descension when both bodies are on the
- * western side [IMPL]); when undefined it falls back to longitude and appends a warning. The records carry no `orbs`:
- * `computeDignity` adds them (SU3, IR-SU §3).
+ * western side, by hour angle: a stated deviation from SS 9.2–9.5, Port-C ruling C33); when undefined it falls back to
+ * longitude and appends a warning. The records carry no `orbs`: `computeDignity` adds them (SU3, IR-SU §3).
  */
 export function combustion(
   jdUt: number,
@@ -1244,7 +1600,7 @@ export function combustion(
           data: { body: id },
         })
       } else {
-        // western side: hour angle in (0°, 180°)
+        // astro-core §7.2 (C33): western side = hour angle LST − α in (0°, 180°); SS 9.2–9.5 decides by longitude order
         const westP = norm(lst - pEq.ra) > 0 && norm(lst - pEq.ra) < 180
         const westS = norm(lst - sunEq.ra) > 0 && norm(lst - sunEq.ra) < 180
         const both = westP && westS

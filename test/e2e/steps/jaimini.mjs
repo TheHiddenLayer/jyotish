@@ -62,14 +62,17 @@
  * - W14 on the unknown-time chart: the Cara kāraka, Kārakāṃśa, Ārūḍha pada and Argalā, whose records the engine
  *   judges only as wholes (`karakas`, `arudhas`, `argala`), mark the heads of what may change and the facts outside
  *   their tables with "may change", never a value cell, and their tags say so (`recordVariesOffences`); on the known
- *   chart none carries a mark or a tag. The Cara kāraka and Kārakāṃśa cards treat a role as the Kāraka Ladder does
- *   (IN-karaka §7, R-U): a holder, the Ātmakāraka and the kārakāṃśa read `undetermined` by their keys, every
- *   advancement does, and no value of theirs is the working chart's;
+ *   chart none carries a mark or a tag. The Cara kāraka and Kārakāṃśa cards treat a role as the Kāraka Ladder does:
+ *   once the engine's day ladder (JA4) has landed, each role over the birth day, as JA4's record gives it (its holders
+ *   in turn, its advancement's range, the day's Ātmakāraka and kārakāṃśa; IN-karaka §13.6); before it lands, a holder,
+ *   the Ātmakāraka and the kārakāṃśa read `undetermined` by their keys and every advancement does (§7, R-U); no value of
+ *   theirs is the working chart's;
  * - W18 at the line: the Special lagnas and Upagraha band draws the rules of each line at one depth (the Sun-based
  *   Dh's figure beside the by-time Gk's, in Devanagari too), each whole and clear, read in pixels (`bandRules`).
  */
 import { viewTabStep } from '../lib/harness.mjs'
 import { readRule, ruleFaults, ruleSaid, varyMarks } from '../lib/varies.mjs'
+import { arrowFaults, arrowWords, arrowsInline, dayRangeText, dayRuns, karakamshaItems } from './instruments/karaka.mjs'
 import { INPUT } from './new-chart.mjs'
 
 /** The renderer's key for the chart the app reopens on (as dashas.mjs and saved-chart.mjs reopen on the e2e chart). */
@@ -413,7 +416,7 @@ function clippedIn(cls) {
  * In the page: every card title of the view whose text (the Devanagari gloss and tags aside) is set in more than one
  * face (`mixed`), and every title not in the UI face (Inter) at 500 (`off`): one rule for every screen's panel titles,
  * the display face being for identity only (chart names, sheet titles, dates). An instrument card's title is the kit's,
- * 600 (IK §11; IN-karaka §9), its Devanagari gloss `.inst-deva`.
+ * 600 (IK §11; IN-karaka §9; the split ruled in SCOPE C12), its Devanagari gloss `.inst-deva`.
  */
 function titleFaces(cls) {
   const panel = [...document.querySelectorAll('.tab-panel')].find((p) => p.getClientRects().length > 0)
@@ -582,6 +585,18 @@ const UNDETERMINED_TITLE = 'The birth time is unknown: this changes within the b
 
 /** The head tag's title over such values (jaiminiView `UNDETERMINED_MARKED`, IN-karaka §7). */
 const UNDETERMINED_MARKED = 'The birth time is unknown. Values that read “undetermined” change within the birth day; the others hold all day.'
+/** Once the engine's day ladder (JA4) has landed: the Cara kāraka head's tag, and a marked value's title end (jaiminiView). */
+const KARAKA_DAY_MARKED = 'The birth time is unknown. Each value with a dotted underline gives its range, or its values in turn, over the birth day; the others hold all day.'
+const KARAKA_DAY_TITLE = 'The birth time is unknown: this is its range, or its values in turn, over the birth day.'
+/**
+ * The Kārakāṃśa head's tag (jaiminiView `KARAKAMSHA_DAY_MARKED`, `KARAKAMSHA_UNDETERMINED_MARKED`, `karakamshaTag`):
+ * the Ātmakāraka and Kārakāṃśa lines' meaning, and the D9 chart's where that chart marks a value (IN-karaka §13.6;
+ * review 2 of the S11 wave 3: one title gave the lines' meaning over the chart's marks too).
+ */
+const KARAKAMSHA_DAY_MARKED = 'The birth time is unknown. In the Ātmakāraka and Kārakāṃśa lines, each value with a dotted underline gives its range, or its values in turn, over the birth day; the others hold all day.'
+const KARAKAMSHA_UNDETERMINED_MARKED = 'The birth time is unknown. In the Ātmakāraka and Kārakāṃśa lines, values that read “undetermined” change within the birth day; the others hold all day.'
+const D9_CHART_MARKED = 'In the D9 chart, each value with a dotted underline is the working chart’s, and it changes with the birth time.'
+const karakamshaTag = (lines, d9) => (d9 ? `${lines} ${D9_CHART_MARKED}` : lines)
 
 /** The unknown-time words of a marked value (planetFacts `VARIES_SR`, `VARIES_TITLE`). */
 const VARIES_SR = ', varies with birth time'
@@ -732,7 +747,9 @@ function recordVaries() {
   }
   const said = (el) => [...el.querySelectorAll(':scope > .sr-text')].map((x) => x.textContent).join('')
   // the words of a marked fact its rule does not reach: a decoration stops at an inline block or a flex box, so each
-  // such box between a word and the mark must draw the rule itself (the kārakāṃśa's sign slot drew none)
+  // such box between a word and the mark must draw the rule itself (the kārakāṃśa's sign slot drew none); the day
+  // kārakāṃśa's `D9` and ` · ` cannot vary and stand outside every mark (W8, IN-karaka §13.6; the Kāraka Ladder's step
+  // reads that they do)
   const bare = (mark) => {
     const out = []
     const walk = document.createTreeWalker(mark, NodeFilter.SHOW_TEXT)
@@ -763,13 +780,16 @@ function recordVaries() {
         .filter((el) => !el.parentElement.closest('.vy'))
         .map((el) => ({ t: shown(el), looks: looks(el), title: el.getAttribute('title') ?? '', sr: said(el), bare: bare(el) })),
       slots: sec.querySelectorAll(slots).length,
+      // a value of the card's chart (the Kārakāṃśa's D9) in the shared mark
+      chartMarked: sec.querySelector('figure.chart :is(.vy, .varies)') !== null,
       // the Cara kāraka's rows: its role, and per value cell (graha, advancement) whether it reads undetermined
       rows: [...sec.querySelectorAll('tbody tr')].map((tr) => ({
         k: tr.getAttribute('data-k'),
         vacant: Boolean(tr.querySelector('.vacant')),
         cells: [...tr.querySelectorAll('td')].map((td) => {
           const u = td.querySelector(':scope > span.vy')
-          return u ? { t: shown(u), looks: looks(u), title: u.getAttribute('title') ?? '' } : null
+          // a role's holders over the birth day (JA4) as the cell keys them
+          return u ? { t: shown(u), looks: looks(u), title: u.getAttribute('title') ?? '', holders: u.getAttribute('data-holders'), sr: said(u) } : null
         }),
       })),
     }
@@ -796,16 +816,43 @@ function recordVaries() {
  * unknown birth time (`unknown`) a holder reads `undetermined` where its role's key is listed (every holder where the
  * record is judged whole), every advancement does, the Ātmakāraka by `karakas.AK` and the kārakāṃśa by
  * `karakas.karakamsha` or `karakas.AK`, each in the shared mark with `UNDETERMINED_TITLE`; the head's tag then says so
- * (`UNDETERMINED_MARKED`, or the whole record's words).
+ * (`UNDETERMINED_MARKED`, or the whole record's words). Once the engine's day ladder has landed (`day`, JA4's record;
+ * IN-karaka §13.6) the two cards read each role over the birth day instead: a role held all day names its graha
+ * unmarked; one that changes hands its holders in turn (`data-holders`, JA4's), marked, its title ending
+ * `KARAKA_DAY_TITLE`; an Advanced range marked where its two ends differ (`karakaDayRange`'s text), else one figure
+ * unmarked; the Ātmakāraka marked where it changes hands and each fact of the kārakāṃśa (an item's grahas, its signs) where
+ * it varies, each mark speaking `varies` once, last; no head marked; the Cara kāraka's tag `KARAKA_DAY_MARKED`, the
+ * Kārakāṃśa's only where its Ātmakāraka or kārakāṃśa varies, `KARAKAMSHA_DAY_MARKED` with the D9 chart's words where
+ * that chart marks a value (before JA4, `KARAKAMSHA_UNDETERMINED_MARKED` likewise).
  */
-function recordVariesOffences(m, keys, unknown) {
+function recordVariesOffences(m, keys, unknown, day = null) {
   if (!m) return ['no Jaimini view']
   const out = []
   // the Cara kāraka and Kārakāṃśa cards (IN-karaka §7, R-U): undetermined where the ladder reads so, never a noon value
   const kWhole = keys.has('karakas') && ![...keys].some((k) => k.startsWith('karakas.'))
   const role = (k) => unknown && (kWhole || keys.has(`karakas.${k}`))
   const undOk = (u) => u && u.t === 'undetermined' && u.looks && u.title === UNDETERMINED_TITLE
-  for (const r of m.k?.rows ?? []) {
+  // under JA4: each role over the birth day, the figures read in Latin digits
+  const ranks = day ? Object.fromEntries(day.ranks.map((rk) => [rk.karaka, dayRuns(rk)])) : null
+  const latin = (t) => t.replace(/[०-९]/g, (c) => String('०१२३४५६७८९'.indexOf(c)))
+  // a day mark: the look, its title ending in the day's words, and `varies` spoken once, last, inside it (review 2 of the
+  // S11 wave 3: the kārakāṃśa's marks said it once for the whole value, after its signs)
+  const dayOk = (u) => !!u && u.looks && u.title.endsWith(KARAKA_DAY_TITLE) && u.sr.endsWith(VARIES_SR) && u.sr.indexOf(VARIES_SR) === u.sr.length - VARIES_SR.length
+  for (const r of ranks ? (m.k?.rows ?? []) : []) {
+    const [g, a] = r.cells
+    const w = ranks[r.k]
+    if (r.vacant || !w) {
+      if (g || a) out.push(`k ${r.k}: a vacant role marked`)
+      continue
+    }
+    if (w.allDay ? g !== null : !(dayOk(g) && g.holders === w.holders)) out.push(`k ${r.k}: holders ${g ? `"${g.holders}" titled "${g.title}"` : 'unmarked'} for ${w.allDay ?? w.holders} (JA4)`)
+    const range = w.lo === null ? null : dayRangeText(w.lo, w.hi)
+    if (range !== null && range.includes('–') ? !(dayOk(a) && latin(a.t) === range) : a !== null) out.push(`k ${r.k}: Advanced ${a ? `"${a.t}" titled "${a.title}"` : 'unmarked'} for ${range} (JA4)`)
+  }
+  // the kārakāṃśa's marks, one per fact that varies over the day (W8, W14; IN-karaka §13.6; review 1 of the S11 wave 3:
+  // one mark over the whole day)
+  const kkDay = ranks ? (ranks[day.ranks[0]?.karaka]?.allDay ? 0 : 1) + karakamshaItems(day).marks.length : 0
+  for (const r of ranks ? [] : (m.k?.rows ?? [])) {
     const [g, a] = r.cells
     if (r.vacant ? g !== null : role(r.k) !== Boolean(g)) out.push(`k ${r.k}: holder ${g ? 'undetermined' : 'named'} (${r.vacant ? 'vacant' : role(r.k) ? 'its role listed' : 'its role not listed'})`)
     if (g && !undOk(g)) out.push(`k ${r.k}: holder "${g.t}", look ${g.looks}, title "${g.title}"`)
@@ -825,28 +872,39 @@ function recordVariesOffences(m, keys, unknown) {
     const items = [...keys].filter((k) => k.startsWith(`${rec}.`))
     const whole = keys.has(rec) && items.length === 0
     const marked = got.heads.filter((h) => h.vy).map((h) => h.t)
-    const wantHeads = whole ? WHOLE_HEADS[c] : []
+    // the whole-record words stand on the heads only until JA4's day ladder states each role
+    const wantHeads = whole && !(rec === 'karakas' && ranks) ? WHOLE_HEADS[c] : []
     if (JSON.stringify(marked) !== JSON.stringify(wantHeads)) out.push(`${c}: heads marked [${marked.join(', ')}] for [${wantHeads.join(', ')}] (${rec} ${whole ? 'judged whole' : items.length ? `items ${items.join(' ')}` : 'not listed'})`)
     for (const h of got.heads.filter((x) => x.vy)) if (!(h.looks && WHOLE_TITLE.test(h.title) && h.sr === ', may change with the birth time')) out.push(`${c} head ${h.t}: look ${h.looks}, title "${h.title}", spoken "${h.sr}"`)
     for (const h of got.heads.filter((x) => !x.vy)) if (/may change|birth time/.test(h.title)) out.push(`${c} head ${h.t}: varies words on an unmarked head`)
-    if (rec === 'karakas') {
-      // no value cell carries the working chart's mark; the Kārakāṃśa's facts read undetermined by their keys
+    // every record: a marked cell's and fact's rule reaches its whole text, and no fact is marked with the record unlisted
+    if (got.cellsBare.length) out.push(`${c}: the rule of a marked cell does not reach ${got.cellsBare.join(', ')}`)
+    if (!keys.has(rec) && !items.length && got.facts.length) out.push(`${c}: facts marked with ${rec} not listed (${got.facts.map((f) => f.t).join(' | ')})`)
+    for (const f of got.facts) if (f.bare.length) out.push(`${c} fact "${f.t}": the rule does not reach ${f.bare.join(', ')}`)
+    if (rec === 'karakas' && ranks) {
+      if (got.cells) out.push(`${c}: ${got.cells} value cells marked as the working chart's`)
+      if (c === 'kk' && (got.facts.length !== kkDay || !got.facts.every(dayOk))) out.push(`kk: facts ${got.facts.map((f) => `"${f.t}" ${f.title}`).join(' | ') || 'none'} for ${kkDay} over the day (JA4)`)
+      // the Kārakāṃśa's tag only where its AK or kārakāṃśa varies over the day (review 2 of the S11 wave 3: it stood on a
+      // steady day), its title the lines' meaning and its D9 chart's
+      const want = c === 'kk' ? (kkDay > 0 ? karakamshaTag(KARAKAMSHA_DAY_MARKED, got.chartMarked) : null) : KARAKA_DAY_MARKED
+      if (got.tag !== want) out.push(`${c}: head tag "${got.tag}" for "${want}" (JA4)`)
+    } else if (rec === 'karakas') {
+      // M3 (IN-karaka §7): no value cell carries the working chart's mark; the Kārakāṃśa's facts read undetermined by
+      // their keys, not "may change", and the head tag says so
       if (got.cells) out.push(`${c}: ${got.cells} value cells marked as the working chart's`)
       if (c === 'kk' && (got.facts.length !== kkWant || !got.facts.every(undOk))) out.push(`kk: facts ${got.facts.map((f) => `"${f.t}" ${f.title}`).join(' | ') || 'none'} for ${kkWant} undetermined`)
       const anyUnd = c === 'kk' ? kkWant > 0 : unknown && (m.k?.rows ?? []).some((r) => !r.vacant)
       if ((got.tag !== null) !== (anyUnd || marked.length > 0)) out.push(`${c}: head tag ${got.tag === null ? 'absent' : 'shown'} over ${anyUnd ? 'undetermined' : 'no undetermined'} values`)
-      else if (got.tag !== null && !(whole ? /the engine judges the .+ for the day as a whole, so any of these values may change\.$/.test(got.tag) : got.tag === UNDETERMINED_MARKED)) out.push(`${c}: head tag title "${got.tag}"`)
-      continue
+      else if (got.tag !== null && c === 'k' && !(whole ? /the engine judges the .+ for the day as a whole, so any of these values may change\.$/.test(got.tag) : got.tag === UNDETERMINED_MARKED)) out.push(`${c}: head tag title "${got.tag}"`)
+      else if (got.tag !== null && c === 'kk' && !(whole ? /the engine judges the .+ for the day as a whole, so any of these values may change\.( .+)?$/.test(got.tag) && got.tag.endsWith(got.chartMarked ? ` ${D9_CHART_MARKED}` : 'may change.') : got.tag === karakamshaTag(KARAKAMSHA_UNDETERMINED_MARKED, got.chartMarked))) out.push(`${c}: head tag title "${got.tag}" (its D9 chart ${got.chartMarked ? 'marks a value' : 'marks none'})`)
+    } else {
+      if (!items.length && got.cells) out.push(`${c}: ${got.cells} value cells marked with no item key of ${rec}`)
+      if (whole && got.facts.length !== got.slots) out.push(`${c}: ${got.facts.length} of ${got.slots} facts marked (${got.facts.map((f) => f.t).join(' | ')})`)
+      for (const f of got.facts) if (!(f.looks && (whole ? WHOLE_TITLE.test(f.title) && f.sr === ', may change with the birth time' : f.title === VARIES_TITLE && f.sr === VARIES_SR))) out.push(`${c} fact "${f.t}": look ${f.looks}, title "${f.title}", spoken "${f.sr}"`)
+      const anyMark = marked.length > 0 || got.cells > 0 || got.facts.length > 0
+      if ((got.tag !== null) !== anyMark) out.push(`${c}: head tag ${got.tag === null ? 'absent' : 'shown'} over ${anyMark ? 'marked' : 'no marked'} values`)
+      else if (got.tag !== null && !(whole ? /the engine judges the .+ for the day as a whole, so any of these values may change\.$/.test(got.tag) : got.tag === VARIES_MARKED)) out.push(`${c}: head tag title "${got.tag}"`)
     }
-    if (!items.length && got.cells) out.push(`${c}: ${got.cells} value cells marked with no item key of ${rec}`)
-    if (got.cellsBare.length) out.push(`${c}: the rule of a marked cell does not reach ${got.cellsBare.join(', ')}`)
-    if (whole && got.facts.length !== got.slots) out.push(`${c}: ${got.facts.length} of ${got.slots} facts marked (${got.facts.map((f) => f.t).join(' | ')})`)
-    if (!keys.has(rec) && !items.length && got.facts.length) out.push(`${c}: facts marked with ${rec} not listed (${got.facts.map((f) => f.t).join(' | ')})`)
-    for (const f of got.facts) if (f.bare.length) out.push(`${c} fact "${f.t}": the rule does not reach ${f.bare.join(', ')}`)
-    for (const f of got.facts) if (!(f.looks && (whole ? WHOLE_TITLE.test(f.title) && f.sr === ', may change with the birth time' : f.title === VARIES_TITLE && f.sr === VARIES_SR))) out.push(`${c} fact "${f.t}": look ${f.looks}, title "${f.title}", spoken "${f.sr}"`)
-    const anyMark = marked.length > 0 || got.cells > 0 || got.facts.length > 0
-    if ((got.tag !== null) !== anyMark) out.push(`${c}: head tag ${got.tag === null ? 'absent' : 'shown'} over ${anyMark ? 'marked' : 'no marked'} values`)
-    else if (got.tag !== null && !(whole ? /the engine judges the .+ for the day as a whole, so any of these values may change\.$/.test(got.tag) : got.tag === VARIES_MARKED)) out.push(`${c}: head tag title "${got.tag}"`)
   }
   return out
 }
@@ -969,11 +1027,10 @@ async function setNumerals(ctx, value) {
 
 /**
  * In the page: the view's texts that still hold Latin digits under Devanagari numerals (the charts' own text is
- * ChartView's), leaving out source citations ("BPHS 29", "BPHS 29.4–5", the book named in full as the Kāraka Ladder's
- * rule line names it, "Bṛhat Parāśara Horā Śāstra 32.3–8", whose IAST run leaves the verses a text node of their own,
- * and a book's section as the settings catalogue cites one, the Argalā footnote's "section 10.6") and varga keys (the
- * ārūḍha varga selector's "D9 Navāṃśa" … "D144", as the Vargas view writes them), which keep Latin digits across the
- * app; and how many texts carry Devanagari digits.
+ * ChartView's), leaving out source citations ("BPHS 29", "BPHS 29.4–5", as the Kāraka Ladder's rule line cites its
+ * verses too, and a book's section as the settings catalogue cites one, the Argalā footnote's "section 10.6") and
+ * varga keys (the ārūḍha varga selector's "D9 Navāṃśa" … "D144", as the Vargas view writes them), which keep Latin
+ * digits across the app; and how many texts carry Devanagari digits.
  */
 function latinDigits(cls) {
   const panel = [...document.querySelectorAll('.tab-panel')].find((p) => p.getClientRects().length > 0)
@@ -987,10 +1044,7 @@ function latinDigits(cls) {
     const t = (n.textContent ?? '').trim()
     if (!t || !el || el.closest('figure.chart, [hidden]')) continue
     if (/[\u0966-\u096F]/.test(t)) deva += 1
-    // the verses after a book named in full: the text before this node (its sibling, or its element's) ends with the name
-    const before = (n.previousSibling ?? (el.firstChild === n ? el.previousSibling : null))?.textContent ?? ''
-    const verses = /Bṛhat Parāśara Horā Śāstra\s*$/.test(before) ? t.replace(/^\d+(?:\.\d+)?(?:[–-]\d+)?/, '') : t
-    const rest = verses.replace(/\bBPHS \d+(?:\.\d+)?(?:[–-]\d+)?/g, '').replace(/\bsection \d+(?:\.\d+)*/g, '').replace(/\bD\d{1,3}\b/g, '')
+    const rest = t.replace(/\bBPHS \d+(?:\.\d+)?(?:[–-]\d+)?/g, '').replace(/\bsection \d+(?:\.\d+)*/g, '').replace(/\bD\d{1,3}\b/g, '')
     if (/[0-9]/.test(rest)) latin.add(t.slice(0, 48))
   }
   return { deva, latin: [...latin] }
@@ -1655,6 +1709,21 @@ export async function run(ctx) {
           return r.ok ? (r.value.indeterminate ?? []) : []
         }, UT)) ?? [],
       )
+      // JA4's day ladder (IN-karaka §13.6): landed in the Cara kāraka card (its head's tag the day's words), and the
+      // engine's record for the saved chart, which the two kāraka cards are read against
+      await page
+        .waitForFunction((t) => [...document.querySelectorAll('.tab-panel')].find((p) => p.getClientRects().length > 0)?.querySelector('.view-jaimini section.jm-k .jm-head .tag.varies')?.getAttribute('title') === t, KARAKA_DAY_MARKED, { timeout: 30_000 })
+        .catch(() => undefined)
+      const utDay = await page.evaluate(async (name) => {
+        const api = window.jyotish
+        const id = (await api.listCharts()).value.find((c) => c.name === name)?.id
+        const f = await api.loadChart(id)
+        const st = await api.getSettings()
+        const r = await api.computeChart({ input: f.value.input, settings: st.value.calc })
+        const d = r.ok ? await api.karakaDay({ input: r.value.input, settings: r.value.settings }) : null
+        return d?.ok ? d.value : null
+      }, UT)
+      ctx.check(!!utDay, `Jaimini, unknown birth time: the engine's day ladder (JA4) for the chart, ${utDay ? utDay.ranks.map((rk) => `${rk.karaka} ${dayRuns(rk).holders}`).join(', ') : 'not computed'}`)
       ctx.check(
         Object.values(TIMED_KEY).filter((k) => k !== 'mandi').every((k) => utKeys.has(`upagrahas.${k}`)) && utKeys.has('specialLagnas'),
         `Jaimini, unknown birth time: the engine lists each by-time upagraha's own key and the special lagnas' (${[...utKeys].filter((k) => /^upagrahas|^specialLagnas/.test(k)).join(', ')})`,
@@ -1675,6 +1744,10 @@ export async function run(ctx) {
               await ctx.setTheme(theme)
               await page.locator('.workspace').evaluate((el) => el.scrollTo(0, 0))
               await shotSettled(ctx, `jaimini-${w}-${theme.replace('parchment-', '')}${m === 'hi' ? '-devanagari' : ''}-unknown`)
+              // the Ārūḍha pada card between the two, from its head down (detail-QA round 1, jaimini-69: no shot showed
+              // it under an unknown time)
+              await ctx.panel().locator('.view-jaimini section.jm-a').evaluate((el) => el.scrollIntoView({ block: 'start' }))
+              await shotSettled(ctx, `jaimini-${w}-${theme.replace('parchment-', '')}${m === 'hi' ? '-devanagari' : ''}-unknown-arudha`)
               await ctx.panel().locator('.view-jaimini section.jm-sl').evaluate((el) => el.scrollIntoView({ block: 'start' }))
               await shotSettled(ctx, `jaimini-${w}-${theme.replace('parchment-', '')}${m === 'hi' ? '-devanagari' : ''}-unknown-lower`)
               // W14: each by-time row dotted exactly where its own key is listed, the heads' tags summarising them
@@ -1687,7 +1760,7 @@ export async function run(ctx) {
               // W14: the cara kārakas, ārūḍha padas and argalā, which the engine judges only as wholes on this chart: their
               // column heads and the facts outside their tables carry the mark with the words "may change", no cell does
               const rv = await page.evaluate(recordVaries)
-              const rvOff = recordVariesOffences(rv, utKeys, true)
+              const rvOff = recordVariesOffences(rv, utKeys, true, utDay)
               ctx.check(
                 rvOff.length === 0,
                 `${label}, ${theme.replace('parchment-', '')}: the Cara kāraka, Kārakāṃśa, Ārūḍha pada and Argalā marks follow the engine's keys (${['karakas', 'arudhas', 'argala'].map((r) => `${r} ${[...utKeys].filter((k) => k === r || k.startsWith(`${r}.`)).join(' ') || 'not listed'}`).join('; ')}): heads ${['k', 'a', 'ag'].map((c) => rv?.[c]?.heads.filter((h) => h.vy).map((h) => h.t).join('+') || '—').join(' / ')}, facts ${['kk', 'a', 'ag'].map((c) => `${rv?.[c]?.facts.length}/${rv?.[c]?.slots}`).join(' ')}, cells ${['k', 'a', 'ag'].map((c) => rv?.[c]?.cells).join(' ')}${rvOff.length ? `; ${rvOff.slice(0, 4).join('; ')}` : ''}`,
@@ -1707,6 +1780,18 @@ export async function run(ctx) {
             }
           await ctx.setTheme('parchment-light')
           await page.locator('.workspace').evaluate((el) => el.scrollTo(0, 0))
+          // the arrows between the day's holders (IN-karaka §13.6), in the Cara kāraka table and on the Kārakāṃśa card,
+          // its Ātmakāraka changing hands on this chart: 3 px from the name before and the one after in every label mode
+          // (detail-QA round 2, r2-15: under the Devanagari labels the card's holders kept the 2.1 em slot `.jm-kv` gives
+          // its buttons' names, 14 px before the arrow and 3 after; this loop took the shots and read no gap)
+          const shown = '.tab-panel:not([style*="none"]) .view-jaimini'
+          const arrows = await page.evaluate(arrowsInline, `${shown} section.jm-k table.jm-kt .kh-arw, ${shown} section.jm-kk .kh-arw`)
+          const cardAk = await page.evaluate(arrowsInline, `${shown} section.jm-kk dl.jm-kv > dd:not(.kk) .kh-arw`)
+          const arrowsOff = arrowFaults(arrows)
+          ctx.check(
+            cardAk.length > 0 && arrows.length > cardAk.length && arrowsOff.length === 0,
+            `${label}: the ${arrows.length} arrows between the day's holders (the table's, and the Kārakāṃśa card's, ${cardAk.length} on its Ātmakāraka) each in the line with the names beside it, their middles within 2 px, the gaps either side equal to 1 px (${arrowWords(arrows, arrowsOff)})`,
+          )
           await checkPairs(ctx, label)
           // Every paired head two lines, as on the known chart: the title with its tag, then the note (the tag wrapped the
           // Special lagnas head to a third line at 1280, a 15 px band under the Upagraha note).

@@ -12,12 +12,17 @@
  *   group; `settle` commits the target and, in that same commit, empties the motion layer and puts every layer back,
  *   so the DOM at rest is a fresh mount's at the target (T-MOTION); a verb cancelled mid-way leaves the DOM as the cold
  *   render of the state it started from, and the audits run; a cross-fade hides the new text's node until it settles;
- * - the noon scan is registered, and the drawing is described by its card's spoken list.
+ *   a target committed through an external store is drawn in the commit that clears the motion layer;
+ * - the noon scan is registered; the drawing is a named group whose details are its card's spoken list (never its
+ *   description, which the browser cuts), the list kept in the tree; its marks and texts are hidden (the hit targets
+ *   carry the facts).
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Activity, StrictMode, createElement, createRef, useState, type ReactNode, type RefObject } from 'react'
+import { Activity, Fragment, StrictMode, createElement, createRef, useLayoutEffect, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import type { JyotishApi } from '@shared/api'
+import { DEFAULT_CALC_SETTINGS, DEFAULT_DISPLAY_SETTINGS } from '@shared/settings'
 import type { InstrumentVerify } from '../../../../src/renderer/src/instruments/kit/audit'
-import { SceneBuilder, type HitTarget, type Mark, type Scene, type SceneText } from '../../../../src/renderer/src/instruments/kit/scene'
+import { SceneBuilder, sectorD, type HitTarget, type Mark, type Scene, type SceneText } from '../../../../src/renderer/src/instruments/kit/scene'
 import { testTextWidth } from '../../../../src/renderer/src/model/layout'
 import { installDom, type Dom, type FakeElement, type Mutation } from './fixtures/fakeDom'
 import { actNow, renderInto, type Rendered } from './fixtures/render'
@@ -26,7 +31,7 @@ import { actNow, renderInto, type Rendered } from './fixtures/render'
 // the motion layer's types are typed here.
 type El = ReturnType<typeof createElement>
 interface MotionFrame {
-  marks?: readonly Mark[]
+  marks?: readonly (Mark & { opacity?: number })[]
   texts?: readonly (SceneText & { opacity?: number })[]
   replaces?: readonly ('static' | 'dynamic' | 'text')[]
   hideTexts?: readonly string[]
@@ -49,17 +54,28 @@ interface MountProps {
   onPaint?: (svg: unknown, scene: Scene) => void
   noon?: unknown
   hitProps?: (h: HitTarget) => Record<string, unknown>
+  roleDescription?: string
+  grid?: boolean
 }
 let MeasuredMount: (p: MountProps) => El
 let InstrumentCard: (p: Record<string, unknown>) => El
+let AppProvider: (p: { api: JyotishApi; mock: boolean; initialSettings: unknown; children: ReactNode }) => El
+/** A card in the app's provider (its rule line reads the display's numerals). */
+const inApp = (el: El): El => createElement(AppProvider, { api: {} as JyotishApi, mock: true, initialSettings: { calc: DEFAULT_CALC_SETTINGS, display: DEFAULT_DISPLAY_SETTINGS }, children: el })
 let AUDIT_QUIET_MS: number
+let markKeys: (marks: readonly Mark[]) => string[]
 let crossFade: (o: { old: SceneText; next: SceneText; layer: Layer }) => unknown
 let layerTween: (o: { verb: 'morph'; from: number; to: number; interp: (a: number, b: number, p: number) => number; frame: (s: number) => MotionFrame; commit: (s: number) => void; layer: Layer }) => { cancel(): void }
 let shiftTween: (o: { to: Shift; commit: (to: Shift) => void; layer: Layer }) => { cancel(): void }
 
 beforeAll(async () => {
-  ;({ MeasuredMount, AUDIT_QUIET_MS } = (await import(/* @vite-ignore */ '../../../../src/renderer/src/instruments/ui/MeasuredMount' + '.tsx')) as { MeasuredMount: typeof MeasuredMount; AUDIT_QUIET_MS: number })
+  ;({ MeasuredMount, AUDIT_QUIET_MS, markKeys } = (await import(/* @vite-ignore */ '../../../../src/renderer/src/instruments/ui/MeasuredMount' + '.tsx')) as {
+    MeasuredMount: typeof MeasuredMount
+    AUDIT_QUIET_MS: number
+    markKeys: typeof markKeys
+  })
   ;({ InstrumentCard } = (await import(/* @vite-ignore */ '../../../../src/renderer/src/instruments/ui/InstrumentCard' + '.tsx')) as { InstrumentCard: typeof InstrumentCard })
+  ;({ AppProvider } = (await import(/* @vite-ignore */ '../../../../src/renderer/src/state' + '.tsx')) as { AppProvider: typeof AppProvider })
   ;({ crossFade, layerTween, shiftTween } = (await import(/* @vite-ignore */ '../../../../src/renderer/src/instruments/kit/motion' + '.ts')) as {
     crossFade: typeof crossFade
     layerTween: typeof layerTween
@@ -174,6 +190,60 @@ describe('base and state', () => {
   })
 })
 
+describe('a layer’s keys (IK.md §4; S18-layers-b2fix2/3)', () => {
+  /** Periods as a host draws them: placed and classed by their own id, never by their place in the list. */
+  const periodStates = new Map<string, (base: Scene) => Scene>()
+  const periods = (ids: readonly number[]): ((base: Scene) => Scene) => {
+    const k = ids.join(',')
+    if (!periodStates.has(k))
+      periodStates.set(k, (base) => {
+        const sb = SceneBuilder.over(base, measure)
+        for (const id of ids) sb.rect('dynamic', 20 + id * 30, 50, 20, 10, id % 2 ? 'inst-seg-b' : 'inst-seg-a', { data: { p: id }, title: `period ${id}` })
+        return sb.build()
+      })
+    return periodStates.get(k)!
+  }
+  let setIds: (ids: readonly number[]) => void = () => undefined
+  function Periods(): El {
+    const [ids, set] = useState<readonly number[]>([1, 2, 3])
+    setIds = set
+    return createElement(MeasuredMount, { id: ID, label: 'Mount test', width: W, height: H, layout, state: periods(ids) })
+  }
+
+  it('a mark put first in a layer adds its own node; every later mark keeps its node, unwritten', () => {
+    const r = renderInto(dom)
+    r.render(createElement(Periods))
+    const before = [...layerOf('dynamic').children]
+    expect(before.map((e) => e.getAttribute('data-p'))).toEqual(['1', '2', '3'])
+    dom.takeMutations()
+    actNow(() => setIds([0, 1, 2, 3]))
+    const ms = dom.takeMutations()
+    const after = [...layerOf('dynamic').children]
+    expect(after.map((e) => e.getAttribute('data-p'))).toEqual(['0', '1', '2', '3'])
+    expect(after.slice(1)).toEqual(before)
+    for (const e of before) expect(inside(e, ms)).toEqual([])
+    // and one leaving: the rest stay as they were
+    dom.takeMutations()
+    actNow(() => setIds([0, 2, 3]))
+    const gone = dom.takeMutations()
+    expect([...layerOf('dynamic').children]).toEqual([after[0], after[2], after[3]])
+    for (const e of [after[0]!, after[2]!, after[3]!]) expect(inside(e, gone)).toEqual([])
+    r.unmount()
+  })
+
+  it('keys are what a mark is: its kind, class, data and frame value; a mark met again takes its occurrence', () => {
+    const sb = new SceneBuilder(W, H, measure)
+    sb.rect('static', 0, 0, 10, 10, 'inst-seg-a', { data: { p: 1 } })
+    sb.rect('static', 40, 0, 10, 10, 'inst-seg-a', { data: { p: 1 } })
+    sb.line('static', [0, 0], [0, 10], 'inst-fu', { frame: { name: 'time', v: 2460000.5 } })
+    sb.line('static', [5, 0], [5, 10], 'inst-fu')
+    sb.line('static', [9, 0], [9, 10], 'inst-fu')
+    const keys = markKeys(sb.build().static)
+    expect(keys).toEqual(['rect inst-seg-a p=1', '2 rect inst-seg-a p=1', 'line inst-fu @time=2460000.5', 'line inst-fu', '2 line inst-fu'])
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+})
+
 describe('timing and audits', () => {
   it('the first scene records its first paint once the frame after its commit has painted, before any audit; pending until the audits run', async () => {
     const r = renderInto(dom)
@@ -190,6 +260,7 @@ describe('timing and audits', () => {
     await turns(painted)
     // the mount's first render to the message: the base (4 ms), the state (2 ms), 3 ms to the frame, 2 ms of paint
     expect(entry()!.firstPaintMs).toBe(11)
+    expect(entry()!.firstPaintFrom).toBe('mount')
     expect(entry()!.pending).toBe(true)
     expect(audited).toBe(0)
     // not inside the quiet period
@@ -241,6 +312,7 @@ describe('timing and audits', () => {
     await turns(painted)
     // its rehearsal tore the effects down before any paint: the first paint still counts from the first render
     expect(entry()!.firstPaintMs).toBe(rendered + 5)
+    expect(entry()!.firstPaintFrom).toBe('mount')
     quietThenIdle()
     expect(entry()!.pending).toBe(false)
     r.unmount()
@@ -255,6 +327,8 @@ describe('timing and audits', () => {
     dom.advance(2)
     await turns(painted)
     expect(entry()!.firstPaintMs).toBe(11)
+    expect(entry()!.firstPaintFrom).toBe('mount')
+    const seq = entry()!.firstPaintSeq
     quietThenIdle()
     // 30 s on the view, then away for 5 s: hidden, its effects torn down and its entry gone; its state kept
     dom.advance(30_000)
@@ -268,8 +342,11 @@ describe('timing and audits', () => {
     dom.frame()
     dom.advance(2)
     await turns(painted)
-    // from the showing to the paint after it (the base and state are kept: no layout), never from the first render
+    // from the showing to the paint after it (the base and state are kept: no layout), never from the first render;
+    // registered as a showing, a newer first paint than the mount's (T-PERF times mounts only: review 2)
     expect(entry()!.firstPaintMs).toBe(5)
+    expect(entry()!.firstPaintFrom).toBe('show')
+    expect(entry()!.firstPaintSeq).toBeGreaterThan(seq)
     quietThenIdle()
     expect(entry()!.pending).toBe(false)
     r.unmount()
@@ -291,8 +368,9 @@ describe('timing and audits', () => {
     dom.frame()
     dom.advance(1)
     await turns(painted)
-    // the base and state (6 ms) and 3 ms before it was hidden, then 3 ms from the showing to the paint
+    // the base and state (6 ms) and 3 ms before it was hidden, then 3 ms from the showing to the paint: still the mount's
     expect(entry()!.firstPaintMs).toBe(12)
+    expect(entry()!.firstPaintFrom).toBe('mount')
     r.unmount()
   })
 
@@ -313,7 +391,7 @@ describe('timing and audits', () => {
   })
 
   it('the page checks read the card the drawing is in: an ellipsis in its note is a problem', () => {
-    const card = (note: string): El => createElement(InstrumentCard, { id: 'c', surface: 'test', title: 'Test', note, spoken: ['x'], rule: { what: 'w', source: 's', checks: [] }, minW: 300, children: createElement(Host) })
+    const card = (note: string): El => inApp(createElement(InstrumentCard, { id: 'c', surface: 'test', title: 'Test', note, spoken: ['x'], rule: { what: 'w', source: 's', checks: [] }, minW: 300, children: createElement(Host) }))
     const r = renderInto(dom)
     r.render(card('Moon over the day'))
     quietThenIdle()
@@ -327,7 +405,7 @@ describe('timing and audits', () => {
   })
 
   it('registers the noon scan the instrument passes', () => {
-    const noon = { ends: ['Cn 16°28′'], values: [{ graha: 'Mo', format: 'D°MM′ in sign', text: '22°10′' }] }
+    const noon = { ends: ['Cn 16°28′'], values: [{ graha: 'Mo', format: 'D°MM′ in sign', text: '22°10′' }], instants: [] }
     const r = renderInto(dom)
     r.render(createElement(Host, { extra: { noon } }))
     quietThenIdle()
@@ -382,13 +460,73 @@ describe('the motion layer', () => {
     r.unmount()
   })
 
-  it('a motion frame’s marks carry their titles, as the React render writes them', () => {
+  it('a motion frame’s marks carry their titles, as the React render writes them, and an opacity where one is given', () => {
     const { r, motion } = mounted()
     const sb = new SceneBuilder(W, H, measure)
     sb.line('dynamic', [140, 12], [140, 108], 'inst-now', { title: 'x 140, between' })
+    sb.line('dynamic', [150, 12], [150, 108], 'inst-now')
+    const [titled, fading] = sb.build().dynamic
+    actNow(() => motion.current!.draw({ marks: [titled!, { ...fading!, opacity: 0.25 }] }))
+    const [mark, faded] = layerOf('motion').children
+    expect(mark!.children.map((c) => [c.localName, c.textContent])).toEqual([['title', 'x 140, between']])
+    expect(mark!.getAttribute('opacity')).toBeNull()
+    expect(faded!.getAttribute('opacity')).toBe('0.25')
+    r.unmount()
+  })
+
+  it('a target committed through an external store (its sync-lane update rendered with the mount’s own): one commit draws it and clears the motion layer, in act and from a frame outside it', async () => {
+    const cold = coldAt(160)
+    let x = 100
+    const subs = new Set<() => void>()
+    const sub = (l: () => void): (() => void) => {
+      subs.add(l)
+      return () => subs.delete(l)
+    }
+    const get = (): number => x
+    const set = (v: number): void => {
+      x = v
+      for (const l of [...subs]) l()
+    }
+    // each commit of the store's render, read after the mount's own layout effects (a later sibling's run after them)
+    const seen: { x1: string | null; motion: number; hidden: boolean }[] = []
+    function Watch(): null {
+      useSyncExternalStore(sub, get)
+      useLayoutEffect(() => {
+        seen.push({ x1: layerOf('dynamic').children[0]?.getAttribute('x1') ?? null, motion: layerOf('motion').children.length, hidden: layerOf('dynamic').getAttribute('visibility') === 'hidden' })
+      })
+      return null
+    }
+    const motion = createRef<Layer>()
+    function StoreHost(): El {
+      const v = useSyncExternalStore(sub, get)
+      return createElement(Fragment, null, createElement(MeasuredMount, { id: ID, label: 'Mount test', width: W, height: H, layout, state: stateAt(v), motion }), createElement(Watch))
+    }
+    const r = renderInto(dom)
+    r.render(createElement(StoreHost))
+    const sb = new SceneBuilder(W, H, measure)
+    sb.line('dynamic', [140, 12], [140, 108], 'inst-now')
     actNow(() => motion.current!.draw({ marks: sb.build().dynamic }))
-    const mark = layerOf('motion').children[0]!
-    expect(mark.children.map((c) => [c.localName, c.textContent])).toEqual([['title', 'x 140, between']])
+    expect(layerOf('motion').children).toHaveLength(1)
+    seen.length = 0
+    actNow(() => motion.current!.settle(() => set(160)))
+    // the commit that drew the target showed no motion frame over it, and no layer hidden
+    expect(seen).toEqual([{ x1: '160', motion: 0, hidden: false }])
+    expect(svgOf().outerHTML).toBe(cold)
+    // outside act, as a tween's commit frame calls it: React's own scheduling, not act's batch, makes the passes; the
+    // store's update (SyncLane) and the mount's (DefaultLane) still render in one, so no commit shows the motion frame
+    // over the target (a flushSync in settle is not needed)
+    actNow(() => motion.current!.draw({ marks: sb.build().dynamic }))
+    seen.length = 0
+    const g = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    g.IS_REACT_ACT_ENVIRONMENT = false
+    try {
+      motion.current!.settle(() => set(140))
+      // React's scheduler runs its tasks on setImmediate here (this file fakes setTimeout): twenty turns let every pass run
+      for (let k = 0; k < 20; k++) await new Promise((res) => setImmediate(res))
+    } finally {
+      g.IS_REACT_ACT_ENVIRONMENT = true
+    }
+    expect(seen).toEqual([{ x1: '140', motion: 0, hidden: false }])
     r.unmount()
   })
 
@@ -471,7 +609,16 @@ describe('the motion layer', () => {
     dom.advance(60)
     actNow(() => dom.frame())
     expect(layerOf('motion').children.map((c) => c.getAttribute('opacity'))).toEqual(['0.5', '0.5'])
+    // the frame at p = 1: the old text gone, the new at full opacity over its own node, still hidden
     dom.advance(80)
+    actNow(() => dom.frame())
+    expect(layerOf('motion').children.map((c) => [c.textContent, c.getAttribute('opacity')])).toEqual([
+      ['x 100', '0'],
+      ['x 150', '1'],
+    ])
+    expect(readout.getAttribute('visibility')).toBe('hidden')
+    // the next frame settles: the motion layer empty, the new text's own node shown
+    dom.advance(16)
     actNow(() => dom.frame())
     expect(layerOf('motion').children).toEqual([])
     expect(readout.getAttribute('visibility')).toBeNull()
@@ -479,16 +626,174 @@ describe('the motion layer', () => {
   })
 })
 
-describe('the card’s spoken list describes the drawing (IK.md §11)', () => {
-  it('the card renders the lines it copies, and the mount inside is described by them', () => {
+describe('the card’s spoken list is the drawing’s details (IK.md §11)', () => {
+  it('the card renders the lines it copies, always in the tree; the mount inside has them as its details, never as its description', () => {
     const lines = ['Moon: from Karka 16 degrees 28 minutes to Karka 28 degrees 23 minutes over the day', 'SAV sum 337: holds']
-    const card = (children: ReactNode): El => createElement(InstrumentCard, { id: 'c', surface: 'test', title: 'Test', spoken: lines, rule: { what: 'w', source: 's', checks: [] }, minW: 300, children })
+    const card = (children: ReactNode): El => inApp(createElement(InstrumentCard, { id: 'c', surface: 'test', title: 'Test', spoken: lines, rule: { what: 'w', source: 's', checks: [] }, minW: 300, children }))
     const r = renderInto(dom)
     r.render(card(createElement(Host)))
     const list = dom.container.querySelector('.inst-spoken')!
     expect(list.children.map((li) => li.textContent)).toEqual(lines)
     expect(list.getAttribute('class')).toContain('visually-hidden')
-    expect(svgOf().getAttribute('aria-describedby')).toBe(list.getAttribute('id'))
+    expect(svgOf().getAttribute('aria-details')).toBe(list.getAttribute('id'))
+    // a description is flattened and cut after about a hundred nodes (review 2): the list is no description, and it
+    // stays content a screen reader reaches line by line
+    expect(svgOf().getAttribute('aria-describedby')).toBeNull()
+    expect(list.getAttribute('aria-hidden')).toBeNull()
     r.unmount()
+  })
+
+  it('the drawing is a named group with its role description; its marks and texts are hidden, its hit targets read', () => {
+    const r = renderInto(dom)
+    r.render(createElement(Host, { extra: { roleDescription: 'viṃśopaka strata' } }))
+    expect(svgOf().getAttribute('role')).toBe('group')
+    expect(svgOf().getAttribute('aria-label')).toBe('Mount test')
+    expect(svgOf().getAttribute('aria-roledescription')).toBe('viṃśopaka strata')
+    expect(layerOf('shift').getAttribute('aria-hidden')).toBe('true')
+    expect(layerOf('hit').getAttribute('aria-hidden')).toBeNull()
+    expect(layerOf('hit').children[0]!.getAttribute('aria-label')).toBe('Frame')
+    r.render(createElement(Host))
+    expect(svgOf().getAttribute('aria-roledescription')).toBeNull()
+    r.unmount()
+  })
+
+  it('a target with an outline keeps its box as the hit area (grown to 24 × 24) and draws the outline as its ring', () => {
+    const d = sectorD(150, 60, 20, 50, 0, 60)
+    const outlined = (box: { w: number; h: number }): Scene => {
+      const sb = new SceneBuilder(box.w, box.h, measure)
+      sb.hit('box', { x0: 10, y0: 10, x1: 20, y1: 20 }, 'Box')
+      sb.hitOutlined('sector', { x0: 150, y0: 50, x1: 160, y1: 60 }, d, 'Sector', { sign: 1 })
+      return sb.build()
+    }
+    const r = renderInto(dom)
+    r.render(createElement(MeasuredMount, { id: ID, label: 'Mount test', width: W, height: H, layout: outlined }))
+    const [box, sector, ring] = layerOf('hit').children
+    expect([box!.localName, box!.getAttribute('class')]).toEqual(['rect', 'inst-hit'])
+    // the outlined target is a box target too: grown about its mark, labelled, keyed
+    expect([sector!.localName, sector!.getAttribute('class'), sector!.getAttribute('data-hit'), sector!.getAttribute('aria-label')]).toEqual(['rect', 'inst-hit inst-hit-o', 'sector', 'Sector'])
+    expect([sector!.getAttribute('x'), sector!.getAttribute('y'), sector!.getAttribute('width'), sector!.getAttribute('height')]).toEqual(['143', '43', '24', '24'])
+    expect(sector!.getAttribute('data-sign')).toBe('1')
+    // its ring follows it: the outline, hidden from assistive technology, no target of its own
+    expect([ring!.localName, ring!.getAttribute('class'), ring!.getAttribute('d'), ring!.getAttribute('aria-hidden'), ring!.getAttribute('data-hit')]).toEqual(['path', 'inst-hit-ring', d, 'true', null])
+    expect(layerOf('hit').children).toHaveLength(3)
+    r.unmount()
+  })
+
+  it('a target given a title draws it as its rect’s <title> child (an SVG title attribute shows nothing); one without draws none (S15)', () => {
+    const titled = (box: { w: number; h: number }): Scene => {
+      const sb = new SceneBuilder(box.w, box.h, measure)
+      sb.hit('cell', { x0: 10, y0: 10, x1: 40, y1: 34 }, 'Moon in Rohiṇī')
+      sb.titleHit('cell', 'Rohiṇī, the 4th nakṣatra')
+      sb.hit('bare', { x0: 50, y0: 10, x1: 80, y1: 34 }, 'Sun')
+      expect(() => sb.titleHit('none', 'x')).toThrow('titleHit: no hit target none')
+      return sb.build()
+    }
+    const r = renderInto(dom)
+    r.render(createElement(MeasuredMount, { id: ID, label: 'Mount test', width: W, height: H, layout: titled }))
+    const [cell, bare] = layerOf('hit').children
+    expect(cell!.getAttribute('title')).toBeNull()
+    expect(cell!.children.map((c) => [c.localName, c.textContent])).toEqual([['title', 'Rohiṇī, the 4th nakṣatra']])
+    expect(cell!.getAttribute('aria-label')).toBe('Moon in Rohiṇī')
+    // a title with words of its own is the target's description (SVG-AAM): no empty description stands in its way
+    expect(cell!.getAttribute('aria-description')).toBeNull()
+    expect(bare!.children).toHaveLength(0)
+    r.unmount()
+  })
+
+  it('a host’s own <title> passed through hitProps is kept where the scene gives the target none; a target titled both ways throws, never dropping one (review 1 of wave 4: every kāraka change mark and strata cell lost its tooltip)', () => {
+    const scene =
+      (both: boolean) =>
+      (box: { w: number; h: number }): Scene => {
+        const sb = new SceneBuilder(box.w, box.h, measure)
+        sb.hit('ev:1', { x0: 10, y0: 10, x1: 40, y1: 34 }, 'AmK, 2 changes')
+        sb.hit('ev:2', { x0: 50, y0: 10, x1: 80, y1: 34 }, 'BK, 1 change')
+        if (both) sb.titleHit('ev:2', 'BK, 1 change')
+        return sb.build()
+      }
+    // the host titles each target itself, as the Kāraka ladder and the strata did before `titleHit`
+    const hostTitled = (h: HitTarget): Record<string, unknown> => ({ tabIndex: -1, children: createElement('title', null, `${h.label}.`) })
+    const r = renderInto(dom)
+    r.render(createElement(MeasuredMount, { id: ID, label: 'Mount test', width: W, height: H, layout: scene(false), hitProps: hostTitled }))
+    const titles = (): (string | null)[] => layerOf('hit').children.map((c) => c.children.find((t) => t.localName === 'title')?.textContent ?? null)
+    expect(titles()).toEqual(['AmK, 2 changes.', 'BK, 1 change.'])
+    expect(layerOf('hit').children.map((c) => c.getAttribute('tabindex'))).toEqual(['-1', '-1'])
+    r.unmount()
+    // the same host with a target the scene titles too: a host error, loud
+    const bad = renderInto(dom)
+    expect(() => bad.render(createElement(MeasuredMount, { id: ID, label: 'Mount test', width: W, height: H, layout: scene(true), hitProps: hostTitled }))).toThrow("SceneSvg: hit target ev:2 is titled twice (titleHit and its hitProps' children)")
+    bad.unmount()
+  })
+
+  it('a title that repeats the label is no second description (an empty aria-description, IK.md §4); a host’s own description replaces it', () => {
+    const scene = (box: { w: number; h: number }): Scene => {
+      const sb = new SceneBuilder(box.w, box.h, measure)
+      sb.hit('Su:D1', { x0: 10, y0: 10, x1: 40, y1: 34 }, 'Sun D1 Siṃha')
+      sb.titleHit('Su:D1', 'Sun D1 Siṃha')
+      sb.hit('Mo:D1', { x0: 50, y0: 10, x1: 80, y1: 34 }, 'Moon D1 Karka')
+      sb.titleHit('Mo:D1', 'Moon D1 Karka')
+      return sb.build()
+    }
+    const r = renderInto(dom)
+    // the strata's row name as the description of the Moon's cell only
+    const described = (h: HitTarget): Record<string, unknown> => (h.key === 'Mo:D1' ? { 'aria-description': 'Moon 12.5 of 20' } : {})
+    r.render(createElement(MeasuredMount, { id: ID, label: 'Mount test', width: W, height: H, layout: scene, hitProps: described }))
+    const [su, mo] = layerOf('hit').children
+    expect([su!.getAttribute('aria-label'), su!.getAttribute('aria-description'), su!.children.map((c) => c.textContent)]).toEqual(['Sun D1 Siṃha', '', ['Sun D1 Siṃha']])
+    expect([mo!.getAttribute('aria-label'), mo!.getAttribute('aria-description'), mo!.children.map((c) => c.textContent)]).toEqual(['Moon D1 Karka', 'Moon 12.5 of 20', ['Moon D1 Karka']])
+    r.unmount()
+  })
+
+  it('a grid drawing: its targets grouped into rows in scene order, each a gridcell whatever hitProps give, a ring in its row; a target in no row is reported', () => {
+    const d = sectorD(150, 60, 20, 50, 0, 60)
+    const cell = (i: number, j: number): { x0: number; y0: number; x1: number; y1: number } => ({ x0: 30 * j, y0: 30 * i, x1: 30 * j + 24, y1: 30 * i + 24 })
+    // Saturn's cells, then Jupiter's (the first outlined), then Saturn's second: it joins Saturn's row, after the first
+    const cells =
+      (loose: boolean) =>
+      (box: { w: number; h: number }): Scene => {
+        const sb = new SceneBuilder(box.w, box.h, measure)
+        sb.hit('Sa:1', cell(0, 0), 'Saturn in Meṣa', undefined, 'Sa')
+        sb.hitOutlined('Ju:1', cell(1, 0), d, 'Jupiter in Meṣa', { sign: 1 }, 'Ju')
+        sb.hit('Ju:2', cell(1, 1), 'Jupiter in Vṛṣabha', undefined, 'Ju')
+        sb.hit('Sa:2', cell(0, 1), 'Saturn in Vṛṣabha', undefined, 'Sa')
+        if (loose) sb.hit('probe', cell(2, 0), 'Probe')
+        return sb.build()
+      }
+    const mount = (loose: boolean): El =>
+      createElement(MeasuredMount, { id: ID, label: 'Mount test', width: W, height: H, layout: cells(loose), grid: true, hitProps: () => ({ role: 'button', tabIndex: -1 }) })
+    const r = renderInto(dom)
+    r.render(mount(false))
+    expect(svgOf().getAttribute('role')).toBe('grid')
+    expect(svgOf().getAttribute('aria-label')).toBe('Mount test')
+    const rows = layerOf('hit').children
+    expect(rows.map((g) => [g.localName, g.getAttribute('role'), g.getAttribute('data-row')])).toEqual([
+      ['g', 'row', 'Sa'],
+      ['g', 'row', 'Ju'],
+    ])
+    expect(rows.map((g) => g.children.map((c) => c.getAttribute('data-hit') ?? c.getAttribute('class')))).toEqual([
+      ['Sa:1', 'Sa:2'],
+      ['Ju:1', 'inst-hit-ring', 'Ju:2'],
+    ])
+    // each cell a gridcell (the instrument's role given way), the instrument's other props and the target's data kept
+    const hits = layerOf('hit').querySelectorAll('[data-hit]')
+    expect(hits.map((c) => [c.getAttribute('role'), c.getAttribute('tabindex')])).toEqual(Array(4).fill(['gridcell', '-1']))
+    expect(rows[1]!.children[0]!.getAttribute('data-sign')).toBe('1')
+    quietThenIdle()
+    expect(entry()!.problems).toEqual([])
+    r.unmount()
+    // a target with no row is drawn after the rows, in none, keeps the instrument's role, and the page checks name it
+    const bad = renderInto(dom)
+    bad.render(mount(true))
+    const last = layerOf('hit').children.at(-1)!
+    expect([last.getAttribute('data-hit'), last.getAttribute('role')]).toEqual(['probe', 'button'])
+    quietThenIdle()
+    expect(entry()!.problems).toEqual(['grid: probe is in no row'])
+    bad.unmount()
+    // without grid the same scene is a group of flat targets, the instrument's role kept
+    const flat = renderInto(dom)
+    flat.render(createElement(MeasuredMount, { id: ID, label: 'Mount test', width: W, height: H, layout: cells(false), hitProps: () => ({ role: 'button' }) }))
+    expect(svgOf().getAttribute('role')).toBe('group')
+    expect(layerOf('hit').children.map((c) => c.getAttribute('data-hit') ?? c.getAttribute('class'))).toEqual(['Sa:1', 'Ju:1', 'inst-hit-ring', 'Ju:2', 'Sa:2'])
+    expect(layerOf('hit').querySelectorAll('[data-hit]').map((c) => c.getAttribute('role'))).toEqual(Array(4).fill('button'))
+    flat.unmount()
   })
 })

@@ -3,8 +3,8 @@
  * 1. rejects messages from any frame other than the app's own top-level renderer page;
  * 2. validates and executes via ./handlers (Result envelope, no exception crosses the bridge);
  * 3. logs unexpected failures (INTERNAL / IO_ERROR / EPHEMERIS_* / TIMEOUT / ENGINE_UNAVAILABLE) at error level and
- *    invalid requests at warn level. Expected outcomes (QUIET: TIME_UNRESOLVED, NOT_FOUND, a channel whose package
- *    has not landed yet answering NOT_IMPLEMENTED, a superseded request answering CANCELLED, ...) are not logged.
+ *    invalid requests at warn level. Expected outcomes (QUIET: TIME_UNRESOLVED, NOT_FOUND, a vault action without
+ *    its host answering NOT_IMPLEMENTED, a superseded request answering CANCELLED, ...) are not logged.
  */
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import type { IpcChannel } from '@shared/api'

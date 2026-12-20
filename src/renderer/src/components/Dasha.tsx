@@ -6,18 +6,23 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { SIGN_LORD } from '@shared/constants'
-import { formatCalDiff, formatClock, formatCountdown, formatDashaDuration, formatDate, toNumerals, type WallParts } from '@shared/format'
-import type { ChartResult, DashaKey, DashaPeriod, DashaSystem, DashaTree, DisplaySettings, PointId } from '@shared/types'
+import { citedNumerals, formatCalDiff, formatClock, formatCountdown, formatDashaDuration, formatDate, toNumerals, type WallParts } from '@shared/format'
+import { dashaYearModel } from '@shared/settings/dasha'
+import type { ChartResult, DashaKey, DashaPeriod, DashaSystem, DashaTree, DashaYearLength, DisplaySettings, PointId } from '@shared/types'
 import { EngineCallError, unwrap } from '../api'
-import { KEY_ALONE, SYSTEM_LABEL, ageAtStart, dashaRuler, instantWall, expandFailureCause, expandRequest, fineGroups, groupOf, periodDuration, periodId, periodLord, periodName, periodSource, periodStatus, primaryName, rulerName, runningChain, spanBar, splitLastWord, treeHeaderTitle, glossRungAt, glossRungs, lordYearsText, wholeYearsOf, type BirthAnchor, type DashaNote, type FineUnit, type GlossFit, type GlossRung, type TreeRow } from '../model/dasha'
+import { KEY_ALONE, SYSTEM_LABEL, ageAtStart, dashaRuler, instantWall, expandFailureCause, expandRequest, fineGroups, groupOf, periodDuration, periodId, periodLord, periodName, periodSource, periodStatus, phaseAt, primaryName, rulerName, runningChain, seedShift, spanBar, splitLastWord, treeHeaderTitle, glossRungAt, glossRungs, lordYearsText, wholeYearsOf, type BirthAnchor, type DashaNote, type FineUnit, type GlossFit, type GlossRung, type TreeRow } from '../model/dasha'
 import { pickedSeedChain, seedLordName, seedMd1Ends, seedSpan, useDashaSeed, type DashaCandidateRow, type DashaSeedView, type SeedMoon } from '../model/dashaCandidates'
 import { LEVEL_NAMES, YOGINI_PLANET, labelModeOf, langOf, nakshatraName, pointAbbr, pointName, sanskritMode, signAbbr, signName, yoginiLabel, type LabelMode } from '../model/names'
+import { yearLengthName } from '../model/format'
+import { CALC_SETTING_CATALOGUE } from '../model/settingsMeta'
 import { UTC_ZONE, birthWallParts, chartZone, fmtDate, systemZone, type ZoneSpec } from '../model/time'
 import { useApp, useNow } from '../state'
 import { useFontsReady } from '../measure'
 import { Badge, Graha, Nm, None, SrText, Txt } from './ui'
 import { Icon } from './Icon'
 import { VARIES_SR, VARIES_TITLE, cellVaryKeys } from './planetFacts'
+import type { RiverLinkView } from '../instruments/river/data'
+import { periodLink, qualWords, refFrom, type Qual } from '../instruments/river/model'
 
 export function dashaZone(chart: ChartResult): ZoneSpec {
   const z = chart.settings.dasha.dasha.displayTimeZone
@@ -87,11 +92,20 @@ function rowName(p: Pick<DashaPeriod, 'system' | 'key' | 'planet'>, mode: LabelM
 /**
  * A period as a screen reader hears it after a key moves the focus (the time bar's grammar): its level, the path in
  * English names (`Saturn, Mars, Rahu`; a yoginī with her graha; a sign by its English name) and its start and end
- * (a start at the birth as entered: `birth`, display §9.6.5 item 6).
+ * (a start at the birth as entered: `birth`, display §9.6.5 item 6). Under a picked seed (`vary`, its tree's
+ * boundaries) each end is said as the dates it can fall between, as its Start and End cells' titles give them, never as
+ * a known date (R-K; IN-river §8): `…: starting between 2025-10-08 and 2026-12-09, ending between …`.
  */
-export function spokenPeriod(p: DashaPeriod, zone: ZoneSpec, display: DisplaySettings, birth: BirthAnchor | null = null): string {
+export function spokenPeriod(p: DashaPeriod, zone: ZoneSpec, display: DisplaySettings, birth: BirthAnchor | null = null, vary: BoundaryVary | null = null): string {
   const names = p.path.map((k, i) => (i === p.path.length - 1 ? periodName(p, 'en') : periodName({ system: p.system, key: k }, 'en')))
   const lvl = LEVEL_NAMES[p.level - 1]?.long ?? `Level ${p.level}`
+  if (vary) {
+    const end = (jd: number): string => {
+      const [lo, hi] = vary.range(jd)
+      return lo === hi ? `on ${lo}` : `between ${lo} and ${hi}`
+    }
+    return `${lvl} ${names.join(', ')}: starting ${end(p.startJdUt)}, ending ${end(p.endJdUt)}`
+  }
   return `${lvl} ${names.join(', ')}: ${dashaDateTime(p.startJdUt, zone, display, false, birth)} to ${dashaDateTime(p.endJdUt, zone, display, false, birth)}`
 }
 
@@ -434,6 +448,11 @@ interface RowFmt {
   birthChart: ChartResult
   /** The seed whose tree this is and what it fixes of the Moon (an unknown birth time's pick), else null. */
   seed: SeedMoon | null
+  /**
+   * Under that seed, its boundaries (`boundaryVary`): every Start and End cell is marked, and every Age at start, Status
+   * and now place within the parent its shift changes; else null.
+   */
+  vary: BoundaryVary | null
 }
 
 /** Where a scroll request puts its row: flush under the pinned rows, or just into view. */
@@ -445,6 +464,11 @@ export interface TreeScroll {
 }
 
 const HEADERS = ['Period', 'Level', 'Lord natal', 'Start', 'End', 'Duration', 'Age at start', 'Status', 'Within parent', 'Source'] as const
+/**
+ * Where the Link column stands, in the DOM as on screen (after Lord natal): read in the order it is seen (WCAG 1.3.2);
+ * under 1600 px it is visually hidden and its words stay in that place in the row's reading.
+ */
+const LINK_AT = 3
 /** Indent of the Period cell per level (the reference: 0, 16, 38, then 22 more per level). */
 const INDENT = [0, 16, 38, 60, 82, 104] as const
 /** Header 28, each pinned row 24 (DESIGN §5: sticky at top 28 / 52). */
@@ -549,10 +573,19 @@ export function DashaTreeGrid(props: {
    * surface. Rows the keyboard or a focus brings into view stay above it.
    */
   band?: number
+  /**
+   * The Bhāva River's links while the lanes are on Bhāva (T1-02): a `Link to X` column, the river's own words for each
+   * Viṃśottarī period (`rules`, `with L10`, `L8 from 10`); shown from 1600 px, read by a screen reader below (dashas.css).
+   */
+  link?: RiverLinkView | null
 }): React.JSX.Element {
   const { chart, tree, rows, now, zone, running, selectedId, onToggle, onSelect } = props
+  const link = props.link ?? null
   const { display, mode } = useApp()
-  const fmt = useMemo<RowFmt>(() => ({ system: tree.system, tree, zone, display, mode, birth: birthAnchor(props.birthChart ?? chart, tree, zone), chart, birthChart: props.birthChart ?? chart, seed: props.seed ?? null }), [tree, zone, display, mode, chart, props.birthChart, props.seed])
+  const fmt = useMemo<RowFmt>(
+    () => ({ system: tree.system, tree, zone, display, mode, birth: birthAnchor(props.birthChart ?? chart, tree, zone), chart, birthChart: props.birthChart ?? chart, seed: props.seed ?? null, vary: boundaryVary(props.seed?.row ?? null, tree, zone, display, mode) }),
+    [tree, zone, display, mode, chart, props.birthChart, props.seed],
+  )
   const scrollRef = useRef<HTMLDivElement>(null)
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>())
   // The row that last had keyboard focus in the grid, and the selection it was set under: once the selection moves
@@ -776,16 +809,23 @@ export function DashaTreeGrid(props: {
   }, [])
 
   const style = { '--pins': `${pins}px` } as React.CSSProperties
+  const head = (h: (typeof HEADERS)[number]): React.JSX.Element => (
+    <th key={h} role="columnheader" scope="col" title={treeHeaderTitle(h, tree.yearDays, display.format.numerals)}>
+      {h}
+    </th>
+  )
   return (
     <div className="tree-scroll" ref={scrollRef} style={style}>
-      <table role="treegrid" aria-label={props.label} className="dasha-tree">
+      <table role="treegrid" aria-label={props.label} className={`dasha-tree${link ? ' has-link' : ''}`}>
         <thead>
           <tr role="row" className="trow h">
-            {HEADERS.map((h) => (
-              <th key={h} role="columnheader" scope="col" title={treeHeaderTitle(h, tree.yearDays, display.format.numerals)}>
-                {h}
+            {HEADERS.slice(0, LINK_AT).map(head)}
+            {link && (
+              <th role="columnheader" scope="col" className="c-link" title={`How each period's lord links to bhāva ${link.x} from ${refFrom(link.ref)} (the Bhāva River's link bodies)`}>
+                {toNumerals(`Link to ${link.x}`, display.format.numerals)}
               </th>
-            ))}
+            )}
+            {HEADERS.slice(LINK_AT).map(head)}
           </tr>
         </thead>
         <tbody>
@@ -808,12 +848,64 @@ export function DashaTreeGrid(props: {
               }}
               onToggle={toggle}
               onSelect={onSelect}
+              link={link}
             />
           ))}
         </tbody>
       </table>
       {band > 0 && <div className="tree-end" aria-hidden="true" style={{ height: band }} />}
     </div>
+  )
+}
+
+/**
+ * The qualified rail's ring after a Link cell's words (rulings C5, C31, C54; the river's ring on the rail):
+ * `aria-hidden`, its qualifier said to a screen reader and in the cell's title.
+ */
+export function RailQual({ q, occupies, rules, numerals }: { q: Qual | null; occupies: boolean; rules: boolean; numerals: DisplaySettings['format']['numerals'] }): React.JSX.Element | null {
+  if (!q) return null
+  return (
+    <>
+      <span className="lk-q" data-qual={q} aria-hidden="true" />
+      {/* a citation keeps Latin digits (C23) */}
+      <SrText>{citedNumerals(`, ${qualWords(q, occupies, rules)}`, numerals)}</SrText>
+    </>
+  )
+}
+
+/**
+ * A period's `Link to X` cell: the river's words, the sentence in its title; computing until DA1 lands, and could not be
+ * computed where it was refused (C165).
+ */
+function LinkCell({ link, p, k, numerals }: { link: RiverLinkView; p: DashaPeriod; k: string; numerals: DisplaySettings['format']['numerals'] }): React.JSX.Element {
+  if (!link.house) return <span className="t3">{link.failed ? 'could not be computed' : 'computing'}</span>
+  const l = periodLink(link.house, link.x, p, link.jdBirth, link.open, null, link.at)
+  if (!l) return <None />
+  const say = citedNumerals(`${k} ${l.say}`, numerals)
+  // the title adds a disputed rail's reading in words (C31, C54)
+  const title = l.reading ? citedNumerals(`${k} ${l.say}. ${l.reading}`, numerals) : say
+  // a link the birth time can change (the river draws it dotted, `linkOpen`): the shared Varies mark, why in its title
+  // (W16, R-K); a link it cannot change is written as certain (W8)
+  if (l.open && link.unsure)
+    return (
+      <span className="lk vy" title={`${title}; drawn dotted: ${link.unsure}`}>
+        {/* an empty value is `—`, `none` spoken only (W15) */}
+        {l.text === '—' ? (
+          <>
+            <span aria-hidden="true">—</span>
+            <SrText>none</SrText>
+          </>
+        ) : citedNumerals(l.text, numerals)}
+        <RailQual q={l.qual} occupies={l.occupies} rules={l.rules} numerals={numerals} />
+        <SrText>{VARIES_SR}</SrText>
+      </span>
+    )
+  if (l.text === '—') return <None title={say} />
+  return (
+    <span className={l.text === 'before birth' ? 't3' : 'lk'} title={title}>
+      {citedNumerals(l.text, numerals)}
+      <RailQual q={l.qual} occupies={l.occupies} rules={l.rules} numerals={numerals} />
+    </span>
   )
 }
 
@@ -834,8 +926,9 @@ function Row(props: {
   onFocus: () => void
   onToggle: (row: TreeRow, open?: boolean) => void
   onSelect: (p: DashaPeriod) => void
+  link: RiverLinkView | null
 }): React.JSX.Element {
-  const { r, fmt, now, status, selected, pin } = props
+  const { r, fmt, now, status, selected, pin, link } = props
   const { p } = r
   const { display, mode, tree, zone } = fmt
   const lvl = LEVEL_NAMES[p.level - 1]
@@ -853,14 +946,30 @@ function Row(props: {
   const cls = `trow l${Math.min(p.level, 6)}${cur ? ' cur' : ''}${selected ? ' sel' : ''}${past ? ' past' : ''}${pin ? ` pin pin${pin}` : ''}`
   const lord = periodLord(fmt.system, p, (s) => tree.chara?.lordUsed[s])
   const natal = natalParts(fmt, lord, p)
+  // Under a picked seed every boundary moves by the seed's shift (`fmt.vary`), and with them the age at start, the
+  // status and now's place within the parent: each is marked where the shift's two ends give it another form (R-K, W8)
+  const vary = fmt.vary
   // display §9.6.5 item 6: a period that starts at the birth (Cara's first MD, AD, PD) reads the birth wall time, its age
   // `at birth`; never its UT1 read as UTC on the previous date, whose calendarAge is undefined (E14-BIRTH-01).
-  const age = ageAtStart(p, zone, fmt.birth)
+  const ageText = (d: number): string => {
+    const a = ageAtStart({ startJdUt: p.startJdUt + d }, zone, fmt.birth)
+    return a === null ? 'before birth' : a.years === 0 && a.months === 0 && a.days === 0 ? 'at birth' : formatCalDiff(a, { numerals })
+  }
+  const age = ageText(0)
   const parentSpan = r.parent ? [r.parent.startJdUt, r.parent.endJdUt] : [tree.periods[0]?.startJdUt ?? p.startJdUt, tree.periods[tree.periods.length - 1]?.endJdUt ?? p.endJdUt]
-  const bar = spanBar(p, parentSpan[0]!, parentSpan[1]!, now)
+  const barAt = (d: number): ReturnType<typeof spanBar> => spanBar({ startJdUt: p.startJdUt + d, endJdUt: p.endJdUt + d }, parentSpan[0]! + d, parentSpan[1]! + d, now)
+  const bar = barAt(0)
+  const nowAt = (d: number): string => {
+    const b = barAt(d)
+    return b.now === null ? 'not in it' : `${n(Math.floor(b.now))}%`
+  }
+  const nowVaries = !!vary && bar.now !== null && nowAt(vary.shift[0]) !== nowAt(vary.shift[1])
   const within = r.parent ? `${rulerKey(fmt.system, r.parent.key, display)} ${LEVEL_NAMES[r.parent.level - 1]?.short ?? ''}`.trim() : 'the whole timeline'
   // display §9.6.3, as every countdown of the app: `in 41 d` under a year, `in 3y 10m` from one (the exact one in the title).
+  const countdownAt = (d: number): string => formatCountdown(now, p.startJdUt + d, zone, { yearsMonths: true, numerals }).text
   const countdown = status === 'future' ? formatCountdown(now, p.startJdUt, zone, { yearsMonths: true, numerals }) : null
+  const phases = vary ? ([phaseAt(p, now, vary.shift[0]), phaseAt(p, now, vary.shift[1])] as const) : null
+  const statusText = status === 'past' ? 'past' : status === 'running' ? 'running' : status === 'now' ? 'NOW' : (countdown?.text ?? '')
   const extra = typeof p.key === 'number' && p.level === 1 && p.cycle && p.cycle > 1 ? ` · cycle ${n(p.cycle)}` : ''
   const yearsText = years !== null ? ` · ${lordYearsText(years, numerals)}` : ''
   const { rung } = props
@@ -882,6 +991,7 @@ function Row(props: {
   return (
     <tr
       ref={(el) => props.attach(r.id, el)}
+      data-id={r.id}
       role="row"
       aria-level={p.level}
       aria-expanded={r.expandable ? r.expanded : undefined}
@@ -964,37 +1074,47 @@ function Row(props: {
         )}
         {natal?.note && <span className="visually-hidden">{`, ${natal.note}`}</span>}
       </td>
+      {link && (
+        <td role="gridcell" className="c-link">
+          <LinkCell link={link} p={p} k={key} numerals={numerals} />
+        </td>
+      )}
       <td role="gridcell" className="num">
-        {dashaDateTime(p.startJdUt, zone, display, false, fmt.birth)}
+        <BoundaryDate jd={p.startJdUt} text={dashaDateTime(p.startJdUt, zone, display, false, fmt.birth)} vary={fmt.vary} />
       </td>
       <td role="gridcell" className="num">
-        {dashaDateTime(p.endJdUt, zone, display, false, fmt.birth)}
+        <BoundaryDate jd={p.endJdUt} text={dashaDateTime(p.endJdUt, zone, display, false, fmt.birth)} vary={fmt.vary} />
       </td>
       <td role="gridcell" className="num">
         {periodDuration(p, tree.yearDays, props.unit, numerals)}
       </td>
       <td role="gridcell" className="num">
-        {age === null ? <span className="t3">before birth</span> : age.years === 0 && age.months === 0 && age.days === 0 ? <span className="t3">at birth</span> : formatCalDiff(age, { numerals: display.format.numerals })}
+        <ShiftedValue text={age} at={ageText} vary={vary} className={age === 'before birth' || age === 'at birth' ? 't3' : undefined} />
       </td>
       <td role="gridcell">
-        {status === 'past' ? (
+        {phases && phases[0] !== phases[1] ? (
+          // whether the period is past, running or still to come changes over the seed's span: its status is the tree's,
+          // in the Varies mark (never the NOW tag's accent, which states it)
+          <span className={`stt vy${status === 'future' ? ' num' : ''}`} title={vary!.derived(phases[0], phases[1], 'this period')}>
+            {statusText}
+            <SrText>{VARIES_SR}</SrText>
+          </span>
+        ) : status === 'past' ? (
           <span className="stt">past</span>
         ) : status === 'running' ? (
           <span className="stt run">running</span>
         ) : status === 'now' ? (
           <span className="nowtag">NOW</span>
         ) : (
-          <span className="stt num" title={countdown?.exact}>
-            {countdown?.text}
-          </span>
+          <ShiftedValue text={statusText} at={countdownAt} vary={vary} className="stt num" title={countdown?.exact} />
         )}
       </td>
       <td role="gridcell">
-        <span className="span-bar" title={`Position within ${within}`} aria-hidden="true">
+        <span className="span-bar" title={nowVaries ? vary!.derived(nowAt(vary!.shift[0]), nowAt(vary!.shift[1]), `now's place within ${within}`) : `Position within ${within}`} aria-hidden="true">
           <i style={{ left: `${bar.left}%`, width: `${bar.width}%` }} />
-          {bar.now !== null && <b style={{ left: `${bar.now}%` }} />}
+          {bar.now !== null && <b className={nowVaries ? 'vy-tick' : undefined} style={{ left: `${bar.now}%` }} />}
         </span>
-        <span className="visually-hidden">{`within ${within}, from ${n(bar.from)}% to ${n(bar.to)}%${bar.now !== null ? `, now at ${n(Math.floor(bar.now))}%` : ''}`}</span>
+        <span className="visually-hidden">{`within ${within}, from ${n(bar.from)}% to ${n(bar.to)}%${bar.now !== null ? `, now at ${n(Math.floor(bar.now))}%${nowVaries ? VARIES_SR : ''}` : ''}`}</span>
       </td>
       <td role="gridcell">
         {periodSource(fmt.tree, p) === 'engine' ? (
@@ -1159,12 +1279,156 @@ export function seedVariesTitle(row: Pick<DashaCandidateRow, 'at'>, natal: Chart
  * `of seed` (a yoginī's name carries her graha in parentheses, which a possessive would follow).
  */
 export function seedRangeTitle(row: DashaCandidateRow, natal: ChartResult, display: DisplaySettings, mode: LabelMode): string {
-  const zone = dashaZone(natal)
-  const ends = seedMd1Ends(row, (jd) => dashaDate(jd, zone, display))
+  const ends = seedMd1Ends(row, (jd) => dashaDate(jd, dashaZone(natal), display))
+  const over = ends === null ? '' : ends.open ? `; over that span the first mahādaśā ends between ${ends.earliest} and ${ends.latest}` : `; over that span the first mahādaśā ends on ${ends.earliest}`
+  return seedBirthTitle(row, natal, display, mode, over)
+}
+
+/** `seedRangeTitle`'s words with `over` (the range over the span, from `;`, or empty) after its birth. */
+function seedBirthTitle(row: DashaCandidateRow, natal: ChartResult, display: DisplaySettings, mode: LabelMode, over: string): string {
   const name = seedLordName(row, mode)
   const birth = row.working ? `the working moment, in the span of seed ${name}` : `the middle of the span of seed ${name}`
-  const over = ends === null ? '' : ends.open ? `; over that span the first mahādaśā ends between ${ends.earliest} and ${ends.latest}` : `; over that span the first mahādaśā ends on ${ends.earliest}`
-  return `The birth time is unknown: this is the value for a birth at ${dashaDateTime(row.at, zone, display)}, ${birth}, and it changes with the birth time${over}.`
+  return `The birth time is unknown: this is the value for a birth at ${dashaDateTime(row.at, dashaZone(natal), display)}, ${birth}, and it changes with the birth time${over}.`
+}
+
+/** A picked seed's birth-time sensitivity as a reader prints it (`seedRate`). */
+export interface SeedRate {
+  open: boolean
+  /** The least and the greatest as printed; null where the engine gives no range. */
+  ends: readonly [string, string] | null
+}
+
+/**
+ * A picked seed's birth-time sensitivity as a reader prints it (C145; unknown-time UT-6.5): the engine's least and
+ * greatest `daysPerMinute` over the seed's span, each as `text` prints it (the Daśā view's chip at two places, the River's
+ * rate at one, each truncated), and whether the two read otherwise (`open`): the printed rate is then in the shared
+ * Varies mark, plain where it cannot read otherwise. Without the range (a year that is not linear, dashas R1) a span of
+ * any length can move it, so it is open and names no ends. Null without a seed of `system`. A comparison of two
+ * formatted engine values (D24).
+ *
+ * New Delhi 2025-10-08, the working moment's seed Ketu: −2.003844 to −1.997154, `−2.00` and `−1.99`, open; seed Śukra:
+ * −5.726357 to −5.726023, `−5.72` at both ends, plain.
+ */
+export function seedRate(row: Pick<DashaCandidateRow, 'c'> | null, system: DashaSystem, text: (rate: number) => string): SeedRate | null {
+  if (row === null || row.c.system !== system) return null
+  const r = row.c.sensitivityRange
+  if (r === null) return { open: row.c.utWindow.end > row.c.utWindow.start, ends: null }
+  const ends = [text(r.lo), text(r.hi)] as const
+  return { open: ends[0] !== ends[1], ends }
+}
+
+/**
+ * The title of a picked seed's rate in the Varies mark (C145): `seedRangeTitle`'s words, the range as printed after it,
+ * `unit` after each figure: `The birth time is unknown: this is the value for a birth at 2025-10-08 12:00, the working
+ * moment, in the span of seed Ketu, and it changes with the birth time; over that span it is between −2.00 d and −1.99
+ * d.` Without the engine's range, no range; under a year that is not linear (`yearLength`, the tree's), which the engine
+ * gives no range for (unknown-time UT-6.5), it says so (C150), naming the setting and its option as Settings labels
+ * them (C158): `…; its range over that span is not worked out under the Daśā year length “Calendar years (birth
+ * anniversaries)”.`
+ */
+export function seedRateTitle(row: DashaCandidateRow, rate: SeedRate, unit: string, yearLength: DashaYearLength, natal: ChartResult, display: DisplaySettings, mode: LabelMode): string {
+  const over =
+    rate.ends !== null
+      ? `; over that span it is between ${rate.ends[0]} ${unit} and ${rate.ends[1]} ${unit}`
+      : dashaYearModel(yearLength) !== 'linear'
+        ? `; its range over that span is not worked out under the ${yearSettingWords(yearLength)}`
+        : ''
+  return seedBirthTitle(row, natal, display, mode, over)
+}
+
+/**
+ * The daśā year setting and its option as Settings labels them (`model/settingsMeta`; C158): `Daśā year length
+ * “Calendar years (birth anniversaries)”`. A value the catalogue does not list falls back to the status bar's name.
+ */
+function yearSettingWords(yearLength: DashaYearLength): string {
+  for (const grp of CALC_SETTING_CATALOGUE) {
+    const item = grp.items.find((i) => i.technical.key === 'dasha.dasha.yearLength')
+    if (item) return `${item.label} “${item.options?.find((o) => o.value === yearLength)?.label ?? yearLengthName(yearLength)}”`
+  }
+  return `daśā year ${yearLengthName(yearLength)}`
+}
+
+/**
+ * A picked seed's boundaries (R-K, W8; IN-river §8): every start and end of the seed's tree moves with the birth over the
+ * seed's span by one shift (`seedShift`), so each date is in the shared Varies mark, and so is every value worked out
+ * from the boundaries (an age at start, a countdown, a share elapsed, a time remaining, a period's status) where its
+ * form at the shift's two ends differs (`ShiftedValue`).
+ */
+export interface BoundaryVary {
+  /** Every boundary's shift over the seed's span, earlier (≤ 0) and later (≥ 0), in days. */
+  shift: readonly [number, number]
+  /** A boundary's earliest and latest dates (date-times where both fall on one day), as its title and spoken words say them. */
+  range: (jd: number) => readonly [string, string]
+  /**
+   * A boundary's title: `The birth time is unknown: over the span of seed Śani this boundary falls between 2011-08-03
+   * and 2011-12-20, and it changes with the birth time.`
+   */
+  title: (jd: number) => string
+  /**
+   * The title of a value worked out from the boundaries, its forms at the earliest and the latest boundaries (`what`
+   * names it): `The birth time is unknown: over the span of seed Budha it is 9y 0m 21d at the earliest boundaries and
+   * 24y 0m 0d at the latest, and it changes with the birth time.`
+   */
+  derived: (lo: string, hi: string, what?: string) => string
+}
+
+/** A picked seed's boundaries (`BoundaryVary`); null without a seed or the engine's first-mahādaśā ends. */
+export function boundaryVary(row: DashaCandidateRow | null, tree: Pick<DashaTree, 'periods'>, zone: ZoneSpec, display: DisplaySettings, mode: LabelMode): BoundaryVary | null {
+  const md1 = tree.periods.find((p) => !p.zeroLength)
+  if (!row || !md1) return null
+  const shift = seedShift(md1.endJdUt, row.c.md1EndEarliest, row.c.md1EndLatest)
+  if (!shift) return null
+  const name = seedLordName(row, mode)
+  const range = (jd: number): readonly [string, string] => {
+    const [lo, hi] = [jd + shift[0], jd + shift[1]]
+    const days = dashaDate(lo, zone, display) !== dashaDate(hi, zone, display)
+    const at = (t: number): string => (days ? dashaDate(t, zone, display) : dashaDateTime(t, zone, display))
+    return [at(lo), at(hi)]
+  }
+  return {
+    shift,
+    range,
+    title: (jd) => {
+      const [lo, hi] = range(jd)
+      return `The birth time is unknown: over the span of seed ${name} this boundary falls between ${lo} and ${hi}, and it changes with the birth time.`
+    },
+    derived: (lo, hi, what = 'it') => `The birth time is unknown: over the span of seed ${name} ${what} is ${lo} at the earliest boundaries and ${hi} at the latest, and it changes with the birth time.`,
+  }
+}
+
+/** A period's start or end as printed (`text`): in the Varies mark where a picked seed's span moves it (`boundaryVary`), else plain. */
+export function BoundaryDate({ jd, text, vary }: { jd: number; text: string; vary: BoundaryVary | null }): React.JSX.Element {
+  const range = vary?.range(jd)
+  if (!vary || !range || range[0] === range[1]) return <>{text}</>
+  return (
+    <span className="vy" title={vary.title(jd)}>
+      {text}
+      <SrText>{VARIES_SR}</SrText>
+    </span>
+  )
+}
+
+/**
+ * A value worked out from a picked seed's boundaries (`text`, its form for the tree's own birth; R-K, W8; IN-river §8):
+ * `at(d)` its form with every boundary moved d days. In the shared Varies mark, titled with its forms at the shift's two
+ * ends (`BoundaryVary.derived`), where those differ; else plain, with `title`. Every value read here only moves on as
+ * the boundaries do (an age, a countdown, a share, a phase), so the two ends hold every form between.
+ */
+export function ShiftedValue({ text, at, vary, className, title, what }: { text: string; at: (d: number) => string; vary: BoundaryVary | null; className?: string; title?: string; what?: string }): React.JSX.Element {
+  const ends = vary ? ([at(vary.shift[0]), at(vary.shift[1])] as const) : null
+  if (!vary || !ends || ends[0] === ends[1]) {
+    return (
+      <span className={className} title={title}>
+        {text}
+      </span>
+    )
+  }
+  return (
+    <span className={className ? `${className} vy` : 'vy'} title={vary.derived(ends[0], ends[1], what)}>
+      {text}
+      <SrText>{VARIES_SR}</SrText>
+    </span>
+  )
 }
 
 /**

@@ -2,14 +2,18 @@
  * Named invariant checks (INSTRUMENTS §1.9; docs/spec/redesign/IK.md §7). Each runs on engine output before anything
  * is drawn and returns its rule-line label (`SAV sum 337`, drawn with a check or a cross icon: the bundled Inter has no
  * Σ, ✓ or ✗), its words for the spoken list and Copy as text (`SAV sum 337: holds`), and its withheld words with the
- * numbers when it fails. A failure fails closed: the drawing is replaced by `Withheld` and the companion stays as it
- * is. The checks compare engine numbers with each other or with a count the spec fixes; they derive no astrology (D24).
- * A check's figures are never a float's tail and never in exponent notation (`decimalText`, `sigText`).
+ * numbers when it fails. A check whose numbers are still computing is pending (`pendingCheck`, SCOPE C76): its label
+ * with a neutral icon, heard `computing`. A failure fails closed: the drawing is replaced by `Withheld` and the
+ * companion stays as it is. The checks compare engine numbers with each other or with a count the spec fixes; they derive no astrology (D24).
+ * A check's figures are never a float's tail and never in exponent notation (`decimalText`, `sigText`). What a screen
+ * reader hears of a check (`text`) says its degrees in words (DESIGN §6: spoken degrees never use °′″), and a setting it
+ * names is named in the Settings catalogue's words, never by its code.
  */
 import { SEVEN_PLANET_IDS } from '@shared/types'
+import { CALC_SETTING_CATALOGUE } from '../../model/settingsMeta'
 import { MAX_ERROR_DEG, maxErrorOk, refusalText, type SeriesRefusal } from './series'
 import { wrap180 } from './frames'
-import { decimalText, gridStep, sigText, type GridKind } from './format'
+import { decimalText, gridStep, sigText, spokenAngles, type GridKind } from './format'
 
 export interface CheckResult {
   /** The check's name (`SAV`, `Nodes`), as the rule line and `Withheld` name it. */
@@ -17,21 +21,63 @@ export interface CheckResult {
   ok: boolean
   /** The rule line's label, in the bundled glyphs only: `SAV sum 337`. */
   label: string
-  /** The label in words for the spoken list and Copy as text: `SAV sum 337: holds`, `SAV sum 335: fails`. */
+  /**
+   * The label in words for the spoken list, Copy as text and the rule line's screen-reader words, its degrees said in
+   * words (`spokenAngles`): `SAV sum 337: holds`, `Lagna within 0.01 degrees: holds`, `SAV sum 335: fails`.
+   */
   text: string
   /** The failure in words, with the numbers (empty when it holds). */
   withheldText: string
+  /**
+   * True while the check's numbers are computing (SCOPE C76, `pendingCheck`): its final label is drawn with a neutral
+   * icon and heard `computing`; it neither holds nor fails (`ok` is true, so nothing is withheld for it).
+   */
+  pending?: true
 }
 
-/** A check that holds. */
-export const pass = (name: string, label: string): CheckResult => ({ name, ok: true, label, text: `${label}: holds`, withheldText: '' })
-/** A check that fails, with its words and numbers. */
-export const fail = (name: string, label: string, why: string): CheckResult => ({ name, ok: false, label, text: `${label}: fails`, withheldText: why })
+/**
+ * A check that holds. `spoken` is its label as a screen reader hears it, where the words differ from the label's
+ * glyphs (`Ketu = Rāhu + 180 degrees` for `Ke = Ra + 180°`); by default the label with its degrees in words.
+ */
+export const pass = (name: string, label: string, spoken: string = spokenAngles(label)): CheckResult => ({ name, ok: true, label, text: `${spoken}: holds`, withheldText: '' })
+/** A check that fails, with its words and numbers; `spoken` as `pass`'s. */
+export const fail = (name: string, label: string, why: string, spoken: string = spokenAngles(label)): CheckResult => ({ name, ok: false, label, text: `${spoken}: fails`, withheldText: why })
+/**
+ * A check whose numbers have not landed (SCOPE C76): its final label, so a rule line fitted with it keeps its rung when
+ * it lands, drawn with a neutral icon and heard `computing` (`SAV sum 337: computing`); `spoken` as `pass`'s.
+ */
+export const pendingCheck = (name: string, label: string, spoken: string = spokenAngles(label)): CheckResult => ({ name, ok: true, pending: true, label, text: `${spoken}: computing`, withheldText: '' })
 
-/** The SAV sum = the engine's expected total (337, or 335 under `bphsLiteralText`). */
+/** A check's state in words, as its `text` closes: `holds`, `fails` or `computing`. */
+export const checkState = (c: CheckResult): 'holds' | 'fails' | 'computing' => (c.pending === true ? 'computing' : c.ok ? 'holds' : 'fails')
+
+/**
+ * A check's label as a screen reader hears it: its `text` without the closing `: holds`, `: fails` or `: computing`
+ * (`Ketu = Rāhu + 180 degrees` for `Ke = Ra + 180°`); a text not in that form gives the label with its degrees in words.
+ */
+export function checkSaid(c: CheckResult): string {
+  const end = `: ${checkState(c)}`
+  return c.text.endsWith(end) ? c.text.slice(0, -end.length) : spokenAngles(c.label)
+}
+
+/** The setting that chooses the BAV tables. */
+const BAV_VARIANT_KEY = 'strength.ashtakavarga.bavVariant'
+
+/**
+ * The BAV tables in force as the Settings catalogue words them (`Bhinnāṣṭakavarga tables set to BPHS literal text`),
+ * never the setting's code; an option the catalogue does not list is not named by its code either.
+ */
+function bavTablesWords(variant: string): string {
+  const item = CALC_SETTING_CATALOGUE.flatMap((g) => g.items).find((i) => i.technical.key === BAV_VARIANT_KEY)
+  const option = item?.options?.find((o) => o.value === variant)?.label
+  const tables = item?.label ?? 'Bhinnāṣṭakavarga tables'
+  return option === undefined ? `the ${tables} in force` : `${tables} set to ${option}`
+}
+
+/** The SAV sum = the engine's expected total (337, or 335 under the BPHS literal text's tables). */
 export function checkSav(sav: readonly number[], expected: number, variant: string): CheckResult {
   const sum = sav.reduce((a, b) => a + b, 0)
-  return sum === expected && sav.length === 12 ? pass('SAV', `SAV sum ${sum}`) : fail('SAV', `SAV sum ${sum}`, `SAV sums to ${sum} over ${sav.length} signs, expected ${expected} over 12 under bavVariant ${variant}`)
+  return sum === expected && sav.length === 12 ? pass('SAV', `SAV sum ${sum}`) : fail('SAV', `SAV sum ${sum}`, `SAV sums to ${sum} over ${sav.length} signs, expected ${expected} over 12 with ${bavTablesWords(variant)}`)
 }
 
 /**
@@ -88,7 +134,7 @@ export function checkVimshottari(mdYears: readonly number[]): CheckResult {
 export function checkVimshopaka(weights: readonly number[], scheme: string): CheckResult {
   const sum = weights.reduce((a, b) => a + b, 0)
   const s = decimalText(sum, SUM_DECIMALS)
-  return Math.abs(sum - 20) < 1e-9 ? pass('Viṃśopaka', 'weights 20') : fail('Viṃśopaka', `weights ${s}`, `the ${scheme} weights sum to ${s}, expected 20`)
+  return Math.abs(sum - 20) < 1e-9 ? pass('Viṃśopaka', 'weights sum to 20') : fail('Viṃśopaka', `weights sum to ${s}`, `the ${scheme} weights sum to ${s}, expected 20`)
 }
 
 /**
@@ -97,13 +143,30 @@ export function checkVimshopaka(weights: readonly number[], scheme: string): Che
  */
 export function checkNodes(rahu: number, ketu: number): CheckResult {
   const off = Math.abs(wrap180(ketu - rahu - 180))
-  return off <= 1e-9 ? pass('Nodes', 'Ke = Ra + 180°') : fail('Nodes', 'Ke = Ra + 180°', `Ketu stands ${sigText(off * 3600, 3)}″ from Rāhu + 180°`)
+  const spoken = 'Ketu = Rāhu + 180 degrees'
+  return off <= 1e-9 ? pass('Nodes', 'Ke = Ra + 180°', spoken) : fail('Nodes', 'Ke = Ra + 180°', `Ketu stands ${sigText(off * 3600, 3)}″ from Rāhu + 180°`, spoken)
+}
+
+/** The Lagna check's bound, in degrees. */
+const LAGNA_BOUND_DEG = 0.01
+
+/**
+ * A Lagna offset over the bound, to the fewest significant figures from 3 that print it over the bound (`0.0200`,
+ * `0.01004`), so a failure never says the bound itself; within 1e-9° of the bound, `more than 0.01`.
+ */
+function overBound(off: number): string {
+  for (let n = 3; n <= 9; n++) {
+    const t = sigText(off, n)
+    if (Number(t) > LAGNA_BOUND_DEG) return t
+  }
+  return `more than ${LAGNA_BOUND_DEG}`
 }
 
 /** Lagna: the drawn angle within 0.01° of the frame's angle of the engine's Lagna. */
 export function checkLagna(drawnTheta: number, frameTheta: number): CheckResult {
   const off = Math.abs(wrap180(drawnTheta - frameTheta))
-  return off <= 0.01 ? pass('Lagna', 'Lagna within 0.01°') : fail('Lagna', 'Lagna within 0.01°', `the Lagna is drawn ${off.toFixed(4)}° from its longitude`)
+  const label = `Lagna within ${LAGNA_BOUND_DEG}°`
+  return off <= LAGNA_BOUND_DEG ? pass('Lagna', label) : fail('Lagna', label, `the Lagna is drawn ${overBound(off)}° from its longitude`)
 }
 
 /**
@@ -137,12 +200,23 @@ export function firstFailure(checks: readonly CheckResult[]): CheckResult | null
   return checks.find((c) => !c.ok) ?? null
 }
 
-/** The checks in words (the spoken list, Copy as text): `SAV sum 337: holds · 7 BAV totals: holds`. */
+/** The checks in words (the spoken list, Copy as text): `SAV sum 337: holds · Lagna within 0.01 degrees: holds`. */
 export function checksText(checks: readonly CheckResult[]): string {
   return checks.map((c) => c.text).join(' · ')
 }
 
-/** `Instrument withheld: <the check's words>. The table <where> is the engine's output.` (INSTRUMENTS §1.9). */
-export function withheldSentence(c: CheckResult, companionWhere: string): string {
-  return `Instrument withheld: ${c.withheldText}. The table ${companionWhere} is the engine's output.`
+/**
+ * Where the engine's output stands beside a withheld drawing (IK.md §7): one table's place (`below`, `beside`,
+ * `above`), or the whole closing sentence for any other companion (`{ sentence: 'The three charts above are the
+ * engine's output.' }`), so no companion is called a table that is not one.
+ */
+export type WithheldCompanion = 'below' | 'beside' | 'above' | { readonly sentence: string }
+
+/**
+ * `Instrument withheld: <the check's words>. The table <where> is the engine's output.` (INSTRUMENTS §1.9), or the
+ * host's own closing sentence after the check's words.
+ */
+export function withheldSentence(c: CheckResult, companion: WithheldCompanion): string {
+  const close = typeof companion === 'string' ? `The table ${companion} is the engine's output.` : companion.sentence
+  return `Instrument withheld: ${c.withheldText}. ${close}`
 }

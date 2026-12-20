@@ -4,7 +4,7 @@ Author: engine/architecture lead. Input: about 70 adversarially verified finding
 
 Scope: correctness, conventions, security, architecture, performance and missing computations. Pure presentation work (new views, layout, catalogs) belongs to the UX plan. §6 lists the data contract this plan hands to UX for each item.
 
-Repo: `<repo>`.
+Repo: this repository.
 
 ---
 

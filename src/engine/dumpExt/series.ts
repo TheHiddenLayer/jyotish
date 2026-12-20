@@ -4,9 +4,10 @@
  * the same text.
  *
  * Per case, with the case's calc settings and fixed ΔT (the runner applies both): `transitSeries` for all nine bodies
- * with elongations over [jd_ut, jd_ut + 8.3], and `sunMoonSeries` at the case place over [jd_ut, jd_ut + 2.3]. Both
- * windows are inside the range for every generated case; a throw (DATE_OUT_OF_RANGE included) makes the section null
- * through the registry, as it does on the oracle side.
+ * with elongations over [jd_ut, jd_ut + 8.3], each but Rāhu's and Ketu's with its leg sense (IR-SU §8.4), and
+ * `sunMoonSeries` at the case place over [jd_ut, jd_ut + 2.3]. Both windows are inside the range for every generated
+ * case; a throw (DATE_OUT_OF_RANGE included) makes the section null through the registry, as it does on the oracle
+ * side.
  */
 import type { AyanamsaMode, PlanetId } from '@shared/types'
 import { PLANET_IDS } from '@shared/types'
@@ -19,6 +20,11 @@ const SERIES_EXT_SUN_MOON_DAYS = 2.3
 
 export interface DumpSeriesLonPatch { t0_jd: number; step_days: number; n: number; lon: number[]; speed: number[] }
 export interface DumpSeriesElongPatch { t0_jd: number; step_days: number; n: number; e: number[]; e_rate: number[] }
+/** IR-SKY §8.1, IR-SU §8.4: the leg sense of one of SU1's six grahas, its turns inside the window in time order. */
+export interface DumpSeriesSense {
+  at_start: 'east' | 'west'
+  turns: { t_jd: number; sense: 'east' | 'west' }[]
+}
 
 export interface DumpSeriesSunMoonPatch {
   t0_jd: number
@@ -43,7 +49,7 @@ export interface DumpSeriesExt {
     end_jd: number
     basis: { ayanamsa: AyanamsaMode; nodes: 'mean' | 'true'; topocentric: boolean }
     series: { body: PlanetId; max_error_deg: number; patches: DumpSeriesLonPatch[] }[]
-    elongation: { body: PlanetId; max_error_deg: number; patches: DumpSeriesElongPatch[] }[]
+    elongation: { body: PlanetId; max_error_deg: number; patches: DumpSeriesElongPatch[]; sense: DumpSeriesSense | null }[]
   }
   sun_moon: {
     start_jd: number
@@ -89,6 +95,9 @@ export function seriesExtDump(ctx: DumpExtContext): DumpSeriesExt {
         body: s.body,
         max_error_deg: s.maxErrorDeg,
         patches: s.patches.map((p) => ({ t0_jd: p.t0, step_days: p.stepDays, n: p.n, e: p.e, e_rate: p.eRate })),
+        sense: s.sense === null
+          ? null
+          : { at_start: s.sense.atStart, turns: s.sense.turns.map((u) => ({ t_jd: u.jdUt, sense: u.sense })) },
       })),
     },
     sun_moon: {

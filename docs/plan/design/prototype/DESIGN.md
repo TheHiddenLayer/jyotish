@@ -162,7 +162,7 @@ Rules:
   (5.98 px) and fails on any difference over 0.05 px. `2027-01-06` now sets at 79.4 px (was 84.3). Digit-free chrome prose (status items, intake hints and asides) also sets
   proportional (`font-variant-numeric: normal`); any figure inside carries `.num` or `<b>` and stays tabular, which
   the I1 node audit checks.
-- **Dates** are ISO `2027-03-16`. Times are `07:35`, and seconds appear only where seconds matter (D9 changes `04:54:33`, LMT `+05:21:06`). The zone abbreviation follows: `IST` (`zabbr`: Asia/Kolkata gives IST).
+- **Dates** are ISO `2027-03-16`. Times are `07:35`, and seconds appear only where seconds matter (D9 changes `04:54:33`, LMT `+05:21:07`). An offset is a clock setting, not an angle: it is written to the nearest second, so an LMT offset and its gap from the zone add up to the zone's offset (`+05:21:07` and `8 min 53 s behind IST` make IST's 5:30:00; Chennai's mean time at 80.27847° E is +5:21:06.83). The zone abbreviation follows: `IST` (`zabbr`: Asia/Kolkata gives IST).
 - **Durations.** Vimśottarī spans use the dasha year. `durYmd(days, Y)` gives y, m and d with Y/12 months and a ½-minute epsilon: `20y 0m 0d`, `4m 16d`.
 - **Calendar remaining and age** use `calDiff` on wall dates: `3m 9d`, `1y 10m 19d left`.
 - **Countdowns.** At one civil day or more, show `in 99 d` (civil days in the chart zone). Under one day, show `in 2h 36m` (truncated). Past values read `… ago`. The exact `d h m s` value and timestamp always go in `title`.
@@ -798,7 +798,7 @@ Focus header: `Focus Graha | Bhāva | Period · Clear esc`. Sections are separat
   - Place: offline gazetteer search with matches underlined and arrow and enter hints
   - Tags; Note (optional · private)
 - The side panel has four parts:
-  - **Resolved:** coordinates, zone, UTC instant ("previous day"), `LMT +05:21:06 8m 53s behind IST · reference only`, and checks
+  - **Resolved:** coordinates, zone, UTC instant ("previous day"), `LMT +05:21:07 8 min 53 s behind IST · reference only` (the offset to the nearest second, so the row adds up to IST), and checks
   - **Live preview:** XS 204 chart plus kv
   - **Sensitivity:** D1 lagna, D9 lagna and Moon lanes across ±15 min; a window row reading `04:37 04:52 05:07`; a separate D9-changes row with `04:40:14` and `04:54:33` and caution ticks
   - A plain-language sentence, then a caution callout

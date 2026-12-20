@@ -151,10 +151,13 @@ describe('legend keys', () => {
     const alone = await d1Legend(DEFAULT_DISPLAY_SETTINGS, natal, null)
     expect(alone.some((k) => /transit/.test(k.text))).toBe(false)
   })
-  it('the wheel legend: its Lagna line, then the dashed ring the transits stand inside (or the rings)', async () => {
+  it('the wheel legend: its Lagna line, then the dashed ring the transits stand inside (or the rings); no Lagna key under an unknown time', async () => {
     const { wheelCaption } = await wheel()
     expect(texts(wheelCaption(true, false))).toEqual(['Lagna', 'transits inside'])
-    expect(texts(wheelCaption(false, true))).toEqual(['Lagna (time unknown)', 'signs, nakṣatras, grahas'])
+    expect(texts(wheelCaption(false, false))).toEqual(['Lagna', 'signs, nakṣatras, grahas'])
+    // under an unknown birth time the natal ring draws no Lagna, so the caption keys none (R-K; IN-strands §9)
+    expect(texts(wheelCaption(false, true))).toEqual(['signs, nakṣatras, grahas'])
+    expect(texts(wheelCaption(true, true))).toEqual(['transits inside'])
   })
   it('a legend breaks at key boundaries into the fewest lines, balanced (cf2 #4)', async () => {
     const { captionLines } = await wheel()

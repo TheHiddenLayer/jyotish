@@ -1,8 +1,8 @@
 /**
  * GO6 `houseFrom` and DA4 `lordRelation` (docs/spec/redesign/IR-SKY.md §5, §7.3): all 144 pairs against the inclusive
  * count written independently, the identities of §5.1, the external vectors of §6.3
- * (test/fixtures/external/IR-SKY.json) and the domain errors; and the merge conditions of §10 R4 and R9, which hold the two
- * count copies still waiting on a request to their last importer.
+ * (test/fixtures/external/IR-SKY.json) and the domain errors; and that the count copies deleted with §10 R4 and R9
+ * (`countFrom`, math.ts `houseOfSign`) do not return.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -133,7 +133,7 @@ describe('external vectors (IR-SKY §6.3)', () => {
   })
 })
 
-describe('the count copies that wait on a request (IR-SKY §5.4, §10 R4 and R9: merge conditions)', () => {
+describe('the deleted count copies stay deleted (IR-SKY §5.4, §7.3; §10 R4 and R9, applied)', () => {
   /** A source file without its comments. */
   const code = (file: string): string =>
     readFileSync(resolve(file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
@@ -145,17 +145,12 @@ describe('the count copies that wait on a request (IR-SKY §5.4, §10 R4 and R9:
       .filter((f) => new RegExp(`(?<![.\\w])${name}\\b`).test(code(f)))
       .sort()
 
-  it('facts.ts exports countFrom exactly while catalog.ts still imports it (R4)', () => {
-    const imported = /\bcountFrom\b/.test(code('src/engine/yogas/catalog.ts'))
-    expect(/^export function countFrom\(/m.test(code('src/engine/yogas/facts.ts')), 'countFrom is exported').toBe(imported)
-    expect(engineUsers('countFrom')).toEqual(imported ? ['src/engine/yogas/catalog.ts', 'src/engine/yogas/facts.ts'] : [])
+  it('countFrom (R4): no engine file names it in code (facts.ts declared it, catalog.ts imported it)', () => {
+    expect(engineUsers('countFrom')).toEqual([])
   })
 
-  it('math.ts keeps houseOfSign exactly while test/core/math.test.ts still holds its vectors (R9)', () => {
-    const imported = /\bhouseOfSign\b/.test(code('test/core/math.test.ts'))
-    expect(/^export function houseOfSign\(/m.test(code('src/engine/math.ts')), 'houseOfSign is exported').toBe(imported)
-    // nothing in the engine calls it: math.ts alone names it, once, in its declaration
-    expect(engineUsers('houseOfSign')).toEqual(imported ? ['src/engine/math.ts'] : [])
-    expect(code('src/engine/math.ts').match(/\bhouseOfSign\b/g)?.length ?? 0).toBe(imported ? 1 : 0)
+  it('houseOfSign (R9): no engine file names it in code (math.ts declared it), and test/core/math.test.ts does not import it', () => {
+    expect(engineUsers('houseOfSign')).toEqual([])
+    expect(code('test/core/math.test.ts')).not.toMatch(/\bhouseOfSign\b/)
   })
 })

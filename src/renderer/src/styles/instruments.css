@@ -1,6 +1,7 @@
 /* =============================================================================================
    Instrument kit (INSTRUMENTS-PORT §4.10; INSTRUMENTS §1.3, §1.5, §1.6; docs/spec/redesign/IK.md). Kit classes only
-   (`.inst-*`); each instrument's own rules go in its host view's sheet, scoped `.view-<v>`. Tokens only, no colour
+   (`.inst-*`, and `.kcap-btn`, the key-cap button every view draws, unscoped here as ui/CapButton.tsx's); each
+   instrument's own rules go in its host view's sheet, scoped `.view-<v>`. Tokens only, no colour
    literal; no `font` shorthand (I1): every text rule spells its weight, size, line height and family. Instrument text
    is never under 10 px (I4). Owner: IK (then INT).
    ============================================================================================= */
@@ -28,6 +29,42 @@
   white-space: nowrap;
 }
 
+/* A segmented control in the card's head is 24 high, as the buttons beside it (the prototype's `.ic-h .seg button`,
+   2 + 20 + 2). Each option keeps its 24 px hit target (DESIGN §6): the track loses its block padding, and the raised
+   plate of the option chosen is drawn 2 px inside the option's box. */
+.inst-h .segmented {
+  padding-block: 0;
+}
+
+.inst-h .segmented label.on,
+:root[data-theme='light'] .inst-h .segmented label.on {
+  isolation: isolate;
+  background: none;
+  box-shadow: none;
+}
+
+.inst-h .segmented label.on::before {
+  content: '';
+  position: absolute;
+  inset: 2px 0;
+  z-index: -1;
+  border-radius: var(--r-sm);
+  background: var(--bg-raised);
+  box-shadow: var(--e2);
+}
+
+:root[data-theme='light'] .inst-h .segmented label.on::before {
+  background: var(--bg-surface);
+}
+
+/* A select in the card's head is 24 high as well (1 + 22 + 1), never the app field's 28 (IK.md §11: every control in
+   the head is 24 high). Its inline padding, chevron and font stay the app's. */
+.inst-h select {
+  min-height: 24px;
+  padding-block: 0;
+  line-height: 22px;
+}
+
 .inst-t {
   display: inline-flex;
   align-items: baseline;
@@ -38,6 +75,27 @@
   font-family: var(--font-ui);
   color: var(--text-1);
   white-space: nowrap;
+}
+
+/* One title baseline for every card in a row (SCOPE C58): the expanded card's title line is the host cards' title
+   line, by construction rather than an offset measured from either font. Its line box starts where a host card's title
+   starts (`--inst-title-top` from the card's top, the host panels' 10 px inset by default; the card's own 12 px top
+   padding stays, C12) and takes, through an empty inline box, the strut of the host's title (`--inst-title-strut` on
+   `--inst-title-line` in the UI face: 19/24 by default, the lead titles of the Aṣṭakavarga and Ṣaḍbala heads, whose
+   baselines stand 29 px in). The title's own runs sit on that strut's baseline; an empty box has no text and no width,
+   so the title's words, accessible name and x are unchanged. A host whose cards' titles stand otherwise sets the three
+   properties on its view. The collapsed rail is C12's and keeps its own. */
+.inst-card:not(.inst-collapsed) > .inst-h > .inst-t {
+  align-self: flex-start;
+  margin-top: calc(var(--inst-title-top, 10px) - 12px);
+}
+
+.inst-card:not(.inst-collapsed) > .inst-h > .inst-t > span:first-child::before {
+  content: '';
+  font-weight: 400;
+  font-size: var(--inst-title-strut, 19px);
+  line-height: var(--inst-title-line, 24px);
+  font-family: var(--font-ui);
 }
 
 .inst-deva {
@@ -59,6 +117,21 @@
   line-height: 16px;
   font-family: var(--font-ui);
   color: var(--text-3);
+}
+
+/* The note on the title's baseline (SCOPE C58; S10, S12: centred in the row, its `+1` stood 1 px below it): its line
+   box starts where the title's does and takes the title's strut, so its runs sit on the strut's baseline. */
+.inst-card:not(.inst-collapsed) > .inst-h > .inst-note {
+  align-self: flex-start;
+  margin-top: calc(var(--inst-title-top, 10px) - 12px);
+}
+
+.inst-card:not(.inst-collapsed) > .inst-h > .inst-note::before {
+  content: '';
+  font-weight: 400;
+  font-size: var(--inst-title-strut, 19px);
+  line-height: var(--inst-title-line, 24px);
+  font-family: var(--font-ui);
 }
 
 .inst-grow {
@@ -84,6 +157,11 @@
 .inst-btn:hover {
   background: var(--bg-hover);
   color: var(--text-1);
+}
+
+/* Copy as text the clipboard refused: its cross in --negative for its 1.2 s (its title and the live region say it). */
+.inst-btn[data-state='failed'] {
+  color: var(--negative);
 }
 
 /* Collapse stands at the title row's far end: its 12 px glyph sits 6 px in from the card's padding edge. */
@@ -156,9 +234,10 @@
   white-space: nowrap;
 }
 
-/* The left part takes the room left by the tags and checks, so its own box is the room the fit ladder measures. */
+/* The left part is as wide as its words (shrinking only below them), so the tags follow it; the fit ladder reads the
+   room from the line, not from this box (IK.md §11). */
 .inst-rl-what {
-  flex: 1 1 0;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: clip;
@@ -167,6 +246,12 @@
 .inst-rl-k {
   font-weight: 500;
   color: var(--text-2);
+}
+
+/* The dots of `Rule · <what> · <source>` in the ink of the dots between the checks (the prototype's `.rl-dot`); their
+   word spaces are kept, so the line reads and measures as its words (IK.md §11). */
+.inst-rl-dot {
+  color: var(--text-4);
 }
 
 .inst-tag {
@@ -182,20 +267,48 @@
   font-size: 10.5px;
   line-height: 1;
   font-family: var(--font-ui);
+  letter-spacing: 0.01em;
   color: var(--text-2);
 }
 
+/* A convention's or a modern author's tag: transparent, text-3 (the prototype's `.tag.conv`), in a dashed ring inset as
+   the solid one is, so it is told from a variant in force by more than its fill (IK.md §11; its kind is also said). */
 .inst-tag-convention,
-.inst-tag-modern,
-.inst-tag-unverified {
+.inst-tag-modern {
   background: transparent;
+  box-shadow: none;
+  outline: 1px dashed var(--line-strong);
+  outline-offset: -1px;
   color: var(--text-3);
 }
 
+/* Two neighbouring tags stand the line's 6 px gap and 3 px more apart (the prototype's `.tag + .tag`); the fit reads
+   the margin with the tags' widths (ui/RuleLine `roomOf`). A tag's kind in words, a visually hidden sibling out of the
+   flow, may stand between two tags, so every tag after the first takes it (the tags stand together). */
+:is(.inst-tag, .inst-rl-badge) ~ :is(.inst-tag, .inst-rl-badge) {
+  margin-left: 3px;
+}
+
+/* An Unverified tag is the shared Badge (W6; controls.css `.badge`): the rule line's gap spaces it, not the Badge's margin. */
+.inst-rl-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.inst-rl-badge > .badge {
+  margin: 0;
+}
+
+/* The checks stand at the line's right end: the line's free space lies before them. Where it is gone they stand 12 px
+   from the rule, the line's gap and this padding, as the prototype's spacer left them (its two gaps); the padding is
+   part of their width, so the fit counts it (IK.md §11). */
 .inst-rl-checks {
   display: inline-flex;
   flex: none;
   align-items: center;
+  margin-left: auto;
+  padding-left: 6px;
 }
 
 .inst-rl-chk {
@@ -205,8 +318,15 @@
   color: var(--text-2);
 }
 
+/* A check's label, the fold's `N more` and the count's `N checks` at 500, as the prototype's `.rl-chk b`. */
+.inst-rl-chk > span:first-child {
+  font-weight: 500;
+}
+
+/* The dot between two checks is drawn, never heard: an empty alternative keeps it out of the accessibility tree, and
+   the checks' hidden `;` parts them (IK.md §11; review 2 of wave 4: heard `: holds; · ties flagged`). */
 .inst-rl-chk + .inst-rl-chk::before {
-  content: '·';
+  content: '·' / '';
   margin: 0 6px;
   color: var(--text-4);
 }
@@ -242,12 +362,78 @@
   stroke: none;
 }
 
-/* ------------------------------------------------------------------ the view instant (time bar), the trial chip and status (A6) */
+/* ------------------------------------------------------------------ the key-cap button (§11; ui/CapButton.tsx) */
 
-.inst-instant {
+/* A keycap that is a button: a 24 × 24 hit area holding the 17 px cap (controls.css `kbd`) centred, 3.5 px of air each
+   side. A pair's caps sit 2 px apart (their hit areas overlap by 5 px): the first cap starts 7.5 px after a label 6 px
+   before it, the last ends 7.5 px inside its control. A view's sheet that sets its caps against the hit area's inner
+   edge (`.view-dashas`) places its pair itself; these rules are the kit's one idiom and weigh less than any view's. */
+.kcap-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  flex: none;
+}
+
+.kcap-btn.l {
+  margin-left: -2px;
+}
+
+.kcap-btn.r {
+  margin-left: -11px;
+  margin-right: -4px;
+}
+
+/* A cap wider than the 24 px hit area (`⇧A`): the area grows to hold it. */
+.kcap-btn.wide {
+  width: auto;
+  min-width: 24px;
+}
+
+.kcap-btn:not([aria-disabled='true']):hover kbd {
+  color: var(--text-1);
+  background: var(--bg-hover);
+}
+
+/* A cap that cannot act here: its sunken fill gone and its key muted, its ring kept; still operable (its press says why). */
+.kcap-btn[aria-disabled='true'] {
+  cursor: default;
+}
+
+.kcap-btn[aria-disabled='true'] kbd {
+  color: var(--text-3);
+  background: transparent;
+}
+
+/* The ring is the cap's own: on the kbd, inside the 2 px between a pair's caps, never over the label or the other cap. */
+.kcap-btn:focus-visible {
+  outline: none;
+}
+
+.kcap-btn:focus-visible kbd {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* ------------------------------------------------------------------ the view instant (time bar), the trial chip and status (A6) */
+
+/* In the time bar's row, after the MD/AD/PD chain (its 10 px right padding and rule before it). */
+.inst-instant {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
   gap: 6px;
+  margin-left: 10px;
   font-weight: 400;
   font-size: var(--fs-sm);
   line-height: 16px;
@@ -259,6 +445,15 @@
 
 .inst-instant-sep {
   color: var(--text-4);
+}
+
+/* `Now` is a 24 px pointer target (DESIGN §6), its N cap 4 px after the word (it ran into it at 200 %); the time bar's
+   60 px row holds it. */
+.inst-instant > .linklike {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
 }
 
 .hchip.inst-trial,
@@ -375,6 +570,22 @@
 
 .inst-svg .inst-hit:focus-visible {
   outline: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+/* A target whose ring is its mark's own outline (a sector, IK.md §4): the box keeps the hit area, the path the ring. */
+.inst-svg .inst-hit-ring {
+  fill: none;
+  stroke: none;
+  pointer-events: none;
+}
+
+.inst-svg .inst-hit.inst-hit-o:focus-visible {
+  stroke: none;
+}
+
+.inst-svg .inst-hit:focus-visible + .inst-hit-ring {
   stroke: var(--accent);
   stroke-width: 2;
 }

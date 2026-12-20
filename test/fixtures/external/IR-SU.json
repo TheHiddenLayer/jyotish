@@ -10,8 +10,8 @@
  ],
  "schema": {
   "published": "The instant as the source prints it, in the vector's timeScale.",
-  "tolerance.seconds": "Allowed |engine − expected| in seconds of time. NAO-PH and NAO-MP print the minute rounded, so their instants are good to ±30 s; their vectors allow 5 s more for the almanac's ephemeris and ΔT: ±35 s (IR-SU §7.1).",
-  "tolerance.window": "AM-COMB: the engine instant lies in [printed − 5 s, printed + 65 s) (the page truncates to the minute; 5 s each way for its ephemeris and ΔT).",
+  "tolerance.seconds": "Allowed |engine − expected| in seconds of time. NAO-PH and NAO-MP print the minute; the instants show that it is rounded (IR-SU §7.1; the pages do not say), so their instants are good to ±30 s; their vectors allow 5 s more for the almanac's ephemeris and ΔT: ±35 s (IR-SU §7.1). The greatest elongations (SU1-GE) allow ±30 s (Me) and ±60 s (Ve), about three and four times the largest |derived − check| of each body (IR-SU §7.3).",
+  "tolerance.window": "AM-COMB: the engine instant lies in [printed − 5 s, printed + 65 s) (the page prints the minute; the instants show that it is truncated (IR-SU §7.4; the page does not say); 5 s each way for its ephemeris and ΔT).",
   "rows": "PAC-NL26 rows as printed (d m s, 0h TT): 'lon' the graha's, 'sun' the Sun's; e_k = signedDiff(lon, sun).",
   "working": "How the expected value follows from the rows.",
   "ut (derived vectors), derivedUt": "The spec's rendering of the derived TT instant with pyswisseph 2.10.03's ΔT (68.80–68.88 s in 2026). The engine's ΔT is 69.05–69.14 s there, so these renderings sit 0.1–0.4 s after the engine's conversion of the same TT; the tests convert 'tt' with the engine's ΔT and do not read them.",
@@ -25,13 +25,13 @@
    "citation": "National Astronomical Observatory of Japan, Koyomi Station, Celestial Phenomena in 2026",
    "url": "https://eco.mtk.nao.ac.jp/cgi-bin/koyomi/cande/phenomena_fy_en.cgi?year=2026",
    "read": "2026-12-10",
-   "timeScale": "JST (UT+9), to the minute, rounded"
+   "timeScale": "JST (UT+9), to the minute; rounding inferred from the instants (IR-SU §7.1), not stated by the page"
   },
   "NAO-MP": {
    "citation": "National Astronomical Observatory of Japan, Koyomi Station, moon phases 2026",
    "url": "https://eco.mtk.nao.ac.jp/cgi-bin/koyomi/cande/phenomena_p_en.cgi?year=2026",
    "read": "2026-12-10",
-   "timeScale": "JST (UT+9), to the minute, rounded"
+   "timeScale": "JST (UT+9), to the minute; rounding inferred from the instants (IR-SU §7.1), not stated by the page"
   },
   "NAO-FAQ": {
    "citation": "NAO Koyomi Station, FAQ on phenomena: conjunction and opposition in ecliptic longitude; greatest elongation is the greatest angular distance; stationary points in right ascension",
@@ -39,7 +39,7 @@
    "read": "2026-12-10"
   },
   "AM-COMB": {
-   "citation": "Astromitra, Combust planets (orbs Ju 11, Ve 10 (8 retrograde), Sa 15, Ma 17, Me 14 (12 retrograde); Sidereal, Lahiri; IST; the minute printed truncated)",
+   "citation": "Astromitra, Combust planets (orbs Ju 11, Ve 10 (8 retrograde), Sa 15, Ma 17, Me 14 (12 retrograde); Sidereal, Lahiri; IST, to the minute; truncation inferred from the instants (IR-SU §7.4), not stated by the page)",
    "url": "https://www.astromitra.com/transit/combust-planets.php",
    "read": "2026-12-10"
   },
@@ -429,7 +429,7 @@
     ]
    },
    "tolerance": {
-    "seconds": 120,
+    "seconds": 30,
     "e": 3e-05
    },
    "check": {
@@ -505,7 +505,7 @@
     ]
    },
    "tolerance": {
-    "seconds": 120,
+    "seconds": 30,
     "e": 3e-05
    },
    "check": {
@@ -581,7 +581,7 @@
     ]
    },
    "tolerance": {
-    "seconds": 120,
+    "seconds": 30,
     "e": 3e-05
    },
    "check": {
@@ -657,7 +657,7 @@
     ]
    },
    "tolerance": {
-    "seconds": 120,
+    "seconds": 30,
     "e": 3e-05
    },
    "check": {
@@ -733,7 +733,7 @@
     ]
    },
    "tolerance": {
-    "seconds": 120,
+    "seconds": 30,
     "e": 3e-05
    },
    "check": {
@@ -809,7 +809,7 @@
     ]
    },
    "tolerance": {
-    "seconds": 120,
+    "seconds": 30,
     "e": 3e-05
    },
    "check": {
@@ -885,7 +885,7 @@
     ]
    },
    "tolerance": {
-    "seconds": 300,
+    "seconds": 60,
     "e": 3e-05
    },
    "check": {
@@ -961,7 +961,7 @@
     ]
    },
    "tolerance": {
-    "seconds": 300,
+    "seconds": 60,
     "e": 3e-05
    },
    "check": {

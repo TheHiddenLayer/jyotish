@@ -69,7 +69,7 @@ const VECTORS: Vector[] = [
     drik: { name: 'Shukla', sunrise: ['2025-08-02 05:43', '2025-08-03 05:44'], end: '2025-08-03 06:24' },
   },
   {
-    id: 'X10 London 2025-12-16 (Sukarman)',
+    id: 'X10 London 2025-12-16 (Sukarmā)',
     place: LONDON,
     offset: GMT,
     date: '2025-12-16',
@@ -81,7 +81,7 @@ const VECTORS: Vector[] = [
     drik: { name: 'Sukarma', sunrise: ['2025-12-16 08:01', '2025-12-17 08:01'], end: '2025-12-17 08:47' },
   },
   {
-    id: 'X11 London 2026-06-04, BST (Brahman)',
+    id: 'X11 London 2026-06-04, BST (Brahmā)',
     place: LONDON,
     offset: BST,
     date: '2026-06-04',
@@ -119,7 +119,7 @@ describe('X6, X10, X11: one yoga holds both sunrises (IR-PA §6.2)', () => {
     }
   })
 
-  it('X11: the cycle labels the BST sunrise of 2026-06-04 with its own date (k = 0) and counts both sunrises for Brahman', () => {
+  it('X11: the cycle labels the BST sunrise of 2026-06-04 with its own date (k = 0) and counts both sunrises for Brahmā', () => {
     for (const conv of Object.keys(CONVENTIONS) as (keyof typeof CONVENTIONS)[]) {
       const c = panchangaCycle({ place: LONDON, settings: CONVENTIONS[conv], jdUt: jdAt('2026-06-04 12:00', BST) })
       const v = VECTORS[2] as Vector
@@ -216,7 +216,7 @@ describe('every day of 2025–2027 at New Delhi (IR-PA §4, §7)', () => {
       const s: CalcSettings = CONVENTIONS[conv]
       const C = calendarSettings(s)
       const counts: Record<'tithi' | 'nakshatra' | 'yoga', [number, number]> = { tithi: [0, 0], nakshatra: [0, 0], yoga: [0, 0] }
-      const vriddhi = (rec: DayPanchanga, l: 'tithi' | 'nakshatra' | 'yoga'): boolean | undefined =>
+      const vriddhi = (rec: DayPanchanga, l: 'tithi' | 'nakshatra' | 'yoga'): boolean =>
         l === 'tithi' ? rec.tithiVriddhi : l === 'nakshatra' ? rec.nakshatraVriddhi : rec.yogaVriddhi
       for (let i = 0; i < 1095; i++) {
         const date = new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10)
@@ -229,7 +229,7 @@ describe('every day of 2025–2027 at New Delhi (IR-PA §4, §7)', () => {
         expect(rec.yogaVriddhi, date).toBe(rec.yoga[0] !== undefined && rec.yoga[0].end > sr1)
         for (const l of ['tithi', 'nakshatra', 'yoga'] as const) {
           if (rec[l].some((e) => e.kshaya)) counts[l][0] += 1
-          if (vriddhi(rec, l) === true) counts[l][1] += 1
+          if (vriddhi(rec, l)) counts[l][1] += 1
         }
       }
       expect(new Date(Date.UTC(2025, 0, 1 + 1094)).toISOString().slice(0, 10)).toBe('2027-12-31')

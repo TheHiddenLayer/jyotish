@@ -808,6 +808,40 @@ function latinDigits(cls) {
   }
   return { deva, latin: [...latin] }
 }
+
+/**
+ * In the page: the visible conditions card's condition rows against the wrap rule (S2 §4.2, yogas.css `.yo-lbl`): each
+ * row's id, its height, its label's width set on one line (`natural`, the spoken-only words set aside), the Condition
+ * column's content width (`room`) and the lines its label takes (its text's line boxes, by their tops). Null with no card.
+ */
+function labelWraps() {
+  const panel = [...document.querySelectorAll('.tab-panel')].find((p) => p.getClientRects().length > 0)
+  const card = panel?.querySelector('.view-yogas section.yo-card')
+  if (!card) return null
+  const r2 = (v) => Math.round(v * 100) / 100
+  return [...card.querySelectorAll('table.yo-cl tbody tr')].map((tr) => {
+    const td = tr.cells[1]
+    const cs = getComputedStyle(td)
+    const room = td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+    const hidden = [...td.querySelectorAll('.visually-hidden')]
+    for (const h of hidden) h.style.setProperty('display', 'none')
+    const tops = []
+    const walk = document.createTreeWalker(td, NodeFilter.SHOW_TEXT)
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const r = document.createRange()
+      r.selectNodeContents(n)
+      for (const q of r.getClientRects()) if (q.width > 0 && !tops.some((t) => Math.abs(t - q.top) < 8)) tops.push(q.top)
+    }
+    td.style.setProperty('white-space', 'nowrap')
+    const range = document.createRange()
+    range.selectNodeContents(td)
+    const natural = range.getBoundingClientRect().width
+    td.style.removeProperty('white-space')
+    for (const h of hidden) h.style.removeProperty('display')
+    return { id: tr.dataset.cond, h: r2(tr.getBoundingClientRect().height), natural: r2(natural), room: r2(room), lines: tops.length }
+  })
+}
+
 /**
  * In the page: every one-line table cell of the view whose text runs past its content box into the next column (the
  * Group header ran into "Condition": overflow is visible, so no scroll width shows it), each with its ink width and room.
@@ -1267,7 +1301,7 @@ async function checkCard(ctx, eng, item, label, extra = {}) {
     if (r.letter !== L[i]) off.push(`${c.id} letter ${r.letter} for ${L[i]}`)
     if (extra.labels && r.label !== extra.labels[c.id]) off.push(`${c.id} label "${r.label}"`)
   })
-  ctx.check(off.length === 0, `${label}: ${conds.length} condition rows in engine order, each value, result and group letter the engine's (letters ${v.conds.map((c) => c.letter).join(' ')})${off.length ? `: ${off.slice(0, 5).join('; ')}` : ''}`)
+  ctx.check(off.length === 0, `${label}: ${conds.length} condition ${conds.length === 1 ? 'row' : 'rows'} in engine order, each value, result and group letter the engine's (letters ${v.conds.map((c) => c.letter).join(' ')})${off.length ? `: ${off.slice(0, 5).join('; ')}` : ''}`)
   // An absent item's Grahas is the empty value (ruling W15): "—" as seen, "none" as spoken, as Placed and Functional
   // beside it (QA final2/663: Grahas read "none" above Placed "—" and Functional "—").
   const wantGrahas = item.participants.length ? item.participants.join('') : '—'
@@ -1386,8 +1420,9 @@ async function deleteChart(ctx, name, back) {
 /**
  * The Gajakesarī rule, as a user changes it: the card's Change rule opens Settings on the yogas section (S2 §4.2), where
  * the rule's row shows without a search; then back to the chart's Yogas view. Returns whether the row showed unsearched.
+ * The conditions card must be shown (the figure's step chooses Conditions first).
  */
-async function setGajakesari(ctx, v) {
+export async function setGajakesari(ctx, v) {
   const { page } = ctx
   await ctx.toWorkspace()
   await ctx.openTab('Yogas')
@@ -1407,8 +1442,13 @@ async function setGajakesari(ctx, v) {
   await row.locator('select').selectOption(v)
   // Wait for the state, never a fixed time: the setting saved (the engine reads it), then the open chart recomputed under
   // it (its Gajakesarī card states the rule in force). A 400 ms pause lost the race under three concurrent e2e runs, and
-  // the step read the engine before the save while its shot, taken later, showed the new rule.
-  await page.waitForFunction(async (want) => (await window.jyotish.getSettings()).value.calc.yogas.gajakesari === want, v, { timeout: 10_000, polling: 100 })
+  // the step read the engine before the save while its shot, taken later, showed the new rule. Polled from here:
+  // `waitForFunction` takes an async predicate's promise as truthy and returns at once.
+  const saved = () => page.evaluate(async () => (await window.jyotish.getSettings()).value.calc.yogas.gajakesari)
+  for (const t0 = Date.now(); (await saved()) !== v; ) {
+    if (Date.now() - t0 > 10_000) throw new Error(`Settings: yogas.gajakesari is not saved as ${v} after 10 s`)
+    await page.waitForTimeout(100)
+  }
   const find = page.getByRole('searchbox', { name: 'Find a setting' })
   if (await find.count()) await find.fill('')
   await ctx.toWorkspace()
@@ -1463,7 +1503,7 @@ export async function run(ctx) {
     ctx.check(gv.rule === GAJA_RULE[g.ruleVariant], `Yogas, Gajakesarī: the Rule is the ${g.ruleVariant} phrase ("${gv.rule}")`)
     // The pointer's parts are joined by "›" (QA S2-q1: a comma-joined pointer read "Dignity, aspects, Jaimini, Relationship" as
     // four items); the group stays whole.
-    ctx.check(/^Rule in force: BPHS 36\.3\. Settings › Yogas and functional natures › Gajakesarī rule\.$/.test(gv.ruleTitle ?? ''), `Yogas, Gajakesarī: the Rule's title names the rule in force and where it is set ("${gv.ruleTitle}")`)
+    ctx.check(/^Rule in force: BPHS 36\.3–4\. Settings › Yogas and functional natures › Gajakesarī rule\.$/.test(gv.ruleTitle ?? ''), `Yogas, Gajakesarī: the Rule's title names the rule in force and where it is set ("${gv.ruleTitle}")`)
     ctx.check(gv.source === 'BPHS 36.3–4' && gv.sourceTitle === 'Bṛhat Parāśara Horā Śāstra 36.3–4', `Yogas, Gajakesarī: Source "${gv.source}", title "${gv.sourceTitle}"`)
     ctx.check(gv.grahas === '—' && gv.grahasSpoken === 'none', `Yogas, Gajakesarī (absent): Grahas reads "${gv.grahas}", spoken "${gv.grahasSpoken}" (W15: the empty value, as Placed and Functional write it)`)
     ctx.check(gv.disc === 'false' && gv.readings === null, `Yogas, Gajakesarī: the Disputed disclosure starts closed (aria-expanded ${gv.disc})`)
@@ -1632,10 +1672,33 @@ export async function run(ctx) {
           opt.tags.includes('Unverified') && f?.pass && f.unverified && nv.notes.some((x) => x.startsWith('Unverified The exchange with the dispositor has no classical source located')),
           `Yogas, Chennai 2000 ${key}: Unverified on its row, its f row passes with the badge, and the flag sentence shows (${opt.tags.join(',')}; f ${f?.result}${f?.unverified ? ' Unverified' : ''})`,
         )
-        const tall = nv.conds.filter((c) => c.h > 24.5)
-        ctx.check(true, `Yogas, Chennai 2000 ${key}: row heights ${[...new Set(nv.conds.map((c) => c.h))].join(', ')} (labels wrap where wider than the column: ${tall.map((c) => c.id).join(', ') || 'none'})`)
+        // The wrap rule (S2 §4.2, yogas.css `.yo-lbl`), checked rather than reported (ruling C83): a row is one 24 px line
+        // where its label fits the Condition column on one line, and one 16 px line more for each line its label wraps to
+        // only where it does not (a label within half a pixel of the column may go either way; its height still counts).
+        const wraps = await page.evaluate(labelWraps)
+        const bad = (wraps ?? []).flatMap((w) => {
+          const fits = w.natural <= w.room - 0.5 ? true : w.natural > w.room + 0.5 ? false : null
+          const want = 24 + 16 * (w.lines - 1)
+          const why = []
+          if (fits === true && w.lines !== 1) why.push(`its label (${w.natural} px) fits the ${w.room} px column yet takes ${w.lines} lines`)
+          if (fits === false && w.lines < 2) why.push(`its label (${w.natural} px) is wider than the ${w.room} px column yet takes ${w.lines} line`)
+          if (Math.abs(w.h - want) > 0.5) why.push(`${w.h} px high for ${w.lines} line${w.lines === 1 ? '' : 's'} (${want} px)`)
+          return why.length ? [`${w.id}: ${why.join(', ')}`] : []
+        })
+        ctx.check(
+          wraps !== null && wraps.length === nv.conds.length && bad.length === 0,
+          `Yogas, Chennai 2000 ${key}: each condition row is one 24 px line where its label fits the Condition column, one 16 px line more per wrapped line where it does not (${bad.join('; ') || (wraps ?? []).map((w) => `${w.id} ${w.h} px, ${w.lines} line${w.lines === 1 ? '' : 's'}, ${w.natural} of ${w.room} px`).join('; ') || 'no rows'})`,
+        )
       }
       await shotSettled(ctx, 'yogas-neechabhanga')
+      // The fixture's one parivartana (Dainya Mo–Ma, the 12th and the 8th): its class is verified, not disputed (yogas §11
+      // Q24 `[VERIFIED PD 6.32]`, SCOPE C91), so its card has no Disputed disclosure and no readings (S2 §6.8).
+      const pv = eng.yogas.yogas.filter((y) => y.key.startsWith('parivartana:'))
+      ctx.check(pv.length === 1 && pv[0].id === 'parivartana.dainya', `Yogas, Chennai 2000: one parivartana, Dainya (${pv.map((y) => `${y.key} ${y.id}`).join(', ') || 'none'})`)
+      if (pv[0]) {
+        const pc = await checkCard(ctx, eng, pv[0], `Yogas, Chennai 2000 ${pv[0].key}`)
+        ctx.check(pc.disc === null && pc.readings === null, `Yogas, Chennai 2000 ${pv[0].key}: no Disputed disclosure (aria-expanded ${pc.disc}) and no readings (${pc.readings?.join(' | ') ?? 'none'})`)
+      }
       // Natures, Sagittarius Lagna.
       const n = await checkNatures(ctx, eng, 'Yogas natures, Chennai 2000')
       const me = n.rows.find((r) => r.g === 'Me')
@@ -1869,7 +1932,7 @@ export async function run(ctx) {
         restateOff.length === 0 && restateSeen > 0,
         `Yogas, unknown time (W14): on each of the ${eng.yogas.yogas.length} cards Placed and Functional mark each participant (or the empty value) exactly when Grahas does (${restateSeen} cards whose participants the engine says can vary), beside their sign, house and verdict marks${restateOff.length ? `: ${restateOff.slice(0, 4).join('; ')}` : ''}`,
       )
-      ctx.check(labelOff.length === 0 && labelSeen === 3, `Yogas, unknown time (W14): the ${labelSeen} Viparīta labels name their dusthāna lord as the dotted Value it restates, titled and spoken once; every other condition label is plain${labelOff.length ? `: ${labelOff.slice(0, 4).join('; ')}` : ''}`)
+      ctx.check(labelOff.length === 0 && labelSeen === 3, `Yogas, unknown time (W14): the ${labelSeen} Viparīta labels name their duḥsthāna lord as the dotted Value it restates, titled and spoken once; every other condition label is plain${labelOff.length ? `: ${labelOff.slice(0, 4).join('; ')}` : ''}`)
       // Ruling W15: on every card an empty value is one token, "—" spoken "none" (a varying one keeps the varies mark).
       ctx.check(emptyOff.length === 0 && emptySeen > 0, `Yogas, unknown time: every "—" of the ${eng.yogas.yogas.length} cards (${emptySeen}) is the empty value, spoken "none", and no value shows the word "none" (W15)${emptyOff.length ? `: ${emptyOff.slice(0, 4).join('; ')}` : ''}`)
       // QA S2-q1 (ruling W8): Rucaka is absent and Amala present at every instant of 1987-08-23 (Mars in Leo all day;

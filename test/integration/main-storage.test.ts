@@ -455,6 +455,28 @@ describe('SettingsStore', () => {
     expect(disk.schemaVersion).toBe(1)
     expect(await new SettingsStore(file).get()).toEqual(next)
   })
+  it('a read waits for every save asked before it: get and pendingDefaultChanges while a save is queued read it', async () => {
+    // Port-C detail-QA frame-2: a getSettings that came while the boot's display save was queued read the settings
+    // from before it, so a page reloaded at once booted without that save.
+    const dir = mkdtempSync(join(tmpdir(), 'jy-set-'))
+    const file = join(dir, 'settings.json')
+    writeFileSync(file, readFileSync(resolve('test/fixtures/settings-epoch0-defaults.json'), 'utf8'))
+    const s = new SettingsStore(file)
+    expect((await s.get()).display.chartStyle).not.toBe('north')
+    expect((await s.pendingDefaultChanges()).length).toBeGreaterThan(0)
+    const saving = s.save({ display: { chartStyle: 'north' } })
+    const keeping = s.dismissDefaultChanges()
+    const [read, pending] = await Promise.all([s.get(), s.pendingDefaultChanges()])
+    expect(read.display.chartStyle).toBe('north')
+    expect(pending).toEqual([])
+    expect((await saving).display.chartStyle).toBe('north')
+    await keeping
+    // a save asked after the read is not waited for: the read resolves with what was stored before it
+    const before = s.get()
+    const later = s.save({ display: { chartStyle: 'east' } })
+    expect((await before).display.chartStyle).toBe('north')
+    expect((await later).display.chartStyle).toBe('east')
+  })
   it('invalid patch → INVALID_SETTINGS, nothing persisted', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'jy-set-'))
     const s = new SettingsStore(join(dir, 'settings.json'))

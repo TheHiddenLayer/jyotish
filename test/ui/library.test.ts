@@ -457,8 +457,10 @@ describe('daśā: prep brief, Coming up and the activity lanes over engine trees
         expect(d.y2).toBeLessThan(l.y - 7.7)
         expect(d.y2 - d.y1).toBeGreaterThan(4)
         expect(Math.abs(d.x2 - d.x1)).toBeLessThanOrEqual(ACT.slant + 0.1)
-        expect(Math.sign(d.x1 - L.nowX)).toBe(Math.sign(d.x2 - L.nowX))
-        expect(Math.sign(m.cl.x - L.nowX)).toBe(Math.sign(a - L.nowX))
+        // Never across the now line: neither end on its far side. A leader whose marker stands in the now line's pixel
+        // starts on the line and leans away (U7, ruling C69), so a product of 0 holds; the label lies on its marker's side.
+        expect((d.x1 - L.nowX) * (d.x2 - L.nowX)).toBeGreaterThanOrEqual(0)
+        expect((m.cl.x - L.nowX) * (a - L.nowX)).toBeGreaterThanOrEqual(0)
         // Clear of every other diamond and every other label by 1.5 px.
         for (const [px, py] of along(l)) {
           for (const [dx, s] of diamonds) if (dx !== m.cl.x && dx !== m.cl.x + STACK_DX) expect(Math.abs(px - dx) + Math.abs(py - r.cy), `${r.full}: ${l.key}'s leader`).toBeGreaterThanOrEqual(s + 1.5 - 0.15)
@@ -539,7 +541,8 @@ describe('daśā: prep brief, Coming up and the activity lanes over engine trees
       // on its last day, its leader leaning 12 px: 33.5 − 12 → 22 px here), now a third of the way in.
       expect(L.tail).toBe(actTail(keyText, measure))
       expect(L.tail).toBe(Math.ceil(labelWidth('Me MD', measure) - ACT.slant))
-      expect(L.nowX).toBeCloseTo(Math.round(L.G + (ACT.back / (ACT.back + ACT.ahead)) * (W - L.G - L.tail)) + 0.5, 5)
+      // the now line on the half-pixel of today's x, as a leader is on its marker's (ruling C69)
+      expect(L.nowX).toBeCloseTo(snapX(L.G + (ACT.back / (ACT.back + ACT.ahead)) * (W - L.G - L.tail)), 5)
     }
   })
 
@@ -764,6 +767,28 @@ describe('daśā: prep brief, Coming up and the activity lanes over engine trees
     expect(T.soonBare).toEqual([ma])
     expect(T.full).toBe(false)
     expect(T.rows[0]!.labels.map((l) => `${textOf(l)} ${l.side}`)).toEqual(['Mo AD below', 'Ra right'])
+  })
+
+  it('draws the now line on today’s half-pixel, and a leader from a marker in that pixel starts on the line and leans away (U7, ruling C69)', () => {
+    // W 660, names short (G 84), the axis's tail 22 px: X(now) = 84 + 554 / 3 = 268.67, so the now line stands at 268.5,
+    // the half-pixel of today's x, as a leader stands on its marker's (the old position, round(X) + 0.5 = 269.5, set a
+    // leader of a change at now 1 px left of the line). The case is built on the panel's own x, never on the date of the
+    // run.
+    const at = (changes: DashaChange[]): ActLayout => layoutActivity({ W: 660, now: NOW, lanes: [{ id: 'x', name: 'Meera', changes }], ticks, keyText, measure })
+    const L = at([per('AD', 0, ['Ve', 'Mo']), per('PD', 10, ['Ve', 'Mo', 'Ma'])])
+    expect(L.nowX).toBe(snapX(84 + 554 / 3))
+    expect(L.nowX).toBe(268.5)
+    // The Mo AD at now, its marker in the now line's pixel: its whole label has no room before the PD 20 px on, so it
+    // hangs under it, its leader from the now line itself to the label right of it; the audit holds the rest.
+    audit(L)
+    const ad = adOf(L)!
+    expect(ad).toMatchObject({ key: 'Mo', side: 'below', cross: false })
+    expect(snapX(L.rows[0]!.marks[0]!.cl.x)).toBe(L.nowX)
+    expect(ad.lead!.x1).toBe(L.nowX)
+    expect(ad.lead!.x2).toBeGreaterThan(L.nowX + 2)
+    // the strict side the audits had read sign 0 on one end and 1 on the other, and failed a leader that crosses nothing
+    expect(Math.sign(ad.lead!.x1 - L.nowX)).not.toBe(Math.sign(ad.lead!.x2 - L.nowX))
+    expect(L.bare).toEqual([])
   })
 
   it('spreads a taller panel’s spare height into the lanes’ pitch (51 px at most, whole pixels), the rest above and below', () => {
@@ -1402,7 +1427,7 @@ describe('what the engine cannot say: an unknown birth time, now past the comput
     const one = unknownTimeDashaNote(1, false, id)
     expect([one.head, one.sub]).toEqual([DASHA_DEPENDS, '1 Viṃśottarī seed'])
     // What varies with one seed is its balance, never the seed.
-    expect(one.title).toMatch(/one Viṃśottarī seed all day, but how much of its first Mahādaśā is left at birth depends on the time$/)
+    expect(one.title).toMatch(/one Viṃśottarī seed all day, but how much of its first mahādaśā is left at birth depends on the time$/)
     const two = unknownTimeDashaNote(2, false, (x) => x.replace(/\d/g, (d) => '०१२३४५६७८९'[Number(d)]!))
     expect([two.head, two.sub]).toEqual([DASHA_DEPENDS, '२ Viṃśottarī seeds'])
     expect(two.title).toBe('Birth time unknown: २ Viṃśottarī seeds over the birth date, one per nakṣatra the Moon passes through')

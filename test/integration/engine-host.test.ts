@@ -400,7 +400,7 @@ describe('client ↔ host: results equal the in-process host (in-memory utility 
       ['computeMatch', { bride: INPUT, groom: NY_GAP, settings }],
       ['transitLedger', { input: INPUT, settings, startJdUt: J2000, endJdUt: J2000 + 2 * 365.25 }],
       // BT6, the trial chart (docs/spec/redesign/IC.md §10), and one valid request per instrument channel (IC §3, §18.7):
-      // NOT_IMPLEMENTED from either host until its IR package lands, then its value
+      // each answers its engine entry's value (instrument-contracts.test.ts asserts ok with either host)
       ['computeChart', { input: INPUT, settings, opts: { sensitivity: false, trialOffsetMs: 1 } }],
       ['transitSeries', { input: INPUT, settings, bodies: ['Sa', 'Ju'], startJdUt: J2000, endJdUt: J2000 + 30, elongation: true }],
       ['sunMoonSeries', { place: PLACE, settings, startJdUt: J2000, endJdUt: J2000 + 30 }],

@@ -3,20 +3,28 @@
  * evaluated yoga condition.
  *
  * (a) Every external vector of test/fixtures/external/IR-YO.json (§7), field by field; a source's parenthesised quote
- * of yogas is yogas' own words. (b) Over the 300 incidence charts of yogas §9.3 under both variant settings, the two
- * unknown-time charts of yogas §9 (Chennai 1987-08-23 and 08-24, both variants) and the vector charts: every condition
- * and every cancellation condition has its fields; every item its §3.1 template; identities Y1–Y6 (§2.5); lists
- * sorted, without duplicates and in range; roles in §2.2's set and as §2.2's table gives them; `from` and `count` as
- * §2.1 says; every label equal to §2.4's template for its row, its placeholders bound from the condition's fact key and
- * checked against the item key and yogas §1.2; strings NFC, and a fact with its marks folded in Latin letters (§4.2).
+ * of yogas is yogas' own words; Raman's two relation words evaluated under both relation settings (§0, §7.1). (b) Over
+ * the 300 incidence charts of yogas §9.3 under both variant settings, the two unknown-time charts of yogas §9 (Chennai
+ * 1987-08-23 and 08-24, both variants) and the vector charts: every condition and every cancellation condition has its
+ * fields; every item its §3.1 template; identities Y1–Y6 (§2.5); lists sorted, without duplicates and in range; roles
+ * in §2.2's set and as §2.2's table gives them; `from` and `count` as §2.1 says; every label equal to §2.4's template
+ * for its row, its placeholders bound from the condition's fact key and checked against the item key and yogas §1.2;
+ * strings NFC, and a fact with its marks folded in Latin letters (§4.2); the conditions with no place (§3.2) are
+ * exactly those whose value is null.
  * (c) A label is constant across charts for its catalog id, condition id and fact key (and, for Neecha-bhanga, the
  * key's graha). (d) An applicable item of an unknown-time chart lights the same signs and says the same labels and
  * facts as at the window's last instant; R-K (§4.2 Unknown birth time): a fact or pass that varies over the window is
- * an undetermined item's, a lordship's pass never varies, and on 1987-08-24 facts that read no Lagna vary. (e) A
+ * an undetermined item's and has its §4.4 field set, a Viparīta label that varies has its `lord` condition's
+ * `valueVaries` set, a lordship's pass never varies, and on 1987-08-24 facts that read no Lagna vary. (e) A
  * `rasiAspect` fact has no refs rule and throws. The section a dump builds refuses a condition without its fields
  * (§6). (f) §4.2's words: `W` and `G` at a count of 1, from a graha and from the Lagna; `G`'s groups separated by
  * "; "; `E(SEVEN_NOT_MO)`; the `none` fact on a computed chart whose Ketu is exalted in Scorpio; the dignity words
- * (W2). (g) The navāṃśa boundaries of §5. (h) The clauses the accessible line speaks (§4.2, §9 D17).
+ * (W2). (g) The navāṃśa boundaries of §5, and the Moon's `e`, which fails in every navāṃśa of Scorpio. (h) The
+ * clauses the accessible line speaks, in §4.2's two sentences (§9 D17, D19), on YO-D-AN, YO-D-AN-Sc and YO-P-R02, on
+ * CHART1 computed and on E2E Ananya, with the varies words where §4.4's fields place them: the clauses §3.2 draws (§9
+ * D21, SCOPE C94), so never a failing alternative of a group that holds, of an absent item or of a present one.
+ * (i) §4.4's `valueVaries`, `passVaries` and `appliesVaries`: where they are set, S2 R16's vectors on E2E Ananya and
+ * Chennai 1987-08-24, a segment where the catalog emits no item, and a chart with no window.
  *
  * The tables are read from IR-YO.md at test time (figureSpec.ts), and the expected values of (a) are transcribed from
  * §7; nothing expected is read from the engine.
@@ -57,6 +65,15 @@ const nameOf = (p: string): string => {
   if (n === undefined) throw new Error(`IR-YO §1 has no N(${p})`)
   return n
 }
+
+/** The conditions tested `always` (yogas §3.12, §3.14): the lordships. */
+const always = (c: YogaCondition): boolean => /^(lordOf|housesRuled)\(/.test(c.factKey)
+
+/**
+ * §4.4 vectors: the fact key reads the Lagna (`houseFrom(X,La)`, `grahasIn(n,La,·)`, `grahasInKendra(La,·)`, a
+ * lordship), as S2's `valueReadsLagna` decides it.
+ */
+const readsLagna = (c: YogaCondition): boolean => always(c) || /^(houseFrom|grahasIn|grahasInKendra)\(.*\bLa\b/.test(c.factKey)
 
 /** The §2.4 row of a condition: by catalog id (own conditions) or by rule id (cancellation conditions). */
 function rowOf(owner: string, condition: string): ConditionRow {
@@ -203,6 +220,8 @@ function checkCondition(tag: string, y: YogaResultItem, owner: string, c: YogaCo
     expect(c.pass, `${where} ≥ 1`).toBe(refs.grahas.length > 1)
   }
   if (name === 'dignity' && row.test.startsWith('∈')) expect(c.pass, `${where} Y3`).toBe(refs.signs.includes(signOf(args[0] ?? '')))
+  // Y3 for d9Sign: its signs are navāṃśa signs (§2.2), and the value is the graha's D9 sign
+  if (name === 'd9Sign') expect(c.pass, `${where} Y3 d9Sign`).toBe(refs.signs.includes(c.value as number))
   if (name === 'sameSign') expect(c.pass, `${where} Y4`).toBe(refs.houses.length === 1)
   // §2.4 label, §1 strings
   expect(label, `${where} label`).toBe(expectedLabel(y, owner, c))
@@ -275,6 +294,9 @@ interface YoVector {
   provenance: 'published' | 'text' | 'derived'
   source: string
   publishedClaim?: string
+  agreement?: 'disagrees-by-setting'
+  agreementSetting?: Record<string, string>
+  agreementNote?: string
   working: string
   input: { positionsFrom?: string; positions?: string; lagna: number; lon: Lons }
   expected: Record<string, ItemWant>
@@ -287,11 +309,21 @@ const E10B = JSON.parse(readFileSync(resolve('test/fixtures/external/E10b.json')
 /** The union of refs.houses over conditions, ascending (§3.2). */
 const union = (cs: readonly YogaCondition[]): number[] => [...new Set(cs.flatMap((c) => c.refs?.houses ?? []))].sort((a, b) => a - b)
 
-/** §3.2 lit bhāvas: the passing own conditions of a present item; an absent item lights nothing. */
-const litOf = (y: YogaResultItem): number[] => (y.present ? union(y.conditions.filter((c) => c.pass)) : [])
+/**
+ * §3.2 the drawn clauses (SCOPE C94): the passing own conditions of a present item; the own conditions of the groups
+ * that fail (no condition of the group passes) of an absent item. A failing alternative of a group that holds is never
+ * drawn.
+ */
+const drawnOf = (y: YogaResultItem): YogaCondition[] => {
+  const holds = new Set(y.conditions.filter((c) => c.pass).map((c) => c.group))
+  return y.conditions.filter((c) => (y.present ? c.pass : !holds.has(c.group)))
+}
 
-/** §3.2 dashed bhāvas: the failing own conditions. */
-const dashedOf = (y: YogaResultItem): number[] => union(y.conditions.filter((c) => !c.pass))
+/** §3.2 lit bhāvas: the drawn clauses of a present item; an absent item lights nothing. */
+const litOf = (y: YogaResultItem): number[] => (y.present ? union(drawnOf(y)) : [])
+
+/** §3.2 dashed bhāvas: the drawn clauses of an absent item; a present item dashes nothing. */
+const dashedOf = (y: YogaResultItem): number[] => (y.present ? [] : union(drawnOf(y)))
 
 /** Every mismatch of one condition's partial expectation. */
 function condMismatches(where: string, c: YogaCondition | undefined, w: CondWant): string[] {
@@ -349,6 +381,12 @@ function vectorMismatches(v: YoVector, r: YogasResult): string[] {
   return out
 }
 
+const vectorOf = (id: string): YoVector => {
+  const v = FIXTURE.vectors.find((x) => x.id === id)
+  if (v === undefined) throw new Error(`IR-YO.json has no ${id}`)
+  return v
+}
+
 const placedResult = (v: YoVector): { r: YogasResult; f: YogaFacts } => {
   const s = settingsOf()
   const f = factsOf({ lagna: v.input.lagna, lon: v.input.lon }, s)
@@ -356,11 +394,11 @@ const placedResult = (v: YoVector): { r: YogasResult; f: YogaFacts } => {
 }
 
 describe('(a) the external vectors of IR-YO §7', () => {
-  it('are the seven published charts, the six text clauses and the derived chart, each with its provenance', () => {
+  it('are the seven published charts, the six text clauses and the two derived charts, each with its provenance', () => {
     expect(FIXTURE.vectors.map((v) => `${v.id}:${v.provenance}`)).toEqual([
       'YO-P-R02:published', 'YO-P-R06:published', 'YO-P-R08:published', 'YO-P-R10:published', 'YO-P-R12:published',
       'YO-P-R20:published', 'YO-P-R66:published', 'YO-T-PV1:text', 'YO-T-PV2:text', 'YO-T-VP1:text', 'YO-T-NB-d:text',
-      'YO-T-NB-e:text', 'YO-T-NB-moon:text', 'YO-D-AN:derived',
+      'YO-T-NB-e:text', 'YO-T-NB-moon:text', 'YO-D-AN:derived', 'YO-D-AN-Sc:derived',
     ])
     for (const v of FIXTURE.vectors) {
       expect(v.working.startsWith('IR-YO §7'), v.id).toBe(true)
@@ -369,7 +407,11 @@ describe('(a) the external vectors of IR-YO §7', () => {
         // the positions are E10b's, copied exactly
         const e = E10B.vectors.find((x) => x.id === v.input.positionsFrom)
         expect(e?.input, `${v.id} ${v.input.positionsFrom}`).toEqual(expect.objectContaining({ lagna: v.input.lagna, lon: v.input.lon }))
-      } else expect(v.provenance, v.id).toBe('derived')
+      } else {
+        // a derived vector takes CHART1's graha signs (§7.3): YO-D-AN-Sc moves only the Lagna
+        expect(v.provenance, v.id).toBe('derived')
+        expect(v.input.lon, v.id).toEqual(vectorOf('YO-D-AN').input.lon)
+      }
       // every vector names its rows in §7
       expect(IR_YO.includes(`**${v.id}**`), v.id).toBe(true)
       // a parenthesised quote of yogas is yogas' own words (YO-T-NB-moon: "no graha among the seven", §5 `none`)
@@ -384,6 +426,26 @@ describe('(a) the external vectors of IR-YO §7', () => {
       checkResult(v.id, r, f)
     })
   }
+  it('Raman’s relation words (§0, §7.1): "neutral" on Chart 2 is the panchadha value, "inimical" on Chart 12 the natural one', () => {
+    // YO-P-R12 records its disagreement; no other vector has one
+    expect(FIXTURE.vectors.filter((v) => v.agreement !== undefined).map((v) => [v.id, v.agreement, v.agreementSetting])).toEqual([
+      ['YO-P-R12', 'disagrees-by-setting', { 'jaimini.dignity.relationshipMode': 'naisargika' }],
+    ])
+    expect(vectorOf('YO-P-R12').agreementNote).toMatch(/"in an inimical house"/)
+    /** Gajakesari's `notEnemySign` on a vector's positions under one relation setting: value, pass, fact. */
+    const notEnemy = (id: string, relationshipMode: 'panchadha' | 'naisargika'): unknown[] => {
+      const v = vectorOf(id)
+      const c = condOf(item(yogasOf({ lagna: v.input.lagna, lon: v.input.lon }, { jaimini: { dignity: { relationshipMode } } }), 'gajakesari'), 'notEnemySign')
+      return [c.value, c.pass, c.fact]
+    }
+    // Chart 12: Jupiter in Li; Venus its natural enemy (jaimini-misc §3.1) and, in Vi, the 12th, its temporal friend
+    expect(notEnemy('YO-P-R12', 'panchadha')).toEqual(['neutral', true, 'Jupiter in a neutral sign'])
+    expect(notEnemy('YO-P-R12', 'naisargika')).toEqual(['enemy', false, 'Jupiter in an enemy’s sign'])
+    // Chart 2: Jupiter in Ge; Mercury its natural enemy and, in Cn, the 2nd, its temporal friend. Raman says neutral,
+    // the panchadha value, so neither setting gives both of Raman's words
+    expect(notEnemy('YO-P-R02', 'panchadha')).toEqual(['neutral', true, 'Jupiter in a neutral sign'])
+    expect(notEnemy('YO-P-R02', 'naisargika')).toEqual(['enemy', false, 'Jupiter in an enemy’s sign'])
+  })
 })
 
 // ---------------------------------------------------------------------------------------------------
@@ -426,8 +488,15 @@ interface Evaluated {
   f: YogaFacts
 }
 
+type UnknownChart = { tag: string; input: ChartInput; settings: CalcSettings; chart: ChartResult }
+
 let RESULTS: Evaluated[] = []
-let UNKNOWN: { tag: string; input: ChartInput; settings: CalcSettings; chart: ChartResult }[] = []
+let UNKNOWN: UnknownChart[] = []
+/**
+ * Chennai 1987-08-04 and 08-05, unknown time: the Moon debilitated in Scorpio and Mars in Cancer, so Neecha-bhanga
+ * lists conditions with a null value (houseFrom(none,·), houseFrom(Mo,Mo)); on the 4th the Moon enters Scorpio.
+ */
+let DEBILITATED: UnknownChart[] = []
 
 beforeAll(() => {
   initEphemeris(resolve('resources/ephe'))
@@ -448,6 +517,10 @@ beforeAll(() => {
     if (u.chart.yogas === undefined) throw new Error(`${u.tag}: no yogas`)
     RESULTS.push({ tag: u.tag, r: u.chart.yogas, f: chartFacts(u.chart) })
   }
+  DEBILITATED = [4, 5].map((day) => {
+    const input = unknownInput(day)
+    return { tag: `Chennai 1987-08-0${day} unknown`, input, settings: S(), chart: computeChart(input, S(), { sensitivity: false }) }
+  })
 }, 120_000)
 
 describe('(b) every condition of every chart', () => {
@@ -464,6 +537,22 @@ describe('(b) every condition of every chart', () => {
     const seen = new Set(RESULTS.flatMap(({ r }) => r.yogas.map((y) => y.id)))
     expect([...seen].sort(), 'every catalog id occurs in the sample').toEqual([...CORE_1_IDS].sort())
     expect(new Set(TEMPLATES.values()).size).toBe(12)
+  })
+  it('§3.2: the conditions with no place are exactly those whose value is null: houseFrom(none,·) and houseFrom(Mo,Mo)', () => {
+    const noPlace = new Map<string, number>()
+    for (const { tag, r } of RESULTS) {
+      for (const y of r.yogas) {
+        for (const c of [...y.conditions, ...y.cancellations.flatMap((k) => k.conditions)]) {
+          const rf = c.refs
+          if (rf === undefined) throw new Error(`${tag} ${y.key} ${c.id}: no refs`)
+          // grahas alone draw no mark: the rings are the participants, a badge needs a count or a role
+          const none = rf.houses.length === 0 && rf.signs.length === 0 && rf.count === null && rf.role === null
+          expect(none, `${tag} ${y.key} ${c.id} (${c.factKey}): no place exactly when the value is null`).toBe(c.value === null)
+          if (none) noPlace.set(c.factKey, (noPlace.get(c.factKey) ?? 0) + 1)
+        }
+      }
+    }
+    expect([...noPlace.keys()].sort()).toEqual(['houseFrom(Mo,Mo)', 'houseFrom(none,La)', 'houseFrom(none,Mo)'])
   })
   it('every §2.4 row and every §2.2 role is exercised by the sample', () => {
     const rows = new Set<string>()
@@ -506,8 +595,10 @@ describe('(c) a label is the same on every chart', () => {
 // ---------------------------------------------------------------------------------------------------
 
 describe('(d) an applicable item of an unknown-time chart', () => {
-  it('lights the same signs and says the same labels and facts as at the window’s last instant', () => {
+  it('lights and dashes the same signs and says the same labels and facts as at the window’s last instant', () => {
     let compared = 0
+    let litSeen = 0
+    let dashedSeen = 0
     for (const u of UNKNOWN) {
       const w = u.chart.unknownTime?.window
       if (w === undefined || u.chart.yogas === undefined) throw new Error(`${u.tag}: no window`)
@@ -519,29 +610,28 @@ describe('(d) an applicable item of an unknown-time chart', () => {
         const z = at.get(y.key)
         if (z === undefined) throw new Error(`${u.tag} ${y.key}: absent at the last instant`)
         expect(signs(last, litOf(z)), `${u.tag} ${y.key} lit signs`).toEqual(signs(u.chart, litOf(y)))
+        expect(signs(last, dashedOf(z)), `${u.tag} ${y.key} dashed signs`).toEqual(signs(u.chart, dashedOf(y)))
         expect(words(z), `${u.tag} ${y.key} words`).toEqual(words(y))
         compared++
+        if (litOf(y).length > 0) litSeen++
+        if (dashedOf(y).length > 0) dashedSeen++
       }
     }
     expect(compared).toBeGreaterThan(20)
+    // neither comparison is vacuous: some compared items light bhāvas and some dash them
+    expect([litSeen > 0, dashedSeen > 0]).toEqual([true, true])
   })
 
-  it('R-K (§4.2 Unknown birth time): what varies over the window is an undetermined item’s, and not only what reads the Lagna', () => {
+  it('R-K (§4.2 Unknown birth time): what varies over the window is an undetermined item’s, and §4.4’s fields say so', () => {
     /** Every condition of an item, own and of its cancellations, by owner and id. */
     const conditionsOf = (y: YogaResultItem): Map<string, YogaCondition> =>
       new Map([...y.conditions.map((c) => [`${y.id} ${c.id}`, c] as const), ...y.cancellations.flatMap((k) => k.conditions.map((c) => [`${k.ruleId} ${c.id}`, c] as const))])
-    /** §4.2 item 1: the fact key counts from the Lagna or is a lordship (S2's valueReadsLagna, given a value). */
-    const readsLagna = (c: YogaCondition): boolean => /^(lordOf|housesRuled)\(/.test(c.factKey) || /^(houseFrom|grahasIn|grahasInKendra)\(.*\bLa\b/.test(c.factKey)
     const nonLagnaVarying = new Map<string, Set<string>>()
     let lordships = 0
+    let changes = 0
+    let labels = 0
     const nulls = new Set<string>()
-    // 1987-08-04 and 08-05: the Moon debilitated in Scorpio and Mars in Cancer, so Neecha-bhanga lists conditions with
-    // a null value (houseFrom(none,·), houseFrom(Mo,Mo))
-    const debilitated = [4, 5].map((day) => {
-      const input = unknownInput(day)
-      return { tag: `Chennai 1987-08-0${day} unknown`, input, settings: S(), chart: computeChart(input, S(), { sensitivity: false }) }
-    })
-    for (const u of [...UNKNOWN, ...debilitated]) {
+    for (const u of [...UNKNOWN, ...DEBILITATED]) {
       const w = u.chart.unknownTime?.window
       if (w === undefined || u.chart.yogas === undefined) throw new Error(`${u.tag}: no window`)
       const steps = 12
@@ -558,17 +648,38 @@ describe('(d) an applicable item of an unknown-time chart', () => {
         for (const [k, c] of conditionsOf(y)) {
           const seen = sampled(y.key, k)
           if (c.value === null) {
-            // §4.2 item 3: a condition whose value is null reads no key; wherever it is listed, its fact and "fails"
-            // are the working moment's
+            // §4.4 consequences: a condition whose value is null reads no key; wherever it is listed, its fact and
+            // "fails" are the working moment's, and neither is marked
             for (const d of seen) if (d !== undefined) expect([d.value, d.fact, d.pass], `${u.tag} ${y.key} ${k}`).toEqual([null, c.fact, c.pass])
+            if (y.applicable === 'undetermined') expect([c.valueVaries, c.passVaries], `${u.tag} ${y.key} ${k}`).toEqual([false, false])
             nulls.add(c.factKey)
           }
           if (seen.every((d) => d !== undefined && d.fact === c.fact && d.pass === c.pass)) continue
           const where = `${u.tag} ${y.key} ${k} (${c.factKey})`
           // the clauses of an applicable item are spoken plain: none of them varies
           expect(y.applicable, `${where} varies, so its item is undetermined`).toBe('undetermined')
-          // §4.2 item 1: a lordship passes at every Lagna, and houseFrom(none,La) fails at every Lagna
-          if (/^(lordOf|housesRuled)\(|^houseFrom\(none,/.test(c.factKey)) {
+          // §4.4: a sampled change of the fact or the result is marked (a sample can miss a change, never invent one);
+          // where the instance has another fact key (Viparīta's {L}), the label varies, marked by the `lord` condition
+          for (const d of seen) {
+            if (d === undefined) continue
+            if (d.factKey !== c.factKey) {
+              expect([y.figure?.template, c.id], `${where}: another fact key at another instant`).toEqual(['viparita', 'lordInDusthana'])
+              expect(y.conditions.find((x) => x.id === 'lord')?.valueVaries, `${where}: the label's {L}`).toBe(true)
+              labels++
+              continue
+            }
+            if (d.fact !== c.fact) {
+              expect(c.valueVaries, `${where}: fact "${d.fact}"`).toBe(true)
+              changes++
+            }
+            if (d.pass !== c.pass) {
+              expect(c.passVaries, `${where}: pass ${String(d.pass)}`).toBe(true)
+              changes++
+            }
+          }
+          // §4.2 Unknown birth time (the paragraph after item 4) and §4.4 Consequences: a lordship passes at every
+          // Lagna, and houseFrom(none,La) fails at every Lagna
+          if (always(c) || c.factKey.startsWith('houseFrom(none,')) {
             for (const d of seen) if (d !== undefined) expect(d.pass, `${where} pass`).toBe(c.pass)
             lordships++
           }
@@ -578,11 +689,13 @@ describe('(d) an applicable item of an unknown-time chart', () => {
       nonLagnaVarying.set(u.tag, varying)
     }
     // E2E Ananya: no graha changes sign on 1987-08-23; on the 24th the Moon moves from Cancer to Leo, and facts that
-    // read no Lagna vary (§4.2 item 2), Sunaphā's `second` among them (S2 R16's vector, §11 R5)
+    // read no Lagna vary, Sunaphā's `second` among them (S2 R16's vector, §4.4)
     for (const [tag, set] of nonLagnaVarying) {
       if (tag.includes('1987-08-24')) expect(set.has('sunapha sunapha second'), `${tag}: ${[...set].join('; ')}`).toBe(true)
     }
     expect(lordships, 'lordship facts that vary with the Lagna were checked').toBeGreaterThan(0)
+    expect(changes, 'sampled changes checked against §4.4').toBeGreaterThan(0)
+    expect(labels, 'Viparīta labels that vary were checked').toBeGreaterThan(0)
     expect([...nulls].sort(), 'conditions whose value is null were checked').toEqual(['houseFrom(Mo,Mo)', 'houseFrom(none,La)', 'houseFrom(none,Mo)'])
   }, 120_000)
 })
@@ -733,26 +846,241 @@ describe('(g) the navāṃśa boundaries of §5', () => {
       expect([e.pass, e.fact], `Saturn at Ar ${deg}°`).toEqual([pass, `Saturn in ${sign} in the navāṃśa`])
     }
   })
+
+  it('the Moon, debilitated in Scorpio: its D9 sign changes at each pāda, Cancer to Pisces, and `e` fails in every one', () => {
+    // §5: Scorpio is fixed, so its navāṃśas run from its 9th, Cancer; none is Taurus, the Moon's exaltation sign. The
+    // gate's moon-nak cases (Sc 16°40′ + 1 s) change the value and fact, Scorpio to Sagittarius, and not `pass`.
+    const base: Placed = {
+      lagna: at('Cn', 5),
+      lon: { Su: at('Ge'), Mo: at('Sc'), Ma: at('Cn', 10), Me: at('Ge', 20), Ju: at('Li'), Ve: at('Ta'), Sa: at('Ar'), Ra: at('Pi'), Ke: at('Vi') },
+    }
+    const signs = ['Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces']
+    const moonE = (deg: number): unknown[] => {
+      const e = condOf(item(yogasOf(place(base, { Mo: at('Sc', deg) })), 'neechabhanga:Mo'), 'e')
+      return [e.pass, e.fact]
+    }
+    signs.forEach((sign, part) => expect(moonE(part * (10 / 3) + 1 / 7200), `part ${part}`).toEqual([false, `The Moon in ${sign} in the navāṃśa`]))
+    expect(moonE(50 / 3 - 1 / 3600)).toEqual([false, 'The Moon in Scorpio in the navāṃśa'])
+    expect(moonE(50 / 3 + 1 / 3600)).toEqual([false, 'The Moon in Sagittarius in the navāṃśa'])
+  })
 })
 
 // ---------------------------------------------------------------------------------------------------
 // (h) the clauses the accessible line speaks
 // ---------------------------------------------------------------------------------------------------
 
-describe('(h) the clauses the accessible line speaks (§4.2, §9 D17)', () => {
-  /** §4.2: the own clauses the figure draws (every one of a present item, the failing ones of an absent item), then
-   * the cancellations' clauses, each its folded fact and result. */
+describe('(h) the clauses the accessible line speaks (§4.2, §9 D17, D19)', () => {
+  /** §4.2: the own clauses the figure draws (§3.2 `drawnOf`: the passing ones of a present item, those of the groups
+   * that fail of an absent item), then the cancellations' clauses, each as two sentences: the folded label and its
+   * result, then the folded fact. */
   const spoken = (y: YogaResultItem): string[] =>
-    [...y.conditions.filter((c) => y.present || !c.pass), ...y.cancellations.flatMap((k) => k.conditions)].map((c) => `${fold(c.fact ?? '')}: ${c.pass ? 'passes' : 'fails'}`)
+    [...drawnOf(y), ...y.cancellations.flatMap((k) => k.conditions)].map(
+      (c) => `${fold(c.label ?? '')}: ${c.pass ? 'passes' : 'fails'}. ${fold(c.fact ?? '')}.`,
+    )
+  const NO_BENEFIC = ['A benefic with Jupiter: fails. No benefic with Jupiter.', 'A benefic aspecting Jupiter: fails. No benefic aspecting Jupiter.']
+  const VARIES = ', varies with birth time'
+  /**
+   * §4.2 Unknown birth time: the same clauses, with the varies words where §4.4's fields are true: after the fact
+   * (`valueVaries`), after the result (`passVaries`), and after Viparīta's `lordInDusthana` label, before its colon,
+   * when the item's `lord` condition has `valueVaries`.
+   */
+  const spokenVaries = (y: YogaResultItem): string[] => {
+    const lordVaries = y.conditions.find((c) => c.id === 'lord')?.valueVaries === true
+    return [...drawnOf(y), ...y.cancellations.flatMap((k) => k.conditions)].map((c) => {
+      const label = `${fold(c.label ?? '')}${y.figure?.template === 'viparita' && c.id === 'lordInDusthana' && lordVaries ? VARIES : ''}`
+      return `${label}: ${c.pass ? 'passes' : 'fails'}${c.passVaries === true ? VARIES : ''}. ${fold(c.fact ?? '')}${c.valueVaries === true ? VARIES : ''}.`
+    })
+  }
 
-  it('YO-D-AN: Gajakesari is absent under bphs-36.3 and speaks its two failing clauses; under moon-kendra the line is T1-09’s example', () => {
-    const v = FIXTURE.vectors.find((x) => x.id === 'YO-D-AN')
-    if (v === undefined) throw new Error('no YO-D-AN')
+  it('YO-D-AN: Gajakesari is absent under bphs-36.3 and speaks its two failing clauses; under moon-kendra T1-09’s one clause', () => {
+    const v = vectorOf('YO-D-AN')
     const s = settingsOf()
     const f = factsOf({ lagna: v.input.lagna, lon: v.input.lon }, s)
     const byDefault = item(evaluateYogas(f, s.yogas, true), 'gajakesari')
-    expect([byDefault.ruleVariant, byDefault.present, spoken(byDefault)]).toEqual(['bphs-36.3', false, ['No benefic with Jupiter: fails', 'No benefic aspecting Jupiter: fails']])
+    expect([byDefault.ruleVariant, byDefault.present, spoken(byDefault)]).toEqual(['bphs-36.3', false, NO_BENEFIC])
     const moonKendra = item(evaluateYogas(f, { ...s.yogas, gajakesari: 'moon-kendra' }, true), 'gajakesari')
-    expect([moonKendra.present, spoken(moonKendra)]).toEqual([true, ['Jupiter in house 10 from the Moon: passes']])
+    expect([moonKendra.present, spoken(moonKendra)]).toEqual([true, ['Jupiter in a kendra from the Moon: passes. Jupiter in house 10 from the Moon.']])
+  })
+
+  it('YO-D-AN-Sc: the absent Gajakesari speaks its failing group only, not the failing alternative of the group that holds (§3.2, SCOPE C94)', () => {
+    const gk = item(placedResult(vectorOf('YO-D-AN-Sc')).r, 'gajakesari')
+    const kfl = condOf(gk, 'kendraFromLagna')
+    const kfm = condOf(gk, 'kendraFromMoon')
+    // `kendraFromLagna` fails (Jupiter in the 6th from Scorpio) but its `kendra` group holds through `kendraFromMoon`
+    expect([gk.ruleVariant, gk.present, kfl.group, kfl.pass, kfm.group, kfm.pass]).toEqual(['bphs-36.3', false, 'kendra', false, 'kendra', true])
+    expect(spoken(gk)).toEqual(NO_BENEFIC)
+    // every failing own clause (PORT §6.5 States as first written) would dash 1, 4, 6, 7, 10
+    expect([litOf(gk), dashedOf(gk)]).toEqual([[], [6]])
+  })
+
+  it('YO-P-R02: the present Gajakesari speaks its five passing clauses in the order of the fields, and neither failing alternative (§3.2, SCOPE C94)', () => {
+    const gk = item(placedResult(vectorOf('YO-P-R02')).r, 'gajakesari')
+    expect([gk.present, gk.conditions.filter((c) => !c.pass).map((c) => c.id)]).toEqual([true, ['kendraFromLagna', 'beneficConjunct']])
+    expect(spoken(gk)).toEqual([
+      'Jupiter in a kendra from the Moon: passes. Jupiter in house 7 from the Moon.',
+      'A benefic aspecting Jupiter: passes. The Moon aspecting Jupiter.',
+      'Jupiter not debilitated: passes. Jupiter in a neutral sign.',
+      'Jupiter not combust: passes. Jupiter not combust.',
+      'Jupiter not in an inimical sign: passes. Jupiter in a neutral sign.',
+    ])
+  })
+
+  it('CHART1 (Ananya Rao, Chennai 1987-08-23 04:52 IST) has Lagna Cancer and speaks the same two clauses; E2E Ananya (unknown time) has Lagna Scorpio and speaks the same two, not the failing alternative of a group that holds', () => {
+    const ananyaAt = (hour: number, minute: number, timeKnown: boolean): ChartResult =>
+      computeChart({ name: 'Ananya', dateTime: { year: 1987, month: 8, day: 23, hour, minute, second: 0 }, place: CHENNAI, timeMode: 'zone', timeKnown }, S(), { sensitivity: false })
+    const chart1 = ananyaAt(4, 52, true)
+    const gk1 = chart1.yogas?.yogas.find((y) => y.key === 'gajakesari')
+    if (gk1 === undefined) throw new Error('CHART1: no gajakesari')
+    expect([Math.floor(chart1.lagna.lon / 30), gk1.applicable, gk1.present, spoken(gk1)]).toEqual([3, true, false, NO_BENEFIC])
+    // the unknown-time chart of the same date and place: its working moment is local noon, Lagna Scorpio
+    const ananya = ananyaAt(12, 0, false)
+    const gk = ananya.yogas?.yogas.find((y) => y.key === 'gajakesari')
+    if (gk === undefined) throw new Error('E2E Ananya: no gajakesari')
+    expect([Math.floor(ananya.lagna.lon / 30), gk.applicable, gk.present]).toEqual([7, 'undetermined', false])
+    // §3.2 (SCOPE C94): `kendraFromLagna` fails (Jupiter in Aries, the 6th from Scorpio) and reads the Lagna, but its
+    // `kendra` group holds through `kendraFromMoon` (Aries is the 10th from the Moon in Cancer), so it is neither drawn
+    // nor spoken; the `benefic` group fails, and no benefic joins or aspects Jupiter all day, so no varies words
+    const kfl = condOf(gk, 'kendraFromLagna')
+    expect([kfl.group, kfl.pass, kfl.passVaries, kfl.valueVaries, kfl.refs?.houses]).toEqual(['kendra', false, true, true, [1, 4, 7, 10]])
+    expect([condOf(gk, 'kendraFromMoon').group, condOf(gk, 'kendraFromMoon').pass, condOf(gk, 'kendraFromMoon').value]).toEqual(['kendra', true, 10])
+    expect(spoken(gk)).toEqual(NO_BENEFIC)
+    expect(spokenVaries(gk)).toEqual(NO_BENEFIC)
+    expect([litOf(gk), dashedOf(gk)]).toEqual([[], [6]])
+    // Haṃsa: both groups fail (Jupiter in Aries is in neither its own nor its exaltation sign, and is in the 6th from
+    // the Lagna), so both are spoken; only `kendraFromLagna` reads the Lagna, so only its result and fact are marked.
+    // Jupiter's dignity: Mars, the lord of Aries, is its natural friend and, in Leo (the 5th from Aries), its temporal
+    // enemy, so the panchadha compound is neutral (jaimini-misc §3.3).
+    const hamsa = ananya.yogas?.yogas.find((y) => y.key === 'mahapurusha.hamsa')
+    if (hamsa === undefined) throw new Error('E2E Ananya: no mahapurusha.hamsa')
+    expect([hamsa.applicable, hamsa.present, spokenVaries(hamsa)]).toEqual([
+      'undetermined',
+      false,
+      ['Jupiter in own, mulatrikona or exaltation sign: fails. Jupiter in a neutral sign.', `Jupiter in a kendra from the Lagna: fails${VARIES}. Jupiter in house 6 from the Lagna${VARIES}.`],
+    ])
+    // Viparīta's Harṣa: the 6th from Scorpio is Aries, whose lord Mars stands in Leo, the 10th; {L} is the working
+    // moment's, so the label is marked too (§4.2 item 3); the passing `lord` clause of an absent item is not spoken
+    const harsha = ananya.yogas?.yogas.find((y) => y.key === 'viparita.harsha')
+    if (harsha === undefined) throw new Error('E2E Ananya: no viparita.harsha')
+    expect([harsha.applicable, harsha.present, spokenVaries(harsha)]).toEqual([
+      'undetermined',
+      false,
+      [`Mars in the 6th, 8th or 12th${VARIES}: fails${VARIES}. Mars in house 10 from the Lagna${VARIES}.`],
+    ])
+    // the fault §9 D19 removes: Anaphā, absent all day, fails on Mars, Mercury and Venus in the 2nd from the Moon; the
+    // fact found is spoken after the result, never as the thing that fails
+    const anapha = ananya.yogas?.yogas.find((y) => y.key === 'anapha')
+    if (anapha === undefined) throw new Error('E2E Ananya: no anapha')
+    expect([anapha.applicable, anapha.present, spoken(anapha)]).toEqual([
+      true,
+      false,
+      ['A taragraha in the 12th from the Moon: fails. No taragraha in house 12 from the Moon.', 'No taragraha in the 2nd from the Moon: fails. Mars, Mercury and Venus in house 2 from the Moon.'],
+    ])
+  })
+})
+
+// ---------------------------------------------------------------------------------------------------
+// (i) §4.4: valueVaries, passVaries, appliesVaries
+// ---------------------------------------------------------------------------------------------------
+
+describe('(i) §4.4 valueVaries, passVaries and appliesVaries (S2 R16)', () => {
+  const allConditions = (y: YogaResultItem): YogaCondition[] => [...y.conditions, ...y.cancellations.flatMap((k) => k.conditions)]
+  const yogasOfChart = (u: UnknownChart): YogaResultItem[] => {
+    if (u.chart.yogas === undefined) throw new Error(`${u.tag}: no yogas`)
+    return u.chart.yogas.yogas
+  }
+  const itemOf = (u: UnknownChart, key: string): YogaResultItem => {
+    const y = yogasOfChart(u).find((x) => x.key === key)
+    if (y === undefined) throw new Error(`${u.tag}: no ${key}`)
+    return y
+  }
+  const field = (o: object, k: string): string => (k in o ? typeof (o as Record<string, unknown>)[k] : 'absent')
+
+  it('are set on every condition and cancellation of an undetermined item, and on nothing else', () => {
+    let undetermined = 0
+    const charts = [...RESULTS, ...DEBILITATED.map((u) => ({ tag: u.tag, r: { yogas: yogasOfChart(u) } }))]
+    for (const e of charts) {
+      for (const y of e.r.yogas) {
+        const set = y.applicable === 'undetermined'
+        for (const c of allConditions(y)) {
+          expect([field(c, 'valueVaries'), field(c, 'passVaries')], `${e.tag} ${y.key} ${c.id}`).toEqual(set ? ['boolean', 'boolean'] : ['absent', 'absent'])
+        }
+        for (const k of y.cancellations) expect(field(k, 'appliesVaries'), `${e.tag} ${y.key} ${k.ruleId}`).toBe(set ? 'boolean' : 'absent')
+        if (set) undetermined++
+      }
+    }
+    expect(undetermined).toBeGreaterThan(50)
+  })
+
+  it('E2E Ananya, both variants: exactly the facts and results that read the Lagna vary, and the cancellations that read it', () => {
+    let checked = 0
+    for (const u of UNKNOWN.filter((x) => x.tag.includes('1987-08-23'))) {
+      for (const y of yogasOfChart(u)) {
+        if (y.applicable !== 'undetermined') continue
+        for (const c of allConditions(y)) {
+          const lagna = readsLagna(c) && c.value !== null
+          expect([c.valueVaries, c.passVaries], `${u.tag} ${y.key} ${c.id} ${c.factKey}`).toEqual([lagna, lagna && !always(c)])
+          checked++
+        }
+        for (const k of y.cancellations) expect(k.appliesVaries, `${u.tag} ${y.key} ${k.ruleId}`).toBe(k.conditions.some(readsLagna))
+      }
+      const applies = (key: string, ruleId: string): boolean | undefined => itemOf(u, key).cancellations.find((k) => k.ruleId === ruleId)?.appliesVaries
+      expect([
+        applies('kemadruma', 'kemadruma.cancel.moonConjunct'),
+        applies('kemadruma', 'kemadruma.cancel.kendraFromLagna'),
+        applies('kemadruma', 'kemadruma.cancel.kendraFromMoon'),
+        applies('sakata', 'sakata.cancel.moonKendraFromLagna'),
+      ]).toEqual([false, true, false, true])
+      // a pair the catalog emits only from some Lagnas: its conjunction holds all day, so it is not marked
+      expect([condOf(itemOf(u, 'raja:Su-Ma'), 'conjunct').valueVaries, itemOf(u, 'raja:Su-Ma').presenceVaries]).toEqual([false, true])
+    }
+    expect(checked).toBeGreaterThan(200)
+  })
+
+  it('Chennai 1987-08-24: Sunaphā’s `second` varies with the Moon’s sign; its `twelfthEmpty`, also counted from the Moon, does not', () => {
+    for (const u of UNKNOWN.filter((x) => x.tag.includes('1987-08-24'))) {
+      const y = itemOf(u, 'sunapha')
+      const at = (id: string): unknown[] => {
+        const c = condOf(y, id)
+        return [c.factKey, c.value, c.valueVaries, c.passVaries]
+      }
+      expect(y.applicable).toBe('undetermined')
+      expect(at('second')).toEqual(['grahasIn(2,Mo,TARA)', [], true, true])
+      expect(at('twelfthEmpty')).toEqual(['grahasIn(12,Mo,TARA)', [], false, false])
+    }
+  })
+
+  it('a segment where the catalog emits no item counts (§9 D20): the Moon enters Scorpio on 1987-08-04, and stays all the 5th', () => {
+    const [d4, d5] = DEBILITATED
+    if (d4 === undefined || d5 === undefined) throw new Error('no debilitated charts')
+    const w = d4.chart.unknownTime?.window
+    if (w === undefined) throw new Error('no window')
+    // at the window's start the Moon is in Libra, not debilitated, and the catalog emits no Neecha-bhanga item for it
+    const start = knownChartAt(d4.input, d4.settings, w.start)
+    expect([Math.floor(start.bodies.Mo.lon / 30), start.yogas?.yogas.some((y) => y.key === 'neechabhanga:Mo')]).toEqual([6, false])
+    const debilitated = (u: UnknownChart): unknown[] => {
+      const y = itemOf(u, 'neechabhanga:Mo')
+      const c = condOf(y, 'debilitated')
+      return [y.applicable, c.fact, c.valueVaries, c.passVaries]
+    }
+    expect(debilitated(d4)).toEqual(['undetermined', 'The Moon debilitated', true, true])
+    expect(debilitated(d5)).toEqual(['undetermined', 'The Moon debilitated', false, false])
+  })
+
+  it('without a window: true, but where a null value or a test `always` decides the field whatever the window', () => {
+    const u = DEBILITATED[0]
+    if (u === undefined) throw new Error('no debilitated chart')
+    const r = evaluateYogas(chartFacts(u.chart), u.settings.yogas, false, new Set(u.chart.indeterminate))
+    let nulls = 0
+    let lordships = 0
+    for (const y of r.yogas) {
+      if (y.applicable !== 'undetermined') continue
+      for (const c of allConditions(y)) {
+        expect([c.valueVaries, c.passVaries], `${y.key} ${c.id}`).toEqual([c.value !== null, c.value !== null && !always(c)])
+        if (c.value === null) nulls++
+        if (always(c)) lordships++
+      }
+      for (const k of y.cancellations) expect(k.appliesVaries, `${y.key} ${k.ruleId}`).toBe(true)
+    }
+    expect([nulls > 0, lordships > 0]).toEqual([true, true])
   })
 })

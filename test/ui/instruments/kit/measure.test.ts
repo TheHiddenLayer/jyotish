@@ -11,6 +11,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { auditScene } from '../../../../src/renderer/src/instruments/kit/audit'
 import { SceneBuilder, type Scene } from '../../../../src/renderer/src/instruments/kit/scene'
+import { DEVA_EM as DEVA_EM_NODE } from '../../../../src/renderer/src/instruments/kit/fit'
 import { testMeasure } from '../../../../src/renderer/src/model/layout'
 import { installDom, type Dom, type FakeElement } from './fixtures/fakeDom'
 import { acted, actNow, renderInto } from './fixtures/render'
@@ -71,6 +72,42 @@ describe('fitLadder: fractional room, as the clipped audit reads it', () => {
     sb.text({ id: 'c', x: 10, y: 20, text: 'abcdefghij', size: 10, weight: 400, cls: 't', region: 'caption' })
     expect(auditScene(sb.build()).clipped).toBe(1)
     expect(M.fitLadder(['abcdefghij'], room, width)).toBe(-1)
+  })
+})
+
+describe('the family measured in, and a word space (the probe drops spaces at a text’s edges)', () => {
+  let dom: Dom
+  afterEach(() => {
+    dom.uninstall()
+  })
+
+  it('a text is measured in the family asked for, each family cached apart; wordGap is `0 0` less `00`', async () => {
+    dom = installDom()
+    vi.resetModules()
+    const fresh = (await import(/* @vite-ignore */ '../../../../src/renderer/src/instruments/kit/measure' + '.ts')) as MeasureApi & {
+      kitMeasure: (text: string, size: number, weight: 400 | 500 | 600, family?: 'ui' | 'deva') => number
+      wordGap: (size: number, weight?: 400 | 500 | 600, family?: 'ui' | 'deva') => number
+      DEVA_EM: number
+    }
+    const ui = fresh.kitMeasure('मंगल', 10, 400)
+    const probe = dom.document.body.children.find((c) => c.getAttribute('aria-hidden') === 'true')?.children[0] as FakeElement
+    expect(probe.style.fontFamily).toBe('var(--font-ui)')
+    // the probe now reads the family it is set in: the Devanagari face 1.25 times as wide as the fake's rule
+    const rule = probe.getComputedTextLength.bind(probe)
+    probe.getComputedTextLength = () => rule() * (probe.style.fontFamily === 'var(--font-deva)' ? 1.25 : 1)
+    expect(fresh.kitMeasure('मंगल', 10, 400, 'deva')).toBe(ui * 1.25)
+    expect(probe.style.fontFamily).toBe('var(--font-deva)')
+    // the UI family's width is still its own (the cache keys on the family), measured again or not
+    expect(fresh.kitMeasure('मंगल', 10, 400)).toBe(ui)
+    expect(fresh.kitMeasure('मंगल', 10, 400, 'ui')).toBe(ui)
+    // a word space: what `0 0` adds to `00`, a positive advance, in either family
+    expect(fresh.wordGap(10)).toBe(fresh.kitMeasure('0 0', 10, 400) - fresh.kitMeasure('00', 10, 400))
+    expect(fresh.wordGap(10)).toBeGreaterThan(0)
+    expect(fresh.wordGap(10, 400, 'deva')).toBe(fresh.kitMeasure('0 0', 10, 400, 'deva') - fresh.kitMeasure('00', 10, 400, 'deva'))
+    // base.css's 1.1em, held in kit/fit.ts, which needs no DOM (a model under the node typecheck imports it), and
+    // re-exported here as the one value
+    expect(fresh.DEVA_EM).toBe(1.1)
+    expect(fresh.DEVA_EM).toBe(DEVA_EM_NODE)
   })
 })
 

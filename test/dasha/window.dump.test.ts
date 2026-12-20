@@ -124,7 +124,7 @@ describe('dasha-window-ext (IR-DA §7.2)', () => {
       const r = dashaEnvelopeFrom(chart, { system: s, uncertaintySec: 21600, depth: 1, startJdUt: jd - 21 * YEAR, endJdUt: jd + 99 * YEAR })
       expect(w.edges_ms).toEqual(r.edgesMs)
       expect(w.boundaries.map((b) => [b.path, b.jd, b.shift_minus_days, b.shift_plus_days])).toEqual(r.envelope.boundaries.map((b) => [b.path, b.jdUt, b.shiftMinusDays, b.shiftPlusDays]))
-      expect(w.boundaries.map((b) => b.pieces)).toEqual(r.pieces)
+      expect(w.boundaries.map((b) => b.pieces)).toEqual(r.envelope.boundaries.map((b) => b.pieces))
       const flat: [string, number, number][] = []
       const walk = (ps: ReturnType<typeof dashaWindowFrom>): void => {
         for (const p of ps) {

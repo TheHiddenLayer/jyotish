@@ -4,21 +4,25 @@
  * is one user-advanced step (`layerTween`); a label that changes value cross-fades (`crossFade`); REVEAL is CSS opacity
  * only (instruments.css `.inst-rv`). Durations and easing are read from the computed style when each tween starts, so
  * the reduced-motion setting and the OS preference are one source; a 0 ms tween commits its final frame at once. Every
- * tween can be retargeted from the frame on screen, and its last frame is the target itself, committed as state, so
- * the DOM after motion is the cold render; a cancelled verb settles with nothing committed, so no frame is left on
- * screen. The verbs draw through the motion layer (`MotionLayer`), which ui/MeasuredMount.tsx gives.
+ * tween can be retargeted from the frame on screen, and its last frame is the target itself, drawn as the frame at
+ * p = 1 and committed as state at the next frame, so the DOM after motion is the cold render; a cancelled verb settles
+ * with nothing committed, so no frame is left on screen. The verbs draw through the motion layer (`MotionLayer`), which
+ * ui/MeasuredMount.tsx gives. The registry counts the tweens running and those at p = 1 (`recordMotion`).
  */
 import { DURATION_MS, EASING } from '../../model/tokens'
+import { recordMotion } from './audit'
 import { wrap180 } from './frames'
+import { PAGE, type StyleRoot } from './page'
 import type { Mark, SceneText } from './scene'
 
 /** A tween's duration token: the verbs' own, and `fast` for a cross-fade. */
 export type Verb = 'shift' | 'morph' | 'explain' | 'fast'
 
 /** A duration token in ms, read from the computed style (`--dur-<name>`); the token table's value without a DOM. */
-export function tokenMs(name: keyof typeof DURATION_MS, el?: Element): number {
-  if (typeof document === 'undefined' || typeof getComputedStyle === 'undefined') return DURATION_MS[name]
-  const v = getComputedStyle(el ?? document.documentElement)
+export function tokenMs(name: keyof typeof DURATION_MS, el?: StyleRoot): number {
+  const doc = PAGE.document
+  if (doc === undefined || PAGE.getComputedStyle === undefined) return DURATION_MS[name]
+  const v = PAGE.getComputedStyle(el ?? doc.documentElement)
     .getPropertyValue(`--dur-${name}`)
     .trim()
   if (!v) return DURATION_MS[name]
@@ -53,8 +57,9 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (p:
 }
 
 /** An easing token (`--ease-<name>`), read from the computed style; the token table's value without a DOM. */
-export function tokenEase(name: keyof typeof EASING, el?: Element): (p: number) => number {
-  const v = typeof document === 'undefined' || typeof getComputedStyle === 'undefined' ? EASING[name] : getComputedStyle(el ?? document.documentElement).getPropertyValue(`--ease-${name}`).trim() || EASING[name]
+export function tokenEase(name: keyof typeof EASING, el?: StyleRoot): (p: number) => number {
+  const doc = PAGE.document
+  const v = doc === undefined || PAGE.getComputedStyle === undefined ? EASING[name] : PAGE.getComputedStyle(el ?? doc.documentElement).getPropertyValue(`--ease-${name}`).trim() || EASING[name]
   const m = /cubic-bezier\(([^)]+)\)/.exec(v)
   const [a, b, c, d] = (m ? m[1]! : '0.2, 0, 0, 1').split(',').map((s) => parseFloat(s))
   return cubicBezier(a!, b!, c!, d!)
@@ -83,11 +88,11 @@ export interface Clock {
   cancel: (id: number) => void
 }
 
-/** The page's clock (Playwright's `page.clock` fakes both in the motion steps). */
+/** The page's clock (Playwright's `page.clock` fakes both in the motion steps); its frames need a page. */
 export const PAGE_CLOCK: Clock = {
-  now: () => performance.now(),
-  frame: (cb) => requestAnimationFrame(cb),
-  cancel: (id) => cancelAnimationFrame(id),
+  now: () => PAGE.performance.now(),
+  frame: (cb) => PAGE.requestAnimationFrame!(cb),
+  cancel: (id) => PAGE.cancelAnimationFrame!(id),
 }
 
 export interface TweenOptions<S> {
@@ -96,12 +101,12 @@ export interface TweenOptions<S> {
   to: S
   /** The frame at eased progress p in [0, 1) (never called at 1: the target itself is the last frame). */
   interp: (a: S, b: S, p: number) => S
-  /** Draws an in-between frame (through the motion layer: `layerTween`, `shiftTween`, `crossFade`). */
+  /** Draws a frame, the target itself at p = 1 (through the motion layer: `layerTween`, `shiftTween`, `crossFade`). */
   draw: (s: S) => void
   /** Commits the final frame as state (equal to a cold render). */
   commit: (s: S) => void
   /** The element whose computed style holds the tokens (default: the document's root). */
-  el?: Element
+  el?: StyleRoot
   clock?: Clock
   /** Called with each frame's script time (ms), for `frameMs`. */
   onFrame?: (ms: number) => void
@@ -121,7 +126,8 @@ export interface Tween<S> {
 
 /**
  * Runs a verb's tween. The duration and easing are read now (`--dur-<verb>`, `--ease-standard`); with 0 ms the final
- * frame is committed synchronously and nothing in between is drawn.
+ * frame is committed synchronously and nothing is drawn. Otherwise each frame draws the state at its eased progress;
+ * the first frame at or past the duration draws the target itself (the frame at p = 1), and the next commits it.
  */
 export function tween<S>(o: TweenOptions<S>): Tween<S> {
   const clock = o.clock ?? PAGE_CLOCK
@@ -133,21 +139,37 @@ export function tween<S>(o: TweenOptions<S>): Tween<S> {
   let start = 0
   let dur = 0
   let ease: (p: number) => number = (p) => p
+  // whether the registry counts this tween as running, and as at p = 1
+  let running = false
+  let final = false
+  const count = (on: boolean): void => {
+    if (on !== running) recordMotion('running', on ? 1 : -1)
+    running = on
+  }
+  const atEnd = (on: boolean): void => {
+    if (on !== final) recordMotion('final', on ? 1 : -1)
+    final = on
+  }
   const finish = (): void => {
     done = true
     raf = null
     cur = to
+    atEnd(false)
+    count(false)
     o.commit(to)
+  }
+  const commitStep = (): void => {
+    const t0 = clock.now()
+    finish()
+    o.onFrame?.(clock.now() - t0)
   }
   const step = (): void => {
     const t0 = clock.now()
     const p = Math.min(1, (t0 - start) / dur)
-    if (p >= 1) finish()
-    else {
-      cur = o.interp(from, to, ease(p))
-      o.draw(cur)
-      raf = clock.frame(step)
-    }
+    cur = p >= 1 ? to : o.interp(from, to, ease(p))
+    o.draw(cur)
+    if (p >= 1) atEnd(true)
+    raf = clock.frame(p >= 1 ? commitStep : step)
     o.onFrame?.(clock.now() - t0)
   }
   const begin = (): void => {
@@ -159,6 +181,7 @@ export function tween<S>(o: TweenOptions<S>): Tween<S> {
     }
     start = clock.now()
     done = false
+    count(true)
     raf = clock.frame(step)
   }
   begin()
@@ -167,6 +190,7 @@ export function tween<S>(o: TweenOptions<S>): Tween<S> {
     retarget(next: S) {
       if (raf !== null) clock.cancel(raf)
       raf = null
+      atEnd(false)
       from = cur
       to = next
       begin()
@@ -176,6 +200,8 @@ export function tween<S>(o: TweenOptions<S>): Tween<S> {
       if (raf !== null) clock.cancel(raf)
       raf = null
       done = true
+      atEnd(false)
+      count(false)
       o.onCancel?.()
     },
     get done() {
@@ -189,12 +215,15 @@ export function tween<S>(o: TweenOptions<S>): Tween<S> {
 /** A text of a motion frame; a cross-fade gives it an opacity. */
 export type MotionText = SceneText & { opacity?: number }
 
+/** A mark of a motion frame; a MORPH may fade it (a leaving column, a focus ring's cross-fade), opacity in [0, 1]. */
+export type MotionMark = Mark & { opacity?: number }
+
 /** A layer of the committed scene that a motion frame can stand in for. */
 export type ReplacedLayer = 'static' | 'dynamic' | 'text'
 
 /** An in-between frame, drawn into the motion `<g>` (IK.md §8). */
 export interface MotionFrame {
-  marks?: readonly Mark[]
+  marks?: readonly MotionMark[]
   texts?: readonly MotionText[]
   /** The layers the frame stands in for, hidden while it is drawn (default: the dynamic layer). */
   replaces?: readonly ReplacedLayer[]
@@ -214,7 +243,10 @@ export interface MotionLayer {
   /**
    * The end of a tween: calls `commit` (which sets the target state synchronously, outside a transition) and re-renders
    * the mount in the same batch; that render's layout effect empties the motion layer, shows every layer and removes
-   * the shift transform, so the target's DOM and the cleared layer reach the screen in one frame.
+   * the shift transform, so the target's DOM and the cleared layer reach the screen in one frame. `commit` may write
+   * React state or an external store (`useSyncExternalStore`): React renders the store's sync-lane update with the
+   * mount's default-lane re-render in one pass, so it is the same one commit, no `flushSync` needed (IK.md §8;
+   * mount.test.ts holds it outside `act`). A `commit` in a transition is not: its lane renders later, after the clear.
    */
   settle(commit: () => void): void
   /** One motion frame's time (ms), into the registry's `frameMs`. */
@@ -230,7 +262,7 @@ export function layerTween<S>(o: {
   frame: (s: S) => MotionFrame
   commit: (s: S) => void
   layer: MotionLayer
-  el?: Element
+  el?: StyleRoot
   clock?: Clock
 }): Tween<S> {
   return tween({
@@ -264,7 +296,7 @@ export function noShift(t: Shift): Shift {
  * reference, which React lays out) with `settle`, so the transform is gone at rest. A rotation turns by the signed
  * degrees given (an instrument passes the shorter arc).
  */
-export function shiftTween(o: { to: Shift; from?: Shift; commit: (to: Shift) => void; layer: MotionLayer; el?: Element; clock?: Clock }): Tween<Shift> {
+export function shiftTween(o: { to: Shift; from?: Shift; commit: (to: Shift) => void; layer: MotionLayer; el?: StyleRoot; clock?: Clock }): Tween<Shift> {
   return tween<Shift>({
     verb: 'shift',
     from: o.from ?? noShift(o.to),
@@ -284,7 +316,7 @@ export function shiftTween(o: { to: Shift; from?: Shift; commit: (to: Shift) => 
  * shows the new text before the fade), it draws the old text fading out and the new one fading in on the motion layer,
  * the new text's own node hidden meanwhile, then settles. Under reduced motion (0 ms) it draws nothing and returns null.
  */
-export function crossFade(o: { old: SceneText; next: SceneText; layer: MotionLayer; el?: Element; clock?: Clock }): Tween<number> | null {
+export function crossFade(o: { old: SceneText; next: SceneText; layer: MotionLayer; el?: StyleRoot; clock?: Clock }): Tween<number> | null {
   if (tokenMs('fast', o.el) <= 0) return null
   const frame = (p: number): MotionFrame => ({
     texts: [

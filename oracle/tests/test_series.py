@@ -5,21 +5,26 @@ counts GO6 `houseFrom` and DA4 `lordRelation`, and the `series-ext` cross-check 
 Expected values come from the spec delta's vectors (SKY §6), never from the TypeScript engine (whose sources for this
 package were not read):
 - published: PAC-NL26 daily nirayana longitudes (V-GO4-01..10), USNO primary phases (V-GO4-12..15, each at its own
-  elongation rate ė, checked against SE), VAYA node ingresses (V-GO4-16, 17), JPL DE440 (test/fixtures/jpl-de440.json,
-  V-GO4-18), PAC-PH and Drik Panchang instants (V-PA1-01..06), MEEUS 48.a and JPL Horizons illuminated fractions
-  (V-PA1-08, 09), PD 26.2, AstroSage's Sade Sati rows, MC 6.31 with the Pīyūṣadhārā and Tiwari's ready-reckoner
-  (V-GO6-01..04, V-DA4-01..06), each at the tolerance SKY §6 gives;
-- derived: the elongations from two printed PAC rows (V-GO4-11a..e), the Sun's ingress from the printed PAC rows
-  (V-PA1-07, at E13A-X's 10 s for Sun crossings), the true node's central difference (V-GO4-19), the grid (V-GO4-20,
-  SKY §2.2), the day ranges of two civil days at New Delhi against SE's e at every minute (V-GO4-21a, b, by the
-  oracle's own implementation of SKY §3.9), the worked k̇ (V-PA1-10), the display-spec counts and the domain
-  (V-GO6-05, 06).
+  elongation rate ė, checked against SE), VAYA node ingresses (V-GO4-16, 17, with the fit that identifies the node
+  type and the zone), PAC-PH and Drik Panchang instants (V-PA1-01..06), MEEUS 48.a and JPL Horizons illuminated
+  fractions (V-PA1-08, 09), PD 26.2, AstroSage's Sade Sati rows, MC 6.31 with the Pīyūṣadhārā and Tiwari's
+  ready-reckoner (V-GO6-01..04, V-DA4-01..04, 06), each at the tolerance SKY §6 gives;
+- independent ephemeris: JPL DE440 through skyfield (test/fixtures/jpl-de440.json, V-GO4-18), not a printed value;
+- derived from published: the elongations from two printed PAC rows (V-GO4-11a..e), the Sun's ingress from the
+  printed PAC rows (V-PA1-07, at E13A-X's 10 s for Sun crossings), the MC 6.31 pairs (V-DA4-05);
+- derived: the true node's central difference (V-GO4-19), the grid (V-GO4-20, SKY §2.2), the day ranges of two civil
+  days at New Delhi against SE's e at every minute (V-GO4-21a, b, by the oracle's own implementation of SKY §3.9), the
+  worked k̇ (V-PA1-10), the display-spec counts and the domain (V-GO6-05, 06).
 The spec's COMPUTED columns (H − SE, H(e), the H crossings) are reproduced to half a unit of their last printed digit:
 an independent implementation of the same text gives the same figures.
 The bounds (SKY §3.4, §4.5) are checked at 2 000 random instants per body and basis (seeds fixed), plus the probes of
-SKY §7.1 item 3 at the same instants, every 1/1024 d over ±2 d: the worst superior conjunction of each body on the
-engine's grid k·1 d (geocentric, at least 95% of the SKY §12 figure), the worst events for the step 1/4 d
-(topocentric, New Delhi) and the true-node outlier in both bases.
+SKY §7.1 item 3 at the same instants, each over its own span, every 1/1024 d: over ±2 d, the worst superior
+conjunction of each body on the engine's grid k·1 d (geocentric, at least 95% of the SKY §12 figure), the worst events
+for the step 1/4 d (topocentric, New Delhi) and the true-node outlier in both bases; over ±0.5 d, the topocentric Moon
+at the worst close perigee of SKY §3.4; inside the edge patch at each range end, all nine with their elongations and
+true nodes in both bases (at least 95% of each of the true node's four figures of SKY §3.4); over ±1 d, the passages of SKY §3.10 under the three star-anchored ayanāṃśas
+(TRUE_PUSHYA, TRUE_REVATI, TRUE_CITRA), within their bounds since Port-C ruling C1 (SKY's R17 option (a)), each
+probe finding at least 95% of each figure of SKY §3.10's table from 1e-7 up.
 
 Run: python -I -m pytest oracle/tests/test_series.py
 """
@@ -61,7 +66,7 @@ TOPO = S.settings({"core.positions.topocentric": True})
 TRUE = S.settings({"core.nodes.type": "true"})
 TOPO_TRUE = S.settings({"core.positions.topocentric": True, "core.nodes.type": "true"})
 EQUATOR = {"lat": 0.0, "lon": 0.0, "alt": 0.0}
-DELHI = {"lat": 28.63576, "lon": 77.22445, "alt": 216.0}  # GeoNames 1261481
+DELHI = {"lat": 28.6139, "lon": 77.209, "alt": 216.0}  # SKY §7.1 item 3: the observer of SKY §3.10's figures
 LONGYEARBYEN = {"lat": 78.22, "lon": 15.65, "alt": 0.0}  # SKY §3.8: the northernmost observer measured
 OBSERVERS = (EQUATOR, DELHI, LONGYEARBYEN)
 
@@ -340,7 +345,9 @@ def test_go4_ketu_is_rahu_plus_180():
 
 
 def test_go4_errors(monkeypatch, tmp_path):
-    """SKY §3.1 (and §4.1 for PA1): each validation row gives its code."""
+    """SKY §3.1 (and §4.1 for PA1): each validation row gives its code. The two ephemeris rows, for both channels: SE
+    pointed at a directory without the files gives the Moshier fallback (EPHEMERIS_FILE), and at one whose block-18
+    files are empty an SE error (EPHEMERIS_ERROR); then the path is restored."""
     c = Checker("SKY §3.1 errors")
 
     def code(fn, *args):
@@ -368,11 +375,20 @@ def test_go4_errors(monkeypatch, tmp_path):
     c.eq("the range ends themselves are allowed",
          (S.transit_series(["Ra"], S.JD_MIN, S.JD_MIN + 1, GEO)["start"],
           S.sun_moon_series(S.JD_MAX - 1, S.JD_MAX, GEO)["end"]), (S.JD_MIN, S.JD_MAX))
-    monkeypatch.setattr(astro, "EPHE_PATH", str(tmp_path))  # no files: SE falls back to Moshier
-    c.eq("Moshier result", code(S.transit_series, ["Ma"], mid, mid + 1, GEO), "EPHEMERIS_ERROR")
-    c.eq("Moshier result PA1", code(S.sun_moon_series, mid, mid + 1, GEO), "EPHEMERIS_ERROR")
+    missing, empty = tmp_path / "missing", tmp_path / "empty"
+    missing.mkdir()
+    empty.mkdir()
+    for name in ("sepl_18.se1", "semo_18.se1"):
+        (empty / name).write_bytes(b"")
+    monkeypatch.setattr(astro, "EPHE_PATH", str(missing))  # no files: SE falls back to Moshier
+    c.eq("Moshier result", code(S.transit_series, ["Ma"], mid, mid + 1, GEO), "EPHEMERIS_FILE")
+    c.eq("Moshier result PA1", code(S.sun_moon_series, mid, mid + 1, GEO), "EPHEMERIS_FILE")
+    monkeypatch.setattr(astro, "EPHE_PATH", str(empty))  # files of 0 bytes: SE returns an error (flag −1)
+    c.eq("SE error", code(S.transit_series, ["Ma"], mid, mid + 1, GEO), "EPHEMERIS_ERROR")
+    c.eq("SE error PA1", code(S.sun_moon_series, mid, mid + 1, GEO), "EPHEMERIS_ERROR")
     monkeypatch.undo()
     astro.init()
+    c.eq("the files restored", code(S.sun_moon_series, mid, mid + 1, GEO), None)
     c.done()
 
 
@@ -441,8 +457,8 @@ def test_go4_elongation_pac():
     c.done()
 
 
-# (id, phase, UT, expected e, the spec's H(e)); USNO-PHASES via E5.json
-# (id, phase, UT, expected e, the vector's own rate ė (°/d), its printed tolerance (°), the spec's H(e))
+# USNO-PHASES via E5.json: (id, phase, UT, expected e, the vector's own rate ė (°/d), its printed tolerance (°), the
+# spec's H(e))
 USNO_VECTORS = (
     ("V-GO4-12", "Full Moon", (2024, 12, 15, 9, 2), -180.0, 13.265, "0.00511", "-179.99715"),
     ("V-GO4-13", "First quarter", (2025, 1, 6, 23, 56), 90.0, 13.060, "0.00504", "89.99732"),
@@ -480,9 +496,30 @@ def test_go4_usno_phases():
     c.done()
 
 
+def _node_crossing(node_type, lo, hi):
+    """The instant in [lo, hi] at which Rāhu of `node_type` (the chart's, geocentric Lahiri) falls through 330°,
+    bisected until lo and hi are adjacent doubles."""
+    s = TRUE if node_type == "true" else GEO
+
+    def above(t):
+        return astro.signed_diff(chart_position(t, "Ra", s)["lon"], 330.0) > 0
+
+    assert above(lo) and not above(hi)
+    while (lo + hi) / 2.0 not in (lo, hi):
+        mid = (lo + hi) / 2.0
+        if above(mid):
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
 def test_go4_nodes_vaya():
     """V-GO4-16, 17 (published, VAYA-RA-2025 / VAYA-KE-2025): mean Rāhu enters Kumbha (330°) and Ketu Siṃha (150°) at
-    2025-05-18T14:04Z, within 3 min × 0.053 °/d + M_Ra; the spec's patch, samples and H reproduced."""
+    2025-05-18T14:04Z, within 3 min × 0.053 °/d + M_Ra; the spec's patch, samples and H reproduced. The fit that
+    identifies the node type and the zone (COMPUTED, SKY §6.1): the mean node reaches 330° at 14:04:33.4 UT; the true
+    node first does on 2025-05-29 at 18:47:37 UT (the first hour at or past 330° from the VAYA minute on, then
+    bisected); the minute read as IST leaves the mean node 0.012° from 330°, outside the tolerance."""
     c = Checker("V-GO4-16, 17 nodes")
     tr = S.transit_series(["Ra", "Ke"], 2460810.5, 2460820.5, GEO)
     ra = tr["series"][0]["patches"]
@@ -500,6 +537,18 @@ def test_go4_nodes_vaya():
         h = lon_at(tr, body, t)
         c.close("%s %s at the VAYA minute" % (vid, body), h, exp, tol, angle=True)
         check_printed(c, vid + " H", h, col)
+    c.close("V-GO4-16 fit: the mean node reaches 330° at 14:04:33.4 UT", _node_crossing("mean", t - 1.0, t + 1.0),
+            civil(2025, 5, 18, 14, 4, 33.4), 0.05 * SEC)
+    hours = [k for k in range(1, 24 * 14 + 1)
+             if astro.signed_diff(chart_position(t + k / 24.0, "Ra", TRUE)["lon"], 330.0) <= 0]
+    c.eq("V-GO4-16 fit: the true node reaches 330° within 14 days", bool(hours), True)
+    if hours:
+        true = _node_crossing("true", t + (hours[0] - 1) / 24.0, t + hours[0] / 24.0)
+        c.close("V-GO4-16 fit: the true node first reaches 330° on 2025-05-29 at 18:47:37 UT", true,
+                civil(2025, 5, 29, 18, 47, 37.0), 0.5 * SEC)
+    off = abs(astro.signed_diff(chart_position(civil(2025, 5, 18, 14, 4, 0.0, IST), "Ra", GEO)["lon"], 330.0))
+    check_printed(c, "V-GO4-16 fit: the minute read as IST leaves the mean node from 330° by", off, "0.012")
+    c.eq("V-GO4-16 fit: the IST reading is outside the tolerance", off > tol, True)
     c.done()
 
 
@@ -509,10 +558,11 @@ def _de440():
 
 
 def test_go4_de440():
-    """V-GO4-18 (published, JPL DE440 via test/fixtures/jpl-de440.json): H + trueAyanamsaUt(t) − DE440 for Su, Mo, Ju,
-    Sa at ref-2000, ref-2025, r050, window [t − 1, t + 1], within M_B + 0.05″ (the fixture's planets-and-Moon
-    tolerance); the spec's figures (largest 0.266″, Mo at r050; Su, Ju, Sa within 0.019″) reproduced. Then SKY §7.1
-    item 4: all 28 fixture instants for Su … Sa, and the true node against Ra_osc within M_Ra + 0.5″."""
+    """V-GO4-18 (independent ephemeris, JPL DE440 via test/fixtures/jpl-de440.json): H + trueAyanamsaUt(t) − DE440
+    for Su, Mo, Ju, Sa at ref-2000, ref-2025, r050, window [t − 1, t + 1], within M_B + 0.05″ (the fixture's
+    planets-and-Moon tolerance); the spec's figures over these three cases and four bodies (largest 0.266″, Mo at r050;
+    Su, Ju, Sa within 0.019″) reproduced. Then SKY §7.1 item 4: all 28 fixture instants for Su … Sa, and the true node
+    against Ra_osc within M_Ra + 0.5″."""
     c = Checker("V-GO4-18 DE440")
     fx = _de440()
     cases = {x["id"]: x for x in fx["cases"]}
@@ -705,6 +755,9 @@ def test_go4_day_range():
             inside = [t for t, _ in _samples(me) if u0 < t < u1]
             c.eq(vid + " Me: one interpolant extremum inside the day, between U0 and the sample inside",
                  (len(ext), len(inside), all(u0 < t < inside[0] for t in ext)), (1, 1, True))
+            if ext:
+                c.close(vid + " Me: the extremum is a candidate, the greatest", ranges["Me"][1] - m_me,
+                        S.wrap180(S.interpolate(me["patches"], "e", "eRate", ext[0], True)), 1e-12)
             without = _unwrapped([S.interpolate(me["patches"], "e", "eRate", t, True) for t in [u0] + inside + [u1]])
             miss = max(w_me) - max(without)
             check_printed(c, vid + " Me: the candidates without the extremum miss the greatest e by (°)", miss,
@@ -767,25 +820,35 @@ GEO_DEFLECTION_EVENTS = (("Me", 2593392.34, 1.6895e-3), ("Ve", 2581916.57, 6.420
 TOPO_DEFLECTION_EVENTS = (("Me", 2576589.84), ("Me", 2434871.50), ("Ve", 2546302.61), ("Ma", 2402551.95),
                           ("Ju", 2463232.86), ("Sa", 2383620.91), ("Sa", 2555654.69))
 TRUE_NODE_OUTLIER = 2462308.5  # SKY §3.2, F1: SE's true-node speed is an outlier here
+# SKY §3.4: the topocentric Moon's worst close perigee of 2000–2030 (§12 moontopo.py), JD 2451919.844 on the 1/1024-d
+# lattice, for the observer at 180° E on the equator; its figure, and the worst of the random intervals
+MOON_PERIGEE = 2451919 + 864 / 1024
+MOON_PERIGEE_FIGURE = 1.186e-4
+MOON_RANDOM_FIGURE = 1.15e-4
+EQUATOR_180E = {"lat": 0.0, "lon": 180.0, "alt": 0.0}
 
 
-def _probe(body, ev, s, place):
+def _probe(body, ev, s, place, half=2.0):
     """SKY §7.1 item 3: the series of `body` over [ev − 2, ev + 2] under s; the worst |H − P| (circular) evaluated
-    every 1/1024 d over ±2 d of ev (an error peak falls near s = 1/3 of a step, between the points of a coarser
+    every 1/1024 d over ±half d of ev (an error peak falls near s = 1/3 of a step, between the points of a coarser
     probe); and the series."""
     tr = S.transit_series([body], ev - 2.0, ev + 2.0, s, place)
     worst = 0.0
-    for k in range(-2048, 2049):
+    n = round(half * 1024)
+    for k in range(-n, n + 1):
         t = ev + k / 1024.0
         worst = max(worst, abs(astro.signed_diff(lon_at(tr, body, t), chart_position(t, body, s, place)["lon"])))
     return worst, tr
 
 
 def test_go4_deflection_and_outlier_probes():
-    """SKY §7.1 item 3 (SKY §7.2): every probe evaluated every 1/1024 d over ±2 d of its instant, |H − P| ≤ M_B.
+    """SKY §7.1 item 3 (SKY §7.2): every probe evaluated every 1/1024 d over ±2 d of its instant unless stated,
+    |H − P| ≤ M_B.
     Geocentric, the worst superior conjunction of each body on the engine's grid k·1 d: the probe also finds at least
     95% of the SKY §12 figure (it is at the peak). Topocentric at New Delhi, the worst events for the step 1/4 d. The
-    true-node outlier at JD 2462308.5 in both bases, the topocentric grid (h = 1/4) putting a sample on it."""
+    topocentric Moon at the close perigee of SKY §3.4 (observer at 180° E on the equator), every 1/1024 d over
+    ±0.5 d: at least 95% of 1.186e-4, more than the random intervals' 1.15e-4, at most M_Mo. The true-node outlier at
+    JD 2462308.5 in both bases, the topocentric grid (h = 1/4) putting a sample on it."""
     c = Checker("SKY §3.4 deflection probes")
     for body, ev, figure in GEO_DEFLECTION_EVENTS:
         worst, tr = _probe(body, ev, GEO, DELHI)
@@ -796,6 +859,12 @@ def test_go4_deflection_and_outlier_probes():
         worst, tr = _probe(body, ev, TOPO, DELHI)
         m = tr["series"][0]["maxErrorDeg"]
         c.eq("%s %r topo New Delhi: worst %.4e ≤ M_B %g" % (body, ev, worst, m), worst <= m, True)
+    worst, tr = _probe("Mo", MOON_PERIGEE, TOPO, EQUATOR_180E, half=0.5)
+    m = tr["series"][0]["maxErrorDeg"]
+    tag = "Mo %r topo 0° N 180° E: worst %.4e" % (MOON_PERIGEE, worst)
+    c.eq("%s ≤ M_Mo %g" % (tag, m), worst <= m, True)
+    c.eq("%s ≥ 95%% of the figure %g" % (tag, MOON_PERIGEE_FIGURE), worst >= 0.95 * MOON_PERIGEE_FIGURE, True)
+    c.eq("%s > the random intervals' %g" % (tag, MOON_RANDOM_FIGURE), worst > MOON_RANDOM_FIGURE, True)
     for s in (TRUE, TOPO_TRUE):
         worst, tr = _probe("Ra", TRUE_NODE_OUTLIER, s, DELHI)
         tag = "Ra %r %s" % (TRUE_NODE_OUTLIER, "topo New Delhi" if s["core.positions.topocentric"] else "geo")
@@ -804,6 +873,171 @@ def test_go4_deflection_and_outlier_probes():
         if s["core.positions.topocentric"]:
             c.eq(tag + ": a sample on the outlier", any(TRUE_NODE_OUTLIER in S.instants(p["t0"], p["stepDays"], p["n"])
                                                         for p in tr["series"][0]["patches"]), True)
+    c.done()
+
+
+# SKY §3.4 "The edge patches": the windows of the probe at the two range ends, and the true node's worst |H − P| in its
+# edge patch there, measured at S = jdUtMin and E = jdUtMax, geocentric and topocentric (New Delhi)
+EDGE_WINDOWS = (("low", S.JD_MIN, S.JD_MIN + 2.0), ("high", S.JD_MAX - 2.0, S.JD_MAX))
+TRUE_NODE_EDGE_FIGURES = {("geo", "low"): 1.69e-4, ("geo", "high"): 5.35e-5, ("topo", "low"): 7.53e-5,
+                          ("topo", "high"): 2.63e-5}
+
+
+def _edge_worst(tr, s, edge):
+    """SKY §7.1 item 3, the edge patches: for every series and elongation of tr, its edge patch at the `edge` end
+    ('low': the first patch; 'high': the last) and the worst |H − P| (circular) at the instants k/1024 d inside that
+    patch, against the chart's position function under s (New Delhi when topocentric).
+    {key: ((t0, stepDays, n), worst, maxErrorDeg)}, keyed by body, and 'e' + body for an elongation."""
+    exact = {}
+
+    def lon(t, body):
+        if (t, body) not in exact:
+            exact[t, body] = chart_position(t, body, s, DELHI)["lon"]
+        return exact[t, body]
+
+    out = {}
+    for prefix, items in (("", tr["series"]), ("e", tr["elongation"])):
+        for b in items:
+            p = b["patches"][0 if edge == "low" else -1]
+            t0, h = p["t0"], p["stepDays"]
+            worst = 0.0
+            for k in range(math.ceil(t0 * 1024), math.floor((t0 + h) * 1024) + 1):
+                t = k / 1024.0
+                if prefix:
+                    got, want = e_at(tr, b["body"], t), astro.signed_diff(lon(t, b["body"]), lon(t, "Su"))
+                else:
+                    got, want = lon_at(tr, b["body"], t), lon(t, b["body"])
+                worst = max(worst, abs(astro.signed_diff(got, want)))
+            out[prefix + b["body"]] = ((t0, h, p["n"]), worst, b["maxErrorDeg"])
+    return out
+
+
+def test_go4_edge_patches():
+    """SKY §3.4 "The edge patches", §3.8 "Range ends", §7.1 item 3 (SKY §7.2, §10 R35): the series over
+    [jdUtMin, jdUtMin + 2] and [jdUtMax − 2, jdUtMax], all nine with their elongations, true nodes, geocentric and
+    topocentric (New Delhi), against the chart's position function every 1/1024 d inside each body's edge patch (n = 2,
+    starting at jdUtMin or ending at jdUtMax; SKY §2.1). Every series and elongation stays within its maxErrorDeg, and
+    the probe finds at least 95% of each of the true node's four figures, where its speed at the range end is a
+    one-sided difference (SKY §3.2): 1.69e-4 (low) and 5.35e-5 (high) geocentric, 7.53e-5 and 2.63e-5 topocentric."""
+    c = Checker("SKY §3.4 edge patches")
+    keys = sorted(S.CANON + tuple("e" + b for b in S.CANON[1:]))
+    for s in (TRUE, TOPO_TRUE):
+        basis = "topo" if s["core.positions.topocentric"] else "geo"
+        for edge, start, end in EDGE_WINDOWS:
+            tr = S.transit_series(list(S.CANON), start, end, s, DELHI, True)
+            measured = _edge_worst(tr, s, edge)
+            tag = "%s %s" % (basis, edge)
+            c.eq(tag + ": every series and elongation is probed", sorted(measured), keys)
+            for key, ((t0, h, n), worst, bound) in sorted(measured.items()):
+                c.eq("%s %s: an edge patch" % (tag, key), (n, t0 if edge == "low" else t0 + h),
+                     (2, start if edge == "low" else end))
+                c.eq("%s %s: worst %.4e within the bound %g" % (tag, key, worst, bound), worst <= bound, True)
+            figure = TRUE_NODE_EDGE_FIGURES[basis, edge]
+            worst = measured["Ra"][1]
+            c.eq("%s Ra (true node): worst %.4e at least 95%% of SKY §3.4's %g" % (tag, worst, figure),
+                 worst >= 0.95 * figure, True)
+    c.done()
+
+
+# ------------------------------------------------------------------------------------------------ SKY §3.10 true stars
+
+# SKY §3.10: the Sun's passage of each star-anchored ayanāṃśa's reference star (mode, passage JD, the swing printed for
+# that passage in arcseconds: the largest |SE's own ayanāṃśa − AC §2.2.1 (1)| every 1/1440 d over the passage ± 1 d,
+# SKY §12 `irsky-c3/swing3.py`). None for TRUE_CITRA: Spica's swing peaks 2.07 d from the passage, outside the probe's
+# ± 1 d, so the TRUE_CITRA probe checks the figures and bounds alone (SKY §3.10).
+TRUE_STAR_PASSAGES = (("TRUE_PUSHYA", 2461253.815, 2.668), ("TRUE_REVATI", 2460775.347, 1.095),
+                      ("TRUE_CITRA", 2460965.823, None))
+TRUE_STAR_BODIES = ("Su", "Mo", "Ju", "Ra")
+PA1_RATES = {"sunLon": "sunSpeed", "moonLon": "moonSpeed", "elong": "elongRate", "yogaSum": "yogaRate"}
+# SKY §3.10 "Measured under C1", the whole table as printed: the engine's worst |H − P| every 1/1024 d over the passage
+# ± 1 d, per mode, basis (GO4 geocentric, GO4 topocentric at New Delhi, PA1 under 'chart') and channel (Ra: mean node).
+TRUE_STAR_FIGURES = {
+    "TRUE_PUSHYA": {"geo": {"Su": 3.762e-8, "Mo": 6.816e-6, "Ju": 1.503e-7, "Ra": 5.730e-9},
+                    "topo": {"Su": 2.631e-5, "Mo": 7.814e-5, "Ju": 4.791e-6, "Ra": 9.329e-9},
+                    "PA1": {"sunLon": 8.874e-9, "moonLon": 1.188e-6, "yogaSum": 1.183e-6, "elong": 1.193e-6}},
+    "TRUE_REVATI": {"geo": {"Su": 3.626e-8, "Mo": 1.821e-5, "Ju": 2.703e-9, "Ra": 2.899e-9},
+                    "topo": {"Su": 2.726e-5, "Mo": 7.120e-5, "Ju": 4.633e-6, "Ra": 2.492e-8},
+                    "PA1": {"sunLon": 8.939e-9, "moonLon": 9.206e-7, "yogaSum": 9.124e-7, "elong": 9.287e-7}},
+    "TRUE_CITRA": {"geo": {"Su": 4.810e-8, "Mo": 1.800e-5, "Ju": 4.906e-9, "Ra": 4.520e-9},
+                   "topo": {"Su": 2.669e-5, "Mo": 7.182e-5, "Ju": 5.945e-6, "Ra": 1.107e-8},
+                   "PA1": {"sunLon": 1.084e-8, "moonLon": 9.645e-7, "yogaSum": 9.565e-7, "elong": 9.725e-7}},
+}
+# SKY §3.10 "What the tests hold": the probe finds at least 95% of each figure from 1e-7 up. Below it the twins' SE
+# builds (sweph 2.10.04, pyswisseph 2.10.03) part, by factors of 0.25 to 1.19, so those figures are not checked.
+TRUE_STAR_FIGURE_FLOOR = 1e-7
+
+
+def _true_star_worst(mode, ev):
+    """SKY §3.10: the worst |H − P| (circular) every 1/1024 d over ev ± 1 d under `mode` with calendarAyanamsa 'chart'
+    and mean nodes: GO4 Su, Mo, Ju, Ra and the elongations of Mo, Ju, Ra (keyed 'e' + body) in each basis, and PA1's
+    four angle channels on the calendar basis. {basis: {channel: (worst, the series' maxErrorDeg)}}."""
+    out = {}
+    lattice = [ev + k / 1024.0 for k in range(-1024, 1025)]
+    for basis in ("geo", "topo"):
+        s = S.settings({"core.ayanamsa.mode": mode, "panchanga.calendarAyanamsa": "chart",
+                        "core.positions.topocentric": basis == "topo"})
+        tr = S.transit_series(list(TRUE_STAR_BODIES), ev - 1.0, ev + 1.0, s, DELHI, True)
+        bound = {b["body"]: b["maxErrorDeg"] for b in tr["series"]}
+        bound.update(("e" + b["body"], b["maxErrorDeg"]) for b in tr["elongation"])
+        worst = dict.fromkeys(bound, 0.0)
+        for t in lattice:
+            exact = {b: chart_position(t, b, s, DELHI)["lon"] for b in TRUE_STAR_BODIES}
+            for b in TRUE_STAR_BODIES:
+                worst[b] = max(worst[b], abs(astro.signed_diff(lon_at(tr, b, t), exact[b])))
+                if b != "Su":
+                    e = astro.signed_diff(exact[b], exact["Su"])
+                    worst["e" + b] = max(worst["e" + b], abs(astro.signed_diff(e_at(tr, b, t), e)))
+        out[basis] = {k: (worst[k], bound[k]) for k in bound}
+    s = S.settings({"core.ayanamsa.mode": mode, "panchanga.calendarAyanamsa": "chart"})
+    sm = S.sun_moon_series(ev - 1.0, ev + 1.0, s)
+    cs = S.cal_settings(s)
+    worst = dict.fromkeys(PA1_RATES, 0.0)
+    for t in lattice:
+        su, mo = chart_position(t, "Su", cs)["lon"], chart_position(t, "Mo", cs)["lon"]
+        exact = {"sunLon": su, "moonLon": mo, "elong": astro.norm(mo - su), "yogaSum": astro.norm(su + mo)}
+        for ch, rate in PA1_RATES.items():
+            h = S.interpolate(sm["patches"], ch, rate, t, True)
+            worst[ch] = max(worst[ch], abs(astro.signed_diff(h, exact[ch])))
+    out["PA1"] = {ch: (w, sm["maxErrorDeg"]) for ch, w in worst.items()}
+    return out
+
+
+def _swing(mode, ev):
+    """The largest |SE's own ayanāṃśa (get_ayanamsa_ex_ut, SEFLG_SWIEPH) − AC §2.2.1 (1)| every 1/1440 d over ev ± 1 d
+    under `mode`, in arcseconds (SKY §12 `irsky-c3/swing3.py`)."""
+    astro.apply_sidereal_mode(S.settings({"core.ayanamsa.mode": mode}))
+    return max(abs(swe.get_ayanamsa_ex_ut(t, swe.FLG_SWIEPH)[1] - astro.ayanamsa(t))
+               for t in (ev + k / 1440.0 for k in range(-1440, 1441))) * 3600.0
+
+
+def test_true_star_passages():
+    """SKY §3.10, §7.1 item 3 (SKY §7.2) under Port-C ruling C1, which is SKY's ruling R17 option (a): the star-anchored
+    ayanāṃśa leaves out the Sun's deflection of its star (AC §2.2.1), so the cases pinned at the passages become bounds
+    (SKY §10 R17). At the Sun's passage of the reference star of TRUE_PUSHYA (JD 2461253.815), TRUE_REVATI
+    (JD 2460775.347) and TRUE_CITRA (JD 2460965.823), the worst |H − P| every 1/1024 d over the passage ± 1 d stays
+    within the series' maxErrorDeg: GO4 Su, Mo, Ju, Ra and their elongations in both bases (New Delhi for topocentric),
+    and PA1's sunLon, moonLon, elong and yogaSum with calendarAyanamsa 'chart'. The probe measures: it finds at least
+    95% of each figure of SKY §3.10's table from 1e-7 up (SKY §10 R26). The passage is there: SE's own ayanāṃśa leaves
+    (1) by at least 95% of the swing printed for it."""
+    c = Checker("SKY §3.10 true-star passages (C1)")
+    go4 = sorted(TRUE_STAR_BODIES + ("eMo", "eJu", "eRa"))
+    channels = {"geo": go4, "topo": go4, "PA1": sorted(PA1_RATES)}
+    for mode, ev, swing in TRUE_STAR_PASSAGES:
+        if swing is not None:
+            got = _swing(mode, ev)
+            c.eq("%s: SE's own ayanāṃśa leaves (1) by %.3f″, at least 95%% of SKY's %g″" % (mode, got, swing),
+                 got >= 0.95 * swing, True)
+        measured = _true_star_worst(mode, ev)
+        c.eq("%s: every channel is probed" % mode, {b: sorted(row) for b, row in measured.items()}, channels)
+        for basis, row in measured.items():
+            for ch, (worst, bound) in row.items():
+                c.eq("%s %s %s: worst %.4e within the bound %g" % (mode, basis, ch, worst, bound), worst <= bound, True)
+        for basis, row in TRUE_STAR_FIGURES[mode].items():
+            for ch, figure in row.items():
+                if figure >= TRUE_STAR_FIGURE_FLOOR:
+                    worst = measured[basis][ch][0]
+                    c.eq("%s %s %s: worst %.4e at least 95%% of SKY §3.10's %g" % (mode, basis, ch, worst, figure),
+                         worst >= 0.95 * figure, True)
     c.done()
 
 
@@ -926,13 +1160,13 @@ def test_pa1_phase_k():
 
 
 def test_pa1_phase_k_rate_worked():
-    """V-PA1-10 (derived): k̇ at the V-PA1-09 instant (JD 2460682.4972222) by the SKY §4.4 formula, with the spec's
-    working: the inputs (SE geocentric, Lahiri), c, ψ, ċ (here by a numerical derivative of u), ρ, i and k reproduced
-    to their printed digits, k̇ = 0.1139302 /d, and a central difference of k over ±0.001 d within 2e-8 of it (the
-    spec: agreement 1.2e-8)."""
+    """V-PA1-10 (derived): k̇ at the V-PA1-09 instant (2025-01-06 23:56:00 UT, JD 2460682.49722222; SKY §6.2) by the
+    SKY §4.4 formula, with the spec's working: the inputs (SE geocentric, Lahiri), c, ψ, ċ (here by a numerical
+    derivative of u), ρ, i and k reproduced to their printed digits, k̇ = 0.1139302 /d, and a central difference of k
+    over ±0.001 d within 2e-8 of it (the spec: agreement 1.2e-8)."""
     c = Checker("V-PA1-10 phaseKRate")
     t = civil(2025, 1, 6, 23, 56)  # the V-PA1-09 instant
-    check_printed(c, "the instant", t, "2460682.4972222")
+    check_printed(c, "the instant", t, "2460682.49722222")
     su, mo = chart_position(t, "Su", GEO), chart_position(t, "Mo", GEO)
     astro.apply_sidereal_mode(GEO)
     sx = S.position(t, swe.SUN, S.FLAGS)
@@ -994,8 +1228,7 @@ def test_pa1_bounds_and_rate():
         exact = {"sunLon": su["lon"], "moonLon": mo["lon"], "elong": astro.norm(mo["lon"] - su["lon"]),
                  "yogaSum": astro.norm(su["lon"] + mo["lon"])}
         for ch, v in exact.items():
-            h = S.interpolate(sm["patches"], ch, {"sunLon": "sunSpeed", "moonLon": "moonSpeed", "elong": "elongRate",
-                                                  "yogaSum": "yogaRate"}[ch], t, True)
+            h = S.interpolate(sm["patches"], ch, PA1_RATES[ch], t, True)
             worst[ch] = max(worst.get(ch, 0.0), abs(astro.signed_diff(h, v)) / sm["maxErrorDeg"])
         k = S.interpolate(sm["patches"], "phaseK", "phaseKRate", t, False)
         worst["phaseK"] = max(worst.get("phaseK", 0.0),
@@ -1013,9 +1246,9 @@ def test_pa1_bounds_and_rate():
 
 
 def test_house_from_vectors():
-    """SKY §6.3: V-GO6-01..04 and V-DA4-01..06 (published: PD 26.2, AstroSage's Sade Sati rows, MC 6.31 with the
-    Pīyūṣadhārā p. 342, Tiwari p. 158), V-GO6-05 (derived from the display spec's 1-based vectors) and V-GO6-06 (the
-    domain, derived)."""
+    """SKY §6.3: V-GO6-01..04 and V-DA4-01..04, 06 (published: PD 26.2, AstroSage's Sade Sati rows, MC 6.31 with the
+    Pīyūṣadhārā p. 342, Tiwari p. 158), V-DA4-05 (derived from published: the MC 6.31 pairs), V-GO6-05 (derived from
+    the display spec's 1-based vectors) and V-GO6-06 (the domain, derived)."""
     c = Checker("SKY §6.3 GO6, DA4")
     c.eq("V-GO6-01 PD 26.2 the 1st (ādya)", [S.house_from(s, s) for s in range(12)], [1] * 12)
     c.eq("V-GO6-02 Saturn in Aquarius, Rising (12th)", S.house_from(10, 11), 12)
@@ -1083,6 +1316,9 @@ SECTION_KEYS = ["transit", "sun_moon"]  # SKY §8.1 (the series-ext row of ORACL
 TRANSIT_KEYS = ["start_jd", "end_jd", "basis", "series", "elongation"]
 BASIS_KEYS = ["ayanamsa", "nodes", "topocentric"]
 SERIES_KEYS = ["body", "max_error_deg", "patches"]
+ELONG_KEYS = SERIES_KEYS + ["sense"]  # IR-SU §8.4: `sense` after `patches` (its values: test_synodic.py)
+SENSE_KEYS = ["at_start", "turns"]  # SKY §8.1: a non-null `sense`
+TURN_KEYS = ["t_jd", "sense"]
 LON_PATCH_KEYS = ["t0_jd", "step_days", "n", "lon", "speed"]
 ELONG_PATCH_KEYS = ["t0_jd", "step_days", "n", "e", "e_rate"]
 SUN_MOON_KEYS = ["start_jd", "end_jd", "calendar_ayanamsa", "topocentric", "max_error_deg", "max_error_phase",
@@ -1116,8 +1352,9 @@ def test_section_shape_and_values():
     c.eq("series bodies", [b["body"] for b in tr["series"]], list(S.CANON))
     c.eq("elongation bodies", [b["body"] for b in tr["elongation"]], list(S.CANON[1:]))
     for b in tr["series"] + tr["elongation"]:
-        keys = LON_PATCH_KEYS if b in tr["series"] else ELONG_PATCH_KEYS
-        c.eq(b["body"] + " keys", (list(b), [list(p) for p in b["patches"]]), (SERIES_KEYS, [keys]))
+        lon = b in tr["series"]
+        c.eq(b["body"] + " keys", (list(b), [list(p) for p in b["patches"]]),
+             (SERIES_KEYS if lon else ELONG_KEYS, [LON_PATCH_KEYS if lon else ELONG_PATCH_KEYS]))
         c.eq(b["body"] + " one patch of 10", [(p["t0_jd"], p["step_days"], p["n"]) for p in b["patches"]],
              [(2451545.0, 1.0, 10)])
     c.eq("sun_moon keys", list(sm), SUN_MOON_KEYS)
@@ -1138,6 +1375,67 @@ def test_section_shape_and_values():
          [want_sm[k] for k in ("sunLon", "sunSpeed", "moonLon", "moonSpeed", "elong", "elongRate", "yogaSum",
                                "yogaRate", "phaseK", "phaseKRate")])
     c.eq("serialises", json.loads(json.dumps(out, allow_nan=False)) == out, True)
+    c.done()
+
+
+def me_of(transit):
+    """Mercury's `sense` in a `transit` section (the third elongation entry, CANON order)."""
+    return transit["elongation"][2]["sense"]
+
+
+def test_section_sense():
+    """SKY §8.1 and §8.3, the `sense` leaf (§10 SU-15, SU-C29, R27 item 1): null for Ra and Ke only; for Mo, Ma, Me,
+    Ju, Ve and Sa {at_start, turns: [{t_jd, sense}]}, the entry's ElongationSeries.sense with at_start = atStart and
+    t_jd = jdUt, the turns strictly inside (start_jd, end_jd) in time order, each sense 'east' or 'west'. Mo, Ma, Ju
+    and Sa never turn (SKY §3.5, SCOPE C29): turns is [], at_start 'east' for Mo (r > 0) and 'west' for Ma, Ju and Sa
+    (r < 0). The case's window [2026-02-16 0h UT, + 8.3 d] holds Mercury's greatest elongation east SU1-GE-01
+    (IR-SU §7.3, 14:35:21.0 UT on 2026-02-19, ±30 s), so a turn is mapped; its value is IR-SU's (test_synodic.py).
+    Through compare.py, a turn's t_jd passes within 1e-5 d and fails beyond it, and at_start, a turn's sense, a null
+    sense and the length of turns are exact."""
+    c = Checker("SKY §8.1 sense")
+    case = dict(CASE, id="GE-01-Ujjain", jd_ut=swe.julday(2026, 2, 16, 0.0))
+    tr = _ext(case)["transit"]
+    place = {"lat": case["lat"], "lon": case["lon"], "alt": case["alt"]}
+    want = S.transit_series(list(S.CANON), case["jd_ut"], case["jd_ut"] + 8.3, GEO, place, True)
+    c.eq("sense null for Ra and Ke only", [b["body"] for b in tr["elongation"] if b["sense"] is not None],
+         ["Mo", "Ma", "Me", "Ju", "Ve", "Sa"])
+    c.eq("Mo, Ma, Ju and Sa never turn: Mo east, Ma, Ju and Sa west",
+         {b["body"]: b["sense"] for b in tr["elongation"] if b["body"] in ("Mo", "Ma", "Ju", "Sa")},
+         {"Mo": {"at_start": "east", "turns": []}, "Ma": {"at_start": "west", "turns": []},
+          "Ju": {"at_start": "west", "turns": []}, "Sa": {"at_start": "west", "turns": []}})
+    for b, w in zip(tr["elongation"], want["elongation"]):
+        sense = b["sense"]
+        if sense is None:
+            continue
+        c.eq(b["body"] + " keys", (list(sense), [list(t) for t in sense["turns"]]),
+             (SENSE_KEYS, [TURN_KEYS] * len(sense["turns"])))
+        c.eq(b["body"] + " = ElongationSeries.sense", sense,
+             {"at_start": w["sense"]["atStart"],
+              "turns": [{"t_jd": t["jdUt"], "sense": t["sense"]} for t in w["sense"]["turns"]]})
+        c.eq(b["body"] + " senses", {sense["at_start"]} | {t["sense"] for t in sense["turns"]} <= {"east", "west"},
+             True)
+        times = [t["t_jd"] for t in sense["turns"]]
+        c.eq(b["body"] + " turns inside the window, in time order",
+             all(tr["start_jd"] < t < tr["end_jd"] for t in times) and times == sorted(times), True)
+    me = me_of(tr)
+    c.eq("Me: east at the start, west from its one turn", (me["at_start"], [t["sense"] for t in me["turns"]]),
+         ("east", ["west"]))
+    c.close("Me: the turn is SU1-GE-01", me["turns"][0]["t_jd"], civil(2026, 2, 19, 14, 35, 21.0), 30.0 * SEC)
+    compare._HOOKS.clear()
+    base = {"series-ext": {"transit": tr}}
+    for label, edit, why in (
+            ("t_jd + 0.5e-5 d", lambda t: me_of(t)["turns"][0].update(t_jd=me["turns"][0]["t_jd"] + 0.5e-5), []),
+            ("t_jd + 2e-5 d", lambda t: me_of(t)["turns"][0].update(t_jd=me["turns"][0]["t_jd"] + 2e-5), ["tol 1e-05"]),
+            ("at_start", lambda t: me_of(t).update(at_start="west"), ["exact"]),
+            ("a turn's sense", lambda t: me_of(t)["turns"][0].update(sense="east"), ["exact"]),
+            ("a null sense", lambda t: t["elongation"][4].update(sense=None), ["null vs value"]),
+            ("the length of turns", lambda t: me_of(t)["turns"].pop(), ["list length"])):
+        other = json.loads(json.dumps(base))
+        edit(other["series-ext"]["transit"])
+        rep = compare.Report()
+        compare.compare_values(case["id"], [], base, other, rep)
+        c.eq("compare.py: " + label, [e["why"] for k in rep.by_key.values() for e in k["examples"]], why)
+    compare._HOOKS.clear()
     c.done()
 
 
@@ -1216,6 +1514,7 @@ def test_tolerance_hook():
             (["series-ext", "transit", "series", 0, "patches", 0, "t0_jd"], (1e-9, False)),
             (["series-ext", "transit", "series", 0, "patches", 0, "step_days"], (1e-9, False)),
             (["series-ext", "transit", "elongation", 2, "max_error_deg"], (1e-9, False)),
+            (["series-ext", "transit", "elongation", 2, "sense", "turns", 0, "t_jd"], (1e-5, False)),
             (["series-ext", "sun_moon", "max_error_phase"], (1e-9, False))):
         c.eq(".".join(str(p) for p in path[1:]), compare.tolerance(path), want)
         stats_path = [str(p) for p in path]  # compare.print_stats passes the indices as digit strings
@@ -1225,12 +1524,15 @@ def test_tolerance_hook():
 
 
 def test_variant_file():
-    """SKY §8.2: oracle/variants/series.json sweeps series-ext only, every patch leaf is declared, and every patch
-    computes the section."""
+    """SKY §8.2: oracle/variants/series.json sweeps series-ext only, with the nine patches §8.2 lists (TRUE_PUSHYA with
+    calendarAyanamsa 'chart' among them, the star-anchored mode of SKY §3.10); every patch leaf is declared, and every
+    patch computes the section."""
     c = Checker("SKY §8.2 variant file")
     v = variants.load_variant(os.path.join(_vec.ORACLE, "variants", "series.json"))
     c.eq("sections", v["sections"], ["series-ext"])
-    c.eq("patches", len(v["patches"]), 8)
+    c.eq("patches", len(v["patches"]), 9)
+    c.eq("TRUE_PUSHYA with calendarAyanamsa 'chart'",
+         {"core": {"ayanamsa": {"mode": "TRUE_PUSHYA"}}, "panchanga": {"calendarAyanamsa": "chart"}} in v["patches"], True)
     for i, patch in enumerate(v["patches"]):
         c.eq("patch %d leaves declared" % i,
              [p for p in dump_settings.leaf_paths(patch) if p not in S.VARIANTS["series-ext"]], [])

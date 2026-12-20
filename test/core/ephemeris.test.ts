@@ -1,8 +1,21 @@
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import {
+  azalt,
+  calc_ut,
+  constants as SE,
+  fixstar2_ut,
+  get_ayanamsa_ex,
+  get_ayanamsa_ex_ut,
+  houses_ex2,
+  refrac_extended,
+  rise_trans,
+  rise_trans_true_hor,
+  set_topo,
+} from 'sweph'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import type { AyanamsaMode, BhavaSystem, CalcSettings, GeoPosition, PlanetId, PointId } from '@shared/types'
+import type { AyanamsaMode, BhavaSystem, CalcSettings, GeoPosition, MoonEvent, MoonEventKind, PlanetId, PointId } from '@shared/types'
 import { AYANAMSA_SE_ID, CIVIL_DATE_MAX, CIVIL_DATE_MIN, JD_UT_MAX, JD_UT_MIN } from '@shared/constants'
 import {
   assertJdUtInRange,
@@ -30,6 +43,7 @@ import {
   nextMoonEvent,
   nextSunEvent,
   nextSunriseAfter,
+  siderealLongitude,
   siderealPosition,
   sripatiBhavas,
   sunriseBefore,
@@ -105,13 +119,14 @@ describe('astro-core §2.5 ayanamsa reference values', () => {
     ['LAHIRI_ICRC', [22.465069886, 23.157504239, 23.852900156, 24.206094798]],
     ['LAHIRI_1940', [22.450603977, 23.143038414, 23.8384344, 24.19162907]],
     ['LAHIRI_VP285', [22.471767479, 23.164199399, 23.85959237, 24.212785347]],
-    ['TRUE_CITRA', [22.449595139, 23.141359636, 23.836079859, 24.189037123]],
+    // C1 (astro-core §2.2.1): the star-anchored rows without the Sun's light deflection of their star.
+    ['TRUE_CITRA', [22.449596567, 23.141361086, 23.836081331, 24.189038579]],
     ['KRISHNAMURTI', [22.368520757, 23.060955194, 23.75635118, 24.10954585]],
     ['KRISHNAMURTI_VP291', [22.388651176, 23.081083124, 23.776476124, 24.129669117]],
     ['RAMAN', [21.019071757, 21.711506194, 22.40690218, 22.76009685]],
     ['YUKTESHWAR', [21.087083744, 21.779518182, 22.474914167, 22.828108837]],
-    ['TRUE_PUSHYA', [21.334223489, 22.027220103, 22.723178405, 23.076704178]],
-    ['TRUE_REVATI', [18.650140827, 19.344248205, 20.04132278, 20.395254936]],
+    ['TRUE_PUSHYA', [21.334223767, 22.02722039, 22.723178701, 23.076704467]],
+    ['TRUE_REVATI', [18.650139833, 19.344247225, 20.041321815, 20.395253961]],
     ['SURYASIDDHANTA', [19.503343233, 20.195776054, 20.891169992, 21.244363477]],
     ['SS_CITRA', [21.614047673, 22.306480494, 23.001874432, 23.355067917]],
   ]
@@ -127,7 +142,7 @@ describe('astro-core §2.5 ayanamsa reference values', () => {
     ['LAHIRI_ICRC', [22.460227255, 23.158421806, 23.856769894, 24.206039759]],
     ['LAHIRI_1940', [22.445761346, 23.143955982, 23.842304138, 24.191574031]],
     ['LAHIRI_VP285', [22.466924848, 23.165116966, 23.863462108, 24.212730309]],
-    ['TRUE_CITRA', [22.444752508, 23.142277204, 23.839949597, 24.188982084]],
+    ['TRUE_CITRA', [22.444753936, 23.142278654, 23.839951069, 24.18898354]], // C1
   ]
   it.each(meanRows)('mean %s', (mode, vals) => {
     const s = withMode(mode)
@@ -147,16 +162,222 @@ describe('astro-core §2.5 ayanamsa reference values', () => {
     ['LAHIRI_ICRC', [`179°59'04.2909"`, `179°59'01.8794"`, `179°58'59.4469"`, `179°58'58.5924"`]],
     ['LAHIRI_1940', [`179°59'56.3682"`, `179°59'53.9564"`, `179°59'51.5237"`, `179°59'50.6690"`]],
     ['LAHIRI_VP285', [`179°58'40.1796"`, `179°58'37.7769"`, `179°58'35.3550"`, `179°58'34.5064"`]],
-    ['TRUE_CITRA', [`180°00'00.0000"`, `180°00'00.0000"`, `180°00'00.0000"`, `180°00'00.0000"`]],
+    // C1 (§2.2.1 (6)): Spica's place minus the ayanāṃśa without the Sun's deflection of the reference star; under
+    // TRUE_CITRA that is 180° plus Spica's own deflection.
+    ['TRUE_CITRA', [`179°59'59.9949"`, `179°59'59.9948"`, `179°59'59.9947"`, `179°59'59.9948"`]],
     ['KRISHNAMURTI', [`180°04'51.8678"`, `180°04'49.4560"`, `180°04'47.0232"`, `180°04'46.1686"`]],
     ['KRISHNAMURTI_VP291', [`180°03'39.3983"`, `180°03'36.9954"`, `180°03'34.5734"`, `180°03'33.7248"`]],
     ['RAMAN', [`181°25'49.8842"`, `181°25'47.4724"`, `181°25'45.0396"`, `181°25'44.1850"`]],
     ['YUKTESHWAR', [`181°21'45.0410"`, `181°21'42.6292"`, `181°21'40.1965"`, `181°21'39.3418"`]],
-    ['TRUE_PUSHYA', [`181°06'55.3379"`, `181°06'50.9023"`, `181°06'46.4452"`, `181°06'44.3986"`]],
+    ['TRUE_PUSHYA', [`181°06'55.3369"`, `181°06'50.9013"`, `181°06'46.4442"`, `181°06'44.3976"`]],
   ]
   it.each(spicaRows)('Spica sidereal longitude, %s', (mode, vals) => {
     const s = withMode(mode)
     vals.forEach((v, i) => expect(arcsec(fixedStarSiderealLongitude('Spica', dates[i] as number, s), dms(v))).toBeLessThan(6e-5))
+  })
+})
+
+/**
+ * astro-core §2.2.1 (Port-C ruling C1), checked against SE called directly with the spec's flags and arithmetic. The
+ * engine sets the sidereal mode (and the observer) in each call; the direct calls that follow it use that SE state.
+ */
+describe('astro-core §2.2.1 the star-anchored ayanāṃśas leave out the Sun’s deflection of their star (Port-C ruling C1)', () => {
+  const STAR_MODES: AyanamsaMode[] = ['TRUE_CITRA', 'TRUE_REVATI', 'TRUE_PUSHYA']
+  const OTHER_MODES = (Object.keys(AYANAMSA_SE_ID) as AyanamsaMode[]).filter((m) => !STAR_MODES.includes(m))
+  const H = 2 ** -10 // §2.2.1 (3)
+  const SE_IPL: Record<Exclude<PlanetId, 'Ke'>, number> = { Su: SE.SE_SUN, Mo: SE.SE_MOON, Ma: SE.SE_MARS, Me: SE.SE_MERCURY, Ju: SE.SE_JUPITER, Ve: SE.SE_VENUS, Sa: SE.SE_SATURN, Ra: SE.SE_MEAN_NODE }
+  const BODIES: Exclude<PlanetId, 'Ke'>[] = ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'Ra']
+  const NOGDEFL = SE.SEFLG_SWIEPH | SE.SEFLG_NOGDEFL
+  /** §2.2.1 (2), under the mode the engine set last. */
+  const M = (t: number): number => get_ayanamsa_ex_ut(t, NOGDEFL | SE.SEFLG_NONUT).data
+  /** §2.2.1 (3). */
+  const rate = (t: number): number => {
+    const { jdUtMin, jdUtMax } = ephemerisRange()
+    const lo = Math.max(t - H, jdUtMin)
+    const hi = Math.min(t + H, jdUtMax)
+    return (M(hi) - M(lo)) / (hi - lo)
+  }
+  // 1900, J2000, the δ Cnc passage of 2026 and the Sun 0.08° from δ Cnc in 2090 (IR-GO F4), 1986's ζ Psc passage
+  const INSTANTS = [2415020.5, 2451545.0, 2461253.815, 2484630.3, 2446530.34]
+
+  it('(1), (2): every ayanāṃśa call takes SEFLG_NOGDEFL under the three modes and SE’s own flags under every other mode, bit for bit', () => {
+    expect(OTHER_MODES).toHaveLength(Object.keys(AYANAMSA_SE_ID).length - 3)
+    for (const mode of [...STAR_MODES, ...OTHER_MODES]) {
+      const s = withMode(mode)
+      const extra = STAR_MODES.includes(mode) ? SE.SEFLG_NOGDEFL : 0
+      for (const t of INSTANTS) {
+        const at = `${mode} ${t}`
+        const tr = trueAyanamsaUt(t, s)
+        expect(tr, at).toBe(get_ayanamsa_ex_ut(t, SE.SEFLG_SWIEPH | extra).data)
+        expect(meanAyanamsaUt(t, s), at).toBe(get_ayanamsa_ex_ut(t, SE.SEFLG_SWIEPH | extra | SE.SEFLG_NONUT).data)
+        expect(ayanamsaTt(t, s, 'true'), at).toBe(get_ayanamsa_ex(t, SE.SEFLG_SWIEPH | extra).data)
+        expect(ayanamsaTt(t, s, 'mean'), at).toBe(get_ayanamsa_ex(t, SE.SEFLG_SWIEPH | extra | SE.SEFLG_NONUT).data)
+        const v = ayanamsaValue(t, s)
+        expect([v.trueDeg, v.displayDeg], at).toEqual([tr, tr])
+      }
+    }
+  })
+
+  it('SE honours the flag: at JD 2484630.30 SE’s TRUE_PUSHYA value minus (1) is −2.60″; on 1 January 2000 the three differ from SE’s by under 0.01″', () => {
+    const s = withMode('TRUE_PUSHYA')
+    const one = trueAyanamsaUt(2484630.3, s)
+    expect((get_ayanamsa_ex_ut(2484630.3, SE.SEFLG_SWIEPH).data - one) * 3600).toBeCloseTo(-2.6, 2)
+    for (const mode of STAR_MODES) {
+      const c1 = trueAyanamsaUt(2451544.5, withMode(mode))
+      const se = get_ayanamsa_ex_ut(2451544.5, SE.SEFLG_SWIEPH).data
+      expect(Math.abs(c1 - se) * 3600, mode).toBeGreaterThan(5e-4)
+      expect(Math.abs(c1 - se) * 3600, mode).toBeLessThan(0.01)
+    }
+  })
+
+  it('(4): a position is the mean-equinox call minus (2), its speed minus (2)’s rate, bit for bit; geocentric and topocentric, mean and true nodes; Ketu from Rāhu', () => {
+    const delhi: GeoPosition = { lat: 28.6139, lon: 77.209, elevation: 216 }
+    for (const mode of STAR_MODES) {
+      for (const [nodes, topocentric] of [['mean', false], ['true', false], ['mean', true]] as const) {
+        const s = mergeCalcSettings({ core: { ayanamsa: { mode }, nodes: { type: nodes }, positions: { topocentric } } })
+        for (const t of INSTANTS) {
+          for (const b of BODIES) {
+            const at = `${mode} ${nodes} ${topocentric ? 'topo' : 'geo'} ${t} ${b}`
+            const p = siderealPosition(t, b, s, delhi)
+            const ipl = b === 'Ra' && nodes === 'true' ? SE.SE_TRUE_NODE : SE_IPL[b]
+            const r = calc_ut(t, ipl, SE.SEFLG_SWIEPH | SE.SEFLG_SPEED | SE.SEFLG_NONUT | (topocentric ? SE.SEFLG_TOPOCTR : 0))
+            const d = r.data as number[]
+            expect(p.lon, at).toBe(norm((d[0] as number) - M(t)))
+            expect(p.speedLon, at).toBe((d[3] as number) - rate(t))
+            expect([p.distanceAu, p.speedDistAu, p.flag], at).toEqual([d[2], d[5], r.flag])
+            expect([p.lat, p.speedLat], at).toEqual(b === 'Ra' ? [0, 0] : [d[1], d[4]])
+          }
+          const ra = siderealPosition(t, 'Ra', s, delhi)
+          const ke = siderealPosition(t, 'Ke', s, delhi)
+          expect([ke.lon, ke.speedLon], `${mode} Ke ${t}`).toEqual([norm(ra.lon + 180), ra.speedLon])
+        }
+      }
+    }
+  })
+
+  it('(4), IR-PA3 R15, IR-GO R21: positions, longitudes alone and the star’s longitude are SE’s in any order of modes and instants (the memo’s call counts: ephemeris-ayanamsa-memo.test.ts)', () => {
+    const order: [AyanamsaMode, number][] = []
+    for (const t of [...INSTANTS, INSTANTS[0] as number, INSTANTS[2] as number]) for (const mode of [...STAR_MODES, 'TRUE_PUSHYA' as const]) order.push([mode, t])
+    for (const [mode, t] of order) {
+      const s = withMode(mode)
+      const at = `${mode} ${t}`
+      const sa = calc_ut(t, SE.SE_SATURN, SE.SEFLG_SWIEPH | SE.SEFLG_SPEED | SE.SEFLG_NONUT).data as number[]
+      expect(siderealLongitude(t, 'Sa', s), at).toBe(norm((sa[0] as number) - M(t)))
+      expect(siderealPosition(t, 'Sa', s).speedLon, at).toBe((sa[3] as number) - rate(t))
+      expect(siderealLongitude(t, 'Ke', s), at).toBe(norm(siderealLongitude(t, 'Ra', s) + 180))
+      const spica = fixstar2_ut('Spica', t, SE.SEFLG_SWIEPH | SE.SEFLG_NONUT).data as number[]
+      expect(fixedStarSiderealLongitude('Spica', t, s), at).toBe(norm((spica[0] as number) - M(t)))
+      expect(siderealLongitude(t, 'Mo', s), at).toBe(siderealPosition(t, 'Mo', s).lon)
+    }
+  })
+
+  it('(3): the rate is the central difference inside the range and one-sided at its ends, never evaluated outside it', () => {
+    const { jdUtMin, jdUtMax } = ephemerisRange()
+    const s = withMode('TRUE_PUSHYA')
+    const v = (t: number): number => calc_ut(t, SE.SE_SATURN, SE.SEFLG_SWIEPH | SE.SEFLG_SPEED | SE.SEFLG_NONUT).data[3] as number
+    let p = siderealPosition(jdUtMin, 'Sa', s)
+    expect(p.speedLon).toBe(v(jdUtMin) - (M(jdUtMin + H) - M(jdUtMin)) / H)
+    p = siderealPosition(jdUtMax, 'Sa', s)
+    expect(p.speedLon).toBe(v(jdUtMax) - (M(jdUtMax) - M(jdUtMax - H)) / H)
+    p = siderealPosition(2451545.0, 'Sa', s)
+    expect(p.speedLon).toBe(v(2451545.0) - (M(2451545.0 + H) - M(2451545.0 - H)) / (2 * H))
+  })
+
+  it('every other mode: positions, Lagna and houses are SE’s SEFLG_SIDEREAL values, bit for bit', () => {
+    for (const mode of OTHER_MODES) {
+      const s = withMode(mode)
+      for (const t of INSTANTS) {
+        for (const b of BODIES) {
+          const p = siderealPosition(t, b, s)
+          const d = calc_ut(t, SE_IPL[b], SE.SEFLG_SWIEPH | SE.SEFLG_SPEED | SE.SEFLG_SIDEREAL).data as number[]
+          expect([p.lon, p.speedLon, p.distanceAu], `${mode} ${t} ${b}`).toEqual([norm(d[0] as number), d[3], d[2]])
+        }
+        const g = geo(51.5, -0.12)
+        const h = lagnaAndMc(t, g, s)
+        const r = houses_ex2(t, SE.SEFLG_SIDEREAL, g.lat, g.lon, 'P')
+        expect([h.lagna, h.mc], `${mode} ${t}`).toEqual([norm(r.data.points[0] as number), norm(r.data.points[1] as number)])
+        expect(bhavaHouses(t, g, s, 'placidus').sandhis, `${mode} ${t}`).toEqual((r.data.houses as number[]).slice(0, 12).map(norm))
+      }
+    }
+  })
+
+  it('(5): Lagna, MC and cusps are the tropical call minus (1), bit for bit, which is SE’s houses_ex2(SIDEREAL | NOGDEFL)', () => {
+    const places = [geo(28.6139, 77.209), geo(-33.87, 151.21), geo(64.13, -21.94)]
+    for (const mode of STAR_MODES) {
+      const s = withMode(mode)
+      for (const t of INSTANTS) {
+        for (const g of places) {
+          const at = `${mode} ${t} ${g.lat}`
+          const h = lagnaAndMc(t, g, s)
+          const A = trueAyanamsaUt(t, s)
+          const trop = houses_ex2(t, 0, g.lat, g.lon, 'P')
+          const pts = trop.data.points as number[]
+          expect([h.lagna, h.mc, h.armc], at).toEqual([norm((pts[0] as number) - A), norm((pts[1] as number) - A), norm(pts[2] as number)])
+          const cusps = bhavaHouses(t, g, s, 'placidus').sandhis
+          expect(cusps, at).toEqual((trop.data.houses as number[]).slice(0, 12).map((c) => norm(c - A)))
+          const se = houses_ex2(t, SE.SEFLG_SIDEREAL | SE.SEFLG_NOGDEFL, g.lat, g.lon, 'P')
+          expect([h.lagna, h.mc, ...cusps], at).toEqual([se.data.points[0], se.data.points[1], ...(se.data.houses as number[]).slice(0, 12)])
+        }
+      }
+    }
+  })
+
+  it('the speed departs from the derivative of the longitude exactly as SE’s own sidereal speed does under LAHIRI (to 5e-9 °/d; a fourth-order difference over 2^-6 d)', () => {
+    const D = 2 ** -6
+    const departure = (s: CalcSettings, b: PlanetId, t: number): number => {
+      const L = (u: number): number => siderealPosition(u, b, s).lon
+      const d = (8 * signedDiff(L(t + D), L(t - D)) - signedDiff(L(t + 2 * D), L(t - 2 * D))) / (12 * D)
+      return siderealPosition(t, b, s).speedLon - d
+    }
+    for (const mode of STAR_MODES) {
+      for (const nodes of ['mean', 'true'] as const) {
+        const s = mergeCalcSettings({ core: { ayanamsa: { mode }, nodes: { type: nodes } } })
+        const lahiri = mergeCalcSettings({ core: { nodes: { type: nodes } } })
+        for (const t of [2415020.5, 2433282.5, 2451545.0, 2461253.815, 2484630.3, 2446530.34, 2560000.25]) {
+          for (const b of ['Su', 'Me', 'Ve', 'Ma', 'Ju', 'Sa', 'Ra'] as const) {
+            expect(Math.abs(departure(s, b, t) - departure(lahiri, b, t)), `${mode} ${nodes} ${t} ${b}`).toBeLessThan(5e-9)
+          }
+        }
+      }
+    }
+  })
+
+  it('no reversal from the deflection (IR-GO F5): Saturn 1997 under TRUE_PUSHYA turns once near the passage of δ Cnc, at its station against the stars; SE’s own speed turns five times', () => {
+    const s = withMode('TRUE_PUSHYA')
+    const tc = 2450661.38
+    const c1: number[] = []
+    const se: number[] = []
+    let prev: [number, number] | null = null
+    for (let k = -1500; k <= 1500; k++) {
+      const t = tc + k * 0.002
+      const w = siderealPosition(t, 'Sa', s).speedLon
+      const v = calc_ut(t, SE.SE_SATURN, SE.SEFLG_SWIEPH | SE.SEFLG_SPEED | SE.SEFLG_SIDEREAL).data[3] as number
+      if (prev !== null) {
+        if (prev[0] >= 0 !== w >= 0) c1.push(t)
+        if (prev[1] >= 0 !== v >= 0) se.push(t)
+      }
+      prev = [w, v]
+    }
+    expect(se).toHaveLength(5)
+    expect(c1).toHaveLength(1)
+    // F5: the deflection-free station 1997-08-01 16:16 UT (sampled every 0.002 d: ±3 min); LAHIRI 16:15
+    expect(Math.abs((c1[0] as number) - jd(1997, 8, 1, 16, 16)) * 1440).toBeLessThan(4)
+  })
+
+  it('smoothness (§2.2.1; transits §3.2): around the 2026 passage of δ Cnc the second derivative of (1) stays below 5e-5 °/d², SE’s exceeds 1e-2', () => {
+    const s = withMode('TRUE_PUSHYA')
+    const d = 1 / 64
+    const second = (A: (t: number) => number, t: number): number => (A(t + d) - 2 * A(t) + A(t - d)) / (d * d)
+    const c1 = (t: number): number => trueAyanamsaUt(t, s)
+    const own = (t: number): number => get_ayanamsa_ex_ut(t, SE.SEFLG_SWIEPH).data
+    let maxC1 = 0
+    let maxSe = 0
+    for (let t = 2461253.815 - 1.5; t <= 2461253.815 + 1.5; t += 0.01) {
+      maxC1 = Math.max(maxC1, Math.abs(second(c1, t)))
+      maxSe = Math.max(maxSe, Math.abs(second(own, t)))
+    }
+    expect(maxC1).toBeLessThan(5e-5)
+    expect(maxSe).toBeGreaterThan(1e-2)
   })
 })
 
@@ -377,30 +598,48 @@ describe('astro-core §6.3 sunrise', () => {
   }
   const UPPER = mergeCalcSettings({ core: { sunrise: { definition: 'upperLimbRefracted' } } })
   const CENTRE = mergeCalcSettings({ core: { sunrise: { definition: 'discCentreRefracted' } } })
-  // place, date, upper-limb UT [date-shift days, h, m, s], centre +min, hindu +min
+  /**
+   * §6.3's vectors are pyswisseph 2.10.03's, under its own ΔT: its `deltat_ex(jd, FLG_SWIEPH)` at 0h UT of each date
+   * (COMPUTED, $SCRATCH/port/c/c1-w3r3/py/dt63.py). The engine's SE 2.10.04 takes a ΔT 0.13 to 0.15 s larger in 2025, which
+   * can move an event by one of SE's halvings, 13.7 ms. Each row is checked under pyswisseph's ΔT to half its last
+   * digit, and under the engine's own ΔT within one halving of that.
+   */
+  const PYSWISSEPH_DELTA_T: Record<string, number> = {
+    '2025-1-1': 7.986088169075411e-4,
+    '2025-3-21': 7.983658397617534e-4,
+    '2025-6-21': 7.980781219891027e-4,
+    '2025-12-21': 7.974881134887668e-4,
+  }
+  /** One of SE's halvings of a 2-h step (7200 s / 2^19 = 13.73 ms) and the last bit of a JD (40 µs), in seconds. */
+  const HALVING_S = 0.014
+  const bothDeltaT = <T>(y: number, m: number, d: number, fn: () => T): { table: T; own: T } => {
+    const dt = PYSWISSEPH_DELTA_T[`${y}-${m}-${d}`]
+    if (dt === undefined) throw new Error(`no pyswisseph ΔT for ${y}-${m}-${d}`)
+    return { table: withUserDeltaT(dt, fn), own: fn() }
+  }
+  // place, date, upper-limb UT [date-shift days, h, m, s], centre +min, hindu +min (§6.3: SE's slow search, C51)
   const defRows: [keyof typeof places, number[], number[], number, number][] = [
     ['Ujjain', [2025, 1, 1], [0, 1, 38, 17.44], 1.3, 3.98],
-    ['Ujjain', [2025, 3, 21], [0, 1, 0, 5.15], 1.16, 3.59],
-    ['Ujjain', [2025, 6, 21], [0, 0, 11, 55.72], 1.27, 3.96],
-    ['Ujjain', [2025, 12, 21], [0, 1, 33, 41.1], 1.3, 3.99],
+    ['Ujjain', [2025, 3, 21], [0, 1, 0, 5.14], 1.16, 3.59],
+    ['Ujjain', [2025, 6, 21], [0, 0, 11, 55.71], 1.27, 3.96],
+    ['Ujjain', [2025, 12, 21], [0, 1, 33, 41.09], 1.3, 3.99],
     ['NewDelhi', [2025, 1, 1], [0, 1, 43, 58.22], 1.37, 4.21],
-    ['NewDelhi', [2025, 6, 21], [-1, 23, 53, 59.39], 1.35, 4.2],
+    ['NewDelhi', [2025, 6, 21], [-1, 23, 53, 59.38], 1.35, 4.2],
     ['Chennai', [2025, 3, 21], [0, 0, 42, 29.52], 1.1, 3.39],
-    ['London', [2025, 6, 21], [0, 3, 43, 13.82], 2.23, 6.92],
+    ['London', [2025, 6, 21], [0, 3, 43, 13.78], 2.23, 6.92],
     ['Tromso', [2025, 3, 21], [0, 4, 38, 21.38], 3.07, 9.46],
   ]
   it.each(defRows)('definitions: %s %j', (p, date, up, centre, hindu) => {
     const [y, m, d] = date as [number, number, number]
     const g = places[p]
-    const u = sunriseOnCivilDate(y, m, d, g, UPPER)
-    const c = sunriseOnCivilDate(y, m, d, g, CENTRE)
-    const h = sunriseOnCivilDate(y, m, d, g, S)
-    if (u === null || c === null || h === null) throw new Error('no sunrise')
+    const runs = bothDeltaT(y, m, d, () => [UPPER, CENTRE, S].map((s) => sunriseOnCivilDate(y, m, d, g, s)))
     const [shift, hh, mm, ss] = up as [number, number, number, number]
     const expected = jd(y, m, d + shift, hh, mm, ss)
-    expect(Math.abs(u - expected) * 86400).toBeLessThan(0.006)
-    expect(Math.abs((c - u) * 1440 - centre)).toBeLessThan(0.0051)
-    expect(Math.abs((h - u) * 1440 - hindu)).toBeLessThan(0.0051)
+    const [u, c, h] = runs.table as [number, number, number]
+    expect(Math.abs(u - expected) * 86400).toBeLessThan(0.005)
+    expect(Math.abs((c - u) * 1440 - centre)).toBeLessThan(0.005)
+    expect(Math.abs((h - u) * 1440 - hindu)).toBeLessThan(0.005)
+    runs.own.forEach((x, i) => expect(Math.abs((x as number) - (runs.table[i] as number)) * 86400).toBeLessThanOrEqual(HALVING_S))
   })
   it('Tromsø 2025-01-01, 06-21, 12-21: NONE (circumpolar) for every definition', () => {
     for (const s of [S, UPPER, CENTRE]) {
@@ -416,14 +655,18 @@ describe('astro-core §6.3 sunrise', () => {
     const g = places.NewDelhi
     const ist = 5.5
     const cases: [CalcSettings, number, number][] = [
-      [UPPER, hms(7, 13, 58.2), hms(17, 35, 36.5)],
+      [UPPER, hms(7, 13, 58.2), hms(17, 35, 36.6)],
       [CENTRE, hms(7, 15, 20.7), hms(17, 34, 14.1)],
       [S, hms(7, 18, 10.6), hms(17, 31, 24.2)],
     ]
     for (const [s, rise, set] of cases) {
-      const t = sunTimesOnCivilDate(2025, 1, 1, g, s)
-      expect(Math.abs(secOfDay(t.sunrise as number, ist) - rise)).toBeLessThan(0.06)
-      expect(Math.abs(secOfDay(t.sunset as number, ist) - set)).toBeLessThan(0.06)
+      const runs = bothDeltaT(2025, 1, 1, () => sunTimesOnCivilDate(2025, 1, 1, g, s))
+      const t = runs.table
+      // §6.3 gives each to 0.1 s: within half of it
+      expect(Math.abs(secOfDay(t.sunrise as number, ist) - rise)).toBeLessThan(0.05)
+      expect(Math.abs(secOfDay(t.sunset as number, ist) - set)).toBeLessThan(0.05)
+      expect(Math.abs((runs.own.sunrise as number) - (t.sunrise as number)) * 86400).toBeLessThanOrEqual(HALVING_S)
+      expect(Math.abs((runs.own.sunset as number) - (t.sunset as number)) * 86400).toBeLessThanOrEqual(HALVING_S)
     }
   })
   // place, date, offset h, hindu sunrise JD, sunset local, vara
@@ -445,9 +688,12 @@ describe('astro-core §6.3 sunrise', () => {
   it.each(hinduRows)('Hindu sunrise/sunset/vara: %s %j', (p, date, off, srJd, setLocal, vara) => {
     const [y, m, d] = date as [number, number, number]
     const g = places[p]
-    const t = sunTimesOnCivilDate(y, m, d, g, S)
-    expect(Math.abs((t.sunrise as number) - srJd)).toBeLessThan(6e-7)
-    expect(Math.abs(secOfDay(t.sunset as number, off) - setLocal)).toBeLessThan(0.06)
+    const runs = bothDeltaT(y, m, d, () => sunTimesOnCivilDate(y, m, d, g, S))
+    const t = runs.table
+    expect(Math.abs((t.sunrise as number) - srJd)).toBeLessThan(5e-7)
+    expect(Math.abs(secOfDay(t.sunset as number, off) - setLocal)).toBeLessThan(0.05)
+    expect(Math.abs((runs.own.sunrise as number) - (t.sunrise as number)) * 86400).toBeLessThanOrEqual(HALVING_S)
+    expect(Math.abs((runs.own.sunset as number) - (t.sunset as number)) * 86400).toBeLessThanOrEqual(HALVING_S)
     expect(weekdayAt(t.sunrise as number, g.lon)).toBe(vara)
     expect(t.nextSunrise as number).toBeGreaterThan((t.sunrise as number) + 0.9)
     expect(t.definition).toBe('hinduGeometric')
@@ -532,6 +778,632 @@ describe('canonical sunrise search (astro-core §6.2 Review log 7)', () => {
     expect(() => withUserDeltaT(0.001, () => { throw new Error('boom') })).toThrow('boom')
     expect(sweDeltaTSeconds(t)).toBe(auto)
     expect(() => withUserDeltaT(Number.NaN, () => 0)).toThrow(EphemerisError)
+  })
+})
+
+describe('astro-core §6.2.1 a refracted rise or set counts only when it is one (Port-C ruling C27)', () => {
+  type Refracted = 'discCentreRefracted' | 'upperLimbRefracted'
+  const DEG = Math.PI / 180
+  const air = (definition: Refracted, pressureHPa: number, temperatureC: number, useElevation = false): CalcSettings =>
+    mergeCalcSettings({ core: { sunrise: { definition, pressureHPa, temperatureC, useElevation } } })
+  const position = (g: GeoPosition, s: CalcSettings): [number, number, number] => [g.lon, g.lat, s.core.sunrise.useElevation ? g.elevation : 0]
+  const dipRule = (g: GeoPosition, s: CalcSettings): boolean => s.core.sunrise.useElevation && g.elevation > 0
+  /** SE's own search, called as the engine calls it (§6.2 with C51's slow search, §6.5; the dip rule of Review log 11): its first result. */
+  const seEvent = (start: number, ipl: number, g: GeoPosition, s: CalcSettings, event: 'rise' | 'set'): number | null => {
+    const { definition, pressureHPa: P, temperatureC: T } = s.core.sunrise
+    const rsmi =
+      (event === 'rise' ? SE.SE_CALC_RISE : SE.SE_CALC_SET) | (definition === 'discCentreRefracted' ? SE.SE_BIT_DISC_CENTER : 0) | SE.SE_BIT_FORCE_SLOW_METHOD
+    const pos = position(g, s)
+    const r = dipRule(g, s)
+      ? rise_trans_true_hor(start, ipl, null, SE.SEFLG_SWIEPH, rsmi, pos, P, T, -100)
+      : rise_trans(start, ipl, null, SE.SEFLG_SWIEPH, rsmi, pos, P, T)
+    if (r.flag === -1) throw new Error(r.error)
+    return r.flag === -2 ? null : r.data
+  }
+  /** §6.2.1 (4): the true topocentric altitude of the centre at t and of the reference point (+ s for the upper limb). */
+  const trueAltitude = (t: number, ipl: number, g: GeoPosition, s: CalcSettings): { centre: number; ref: number } => {
+    const pos = position(g, s)
+    set_topo(pos[0], pos[1], pos[2])
+    const d = calc_ut(t, ipl, SE.SEFLG_SWIEPH | SE.SEFLG_EQUATORIAL | SE.SEFLG_TOPOCTR).data as number[]
+    const [ra, dec, dist] = [d[0] as number, d[1] as number, d[2] as number]
+    const centre = azalt(t, SE.SE_EQU2HOR, pos, 1013.25, 15, [ra, dec, dist])[1]
+    const radius = ipl === SE.SE_SUN ? 696000 : 1737.5
+    const semidiameter = Math.asin(radius / (SE.SE_AUNIT_TO_KM * dist)) / DEG
+    return { centre, ref: centre + (s.core.sunrise.definition === 'upperLimbRefracted' ? semidiameter : 0) }
+  }
+  /** The reference point's altitude at t and the centre's rate over t ± 2^-13 d (§6.2.1 (5a)). */
+  const refAltitude = (t: number, ipl: number, g: GeoPosition, s: CalcSettings): { ref: number; rate: number } => {
+    const d = 2 ** -13
+    const rate = (trueAltitude(t + d, ipl, g, s).centre - trueAltitude(t - d, ipl, g, s).centre) / (2 * d)
+    return { ref: trueAltitude(t, ipl, g, s).ref, rate }
+  }
+  /** §6.2.1 (1)–(3): the horizon line H, the horizon crossing h_g of SE's refraction, and SE's apparent altitude. */
+  const horizon = (g: GeoPosition, s: CalcSettings): { H: number; hg: number; app: (h: number) => number } => {
+    const { pressureHPa: P, temperatureC: T } = s.core.sunrise
+    const a = position(g, s)[2]
+    const H = dipRule(g, s) ? 0.0001 + refrac_extended(0, a, P, T, 0.0065, SE.SE_TRUE_TO_APP).extended[3] : 0
+    const P1 = P === 0 ? 1013.25 * Math.pow(1 - (0.0065 * a) / 288, 5.255) : P
+    const app = (h: number): number => refrac_extended(h, a, P1, T, 0.0065, SE.SE_TRUE_TO_APP).data
+    let k = 1
+    while (app(H + 1 - k * 2 ** -10) >= H) k++
+    let lo = H + 1 - k * 2 ** -10
+    let hi = H + 1 - (k - 1) * 2 ** -10
+    for (let i = 0; i < 50; i++) {
+      const m = (lo + hi) / 2
+      if (app(m) >= H) hi = m
+      else lo = m
+    }
+    return { H, hg: hi, app }
+  }
+  /** §6.2.1 (5b), (6): the band's ends L and U (before the 0.01° margin) and whether the air has a fold. */
+  const band = (g: GeoPosition, s: CalcSettings): { L: number; U: number; fold: boolean } => {
+    const { H, hg, app } = horizon(g, s)
+    const L = Math.min(H, hg)
+    let fold = false
+    for (let j = 1; !fold && L - 0.01 - j * 2 ** -10 >= -10; j++) fold = app(L - 0.01 - j * 2 ** -10) >= H
+    return { L, U: Math.max(H, hg), fold }
+  }
+  /** §6.2.1 (5): the reference point lies in the band and the centre moves the event's way. */
+  const accepted = (t: number, ipl: number, g: GeoPosition, s: CalcSettings, event: 'rise' | 'set', b = band(g, s)): boolean => {
+    const { L, U } = b
+    const k = refAltitude(t, ipl, g, s)
+    return (event === 'rise' ? k.rate > 0 : k.rate < 0) && L - 0.01 <= k.ref && k.ref <= U + 0.01
+  }
+  /** §6.2.1 (7), (8) run from SE's own calls: the event a refracted search from `start` returns. */
+  const ruleEvent = (start: number, ipl: number, g: GeoPosition, s: CalcSettings, event: 'rise' | 'set'): number | null => {
+    const b = band(g, s)
+    const { L, fold } = b
+    const ok = (t: number | null): t is number => t !== null && accepted(t, ipl, g, s, event, b)
+    if (!fold) {
+      const t = seEvent(start, ipl, g, s, event) // (7a)
+      if (t === null || ok(t)) return t
+    } else if (event === 'rise' && accepted(start, ipl, g, s, event, b)) {
+      const t = seEvent(start, ipl, g, s, event) // (7b)
+      if (ok(t) && t < start + 1 / 12) return t
+    }
+    const rho = 361 * Math.abs(Math.cos(g.lat * DEG)) + 20 // (8)
+    const ref = (t: number): number => trueAltitude(t, ipl, g, s).ref
+    const { jdUtMax } = ephemerisRange()
+    let x = start
+    let h = ref(x)
+    while (x < Math.min(start + 2, jdUtMax)) {
+      const next = Math.min(x + Math.max(2 ** -16, Math.abs(h - L) / rho), jdUtMax)
+      const hNext = ref(next)
+      if (event === 'set' ? h >= L && hNext < L : h < L && hNext >= L) {
+        const t = seEvent(event === 'set' ? next - 1 / 12 : x, ipl, g, s, event)
+        if (ok(t) && t > start) return t
+      }
+      x = next
+      h = hNext
+    }
+    return null
+  }
+  /**
+   * The brute-force crossing, independent of SE's search: the first instant in [t0, t1) where SE's apparent altitude
+   * of the reference point crosses H the event's way and (5) holds there; 30-s steps, then 50 halvings.
+   */
+  const bruteCrossing = (t0: number, t1: number, ipl: number, g: GeoPosition, s: CalcSettings, event: 'rise' | 'set'): number | null => {
+    const { H, app } = horizon(g, s)
+    const b = band(g, s)
+    const f = (t: number): number => app(trueAltitude(t, ipl, g, s).ref) - H
+    const crosses = (v: number, w: number): boolean => (event === 'rise' ? v < 0 && w >= 0 : v >= 0 && w < 0)
+    let t = t0
+    let v = f(t)
+    while (t < t1) {
+      const u = Math.min(t + 30 / 86400, t1)
+      const w = f(u)
+      if (crosses(v, w)) {
+        let lo = t
+        let hi = u
+        for (let i = 0; i < 50; i++) {
+          const m = (lo + hi) / 2
+          if (crosses(v, f(m))) hi = m
+          else lo = m
+        }
+        if (accepted(hi, ipl, g, s, event, b)) return hi
+      }
+      t = u
+      v = w
+    }
+    return null
+  }
+
+  /**
+   * §6.5 E(n) run from SE's own calls, window n's first event (null when it has none): the chain from A(n) − 2 h (C50);
+   * after a NONE whose 24 h end before A(n + 1) + 1 s, on from the next boundary search's start, A(n) − 2 s or
+   * A(n + 1) − 2 s; restarted 10 minutes after each event and never before A(n) − 2 s; an event within 1 s of A(n) or
+   * A(n + 1) takes v of that start (C88): the window's first search from 2 h before it when that returns an event from
+   * 2 s before it on, else the search from 2 s before it.
+   */
+  const chainEvent = (n: number, ipl: number, g: GeoPosition, s: CalcSettings, event: 'rise' | 'set', search = seEvent): number | null => {
+    const A = sunriseSearchStart(n, g.lon)
+    const A1 = sunriseSearchStart(n + 1, g.lon)
+    const beta = 1 / 86400
+    const boundary = (a: number): number => {
+      const f = search(a - 1 / 12, ipl, g, s, event)
+      if (f !== null && f >= a - 2 * beta) return f
+      const b = search(a - 2 * beta, ipl, g, s, event)
+      if (b === null) throw new Error(`no boundary event at ${a}`)
+      return b
+    }
+    let t = A - 1 / 12
+    for (;;) {
+      let e = search(t, ipl, g, s, event)
+      if (e === null) {
+        if (t + 1 >= A1 + beta) return null
+        t = t < A - 2 * beta ? A - 2 * beta : A1 - 2 * beta
+        continue
+      }
+      if (Math.abs(e - A) < beta) e = boundary(A)
+      else if (Math.abs(e - A1) < beta) e = boundary(A1)
+      if (e >= A1) return null
+      if (e >= A) return e
+      t = Math.max(e + 10 / 1440, A - 2 * beta)
+    }
+  }
+
+  it('the R14 examples: SE returns a sunrise with the Sun falling 2° below the horizon crossing; the engine finds none in the window, where the Sun never reaches it', () => {
+    const cases: [number, GeoPosition, Refracted, number, number][] = [
+      // n, place, definition, SE's R(n) (§6.2.1), the centre's true altitude there
+      [2579448, geo(89.14, 0), 'discCentreRefracted', jd(2350, 3, 10, 17, 55, 50.14), -4.053],
+      [2461107, geo(89.07, 100), 'upperLimbRefracted', jd(2026, 3, 6, 13, 18, 26.8), -5.954],
+    ]
+    for (const [n, g, def, seR, centre] of cases) {
+      const s = air(def, 1100, -100)
+      const A = sunriseSearchStart(n, g.lon)
+      const se = seEvent(A, SE.SE_SUN, g, s, 'rise') as number
+      expect(Math.abs(se - seR) * 86400, `${n}`).toBeLessThan(0.006)
+      const { hg } = horizon(g, s)
+      expect(hg).toBeCloseTo(-1.7817, 4) // R0 at 1100 hPa, −100 °C
+      expect(refAltitude(se, SE.SE_SUN, g, s).rate, `${n}`).toBeLessThan(0)
+      expect(trueAltitude(se, SE.SE_SUN, g, s).centre, `${n}`).toBeCloseTo(centre, 3)
+      expect(canonicalSunrise(n, g, s), `${n}`).toBeNull()
+      expect(canonicalSunrise(n, g, air(def, 1013.25, 15)), `${n} standard air`).toBeNull()
+      let top = -90
+      for (let t = A; t < A + 1; t += 1 / 1440) top = Math.max(top, trueAltitude(t, SE.SE_SUN, g, s).ref)
+      expect(top, `${n}`).toBeLessThan(hg - 0.05) // at most 26°/d here: no crossing hides between minutes
+    }
+  })
+
+  it('away from the poles: SE’s first sunrise lies 2° below the crossing with the Sun rising, so the direction alone does not decide; the engine’s is the crossing', () => {
+    const cases: [GeoPosition, CalcSettings, number][] = [
+      // 64.9° N at 300 m with the dip rule, 1013.25 hPa, −100 °C; Ujjain at 500 m with the dip rule, 1 hPa, −100 °C
+      [{ lat: 64.9, lon: 75.7683, elevation: 300 }, air('upperLimbRefracted', 1013.25, -100, true), 31.9],
+      [{ lat: 23.1765, lon: 75.7683, elevation: 500 }, air('upperLimbRefracted', 1, -100, true), 9.4],
+    ]
+    for (const [g, s, minutes] of cases) {
+      const start = jd(2025, 1, 1)
+      const { H, hg } = horizon(g, s)
+      const se = seEvent(start, SE.SE_SUN, g, s, 'rise') as number
+      const atSe = refAltitude(se, SE.SE_SUN, g, s)
+      expect(atSe.rate, `${g.lat}`).toBeGreaterThan(0)
+      expect(atSe.ref, `${g.lat}`).toBeLessThan(Math.min(H, hg) - 1.9)
+      expect(band(g, s).fold, `${g.lat}`).toBe(true)
+      const e = nextSunEvent(start, g, s, 'rise') as number
+      expect(e, `${g.lat}`).toBe(ruleEvent(start, SE.SE_SUN, g, s, 'rise'))
+      expect((e - se) * 1440, `${g.lat}`).toBeCloseTo(minutes, 1)
+      const atE = refAltitude(e, SE.SE_SUN, g, s)
+      expect(atE.rate, `${g.lat}`).toBeGreaterThan(0)
+      expect(Math.abs(atE.ref - hg), `${g.lat}`).toBeLessThan(3.1e-4)
+    }
+  })
+
+  it('below 80 hPa SE’s refraction is negative: in air without a fold the engine’s events are SE’s slow-search results, bit for bit, at h_g; at −100 °C the air has a fold and they are rule 7’s', () => {
+    const ujjain = { lat: 23.1765, lon: 75.7683, elevation: 500 }
+    const start = jd(2025, 1, 1)
+    for (const P of [1, 50, 79]) {
+      for (const T of [-100, 15, 100]) {
+        for (const def of ['discCentreRefracted', 'upperLimbRefracted'] as const) {
+          for (const useElevation of [false, true]) {
+            const s = air(def, P, T, useElevation)
+            const { fold } = band(ujjain, s)
+            const { hg } = horizon(ujjain, s)
+            expect(fold, `${P} ${T} ${useElevation}`).toBe(T === -100)
+            for (const event of ['rise', 'set'] as const) {
+              const at = `${P} ${T} ${def} ${useElevation} ${event}`
+              const e = nextSunEvent(start, ujjain, s, event) as number
+              if (fold) {
+                expect(e, at).toBe(ruleEvent(start, SE.SE_SUN, ujjain, s, event))
+                expect(accepted(e, SE.SE_SUN, ujjain, s, event), at).toBe(true)
+              } else {
+                expect(e, at).toBe(seEvent(start, SE.SE_SUN, ujjain, s, event))
+              }
+              // At sea level the slow search stops at h_g (= H here). SE's fast search, which it ran here before C51,
+              // stopped at its own level instead, up to 0.138° above (40 s at 1 hPa and −100 °C).
+              if (!useElevation) expect(Math.abs(refAltitude(e, SE.SE_SUN, ujjain, s).ref - hg), at).toBeLessThan(3.1e-4)
+            }
+          }
+        }
+      }
+    }
+  })
+
+  it('in usual air the engine’s events are SE’s, bit for bit: Sun and Moon, rise and set, with and without the dip rule', () => {
+    const places: GeoPosition[] = [
+      { lat: 23.1765, lon: 75.7683, elevation: 500 },
+      { lat: 51.5072, lon: -0.1276, elevation: 0 },
+      { lat: 69.6492, lon: 18.9553, elevation: 100 },
+      { lat: -33.8688, lon: 151.2093, elevation: 50 },
+      { lat: 78.2232, lon: 15.6267, elevation: 10 },
+    ]
+    for (const g of places) {
+      for (const [P, T] of [[1013.25, 15], [900, -20], [1050, 35], [0, 0]] as const) {
+        for (const def of ['discCentreRefracted', 'upperLimbRefracted'] as const) {
+          for (const useElevation of [false, true]) {
+            const s = air(def, P, T, useElevation)
+            for (const n of [2460677, 2460770, 2460850, 2460940]) {
+              const A = sunriseSearchStart(n, g.lon)
+              for (const event of ['rise', 'set'] as const) {
+                const at = `${g.lat} ${P} ${T} ${def} ${useElevation} ${n} ${event}`
+                expect(nextSunEvent(A, g, s, event), at).toBe(seEvent(A, SE.SE_SUN, g, s, event))
+                const moon = chainEvent(n, SE.SE_MOON, g, s, event)
+                if (moon !== null) expect(nextMoonEvent(A, g, s, event), `${at} moon`).toBe(moon)
+              }
+            }
+          }
+        }
+      }
+    }
+  })
+
+  it('near the pole in 1100 hPa and −100 °C SE returns false sunrises and false sunsets; every event the engine returns crosses h_g the right way, and a window without one has no crossing', () => {
+    const seFalse = { rise: 0, set: 0 }
+    const found = { rise: 0, set: 0 }
+    for (const def of ['discCentreRefracted', 'upperLimbRefracted'] as const) {
+      const s = air(def, 1100, -100)
+      for (const g of [geo(89.0, 0), geo(-89.4, 270)]) {
+        const { hg } = horizon(g, s)
+        for (let n = 2461042; n < 2461407; n += 9) {
+          const A = sunriseSearchStart(n, g.lon)
+          for (const event of ['rise', 'set'] as const) {
+            const at = `${def} ${g.lat} ${n} ${event}`
+            const sign = event === 'rise' ? 1 : -1
+            const se = seEvent(A, SE.SE_SUN, g, s, event)
+            if (se !== null && se < A + 1) {
+              const k = refAltitude(se, SE.SE_SUN, g, s)
+              if (k.rate * sign <= 0 || k.ref < hg - 0.01) seFalse[event]++
+            }
+            const e = nextSunEvent(A, g, s, event)
+            if (e !== null && e < A + 1) {
+              found[event]++
+              const k = refAltitude(e, SE.SE_SUN, g, s)
+              expect(k.rate * sign, at).toBeGreaterThan(0)
+              expect(Math.abs(k.ref - hg), at).toBeLessThan(3.1e-4)
+            } else {
+              // no event in [A, A + 1): the reference point never crosses h_g the right way (5-min samples, ≤ 27°/d)
+              let prev = trueAltitude(A, SE.SE_SUN, g, s).ref - hg
+              for (let t = A + 1 / 288; t < A + 1; t += 1 / 288) {
+                const cur = trueAltitude(t, SE.SE_SUN, g, s).ref - hg
+                expect(sign * prev < 0 && sign * cur >= 0, `${at} ${t}`).toBe(false)
+                prev = cur
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(seFalse.rise).toBeGreaterThan(0)
+    expect(seFalse.set).toBeGreaterThan(0)
+    expect(found.rise).toBeGreaterThan(0)
+    expect(found.set).toBeGreaterThan(0)
+  })
+
+  /** The event crosses h_g (within SE's convergence and bisection) with the centre moving the event's way. */
+  const expectCrossing = (t: number | null, ipl: number, g: GeoPosition, s: CalcSettings, event: 'rise' | 'set', at: string, hg = horizon(g, s).hg): void => {
+    expect(t, at).not.toBeNull()
+    const k = refAltitude(t as number, ipl, g, s)
+    expect(event === 'rise' ? k.rate > 0 : k.rate < 0, `${at} direction`).toBe(true)
+    expect(Math.abs(k.ref - hg), `${at} at h_g`).toBeLessThan(3.1e-4)
+  }
+
+  it('the march recovers a sunset SE’s search skips: 45° N, 1000 m with the dip rule, 1013.25 hPa, −40 °C (review 1)', () => {
+    const g = { lat: 45, lon: 0, elevation: 1000 }
+    const s = air('discCentreRefracted', 1013.25, -40, true)
+    expect(band(g, s).fold).toBe(true)
+    const R = canonicalSunrise(2461074, g, s) as number
+    // SE's first setting after R lies in the fold, 1.74° below L: (5) rejects it
+    const se = seEvent(R, SE.SE_SUN, g, s, 'set') as number
+    expect(accepted(se, SE.SE_SUN, g, s, 'set')).toBe(false)
+    expect(trueAltitude(se, SE.SE_SUN, g, s).ref).toBeLessThan(band(g, s).L - 1.7)
+    const day = sunTimesOnCivilDate(2026, 2, 2, g, s)
+    expect(day.sunrise).toBe(R)
+    expect(day.sunset).toBe(ruleEvent(R, SE.SE_SUN, g, s, 'set'))
+    // the brute-force crossing (COMPUTED, $SCRATCH/port/c/c1-r3/truth45.mjs: SE's apparent altitude of the centre
+    // against H at 1-s steps, then 50 halvings); SE's bisection puts its event within 6.9 ms of it
+    expect(Math.abs((day.sunset as number) - 2461074.2197269294) * 86400).toBeLessThan(0.007)
+    expectCrossing(day.sunset, SE.SE_SUN, g, s, 'set', 'sunset')
+  })
+
+  it('Nagqu (31.48° N 92.06° E, 4500 m with the dip rule, 1013.25 hPa, −25 °C): every civil day of 2026 has a sunrise and a sunset, each crossing h_g the right way (review 1)', () => {
+    const g = { lat: 31.48, lon: 92.06, elevation: 4500 }
+    for (const def of ['discCentreRefracted', 'upperLimbRefracted'] as const) {
+      const s = air(def, 1013.25, -25, true)
+      expect(band(g, s).fold, def).toBe(true)
+      const { hg } = horizon(g, s)
+      for (let d = Date.UTC(2026, 0, 1); d < Date.UTC(2027, 0, 1); d += 86400000) {
+        const day = new Date(d)
+        const at = `${def} ${day.toISOString().slice(0, 10)}`
+        const t = sunTimesOnCivilDate(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), g, s)
+        expectCrossing(t.sunrise, SE.SE_SUN, g, s, 'rise', `${at} sunrise`, hg)
+        expectCrossing(t.sunset, SE.SE_SUN, g, s, 'set', `${at} sunset`, hg)
+      }
+    }
+  })
+
+  it('the march finds a sunrise whose real crossing SE’s search steps over: 47.9° N 77° E, 4500 m with the dip rule, 1013.25 hPa, −25 °C (review 1)', () => {
+    const g = { lat: 47.9, lon: 77, elevation: 4500 }
+    for (const def of ['discCentreRefracted', 'upperLimbRefracted'] as const) {
+      const s = air(def, 1013.25, -25, true)
+      const A = sunriseSearchStart(2461198, g.lon)
+      const se = seEvent(A, SE.SE_SUN, g, s, 'rise') as number
+      expect(accepted(se, SE.SE_SUN, g, s, 'rise'), def).toBe(false) // in the fold, 0.64° below h_g, rising
+      const R = canonicalSunrise(2461198, g, s)
+      expect(R, def).toBe(ruleEvent(A, SE.SE_SUN, g, s, 'rise'))
+      expect(((R as number) - se) * 1440, def).toBeGreaterThan(4) // after SE's false one
+      expectCrossing(R, SE.SE_SUN, g, s, 'rise', def)
+    }
+  })
+
+  it('the march finds a sunrise where SE’s search returns none: 63.5° N, 1000 m with the dip rule, 1013.25 hPa, −40 °C', () => {
+    const g = { lat: 63.5, lon: 0, elevation: 1000 }
+    const s = air('discCentreRefracted', 1013.25, -40, true)
+    const A = sunriseSearchStart(2461227, g.lon)
+    expect(seEvent(A, SE.SE_SUN, g, s, 'rise')).toBeNull()
+    const R = canonicalSunrise(2461227, g, s)
+    expect(R).toBe(ruleEvent(A, SE.SE_SUN, g, s, 'rise'))
+    expectCrossing(R, SE.SE_SUN, g, s, 'rise', 'sunrise')
+  })
+
+  it('the march takes a grazing sunrise: the reference point dips under L for 7 minutes (64.9° N, 1000 m with the dip rule, 1100 hPa, −100 °C, upper limb)', () => {
+    const g = { lat: 64.9, lon: 75.7683, elevation: 1000 }
+    const s = air('upperLimbRefracted', 1100, -100, true)
+    const { L } = band(g, s)
+    const A = sunriseSearchStart(2461231, g.lon)
+    const R = canonicalSunrise(2461231, g, s) as number
+    expect(R).toBe(ruleEvent(A, SE.SE_SUN, g, s, 'rise'))
+    expectCrossing(R, SE.SE_SUN, g, s, 'rise', 'sunrise')
+    expect(trueAltitude(R - 4 / 1440, SE.SE_SUN, g, s).ref).toBeLessThan(L) // under L, falling to its lowest point
+    expect(trueAltitude(R - 10 / 1440, SE.SE_SUN, g, s).ref).toBeGreaterThan(L) // above L 10 minutes before
+    expect(Math.abs(R - (seEvent(A, SE.SE_SUN, g, s, 'rise') as number)) * 86400).toBeLessThan(0.007)
+  })
+
+  it('a rising searched from inside the band, where the reference point is already above L, is SE’s search from the start (7b): 70° N and Ujjain, −500 m under useElevation (no dip rule), 1 hPa, −100 °C', () => {
+    // At −500 m without the dip rule SE's slow search puts the rising at h_g = 0.138° above L = H = 0.
+    for (const g of [{ lat: 70, lon: 0, elevation: -500 }, { lat: 23.1765, lon: 75.7683, elevation: -500 }]) {
+      for (const def of ['discCentreRefracted', 'upperLimbRefracted'] as const) {
+        const at = `${g.lat} ${def}`
+        const s = air(def, 1, -100, true)
+        const { L, fold } = band(g, s)
+        expect(fold, at).toBe(true)
+        const R = canonicalSunrise(2461074, g, s) as number
+        const start = R - 15 / 86400
+        // 15 s before R the reference point is above L, rising, in the band: the march alone would see no crossing
+        expect(trueAltitude(start, SE.SE_SUN, g, s).ref, at).toBeGreaterThan(L + 0.05)
+        expect(accepted(start, SE.SE_SUN, g, s, 'rise'), at).toBe(true)
+        const e = nextSunEvent(start, g, s, 'rise') as number
+        expect(e, at).toBe(seEvent(start, SE.SE_SUN, g, s, 'rise'))
+        expect(e, at).toBe(ruleEvent(start, SE.SE_SUN, g, s, 'rise'))
+        const truth = bruteCrossing(R - 1 / 24, R + 1 / 24, SE.SE_SUN, g, s, 'rise') as number
+        expect(Math.abs(e - truth) * 86400, at).toBeLessThan(0.007)
+        expect(Math.abs(R - truth) * 86400, at).toBeLessThan(0.007)
+      }
+    }
+  })
+
+  it('(7b) keeps SE’s result only within 2 h of the start: 3 s after a 70° N sunrise (−500 m, 1 hPa, −100 °C) the start lies in the band and SE’s result, the next day’s sunrise, passes (5), so the bound alone sends the search to the march, which finds that sunrise (C1-oracle’s case)', () => {
+    const g = { lat: 70, lon: 0, elevation: -500 }
+    // definition, window n: SE's result from R(n) + 3 s passes (5) here (COMPUTED, $SCRATCH/port/c/c1-w3r/p7b.mjs; on
+    // other days it is a false event below the band, which (5) rejects with or without the bound)
+    const rows: [Refracted, number][] = [['discCentreRefracted', 2461075], ['upperLimbRefracted', 2461074]]
+    for (const [def, n] of rows) {
+      const s = air(def, 1, -100, true)
+      const R = canonicalSunrise(n, g, s) as number
+      const start = R + 3 / 86400
+      expect(accepted(start, SE.SE_SUN, g, s, 'rise'), def).toBe(true)
+      const se = seEvent(start, SE.SE_SUN, g, s, 'rise') as number
+      expect(se - start, def).toBeGreaterThan(1 / 12) // beyond (7b)'s 2 h
+      expect(accepted(se, SE.SE_SUN, g, s, 'rise'), def).toBe(true) // (5) passes it: only the bound rejects it
+      const e = nextSunEvent(start, g, s, 'rise') as number
+      expect(e, def).toBe(ruleEvent(start, SE.SE_SUN, g, s, 'rise'))
+      expect(e, def).not.toBe(se) // the march's search, not (7b)'s
+      expect(Math.abs(e - se) * 86400, def).toBeLessThan(0.014) // both halve the next day's crossing
+      expect(e - R, def).toBeGreaterThan(0.99)
+      expect(e - R, def).toBeLessThan(1)
+      expectCrossing(e, SE.SE_SUN, g, s, 'rise', def)
+      const truth = bruteCrossing(e - 1 / 24, e + 1 / 24, SE.SE_SUN, g, s, 'rise') as number
+      expect(Math.abs(e - truth) * 86400, def).toBeLessThan(0.007)
+    }
+  })
+
+  /** The sunrises C1 review 2 found the march losing under SE's fast search: place, definition, P, T, the window n. */
+  const fastLost: [string, GeoPosition, Refracted, number, number, number][] = [
+    ['Fairbanks', geo(64.84, -147.72), 'upperLimbRefracted', 1013.25, -50, 2461042],
+    ['Yakutsk', geo(62.03, 129.73), 'upperLimbRefracted', 1013.25, -50, 2461368],
+    ['Yakutsk', geo(62.03, 129.73), 'discCentreRefracted', 1013.25, -50, 2461391],
+    ['Moscow', geo(55.75, 37.62), 'upperLimbRefracted', 1013.25, -50, 2461381],
+    ['64.9° N', geo(64.9, 0), 'discCentreRefracted', 1100, -60, 2461042],
+  ]
+
+  it('(7c) under SE’s slow search at every latitude (C51): the sunrises the march lost under SE’s fast search (C1 review 2) are each within 7 ms of the crossing, and the day has a sunset and a vara', () => {
+    for (const [name, g, def, P, T, n] of fastLost) {
+      const at = `${name} ${def} ${n}`
+      const s = air(def, P, T)
+      expect(band(g, s).fold, at).toBe(true)
+      const A = sunriseSearchStart(n, g.lon)
+      const R = canonicalSunrise(n, g, s) as number
+      expect(R, at).toBe(ruleEvent(A, SE.SE_SUN, g, s, 'rise'))
+      const truth = bruteCrossing(A, A + 1, SE.SE_SUN, g, s, 'rise') as number
+      expect(Math.abs(R - truth) * 86400, at).toBeLessThan(0.007)
+      expectCrossing(R, SE.SE_SUN, g, s, 'rise', at)
+      const day = hinduDayAt(R + 1 / 24, g, s)
+      expect(day.sunrise, at).toBe(R)
+      expect(day.sunset, at).not.toBeNull()
+      expect(day.vara, at).not.toBeNull()
+    }
+    const yakutsk = sunTimesOnCivilDate(2026, 12, 16, geo(62.03, 129.73), air('discCentreRefracted', 1013.25, -50))
+    expect(yakutsk.sunrise).toBe(canonicalSunrise(2461391, geo(62.03, 129.73), air('discCentreRefracted', 1013.25, -50)))
+    expect(yakutsk.sunset).not.toBeNull()
+  })
+
+  it('every sunrise of 2026 at Fairbanks (64.84° N, sea level, 1013.25 hPa, −50 °C, upper limb) exists and crosses h_g the right way; under SE’s fast search the march lost 36 (C1 review 2)', () => {
+    const g = geo(64.84, -147.72)
+    const s = air('upperLimbRefracted', 1013.25, -50)
+    expect(band(g, s).fold).toBe(true)
+    const { hg } = horizon(g, s)
+    for (let n = 2461042; n < 2461407; n++) expectCrossing(canonicalSunrise(n, g, s), SE.SE_SUN, g, s, 'rise', `${n}`, hg)
+  })
+
+  it('C51: at 65.0° N in 1013.25 hPa and −60 °C every third sunrise of 2026–2027 is rule 7’s and crosses h_g, where SE’s fast search put some over a minute from it (upper limb)', () => {
+    const g = geo(65, 0)
+    const s = air('upperLimbRefracted', 1013.25, -60)
+    expect(band(g, s).fold).toBe(true)
+    const { hg } = horizon(g, s)
+    let fastOff = 0
+    for (let n = 2461042; n < 2461772; n += 3) {
+      const A = sunriseSearchStart(n, 0)
+      const R = canonicalSunrise(n, g, s) as number
+      expect(R, `${n}`).toBe(ruleEvent(A, SE.SE_SUN, g, s, 'rise'))
+      expectCrossing(R, SE.SE_SUN, g, s, 'rise', `${n}`, hg)
+      // SE's fast search (rise_trans without SE_BIT_FORCE_SLOW_METHOD), which the engine ran here before C51
+      const fast = rise_trans(A, SE.SE_SUN, null, SE.SEFLG_SWIEPH, SE.SE_CALC_RISE, [0, 65, 0], 1013.25, -60)
+      if (fast.flag === 0) fastOff = Math.max(fastOff, Math.abs(fast.data - R) * 86400)
+    }
+    expect(fastOff).toBeGreaterThan(60)
+  })
+
+  it('the Moon in air with a fold at 59.5° N (1013.25 hPa, −50 °C, upper limb): the moonrise of 2026-04-07 is rule 7’s from the window’s chain (C50) and lies within 7 ms of the crossing', () => {
+    const g = geo(59.5, 0)
+    const s = air('upperLimbRefracted', 1013.25, -50)
+    expect(band(g, s).fold).toBe(true)
+    const A = sunriseSearchStart(2461138, g.lon)
+    const e = nextMoonEvent(A, g, s, 'rise') as number
+    expect(e).toBe(chainEvent(2461138, SE.SE_MOON, g, s, 'rise', ruleEvent))
+    expect(e).toBeLessThan(sunriseSearchStart(2461139, g.lon))
+    const rises = moonEventsBetween(2461137, 2461138.5, g, s).filter((m) => m.kind === 'rise')
+    expect(rises.map((m) => m.jdUt)).toContain(e)
+    const truth = bruteCrossing(A, A + 1, SE.SE_MOON, g, s, 'rise') as number
+    expect(Math.abs(e - truth) * 86400).toBeLessThan(0.007)
+  })
+
+  it('§6.5 "The crossing’s side" in air with a fold: at 51.489162681° N 25° E (1013.25 hPa, −50 °C, disc centre) the moonset whose crossing lies 1.0 ms after A(n) takes F(n), rule 7’s march, 0.5 ms before A(n); it is listed once, in window n − 1, and nextMoonEvent from A(n) gives the next day’s (C1 wave 4 review 1)', () => {
+    const g = geo(51.489162681, 25)
+    const s = air('discCentreRefracted', 1013.25, -50)
+    expect(band(g, s).fold).toBe(true)
+    const n = 2460590
+    const A = sunriseSearchStart(n, g.lon) // 2024-10-05 18:00 LMT
+    const c = bruteCrossing(A - 1 / 24, A + 1 / 24, SE.SE_MOON, g, s, 'set') as number
+    expect((c - A) * 86400).toBeGreaterThan(0)
+    expect((c - A) * 86400).toBeLessThan(0.002)
+    // F(n) is rule 7 from A(n) − 2 h. In air with a fold that is the march, whose SE search starts 2 h before the
+    // march's sample just past the crossing: its 2-h grid does not hold A(n), and its value falls before A(n). SE's own
+    // search from A(n) − 2 h, which rule 7 does not take here, has a sample at A(n) and falls after it.
+    const f = ruleEvent(A - 1 / 12, SE.SE_MOON, g, s, 'set') as number
+    expect(Math.abs(f - c) * 86400).toBeLessThan(0.007)
+    expect(f).toBeLessThan(A)
+    expect(seEvent(A - 1 / 12, SE.SE_MOON, g, s, 'set') as number).toBeGreaterThan(A)
+    // listed once, at F(n)'s value, in window n − 1, the window of its value; rises and sets alternate
+    const events = moonEventsBetween(A - 0.5, A + 0.5, g, s)
+    events.slice(1).forEach((x, i) => expect(x.kind).not.toBe((events[i] as MoonEvent).kind))
+    expect(events.filter((x) => x.kind === 'set' && Math.abs(x.jdUt - c) < 1 / 86400).map((x) => x.jdUt)).toEqual([f])
+    const inWindow = (m: number): number =>
+      moonEventsBetween(sunriseSearchStart(m, g.lon), sunriseSearchStart(m + 1, g.lon), g, s).filter((x) => x.jdUt === f).length
+    expect([inWindow(n - 1), inWindow(n)]).toEqual([1, 0])
+    // nextMoonEvent gives it from every instant up to its value. From A(n), after the value though before the crossing,
+    // it gives the next day's moonset: the limit §6.5 states for air with a fold.
+    for (const t of [A - 1 / 24, A - 1 / 1440, f]) expect(nextMoonEvent(t, g, s, 'set'), `${t}`).toBe(f)
+    expect(nextMoonEvent(A, g, s, 'set') as number).toBeGreaterThan(A + 0.5)
+  })
+
+  it('§6.5 E(n): the chain starts at A(n) − 2 h (C50) and never restarts before A(n) − 2 s, b(n)’s start (C1 wave 3 review and review 2): Ujjain and Trondheim, 1013.25 hPa, 15 °C, upper limb', () => {
+    const s = air('upperLimbRefracted', 1013.25, 15)
+    // Ujjain, window 2461044: the first search finds the previous moonrise 1.8 h before A(n) and drops it. The chain
+    // restarts at A(n) − 2 s, so the window's moonrise is SE's search from there, bit for bit; a search from A(n) and
+    // a restart 10 minutes after the previous moonrise, as C50 was first written, halve the crossing on other brackets.
+    const uj = geo(23.1765, 75.7683)
+    const A = sunriseSearchStart(2461044, uj.lon)
+    const previous = seEvent(A - 1 / 12, SE.SE_MOON, uj, s, 'rise') as number
+    expect(previous).toBeLessThan(A - 10 / 1440)
+    const fromFloor = seEvent(A - 2 / 86400, SE.SE_MOON, uj, s, 'rise') as number
+    expect(seEvent(previous + 10 / 1440, SE.SE_MOON, uj, s, 'rise')).not.toBe(fromFloor)
+    expect(seEvent(A, SE.SE_MOON, uj, s, 'rise')).not.toBe(fromFloor)
+    expect(chainEvent(2461044, SE.SE_MOON, uj, s, 'rise')).toBe(fromFloor)
+    expect(nextMoonEvent(A, uj, s, 'rise')).toBe(fromFloor)
+    const rises = moonEventsBetween(A, sunriseSearchStart(2461045, uj.lon), uj, s).filter((m) => m.kind === 'rise')
+    expect(rises.map((m) => m.jdUt)).toEqual([fromFloor])
+    expect(Math.abs(fromFloor - (bruteCrossing(A, A + 1, SE.SE_MOON, uj, s, 'rise') as number)) * 86400).toBeLessThan(0.007)
+    // Trondheim, window 2461298: the previous moonset lies 1.8 minutes before A(n), so the restart 10 minutes after it
+    // follows A(n), and its moonset differs from a search from A(n) in the last bits (COMPUTED,
+    // $SCRATCH/port/c/c1-w3r/c50b.mjs: 2 of 730 windows and kinds of 2026 here); each lies within 7 ms of the crossing
+    const tr = geo(63.4305, 10.3951)
+    const B = sunriseSearchStart(2461298, tr.lon)
+    const previousSet = seEvent(B - 1 / 12, SE.SE_MOON, tr, s, 'set') as number
+    expect(B - previousSet).toBeGreaterThan(0)
+    expect(B - previousSet).toBeLessThan(10 / 1440)
+    const chained = seEvent(previousSet + 10 / 1440, SE.SE_MOON, tr, s, 'set') as number
+    const fromB = seEvent(B, SE.SE_MOON, tr, s, 'set') as number
+    expect(chained).not.toBe(fromB)
+    expect(chainEvent(2461298, SE.SE_MOON, tr, s, 'set')).toBe(chained)
+    expect(nextMoonEvent(B, tr, s, 'set')).toBe(chained)
+    const truth = bruteCrossing(B, B + 1, SE.SE_MOON, tr, s, 'set') as number
+    expect(Math.abs(chained - truth) * 86400).toBeLessThan(0.007)
+    expect(Math.abs(fromB - truth) * 86400).toBeLessThan(0.007)
+  })
+
+  it('the march evaluates no altitude past the ephemeris range: 89° N in 1100 hPa and −100 °C, the last windows have no sunrise, as in usual air', () => {
+    const g = geo(89, 0)
+    const { jdUtMax } = ephemerisRange()
+    for (const s of [air('discCentreRefracted', 1100, -100), air('discCentreRefracted', 1013.25, 15)]) {
+      for (const n of [2597640, 2597641]) {
+        expect(sunriseSearchStart(n, g.lon) + 1, `${n}`).toBeLessThan(jdUtMax) // the window lies inside the range
+        expect(canonicalSunrise(n, g, s), `${s.core.sunrise.temperatureC} ${n}`).toBeNull()
+      }
+    }
+  })
+})
+
+describe('astro-core §6.2 observer range', () => {
+  /** The code of the EphemerisError `f` throws, or null when it returns. */
+  const codeOf = (f: () => unknown): string | null => {
+    try {
+      f()
+      return null
+    } catch (e) {
+      return e instanceof EphemerisError ? e.code : String(e)
+    }
+  }
+  const t = jd(2026, 3, 1)
+
+  it('an observer below −500 m or above 25 000 m makes every rise and set search throw INVALID_INPUT, at every latitude; SE’s slow search refuses it', () => {
+    for (const lat of [70, 45]) {
+      for (const elevation of [-600, 25001]) {
+        for (const definition of ['hinduGeometric', 'discCentreRefracted', 'upperLimbRefracted'] as const) {
+          const g = { lat, lon: 0, elevation }
+          const s = mergeCalcSettings({ core: { sunrise: { definition, useElevation: true } } })
+          for (const event of ['rise', 'set'] as const) {
+            const at = `${lat} ${elevation} ${definition} ${event}`
+            expect(codeOf(() => nextSunEvent(t, g, s, event)), `${at} Sun`).toBe('INVALID_INPUT')
+            expect(codeOf(() => nextMoonEvent(t, g, s, event)), `${at} Moon`).toBe('INVALID_INPUT')
+          }
+          // without useElevation the searches take 0 m
+          const flat = mergeCalcSettings({ core: { sunrise: { definition } } })
+          expect(nextSunEvent(t, g, flat, 'rise'), `${lat} ${elevation} ${definition} at 0 m`).not.toBeNull()
+        }
+      }
+    }
+    // SE's slow search (beyond 65° for the Sun) returns flag −1 for −600 m: the reason for the range
+    const r = rise_trans(t, SE.SE_SUN, null, SE.SEFLG_SWIEPH, SE.SE_CALC_RISE, [0, 70, -600], 1013.25, 15)
+    expect(r.flag).toBe(-1)
+  })
+
+  it('−500 m and 25 000 m are inside the range', () => {
+    for (const elevation of [-500, 25000]) {
+      for (const definition of ['hinduGeometric', 'discCentreRefracted', 'upperLimbRefracted'] as const) {
+        const s = mergeCalcSettings({ core: { sunrise: { definition, useElevation: true } } })
+        const g = { lat: 70, lon: 0, elevation }
+        expect(codeOf(() => nextSunEvent(t, g, s, 'rise')), `${elevation} ${definition} Sun`).toBeNull()
+        expect(codeOf(() => nextMoonEvent(t, g, s, 'rise')), `${elevation} ${definition} Moon`).toBeNull()
+      }
+    }
   })
 })
 
@@ -931,5 +1803,135 @@ describe('astro-core §6.5 moonrise and moonset', () => {
     expect(nextMoonEvent(e.jdUt, DELHI, S, e.kind)).toBe(e.jdUt)
     for (let k = 1; k <= 40; k++) expect(nextMoonEvent(e.jdUt - k * 0.0227, DELHI, S, e.kind)).toBe(e.jdUt)
     expect(nextMoonEvent(e.jdUt + 1e-9, DELHI, S, e.kind)).toBeGreaterThan(e.jdUt + 0.9)
+  })
+
+  const UPPER = mergeCalcSettings({ core: { sunrise: { definition: 'upperLimbRefracted' } } })
+  /** SE's own Moon search, called as the engine calls it at sea level without `useElevation` (§6.5 "The SE call"). */
+  const seMoon = (start: number, g: GeoPosition, s: CalcSettings, kind: MoonEventKind): number | null => {
+    const { definition, pressureHPa: P, temperatureC: T } = s.core.sunrise
+    const bits = { hinduGeometric: SE.SE_BIT_DISC_CENTER | SE.SE_BIT_NO_REFRACTION, discCentreRefracted: SE.SE_BIT_DISC_CENTER, upperLimbRefracted: 0 }[definition]
+    const rsmi = (kind === 'rise' ? SE.SE_CALC_RISE : SE.SE_CALC_SET) | bits | SE.SE_BIT_FORCE_SLOW_METHOD
+    const r = rise_trans(start, SE.SE_MOON, null, SE.SEFLG_SWIEPH, rsmi, [g.lon, g.lat, 0], P, T)
+    if (r.flag === -1) throw new Error(r.error)
+    return r.flag === -2 ? null : r.data
+  }
+  /**
+   * Brute force, independent of SE's search: every moonrise and moonset in [t0, t1), where the quantity SE's search
+   * halves crosses 0 (under `hinduGeometric` the topocentric centre's true altitude; under `upperLimbRefracted` SE's
+   * apparent altitude of the upper limb, in air without a fold, where rule 7 (a) keeps SE's result). 30-s steps, then
+   * 50 halvings.
+   */
+  const moonCrossings = (t0: number, t1: number, g: GeoPosition, s: CalcSettings): MoonEvent[] => {
+    const { definition, pressureHPa: P, temperatureC: T } = s.core.sunrise
+    const pos: [number, number, number] = [g.lon, g.lat, 0]
+    const f = (t: number): number => {
+      set_topo(g.lon, g.lat, 0)
+      const d = calc_ut(t, SE.SE_MOON, SE.SEFLG_SWIEPH | SE.SEFLG_EQUATORIAL | SE.SEFLG_TOPOCTR).data as number[]
+      const [ra, dec, dist] = [d[0] as number, d[1] as number, d[2] as number]
+      const centre = azalt(t, SE.SE_EQU2HOR, pos, P, T, [ra, dec, dist])[1]
+      if (definition === 'hinduGeometric') return centre
+      const limb = centre + (Math.asin(1737.5 / (SE.SE_AUNIT_TO_KM * dist)) * 180) / Math.PI
+      return refrac_extended(limb, 0, P, T, 0.0065, SE.SE_TRUE_TO_APP).data
+    }
+    const out: MoonEvent[] = []
+    let t = t0
+    let v = f(t)
+    while (t < t1) {
+      const u = Math.min(t + 30 / 86400, t1)
+      const w = f(u)
+      if (v < 0 !== w < 0) {
+        let lo = t
+        let hi = u
+        for (let i = 0; i < 50; i++) {
+          const m = (lo + hi) / 2
+          if (f(m) < 0 === v < 0) lo = m
+          else hi = m
+        }
+        out.push({ kind: w >= 0 ? 'rise' : 'set', jdUt: hi })
+      }
+      t = u
+      v = w
+    }
+    return out
+  }
+
+  it('a short appearance or disappearance late in a window belongs to it: the events C50’s chain as first written lost at 60.5° to 63.4° N in the 2024–2026 major lunar standstill (C1 wave 3 review)', () => {
+    // place, settings, window n, kind, the event, SE's first search of the window (from A(n) − 2 h) finding NONE (true)
+    // or the previous event of its kind before A(n) (false) (C1 wave 3 review, $SCRATCH/port/c/c1-w3-adv-astro/moongraze.mjs)
+    const cases: [string, GeoPosition, CalcSettings, number, MoonEventKind, number, boolean][] = [
+      ['Trondheim', geo(63.4305, 10.3951), S, 2460918, 'rise', 2460918.1589039, true],
+      ['Anchorage', geo(61.2181, -149.9003), S, 2460564, 'rise', 2460564.646939, true],
+      ['Anchorage', geo(61.2181, -149.9003), S, 2461301, 'rise', 2461301.619765, true],
+      ['60.5° N 25° E', geo(60.5, 25), S, 2460948, 'rise', 2460948.151447, false],
+      ['63° N 25° E', geo(63, 25), S, 2461316, 'set', 2461316.133978, true],
+      ['62° N 25° E, upper limb', geo(62, 25), UPPER, 2461316, 'set', 2461316.119847, true],
+    ]
+    for (const [name, g, s, n, kind, pinned, firstNone] of cases) {
+      const at = `${name} ${n} ${kind}`
+      const A = sunriseSearchStart(n, g.lon)
+      const A1 = sunriseSearchStart(n + 1, g.lon)
+      const events = moonEventsBetween(A, A1, g, s)
+      const truth = moonCrossings(A, A1, g, s)
+      expect(events.map((x) => x.kind), at).toEqual(truth.map((x) => x.kind))
+      events.forEach((x, i) => expect(Math.abs(x.jdUt - (truth[i] as MoonEvent).jdUt) * 86400, at).toBeLessThan(0.007))
+      const found = events.find((x) => x.kind === kind && Math.abs(x.jdUt - pinned) < 2e-6)
+      expect(found, at).toBeDefined()
+      const e = (found as MoonEvent).jdUt
+      // past A(n) + 22 h, beyond what the window's first search, from A(n) − 2 h, finds for certain (§6.5 "What one
+      // search sees"); it misses this event, and so does a restart 10 minutes after the previous one
+      expect(e - A, at).toBeGreaterThan(22 / 24)
+      const first = seMoon(A - 1 / 12, g, s, kind)
+      if (firstNone) expect(first, at).toBeNull()
+      else {
+        expect(first as number, at).toBeLessThan(A - 10 / 1440)
+        const restart = seMoon((first as number) + 10 / 1440, g, s, kind)
+        expect(restart === null || restart >= A1, at).toBe(true)
+      }
+      // the chain's search from b(n)'s start, A(n) − 2 s, finds it
+      expect(e, at).toBe(seMoon(A - 2 / 86400, g, s, kind))
+      expect(nextMoonEvent(A, g, s, kind), at).toBe(events.find((x) => x.kind === kind)?.jdUt)
+      expect(nextMoonEvent(e - 1 / 24, g, s, kind), at).toBe(e)
+    }
+  })
+
+  it('a moonrise whose crossing lies 1 ms after A(n) is listed once, at the value of window n’s first search, on the crossing’s side of A(n), from every query instant: 67.0774° N and 62.7308° N 25° E, September 2024 (C1 wave 3 review 2, Port-C ruling C88)', () => {
+    // Moonrises less than 24 h apart: window n − 1 keeps a moonrise after A(n − 1) and restarts 10 minutes after it,
+    // so its search halves the next crossing on another 2-h grid than window n's first search, from A(n) − 2 h. Before
+    // the boundary rule window n − 1 listed this moonrise at A(n) − 4.4 ms and window n at A(n) + 6.9 ms
+    // ($SCRATCH/port/c/c1-w3r2-astro/dup.mjs, edge.mjs); under the rule's first form, b(n), at A(n) − 1.85 ms, before
+    // A(n) though the crossing follows it, so nextMoonEvent from A(n) gave the next day's moonrise.
+    for (const [g, n] of [[geo(67.07741172, 25), 2460574], [geo(62.730758534, 25), 2460576]] as const) {
+      const at = `${g.lat} ${n}`
+      const A0 = sunriseSearchStart(n - 1, g.lon)
+      const A = sunriseSearchStart(n, g.lon)
+      const truth = moonCrossings(A - 1 / 24, A + 1 / 24, g, S)
+      expect(truth.map((x) => x.kind), at).toEqual(['rise'])
+      const c = (truth[0] as MoonEvent).jdUt
+      expect((c - A) * 86400, at).toBeGreaterThan(0)
+      expect((c - A) * 86400, at).toBeLessThan(0.002)
+      // the two windows' own searches put the crossing on either side of A(n); b(n), 2 s before A(n), puts it before
+      const previous = seMoon(A0 - 1 / 12, g, S, 'rise') as number
+      expect(previous, at).toBeGreaterThanOrEqual(A0)
+      expect(seMoon(previous + 10 / 1440, g, S, 'rise') as number, at).toBeLessThan(A)
+      const first = seMoon(A - 1 / 12, g, S, 'rise') as number
+      expect(first, at).toBeGreaterThanOrEqual(A)
+      expect(seMoon(A - 2 / 86400, g, S, 'rise') as number, at).toBeLessThan(A)
+      // the events around A(n): sets and rises alternate, and the moonrise is listed once, at F(n)'s value, after A(n)
+      // like its crossing
+      const events = moonEventsBetween(A - 0.5, A + 0.5, g, S)
+      events.slice(1).forEach((x, i) => expect(x.kind, at).not.toBe((events[i] as MoonEvent).kind))
+      const rises = events.filter((x) => x.kind === 'rise' && Math.abs(x.jdUt - c) < 1 / 86400)
+      expect(rises, at).toHaveLength(1)
+      const e = (rises[0] as MoonEvent).jdUt
+      expect(e, at).toBe(first)
+      expect(Math.abs(e - c) * 86400, at).toBeLessThan(0.007)
+      // it lies in window n, the window of its crossing, and in no other
+      const inWindow = (m: number): number =>
+        moonEventsBetween(sunriseSearchStart(m, g.lon), sunriseSearchStart(m + 1, g.lon), g, S).filter((x) => x.jdUt === e).length
+      expect([inWindow(n - 1), inWindow(n)], at).toEqual([0, 1])
+      // nextMoonEvent gives it from A(n) − 1 h and from A(n) alike, and from every instant up to it; after it, the next day's
+      for (const t of [A - 1 / 24, A - 1 / 1440, A, e]) expect(nextMoonEvent(t, g, S, 'rise'), `${at} ${t}`).toBe(e)
+      expect(nextMoonEvent(e + 1e-9, g, S, 'rise') as number, at).toBeGreaterThan(e + 0.5)
+    }
   })
 })

@@ -23,8 +23,9 @@ blind read; R-J almanac convention); T1-02 (the owner's edits as the page draws 
 T1-04, T1-05 (R-O sizes; R-I), T1-06 (R-K), T1-07, T1-08 (R-N States), T1-09, T1-10 (the label rule and States); §3
 `Udaya layer` (R-L); §5 OV1 / OV2; §6 (R-H closure, R-Q VoiceOver pass). The second review round of the same day added
 the unknown-time requests VA2, AV6 and JA4 (§5; T1-04, T1-05 with T1-03, T1-07), the line-3 precedence of T1-01,
-T1-05's shipped 8 px gap (F = 482 / 382) and derived loupe M, T1-08's Latitude day range, the shared SVG arrow in
-paths (§1.1 item 8, SCOPE W3) and a cold view switch figure per view (§1.11), which round 3 replaced.
+T1-05's shipped 8 px gap (F = 482 / 382; since C12, 488 / 388) and derived loupe M, T1-08's Latitude day range, the
+shared SVG arrow in paths (§1.1 item 8, SCOPE W3) and a cold view switch figure per view (§1.11), which round 3
+replaced.
 
 **Spec round 3 of 2026-12-09** (rulings R-R to R-U, SCOPE; INSTRUMENTS-PORT §9.2 says where each is written): one
 cold-view-switch budget with named, prefetched exceptions (§1.11, §1.14; R-R); T1-01's reserved near-words line 4, its
@@ -40,6 +41,16 @@ here differs. Every other example value is marked **⟨format⟩** right after i
 `P1 +4:12` ⟨format⟩) and asserts nothing about the chart; there is no blanket exemption, and the script fails on an
 unmarked angle, sign or nakṣatra fact, or measured share. The yoga figure family and the lit and ringed rules are engine output
 (IR-YO, §5), never a generator's or a page's.
+
+**Port-C rulings of 2026-12-12** (C1 to C26, SCOPE, final). Written in: §1.1 item 8 (C15 Motion / day under an
+unknown time, the mean nodes excepted; C17 bhāva numbers from a varying Lagna); §1.3 (C12 one card face); §1.10 (C21
+a label with no place listed in words, as C18's badges are; C23 citations in Latin digits); §1.14 (C15); T1-01 (C20 `no kṣaya or vṛddhi`;
+C21 in the Year); T1-02 (C5 the qualified rail; C23); T1-03 (C19 `contactsLeft`); T1-04 (C7 the host surfaces' day
+range); T1-05 (C9 per-cell AV6; C11 its three deviations); T1-06 (C14 the pinned bracket row); T1-08 (C15); T1-09
+(C13 legend isolation); T1-10 (C2 and C3 a refused cycle; C15; C22 the ranked tiers); §5 (C2 SU1's refused cycle, C3
+GO4's `sense`, C5 DA1's `qualifier`, C9 AV6). INSTRUMENTS-PORT carries C4 (§5.3), C10 (§2 principle 1, §6.2) and
+the packages' tests; the other rulings (C1, C6, C8, C16, C24 to C26) bind the engine, a package as built, the
+kit, the e2e harness or the review process, and change no text here.
 
 Reading order: §1 grammar (applies to every instrument, Tier 1 and later) → §2 Tier 1 (build now) → §3 Tier 2 (later,
 brief) → §4 killed (with reasons, so nobody re-proposes them) → §5 engine requests → §6 build order.
@@ -89,6 +100,11 @@ instrument card (§1.3) has 1 px border and 16 px side padding, so a full-width 
    (08's `combust at local noon`) carries the same mark. This covers every graha's longitude and motion (under unknown
    time `cellVaries` always varies the longitude column), not only the grahas whose sign, nakṣatra or pāda the day
    leaves open (`K.state.undetermined()` in the prototypes): a graha whose sign holds all day still moves through it.
+   A graha's Motion / day reads `undetermined` (R-U) wherever the day changes it; the mean nodes' motion holds all
+   day and prints as known. That exception lives in `planetFacts.cellVaries` alone (ruling C15), so the Grahas table,
+   the Inspector and the Gati table read the same, and no table keeps an override of its own.
+   Chart furniture too (ruling C17): a drawn bhāva number counted from a varying Lagna carries the varies mark (W8),
+   in every chart style and in the spoken labels, as the Aṣṭakavarga heads do.
    A drawn mark follows the same rule: a graha that moves 1′ or more over the day is drawn as its day range (two edge
    lines and the band between, or an arc), never at one longitude. Test T-STATE (§1.14).
 
@@ -137,6 +153,12 @@ padding, 12 px top and bottom padding. From top:
 | Rule line | 18 | left: rule + source + variant tags (§1.9); right: checks (§1.9); 400 10 px `--text-3`, baseline 13 |
 
 A full-height card in the 683 px canvas therefore has a **607 px body**.
+
+**One card face (ruling C12).** This chrome (title 600 13 px, gloss 12 px, padding 12 / 16 px) is one face for every
+instrument card; the host panels beside it keep their own (the Jaimini and Aṣṭakavarga panel titles are 500 15 px),
+and a view's one-title-face check admits exactly these two faces. Where an instrument card shares a column with host
+panels whose texts stand on a rail (the Jaimini panels' 14 px), the card's side inset takes the host's rail, so the
+column keeps one left edge; its top and bottom padding stay the kit's.
 
 **Zodiac bezel (every F1 circle wears the same one).** Ratios of the bezel's outer radius R_b, taken from the shipped
 nakṣatra wheel (`WHEEL_R`: sign 165–190, nakṣatra 135–165, pāda ticks 135–141 in a 400 box):
@@ -294,7 +316,9 @@ for the variants in force, e.g. `Kakṣyā 8 × 3°45′ · order Sa Ju Ma Su Ve
 Sources come from engine provenance fields where they exist (`YogaResultItem.source`,
 `KarakamshaInfo.ruleId`, `VargaPosition.method`, `DashaTree.applicabilityRule`), else from the spec section that
 defines the rule. Disputed or project-convention rules carry `[convention]` or `[modern]`; an UNVERIFIED engine
-component carries `[unverified]` with the component name in `title`.
+component carries the shared Unverified Badge (W6; its drawn word stays `Unverified`) with the component name in
+`title`, standing beside the words of the component it qualifies, never directly after another author's tag (ruling
+C102: the River's stands in the caption band beside `double transit`, not on the rule line).
 
 **Checks** (right side of the rule line) are invariants the instrument asserts against engine output before drawing,
 e.g. `Σ SAV 337 ✓ · 7 BAV totals ✓`. They **fail closed**: if one fails, the drawing is replaced by the DESIGN error
@@ -321,8 +345,19 @@ box ≥ 1.35 × font size. Instrument text is never under **10 px**, no exceptio
 letters, chips, tags, badges and axis numerals are raised; the audit fails on any smaller text). Labels never move off
 their true position to make room for a mark that is not text (DESIGN §4.7 rule 11); they move along their ring or lane
 by the packer (`spreadRingLabels`, `ringMinSep`) with an elbow leader, and leaders end 2 px short of the label box.
+A label that no place clears is never dropped silently (ruling C21): the drawing leaves it out and counts it, and it
+is listed in words in the card's note and is in the instrument's title, its spoken list and Copy as text, as T1-09's
+clause badges (ruling C18) and T1-03's natal contacts (ruling C19) are; T1-01's Year names its month labels and
+margin callouts so on readout line 5 (IN-orrery §13.3). An instrument whose own rule is stronger keeps it: T1-10
+names every graha in every frame and fails the frame closed where a label has no place (T1-10 Label placement).
 Labels follow `display.labels.script` (IAST or Devanagari) everywhere an instrument names a graha, sign or nakṣatra,
 and every audit holds in both scripts.
+Figures follow `display.numerals` (`toNumerals`) everywhere an instrument sets one, its titles, spoken words, Copy as
+text and the kit's rule line (`N checks`, `N more`) included, with one exception (ruling C23): a citation stays in
+Latin digits under every numerals setting (`BPHS 34.2–7`, `PD 15.1`), since it names an edition's verse and is copied
+and searched as printed. One shared helper sets the setting's digits outside a citation and the citation as printed
+(the River's `citedNumerals`, requested for `src/shared/format.ts`, IN-river); every instrument and view goes
+through it.
 
 **Names (I9).** Instrument titles are title case in both words (`Gocara Strands`, `Sandhi Ladder`, `Kāraka Ladder`);
 IAST per SCOPE ruling 14 (`Viṃśottarī`, `saṃkrānti`).
@@ -337,7 +372,7 @@ IAST per SCOPE ruling 14 (`Viṃśottarī`, `saṃkrānti`).
 | DOM size | ≤ 2,500 SVG nodes per instrument | e2e count |
 | Cold view switch (rulings R-Q, R-R; provisional until IQ measures the packaged app) | the instrument painted at its final size with every series that does not wait on a named slow request: p95 ≤ 150 ms at 1440 and 1280 on the reference chart, from the key press on the view's number key; a series that waits on a named slow request shows its pending state within the same 150 ms (below) | e2e `viewSwitch(id)`, p95 of 20 switches at each width, each with the prefetcher off and the request cache empty (INSTRUMENTS-PORT §4.12, §6) |
 
-Each budget is judged at 1440 and at 1280 (I7, R-F): first paint as the p95 of 20 cold mounts (a new window each,
+Each budget is judged at 1440 and at 1280 (I7, R-F): first paint as the p95 of 20 cold mounts (a new mount each,
 never a reload); scrub as the p95 frame time over 120 key steps and MORPH as the p95 frame time over every frame of
 the transition, each the median of 3 runs; the cold view switch as the p95 of 20 switches, each with the prefetcher
 off and the request cache empty (R-R). The prototypes' gate measures exactly this (README "Gate": 121 scrub steps and
@@ -397,7 +432,7 @@ allowed only because the engine calls the same function and the oracle checks it
 | A5 | `--strata-fill` (Varga strata) | `light-dark(#DDE3EC, #1A2234)`; `--text-1` on it 13.89 / 13.17:1, `--text-3` 4.61 / 4.94:1; its step edge is 1.5 px `--chart-frame` (7.47 / 5.61:1), not `--chart-line` (2.52 / 2.67:1, fails) |
 | A6 | Focus-object linking contract | §1.8 view instant and tolerance |
 | A7 | `__verify.instruments` | §1.3 |
-| A8 | View-bar segments and one display setting | Vargas `Grid · Matrix · Strata` (Strata `⇧S`, R2); Daśā lanes panel `Periods · Bhāva` (opens on Periods, R11); Strength `Ṣaḍbala · Aṣṭakavarga · Gati`; Overview slot picker gains `Bhāveśa` (`display.ui.overviewSlot2: VargaKey \| 'moon' \| 'bhavesha'`) |
+| A8 | View-bar segments and one display setting | Vargas `Grid · Matrix · Strata` (Strata `⇧S`, R2); Daśā lanes panel `Periods · Bhāva` (opens on Periods, R11); Strength `Ṣaḍbala · Aṣṭakavarga · Gati`; Yogas `Yoga detail` (`Conditions · Yoga Figures`, before the `Yogas view` segment; opens on Conditions); Overview slot picker gains `Bhāveśa` (`display.ui.overviewSlot2: VargaKey \| 'moon' \| 'bhavesha'`) |
 
 ### 1.14 Done means (every Tier 1 instrument)
 
@@ -411,8 +446,8 @@ allowed only because the engine calls the same function and the oracle checks it
 | T-FAIL | a seeded engine fault trips the named check and the instrument fails closed |
 | T-MOTION | frame strips at 0 / 25 / 50 / 75 / 100 % of each MORPH/SHIFT; the last equals a cold render |
 | T-A11Y | one Tab stop, the keys listed, the accessible name and the spoken list; Copy as text = the spoken list; pointer targets ≥ 24 px or spaced per WCAG 2.5.8; a visible focus ring at every Tab stop (keyboard focus sweep); the audits hold under Increase Contrast (I6) |
-| T-PERF | §1.11 budgets at 1440 and at 1280: first paint the p95 of 20 cold mounts (a new window each); scrub the p95 frame time over 120 key steps and MORPH the p95 frame time over every frame of the transition, each the median of 3 runs; the cold view switch the p95 of 20 switches from the key press, each with the prefetcher off and the request cache empty, and once more with another view's prefetch running on engine host B at the same p95 ≤ 150 ms, each named exception's pending state inside the 150 ms, no layout shift when its series lands, and the series within its figure, timed from the view's first request (§1.11; I7, R-F, R-R) |
-| T-STATE | the audits, T-EQ and T-A11Y hold for a second chart, Devanagari labels, reduced motion, an unknown birth time (no Lagna, no bhāva; facts that depend on the time drawn as undetermined, never guessed) and a polar place (no sunrise: the engine's warning, no invented day), each at the six widths (I7); a state the instrument cannot draw fails closed with the DESIGN empty-state, never a wrong drawing. Under an unknown birth time, every graha's printed, drawn and spoken longitude and motion (the instrument, its companion, its inspector rows, its spoken list and Copy as text) is checked against the engine's day arc: one value where the graha moves 1′ or more over the day fails, in any format (D°MM′, D°MM′SS″, degrees and minutes in words), whether or not the graha's sign, nakṣatra or pāda is undetermined (§1.1 item 8, R-K). Each per-tab view state (§1.8) survives a view switch and a tab switch and never crosses tabs (R-Q) |
+| T-PERF | §1.11 budgets at 1440 and at 1280: first paint the p95 of 20 cold mounts (a new mount each); scrub the p95 frame time over 120 key steps and MORPH the p95 frame time over every frame of the transition, each the median of 3 runs; the cold view switch the p95 of 20 switches from the key press, each with the prefetcher off and the request cache empty, and once more with another view's prefetch running on engine host B at the same p95 ≤ 150 ms, each named exception's pending state inside the 150 ms, no layout shift when its series lands, and the series within its figure, timed from the view's first request (§1.11; I7, R-F, R-R) |
+| T-STATE | the audits, T-EQ and T-A11Y hold for a second chart, Devanagari labels, reduced motion, an unknown birth time (no Lagna, no bhāva; facts that depend on the time drawn as undetermined, never guessed) and a polar place (no sunrise: the engine's warning, no invented day), each at the six widths (I7); a state the instrument cannot draw fails closed with the DESIGN empty-state, never a wrong drawing. Under an unknown birth time, every graha's printed, drawn and spoken longitude and motion (the instrument, its companion, its inspector rows, its spoken list and Copy as text) is checked against the engine's day arc: one value fails where its two ends print differently in the shown format, whichever it is (D°MM′, D°MM′SS″, degrees and minutes in words), whether or not the graha's sign, nakṣatra or pāda is undetermined (§1.1 item 8, R-K); the mean nodes' Motion / day, which holds all day, prints as known (C15). Each per-tab view state (§1.8) survives a view switch and a tab switch and never crosses tabs (R-Q) |
 | T-DIR | under the South Indian style the wheel turns clockwise, under North and East Indian anticlockwise, and `display.wheel.direction` overrides both (I2); measured from the drawn angles of two signs |
 | T-TRAD | the traditional companion is present, visible and at its designed width at 1280 and 1440, its default segment unchanged (I1); collapsing an instrument card persists per surface and leaves the companion unchanged |
 | T-IDLE | with the clock frozen nothing moves on its own: no DOM mutation for 3 s after load, the 3 s starting once the last named exception's series has landed (§1.11; I5) |
@@ -480,7 +515,7 @@ last first; it never drops or moves a readout line, and a body shorter still scr
 | Nakṣatra band | 166–202 | F1 | 27 × 13°20′ | short name 10 px at r 184; pāda ticks r 166–173 at every 3°20′; gaṇḍānta points: 3 px `--text-1` dots at r 202 on 0°, 120°, 240°; the janma nakṣatra (chart basis index) outlined 1 px `--text-2` |
 | Yoga ring | 146–162 | F1 on the Sun–Moon midpoint | 54 × 6°40′ | cell j covers m ∈ [j·6°40′, (j+1)·6°40′) with m = Y/2, Y = (λ☉ + λ☾) mod 360°, and is yoga (j mod 27) + 1; no hatch (the inspector marks Vyatīpāta and Vaidhṛti `avoided`; ruling R-C); two index pointers (dash 2/2, `--text-2`, r 146–162) at m and m + 180° |
 | Gap | 142–146 | | | |
-| Tithi bezel | 114–142 | F2 (locked to the Sun) | 30 × 12° | cell i covers E = λ☾ − λ☉ ∈ [12i, 12i + 12); numerals 500 10 px at r 128: 1…14, `P` (Pūrṇimā), 1…14, `A` (Amāvāsyā), full name in `<title>`; Śukla cells `--chart-fill`, Kṛṣṇa cells `--seg-b` |
+| Tithi bezel | 114–142 | F2 (locked to the Sun) | 30 × 12° | cell i covers E = λ☾ − λ☉ ∈ [12i, 12i + 12); numerals 500 10 px at r 128: 1…14, `P` (Pūrṇimā), 1…14, `A` (Amāvāsyā), full name in `<title>`; Śukla (bright) cells the lighter fill in both themes, Kṛṣṇa (dark) the darker: light Śukla `--chart-fill`, Kṛṣṇa `--seg-b`; dark Śukla `--seg-a`, Kṛṣṇa `--chart-fill` |
 | Karaṇa bezel | 98–112 | F2 | 60 × 6° | no text; no hatch (the current karaṇa is named in the readout, `(Bhadrā)` when Viṣṭi; ruling R-C); the fixed karaṇas (cells 0, 57, 58, 59) carry a 1 px inner rule |
 | Hub | 0–94 | | | `MoonDisc` (geocentric phase, r 28) at the centre |
 
@@ -499,31 +534,45 @@ closed; `?fault=udaya` flips one flag). T-EQ: the readout's kṣaya / vṛddhi w
 names, in every form, names or counts) = the engine's flags of the elements still to come or now, each once.
 
 **Now / instant.** The current cell of each ring has a 1 px `--accent` outline (the Daśā-lane `.cur-o` rule). The
-current tithi cell is filled `--accent-wash` from its start to the Moon hand, with a 1 px `--accent-line` radial at the
-hand (elapsed share).
+current tithi cell's elapsed share is a 16 % `--accent` fill from the cell's start to the Moon hand, with a 2 px
+`--accent` arc on the bezel's outer edge over the same span; the Moon hand marks the share's end, so no radial is drawn
+(the prototype's round-3 encoding, IN-orrery §2; it replaces an `--accent-wash` fill and a 1 px `--accent-line`
+radial). The legend's `elapsed` key draws both.
 
 **Readout** (5 lines of facts under the dial, 500 12 px; label words `--text-3`; line 4 is reserved for the near
 words, R-S): `2026-12-07 10:48 IST · instant · today’s sunrise 06:22` (`now` while following now; shorter form
-`sunrise 06:22`; a polar date says `No sunrise at this place on this date`) /
+`sunrise 06:22`; where the day's sunrise falls on a civil date before the instant's, between the clock's midnight and
+sunrise, it carries its date, `sunrise 2026-12-21 06:29`, never `today’s`; a record without a sunrise of its own reads
+its `SUNRISE_POLAR` data as the companion's Sunrise row does: on panchanga §15.14's second-branch record, the date's
+own sunrise, `sunrise 11:44 starts this date’s Vedic day` ⟨format⟩, shorter `Vedic day from 11:44`; else the engine's
+claim, `No sunrise at this place for this date` ⟨format⟩, shorter `no sunrise for this date`, never `on this date`,
+with a sunrise that falls during the date for another Vedic day (§15.0.5) named after it where it fits, `23:04 starts
+the next date’s Vedic day` ⟨format⟩, and in its title; `this date` is line 1's civil date, and the record's date is
+written where it differs, `the Vedic day of 2020-07-08`; the spoken list says the same in full; line 1 reads the record
+only while it is the day holding the instant, its window ended at the date's own sunrise on a second-branch record) /
 `Elongation 339°55′ · Sun Vṛścika 20°52′ · Moon Vṛścika 0°47′` / kṣaya and vṛddhi in words, the only place the Orrery
 states them (ruling R-C), for the elements still to come, or now: `no sunrise (kṣaya): yoga Śiva, Indra · two sunrises
 (vṛddhi): Śravaṇa`, full names in cycle order (tithi, nakṣatra, yoga), the yogas always after the word `yoga` (Śukla,
 Vṛddhi, Siddhi, Śiva, Indra and Brahma are yoga names that would read as a pakṣa, a flag or a deity) / the near words
 / the yoga and the karaṇa. Shorter forms of the kṣaya / vṛddhi words keep both words and take the ring labels (`Kṛ 2`,
 `PBhā`), then the short words (`kṣaya:`, `vṛddhi:`) with full names, then both short, then counts, each with its
-limb's noun (`1 tithi, 2 yogas`): never a bare number beside a bezel numbered 1–14, never an ellipsis. **Line 3** is
+limb's noun (`1 tithi, 2 yogas`): never a bare number beside a bezel numbered 1–14, never an ellipsis. Each limb's
+flags are those of its own cycle in view (the lunation, the nakṣatra cycle, the yoga cycle), so the three end at
+different instants and a flag past one cycle's end is not yet named: the title of line 3's key words and the spoken
+list name each cycle's end (`nakṣatra cycle to 2026-12-19 15:58 IST` ⟨format⟩). **Line 3** is
 at most two parts, joined by ` · ` in this order: (i) the qualifier of the cycles without udaya classification (polar,
 States), `<limbs>: not classified (a day of the cycle has no sunrise)`, e.g.
 `tithi, nakṣatra: not classified (a day of the cycle has no sunrise)` ⟨format⟩, short form
 `tithi, nakṣatra: not classified (no sunrise)` ⟨format⟩; no form of it is the bare phrase `no udaya`, which a jyotiṣī
 reads as kṣaya, the opposite claim (ruling R-T); (ii) the kṣaya / vṛddhi words of the classified cycles, or, where
 those flag nothing still to come, `<limbs>: no kṣaya or vṛddhi still to come` naming only the classified cycles, e.g.
-`yoga: no kṣaya or vṛddhi still to come` ⟨format⟩, short form `yoga: no kṣaya, vṛddhi` ⟨format⟩ (the limbs are written
+`yoga: no kṣaya or vṛddhi still to come` ⟨format⟩, short form `yoga: no kṣaya or vṛddhi` ⟨format⟩ (ruling C20:
+the comma form `no kṣaya, vṛddhi` can be read as `vṛddhi present`, so no form of it is used; the limbs are written
 only when (i) is present; with every cycle classified the part reads `no kṣaya or vṛddhi still to come`). The line is
 486 px at 1440 and at 1280 (the card is 520 at both), and it is fitted by one precedence that takes every lossless
 step before the lossy one: (1) part (ii) steps through its named shorter forms (the ring labels, then the short words,
-then both), each element still named, and its none-variant takes the short form `<limbs>: no kṣaya, vṛddhi`
-(`no kṣaya, vṛddhi` with every cycle classified); (2) part (i) takes its short form, the same fact in fewer words,
+then both), each element still named, and its none-variant takes the short form `<limbs>: no kṣaya or vṛddhi`
+(`no kṣaya or vṛddhi` with every cycle classified); (2) part (i) takes its short form, the same fact in fewer words,
 which it always keeps; (3) part (ii) takes its counts, the only step that drops names (each count's `title`, the
 spoken list and the inspector keep them); (4) if (i) and (ii) at their shortest still overflow, the Orrery fails
 closed (§1.9; the limb list is the read). **Line 4, the near words (ruling R-S),** is a reserved line: the readout's
@@ -548,7 +597,7 @@ End times stay in the limb list (the companion); the dial does not repeat them.
 **Legend** (Day, two rows of 10 px keys, 16 px apart, 12 or 8 where a row would not fit; hidden under `?bare=1`):
 janma · Lagna · gaṇḍānta · instant / elapsed · Śukla · Kṛṣṇa · fixed karaṇa. A state keys only the marks it draws
 (unknown birth time: no Lagna; the janma as States draws it, dashed with the Varies mark only where the janma nakṣatra
-varies).
+varies; chart basis ≠ calendar basis: `janma: chart basis`, `Lagna: chart basis`).
 
 **Comprehension (I8, ruling R-C).** Round 1 put the facts in words first and took the keys out of the bare view; its
 blind read passed clause 1 only (clause 2 took zooming at 1x and the faded past flags were unexplained; clause 3 was
@@ -576,13 +625,19 @@ readout or legend text is S15's acceptance test S15-A3 (INSTRUMENTS-PORT §6.7; 
 
 **Year scope** (segmented `Day · Year` in the title row; omitted until engine request PA3 ships). The tithi/karaṇa
 bezels and the yoga ring are hidden; the sign band stays. The Sun's longitude over the amānta year (Caitra new moon to
-the next) is drawn on an Archimedean spiral, angle F1(λ☉), radius r = 60 + 130·(t − t_start)/(t_end − t_start), so
-13 lunations never overlap. New moons are 3 px dots on the spiral; each lunation's arc is labelled with its māsa at
-its mid-angle (packed); saṃkrānti spokes (sign boundaries) run 1 px `--chart-frame` from r 60 to r 202. A lunation arc
-that crosses no spoke is **adhika**: drawn as a double stroke and labelled `Adhika Jyeṣṭha`; one that crosses two is
-followed by a kṣaya month per `MasaInfo.kshayaFollows`. Margins come from the engine (`new moon 4.48 h before Mithuna
-saṃkrānti`) as callouts. Acceptance: 2026 at Delhi, Lahiri, shows Adhika Jyeṣṭha with that margin (10.7′); under
-Raman, Yukteshwar and True Puṣya it shows Adhika Āṣāḍha.
+the next) is drawn on an Archimedean spiral, angle F1(λ☉), radius r = 60 + 130·(t − t_start)/(t_end − t_start), so 13
+lunations never overlap. New moons are 3 px dots on the spiral; each lunation's arc is labelled with its māsa at its
+mid-angle (packed); saṃkrānti spokes (sign boundaries) run 1 px `--chart-frame` from r 60 to r 202. A lunation arc that
+crosses no spoke is **adhika**: drawn as a double stroke and labelled `Adhika Jyeṣṭha`; one that crosses two is the
+kṣaya month (`kshayaFollows`) and carries both names, the kept and the omitted one (`Pauṣa · kṣaya (Māgha omitted)`
+⟨format⟩); the next arc is not kṣaya (SSŚ 6 *dvisaṃkrāntimāsaḥ kṣayākhyaḥ*; IR-PA3 §2.2 "Terms", §9 R9). Margins come
+from the engine (`new moon 4.48 h before Mithuna saṃkrānti`) as callouts. Acceptance: 2026 at Delhi, Lahiri, shows
+Adhika Jyeṣṭha with that margin (10.7′); under Raman, Yukteshwar and True Puṣya it shows Adhika Āṣāḍha.
+A month label or margin callout that no place clears is left out and counted (`yearLabelsLeft`, `calloutsLeft`),
+never silently (ruling C21; IN-orrery §13.3): readout line 5, which the Year leaves empty otherwise, names it in words,
+its forms fitted widest first (`Not drawn: the label of Pauṣa kṣaya (Māgha omitted)` ⟨format⟩; a callout's reads
+`the margin of …`), its title the spoken words; the spoken list, Copy as text and the dial's name name it too, and the
+month table names every month.
 
 **Motion.** SCRUB: the instant moves; every hand and outline is re-sampled from the engine series (Hermite on
 engine samples, error ≤ 0.01°), elements change exactly at engine instants; outlines and labels that change snap,
@@ -598,8 +653,8 @@ engine series, nearest solution to the current instant).
 **Accessibility.** `aria-roledescription="pañcāṅga dial"`; label `Pañcāṅga at 2026-12-07 10:48 IST: Kṛṣṇa Caturdaśī, 32.7
 percent elapsed; nakṣatra Viśākhā pāda 4; yoga Sukarmā; karaṇa Viṣṭi (Bhadrā); Sun in Vṛścika` (the reference instant,
 generated: E = 339°55′ lies in tithi cell 28 and Viṣṭi cell 56; Y = 81°39′ in yoga 7; the share is angular, the Moon
-hand's place in its 12° cell); `aria-describedby` the limb list
-(the companion is the spoken list). Spoken degrees via `spokenDeg`.
+hand's place in its 12° cell); the drawing points at the spoken list with `aria-details`, never `aria-describedby`
+(the list stays in the accessibility tree, a line at a time; IK.md §11). Spoken degrees via `spokenDeg`.
 
 **Companion and linking.** Limb list, day scroll, calendar lines. Hover a cell → the matching limb-list row and
 day-scroll segment REVEAL; select → the limb row is selected; the day scroll shows the civil day containing the
@@ -618,7 +673,8 @@ view instant is the hub MoonDisc's phase; the chart's `bodies.Mo.phase`, the bir
 `panchangaCycle`, **PA3** `calendarYear`, **PA4** `karanaNameOf`, **PA5** `yogaVriddhi` (§5).
 
 **States.** Polar (no sunrise): no kṣaya or vṛddhi (a cycle holding a day without sunrise has no udaya classification;
-the readout and the spoken list say so); the readout says `No sunrise at this place on this date`; the rings still
+the readout and the spoken list say so); line 1 states the record's own sunrise words (Readout: `No sunrise at this
+place for this date`, or on a second-branch record `sunrise 11:44 starts this date’s Vedic day`); the rings still
 draw. Whenever any cycle of the instant lacks udaya classification, even on a date that has a sunrise, line 3 names
 those limbs with the qualifier in every form (part (i) of the Readout:
 `tithi, nakṣatra: not classified (a day of the cycle has no sunrise)` ⟨format⟩, shortest
@@ -638,7 +694,9 @@ outline is drawn on each `unknownTime.moonNakshatras` entry, dashed with the Var
 and plain when there is exactly one (the janma nakṣatra is then known; SCOPE W8, W14); nothing marks the natal Moon at
 the noon working instant (no noon Moon hand or tick; the hands are the view instant's); the legend keys the janma as
 drawn. Chart basis ≠ calendar basis: the janma outline keeps the chart's nakṣatra index and the caption says
-`janma: chart basis`.
+`janma: chart basis`; the Lagna tick stands at the chart's Lagna (its own basis: the renderer converts no longitude,
+D24), so its legend and its title say `Lagna: chart basis`, the tick standing off the calendar-basis zodiac by the
+difference of the two ayanāṃśas.
 
 **Tests.** T-ANG: Sun and Moon hands and yoga pointers within 0.01° of the engine value mapped by F1/F2. T-COUNT:
 12/27/108/54/30/60 cells; 8 Viṣṭi in the engine's karaṇa names. T-EQ: current cell index of each ring = the limb
@@ -658,7 +716,8 @@ the pāda the engine's `padaEnds` name), at every engine element start, pāda en
 window at 0, ±1e-9, ±2e-8 and ±1e-7 d. Exact grid boundaries (nakṣatra, pāda, yoga spans in the inspector) print from
 whole arc-seconds (`K.fmt`, ruling R-D). Year scope: every spiral mark is held by the spiral frame's own check (its
 angle against F1(λ☉) at the time its radius stands for, and that time against its `data-jd`). The gate loads the Year
-scope (Sky and Sun), the Choghaḍiyā slot and `?fixture=near` (Sky and Sun) as gate modes.
+scope (drawn in the Sky frame only, its Sky · Sun control disabled, ruling C38), the Choghaḍiyā slot and `?fixture=near`
+(Sky and Sun) as gate modes.
 
 ---
 
@@ -681,11 +740,11 @@ Columns inside the body: promise card **120** · 16 gap · row keys **28** · ti
 |---|---|---|---|
 | 0 | 20 | Top axis | years / months per zoom (DESIGN lane axis) |
 | 20 | 38 | MD | label band 22 (Key + `yyyy-mm`) + link body 16 |
-| 58 | 8 | MD–AD relation strip | glyph 5 × 4 at each AD start: ▾ when the AD lord stands 6th, 8th or 12th from the MD lord, ▵ when it stands in a kendra, a trikoṇa or the 11th from it (BPHS 52–60; one condition among several, said in `title`); the AD of the MD lord itself carries no glyph. The glyphs are not read out: the spoken list says the relation in words (`the 4th from the Mahādaśā lord, a kendra, trikoṇa or 11th` ⟨format⟩) |
+| 58 | 8 | MD–AD relation strip | glyph 5 × 4 at each AD start: ▾ when the AD lord stands 6th, 8th or 12th from the MD lord, ▵ when it stands in a kendra, a trikoṇa or the 11th from it (BPHS ch. 52–60; one condition among several, said in `title`); the AD of the MD lord itself carries no glyph. The glyphs are not read out: the spoken list says the relation in words (`the 4th from the Mahādaśā lord, a kendra, trikoṇa or 11th` ⟨format⟩) |
 | 66 | 38 | AD | as MD |
 | 104 | 4 | gap | |
 | 108 | 38 | PD | as MD |
-| 146 | 22 | caption band | `Gocara to 10 · whole sign · aspect-in-transit [modern]` 400 10 `--text-3`, rule 1 px `--line-faint` at 151 |
+| 146 | 22 | caption band | `Gocara to 10 from Lagna · whole sign · gocara aspects: K. N. Rao` 400 10 `--text-3`, rule 1 px `--line-faint` at 151; short of room `Gocara to 10 from Lagna · gocara aspects: K. N. Rao`, then `Gocara to 10 from Lagna · gocara aspects`, then `Gocara to 10 from Lagna` |
 | 168 | 24 | Guru → X | label 12 + bar 10 + 2 |
 | 192 | 24 | Śani → X | as Guru |
 | 216 | 8 | double-transit bracket | |
@@ -717,14 +776,27 @@ go to the next and the last.
   tree's Link column, beside the river's labels where it fits and in the period inspector; the legend's rail key is
   `L6/8/12 from X` at every width; the spoken list says `also rules the 8th from 10` ⟨format⟩. A bare ordinal or a
   bare `6/8/12` never follows a graha or a link verb: after a graha it reads as the graha's placement, after `rules`
-  as a house counted from the Lagna (ruling R-P).
+  as a house counted from the Lagna (ruling R-P). The rail is drawn for every such lord, since the lordship is a fact
+  (ruling C5): it is also drawn for an 8th lord BPHS 34.2–7 excepts (the Sun or the Moon, or a graha that also rules
+  the 1st, 5th or 9th from X) and for the lordships the sources dispute (IR-DA §5, §10 Q3), and then it carries a mark
+  that names the exception or the dispute, never hidden. The engine gives the mark as the `qualifier` field of the
+  DA1 `dusthana` reason (`'excepted'`, `'disputed'` or `null`, IC §4); the renderer reads it and never parses
+  `source`. A rail with a non-null qualifier takes the qualified stroke of §1.5 (dotted, the conditional texture) and
+  a small ring at its run's start, open for `excepted`, filled for `disputed`, so the two differ by shape; the link
+  legend gains a key for each qualifier present at X, and the tree's Link cell and the period inspector's Link row
+  carry the same ring. The rail's title, the spoken list and Copy as text add the words: `excepted (BPHS 34.2–7)`,
+  or for a dispute, by the entry's `occupies` and `rules` (rulings C31 and C54), `disputed (PD 15.1 against PD 15.5)`
+  for X's own lord in X, `disputed (BPHS 34.2–7 against PD 15.5)` for the lord of X's 5th or 9th in X, and `disputed
+  (lordship alone)` for a lord outside X; the title spells out the readings in words (IR-DA §5). A `null` qualifier
+  keeps the plain rail.
 Solids must stay rare enough to read: S18's port test measures the share of solid lords per level over its generated
 charts (DA1 `bhavaLinks`, IR-DA) and fails if solids stop being the exception.
 
 **Promise card** (120 × 272, 12 px text, `kv` grammar; examples for the reference chart, X = 10): `10 Karma · Ar
 Meṣa`; `lord Ma in 2` (L_X); occupants `Ju`; dṛṣṭi on X (full only; partial `not drawn`, DESIGN inspector wording);
 `SAV <n>` with a 28 px 0–56 bar, its tick at the mean (Σ/12) and the note `mean 28.0`, truncated to one place as
-the app's Inspector prints the SAV mean (ruling R-I; `bavVariant`, `savIncludesLagna` tags); matter varga
+the app's Inspector prints the SAV mean (ruling R-I; a `BAV <tables>` tag where `bavVariant` is not BPHS's;
+`savIncludesLagna` is never tagged, as the engine does not apply it, IN-river §1); matter varga
 (D9 for 7, D10 for 10; BPHS 7) as `D10: 10th lord <graha> in <n>`; bhāva kāraka (BPHS 32.31–34) as `kāraka Bu`.
 
 **Transit lanes** (whole sign): bar **solid** while the graha transits X's sign, **outline** while it aspects X
@@ -774,8 +846,14 @@ collapsed, the link is read in the river, its titles, the period inspector's Lin
 a screen reader, so the river's facts are always readable as text. Selecting a segment selects the tree row and the
 period inspector; the X picker sets the bhāva focus object (the Overview chart fills it if visited).
 
-**Rule line.** `Rules or occupies X: whole sign · dṛṣṭi BPHS 26.2–5 · AD from MD BPHS 52–60 · gocara aspects
-[modern: K. N. Rao]` + `[ref Lagna]` `[nodes: <drishti.nodes>]`. Checks: `Σ MD 120 y ✓ · boundaries contiguous ✓`.
+**Rule line.** `Rules or occupies X: whole sign · dṛṣṭi · AD from MD · BPHS 26.2–5; ch. 52–60` (dṛṣṭi's verses, then the
+antardaśā chapters, Sūrya's ch. 52 to Śukra's ch. 60), then the tags `gocara aspects: K. N. Rao` (short
+`gocara aspects`; its kind, modern, is said by the kit and drawn in its dashed ring, never written in its words,
+IK §11), `ref Lagna` (or `ref Candra`) and `node dṛṣṭi seventh only` (the setting in force in words: `seventh only`,
+`as Guru` or `none`). Checks: `MD years 120 ✓ · boundaries contiguous ✓`. No Unverified Badge stands on the line: the
+double transit's stands in the caption band beside `double transit` (§1.9, ruling C102). Under Devanagari numerals the
+checks take the setting's digits and the citations keep their Latin digits, here and in every title, spoken row and Copy
+as text the River writes (ruling C23, §1.10).
 
 **Data.** Exists: `DashaTree` (`periods`, `children`, `startJdUt`/`endJdUt`, `beforeBirth`, `balanceYears`,
 `seedSensitivity`), `dashaAt`, `expandDasha`, `dignity.grahaAspects`, `ashtakavarga.sav`, `houses`. Requests:
@@ -792,7 +870,9 @@ are drawn dotted. Polar Lagna: Ref is forced to Candra and says so.
 engine crossing instants within 1 s. T-COUNT: segments per row = engine children in the window; solids = DA1 `rules ∨
 occupies` count. T-EQ: the tree's `Link to X` column (or, below 1600 px, the period inspector's Link rows and the
 screen-reader cells) equals the river for every visible period; no Link cell, river label, inspector row or spoken
-line puts a bare ordinal or a bare `6/8/12` after a graha or a link verb.
+line puts a bare ordinal or a bare `6/8/12` after a graha or a link verb; every rail's ring and words are its DA1
+`dusthana` reason's `qualifier` (C5: on the reference chart, Ref Lagna, X = 10, Maṅgala's rail excepted and Guru's
+disputed, IN-river §3).
 
 ---
 
@@ -812,14 +892,14 @@ both widths. Inside the body (606 / 446 px wide): gutter **56** (signs, houses, 
 **H = 552 px for 390°** (1.415 px/°, printed on the axis): the reference λ_ref (natal Moon by default) is the vertical
 centre; y = H/2 − k·wrap(λ − λ_ref) with wrap into [−180°, 180°) and k = H/390; the 15° beyond each seam (above +180°,
 below −180°) repeats the opposite edge at 35 % opacity as a ghost margin, so a strand crossing the seam is never
-cut without context. The seam is always opposite the reference (it can never fall in the Sāḍe-sātī span, which is
+cut without context. The seam is always opposite the reference (it can never fall in the Sāṛhe Sātī span, which is
 centred on the reference).
 
 | Band (y from body top) | h | Content |
 |---|---|---|
 | 0 | 552 | plot |
 | 552 | 4 | gap |
-| 556 | 16 | Śani zones lane: Sāḍe Sātī merged spans with phase ticks 1/2/3, Aṣṭama, Kaṇṭaka (from `TransitLedger.saturn`) |
+| 556 | 16 | Śani zones lane: Sāṛhe Sātī merged spans with phase ticks 1/2/3, Aṣṭama, Kaṇṭaka (from `TransitLedger.saturn`) |
 | 572 | 4 | gap |
 | 576 | 24 | time axis (months; years at January) |
 
@@ -847,7 +927,10 @@ centred on the reference).
     partner runs within 2.5 px and crosses no third strand. No leader runs behind a label, a chip or a pill (a
     leader broken around another graha's text reads as that graha's).
 - **Natal contacts**: where a strand meets a staff line, a 6 px ring numbered `1`, `2`, `3` for the passes (direct,
-  retrograde, direct) from request GO5.
+  retrograde, direct) from request GO5; a true-node strand's ring shows its pass number, which can exceed 3 (IR-GO
+  §5.3). A numeral is never set across a staff line (ruling C19): where a contact group has no room for its numeral
+  beside it or on a leader, the group is counted (`contactsLeft`), and its passes are in its rings' titles and the
+  spoken list (IN-strands §4).
 - **Background** (radiogroup `None · Kakṣyā`, default None): Kakṣyā adds the 8 sub-bands of 3°45′ per sign as
   `--line-faint` hairlines and, for the focused graha, a 3 px dot in the gutter for every kakṣyā where its natal
   prastāra bindu is 1 (owner of kakṣyā detail: T1-05).
@@ -874,7 +957,7 @@ word: R raised 1.7 px, व raised until its headline stands 2 px over the name's
 no combust marker, as the shipped transit wheel does; the gocara table's R/C column carries both.
 
 **Rule line.** `Longitude ↑ · centred on natal Candra · 1 px = 0.71° · BAV width split at 4 [convention] ·
-Phaladīpikā 26 (gocara)` + `[nodes: mean|true]` `[Sāḍe Sātī: <basis>]`. Checks: `Ketu = Rāhu + 180° ✓ ·
+Phaladīpikā 26 (gocara)` + `[nodes: mean|true]` `[Sāṛhe Sātī: <basis>]`. Checks: `Ketu = Rāhu + 180° ✓ ·
 stations = ledger ✓`.
 
 **Data.** Exists: `TransitLedger` (`events` stations and crossings, `initial`, `saturn` cycle with `sadeSati`,
@@ -888,11 +971,10 @@ both edges, the caption `natal Moon varies within the birth date`, and the range
 companion wheel and cannot be pinned as a staff line. The aṣṭakavarga follows T1-05's unknown-time rule (one rule for
 both, States there): every sign's BAV and SAV take the Lagna's point at some hours of the day and not at others, so
 the strands keep one width with no BAV chips and the gutter shows no SAV (until AV5 gives the day's ranges); under
-`Background: Kakṣyā` the focused graha's kakṣyā dots are drawn where their contributor's prastāra column holds all day
-and as dotted `--caution` open dots where it is open (the Lagna's kakṣyā always, a graha's whose sign changes in the
-day; AV6); until AV6 ships the engine flags the whole record, so every kakṣyā is open. Clipped search
-(`TRANSIT_SEARCH_CLIPPED`): the Śani lane says so at its open end. Ephemeris range end: the plot stops with a `beyond
-ephemeris` label.
+`Background: Kakṣyā` the focused graha's kakṣyā dots are drawn where their prastāra cell holds all day and as dotted
+`--caution` open dots where AV6 lists the cell (`ashtakavarga.prastara.<focus>.<C>.<s>`, ruling C9, IR-AV §6.5). Clipped
+search (`TRANSIT_SEARCH_CLIPPED`): the Śani lane says so at its open end. Ephemeris range end: the plot stops with a
+`beyond ephemeris` label.
 
 **Tests.** T-ANG: for 200 random instants per strand, |y − y(engine λ)| ≤ 0.01° × k. T-TIME: station circles and sign
 crossings within 1 s of `TransitEvent.jdUt`. T-COUNT: stations and crossings drawn = ledger events in the window.
@@ -909,11 +991,16 @@ graha's vishwa points in that varga; the filled area **is** the score (Σ weight
 across it marks the score as a height, so tall strata are strong and a low wide column shows the costly varga.
 
 **Placement and size.** Vargas view, third segment of `Grid · Matrix · Strata` (A8); Grid stays the default; `⇧S`
-selects Strata (R2: `s` keeps cycling the chart style on Vargas), as do the segment and the palette command. The whole canvas: card **1100 × 683** (body 1066 × 607 at 1440, 906 × 607 at
-1280). Columns: row keys **64** · 20 (axis labels) · strip **S = 874 at 1440, 714 at 1280** · 12 · score column
-**96**. The narrowest Ṣoḍaśa column (weight ½) is S/40 = 21.9 px at 1440 and 17.9 px at 1280. Such a column is narrower
-than a pointer target (I6): its hit areas are laid out so that each is ≥ 24 × 24 px or meets the WCAG 2.5.8 spacing
-exception (adjacent narrow columns never share a 24 px circle), and the keyboard reaches every cell.
+selects Strata (R2: `s` keeps cycling the chart style on Vargas), as do the segment and the palette command. The whole
+canvas: the card is the canvas's width and **683** high (body 607). Columns: row keys **64** · 20 (axis labels) · strip
+**S = body width − 192** · 12 · score column **96**. In the app the canvas scrolls (the card and the Viṃśopaka bala
+table under it are taller than the window) and its classic scroll bar takes 9 px, so with the inspector docked the body
+is **1057 at 1440 (S = 865)** and **897 at 1280 (S = 705)**, as the e2e measures them; with no scroll bar it is 1066 and
+906 (S = 874 and 714), and the geometry and the label rule hold at all four bodies. The card's least width
+(`data-min-w`) is the 1280 card as the app gives it, body 897 + 32 = **929** (IN-strata §1; ruling R-E). The narrowest
+Ṣoḍaśa column (weight ½) is S/40 = 21.6 px at 1440 and 17.6 px at 1280. Such a column is narrower than a pointer target
+(I6): its hit areas are laid out so that each is ≥ 24 × 24 px or meets the WCAG 2.5.8 spacing exception (adjacent
+narrow columns never share a 24 px circle), and the keyboard reaches every cell.
 
 **Why area is allowed here (the one exception to "area never encodes quantity").** Viṃśopaka is literally Σ wᵢ·vᵢ;
 each rectangle is one term of the rule, so the area is the computation, not a stand-in for it. The total is also
@@ -926,83 +1013,134 @@ h·vishwa_j/20 from the band bottom. Level line at h·score/20 (the mean height 
 
 | y (from body top) | h | Row |
 |---|---|---|
-| 0 | 24 | header keys: n equal-width keys (S/n each) `D1` … `D60`, 600 10 px |
-| 24 | 12 | fan leaders: 1 px `--chart-line` from each key's centre to its true column centre |
-| 36 + 72·i | 14 | label band of graha i: the varga sign abbreviation 500 10 px centred in each column; a 1 px `--text-1` outline around it when vargottama (`vargas.vargottama`), as the Matrix does |
+| 0 | 24 | header keys `D1` … `D60`, 600 10 px, packed over the true column centres (`pack1d`, 4 px apart; R9) |
+| 24 | 12 | leaders, 1 px `--chart-line`, only for a key packed off its column (one whose centre is max(1.5, w/2) px or more from its column's true centre; a key still over its column has none): a straight slant from 2 px under the key's centre to the column's true centre (IN-strata §2) |
+| 36 + 72·i | 14 | label band of graha i: the varga sign abbreviation 500 10 px centred in each column; a 1 px `--line-strong` outline around it, the Matrix's ring ink, when its sign is the D1 sign (`sameAsD1`; on D9 the engine's `vargas.vargottama`), as the Matrix does |
 | 50 + 72·i | 52 | stratum: band top dash 2/2 `--chart-line` (vishwa 20), bottom 1 px `--chart-line` (0); step fill `--strata-fill`, step edge 1.5 px `--chart-frame`; level line 1 px `--text-1` |
 | 102 + 72·i | 6 | gap |
-| 540 | 32 | Rāhu and Ketu, when the scheme's `vimshopaka` has no entry for them: 16 px glyph rows (sign abbreviations only, no strata) |
+| 540 | 32 | Rāhu and Ketu, when the scheme's `vimshopaka` has no entry for them: 16 px glyph rows (17 under Devanagari labels): sign abbreviations with the Matrix's same-sign ring and, under `markers.nodesDignity`, its arrows; no strata |
 
 Seven strata (Su … Sa) end at 540; the node rows at 572; 35 px spare. Dignity: an arrow (↑ exalted, ↓ debilitated,
-from `VargaPosition.dignity`) 7 px inside the top of the column's step (the step is ≥ 13 px because vishwa ≥ 5); for
-D2 under the Parāśara method and for D30 the column shows the lord's abbreviation (`VargaPosition.lord`) instead,
-because the dignity there is read by lord. Score column: the score `9.82` 600 12 px at the level line's y; beside it,
-where it fits, `band k of 4` 400 10 px `--text-3` (R9: the k-th of the four grade bands of BPHS 7.26–27, lowest
-first); the grade word (`VimshopakaPlanet.grade` in the app's words, `vargaView.ts` `GRADE_WORDS`: Not auspicious,
-Some good effects, Middling, Wholly favourable) under the score 400 10 px `--text-3`, over it when a low score leaves
+from `VargaPosition.dignity`; the Matrix's own arrow) inside the column's step; for D2 under the Parāśara method and
+for D30 the column also shows the lord's abbreviation (`VargaPosition.lord`), because the dignity there is read by
+lord, the lord and the arrow side by side (the lord first, the pair centred in the column), so a D2 or D30 in its
+exaltation or debilitation sign keeps the mark the Matrix draws. The marks stand on one line per stratum placed by
+their measured ink (IN-strata §3). The step is ≥ 13 px (viśva ≥ 5) only under the default dignity mode: a step too low
+to hold its marks (the debilitated column under `vargas.vimshopaka.dignityMode = exaltMtOwnFull`, which scores viśva
+0; a viśva-5 column with nine strata; a Devanagari lord on a viśva-5 step) stands them on it, 1.5 px clear above the
+step edge's ink, so every mark the Matrix draws for a scored graha is drawn. A mark the column cannot hold within
+w − 4 px is left to the cell's name and counted (`marksLeft`). Score column: the score `9.82` 600 12 px at the level
+line's y; beside it, where it fits, `band k of 4` 400 10 px `--text-3` (R9: the k-th of the four grade bands of
+BPHS 7.26–27, lowest first; `band k of 8` under the `santhanam8` grading, IN-strata §3); the grade word
+(`VimshopakaPlanet.grade` in the app's words, `vargaView.ts` `GRADE_WORDS`: Not auspicious, Some good effects,
+Middling, Wholly favourable) under the score 400 10 px `--text-3`, over it when a low score leaves
 no room below, else the first line over and the rest under. A band that does not fit beside the score takes its own
 line after the word. A block's lines stay inside its own stratum's row (the top of its label band to its base); for
-the last stratum they also stay 4 px clear of the first node row. Under an unknown birth time (§1.1 item 8) the strata
-draw the day from request **VA2** (`vimshopakaDayRange`, from the engine's unknown-time Viṃśopaka walk): the step fill
-is each varga's lowest viśva of the day (`vishwa.lo`), so the filled area is Σ of the day's lowest points, at or under
-the lowest score; a `--caution` band with a dotted outline (the conditional texture) rises from it to that varga's
-highest viśva (`vishwa.hi`); the score is the day's range between two level lines (`score.lo`, `score.hi`), printed
-`lo–hi`; and a grade that changes over the day reads `bands a–b of 4` (the words in its title). Until VA2 ships no
-range exists, and no noon value stands in for one (R-K): a graha whose `vargas.vimshopaka.<scheme>.<P>` key is listed
-reads `undetermined` in the Varies mark in place of its score, band and grade, with no level line; a column whose
-`vargas.<K>.<P>` or `vargas.<K>.<P>.dignity` key is listed (the viśva reads only those: unknown-time spec, the
-`vargas.vimshopaka` row) draws no step, only the dotted `--caution` band over its full height (`undetermined` in its
-title); the columns whose keys hold draw their step as known, and so does a score whose key holds. Every grade title
-carries the app's `gradeBandsTitle('bphs4')`; the band edges 5, 10 and 15 are an app convention, UNVERIFIED (vargas
-§7.3). The Matrix's 106 px score cell carries the same lines; the Viṃśopaka side card and the wide table show the word
-alone (a day's span: `bands a–b of 4`) under a Grade head titled with `gradeBandsTitle`. Axis labels `20 · 10 · 0`
-10 px left of the first stratum only.
+the last stratum they also stay 4 px clear of the first node row. Every grade title carries the app's
+`gradeBandsTitle('bphs4')`; the bands are BPHS 7.26–27's; which band a score of exactly 5, 10 or 15 takes is an app
+convention, UNVERIFIED (vargas §7.3). The host surfaces carry the score as their rows allow (IN-strata §9): the
+Matrix's score cell carries the score text alone, its grade in the Viṃśopaka bala table under it; the Grid's
+Viṃśopaka side card carries the score text and its bar, the grades in each row's title; the wide table (the
+Viṃśopaka bala table) shows the word alone (a day's span: `bands a–b of 4`) under a Grade head titled with
+`gradeBandsTitle`. Axis labels `20 · 10 · 0` 10 px left of the first stratum only.
 
-**Label rule.** A column label shows only if it fits with 2 px each side; otherwise the sign is in the column's
-`<title>` and the Matrix (one key away) shows it. At 1280 every Ṣoḍaśa abbreviation (≤ 13 px) fits the 17.9 px
-column; the audit fails if any does not.
+**Unknown birth time** (§1.1 item 8). The strata draw the day from request **VA2** (`vimshopakaDayRange`, from the
+engine's unknown-time Viṃśopaka walk), by lookup (D24; IN-strata §4). The step is each varga's lowest viśva of the day
+(`vishwa.lo`), so the filled area is Σ of the day's lowest points, at or under the lowest score. A column whose viśva
+VA2 gives as a range over the day (`vimshopakaDayRange[set][P].contributions[j].vishwa.lo < hi`, an *open* column)
+draws a `--caution` band with a dotted outline (the conditional texture) from its step up to its highest viśva
+(`vishwa.hi`); a column whose viśva holds draws its known step. Which columns are open is VA2's lookup alone, never the
+sign, dignity or part keys: the dignity key is the dignity label shown, not the relation to the sign's lord that
+decides the viśva (IN-strata §4). The score is the day's range between two level lines (`score.lo`, `score.hi`),
+printed `lo–hi`; a score that holds is drawn as known. A grade the day holds stands as a known grade does; a grade that
+changes over the day reads `bands a–b of 4` and prints no grade word (none holds), the grades' words in the band's
+title. The marks stand in the step at `vishwa.lo`, on it or over a level line, clear of both level lines and, where
+they can, of an open column's band top (whose dotted top breaks under marks that cannot); a column whose marks no
+height keeps clear of the two level lines leaves them to the cell's name, counted, as a mark too wide for its column is
+(IN-strata §4: every arrow the Matrix draws for a scored graha is drawn, and every lord under the default settings,
+over the unit tests' eleven unknown-time charts, the four sets and both scripts). An open column's cell name gives
+`viśva lo to hi over the birth day` and no points (the engine gives no range of them). A sign the day decides, and its
+marks, are drawn as the Matrix draws them, `--text-3` over the varies rule (W18), titled; a sign key marks only the
+sign's label. The area drawn is not the score, so the rule line's what reads `Viṃśopaka = sum of weight × viśva / 20 ·
+area = the day’s lowest points` and the caption `width = weight · height = lowest viśva · area = lowest points`. Where
+the chart has no day range of a scored graha, or one that is not the record's (an engine without VA2), the card is
+withheld by the `viśva day range` check (IN-strata §5), and no noon value stands in for a range (R-K). The host
+surfaces print the same day (ruling C7): the Matrix's score cell, the Grid's Viṃśopaka card, the Viṃśopaka bala table
+and S16's Strength Viṃśopaka panel print VA2's day range (`lo–hi`), the score alone where `lo = hi`, and `undetermined`
+(the shared Varies mark and its title) where VA2 gives none; none prints the working moment's score under a varies
+mark. The aṃśa group, which no engine day range covers, keeps the shared varies mark (W16).
 
-**Colour.** `--strata-fill` (A5) and ink; selection: the focused graha's row key bold accent and its band
-`--accent-wash-2`; the hovered column `--accent-wash-2` across all strata. No dignity hue.
+**Label rule.** A column label shows only if it fits with 2 px each side; otherwise the sign is in the cell's
+accessible name (and the Matrix, one key away, shows it), and the scene counts it (`labelsLeft`). At 1280 every Latin
+Ṣoḍaśa abbreviation (≤ 13 px) fits the 17.6 px column, and the audit fails if any does not; a Devanagari abbreviation
+wider than a ½-weight column less 4 px is left to the cell's name, counted (IN-strata §3).
 
-**Motion.** Scheme change (title-row segmented `Ṣaḍ · Sapta · Daśa · Ṣoḍaśa`): MORPH `--dur-morph`; widths and
-step heights interpolate, columns leaving shrink to 0 and fade, entering ones grow from 0; labels snap at the end.
-Everything else snaps.
+**Colour.** `--strata-fill` (A5) and ink; selection: the focused graha's row key `--accent` and its row
+`--accent-wash-2` with a 2 px `--accent` edge at the body's left (the tables' selected-row edge: selection never rests
+on colour alone); a hovered column, and a hovered graha's row that is not the focus, `--bg-hover` across all strata
+(`--accent-wash-2` is the focus row's, so a hovered column in it would read as a second focus). No dignity hue. Under
+Increase Contrast (I6) the band top, the base and the leaders take `--line-control` and the step edge is 2 px, so the
+skyline stays the one heavy line (IN-strata §3a).
+
+**Motion.** Set change (the title row's `Varga set` control, `Ṣaḍvarga · Saptavarga · Daśavarga · Ṣoḍaśavarga`,
+each option's count in its name and title; one option list with the Viṃśopaka bala table's control, both writing the
+tab's one set): MORPH `--dur-morph`; widths and step heights interpolate, columns leaving shrink to 0 and fade,
+entering ones grow from 0; labels snap at the end. A change from the table's control commits at once. Everything else
+snaps. The on-screen word is **set**, never "scheme": the view bar's `Scheme` names the varga calculation methods
+(IN-strata §5; the specs keep "scheme", vargas §7.1).
 
 **Interaction and keys.** Arrows move cell by cell (row = graha, column = varga), as the Matrix; Enter opens the
-enlarged varga chart (R13: Vargas has no slots, so there is no `⌥1–3`); hover a column highlights it in every stratum; the focus object follows
-the row's graha.
+enlarged varga chart (R13: Vargas has no slots, so there is no `⌥1–3`); hover a column highlights it in every stratum;
+the focus object follows the row's graha.
 
 **Accessibility.** `role="group"`, `aria-roledescription="viṃśopaka strata"`; cell name `Jupiter in D9: Vṛṣabha, viśva
 5 of 20, weight 3, 0.750 points`; row name `Jupiter: 9.82, <grade>, band <k> of 4 (<band range>)`, the grade in the
 app's words and the range as `gradeBandsTitle` words it (`Jupiter: 9.82, Some good effects, band 2 of 4 (5 to under
 10)`; under an unknown birth time `Jupiter: <lo> to <hi> over the birth day (the birth time is unknown), <grades>,
-bands <a> to <b> of 4` ⟨format⟩, from VA2; before VA2, where the score key is listed, `Jupiter: undetermined over the
-birth day (the birth time is unknown)` ⟨format⟩) (Ṣoḍaśavarga; scores `truncFixed` 2 and points 3, and the word
+bands <a> to <b> of 4` ⟨format⟩, from VA2, and a score that holds read as known; with no day range, the card withheld,
+the spoken list reads `Jupiter: undetermined over the birth day (the birth time is unknown)` ⟨format⟩ where the score
+key is listed) (Ṣoḍaśavarga; scores `truncFixed` 2 and points 3, and the word
 `viśva`, as the Vargas table).
 
-**Companion and linking.** Grid and Matrix (same cells), the Viṃśopaka side card. Column hover = Matrix column hover
-(DESIGN §5 Vargas). Graha row = focus object.
+**Companion and linking.** Grid and Matrix (same cells, T-EQ), the Viṃśopaka side card. The companion on screen with
+the strata is the Viṃśopaka bala table under the card (T-LINK): a hover on a cell washes its column across every
+stratum and the table's row of its graha; a hover on the table's graha marks that graha's cells; a click, Space or
+Enter on either selects the graha in both and in the inspector. The Matrix is not on screen with the strata, so it
+shares no hover; it shares the focus graha and every sign (IN-strata §7). Graha row = focus object.
 
-**Rule line.** `Viṃśopaka = Σ weight × viśva / 20 · area = score · vargas §7.2–7.3` + `[scheme <scheme>]`
-`[grading <vargas.vimshopaka.grading>]` and each varga's method tag where not default (`D2 parivṛtti`). Checks:
-`Σ weights 20 ✓ · Σ points = score ✓`.
+**Rule line.** `Viṃśopaka = sum of weight × viśva / 20 · area = score · Bṛhat Parāśara Horā Śāstra 7.17–27` (the
+bundled faces have no Σ; the source is the text's ślokas, the spec's sections in the tags' titles) + `[set <set>]`
+`[grading <BPHS 7.26–27 | Santhanam>]`, each varga's method tag where not default (`D2 parivṛtti`), and each
+Viṃśopaka setting in force that changes the drawn values and that vargas §7 marks disputed, UNVERIFIED or the app's
+own (IN-strata §5). Caption (§1.2, the card's note):
+`width = weight · height = viśva · area = points · level = score`; no legend row (nine strata leave no row for one,
+and each mark is named where it stands); under an unknown time the rule line and the caption read as Unknown birth
+time says. Checks: `weights sum to 20 ✓ · points sum to score ✓`, and under an unknown time `viśva day range ✓ · no
+noon area ✓` (IN-strata §5).
 
 **Data.** Exists: `vargas.vimshopaka[scheme][p]` (`score`, `grade`, `contributions[]`: `varga`, `weight`, `sign`,
 `signLord`, `vishwa`, `points`), `vargas.vargottama`, `vargas.charts[v].positions[p]` (`dignity`, `lord`, `method`).
 Request **VA1** `SensitivityResult.vargaCells` adds the birth-time layer: a column whose sign changes within ±U gets a
 dotted `--caution` underline on its label and `D60 Sg → Cp at +3:12` in `title`; nothing until VA1 ships. Request
 **VA2** `vimshopakaDayRange` (unknown birth time): per scheme and graha, the lowest and highest score over
-`unknownTime.window`, every grade the day takes, and per contribution the lowest and highest viśva; until it ships
-the unknown-time strata read as above. The keys `vargas.vimshopaka.<scheme>.<P>`, `vargas.<K>.<P>` and
-`vargas.<K>.<P>.dignity` exist (unknown-time spec, Viṃśopaka walk).
+`unknownTime.window`, every grade the day takes, and per contribution the lowest and highest viśva; it has shipped, and
+a chart without it withholds the card under an unknown time (above). The keys `vargas.vimshopaka.<scheme>.<P>` and its
+`.grade` (which the `viśva day range` check holds VA2 to), `vargas.<K>.<P>`, `vargas.<K>.<P>.sign` (K ≠ D1; they
+mark a sign's label) and `vargas.<K>.<P>.dignity` exist (unknown-time spec, Viṃśopaka walk); none of them opens a
+column.
 
 **Tests.** Σ w_j = S ± 0.5 px; each w_j = S·weight_j/20 ± 0.25 px; each step = h·vishwa_j/20 ± 0.25 px; filled area
-/ (S·h) = score/20 ± 1e-4; level line ± 0.25 px; columns = `contributions.length`; T-EQ signs = Matrix cells. Unknown
-time (T-STATE), with VA2: each step = h·`vishwa.lo`/20 and each band top = h·`vishwa.hi`/20 ± 0.25 px; the two level
-lines at `score.lo` and `score.hi` ± 0.25 px; the printed range and `bands a–b of 4` = VA2's; no noon score, viśva or
-grade in the drawing, the row name, the Matrix cell, the side card or Copy as text. Before VA2: a listed score key
-reads `undetermined` with no level line; a listed column key draws no step; an unlisted one draws its known step.
+/ (S·h) = score/20 ± 1e-4; level line ± 0.25 px; columns = `contributions.length`; T-EQ signs and marks = Matrix
+cells; T-LINK both ways with the Viṃśopaka bala table; at the four bodies of Placement. Unknown
+time (T-STATE), with VA2: each step = h·`vishwa.lo`/20 and each band top = h·`vishwa.hi`/20 ± 0.25 px, or, where a level
+line's or the stratum top's ink stands within 1 px over that height, that line's near edge, at most 1.5 px over it; the
+two level lines at `score.lo` and `score.hi` ± 0.25 px; the printed range and `bands a–b of 4` = VA2's; a column is open
+exactly where VA2's `vishwa.lo < hi`; no noon score, viśva or grade in the drawing, the row name, the Matrix cell, the
+side card or Copy as text; the Matrix score cell, the Grid's Viṃśopaka card, the Viṃśopaka bala table and S16's Strength
+Viṃśopaka panel print VA2's range, the score alone where `lo = hi` and `undetermined` where VA2 gives none (C7), read
+against VA2 and known-time charts of the birth day, never against the renderer's own rule. Without VA2 (a fixture
+with none): the `viśva day range` check withholds the card, and the spoken list, the inspector and the table read
+`undetermined`.
 
 ---
 
@@ -1019,17 +1157,19 @@ on the left; the right column holds the shipped BAV/SAV grid (`AvGrid`) above th
 the grid's panel is **576 px at 1440** (corner column 52, twelve 34 px sign columns, total column 62, 2 px between
 columns, 14 px panel padding each side) and **516 px at 1280** (its tier below 1440 px: 46, 30 and 56), and the
 prastāra table uses the same columns. In the 1100 / 940 px content box (DESIGN §2.3), less the view's 8 px column gap
-(`.av-cols`, as shipped), the field card is **516 × 683 at 1440** and **416 × 683 at 1280**, so, less the card's 1 px
-line and 16 px padding each side (§1.3), the field is **F = 482** and **F = 382**; radii × F/600, text unscaled,
+(`.av-cols`, as shipped), the field card is **516 × 683 at 1440** and **416 × 683 at 1280**, so, less the card's 14 px
+side inset each side (the host's rail, ruling C12, in place of §1.3's 16 px padding; its 1 px line is a shadow outside
+the layout), the field is **F = 488** and **F = 388**; beside a classic 11 px scroll bar (a mouse, and the e2e's window)
+the card is 505 and 405 px and F = 477 and 377 (IN-kakshya §1); radii × F/600, text unscaled,
 except that the sign band never narrows under the 30 px its two 10 px text lines need: below that the rim stays at F/2
 and the disc inside the band (the SAV track, the rings, the hub) scales by (F/2 − band)/266 instead (the frozen
 prototype's `scaleOf`). F = 600 stays the reference geometry of the table below. Why: the first design assumed a 456 /
 384 px right column (a 48 px key, 28 px sign columns, no total column); the shipped grid is wider, I1 keeps it at its
-designed width, and so the field takes what remains: F = 382 is the largest F the 1280 row leaves beside the shipped
+designed width, and so the field takes what remains: F = 388 is the largest F the 1280 row leaves beside the shipped
 grid. Field mode is offered at both widths (I1: never a squeeze). In place it holds only while its audits hold and its
 transit pins keep at least half their designed size at their longitudes (Transit markers). The prototype's pin measure
 (05, `PIN_LEGIBLE`, `fieldScale`) gives 0.33 of full size at F = 365, 0.72 at F = 451 and 0.98 at F = 525, so at
-F = 482 the pins keep about 0.8 and Field is expected to hold in place at 1440, and at F = 382 they keep about 0.4
+F = 488 the pins keep about 0.8 and Field is expected to hold in place at 1440, and at F = 388 they keep about 0.4
 (between the 365 and 451 measures): Field does not hold in place at 1280, so there `G` opens Field as the F = 600 card
 (I1). Where Field does not hold in place, it is a card the user opens (§1.1 item 6): `G` opens the field card at
 F = 600 across the canvas row, the grid and the prastāra follow below it at their shipped widths (the workspace
@@ -1058,20 +1198,21 @@ from their ink (the stroke and the bar are facts and stay whole; the radial read
 transit pin, the pin's own slot's stroke is drawn only where at least 6 × its half-width stays clear (4.5 px for the
 1.5 px Field stroke, 6 px for the 2 px Graha stroke); otherwise it is left out, the pin stands for the point, and
 `data-cover` records it for T-COUNT and T-EQ. A pin never hides a neighbouring slot's stroke and never leaves its
-longitude to make room. In Field mode the hub key reads `outer → inner: Sa Ju Ma Su Ve Me Mo`, and hovering a
-ring shows its abbreviation on a knock-out chip at 12 o'clock.
+longitude to make room. In Field mode the hub key reads `outer to inner: Sa Ju Ma Su Ve Me Mo` (W3: no text arrow), and hovering a
+ring names it in the loupe's readout (the knock-out chip at 12 o'clock first designed here is not drawn: ruling C11,
+Accepted deviations).
 
 **Loupe** (hub). A 90° fan (× M angular; framed 1 px `--chart-frame`, caption `× M` ⟨format⟩) pointing toward the
 focused sign (hover, arrows, or the transiting graha's sign): 8 slots of 3.75° × M (11.25° at × 3), contributor
 abbreviations 500 10 px at r 106, marks between r 48 and r 92 (Graha: one band; Field: 7 sub-bands of 6.3 px), and the
-lines `Ar · SAV 29` over `Ju BAV 6` (one line where it fits) inside the fan's inner arc (r < 48, scaled with the disc
-as Placement says: about 96, 76 and 58 px across at F = 600, 482 and 382); an S10 unit test fits them in the hub at
-F = 600, 482 and 382, in Latin and under `labels=hi`. M is derived, never stated: the smallest integer from 3 up at
-which every two neighbouring slot lords clear one another on their radius r (11 px inside the fan's rim, 106 px at
-F = 600), that is, at which the chord 2·r·sin(M·3°45′/2) is at least hypot((w₁ + w₂)/2 + 1, h + 1), with w₁ and w₂ the
-two labels' measured ink widths and h the taller ink height, in the label mode's script. At F = 600, × 3 gives a chord
-of 2·106·sin(5.625°) = 20.78 px, within 0.1 px of the prototype's measured Latin need (about 20.8 px; Devanagari about
-16.3 px), so the rule, run on the port's own measures, decides between × 3 and × 4 there.
+lines `Ar · SAV 29` over `Ju BAV 6` (one line where it fits) inside the fan's inner arc (r < 48, scaled with the disc as
+Placement says: about 96, 77 and 59 px across at F = 600, 488 and 388); an S10 unit test fits them in the hub at F =
+600, 488, 477, 388 and 377, in Latin and under `labels=hi`. M is derived, never stated: the smallest integer from 3 up
+at which every two neighbouring slot lords clear one another on their radius r (11 px inside the fan's rim, 106 px at F
+= 600), that is, at which the chord 2·r·sin(M·3°45′/2) is at least hypot((w₁ + w₂)/2 + 1, h + 1), with w₁ and w₂ the two
+labels' measured ink widths and h the taller ink height, in the label mode's script. At F = 600, × 3 gives a chord of
+2·106·sin(5.625°) = 20.78 px, within 0.1 px of the prototype's measured Latin need (about 20.8 px; Devanagari about 16.3
+px), so the rule, run on the port's own measures, decides between × 3 and × 4 there.
 
 **Transit markers** (at the view instant): each of Su…Sa transiting gets a triangular pin at the outer edge of its own
 ring, its tip at its longitude: **10 × 9** on the Graha ring and **6 × 4.5** on a 14 px Field ring (R7; both × F/600
@@ -1112,8 +1253,8 @@ Venus, Mercury, Lagna`; transit marker `transit Jupiter in Siṃha, kakṣyā of
 **Companion and linking.** Hover a sign → the AvGrid column; a ring → the AvGrid row; a slot → the prastāra cell
 (target g, contributor c, sign s). Focus graha shared with the Ṣaḍbala segment and the whole tab.
 
-**Rule line.** `Kakṣyā 8 × 3°45′ in the order Sa Ju Ma Su Ve Me Mo As · ring = whose BAV · stroke = bindu from the
-slot's lord · transits §6.1` + `[BAV <bavVariant>]` `[glyph <display.av.pointGlyph>]`; the classical citation is
+**Rule line.** `Kakṣyā 8 × 3°45′ in the order Sa Ju Ma Su Ve Me Mo As · ring = whose BAV · stroke = a point from
+the kakṣyā’s lord · transits §6.1` + `[BAV <bavVariant>]` `[glyph <display.av.pointGlyph>]`; the classical citation is
 added when request AV4 supplies it. Checks: `Σ SAV <expected> ✓ · BAV 48/49/39/54/56/52/39 ✓ · 96 slots ✓`. Under
 Śodhana the three rule tags carry their condition in short form: `two zeros: no change`, `empty greater: make
 equal`, `equal, one occupied: empty → 0` `[conv]`; the occupants tag stays `unverified`. On a line under 656 px (every
@@ -1122,35 +1263,51 @@ the titles prefixed `Setting in force.`
 
 **Data.** Exists: `ashtakavarga` (`bav`, `sav`, `prastara`, `trikona`, `ekadhipatya`, `expectedTotals`,
 `invariantsOk`), `KakshyaRow`, `KAKSHYA_ORDER` (`src/shared/astro/kakshya.ts`), `display.av`. Requests: **AV1**
-`nextKakshyaBindu`, **AV2** `shodhanaTrace`, **AV3** `bavOffsetTable`, **AV4** source citation, **AV5** SAV ranges for
-unknown time, **AV6** per-contributor unknown-time keys (`ashtakavarga.prastara.<C>`; States).
+`nextKakshyaBindu`, **AV2** `shodhanaTrace`, **AV3** `bavOffsets`, **AV4** source citation, **AV5** SAV ranges for
+unknown time, **AV6** per-contributor and per-cell unknown-time keys (`ashtakavarga.prastara.<C>` and
+`ashtakavarga.prastara.<P>.<C>.<s>`; States); **GO1** sign spans (the loupe's default sign, and with it the kakṣyā slot,
+at the view instant; never from GO4, whose interpolant may fall in the other sign near a boundary: IR-SKY R2), **GO4**
+transit series (the transit triangles, at the view instant).
 
 **States.** `invariantsOk = false` or a total mismatch: fail closed (§1.9). Unknown time (§1.1 item 8; one rule with
-T1-03 States and INSTRUMENTS-PORT §6.2 and §6.6): a contributor's slots are **open** where its own prastāra column can
-change over the birth day: the As slot in every sign (the Lagna takes every sign over the day), and a graha's slot
-where that graha's sign changes during the day (the Moon whenever `unknownTime.moonSigns` has more than one entry). An
-open slot is a dotted `--caution` stroke, `may hold a point` in its title; the other slots are drawn as known. Which
-contributors are open is the engine's, never the renderer's (SCOPE W14): request **AV6** lists the key
-`ashtakavarga.prastara.<C>` for each open contributor C; until AV6 ships the engine flags the whole `ashtakavarga`
-record, and every slot is open. A sign's BAV and SAV take the Lagna's point at some hours of the day and not at
-others, so the sign-band numerals, the SAV bars and the loupe's counts read `undetermined` in the Varies mark until
-AV5 gives each sign's day range (`SAV 23–29` ⟨format⟩, the prototype's form). The BAV row totals and Σ SAV hold at
-every birth time (each contributor gives a fixed number of points), so the checks stand. Nothing marks a noon Lagna
-degree: no Lagna radial. The working Lagna's sign is marked only with the Varies mark: the shipped AvGrid and prastāra
-heads already draw it so (their dotted `lagnaVaries` bar, as the chart form draws that Lagna; SCOPE W8), and that is
-kept; the field marks the same sign the same way, the dotted Varies rule on its sign-band cell in place of the radial
-(S10 aligns the instrument's mark to AvGrid's).
+T1-03 States and INSTRUMENTS-PORT §6.2 and §6.6): a slot is **open** where its own prastāra cell can change over the
+birth day: only a contributor whose sign changes can open slots (`As` where the Lagna takes two signs over the window,
+which can fail in a date-line window, AV6-GUAM; a graha where its sign changes during the day, the Moon whenever
+`unknownTime.moonSigns` has more than one entry), and only in the cells whose bindu differs between its signs (ruling
+C9; IR-AV §6.5: on Chennai 1980-03-16 AV6 lists 50 of the Moon's 84 cells and all 84 of the Lagna's). An open slot is a
+dotted `--caution` stroke, `may hold a point` in its title; the other slots are drawn as known. Which slots are open is
+the engine's, never the renderer's (SCOPE W14): request **AV6** lists the key `ashtakavarga.prastara.<C>` for each
+contributor C with an open slot. Ruling C9 extends AV6 to cells: the engine lists `ashtakavarga.prastara.<P>.<C>.<s>`
+exactly where that cell's bindu differs across the day's span (the contributor key stays, as the union). A slot is open
+exactly where its cell is listed, in the field's rings and fan, the cell names and the prastāra
+(an undetermined mark in a varying cell, the plain digit in a fixed one), and a cell the tradition fixes for the whole
+day is never drawn open. A sign's BAV and SAV take the Lagna's point at some hours of the day and not at others, so the
+sign-band numerals, the SAV bars and the loupe's counts read `undetermined` in the Varies mark until AV5 gives each
+sign's day range (`SAV 23–29` ⟨format⟩, the prototype's form). The BAV row totals and Σ SAV hold at every birth time
+(each contributor gives a fixed number of points), so the checks stand. Nothing marks a noon Lagna degree: no Lagna
+radial. The working Lagna's sign is marked only with the Varies mark: the shipped AvGrid and prastāra heads already draw
+it so (their dotted `lagnaVaries` bar, as the chart form draws that Lagna; SCOPE W8), and that is kept; the field marks
+the same sign the same way, the dotted Varies rule on its sign-band cell in place of the radial (S10 aligns the
+instrument's mark to AvGrid's).
 
 **Tests.** T-ANG: slot boundaries at multiples of 3°45′ and each mark's mid-angle within 0.01°; triangles within 0.01°
 of the transit longitude. T-COUNT: marks per ring = `bav` row total = `expectedTotals.bav`; Σ = SAV total. SAV bar
 length 34·SAV/56 ± 0.25 px. T-EQ: every mark ↔ prastāra cell; the mean label = `truncFixed(Σ/12, 1)`, the Inspector's
-figure. T-TRAD: the grid and the prastāra at their shipped widths (576 / 516 px) beside the field card at F = 482 and
-F = 382; Field reachable by `G` at both widths, in place or as the opened card. T-AUDIT in Field at F = 600, 482 and
-382 where it is drawn in place, with every pin at least half its designed size at its longitude. T-STATE (unknown
-time): the open slots are exactly those of the contributors AV6 lists (every slot before AV6), each a dotted stroke;
-no sign-band numeral, SAV bar or loupe count is printed as known; the field's Varies-marked Lagna sign is AvGrid's
-`lagnaVaries` column; the reference chart's unknown state (every graha keeps its sign over the day) opens the As slots
-only, once AV6 ships.
+figure. T-TRAD: the grid and the prastāra at their shipped widths (576 / 516 px) beside the field card at F = 488 and F
+= 388 (477 and 377 beside a classic scroll bar); Field reachable by `G` at both widths, in place or as the opened card.
+T-AUDIT in Field at F = 600, 488, 477, 388 and 377 where it is drawn in place, with every pin at least half its designed
+size at its longitude. T-STATE (unknown time): the open slots are exactly the cells AV6 lists
+(`ashtakavarga.prastara.<P>.<C>.<s>`, ruling C9), each a dotted stroke; no sign-band numeral, SAV bar or loupe count is
+printed as known; the field's Varies-marked Lagna sign is AvGrid's `lagnaVaries` column; the reference chart's unknown
+state (every graha keeps its sign over the day) opens the As slots only, and on Chennai 1980-03-16 the Sun's ring's
+Dhanus slot from Candra stays solid (a point all day).
+
+**Accepted deviations (ruling C11).** Each fact stays reachable: (1) Field draws no ring hover chip at 12 o'clock; the
+loupe's readout names the hovered ring and its BAV. (2) Under an unknown birth time the sign band's Varies rule may
+drop its word where the rule's title and spoken name say `varies with birth time` (the band has no room for
+`undetermined` in a cell; the top-right key and the readout say the word). (3) Under an unknown birth time the loupe's
+fan may stand down in Graha at 1280, where the readout's word takes the hub, as long as the readout and the spoken
+list still give the slots' lords.
 
 ---
 
@@ -1171,7 +1328,9 @@ bracket row becomes a footer pinned under the last whole visible lane (under the
 1280 × 720), over a backing in the card's surface that also hides a lane the fold would cut, and the lanes are snap
 points; the footer's key column names what the fold hides, `↓ 3 more rows: Moon, Day` (the groups of the rows under
 it; `↓ 3 more rows` where the groups do not fit; its title names every row), and follows the scroll; at the end of the
-scroll the footer is at its own place and says nothing of a fold. Columns: row keys **200** (group captions at 0, row
+scroll the footer is at its own place and says nothing of a fold. The pinned bracket row stands (ruling C14): it is
+the ladder's reading line (where the birth window stands against the boundaries) and never scrolls out of sight, and
+the fold cue names only rows below the fold, never the bracket or the other clocks' row under it. Columns: row keys **200** (group captions at 0, row
 keys at 44, right-aligned notes end at 188) · plot **P = 826 at 1440, 666 at 1280** · 40 right margin, out of which a
 scrolling body's scrollbar comes (P never shrinks). The slots are not part of the card's `.irow`: they are ChartView
 slots (R-A), the app's own charts at its marker minimums (D26); the prototype's Observatory chart.js charts, whose
@@ -1263,11 +1422,12 @@ control (its title, Expand and Copy as text) at the view bar's right end when it
 returns.
 
 **Rule line.** `Values hold on [start, end) · a clock time names the second a change falls in, an offset truncates
-toward t₀ · flips from the oracle (BT1) · astro-core §1.4.3, §1.4.7–1.4.8` + `[U ±15 min]` `[basis: chart]`
-`[Lahiri]` `[Hindu sunrise]`, and in the prototype only `[oracle · BT1]`. Its fit ladder shortens the tags, then the
-wording, then folds the checks behind the first (`Segments tile ±30 min ✓ · 5 more ✓`), never an ellipsis. Checks:
-segments tile [−W, W), every flip read on the birthplace clock with its §1.4.7 label, U equals the intake's
-confidence, slot 3 at a listed flip, generator cross-checks.
+toward t₀ · flips from the oracle (BT1) · astro-core §1.4.3, §1.4.7–1.4.8` + `U recorded ±15 min` `[basis: chart]`
+`[Lahiri]` `[sunrise: Hindu geometric]`, and in the prototype only `[oracle · BT1]`. Its fit ladder is the kit's
+(ruling C72): it folds the checks behind the first (`Segments tile ±30 min ✓ · 5 more ✓`), then to their count,
+shortens the tags, moves them to the title, moves the source to the title, then shortens the wording, never an
+ellipsis. Checks: segments tile [−W, W), every flip read on the birthplace clock with its §1.4.7 label, U equals the
+intake's confidence, slot 3 at a listed flip, generator cross-checks.
 
 **Data.** Exists: `ChartResult.sensitivity` (`uncertaintySec`, `uncertaintySource`, `birthWallMs`, `lagnaComputed`,
 `facts[]`: `fact`, `varga`, `value`, `prevMs`, `nextMs`, `prevWallMs`, `nextWallMs`, `horizonMs`, `status`,
@@ -1278,9 +1438,9 @@ kinds, **BT4** `dashaShift`, **BT5** `wallAt` (§5).
 **States.**
 - *Exact time* (U = 0, the intake confidence `exact`): no caution band; the caption reads `where each fact would
   change`; the window defaults to ±5 min.
-- *Polar* (`lagnaComputed = false`): no resolution bar and no key line; one LAGNA row says `Lagna flips are not
-  listed beyond the polar limit: the Lagna can move backwards or jump`; slot 3 is the Candra lagna (no varga Lagna
-  flip exists to pick); with no sunrise, the vāra row says `no sunrise this day at this place: no vāra`; the bracket's
+- *Polar* (`lagnaComputed = false`): no resolution bar and no key line; one LAGNA row says `Lagna stability windows are
+  not computed this close to the pole: the Lagna can move backwards or jump`; slot 3 is the Candra lagna (no varga Lagna
+  flip exists to pick); with no sunrise, the vāra row says `no sunrise at this place`; the bracket's
   scope is `Moon rows`; the Flip stepper is `aria-disabled` (its title says why) when no flip is listed in any
   window. No `E`.
 - *Unknown time* (`timeKnown = false`, no `SensitivityResult`): no probe and no trial time. The card shows the facts
@@ -1300,7 +1460,8 @@ kinds, **BT4** `dashaShift`, **BT5** `wallAt` (§5).
   cut, whose key column names the rows under the fold (`↓ 3 more rows: Daśā, Day`, its title every row) until the end
   of the scroll. The shipped chip still opens the unknown-time view (S4); this card is its day ladder.
 - More than a cap: a bar cell whose ±U list is capped (`changes = null`) counts `>16`; a row whose window holds more
-  flips than BT1's cap says `more than 64 flips in ±2 h` past them and `not listed` before them, until BT1 ships.
+  flips than BT1's cap says `more than 64 changes within ±120 min` past them and `not listed` before them, until BT1
+  ships.
 - *Bare* (`?bare=1`, the T-COMP blind read): no key line, no captions; the bracket keeps its figures (`D10 −6:01 to
   +2:33 D9`) without the sentence.
 
@@ -1325,23 +1486,28 @@ within the birth-time tolerance?
 **3-second read:** the ticks descend as a staircase from AK (furthest advanced in its sign) down; a short step
 between two rows is a fragile rank, and a caution band crossing the next tick means the rank may swap.
 
-**Placement and size.** Jaimini view, the Cara kāraka card: the table and the ladder share rows. Card **1100 × 376**
-(body 300). Columns: Kāraka **64** · Graha **96** · Advanced **92** (the engine's advancement, `20°51′35″`) · 16 ·
-plot **P = 726 at 1440 (24.2 px/°), 566 at 1280 (18.9 px/°)** · Δ **72**.
+**Placement and size.** Jaimini view: a full-width instrument card directly under the view's first row, below the
+Cara kāraka table, which keeps its width and content (I1); the ladder repeats the table's Kāraka, Graha and Advanced
+columns (T-EQ holds them equal), so it reads alone. Card 376 high (body 300). Columns of the body, width W: Kāraka
+**64** · Graha **96** · Advanced **92** (the engine's advancement, `20°51′35″`) · 16 · plot **P = W − 340: 717 at
+1440 (23.9 px/°), 557 at 1280 (18.6 px/°)** · Margin **72** (IN-karaka §1; ruling R-E).
 
 **Geometry (F6).** Header 28; rows of 28 in `karakas.assignments` order (AK first; 8 rows, or 7 with `MK/PK` under
 the 7-kāraka scheme); the kārakāṃśa row 28; axis 20 (0°…30°, labels every 5°, 1° ticks 3 px `--line-faint`).
 - Tick: 2 × 16 px `--text-1` at x = x₀ + P·advancement/30° (the engine's `advancement`).
 - Rāhu: its tick at 30° − d (the engine's value); an open circle r 2.5 at its actual degree d, joined by a dash 2/2
   `--chart-line` construction line, so the reversal is visible. Ketu has no row (not a Cara kāraka).
-- Margin: at each row boundary a 1 px `--text-3` line from x_{i+1} to x_i, and in the Δ column `Δ 1°16′` (truncated,
-  the difference of two engine values). An exact tie draws both ticks at one x, the Δ column says `tie`, and the
-  engine's `KARAKA_TIE` warning is linked.
+- Margin: at each row boundary a 1 px `--text-3` line from x_{i+1} to x_i, and in the Margin column the margin alone,
+  `1°16′` (truncated, the difference of two engine values; the prototype's cell read `Δ 1°16′`); a margin under 1′ is
+  written to the second, one under 1″ `under 1″`, never `0°00′` ⟨format⟩. The column head is `Margin`, not `Δ`: the
+  bundled faces have no U+0394. An exact tie draws both ticks at one x, the Margin column says `tie`, and the engine's
+  `KARAKA_TIE` warning is linked.
 - Uncertainty: a `--caution-wash` band per row over the advancement range within ±U (request JA2); when the engine says
-  a rank can swap within ±U (request JA1), the Δ cell reads `may swap within ±15m` in `--caution`.
+  a rank can swap within ±U (request JA1), the Margin cell reads `may swap within ±15m` in `--caution`.
 - Kārakāṃśa row: `Kārakāṃśa · AK Sa → D9 Cp Makara` from `karakamsha.candidates` (the reference chart's; the arrow
   drawn as the shared SVG arrow, SCOPE W3); on a tie every candidate.
-- A vacant kāraka (`planet = null`): `vacant · use sthira kāraka`.
+- A vacant kāraka (`planet = null`): `vacant · use sthira kāraka`; the narrow form writes `vacant` alone, its row
+  name saying the rest.
 
 **Derive (fold replay, `D`).** Five steps, `--dur-explain` each: (1) a 0–360° strip with each graha at its
 longitude; (2) the strip folds into 12 rows of 30°; (3) the rows collapse onto one 0–30° ruler; (4) Rāhu reflects to
@@ -1351,17 +1517,24 @@ longitude; (2) the strip folds into 12 rows of 30°; (3) the rows collapse onto 
 
 **Motion.** Scheme change (7 ⇄ 8): rows re-sort with SHIFT; no other motion besides Derive.
 
-**Interaction and keys.** The table's own row navigation (`↑`/`↓`), Enter makes the graha the focus object, `D` /
-`⇧D` derive.
+**Interaction and keys.** One Tab stop; the ladder's rows rove (`↑`/`↓`/`Home`/`End`), and Enter or Space sets the
+graha focus shared with the tab, or clears it (IN-karaka §5); `D` / `⇧D` derive.
 
-**Accessibility.** The table is the structure; each row's name gains `advancement 20°51′, margin to next 1°16′`;
-the plot is `aria-hidden`.
+**Accessibility.** The ladder's own rows are the structure, each a roving hit target with its own name (IN-karaka §5):
+the kāraka, the graha, the advancement and the margin to the next row (the prototype's `advancement 20°51′, margin to
+next 1°16′`), in words and in Latin letters; a row whose holder is undetermined names no graha.
 
-**Companion and linking.** It is inside the companion: the table's rows are the ladder's rows. Graha focus is shared
-with the whole tab.
+**Companion and linking.** It stands under the companion and repeats its rows: the same order, holders and
+advancement text (T-EQ). One treatment of a role on every surface (W16, W17): under an unknown time the table's Graha
+cell and the Kārakāṃśa card state a role as the ladder does, `undetermined` where the ladder's Graha column is, each
+advancement `undetermined`. Graha focus is shared with the whole tab.
 
-**Rule line.** `Rank by degrees advanced in sign · Rāhu counted 30° − d · Ketu excluded · jaimini-misc §6.1` +
-`[scheme <karakas.scheme>]` `[<karakamsha.ruleId>]`. Checks: `ranks follow advancement ✓ · ties flagged ✓`.
+**Rule line.** `Rank by degrees advanced in sign · Rāhu counted 30° − d · Ketu excluded · Bṛhat Parāśara Horā Śāstra
+32.3–8` (the published rule: degrees, then minutes, then seconds; Rāhu counted from 30°) + the scheme tag in the
+companion's wording (`8 kārakas`, `7 kārakas, no PiK`, `7 kārakas, MK/PK`), the shared Unverified badge under a
+seven-kāraka scheme (W6), its title the reason in words, and the kārakāṃśa rule in words (`kārakāṃśa: Narasimha Rao`).
+No engine identifier (`karakas.scheme`, `karakamsha.ruleId`) is printed (plan-redesign §3.1). Checks: `ranks follow
+advancement ✓ · ties flagged ✓`.
 
 **Data.** Exists: `karakas` (`scheme`, `assignments[]`: `karaka`, `planet`, `advancement`; `byPlanet`,
 `karakamsha`: `candidates`, `ambiguous`, `ruleId`), `KARAKA_TIE`, `bodies[p].lon`; under an unknown time the
@@ -1373,19 +1546,24 @@ stretch).
 
 **States.** Unknown birth time (§1.1 item 8): the rows stay the kārakas in the scheme's order, each that rank over
 the birth day from **JA4**: its holders in turn (one graha all day, or `Sa → Mo` ⟨format⟩, the shared SVG arrow
-between holders in visible text and `to` in the spoken list and Copy as text, U+2192 only in a `title`: SCOPE W3,
-§1.1 item 8), its advancement as the day's range (one caution wash per holder's stretch), and the local times it
-changes hands; the kārakāṃśa strip shows each AK's day range. Until JA4 ships: where the engine's `karakas` key is not
-listed, every rank keeps one holder all day and the kārakāṃśa holds, so the rows and the strip name them as known,
-with no tick and each advancement `undetermined` in the Varies mark; where it is listed, each rank and the kārakāṃśa
-read `undetermined` (R-K). No advancement, longitude, distance from the Sun or motion is printed or spoken at the
-noon working instant (the companion table and the inspector included). Show how needs a birth time.
+between holders in visible text and `then` in the spoken list and Copy as text (`AK: Sa until 08:51:33, then Mo`),
+U+2192 only in a `title`: SCOPE W3, §1.1 item 8), its advancement as the day's range (one caution wash per connected
+stretch of the union of the rank's holders' ranges, gaps under 1 px merged), and the local times it changes hands; the
+kārakāṃśa as its groups (each AK in turn and its navāṃśa signs), each fact that varies marked on its own (W14). Until
+JA4 ships: where the engine's `karakas` key is not listed, every rank keeps one holder all day and the kārakāṃśa holds,
+so the rows and the strip name them as known, with no tick and each advancement `undetermined` in the Varies mark; a
+role reads `undetermined` where the engine lists `karakas.<role>`, or `karakas` alone with no item key, and the
+kārakāṃśa where `karakas`, `karakas.karakamsha` or `karakas.AK` is listed (R-K). No advancement, longitude, distance
+from the Sun or motion is printed or spoken at the noon working instant (the companion table and the inspector
+included). Show how needs a birth time.
 
-**Tests.** T-ANG: tick x within 0.01° × P/30 px of the engine advancement. T-COUNT: rows = assignments. T-EQ: row
-order and advancement text = table. Golden: the instant JD 2416075.28631 (verdict I13) shows the tie or near-tie
-exactly as the engine flags it. T-STATE (unknown time): with JA4, each rank's holders and change times = JA4's, each
-caution wash = the holder's advancement range; before JA4, holders shown only where `karakas` is not listed, and no
-tick or advancement figure at all; no text U+2192 outside a `title` (W3).
+**Tests.** T-ANG: tick x within 0.01° × P/30 px of the engine advancement. T-COUNT: rows = the table's rows (one per
+tie holder, and the vacant role: the PiK row under `sevenNoPitri`, the role after a tie). T-EQ: row order, each role's
+holders and advancement text = table. Golden: the instant JD 2416075.28631 (verdict I13) shows the tie or near-tie
+exactly as the engine flags it. T-STATE (unknown time): with JA4, each rank's holders and change times = JA4's, one
+caution wash per connected stretch of the union of the rank's holders' ranges (gaps under 1 px merged); a stretch under
+6 px a bracket, under 2.5 px one cap; before JA4, a holder shown only where its role is not read `undetermined`
+by the States rule, and no tick or advancement figure at all; no text U+2192 outside a `title` (W3).
 
 ---
 
@@ -1399,7 +1577,12 @@ arrows converge on the bhāvas that hold the chart's lords; loops are lords at h
 **Placement and size.** Overview: slot 2's varga picker gains `Bhāveśa` (display setting
 `display.ui.overviewSlot2: VargaKey | 'moon' | 'bhavesha'`, A8). Slot 1 is always the D1 chart, the companion. It
 draws at the slot's chart size: **s = 324 at 1440, s = 270 at 1280**, inside the standard chart card (title
-`Bhāveśa भावेश`, r1 right `from Lagna · whole sign`, caption line = the terminal readout).
+`Bhāveśa भावेश`, caption line = the terminal readout). The frame `from Lagna · whole sign` is the name's title and the
+corner key's frame line, not words at r1's right: at 1280 the chip row and Copy as text leave no room there
+(IN-bhavesha §1). The picker's chip row never runs past its card: where it would, the last varga chips that are not
+checked fold into ⌄, one at a time, measured before paint (at 1280 `D60` goes); ⌄ lists every varga already, so
+nothing becomes unreachable; the checked chip and `Bhāveśa`, which ⌄ does not list, never fold, and the name is never
+shrunk.
 
 **Geometry (F3; centre (s/2, s/2)).**
 - Node ring radius ρ = 0.32 s (103.7 at 324, 86.4 at 270); node k (1…12) at `countTheta(k)` (house 1 at 12
@@ -1408,36 +1591,64 @@ draws at the slot's chart size: **s = 324 at 1440, s = 270 at 1280**, inside the
 - Occupants: the grahas in house k (whole sign) as abbreviations 600 10 px outside the node along its radial
   direction, packed by the chart packer (`pack`) in a region from r ρ + ν + 4 to the slot edge (43 px at 324, 35 px at
   270), wrapping into lines as the chart does; `verify()` must report 0 overflow chips at both sizes, all three
-  styles' settings and both themes.
+  styles' settings and both themes. A block reads with its own node: every other node's rim, numeral, count tag and
+  class word stands further from it than its own rim does (by 1 px, and at least 4 px), up to 9 px off the rim,
+  beyond which a leader ending 2 px short of the rim ties it to its node (IN-bhavesha §2).
 - Thread for house X: from node X to node f(X) (the house its lord occupies, from request OV1), a quadratic Bézier
   with control point Q = M + κ·(C − M) (M the chord midpoint, C the centre), κ = 0.55 when the houses are 4–8 apart,
-  0.25 when 1–3 apart; it starts on node X's circle and its 5 × 3 arrowhead tip touches node f(X)'s circle. Stroke
-  1 px `--text-3` (5.97 / 5.95:1 on `--chart-fill`), arrowhead filled `--text-3`.
+  0.25 when 1–3 apart; it starts on node X's circle and its arrowhead's tip touches node f(X)'s circle. Stroke
+  1 px `--text-3` (5.97 / 5.95:1 on `--chart-fill`), arrowhead filled `--text-3`. Arrowheads go by stroke weight
+  in every state (R12): 5 × 3 on a 1 px thread, 6 × 4 at 1.5 px, 6.5 × 4.5 at 2 px, a loop's head too, and never
+  smaller than the base thread's own.
 - Own house (f(X) = X): a loop of radius 7 px outside the node, with its arrowhead.
 - Exchange (X → Y and Y → X, a parivartana item from `yogas`): the two threads are offset ±3.5 px from the chord, drawn
   1.5 px `--text-1`, with the class word (`Mahā`, `Khala`, `Dainya`, from the item's `id`) at the midpoint on a
-  knock-out chip.
-- Count tag: when f(X) is the 6th, 8th or 12th counted from X (engine `countFromX`), a 14 × 12 outlined tag (1 px
+  knock-out chip. The class is PD 6.32's, from the two exchanged bhāvas (yogas §3.16; `[VERIFIED PD 6.32]`, yogas §11
+  Q24, ruling C91): the verse's counts fit only the pair reading, so the grahas' other lordships do not count. The
+  chip's title names the class's basis and the other lordships not considered; where a class word is drawn the rule line
+  gains `· an exchange classed by its two bhāvas`, and the chip's and the readout's titles read `Class from the two
+  exchanged bhāvas (PD 6.32)`. At 270 a chip with no clear place is left out, never drawn over a node, and the readout
+  and the spoken list name the exchange with its class (IN-bhavesha §3).
+- Count tag: when f(X) is the 6th, 8th or 12th counted from X (engine `countFromHouse`), a 14 × 12 outlined tag (1 px
   `--text-2`) at the thread's t = 0.7 with the numeral 600 10 px (I4; the tag grows to 16 × 14).
 
 **Readout** (caption line): the terminal structure of the lordship map from request OV2; for the reference chart
-(Karka Lagna): `Ends: 1 ⟲ · 2 ⟲ · 11 of 12 bhāvas lead to 2`.
+(Karka Lagna): `Ends: 1 ⟲ · 2 ⟲ · 11 of 12 bhāvas lead to 2`. Each terminal is a mini node drawn as the web draws it,
+its numeral said to a screen reader. During a follow the readout is the follow's: the chain so far as mini nodes
+joined by the drawn arrow and, once the chain has reached its end, `ends:` and its terminal, a lord at home with
+`lord at home`, said once (the end's mini node is said as its numeral alone there): `Follow:`, the mini nodes 1, 10
+and 2 ⟲ joined by drawn arrows, then `· ends: 2 ⟲ lord at home` ⟨format⟩ (IN-bhavesha §4).
 
 **Chalit** (`Rāśi · Chalit` segmented in r1, only when the engine supplies OV3): threads whose target changes under
 the chalit convention draw the rāśi thread dotted (conditional) and the chalit thread solid.
 
-**Colour.** Ink. Focused node: 1.5 px `--accent` ring and its outgoing thread 1.5 px `--accent`; threads arriving at
+**Colour.** Ink. Focused node: 2 px `--accent` ring and its outgoing thread 2 px `--accent` (R12); threads arriving at
 it 1 px `--text-1`; everything else unchanged (no dimming of the web, so its shape stays readable). In the corner key
 (R12), two key items that share a baseline keep at least 20 px apart (more than twice the swatch-to-words gap), so a
 word never reads as the next item's.
+
+**Corner key** (IN-bhavesha §3). The thread line takes the first of four wordings that fits: `to where its lord sits`,
+`to where its lord is`, `where its lord is`, `to its lord`. Every form keeps `its`, and none names the bhāva the lord
+rules (`to its lord’s bhāva` could be read so). The tag line reads `lord sits 6th / 8th / 12th from its bhāva`, then
+`lord 6th / 8th / 12th from its bhāva`. The frame's lines follow the key's: `from Lagna · whole sign`, or the two
+lines `from Lagna` and `whole sign`; a wording is one statement, so its lines stand together and are never split across
+corners. Under the Moon's reference or at a polar place the frame outranks the key's lines, which follow where they have
+room. A frame line on a key line's row stands `FRAME_ROW_GAP` (40 px) or more from it, beside it at `KEY_ROW_GAP` only
+where no place apart is left, and in the key's corner at `KEY_ROW_GAP` from its lines only as a last resort (IN-bhavesha
+§3). The frame in words (the spoken list's first line, Copy as text) under the Moon's reference ends with
+the occupants' order and its basis, `Occupants are listed in graha order, as the birth time is unknown.` (ruling C80),
+and speaks no degree.
 
 **Motion.** Follow (`F`): a 3 px accent dot travels from the focused node along its thread to f(X), one hop per press
 (DERIVE, `--dur-explain` with `--ease-standard`; R12: no other easing); the travelled threads stay accent; at a terminal cycle the readout announces it. Focus
 change: REVEAL. No other motion.
 
 **Interaction and keys.** One Tab stop; arrows move house by house (`display.a11y.chartArrowMode`), Enter sets the
-bhāva focus object, `F` follows, `esc` clears. Follow starts at the focused bhāva; with a graha selected and no bhāva
-focus it starts at that graha's bhāva (OV1, counted from the web's reference); with nothing selected, at bhāva 1.
+bhāva focus object, `F` follows, `esc` ends the follow, then clears the focus. Follow starts at the focused bhāva;
+with a graha selected and no bhāva focus it starts at that graha's bhāva (OV1, counted from the web's reference); with
+nothing selected, at bhāva 1. A selection made during a follow (a node clicked here, a bhāva or a graha selected in a
+companion) ends it: a running hop is cancelled, the web draws that focus, and the next `F` starts from it
+(IN-bhavesha §5).
 
 **Accessibility.** `aria-roledescription="lords' web"`; label `Bhāveśa of the D1 from Lagna; chains end at house 1 and
 house 2 (lords in their own house)` (under an unknown birth time `Bhāveśa from the Candra lagna (the Lagna
@@ -1448,23 +1659,35 @@ the D1 chart fills bhāva X (`--accent-wash-2`) and the inspector opens Bhāva X
 in the planet table.
 
 **Rule line** (the slot's r2 line, DESIGN §5 Chart card):
-`f(X) = bhāva of X's lord · whole sign · counted inclusively` + the source from OV1 and `[nodes: no lordship]`.
-Checks: `12 threads ✓ · exchanges = engine ✓`.
+`f(X) = bhāva of X's lord · whole sign · counted inclusively · nodes: no lordship` (and, where a class word is drawn,
+`· an exchange classed by its two bhāvas`), short form `f(X) = where X’s lord is`, + the source from OV1;
+no tags (the frame is the corner key's; the nodes' convention is the rule's last clause). Checks: `12 threads ✓ ·
+exchanges = engine ✓`.
 
 **Data.** Exists: `houses`, `bodies`, `yogas.yogas[]` (`parivartana.*` items with `participants`). Requests: **OV1**
-`bhaveshaTable`, **OV2** `lordshipCycles`, **OV3** chalit convention (§5). Occupants within a bhāva are listed in the
-engine's `bodies[].lon` order at the chart's working instant, as the companion chart lists them.
+`bhaveshaTable`, **OV2** `lordshipCycles`, **OV3** chalit convention (§5). Occupants within a bhāva are in the companion
+chart's order: by degree with the time known, and in graha order under an unknown time (ruling C80).
 
 **States** (ruling R-N: the page is right per the engine and the oracle; this replaces the earlier "the S1 banner
 replaces the web", R19 applied subject to the gates).
 - *Unknown time, every sign held* (no `bodies.<P>.sign` indeterminate key and a single `unknownTime.moonSigns`
   entry): the web counts from the Candra lagna (OV1 and OV2 with the Moon as reference). The frame reads `from Candra
   lagna · Lagna undetermined`. An exchange is drawn without its class word (the class reads the Lagna-counted
-  houses). Occupants follow the Candra lagna chart's order; the order is a listing, and no degree is printed or
+  houses). Occupants are in graha order, as the Candra lagna chart lists them under an unknown time, each block titled
+  `graha order: birth time unknown` (ruling C80); the order is a listing, and no degree is printed or
   spoken for a graha that moves over the day (§1.1 item 8). A combust C the engine leaves undetermined is drawn and
   said `combust at local noon`, the working instant's flag, in the shared Varies mark in the port (SCOPE W16). Nothing
   claims an order kept or a combustion span over the day: the engine gives neither.
-- *Unknown time, a sign changes during the day*: the S1 unknown-time banner text replaces the web (R19).
+- *Unknown time, a sign changes during the day*: the S1 unknown-time banner text replaces the web (R19), with a
+  second line that names why, by the engine's own rule (no table while any of the nine grahas changes sign during the
+  day, IR-OV §4.1): every graha whose `bodies.<P>.sign` is in `indeterminate`, the Moon first, with its signs over the
+  day from `unknownTime.moonSigns` or `unknownTime.arcs.<P>` (formatting only). The Moon: `No lordship web: the Moon
+  changes sign during the day (Aq until 20:04, Pi after), so neither the Lagna nor the Candra lagna holds.` ⟨format⟩;
+  another lord: `the Sun changes sign during the day (Ta to Ge), so the bhāva its lordship reaches is not one fact`
+  ⟨format⟩; a node, which lords nothing: `so the bhāva it occupies is not one fact`; parts joined by `; `. Where only
+  another graha changes sign, the line does not say the Candra lagna fails. The two lines stand in the DESIGN empty
+  state (the sunken `.empty-well` with its ring and clock icon), centred in the body box the web would fill; the
+  spoken list is the two lines (IN-bhavesha §9).
 - *Polar*: the web counts from the engine's D1 Lagna, as the D1 beside it does, with a `polar Lagna` tag in the words
   of the engine warning `SENSITIVITY_LAGNA_POLAR`.
 - *Inspector, unknown time*: Latitude prints its day range from `unknownTime.arcs.<P>.latLo` to `latHi` (unknown-time
@@ -1473,7 +1696,9 @@ replaces the web", R19 applied subject to the gates).
   range for `speedLon`, §5), with a direction word (`direct`, `retrograde`) only where `unknownTime.arcs.<P>.stations`
   is empty, so the direction holds all day; where the graha stations in the day it names the station times instead
   (`station at 14:20` ⟨format⟩, the Inspector's `ArcRange` aside), never a direction. A node's Latitude (0,
-  astro-core §2.7) and, with mean nodes, a node's Motion are printed as with the time known. *Every state*: a node's
+  astro-core §2.7) and, with mean nodes, a node's Motion are printed as with the time known (the mean nodes' motion
+  holds all day: ruling C15, one rule in `planetFacts.cellVaries` for the Grahas table, the Inspector and the Gati
+  table). *Every state*: a node's
   Latitude reads `a node: on the ecliptic`, never north or south of it.
 
 **Tests.** T-ANG: node centres exactly at `countTheta(k)` (≤ 0.01°). T-COUNT: 12 threads (loops included); exchange
@@ -1492,33 +1717,49 @@ would cancel it?
 **3-second read:** on the chart you already know, the participants are ringed, the bhāvas the rule counts are lit,
 and each condition is a badge in place: solid when it passes, crossed when it fails.
 
-**Placement and size.** Yogas view (digit 6, created by S2). Three columns `repeat(3, minmax(0, 1fr))`, gap 10 (the
-Overview slot grid), each 683 high: (1) the yoga list (S2: present first, then absent; `presentCount` header;
-`minor`, `undetermined` tags); (2) the figure card, a chart card at **s = 324 at 1440, 270 at 1280** in the user's
-chart style, with the caption; (3) the clause table (conditions grouped, cancellations, flags, source).
-**Prerequisite:** requests YO1–YO3; until they ship, columns 1 and 3 ship (S2) and column 2 shows the plain D1 chart
-with the participants ringed only (participants already exist), nothing else.
+**Placement and size.** Yogas view (digit 6, created by S2), two columns, the row the workspace's content height:
+(1) the yoga list (S2: present first, then absent; `presentCount` header; `minor`, `undetermined` tags; 320 px, 280 in
+the compact tier); (2) the clause table (S2's conditions card: conditions grouped, cancellations, flags, source), which
+keeps its designed width. Three equal columns would cut that card to about 360 px, which I1 forbids, so the figure is
+column 2's card, picked by a segment in the view bar, at every size of the wide and compact tiers: the radio group
+`Yoga detail` (`Conditions`, `Yoga Figures`) stands in the view bar before the `Yogas view` segment (A8) and picks
+column 2's card, `Conditions` by default (I1) and the choice kept per chart tab; `Yoga Figures` shows the figure card
+alone in the column, a chart card in the user's chart style with the caption column beside the chart. The chart's edge s
+comes from the row's measured height and column 2's width, never under the floor 395 nor over the ceiling 599 (the last
+edge of size class L): s = 522 at 1440 × 900 with the Varga-Lagna banner, 402 at 1280 × 800; where a row is too short
+for the floor, column 2 scrolls, never the workspace. Collapsing the card (I1) leaves its title row above the conditions
+card, which takes the column back. In the stacked tier (≤ 860 px) the list, the conditions card and the figure card
+stand in that order (I1), with no segment. The measured figures are IN-yoga §1's (ruling R-E).
+**Prerequisite:** requests YO1–YO3; until they ship, the list and the conditions card ship (S2) and the figure card
+shows the plain D1 chart with the participants ringed only (participants already exist), nothing else.
 
 **Figure** (an overlay layer of the chart scene, packed by the same packer, audited by the same `verify()`):
 - Participants (`YogaResultItem.participants`): the chart's `sel` flag (1.5 px accent ring); every other token gets
-  `dim`.
+  `dim`. Two rings in a crowded cell need RING_GROUND (8 px) of ink between them, plus the ink's overhang, so the
+  figure packs its chart in its own ring room and draws no degrees; the floor 395 is the least edge at which the
+  eight-graha Delhi 1962 chart keeps every ring clean under Devanagari labels on their measured ink (IN-yoga §1, §2).
 - Bhāvas a passing clause refers to (YO1 `refs.houses`): `--accent-wash-2` fill (the focus-bhāva fill).
 - Clause badges: one packed token of kind `badge` per clause with a count or a role (`4 from Mo`, `lord of 9`,
-  `own sign`, `empty`), 500 10 px, in the referenced bhāva. Pass: 1 px `--text-1` outline. Fail: 1 px `--chart-line`
+  `own sign`, and for an absent set a badge naming it, `no tārāgraha`, never `empty`), 500 10 px, in the referenced
+  bhāva. Pass: 1 px `--text-1` outline. Fail: 1 px `--chart-line`
   outline, `--text-3` text, `×` prefix. Undetermined (birth time unknown, `applicable = 'undetermined'`): dotted
   `--caution` outline. A badge stands by the graha it is about. A badge with no graha of its own (a lord's ruled
   bhāva, a count's bhāva) stands by the bhāva's own number, never nearer a graha its clause does not name (that
   graha's token or any badge drawn as its). Where no such place is left, the clause is listed under the chart in
   words, beside its bhāva's number.
-- Cancellation (shown when its row is selected in the clause table): the bhāvas it refers to get `--hatch` (veto).
+- Cancellation (shown while the cancellation is selected): the bhāvas it refers to get `--hatch` (veto). It is selected
+  in the figure's own legend (ruling C13, Interaction): Enter on its legend row hatches it, Esc clears.
 - Per-family templates (YO2): Mahāpuruṣa (graha ringed, kendras from the reference lit, the chart's dignity arrow);
-  Gajakesari (Mo and Ju ringed, badge `n from Mo` in Ju's bhāva); Rāja and Dhana (the lords ringed, their ruled
-  bhāvas lit, badges `lord of n`); Parivartana (both lords ringed, badge `⇄` in both bhāvas); Nīcabhaṅga (the
-  debilitated graha ringed, each cancelling condition's graha with a numbered badge matching the clause row);
-  Kemadruma (Mo ringed, the 2nd and 12th from Mo lit, badge `empty`); Śakaṭa (Mo and Ju ringed, badge `n from Ju`);
-  Budhāditya (Su and Me ringed).
+  Gajakesari (Mo and Ju ringed, one badge per clause with a count or a role: one, `n from Mo` in Ju's bhāva, under
+  `moon-kendra`; seven under `bphs-36.3`, the counts from the Lagna and from the Moon and the roles `conjunct`,
+  `aspect`, `dignity` twice and `combust`); Rāja and Dhana (the lords ringed, their qualifying lordships lit, badges
+  `lord of n`); Parivartana (both lords ringed, badge `⇄` in both bhāvas); Nīcabhaṅga (the debilitated graha ringed,
+  each cancelling condition's graha with a numbered badge matching the clause row); Kemadruma (Mo ringed, the bhāvas of
+  its passing clauses lit, under `bphs-37.11` also the Moon's bhāva and the four kendras from the Lagna, so {1, 4, 5, 6,
+  7, 10} on YO-P-R08; a badge naming the absent set); Śakaṭa (Mo and Ju ringed, badge `n from Ju`); Budhāditya (Su and
+  Me ringed).
 
-**Clause table** (column 3): source line `<source.text> · <source.ref>`; rows per condition: group letter (OR within
+**Clause table** (column 2, `Conditions`): source line `<source.text> · <source.ref>`; rows per condition: group letter (OR within
 a group, AND across groups, said in the header), the fact in words (YO3), the value, and `passes` / `fails` as a word
 with a ✓ or × glyph (never colour alone); cancellations listed separately, never folded into presence; flags as tags
 (`[unverified: dhana pair table]`).
@@ -1526,23 +1767,38 @@ with a ✓ or × glyph (never colour alone); cancellations listed separately, ne
 **Colour.** Accent only for the selected yoga's participants (it is the selection); caution only for undetermined;
 hatch only for veto.
 
-**Motion.** Yoga change: REVEAL, the overlay cross-fades `--dur-fast` (the chart does not move). `Show how` (`D`):
+**Motion.** Yoga change: the overlay's rings REVEAL (§1.6: `--dur-fast` in, `--dur-quick` out, opacity only); the
+dimming switches at the change (the chart does not move). `Show how` (`D`):
 DERIVE clause by clause in group order, each clause's marks revealed with `--dur-explain`. Total for a
 change ≤ 400 ms.
 
-**Interaction and keys.** The list is a listbox (`↑`/`↓` moves the yoga); Tab to the figure (one stop, the chart's
-own arrows); Tab to the clause table; Enter on a clause row isolates its marks; `D` derive; `esc` clears.
+**Interaction and keys.** The Tab order is the view bar's `Yoga detail` segment, then `Yogas view`, then the list, a
+listbox (`↑`/`↓` moves the yoga; the figure follows), then column 2's card: under `Yoga Figures`, the figure (one stop,
+the chart's own roving house targets, IN-yoga §5), or, under `Conditions`, the clause table. Clause isolation (2A-3;
+ruling C13): the figure card's caption column lists the clauses and the cancellations as the figure's legend, so a
+clause and its marks are on screen together and no segment switch hides the conditions; Enter on a legend row isolates
+that clause's marks (or hatches that cancellation), and Esc clears the isolation. The `Conditions` card stays the text
+form. `D` derive (2A-3); while nothing is isolated, `esc` is the chart's and the shell's.
 
-**Accessibility.** The chart's spoken list gains the figure: `Figure: Gajakesari. Jupiter in house 10 from the Moon:
-passes` (reference chart: Moon in Karka, Jupiter in Meṣa). The clause table is the full text.
+**Accessibility.** The chart's spoken list gains the figure, and the card's spoken list says it with its clauses:
+`Figure: Gajakesari, present.` and its one clause, `Jupiter in a kendra from the Moon: passes. Jupiter in house 10 from
+the Moon.`, under the `moon-kendra` rule (reference chart: Moon in Karka, Jupiter in Meṣa). Under the default
+`bphs-36.3` Gajakesari is absent on that chart and the card's list speaks only its failing clauses, `A benefic with
+Jupiter: fails. No benefic with Jupiter.` and `A benefic aspecting Jupiter: fails. No benefic aspecting Jupiter.`
+(IR-YO §4.2, §7.3). The clause table is the full text.
 
-**Companion and linking.** Columns 1 and 3 are the traditional presentation (list, conditions). Selecting a
+**Companion and linking.** The list and the conditions card are the traditional presentation. Selecting a
 participant in the figure selects the graha everywhere; selecting a yoga does not change the focus object.
 
-**Rule line.** `<source.text> · <source.ref>` + `[rule <ruleVariant>]` `[catalog <catalog>]` + the flags + `[disputed]`
-when a yogas §11 DISPUTED decision shapes the rule (its Q-ids, the reading in force and the other reading in the
-tag's title; never dropped by the fit ladder). Checks: `participants = engine ✓ · every clause drawn ✓ · disputes
-named ✓`.
+**Rule line.** `Rule · <instance> · <source>` (the instance in the list's and the caption's words, the source in its
+short form, `BPHS 36.3–4`) + `[<the Settings option's words>]` only for an item whose rule a setting chooses
+(Gajakesari, Kemadruma), set as the kit sets a variant tag: `[rule in force]` where those words are the line's source,
+`[rule in force (<their other words>)]` where they begin with it, e.g. `[rule in force (from the Moon only)]` (rulings
+C89, C108) + `[disputed]` when a yogas §11 DISPUTED decision shapes the rule (the reading in force and the other
+readings, with their sources, in the tag's title; never dropped by the fit ladder). No engine id (the rule variant's,
+the catalogue's) is printed (plan-redesign §3.1), and no catalogue tag; an unverified instance carries the shared
+Unverified badge beside its name in the caption (W6), not a tag (IN-yoga §3). Checks: `ringed = engine ✓ · every clause
+drawn ✓ · disputes named ✓`.
 
 **Data.** Exists: `yogas` (`catalog`, `presentCount`, `yogas[]`: `key`, `id`, `ruleVariant`, `present`,
 `applicable`, `applicabilityReason`, `minor`, `participants`, `conditions[]` {`id`, `group`, `factKey`, `value`,
@@ -1550,7 +1806,8 @@ named ✓`.
 figure template id, **YO3** condition labels (§5).
 
 **Tests.** Ringed tokens = participants; lit bhāvas = ∪ refs of passing clauses; badges = clauses with a count or
-role; clause table = engine conditions; `verify()` clean in North, South and East at s = 324 and 270, both themes.
+role; clause table = engine conditions; `verify()` clean in North, South and East at the edges the placement gives at
+1440 × 900 and 1280 × 800 and at the floor and the ceiling, both themes.
 
 ---
 
@@ -1588,9 +1845,10 @@ Per track, for the graha's current synodic cycle (from request SU1): the **asta*
 test holds; orb per motion, SU3) as a 3 px `--text-2` stroke; the **vakra** arc (between the two stations' e) dash 4/3
 `--text-1`; the rest of the track 1 px `--chart-line`. Rāhu and Ketu have no track (caption: `nodes: no elongation
 cycle`). When `combustion.measure = 'kalamsha'`, the asta arc is not drawn and the caption says `orb measured in
-kalāṃśa, not drawn in longitude`; the C state still comes from the engine.
+kālāṃśa, not drawn in longitude`; the C state still comes from the engine.
 
-Dots: each graha at its e on its lane (Budha and Śukra on the leg the engine reports, SU1): r 4 `--text-1`; the
+Dots: each graha at its e on its lane (Budha and Śukra on the leg the engine reports, SU1, or where SU1 refuses on
+the leg sense SU2 reports; States): r 4 `--text-1`; the
 abbreviation beside it on a knock-out chip, packed along the track; `C` and `R` superscripts in the chart's `mk` style
 from the engine (`combustion.combust`, the retrograde flag).
 
@@ -1606,6 +1864,17 @@ R-H). A label is part of the fact: every graha on the dial is named, in every fr
    1–3, the leader lengthens on the dot's side, crossing no label or chip and at most one other track, until one does.
    A label is never dropped and never moves its dot. If no place meets 1–3 at any length, the frame fails closed with
    the error named (it is a layout defect, never a frame to show).
+5. **Two preferences are ranked, not hard** (IN-suryantara §9 deltas 18 and 25; ruling C22): a chip off every other
+   dialled graha's drawn track or lane at that angle, and a leader that does not run along one of its own graha's
+   tracks or lanes (within 2 px of it for more than 4 px, read every 0.25 px, where the two lines read as one). As hard
+   rules each failed closed: the first on Śani and Candra in the unknown-time day frames, where a chip with a words
+   line is taller than the gap between two tracks; the second on Candra near the new moon, inside its own asta arc.
+   The tier groups are, in order: off the other tracks with no leader along its own; the same with one allowed; on
+   another track with none along its own; the same with one allowed, each within rule 4's reach. Every order of the
+   labels is tried with the first group before the second is allowed, and so on. A label placed in a later group is
+   counted in the scene (`labelsOnTracks`, `leadersAlongOwn`); the unit sweep's own reading of the drawn scene equals
+   those counts in every frame, the reference birth places none at the 1440 and 1280 bodies in either script, and
+   the frames that reach them are listed in IN-suryantara §10.
 
 **Colour.** Ink only; the focused graha's track and dot `--accent`; no hue for combustion (it is not a caution: the
 `--c-combust` legacy alias is not used).
@@ -1627,39 +1896,111 @@ with the tab; the Graha inspector's combustion hero (DESIGN §5 Inspector) is th
 
 **Data.** Exists: `bodies[p].lon`, `bodies[p]` speed and retrograde flag, `dignity.combustion[p]` (`combust`,
 `distanceDeg`, `orbDeg`, `measure`, `fellBackToLongitude`), `strength.shadbala[p].cheshta`, `cheshtaKendra`,
-`TransitLedger` stations. Requests: **SU1** `synodicCycle`, **SU2** elongation samples (part of GO4), **SU3** both
-orbs. Under an unknown birth time: `unknownTime.window`, with SU2 over it and SU1's events inside it (States), and
+`TransitLedger` stations. Requests: **SU1** `synodicCycle`, **SU2** elongation samples (part of GO4), **SU3** both orbs.
+Under an unknown birth time: `unknownTime.window`, with SU2 over it and SU1's events inside it (States; its
+`maxElongEast` and `maxElongWest` events are Budha's and Śukra's lane and chevron change times), and
 `unknownTime.arcs.<P>.stations`, which each R change time equals (T1-08's station times; Tests).
 
-**States.** Sun, Rāhu and Ketu are not dialled (the motion table lists them with `—` and the reason; R19). Unknown
-birth time (§1.1 item 8): `Birth` becomes `Birth day`: each graha is drawn as the region its dot sweeps through the
-birth day (a hollow `--caution` capsule from the day's least e to its greatest, never a dot at the noon working
-instant); C and R are stated for the whole day or from / until the local time they change. Their sources are the
-engine's (ruling R-U): the capsule's ends are the least and greatest e of the SU2 elongation samples over the birth
-day [`unknownTime.window` start, end] (GO4 with `elongation`, §5), and the C and R change times are the SU1 events of
-kind `stationRetro`, `stationDirect`, `asta` and `udaya` inside that window (SU1 asked at the window's start, and at
-its end too when a new synodic cycle begins in the day). The motion table's From Sun gives the day's e range from the
-same samples. Its Motion / day reads `undetermined` in the Varies mark until the engine's day range for `speedLon`
-ships (§5, the engine notes; D24), as T1-08's inspector Motion does: no Motion / day range is printed before then. The
-graha inspector shows the day and no noon value: e and λ as ranges; the distance from the Sun, under
-`combustion.measure = 'longitude'`, as the range [min, max] of |e| over the SU2 samples in `unknownTime.window`, and
-under `'kalamsha'` as `undetermined` in the Varies mark (the kalāṃśa distance is not |e|, and the engine gives no day
-range for it); Motion `undetermined`. Where a new synodic cycle begins inside the day, what the two cycles share is
-drawn plain and each end they differ in is a caution stub between the two.
+**States.** Sun, Rāhu and Ketu are not dialled (the motion table lists them with `—` and the reason; R19). Unknown birth
+time (§1.1 item 8): `Birth` becomes `Birth day`: each graha is drawn as the region its dot sweeps through the birth day
+(a hollow `--caution` capsule from the day's least e to its greatest, never a dot at the noon working instant); C and R
+are stated for the whole day or from / until the local time they change. Their sources are the engine's (ruling R-U):
+the capsule's ends are the least and greatest e of the SU2 interpolant over the birth day [`unknownTime.window` start,
+end] (GO4 with `elongation`, §5; the day range of IR-SKY §3.9), and the C and R change times are the SU1 events of kind
+`stationRetro`, `stationDirect`, `asta` and `udaya` inside that window (SU1 asked at the window's start, and at its end
+too when a new synodic cycle begins in the day); under `combustion.measure = 'kalamsha'` SU1 lists no asta or udaya, so
+C reads varying for the whole day from the unknown-time key `dignity.combustion.<P>`, with no change times. Budha's and
+Śukra's lane and travel chevron are read from the legs of those SU1 replies over the window, never from `legAt` alone
+(its value at the window's start): a `maxElongEast` event inside the window moves the graha from the far lane (east) to
+the near lane (west), a `maxElongWest` event from the near lane (west) to the far lane (east), each at its local time;
+the capsule then runs along one lane to the ±GE connector and back along the other, and the label, the spoken list and
+Copy as text state the change (`far side until 20:05, near side from then` ⟨format⟩), never one lane and one chevron for
+the whole day (R-K; IR-SU §4 item 4, vector SU1-UT-3). The motion table's From Sun gives the day's e range from the same
+interpolant. Its Motion / day reads `undetermined` in the Varies mark until the engine's day range for `speedLon` ships
+(§5, the engine notes; D24), as T1-08's inspector Motion does: no Motion / day range is printed before then. The mean
+nodes' rows print their Motion / day as known, since it holds all day (ruling C15, `planetFacts.cellVaries`). The graha
+inspector shows the day and no noon value: e and λ as ranges; the distance from the Sun, under `combustion.measure =
+'longitude'`, as the range [min, max] of |e| over the SU2 interpolant in `unknownTime.window` (IR-SKY §3.9), and under
+`'kalamsha'` as `undetermined` in the Varies mark (the kālāṃśa distance is not |e|, and the engine gives no day range
+for it); Motion `undetermined`. Where a new synodic cycle begins inside the day, what the two cycles share is drawn
+plain and each end they differ in is a caution stub between the two.
+
+**A refused cycle** (IR-SU §11 Request 14; rulings C2 and C3). Near the ends of the ephemeris SU1 refuses a cycle that
+needs a grid point beyond it (`DATE_OUT_OF_RANGE`, IR-SU §1), and that happens on birth dates the app accepts (Maṅgala,
+Guru, Śukra and Śani on 1800-06-01; Guru and Śukra on 2399-06-01). A refused graha is never left pending: it is drawn
+in the final state below, so every graha is still drawn.
+- *Which graha is refused.* In Birth mode with a known birth time, and in Transit mode whatever the birth time, a graha
+  whose SU1 call (at the chart's instant, or at the transit instant) is refused. In Birth mode with an unknown birth
+  time, a graha whose call at the window's start is refused, or whose second call at its end (made when the first
+  reply's cycle ends inside the window) is: the whole day is then refused, the first reply's served part included
+  (C2: one source for a graha's C and R within a day; a cycle cut at the first reply's end is drawn nowhere else).
+- *Every refused graha.* Its track is drawn plain, with no asta or vakra arc and no arc end ticks; a refused Candra,
+  Maṅgala, Guru or Śani keeps the chart's orb marks it stood with while pending, and a refused Budha or Śukra, whose
+  lanes span its greatest reach, draws none (IN-suryantara §9 delta 90; `suryantara.test.ts`, delta 50's case at
+  1800-06-01); the label's title, the spoken list and Copy as text say `beyond ephemeris` (T1-03's wording).
+- *Budha's and Śukra's lane and travel chevron* come from SU2's `ElongationSeries.sense` (C3; the refusal itself
+  carries no data): the far lane and an east chevron where the sense is `east`, the near lane and a west chevron where
+  it is `west`, drawn as for a served cycle. In Birth mode with a known time S16 asks GO4 with `elongation` over a
+  window that starts at the chart's instant, and reads `sense.atStart`; in Transit mode it reads the GO4 the view
+  already asks: the last entry of `turns` at or before the instant, else `atStart`; under an unknown birth time it
+  reads the GO4 over the window: `atStart` at its start, and each entry of `turns` changes the lane and the chevron at
+  its local time, stated as for a served cycle (`far side until 14:52, near side from then` ⟨format⟩).
+- *The chevron of a refused Candra, Maṅgala, Guru or Śani* comes from SU2's `ElongationSeries.sense` too (C29; by the
+  same rule, it never turns for them: `east` for Candra, `west` for the others), read through the same request as
+  Budha's and Śukra's; they have no lane. Under D24 the renderer never supplies the sense.
+- *Known birth time, Birth mode.* The dot and label stand at the chart's e, with C and R from the chart
+  (`dignity.combustion[P].combust`, `bodies[P].retrograde`); the motion table's row keeps the chart's values.
+- *Transit mode, whatever the natal birth time.* The refused graha takes the known-time state at the transit instant,
+  from the transit chart (`computeChart` at the committed instant): its e, C, R and motion-table row, never the natal
+  chart's and never the unknown-time capsule (the transit instant is known).
+- *Unknown birth time, Birth mode* (R-K). The chart's e at the working instant is never shown. The capsule over the
+  day range of e and the motion table's From Sun come from SU2 as for a served graha, Motion / day `undetermined`. C
+  and R come from the unknown-time keys, never from the chart alone: C is the chart's `combust` for the whole day only
+  where `dignity.combustion.<P>` is not in `indeterminate`, and reads varying with no change times where it is; R is
+  the chart's `retrograde` for the whole day only where `unknownTime.arcs.<P>.stations` is empty, and otherwise reads
+  varying, its change times those stations (T1-08's station times, named without a direction word). An unlisted C
+  key is exact only once IR-SU Request 16 lands, and under topocentric settings once Request 7 and transits §12 item 7
+  land as well; R's rule is exact under geocentric settings (IR-SU Request 14).
 
 **Tests.** T-ANG: dots at `sunTheta(e)` within 0.01°; arc ends at the engine's e within 0.01°. T-COUNT: asta and vakra
 arcs = engine spans in the cycle; one label and one chevron per dialled graha in every frame, including Transit frames
 at fractional instants, and no dot without them: a graha's dot, its label with its chevron and its `C` / `R`
-superscripts are one series, which lands with the graha's SU1 call and is a `PendingSeries` until then (§1.11; the
-chart carries the C and R facts but not the chevron's `eRate` or the label's place, INSTRUMENTS-PORT §6.8). T-EQ: From
-Sun, C and R = the motion table and the planet table. Label rules 1–4 hold over a sweep of the Transit window at whole
-days and at fractional instants, at the six widths and under Devanagari labels. With the view at a linked instant
-(`?at=` in the prototypes), the time bar's pill names the instant the dial shows; a note about an out-of-range link is
-audited on its own words, never on the link value it quotes. T-STATE (unknown time): each capsule spans the least to the
-greatest e of the SU2 samples over `unknownTime.window` within 0.01°; each C or R change time is an SU1 event inside the
-window within 1 s, and each R change time equals the station in `unknownTime.arcs.<P>.stations` (T1-08's station times)
-within 1 s, so the two surfaces state one fact (W17); Motion / day reads `undetermined` in the Varies mark, and no
-Motion / day range is printed (R-U).
+superscripts are one series, which lands with the graha's SU1 call (where SU1 refuses, with the refused state's
+sources, States) and is a `PendingSeries` until then (§1.11; the chart
+carries the C and R facts but not the chevron's direction, the `sense` of SU1's leg, or the label's place,
+INSTRUMENTS-PORT §6.8). T-EQ: From Sun, C and R = the motion table and the planet table. Label rules 1–4 hold over a
+sweep of the Transit window at whole days and at fractional instants, at the six widths and under Devanagari labels.
+With the view at a linked instant (`?at=` in the prototypes), the time bar's pill names the instant the dial shows; a
+note about an out-of-range link is audited on its own words, never on the link value it quotes. T-STATE (unknown time):
+each capsule spans the day range of e of IR-SKY §3.9 over `unknownTime.window` within 0.01°; each C or R change time is
+an SU1 event inside the window within 1 s, and each R change time equals the station in `unknownTime.arcs.<P>.stations`
+(T1-08's station times) within 1 s for Me, Ve and Ma, 1.4 s for Ju and 3 s for Sa (IR-SU §4: two bisections inside
+the station noise band), under geocentric settings until IR-SU Request 7 lands, so the two surfaces state one fact
+(W17); for Budha and Śukra each lane and chevron
+change time is an SU1 `maxElongEast` or `maxElongWest` event inside the window within 1 s, and with no such event the
+lane and chevron hold all day; Motion / day reads `undetermined` in the Varies mark, and no Motion / day range is
+printed (R-U), the mean nodes' rows excepted, which print as known (C15). T-STATE (a refused cycle, States; IR-SU Request 14's charts, its §9 item 11 asserting the engine's
+side): every refused graha is drawn, none stays pending; 1800-06-01 with a known and with an unknown time (Maṅgala,
+Guru, Śukra and Śani refused; Candra and Budha served; Maṅgala, Guru and Śani a west chevron, Śukra far and east, all
+day, from `sense`); 2399-06-01 (Guru and Śukra refused; Guru a west chevron from `sense`); with an unknown time at New
+Delhi, the two mixed days 1801-10-23 and 2399-10-01 (Maṅgala refused all day on both; Maṅgala a west chevron from
+`sense`); 2399-04-01 with a known time (Guru and Śukra refused; Śukra in its near leg: the near lane and a west chevron,
+from `sense.atStart`); 2399-02-16 with an unknown time at New Delhi (Śukra refused all day; `far side until 14:52, near
+side from then`, from `sense`); 2399-10-03 with an unknown time at New Delhi (Budha's mixed day: refused all day, the
+far lane and an east chevron all day, from `sense`); Transit mode at 1801-10-01 12:00 UT on any natal chart (Maṅgala
+refused: its dot, label, C and R from the transit chart; a west chevron from `sense`); Transit mode at 2399-11-20 12:00
+UT on any natal chart (Budha refused, in its near leg since its turn of 2399-11-18 12:49 UT: the near lane and a west
+chevron; Śukra refused, the far lane and an east chevron; Maṅgala and Guru refused, a west chevron; each from `sense`,
+the dot, label, C and R from the transit chart; Candra and Śani served). No transit chart exists outside [1800-02-01
+00:00:00, 2399-12-01 00:00:00) UT: it is dated in UTC, and the engine refuses a civil date outside its range
+(`DATE_OUT_OF_RANGE`). The tab's instant is held to that span (SCOPE C90), read to the millisecond, so Transit mode
+stands where no transit chart exists only at now under a clock outside it (the dial's beyond state): the dial's `→` from
+2399-11-30 00:00:00 UT and `←` from 1800-02-01 23:59:00 UT leave the instant where it was, the kit's status announcing
+the range message and the dial nothing of its own, and `→` from 2399-11-29 23:59:00 UT and `←` from 1800-02-02 00:00:00
+UT move it. With IR-SU Request 16's geocentric half (landed), 2399-04-29 (Śukra's orbs {0.03,
+0.03}) and 2399-11-18 (Budha's orbs {22.738147, 22.738147}), each with an unknown time at New Delhi: the graha refused
+all day, C varying with no change times. Once Request 7 and transits §12 item 7 land, 2399-04-06 with an unknown time at
+40° S 140° E (UTC−6:15), topocentric, Śukra's orbs {29.5, 30}: Śukra refused all day and not combust all day.
 
 ---
 
@@ -1735,20 +2076,22 @@ Dial; Intake has none (a form; its place map and the time-confidence band are it
 Every request follows SCOPE's engine rule: spec delta first (`docs/spec`), then TypeScript, at least one **external**
 vector per rule (published worked example, JHora/PyJHora output or an almanac), and a paired oracle in `oracle/py`.
 Series requests return samples with value **and** derivative so the renderer can interpolate with cubic Hermite, and
-state `maxErrorDeg` (≤ 0.01°). All run in the engine process; the renderer only asks.
+state `maxErrorDeg` (≤ 0.01°). All run in the engine process; the renderer only asks. A signature below is a sketch:
+`chartId` stands for the request's `{ input, settings }` pair, and the exact request and result shapes are IC §4's
+(INSTRUMENTS-PORT §5.2, §5.4).
 
 **Sky series and transits**
 
 | Id | Request | Returns | Consumers |
 |---|---|---|---|
-| GO4 | `transitSeries(chartId, bodies, start, end)` | per body samples {jdUt, lon, speed} at adaptive step, `maxErrorDeg`; same position function as the chart (topocentric when set); SU2: elongation samples too, for T1-10 over the view's window, or over the birth day (`unknownTime.window`) under an unknown birth time (R-U) | T1-03, T1-10 (SU2), T1-05 instant |
+| GO4 | `transitSeries(chartId, bodies, start, end)` | per body samples {jdUt, lon, speed} at adaptive step, `maxErrorDeg`; same position function as the chart (topocentric when set); SU2: elongation samples too, for T1-10 over the view's window, or over the birth day (`unknownTime.window`) under an unknown birth time (R-U), and for each of SU1's six grahas the leg sense over the window (`ElongationSeries.sense`, rulings C3 and C29), which T1-10 reads where SU1 refuses | T1-03, T1-10 (SU2), T1-05 instant |
 | PA1 | `sunMoonSeries(place, start, end)` | {jdUt, sunLon, moonLon, elong, yogaSum, phaseK (the Moon's illuminated fraction), and their rates} in the **calendar** basis | T1-01 |
-| GO1 | `transitSignSpans(chartId, bodies, start, end)` | per body half-open sign spans, retrograde exits and re-entries separate; 120 years of Ma Ju Sa Ra Ke < 500 ms | T1-02 |
+| GO1 | `transitSignSpans(chartId, bodies, start, end)` | per body half-open sign spans, retrograde exits and re-entries separate; 120 years of Ma Ju Sa Ra Ke < 500 ms | T1-02, T1-05 (the loupe's default sign, IR-SKY R2) |
 | GO2 | `gocaraAspectSpans(chartId, body, targetSign, start, end)` | spans of occupying and of aspecting (Ju 5/7/9, Sa 3/7/10, whole sign), tagged `[modern]` for aspect-in-transit | T1-02 |
 | GO3 | `doubleTransitSpans(chartId, X, variant)` | spans where both Ju and Sa relate to X; variant `X` or `X or lord's sign` `[unverified]`; one implementation in `src/shared/astro/doubleTransit.ts` used by the engine | T1-02 |
-| GO5 | `transitContacts(chartId, bodies, natalPoints, start, end)` | each crossing of a natal longitude with its pass number (1, 2, 3) and motion | T1-03 |
+| GO5 | `transitContacts(chartId, bodies, natalPoints, start, end)` | each crossing of a natal longitude with its pass number (1, 2, 3 for the planets; longer runs for the true node, IR-GO §5.3) and motion | T1-03 |
 | GO6 | `houseFrom(sign, refSign)` in `src/shared/astro` | the engine's inclusive count as one pure function the engine itself uses (like `gochara.ts`) | T1-03 gutter |
-| SU1 | `synodicCycle(chartId, body, instant)` | last and next conjunction, the stations with e, asta spans with e at entry/exit, greatest elongations (Me, Ve), the leg (`near`/`far`) at the instant; under an unknown birth time asked at `unknownTime.window`'s start (and at its end when a new cycle begins in the day), its `stationRetro`, `stationDirect`, `asta` and `udaya` events inside the window are T1-10's C/R change times (R-U) | T1-10 |
+| SU1 | `synodicCycle(chartId, body, instant)` | last and next conjunction, the stations with e, asta spans with e at entry/exit, greatest elongations (Me, Ve), the leg (`near`/`far`) at the instant; under an unknown birth time asked at `unknownTime.window`'s start (and at its end when a new cycle begins in the day), its `stationRetro`, `stationDirect`, `asta` and `udaya` events inside the window are T1-10's C/R change times (R-U), and its `maxElongEast` and `maxElongWest` events inside it Budha's and Śukra's lane and chevron change times (IR-SU §4 item 4); a cycle that needs a grid point beyond the ephemeris is refused (`DATE_OUT_OF_RANGE`), and T1-10 draws that graha's refused state (T1-10 States; rulings C2, C3) | T1-10 |
 | SU3 | combustion orbs per motion | the direct and the retrograde orb per graha, with the measure | T1-10 |
 
 **Pañcāṅga**
@@ -1764,7 +2107,7 @@ state `maxErrorDeg` (≤ 0.01°). All run in the engine process; the renderer on
 
 | Id | Request | Returns | Consumers |
 |---|---|---|---|
-| DA1 | `bhavaLinks(chartId, X, reference, opts)` | per lord: `rules`, `occupies`, `aspects`, `conjunctLx`, `aspectsLx`, `rulesDusthanaFromX: 6 \| 8 \| 12 \| null`, reasons (kind + source), plus the bhāva kāraka (BPHS 32.31–34) and the matter varga | T1-02 |
+| DA1 | `bhavaLinks(chartId, X, reference, opts)` | per lord: `rules`, `occupies`, `aspects`, `conjunctLx`, `aspectsLx`, `rulesDusthanaFromX: 6 \| 8 \| 12 \| null`, reasons (kind + source; the `dusthana` reason's `qualifier`, `excepted`, `disputed` or null, marks the rail, ruling C5), plus the bhāva kāraka (BPHS 32.31–34) and the matter varga | T1-02 |
 | DA2 | `dashaBoundaryEnvelope(system, U)` | per boundary the signed shift for −U and +U | T1-02, T1-06 |
 | DA3 | `expandDashaWindow(system, start, end, depth)` | all periods to `depth` meeting the window (zoom without per-parent calls) | T1-02 |
 | DA4 | `dashaLordRelation(a, b)` | the count of b from a and of a from b (the `n/m` of "Between the lords") | T1-02 strip, inspector |
@@ -1774,12 +2117,12 @@ state `maxErrorDeg` (≤ 0.01°). All run in the engine process; the renderer on
 
 | Id | Request | Returns | Consumers |
 |---|---|---|---|
-| AV1 | `nextKakshyaBindu(chartId, body, instant)` | the next entry into a kakṣyā whose lord gave a bindu | T1-05 |
+| AV1 | `nextKakshyaBindu({ input, settings, body, jdUt, observer })` | the next entry into a kakṣyā whose lord gave a bindu; `observer?: Place \| null` is the place the search observes from under topocentric positions (absent or null, the birthplace; not read under geocentric positions) | T1-05 |
 | AV2 | `shodhanaTrace` | per target and sign, the trikoṇa and ekādhipatya branch taken | T1-05 |
-| AV3 | `bavOffsetTable` | the BAV contributor offset table in force (`bavVariant`) | T1-05 Stamp |
+| AV3 | `bavOffsets` | the BAV contributor offset table in force (`bavVariant`) | T1-05 Stamp |
 | AV4 | kakṣyā source citation | the classical reference string for the rule line | T1-05 |
 | AV5 | SAV ranges for unknown time | per sign min/max over the birth date | T1-05 |
-| AV6 | per-contributor unknown-time keys | `ashtakavarga.prastara.<C>` in `indeterminate`, listed for the Lagna always and for a graha C whose sign changes over `unknownTime.window`; until it ships the whole `ashtakavarga` key stands | T1-05, T1-03 |
+| AV6 | per-contributor and per-cell unknown-time keys | `ashtakavarga.prastara.<C>` in `indeterminate`, listed for the Lagna iff it takes two signs over `unknownTime.window` and for a graha C whose sign changes over it. Ruling C9 extends it to cells: `ashtakavarga.prastara.<P>.<C>.<s>` exactly where that cell's bindu differs across the day's span, the contributor key staying as the union (IR-AV, after IR3) | T1-05, T1-03 |
 
 **Birth-time sensitivity**
 
@@ -1790,7 +2133,7 @@ state `maxErrorDeg` (≤ 0.01°). All run in the engine process; the renderer on
 | BT3 | new fact kinds | horā lord, day/night, bhāva chalit of each graha, kāraka assignment | T1-06 |
 | BT4 | `dashaShift(system, ms)` | the daśā dates at a trial offset (for the drift sawtooth) | T1-06 |
 | BT5 | `wallAt(chartId, ms[])` | birthplace clock readings for axis ticks | T1-06 |
-| VA1 | `SensitivityResult.vargaCells` | per varga and graha, sign changes within ±U | T1-04 |
+| VA1 | `SensitivityResult.vargaCells` | per varga and graha, sign changes within ±U (never the Lagna: its varga changes are the `lagna` facts) | T1-04 |
 | VA2 | `vimshopakaDayRange` | unknown birth time: per scheme and graha, the lowest and highest score over `unknownTime.window`, every grade the day takes, and per contribution the lowest and highest viśva, from the unknown-time Viṃśopaka walk | T1-04 |
 | JA1 | `karakaOrderStability(chartId, W)` | instants within ±W at which any kāraka rank swaps | T1-07 |
 | JA2 | `advancementRange(chartId, U)` | per graha the advancement interval over ±U | T1-07 |
@@ -1801,7 +2144,7 @@ state `maxErrorDeg` (≤ 0.01°). All run in the engine process; the renderer on
 
 | Id | Request | Returns | Consumers |
 |---|---|---|---|
-| OV1 | `bhaveshaTable(chartId, reference)` | per house: sign, lord, `lordHouse`, `countFromHouse`, `ownHouse`, source; `reference` is the Lagna, or the Moon (Candra lagna) when the birth time is unknown and every sign holds over the day; the occupants of a house in the order of the engine's `bodies[].lon` at the chart's working instant | T1-08 (and the planet table's Owns column, which must stop deriving it) |
+| OV1 | `bhaveshaTable(chartId, reference)` | per house: sign, lord, `lordHouse`, `countFromHouse`, `ownHouse`, source; `reference` is the Lagna, or the Moon (Candra lagna) when the birth time is unknown and every sign holds over the day; the occupants of a house in the companion chart's order, by degree with the time known and in graha order under an unknown time (ruling C80) | T1-08 (and the planet table's Owns column, which must stop deriving it) |
 | OV2 | `lordshipCycles(chartId, reference)` | the terminal structure of the house → lord's-house map (fixed points, cycles, which houses reach which), from the same `reference` as OV1 | T1-08 |
 | OV3 | chalit convention | bhāva chalit occupancy and the lordship map under it | T1-08 |
 | YO1 | structured condition refs | per `YogaCondition`: `refs` {grahas, houses (from Lagna), signs, from, count, role} | T1-09 |

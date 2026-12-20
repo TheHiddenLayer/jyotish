@@ -144,6 +144,76 @@ export function inPoly(pt, poly, eps = 0.5) {
 const DEVA = '०१२३४५६७८९'
 const toLatin = (t) => t.replace(/[०-९]/g, (c) => String(DEVA.indexOf(c)))
 
+// North's sign numerals (DESIGN §4.2, U2 §2 North and §5 deviation 8), restated from the specs, independent of the
+// renderer's: each starts at its house's `n` point (normalised to the chart edge) and `clearNumeral` pushes it from
+// the cell's nearest vertex, in 0.25 px steps, until its box (half its advance across, 0.37 sn up and down), or the
+// Moon's-sign ring (0.92 sn plus RING_INK), and an open lagna's dotted rule under it (C17) clear every edge of the cell
+// by NUM_CLEAR. The text's y is its baseline, BASE_K sn under that centre, on the device grid.
+const NORTH_N = {
+  1: [0.5, 0.445], 2: [0.25, 0.205], 3: [0.205, 0.25], 4: [0.445, 0.5], 5: [0.205, 0.75], 6: [0.25, 0.795],
+  7: [0.5, 0.555], 8: [0.75, 0.795], 9: [0.795, 0.75], 10: [0.555, 0.5], 11: [0.795, 0.25], 12: [0.75, 0.205],
+}
+const NUM_CLEAR = 2
+const RING_K = 0.92
+const RING_INK = 1
+const NUM_HH = 0.37
+const BASE_K = 0.364
+
+/** The least inward distance from a numeral's box corners (or its ring, radius r) to the edges of its convex cell. */
+function numClearance(poly, x, y, hw, hh, r) {
+  const cx = poly.reduce((t, p) => t + p[0], 0) / poly.length
+  const cy = poly.reduce((t, p) => t + p[1], 0) / poly.length
+  const pts = r ? [[x, y]] : [[x - hw, y - hh], [x + hw, y - hh], [x - hw, y + hh], [x + hw, y + hh]]
+  let m = Infinity
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, ay] = poly[i]
+    const [bx, by] = poly[(i + 1) % poly.length]
+    const ex = bx - ax
+    const ey = by - ay
+    const L = Math.hypot(ex, ey) || 1
+    const sg = Math.sign(ex * (cy - ay) - ey * (cx - ax))
+    for (const [px, py] of pts) m = Math.min(m, (sg * (ex * (py - ay) - ey * (px - ax))) / L)
+  }
+  return r ? m - r : m
+}
+
+/** A North numeral's centre after `clearNumeral` (DESIGN §4.2), its rule (`{ dy, hw }`) cleared with it where drawn. */
+function northNumeral(poly, nx, ny, hw, hh, r, rule) {
+  const V = poly.reduce((b, p) => (Math.hypot(p[0] - nx, p[1] - ny) < Math.hypot(b[0] - nx, b[1] - ny) ? p : b))
+  const d0 = Math.hypot(nx - V[0], ny - V[1]) || 1
+  const ux = (nx - V[0]) / d0
+  const uy = (ny - V[1]) / d0
+  const clear = (x, y) => Math.min(numClearance(poly, x, y, hw, hh, r), rule ? numClearance(poly, x, y + rule.dy, rule.hw, 0.5, 0) : Infinity)
+  let best = [nx, ny]
+  let bc = clear(nx, ny)
+  for (let d = d0; bc < NUM_CLEAR && d < d0 + 40; d += 0.25) {
+    const c = clear(V[0] + ux * d, V[1] + uy * d)
+    if (c > bc) {
+      bc = c
+      best = [V[0] + ux * d, V[1] + uy * d]
+    }
+  }
+  return best
+}
+
+/**
+ * South's lagna marker as drawn (DESIGN §4.2, U2 §2 South), per `display.south.lagnaMarker`: the corner slash's two
+ * lines across the cell's top-left corner at d = 0.20 and 0.27 of its shorter side, the full diagonal `/` from the
+ * bottom-left corner to the top-right (display §5.3, SCOPE C100), or none; each end ½ px inside the cell's lines, and
+ * every coordinate rounded to 0.01 px as the renderer writes it.
+ */
+function southMarker(marker, sign1, variant, s, sh, pad) {
+  const [row, col] = SOUTH_CELL[variant][sign1]
+  const cs = s / 4
+  const ch = sh / 4
+  const cm = Math.min(cs, ch)
+  const x0 = pad + col * cs
+  const y0 = pad + row * ch
+  const r2 = (v) => Math.round(v * 100) / 100
+  const lines = marker === 'corner-slash' ? [0.2 * cm, 0.27 * cm].map((d) => [x0 + d, y0 + 0.5, x0 + 0.5, y0 + d]) : marker === 'full-diagonal' ? [[x0 + 0.5, y0 + ch - 0.5, x0 + cs - 0.5, y0 + 0.5]] : []
+  return lines.map((l) => l.map(r2))
+}
+
 /** In the page: everything the checks need from one rendered chart figure. */
 function readFigures() {
   const out = []
@@ -199,6 +269,38 @@ function readFigures() {
       const m = Math.max(...koRects.map(([x, y, w, h]) => Math.min(b[0] - x, b[1] - y, x + w - b[2], y + h - b[3])), -Infinity)
       koMargin = Math.min(koMargin, m)
       if (m < 0) koMiss.push(`${t.getAttribute('class')} "${t.textContent}" ${m.toFixed(2)} px`)
+    }
+    // the Lagna lines and the text (U2 §5 deviation 24): where a line's stroke meets a text's ink, a window of the line's
+    // own mask holds that ink (South's full diagonal, cut round the text it crosses); a line with no mask meets none.
+    // The stroke is the centre segment against the ink grown by the stroke's half (Liang–Barsky), never narrower.
+    const meets = ([x1, y1, x2, y2], half, [bx0, by0, bx1, by1]) => {
+      let t0 = 0
+      let t1 = 1
+      for (const [p, q] of [[x1 - x2, x1 - bx0 + half], [x2 - x1, bx1 + half - x1], [y1 - y2, y1 - by0 + half], [y2 - y1, by1 + half - y1]]) {
+        if (p === 0) {
+          if (q < 0) return false
+          continue
+        }
+        if (p < 0) t0 = Math.max(t0, q / p)
+        else t1 = Math.min(t1, q / p)
+        if (t0 > t1) return false
+      }
+      return true
+    }
+    const lagnaCut = { crossed: 0, bad: [] }
+    for (const l of svg.querySelectorAll('line.lagna-mark')) {
+      const seg = ['x1', 'y1', 'x2', 'y2'].map((k) => Number(l.getAttribute(k)))
+      const half = parseFloat(getComputedStyle(l).strokeWidth) / 2 || 0
+      const id = /url\(#([^)]+)\)/.exec(l.getAttribute('mask') ?? '')?.[1] ?? null
+      const lm = id ? svg.querySelector(`mask[id="${id}"]`) : null
+      const wins = lm ? [...lm.children].slice(1).filter((e) => e.tagName === 'rect').map((e) => ['x', 'y', 'width', 'height'].map((k) => Number(e.getAttribute(k)))) : []
+      for (const t of svg.querySelectorAll('g.labels text:not(.more-t), g.sign-text text.sign-num, g.sign-text text.sabbr, g.sign-text text.bnum')) {
+        if (!(t.textContent ?? '').trim()) continue
+        const b = inkBox(t)
+        if (!meets(seg, half, b)) continue
+        lagnaCut.crossed++
+        if (!wins.some(([x, y, w, h]) => b[0] >= x && b[1] >= y && b[2] <= x + w && b[3] <= y + h)) lagnaCut.bad.push(`${id ? 'masked' : 'unmasked'} line (${seg.join(',')}) through ${t.getAttribute('class')} "${t.textContent}"`)
+      }
     }
     const frameEl = svg.querySelector('rect.frame')
     // the chart's ground as drawn (its geometry after CSS: a stylesheet's `height` on the rect counts), and the frame's
@@ -330,19 +432,29 @@ function readFigures() {
       svgW: sb.width,
       svgH: sb.height,
       reg,
+      // each token's glyphs (SCOPE C84): its texts' ink (the advance across, the face's measured ink up and down, as the
+      // knock-out check reads it), its arrow and its rules with their strokes; never its hit rect, pill or ring
       labels: [...svg.querySelectorAll('g.lbl')].map((g) => {
-        const hit = g.querySelector('rect.hit')
-        const x = Number(hit.getAttribute('x')) + 2
-        const y = Number(hit.getAttribute('y'))
-        const w = Number(hit.getAttribute('width')) - 4
-        const h = Number(hit.getAttribute('height'))
-        return { kind: g.getAttribute('data-kind'), point: g.getAttribute('data-point'), x, y, w, h, ring: !!g.querySelector('circle') }
+        const boxes = [...g.querySelectorAll('text')].filter((t) => (t.textContent ?? '').trim()).map(inkBox)
+        for (const el of g.querySelectorAll('path, line')) {
+          const b = el.getBBox()
+          const half = parseFloat(getComputedStyle(el).strokeWidth) / 2 || 0
+          boxes.push([b.x - half, b.y - half, b.x + b.width + half, b.y + b.height + half])
+        }
+        const [x0, y0, x1, y1] = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...boxes.map((b) => b[i])))
+        return { kind: g.getAttribute('data-kind'), point: g.getAttribute('data-point'), x: x0, y: y0, w: x1 - x0, h: y1 - y0, ring: !!g.querySelector('circle') }
       }),
       chips: svg.querySelectorAll('g.badge-btn').length,
       hidden: [...svg.querySelectorAll('g.badge-btn')].flatMap((g) => (g.getAttribute('data-hidden') ?? '').split(' ').filter(Boolean)),
       // a NaN coordinate is dropped by the browser (and logged): the element silently vanishes
       nan: [...svg.querySelectorAll('*')].filter((el) => [...el.attributes].some((a) => /NaN/.test(a.value))).map((el) => `${el.tagName}.${el.getAttribute('class') ?? ''}`),
-      nums: [...svg.querySelectorAll('text.sign-num')].map((t) => ({ x: Number(t.getAttribute('x')), y: Number(t.getAttribute('y')), text: t.textContent })),
+      nums: [...svg.querySelectorAll('text.sign-num')].map((t) => ({ x: Number(t.getAttribute('x')), y: Number(t.getAttribute('y')), text: t.textContent, size: parseFloat(t.style.fontSize), w: Number(t.getAttribute('data-w')) })),
+      // the dotted rules under numbers counted from an open lagna (C17) and the Moon's-sign ring: North's numeral anchors
+      numRules: [...svg.querySelectorAll('line.num-vu')].map((l) => ['x1', 'x2', 'y1'].map((k) => Number(l.getAttribute(k)))),
+      ring: (() => {
+        const c = svg.querySelector('circle.cring')
+        return c ? { cx: Number(c.getAttribute('cx')), cy: Number(c.getAttribute('cy')) } : null
+      })(),
       slash: [...svg.querySelectorAll('line.lagna-mark')].map((l) => ['x1', 'y1', 'x2', 'y2'].map((k) => Number(l.getAttribute(k)))),
       edge: svg.querySelector('polygon.lagna-edge')?.getAttribute('points') ?? null,
       rings: svg.querySelectorAll('circle.cring').length,
@@ -361,6 +473,7 @@ function readFigures() {
       koOther: koShapes.filter((e) => e.tagName !== 'rect' && e.tagName !== 'circle').map((e) => e.tagName),
       koMiss,
       koMargin,
+      lagnaCut,
       frame: frameEl ? ['x', 'y', 'width', 'height'].map((k) => Number(frameEl.getAttribute(k))) : null,
       bg: bgBox ? [bgBox.x, bgBox.y, bgBox.width, bgBox.height] : null,
       line,
@@ -412,6 +525,9 @@ export async function verifyCharts(ctx, context) {
   let minRule = Infinity
   let koMargin = Infinity
   let deva = 0
+  // what the geometry checks measured (SCOPE C83: a reported line states what was checked): North numerals and their
+  // largest offset from the anchor, South markers held to their ends, texts a Lagna line crosses (each in its window)
+  const geo = { nums: 0, numOff: 0, marks: 0, crossed: 0 }
   const notes = []
   // the marker runs held to their rise (QA U2-q1 item 2): per rule, and the closest Devanagari headline step
   const markRule = { sup: 0, cap: 0, deva: 0 }
@@ -474,27 +590,48 @@ export async function verifyCharts(ctx, context) {
       if (l.x < f.pad || l.y < f.pad || l.x + l.w > f.pad + f.s || l.y + l.h > f.pad + f.sh) fail(`${tag}: ${l.point} box leaves the chart square`)
     }
     if (f.nan.length) fail(`${tag}: NaN attribute on ${f.nan.slice(0, 4).join(', ')}`)
-    // a token folded into a chip is already reported (the chip); one that is neither drawn nor folded is lost
-    const missing = POINTS.filter((p) => signOf(p) !== null && !seen.has(p) && !f.hidden.includes(p))
+    // a token folded into a chip is already reported (the chip); one that is neither drawn nor folded is lost. Under an
+    // unknown birth time the Candra lagna chart has no As (its sign is any of the twelve over the day; U2.md §2), and
+    // draws none
+    const noAs = f.from === 'moon' && !!engine.indeterminate
+    const missing = POINTS.filter((p) => signOf(p) !== null && !seen.has(p) && !f.hidden.includes(p) && !(noAs && p === 'As'))
     if (missing.length) fail(`${tag}: not drawn: ${missing.join(' ')}`)
+    if (noAs && (seen.has('As') || f.hidden.includes('As'))) fail(`${tag}: the Candra lagna chart of an unknown birth time draws the As`)
     if (f.labels.some((l) => l.kind === 'transit' && l.ring)) fail(`${tag}: a transit token carries a ring (D26: the ring is the Moon's sign only)`)
     if (f.circles) fail(`${tag}: ${f.circles} circle(s) other than the Moon ring`)
     if (f.rings > (f.style === 'north' && f.from !== 'moon' ? 1 : 0)) fail(`${tag}: ${f.rings} Moon rings`)
     if (f.style === 'north') {
-      if (f.nums.length !== 12) fail(`${tag}: ${f.nums.length} sign numbers, expected 12`)
+      // each sign's number at its house's anchor at the drawn size (SCOPE C84: within 0.6 px, as main's display §5 check;
+      // the anchor is DESIGN §4.2's `n` after `clearNumeral`, with the C17 rule where one is drawn, so no wider bound)
+      const signs = f.nums.map((t) => Number(toLatin(t.text)))
+      if (f.nums.length !== 12 || new Set(signs).size !== 12 || signs.some((g) => !(g >= 1 && g <= 12))) fail(`${tag}: sign numbers ${signs.join(' ')}, expected 1 … 12 once each`)
+      const moon1 = signOf('Mo')
       for (const t of f.nums) {
-        const h = [...Array(12).keys()].map((i) => i + 1).find((k) => inPoly([t.x, t.y], cellPoly('north', signOfHouse(k, lagna1), lagna1, f.s, f.pad, 'regular', f.sh), 0))
-        if (!h || Number(toLatin(t.text)) !== signOfHouse(h, lagna1)) fail(`${tag}: sign number "${t.text}" at (${t.x},${t.y}) in house ${h}, expected ${h ? signOfHouse(h, lagna1) : '?'} (display §1)`)
+        const sign = Number(toLatin(t.text))
+        if (!(sign >= 1 && sign <= 12)) continue
+        const h = houseOf(sign, lagna1)
+        const ringed = f.ring !== null && sign === moon1
+        const ruleLine = f.numRules.find(([x1, x2, y]) => x1 >= t.x - t.w / 2 - 0.5 && x2 <= t.x + t.w / 2 + 0.5 && y > t.y && y < t.y + t.size)
+        const rule = ruleLine && !ringed ? { dy: BASE_K * t.size + 0.5 / Math.max(1, f.dpr) + (ruleLine[2] - t.y), hw: t.w / 2 } : null
+        const poly = cellPoly('north', sign, lagna1, f.s, f.pad, 'regular', f.sh)
+        const [ex, ey] = northNumeral(poly, f.pad + NORTH_N[h][0] * f.s, f.pad + NORTH_N[h][1] * f.sh, t.w / 2, NUM_HH * t.size, ringed ? RING_K * t.size + RING_INK : 0, rule)
+        const eBase = Math.round((ey + BASE_K * t.size) * f.dpr) / f.dpr
+        geo.nums++
+        geo.numOff = Math.max(geo.numOff, Math.abs(t.x - ex), Math.abs(t.y - eBase))
+        if (Math.abs(t.x - ex) > 0.6 || Math.abs(t.y - eBase) > 0.6) fail(`${tag}: sign number "${t.text}" at (${t.x.toFixed(2)},${t.y.toFixed(2)}), its anchor in house ${h} (${ex.toFixed(2)},${eBase.toFixed(2)})${rule ? ' with its rule' : ''} (DESIGN §4.2)`)
+        if (ringed && (Math.abs(f.ring.cx - ex) > 0.6 || Math.abs(f.ring.cy - ey) > 0.6)) fail(`${tag}: the Moon's-sign ring at (${f.ring.cx},${f.ring.cy}), its numeral's anchor (${ex.toFixed(2)},${ey.toFixed(2)})`)
       }
       if (f.slash.length !== 2) fail(`${tag}: ${f.slash.length} lagna bars, expected 2`)
     }
     if (f.style === 'south') {
-      const want = south.lagnaMarker === 'corner-slash' ? 2 : south.lagnaMarker === 'full-diagonal' ? 1 : 0
-      const cell = cellPoly('south', lagna1, lagna1, f.s, f.pad, south.variant, f.sh)
-      if (f.slash.length !== want || f.slash.some(([x1, y1, x2, y2]) => !inPoly([x1, y1], cell, 0.6) || !inPoly([x2, y2], cell, 0.6))) {
-        fail(`${tag}: lagna marker ${JSON.stringify(f.slash)} is not ${want} line(s) in the lagna cell (${SIGN_EN[lagna1 - 1]})`)
-      }
+      // the marker's exact ends for its setting (SCOPE C84), at the drawn size
+      const want = southMarker(south.lagnaMarker, lagna1, south.variant, f.s, f.sh, f.pad)
+      if (f.slash.length !== want.length || f.slash.some((l, i) => l.some((v, j) => Math.abs(v - want[i][j]) > 1e-6))) {
+        fail(`${tag}: lagna marker ${JSON.stringify(f.slash)}, expected ${JSON.stringify(want)} (${south.lagnaMarker}, ${SIGN_EN[lagna1 - 1]})`)
+      } else geo.marks++
     }
+    geo.crossed += f.lagnaCut.crossed
+    if (f.lagnaCut.bad.length) fail(`${tag}: ${f.lagnaCut.bad.length} text(s) struck through by a Lagna line (U2 §5 deviation 24): ${f.lagnaCut.bad.slice(0, 3).join('; ')}`)
     if (f.style === 'east') {
       // the lagna cell cut to the frame's centre line (the frame is drawn on the cells' own square, snapped)
       const [fx, fy, fw, fh] = f.frame ?? [f.pad, f.pad, f.s, f.sh]
@@ -648,7 +785,7 @@ export async function verifyCharts(ctx, context) {
   const heads = figs.filter((f) => f.head).map((f) => `${f.head.replace('|', ' ')} ${f.headGap.toFixed(1)} px`)
   ctx.check(
     bad === 0 && n > 0,
-    `${context}: ${n} chart tokens across ${figs.length} charts in the engine's ${style} cells, each on its ground s × sh; verify() clean, text ≥ 10 px, data-w advances, 1 px non-scaling lines, no stroked glyph, every text inside a clean knock-out window${Number.isFinite(koMargin) ? ` (${koMargin.toFixed(2)} px of window round the closest ink)` : ''}, one tab stop, no "varies" mark (time known)${heads.length ? `; headings ${heads.join(', ')}` : ''}${rules ? `; ${rules} rule(s) under their glyphs' ink, the closest ${minRule.toFixed(2)} px` : ''}${notes.length ? `; notes ${notes.map((t) => `"${t}"`).join(', ')} whole` : ''}${keys.size ? `; keys = the Moon token: ${[...keys].join(', ')}` : ''}${deva ? `; ${deva} Devanagari run(s), each under lang="sa-Deva"` : ''}${markRule.sup + markRule.cap + markRule.deva ? `; marker runs on their rise: ${markRule.sup} superscript, ${markRule.cap} at the cap line (XS / S Latin), ${markRule.deva} Devanagari superscript${Number.isFinite(headMin) ? ` (headlines ${headMin.toFixed(2)} px apart at the closest)` : ''}` : ''}${tiles.length ? `; ${tiles.length} Vargas tile frame(s) on their row and column partners' painted lines (${pairs} side pairs)` : ''}${spans.length ? `; double tile(s) among them: ${spans.join(', ')}` : ''}${baseSaid.length ? `; headings side by side on one baseline: ${baseSaid.map((s) => `[${s}]`).join(' ')}` : ''}${glossSaid.length ? `; each heading's baseline the same with its gloss toggled: ${glossSaid.join(', ')}` : ''}`,
+    `${context}: ${n} chart tokens across ${figs.length} charts in the engine's ${style} cells, each on its ground s × sh; verify() clean, text ≥ 10 px, data-w advances, 1 px non-scaling lines, no stroked glyph, every text inside a clean knock-out window${Number.isFinite(koMargin) ? ` (${koMargin.toFixed(2)} px of window round the closest ink)` : ''}, one tab stop, no "varies" mark (time known)${geo.nums ? `; ${geo.nums} North sign numbers at their DESIGN §4.2 anchors (largest offset ${geo.numOff.toFixed(2)} px)` : ''}${geo.marks ? `; ${geo.marks} South Lagna marker(s) at their exact ends (${south.lagnaMarker})` : ''}${geo.crossed ? `; ${geo.crossed} text(s) a Lagna line crosses, each in a window of its mask` : ''}${heads.length ? `; headings ${heads.join(', ')}` : ''}${rules ? `; ${rules} rule(s) under their glyphs' ink, the closest ${minRule.toFixed(2)} px` : ''}${notes.length ? `; notes ${notes.map((t) => `"${t}"`).join(', ')} whole` : ''}${keys.size ? `; keys = the Moon token: ${[...keys].join(', ')}` : ''}${deva ? `; ${deva} Devanagari run(s), each under lang="sa-Deva"` : ''}${markRule.sup + markRule.cap + markRule.deva ? `; marker runs on their rise: ${markRule.sup} superscript, ${markRule.cap} at the cap line (XS / S Latin), ${markRule.deva} Devanagari superscript${Number.isFinite(headMin) ? ` (headlines ${headMin.toFixed(2)} px apart at the closest)` : ''}` : ''}${tiles.length ? `; ${tiles.length} Vargas tile frame(s) on their row and column partners' painted lines (${pairs} side pairs)` : ''}${spans.length ? `; double tile(s) among them: ${spans.join(', ')}` : ''}${baseSaid.length ? `; headings side by side on one baseline: ${baseSaid.map((s) => `[${s}]`).join(' ')}` : ''}${glossSaid.length ? `; each heading's baseline the same with its gloss toggled: ${glossSaid.join(', ')}` : ''}`,
   )
   if (context.startsWith('overview') || context === 'Transits') await verifyChartHover(ctx, context)
   if (context === 'overview east') await shotEastHover(ctx, context)
@@ -1475,8 +1612,22 @@ export async function verifyChipPopover(ctx, context) {
 
 /** The shell's one polite live region, after its 250 ms debounce and the frame it re-sets the text on. */
 async function spoken(page) {
-  await page.waitForTimeout(450)
-  return page.evaluate(() => (document.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? '').trim())
+  return page.evaluate(async () => {
+    const read = () => (document.querySelector('[role="status"][aria-live="polite"]')?.textContent ?? '').trim()
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r()))
+    // the announcer's 250 ms debounce (state.tsx `announce`): a page timer set after its own fires after it, and the
+    // region is then cleared and set again a frame later; read until two reads a frame apart agree (at most 2 s)
+    await new Promise((r) => setTimeout(r, 250))
+    let last = read()
+    const end = performance.now() + 2000
+    while (performance.now() < end) {
+      await frame()
+      const now = read()
+      if (now !== '' && now === last) return now
+      last = now
+    }
+    return last
+  })
 }
 
 /**

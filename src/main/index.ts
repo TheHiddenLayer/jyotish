@@ -8,10 +8,12 @@
  * new windows blocked, every permission request denied but a clipboard write from the app's own page, <webview>
  * disallowed. No network access at runtime.
  *
- * Smoke mode (JYOTISH_SMOKE=1): runs with a throw-away userData directory and a hidden window, exercises the real
- * bridge from inside the renderer (searchPlaces → computeChart → save/list/load/delete chart), collects renderer
- * console warnings/errors, optionally saves a screenshot (JYOTISH_SMOKE_SHOT=<png path>), prints one
- * `[smoke] {...}` JSON line and exits 0 (all good) or 1.
+ * Smoke mode (JYOTISH_SMOKE=1): runs with a throw-away userData directory (the caller's `--user-data-dir`, else
+ * `<tmpdir>/jyotish-smoke-<pid>`, which the next smoke run removes: src/main/smokeDir.ts, SCOPE C99) and a hidden
+ * window, exercises the real bridge from inside the renderer (searchPlaces →
+ * computeChart → save/list/load/delete chart), collects renderer console warnings/errors, optionally saves a
+ * screenshot (JYOTISH_SMOKE_SHOT=<png path>), prints one `[smoke] {...}` JSON line (with the directory) and exits 0
+ * (all good) or 1.
  *
  * Unreadable library (hotfix H4, until the vault of plan E1): src/main/vault.ts scans the chart folder once when the
  * library opens and gives one notice, attached to the main window once it has been shown. Under JYOTISH_SMOKE=1 or
@@ -27,7 +29,7 @@
  * run.
  */
 import { app, BrowserWindow, dialog, Menu } from 'electron'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -40,12 +42,27 @@ import { buildAppMenu } from './menu'
 import { PlaceIndex } from './places'
 import { findResourcesDir, resourceCandidates } from './resources'
 import { enforceLaunchPolicy, hardenWebContents, rendererLocation, restrictPermissions, trustedUrlChecker, type RendererLocation } from './security'
+import { smokeUserData } from './smokeDir'
 import { type ChartStore, SettingsStore } from './storage'
 import { openVault } from './vault'
 import { createMainWindow, type MainWindow, type ThemeSetting } from './window'
 
 const SMOKE = process.env['JYOTISH_SMOKE'] === '1'
-if (SMOKE) app.setPath('userData', mkdtempSync(join(tmpdir(), 'jyotish-smoke-')))
+/**
+ * Smoke mode's throw-away userData directory (src/main/smokeDir.ts, SCOPE C99): the caller's `--user-data-dir`, which
+ * the caller removes, else `<tmpdir>/jyotish-smoke-<pid>` after the dead runs' directories are swept. The `[smoke]`
+ * line names it, and scripts/check-packaged.mjs checks that it is the directory it gave.
+ */
+const GIVEN_USER_DATA = app.commandLine.getSwitchValue('user-data-dir')
+const SMOKE_DIR = SMOKE
+  ? smokeUserData({
+      given: GIVEN_USER_DATA === '' ? null : GIVEN_USER_DATA,
+      tmp: tmpdir(),
+      pid: process.pid,
+      warn: (m) => console.error(`[main] ${m}`),
+    })
+  : null
+if (SMOKE_DIR !== null) app.setPath('userData', SMOKE_DIR)
 /** Set by the e2e harness: no native modal dialogs (plan D33). */
 const E2E = process.env['JYOTISH_E2E'] === '1'
 /** The e2e harness's window stays out of sight unless JYOTISH_E2E_VISIBLE=1 (watching a run). */
@@ -163,7 +180,7 @@ async function runSmoke(win: BrowserWindow): Promise<void> {
     r.mockBadge === false &&
     smokeLog.fatal.length === 0 &&
     smokeLog.console.filter((c) => c.level === 'error').length === 0
-  process.stdout.write(`[smoke] ${JSON.stringify({ ok, error, result, renderer: smokeLog })}\n`)
+  process.stdout.write(`[smoke] ${JSON.stringify({ ok, error, result, renderer: smokeLog, userData: SMOKE_DIR })}\n`)
   app.exit(ok ? 0 : 1)
 }
 

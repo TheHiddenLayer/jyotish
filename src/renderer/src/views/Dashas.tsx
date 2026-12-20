@@ -10,20 +10,26 @@
  * re-expand fix: `expansionReducer`). The view fills the content region (the tree scrolls inside itself) down to the
  * reference height, below which the content region scrolls.
  */
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { formatPercent, formatTruncated, toNumerals, zoneOffsetMs, type Numerals } from '@shared/format'
 import { dashaYearModel } from '@shared/settings/dasha'
 import type { ChartResult, DashaPeriod, DashaSystem, DashaTree, DisplaySettings } from '@shared/types'
 import { errorText, unwrap } from '../api'
-import { balanceText, birthAnchor, candidateNakshatras, candidateSpan, codeMode, dashaClock, dashaDate, dashaDateTime, dashaWall, dashaZone, DashaNoteBody, DashaTreeGrid, keyMode, NoteText, notePeriodChart, periodChart, rulerKey, seedRangeTitle, seedVariesTitle, shortKey, spokenPeriod, useDashaChildren, type TreeScroll } from '../components/Dasha'
+import { balanceText, birthAnchor, boundaryVary, candidateNakshatras, candidateSpan, codeMode, dashaClock, dashaDate, dashaDateTime, dashaWall, dashaZone, DashaNoteBody, DashaTreeGrid, keyMode, NoteText, notePeriodChart, periodChart, rulerKey, seedRangeTitle, seedRate, seedRateTitle, seedVariesTitle, shortKey, spokenPeriod, useDashaChildren, type TreeScroll } from '../components/Dasha'
 import { DashaLanes } from '../components/DashaTimeline'
 import { Icon } from '../components/Icon'
+import { instrumentView, setView, subscribe, toNow } from '../instruments/kit/bus'
+import { BhavaRiver } from '../instruments/river/BhavaRiver'
+import { openWithin, useAshtottariSpread, useRiverLinks } from '../instruments/river/data'
+import { ashtottariVariesWhy, lagnaOff, polarWords, RIVER_ID, type AshtottariSpread, type Segment as LanesSegment } from '../instruments/river/model'
+import { polarNote } from '../instruments/sandhi/model'
 import { useFontsReady } from '../measure'
 import { Nm, Segmented, SrText, Txt } from '../components/ui'
 import { VARIES_SR, VARIES_TITLE } from '../components/planetFacts'
-import { INITIAL_EXPANSION, SYSTEM_LABEL, ancestorsOf, ashtottariApplicabilityNote, charaVariantName, dashaWarningNote, expansionReducer, factDrops, flattenTree, keyForms, lordYearsText, nearestChain, periodId, periodName, refocusAfterReplace, restingChain, runningChain, siblingOf, sourceLevels, sourceNote, timelineState, UNVERIFIED_RULE_TITLE, viewFit, zoomGutter, type DashaNote, type HeldFocus, type LaneSpec, type TreeRow } from '../model/dasha'
+import { INITIAL_EXPANSION, SYSTEM_LABEL, ancestorsOf, ashtottariApplicabilityNote, charaVariantName, dashaWarningNote, expansionReducer, factDrops, flattenTree, keyForms, lordYearsText, nearestChain, periodId, periodName, refocusAfterReplace, restingChain, riverBodyRoom, runningChain, siblingOf, sourceLevels, sourceNote, timelineState, UNVERIFIED_RULE_TITLE, viewFit, zoomGutter, type DashaNote, type HeldFocus, type LaneSpec, type TreeRow } from '../model/dasha'
 import { ashtottariApplicabilityOpen, candidateInput, candidateTreeHolds, dashaViewSystem, seedBalanceOpen, seedLordName, seedMd1Ends, seedMoon, seedNakshatraOpen, seedPlanet, useDashaSeed, type DashaCandidateRow, type DashaCandidateState } from '../model/dashaCandidates'
 import { yearDaysText, yearLengthName } from '../model/format'
+import { settingPointer } from '../model/gochara'
 import { LEVEL_NAMES, langOf, nakshatraName, nakshatraNameMode, pointName, signName } from '../model/names'
 import { birthplaceClockTitle, birthUtcMs, formatOffset, spanZone, zoneAbbr } from '../model/time'
 import { useMedia } from '../shell/media'
@@ -94,7 +100,7 @@ interface ExplorerProps {
 
 function Explorer({ chart, natal, system, onSub, candidate }: ExplorerProps): React.JSX.Element {
   const tree = chart.dashas[system]
-  const { display, mode, announce, notify } = useApp()
+  const { api, display, mode, announce, notify } = useApp()
   const numerals = display.format.numerals
   const now = useNow()
   const zone = useMemo(() => dashaZone(chart), [chart])
@@ -108,9 +114,22 @@ function Explorer({ chart, natal, system, onSub, candidate }: ExplorerProps): Re
   // A picked seed's tree: what the seed fixes of the Moon (its sign over the seed's span), for the Lord natal column.
   const seedRow = candidate?.row ?? null
   const seed = useMemo(() => (seedRow ? seedMoon(natal, seedRow) : null), [natal, seedRow])
+  // Its boundaries (`boundaryVary`): each moves with the birth over the seed's span, so the lanes' dates and the words a
+  // focus move says are given as the dates they can fall between (R-K, W8; IN-river §8)
+  const vary = useMemo(() => boundaryVary(seedRow, tree, zone, display, mode), [seedRow, tree, zone, display, mode])
   const myTab = ws.state.tabs.find((t) => t.chart === natal) ?? null
   const tabId = myTab?.id ?? null
   const tabFocus = myTab?.period ?? null
+  // The lanes panel's segment (R11): Periods (the shipped lanes, the default) or Bhāva (the Bhāva River, Viṃśottarī to
+  // the pratyantardaśā only), kept per tab (R-Q). The segment alone is read from the bus: the river writes its window
+  // there on every pan, wheel and SHIFT frame, and reading its whole view re-rendered this view and its treegrid on each.
+  const segmentOf = (): string | undefined => instrumentView(tabId, RIVER_ID).segment
+  const riverSegment = useSyncExternalStore(subscribe, segmentOf, segmentOf)
+  const riverAvail = system === 'vimshottari' && chart.dashas.vimshottari.maxLevels >= 3
+  const riverOn = riverAvail && riverSegment === 'bhava'
+  const riverLinks = useRiverLinks(api, riverOn ? chart : null, natal, tabId, display)
+  // Aṣṭottarī's applicability over ±U for a known time (IN-river §11.3): read as the river's block reads it, for the note
+  const ashSpread = useAshtottariSpread(api, tabId, system === 'ashtottari' ? chart : null, lagnaOff(chart, natal))
   const focus = tabFocus && periodChart(tabFocus, natal) === chart ? tabFocus : null
   const selected = focus && focus.system === system ? focus : null
   const selectedId = selected ? periodId(selected) : null
@@ -124,6 +143,8 @@ function Explorer({ chart, natal, system, onSub, candidate }: ExplorerProps): Re
   const rootRef = useRef<HTMLDivElement>(null)
   const lanesRef = useRef<HTMLElement>(null)
   const [fit, setFit] = useState<{ height: number; pad: number; band: number } | undefined>(undefined)
+  // the room the river's card body may take, so its opt-in rows never grow the view past the region (riverBodyRoom)
+  const [riverRoom, setRiverRoom] = useState<number | null>(null)
   useLayoutEffect(() => {
     const wsEl = rootRef.current?.closest<HTMLElement>('.workspace')
     const lanesEl = lanesRef.current
@@ -143,8 +164,11 @@ function Explorer({ chart, natal, system, onSub, candidate }: ExplorerProps): Re
       const chrome = panel && box ? panel.offsetHeight - panel.clientHeight + (box.offsetHeight - box.clientHeight) : 2
       // The panel fills the region to its bottom (the content region's gutter below it, as above the lanes), its tree
       // a header and whole rows over a band or the panel's padding (viewFit, treeRows).
-      const { height, band, pad } = viewFit(region, lanesEl.getBoundingClientRect().height, chrome)
+      const lanesH = lanesEl.getBoundingClientRect().height
+      const { height, band, pad } = viewFit(region, lanesH, chrome)
       setFit((prev) => (prev && prev.height === height && prev.pad === pad && prev.band === band ? prev : { height, pad, band }))
+      const riverBody = lanesEl.querySelector<HTMLElement>('.br-body')
+      setRiverRoom(riverBody ? riverBodyRoom(region, lanesH, riverBody.getBoundingClientRect().height) : null)
     }
     read()
     const ro = new ResizeObserver(read)
@@ -153,7 +177,8 @@ function Explorer({ chart, natal, system, onSub, candidate }: ExplorerProps): Re
     const box = rootRef.current?.querySelector<HTMLElement>('.tree-scroll')
     if (box) ro.observe(box)
     return () => ro.disconnect()
-  }, [])
+    // the lanes panel is another element on each segment
+  }, [riverOn])
 
   // ----- expansion (the re-expand fix): one state per system, opened along the running path when it changes
   const [exp, dispatchExp] = useReducer(
@@ -242,15 +267,20 @@ function Explorer({ chart, natal, system, onSub, candidate }: ExplorerProps): Re
    */
   const focusPeriod = useCallback(
     async (p: DashaPeriod, say = false) => {
-      const chain = await chainTo(p)
-      const ids = chain.slice(0, -1).map(periodId)
-      if (ids.length) dispatchExp({ sys: p.system, a: { t: 'open', ids } })
-      revealed.current = periodId(p)
+      // a period of another tree (the river's opt-in rows, ruling C45) has no row in this one: nothing here opens or
+      // scrolls (`ancestorsOf` matches by key and time, so this tree's periods of the same graha would open), and its
+      // own tree reveals it when the system control shows that tree (the effect below)
+      const own = p.system === system
+      if (own) {
+        const ids = (await chainTo(p)).slice(0, -1).map(periodId)
+        if (ids.length) dispatchExp({ sys: p.system, a: { t: 'open', ids } })
+        revealed.current = periodId(p)
+      }
       setFocus(p)
-      requestScroll(periodId(p), 'nearest')
-      if (say) announce(spokenPeriod(p, zone, display, birth))
+      if (own) requestScroll(periodId(p), 'nearest')
+      if (say) announce(spokenPeriod(p, zone, display, birth, own ? vary : null))
     },
-    [chainTo, setFocus, requestScroll, announce, zone, display, birth],
+    [chainTo, setFocus, requestScroll, announce, zone, display, birth, system, vary],
   )
   // A focus set elsewhere (the time bar's ← →) is revealed once: its ancestors open and its row scrolls into view.
   useEffect(() => {
@@ -285,11 +315,14 @@ function Explorer({ chart, natal, system, onSub, candidate }: ExplorerProps): Re
     [tree, now, childrenOf, load, focusPeriod],
   )
   /**
-   * N / Now: the running period. When none runs, the nearest period at the timeline's edge takes the focus and a
-   * notice says why, visibly and to a screen reader (a toast is a status region), once while it shows.
+   * N / Now: the running period, and the tab's instant back to now (the time bar's, which a boundary step of the Bhāva
+   * River may have moved; the keymap's instant.now yields to this N). When none runs, the nearest period at the
+   * timeline's edge takes the focus and a notice says why, visibly and to a screen reader (a toast is a status region),
+   * once while it shows.
    */
   const focusNow = useCallback(
     async (say = false) => {
+      if (tabId) toNow(tabId)
       const at = timelineState(tree.periods, now)
       if (at.state === 'running') {
         await focusDefault(say)
@@ -301,7 +334,7 @@ function Explorer({ chart, natal, system, onSub, candidate }: ExplorerProps): Re
       const msg = at.state === 'ended' ? `No ${sysLabel.label} period runs now: its daśās ended on ${when}.` : `No ${sysLabel.label} period runs yet: its daśās begin on ${when}.`
       if (!toastStore.get().some((t) => t.msg === msg)) notify(msg, 'info')
     },
-    [tree, now, focusDefault, zone, display, birth, sysLabel.label, notify],
+    [tabId, tree, now, focusDefault, zone, display, birth, sysLabel.label, notify],
   )
   const step = useCallback(
     async (dir: -1 | 1) => {
@@ -384,14 +417,15 @@ function Explorer({ chart, natal, system, onSub, candidate }: ExplorerProps): Re
     } else void focusDefault()
   }, [chart, focus, hasSelection, setFocus, focusDefault])
 
-  // Keys (DESIGN §6): ← → sibling, ↑ ↓ level, n now. Plain keys: inert while typing, under a modal, and when single-key
-  // shortcuts are off (D29); the arrows also inside a widget that owns them (the tree grid, a radio group, a tab list,
-  // the inspector, the time bar), n only inside one that reads letters (a list box or menu's type-ahead).
+  // Keys (DESIGN §6): ← → sibling, ↑ ↓ level, n now. All are inert while typing and under a modal; the arrows also inside
+  // a widget that owns them (the tree grid, a radio group, a tab list, the inspector, the time bar), n inside one that
+  // reads letters (a list box or menu's type-ahead). Only n, a plain letter, is inert when single-key shortcuts are off:
+  // D29 (plan-final.md) covers plain letters and digits, not the arrows.
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !singleKeys) return
+      if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
       const arrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown'
-      const nKey = e.code === 'KeyN'
+      const nKey = e.code === 'KeyN' && singleKeys
       if (!arrow && !nKey) return
       const root = rootRef.current
       if (!root || !root.getClientRects().length || root.closest('[inert]')) return
@@ -472,7 +506,11 @@ function Explorer({ chart, natal, system, onSub, candidate }: ExplorerProps): Re
   }, [tree, first, lastMd, laneMd, laneAd, childrenOf, key, zoomLabel, focusChain, version])
   // A yoginī's short rung is the key of the graha born of her (the engine's `planet`): `Mo` for Maṅgalā (shortKey).
   const forms = useCallback((p: DashaPeriod) => keyForms(key(p), shortKey(p, display)), [key, display])
-  const laneTitle = useCallback((p: DashaPeriod) => `${periodName(p, mode)} ${LEVEL_NAMES[p.level - 1]?.short ?? ''} · from ${dashaDate(p.startJdUt, zone, display, birth)}`, [mode, zone, display, birth])
+  // under a picked seed its start is the Start cell's, its range after it as that cell's title gives it (R-K, W17)
+  const laneTitle = useCallback(
+    (p: DashaPeriod) => `${periodName(p, mode)} ${LEVEL_NAMES[p.level - 1]?.short ?? ''} · from ${dashaDate(p.startJdUt, zone, display, birth)}${vary && vary.range(p.startJdUt)[0] !== vary.range(p.startJdUt)[1] ? `. ${vary.title(p.startJdUt)}` : ''}`,
+    [mode, zone, display, birth, vary],
+  )
   const preTitle = useCallback(
     (p: DashaPeriod) => (p.level === 1 ? `Before birth: the first mahādaśā began ${dashaDate(p.startJdUt, zone, display)}; the balance counts from birth` : `Before birth: this period began ${dashaDate(p.startJdUt, zone, display)}`),
     [zone, display],
@@ -486,7 +524,7 @@ function Explorer({ chart, natal, system, onSub, candidate }: ExplorerProps): Re
   // Source column), as DESIGN's compact tier; at 1440 and up the source levels first, and Year too only when a longer
   // chip (Aṣṭottarī's seed `… of its group elapsed`) leaves no room for it.
   const facts = useFacts(chart, system, now, candidate?.row ?? null, natal)
-  const notes = useNotes(chart, system, now, candidate?.row ?? null, natal)
+  const notes = useNotes(chart, system, now, candidate?.row ?? null, natal, ashSpread)
   const headRef = useRef<HTMLDivElement>(null)
   const [gone, setGone] = useState<readonly string[]>([])
   const [wrap, setWrap] = useState(false)
@@ -510,12 +548,45 @@ function Explorer({ chart, natal, system, onSub, candidate }: ExplorerProps): Re
     ro.observe(head)
     ro.observe(line)
     return () => ro.disconnect()
-  }, [system, fonts, compact])
+  }, [system, fonts, compact, riverOn])
+  // The lanes panel's segment in the view bar (INSTRUMENTS A8, as Vargas `Grid · Matrix · Strata`), first in the slot so
+  // the system and the keys after it stand where they stood when another system hides it.
+  const lanesSegment = riverAvail ? (
+    <>
+      <Segmented<LanesSegment>
+        label="Lanes"
+        small
+        value={riverOn ? 'bhava' : 'periods'}
+        onChange={(v) => tabId && setView(tabId, RIVER_ID, { segment: v })}
+        options={[
+          { value: 'periods', label: 'Periods', title: 'The life, mahādaśā and antardaśā lanes' },
+          { value: 'bhava', label: <span lang="sa-Latn">Bhāva</span>, title: 'The Bhāva River: the periods whose lords link to a bhāva, and its gocara' },
+        ]}
+      />
+      <span className="vdiv" aria-hidden="true" />
+    </>
+  ) : null
+  const notesList =
+    notes.length > 0 ? (
+      <ul className="dx-notes">
+        {notes.map((n, i) => (
+          <li key={i} className={n.severity === 'info' ? undefined : 'warn'} title={n.unverified ? UNVERIFIED_RULE_TITLE : undefined} data-code={n.code} data-src={n.source}>
+            <Icon name={n.severity === 'info' ? 'info' : 'warn'} size={12} />
+            <span>
+              {/* W6: a rule the engine flags unverified carries the shared Unverified tag, never a plain fact; W16: words
+                  an unknown birth time leaves open are in the shared Varies mark. */}
+              <DashaNoteBody note={n} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    ) : null
 
   return (
     <div className="view-dashas dx-root" ref={rootRef} style={{ height: fit?.height }}>
       <ViewBarSlot>
         <div className="view-dashas dx-vb">
+          {lanesSegment}
           <Segmented<DashaSystem>
             label="Daśā system"
             small
@@ -544,71 +615,79 @@ function Explorer({ chart, natal, system, onSub, candidate }: ExplorerProps): Re
           <span className="vdiv" aria-hidden="true" />
           <div className="ctl ctl-keys sib" role="group" aria-label="Sibling period">
             <span className="lbl">Sibling</span>
-            <KeyButton icon="arrowl" side="l" label="Previous period at this level" keys={singleKeys ? 'ArrowLeft' : undefined} onClick={() => void step(-1)} />
-            <KeyButton icon="arrowr" side="r" label="Next period at this level" keys={singleKeys ? 'ArrowRight' : undefined} onClick={() => void step(1)} />
+            <KeyButton icon="arrowl" side="l" label="Previous period at this level" keys="ArrowLeft" onClick={() => void step(-1)} />
+            <KeyButton icon="arrowr" side="r" label="Next period at this level" keys="ArrowRight" onClick={() => void step(1)} />
           </div>
           <div className="ctl ctl-keys" role="group" aria-label="Level">
             <span className="lbl">Level</span>
-            <KeyButton icon="arrowu" side="l" label="Up a level (the parent period)" keys={singleKeys ? 'ArrowUp' : undefined} onClick={() => void level(-1)} />
-            <KeyButton icon="arrowd" side="r" label="Down a level (the running or first sub-period)" keys={singleKeys ? 'ArrowDown' : undefined} onClick={() => void level(1)} />
+            <KeyButton icon="arrowu" side="l" label="Up a level (the parent period)" keys="ArrowUp" onClick={() => void level(-1)} />
+            <KeyButton icon="arrowd" side="r" label="Down a level (the running or first sub-period)" keys="ArrowDown" onClick={() => void level(1)} />
           </div>
           <span className="vdiv" aria-hidden="true" />
-          <button type="button" className="ctl dx-now" onClick={() => void focusNow(true)} aria-keyshortcuts={singleKeys ? 'N' : undefined} title={singleKeys ? 'Focus the running period (n)' : 'Focus the running period'}>
+          <button type="button" className="ctl dx-now" onClick={() => void focusNow(true)} aria-keyshortcuts={singleKeys ? 'N' : undefined} title={singleKeys ? 'Focus the running period, the time bar’s instant back to now (n)' : 'Focus the running period, the time bar’s instant back to now'}>
             <Icon name="target" size={12} />
             Now
             {singleKeys && <kbd aria-hidden="true">N</kbd>}
           </button>
         </div>
       </ViewBarSlot>
-      <section className="panel lanes" ref={lanesRef} aria-labelledby={`${headId}-h`}>
-        <div className={`dx-head${wrap ? ' wrap' : ''}`} ref={headRef}>
-          <h2 id={`${headId}-h`}>
-            <span lang="sa-Latn">{sysLabel.label}</span>
-            <span className="visually-hidden"> </span>
-            <span className="deva-gloss" lang={langOf('hi')}>
-              {sysLabel.deva}
-            </span>
-          </h2>
-          <span className="grow" />
-          {/* One varies line (base.css `.vy-line`, W18): its marks sit in different chips and parents (the Seed chip's
-              nakṣatra in its value, the share and the balance beside it), so the line takes the one rule depth for all. */}
-          <ul className="factline vy-line" aria-label="Daśā facts">
-            {facts.map((f) => (
-              <li key={f.k} data-k={f.k} className={`f${f.k === 'year' ? ' yr' : ''}${gone.includes(f.k) ? ' gone' : ''}`} title={f.title} aria-hidden={gone.includes(f.k) || undefined}>
-                {f.node}
-              </li>
-            ))}
-          </ul>
-        </div>
-        {notes.length > 0 && (
-          <ul className="dx-notes">
-            {notes.map((n, i) => (
-              <li key={i} className={n.severity === 'info' ? undefined : 'warn'} title={n.unverified ? UNVERIFIED_RULE_TITLE : undefined} data-code={n.code} data-src={n.source}>
-                <Icon name={n.severity === 'info' ? 'info' : 'warn'} size={12} />
-                <span>
-                  {/* W6: a rule the engine flags unverified carries the shared Unverified tag, never a plain fact; W16: words
-                      an unknown birth time leaves open are in the shared Varies mark. */}
-                  <DashaNoteBody note={n} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <DashaLanes
-          lanes={lanes}
-          now={now}
-          jdBirth={tree.jdBirthUt}
-          birthWall={birth.wall}
-          zone={zone}
-          forms={forms}
-          title={laneTitle}
-          preTitle={preTitle}
-          nowText={nowText}
-          nowYear={nowYear}
-          numerals={numerals}
-          label={lanesLabel}
-        />
-      </section>
+      {riverOn ? (
+        <section className="lanes river" ref={lanesRef} aria-label="Bhāva River">
+          <BhavaRiver
+            chart={chart}
+            natal={natal}
+            tabId={tabId}
+            tree={tree}
+            childrenOf={childrenOf}
+            load={load}
+            selected={focus}
+            onSelect={(p, say) => void focusPeriod(p, say)}
+            now={now}
+            zone={zone}
+            birth={birth}
+            bodyRoom={riverRoom}
+          />
+          {notesList}
+        </section>
+      ) : (
+        <section className="panel lanes" ref={lanesRef} aria-labelledby={`${headId}-h`}>
+          <div className={`dx-head${wrap ? ' wrap' : ''}`} ref={headRef}>
+            <h2 id={`${headId}-h`}>
+              <span lang="sa-Latn">{sysLabel.label}</span>
+              <span className="visually-hidden"> </span>
+              <span className="deva-gloss" lang={langOf('hi')}>
+                {sysLabel.deva}
+              </span>
+            </h2>
+            <span className="grow" />
+            {/* One varies line (base.css `.vy-line`, W18): its marks sit in different chips and parents (the Seed chip's
+                nakṣatra in its value, the share and the balance beside it), so the line takes the one rule depth for all. */}
+            <ul className="factline vy-line" aria-label="Daśā facts">
+              {facts.map((f) => (
+                <li key={f.k} data-k={f.k} className={`f${f.k === 'year' ? ' yr' : ''}${gone.includes(f.k) ? ' gone' : ''}`} title={f.title} aria-hidden={gone.includes(f.k) || undefined}>
+                  {f.node}
+                </li>
+              ))}
+            </ul>
+          </div>
+          {notesList}
+          <DashaLanes
+            lanes={lanes}
+            now={now}
+            jdBirth={tree.jdBirthUt}
+            birthWall={birth.wall}
+            zone={zone}
+            forms={forms}
+            title={laneTitle}
+            preTitle={preTitle}
+            nowText={nowText}
+            nowYear={nowYear}
+            numerals={numerals}
+            shift={vary?.shift ?? null}
+            label={lanesLabel}
+          />
+        </section>
+      )}
       <section className="panel tree" aria-label="Daśā periods" style={fit ? { paddingBottom: fit.pad } : undefined}>
         <DashaTreeGrid
           chart={natal}
@@ -634,6 +713,7 @@ function Explorer({ chart, natal, system, onSub, candidate }: ExplorerProps): Re
           }}
           scroll={scroll}
           band={fit?.band ?? 0}
+          link={riverOn ? riverLinks : null}
         />
       </section>
     </div>
@@ -734,7 +814,7 @@ function DashaChooser(props: {
     state.kind === 'unavailable'
       ? system === 'chara'
         ? 'The birth time is unknown, and Cara starts from the Lagna sign, which changes during the day: there are no Cara periods to draw.'
-        : 'The birth time is unknown, and this Viṃśottarī is seeded by the Lagna (Settings › Daśā), which changes during the day: there are no periods to draw.'
+        : `The birth time is unknown, and this Viṃśottarī is seeded by the Lagna (Settings › ${settingPointer('dasha.vimshottari.seed')}), which changes during the day: there are no periods to draw.`
       : state.rows.length === 1
         ? // One seed covers the day (the candidates tile it, UT-6), yet where the first mahādaśā ends still moves with the time.
           `The birth time is unknown. On ${day} the Moon gives ${toNumerals('1', numerals)} seed of the ${sysLabel.label} daśā, ${seedName}, all day, but how much of its first mahādaśā is left at birth depends on the time. Pick it to draw its periods.`
@@ -835,7 +915,7 @@ function candidateRange(r: DashaCandidateRow, chart: ChartResult, zone: ReturnTy
 }
 
 /** A keycap that is a button: 24 × 24 hit area, the 17 px cap drawn against its inner edge (`side`), so a pair reads as the reference's ← → caps 2 px apart. */
-function KeyButton(props: { icon: 'arrowl' | 'arrowr' | 'arrowu' | 'arrowd'; side: 'l' | 'r'; label: string; keys?: string; onClick: () => void }): React.JSX.Element {
+function KeyButton(props: { icon: 'arrowl' | 'arrowr' | 'arrowu' | 'arrowd'; side: 'l' | 'r'; label: string; keys: string; onClick: () => void }): React.JSX.Element {
   return (
     <button type="button" className={`kcap-btn ${props.side}`} aria-label={props.label} aria-keyshortcuts={props.keys} title={props.label} onClick={props.onClick}>
       <kbd className="kc-ico" aria-hidden="true">
@@ -867,7 +947,7 @@ function useFacts(chart: ChartResult, system: DashaSystem, now: number, seed: Da
   // birth its periods assume, and both move with the birth across the seed's span, as far as the note beneath says the
   // first mahādaśā's end moves (model/dashaCandidates `seedBalanceOpen`, the engine's `md1EndEarliest` … `md1EndLatest`
   // compared as the note writes them). Each is then in the shared Varies mark, titled with the birth and that range
-  // (`seedRangeTitle`). The sensitivity stays plain: the engine gives no range of it over the span (requested of ENGINE).
+  // (`seedRangeTitle`). The sensitivity has its own range (C145, below).
   const natalZone = dashaZone(natal)
   const balanceOpen = seedBalanceOpen(seed, system, (jd) => dashaDate(jd, natalZone, display))
   const rangeTitle = balanceOpen && seed !== null ? seedRangeTitle(seed, natal, display, mode) : null
@@ -938,28 +1018,48 @@ function useFacts(chart: ChartResult, system: DashaSystem, now: number, seed: Da
   // Birth-time sensitivity (E14 `seedSensitivity`, absent while null): `Birth +1 min → −1.98 d`, a birth one minute
   // later moves every daśā date by the signed days (a later birth moves a Moon-seeded tree earlier). The arrow reads the
   // two signed numbers as a relation; it is drawn as an icon (the bundled faces have no →, ≈ or ∓) and spoken as words.
+  // C145 (R-K, W8): under a picked seed the figure is the birth's these periods assume, and it moves with the birth over
+  // the seed's span: in the shared Varies mark where the engine's least and greatest over the span (unknown-time UT-6.5)
+  // print otherwise at two places (`seedRate`; the working seed Ketu on New Delhi 2025-10-08, −2.00 and −1.99), titled
+  // with that birth and the range; plain where they print alike (seed Śukra, −5.72 at both ends).
   const s = tree.seedSensitivity
   if (s) {
     const d = s.daysPerMinute
+    const signed = (x: number): string => `${x < 0 ? '−' : '+'}${formatTruncated(Math.abs(x), 2)}`
     const mag = n(formatTruncated(Math.abs(d), 2))
+    const rate = seedRate(seed, system, signed)
+    const rateTitle = rate?.open && seed !== null ? n(seedRateTitle(seed, rate, 'd', tree.yearLength, natal, display, mode)) : null
+    // the mark takes the unit too, so the words say `−2.00 d, varies with birth time`
+    const fig = (
+      <>
+        <b className="num">
+          {d < 0 ? '−' : '+'}
+          {mag}
+        </b>{' '}
+        d
+      </>
+    )
     out.push({
       k: 'sens',
       node: (
         <>
           Birth {n('+1')} min <Icon name="arrowr" size={11} className="rel" />
           <span className="visually-hidden">moves every date by</span>{' '}
-          <b className="num">
-            {d < 0 ? '−' : '+'}
-            {mag}
-          </b>{' '}
-          d
+          {rateTitle === null ? (
+            fig
+          ) : (
+            <span className="vy" title={rateTitle}>
+              {fig}
+              <SrText>{VARIES_SR}</SrText>
+            </span>
+          )}
         </>
       ),
-      title: `Birth-time sensitivity: a birth one minute later moves every daśā date ${mag} days ${d < 0 ? 'earlier' : 'later'}, one minute earlier ${mag} days ${d < 0 ? 'later' : 'earlier'} (measured at the end of the first mahādaśā, from the ${s.seed === 'lagna' ? 'Lagna' : 'Moon'}’s speed at birth).`,
+      title: `Birth-time sensitivity: a birth one minute later moves every daśā date ${mag} days ${d < 0 ? 'earlier' : 'later'}, one minute earlier ${mag} days ${d < 0 ? 'later' : 'earlier'} (measured at the end of the first mahādaśā, from the ${s.seed === 'lagna' ? 'Lagna' : 'Moon'}’s speed ${atBirth}).`,
     })
   }
   // The year (dashas §1.2): its days where a year is a fixed count of them, else the model's name alone, in the words
-  // the status bar uses (YEAR_NAMES: `civil calendar`, `true solar return`; statusFacts `dashaYearFact`). Cara under
+  // the status bar uses (YEAR_NAMES: `calendar years (birth anniversaries)`, `true solar return`; statusFacts `dashaYearFact`). Cara under
   // `chara.yearLength = inherit` says it takes the daśā year (§1.2.3; the tree reports the effective length only).
   const model = dashaYearModel(tree.yearLength)
   const yearName = yearLengthName(tree.yearLength)
@@ -1005,11 +1105,12 @@ function useFacts(chart: ChartResult, system: DashaSystem, now: number, seed: Da
  * The notes under the lanes header: the candidate the tree is for when the birth time is unknown (its seed, its span,
  * the birth it assumes and the first mahādaśā's end over the span), the Aṣṭottarī applicability (model/dasha
  * `ashtottariApplicabilityNote`: while the birth time is unknown, the value of the birth the periods assume in the
- * shared Varies mark, that birth named as the seed note names it, W8, W10, W16), and the engine's warnings for this tree
- * in the user's words (never codes, never `UNVERIFIED` in the sentence: an unverified rule carries the shared Unverified
- * tag, its reason in the title, W6).
+ * shared Varies mark, that birth named as the seed note names it, W8, W10, W16; for a known time its value in that
+ * mark where the engine reads another within ±U, `spread`, the river's `useAshtottariSpread`), and the engine's
+ * warnings for this tree in the user's words (never codes, never `UNVERIFIED` in the sentence: an unverified rule
+ * carries the shared Unverified tag, its reason in the title, W6).
  */
-function useNotes(chart: ChartResult, system: DashaSystem, now: number, candidate: DashaCandidateRow | null, natal: ChartResult): DashaNote[] {
+function useNotes(chart: ChartResult, system: DashaSystem, now: number, candidate: DashaCandidateRow | null, natal: ChartResult, spread: AshtottariSpread): DashaNote[] {
   const { display, mode } = useApp()
   const tree = chart.dashas[system]
   const out: DashaNote[] = []
@@ -1043,7 +1144,8 @@ function useNotes(chart: ChartResult, system: DashaSystem, now: number, candidat
   // working moment, whose value is the working chart's.
   const birthAt = candidate?.at ?? natal.unknownTime?.workingJdUt ?? tree.jdBirthUt
   const open = ashtottariApplicabilityOpen(natal) ? { birth: dashaDateTime(birthAt, dashaZone(natal), display), title: candidate ? seedVariesTitle(candidate, natal, display) : VARIES_TITLE } : null
-  const applicability = system === 'ashtottari' ? ashtottariApplicabilityNote(tree, chart.settings.dasha.ashtottari.applicability, { point: (id) => pointName(id, mode) }, open) : null
+  const varies = open ? null : ashtottariVariesWhy(spread, openWithin(chart, natal, null, display), polarWords(polarNote(chart.warnings)))
+  const applicability = system === 'ashtottari' ? ashtottariApplicabilityNote(tree, chart.settings.dasha.ashtottari.applicability, { point: (id) => pointName(id, mode) }, open ?? (varies ? { title: varies } : null)) : null
   // The engine's own note on an undecided Aṣṭottarī applicability says what the view's would, and why.
   if (applicability && !(applicability.undecided && warned.some((w) => w.undecided))) out.push(applicability)
   out.push(...warned)

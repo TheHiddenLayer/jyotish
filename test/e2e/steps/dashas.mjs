@@ -8,8 +8,10 @@
  *   under it), the outline and the pin staying for now only; after the time bar's → the Pratyantar segment titled as
  *   the inspector's period is the one marked;
  * - the tree opens on the running path with the running MD and AD pinned, the next row flush under them; its twisties
- *   are 24 × 24; it drills to level 5; no duration reads "0y 0m 0d"; each sibling group reads to one unit pair
- *   (`2y 3m 4d`, `0d 12h`, `0h 42m`, `0m 18s`, `20s`), chosen by its longest member;
+ *   are 24 × 24; it drills to level 5; each row's Duration is the engine's span in its sibling group's unit pair
+ *   (`2y 3m 4d`, `0d 12h`, `0h 42m`, `0m 18s`, `20s`, chosen by its longest member) and never a zero (`0y 0m 0d`, `0d`,
+ *   `0d 0h`, `0h 00m`, `0m 00s`, `0s`), and its Age at start the calendar difference from the birth date to the engine's
+ *   start (`before birth`, `at birth`), in every system and at level 5 (`treeAudit`);
  * - the tree's box holds whole rows under its header, then either 4 … 7 px of the panel's surface or a band of 8 … 23 px
  *   the box runs into, where the next row fades out (never a blank band under the last row, never a whole row in the
  *   band), in every system at 1440 × 900, 1280 × 800, 1280 × 900 and 200 %; its scroll offset survives a section
@@ -83,6 +85,159 @@ const ymdText = (L, Y) => {
   const d = Math.floor((r - m) * (Y / 12))
   return y > 0 ? `${y}y ${m}m ${d}d` : m > 0 ? `${m}m ${d}d` : `${d}d`
 }
+/** display §9.6.1 `ymdFromYears` (ε = 1e-6 d) with its day fraction. */
+const ymdOf = (L, Y) => {
+  const Lp = L + 1e-6 / Y
+  const y = Math.floor(Lp)
+  const r = (Lp - y) * 12
+  const m = Math.floor(r)
+  const f = (r - m) * (Y / 12)
+  return { y, m, d: Math.floor(f), frac: f - Math.floor(f) }
+}
+/** display §9.6.1 compact `formatYmd`. */
+const ymdForm = (v) => (v.y > 0 ? `${v.y}y ${v.m}m ${v.d}d` : v.m > 0 ? `${v.m}m ${v.d}d` : `${v.d}d`)
+/** display §9.6.1 clock seconds of a span: S = floor((E + ε)·86400). */
+const clockSecs = (p) => Math.max(0, Math.floor((p.e - p.s + 1e-6) * 86_400))
+/** model/dasha `isSubDay`: the span reads 0 years, months and days. */
+const subDay = (p, Y) => {
+  const v = ymdOf(Math.max(0, p.eY - p.sY), Y)
+  return v.y === 0 && v.m === 0 && v.d === 0
+}
+/** model/dasha `fineUnit`: a sibling group's unit pair (zero-length periods aside), null where it reads to the day. */
+const fineUnitOf = (group, Y) => {
+  const live = group.filter((p) => !p.zeroLength)
+  if (!live.some((p) => subDay(p, Y))) return null
+  if (live.some((p) => !subDay(p, Y))) return 'dh'
+  const S = Math.max(...live.map(clockSecs))
+  return S >= 3600 ? 'hm' : S >= 60 ? 'ms' : 's'
+}
+/**
+ * model/dasha `periodDuration` (Latin numerals): a span's Duration in its group's unit pair (`unit` null only for a
+ * group with no member under a day, which reads to the day).
+ */
+const durationText = (p, Y, unit) => {
+  const v = ymdOf(Math.max(0, p.eY - p.sY), Y)
+  if (!unit) return ymdForm(v)
+  if (unit === 'dh') return `${ymdForm(v)} ${Math.floor(v.frac * 24 + 1e-9)}h`
+  const S = clockSecs(p)
+  return unit === 'hm' ? `${Math.floor(S / 3600)}h ${pad2(Math.floor((S % 3600) / 60))}m` : unit === 'ms' ? `${Math.floor(S / 60)}m ${pad2(S % 60)}s` : `${S}s`
+}
+/** The Duration forms that say nothing lasts (QA dashas-32: the old check, `/\b0y 0m 0d\b/`, could not fail). */
+const ZERO_DURATION = /^(0s|0d|0d 0h|0h 00m|0m 00s)$|\b0y 0m 0d\b/
+const dayNo = (v) => Date.UTC(v.y, v.m - 1, v.d) / MS_DAY
+/** display §9.6.2 `plusMonths` (the day clamped to the month's length). */
+const plusMonths = (a, k) => {
+  const t = a.y * 12 + a.m - 1 + k
+  const y = Math.floor(t / 12)
+  const m = t - y * 12 + 1
+  return { y, m, d: Math.min(a.d, new Date(Date.UTC(y, m, 0)).getUTCDate()) }
+}
+/** display §9.6.2 `calendarAge` (java.time Period.between; a 29 February birth is a year older on 28 February). */
+const calendarAge = (a, b) => {
+  const leap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0
+  if (a.m === 2 && a.d === 29 && b.m === 2 && b.d === 28 && !leap(b.y) && b.y > a.y) return { y: b.y - a.y, m: 0, d: 0 }
+  let months = b.y * 12 + b.m - (a.y * 12 + a.m)
+  let d = b.d - a.d
+  if (months > 0 && d < 0) {
+    months -= 1
+    d = dayNo(b) - dayNo(plusMonths(a, months))
+  }
+  return { y: Math.floor(months / 12), m: months - 12 * Math.floor(months / 12), d }
+}
+/**
+ * Components/Dasha's Age at start of an engine start (display §9.6.2, §9.6.5 item 6): `before birth`, `at birth` at the
+ * birth itself or a zero difference, else `calendarAge(birth date, start date)` on the zone's fixed offset `off`.
+ */
+const ageText = (start, jdBirth, birth, off) => {
+  if (start < jdBirth) return 'before birth'
+  if (start === jdBirth) return 'at birth'
+  const w = new Date(Math.floor((start - JD_UNIX) * MS_DAY + 0.5) + off * 60_000)
+  const date = { y: w.getUTCFullYear(), m: w.getUTCMonth() + 1, d: w.getUTCDate() }
+  if (dayNo(date) < dayNo(birth)) return 'at birth'
+  const a = calendarAge(birth, date)
+  return a.y === 0 && a.m === 0 && a.d === 0 ? 'at birth' : ymdForm(a)
+}
+
+/**
+ * In the page: the shown tree's rows of `sys` (each row's id, Duration and Age at start as drawn) and the engine's own
+ * periods behind them, through the bridge (the open chart is new-chart.mjs's Chennai 1980-03-15 06:45): the eager tree,
+ * and the children of every shown parent the eager tree stops above (`expandDasha`, as the explorer asks for them). Each
+ * row's sibling group is its engine parent's children (the Mahādaśās for level 1).
+ */
+async function treeRowsAndEngine(sys) {
+  const api = window.jyotish
+  const s = await api.getSettings()
+  const place = (await api.searchPlaces({ query: 'Chennai', limit: 5 })).value.find((p) => p.name === 'Chennai')
+  const r = await api.computeChart({ input: { name: 'x', dateTime: { year: 1980, month: 3, day: 15, hour: 6, minute: 45, second: 0 }, place, timeMode: 'zone' }, settings: s.value.calc })
+  if (!r.ok) return { error: r.error.message }
+  const c = r.value
+  const tree = c.dashas[sys]
+  const idOf = (p) => `${p.system}:${p.path.join('/')}@${p.startJdUt}`
+  const spans = {}
+  const groups = {}
+  const walk = (ps, gid) => {
+    groups[gid] = ps.map(idOf)
+    for (const p of ps) {
+      spans[idOf(p)] = { s: p.startJdUt, e: p.endJdUt, sY: p.startYearsFromBirth, eY: p.endYearsFromBirth, zeroLength: !!p.zeroLength, group: gid, raw: p }
+      if (p.children) walk(p.children, idOf(p))
+    }
+  }
+  walk(tree.periods, '')
+  const panel = [...document.querySelectorAll('.tab-panel')].find((p) => p.getClientRects().length > 0)
+  const grid = panel?.querySelector('[role="treegrid"]')
+  const heads = [...(grid?.querySelectorAll('thead th') ?? [])].map((th) => th.textContent.trim())
+  const [di, ai] = [heads.indexOf('Duration'), heads.indexOf('Age at start')]
+  const rows = []
+  const seen = new Set()
+  const stack = []
+  for (const tr of grid?.querySelectorAll('tbody tr[data-id]') ?? []) {
+    const id = tr.dataset.id
+    const level = Number(tr.getAttribute('aria-level'))
+    stack[level - 1] = id
+    if (seen.has(id)) continue
+    seen.add(id)
+    const parent = level > 1 ? stack[level - 2] : ''
+    if (!spans[id] && parent && spans[parent] && !groups[parent]) {
+      // a period the eager tree stops at carries no children (else they were walked above)
+      const e = await api.expandDasha({ parent: spans[parent].raw, depth: 1, jdBirthUt: tree.jdBirthUt, settings: c.settings, geo: { lat: place.lat, lon: place.lon, elevation: place.elevation }, ...(tree.calendarZone ? { calendarZone: tree.calendarZone } : {}) })
+      if (e.ok) walk(e.value, parent)
+    }
+    const cells = [...tr.children]
+    rows.push({ id, level, dur: cells[di]?.textContent.replace(/\s+/g, ' ').trim() ?? null, age: cells[ai]?.textContent.replace(/\s+/g, ' ').trim() ?? null })
+  }
+  for (const v of Object.values(spans)) delete v.raw
+  const d = c.input.dateTime
+  return { rows, spans, groups, Y: tree.yearDays, jdBirth: tree.jdBirthUt, birth: { y: d.year, m: d.month, d: d.day }, off: c.time.offsetMinutes, numerals: s.value.display.format.numerals }
+}
+
+/**
+ * QA dashas-32 (major): each shown row's Duration is `periodDuration` of the engine's span in its sibling group's unit
+ * pair (`fineUnit`), never a zero form, and its Age at start the calendar difference to the engine's start (or `before
+ * birth`, `at birth`). Returns [ok, what].
+ */
+async function treeAudit(page, sys, where) {
+  const t = await page.evaluate(treeRowsAndEngine, sys)
+  if (t.error) return [false, `${where}: the engine's tree through the bridge (${t.error})`]
+  const bad = []
+  for (const r of t.rows) {
+    const p = t.spans[r.id]
+    if (!p) {
+      bad.push(`${r.id}: no engine period`)
+      continue
+    }
+    const unit = fineUnitOf(t.groups[p.group].map((id) => t.spans[id]), t.Y)
+    const dur = durationText(p, t.Y, unit)
+    const age = ageText(p.s, t.jdBirth, t.birth, t.off)
+    if (r.dur !== dur || ZERO_DURATION.test(r.dur ?? '')) bad.push(`${r.id} Duration “${r.dur}” ≠ “${dur}”`)
+    if (r.age !== age) bad.push(`${r.id} Age at start “${r.age}” ≠ “${age}”`)
+  }
+  const levels = [...new Set(t.rows.map((r) => r.level))].sort()
+  return [
+    t.numerals === 'latin' && t.off === 330 && t.rows.length > 0 && bad.length === 0,
+    `${where}: each of the ${t.rows.length} rows (levels ${levels.join(', ')}) reads the engine's span as its Duration in its group's unit pair, never zero, and its Age at start from the birth date to the engine's start (${bad.slice(0, 4).join('; ') || 'all agree'}${bad.length > 4 ? `; ${bad.length - 4} more` : ''})`,
+  ]
+}
+
 /** Truncated to k decimals (formatTruncated / formatPercent). */
 const trunc = (x, k) => {
   const n = Math.floor(x * 10 ** k + 1e-9)
@@ -485,8 +640,9 @@ async function ashNoteChecks(page, where, applicable, ra) {
  * In the page: the Daśā view's Seed chip (the header's fact line, `li[data-k="seed"]`): its drawn words, its title,
  * whether the line dropped it (`.gone`), and the shared Varies mark over its nakṣatra (W16), if any: its drawn words,
  * title, spoken words, decoration, whether its ink is not the chip's and whether it sits in the chip's bold value. Also
- * the marks over the chip's elapsed share and the Birth balance chip's duration (`share`, `balance`: W8, W14), every
- * other mark on the line (`others`), and the note naming a picked seed (`seedNote`).
+ * the marks over the chip's elapsed share and the Birth balance chip's duration (`share`, `balance`: W8, W14), the mark
+ * over the sensitivity chip's figure and unit (`sens`, C145) with that chip's drawn words and title, every other mark on
+ * the line (`others`), and the note naming a picked seed (`seedNote`).
  */
 function seedChipFacts() {
   const panel = [...document.querySelectorAll('.tab-panel')].find((p) => p.getClientRects().length > 0)
@@ -514,7 +670,9 @@ function seedChipFacts() {
   const share = li.querySelector(':scope > .vy')
   const bal = li.parentElement.querySelector(':scope > .f[data-k="balance"]')
   const balance = bal?.querySelector(':scope > .vy') ?? null
-  const others = [...li.parentElement.querySelectorAll('.vy')].filter((m) => m !== nak && m !== share && m !== balance).map((m) => `${m.closest('.f')?.dataset.k}: “${drawn(m)}”`)
+  const sensLi = li.parentElement.querySelector(':scope > .f[data-k="sens"]')
+  const sens = sensLi?.querySelector(':scope > .vy') ?? null
+  const others = [...li.parentElement.querySelectorAll('.vy')].filter((m) => m !== nak && m !== share && m !== balance && m !== sens).map((m) => `${m.closest('.f')?.dataset.k}: “${drawn(m)}”`)
   // Each shown chip's baseline (a 0×0 inline-block's top sits on it) and the rule left of it (its `::before`: the chip's
   // height less the rule's top and bottom insets; a marked chip's box reaches 3 px lower, its rule does not).
   const chips = [...li.parentElement.querySelectorAll(':scope > .f:not(.gone)')].map((f) => {
@@ -536,6 +694,9 @@ function seedChipFacts() {
     mark: said(nak),
     share: said(share),
     balance: said(balance),
+    sens: said(sens),
+    sensText: sensLi ? drawn(sensLi) : null,
+    sensTitle: sensLi?.getAttribute('title') ?? null,
     others,
     seedNote: [...(panel.querySelectorAll('.dx-notes li') ?? [])].map((l) => l.textContent.replace(/\s+/g, ' ').trim()).find((t) => t.startsWith('The birth time is unknown. Seed picked: ')) ?? null,
   }
@@ -554,6 +715,19 @@ function rangeTitleOf(note) {
 }
 
 /**
+ * The title of the sensitivity chip's figure in the Varies mark under a picked seed (C145; components/Dasha
+ * `seedRateTitle`), from the seed note as `rangeTitleOf` reads it, with the engine's least and greatest over the span as
+ * the chip prints them (`ends`). Null when the note is not a seed's.
+ */
+function rateTitleOf(note, ends) {
+  const range = rangeTitleOf(note)
+  return range === null ? null : range.replace(/; over that span the first mahādaśā ends .+\.$/, `; over that span it is between ${ends[0]} d and ${ends[1]} d.`)
+}
+
+/** The engine's least and greatest seed sensitivity over a seed's span (unknown-time UT-6.5) as the chip prints them. */
+const rateEnds = (r) => (r ? [r.lo, r.hi].map((x) => `${x < 0 ? '−' : '+'}${trunc(Math.abs(x), 2)}`) : null)
+
+/**
  * W16 (QA w2r reqU4-q1): under a picked seed whose span holds more than one nakṣatra (the Aṣṭottarī group: Revatī,
  * Aśvinī and Bharaṇī all day on New Delhi 2025-10-08) the Seed chip's nakṣatra is the birth's the periods assume, in the
  * shared Varies mark: grey over the dotted rule, `title` its words, `, varies with birth time` spoken; its rule whole
@@ -564,11 +738,15 @@ function rangeTitleOf(note) {
  * true, a picked seed whose first MD's end moves over its span (the note's `ends between … and …`), so the elapsed
  * share and the balance's duration are each in the shared Varies mark, titled with the birth and that range as the note
  * words them (`rangeTitleOf`), spoken `, varies with birth time`, their rules whole, in one phase and inside their chips'
- * line, and the chip's title speaks of `the birth these periods assume`; the sensitivity stays plain (the engine gives
- * no range of it). `seeded` false, a known time: no mark anywhere on the line, and the share is `at birth`. Returns
- * [ok, what] pairs.
+ * line, and the chip's title speaks of `the birth these periods assume`. C145 (QA dashas-31, blocker: the sensitivity
+ * `Birth +1 min → −4.85 d` was plain under seed Budha, its title `at birth`): `ends`, the engine's least and greatest
+ * sensitivity over the seed's span as the chip prints them (`rateEnds`); where they differ the chip's figure and unit
+ * are in the shared Varies mark, titled with the birth and that range (`rateTitleOf`), spoken `, varies with birth time`,
+ * its rule whole; where they are alike the chip is plain; either way its title speaks of `the birth these periods
+ * assume`. `seeded` false, a known time: no mark anywhere on the line, and the share and the sensitivity are `at birth`.
+ * Returns [ok, what] pairs.
  */
-async function seedChipChecks(page, where, open, title, seeded) {
+async function seedChipChecks(page, where, open, title, seeded, ends = null) {
   const c = await page.evaluate(seedChipFacts)
   // The chips share one baseline and their rules one top and length, whatever script a chip's name is in (a Devanagari
   // name's 1.5 line had drawn the Latin chips 2.3 px higher: dashas.css `.factline:has(...) > .f::after`).
@@ -588,20 +766,31 @@ async function seedChipChecks(page, where, open, title, seeded) {
     ])
   }
   const said = (m) => (m ? `“${m.text}” ${m.deco}, “${m.title}”, “${m.sr}”` : 'plain')
+  const sensAt = (birth) => !!c?.sensTitle && c.sensTitle.endsWith(`’s speed ${birth}).`)
   if (!seeded) {
     out.push([
-      !!c && c.share === null && c.balance === null && c.others.length === 0 && / had passed at birth( \(|$)/.test(c.title),
-      `${where}: a known birth time marks nothing on the fact line, and the share is the one at birth (share ${said(c?.share)}; balance ${said(c?.balance)}${c?.others.length ? `; ${c.others.join(', ')}` : ''}; title “${c?.title}”)`,
+      !!c && c.share === null && c.balance === null && c.sens === null && c.others.length === 0 && / had passed at birth( \(|$)/.test(c.title) && sensAt('at birth'),
+      `${where}: a known birth time marks nothing on the fact line, and the share and the sensitivity are the ones at birth (share ${said(c?.share)}; balance ${said(c?.balance)}; sensitivity ${said(c?.sens)}${c?.others.length ? `; ${c.others.join(', ')}` : ''}; title “${c?.title}”; sensitivity title “${c?.sensTitle}”)`,
     ])
   } else {
     const range = rangeTitleOf(c?.seedNote)
     const ok = (m, re) => !!m && re.test(m.text) && m.title === range && m.sr === ', varies with birth time' && m.deco === 'underline dotted' && !m.inValue
     out.push([
       !!c && !!range && ok(c.share, /^\d+\.\d\d%$/) && ok(c.balance, /^(\d+y )?(\d+m )?\d+d$/) && c.others.length === 0 && / had passed at the birth these periods assume( \(|$)/.test(c.title),
-      `${where}: the elapsed share and the Birth balance, which move with the birth over the seed's span, are each in the shared Varies mark, titled with the birth and the first MD's range as the note gives them; the sensitivity stays plain (share ${said(c?.share)}; balance ${said(c?.balance)}; expected “${range}”${c?.others.length ? `; also marked: ${c.others.join(', ')}` : ''}; chip title “${c?.title}”)`,
+      `${where}: the elapsed share and the Birth balance, which move with the birth over the seed's span, are each in the shared Varies mark, titled with the birth and the first MD's range as the note gives them (share ${said(c?.share)}; balance ${said(c?.balance)}; expected “${range}”${c?.others.length ? `; also marked: ${c.others.join(', ')}` : ''}; chip title “${c?.title}”)`,
+    ])
+    const rateOpen = !!ends && ends[0] !== ends[1]
+    const m = c?.sens
+    const rateOk = rateOpen
+      ? !!m && /^[−+]\d+\.\d\d d$/.test(m.text) && `Birth +1 min ${m.text}` === c.sensText && m.title === rateTitleOf(c.seedNote, ends) && m.sr === ', varies with birth time' && m.deco === 'underline dotted' && !m.inValue
+      : m === null && /^Birth \+1 min [−+]\d+\.\d\d d$/.test(c?.sensText ?? '')
+    out.push([
+      !!c && !!ends && rateOk && sensAt('at the birth these periods assume'),
+      `${where}: the sensitivity, the birth's these periods assume, is ${rateOpen ? `in the shared Varies mark where the engine's least and greatest over the seed's span print otherwise (${ends?.join(' to ')}), titled with the birth and that range` : `plain where the engine's least and greatest over the seed's span print alike (${ends?.join(' to ') ?? 'no range'})`}, its chip titled with that birth (“${c?.sensText}”; ${said(m)}${rateOpen ? `; expected “${rateTitleOf(c?.seedNote, ends)}”` : ''}; chip title “${c?.sensTitle}”)`,
     ])
   }
-  const marks = [...(open ? ['li[data-k="seed"] > b .vy'] : []), ...(seeded ? ['li[data-k="seed"] > .vy', 'li[data-k="balance"] > .vy'] : [])]
+  const rateMarked = seeded && !!ends && ends[0] !== ends[1]
+  const marks = [...(open ? ['li[data-k="seed"] > b .vy'] : []), ...(seeded ? ['li[data-k="seed"] > .vy', 'li[data-k="balance"] > .vy'] : []), ...(rateMarked ? ['li[data-k="sens"] > .vy'] : [])]
   if (!marks.length) return out
   const boxes = await page.evaluate(varyMarks, { marks: marks.map((m) => `.tab-panel .dx-head .factline > ${m}`).join(', '), line: 'li' })
   const reads = []
@@ -659,7 +848,6 @@ function explorerFacts() {
     const first = rows.find((r) => !r.classList.contains('pin') && r.getBoundingClientRect().bottom > cover + 0.5)
     underPins = first ? Math.round((first.getBoundingClientRect().top - cover) * 10) / 10 : null
   }
-  const text = panel?.querySelector('[role="treegrid"]')?.textContent ?? ''
   const cells = (tr) => (tr ? [...tr.querySelectorAll('td')].map((td) => td.textContent.replace(/\s+/g, ' ').trim()) : null)
   const sel = panel?.querySelector('tr[aria-selected="true"]')
   // The selected row whole inside the tree's viewport (below whatever is stuck at the top, above the bottom edge).
@@ -679,7 +867,6 @@ function explorerFacts() {
     flush,
     rows: rows.length,
     twisties,
-    zeroDur: /\b0y 0m 0d\b/.test(text),
     stuck,
     underPins,
     scrolled: box ? Math.round(box.scrollTop) : null,
@@ -1352,6 +1539,36 @@ function iastScan(re) {
   return { visible: hits(text), named: inAttrs, focus: document.querySelector('.inspector .ins-h .v')?.textContent?.trim() ?? null, sub: document.querySelector('.inspector .ins-sub')?.textContent?.trim() ?? null }
 }
 
+/**
+ * T-EQ under the working seed (SCOPE C172(e); IN-river §4): each tree row's Link to 10 cell against the River's link for
+ * that period (the segment's `data-cell`, `before birth` before birth), for every period drawn in both, and each period
+ * inspector Link row against its period's cell: the inspector lists the selected period's chain from its mahādaśā down,
+ * the tree's selected row and its ancestors. `segs`: the River's segments by period id (`link`, `cell`); `rows`: the
+ * tree's Link cells by period id, their words without the hidden ones; `chain`: the selected row and its ancestors, from
+ * the top level down (`id`, the lord's key); `ins`: the inspector's rows in order (`dt`, the level and the lord's key;
+ * `link`, the link's words). Returns the periods and rows compared and every difference.
+ */
+export function linkEq({ segs, rows, chain, ins }) {
+  const diff = []
+  // no link is `—` on every surface (the tree's `none` is spoken only)
+  const none = (x) => (x ?? '').replace('— none', '—')
+  let periods = 0
+  for (const [id, text] of Object.entries(rows)) {
+    const s = segs[id]
+    if (!s || s.link === 'pending') continue
+    periods++
+    const want = s.link === 'before' ? 'before birth' : none(s.cell)
+    if (none(text) !== want) diff.push(`${id}: tree “${text}”, River “${want}”`)
+  }
+  ins.forEach((d, i) => {
+    const c = chain[i]
+    const k = d.dt.split(' ').pop()
+    if (!c || c.key !== k) diff.push(`inspector ${d.dt}: the tree's chain has ${c ? c.key : 'no period'} there`)
+    else if (none(d.link) !== none(rows[c.id])) diff.push(`inspector ${d.dt}: “${d.link}”, its cell “${rows[c.id]}”`)
+  })
+  return { periods, rows: ins.length, diff }
+}
+
 export async function run(ctx) {
   const { page } = ctx
   /** The gap from the tree panel's bottom edge to the time bar at 1440, per system. */
@@ -1383,7 +1600,7 @@ export async function run(ctx) {
     ctx.check(f.stuck?.[0] === 28 && f.stuck?.[1] === 52 && f.scrolled > 0, `on open the tree is scrolled to the running path, the MD and AD stuck under the header (${f.stuck?.join(' / ')} px; scrollTop ${f.scrolled})`)
     ctx.check(f.flush !== null && Math.abs(f.flush) <= 1, `the row after the pinned AD sits flush under the pins (${f.flush} px)`)
     ctx.check(f.twisties.length > 0 && f.twisties.every(([w, h]) => w >= 24 && h >= 24), `every twisty is a 24 × 24 target (${[...new Set(f.twisties.map((t) => t.join('×')))].join(', ')})`)
-    ctx.check(!f.zeroDur, 'no duration reads 0y 0m 0d')
+    ctx.check(...(await treeAudit(page, 'vimshottari', 'Viṃśottarī on open')))
     // Updated (INT-R cohesion): the zone fact reads `Times in IST · UTC+05:30`, in the words and order of the Pañcāṅga
     // and Transit zone lines (Dashas.tsx `useTimesFact`); it read `Times IST UTC+05:30`.
     ctx.check(
@@ -1803,7 +2020,7 @@ export async function run(ctx) {
     await grid.locator('tr[aria-level="5"]').first().click()
     await page.waitForTimeout(300)
     const f = await facts()
-    ctx.check(!f.zeroDur, 'no duration reads 0y 0m 0d at level 5')
+    ctx.check(...(await treeAudit(page, 'vimshottari', 'Viṃśottarī drilled to level 5')))
     // A row's precision is its sibling group's, one unit pair for the whole group chosen by its longest member (QA:
     // Duration precision): `2y 3m 4d` to the day, `0d 12h` when a member under a day stands among longer ones, else
     // `0h 42m`, `0m 18s` or `20s`. With the 1973 branch open to its periods of minutes, the running antardaśā's
@@ -1859,7 +2076,8 @@ export async function run(ctx) {
       ctx.check(f.audit && f.audit.errors.length === 0 && f.thin === 0, `${name}: lanes audit clean (${f.audit?.errors.join('; ') || 'clean'})`)
       ctx.check(f.audit && f.audit.unlabeled.length === 0, `${name}: every Mahādaśā and sub-period carries its key or a run mark (${f.audit?.marks.length ? `marks ${f.audit.marks.join('; ')}` : 'no runs'}${f.audit?.unlabeled.length ? `; unlabelled ${f.audit.unlabeled.join(', ')}` : ''})`)
       ctx.check(timeScaleOk(f.deep), `${name}: the deepest lane keeps a time scale (ticks ${f.deep?.ticks.join(' ')}; dates ${f.deep?.dates.join(' ')})`)
-      ctx.check(!f.zeroDur && f.rows > 0, `${name}: ${f.rows} rows, no 0y 0m 0d`)
+      ctx.check(f.rows > 0, `${name}: ${f.rows} rows`)
+      ctx.check(...(await treeAudit(page, { Yoginī: 'yogini', Aṣṭottarī: 'ashtottari', Cara: 'chara' }[name], name)))
       ctx.check(f.selected !== null && f.selectedNow, `${name}: its running period takes the focus, not the last system's (${f.selected})`)
       ctx.check(f.underPins !== null && Math.abs(f.underPins) <= 1, `${name}: the first row under the pins is whole (${f.underPins} px; scrollTop ${f.scrolled}; pins ${f.stuck?.join(' / ')})`)
       ctx.check(f.factFits !== null && f.factFits >= 16 && Math.max(...f.chipH) - Math.min(...f.chipH) <= 1, `${name}: fact line fits, each chip on one line (${f.factline}; left out: ${f.gone.join(', ') || 'none'}; heights ${f.chipH.join(' / ')})`)
@@ -1898,7 +2116,7 @@ export async function run(ctx) {
         // The ladder's last rung is the yoginī's graha key; a two-letter cut of a name would read as another graha.
         const two = f.keys.filter(([k]) => [...new Intl.Segmenter().segment(k)].length <= 2)
         ctx.check(two.every(([k]) => GRAHA_KEYS.has(k)), `Yoginī: every short lane key is a graha key (${two.map(([k, t]) => `${k} = ${t.split(' · ')[0]}`).join(', ') || 'none needed'})`)
-        // One rung per lane: never `Ju` (Dhānyā's graha) among yoginī names, nor `Bhr.` beside `Siddha`.
+        // One rung per lane: never `Ju` (Dhanyā's graha) among yoginī names, nor `Bhr.` beside `Siddha`.
         ctx.check(f.laneKeys.length === 3 && f.laneKeys.every(oneRung), `Yoginī: each lane labels every segment on one rung (${f.laneKeys.map((ks) => ks.join(' ')).join(' | ')})`)
         // A zoomed lane's gutter names its period by the key the lane above draws it with (its selected label), then
         // the yoginī's name: `Me · Bhadrikā MD` where the lane above shows `Me`, `Bhadrikā MD` where it shows the name
@@ -1922,7 +2140,7 @@ export async function run(ctx) {
         // Updated (INT-R): this checked IAST in whatever mode the run was in (English here) while the names ignored the
         // mode; they follow it now (U3 name rule), so each mode is checked for its own spelling, IAST first.
         const ASCII_YOGINI = '\\b(Mangala|Pingala|Dhanya|Bhramari|Bhadrika|Ulka|Siddha|Sankata)\\b'
-        const IAST_YOGINI = '(Maṅgalā|Piṅgalā|Dhānyā|Bhrāmarī|Bhadrikā|Ulkā|Siddhā|Saṅkaṭā)'
+        const IAST_YOGINI = '(Maṅgalā|Piṅgalā|Dhanyā|Bhrāmarī|Bhadrikā|Ulkā|Siddhā|Saṅkaṭā)'
         const was = await page.evaluate(async () => {
           const r = await window.jyotish.getSettings()
           if (!r.ok) throw new Error(r.error.message)
@@ -2443,8 +2661,10 @@ export async function run(ctx) {
         // The Aṣṭottarī flag of the working chart (the one seed's tree is the chart's own) and whether the engine lists it
         // open: `dashas.ashtottari.applicable` (W14), else the tree's own key (unknown-time UT-6.1 item 3).
         const ash = { applicable: r.value.dashas.ashtottari.applicable, open: ['dashas.ashtottari.applicable', 'dashas.ashtottari'].some((k) => r.value.indeterminate?.includes(k)) }
-        return { cands: u.dashaCandidates.map((c) => ({ system: c.system, lord: String(c.seedLord) })), unavailable: u.unavailable.map((x) => x.system), elevation: f.value.input.place.elevation, ash }
+        return { cands: u.dashaCandidates.map((c) => ({ system: c.system, lord: String(c.seedLord), sens: c.sensitivityRange })), unavailable: u.unavailable.map((x) => x.system), elevation: f.value.input.place.elevation, ash }
       }, UT)
+      // C145: a seed's sensitivity over its span as the chip prints it (the engine's least and greatest, unknown-time UT-6.5)
+      const engEnds = (system, lord) => rateEnds(eng?.cands.find((x) => x.system === system && x.lord === lord)?.sens)
       ctx.check(!!eng && eng.unavailable.join(',') === 'chara', `the engine offers no Cara seed for an unknown time (${eng?.unavailable.join(', ')})`)
       ctx.check(eng?.elevation === null, `the chart is saved with its elevation unknown (${JSON.stringify(eng?.elevation)})`)
       await ctx.openTab('Daśās')
@@ -2529,7 +2749,8 @@ export async function run(ctx) {
       // W16: a Viṃśottarī seed is one nakṣatra's span (Budha: Revatī), so the Seed chip's nakṣatra is certain, plain.
       // W8, W14 (QA w2r finU4-q1): its elapsed share and Birth balance move over that span (93.10 % to 100 %, 1y 2m to
       // 0d, the first MD ending between 2025-10-08 and 2026-12-09), so each is in the shared Varies mark.
-      for (const [ok, what] of await seedChipChecks(page, `seed ${first.key}`, false, undefined, true)) ctx.check(ok, what)
+      // C145: its sensitivity moves from −4.85 to −4.84 d over that span (unknown-time UT-6.5), so it is marked too.
+      for (const [ok, what] of await seedChipChecks(page, `seed ${first.key}`, false, undefined, true, engEnds('vimshottari', first.key))) ctx.check(ok, what)
       // The seed and the birth its periods assume, as the view's note names them (the inspector and the time bar say the same).
       const pickedName = picked.notes.map((n) => /Seed picked: (.+?), the Moon in /.exec(n)?.[1]).find(Boolean)
       const pickedAt = picked.notes.map((n) => /These periods are for a birth at (\d{4}-\d\d-\d\d \d\d:\d\d), the middle of that span/.exec(n)?.[1]).find(Boolean)
@@ -2552,6 +2773,91 @@ export async function run(ctx) {
       // QA U4-f2: the inspector discusses the picked seed's period (it read `Focus None`), dated as the tree dates it.
       const ins = await inspected()
       ctx.check(ins.focus === 'Period' && !!ins.row && ins.starts === ins.row.start && ins.ends === ins.row.end && ins.steps > 0, `a picked seed's selected period is in the inspector, its Starts and Ends the row's, with its derivation (Focus ${ins.focus}; ${ins.starts} – ${ins.ends} vs ${ins.row?.start} – ${ins.row?.end}; ${ins.steps} steps)`)
+      // R-K, W8 (IN-river §8; S18 port-C review 2 items 1 and 13): under the picked seed every value worked out from the
+      // boundaries is in the shared Varies mark where the seed's span changes it, titled with its two ends: the tree's Age
+      // at start and Status (a countdown always: the span moves its start by days), the inspector's countdowns, % elapsed,
+      // Remaining and bar of the running period, and Next changes' countdowns
+      const rk = await page.evaluate(() => {
+        const t = (e) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim()
+        const words = (e) => (e ? t(e).replace(/, varies with birth time$/, '') : '')
+        const DERIVED = /^The birth time is unknown: over the span of seed \S+ (it|this period) is (.+) at the earliest boundaries and (.+) at the latest, and it changes with the birth time\.$/
+        const vy = (e) => {
+          const m = e?.matches('.vy') ? e : e?.querySelector('.vy')
+          if (!m) return null
+          const d = DERIVED.exec(m.getAttribute('title') ?? '')
+          return { ok: !!d && d[2] !== d[3] && t(m).endsWith(', varies with birth time'), title: m.getAttribute('title') ?? '' }
+        }
+        const panel = [...document.querySelectorAll('.tab-panel')].find((p) => p.getClientRects().length > 0)
+        const heads = [...(panel?.querySelectorAll('[role="treegrid"] thead th') ?? [])].map(t)
+        const rows = [...(panel?.querySelectorAll('[role="treegrid"] tbody tr[data-id]') ?? [])].map((r) => {
+          const c = (h) => r.children[heads.indexOf(h)]
+          return { id: r.dataset.id, age: words(c('Age at start')), ageVy: vy(c('Age at start')), status: words(c('Status')), statusVy: vy(c('Status')), startVy: !!c('Start')?.querySelector('.vy') }
+        })
+        const ins = [...document.querySelectorAll('.inspector')].find((e) => e.getClientRects().length > 0)
+        const kv = Object.fromEntries([...(ins?.querySelectorAll('.ins-kv dt') ?? [])].map((dt) => [t(dt), dt.nextElementSibling]))
+        const ends = kv.Ends?.querySelector('.cd') ?? null
+        const share = [...(kv.Duration?.children ?? [])].find((e) => /elapsed/.test(t(e))) ?? null
+        const left = kv.Remaining?.querySelector('.num') ?? null
+        const bar = ins?.querySelector('.mbar') ?? null
+        const next = [...(ins?.querySelectorAll('.nx-r') ?? [])].map((r) => r.lastElementChild)
+        return {
+          rows,
+          running: !!ends,
+          ends: ends ? { text: words(ends), vy: vy(ends) } : null,
+          share: share ? { text: words(share), vy: vy(share) } : null,
+          left: left ? { text: words(left), vy: vy(left) } : null,
+          bar: bar ? { dotted: bar.classList.contains('vy-bar'), label: bar.getAttribute('aria-label') ?? '' } : null,
+          next: next.map((e) => ({ text: words(e), vy: vy(e) })),
+        }
+      })
+      {
+        const after = rk.rows.filter((r) => r.age !== 'before birth')
+        const badAge = rk.rows.filter((r) => (r.ageVy ? !r.ageVy.ok : r.age !== 'before birth'))
+        const countdowns = rk.rows.filter((r) => /^in /.test(r.status))
+        const badStatus = rk.rows.filter((r) => (r.statusVy ? !r.statusVy.ok : /^in /.test(r.status)) || !r.startVy)
+        ctx.check(
+          rk.rows.length > 0 && after.length > 0 && badAge.length === 0 && countdowns.length > 0 && badStatus.length === 0,
+          `unknown time, picked seed: the tree's Age at start and Status are marked Varies where the seed's span changes them, each titled with its two ends (${rk.rows.length} rows; ages marked ${rk.rows.filter((r) => r.ageVy).length}, statuses marked ${rk.rows.filter((r) => r.statusVy).length}, countdowns ${countdowns.length}${badAge.length ? `; ages wrong: ${badAge.slice(0, 3).map((r) => `${r.id} “${r.age}”`).join(', ')}` : ''}${badStatus.length ? `; statuses wrong: ${badStatus.slice(0, 3).map((r) => `${r.id} “${r.status}”`).join(', ')}` : ''})`,
+        )
+        const ok = (q) => !!q && !!q.vy && q.vy.ok
+        ctx.check(
+          rk.running && ok(rk.ends) && ok(rk.share) && ok(rk.left) && !!rk.bar?.dotted && rk.bar.label.endsWith(', varies with birth time') && rk.next.every(ok),
+          `unknown time, picked seed: the inspector's Ends countdown, % elapsed, Remaining and bar of the running period, and Next changes' countdowns, are marked Varies (Ends “${rk.ends?.text ?? 'none'}” ${rk.ends?.vy ? 'marked' : 'plain'}; “${rk.share?.text ?? 'none'}” ${rk.share?.vy ? 'marked' : 'plain'}; Remaining “${rk.left?.text ?? 'none'}” ${rk.left?.vy ? 'marked' : 'plain'}; bar ${rk.bar?.dotted ? 'dotted' : 'solid'}; Next changes ${rk.next.filter((q) => q.vy?.ok).length} of ${rk.next.length} marked)`,
+        )
+      }
+      // R-K, W17 (S18 port-C review 2 items 2 and 7): the Periods lanes mark a zoomed lane's date exactly where the tree
+      // marks the same period's Start, its dotted rule under the date alone and inside the lane
+      const lanes = await page.evaluate(() => {
+        const panel = [...document.querySelectorAll('.tab-panel')].find((p) => p.getClientRects().length > 0)
+        const svg = panel?.querySelector('svg.tl')
+        const t = (e) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim()
+        const heads = [...(panel?.querySelectorAll('[role="treegrid"] thead th') ?? [])].map(t)
+        const tree = new Map([...(panel?.querySelectorAll('[role="treegrid"] tbody tr[data-id]') ?? [])].map((r) => [`${r.getAttribute('aria-level')} ${t(r.children[heads.indexOf('Start')]).slice(0, 10)}`, !!r.children[heads.indexOf('Start')]?.querySelector('.vy')]))
+        const rules = [...(svg?.querySelectorAll('line.seg-vy') ?? [])].map((l) => ({ x1: Number(l.getAttribute('x1')), x2: Number(l.getAttribute('x2')), y: Number(l.getAttribute('y1')) }))
+        const bottoms = [...(svg?.querySelectorAll('line.lane-o') ?? [])].filter((l) => l.getAttribute('y1') === l.getAttribute('y2')).map((l) => Number(l.getAttribute('y1')))
+        const LV = { MD: 1, AD: 2, PD: 3 }
+        const out = []
+        for (const g of svg?.querySelectorAll('g') ?? []) {
+          const d = g.querySelector('text.seg-d')
+          // `Ketu AD · from 2026-05-10`, then `. The birth time is unknown: …` where the seed's span moves it
+          const m = /^\S.* (MD|AD|PD) · from (\S+?)(?:\. |$)/.exec(g.querySelector('title')?.textContent ?? '')
+          if (!d || !m) continue
+          const b = d.getBBox()
+          const vy = d.classList.contains('vy')
+          const rule = rules.find((r) => Math.abs(r.x1 - b.x) < 1 && Math.abs(r.x2 - (b.x + b.width)) < 1)
+          const below = Math.min(...bottoms.filter((y) => rule && y > rule.y))
+          out.push({ date: t(d), vy, tree: tree.get(`${LV[m[1]]} ${m[2]}`) ?? null, titled: /The birth time is unknown/.test(g.querySelector('title')?.textContent ?? ''), rule: !!rule, clear: rule ? below - rule.y : null })
+        }
+        return { out, rules: rules.length }
+      })
+      {
+        const cmp = lanes.out.filter((q) => q.tree !== null)
+        const bad = lanes.out.filter((q) => (q.tree !== null && q.vy !== q.tree) || q.vy !== q.titled || q.vy !== q.rule || (q.rule && !(q.clear >= 1)))
+        ctx.check(
+          cmp.length > 0 && bad.length === 0 && lanes.rules === lanes.out.filter((q) => q.vy).length,
+          `unknown time, picked seed: the Periods lanes mark a date Varies exactly where the tree marks the period's Start (${cmp.length} compared of ${lanes.out.length} dates, ${lanes.out.filter((q) => q.vy).length} marked, ${lanes.rules} rules, each under its date and 1 px or more inside its lane${bad.length ? `; wrong: ${bad.slice(0, 3).map((q) => JSON.stringify(q)).join(', ')}` : ''})`,
+        )
+      }
       // The blank elevation: the seed's sub-periods load through the bridge (a pratyantardaśā row, no failed twisty).
       const ad = ctx.panel().locator('[role="treegrid"] tbody tr[aria-level="2"]').first()
       if (!(await ctx.panel().locator('[role="treegrid"] tbody tr[aria-level="3"]').count())) await ad.locator('button.twisty').click()
@@ -2583,7 +2889,7 @@ export async function run(ctx) {
           ctx.check(f.audit && f.audit.errors.length === 0 && f.rowsPart === 0, `${w}×${h} ${theme}, picked seed: lanes audit clean, whole rows (${f.audit?.errors.join('; ') || 'clean'}; ${f.rowsPart} px cut)`)
           const a = await aside()
           ctx.check(a.chain === pickedLine && a.cut.length === 0, `${w}×${h} ${theme}, picked seed: the time bar names it, its lines whole (“${a.chain}”${a.cut.length ? `; cut: ${a.cut.join(' | ')}` : ''})`)
-          for (const [ok, what] of await seedChipChecks(page, `${w}×${h} ${theme}, seed ${first.key}`, false, undefined, true)) ctx.check(ok, what)
+          for (const [ok, what] of await seedChipChecks(page, `${w}×${h} ${theme}, seed ${first.key}`, false, undefined, true, engEnds('vimshottari', first.key))) ctx.check(ok, what)
           await ctx.shot(`dashas-unknown-picked-${w}-${theme.replace('parchment-', '')}`)
         }
       }
@@ -2906,6 +3212,13 @@ export async function run(ctx) {
       await page.waitForTimeout(500)
       const own = await seen()
       ctx.check(own.notes.some((n) => /These periods are for a birth at \d{4}-\d\d-\d\d 12:00, the working moment;/.test(n)) && own.firstMd === working.key, `the working moment's seed draws the chart's own tree (${own.firstMd}; ${own.notes.join(' | ')})`)
+      // C145 (QA dashas-31, blocker): the working seed's sensitivity is the working moment's, and over Ketu's span
+      // (01:28 to 22:45 IST) it moves from −1.997154 to −2.003844 d (the Moon's speed turning at 20:46; unknown-time UT-6.5
+      // vector), −2.00 and −1.99 at two places: marked. Śukra's (22:45 to 24:00) stays −5.72: plain (below).
+      const ketuEnds = engEnds('vimshottari', 'Ke')
+      ctx.check(JSON.stringify(ketuEnds) === JSON.stringify(['−2.00', '−1.99']) && JSON.stringify(engEnds('vimshottari', 'Ve')) === JSON.stringify(['−5.72', '−5.72']), `the engine's sensitivity over Ketu's span prints −2.00 to −1.99 and over Śukra's −5.72 at both ends, as the UT-6.5 vector (${ketuEnds?.join(' to ')}; ${engEnds('vimshottari', 'Ve')?.join(' to ')})`)
+      for (const [ok, what] of await seedChipChecks(page, `the working seed ${working.key}`, false, undefined, true, ketuEnds)) ctx.check(ok, what)
+      await ctx.shot('dashas-unknown-seed-ketu-sensitivity-1440-light', ctx.panel().locator('.dx-head'))
       // The chart's own tree is the working moment's seed's: the inspector says so too (its dates assume 12:00).
       const insOwn = await inspected()
       const ownName = own.notes.map((n) => /Seed picked: (.+?), the Moon in /.exec(n)?.[1]).find(Boolean)
@@ -2940,6 +3253,119 @@ export async function run(ctx) {
         !!km && km.tags.length === 0 && km.stateTitle === STATE_MAY && km.stateTitle === tableState?.title && km.stateSr === ', a state not shown varies with birth time' && (km.stateBox?.w ?? 0) >= 24 && (km.stateBox?.h ?? 0) >= 24,
         `seed ${ownName}, ${ketuIns.title}: Lords in the natal chart says a state tag Candra does not show may come, in the table's words (tags ${km?.tags.map((x) => x.key).join(' ') || 'none'}; “${km?.stateTitle}”; spoken “${km?.stateSr}”; box ${km?.stateBox?.w}×${km?.stateBox?.h} px)`,
       )
+      // C145 (QA dashas-40, blocker; IN-river §8): the Bhāva River's header rate under the working seed Ketu prints −2.0
+      // and −1.9 at one place over its span, so it is in the shared Varies mark, its rule whole under its text inside the
+      // note's box, titled with the birth and that range; the summary says how it varies.
+      const lanesSeg = page.locator('.viewbar .dx-vb:visible').getByRole('radiogroup', { name: 'Lanes' })
+      await lanesSeg.getByRole('radio', { name: 'Bhāva', exact: true }).check()
+      const RIVER = '.tab-panel:not([style*="none"]) [data-inst="river"]'
+      await page.locator(`${RIVER} .inst-note`).waitFor()
+      // every series lands (C165, below): a wait that runs out is reported, never passed over
+      const landed = await page.waitForFunction((c) => !document.querySelector(`${c} [data-pending]`), RIVER, { timeout: 30_000 }).then(
+        () => true,
+        () => false,
+      )
+      await page.waitForTimeout(400)
+      const rr = await page.evaluate((c) => {
+        const m = document.querySelector(`${c} .inst-note .vy`)
+        const cs = m ? getComputedStyle(m) : null
+        return {
+          note: document.querySelector(`${c} .inst-note`)?.textContent ?? '',
+          text: m ? [...m.childNodes].filter((x) => !x.classList?.contains('sr-text')).map((x) => x.textContent).join('') : null,
+          title: m?.getAttribute('title') ?? null,
+          sr: m?.querySelector('.sr-text')?.textContent ?? null,
+          deco: cs ? `${cs.textDecorationLine} ${cs.textDecorationStyle}` : null,
+          summary: document.querySelector(`${c} .inst-spoken li`)?.textContent.trim() ?? '',
+        }
+      }, RIVER)
+      const [rateBox] = await page.evaluate(varyMarks, { marks: `${RIVER} .inst-note .vy`, line: '.inst-note' })
+      const rateRule = rateBox ? await readRule(page, rateBox) : null
+      const rateFaults = rateBox ? ruleFaults(rateBox, rateRule, { inLine: true, continuous: true }) : ['no mark on screen']
+      const riverTitle = `The birth time is unknown: this is the value for a birth at ${ownAt}, the working moment, in the span of seed ${ownName}, and it changes with the birth time; over that span it is between −2.0 d per +1 min and −1.9 d per +1 min.`
+      ctx.check(
+        /^[−+]\d\.\d d per \+1 min$/.test(rr.text ?? '') && rr.title === riverTitle && rr.sr === ', varies with birth time' && rr.deco === 'underline dotted' && rateFaults.length === 0 && rr.summary.includes(`At that birth boundaries move ${rr.text}, varying with the birth time over the seed's span, between −2.0 and −1.9 d per +1 min.`),
+        `the River's rate under the working seed ${ownName} is in the shared Varies mark, its rule whole inside the note, titled with the birth and the range, the summary saying how it varies (“${rr.text}” ${rr.deco}, “${rr.title}”, “${rr.sr}”; ${rateBox ? ruleSaid(rateBox, rateRule) : 'no mark'}${rateFaults.length ? `; ${rateFaults.join('; ')}` : ''}; note “${rr.note}”; summary “${rr.summary.slice(rr.summary.indexOf('The birth time is unknown'))}”)`,
+      )
+      await ctx.shot('dashas-unknown-seed-ketu-river-rate-1440-light', page.locator(`${RIVER} .inst-h`))
+      // The sign and lane words below are the IAST mode's (Makara, Guru (Bṛhaspati)). The label mode is whatever an
+      // earlier step left (English after a planet-table check, `verifyTable`, in a whole run: the close-out's full e2e
+      // read “Capricorn” here), so the check sets IAST, waits for every series again, and gives the mode back below.
+      const modeWas = await page.evaluate(async () => {
+        const d = (await window.jyotish.getSettings()).value.display
+        return d.labels.script === 'hi' ? 'hi' : d.nakshatra.nameStyle === 'simple' ? 'English' : 'IAST'
+      })
+      let landedIast = true
+      if (modeWas !== 'IAST') {
+        await ctx.setMode('IAST')
+        landedIast = await page.waitForFunction((c) => !document.querySelector(`${c} [data-pending]`), RIVER, { timeout: 30_000 }).then(
+          () => true,
+          () => false,
+        )
+        await page.waitForTimeout(400)
+      }
+      // C165 (detail-QA r2-5, blocker; r2-7): the working seed's River asks DA1 and the gocara lanes at the seed's
+      // birth with its time known, and its PD row reads the tree's own loader (C172(a)), so all three land: no series
+      // held or failed, the card's sign Makara (the Moon in Meṣa over Ketu's whole span, 01:28 to 22:45 IST; 10th from
+      // Meṣa), and Guru's lane aspecting 10 by the 7th from Karka over Jupiter's two stays there after birth (vector,
+      // derived, pyswisseph 2.10 Lahiri: in Karka 2025-10-18 14.30 UT to 2025-12-05 11.93 UT and 2026-06-01 20.33 UT to
+      // 2026-10-31 06.54 UT, so 2025-10-18 to 2025-12-05 and 2026-06-02 to 2026-10-31 IST). The tree's Link cells (read
+      // by a screen reader at 1440) and the inspector's Link rows hold the River's links (T-EQ; C172(e)): they never
+      // resolved under the refused DA1.
+      const wr = await page.evaluate((c) => {
+        const t = (e) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim()
+        // a cell's words as seen: the hidden ones (`none`, the Varies words) left out
+        const seen = (e) => {
+          const k = e.cloneNode(true)
+          for (const h of k.querySelectorAll('.visually-hidden, .sr-text')) h.remove()
+          return t(k)
+        }
+        const panel = [...document.querySelectorAll('.tab-panel')].find((p) => p.getClientRects().length > 0)
+        const segs = {}
+        for (const r of document.querySelectorAll(`${c} svg.inst-svg rect[data-id][data-link]:not([data-sys])`)) segs[r.dataset.id] = { link: r.dataset.link, cell: r.dataset.cell ?? null }
+        const trs = [...(panel?.querySelectorAll('table.dasha-tree tbody tr[data-id]') ?? [])]
+        const rows = {}
+        for (const tr of trs) {
+          const td = tr.querySelector('td.c-link')
+          if (td) rows[tr.dataset.id] = seen(td)
+        }
+        // the selected row and its ancestors, from the top level down: each the nearest row above at a lower level
+        const at = trs.findIndex((tr) => tr.getAttribute('aria-selected') === 'true')
+        const chain = at < 0 ? [] : [trs[at]]
+        for (let i = at - 1; i >= 0 && Number(chain[0].getAttribute('aria-level')) > 1; i--) if (Number(trs[i].getAttribute('aria-level')) < Number(chain[0].getAttribute('aria-level'))) chain.unshift(trs[i])
+        return {
+          pending: [...document.querySelectorAll(`${c} [data-pending]`)].map((e) => e.getAttribute('data-pending')),
+          failed: t(document.querySelector(`${c} .br-failed`)) || null,
+          // the card's sign: its index and its own text (its title left out)
+          sign: [...document.querySelectorAll(`${c} svg text[data-sign]`)].map((e) => `${e.getAttribute('data-sign')} ${[...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join('').trim()}`),
+          spoken: [...document.querySelectorAll(`${c} .inst-spoken li`)].map(t),
+          segs,
+          rows,
+          chain: chain.map((tr) => ({ id: tr.dataset.id, key: t(tr.querySelector('td b')) })),
+          ins: [...document.querySelectorAll('aside.inspector [data-sec="river-link"] dd')].map((d) => ({ dt: t(d.previousElementSibling), link: d.dataset.link ?? null })),
+        }
+      }, RIVER)
+      const said = wr.spoken.filter((l) => /computing|could not be computed/.test(l))
+      ctx.check(
+        landed && landedIast && wr.pending.length === 0 && wr.failed === null && said.length === 0,
+        `the working seed ${ownName}'s River lands every series under the unknown time, none held or failed (pending ${wr.pending.join(', ') || 'none'}; note “${wr.failed ?? ''}”; ${said.join(' | ') || 'nothing said computing'}${landedIast ? '' : '; a series still pending 30 s after the switch to IAST'})`,
+      )
+      const guru = wr.spoken.filter((l) => /^Guru \(Bṛhaspati\) in gocara: /.test(l))
+      ctx.check(
+        wr.sign.join() === '9 Cp Makara' &&
+          /^Promise card: bhāva 10, Karma, Makara, the 10th from Candra: /.test(wr.spoken[1] ?? '') &&
+          ['2025-10-18 to 2025-12-05', '2026-06-02 to 2026-10-31'].every((d) => guru.includes(`Guru (Bṛhaspati) in gocara: in Karka, aspecting 10, the 7th sign from Guru (Bṛhaspati), ${d}.`)),
+        `the working seed's River draws bhāva 10 from Candra in Makara and Guru's lane aspecting it from Karka over 2025-10-18 to 2025-12-05 and 2026-06-02 to 2026-10-31 (sign “${wr.sign.join(' | ')}”; “${wr.spoken[1]?.slice(0, 80)}”; ${guru.join(' | ')})`,
+      )
+      const eq = linkEq(wr)
+      ctx.check(
+        eq.periods > 0 && eq.rows >= 2 && eq.diff.length === 0,
+        `under the working seed the tree's Link to 10 cells = the River's links for the ${eq.periods} periods drawn in both, and the inspector's ${eq.rows} Link rows = the cells of their periods, ${wr.chain.map((p) => p.key).join('›')} (T-EQ, C172(e); ${eq.diff.length ? eq.diff.slice(0, 4).join('; ') : [...new Set(Object.values(wr.rows))].join(' | ')})`,
+      )
+      await ctx.shot('dashas-unknown-seed-ketu-river-1440-light', page.locator(RIVER))
+      if (modeWas !== 'IAST') await ctx.setMode(modeWas)
+      await lanesSeg.getByRole('radio', { name: 'Periods', exact: true }).check()
+      await ctx.panel().getByRole('treegrid', { name: 'Viṃśottarī periods' }).waitFor()
+      await page.waitForTimeout(300)
       await ctx.verifyNoDevStrings('dashas unknown time')
       // The seed's period in the inspector (SeedLine, Derivation, Between the lords): every glyph from a bundled face, its
       // arrows SVG (display §9.6).
@@ -2971,6 +3397,9 @@ export async function run(ctx) {
       const sukraNotes = (await seen()).notes
       const sukraName = sukraNotes.map((n) => /Seed picked: (.+?), the Moon in /.exec(n)?.[1]).find(Boolean)
       const sukraAt = sukraNotes.map((n) => /These periods are for a birth at (\d{4}-\d\d-\d\d \d\d:\d\d), the middle of that span/.exec(n)?.[1]).find(Boolean)
+      // C145: Śukra's sensitivity prints −5.72 at both ends of its span (unknown-time UT-6.5): plain, its chip titled with
+      // the birth these periods assume.
+      for (const [ok, what] of await seedChipChecks(page, `seed ${sukra?.key}`, false, undefined, true, engEnds('vimshottari', 'Ve'))) ctx.check(ok, what)
       const HOUSES = { Su: '4', Mo: '11', Ma: '5', Me: '5', Ju: '1', Ve: '3', Sa: '10', Ra: '9', Ke: '3' }
       const sukraEng = await page.evaluate(
         async ({ name }) => {
@@ -3080,7 +3509,7 @@ export async function run(ctx) {
         ]) {
           await setWindow(ctx, w, h)
           for (const [ok, what] of await ashNoteChecks(page, `${w}×${h} ${theme}`, eng?.ash?.applicable, 'Rāhu')) ctx.check(ok, what)
-          for (const [ok, what] of await seedChipChecks(page, `${w}×${h} ${theme}, the Aṣṭottarī seed`, true, VARIES_WORDS, true)) ctx.check(ok, what)
+          for (const [ok, what] of await seedChipChecks(page, `${w}×${h} ${theme}, the Aṣṭottarī seed`, true, VARIES_WORDS, true, engEnds('ashtottari', 'Ra'))) ctx.check(ok, what)
           await ctx.shot(`dashas-unknown-ashtottari-note-${w}-${theme.replace('parchment-', '')}`)
         }
       }
@@ -3143,7 +3572,7 @@ export async function run(ctx) {
               // The Aṣṭottarī note above the lanes in Devanagari: Rāhu as the tree names him, the open flag marked (QA w2r U4).
               for (const [ok, what] of await ashNoteChecks(page, `${w}×${h} ${theme}, Devanagari`, eng?.ash?.applicable, 'राहु')) ctx.check(ok, what)
               // QA w2r reqU4-q1 (shot 88): the Seed chip's अश्विनी is the working moment's, the group's three nakṣatras open.
-              for (const [ok, what] of await seedChipChecks(page, `${w}×${h} ${theme}, Devanagari, the Aṣṭottarī seed`, true, VARIES_WORDS, true)) ctx.check(ok, what)
+              for (const [ok, what] of await seedChipChecks(page, `${w}×${h} ${theme}, Devanagari, the Aṣṭottarī seed`, true, VARIES_WORDS, true, engEnds('ashtottari', 'Ra'))) ctx.check(ok, what)
               await ctx.shot(`dashas-unknown-devanagari-lords-${w}-${theme.replace('parchment-', '')}`)
             }
           }

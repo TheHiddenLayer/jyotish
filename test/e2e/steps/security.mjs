@@ -15,7 +15,11 @@
  *   encrypts with Chromium's test key, decrypted here with that key);
  * - the page: its own file:// (or dev-server) URL whatever ELECTRON_RENDERER_URL says in a packaged run, the CSP of
  *   src/renderer/index.html, no inlined font and no font that failed to load, and no Node globals in the page
- *   (contextIsolation, sandbox, nodeIntegration off, as the window's live web preferences also say).
+ *   (contextIsolation, sandbox, nodeIntegration off, as the window's live web preferences also say);
+ * - the navigation and window.open guards (security.ts `hardenWebContents`), exercised (`guardRun`): sent to a file,
+ *   an http and an https address and a sibling of its own file, the page stays on its own page with its state; five
+ *   window.open calls answer null and open no window; only the https one reaches the system browser (main's
+ *   `shell.openExternal`, recorded for the check and put back after it).
  * Startup refusals of the release build (`--inspect`, `--remote-debugging-port`, ...) cannot be tested through
  * Playwright, which launches with both; scripts/check-packaged.mjs tests them with child processes.
  */
@@ -58,6 +62,65 @@ function canonical(accel) {
     return m
   })
   return [...new Set(mods)].sort().concat(key === 'plus' ? '+' : key).join('+')
+}
+
+/**
+ * The navigation and window.open guards, exercised from the page: main's `shell.openExternal` is replaced by a recorder
+ * (its own self-test call recorded first, so a recorder that records nothing cannot pass), and put back after. Returns
+ * the recorder's self-test, each navigation (`stayed`: the page's URL and a marker it holds are unchanged; a page that
+ * left is sent back with `page.goto`, which the guard does not see; `input`: the page then takes a click), each
+ * window.open (`nul`: it answered null) with the window count after it, the window count before, and the URLs
+ * openExternal received.
+ */
+async function guardRun(app, page) {
+  const selfTest = await app.evaluate(async ({ shell }) => {
+    globalThis.__e2eOpened = []
+    globalThis.__e2eOpenExternal = shell.openExternal
+    shell.openExternal = (u) => {
+      globalThis.__e2eOpened.push(u)
+      return Promise.resolve()
+    }
+    await shell.openExternal('https://e2e.invalid/self-test')
+    return globalThis.__e2eOpened.slice()
+  })
+  const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
+  const url0 = page.url()
+  const w0 = await windows()
+  const nav = []
+  const open = []
+  // openExternal put back, and what it received
+  const restore = () =>
+    app.evaluate(({ shell }) => {
+      shell.openExternal = globalThis.__e2eOpenExternal
+      return globalThis.__e2eOpened.slice()
+    })
+  try {
+    for (const target of ['file:///etc/hosts', 'http://127.0.0.1:9/', 'https://e2e.invalid/nav', url0.replace(/index\.html.*$/, 'other.html')]) {
+      const m = await page.evaluate(() => (window.__e2eNavMarker = Math.random()))
+      await page.evaluate((t) => (location.href = t), target).catch(() => undefined)
+      await page.waitForTimeout(800)
+      const kept = await page.evaluate((v) => window.__e2eNavMarker === v, m).catch(() => false)
+      const stayed = page.url() === url0 && kept
+      if (stayed) {
+        // Playwright waits, before every action, for a navigation the page asked for, and a blocked one never ends: a
+        // same-document navigation to the same URL ends that wait (every later click of the run hung on it).
+        await page.evaluate(() => history.replaceState(history.state, '', location.href))
+      } else await page.goto(url0).then(() => page.locator('.chart-header').first().waitFor())
+      const input = await page.locator('.chart-header').first().click({ trial: true, timeout: 5_000 }).then(() => true, () => false)
+      nav.push({ target, stayed, input })
+    }
+    for (const target of ['http://127.0.0.1:9/x', 'file:///etc/hosts', 'about:blank', 'mailto:x@e2e.invalid', 'https://e2e.invalid/open']) {
+      const nul = await page.evaluate((t) => window.open(t) === null, target)
+      await page.waitForTimeout(400)
+      open.push({ target, nul, windows: await windows() })
+    }
+  } catch (e) {
+    await restore()
+    // end a blocked navigation's wait, as above, so the steps after this one can act
+    await page.evaluate(() => history.replaceState(history.state, '', location.href)).catch(() => undefined)
+    throw e
+  }
+  return { selfTest, w0, nav, open, opened: await restore() }
 }
 
 export async function run(ctx) {
@@ -188,6 +251,19 @@ export async function run(ctx) {
       ctx.check(reached && after.kept && (await header.count()) === 1, `${key} reaches the page and the page does not reload itself (${reached ? 'seen' : 'not seen'} by the page; ${after.kept ? 'state kept' : 'state lost'})`)
     }
     await page.evaluate(() => removeEventListener('keydown', window.__e2eSecurityOnKey, { capture: true }))
+
+    // The navigation and window.open guards (Port-C detail-QA frame-6: only their wiring's source text was tested).
+    const g = await guardRun(app, page)
+    ctx.check(g.selfTest.join() === 'https://e2e.invalid/self-test', `main's shell.openExternal is recorded for the guard checks (self-test: ${g.selfTest.join(', ') || 'nothing recorded'})`)
+    ctx.check(
+      g.nav.every((n) => n.stayed && n.input),
+      `sent elsewhere, the page stays on its own page with its state and takes input after: ${g.nav.map((n) => `${n.target} ${n.stayed ? 'stayed' : 'LEFT'}${n.input ? '' : ', no input after'}`).join('; ')}`,
+    )
+    ctx.check(g.open.every((o) => o.nul && o.windows === g.w0), `window.open answers null and opens no window (${g.w0} before): ${g.open.map((o) => `${o.target} ${o.nul ? 'null' : 'a window'}, ${o.windows}`).join('; ')}`)
+    ctx.check(
+      JSON.stringify(g.opened) === JSON.stringify(['https://e2e.invalid/self-test', 'https://e2e.invalid/open']),
+      `only the https address reaches the system browser (openExternal received: ${g.opened.join(', ')})`,
+    )
     if (packaged) {
       const dt = await app.evaluate(async ({ BrowserWindow }) => {
         const w = BrowserWindow.getAllWindows().find((x) => x.isVisible() && !x.isDestroyed())

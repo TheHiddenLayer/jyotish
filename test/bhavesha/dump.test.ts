@@ -1,15 +1,17 @@
 /**
  * IR-OV §9 item 8 and §7 (docs/spec/redesign/IR-OV.md): the cross-check section "bhavesha-ext". It is present and
  * not null in every case's dump, with the §7 keys in order at every level and values of the §7 types; its `lagna`
- * record is the case chart's own `bhavesha` and its `moon` record counts from the chart's Moon sign. On the reference
- * chart (OV-D-01) the section carries the external vector's values.
+ * record is the case chart's own `bhavesha` and its `moon` record counts from the chart's Moon sign. The lords it
+ * dumps, the leaves the 500-case cross-check compares for ruling C4, are the lords derived from the case's own
+ * bodies with IR-OV §1's table read from the spec. On the reference chart (OV-D-01) the section carries the external
+ * vector's values.
  */
 import { describe, expect, it } from 'vitest'
 import type { InstantCase } from '@engine/index'
 import { computeChart, DEFAULT_CALC_SETTINGS } from '@engine/index'
 import { bhaveshaExtDump, type DumpBhaveshaRecord } from '@engine/dumpExt/bhavesha'
 import { dumpCases, type DumpCase } from '../integration/dump-runner'
-import { FIXTURE, SPEC_SOURCE, stateInput } from './helpers'
+import { FIXTURE, SPEC_LORD, SPEC_SOURCE, stateInput } from './helpers'
 
 const CASES: DumpCase[] = [
   { id: 'J2000-Ujjain', jd_ut: 2451545.0, lat: 23.1765, lon: 75.7885, alt: 0, tz_offset_hours: 5.5 },
@@ -51,7 +53,7 @@ function expectShape(r: DumpBhaveshaRecord, label: string): void {
 describe('bhavesha-ext (IR-OV §7)', () => {
   const entries = dumpCases(CASES)
 
-  it('is present and not null in every case, with the §7 keys and types; lagna counts from the Lagna, moon from the Moon', () => {
+  it('is present and not null in every case, with the §7 keys and types', () => {
     expect(entries).toHaveLength(CASES.length)
     for (const e of entries) {
       if ('error' in e) throw new Error(`${e.id}: ${e.error}`)
@@ -62,8 +64,21 @@ describe('bhavesha-ext (IR-OV §7)', () => {
       expectShape(x.moon, `${e.id} moon`)
       expect(x.lagna.reference, e.id).toBe('lagna')
       expect(x.moon.reference, e.id).toBe('moon')
-      expect(x.lagna.houses[0]?.sign, e.id).toBe(Math.floor(e.bodies.As.lon / 30))
-      expect(x.moon.houses[0]?.sign, e.id).toBe(Math.floor(e.bodies.Mo.lon / 30))
+    }
+  })
+
+  it("dumps the derived lords: house h is sign (R + h − 1) mod 12 of the case's own Lagna or Moon, its lord §1's LORD (§9 item 8, ruling C4)", () => {
+    expect(entries).toHaveLength(CASES.length)
+    for (const e of entries) {
+      if ('error' in e) throw new Error(`${e.id}: ${e.error}`)
+      const x = e['bhavesha-ext']
+      if (x === undefined || x === null) throw new Error(`${e.id}: bhavesha-ext is ${String(x)}`)
+      for (const [name, r, lon] of [['lagna', x.lagna, e.bodies.As.lon], ['moon', x.moon, e.bodies.Mo.lon]] as const) {
+        const label = `${e.id} ${name}`
+        const signs = Array.from({ length: 12 }, (_, i) => (Math.floor(lon / 30) + i) % 12)
+        expect(r.houses.map((h) => h.sign), label).toEqual(signs)
+        expect(r.houses.map((h) => h.lord), label).toEqual(signs.map((s) => SPEC_LORD[s]))
+      }
     }
   })
 

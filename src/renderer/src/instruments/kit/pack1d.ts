@@ -2,8 +2,9 @@
  * The 1-D interval label packer (INSTRUMENTS-PORT §4.1, prototypes 04 and 07; docs/spec/redesign/IK.md §6). Labels on
  * one axis keep their order and stand at least `gap` px apart, each as near its anchor as the others allow: a crowded
  * run is centred on the mean of its anchors and clamped inside [lo, hi]. When the labels cannot all fit, the least
- * important go first (highest `rank`, then the last), and the caller says so where they would have been. A moved
- * label's leader runs from its anchor to 2 px short of its box.
+ * important go first (highest `rank`, then the last) and are returned (`dropped`). A label left out is never dropped
+ * silently (SCOPE C21): the caller lists each in words in its card's note, and its title, spoken list and Copy as text
+ * name it. A moved label's leader runs from its anchor to 2 px short of its box.
  */
 import { LEADER_CLEAR_PX } from './ring'
 import type { Box, Pt } from './scene'

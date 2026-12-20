@@ -1,8 +1,9 @@
 """Vectors of docs/spec/redesign/IR-PA.md (§6) for oracle/py/panchanga_cycle.py and PA5 in oracle/py/panchanga.py.
 
 D1-D4 are derived (IR-PA §6.1, §6.3-§6.5: computed by the spec's author with the oracle's helpers and pyswisseph's
-built-in ΔT, which these tests use too), compared at 1 s for instants and exactly for flags, indices, labels and lists.
-X1-X12 are read from Drik Panchang day and month pages (IR-PA §6.2, DRIK-DP3, DRIK-MP; panchanga §6 DRIK-DP for X12),
+built-in ΔT, which these tests use too), compared at 1 s for instants and exactly for flags, indices, labels and lists;
+so are the poles' equinox sunrises of IR-PA §5. D5 is external (IR-PA §6.6: E5-VD-15, from JPL Horizons), its instant
+compared at the vector's 10 s and its label, list position and day records exactly. X1-X12 are read from Drik Panchang day and month pages (IR-PA §6.2, DRIK-DP3, DRIK-MP; panchanga §6 DRIK-DP for X12),
 compared only under `upperLimbRefracted` (ruling R-J) at the IR-PA §6 Drik tolerances: tithi and karaṇa ±2 min,
 nakṣatra ±2 min, yoga ±3 min, sunrise ±1 min; the derived instants of the same rows at 1 s under both conventions.
 The two panchanga §17.2 vectors that IR-PA §6.2 names (New Delhi 2026-06-15, 2026-06-05) are read again through the
@@ -43,10 +44,12 @@ DRIK_SUNRISE = 1 * MIN
 PAC_MINUTE = 1 * MIN  # PAC-PH prints the new moon to the minute
 
 IST, CET, GMT, BST = 5.5, 1.0, 0.0, 1.0
+KRAT = 7.0  # Asia/Krasnoyarsk in 2031 (IR-PA §6.6)
 CHENNAI = (13.0878, 80.2785)  # IR-PA §6.1
 DELHI = (28.63576, 77.22445)  # IR-PA §7, GeoNames 1261481
 LONDON = (51.50853, -0.12574)  # IR-PA §7, GeoNames 2643743
 TROMSO = (69.6489, 18.95508)  # IR-PA §6.3
+NORILSK = (69.3558, 88.1893)  # IR-PA §6.6
 
 H, D, U = "hinduGeometric", "discCentreRefracted", "upperLimbRefracted"
 DEFINITIONS = (H, D, U)
@@ -650,6 +653,60 @@ def test_d3_poles(lat):
     assert cyc["sunrises"] == [] and cyc["polarUndefined"] is True
 
 
+@pytest.mark.parametrize("lat, instant", ((90.0, "2026-03-20 14:45:57.75"), (-90.0, "2026-09-23 00:05:13.53")))
+def test_d3_poles_at_their_spring_equinox(lat, instant):
+    """IR-PA §5 (derived, hinduGeometric, longitude 0): a cycle holding the pole's spring-equinox window lists its one
+    sunrise, the only one of the 400 windows around it, and all three records are still unclassified."""
+    cyc = pc.panchanga_cycle(at(instant, GMT), lat, 0.0, 0.0, settings(H), 0)
+    rows = cyc["sunrises"]
+    assert len(rows) == 1 and rows[0]["date"] == instant.split()[0] and rows[0]["nearBoundary"] == []
+    near(rows[0]["jdUt"], instant, GMT, DERIVED_TOL, "equinox sunrise")
+    assert all(cyc[limb]["classified"] is False for limb in pc.LIMBS) and cyc["polarUndefined"] is True
+    assert all(not e["kshaya"] and not e["vriddhi"] for limb in pc.LIMBS for e in cyc[limb]["elements"])
+    sky = pp.SunSky(lat, 0.0, 0.0, 0, pp.settings())
+    n = sky.w(rows[0]["jdUt"])
+    assert [m for m in range(n - 200, n + 200) if sky.R(m) is not None] == [n]
+
+
+# ------------------------------------------------------------------------------------------------ D5: kind (b)
+
+D5_JD = at("2031-05-24 12:00", KRAT)  # IR-PA §6.6
+E5_VD_15 = 2463010.2549757  # test/fixtures/external/E5.json E5-VD-15 (JPL Horizons, geocentric): 2031-05-23 18:07:09.9 UT
+E5_TOL = 10 * SEC  # the vector's tolerance for instants
+
+
+@functools.lru_cache(maxsize=None)
+def d5():
+    return pc.panchanga_cycle(D5_JD, NORILSK[0], NORILSK[1], 0.0, settings(H), p.date_line_shift(KRAT, NORILSK[1]))
+
+
+def test_d5_norilsk_sunrise_before_local_mean_midnight():
+    """IR-PA §6.6 (§5, AC §6.4.1 kind (b)): the sunrise of window 2031-05-24 rises at 01:07 KRAT, 4.7 s before the
+    local mean midnight that starts 05-24. The cycle lists it labelled 2031-05-24, the day it starts, as its last
+    sunrise (the midnight sun follows), with nearBoundary []. The day record of 05-24 has no sunrise; that of 05-23 has
+    the previous listed sunrise as sr0 and this one as sr1."""
+    assert p.date_line_shift(KRAT, NORILSK[1]) == 0  # k = round((420 − 4·88.1893)/1440) = 0
+    cyc = d5()
+    rows = cyc["sunrises"]
+    hits = [i for i, r in enumerate(rows) if abs(r["jdUt"] - E5_VD_15) <= E5_TOL]
+    assert hits == [len(rows) - 1], [(r["date"], r["jdUt"]) for r in rows]
+    last, prev = rows[-1], rows[-2]
+    assert last["date"] == "2031-05-24" and last["nearBoundary"] == []
+    assert prev["date"] == "2031-05-23"
+    assert cyc["polarUndefined"] is True
+    s = settings(H)
+    sky = pp.SunSky(NORILSK[0], NORILSK[1], 0.0, 0, s)
+    n = int(swe.julday(2031, 5, 24, 12.0))
+    assert sky.R(n) == last["jdUt"] and sky.R(n + 1) is None
+    assert last["jdUt"] < sky.jd0(2031, 5, 24)  # before the local mean midnight that starts 05-24
+    c0 = at("2031-05-24 00:00", KRAT)  # the date on the KRAT clock: [c0, c0 + 1)
+    day = pp.day_record(2031, 5, 24, NORILSK[0], NORILSK[1], s=s, sky=sky, clock=(c0, c0 + 1))
+    assert day["sun"]["sunrise"] is None and day["flags"]["polarUndefined"] is True
+    assert day["sunriseClock"]["clockSunrise"] == {"at": last["jdUt"], "kind": "beforeLocalMeanMidnight"}
+    before = pp.day_record(2031, 5, 23, NORILSK[0], NORILSK[1], s=s, sky=sky)
+    assert before["sun"]["sunrise"] == prev["jdUt"] and before["sun"]["nextSunrise"] == last["jdUt"]
+
+
 # ------------------------------------------------------------------------------------------------ D4: PA4, refusal
 
 @pytest.mark.parametrize("order", ("shakuniChatushpadaNaga", "suryaSiddhanta"))
@@ -739,6 +796,19 @@ def test_section_day_yoga_vriddhi():
     for patch in (None, {"core": {"sunrise": {"definition": U}}}):
         day = _ext(case, patch)["places"][0]["day"]
         assert day == {"date": "2025-08-02", "yoga_vriddhi": True}, patch
+
+
+def test_section_d5_label_and_day():
+    """IR-PA §8 on D5's inputs (§6.6, Norilsk, UTC+7, the default hinduGeometric): the case's fixed offset labels the
+    kind (b) sunrise 2031-05-24, as the entry does, and it is the last with near_boundary []; the case's day,
+    2031-05-24, has no sunrise, so its yoga_vriddhi is false (§4)."""
+    case = {"id": "D5", "jd_ut": D5_JD, "lat": NORILSK[0], "lon": NORILSK[1], "alt": 0.0, "tz_offset_hours": KRAT}
+    p0 = _ext(case)["places"][0]
+    assert p0["polar_undefined"] is True
+    assert [(r["at_jd"], r["date"], r["near_boundary"]) for r in p0["sunrises"]] == \
+           [(r["jdUt"], r["date"], r["nearBoundary"]) for r in d5()["sunrises"]]
+    assert p0["sunrises"][-1]["date"] == "2031-05-24" and p0["sunrises"][-1]["near_boundary"] == []
+    assert p0["day"] == {"date": "2031-05-24", "yoga_vriddhi": False}
 
 
 def test_section_settings():

@@ -15,6 +15,7 @@
  * daśā systems, pañcāṅga); nothing is restated with other numbers (D24).
  */
 import type {
+  AyanamsaRange,
   BodyPosition,
   CalcSettings,
   ChartInput,
@@ -26,7 +27,9 @@ import type {
   CombustionInfo,
   CompoundRelation,
   DashaCalendarZone,
+  DashaPeriod,
   DashaSeedCandidate,
+  DashaTree,
   DashaUnavailable,
   GeoPosition,
   GrahaArc,
@@ -39,6 +42,7 @@ import type {
   Place,
   PlanetId,
   PointId,
+  SensitivityRange,
   SevenPlanetId,
   SignIndex,
   StarPlanetId,
@@ -53,10 +57,11 @@ import type {
   VedicDay,
   VimshopakaDayRange,
   VimshopakaScheme,
+  WeekdayIndex,
   YoginiName,
 } from '@shared/types'
 import { PLANET_IDS, SEVEN_PLANET_IDS, STAR_PLANET_IDS } from '@shared/types'
-import { MEAN_DAILY_MOTION, MOOLATRIKONA, SUNRISE_DEFINITION_LABELS } from '@shared/constants'
+import { MEAN_DAILY_MOTION, MOOLATRIKONA, SIGN_LORD, SUNRISE_DEFINITION_LABELS } from '@shared/constants'
 import { formatUtcOffsetBody } from '@shared/format'
 import { zoneRulesFor } from '@shared/tz'
 import type { BaseChart, ChartContext } from './chart'
@@ -91,8 +96,10 @@ import {
   baladiAvastha,
   compoundRelation,
   d1Partition,
+  exaltationSign,
   grahaAspects,
   grahaYuddha,
+  inExaltation,
   jagradadiAvastha,
   naturalRelation,
   signLord,
@@ -101,7 +108,7 @@ import {
   YUDDHA_CHAINS,
   type YuddhaBody,
 } from './dignity'
-import { apparentMagnitude, bodyPositions, combustion, lagnaAndMc, siderealPosition, sunriseBefore, sunriseOnCivilDate, sweDeltaTSeconds, trueObliquity } from './ephemeris'
+import { apparentMagnitude, ayanamsaValue, bodyPositions, combustion, ephemerisRange, equatorialPosition, lagnaAndMc, siderealPosition, sunriseBefore, sunriseOnCivilDate, sweDeltaTSeconds, trueObliquity } from './ephemeris'
 import { isPushkaraNavamsa } from './specialPoints'
 import {
   arudhaSetFromPlaces,
@@ -119,7 +126,7 @@ import {
 import { computeArgala } from './argala'
 import { AV_CONTRIBUTORS, computeAshtakavarga } from './ashtakavarga'
 import { computeNatures } from './natures'
-import { dateLineShift, mod, nakshatraOf, norm, placeGeo, splitLongitude, transitionAfter, wrap180 } from './math'
+import { dateLineShift, mod, nakshatraOf, norm, placeGeo, splitLongitude, transitionAfter, varaOfSunrise, wrap180 } from './math'
 import {
   amantaMonth,
   ayanaAt,
@@ -170,7 +177,7 @@ import { vedicDayAt } from './vedicDay'
 import { DEFAULT_CALC_SETTINGS } from './settings'
 import { aharganaLords, drekkanaBala, ojayugmaBala, SAPTAVARGA_KEYS, saptavargaja } from './shadbala'
 import { lagnaStabilityComputed } from './sensitivity'
-import { yogaFactsAt, type YogaFacts, type YogaWindow } from './yogas'
+import { COMBUST_READ, yogaFactsAt, type YogaFacts, type YogaWindow } from './yogas'
 
 /** `ChartWarning.source` of `TIME_UNKNOWN` (UT-9). */
 export const TIME_UNKNOWN_SOURCE = 'unknown-time §9'
@@ -798,18 +805,26 @@ function moonFunction(settings: CalcSettings, geo: GeoPosition): Fn {
   return (t) => siderealPosition(t, 'Mo', settings, geo).lon
 }
 
-/** UT-5 `segments(f, span, count)`; indices by the chart's own expressions (bodies.Mo.sign / .nakshatra.index). */
-function moonSegments(f: Fn, kind: 'sign' | 'nakshatra', U0: JdUt, U1: JdUt): UnknownTimeAlternative<number>[] {
-  const count = kind === 'sign' ? 12 : 27
-  const index = (lon: number): number => (kind === 'sign' ? splitLongitude(lon).sign : nakshatraOf(lon).index)
-  // (i+1)·span, as panchanga §9.1's boundaryAngle evaluates it
-  const boundary = (i: number): number => (kind === 'sign' ? i * 30 : (i * 40) / 3)
+/**
+ * UT-5 `segments(f, span, count)` of each list: the count, the chart's own index expression and the boundary i·span
+ * (multiply first, as panchanga §9.1's boundaryAngle evaluates it).
+ */
+const MOON_SEGMENTS: Readonly<Record<'sign' | 'nakshatra' | 'pada', { count: number; index: (lon: number) => number; boundary: (i: number) => number }>> = {
+  sign: { count: 12, index: (lon) => splitLongitude(lon).sign, boundary: (i) => i * 30 },
+  nakshatra: { count: 27, index: (lon) => nakshatraOf(lon).index, boundary: (i) => (i * 40) / 3 },
+  pada: { count: 108, index: (lon) => nakshatraOf(lon).padaIndex, boundary: (i) => (i * 10) / 3 },
+}
+
+/** UT-5 `segments(f, span, count)`; indices by the chart's own expressions (bodies.Mo.sign / .nakshatra.index / .padaIndex). */
+function moonSegments(f: Fn, kind: 'sign' | 'nakshatra' | 'pada', U0: JdUt, U1: JdUt): UnknownTimeAlternative<number>[] {
+  const { count, index, boundary } = MOON_SEGMENTS[kind]
   let i = index(f(U0))
   // float guard: a Moon an ulp past the next boundary at U0 already holds the next value (exact-first)
   if (wrap180(f(U0) - boundary(i + 1)) >= 0) i = (i + 1) % count
   let start = U0
   const out: UnknownTimeAlternative<number>[] = []
-  for (let guard = 0; guard < 8; guard++) {
+  // UT-5 counts: at most 3 signs, 4 nakṣatras and 11 pādas, on a repeated date
+  for (let guard = 0; guard < 12; guard++) {
     const e = transitionAfter(f, boundary(i + 1), start, MOON_STEP_DAYS)
     if (e >= U1) {
       out.push({ value: i, start, end: U1 })
@@ -819,7 +834,7 @@ function moonSegments(f: Fn, kind: 'sign' | 'nakshatra', U0: JdUt, U1: JdUt): Un
     start = e
     i = (i + 1) % count
   }
-  throw internal('more than 8 Moon segments in one civil day')
+  throw internal('more than 12 Moon segments in one civil day')
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -873,11 +888,10 @@ function yearsOf(system: CandidateSystem, lord: PlanetId | YoginiName): number {
 }
 
 /**
- * UT-6.3 `firstMdEnd(t)`: the end of the first mahādaśā the dashas module computes for a birth at `t` with λ_Mo(t)
- * and the chart's daśā settings (balance method, year length, Aṣṭottarī scheme), together with its lord. Null end
- * where dashas R1 omits that MD.
+ * UT-6.3: the system's tree for a birth at `t` with λ_Mo(t) and the chart's daśā settings (balance method, year length,
+ * Aṣṭottarī scheme), at one level, and its first mahādaśā (the one holding the birth; undefined where dashas R1 omits it).
  */
-function firstMd(system: CandidateSystem, t: JdUt, env: DashaEnv): { key: string; end: JdUt } | null {
+function firstMdTree(system: CandidateSystem, t: JdUt, env: DashaEnv): { tree: DashaTree; md: DashaPeriod | undefined } {
   const moonLon = env.moon(t)
   const s = env.settings
   const zone = env.zone
@@ -888,8 +902,120 @@ function firstMd(system: CandidateSystem, t: JdUt, env: DashaEnv): { key: string
         ? yogini({ jdBirthUt: t, moonLon, ...(zone ? { calendarZone: zone } : {}) }, s, env.eph, 1)
         : // applicability inputs are irrelevant to the timeline (dashas §4.4 is a flag only)
           ashtottari({ jdBirthUt: t, moonLon, lagnaSign: 0, signs: ZERO_SIGNS, paksha: null, dayNight: null, ...(zone ? { calendarZone: zone } : {}) }, s, env.eph, 1)
-  const md = tree.periods.find((p) => p.startYearsFromBirth <= 0 && 0 < p.endYearsFromBirth)
+  return { tree, md: tree.periods.find((p) => p.startYearsFromBirth <= 0 && 0 < p.endYearsFromBirth) }
+}
+
+/**
+ * UT-6.3 `firstMdEnd(t)`: the end of the first mahādaśā the dashas module computes for a birth at `t`, together with
+ * its lord. Null end where dashas R1 omits that MD.
+ */
+function firstMd(system: CandidateSystem, t: JdUt, env: DashaEnv): { key: string; end: JdUt } | null {
+  const { md } = firstMdTree(system, t, env)
   return md === undefined ? null : { key: String(md.key), end: md.endJdUt }
+}
+
+/** UT-6.5: the grid steps over a candidate's read span, the halvings at a balance-span change and the golden-section steps. */
+const SENS_STEPS = 48
+const SENS_HALVINGS = 40
+const SENS_GOLDEN_STEPS = 20
+const GOLDEN = (Math.sqrt(5) - 1) / 2
+
+/** UT-6.5 one read: `sens(t)` and `key(t)` (the sensitivity's `spanDeg`, `spanDays`). */
+interface SensRead {
+  t: JdUt
+  v: number
+  key: string
+}
+
+/**
+ * UT-6.5 `sensitivityRange`: the least and the greatest `daysPerMinute` of the seed sensitivity (dashas §1.8) of a birth
+ * in [s, e), read on a 48-step grid of the read span, at both sides of each change of the balance span inside it, and at
+ * each extreme of the reads refined by golden-section (the Moon's speed turns). Null under a year that is not linear,
+ * and where a read with the seed's lord has no sensitivity (dashas R1).
+ */
+function sensitivityRange(system: CandidateSystem, lord: PlanetId | YoginiName, s: JdUt, e: JdUt, env: DashaEnv): SensitivityRange | null {
+  if (makeContext(system, s, env.settings, env.eph, env.zone).instant !== null) return null // calendarYear, trueSolarSidereal
+  let undefinedSens = false
+  const read = (t: JdUt): SensRead | null => {
+    const { tree, md } = firstMdTree(system, t, env)
+    if (md === undefined || String(md.key) !== lord) return null // U0 within an ulp of an ingress; a boundary just before U1
+    const ss = tree.seedSensitivity
+    if (ss === null || ss === undefined) {
+      undefinedSens = true
+      return null
+    }
+    return { t, v: ss.daysPerMinute, key: `${ss.spanDeg}|${ss.spanDays}` }
+  }
+  const a = s
+  const b = e < env.U1 ? e - SPAN_END_TOL_DAYS : env.U1
+  const grid: (SensRead | null)[] = []
+  for (let j = 0; j <= SENS_STEPS; j++) grid.push(read(j === SENS_STEPS ? b : a + (j * (b - a)) / SENS_STEPS))
+  const reads: SensRead[] = grid.filter((r): r is SensRead => r !== null)
+  // a change of the balance span inside a step (an Aṣṭottarī nakṣatra under the time method, an Abhijit part): the
+  // reads at both ends of the bisection's final bracket end the two pieces
+  for (let j = 0; j < SENS_STEPS; j++) {
+    const r0 = grid[j]
+    const r1 = grid[j + 1]
+    if (!r0 || !r1 || r0.key === r1.key) continue
+    let lo = r0.t
+    let hi = r1.t
+    for (let k = 0; k < SENS_HALVINGS; k++) {
+      const m = (lo + hi) / 2
+      if (read(m)?.key === r0.key) lo = m
+      else hi = m
+    }
+    for (const r of [read(lo), read(hi)]) if (r !== null) reads.push(r)
+  }
+  if (undefinedSens || reads.length === 0) return null
+  reads.sort((x, y) => x.t - y.t)
+  // within each piece (one key), each extreme of the reads is refined over its two steps
+  const extra: SensRead[] = []
+  let p0 = 0
+  for (let i = 1; i <= reads.length; i++) {
+    if (i < reads.length && reads[i]!.key === reads[p0]!.key) continue
+    const piece = reads.slice(p0, i)
+    for (let k = 0; k < piece.length; k++) {
+      const v = piece[k]!.v
+      const nb = [piece[k - 1], piece[k + 1]].filter((x): x is SensRead => x !== undefined).map((x) => x.v)
+      const max = nb.length > 0 && nb.every((x) => v >= x) && nb.some((x) => v > x)
+      const min = nb.length > 0 && nb.every((x) => v <= x) && nb.some((x) => v < x)
+      if (!max && !min) continue
+      let l = (piece[k - 1] ?? piece[k]!).t
+      let r = (piece[k + 1] ?? piece[k]!).t
+      const at = (t: JdUt): number => read(t)?.v ?? (max ? -Infinity : Infinity)
+      // each step keeps one inner point of the last (GOLDEN² = 1 − GOLDEN) and reads one new
+      let c = r - GOLDEN * (r - l)
+      let d = l + GOLDEN * (r - l)
+      let vc = at(c)
+      let vd = at(d)
+      for (let n = 0; n < SENS_GOLDEN_STEPS; n++) {
+        if (max ? vc > vd : vc < vd) {
+          r = d
+          d = c
+          vd = vc
+          c = r - GOLDEN * (r - l)
+          vc = at(c)
+        } else {
+          l = c
+          c = d
+          vc = vd
+          d = l + GOLDEN * (r - l)
+          vd = at(d)
+        }
+      }
+      const x = read((l + r) / 2)
+      if (x !== null) extra.push(x)
+    }
+    p0 = i
+  }
+  if (undefinedSens) return null
+  let lo = Infinity
+  let hi = -Infinity
+  for (const r of [...reads, ...extra]) {
+    lo = Math.min(lo, r.v)
+    hi = Math.max(hi, r.v)
+  }
+  return { lo, hi }
 }
 
 /** UT-6.3 `mdEnd(t, y)`: the dashas module's end of a period of y years that starts at t. */
@@ -952,6 +1078,7 @@ function dashaCandidates(naks: UnknownTimeAlternative<number>[], env: DashaEnv):
         utWindow: { start: g.s, end: g.e },
         md1EndEarliest: earliest,
         md1EndLatest: latest,
+        sensitivityRange: sensitivityRange(system, g.lord, g.s, g.e, env),
       })
     }
   }
@@ -1374,6 +1501,11 @@ export function windowFacts(settings: CalcSettings, geo: GeoPosition, date: Civi
   }
 }
 
+/** UT-5 `moonPadas` of a window (not part of `WindowFacts`: no key reads it, and a candidate span's facts need none). */
+function moonPadasOf(f: WindowFacts): UnknownTimeAlternative<number>[] {
+  return moonSegments(moonFunction(f.settings, f.geo), 'pada', f.U0, f.U1)
+}
+
 /** UT-8 report of an arc, with the graha's latitude range. */
 function reportArc(a: Arc, lat: readonly [number, number]): GrahaArc {
   const lo = norm(a.lo)
@@ -1410,6 +1542,39 @@ export function vargaDegArcsOf(f: WindowFacts, keys: readonly VargaKey[]): Parti
     out[K] = r
   }
   return out
+}
+
+/** UT-8.1: the half-step of the central difference whose sign is the ayanāṃśa's rate's (astro-core §2.2.1 (3)). */
+const AYANAMSA_RATE_HALF_STEP_DAYS = 2 ** -10
+
+/**
+ * UT-8.1 `ayanamsaRange` (C149): the least and the greatest of the displayed ayanāṃśa `A(t)` (`displayDeg`) over
+ * [U0, U1], read at the UT-7.1(a) samples and, in each step whose ends' rates have opposite nonzero signs, at the turn
+ * bisected as a station is (40 halvings, keeping the bracket end with the sign of `t_j`'s rate). The rate's sign is
+ * that of `A(b) − A(a)`, a = max(t − h, jdUtMin), b = min(t + h, jdUtMax).
+ */
+export function ayanamsaRangeOf(settings: CalcSettings, U0: JdUt, U1: JdUt): AyanamsaRange {
+  const A = (t: JdUt): number => ayanamsaValue(t, settings).displayDeg
+  const { jdUtMin, jdUtMax } = ephemerisRange()
+  const rate = (t: JdUt): number => sign0(A(Math.min(t + AYANAMSA_RATE_HALF_STEP_DAYS, jdUtMax)) - A(Math.max(t - AYANAMSA_RATE_HALF_STEP_DAYS, jdUtMin)))
+  const ts: JdUt[] = []
+  for (let j = 0; j <= ARC_STEPS; j++) ts.push(j === ARC_STEPS ? U1 : U0 + (j * (U1 - U0)) / ARC_STEPS)
+  const reads = ts.map(A)
+  const signs = ts.map(rate)
+  for (let j = 0; j < ARC_STEPS; j++) {
+    const s0 = signs[j] as number
+    const s1 = signs[j + 1] as number
+    if (s0 === 0 || s1 === 0 || s0 === s1) continue
+    let a = ts[j] as JdUt
+    let b = ts[j + 1] as JdUt
+    for (let k = 0; k < STATION_HALVINGS; k++) {
+      const m = (a + b) / 2
+      if (rate(m) === s0) a = m
+      else b = m
+    }
+    reads.push(A((a + b) / 2))
+  }
+  return { lo: Math.min(...reads), hi: Math.max(...reads) }
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -1482,20 +1647,99 @@ function combustionKey(c: { combust: boolean; orbDeg: number | null; measure: st
 
 /** The grahas that can be combust (astro-core §7.2: the Sun, Rahu and Ketu never are; their records are constant). */
 const COMBUST_PLANETS = ['Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa'] as const
+type CombustPlanet = (typeof COMBUST_PLANETS)[number]
+
+/** UT-7.2 test (c): one combustion point of a graha, an instant and the graha's `combust` there. */
+interface CombustPoint {
+  t: JdUt
+  combust: boolean
+}
+
+/**
+ * UT-7.2 test (c), the longitude measure: P's combustion points in time order. The samples t_0 … t_24 (`atSamples`,
+ * their records) and, inside each sample step, the zero of P's signed elongation e = wrap180(λP − λSu) where e has
+ * opposite nonzero signs at the two samples with |e| < 90° at both (rule A, a conjunction: |e| = 0, so P is combust
+ * iff its orb there is above 0), and the zero of its rate r = vP − vSu where r has opposite nonzero signs at the two
+ * samples (rule B, a greatest elongation: P's flag read there), each bisected as a station is. Under topocentric
+ * settings rule B reads Mercury's and Venus's r on the state walk's STATE_SUBSTEPS sub-steps of the step (SCOPE C68): a
+ * zero in each sub-step whose ends give r opposite nonzero signs, and an inner end where r = 0 (the others' r never
+ * turns). Between two consecutive points e and r keep their signs, so |e| is monotonic and, with one orb, `combust`
+ * changes at most once (geocentric).
+ */
+export function combustPoints(f: WindowFacts, p: CombustPlanet, atSamples: readonly Record<PlanetId, Omit<CombustionInfo, 'orbs'>>[]): CombustPoint[] {
+  const at = (t: JdUt): Omit<CombustionInfo, 'orbs'> => combustion(t, f.geo, bodyPositions(t, f.geo, f.settings), f.settings, [])[p]
+  const er = (t: JdUt): { e: number; r: number } => {
+    const body = siderealPosition(t, p, f.settings, f.geo)
+    const sun = siderealPosition(t, 'Su', f.settings, f.geo)
+    return { e: wrap180(body.lon - sun.lon), r: body.speedLon - sun.speedLon }
+  }
+  /** The zero of g in (x, y) where g(x) has the sign s0 and g(y) the other: STATION_HALVINGS, the final midpoint. */
+  const zero = (x: JdUt, y: JdUt, g: (t: JdUt) => number, s0: number): JdUt => {
+    for (let k = 0; k < STATION_HALVINGS; k++) {
+      const m = (x + y) / 2
+      if (sign0(g(m)) === s0) x = m
+      else y = m
+    }
+    return (x + y) / 2
+  }
+  const out: CombustPoint[] = []
+  for (let j = 0; j < f.samples.length; j++) {
+    const s = f.samples[j] as Sample
+    const c = atSamples[j]
+    if (c === undefined) throw internal('no combustion record for a sample')
+    out.push({ t: s.t, combust: c[p].combust })
+    const next = f.samples[j + 1]
+    if (next === undefined) continue
+    const e0 = wrap180(s.bodies[p].lon - s.bodies.Su.lon)
+    const e1 = wrap180(next.bodies[p].lon - next.bodies.Su.lon)
+    const r0 = s.bodies[p].speedLon - s.bodies.Su.speedLon
+    const r1 = next.bodies[p].speedLon - next.bodies.Su.speedLon
+    const inner: CombustPoint[] = []
+    if (e0 !== 0 && e1 !== 0 && sign0(e0) !== sign0(e1) && Math.abs(e0) < 90 && Math.abs(e1) < 90) {
+      const t = zero(s.t, next.t, (m) => er(m).e, sign0(e0))
+      inner.push({ t, combust: (at(t).orbDeg ?? 0) > 0 })
+    }
+    const ends = [s.t]
+    if (f.settings.core.positions.topocentric && (p === 'Me' || p === 'Ve')) for (let k = 1; k < STATE_SUBSTEPS; k++) ends.push(s.t + ((next.t - s.t) * k) / STATE_SUBSTEPS)
+    ends.push(next.t)
+    const rs = ends.map((t, k) => (k === 0 ? r0 : k === ends.length - 1 ? r1 : er(t).r))
+    for (let k = 0; k + 1 < ends.length; k++) {
+      const a = ends[k] as number
+      const ra = rs[k] as number
+      const rb = rs[k + 1] as number
+      if (k > 0 && ra === 0) inner.push({ t: a, combust: at(a).combust })
+      if (ra !== 0 && rb !== 0 && sign0(ra) !== sign0(rb)) {
+        const t = zero(a, ends[k + 1] as number, (m) => er(m).r, sign0(ra))
+        inner.push({ t, combust: at(t).combust })
+      }
+    }
+    out.push(...inner.sort((a, b) => a.t - b.t))
+  }
+  return out
+}
+
+/**
+ * UT-7.2 test (c), the longitude measure: P's stations (UT-7.1(a) `ST`) as combustion points, two readings each: P's
+ * `combust` there with P's retrograde flag set false and true, so with its direct and its retrograde orb (astro-core
+ * §7.2). They are the flag's values on the station's two sides: |e| is continuous, and the orb turns only there.
+ */
+function stationPoints(f: WindowFacts, p: CombustPlanet): CombustPoint[] {
+  return f.arcs[p].stations.flatMap((t) => {
+    const bodies = bodyPositions(t, f.geo, f.settings)
+    return [false, true].map((retrograde) => ({ t, combust: combustion(t, f.geo, { ...bodies, [p]: { ...bodies[p], retrograde } }, f.settings, [])[p].combust }))
+  })
+}
 
 /**
  * UT-7.2 `dignity.combustion.<P>` (P's combustion record without its orb: `combust`, `measure`,
  * `fellBackToLongitude`), for P of COMBUST_PLANETS: flagged iff the measure is kalāṃśa (the distance moves with the
- * hour angle), or P's `combust` differs between two of the samples t_0 … t_24 (`combustAt`, read only under the
- * longitude measure), or P's orb key is flagged (`orbKeys`: the orb turns at a station, and the flag can turn with it).
- * Exact under the longitude measure: between two samples P cannot enter and leave combustion with one orb (test (c)).
+ * hour angle), or P's `combust` differs between two of P's combustion points (`pointsOf`, read only under the
+ * longitude measure: `combustPoints` and `stationPoints`). Exact under the longitude measure with geocentric settings
+ * (test (c)).
  */
-export function combustionFlagKeys(S: CalcSettings, combustAt: () => readonly Record<PlanetId, Omit<CombustionInfo, 'orbs'>>[], orbKeys: readonly string[]): string[] {
+function combustionFlagKeys(S: CalcSettings, pointsOf: (p: CombustPlanet) => readonly CombustPoint[]): string[] {
   if (S.core.combustion.measure === 'kalamsha') return COMBUST_PLANETS.map((p) => `dignity.combustion.${p}`)
-  const samples = combustAt()
-  return COMBUST_PLANETS.filter((p) => orbKeys.includes(`dignity.combustion.${p}.orb`) || new Set(samples.map((c) => c[p].combust)).size > 1).map(
-    (p) => `dignity.combustion.${p}`,
-  )
+  return COMBUST_PLANETS.filter((p) => new Set(pointsOf(p).map((c) => c.combust)).size > 1).map((p) => `dignity.combustion.${p}`)
 }
 
 /** UT-7.2 test (d): a pair of star-planets and its separation `|δ|`, `δ = wrap180(λa − λb)`, over the window. */
@@ -1577,15 +1821,13 @@ const YUDDHA_MAG_RATE: Readonly<Record<StarPlanetId, number>> = { Ma: 0.071, Me:
  * A pair inside the orb all window (its greatest separation over E below the orb; not meeting, or meeting under a
  * chain that reads no longitude) is flagged iff its outcome (astro-core §7.4.5 record without the continuous fields)
  * differs between two samples t_0 … t_24, or some sample is close (a latitude or magnitude step evaluated within its
- * rate bound × step of a tie; the brightness step reached unread; a samāgama), or a member's orb key is flagged. Any
- * other pair (entering or leaving the orb, or meeting under a longitude rule) is flagged (conservative).
+ * rate bound × step of a tie; the brightness step reached unread; a samāgama), or `excludeCombust` is on and a
+ * member's `dignity.combustion.<P>` is flagged (`flagKeys`: the record then reads the members' combust flags, which
+ * can change and return inside one sample step, test (c)). The record holds no orb: the orb reaches it only through
+ * the combust flags. Any other pair (entering or leaving the orb, or meeting under a longitude rule) is flagged
+ * (conservative).
  */
-function yuddhaKeys(
-  f: WindowFacts,
-  wars: readonly YuddhaPair[],
-  combustAt: () => readonly Record<PlanetId, Omit<CombustionInfo, 'orbs'>>[],
-  orbKeys: readonly string[],
-): string[] {
+function yuddhaKeys(f: WindowFacts, wars: readonly YuddhaPair[], combustAt: () => readonly Record<PlanetId, Omit<CombustionInfo, 'orbs'>>[], flagKeys: readonly string[]): string[] {
   const gy = f.settings.core.grahaYuddha
   const h = (f.U1 - f.U0) / ARC_STEPS
   // a chain with a longitude step reads the sign of δ, which turns where the pair meets (astro-core §7.4.4)
@@ -1593,8 +1835,8 @@ function yuddhaKeys(
   const out = new Set<string>()
   for (const { a, b, meets, max } of wars) {
     const inside = max < gy.maxSeparationDeg && !(meets && longitudeChain)
-    const orbMoves = orbKeys.includes(`dignity.combustion.${a}.orb`) || orbKeys.includes(`dignity.combustion.${b}.orb`)
-    if (!inside || orbMoves || yuddhaOutcomeMoves(f, a, b, combustAt(), h)) out.add(`dignity.yuddha.${a}`).add(`dignity.yuddha.${b}`)
+    const flagMoves = gy.excludeCombust && (flagKeys.includes(`dignity.combustion.${a}`) || flagKeys.includes(`dignity.combustion.${b}`))
+    if (!inside || flagMoves || yuddhaOutcomeMoves(f, a, b, combustAt(), h)) out.add(`dignity.yuddha.${a}`).add(`dignity.yuddha.${b}`)
   }
   return [...out]
 }
@@ -1898,23 +2140,22 @@ function lagnaSignCuts(f: WindowFacts): JdUt[] | null {
 }
 
 /**
- * yogas §4.1, under `measure = 'longitude'`: the instants at which a combust flag changes. Between two consecutive
- * points of the samples and the stations of the combust grahas one orb holds and a flag changes at most once
- * (UT-7.2 test (c)); where it differs at the two ends its change is found by bisection. The stations are cuts too
- * (the orb turns there).
+ * yogas §4.1, under `measure = 'longitude'`: the instants at which the combust flag of one of `grahas` changes. For
+ * each graha P, between two consecutive instants of P's combustion points (UT-7.2 test (c)) and P's stations one orb
+ * holds and P's flag changes at most once (geocentric); where it differs at the two ends its change is found by
+ * bisection. The stations are cuts too (the orb turns there).
  */
-function combustCuts(f: WindowFacts): JdUt[] {
-  const stations = COMBUST_PLANETS.flatMap((p) => f.arcs[p].stations)
-  const grid = [...new Set([...f.samples.map((s) => s.t), ...stations])].sort((a, b) => a - b)
+function combustCuts(f: WindowFacts, grahas: readonly CombustPlanet[]): JdUt[] {
   const at = (t: JdUt): Record<PlanetId, Omit<CombustionInfo, 'orbs'>> => combustion(t, f.geo, bodyPositions(t, f.geo, f.settings), f.settings, [])
-  const values = grid.map(at)
-  const out: JdUt[] = [...stations]
-  for (let j = 0; j + 1 < grid.length; j++) {
-    for (const p of COMBUST_PLANETS) {
-      const c0 = (values[j] as Record<PlanetId, Omit<CombustionInfo, 'orbs'>>)[p].combust
-      if (c0 === (values[j + 1] as Record<PlanetId, Omit<CombustionInfo, 'orbs'>>)[p].combust) continue
-      let x = grid[j] as number
-      let y = grid[j + 1] as number
+  const atSamples = f.samples.map((s) => combustion(s.t, f.geo, s.bodies, f.settings, []))
+  const out: JdUt[] = grahas.flatMap((p) => f.arcs[p].stations)
+  for (const p of grahas) {
+    const points = [...combustPoints(f, p, atSamples), ...f.arcs[p].stations.map((t) => ({ t, combust: at(t)[p].combust }))].sort((a, b) => a.t - b.t)
+    for (let j = 0; j + 1 < points.length; j++) {
+      const c0 = (points[j] as CombustPoint).combust
+      if (c0 === (points[j + 1] as CombustPoint).combust) continue
+      let x = (points[j] as CombustPoint).t
+      let y = (points[j + 1] as CombustPoint).t
       for (let k = 0; k < STATION_HALVINGS; k++) {
         const m = (x + y) / 2
         if (at(m)[p].combust === c0) x = m
@@ -1926,14 +2167,156 @@ function combustCuts(f: WindowFacts): JdUt[] {
   return out
 }
 
+/** yogas §4.1 steps 2–3 (kālāṃśa): the offset of a flag's reading from a regime change, on each side (0.86 ms). */
+const REGIME_SIDE_DAYS = 1e-8
+/** yogas §4.1 step 4 (kālāṃśa): the longest step of the slope that finds a turn (8.64 s). */
+const TURN_STEP_DAYS = 1e-4
+
 /**
- * yogas §4.1: the facts of the catalog on each segment between consecutive cuts (Lagna sign starts; each graha's sign
- * starts and, for the seven, D1 dignity breaks and D9 parts; the Moon's pakṣa turn; under the longitude measure, the
- * combust flags' changes), each read at the segment's midpoint with `yogaFactsAt`; where Mercury's nature came from
- * the nearest-tie rule, a copy with the other nature too. Conservative: a Lagna that is not stable is free, and under
- * the kālāṃśa measure the six combust grahas are free.
+ * yogas §4.1 step 4 (kālāṃśa): the instant in (a, b) at which q turns, or null where its slopes at the two ends have
+ * one sign (q turns at most once on [a, b]); bisection on the slope's sign.
  */
-export function yogaWindow(f: WindowFacts): YogaWindow {
+function turnOf(q: Fn, a: JdUt, b: JdUt): JdUt | null {
+  const h = Math.min(TURN_STEP_DAYS, (b - a) / 2)
+  const rising = (t: JdUt): boolean => q(t + h / 2) > q(t - h / 2)
+  let x = a + h / 2
+  let y = b - h / 2
+  const r0 = rising(x)
+  if (r0 === rising(y)) return null
+  for (let k = 0; k < STATION_HALVINGS; k++) {
+    const m = (x + y) / 2
+    if (rising(m) === r0) x = m
+    else y = m
+  }
+  return (x + y) / 2
+}
+
+/** The instant in (a, b) at which `p` changes, where p(a) ≠ p(b) and p changes once on [a, b]: bisection. */
+function changeOf(p: (t: JdUt) => boolean, a: JdUt, b: JdUt): JdUt {
+  const p0 = p(a)
+  let x = a
+  let y = b
+  for (let k = 0; k < STATION_HALVINGS; k++) {
+    const m = (x + y) / 2
+    if (p(m) === p0) x = m
+    else y = m
+  }
+  return (x + y) / 2
+}
+
+/** `pts` with the turn of q inserted between each two consecutive points where q turns (yogas §4.1 step 4). */
+function withTurns(q: Fn, pts: readonly JdUt[]): JdUt[] {
+  const out: JdUt[] = [pts[0] as number]
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const t = turnOf(q, pts[i] as number, pts[i + 1] as number)
+    if (t !== null) out.push(t)
+    out.push(pts[i + 1] as number)
+  }
+  return out
+}
+
+/**
+ * yogas §4.1 step 1: `pts` (q monotone between consecutive points) with the zero of q inserted wherever q has
+ * opposite signs at two consecutive points, so that |q| is monotone between consecutive points of the result.
+ */
+function withZeros(q: Fn, pts: readonly JdUt[]): JdUt[] {
+  const out: JdUt[] = [pts[0] as number]
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i] as number
+    const b = pts[i + 1] as number
+    const positive = (t: JdUt): boolean => q(t) >= 0
+    if (positive(a) !== positive(b)) out.push(changeOf(positive, a, b))
+    out.push(b)
+  }
+  return out
+}
+
+/**
+ * yogas §4.1, under `measure = 'kalamsha'`: the instants at which the combust flag of a graha P of `grahas` changes.
+ * Each flag is read from astro-core §7.2's `combustion`. Step 1: the regime changes, where P or the Sun changes side
+ * (hour angle 0° or 180°: oblique ascension or descension) or reaches the edge of the fallback test
+ * |tan φ tan δ| ≤ 1 (on each piece where δ is monotone and of one sign, so the test changes at most once), and P's
+ * stations (the orb). Step 2: a flag that differs on the two sides of a regime change is cut there. Step 3: between
+ * two regime changes the distance is continuous and turns at most once between two consecutive points (the samples
+ * and the ends); on each side of a turn a flag changes at most once, found by bisection where it differs at the two
+ * ends.
+ */
+function kalamshaCombustCuts(f: WindowFacts, grahas: readonly CombustPlanet[]): JdUt[] {
+  const S = f.settings
+  const scratch: ChartWarning[] = []
+  const memo = new Map<JdUt, Record<PlanetId, Omit<CombustionInfo, 'orbs'>>>()
+  for (const s of f.samples) memo.set(s.t, combustion(s.t, f.geo, s.bodies, S, scratch))
+  const at = (t: JdUt): Record<PlanetId, Omit<CombustionInfo, 'orbs'>> => {
+    let r = memo.get(t)
+    if (r === undefined) {
+      r = combustion(t, f.geo, bodyPositions(t, f.geo, S), S, scratch)
+      memo.set(t, r)
+    }
+    return r
+  }
+  const ts = f.samples.map((s) => s.t)
+  const rad = Math.PI / 180
+  // step 1: the regime changes of each body
+  const regime: JdUt[] = []
+  for (const B of ['Su', ...grahas] as const) {
+    const H = (t: JdUt): number => norm(lagnaAndMc(t, f.geo, S).armc - equatorialPosition(t, B, S, f.geo).ra)
+    const dec: Fn = (t) => equatorialPosition(t, B, S, f.geo).dec
+    const defined = (t: JdUt): boolean => Math.abs(Math.tan(f.geo.lat * rad) * Math.tan(dec(t) * rad)) <= 1
+    for (let j = 0; j + 1 < ts.length; j++) {
+      const ta = ts[j] as number
+      const tb = ts[j + 1] as number
+      const ha = H(ta)
+      const u = (t: JdUt): number => ha + norm(H(t) - ha)
+      const ub = u(tb)
+      for (let g = Math.floor(ha / 180) + 1; 180 * g <= ub; g++) regime.push(changeOf((t) => u(t) >= 180 * g, ta, tb))
+      const pts = withZeros(dec, withTurns(dec, [ta, tb]))
+      for (let i = 0; i + 1 < pts.length; i++) {
+        if (defined(pts[i] as number) !== defined(pts[i + 1] as number)) regime.push(changeOf(defined, pts[i] as number, pts[i + 1] as number))
+      }
+    }
+    if (B !== 'Su') regime.push(...f.arcs[B].stations)
+  }
+  const changes = [...new Set(regime)].filter((t) => t > f.U0 && t < f.U1).sort((a, b) => a - b)
+  const out: JdUt[] = []
+  // step 2: across each regime change
+  for (const r of changes) {
+    const before = at(r - REGIME_SIDE_DAYS)
+    const after = at(r + REGIME_SIDE_DAYS)
+    if (grahas.some((p) => before[p].combust !== after[p].combust)) out.push(r)
+  }
+  // step 3: between two consecutive regime changes (or U0, U1)
+  const ends = [f.U0, ...changes, f.U1]
+  for (let i = 0; i + 1 < ends.length; i++) {
+    const a = i === 0 ? f.U0 : (ends[i] as number) + REGIME_SIDE_DAYS
+    const b = i + 2 === ends.length ? f.U1 : (ends[i + 1] as number) - REGIME_SIDE_DAYS
+    if (!(a < b)) continue
+    const pts = [a, ...ts.filter((t) => a < t && t < b), b]
+    for (const p of grahas) {
+      const flag = (t: JdUt): boolean => at(t)[p].combust
+      const sub = withTurns((t) => at(t)[p].distanceDeg, pts)
+      for (let k = 0; k + 1 < sub.length; k++) {
+        if (flag(sub[k] as number) !== flag(sub[k + 1] as number)) out.push(changeOf(flag, sub[k] as number, sub[k + 1] as number))
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * yogas §4.1: the instants at which the combust flag of one of `grahas` changes, under the settings' measure (the
+ * window passes the grahas whose flag the catalog reads, `COMBUST_READ`).
+ */
+export function combustFlagCuts(f: WindowFacts, grahas: readonly CombustPlanet[]): JdUt[] {
+  return f.settings.core.combustion.measure === 'kalamsha' ? kalamshaCombustCuts(f, grahas) : combustCuts(f, grahas)
+}
+
+/**
+ * yogas §4.1: the ends of the window's segments, U0, every cut inside the window in time order, and U1 (the cuts:
+ * Lagna sign starts; each graha's sign starts and, for the seven, D1 dignity breaks and D9 parts; the Moon's pakṣa
+ * turn; the changes of the combust flags the catalog reads), and whether the Lagna is free (not stable, so it has no
+ * sign starts).
+ */
+export function yogaWindowEnds(f: WindowFacts): { ends: JdUt[]; lagnaFree: boolean } {
   const S = f.settings
   const cuts: JdUt[] = []
   const lagna = lagnaSignCuts(f)
@@ -1941,9 +2324,18 @@ export function yogaWindow(f: WindowFacts): YogaWindow {
   for (const p of PLANET_IDS) cuts.push(...crossingsOf(f, p, isSeven(p) ? yogaPartitionOf(p, S) : SIGNS))
   const e: Fn = (t) => norm(siderealPosition(t, 'Mo', S, f.geo).lon - siderealPosition(t, 'Su', S, f.geo).lon)
   cuts.push(transitionAfter(e, e(f.U0) < 180 ? 180 : 360, f.U0, MOON_STEP_DAYS))
-  const kalamsha = S.core.combustion.measure === 'kalamsha'
-  if (!kalamsha) cuts.push(...combustCuts(f))
-  const ends = [f.U0, ...[...new Set(cuts)].filter((t) => t > f.U0 && t < f.U1).sort((a, b) => a - b), f.U1]
+  cuts.push(...combustFlagCuts(f, COMBUST_READ))
+  return { ends: [f.U0, ...[...new Set(cuts)].filter((t) => t > f.U0 && t < f.U1).sort((a, b) => a - b), f.U1], lagnaFree: lagna === null }
+}
+
+/**
+ * yogas §4.1: the facts of the catalog on each segment of `yogaWindowEnds`, each read at the segment's midpoint with
+ * `yogaFactsAt`; where Mercury's nature came from the nearest-tie rule, a copy with the other nature too.
+ * Conservative: a Lagna that is not stable is free.
+ */
+export function yogaWindow(f: WindowFacts): YogaWindow {
+  const S = f.settings
+  const { ends, lagnaFree } = yogaWindowEnds(f)
   const facts: YogaFacts[] = []
   for (let i = 0; i + 1 < ends.length; i++) {
     const at = yogaFactsAt(((ends[i] as number) + (ends[i + 1] as number)) / 2, f.geo, S)
@@ -1953,7 +2345,7 @@ export function yogaWindow(f: WindowFacts): YogaWindow {
       facts.push({ ...at.facts, nature: { ...at.facts.nature, Me: other } })
     }
   }
-  return { facts, lagnaFree: lagna === null, combustFree: kalamsha ? [...COMBUST_PLANETS] : [] }
+  return { facts, lagnaFree }
 }
 
 /**
@@ -2216,6 +2608,15 @@ function baseConditional(f: WindowFacts, chart: BaseChart): { keys: string[]; vi
       if (K !== 'D1' && walkFlags(part, arc(X), (x) => String(vargaSign(x, K, S)))) keys.add(`vargas.${K}.${X}.sign`)
       // whether the K sign is the D1 sign (UT-7.2 `vargas.<K>.<P>.sameAsD1`, K ≠ D1): the vargottama walk, for every K
       if (K !== 'D1' && walkFlags(part, arc(X), (x) => String(splitLongitude(x).sign === vargaSign(x, K, S)))) keys.add(`vargas.${K}.${X}.sameAsD1`)
+      // the lord of the K sign (UT-7.2 `vargas.<K>.<P>.signLord`, the nine grahas, D1 included): the sign walk's lords;
+      // the Moon's D1 signs are the values of `moonSigns`
+      if (GRAHAS.has(X)) {
+        const lordMoves =
+          K === 'D1' && X === 'Mo'
+            ? new Set(f.moonSigns.map((m) => SIGN_LORD[m.value])).size > 1
+            : walkFlags(part, arc(X), (x) => String(SIGN_LORD[K === 'D1' ? splitLongitude(x).sign : vargaSign(x, K, S)]))
+        if (lordMoves) keys.add(`vargas.${K}.${X}.signLord`)
+      }
       const amsa = walk(part, arc(X), (x) => {
         const v = vargaPosition(x, K, S)
         return v.deity === undefined && v.lord === undefined ? '' : `${v.deity ?? ''}|${v.lord ?? ''}`
@@ -2305,33 +2706,50 @@ function baseConditional(f: WindowFacts, chart: BaseChart): { keys: string[]; vi
   }
   // (d) graha yuddha: the eligible pairs whose minimum separation in the window is below the orb
   const wars = yuddhaPairs(f)
+  // --- dignity.combustion.<P>.orb (UT-7.2 test (c)): the orb follows P's retrograde flag under useRetrogradeOrbs, which
+  // turns only at a station; exact, and never where P's two orbs are equal (Saturn's one saturnOrb serves both)
+  for (const k of combustionOrbKeys(S, (x) => arc(x).stations.length > 0)) keys.add(k)
+  // --- dignity.combustion.<P> (UT-7.2 test (c)): P's combust flag, measure and fallback, without the orb, compared at
+  // P's combustion points (the samples; a conjunction or a greatest elongation inside a sample step; P's stations,
+  // read with both orbs)
+  const flagKeys = combustionFlagKeys(S, (p) => [...combustPoints(f, p, combustAt()), ...stationPoints(f, p)])
+  for (const k of flagKeys) keys.add(k)
   const dignityFlag = once('dignity', () => {
     if (S.core.combustion.measure === 'kalamsha') return true // the kalāṃśa distance moves with the hour angle
     if (PLANET_IDS.some((p) => signFlag(p))) return true // (a)
     if (SEVEN_PLANET_IDS.some((p) => d1PartFlag(p))) return true // (b)
-    // (c) combustion at every sample t_0 … t_24: no graha enters and leaves combustion between two samples (the Moon
-    // would need 24° of elongation in a sample step of at most about 2 h on a repeated date); a Mercury or Venus
-    // station moves its orb under useRetrogradeOrbs
+    // (c) the combustion records at the samples t_0 … t_24; a Mercury or Venus station moves its orb under
+    // useRetrogradeOrbs; a combust flag that changes and returns inside one sample step flags its graha's key
     const [c0, ...rest] = combustAt()
     if (c0 !== undefined && rest.some((c) => PLANET_IDS.some((p) => combustionKey(c0[p]) !== combustionKey(c[p])))) return true
     if (S.core.combustion.useRetrogradeOrbs && (arc('Me').stations.length > 0 || arc('Ve').stations.length > 0)) return true
+    if (flagKeys.length > 0) return true
     return wars.length > 0 // (d)
   })
   if (dignityFlag) keys.add('dignity')
+  // --- dignity.<P>.exalted (UT-7.2; IR-BT §6.3, SCOPE C98): whether P's D1 label is `exalted`, the fact of the D1 arrow.
+  // `exalted` heads the label's precedence and reads P's longitude alone: the seven walk their D1 partition (the Moon's
+  // 3° and Mercury's 15° among its cuts), the nodes the signs; a node has no exaltation under nodeScheme 'none'
+  const exaltScope = S.jaimini.dignity.exaltationScope
+  for (const p of PLANET_IDS) {
+    const exSign = exaltationSign(p, S)
+    if (exSign === null) continue
+    const moves = isSeven(p)
+      ? walkFlags(d1PartitionOf(p), arc(p), (x) => {
+          const { sign, deg } = splitLongitude(x)
+          return String(inExaltation(p, sign, deg, exaltScope))
+        })
+      : walkFlags(SIGNS, arc(p), (x) => String(splitLongitude(x).sign === exSign))
+    if (moves) keys.add(`dignity.${p}.exalted`)
+  }
   // --- avasthas.jagradadi.<P> (jaimini-misc §11.2): the state at every cell of P's D1 partition its arc touches, with
   // every sign the lord of the cell's sign can hold where tatkālika reads it; the record when some graha's state moves
   const jagradadi = jagradadiKeys(f, chart, (g) => signFlag(g))
   for (const p of jagradadi) keys.add(`avasthas.jagradadi.${p}`)
   if (jagradadi.length > 0) keys.add('avasthas.jagradadi')
-  // --- dignity.combustion.<P>.orb (UT-7.2 test (c)): the orb follows P's retrograde flag under useRetrogradeOrbs, which
-  // turns only at a station; exact, and never where P's two orbs are equal (Saturn's one saturnOrb serves both)
-  const orbKeys = combustionOrbKeys(S, (x) => arc(x).stations.length > 0)
-  for (const k of orbKeys) keys.add(k)
-  // --- dignity.combustion.<P> (UT-7.2 test (c)): P's combust flag, measure and fallback, without the orb
-  for (const k of combustionFlagKeys(S, combustAt, orbKeys)) keys.add(k)
   // --- dignity.yuddha.<P> (UT-7.2 test (d) per pair): P's wars and exclusions, for each member of a pair whose record
   // can change (a pair inside the orb all window by its outcome at the samples; one entering or leaving it always)
-  for (const k of yuddhaKeys(f, wars, combustAt, orbKeys)) keys.add(k)
+  for (const k of yuddhaKeys(f, wars, combustAt, flagKeys)) keys.add(k)
 
   // --- karakas (jaimini-misc §6): per fact, by the state walk (karakaKeys)
 
@@ -2425,6 +2843,8 @@ interface DayWalk {
   dayNight: boolean
   /** U0 and the breakpoints inside (U0, U1), closed under each point's sunset and next sunrise; sorted. */
   points: JdUt[]
+  /** `panchangaSunriseBefore` of each point, in the order of `points` (null at an instant in no Vedic day). */
+  sunrises: (JdUt | null)[]
 }
 
 /** UT-7.1(c) day walk: vāra (the day's sunrise), the sunrise/sunset/next-sunrise triple and the day/night class. */
@@ -2442,14 +2862,14 @@ function dayWalk(f: WindowFacts): DayWalk {
   const vara = new Set<string>()
   const sun = new Set<string>()
   const dn = new Set<string>()
-  const done = new Set<number>()
+  const done = new Map<number, number | null>()
   // closure: each point's own sunset and next sunrise (the panchanga's sunrise-before chain) are breakpoints too
   for (let guard = 0; guard < 64; guard++) {
     const todo = [...points].filter((p) => !done.has(p))
     if (todo.length === 0) break
     for (const p of todo) {
-      done.add(p)
       const sr = panchangaSunriseBefore(p, f.geo, S)
+      done.set(p, sr)
       const st = panchangaSunTimes(sr, f.geo, S)
       vara.add(String(sr))
       sun.add(JSON.stringify([st.sunrise, st.sunset, st.nextSunrise]))
@@ -2457,7 +2877,25 @@ function dayWalk(f: WindowFacts): DayWalk {
       for (const t of [st.sunset, st.nextSunrise, sr !== null && st.nextSunrise === null ? sr + 1 : null]) if (inside(t)) points.add(t)
     }
   }
-  return { vara: vara.size > 1, sun: sun.size > 1, dayNight: dn.size > 1, points: [...points].sort((a, b) => a - b) }
+  const sorted = [...points].sort((a, b) => a - b)
+  return { vara: vara.size > 1, sun: sun.size > 1, dayNight: dn.size > 1, points: sorted, sunrises: sorted.map((p) => done.get(p) ?? null) }
+}
+
+/**
+ * UT-5.1 `varas`: one entry per run of the day walk's points with the same sunrise, from the run's first point to the
+ * next run's (U1 for the last); the value is the vāra of that sunrise with the date-line shift of the chart's clock
+ * there (UT-10.7, `kAt`), null at an instant in no Vedic day.
+ */
+function varaRuns(f: WindowFacts, day: DayWalk, kAt: (t: JdUt) => number): UnknownTimeAlternative<WeekdayIndex | null>[] {
+  const out: UnknownTimeAlternative<WeekdayIndex | null>[] = []
+  for (const [j, p] of day.points.entries()) {
+    const sr = day.sunrises[j] ?? null
+    if (j > 0 && sr === day.sunrises[j - 1]) continue
+    const prev = out[out.length - 1]
+    if (prev !== undefined) prev.end = p
+    out.push({ value: sr === null ? null : varaOfSunrise(sr, f.geo.lon, kAt(sr)), start: p, end: f.U1 })
+  }
+  return out
 }
 
 /** The `ShadbalaPlanet` values with a key of their own (UT-7.2 `strength.shadbala.<C>.<P>`). */
@@ -2488,17 +2926,24 @@ interface ChartDays {
   days: ReadonlyMap<JdUt, VedicDay>
 }
 
+/** UT-10.7: the date-line shift k of the chart's clock at instant t: the birthplace clock's in zone mode; the one k of a fixed offset or LMT. */
+function clockShiftAt(f: WindowFacts, input: ChartInput): (t: JdUt) => number {
+  if (input.timeMode !== 'zone') return () => f.geo.dateLineShift ?? 0
+  const clock = chartClock(clockOf(input, f.settings))
+  const conv = f.settings.core.time.jdConversion
+  return (t) => dateLineShift(clock(utcMsOfJdUt(t, conv)), f.geo.lon)
+}
+
 /**
  * Each instant's Vedic day as the chart at that instant reads it (UT-10.7): k of the clock at the sunrise that began it
  * in zone mode (at the instant when there is none); the one k of a fixed offset or LMT. `dayPoints`: the day walk's.
  */
 function chartDaysOf(f: WindowFacts, chart: BaseChart, dayPoints: readonly JdUt[]): ChartDays {
   const S = f.settings
-  const clock = chart.input.timeMode === 'zone' ? chartClock(clockOf(chart.input, S)) : null
-  const conv = S.core.time.jdConversion
-  const kAt = (t: JdUt): number => (clock === null ? (f.geo.dateLineShift ?? 0) : dateLineShift(clock(utcMsOfJdUt(t, conv)), f.geo.lon))
+  const zone = chart.input.timeMode === 'zone'
+  const kAt = clockShiftAt(f, chart.input)
   const dayAt = (t: JdUt): VedicDay => {
-    if (clock === null) return vedicDayAt(t, f.geo, S)
+    if (!zone) return vedicDayAt(t, f.geo, S)
     const sr = sunriseBefore(t, f.geo, S)
     return vedicDayAt(t, { ...f.geo, dateLineShift: kAt(sr ?? t) }, S)
   }
@@ -3180,6 +3625,11 @@ function d1StateKeys(f: WindowFacts, chart: BaseChart): string[] {
   const phase = gridCrossings(f, (t) => uMo(t) - uSu(t), grid, { kind: 'uniform', num: 180, den: 1 })
   const withArgala = (chart as { argala?: unknown }).argala !== undefined
   const kv = new KeyValues()
+  // each contributor's distinct prastāra columns over the states, for the cell keys of IR-AV §6.5
+  const columns = Object.fromEntries(AV_CONTRIBUTORS.map((C) => [C, new Map<string, readonly (readonly number[])[]>()])) as Record<
+    (typeof AV_CONTRIBUTORS)[number],
+    Map<string, readonly (readonly number[])[]>
+  >
   for (const st of statesOf(f, 'D1', phase, 'phase')) {
     const signs = {} as Record<PlanetId, number>
     for (const P of PLANET_IDS) signs[P] = splitLongitude(st.lons[P]).sign
@@ -3210,7 +3660,12 @@ function d1StateKeys(f: WindowFacts, chart: BaseChart): string[] {
         kv.add(`ashtakavarga.pinda.${T}.shodhya`, String(pi.shodhya))
       }
       for (let s = 0; s < 12; s++) kv.add(`ashtakavarga.sav.${s}`, String(av.sav[s]))
-      for (const C of AV_CONTRIBUTORS) kv.add(`ashtakavarga.prastara.${C}`, JSON.stringify(SEVEN_PLANET_IDS.map((T) => av.prastara[T][C])))
+      for (const C of AV_CONTRIBUTORS) {
+        const column = SEVEN_PLANET_IDS.map((T) => av.prastara[T][C])
+        const json = JSON.stringify(column)
+        kv.add(`ashtakavarga.prastara.${C}`, json)
+        columns[C].set(json, column)
+      }
     }
     if (!withArgala) continue
     // argalā: the natures at the midpoint (the Moon's holds on the piece); Mercury's both ways when the nearest
@@ -3235,6 +3690,15 @@ function d1StateKeys(f: WindowFacts, chart: BaseChart): string[] {
     }
   }
   const out = kv.flagged()
+  // IR-AV §6.5 (ruling C9): `ashtakavarga.prastara.<T>.<C>.<s>` iff that bindu differs between two of C's columns, so
+  // a cell the tables fix for the whole day is not listed; `prastara.<C>` is their union
+  for (const C of AV_CONTRIBUTORS) {
+    const [first, ...rest] = columns[C].values()
+    if (first === undefined) continue
+    SEVEN_PLANET_IDS.forEach((T, i) => {
+      for (let s = 0; s < 12; s++) if (rest.some((col) => col[i]?.[s] !== first[i]?.[s])) out.push(`ashtakavarga.prastara.${T}.${C}.${s}`)
+    })
+  }
   if (out.some((k) => k.startsWith('ashtakavarga.'))) out.push('ashtakavarga')
   if (out.some((k) => k.startsWith('argala.'))) out.push('argala')
   return out
@@ -3396,10 +3860,13 @@ export function chartUnknownTime(ctx: ChartContext): UnknownTimeExtension | unde
     window: { start: day.U0, end: day.U1 },
     moonSigns: facts.moonSigns,
     moonNakshatras: facts.moonNakshatras,
+    moonPadas: moonPadasOf(facts),
+    varas: varaRuns(facts, dayWalk(facts), clockShiftAt(facts, input)),
     dashaCandidates: candidates,
     unavailable,
     arcs,
     vargaDegArcs,
+    ayanamsaRange: ayanamsaRangeOf(settings, day.U0, day.U1),
   }
   // the base conditional keys, once per chart: they read only the base chart and `natures` (UT-10.6); VA2's day range
   // (IR-BT §6.1) comes from the same vimśopaka walk and joins the record then
@@ -3482,14 +3949,25 @@ export function caseWindow(c: { jd_ut: number; lat: number; lon: number; alt: nu
   return { date, U0, U1, anchor: a.anchor, anchorUsed: a.anchorUsed, fallback: a.fallback, working: a.working, geo }
 }
 
-/** UT-12 facts of a case: Moon lists, daśā candidates and the conditional keys of the case chart (in the window). */
+/**
+ * UT-12 facts of a case: Moon lists, daśā candidates, the conditional keys of the case chart (in the window), and the
+ * UT-5.1 vāras on the case's clock (the fixed offset: one date-line shift, `w.geo`'s, all window).
+ */
 export function caseUnknownFacts(
   w: CaseWindow,
   chart: BaseChart,
   offsetMinutes: number,
-): { facts: WindowFacts; candidates: DashaSeedCandidate[]; unavailable: DashaUnavailable[]; conditional: string[] } {
+): {
+  facts: WindowFacts
+  moonPadas: UnknownTimeAlternative<number>[]
+  varas: UnknownTimeAlternative<WeekdayIndex | null>[]
+  candidates: DashaSeedCandidate[]
+  unavailable: DashaUnavailable[]
+  conditional: string[]
+} {
   const s = chart.settings
   const facts = windowFacts(s, w.geo, w.date, w.U0, w.U1)
   const { candidates, unavailable } = dashaCandidates(facts.moonNakshatras, dashaEnv(s, w.geo, { kind: 'fixed', offsetMinutes }, w.U0, w.U1))
-  return { facts, candidates, unavailable, conditional: conditionalKeys(facts, chart).sort() }
+  const varas = varaRuns(facts, dayWalk(facts), () => w.geo.dateLineShift ?? 0)
+  return { facts, moonPadas: moonPadasOf(facts), varas, candidates, unavailable, conditional: conditionalKeys(facts, chart).sort() }
 }

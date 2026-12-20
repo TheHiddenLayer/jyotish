@@ -404,6 +404,20 @@
   font-family: var(--font-ui);
 }
 
+/* A zoomed lane's date a picked seed's span moves (R-K, W17; model/dasha.ts `LanesInput.shift`): the Varies mark as the
+   Bhāva River draws its lane labels' dates, greyed (the date's own ink) with its dotted rule (`seg-vy`, the river's
+   `br-vy`) under the date alone; the view's decoration of an HTML mark (`.vy:not(.tag)`) is not drawn on SVG text. */
+.view-dashas .tl text.vy {
+  fill: var(--text-3);
+  text-decoration-line: none;
+}
+
+.view-dashas .tl .seg-vy {
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 1 1.5;
+}
+
 .view-dashas .tl .seg-o,
 .view-dashas .tl .cur-o,
 .view-dashas .tl .tick,
@@ -690,7 +704,8 @@
 
 .view-dashas .trow.past .num,
 .view-dashas .trow.past .lordc b,
-.view-dashas .trow.past .lordc .path {
+.view-dashas .trow.past .lordc .path,
+.view-dashas .trow.past .lk {
   color: var(--text-3);
 }
 
@@ -813,6 +828,12 @@
   background: var(--accent);
 }
 
+/* Now's place within the parent where a picked seed's span moves it (R-K): the tick dotted in --text-3, as a Varies
+   rule is, so its colour is never the only sign. */
+.view-dashas .span-bar b.vy-tick {
+  background: repeating-linear-gradient(to bottom, var(--text-3) 0 1px, transparent 1px 2px);
+}
+
 /* ------------------------------------------------------------------ period inspector (.dx-ins) */
 
 /* The containing block of the section's visually hidden texts (the state tags' words): without it they are placed
@@ -929,6 +950,13 @@
   height: 100%;
   border-radius: 2px;
   background: var(--accent);
+}
+
+/* The share elapsed where a picked seed's span moves it (R-K): the bar's fill dotted in --text-3, its pattern the sign
+   (the number beside it is in the Varies mark). */
+.view-dashas.dx-ins .mbar.vy-bar i {
+  border-radius: 0;
+  background: repeating-linear-gradient(to right, var(--text-3) 0 2px, transparent 2px 4px);
 }
 
 .view-dashas.dx-ins .ins-h3 {
@@ -1440,5 +1468,745 @@
   /* 140 + 650 + 9 × 10 + 28 */
   .view-dashas .dasha-tree {
     min-width: 908px;
+  }
+}
+
+/* ------------------------------------------------------------------ the Bhāva River (T1-02; instruments/river)
+   The lanes panel on Bhāva: the card (its title row carries Ref and X; Lanes is in the view bar), a control row (the link legend, fitted by
+   width in BhavaRiver.tsx; Boundary; Zoom), the drawing. One meaning per token (INSTRUMENTS §1.13): a link that holds
+   (rules or occupies X) is --link-solid; one that aspects is --link-tint under a 1 px --link-solid rule, so the tier
+   reads by shape too; the rail (the lord also rules the 6th, 8th or 12th from X) is a 2 px bar under the body. */
+
+.view-dashas .lanes.river {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.view-dashas .br-host {
+  min-width: 0;
+}
+
+/* The card's body takes the river's own height (its control row and drawing, up to BODY_MAX_H): the lanes panel gives
+   the card no height to fill (as Yogas' figure card). Its box reaches 6 px into the card's right padding, as padding,
+   so the drawing's scroll gutter lies inside it (the body clips) and the drawing keeps the body's width (IN-river
+   §11.3 Height), and 4 px more there, left and below, for the scrolling drawing's focus ring 2 px outside its edge
+   (IN-river §6); the margins give the room back, so nothing moves. */
+.view-dashas .br-card > .inst-b {
+  flex: none;
+  margin: 0 -10px -4px -4px;
+  padding: 0 10px 4px 4px;
+}
+
+.view-dashas .br-ref,
+.view-dashas .br-x,
+.view-dashas .br-u {
+  padding: 0 4px;
+}
+
+.view-dashas .br-ref:hover,
+.view-dashas .br-x:hover,
+.view-dashas .br-u:hover {
+  background: transparent;
+}
+
+/* The ±U chip's figure: --caution, the ink of the all-three pointer's ±N d (INSTRUMENTS T1-02). */
+.view-dashas .br-u-v {
+  color: var(--caution);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The X picker's figure: 500 and tabular. Its face and size are the base's (`select { font: inherit }`), so the kit's
+   head-select line height (`.inst-h select`, 22 px) stands (I1: no `font` shorthand here; it reset that line height). */
+.view-dashas .br-x select {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.view-dashas .br-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.view-dashas .br-ctl {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.view-dashas .br-ctl .grow {
+  flex: 1 1 0;
+}
+
+.view-dashas .br-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+/* The last group's cap ends flush with the drawing's right edge (the lane ends and the rule line's checks under it), as
+   the legend starts flush with its left: the shared `.ctl` right padding left it 8 px inside. */
+.view-dashas .br-keys > .ctl:last-child {
+  padding-right: 0;
+}
+
+.view-dashas .br-keys .kcap-btn kbd {
+  min-width: 17px;
+  text-align: center;
+}
+
+.view-dashas .br-keys .kcap-btn[aria-disabled='true'] {
+  cursor: default;
+}
+
+/* A cap wider than its 24 px hit area (`⇧A`): the area grows to the cap and keeps the 7 px before it that the -7 px
+   margin takes back, so the cap stands where a 17 px one would. */
+.view-dashas .br-keys .kcap-btn.l.wide {
+  width: auto;
+  padding-left: 7px;
+}
+
+.view-dashas .br-keys .kcap-btn[aria-disabled='true'] kbd {
+  color: var(--text-3);
+  background: transparent;
+}
+
+.view-dashas .br-leg {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--text-2);
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* Where no rung fits on one line, the keys in columns of two, a key under a key (IN-river §1, model.ts `legendFit`):
+   two 12 px lines and 4 px between them within the 32 px row. */
+.view-dashas .br-leg.two {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto;
+  justify-content: start;
+  column-gap: 16px;
+  row-gap: 4px;
+}
+
+/* The qualifier keys under the rail key they qualify (model.ts `legendColumns`): one under it, as the flow sets it; both
+   side by side, `excepted` then `disputed` a column apart, the rail key over the two. Split, one under the rail and one
+   in the next column, they read as unrelated; in a column of their own they overran the row at 1280. */
+.view-dashas .br-leg.two.q2 > [data-leg='rail'] {
+  grid-area: 1 / 2 / 2 / 4;
+}
+
+.view-dashas .br-leg.two.q2 > [data-leg='q-excepted'] {
+  grid-area: 2 / 2;
+}
+
+.view-dashas .br-leg.two.q2 > [data-leg='q-disputed'] {
+  grid-area: 2 / 3;
+}
+
+.view-dashas .br-leg > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.view-dashas .br-leg .sw {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 14px;
+  height: 10px;
+  flex: none;
+}
+
+.view-dashas .br-leg .sw-solid {
+  background: var(--link-solid);
+}
+
+.view-dashas .br-leg .sw-tint {
+  background: var(--link-tint);
+  border-top: 1px solid var(--link-solid);
+}
+
+/* The negation rail: --text-1 (INSTRUMENTS T1-02 Link body; --link-solid is a link that holds, §1.13). */
+.view-dashas .br-leg .sw-rail {
+  height: 2px;
+  background: var(--text-1);
+}
+
+/* A qualified rail's key as the drawing and the card's swatch draw the rail (C5; layout.ts `qualRun`): its ring at the
+   start, 1 px, then the rail's dots (2 px, 3 px apart), in the swatches' 14 px slot, so a column's words start at one x
+   (model.ts `LEG`); the ring alone in a 6 px slot set its words 8 px left of the rail key's over it. */
+.view-dashas .br-leg .sw-qr {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.view-dashas .br-leg .sw-qr::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background-image: radial-gradient(circle, var(--text-1) 0 1px, transparent 1px);
+  background-size: 3px 2px;
+  background-repeat: repeat-x;
+}
+
+/* The rings: `excepted` an open ring, `disputed` a filled one, as the drawing's. */
+.view-dashas .br-leg .sw-q {
+  box-sizing: border-box;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--text-1);
+  border-radius: 50%;
+}
+
+.view-dashas .br-leg .sw-q-d {
+  background: var(--text-1);
+}
+
+/* Links that depend on the birth time (X not resolvable within ±U): the swatches dotted, as the drawing's bodies. */
+.view-dashas .br-leg.cond .sw-solid,
+.view-dashas .br-leg.cond .sw-tint {
+  background-image: linear-gradient(90deg, var(--bg-surface) 0 1.5px, transparent 1.5px 3px);
+  background-size: 3px 1px;
+  background-repeat: repeat-x;
+  background-position: 0 50%;
+}
+
+.view-dashas .br-failed {
+  margin: 0 0 4px;
+  font-size: var(--fs-xs);
+}
+
+/* The drawing scrolls under the control row past its body's room (IN-river §11.3). Its bar is the app's thin bar (6 px,
+   a 3 px line-strong thumb, as the tree's) in the body's right padding (the -6 px margin): a 6 px padding where the
+   drawing does not scroll, the bar's gutter where it does, so the drawing's width W is the same with the opt-in rows on
+   or off (the system's 11 px bar narrowed W from 902 to 880 at 1440 once the rows scrolled). Only a drawing that scrolls
+   is a scroll box: a scroll box always rasters the drawing as a layer of its own, whose 1 px rails then differ from
+   the cold render's by up to 21 levels (the motion step's pixel checks). A scroll box clips at W, so the drawing keeps
+   its strokes inside W (layout.ts: the rows' outlines and the outlined gocara bars end 0.5 px in). */
+.view-dashas .br-river {
+  position: relative;
+  min-width: 0;
+  margin-right: -6px;
+  padding-right: 6px;
+}
+
+.view-dashas .br-river.scroll {
+  padding-right: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+/* The scrolling drawing is a Tab stop (IN-river §6): its ring, in the accent, is drawn by an overlay on its box that
+   stands 2 px out past its left, right and bottom edges and is level with its top (`.br-ring`, after it in the body's
+   column; the river sets its height and margins), so the ring lies 2 px clear of the drawing's left edge, where the
+   card column's words start, and on its top edge, which the control row's legend stands 2 px above. Inside the edge it
+   ran over those words' first letters and under the sticky top axis; on the edge, it touched their antialiased ink; an
+   outline-offset of 2 px all round crossed the legend's descenders. */
+.view-dashas .br-river.scroll:focus-visible {
+  outline: none;
+}
+
+.view-dashas .br-ring {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  margin-right: -8px;
+  margin-left: -2px;
+  pointer-events: none;
+}
+
+.view-dashas .br-river.scroll:focus-visible ~ .br-ring {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.view-dashas .br-river::-webkit-scrollbar {
+  width: 6px;
+}
+
+.view-dashas .br-river::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.view-dashas .br-river::-webkit-scrollbar-thumb {
+  border: 1.5px solid transparent;
+  border-radius: 3px;
+  background: var(--line-strong) padding-box;
+}
+
+/* The top axis kept in view over a scrolled drawing ("sticky keys", IN-river §11.3): the scene's own axis marks on the
+   card's surface, above the rows that pass beneath; the pointer reaches the row under it. */
+.view-dashas .br-axis-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--bg-surface);
+}
+
+/* The fold cue (IN-river §11.3 Height; as T1-06's): over the scrolled drawing's foot, in the card and key columns, on
+   the card's surface over the rows' heads that pass beneath. It follows the scroller in the body's column (outside the
+   scroll box, which holds the drawing alone: HTML words inside it read as text the box cuts); the river sets its width,
+   height and the negative top margin that lays it over the scroller's last 14 px. One 10 px line in --text-2, as the
+   Sandhi Ladder's cue; its title names every row below. */
+.view-dashas .br-fold {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  overflow: hidden;
+  background: var(--bg-surface);
+  color: var(--text-2);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The band's drawing is set as the drawing's (instruments.css `.inst-svg`): its texts as the kit measures them. */
+.view-dashas .br-axis-svg {
+  display: block;
+  font-family: var(--font-ui);
+}
+
+.view-dashas .br-axis-svg text {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+}
+
+/* The opt-in rows' toggles (`aria-pressed`, IN-river §11.3), before the key caps. The groups stand one distance apart
+   (IN-river §6), from the last control's ink to the next label: a key-cap group's last cap ends 7 px inside its hit
+   area, which its -7 px margin takes back, and the toggles end at their border, so the toggles take no margin (an 8 px
+   one put 26 px before Boundary against the others' 18). */
+.view-dashas .br-rows {
+  gap: 4px;
+}
+
+/* A toggle withheld under an unknown time (`aria-disabled`, it keeps focus and its title says why): drawn quiet, a
+   --line border and no fill to press, as the app's other withheld buttons. */
+.view-dashas .br-rows .btn[aria-disabled='true'] {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--text-3);
+  cursor: default;
+}
+
+/* -- the drawing's own marks (kit classes elsewhere: .inst-seg-a/b, .inst-lane, .inst-fu, .inst-mid, .inst-now) */
+
+/* The row and lane keys in the Periods lanes' ink (`.tl .lane-l`, the prototype's `.row-k`): the same key keeps its ink
+   across `Periods · Bhāva`. */
+.view-dashas .inst-svg .br-k {
+  fill: var(--text-2);
+}
+
+.view-dashas .inst-svg .br-pc-k {
+  fill: var(--text-3);
+}
+
+.view-dashas :is(.inst-svg, .br-axis-svg) :is(.br-ax, .br-pc-n, .br-tr-n) {
+  fill: var(--text-3);
+}
+
+.view-dashas :is(.inst-svg, .br-axis-svg) :is(.br-age-t, .br-pc-t, .br-pc-v, .br-tr-t, .br-stk-p) {
+  fill: var(--text-1);
+}
+
+/* A `graha in house` value's words around its graha (`Ma in 2`, `L10 Me in 2`) at 400 in --text-2, the graha 600 in
+   --text-1, as the prototype's `.pc-r` (layout.ts `valueRuns`). */
+.view-dashas .inst-svg .br-pc-v.br-pc-r {
+  fill: var(--text-2);
+}
+
+/* An empty card value `—` as the shared None (the prototype's `.pc-v.none`): --text-3, at 400 (layout.ts). */
+.view-dashas .inst-svg .br-pc-v.br-pc-none {
+  fill: var(--text-3);
+}
+
+/* The rail's lordship after a label (`L6 from 10`) in --text-2, apart from the date's --text-3 (the prototype's .rv-rl). */
+.view-dashas .inst-svg .br-rl {
+  fill: var(--text-2);
+}
+
+/* The now label in the pin's accent, as the Periods lanes' (`.tl .now-t`) and the prototype's `.now-t`. */
+.view-dashas :is(.inst-svg, .br-axis-svg) .br-now-t {
+  fill: var(--accent);
+}
+
+.view-dashas .inst-svg .br-stk-n {
+  fill: var(--text-3);
+}
+
+.view-dashas .inst-svg :is(.br-cau, .br-pc-v.br-cau, .br-pc-n.br-cau) {
+  fill: var(--caution);
+}
+
+/* The caution bands (DA2, IN-river §11.2): a wash over the label band, each end a dotted --caution rule (the wash is
+   never the only signal); in row mode the key's `±` (.br-cau) and the widest shift under it. */
+.view-dashas .inst-svg .br-cau-w {
+  fill: var(--caution-wash);
+}
+
+/* The wash laid back over a label's knock-out chip where a band covers it (IN-river §11.2): the words read on the wash,
+   the end's stroke hidden behind them. */
+.view-dashas .inst-svg .br-ko-w {
+  fill: var(--caution-wash);
+}
+
+.view-dashas .inst-svg .br-cau-e {
+  stroke: var(--caution);
+  stroke-width: 1;
+  stroke-dasharray: 1.5 1.5;
+}
+
+.view-dashas .inst-svg .br-cau-n {
+  fill: var(--caution);
+}
+
+.view-dashas .inst-svg .br-ls {
+  fill: var(--link-solid);
+}
+
+.view-dashas .inst-svg .br-lt {
+  fill: var(--link-tint);
+}
+
+.view-dashas .inst-svg .br-ltr {
+  fill: var(--link-solid);
+}
+
+/* The negation rail: --text-1 (INSTRUMENTS T1-02 Link body). */
+.view-dashas .inst-svg .br-lr {
+  fill: var(--text-1);
+}
+
+/* Dotted, a link the birth time can change (`linkOpen`, per lord): a 1.5 px on, 1.5 px off rule; through a solid body
+   in the surface's ink (perforated), over a tint's rule in the link's ink. */
+.view-dashas .inst-svg :is(.br-perf, .br-dot) {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-dasharray: 1.5 1.5;
+}
+
+.view-dashas .inst-svg .br-perf {
+  stroke: var(--bg-surface);
+}
+
+.view-dashas .inst-svg .br-dot {
+  stroke: var(--link-solid);
+}
+
+/* The rail dotted (§1.13 conditional): open with the birth time, or qualified (C5: excepted or disputed), in the
+   rail's ink; a qualified rail's ring at its run's start, on the surface. */
+.view-dashas .inst-svg .br-dot-r {
+  stroke: var(--text-1);
+  stroke-width: 2;
+  stroke-dasharray: 0.01 3;
+  stroke-linecap: round;
+}
+
+.view-dashas .inst-svg .br-lq {
+  fill: var(--bg-surface);
+  stroke: var(--text-1);
+  stroke-width: 1;
+}
+
+/* C5: an excepted rail's ring is open (the surface inside), a disputed one's filled: the two readings told by shape. */
+.view-dashas .inst-svg .br-lq-d {
+  fill: var(--text-1);
+}
+
+/* A value the birth time can change (the card's rows, the balance chip): the shared Varies rule (W16), as the Kakṣyā
+   Field's `.kx-vy`. */
+.view-dashas :is(.inst-svg, .br-axis-svg) .br-vy {
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 1 1.5;
+}
+
+/* The Unverified Badge after the caption band's double-transit key (IN-river §1; layout.ts `UB`): the shared badge in
+   SVG (W6; controls.css `.badge.badge-unverified`, as the Kakṣyā Field's `kx-ub`): its sunken fill and --line-strong
+   outline, its corners the badge's --r-xs, its words 600 in --caution. */
+.view-dashas .inst-svg .br-ub {
+  fill: var(--bg-sunken);
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  rx: var(--r-xs);
+  ry: var(--r-xs);
+}
+
+.view-dashas .inst-svg .br-ub-t {
+  fill: var(--caution);
+}
+
+/* A date a picked seed's span moves (IN-river §8: a label's date, the all-three pointer's): the Varies mark in the
+   drawing, greyed, its rule the `.br-vy` line drawn under it; the view's decoration of an HTML mark (`.vy:not(.tag)`)
+   is not drawn on SVG text, where it would rule the date a second time. */
+.view-dashas :is(.inst-svg, .br-axis-svg) text.vy {
+  fill: var(--text-3);
+  text-decoration-line: none;
+}
+
+/* The relation strip (BPHS 52–60): ▾ filled for a 6th, 8th or 12th, ▵ outlined for a kendra, trikoṇa or the 11th. */
+.view-dashas .inst-svg .br-rel-f {
+  fill: var(--text-2);
+}
+
+.view-dashas .inst-svg .br-rel-o {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1;
+}
+
+/* A glyph or a rail's ring the now pin crosses stands on the card's ground over the pin's stem (DESIGN §4.7 rule 3). */
+.view-dashas .inst-svg :is(.br-rel-ko, .br-lq-ko) {
+  fill: var(--bg-surface);
+}
+
+/* A count the birth time can change (either lord's sign open): the Varies mark's dotted rule under the glyph (W16). */
+.view-dashas .inst-svg .br-rel-v {
+  stroke: var(--text-2);
+  stroke-width: 1;
+  stroke-dasharray: 1 1;
+}
+
+.view-dashas .inst-svg :is(.br-stk, .br-stk-u) {
+  fill: var(--link-solid);
+}
+
+.view-dashas .inst-svg .br-cap-r {
+  stroke: var(--line-faint);
+  stroke-width: 1;
+}
+
+.view-dashas .inst-svg .br-tr-k {
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+/* Gocara: in X a filled bar, aspecting X an outlined one (shape, not colour alone). */
+.view-dashas .inst-svg .br-trs {
+  fill: var(--ink-5);
+}
+
+.view-dashas .inst-svg .br-tro {
+  fill: none;
+  stroke: var(--ink-6);
+  stroke-width: 1;
+}
+
+.view-dashas .inst-svg .br-tro-u {
+  stroke-dasharray: 1.5 1.5;
+}
+
+.view-dashas .inst-svg .br-dt {
+  stroke: var(--text-2);
+  stroke-width: 1;
+}
+
+.view-dashas .inst-svg .br-dt-u {
+  stroke-dasharray: 1.5 1.5;
+}
+
+.view-dashas :is(.inst-svg, .br-axis-svg) :is(.br-birth, .br-tick) {
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+.view-dashas .inst-svg .br-sav-k {
+  fill: var(--ink-2);
+}
+
+.view-dashas .inst-svg .br-sav-v {
+  fill: var(--ink-5);
+}
+
+.view-dashas .inst-svg .br-sav-m {
+  stroke: var(--text-1);
+  stroke-width: 1;
+}
+
+/* A segment's key in its time's ink, as the Periods lanes' keys (`.tl .seg-t`): to come --text-2, past --text-3, at the
+   view instant the accent (IN-river §2). */
+.view-dashas .inst-svg .br-lab {
+  fill: var(--text-2);
+}
+
+.view-dashas .inst-svg .br-lab.br-past {
+  fill: var(--text-3);
+}
+
+.view-dashas .inst-svg .br-lab.br-cur {
+  fill: var(--accent);
+}
+
+/* The period at the view instant: a 1 px accent outline (DESIGN §4.7, the Periods lanes' `.cur-o`), the pin over it. */
+.view-dashas .inst-svg .br-cur-o {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+/* The selected period: a wash over its segment and a 2 px accent bar on its lane's bottom edge, the Periods lanes'
+   selection (`.sel-w`, `.sel-bar`), a shape apart from the running period's outline (its tree row and the inspector
+   follow). */
+.view-dashas .inst-svg .br-sel-w {
+  fill: var(--accent-wash);
+}
+
+.view-dashas .inst-svg .br-sel-bar {
+  fill: var(--accent);
+  shape-rendering: crispEdges;
+}
+
+/* …and its key in the accent (INSTRUMENTS T1-02 Colour: the bold accent key; the lane key is already 600). */
+.view-dashas .inst-svg .br-lab.br-lab-sel {
+  fill: var(--accent);
+}
+
+/* Increase Contrast (I6): tokens.css sets --link-tint to --link-solid, which would draw a tint body as a solid one, so
+   the river carries the tier by shape: a tint body (and its card and legend swatches) is an outline in the link's ink,
+   dotted where the birth time can change it. The OS preference and the High contrast themes, as tokens.css. */
+@media (prefers-contrast: more) {
+  .view-dashas .inst-svg .br-lt {
+    fill: none;
+    stroke: var(--link-solid);
+    stroke-width: 1;
+  }
+
+  .view-dashas .inst-svg .br-lt[data-open] {
+    stroke-dasharray: 1.5 1.5;
+  }
+
+  .view-dashas .br-leg .sw-tint {
+    background: none;
+    border: 1px solid var(--link-solid);
+  }
+}
+
+.view-dashas:where(:root[data-contrast='more'] *) .inst-svg .br-lt {
+  fill: none;
+  stroke: var(--link-solid);
+  stroke-width: 1;
+}
+
+.view-dashas:where(:root[data-contrast='more'] *) .inst-svg .br-lt[data-open] {
+  stroke-dasharray: 1.5 1.5;
+}
+
+.view-dashas:where(:root[data-contrast='more'] *) .br-leg .sw-tint {
+  background: none;
+  border: 1px solid var(--link-solid);
+}
+
+/* -- the treegrid's `Link to X` column (Bhāva only): 160 px after Lord natal from 1600 px, the widest cell any chart can
+   give (`aspects L10 · L12 from 10` with its ring, 150.7 + 9 px; IN-river §3); below that its cells are read by a screen reader and the
+   period inspector's Link rows show them (INSTRUMENTS T1-02, R-P). It is the row's 4th cell in the DOM as on screen
+   (Dasha.tsx LINK_AT), so a screen reader reads the row in the order it is seen; a past row dims it as its other cells. */
+
+.view-dashas .trow .lk {
+  color: var(--text-1);
+}
+
+/* The qualified rail's ring after a Link cell's words (C5; the river's ring on the rail). */
+.view-dashas .lk-q {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 6px;
+  height: 6px;
+  margin-left: 3px;
+  border: 1px solid var(--text-1);
+  border-radius: 50%;
+  vertical-align: 1px;
+}
+
+.view-dashas .lk-q[data-qual='disputed'] {
+  background: var(--text-1);
+}
+
+/* …in a past row's ink, as its words (a near-black ring stood beside grey words) */
+.view-dashas .trow.past .lk-q {
+  border-color: var(--text-3);
+}
+
+.view-dashas .trow.past .lk-q[data-qual='disputed'] {
+  background: var(--text-3);
+}
+
+@media (min-width: 1600px) {
+  /* 1018 + 160 + 12 */
+  .view-dashas .dasha-tree.has-link {
+    min-width: 1190px;
+  }
+
+  .view-dashas .dasha-tree.has-link .trow {
+    grid-template-columns: minmax(150px, 1fr) 36px 70px 160px 114px 114px 82px 96px 74px 96px 50px;
+  }
+
+  /* the Link cell is the row's 4th (Dasha.tsx LINK_AT), in column 4 as the base rules place it; Source, the 11th, in 11 */
+  .view-dashas .dasha-tree.has-link .trow > :nth-child(11) {
+    grid-column: 11;
+  }
+}
+
+@media (max-width: 1599px) {
+  /* the Link cell (the row's 4th, Dasha.tsx LINK_AT) out of the grid, visually hidden: the cells after it one column back */
+  .view-dashas .dasha-tree.has-link .trow > :nth-child(5) {
+    grid-column: 4;
+  }
+
+  .view-dashas .dasha-tree.has-link .trow > :nth-child(6) {
+    grid-column: 5;
+  }
+
+  .view-dashas .dasha-tree.has-link .trow > :nth-child(7) {
+    grid-column: 6;
+  }
+
+  .view-dashas .dasha-tree.has-link .trow > :nth-child(8) {
+    grid-column: 7;
+  }
+
+  .view-dashas .dasha-tree.has-link .trow > :nth-child(9) {
+    grid-column: 8;
+  }
+
+  .view-dashas .dasha-tree.has-link .trow > :nth-child(10) {
+    grid-column: 9;
+  }
+
+  .view-dashas .dasha-tree.has-link .trow > :nth-child(11) {
+    grid-column: 10;
+  }
+
+  .view-dashas .dasha-tree.has-link .trow > .c-link {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

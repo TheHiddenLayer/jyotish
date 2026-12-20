@@ -697,12 +697,13 @@ describe('sensitivity strip', () => {
     )
     const noD1 = { ...moonMoves, facts: moonMoves.facts.filter((f) => f.varga !== 'D1') }
     expect(text(sensitivitySentence(noD1, names))).toMatch(/^Within ±60\u00a0min neither the Moon’s nakṣatra nor the navāṃśa Lagna holds\. /)
-    // No lagna (lagnaComputed false, the polar rule): the sentence says the lagna was not tested before the Moon.
+    // No lagna (lagnaComputed false, the polar rule): the sentence says, in the engine's words, that the lagna's windows
+    // were not computed, before the Moon.
     const polar = { ...moonMoves, lagnaComputed: false, facts: moonMoves.facts.filter((f) => f.fact !== 'lagna') }
-    expect(text(sensitivitySentence(polar, names))).toBe('The Lagna is not tested this close to the pole. Within ±60\u00a0min the Moon’s nakṣatra does not hold: it becomes Maghā at 05:12:00.')
+    expect(text(sensitivitySentence(polar, names))).toBe('Lagna stability windows are not computed this close to the pole. Within ±60\u00a0min the Moon’s nakṣatra does not hold: it becomes Maghā at 05:12:00.')
   })
 
-  it('beyond the polar rule (Tromsø 69.65° N, the E12-X-W01 place) the lagna is said to be untested, and the caution says why', () => {
+  it('beyond the polar rule (Tromsø 69.65° N, the E12-X-W01 place) the lagna is said to be untested in the engine’s words, and the caution says why', () => {
     // The engine's record for Tromsø 1990-06-21 10:00 CEST ±15 min: lagnaComputed false, no lagna fact, and the chart's
     // SENSITIVITY_LAGNA_POLAR note ("Lagna stability windows are not computed this close to the pole: the Lagna can move
     // backwards or jump", astro-core §1.4.8).
@@ -718,15 +719,21 @@ describe('sensitivity strip', () => {
         { fact: 'moonPada', varga: null, value: 13, prevMs: -12588352, nextMs: 6532868, prevWallMs: 645949811648, nextWallMs: 645968932868, horizonMs: 129600000, status: 'stable', changes: [] },
       ],
     }
-    expect(text(sensitivitySentence(TROMSO, names))).toBe('The Lagna is not tested this close to the pole. Within ±15\u00a0min the Moon’s nakṣatra (Rohiṇī\u00a02) holds.')
+    expect(text(sensitivitySentence(TROMSO, names))).toBe('Lagna stability windows are not computed this close to the pole. Within ±15\u00a0min the Moon’s nakṣatra (Rohiṇī\u00a02) holds.')
+    // one wording across surfaces (W4, W17): the sentence opens with the engine's note up to its colon, and the caution
+    // ends with the note's second half
+    const note = sensitivityWarningsOf(TROMSO).find((w) => w.code === 'SENSITIVITY_LAGNA_POLAR')!.message
+    const [lead, tail] = note.split(': ')
+    expect(text(sensitivitySentence(TROMSO, names)).startsWith(`${lead!}. `)).toBe(true)
     expect(sensitivityCaution(TROMSO, [])).toEqual({ what: 'polar' })
     expect(text(cautionRuns({ what: 'polar' }))).toBe('Read the Lagna and every varga with caution until the time is confirmed — this close to the pole the Lagna can move backwards or jump.')
+    expect(text(cautionRuns({ what: 'polar' })).endsWith(`this close to the pole ${tail!}.`)).toBe(true)
     // An exact time: the sentence opens as usual, then the lagna, then the Moon; no caution (no window to read with care).
     const exact = { ...TROMSO, uncertaintySec: 0 }
-    expect(text(sensitivitySentence(exact, names))).toMatch(/^The time is recorded as exact\. The Lagna is not tested this close to the pole\. The Moon’s nakṣatra \(Rohiṇī\) holds from /)
+    expect(text(sensitivitySentence(exact, names))).toMatch(/^The time is recorded as exact\. Lagna stability windows are not computed this close to the pole\. The Moon’s nakṣatra \(Rohiṇī\) holds from /)
     expect(sensitivityCaution(exact, [])).toBeNull()
     // No fact at all: the lagna's note alone.
-    expect(text(sensitivitySentence({ ...TROMSO, facts: [] }, names))).toBe('The Lagna is not tested this close to the pole.')
+    expect(text(sensitivitySentence({ ...TROMSO, facts: [] }, names))).toBe('Lagna stability windows are not computed this close to the pole.')
     // Below the polar rule (Rovaniemi 66.50° N computes its lagna facts) nothing of this is said.
     expect(text(sensitivitySentence(REF, names))).not.toMatch(/pole/)
   })

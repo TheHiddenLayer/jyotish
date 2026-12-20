@@ -96,14 +96,27 @@ export interface YogaCondition {
   value: YogaFactValue
   pass: boolean
   /**
-   * YO1 (IR-YO; absent until it lands, IC §5): what the condition refers to, so a figure can draw it: the grahas,
-   * houses and signs it names, the point it counts from, the count, the graha's role, and whether it is a veto.
+   * YO1 (IR-YO §2): what the condition refers to, so a figure can draw it: the grahas, houses and signs it names, the
+   * point it counts from, the count, the graha's role, and whether it is a veto. `signs` are rāśi (D1) signs for role
+   * `dignity` and navāṃśa (D9) signs for role `navamsha` (IR-YO §2.2), so a D1 chart never marks a `navamsha` ref's
+   * signs. YO1 and YO3 are set by the engine on every condition of every item, cancellations included; the yogas-ext
+   * dump refuses a condition without them.
    */
   refs?: { grahas: PlanetId[]; houses: number[]; signs: number[]; from: PlanetId | 'As' | null; count: number | null; role: string | null; veto: boolean }
-  /** YO3: the condition in words (yogas §2 grammar). */
+  /** YO3 (IR-YO §4.1): the condition in words (yogas §2 grammar). */
   label?: string
-  /** YO3: the evaluated fact in words, e.g. 'Jupiter in house 10 from the Moon'. */
+  /** YO3 (IR-YO §4.2): the evaluated fact in words, e.g. 'Jupiter in house 10 from the Moon'. */
   fact?: string
+  /**
+   * S2 R16 (IR-YO §4.4): present exactly when the item's `applicable` is 'undetermined': true when the condition's
+   * `fact`, built from the working moment's fact key, differs between two alternatives of the unknown-time window
+   * (IR-YO §4.4), which includes every change of `value` and is conservative where yogas §4.1's alternatives are; with
+   * no window, true for every field except the two fields of a null-valued condition and the `passVaries` of a test
+   * `always`. Decided over the alternatives, never by sampling.
+   */
+  valueVaries?: boolean
+  /** S2 R16 (IR-YO §11 R5): as `valueVaries`, for `pass`. */
+  passVaries?: boolean
 }
 
 /** A cancellation or modifier rule (yogas §3.0): listed separately, never folded into `present`. */
@@ -111,6 +124,8 @@ export interface YogaRuleCheck {
   ruleId: string
   /** Every group of `conditions` has a passing condition. */
   applies: boolean
+  /** S2 R16 (IR-YO §11 R5): as `YogaCondition.valueVaries`, for `applies`. */
+  appliesVaries?: boolean
   conditions: YogaCondition[]
 }
 
@@ -155,7 +170,7 @@ export interface YogaResultItem {
    * 'unverified:yogas.neechabhanga.f' on a neecha-bhanga item whose condition f passes. `[]` otherwise.
    */
   flags: YogaFlag[]
-  /** YO2 (IR-YO; absent until it lands, IC §5): the figure family's template id for this catalog id. */
+  /** YO2 (IR-YO §3.1): the figure family's template id for this catalog id; set by the engine on every item. */
   figure?: { template: string }
 }
 

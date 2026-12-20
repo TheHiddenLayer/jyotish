@@ -40,6 +40,7 @@ import {
   passageStatus,
   rimDash,
   zonePassages,
+  ZONES,
   type SatRowIn,
   type SatTimelineIn,
 } from '../../src/renderer/src/model/saturnCycle'
@@ -115,7 +116,7 @@ describe('the asSaturn note (transits §1.5, §5.2; SCOPE ruling 1)', () => {
   })
 })
 
-/** A Sāḍe Sātī passage with a retrograde re-entry, as the engine reports one (transits §4.2, §4.3). */
+/** A Sāṛhe Sātī passage with a retrograde re-entry, as the engine reports one (transits §4.2, §4.3). */
 function cycle(): SaturnCycle {
   const t = (y: number): number => BIRTH + y * YEAR
   const raw = (a: number, b: number, phase: 1 | 2 | 3 | null, house: number | null, sign: number | null = null): SaturnRaw => ({ start: t(a), end: t(b), openStart: false, openEnd: false, sign: sign as SaturnRaw['sign'], house, phase })
@@ -152,7 +153,7 @@ describe('the Saturn timeline (model/saturnCycle layoutSaturnTimeline)', () => {
   const w = ledgerWindow(BIRTH)!
   const rows = (): SatRowIn[] =>
     (['sadeSati', 'ashtama', 'kantaka', 'dhaiya'] as const).map((key) => {
-      const name = { sadeSati: 'Sāḍe Sātī', ashtama: 'Aṣṭama', kantaka: 'Kaṇṭaka', dhaiya: 'Ḍhaiyā' }[key]
+      const name = { sadeSati: 'Sāṛhe Sātī', ashtama: 'Aṣṭama', kantaka: 'Kaṇṭaka', dhaiya: 'Ḍhaiyā' }[key]
       return { key, name, nameW: testMeasure(name, ST.NAME_PX), passages: zonePassages(c, key, w) }
     })
   const yearOf = (jd: number): number => new Date((jd - 2440587.5) * 86_400_000).getUTCFullYear()
@@ -170,7 +171,7 @@ describe('the Saturn timeline (model/saturnCycle layoutSaturnTimeline)', () => {
     it(`${width} px: bars inside the plot and their frames, labels inside their bars, years apart, now on its pin`, () => {
       const out = lay(width)
       expect(out.errors).toEqual([])
-      expect(out.x0).toBeGreaterThan(testMeasure('Sāḍe Sātī', ST.NAME_PX))
+      expect(out.x0).toBeGreaterThan(testMeasure('Sāṛhe Sātī', ST.NAME_PX))
       for (const r of out.rows) {
         for (const b of r.bars) {
           expect(b.x).toBeGreaterThanOrEqual(out.x0 - 1e-9)
@@ -281,7 +282,7 @@ describe('now on the Saturn timeline, in the Daśā lanes\' grammar (U5 cohesion
     expect(out.errors).toEqual([])
   })
   it('what has run is past, the bar holding now is current (outlined inside its own pixel edges), what is to come neither', () => {
-    // now inside the second Sāḍe Sātī's peak (29.6–29.9 is a re-entry peak; 30.2–32.2 the long one)
+    // now inside the second Sāṛhe Sātī's peak (29.6–29.9 is a re-entry peak; 30.2–32.2 the long one)
     const out = lay({ now: BIRTH + 31 * YEAR })
     const ss = out.rows[0]!
     expect(ss.bars.map((b) => [b.phase, b.past, b.cur !== null])).toEqual([
@@ -399,5 +400,16 @@ describe('the transit ledger table (plan-final S5)', () => {
     expect(eventRows(ev, 'all', 'sign').map((e) => e.jdUt)).toEqual([3, 4])
     expect(eventRows(ev, 'noMoon', 'station').map((e) => e.jdUt)).toEqual([2])
     expect(Object.values(EVENT_KIND_WORDS)).toEqual(['sign', 'nakṣatra', 'station'])
+  })
+})
+
+describe('the zones’ names (DESIGN I8; SCOPE C79)', () => {
+  it('each Latin form spells its Devanagari: साढ़े is Sāṛhe (ढ़ is ṛh, ISO 15919), never Sāḍe, which drops the flap and the aspiration', () => {
+    expect(ZONES.map((z) => [z.key, z.iast, z.deva])).toEqual([
+      ['sadeSati', 'Sāṛhe Sātī', 'साढ़े साती'],
+      ['ashtama', 'Aṣṭama', 'अष्टम'],
+      ['kantaka', 'Kaṇṭaka', 'कण्टक'],
+      ['dhaiya', 'Ḍhaiyā', 'ढैया'],
+    ])
   })
 })

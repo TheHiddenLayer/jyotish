@@ -8,16 +8,16 @@
  *   new moon of the next Caitra run, found by a chain of new moons (§2.1). The months are panchanga §12.2's amānta
  *   months along that chain (§2.2), with the twelve saṃkrāntis of the year (§2.3), the decisive saṃkrānti of each new
  *   moon that bounds an adhika or kṣaya month (§2.4) and the Sun's series (§2.5).
- * - The roots are panchanga §9.1's, refined to 0.01 s: `angleCrossingAfter` for the new moons and the saṃkrāntis, and
- *   `elementStart` and `elementEnd` of the Sun's sign for the margins, whose float guards keep each margin consistent
- *   with r (§2.4 "The guards").
+ * - The roots are panchanga §9.1's, refined to 0.01 s: `angleCrossingAfter` for the new moons and the saṃkrāntis after
+ *   the first, and `elementStart` and `elementEnd` of the Sun's sign for the first saṃkrānti (§2.3) and the margins,
+ *   whose float guards keep each root consistent with r (§2.4 "The guards").
  */
-import type { CalendarMonth, CalendarYear, CalendarYearRequest, ChartInput, JdUt, Place } from '@shared/types'
+import type { CalendarMonth, CalendarYear, CalendarYearRequest, JdUt } from '@shared/types'
 import { effectiveCalendarAyanamsa } from '@shared/settings'
 import { EphemerisError, siderealLongitude } from './ephemeris'
 import { mod, wrap180 } from './math'
 import { angleCrossingAfter, calendarSettings, elementEnd, elementIndexFromAngle, elementStart, yearStart } from './panchanga'
-import { transitSeries } from './series'
+import { bodySeries } from './series'
 import { TimeError } from './time'
 import { TransitError, type CancelSignal } from './transits'
 
@@ -51,24 +51,13 @@ function cancelled(signal: CancelSignal | undefined): void {
 }
 
 /**
- * §2.5, I8: the request for the Sun's series over [start, end] on C. C is geocentric, so `transitSeries` reads nothing
- * of `input` (IR-SKY §3.8: it reads the place only for topocentric positions and never the birth instant). The input
- * therefore carries the request's place and inert birth fields, 1 January 0:00 of `year`. Request R1 asks IR-SKY for
- * an entry that takes no ChartInput.
- */
-function seriesInput(place: Place, year: number): ChartInput {
-  return { name: 'calendarYear', dateTime: { year, month: 1, day: 1, hour: 0, minute: 0, second: 0 }, place, timeMode: 'zone' }
-}
-
-/**
  * IPC `calendarYear` (PA3; IR-PA3 §1–§2): the amānta months of the year that begins with Caitra of `req.year`, its
  * twelve saṃkrāntis, the margins of its adhika and kṣaya months and the Sun's series, on the calendar basis.
  *
- * Refuses a year with no Caitra of its own by passing `yearStart`'s error on (§1 (a); INVALID_INPUT once request R2
- * lands), and with INVALID_INPUT a year whose next year has no Caitra (§1 (b)) and a year whose computation needs an
- * instant outside the ephemeris range, before its start (§1 (c1)) or after its end (§1 (c2)). Polls `opts.signal`
- * before `yearStart`, before each new-moon search, before the saṃkrānti chain, before the margins and before the Sun's
- * series.
+ * Refuses with INVALID_INPUT a year with no Caitra of its own (§1 (a): `yearStart`'s refusal, its message prefixed
+ * with the field path), a year whose next year has no Caitra (§1 (b)) and a year whose computation needs an instant
+ * outside the ephemeris range, before its start (§1 (c1)) or after its end (§1 (c2)). Polls `opts.signal` before
+ * `yearStart`, before each new-moon search, before the saṃkrānti chain, before the margins and before the Sun's series.
  */
 export function calendarYear(req: CalendarYearRequest, opts: { signal?: CancelSignal } = {}): CalendarYear {
   const { signal } = opts
@@ -78,10 +67,15 @@ export function calendarYear(req: CalendarYearRequest, opts: { signal?: CancelSi
   const af = settings.panchanga.year.startsAtAdhikaChaitra
   cancelled(signal)
   // §1 (c1): inside yearStart only the search back from the Mīna saṃkrānti can leave the range, at its start
-  const start = refusingOutOfRange(
-    () => yearStart(year, settings),
-    `request.year: finding the start of the calendar year ${year} under the calendar ayanāṃśa ${calA} needs an instant before the start of the ephemeris range`,
-  )
+  const start = refusingOutOfRange(() => {
+    try {
+      return yearStart(year, settings)
+    } catch (e) {
+      // §1 (a): yearStart's refusal of a year with no Caitra, named with the field path
+      if (e instanceof TimeError && e.code === 'INVALID_INPUT') throw new TimeError('INVALID_INPUT', `request.year: ${e.message}`)
+      throw e
+    }
+  }, `request.year: finding the start of the calendar year ${year} under the calendar ayanāṃśa ${calA} needs an instant before the start of the ephemeris range`)
   // §1 (c2): every later search lies after the start of the range
   return refusingOutOfRange(() => {
     // §2.1: the chain of new moons nm[0 … J], with λS and the Sun's sign r at each (panchanga §2.2: norm, then clamp).
@@ -114,13 +108,14 @@ export function calendarYear(req: CalendarYearRequest, opts: { signal?: CancelSi
       months.push({ name: mod(r[i]! + 1, 12), adhika: k === 0, kshayaFollows: k === 2, start: nm[i]!, end: nm[i + 1]! })
     }
 
-    // §2.3: Meṣa … Mīna in turn; r(start) = 11, so the first crossing after start is 0°.
+    // §2.3: Meṣa … Mīna in turn. Meṣa is the end of Mīna, the Sun's sign r(start) = 11, with elementEnd's float guard:
+    // when λS(start) is a rounding error below 360°, r reads Mīna while the root finder's g is exactly 0, and an
+    // unguarded search from start would skip to the next year's Meṣa (s[0] = start then). Each later search starts
+    // 30° from its target.
     cancelled(signal)
-    const sankrantis: CalendarYear['sankrantis'] = []
-    let prev = start
-    for (let sign = 0; sign < 12; sign++) {
-      prev = angleCrossingAfter('sunRashi', 30 * sign, prev, C)
-      sankrantis.push({ jdUt: prev, sign })
+    const sankrantis: CalendarYear['sankrantis'] = [{ jdUt: elementEnd('sunRashi', r[0]!, start, C), sign: 0 }]
+    for (let sign = 1; sign < 12; sign++) {
+      sankrantis.push({ jdUt: angleCrossingAfter('sunRashi', 30 * sign, sankrantis[sign - 1]!.jdUt, C), sign })
     }
 
     // §2.4: one margin per new moon that bounds an adhika or a kshayaFollows month. Both rows cannot hold at one new
@@ -143,10 +138,10 @@ export function calendarYear(req: CalendarYearRequest, opts: { signal?: CancelSi
       margins.push({ newMoonJdUt: t, sankrantiJdUt: s, sign, hours: (s - t) * 24, arcmin: wrap180(30 * sign - lon[i]!) * 60 })
     }
 
-    // §2.5: IR-SKY's series of the Sun over [start, end] on C (it polls the signal on its own); one body asked, one
-    // series returned.
+    // §2.5: IR-SKY's series of the Sun over [start, end] on C (it polls the signal on its own; C is geocentric, so the
+    // place is not read)
     cancelled(signal)
-    const sun = transitSeries({ input: seriesInput(req.place, year), settings: C, bodies: ['Su'], startJdUt: start, endJdUt: end }, { signal }).series[0]!
+    const sun = bodySeries('Su', start, end, C, req.place, { signal })
 
     return { start, end, calendarAyanamsa: calA, months, sankrantis, margins, sun, source: CALENDAR_YEAR_SOURCE }
   }, `request.year: computing the calendar year ${year} under the calendar ayanāṃśa ${calA} needs an instant after the end of the ephemeris range`)

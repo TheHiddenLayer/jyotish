@@ -11,14 +11,18 @@
  */
 import type { PlanetId } from '@shared/types'
 import { karakaAlternates, karakaParticipants } from '../jaimini'
-import { advancementRangeAt, karakaDayOver, KARAKA_DAY_SOURCE, KARAKA_EPS_MS, orderStabilityAt } from '../karakaStability'
+import {
+  advancementRangeAt,
+  karakaDayOver,
+  KARAKA_DAY_SOURCE,
+  KARAKA_EPS_MS,
+  MAX_UNCERTAINTY_SEC,
+  MAX_WINDOW_SEC,
+  orderStabilityAt,
+} from '../karakaStability'
 import { placeGeo } from '../math'
 import { caseWindow } from '../unknownTime'
 import type { DumpExtContext } from './context'
-
-/** IR-JA §8: JA1's window and JA2's bound, the validators' maxima. */
-const DUMP_WINDOW_SEC = 7200
-const DUMP_UNCERTAINTY_SEC = 21_600
 
 /** `[at_ms, kind, grahas, [[graha, from_rank, to_rank], …], ties_started, ties_ended, before, after]`. */
 export type DumpKarakaEvent = [number, 'cross' | 'wrap', PlanetId[], [PlanetId, number, number][], PlanetId[][], PlanetId[][], PlanetId[], PlanetId[]]
@@ -59,8 +63,8 @@ export function karakaStabilityExtDump(ctx: DumpExtContext): DumpKarakaStability
   const lons: Partial<Record<PlanetId, number>> = {}
   for (const [P, b] of Object.entries(chart.bodies) as [PlanetId, { lon: number }][]) lons[P] = b.lon
 
-  const stability = orderStabilityAt(t0, geo, settings, 1000 * DUMP_WINDOW_SEC)
-  const range = advancementRangeAt(t0, geo, settings, 1000 * DUMP_UNCERTAINTY_SEC)
+  const stability = orderStabilityAt(t0, geo, settings, 1000 * MAX_WINDOW_SEC)
+  const range = advancementRangeAt(t0, geo, settings, 1000 * MAX_UNCERTAINTY_SEC)
   const w = caseWindow(
     { jd_ut: caseNumber(c, 'jd_ut'), lat: caseNumber(c, 'lat'), lon: caseNumber(c, 'lon'), alt: caseNumber(c, 'alt'), tz_offset_hours: caseNumber(c, 'tz_offset_hours') },
     settings,

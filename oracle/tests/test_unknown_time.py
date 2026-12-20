@@ -866,6 +866,347 @@ def test_t3_first_md_within_bounds():
     c.done()
 
 
+# ------------------------------------------------------------------------------------------------- UT-6.5
+
+
+def test_sensitivity_range_vector():
+    """UT-6.5 vector (pyswisseph, Lahiri, geocentric Moon; derived in the spec from dashas §1.8 with a = 1,
+    yd = 365.256363004 and spanDeg = 40/3): New Delhi 2025-10-08, an unknown time. Vimśottarī Ketu (Aśvinī, n = 7)
+    reads −1.997154 at its span's start and −2.003773 at its end; the Moon's speed turns inside, at about 20:46:15 IST
+    (15.052884 °/d), where it reads (1 − 15.052884 / (40/3) × 7 × 365.256363004) / 1440 = −2.003844. So
+    {lo: −2.003844, hi: −1.997154}: −2.00 and −1.99 at two places, −2.0 and −1.9 at one. Yoginī Bhrāmarī (n = 4) on
+    the same span {−1.144756, −1.140933}; Śukra (n = 20, Bharaṇī to 24:00) {−5.726357, −5.726023}, −5.72 at both
+    ends at two places (Venus does not change); Budha (n = 17, Revatī to 01:28) {−4.851223, −4.848668}. Null under
+    calendarYear and trueSolarSidereal."""
+    c = _vec.Checker("E15 UT-6.5 sensitivityRange vector")
+    res, a, s = run(NEW_DELHI, "2025-10-08", {}, full=False)
+    got = {(x["system"], x["seedLord"]): x for x in a["dashaCandidates"]}
+    for key, (lo, hi) in ((("vimshottari", "Ke"), (-2.003844, -1.997154)),
+                          (("yogini", "Bhramari"), (-1.144756, -1.140933)),
+                          (("vimshottari", "Ve"), (-5.726357, -5.726023)),
+                          (("vimshottari", "Me"), (-4.851223, -4.848668))):
+        c.close("%s %s lo" % key, got[key]["sensitivityRange"]["lo"], lo, 1e-6)
+        c.close("%s %s hi" % key, got[key]["sensitivityRange"]["hi"], hi, 1e-6)
+    ke = got[("vimshottari", "Ke")]
+    rng = ke["sensitivityRange"]
+    sky, yd = a["sky"], 365.256363004
+
+    def sens(t, n):  # dashas §1.8, a = 1, a linear year, spanDeg = 40/3
+        return (1 - sky.body(t, "Mo")["speedLon"] / (40 / 3) * n * yd) / 1440
+    a_, b_ = ke["utWindow"]["start"], ke["utWindow"]["end"] - 0.01 / 86400
+    c.close("Ketu read at the span's start", sens(a_, 7), -1.997154, 1e-6)
+    c.close("Ketu read at the span's end", sens(b_, 7), -2.003773, 1e-6)
+    c.eq("Ketu hi is the start's read", rng["hi"], sens(a_, 7))
+    c.close("Ketu lo from the turn's speed", rng["lo"], (1 - 15.052884 / (40 / 3) * 7 * yd) / 1440, 1e-6)
+    c.eq("Ketu lo below the end's read (the turn is inside)", rng["lo"] < sens(b_, 7), True)
+
+    def text(x, places):  # the printed digits, truncated (C145)
+        return math.trunc(x * 10 ** places)
+    c.eq("Ketu at two places", (text(rng["lo"], 2), text(rng["hi"], 2)), (-200, -199))
+    c.eq("Ketu at one place", (text(rng["lo"], 1), text(rng["hi"], 1)), (-20, -19))
+    ve = got[("vimshottari", "Ve")]["sensitivityRange"]
+    c.eq("Venus at two places", (text(ve["lo"], 2), text(ve["hi"], 2)), (-572, -572))
+    for year in ("calendarYear", "trueSolarSidereal"):
+        _r, a2, _s2 = run(NEW_DELHI, "2025-10-08", {"dasha": {"dasha": {"yearLength": year}}}, full=False)
+        c.eq(year + ": null", [x["sensitivityRange"] for x in a2["dashaCandidates"]], [None] * 7)
+    c.done()
+
+
+def _independent_read(system, lord, sky, dst, topocentric):
+    """sens(t) of UT-6.5 for a candidate, read without unknown_time: (key, daysPerMinute, factor) or None (another
+    first lord). Geocentric: the dashas helpers' own E14 tree (nakshatra_dasha, its seed_sensitivity; its Moon is the
+    chart Moon with topocentric off). Topocentric: dashas §1.8 from the chart Moon's speed and the dashas seed
+    helpers. factor = n·yd/(spanDeg·1440), the §6.5 "Precision" factor (0 under the time method)."""
+    yd = ds.year_days(dst["dasha.yearLength"], dst["dasha.customYearDays"])
+
+    def read(t):
+        if not topocentric:
+            tree = ds.nakshatra_dasha(system, t, dst)
+            seed, sn = tree.info["seed"], tree.info["seed_sensitivity"]
+            if seed["first"] != lord or sn is None:
+                return None
+            deg = sn["spanDeg"]
+            return (deg, sn["spanDays"]), sn["daysPerMinute"], (seed["n"] * yd / (deg * 1440) if deg else 0.0)
+        b = sky.body(t, "Mo")
+        if system == "vimshottari":
+            first, deg = ds.vimshottari_seed(b["lon"], t, "longitude", dst["vimshottari.startStar"])["lord"], 40 / 3
+            n = ds.VIM_YEARS[first]
+        elif system == "yogini":
+            first, deg = ds.yogini_seed(b["lon"], t, "longitude")["yogini"], 40 / 3
+            n = ds.YOG_YEARS[first]
+        else:
+            sd = ds.ashtottari_seed(b["lon"], t, dst["ashtottari.nakshatraScheme"], "longitude")
+            first, n = sd["lord"], ds.ASH_YEARS[sd["lord"]]
+            deg = 4 * (sd["part"]["hi"] - sd["part"]["lo"]) if sd["part"] else sd["c"] * 40 / 3
+        if first != lord:
+            return None
+        return (deg, None), ds.days_per_minute(1, b["speedLon"] / deg, n, yd), n * yd / (deg * 1440)
+    return read
+
+
+def _sweep(read, a, b, steps, refine):
+    """The valid reads {t: read} of a sweep of [a, b]: steps + 1 instants (the ends included); each key change between
+    two of them bisected to the float resolution of t (both ends of the last bracket); and, with `refine`, around the
+    least and the greatest read inside a piece, two finer sweeps of 100 points over the two steps about it."""
+    out = {}
+    for t in [a + k * (b - a) / steps for k in range(steps)] + [b]:
+        r = read(t)
+        if r is not None:
+            out[t] = r
+    ts = sorted(out)
+    for t0, t1 in zip(ts, ts[1:]):
+        if out[t0][0] != out[t1][0]:
+            lo, hi = t0, t1
+            while lo < (lo + hi) / 2 < hi:
+                mid = (lo + hi) / 2
+                r = read(mid)
+                if r is not None and r[0] == out[t0][0]:
+                    lo = mid
+                else:
+                    hi = mid
+            out.update({t: read(t) for t in (lo, hi) if read(t) is not None})
+    for pick in ((min, max) if refine else ()):
+        for _ in range(2):
+            ts = sorted(out)
+            k = ts.index(pick(ts, key=lambda t: out[t][1]))
+            l = ts[k - 1] if k > 0 and out[ts[k - 1]][0] == out[ts[k]][0] else ts[k]
+            r = ts[k + 1] if k + 1 < len(ts) and out[ts[k + 1]][0] == out[ts[k]][0] else ts[k]
+            for j in range(101):
+                t = l + j * (r - l) / 100
+                x = read(t)
+                if x is not None and x[0] == out[ts[k]][0]:
+                    out[t] = x
+    return out
+
+
+def test_sensitivity_range_property():
+    """UT-6.5 (the oracle's twin of T14): on every candidate, lo ≤ sens(t) ≤ hi over a sweep of its read span (1441
+    instants, ends included; 97 under the time method, whose pieces are constant), each key change bisected to the
+    float resolution and, but under the time method, each least and greatest read refined by two finer sweeps; and lo
+    and hi equal the least and the greatest of those reads. Bound: the §6.5 "Precision" (4e-8 °/d geocentric, 8e-3 °/d
+    topocentric, times the largest n·yd/(spanDeg·1440) of the reads); exact under the time method. sens(t) is read
+    independently (_independent_read). Days: New Delhi 2025-10-08 (Ketu's interior turn), 2025-10-02 under
+    bphs28Abhijit (three pieces in the Saturn candidate), 2025-10-08 under the time method (Aṣṭottarī Rahu: three
+    pieces) and on the topocentric Moon; and seeded random unknown-time charts under each linear year, both balance
+    methods, bphs28Abhijit and topocentric settings."""
+    c = _vec.Checker("E15 UT-6.5 sensitivityRange property")
+    runs = [("New Delhi 2025-10-08", NEW_DELHI, (2025, 10, 8), {}),
+            ("New Delhi 2025-10-02 bphs28Abhijit", NEW_DELHI, (2025, 10, 2),
+             {"dasha.ashtottari.nakshatraScheme": "bphs28Abhijit"}),
+            ("New Delhi 2025-10-08 time", NEW_DELHI, (2025, 10, 8), {"dasha.dasha.balanceMethod": "time"}),
+            ("New Delhi 2025-10-08 topocentric", NEW_DELHI, (2025, 10, 8), {"core.positions.topocentric": True})]
+    rng = random.Random(6505)
+    for i, patch in enumerate(({"dasha.dasha.yearLength": "julian"}, {"dasha.dasha.yearLength": "savana"},
+                               {"dasha.dasha.yearLength": "custom", "dasha.dasha.customYearDays": 300},
+                               {"dasha.dasha.yearLength": "custom", "dasha.dasha.customYearDays": 400},
+                               {"dasha.dasha.yearLength": "suryaSiddhanta", "dasha.dasha.balanceMethod": "time",
+                                "dasha.ashtottari.nakshatraScheme": "bphs28Abhijit"},
+                               {"dasha.dasha.yearLength": "tropical", "core.positions.topocentric": True,
+                                "dasha.vimshottari.startStar": 5})):
+        tz, date, place = random_unknown_case(rng)
+        runs.append(("random %d %s %04d-%02d-%02d" % ((i, tz) + date), dict(place, tz=tz), date, patch))
+    pieces = {}
+    for label, place, date, patch in runs:
+        s = ut.settings(patch)
+        res = ut.resolve_unknown({"date": date, "place": place, "timeMode": "zone", "timeKnown": False}, s,
+                                 zone_offset(place["tz"]))
+        sky = ut.ChartSky(s, place["lat"], place["lon"], place["elevation"])
+        naks = ut.moon_nakshatras(sky, res["U0"], res["U1"])
+        cands, _u = ut.dasha_candidates(naks, res["U0"], res["U1"], sky, s)
+        dst = ut.dasha_part(s)
+        topo, time_method = s["core.positions.topocentric"], dst["dasha.balanceMethod"] == "time"
+        for x in cands:
+            tag = "%s %s %s" % (label, x["system"], x["seedLord"])
+            rg = x["sensitivityRange"]
+            a_, e_ = x["utWindow"]["start"], x["utWindow"]["end"]
+            b_ = e_ - 0.01 / 86400 if e_ < res["U1"] else res["U1"]
+            reads = _sweep(_independent_read(x["system"], x["seedLord"], sky, dst, topo), a_, b_,
+                           96 if time_method else 1440, not time_method)
+            vals = [r[1] for r in reads.values()]
+            tol = 0.0 if time_method else (8e-3 if topo else 4e-8) * max(r[2] for r in reads.values())
+            pieces[tag] = len({r[0] for r in reads.values()})
+            c.eq(tag + " lo <= sens <= hi", [v for v in vals if not rg["lo"] - tol <= v <= rg["hi"] + tol], [])
+            c.close(tag + " lo = the least read", rg["lo"], min(vals), tol)
+            c.close(tag + " hi = the greatest read", rg["hi"], max(vals), tol)
+    c.eq("key changes met", (pieces["New Delhi 2025-10-02 bphs28Abhijit ashtottari Sa"],
+                             pieces["New Delhi 2025-10-08 time ashtottari Ra"]), (3, 3))
+    c.done()
+
+
+# ------------------------------------------------------------------------------------------------- UT-8.1
+
+AYAN_CHENNAI = {"lat": 13.08784, "lon": 80.27847, "elevation": 0.0, "tz": "Asia/Kolkata"}  # the UT-8.1 vectors' place
+AYAN_MODES = {"LAHIRI": swe.SIDM_LAHIRI, "RAMAN": swe.SIDM_RAMAN, "TRUE_CITRA": swe.SIDM_TRUE_CITRA,
+              "TRUE_PUSHYA": swe.SIDM_TRUE_PUSHYA}
+AYAN_ACCEL = 2.54e-5  # UT-8.1, °/d²: the true value's largest |Ä| over 1800–2399 (astro-core §2.2.1 "Smoothness")
+
+
+def _ayanamsa_reader(mode, kind):
+    """A(t) of UT-8.1 read straight from SE, without unknown_time: the mode set through astro (whose record of it the
+    oracle's positions read), the flags built here from astro-core §2.2 and §2.2.1 (1), (2). Valid until another call
+    sets SE's sidereal mode."""
+    astro.init(AYAN_MODES[mode])
+    flags = swe.FLG_SWIEPH | (swe.FLG_NONUT if kind == "mean" else 0)
+    if mode in ("TRUE_CITRA", "TRUE_PUSHYA"):
+        flags |= swe.FLG_NOGDEFL
+    return lambda t: swe.get_ayanamsa_ex_ut(t, flags)[1]
+
+
+def _dms(deg):
+    """The status bar's and the header chip's text of the ayanāṃśa: degrees, minutes and seconds, truncated (C149)."""
+    s = int(deg * 3600)
+    return "%d°%02d′%02d″" % (s // 3600, s // 60 % 60, s % 60)
+
+
+def _ayanamsa_scan(read, U0, U1, n):
+    """The n + 1 reads of `read` at U0 + k (U1 − U0)/n (k < n) and U1, and the least and the greatest over [U0, U1]:
+    an interior least or greatest read refined by 60 golden-section steps over the two steps about it."""
+    ts = [U0 + k * (U1 - U0) / n for k in range(n)] + [U1]
+    vals = [read(t) for t in ts]
+    g = (math.sqrt(5) - 1) / 2
+    out = []
+    for sign in (-1, 1):
+        k = max(range(n + 1), key=lambda j: sign * vals[j])
+        if 0 < k < n:
+            a, b = ts[k - 1], ts[k + 1]
+            for _ in range(60):
+                x, y = b - g * (b - a), a + g * (b - a)
+                if sign * read(x) > sign * read(y):
+                    b = y
+                else:
+                    a = x
+            out.append(read((a + b) / 2))
+        else:
+            out.append(vals[k])
+    return vals, out[0], out[1]
+
+
+def _ist(res, t):
+    """Seconds after the window's start (IST midnight on the UT-8.1 vector dates)."""
+    return (t - res["U0"]) * 86400
+
+
+def _crossing(read, a, b, x):
+    """The instant in [a, b] where read passes x (read(a) and read(b) on either side), by bisection to 1e-9 d."""
+    below = read(a) < x
+    while b - a > 1e-9:
+        m = (a + b) / 2
+        if (read(m) < x) == below:
+            a = m
+        else:
+            b = m
+    return a
+
+
+def test_ayanamsa_range_vectors():
+    """UT-8.1 vectors (pyswisseph 2.10.03, LAHIRI true; Chennai 13.08784 N 80.27847 E, Asia/Kolkata, default settings,
+    an unknown time), within 2e-4″: 1974-08-23 {84627.9472″, 84628.0708″}, no turn, printed 23°30′27″ and 23°30′28″;
+    1980-03-16 {84881.2072″, 84881.2117″}, the greatest a turn at about 12:19 IST above both ends, 23°34′41″ at both;
+    1990-10-04 {85433.9987″, 85434.0043″}, the least a turn at about 16:24 IST, both ends 23°43′54″ and the least
+    23°43′53″. The oracle's own figures (derived: a scan of A at every second of the window, each interior extreme
+    refined by golden-section; the arcsecond crossings bisected): 1980-03-15 {84881.1647″, 84881.2072″}, no turn,
+    23°34′41″ at both; on 1974-08-23 A reaches 23°30′28″ at 11:14:31.4 IST, and on 1990-10-04 it prints 23°43′53″ from
+    09:10:01.1 to 22:56:19.4 IST. Each range also equals the test's own scan of A at every minute of the window within
+    the UT-8.1 bound."""
+    c = _vec.Checker("E15 UT-8.1 ayanamsaRange vectors")
+    rows = (("1974-08-23", (84627.9472, 84628.0708), ("23°30′27″", "23°30′28″"), None),
+            ("1980-03-15", (84881.1647, 84881.2072), ("23°34′41″", "23°34′41″"), None),
+            ("1980-03-16", (84881.2072, 84881.2117), ("23°34′41″", "23°34′41″"), ("hi", 12 * 3600 + 19 * 60)),
+            ("1990-10-04", (85433.9987, 85434.0043), ("23°43′53″", "23°43′54″"), ("lo", 16 * 3600 + 24 * 60)))
+    for date, (lo, hi), texts, turn in rows:
+        res, a, _s = run(AYAN_CHENNAI, date, {}, full=False)
+        rg = a["ayanamsaRange"]
+        c.close(date + " lo (″)", rg["lo"] * 3600, lo, 2e-4)
+        c.close(date + " hi (″)", rg["hi"] * 3600, hi, 2e-4)
+        c.eq(date + " printed", (_dms(rg["lo"]), _dms(rg["hi"])), texts)
+        read = _ayanamsa_reader("LAHIRI", "true")
+        vals, s_lo, s_hi = _ayanamsa_scan(read, res["U0"], res["U1"], 1440)
+        bound = AYAN_ACCEL * ((res["U1"] - res["U0"]) / 24) ** 2 / 4
+        c.close(date + " lo = the scan's least", rg["lo"], s_lo, bound)
+        c.close(date + " hi = the scan's greatest", rg["hi"], s_hi, bound)
+        ends = (min(vals[0], vals[-1]), max(vals[0], vals[-1]))
+        if turn is None:
+            c.eq(date + " no turn: the ends", (rg["lo"], rg["hi"]), ends)
+        else:
+            end, at = turn
+            k = max(range(1441), key=lambda j: vals[j] if end == "hi" else -vals[j])
+            c.close(date + " the turn (s after 00:00 IST)", _ist(res, res["U0"] + k / 1440), at, 60)
+            c.eq(date + " the turn beyond both ends", rg[end] > ends[1] if end == "hi" else rg[end] < ends[0], True)
+    res, _a, _s = run(AYAN_CHENNAI, "1974-08-23", {}, full=False)
+    read = _ayanamsa_reader("LAHIRI", "true")
+    c.close("1974-08-23 23°30′28″ from (s)", _ist(res, _crossing(read, res["U0"], res["U1"], 84628 / 3600)),
+            11 * 3600 + 14 * 60 + 31.4, 0.1)
+    res, a, _s = run(AYAN_CHENNAI, "1990-10-04", {}, full=False)
+    read = _ayanamsa_reader("LAHIRI", "true")
+    t_min = res["U0"] + (16 * 3600 + 24 * 60) / 86400
+    c.close("1990-10-04 23°43′53″ from (s)", _ist(res, _crossing(read, res["U0"], t_min, 85434 / 3600)),
+            9 * 3600 + 10 * 60 + 1.1, 0.1)
+    c.close("1990-10-04 23°43′53″ to (s)", _ist(res, _crossing(read, t_min, res["U1"], 85434 / 3600)),
+            22 * 3600 + 56 * 60 + 19.4, 0.1)
+    c.eq("1990-10-04 the ends alone print one text", (_dms(read(res["U0"])), _dms(read(res["U1"]))),
+         ("23°43′54″", "23°43′54″"))
+    c.done()
+
+
+def _mean_pushya_turn_day():
+    """A UTC day [U0, U0 + 1] of 2026 on which the mean TRUE_PUSHYA value's rate changes sign (the star's annual
+    aberration, UT-8.1): the first change of the sign of A(t + h) − A(t − h), h = 2^-10 d, at noon of each day."""
+    read = _ayanamsa_reader("TRUE_PUSHYA", "mean")
+    h = 2.0 ** -10
+    t0 = swe.julday(2026, 1, 1, 12.0)
+    signs = [read(t0 + d + h) > read(t0 + d - h) for d in range(366)]
+    d = next(d for d in range(365) if signs[d] != signs[d + 1])
+    return t0 + d, t0 + d + 1
+
+
+def test_ayanamsa_range_property():
+    """UT-8.1 (the oracle's twin of T15): under LAHIRI, RAMAN, TRUE_CITRA and TRUE_PUSHYA, true and mean, on the §8.1
+    vector dates, seeded random unknown-time charts, Apia's repeated date 1892-07-04 (a 48-h window, UT-3) and a day on
+    which the mean TRUE_PUSHYA value turns: lo ≤ A(t) ≤ hi at 1441 instants of the window (its ends included), and lo
+    and hi equal to the least and the greatest of those reads, within the UT-8.1 bound |Ä|·Δ²/4 (Δ one step,
+    (U1 − U0)/24), 1e-8° more under the true TRUE_CITRA. The mean LAHIRI value gives {A(U0), A(U1)} exactly. A is
+    read straight from SE (_ayanamsa_reader)."""
+    c = _vec.Checker("E15 UT-8.1 ayanamsaRange property")
+    windows = []
+    for date in ("1974-08-23", "1980-03-16", "1990-10-04"):
+        res, _a, _s = run(AYAN_CHENNAI, date, {}, full=False)
+        windows.append(("Chennai " + date, res["U0"], res["U1"]))
+    rng = random.Random(8101)
+    for i in range(4):
+        tz, date, place = random_unknown_case(rng)
+        s = ut.settings()
+        res = ut.resolve_unknown({"date": date, "place": dict(place, tz=tz), "timeMode": "zone", "timeKnown": False},
+                                 s, zone_offset(tz))
+        windows.append(("random %d %s %04d-%02d-%02d" % ((i, tz) + date), res["U0"], res["U1"]))
+    v = VEC["E15-V27"]
+    policy = next(iter(v["expected"]["policies"].values()))
+    res, _a, _s = run(v["input"]["place"], v["input"]["date"], policy["settings"], full=False,
+                      lmt_end=iso_ms(APIA_LMT_END))
+    c.eq("Apia 1892-07-04 is a 48-h window", round((res["U1"] - res["U0"]) * 24), 48)
+    windows.append(("Apia 1892-07-04", res["U0"], res["U1"]))
+    windows.append(("the mean TRUE_PUSHYA turn day",) + _mean_pushya_turn_day())
+    turns = set()
+    for label, U0, U1 in windows:
+        for mode in AYAN_MODES:
+            for kind in ("true", "mean"):
+                tag = "%s %s %s" % (label, mode, kind)
+                rg = ut.ayanamsa_range(ut.settings({"core.ayanamsa.mode": mode, "core.ayanamsa.display": kind}), U0, U1)
+                read = _ayanamsa_reader(mode, kind)
+                vals = [read(U0 + k * (U1 - U0) / 1440) for k in range(1440)] + [read(U1)]
+                bound = AYAN_ACCEL * ((U1 - U0) / 24) ** 2 / 4 + (1e-8 if (mode, kind) == ("TRUE_CITRA", "true") else 0)
+                c.eq(tag + " lo <= A <= hi", [x for x in vals if not rg["lo"] - bound <= x <= rg["hi"] + bound], [])
+                c.close(tag + " lo = the least read", rg["lo"], min(vals), bound)
+                c.close(tag + " hi = the greatest read", rg["hi"], max(vals), bound)
+                if rg["lo"] < min(vals[0], vals[-1]) or rg["hi"] > max(vals[0], vals[-1]):
+                    turns.add((label, mode, kind))
+                if (mode, kind) == ("LAHIRI", "mean"):
+                    c.eq(tag + " the ends exactly", rg, {"lo": read(U0), "hi": read(U1)})
+    c.eq("interior turns met", [(label, "LAHIRI", "true") in turns for label in ("Chennai 1980-03-16",
+                                                                                   "Chennai 1990-10-04")]
+         + [("the mean TRUE_PUSHYA turn day", "TRUE_PUSHYA", "mean") in turns], [True] * 3)
+    c.done()
+
+
 # T4: dump-family extractors of the known-time chart at t (the value each conditional key names)
 def _facts(t, ctx):
     sky, s = ctx["sky"], ctx["s"]
@@ -893,6 +1234,7 @@ def _facts(t, ctx):
                                                                      lons[P] if K == "D1" else None)["display"]
             if K != "D1":
                 out["vargas.%s.%s.sameAsD1" % (K, P)] = vs == d1[P]
+            out["vargas.%s.%s.signLord" % (K, P)] = ut.dg.LORD[vs]  # 2026-12-13
     for X, name in ut.UPAGRAHA_NAMES.items():
         u = ut.upagraha_lon(X, lons["Su"])
         out["upagrahas." + name] = u
@@ -1058,9 +1400,11 @@ def test_dump_section():
     c.eq("registry EXT_KEYS", "unknown-ext" in dump_registry.EXT_KEYS, True)
     keys = ["date", "window_start_jd", "window_end_jd", "anchor", "anchor_used", "fallback", "working_jd", "moon_signs",
             "moon_nakshatras", "dasha_candidates", "unavailable", "indeterminate_conditional", "lat_range",
-            "varga_deg_arcs"]  # UT-8 vargaDegArcs, since the Wave 2A residue
+            "varga_deg_arcs",  # UT-8 vargaDegArcs, since the Wave 2A residue
+            "moon_padas", "varas",  # UT-5 moonPadas and UT-5.1 varas, since 2026-12-13
+            "ayanamsa_range"]  # UT-8.1 ayanamsaRange, since 2026-12-17 (C149)
     cand_keys = ["system", "seed_lord", "years", "nakshatras", "start_jd", "end_jd", "md1_end_earliest_jd",
-                 "md1_end_latest_jd"]
+                 "md1_end_latest_jd", "sensitivity_range"]  # UT-6.5 sensitivity_range since C145
     # UT-12 families (dignity.combustion.<P>[.orb], dignity.yuddha.<P>, points.pushkara.<P>, natures.Me and the
     # per-graha avasthas.jagradadi.<P> / avasthas.deeptadi.<P> since the Wave 2A close; this list lacked natures.Me,
     # which became a family in the same round; ruling W14 added vargas.<K>.<P>.dignity, vargas.<K>.<P>.sameAsD1 and
@@ -1112,6 +1456,10 @@ def test_dump_section():
         c.eq("case %d lat at jd_ut inside" % i,
              [P for P in ut.SEVEN if not lr[P]["lat_lo"] <= sky.body(jd, P)["lat"] <= lr[P]["lat_hi"]], [])
         c.eq("case %d unavailable" % i, out["unavailable"], [{"system": "chara", "reason": "lagnaSeed"}])
+        # UT-8.1 ayanamsa_range: {lo, hi}, the case instant's true LAHIRI value inside
+        ar = out["ayanamsa_range"]
+        c.eq("case %d ayanamsa_range" % i, (list(ar), ar["lo"] <= _ayanamsa_reader("LAHIRI", "true")(jd) <= ar["hi"]),
+             (["lo", "hi"], True))
         json.dumps(out)  # JSON-serialisable
         # sunrise anchor: S in the window, or a fallback with W = noon
         case2 = _gen_case(i, jd, lat, lon, {"core": {"time": {"unknownAnchor": "sunrise"}}})
@@ -1131,6 +1479,14 @@ def test_dump_section():
     c.eq("lagna seed unavailable", out3["unavailable"],
          [{"system": "vimshottari", "reason": "lagnaSeed"}, {"system": "chara", "reason": "lagnaSeed"}])
     c.eq("lagna seed: no vimshottari", any(x["system"] == "vimshottari" for x in out3["dasha_candidates"]), False)
+    # core.ayanamsa.display is declared (UT-8.1): under 'mean' the LAHIRI range is the window ends' mean values
+    case_m = _gen_case(14, 2460000.3, 28.6, 77.2, {"core": {"ayanamsa": {"display": "mean"}}})
+    dump_settings.check(case_m, ut.VARIANTS["unknown-ext"])
+    with dump_settings.case_scope(case_m):
+        out_m = ut.unknown_ext(case_m)
+    mean = _ayanamsa_reader("LAHIRI", "mean")
+    c.eq("display mean: the ends' mean values", out_m["ayanamsa_range"],
+         {"lo": mean(out_m["window_start_jd"]), "hi": mean(out_m["window_end_jd"])})
     # an undeclared leaf nulls the section (dump.py)
     for calc in ({"core": {"ayanamsa": {"mode": "RAMAN"}}}, {"vargas": {"d2": {"method": "parivritti"}}}):
         try:
@@ -1185,9 +1541,15 @@ def test_dump_matches_resolution_path():
              [g["value"] for g in out["moon_nakshatras"]])
         c.eq("case %d candidates" % i, [(x["system"], x["seedLord"], x["nakshatras"]) for x in a["dashaCandidates"]],
              [(x["system"], x["seed_lord"], x["nakshatras"]) for x in out["dasha_candidates"]])
+        for x, y in zip(a["dashaCandidates"], out["dasha_candidates"]):  # UT-6.5 on windows 1e-9 d apart
+            for end in ("lo", "hi"):
+                c.close("case %d %s %s sensitivity %s" % (i, x["system"], x["seedLord"], end),
+                        x["sensitivityRange"][end], y["sensitivity_range"][end], 1e-9)
         c.eq("case %d families" % i, a["conditional"], out["indeterminate_conditional"])
         c.eq("case %d lat_range" % i, {P: list(v) for P, v in a["detail"]["latRange"].items()},
              {P: [v["lat_lo"], v["lat_hi"]] for P, v in out["lat_range"].items()})
+        for end in ("lo", "hi"):  # UT-8.1 on windows 1e-9 d apart (the value moves under 1e-6 °/d)
+            c.close("case %d ayanamsa %s" % (i, end), a["ayanamsaRange"][end], out["ayanamsa_range"][end], 1e-12)
     c.done()
 
 
@@ -2049,7 +2411,6 @@ def test_every_vector_exercised():
     c.done()
 
 
-
 def test_combustion_orb_key():
     """UT-7.2 test (c) dignity.combustion.<P>.orb (Wave 2A close, ruling W8): flagged iff useRetrogradeOrbs is on,
     P's two orbs differ and P's arc holds a station. New Delhi 2024-04-02 (Mercury stations at 03:43:42 IST): Mercury's
@@ -2193,6 +2554,156 @@ def test_combustion_yuddha_pushkara_keys():
             gap = min(sky.body(t, "Ve")["lat"] - sky.body(t, "Ma")["lat"] for t in ts)
             c.eq("1987-08-23: Venus northern at every sample by more than the guard 0.029 deg (%.4f)" % gap,
                  gap > (0.17 + 0.53) / 24, True)
+    c.done()
+
+
+def test_combustion_points():
+    """UT-7.2 test (c), the combustion points (2026-12-13, IR-SU Request 16): P's combust flag is compared at the
+    samples and, inside a sample step, at P's conjunction with the Sun (rule A) and its greatest elongation (rule B),
+    so a flag that changes and returns inside one step lists dignity.combustion.<P>. Hand-worked (pyswisseph 2.10.03,
+    Lahiri, geocentric; the spec's vectors), New Delhi with an unknown time, hourly samples on the IST hour:
+    - 2026-12-09, the Moon's orbs {0.1, 0.1} (A): e -0.16632 at 06:00 IST, +0.29016 at 07:00; combust from
+      06:08:42.9 to 06:35:00.1 IST around the new moon at 06:21:51.49 IST.
+    - 2399-04-29, Venus's orbs {0.03, 0.03} (A): e +0.03243 at 11:00 IST, -0.03447 at 12:00; combust from
+      11:02:10.786 to 11:55:59.265 IST around the inferior conjunction at 11:29:05.014 IST.
+    - 2399-11-18, Mercury's orbs {22.738147, 22.738147} (B): combust at every sample; not combust from 18:04:48.937 to
+      18:33:17.002 IST around the greatest elongation at 18:19:02.436 IST (e 22.73814964).
+    Each: the key listed, the samples' flags all equal, the inner point's the other one, found within 1 s of the
+    hand-worked instant, and the oracle's own flag in the span's middle the other one; the default orbs list no key.
+    And test (d): Chennai 1987-08-23 with Venus's orbs {0.0005, 0.0005}. Venus is combust at no sample but from
+    11:51:59.517 to 11:57:14.302 IST (superior conjunction 11:54:36.910 IST), Mars all day (orb 17): under
+    excludeCombust the Mars-Venus exclusion's combustB turns inside that step, so dignity.yuddha.Ma and .Ve are listed;
+    with excludeCombust off neither (Venus wins by northernLatitude all day)."""
+    c = _vec.Checker("E15 UT-7.2 combustion points")
+
+    def ist(hms, date):
+        y, m, d = (int(x) for x in date.split("-"))
+        h, mi, se = (float(x) for x in hms.split(":"))
+        return swe.julday(y, m, d, h + mi / 60 + se / 3600) - 5.5 / 24
+
+    def flag_at(a, s, t, P):
+        sky = a["sky"]
+        lons = {Q: sky.body(t, Q)["lon"] for Q in ut.SEVEN}
+        return ut.av.combustion(lons, {Q: sky.body(t, Q)["retro"] for Q in ut.SEVEN}, ut.combustion_part(s))[P]
+    days = (("Mo", "2026-12-09", 0.1, "06:21:51.49", ("06:08:42.9", "06:35:00.1")),
+            ("Ve", "2399-04-29", 0.03, "11:29:05.014", ("11:02:10.786", "11:55:59.265")),
+            ("Me", "2399-11-18", 22.738147, "18:19:02.436", ("18:04:48.937", "18:33:17.002")))
+    for P, date, orb, inner, span in days:
+        tag = "%s %s" % (P, date)
+        _r, a, s = run(NEW_DELHI, date, {"core": {"combustion": {"orbs": {P: {"direct": orb, "retrograde": orb}}}}},
+                       full=False)
+        c.eq(tag + ": dignity.combustion listed", "dignity.combustion.%s" % P in a["conditional"], True)
+        ts = [t for t, _l, _v in a["arcs"]["Su"]["samples"]]
+        flags = [{P: flag_at(a, s, t, P)} for t in ts]
+        sample_flags = {f_[P] for f_ in flags}
+        c.eq(tag + ": one flag at every sample", len(sample_flags), 1)
+        points = ut.combust_points(a["sky"], ts, flags, ut.combustion_part(s), P)
+        other = [t for t, f_ in points if f_ not in sample_flags]
+        c.eq(tag + ": one inner point with the other flag", len(other), 1)
+        c.close(tag + ": the inner point (s)", other[0] * 86400, ist(inner, date) * 86400, 1.0)
+        c.eq(tag + ": the other flag in the span's middle",
+             flag_at(a, s, (ist(span[0], date) + ist(span[1], date)) / 2, P) in sample_flags, False)
+        _r, a0, _s0 = run(NEW_DELHI, date, {}, full=False)
+        c.eq(tag + ": default orbs, no key", "dignity.combustion.%s" % P in a0["conditional"], False)
+    chennai = {"lat": 13.0878, "lon": 80.2785, "elevation": 14.0, "tz": "Asia/Kolkata"}
+    for excl, want in ((True, ["dignity.combustion.Ve", "dignity.yuddha.Ma", "dignity.yuddha.Ve"]),
+                       (False, ["dignity.combustion.Ve"])):
+        _r, a, _s = run(chennai, "1987-08-23", {"core": {"combustion": {"orbs": {"Ve": {"direct": 0.0005,
+                                                                                         "retrograde": 0.0005}}},
+                                                 "grahaYuddha": {"excludeCombust": excl}}}, full=False)
+        got = sorted(k for k in a["conditional"] if re.match(r"^dignity\.(combustion|yuddha)\.(Ma|Ve)$", k))
+        c.eq("Chennai 1987-08-23, excludeCombust %s: keys" % excl, got, want)
+    c.done()
+
+
+def test_combustion_points_topocentric():
+    """UT-7.2 test (c), rule B under topocentric settings (SCOPE C68): Mercury's and Venus's r is read on the state walk's
+    six sub-steps of each sample step. New Delhi 2023-10-26 (three days after Venus's greatest western elongation),
+    window 00:00 to 24:00 IST, hourly samples. In the step 05:00-06:00 IST Venus's topocentric r is positive at both
+    samples and at 05:10, 05:20 and 05:30, negative at 05:40 and 05:50; an independent pyswisseph 2.10.03 scan (0.5 s
+    steps, the twin's own calls not used) puts its sign changes at 05:36:08.5-05:36:21.2 and 05:54:47.6-05:54:56.2 IST
+    (bands from the speed's numerical noise). Rule B gives one point in each band (here 1 s wider each side), Venus
+    not combust there (|e| 46.4 deg); the samples alone gave none, and under geocentric settings there is no inner
+    point all day."""
+    c = _vec.Checker("E15 UT-7.2 combustion points, topocentric rule B")
+
+    def ist(hms):
+        h, mi, se = (float(x) for x in hms.split(":"))
+        return swe.julday(2023, 10, 26, h + mi / 60 + se / 3600) - 5.5 / 24
+
+    def inner(patch):
+        _r, a, s = run(NEW_DELHI, "2023-10-26", patch, full=False)
+        sky, cs = a["sky"], ut.combustion_part(s)
+        ts = [t for t, _l, _v in a["arcs"]["Su"]["samples"]]
+        flags = [ut.av.combustion({Q: sky.body(t, Q)["lon"] for Q in ut.SEVEN},
+                                  {Q: sky.body(t, Q)["retro"] for Q in ut.SEVEN}, cs) for t in ts]
+        at_samples = set(ts)
+        return [(t, f_) for t, f_ in ut.combust_points(sky, ts, flags, cs, "Ve") if t not in at_samples]
+    pts = inner({"core": {"positions": {"topocentric": True}}})
+    c.eq("topocentric: two inner points", len(pts), 2)
+    for (t, f_), (a, b) in zip(pts, (("05:36:07.5", "05:36:22.2"), ("05:54:46.6", "05:54:57.2"))):
+        c.eq("topocentric: the point in %s-%s IST" % (a, b), ist(a) < t < ist(b), True)
+        c.eq("topocentric: not combust there", f_, False)
+    c.eq("geocentric: no inner point", inner({}), [])
+    c.done()
+
+
+def test_combustion_station_points():
+    """UT-7.2 test (c), a station as a combustion point (2026-12-13, Port-C hub review 2): P's flag is read at each of
+    P's stations with its direct and with its retrograde orb, and P's orb key no longer flags dignity.combustion.<P>;
+    test (d) no longer flags a pair for a member's orb key. Hand-worked (pyswisseph 2.10.03, Lahiri, geocentric; the
+    spec's vectors; the station is the zero of Mercury's sidereal speed, the orb the direct one while the speed is
+    >= 0), window 00:00 to 24:00 IST, hourly samples:
+    - Chennai 2024-04-25, the default orbs (Mercury 14/12): Mercury's direct station at 18:24:52.824 IST, |e| 19.8233
+      there (19.0520 at 00:00 IST, 20.0475 at 24:00): not combust all day, its orb 12 before the station and 14 after.
+      dignity.combustion.Me.orb listed; dignity.combustion.Me and avasthas.deeptadi.Me not.
+    - New Delhi 2024-04-02, Mercury's orbs {14.57, 12}: its retrograde station at 03:43:42.162 IST, |e| 14.582237 at
+      03:00 IST, 14.552354 at the station, 14.541182 at 04:00; combust at no sample, combust from 03:17:54.907 IST to
+      the station: the station's readings True (direct) and False (retrograde), dignity.combustion.Me listed. Under the
+      default orbs both readings are False (14.552354 >= 14) and the key is not listed.
+    - New Delhi 2024-04-02 with maxSeparationDeg 21: Ma-Ve (18.19-18.65), Ma-Sa (5.41-6.08), Me-Ju (20.30-20.56) and
+      Ve-Sa (12.12-13.24) inside the orb all day, the first-named graha the northern one at every sample by at least
+      0.19 deg, far above every guard: no dignity.yuddha.<P> listed, although Mercury's orb key is."""
+    c = _vec.Checker("E15 UT-7.2 combustion station points")
+
+    def ist(hms, date):
+        y, m, d = (int(x) for x in date.split("-"))
+        h, mi, se = (float(x) for x in hms.split(":"))
+        return swe.julday(y, m, d, h + mi / 60 + se / 3600) - 5.5 / 24
+
+    def flag_at(a, s, t):
+        sky = a["sky"]
+        lons = {Q: sky.body(t, Q)["lon"] for Q in ut.SEVEN}
+        return ut.av.combustion(lons, {Q: sky.body(t, Q)["retro"] for Q in ut.SEVEN}, ut.combustion_part(s))["Me"]
+
+    def me_keys(a):
+        return sorted(k for k in a["conditional"] if re.match(r"^(dignity\.combustion|avasthas\.deeptadi)\.Me", k))
+    _r, a, s = run(CHENNAI, "2024-04-25", {}, full=False)
+    st_ = a["arcs"]["Me"]["stations"]
+    c.eq("Chennai 2024-04-25: one Mercury station", len(st_), 1)
+    c.close("Chennai 2024-04-25: the station (s)", st_[0] * 86400, ist("18:24:52.824", "2024-04-25") * 86400, 1.0)
+    c.eq("Chennai 2024-04-25: the station's readings", [f_ for _t, f_ in ut.station_points(a["sky"], ut.combustion_part(s),
+                                                                                         "Me", st_)], [False, False])
+    c.eq("Chennai 2024-04-25: keys", me_keys(a), ["dignity.combustion.Me.orb"])
+    orbs = {14.57: ["dignity.combustion.Me", "dignity.combustion.Me.orb"], 14: ["dignity.combustion.Me.orb"]}
+    for direct, want in orbs.items():
+        tag = "New Delhi 2024-04-02, Mercury {%s, 12}" % direct
+        _r, a, s = run(NEW_DELHI, "2024-04-02", {"core": {"combustion": {"orbs": {"Me": {"direct": direct,
+                                                                                          "retrograde": 12}}}}},
+                       full=False)
+        st_ = a["arcs"]["Me"]["stations"]
+        c.eq(tag + ": one Mercury station", len(st_), 1)
+        c.close(tag + ": the station (s)", st_[0] * 86400, ist("03:43:42.162", "2024-04-02") * 86400, 1.0)
+        readings = [f_ for _t, f_ in ut.station_points(a["sky"], ut.combustion_part(s), "Me", st_)]
+        c.eq(tag + ": the station's readings", readings, [direct == 14.57, False])
+        c.eq(tag + ": combust at no sample", {flag_at(a, s, t) for t, _l, _v in a["arcs"]["Su"]["samples"]}, {False})
+        c.eq(tag + ": the flag at 03:30 IST", flag_at(a, s, ist("03:30:00", "2024-04-02")), direct == 14.57)
+        c.eq(tag + ": keys", [k for k in me_keys(a) if k.startswith("dignity.")], want)
+    _r, a, _s = run(NEW_DELHI, "2024-04-02", {"core": {"grahaYuddha": {"maxSeparationDeg": 21}}}, full=False)
+    c.eq("New Delhi 2024-04-02, maxSeparationDeg 21: Mercury's orb key", "dignity.combustion.Me.orb" in a["conditional"],
+         True)
+    c.eq("New Delhi 2024-04-02, maxSeparationDeg 21: no yuddha key",
+         sorted(k for k in a["conditional"] if k.startswith("dignity.yuddha.")), [])
     c.done()
 
 
@@ -2444,6 +2955,73 @@ def test_same_as_d1_key():
     ts = _day(res, 96)
     c.eq("1980-03-25: the Moon Cancer in D2 all day", {vg.varga_sign(sky.body(t, "Mo")["lon"], "D2") for t in ts}, {3})
     c.eq("1980-03-25: the Moon Ge then Cn", sorted({ut.sign_idx(sky.body(t, "Mo")["lon"]) for t in ts}), [2, 3])
+    c.done()
+
+
+def test_sign_lord_key():
+    """UT-7.2 `vargas.<K>.<P>.signLord` (2026-12-13, the S9-VA-fix3 request, W8): the lord of P's K sign, listed only
+    when it can change. Hand-worked (pyswisseph 2.10.03, Lahiri; the spec row's vectors): Chennai 1980-03-14, the Moon
+    Cp -> Aq (Saturn both): vargas.D1.Mo listed, its signLord not. 1980-05-17: the Sun's navamsa Cp -> Aq at Ta 3 deg
+    20' (Taurus earthy, counted from Capricorn): vargas.D9.Su.sign listed, its signLord not. 1980-03-16: the Moon
+    Aq -> Pi (Saturn to Jupiter): vargas.D1.Mo.signLord listed. Each day: the signLord keys = the lords moved by a
+    289-point sweep."""
+    c = _vec.Checker("E15 UT-7.2 signLord key")
+
+    def moved(res, sky):
+        lords = {}
+        for t in _day(res, 288):
+            for P in ut.PLANET_IDS:
+                lam = sky.body(t, P)["lon"]
+                for K in vg.DUMP_VARGAS:
+                    lords.setdefault("vargas.%s.%s.signLord" % (K, P), set()).add(ut.dg.LORD[ut.varga_sign_of(lam, K)])
+        return sorted(k for k, v in lords.items() if len(v) > 1)
+
+    for date, listed, not_listed, signs in (
+            ("1980-03-14", ["vargas.D1.Mo"], ["vargas.D1.Mo.signLord"], [9, 10]),
+            ("1980-05-17", ["vargas.D9.Su.sign"], ["vargas.D9.Su.signLord"], None),
+            ("1980-03-16", ["vargas.D1.Mo.signLord"], [], [10, 11])):
+        res, a, s = run(CHENNAI, date, {}, full=False)
+        keys = set(a["conditional"])
+        c.eq(date + " listed", [k in keys for k in listed], [True] * len(listed))
+        c.eq(date + " not listed", [k in keys for k in not_listed], [False] * len(not_listed))
+        if signs is not None:
+            c.eq(date + " the Moon's signs", [m["value"] for m in a["moonSigns"]], signs)
+        c.eq(date + " flagged = moved by the sweep", sorted(k for k in keys if k.endswith(".signLord")),
+             moved(res, a["sky"]))
+    c.done()
+
+
+def test_moon_padas_and_varas():
+    """UT-5 moonPadas and UT-5.1 varas (2026-12-13, the IN-sandhi §10 request). Chennai 1980-03-16: Saturday until the
+    06:19:15 IST sunrise (00:49:15Z), then Sunday. E15-V22 Tromsø 2026-11-28 (timeanddate.com): Friday until its Vedic
+    day ends 1 d after its sunrise (about 10:20Z), then no Vedic day. moonPadas tiles the window, advances by one pada,
+    and merged by nakshatra equals moonNakshatras."""
+    c = _vec.Checker("E15 UT-5 moonPadas, UT-5.1 varas")
+    res, a, s = run(CHENNAI, "1980-03-16", {}, full=False)
+    U0, U1 = res["U0"], res["U1"]
+    varas = ut.vara_runs(a["detail"]["dayWalk"], U1)
+    c.eq("Chennai values", [v["value"] for v in varas], [6, 0])
+    c.close("Chennai sunrise (ms)", jd_ms(varas[1]["start"]), iso_ms("1980-03-16T00:49:15.000Z"), 1000)
+    c.eq("Chennai tiles", (varas[0]["start"], varas[0]["end"] == varas[1]["start"], varas[-1]["end"]), (U0, True, U1))
+    pads = ut.moon_padas(a["sky"], U0, U1)
+    c.eq("Chennai padas tile", [pads[0]["start"], pads[-1]["end"]] + [pads[j]["start"] == pads[j - 1]["end"]
+                                                                     for j in range(1, len(pads))],
+         [U0, U1] + [True] * (len(pads) - 1))
+    c.eq("Chennai padas advance", [(pads[j - 1]["value"] + 1) % 108 == pads[j]["value"] for j in range(1, len(pads))],
+         [True] * (len(pads) - 1))
+    merged = []
+    for g in pads:
+        if merged and merged[-1]["value"] == g["value"] // 4:
+            merged[-1]["end"] = g["end"]
+        else:
+            merged.append({"value": g["value"] // 4, "start": g["start"], "end": g["end"]})
+    c.eq("Chennai padas refine the nakshatras", merged, a["moonNakshatras"])
+    v = VEC["E15-V22"]
+    res, a, s = run(v["input"]["place"], v["input"]["date"], v["input"]["settings"], full=False)
+    varas = ut.vara_runs(a["detail"]["dayWalk"], res["U1"])
+    c.eq("Tromsø values", [x["value"] for x in varas], [5, None])
+    c.close("Tromsø day end (ms)", jd_ms(varas[1]["start"]), utc_ms_loose(v["expected"]["dayChange"]["utc"]),
+            v["tolerance"]["instantSeconds"] * 1000)
     c.done()
 
 
@@ -2719,7 +3297,7 @@ def test_time_upagraha_keys():
         "vargas.%s.As.sign" % K in keys and "vargas.%s.As.sameAsD1" % K in keys)], [])
     opts = astro.sun_opts(ut.sky_part(s), CHENNAI["elevation"])
     shift = ut.date_line_shift_minutes(330.0, CHENNAI["lon"])
-    swe.set_sid_mode(*a["sky"]._sid)
+    astro.set_sid_mode(*a["sky"]._sid)
 
     def facts(t):
         day = jm.vedic_day_at(t, CHENNAI["lat"], CHENNAI["lon"], opts, shift)

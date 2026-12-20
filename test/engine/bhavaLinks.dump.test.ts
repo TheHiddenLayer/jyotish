@@ -1,7 +1,9 @@
 /**
  * IR-DA §7.1 (docs/spec/redesign/IR-DA.md): the cross-check section "bhava-links-ext". It is present and not null in
  * every case's dump, with §7.1's keys in order at every level and values of §7.1's types; `lagna` counts from the
- * Lagna sign and `moon` from the Moon's; on the reference chart the section carries DA1-D-01's rows.
+ * Lagna sign and `moon` from the Moon's; on the reference chart the section carries DA1-D-01's rows, and each entry's
+ * `dusthana_source` is the number of IR-DA §5's string that the `dusthana` reason cites, read from the spec (string 7
+ * in its form by the entry's first element, `rules`; ruling C54).
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -10,7 +12,7 @@ import type { ChartInput, PlanetId } from '@shared/types'
 import { PLANET_IDS } from '@shared/types'
 import type { InstantCase } from '@engine/index'
 import { computeChart, DEFAULT_CALC_SETTINGS } from '@engine/index'
-import { bhavaLinksFrom } from '@engine/bhavaLinks'
+import { bhavaLinksFrom, dusthanaSourceNumber } from '@engine/bhavaLinks'
 import { bhavaLinksExtDump, type DumpBhavaLinksRecord } from '@engine/dumpExt/bhavaLinks'
 import { dumpCases, type DumpCase } from '../integration/dump-runner'
 
@@ -26,6 +28,21 @@ const RECORD_KEYS = ['reference', 'co_lord_variant', 'source', 'houses']
 const HOUSE_KEYS = ['x', 'sign', 'lord', 'lord_sign', 'lord_house', 'house_from_lagna', 'occupants', 'full_drishti', 'partial_drishti', 'sav', 'matter_varga', 'lords']
 const MATTER_KEYS = ['varga', 'ref_sign', 'x_sign', 'lord', 'lord_sign', 'house', 'source']
 const SEVEN: readonly PlanetId[] = ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa']
+/**
+ * IR-DA §5's seven numbered `dusthana` source strings, read from the spec's table (string n at index n − 1; string 7 in
+ * its form with `rules`), and string 7's form without `rules` (ruling C54).
+ */
+const [SPEC_DUSTHANA, SPEC_STRING_7_WITHOUT_RULES]: [readonly string[], string] = (() => {
+  const spec = readFileSync(resolve('docs/spec/redesign/IR-DA.md'), 'utf8')
+  const row = /^\| `dusthana` \| `[^`]+` \| one of seven, by the order below the table: (.+) \|$/m.exec(spec)?.[1] ?? ''
+  const found = [...row.matchAll(/(\d)\. `([^`]+)`/g)]
+  if (found.map((m) => m[1]).join() !== '1,2,3,4,5,6,7') throw new Error('IR-DA §5: expected the `dusthana` row\'s seven numbered sources')
+  const withoutRules = /7\. `[^`]+` with `rules`, `([^`]+)` without it$/.exec(row)?.[1]
+  if (withoutRules === undefined) throw new Error('IR-DA §5: expected string 7 with `rules` and without it')
+  return [found.map((m) => m[2] ?? ''), withoutRules]
+})()
+/** IR-DA §5, §7.1: the source an entry's `dusthana_source` names, string 7's form chosen by the entry's `rules`. */
+const specSource = (n: number, rules: boolean): string | undefined => (n === 7 && !rules ? SPEC_STRING_7_WITHOUT_RULES : SPEC_DUSTHANA[n - 1])
 const isInt = (x: unknown, lo: number, hi: number): boolean => Number.isInteger(x) && (x as number) >= lo && (x as number) <= hi
 /** A sub-list of CANON (PLANET_IDS) order, without repeats. */
 const inCanonOrder = (xs: readonly string[]): boolean => xs.every((g, i) => i === 0 || PLANET_IDS.indexOf(g as PlanetId) > PLANET_IDS.indexOf(xs[i - 1] as PlanetId))
@@ -49,9 +66,12 @@ function expectShape(r: DumpBhavaLinksRecord, label: string): void {
     } else expect(h.matter_varga, l).toBeNull()
     expect(inCanonOrder(Object.keys(h.lords)), l).toBe(true)
     for (const [g, f] of Object.entries(h.lords)) {
-      expect(f.length, `${l} ${g}`).toBe(7)
+      expect(f.length, `${l} ${g}`).toBe(8)
       expect(f.slice(0, 6).every((b) => typeof b === 'boolean'), `${l} ${g}`).toBe(true)
       expect([6, 8, 12, null], `${l} ${g}`).toContain(f[6])
+      // dusthana_source: §5's string number, null exactly without a `dusthana` lordship
+      expect([1, 2, 3, 4, 5, 6, 7, null], `${l} ${g}`).toContain(f[7])
+      expect(f[7] === null, `${l} ${g}`).toBe(f[6] === null)
       // a graha has an entry only with a link (IR-DA §2.3)
       expect(f.slice(0, 6).some(Boolean) || f[6] !== null, `${l} ${g}`).toBe(true)
     }
@@ -87,13 +107,15 @@ describe('bhava-links-ext (IR-DA §7.1)', () => {
     const h10 = x.lagna.houses[9]
     const h7 = x.lagna.houses[6]
     expect([h10?.sign, h10?.lord, h10?.lord_sign, h10?.lord_house, h10?.occupants, h10?.full_drishti, h10?.partial_drishti]).toEqual([0, 'Ma', 4, 2, ['Ju'], [], ['Su', 'Mo', 'Ma', 'Me', 'Ve']])
+    // IR-DA §5's examples: Mars the koṇa exception (string 2), Mercury BPHS 34.2–7's 6th lord (4), Jupiter BPHS 34.2–7
+    // against PD 15.5 (7, the form without `rules`: Jupiter is the lord of the 9th from Aries, not its own lord)
     expect(h10?.lords).toEqual({
-      Su: [false, false, false, false, true, false, null],
-      Ma: [true, false, false, false, false, false, 8],
-      Me: [false, false, false, false, true, false, 6],
-      Ju: [false, true, false, false, false, true, 12],
-      Ve: [false, false, false, false, true, false, null],
-      Sa: [false, false, false, false, false, true, null],
+      Su: [false, false, false, false, true, false, null, null],
+      Ma: [true, false, false, false, false, false, 8, 2],
+      Me: [false, false, false, false, true, false, 6, 4],
+      Ju: [false, true, false, false, false, true, 12, 7],
+      Ve: [false, false, false, false, true, false, null, null],
+      Sa: [false, false, false, false, false, true, null, null],
     })
     expect(h10?.matter_varga).toMatchObject({ varga: 'D10', ref_sign: 5, x_sign: 2, lord: 'Me', lord_sign: 6, house: 2 })
     expect([h7?.sign, h7?.lord, h7?.lord_sign, h7?.lord_house, h7?.full_drishti, h7?.partial_drishti]).toEqual([9, 'Sa', 7, 5, ['Mo', 'Sa'], ['Ju']])
@@ -106,7 +128,20 @@ describe('bhava-links-ext (IR-DA §7.1)', () => {
         const r = d.houses[i]
         expect([r?.sign, r?.lord, r?.lord_house, r?.occupants, r?.sav]).toEqual([h.sign, h.lord, h.lordHouse, h.occupants, h.sav])
         expect(Object.keys(r?.lords ?? {})).toEqual(Object.keys(h.lords))
+        // the eighth element names the spec string the engine's `dusthana` reason cites
+        for (const [g, f] of Object.entries(r?.lords ?? {})) {
+          const d = h.lords[g as PlanetId]?.reasons.find((y) => y.kind === 'dusthana')
+          expect(f[7] === null ? undefined : specSource(f[7], f[0]), `${ref} x=${h.x} ${g}`).toBe(d?.source)
+        }
       })
     }
+  })
+
+  it('names both forms of string 7 by 7 (the entry\'s `rules` names the form, ruling C54) and refuses any other source in the spelling of ruling C75', () => {
+    expect(SPEC_DUSTHANA[6]?.startsWith('PD 15.1 against PD 15.5: ')).toBe(true)
+    expect(SPEC_STRING_7_WITHOUT_RULES.startsWith('BPHS 34.2–7 against PD 15.5: ')).toBe(true)
+    SPEC_DUSTHANA.forEach((source, i) => expect(dusthanaSourceNumber(source), source).toBe(i + 1))
+    expect(dusthanaSourceNumber(SPEC_STRING_7_WITHOUT_RULES)).toBe(7)
+    expect(() => dusthanaSourceNumber('lordship alone')).toThrow("bhavaLinks: not one of IR-DA §5's duḥsthāna sources: lordship alone")
   })
 })

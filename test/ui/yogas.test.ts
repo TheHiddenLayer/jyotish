@@ -1013,8 +1013,8 @@ describe('rule phrases (S2 §6.2)', () => {
       if (!it.id.startsWith('parivartana.')) continue
       expect(plain(it)).toBe(plain(synth(it.id)))
     }
-    // The variant in force is named by its Settings option label.
-    expect(Y.ruleInForceTitle('gajakesari', 'bphs-36.3')).toBe('Rule in force: BPHS 36.3. Settings › Yogas and functional natures › Gajakesarī rule.')
+    // The variant in force is named by its Settings option label, which cites the passage (S2 §6.2: "BPHS 36.3–4").
+    expect(Y.ruleInForceTitle('gajakesari', 'bphs-36.3')).toBe('Rule in force: BPHS 36.3–4. Settings › Yogas and functional natures › Gajakesarī rule.')
     expect(Y.ruleInForceTitle('kemadruma', 'bj-13.3')).toBe('Rule in force: Bṛhat Jātaka 13.3. Settings › Yogas and functional natures › Kemadruma rule.')
     expect(Y.ruleInForceTitle('amala', 'bphs-36.5')).toBeNull()
   })

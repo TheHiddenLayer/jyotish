@@ -510,8 +510,11 @@ export function formatOffsetInput(minutes: number): string {
   return `${sign}${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}${s ? `:${String(s).padStart(2, '0')}` : ''}`
 }
 
-/** IPC place elevation limits, metres. */
-export const ELEVATION_MIN = -1000
+/**
+ * IPC place elevation limits, metres: one height floor, the rise and set searches' own (astro-core PL-3 and §6.2
+ * "Observer range", SCOPE C49), so an elevation the form takes never makes a search throw.
+ */
+export const ELEVATION_MIN = -500
 export const ELEVATION_MAX = 9000
 
 /** Read an elevation in metres: `216`, `216 m`, `-28`. Feet are not converted silently: the message gives metres. */
@@ -525,7 +528,7 @@ export function parseElevationText(text: string): Reading<number> {
     return fail('Write the elevation in metres, e.g. 216.')
   }
   const v = Number(m[1])
-  if (v < ELEVATION_MIN || v > ELEVATION_MAX) return fail('Elevation runs from −1000 m to 9000 m.')
+  if (v < ELEVATION_MIN || v > ELEVATION_MAX) return fail('Elevation runs from −500 m to 9000 m.')
   return ok(v === 0 ? 0 : v)
 }
 

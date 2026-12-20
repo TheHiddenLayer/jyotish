@@ -14,6 +14,7 @@ interface KeyEvent {
   metaKey: boolean
   ctrlKey: boolean
   altKey: boolean
+  defaultPrevented?: boolean
   preventDefault: () => void
   stopPropagation: () => void
 }
@@ -139,6 +140,22 @@ describe('element keys (D29)', () => {
       expect(e.stopped).toBe(false)
     }
     expect(K.handleInstrumentKey(ev('x'), b, true)).toBe(false)
+  })
+
+  it('a key an element inside already handled (defaultPrevented) is left to it: no binding runs and the event goes on', () => {
+    let n = 0
+    const b = [{ keys: ['Escape'], run: () => n++ }]
+    // the chart cleared its own selection with this Escape: the instrument's Escape must not run as well
+    const used = ev('Escape')
+    used.defaultPrevented = true
+    expect(K.handleInstrumentKey(used, b, true)).toBe(false)
+    expect(used.stopped).toBe(false)
+    expect(n).toBe(0)
+    const fresh = ev('Escape')
+    fresh.defaultPrevented = false
+    expect(K.handleInstrumentKey(fresh, b, true)).toBe(true)
+    expect(fresh.stopped).toBe(true)
+    expect(n).toBe(1)
   })
 
   it('the arrows, Home and End rove one Tab stop; other keys and modified arrows do not', () => {

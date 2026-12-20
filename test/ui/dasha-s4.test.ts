@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { computeChart, expandDasha, initEphemeris, mergeCalcSettings } from '@engine/index'
-import { calendarAge, formatLeft, formatYmd, wallPartsAt, type WallParts } from '../../src/shared/format'
+import { calendarAge, formatLeft, formatTruncated, formatYmd, wallPartsAt, type WallParts } from '../../src/shared/format'
 import type { CalcSettings, ChartInput, ChartResult, DashaPeriod, PointId } from '../../src/shared/types'
 import type { JyotishApi } from '@shared/api'
 import { DEFAULT_DISPLAY_SETTINGS } from '@shared/settings'
@@ -169,7 +169,7 @@ describe('the lanes’ chips and labels stay inside their segment’s strokes (g
   type Box = [number, number, number, number]
   const KEYS = ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'Ra', 'Ke'] as const
   const DEVA: Record<string, string> = { Su: 'सू', Mo: 'चं', Ma: 'मं', Me: 'बु', Ju: 'गु', Ve: 'शु', Sa: 'श', Ra: 'रा', Ke: 'के' }
-  const YOG: Record<string, string> = { Su: 'Piṅgalā', Mo: 'Maṅgalā', Ma: 'Bhrāmarī', Me: 'Bhadrikā', Ju: 'Dhānyā', Ve: 'Siddhā', Sa: 'Ulkā', Ra: 'Saṅkaṭā', Ke: 'Saṅkaṭā' }
+  const YOG: Record<string, string> = { Su: 'Piṅgalā', Mo: 'Maṅgalā', Ma: 'Bhrāmarī', Me: 'Bhadrikā', Ju: 'Dhanyā', Ve: 'Siddhā', Sa: 'Ulkā', Ra: 'Saṅkaṭā', Ke: 'Saṅkaṭā' }
   const measure = (t: string, px: number, w: 400 | 500 | 600): number => [...t].length * px * (w === 600 ? 0.6 : 0.56)
   const deva = (s: string, px: number): [number, number] => [px * (/[ेैिींँ]|र्/.test(s) ? 0.896 : /[ऀ-ॿ]/.test(s) ? 0.632 : 0.737), px * (/[ुूृ]/.test(s) ? 0.277 : 0.011)]
   const period = (path: string[], a: number, b: number, birth: number): DashaPeriod => ({
@@ -1186,6 +1186,106 @@ describe('the unknown-time candidates the explorer offers (UT-6, UX-011) and the
     expect(D.seedRangeTitle(rahu!, chart, DEFAULT_DISPLAY_SETTINGS, 'iast')).toBe(
       'The birth time is unknown: this is the value for a birth at 2025-10-08 12:00, the working moment, in the span of seed Rāhu, and it changes with the birth time; over that span the first mahādaśā ends between 2028-08-05 and 2031-12-23.',
     )
+  })
+  /**
+   * The Daśā view server-rendered with `id` picked as `system`'s seed on `chart` (the tab's unknown-time chart): the fact
+   * line's birth-time sensitivity (`<li data-k="sens">`), the shared Varies mark in it (title, figure, spoken words) or
+   * null. The working moment's seed is the one whose tree mounts at once (its birth is the tab's chart); another seed's
+   * tree waits for the engine in an effect, which a server render does not run.
+   */
+  const sensFact = async (chart: ChartResult, s: CalcSettings, system: 'vimshottari' | 'ashtottari', id: string): Promise<{ fact: string; mark: { title: string; fig: string; sr: string } | null }> => {
+    type El = ReturnType<typeof createElement>
+    const SRC = '../../src/renderer/src/'
+    const { AppProvider, NowProvider } = (await import(/* @vite-ignore */ SRC + 'state' + '.tsx')) as {
+      AppProvider: (p: { api: JyotishApi; mock: boolean; initialSettings: unknown; children: El }) => El
+      NowProvider: (p: { fixedJd?: number; children: El }) => El
+    }
+    const { WorkspaceProvider } = (await import(/* @vite-ignore */ SRC + 'shell/workspace' + '.tsx')) as { WorkspaceProvider: (p: { children: El }) => El }
+    const { Dashas } = (await import(/* @vite-ignore */ SRC + 'views/Dashas' + '.tsx')) as { Dashas: (p: { chart: ChartResult; sub?: string }) => El }
+    pickSeed(chart, system, id)
+    try {
+      const view = createElement(Dashas, { chart, sub: system })
+      const html = renderToStaticMarkup(createElement(AppProvider, { api: {} as JyotishApi, mock: true, initialSettings: { calc: s, display: DEFAULT_DISPLAY_SETTINGS }, children: createElement(NowProvider, { fixedJd: chart.time.jdUt, children: createElement(WorkspaceProvider, { children: view }) }) }))
+      const fact = /<li data-k="sens"[^>]*>([\s\S]*?)<\/li>/.exec(html)?.[1] ?? ''
+      const m = /<span class="vy" title="([^"]*)">([\s\S]*?)<span class="visually-hidden sr-text">([^<]*)<\/span><\/span>/.exec(fact)
+      return { fact, mark: m ? { title: m[1]!, fig: m[2]!.replace(/<[^>]*>/g, ''), sr: m[3]! } : null }
+    } finally {
+      pickSeed(chart, system, null)
+    }
+  }
+  it('the birth-time sensitivity is drawn in the Varies mark under the working seed Ketu, whose least and greatest over its span print otherwise at two places, its title naming the birth and that range; plain under the Aṣṭottarī seed Rāhu, alike at both ends (C145, unknown-time UT-6.5)', async () => {
+    const D = (await import(/* @vite-ignore */ '../../src/renderer/src/components/Dasha' + '.tsx')) as {
+      seedRate: (row: Pick<DashaCandidateRow, 'c'> | null, system: string, text: (x: number) => string) => { open: boolean; ends: readonly [string, string] | null } | null
+      seedRateTitle: (row: DashaCandidateRow, rate: { open: boolean; ends: readonly [string, string] | null }, unit: string, yearLength: ChartResult['dashas']['vimshottari']['yearLength'], natal: ChartResult, display: typeof DEFAULT_DISPLAY_SETTINGS, mode: 'en' | 'iast' | 'hi') => string
+    }
+    const { s, chart } = unknownChart('E15-V02')
+    const rowsOf = (sys: 'vimshottari' | 'yogini' | 'ashtottari'): DashaCandidateRow[] => {
+      const st = dashaCandidateState(chart, sys)
+      if (st.kind !== 'choose') throw new Error(st.kind)
+      return st.rows
+    }
+    // the Daśā view's chip: signed, two places, truncated (Dashas.tsx)
+    const chip = (x: number): string => `${x < 0 ? '−' : '+'}${formatTruncated(Math.abs(x), 2)}`
+    const [budha, ketu, sukra] = rowsOf('vimshottari')
+    const [rahu] = rowsOf('ashtottari')
+    // UT-6.5 vector (pyswisseph, derived): Ketu −2.003844 to −1.997154 (the Moon's speed turning at 20:46 IST), Śukra
+    // −5.726357 to −5.726023, Budha −4.851223 to −4.848668; the Aṣṭottarī Rāhu (engine) −0.858393 to −0.855075.
+    expect([budha, ketu, sukra].map((r) => String(r!.c.seedLord))).toEqual(['Me', 'Ke', 'Ve'])
+    expect([ketu!.working, String(rahu!.c.seedLord), rahu!.working]).toEqual([true, 'Ra', true])
+    expect(D.seedRate(ketu!, 'vimshottari', chip)).toEqual({ open: true, ends: ['−2.00', '−1.99'] })
+    expect(D.seedRate(budha!, 'vimshottari', chip)).toEqual({ open: true, ends: ['−4.85', '−4.84'] })
+    expect(D.seedRate(sukra!, 'vimshottari', chip)).toEqual({ open: false, ends: ['−5.72', '−5.72'] })
+    expect(D.seedRate(rahu!, 'ashtottari', chip)).toEqual({ open: false, ends: ['−0.85', '−0.85'] })
+    // Another system's seed, and no seed (a known time): no rate of a seed.
+    expect(D.seedRate(ketu!, 'yogini', chip)).toBeNull()
+    expect(D.seedRate(null, 'vimshottari', chip)).toBeNull()
+    // Without the engine's range: any span moves it, so open with no ends; an empty one not.
+    const unranged = { c: { ...ketu!.c, sensitivityRange: null } }
+    expect(D.seedRate(unranged, 'vimshottari', chip)).toEqual({ open: true, ends: null })
+    expect(D.seedRate({ c: { ...unranged.c, utWindow: { start: 1, end: 1 } } }, 'vimshottari', chip)).toEqual({ open: false, ends: null })
+    // The title of a seed away from the working moment names the middle of its span; under a linear year a missing
+    // range (dashas R1, no valid read) gives no range and no reason.
+    expect(D.seedRateTitle(budha!, D.seedRate(budha!, 'vimshottari', chip)!, 'd', 'sidereal', chart, DEFAULT_DISPLAY_SETTINGS, 'iast')).toBe(
+      'The birth time is unknown: this is the value for a birth at 2025-10-08 00:44, the middle of the span of seed Budha, and it changes with the birth time; over that span it is between −4.85 d and −4.84 d.',
+    )
+    expect(D.seedRateTitle(ketu!, { open: true, ends: null }, 'd', 'sidereal', chart, DEFAULT_DISPLAY_SETTINGS, 'iast')).toBe(
+      'The birth time is unknown: this is the value for a birth at 2025-10-08 12:00, the working moment, in the span of seed Ketu, and it changes with the birth time.',
+    )
+    // The drawn fact line under the working seed Ketu: the figure and its unit in the mark, its title the birth the
+    // periods assume, where it lies in the span and the range as printed, and a screen reader hearing that it varies.
+    const ke = await sensFact(chart, s, 'vimshottari', ketu!.id)
+    expect(chip(chart.dashas.vimshottari.seedSensitivity!.daysPerMinute)).toBe('−2.00')
+    expect(ke.mark).toEqual({
+      title: 'The birth time is unknown: this is the value for a birth at 2025-10-08 12:00, the working moment, in the span of seed Ketu, and it changes with the birth time; over that span it is between −2.00 d and −1.99 d.',
+      fig: '−2.00 d',
+      sr: ', varies with birth time',
+    })
+    // Under the Aṣṭottarī seed Rāhu (all day, the working moment's): the figure plain, nothing said of a range.
+    const ra = await sensFact(chart, s, 'ashtottari', rahu!.id)
+    expect(chip(chart.dashas.ashtottari.seedSensitivity!.daysPerMinute)).toBe('−0.85')
+    expect(ra.fact.replace(/<[^>]*>/g, '')).toContain('−0.85 d')
+    expect(ra.mark).toBeNull()
+    expect(ra.fact).not.toContain('class="vy"')
+    expect(ra.fact).not.toContain('varies with birth time')
+  })
+  it('C150: under a year that is not linear the engine gives no range, so the sensitivity is marked under any seed with a span, and its title says the range is not worked out under that year, named as Settings names it (C158)', async () => {
+    const year = { calendarYear: '“Calendar years (birth anniversaries)”', trueSolarSidereal: '“True solar return”' } as const
+    for (const y of ['calendarYear', 'trueSolarSidereal'] as const) {
+      const { s, chart } = unknownChart('E15-V02', { dasha: { dasha: { yearLength: y } } } as Parameters<typeof mergeCalcSettings>[0])
+      for (const sys of ['vimshottari', 'ashtottari'] as const) {
+        const st = dashaCandidateState(chart, sys)
+        if (st.kind !== 'choose') throw new Error(st.kind)
+        const row = st.rows.find((r) => r.working)!
+        expect(row.c.sensitivityRange, `${y} ${sys}`).toBeNull()
+        const fact = await sensFact(chart, s, sys, row.id)
+        const d = chart.dashas[sys].seedSensitivity!.daysPerMinute
+        expect(fact.mark, `${y} ${sys}`).toEqual({
+          title: `The birth time is unknown: this is the value for a birth at 2025-10-08 12:00, the working moment, in the span of seed ${sys === 'vimshottari' ? 'Ketu' : 'Rāhu'}, and it changes with the birth time; its range over that span is not worked out under the Daśā year length ${year[y]}.`,
+          fig: `${d < 0 ? '−' : '+'}${formatTruncated(Math.abs(d), 2)} d`,
+          sr: ', varies with birth time',
+        })
+      }
+    }
   })
   it('a degree is marked where its text, truncated to the minute, can change over an arc: its two ends compared with their signs (W14, `degMinOpen`)', () => {
     // Both ends in one minute of one sign: certain; a minute, a sign or 0° Meṣa between them: open; no arc, or a whole

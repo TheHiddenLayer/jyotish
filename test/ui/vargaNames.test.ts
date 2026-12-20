@@ -56,14 +56,18 @@ import {
   partVaries,
   pointWord,
   sameSignRows,
+  scoreDayText,
+  scoreRangeTitle,
   shashtiamsaRows,
   signVaries,
   truncFixed,
+  UNDETERMINED_TITLE,
   VARGA_ROWS,
   vargaSign as vargaSignOf,
   variesOf,
   vimshopakaRows,
   weightsLabel,
+  type DayRange,
   type HoraHalf,
   type MatrixCell,
   type MatrixRow,
@@ -92,6 +96,14 @@ const ANANYA: ChartInput = {
   timeMode: 'zone',
 }
 const chartWith = (patch: Parameters<typeof mergeCalcSettings>[0] = {}): ChartResult => computeChart(ANANYA, mergeCalcSettings(patch))
+
+/**
+ * A Viṃśopaka score the view shows as changing over the birth day (IN-strata §4): a range (`9.15–14.00`) or none known
+ * (`undetermined`). The view reads its marks from the day (`vimshopakaDay`), as the strata do, not from a flag of its own.
+ */
+const scoreMoves = (d: DayRange | null): boolean => d === null || d.lo < d.hi
+/** A grade the view shows as changing over the birth day: several grades, or none known. */
+const gradeMoves = (g: readonly string[] | null): boolean => g === null || g.length > 1
 
 /** Truncation done on the decimal text of the value at 12 significant digits (independent of truncFixed). */
 const truncText = (x: number, dec: number): string => {
@@ -311,7 +323,7 @@ describe('Vargas view rows (model/vargaView) against the engine', () => {
     expect(off.flatMap((r) => r.cells).every((c) => c.arrow === null)).toBe(true)
   })
 
-  it('Viṃśopaka rows: the engine score truncated to 2 places (never rounded up), the bar its share of 20, grades in words', () => {
+  it('Viṃśopaka rows: the engine score truncated to 2 places (never rounded up), the day the record’s alone, grades in words', () => {
     for (const scheme of ['shadvarga', 'saptavarga', 'dasavarga', 'shodasavarga'] as const) {
       const rows = vimshopakaRows(chart, scheme)
       expect(
@@ -321,9 +333,10 @@ describe('Vargas view rows (model/vargaView) against the engine', () => {
       for (const r of rows) {
         const e = chart.vargas.vimshopaka[scheme][r.planet]
         expect(r.score).toBe(e?.score)
-        expect(r.text).toBe(truncText(e?.score ?? NaN, 2))
-        expect(r.text).toMatch(/^\d{1,2}\.\d\d$/)
-        expect(r.pct).toBeCloseTo((r.score / 20) * 100, 9)
+        expect(r.day).toEqual({ lo: e?.score, hi: e?.score })
+        expect(scoreDayText(r.day)).toBe(truncText(e?.score ?? NaN, 2))
+        expect(scoreDayText(r.day)).toMatch(/^\d{1,2}\.\d\d$/)
+        expect(r.grades).toEqual([e?.grade])
         expect(r.grade).not.toMatch(RAW)
         const g = chart.vargas.amsaGroups[scheme][r.planet as 'Su']
         expect(r.group).toEqual(g ? { count: g.goodCount, name: g.name === null ? null : amsaGroupName(g.name) } : null)
@@ -453,13 +466,21 @@ describe('Vargas view on a chart whose birth time is unknown (chart.indeterminat
   const known = chartWith()
   const ut = computeChart({ ...ANANYA, timeKnown: false }, mergeCalcSettings({}))
   const keys = new Set(ut.indeterminate ?? [])
+  // The D1 exaltation key's two vectors (IR-BT §10.5, unknown-time UT-7.2 `dignity.<P>.exalted`; SCOPE C98, C127), each
+  // at Chennai with the time unknown. EX-D-01, 6 Mar 1987: the Moon, Ta 1.75° → 13.94°, is exalted until Ta 3° at
+  // 02:25:58 IST and in mūlatrikoṇa at the working noon, the third arrow case. 16 Sep 1987: Mercury, Vi 18.99° → 20.46°,
+  // is in mūlatrikoṇa and then its own sign, never exalted: `vargas.D1.Me.dignity` is listed and the exaltation key not
+  const unknownOn = (month: number, day: number): ChartResult =>
+    computeChart({ ...ANANYA, dateTime: { year: 1987, month, day, hour: 12, minute: 0, second: 0 }, timeKnown: false }, mergeCalcSettings({}))
+  const exD01 = unknownOn(3, 6)
+  const exD02 = unknownOn(9, 16)
 
   it('a chart with a known time marks nothing', () => {
     expect(known.indeterminate).toBeUndefined()
     expect(variesOf(known).any).toBe(false)
-    expect(matrixRows(known, DEFAULT_DISPLAY_SETTINGS).some((r) => r.vimshopakaVaries || r.cells.some((c) => c.varies))).toBe(false)
+    expect(matrixRows(known, DEFAULT_DISPLAY_SETTINGS).some((r) => (r.vimshopaka !== null && scoreMoves(r.vimshopakaDay)) || r.cells.some((c) => c.varies))).toBe(false)
     expect(sameSignRows(known).some((r) => r.countVaries || r.varies.some(Boolean))).toBe(false)
-    expect(vimshopakaRows(known, 'shodasavarga').some((r) => r.varies || r.groupVaries)).toBe(false)
+    expect(vimshopakaRows(known, 'shodasavarga').some((r) => scoreMoves(r.day) || gradeMoves(r.grades) || r.groupVaries)).toBe(false)
     expect(shashtiamsaRows(known).some((r) => r.varies || r.natureVaries || r.partVaries)).toBe(false)
   })
 
@@ -485,9 +506,12 @@ describe('Vargas view on a chart whose birth time is unknown (chart.indeterminat
       const d1Sign = ut.vargas.charts.D1?.positions[r.point]?.sign
       for (const c of r.cells) {
         const sign = c.varga === 'D1' ? d1 : keys.has(`vargas.${c.varga}.${r.point}${keyed ? '.sign' : ''}`)
-        // the D1 arrow alone can change inside the exaltation sign (the D1 partition); a varga's arrow is its sign's
-        const exalt = ut.vargas.charts.D1?.positions[r.point]?.dignity?.inExaltSign === true
-        const arrow = !sign && c.varga === 'D1' && r.point !== 'As' && exalt && keys.has(`vargas.D1.${r.point}.dignity`)
+        // the D1 arrow alone can change inside the exaltation sign (the D1 partition); a varga's arrow is its sign's.
+        // Updated (S9 close-out, SCOPE C98): by the exaltation's own key, `dignity.<P>.exalted` (IR-BT §6.3), on an arrow
+        // the markers draw (a node's only with `nodesDignity`). It read `vargas.D1.<P>.dignity` inside the exaltation
+        // sign, a key that also moves between two labels short of exaltation (16 Sep 1987, below: Mercury, never exalted)
+        const drawn = DEFAULT_DISPLAY_SETTINGS.markers.exaltDebil && (!(r.point === 'Ra' || r.point === 'Ke') || DEFAULT_DISPLAY_SETTINGS.markers.nodesDignity)
+        const arrow = !sign && c.varga === 'D1' && r.point !== 'As' && drawn && keys.has(`dignity.${r.point}.exalted`)
         // Updated (Wave 2A residue, ruling W14): the engine's comparison over the day for every varga (`.sameAsD1`), no
         // longer "the D1 sign open" outside the vargas it compares (which marked Saturn's D2, D10 and D24 on 1980-03-15)
         // Updated (Wave 2A residue round 2, QA, rulings W14 and W8): the ring is a shown fact. An open sign that is the
@@ -508,7 +532,7 @@ describe('Vargas view on a chart whose birth time is unknown (chart.indeterminat
       const scored = r.point !== 'As' && ut.vargas.vimshopaka.shodasavarga[r.point] !== undefined
       // Updated (U8a f3): per graha, from the engine's keys of the vargas the score is made of (was: the coarse key).
       // Updated (Wave 2A f2): the engine's own per-graha key for the score (unknown-time UT-7.2), now that it lists them
-      expect(r.vimshopakaVaries, r.point).toBe(scored && keys.has(`vargas.vimshopaka.shodasavarga.${r.point}`))
+      expect(scored && scoreMoves(r.vimshopakaDay), r.point).toBe(scored && keys.has(`vargas.vimshopaka.shodasavarga.${r.point}`))
       expect(r.vimshopaka === null, r.point).toBe(!scored)
     }
     // the Lagna's every varga sign varies; some graha signs that day do not
@@ -521,6 +545,27 @@ describe('Vargas view on a chart whose birth time is unknown (chart.indeterminat
     // the Lagna's comparison is open in every varga (UT-7.2 "always flagged"), so each varga whose Lagna sign is its D1
     // sign at the working moment draws a dotted ring over the open sign
     expect(openRings).toBeGreaterThan(0)
+  })
+
+  it('the D1 cell reads its exaltation key alone: the Moon on 6 Mar 1987 draws the open ↑ with no arrow at noon, Mercury on 16 Sep 1987 nothing (SCOPE C98)', () => {
+    const d1Cell = (chart: ChartResult, p: PlanetId): MatrixCell => matrixRows(chart, DEFAULT_DISPLAY_SETTINGS).find((r) => r.point === p)!.cells.find((c) => c.varga === 'D1')!
+    const k01 = new Set(exD01.indeterminate)
+    const k02 = new Set(exD02.indeterminate)
+    expect([k01.has('dignity.Mo.exalted'), k01.has('bodies.Mo.sign'), exD01.dignity.dignity.Mo]).toEqual([true, false, 'moolatrikona'])
+    expect([k02.has('vargas.D1.Me.dignity'), k02.has('dignity.Me.exalted'), exD02.dignity.dignity.Me]).toEqual([true, false, 'moolatrikona'])
+    const mo = d1Cell(exD01, 'Mo')
+    expect([mo.signVaries, mo.arrow, mo.arrowVaries, mo.varies]).toEqual([false, null, true, true])
+    const me = d1Cell(exD02, 'Me')
+    expect([me.signVaries, me.arrow, me.arrowVaries, me.varies]).toEqual([false, null, false, false])
+    // every D1 cell of both days: the arrow varies exactly where the sign holds and the engine lists the key
+    for (const chart of [exD01, exD02]) {
+      const k = new Set(chart.indeterminate)
+      for (const r of matrixRows(chart, DEFAULT_DISPLAY_SETTINGS)) {
+        const c = r.cells.find((x) => x.varga === 'D1')!
+        const drawn = r.point !== 'As' && (!(r.point === 'Ra' || r.point === 'Ke') || DEFAULT_DISPLAY_SETTINGS.markers.nodesDignity)
+        expect(c.arrowVaries, `${chart.input.dateTime.month} ${r.point}`).toBe(!c.signVaries && drawn && k.has(`dignity.${r.point}.exalted`))
+      }
+    }
   })
 
   it('the matrix says and draws each fact it marks: the cell class and the spoken words agree with the cell, fact by fact', async () => {
@@ -536,7 +581,7 @@ describe('Vargas view on a chart whose birth time is unknown (chart.indeterminat
       ...ut,
       indeterminate: [...(ut.indeterminate ?? []), 'vargas.D2.As.sign', 'vargas.D2.Sa.sign', 'vargas.vargottama.D9.Sa', 'vargas.D10.Sa.sameAsD1'],
     }
-    for (const chart of [ut, forced]) {
+    for (const chart of [ut, forced, exD01, exD02]) {
       const html = renderToStaticMarkup(
         createElement(AppProvider, {
           api: {} as JyotishApi,
@@ -559,26 +604,44 @@ describe('Vargas view on a chart whose birth time is unknown (chart.indeterminat
         const signTitled = new RegExp(`class="vm-s[^"]*"[^>]*title="${title}"`).test(inner ?? '')
         const arrowTitled = new RegExp(`class="vm-at" title="${title}"`).test(inner ?? '')
         expect(signTitled, at).toBe(cell.signVaries || cell.outlineVaries)
-        expect(arrowTitled, at).toBe(cell.arrowVaries && cell.arrow !== null)
+        // Updated (S9 close-out, SCOPE C98): the third case (no arrow at the working moment while the day decides one,
+        // EX-D-01's Moon) draws its open arrow in the titled holder too (vargaView `drawnArrow`); this asked a working
+        // moment's arrow as well, which held only while the file's charts had no such cell
+        expect(arrowTitled, at).toBe(cell.arrowVaries)
         if (!cell.varies) expect(inner, at).not.toMatch(/title=/)
         expect(cls.split(' ').includes('varies'), at).toBe(cell.signVaries)
         expect(cls.split(' ').includes('ovar'), at).toBe(cell.outlineVaries)
         expect(cls.split(' ').includes('avar'), at).toBe(cell.arrowVaries)
         expect(/, sign varies with birth time(,|$)/.test(label), at).toBe(cell.signVaries)
-        expect(/, same sign as D1 \(varies with birth time\)|, whether it is the D1 sign varies with birth time/.test(label), at).toBe(cell.outlineVaries)
-        expect(/, (exalted|debilitated) \(varies with birth time\)|, whether it is exalted varies with birth time/.test(label), at).toBe(cell.arrowVaries)
+        // the same-sign ring in the tradition's word on the D9 and in `the D1 sign` elsewhere (ruling W17, vargaView
+        // `sameWords`): never the other varga's words
+        const ring = cell.varga === 'D9'
+          ? /, vargottama \(varies with birth time\)|, whether it is vargottama varies with birth time/
+          : /, same sign as D1 \(varies with birth time\)|, whether it is the D1 sign varies with birth time/
+        expect(ring.test(label), at).toBe(cell.outlineVaries)
+        expect(label, at).not.toMatch(cell.varga === 'D9' ? /same sign as D1|the D1 sign/ : /vargottama/)
+        // SCOPE C107 (U8 §3): an arrow drawn on a sign the day decides says its word with the mark, as one that varies on
+        // a fixed sign; the plain `exalted` after `sign varies` stated the working moment's dignity as known (R-K)
+        expect(/, (exalted|debilitated) \(varies with birth time\)|, whether it is exalted varies with birth time/.test(label), at).toBe(cell.arrowVaries || (cell.signVaries && cell.arrow !== null))
         // a fixed fact is never said to vary
         if (!cell.varies) expect(label, at).not.toMatch(/varies/)
       }
-      // the Viṃśopaka column: a marked score is the shared varies mark (grey, dotted underline, the unknown-time title,
-      // said to vary), as the Viṃśopaka bala table writes it; the td itself carries no mark of its own
+      // the Viṃśopaka column (ruling C7): an unscored point is the dash; a score the day changes is VA2's day range, or
+      // `undetermined` in the shared mark where no range is known; a score that holds is the score alone. Never the
+      // working moment's score under a varies mark, and the td itself carries no mark of its own
       const vims = [...html.matchAll(/<td class="([^"]*vm-vim[^"]*)">(.*?)<\/td>/g)]
       expect(vims.length).toBe(rows.length)
       vims.forEach(([, klass, inner], i) => {
         const row = rows[i]!
+        const day = row.vimshopakaDay
         expect(klass, row.point).toBe('num vm-vim')
-        expect(inner?.startsWith(`<span class="vg-varies vy" title="${VARIES_TITLE}">`), row.point).toBe(row.vimshopakaVaries)
-        expect(inner?.includes(VARIES_SR), row.point).toBe(row.vimshopakaVaries)
+        if (row.vimshopaka === null) expect(inner, row.point).toContain('class="vm-none"')
+        else if (day === null) expect(inner?.startsWith(`<span class="vg-varies vy" title="${UNDETERMINED_TITLE}">undetermined</span>`), row.point).toBe(true)
+        else if (day.lo < day.hi) {
+          expect(inner?.startsWith(`<span class="vg-rng" title="${scoreRangeTitle(day)}">`), row.point).toBe(true)
+          expect(inner, row.point).not.toContain('vg-varies')
+        } else expect(inner, row.point).toBe(String(row.vimshopaka))
+        expect(inner?.includes(VARIES_SR), row.point).toBe(false)
       })
       if (chart === forced) {
         const sa = rows.find((x) => x.point === 'Sa')
@@ -701,7 +764,7 @@ describe('Vargas view on a chart whose birth time is unknown (chart.indeterminat
     const withKeys = (list: string[]): ChartResult => ({ ...ut, indeterminate: list })
     const coarse = vimshopakaRows(withKeys(['vargas.vimshopaka', 'vargas.amsaGroups', 'vargas.D9.Mo', 'vargas.D9.Mo.dignity']), 'shodasavarga')
     expect(coarse.length).toBeGreaterThan(6)
-    expect(coarse.some((r) => r.varies || r.gradeVaries || r.groupVaries)).toBe(false)
+    expect(coarse.some((r) => scoreMoves(r.day) || gradeMoves(r.grades) || r.groupVaries)).toBe(false)
     const per = withKeys([
       'vargas.vimshopaka',
       'vargas.vimshopaka.shodasavarga.Mo',
@@ -711,17 +774,18 @@ describe('Vargas view on a chart whose birth time is unknown (chart.indeterminat
       'vargas.amsaGroups.shodasavarga.Ju',
     ])
     const rows = vimshopakaRows(per, 'shodasavarga')
-    expect(rows.filter((r) => r.varies).map((r) => r.planet)).toEqual(['Mo'])
-    expect(rows.filter((r) => r.gradeVaries).map((r) => r.planet)).toEqual(['Mo'])
+    expect(rows.filter((r) => scoreMoves(r.day)).map((r) => r.planet)).toEqual(['Mo'])
+    expect(rows.filter((r) => gradeMoves(r.grades)).map((r) => r.planet)).toEqual(['Mo'])
     expect(rows.filter((r) => r.groupVaries).map((r) => r.planet)).toEqual(['Ju'])
     // each scheme reads its own keys
-    expect(vimshopakaRows(per, 'saptavarga').filter((r) => r.varies).map((r) => r.planet)).toEqual(['Su'])
+    expect(vimshopakaRows(per, 'saptavarga').filter((r) => scoreMoves(r.day)).map((r) => r.planet)).toEqual(['Su'])
     // a score that moves inside its grade: the score is marked, the grade is not
     const ve = vimshopakaRows(withKeys(['vargas.vimshopaka', 'vargas.vimshopaka.shodasavarga.Ve']), 'shodasavarga').find((r) => r.planet === 'Ve')
-    expect([ve?.varies, ve?.gradeVaries]).toEqual([true, false])
+    expect([scoreMoves(ve?.day ?? null), gradeMoves(ve?.grades ?? null)]).toEqual([true, false])
     // the matrix's Ṣoḍaśavarga column reads the same keys
-    expect(matrixRows(per, DEFAULT_DISPLAY_SETTINGS).filter((r) => r.vimshopakaVaries).map((r) => r.point)).toEqual(['Mo'])
-    expect(matrixRows(withKeys(['vargas.vimshopaka']), DEFAULT_DISPLAY_SETTINGS).filter((r) => r.vimshopakaVaries).length).toBe(0)
+    const matrixMoves = (m: MatrixRow): boolean => m.vimshopaka !== null && scoreMoves(m.vimshopakaDay)
+    expect(matrixRows(per, DEFAULT_DISPLAY_SETTINGS).filter(matrixMoves).map((r) => r.point)).toEqual(['Mo'])
+    expect(matrixRows(withKeys(['vargas.vimshopaka']), DEFAULT_DISPLAY_SETTINGS).filter(matrixMoves).length).toBe(0)
   })
 
   // Updated (U8a, w2r f2): the case was the Moon's D1 cell alone, the Moon in Aquarius all day with her dignity key set
@@ -1021,10 +1085,10 @@ describe('Vargas view on a chart whose birth time is unknown (chart.indeterminat
     let marked = 0
     for (const scheme of ['shadvarga', 'saptavarga', 'dasavarga', 'shodasavarga'] as const) {
       for (const r of vimshopakaRows(ut, scheme)) {
-        expect(r.varies, `${scheme} ${r.planet}`).toBe(keys.has(`vargas.vimshopaka.${scheme}.${r.planet}`))
-        expect(r.gradeVaries, `${scheme} ${r.planet}`).toBe(keys.has(`vargas.vimshopaka.${scheme}.${r.planet}.grade`))
+        expect(scoreMoves(r.day), `${scheme} ${r.planet}`).toBe(keys.has(`vargas.vimshopaka.${scheme}.${r.planet}`))
+        expect(gradeMoves(r.grades), `${scheme} ${r.planet}`).toBe(keys.has(`vargas.vimshopaka.${scheme}.${r.planet}.grade`))
         expect(r.groupVaries, `${scheme} ${r.planet}`).toBe(r.group !== null && keys.has(`vargas.amsaGroups.${scheme}.${r.planet}`))
-        if (r.varies) marked++
+        if (scoreMoves(r.day)) marked++
       }
     }
     // the DESIGN chart's day moves some scores, so the keys are there to read
@@ -1096,10 +1160,10 @@ describe('Viṃśopaka “varies” marks against the engine’s own scores over
       for (const r of vimshopakaRows(ut, scheme)) {
         const k = `${scheme} ${r.planet}`
         // never a moving score, grade or group left unmarked (an unknown time must not look known)
-        if (day.score.has(k)) expect(r.varies, `score ${k}`).toBe(true)
-        if (day.grade.has(k)) expect(r.gradeVaries, `grade ${k}`).toBe(true)
+        if (day.score.has(k)) expect(scoreMoves(r.day), `score ${k}`).toBe(true)
+        if (day.grade.has(k)) expect(gradeMoves(r.grades), `grade ${k}`).toBe(true)
         if (day.group.has(k)) expect(r.groupVaries, `group ${k}`).toBe(true)
-        if (!r.varies) plain++
+        if (!scoreMoves(r.day)) plain++
       }
     }
     if (input === E2E) {
@@ -1107,7 +1171,7 @@ describe('Viṃśopaka “varies” marks against the engine’s own scores over
       for (const k of ['shadvarga Su', 'shadvarga Ve', 'saptavarga Su', 'saptavarga Ve']) {
         expect(day.score.has(k), k).toBe(false)
         const [scheme, p] = k.split(' ') as [VimshopakaScheme, PlanetId]
-        expect(vimshopakaRows(ut, scheme).find((r) => r.planet === p)?.varies, k).toBe(false)
+        expect(scoreMoves(vimshopakaRows(ut, scheme).find((r) => r.planet === p)?.day ?? null), k).toBe(false)
       }
       expect(plain).toBeGreaterThanOrEqual(4)
     }
@@ -1128,8 +1192,8 @@ describe('Viṃśopaka “varies” marks against the engine’s own scores over
       for (const r of vimshopakaRows(ut, scheme)) {
         const k = `${scheme} ${r.planet}`
         const facts = [
-          ['score', r.varies, day.score],
-          ['grade', r.gradeVaries, day.grade],
+          ['score', scoreMoves(r.day), day.score],
+          ['grade', gradeMoves(r.grades), day.grade],
           ['group', r.groupVaries, day.group],
         ] as const
         for (const [fact, marked, moving] of facts) {
@@ -1142,7 +1206,8 @@ describe('Viṃśopaka “varies” marks against the engine’s own scores over
       // the marks QA f4 measured on the e2e chart (a 4-minute sweep), constant all day and now plain: Ṣaḍvarga Ma and Ju
       // keep “Some good effects”, Ṣoḍaśavarga Su “Middling” (once “Mediocre”), Ṣaḍvarga Me's score 10.50 (its D2 and D12 shares trade places)
       const row = (scheme: VimshopakaScheme, p: PlanetId) => vimshopakaRows(ut, scheme).find((r) => r.planet === p)
-      expect([row('shadvarga', 'Ma')?.gradeVaries, row('shadvarga', 'Ju')?.gradeVaries, row('shodasavarga', 'Su')?.gradeVaries, row('shadvarga', 'Me')?.varies]).toEqual([false, false, false, false])
+      const grades = (r: ReturnType<typeof row>): boolean => gradeMoves(r?.grades ?? null)
+      expect([grades(row('shadvarga', 'Ma')), grades(row('shadvarga', 'Ju')), grades(row('shodasavarga', 'Su')), scoreMoves(row('shadvarga', 'Me')?.day ?? null)]).toEqual([false, false, false, false])
       for (const k of ['shadvarga Ma', 'shadvarga Ju', 'shodasavarga Su']) expect(day.grade.has(k), k).toBe(false)
       expect(day.score.has('shadvarga Me')).toBe(false)
     }
@@ -1164,14 +1229,14 @@ describe('Viṃśopaka “varies” marks against the engine’s own scores over
     for (const scheme of SCHEMES) {
       for (const r of vimshopakaRows(per, scheme)) {
         const k = `${scheme} ${r.planet}`
-        expect(r.varies, `score ${k}`).toBe(day.score.has(k))
-        expect(r.gradeVaries, `grade ${k}`).toBe(day.grade.has(k))
+        expect(scoreMoves(r.day), `score ${k}`).toBe(day.score.has(k))
+        expect(gradeMoves(r.grades), `grade ${k}`).toBe(day.grade.has(k))
         if (r.group !== null) expect(r.groupVaries, `group ${k}`).toBe(day.group.has(k))
       }
     }
     // a chart with a known time: nothing marked
     const known = computeChart({ ...E2E, timeKnown: true }, mergeCalcSettings({}))
-    expect(SCHEMES.some((scheme) => vimshopakaRows(known, scheme).some((r) => r.varies || r.gradeVaries || r.groupVaries))).toBe(false)
+    expect(SCHEMES.some((scheme) => vimshopakaRows(known, scheme).some((r) => scoreMoves(r.day) || gradeMoves(r.grades) || r.groupVaries))).toBe(false)
   })
 
   // The engine's own per-graha keys (unknown-time UT-7.2), checked against the sweep both ways. Updated (Wave 2A f2): this
@@ -1183,8 +1248,8 @@ describe('Viṃśopaka “varies” marks against the engine’s own scores over
     for (const scheme of SCHEMES) {
       for (const r of vimshopakaRows(ut, scheme)) {
         const k = `${scheme} ${r.planet}`
-        expect(r.varies, `score ${k}`).toBe(day.score.has(k))
-        expect(r.gradeVaries, `grade ${k}`).toBe(day.grade.has(k))
+        expect(scoreMoves(r.day), `score ${k}`).toBe(day.score.has(k))
+        expect(gradeMoves(r.grades), `grade ${k}`).toBe(day.grade.has(k))
         if (r.group !== null) expect(r.groupVaries, `group ${k}`).toBe(day.group.has(k))
       }
     }

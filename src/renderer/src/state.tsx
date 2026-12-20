@@ -6,6 +6,7 @@
  * that views use to extend the palette and the view bar.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import type { JyotishApi } from '@shared/api'
 import type { AppSettings, CalcSettings, DeepPartial, DisplaySettings } from '@shared/types'
 import { errorText, unwrap } from './api'
@@ -342,6 +343,14 @@ export function mergeDeep<T>(base: T, patch: unknown): T {
 /** P9: display patches coalesce and persist after this much idle time. */
 export const DISPLAY_SAVE_IDLE_MS = 300
 
+/**
+ * The page's verify object as the display save's e2e hook writes to it (structural, as kit/audit's `VerifyHost`): the
+ * kit makes it at module load (`{ instruments: {} }`, its registry), and the provider adds `flushDisplay` while mounted.
+ */
+interface FlushHost {
+  __verify?: { instruments: Record<string, unknown>; flushDisplay?: () => Promise<boolean> }
+}
+
 export function AppProvider(props: { api: JyotishApi; mock: boolean; initialSettings: AppSettings; children: ReactNode }): React.JSX.Element {
   const { api, mock, initialSettings, children } = props
   const [settings, setSettings] = useState<AppSettings>(initialSettings)
@@ -350,28 +359,48 @@ export function AppProvider(props: { api: JyotishApi; mock: boolean; initialSett
   const liveTimer = useRef<number | undefined>(undefined)
   const pendingDisplay = useRef<DeepPartial<DisplaySettings> | null>(null)
   const saveTimer = useRef<number | undefined>(undefined)
+  /** The display save in flight, until it settles: a flush with nothing pending answers as it. */
+  const savingDisplay = useRef<Promise<boolean> | null>(null)
 
   const notify = useCallback((msg: ToastText, kind: ToastKind = 'info', action?: ToastAction) => toastStore.push(msg, kind, action), [])
 
-  const flushDisplay = useCallback(() => {
+  // Saves the pending display patch now; true once a patch is stored, false where none was pending or the save failed.
+  // With none pending while the last save is still in flight (the idle timer took the patch), it answers as that save.
+  const flushDisplay = useCallback((): Promise<boolean> => {
+    window.clearTimeout(saveTimer.current)
     const patch = pendingDisplay.current
     pendingDisplay.current = null
-    if (!patch) return
-    api.saveSettings({ display: patch }).then(
+    if (!patch) return savingDisplay.current ?? Promise.resolve(false)
+    const saving = api.saveSettings({ display: patch }).then(
       (r) => {
         if (!r.ok) notify(`Display settings not saved: ${r.error.message}`, 'error')
+        return r.ok
       },
-      (e: unknown) => notify(errorText(e), 'error'),
+      (e: unknown) => {
+        notify(errorText(e), 'error')
+        return false
+      },
     )
+    savingDisplay.current = saving
+    void saving.then(() => {
+      if (savingDisplay.current === saving) savingDisplay.current = null
+    })
+    return saving
   }, [api, notify])
 
   useEffect(() => {
-    const onHide = (): void => flushDisplay()
+    const onHide = (): void => void flushDisplay()
     window.addEventListener('pagehide', onHide)
+    // The e2e's flush (IK.md §16 `window.__verify.flushDisplay`, harness `flushDisplayHook`): a step reads the settings
+    // it begins on once the app's pending display save is stored, never by waiting out the 300 ms idle (review 1 of
+    // wave 4: two reads 350 ms apart read a save that came late under load as unsaved).
+    const host = window as unknown as FlushHost
+    const v = (host.__verify ??= { instruments: {} })
+    v.flushDisplay = flushDisplay
     return () => {
       window.removeEventListener('pagehide', onHide)
-      window.clearTimeout(saveTimer.current)
-      flushDisplay()
+      if (v.flushDisplay === flushDisplay) delete v.flushDisplay
+      void flushDisplay()
     }
   }, [flushDisplay])
 
@@ -380,7 +409,7 @@ export function AppProvider(props: { api: JyotishApi; mock: boolean; initialSett
       setSettings((s) => ({ ...s, display: mergeDeep(s.display, patch) }))
       pendingDisplay.current = mergeDeep(pendingDisplay.current ?? {}, patch)
       window.clearTimeout(saveTimer.current)
-      saveTimer.current = window.setTimeout(flushDisplay, DISPLAY_SAVE_IDLE_MS)
+      saveTimer.current = window.setTimeout(() => void flushDisplay(), DISPLAY_SAVE_IDLE_MS)
     },
     [flushDisplay],
   )
@@ -402,8 +431,7 @@ export function AppProvider(props: { api: JyotishApi; mock: boolean; initialSett
   const resetSettings = useCallback(
     async (which: 'calc' | 'display') => {
       try {
-        window.clearTimeout(saveTimer.current)
-        flushDisplay()
+        void flushDisplay()
         const defaults = unwrap(await api.getDefaultSettings())
         const merged = unwrap(
           await api.saveSettings(which === 'calc' ? { calc: defaults.calc as DeepPartial<CalcSettings> } : { display: defaults.display as DeepPartial<DisplaySettings> }),
@@ -431,9 +459,11 @@ export function AppProvider(props: { api: JyotishApi; mock: boolean; initialSett
   const announce = useCallback((msg: string) => {
     window.clearTimeout(liveTimer.current)
     // display §12: one polite live region, debounced 250 ms; cleared first and re-set on the next frame so a
-    // repeated identical message is spoken again (plan-redesign §2.2).
+    // repeated identical message is spoken again (plan-redesign §2.2). The clear is committed at once (`flushSync`): a
+    // clear left to React's scheduler could be batched with the frame's set into one commit, and the region, already
+    // holding the message, would then not change, so the repeat went unheard (S16, S17: 1 press in 15 at 1280).
     liveTimer.current = window.setTimeout(() => {
-      setLiveText('')
+      flushSync(() => setLiveText(''))
       requestAnimationFrame(() => setLiveText(msg))
     }, 250)
   }, [])

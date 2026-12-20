@@ -5,13 +5,14 @@
  */
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { CalcSettings, ChartInput, ChartResult, ChartWarning, DayPanchanga } from '@shared/types'
+import { SEVEN_PLANET_IDS, type AshtakavargaResult, type CalcSettings, type ChartInput, type ChartResult, type ChartWarning, type DayPanchanga } from '@shared/types'
 import { DEFAULT_DISPLAY_SETTINGS } from '@shared/settings'
 import { computeChart, dayPanchanga, initEphemeris, mergeCalcSettings, vedicDayPanchanga } from '@engine/index'
+import { AV_CONTRIBUTORS, bavOffsetsHoldOf, ekadhipatyaShodhana, KAKSHYA_SOURCE, occupiedSigns, shodhanaTraceOf, trikonaShodhana, type AvSigns } from '../../src/engine/ashtakavarga'
 import { ashtakoota, computeMatch as engineMatch, moonProfile } from '../../src/engine/matching'
 import { createMockApi } from '../../src/renderer/src/mock/mockApi'
 import { MOCK_DEFAULT_CALC_SETTINGS } from '../../src/renderer/src/mock/defaults'
-import { mockAshtakoota, mockDayPanchanga, mockDayWindow, mockMatch, mockMoonProfile } from '../../src/renderer/src/mock/engineLite'
+import { mockAshtakoota, mockBavOffsetsHold, mockDayPanchanga, mockDayWindow, mockMatch, mockMoonProfile } from '../../src/renderer/src/mock/engineLite'
 import { doshaRows, kootaRows, kujaHalf, moonFacts, sameMoment, warningNotes } from '../../src/renderer/src/model/compare'
 
 const INPUT: ChartInput = {
@@ -19,6 +20,11 @@ const INPUT: ChartInput = {
   dateTime: { year: 1990, month: 5, day: 14, hour: 10, minute: 30, second: 0 },
   place: { name: 'Ujjain', lat: 23.18, lon: 75.78, elevation: 494, tz: 'Asia/Kolkata' },
   timeMode: 'zone',
+}
+/** The signs a chart's Aṣṭakavarga is computed from: each contributor's D1 sign, the Lagna's for `As` (IR-AV §4.1). */
+const avSignsOf = (c: ChartResult): AvSigns => {
+  const b = c.bodies
+  return { Su: b.Su.sign, Mo: b.Mo.sign, Ma: b.Ma.sign, Me: b.Me.sign, Ju: b.Ju.sign, Ve: b.Ve.sign, Sa: b.Sa.sign, As: c.lagna.sign }
 }
 
 describe('mock API time inputs', () => {
@@ -39,6 +45,28 @@ describe('mock API time inputs', () => {
     const expected = { ok: false, error: { code: 'NOT_IMPLEMENTED', message } }
     expect(await api.resolveTime({ input, settings })).toEqual(expected)
     expect(await api.computeChart({ input, settings })).toEqual(expected)
+  })
+  // astro-core §4.5 "Vectors" (Port-C rulings C87 and C123): the preview offers the engine's clocks, at the periods'
+  // ends and the cities' radius; Madras time only for readings from 1870 to 1905 (C123-02 and C123-04 its ends)
+  it.each([
+    ['C87-02', [1948, 12, 31, 23, 59], [22.56263, 88.36304], ['Calcutta', 'IST', 'LMT']],
+    ['C87-03', [1949, 1, 1, 0, 0], [22.56263, 88.36304], ['IST', 'LMT']],
+    ['C87-06', [1955, 12, 31, 23, 59], [19.07283, 72.88261], ['Bombay', 'IST', 'LMT']],
+    ['C87-07', [1956, 1, 1, 0, 0], [19.07283, 72.88261], []],
+    ['C87-14', [1945, 10, 14, 23, 59], [28.65195, 77.23149], ['IST', 'WarTime', 'LMT']],
+    ['C87-15', [1945, 10, 15, 0, 0], [28.65195, 77.23149], ['IST', 'LMT']],
+    ['C87-20', [1900, 6, 1, 12, 0], [23.011391, 88.36304], ['Calcutta', 'Madras', 'IST', 'LMT']],
+    ['C87-21', [1900, 6, 1, 12, 0], [23.01319, 88.36304], ['Madras', 'IST', 'LMT']],
+    ['C87-22', [1900, 6, 1, 12, 0], [19.521591, 72.88261], ['Bombay', 'Madras', 'IST', 'LMT']],
+    ['C87-23', [1900, 6, 1, 12, 0], [19.52339, 72.88261], ['Madras', 'IST', 'LMT']],
+    ['C123-02', [1870, 1, 1, 0, 0], [28.65195, 77.23149], ['Madras', 'IST', 'LMT']],
+    ['C123-04', [1906, 1, 1, 0, 0], [28.65195, 77.23149], ['IST', 'LMT']],
+  ] as const)('%s: the historical clocks of %j at %j are %j (astro-core §4.5, C87 and C123)', async (_id, [year, month, day, hour, minute], [lat, lon], labels) => {
+    const input: ChartInput = { ...INPUT, dateTime: { year, month, day, hour, minute, second: 0 }, place: { ...INPUT.place, lat, lon } }
+    const r = await api.resolveTime({ input, settings })
+    if (!r.ok) throw new Error(r.error.message)
+    expect(r.value.historicalAlternatives.map((a) => a.label)).toEqual(labels)
+    expect(r.value.warnings.some((w) => w.code === 'TIME_INDIA_HISTORICAL')).toBe(labels.length > 0)
   })
   it('an unknown birth time computes at local noon with the engine’s unknown-time shape (INT-R w2a item 12)', async () => {
     const input = { ...INPUT, timeKnown: false }
@@ -229,6 +257,40 @@ describe('mock API time inputs', () => {
     expect(L.saturn.ashtama.raw.every((x) => x.house === 8)).toBe(true)
   })
 
+  // Added (Port-C close-out, hub problem 1): transitLedger built its natal chart without the unknown-time record, so
+  // `saturnByMoonSign` was always [] in the preview, which under transits §4.6 (INV-T10) says one Moon sign.
+  it('the transit ledger under an unknown birth time: Saturn’s zones from each Moon sign of the day (mock of transits §4.6)', async () => {
+    const chennai = { name: 'Chennai', lat: 13.0878, lon: 80.2785, elevation: 6, tz: 'Asia/Kolkata' }
+    const input = (dateTime: ChartInput['dateTime'], timeKnown: boolean): ChartInput => ({ name: 'x', dateTime, place: chennai, timeMode: 'zone', timeKnown })
+    const noon = (day: number): ChartInput['dateTime'] => ({ year: 1987, month: 8, day, hour: 12, minute: 0, second: 0 })
+    // The Indian Standard Time clock of an instant (1987: UTC + 5:30 all year).
+    const ist = (jdUt: number): ChartInput['dateTime'] => {
+      const d = new Date((jdUt - 2440587.5) * 86_400_000 + 330 * 60_000)
+      return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: d.getUTCHours(), minute: d.getUTCMinutes(), second: 0 }
+    }
+    const [start, end] = [2460676.5, 2462502.5] // 2025-01-01 to 2030-01-01, 0h UT
+    const ledger = async (i: ChartInput) => {
+      const r = await api.transitLedger({ input: i, settings, startJdUt: start, endJdUt: end, bodies: ['Sa'], coalesceKey: 'test' })
+      if (!r.ok) throw new Error(r.error.message)
+      return r.value
+    }
+    const c = await api.computeChart({ input: input(noon(24), false), settings })
+    if (!c.ok) throw new Error(c.error.message)
+    const alternatives = c.value.unknownTime?.moonSigns ?? []
+    expect(alternatives.map((a) => a.value)).toEqual([3, 4])
+    const L = await ledger(input(noon(24), false))
+    expect(L.saturnByMoonSign.map((e) => e.moonSign)).toEqual([3, 4])
+    for (const [i, e] of L.saturnByMoonSign.entries()) {
+      // The same birth at a clock time inside the alternative: a known time, one Moon sign, the zones counted from it.
+      const known = await ledger(input(ist((alternatives[i]!.start + alternatives[i]!.end) / 2), true))
+      expect([known.natal.moonSign, known.saturnByMoonSign]).toEqual([e.moonSign, []])
+      expect({ ...e.sadeSati, basis: 'sign' }).toEqual(known.saturn.sadeSati)
+      expect([e.ashtama, e.kantaka, e.dhaiya]).toEqual([known.saturn.ashtama, known.saturn.kantaka, known.saturn.dhaiya])
+    }
+    expect((await ledger(input(noon(24), true))).saturnByMoonSign).toEqual([])
+    expect((await ledger(input(noon(23), false))).saturnByMoonSign).toEqual([])
+  })
+
   // Added (INT-R w2a f2, prior item 12): computeMatch answered NOT_IMPLEMENTED while views/Compare.tsx calls it, so the
   // preview's Compare route could only show the error. The mock now matches the two charts it computes, in the
   // engine's tables and formats, and the Compare model reads every part of the answer.
@@ -310,6 +372,155 @@ describe('mock API time inputs', () => {
     }
     expect(n).toBeGreaterThan(250)
     expect(Object.values(seen).every((x) => x > 0)).toBe(true)
+  })
+
+  it('the Aṣṭakavarga carries AV3 and AV4 as the engine’s does: its kakṣyā source, offsets that rotate to its prastāra, and the flag that says so (IC §7.3)', async () => {
+    for (const timeKnown of [true, false]) {
+      for (const bavVariant of ['bphs', 'varahamihira', 'bphsLiteralText'] as const) {
+        const s = { ...settings, strength: { ...settings.strength, ashtakavarga: { ...settings.strength.ashtakavarga, bavVariant } } }
+        const r = await api.computeChart({ input: { ...INPUT, timeKnown }, settings: s })
+        if (!r.ok) throw new Error(r.error.message)
+        const c = r.value
+        const av = c.ashtakavarga
+        const at = `${bavVariant}, time ${timeKnown ? 'known' : 'unknown'}`
+        expect(av.kakshyaSource, at).toBe(KAKSHYA_SOURCE)
+        const o = av.bavOffsets
+        if (o === undefined) throw new Error(`no bavOffsets: ${at}`)
+        expect(o.variant, at).toBe(bavVariant)
+        expect(Object.keys(o.table), at).toEqual([...SEVEN_PLANET_IDS])
+        const sign = avSignsOf(c)
+        for (const t of SEVEN_PLANET_IDS) {
+          expect(Object.keys(o.table[t] ?? {}), `${at}: ${t}`).toEqual([...AV_CONTRIBUTORS])
+          for (const k of AV_CONTRIBUTORS) {
+            const hs = o.table[t]?.[k] ?? []
+            expect(hs.length, `${at}: ${t} ${k}`).toBeGreaterThan(0)
+            expect(hs, `${at}: ${t} ${k}: ascending, distinct, 1…12`).toEqual([...new Set(hs)].filter((h) => Number.isInteger(h) && h >= 1 && h <= 12).sort((a, b) => a - b))
+            // IR-AV §4's identity: house h from the contributor's sign is the sign (sign + h − 1) mod 12
+            const row = Array.from({ length: 12 }, (_, x) => (hs.includes(((x - sign[k] + 12) % 12) + 1) ? 1 : 0))
+            expect(row, `${at}: ${t} ${k}`).toEqual(av.prastara[t][k])
+          }
+        }
+        // IR-AV §4.1 (ruling C92; §14 item 18): the flag is present with the offsets and true, as the engine's rule
+        // reads the same fields; S10 offers the Stamp only where it is true
+        expect(av.bavOffsetsHold, at).toBe(true)
+        expect(bavOffsetsHoldOf(av.prastara, o.table, sign), at).toBe(true)
+      }
+    }
+  })
+
+  // IR-AV §4.1 (ruling C92): the flag is read from the result's fields, never a constant. On the mock's own chart each
+  // fault IR-AV §11 lists makes the mock's rule false, as it makes the engine's `bavOffsetsHoldOf` false on the same
+  // input: every prastāra cell flipped alone, every house dropped alone, a house added to every list, a list out of
+  // order, a repeated house, a house 0, 13 or 1.5, a cell of 2 where no house is listed, each contributor's sign moved by
+  // one, a missing list and a missing row. A sign of 12, −1, 1.5 or NaN makes both throw `houseFrom`'s RangeError
+  // (IR-AV §11; §14 item 19), never read modulo 12 as another sign.
+  it('the flag bavOffsetsHold is the engine’s rule over the mock’s fields: false, with the engine’s, for each fault in its prastāra, table or signs', async () => {
+    type Table = Record<string, Record<string, number[]>>
+    const r = await api.computeChart({ input: INPUT, settings })
+    if (!r.ok) throw new Error(r.error.message)
+    const av = r.value.ashtakavarga
+    const o = av.bavOffsets
+    if (o === undefined) throw new Error('no bavOffsets')
+    const sign = avSignsOf(r.value)
+    expect(mockBavOffsetsHold(av.prastara, o.table, sign)).toBe(true)
+    let faults = 0
+    const fails = (what: string, p: AshtakavargaResult['prastara'], t: Table, g: AvSigns = sign): void => {
+      expect([mockBavOffsetsHold(p, t, g), bavOffsetsHoldOf(p, t, g)], what).toEqual([false, false])
+      faults++
+    }
+    const withList = (T: string, C: string, hs: number[]): Table => {
+      const t = structuredClone(o.table)
+      const row = t[T]
+      if (row === undefined) throw new Error(T)
+      row[C] = hs
+      return t
+    }
+    let houseCount = 0
+    for (const T of SEVEN_PLANET_IDS) {
+      for (const C of AV_CONTRIBUTORS) {
+        const hs = o.table[T]?.[C] ?? []
+        houseCount += hs.length
+        for (let s = 0; s < 12; s++) {
+          const p = structuredClone(av.prastara)
+          p[T][C][s] = 1 - (p[T][C][s] ?? 0)
+          fails(`${T}.${C} cell ${s} flipped`, p, o.table)
+        }
+        for (const h of hs) fails(`${T}.${C} house ${h} dropped`, av.prastara, withList(T, C, hs.filter((x) => x !== h)))
+        const add = Array.from({ length: 12 }, (_, x) => x + 1).find((h) => !hs.includes(h))
+        if (add === undefined) throw new Error(`${T}.${C} lists every house`)
+        fails(`${T}.${C} house ${add} added`, av.prastara, withList(T, C, [...hs, add].sort((a, b) => a - b)))
+      }
+    }
+    const suSu = o.table['Su']?.['Su'] ?? []
+    fails('Su.Su out of order', av.prastara, withList('Su', 'Su', [...suSu].reverse()))
+    fails('Su.Su a repeated house', av.prastara, withList('Su', 'Su', [suSu[0] ?? 1, ...suSu]))
+    for (const h of [0, 13, 1.5]) fails(`Su.Su house ${h}`, av.prastara, withList('Su', 'Su', [...suSu, h].sort((a, b) => a - b)))
+    const two = structuredClone(av.prastara)
+    const empty = two.Su.Su.indexOf(0)
+    expect(empty).toBeGreaterThanOrEqual(0)
+    two.Su.Su[empty] = 2
+    fails(`Su.Su a cell of 2 in sign ${empty}, where no house is listed`, two, o.table)
+    for (const C of AV_CONTRIBUTORS) fails(`${C}'s sign moved by one`, av.prastara, o.table, { ...sign, [C]: (sign[C] + 1) % 12 })
+    const noMeAs = structuredClone(o.table)
+    delete noMeAs['Me']?.['As']
+    fails('no list for Me.As', av.prastara, noMeAs)
+    const noVe = structuredClone(o.table)
+    delete noVe['Ve']
+    fails('no row for Ve', av.prastara, noVe)
+    expect(faults).toBe(7 * 8 * 12 + houseCount + 7 * 8 + 2 + 3 + 1 + 8 + 2)
+    for (const bad of [12, -1, 1.5, Number.NaN]) {
+      const g = { ...sign, Su: bad }
+      const refused = new RangeError('refSign must be a sign index 0..11')
+      expect(() => mockBavOffsetsHold(av.prastara, o.table, g), `mock, Su's sign ${bad}`).toThrow(refused)
+      expect(() => bavOffsetsHoldOf(av.prastara, o.table, g), `engine, Su's sign ${bad}`).toThrow(refused)
+    }
+  })
+
+  // S10's request (IN-kakshya §12): the preview's Śodhana account. The mock reduces its own BAV rows by the engine's
+  // rules, so on the mock's rows and signs its trikona and ekādhipatya rows and its AV2 trace (IR-AV §3) equal what the
+  // engine's functions give, branch for branch, under every śodhana setting; an unknown birth time has no trace (§3.5).
+  it('the Aṣṭakavarga carries AV2 as the engine’s does: the śodhana rows and trace the engine’s functions give on the mock’s own rows', async () => {
+    const av0 = settings.strength.ashtakavarga
+    const variants = [
+      av0,
+      { ...av0, trikona: { twoZerosRule: 'zeroThird' as const } },
+      { ...av0, ekadhipatya: { ...av0.ekadhipatya, emptyGreaterRule: 'subtractOccupied' as const, equalOneOccupied: 'noChange' as const } },
+      ...(['planetsLagna', 'planetsNodes', 'planetsOnly'] as const).map((occupants) => ({ ...av0, ekadhipatya: { ...av0.ekadhipatya, occupants } })),
+    ]
+    const seen = { trikona: new Set<string>(), ekadhipatya: new Set<string>(), nodes: 0 }
+    for (const av of variants) {
+      const s: CalcSettings = { ...settings, strength: { ...settings.strength, ashtakavarga: av } }
+      for (let i = 0; i < 40; i++) {
+        const input: ChartInput = { ...INPUT, dateTime: { ...INPUT.dateTime, year: 1950 + i, month: 1 + (i % 12), hour: (5 * i) % 24 } }
+        const r = await api.computeChart({ input, settings: s })
+        if (!r.ok) throw new Error(r.error.message)
+        const c = r.value
+        const b = c.bodies
+        const signs = { Su: b.Su.sign, Mo: b.Mo.sign, Ma: b.Ma.sign, Me: b.Me.sign, Ju: b.Ju.sign, Ve: b.Ve.sign, Sa: b.Sa.sign, As: c.lagna.sign, Ra: b.Ra.sign, Ke: b.Ke.sign }
+        const occupied = occupiedSigns(signs, av.ekadhipatya.occupants)
+        for (const t of SEVEN_PLANET_IDS) {
+          expect(c.ashtakavarga.trikona[t], `${t} trikona`).toEqual(trikonaShodhana(c.ashtakavarga.bav[t], av.trikona.twoZerosRule))
+          expect(c.ashtakavarga.ekadhipatya[t], `${t} ekādhipatya`).toEqual(ekadhipatyaShodhana(c.ashtakavarga.trikona[t], occupied, av.ekadhipatya))
+        }
+        const trace = c.ashtakavarga.shodhanaTrace
+        expect(trace).toEqual(shodhanaTraceOf(c.ashtakavarga.bav, signs, av))
+        for (const rec of Object.values(trace ?? {}).flat()) {
+          seen.trikona.add(rec.trikona.branch)
+          seen.ekadhipatya.add(rec.ekadhipatya.branch)
+          if (rec.ekadhipatya.nodes !== undefined) seen.nodes += 1
+        }
+      }
+    }
+    // the walk is not vacuous: every ekādhipatya branch and the nodes' alternative occur. The mock's rows never hold two
+    // zeros in one trine, so its trikona takes the other three branches only (zeroThird changes nothing on them)
+    expect([...seen.trikona].sort()).toEqual(['allEqual', 'subtractSmallest', 'zero'])
+    expect([...seen.ekadhipatya].sort()).toEqual([
+      'bothEmptyEqual', 'bothEmptyUnequal', 'bothOccupied', 'emptyEqualKept', 'emptyEqualToZero', 'emptyGreaterMadeEqual', 'emptyGreaterReduced', 'emptySmaller', 'occupiedKept', 'oneLord', 'zero',
+    ])
+    expect(seen.nodes).toBeGreaterThan(0)
+    const unknown = await api.computeChart({ input: { ...INPUT, timeKnown: false }, settings })
+    if (!unknown.ok) throw new Error(unknown.error.message)
+    expect(unknown.value.ashtakavarga.shodhanaTrace).toBeUndefined()
   })
 
   it('a channel only the app gives says the browser preview lacks it, never "not available yet"', async () => {

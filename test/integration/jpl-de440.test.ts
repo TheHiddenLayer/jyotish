@@ -119,11 +119,15 @@ describe.skipIf(IN_ENV !== undefined)('app vs JPL DE440 (committed fixture, astr
     }
   })
 
-  it('TRUE_CITRA: DE440 apparent Spica − app TRUE_CITRA ayanamsa = 180° (§2.3)', () => {
+  it('TRUE_CITRA: DE440 apparent Spica − app TRUE_CITRA ayanamsa = 180° plus Spica\'s light deflection, and so is the app\'s Spica (§2.3, §2.2.1, C1)', () => {
+    // d, Spica's light deflection by the Sun (SE's, `spica_deflection`): under C1 the ayanāṃśa leaves it out, so an
+    // apparent Spica (DE440's, which keeps it, and the app's) stands at 180° plus it: −0.0061″ at r000, −0.077″ at r130
+    // (the Sun 5.3° from Spica; pyswisseph 2.10.03), at most about 0.11″ in size near the Sun.
     for (const c of cases) {
       const a = get(c.id)
-      expect(errArcsec(180, c.de440_true_ecliptic_of_date.Spica, a.ayan_true_citra), c.id).toBeLessThan(TOL_SPICA)
-      expect(Math.abs(signedDiff(a.spica_true_citra, 180)) * 3600, c.id).toBeLessThan(6e-5)
+      const d = a.spica_deflection
+      expect(errArcsec(180 + d, c.de440_true_ecliptic_of_date.Spica, a.ayan_true_citra), c.id).toBeLessThan(TOL_SPICA)
+      expect(Math.abs(signedDiff(a.spica_true_citra, 180) - d) * 3600, c.id).toBeLessThan(6e-5)
     }
   })
 })

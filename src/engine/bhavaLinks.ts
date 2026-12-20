@@ -30,22 +30,62 @@ import { TimeError } from './time'
 import { type CancelSignal, TransitError } from './transits'
 
 type Reference = BhavaLinks['reference']
-type ReasonKind = BhavaLinkLord['reasons'][number]['kind']
+type Reason = BhavaLinkLord['reasons'][number]
+type DusthanaReason = Extract<Reason, { kind: 'dusthana' }>
+/** §5: the number of a `dusthana` source string in the table's cell. */
+export type DusthanaString = 1 | 2 | 3 | 4 | 5 | 6 | 7
 
 /** §5: the rule line of the table, one fixed string per reference. */
 const SOURCE: Readonly<Record<Reference, string>> = {
-  lagna: 'lords BPHS 4.6–4.24; dṛṣṭi BPHS 26.2–5; nodes BPHS 34.16; 6/8/12 counted from the bhāva PD 15.4, 15.7, 15.20, with the graha in it PD 15.5; matter varga BPHS 7.1–8',
-  moon: 'BPHS 74.5–9 (from the Candra lagna); lords BPHS 4.6–4.24; dṛṣṭi BPHS 26.2–5; nodes BPHS 34.16; 6/8/12 counted from the bhāva PD 15.4, 15.7, 15.20, with the graha in it PD 15.5; matter varga BPHS 7.1–8',
+  lagna: "lords BPHS 4.6–4.24; dṛṣṭi BPHS 26.2–5; nodes BPHS 34.16; 6/8/12 counted from the bhāva PD 15.4, 15.7, 15.20, with the graha in it PD 15.5, the 6th and 8th lords and the 8th lord's exceptions BPHS 34.2–7; matter varga BPHS 7.1–8",
+  moon: "BPHS 74.5–9 (from the Candra lagna); lords BPHS 4.6–4.24; dṛṣṭi BPHS 26.2–5; nodes BPHS 34.16; 6/8/12 counted from the bhāva PD 15.4, 15.7, 15.20, with the graha in it PD 15.5, the 6th and 8th lords and the 8th lord's exceptions BPHS 34.2–7; matter varga BPHS 7.1–8",
 }
 
 /**
- * §5, §10 Q3: the `dusthana` reason's source. The count from the bhāva is PD 15.4, 15.7 and 15.20's; PD 15.5 states harm
- * only when such a lord occupies the bhāva, so it is cited exactly then; lordship alone is the rail's own design [IMPL].
+ * §5, §10 Q3: the `dusthana` reason's seven sources, keyed by their number in §5's table, each with the qualifier that
+ * marks the rail (ruling C5); string 7 here is its form with `rules`, and `KONA_LORD_IN_BHAVA` its form without. The
+ * count from the bhāva is PD 15.4, 15.7 and 15.20's. BPHS 34.2–7 excepts the Sun's and the Moon's 8th lordship and an
+ * 8th lord that also owns a koṇa (`'excepted'`). PD 15.5 states harm only when such a lord occupies the bhāva, so it is
+ * cited exactly then, outside the exceptions and one case: a 6th or 12th lord in the bhāva that also owns a koṇa from it
+ * is named by PD 15.5 for the bhāva's annihilation and stands against it (`'disputed'`), cited by the book that names it
+ * in its own words (ruling C54): PD 15.1 for the bhāva's own lord, BPHS 34.2–7 ("The Lord of a Kon will give auspicious
+ * results", applied from the bhāva) for the lord of its 5th or 9th. Otherwise BPHS 34.2–7 states the harm of the 6th
+ * lord and of the 8th lord (one that also owns the 3rd, 7th or 11th) by lordship alone. Lordship alone is the rail's own
+ * design (`'disputed'`) for a 6th lord that also owns a koṇa, on which BPHS 34's per-Lagna lines disagree, and for the
+ * 12th, whose lord's effects BPHS 34.2–7 makes depend on association.
  */
-const DUSTHANA_SOURCE = {
-  lordshipAlone: 'lordship alone (IR-DA §10 Q3); counted from the bhāva PD 15.4, 15.7, 15.20',
-  inTheBhava: 'PD 15.5: with the graha in the bhāva; counted from the bhāva PD 15.4, 15.7, 15.20',
-} as const
+const DUSTHANA_CITATIONS = {
+  1: { source: 'BPHS 34.2–7: the exception for the Sun or the Moon as 8th lord; counted from the bhāva PD 15.4, 15.7, 15.20', qualifier: 'excepted' },
+  2: { source: 'BPHS 34.2–7: the exception for an 8th lord that also rules the 1st, 5th or 9th from the bhāva; counted from the bhāva PD 15.4, 15.7, 15.20', qualifier: 'excepted' },
+  3: { source: 'PD 15.5: with the graha in the bhāva; counted from the bhāva PD 15.4, 15.7, 15.20', qualifier: null },
+  4: { source: 'BPHS 34.2–7: the lord of the 6th; counted from the bhāva PD 15.4, 15.7, 15.20', qualifier: null },
+  5: { source: 'BPHS 34.2–7: an 8th lord that also rules the 3rd, 7th or 11th from the bhāva; counted from the bhāva PD 15.4, 15.7, 15.20', qualifier: null },
+  6: { source: 'lordship alone (IR-DA §10 Q3); counted from the bhāva PD 15.4, 15.7, 15.20', qualifier: 'disputed' },
+  7: { source: "PD 15.1 against PD 15.5: the bhāva's own lord in the bhāva (IR-DA §10 Q3); counted from the bhāva PD 15.4, 15.7, 15.20", qualifier: 'disputed' },
+} as const satisfies Record<DusthanaString, Pick<DusthanaReason, 'source' | 'qualifier'>>
+
+/** §5: string 7 without `rules`, a lord of the bhāva's 5th or 9th in it, the lord of a koṇa BPHS 34.2–7 names (ruling C54). */
+const KONA_LORD_IN_BHAVA = {
+  source: 'BPHS 34.2–7 against PD 15.5: a lord of the 5th or 9th from the bhāva in the bhāva (IR-DA §10 Q3); counted from the bhāva PD 15.4, 15.7, 15.20',
+  qualifier: 'disputed',
+} as const satisfies Pick<DusthanaReason, 'source' | 'qualifier'>
+
+/**
+ * §5: the number (1 to 7) of the string a `dusthana` reason's source is, for the dump's `dusthana_source` (§7.1); both
+ * forms of string 7 are 7 (the entry's `rules` names the form).
+ */
+export function dusthanaSourceNumber(source: string): DusthanaString {
+  if (source === KONA_LORD_IN_BHAVA.source) return 7
+  for (const n of [1, 2, 3, 4, 5, 6, 7] as const) if (DUSTHANA_CITATIONS[n].source === source) return n
+  throw new RangeError(`bhavaLinks: not one of IR-DA §5's duḥsthāna sources: ${source}`)
+}
+
+/**
+ * §5: the koṇas counted from the bhāva (the 1st, 5th and 9th). Their lordship excepts an 8th lord (BPHS 34.2–7), sets PD
+ * 15.1 (the 1st) or BPHS 34.2–7 (the 5th or 9th) against PD 15.5 for a 6th or 12th lord in the bhāva, and makes a 6th
+ * lord's source outside it lordship alone (§10 Q3).
+ */
+const KONAS = [1, 5, 9] as const
 
 /** §2.5: the matter varga of the 7th and of the 10th (BPHS 7.1–8); every other bhāva has none. */
 const MATTER_VARGA: Readonly<Partial<Record<number, { varga: VargaKey; source: string }>>> = {
@@ -88,6 +128,25 @@ function aspectSource(g: PlanetId, settings: CalcSettings): string {
 function rulesDusthanaFrom(g: PlanetId, xSign: number): 6 | 8 | 12 | null {
   for (const k of DUSTHANAS) if (SIGN_LORD[kthSign(xSign, k)] === g) return k
   return null
+}
+
+/**
+ * §5: the `dusthana` reason's source and qualifier, the string (by its §5 number) of the first of §5's eight steps that
+ * applies: BPHS 34.2–7's exceptions for an 8th lord; for a 6th or 12th lord in the bhāva that also rules a koṇa from it,
+ * PD 15.1 against PD 15.5 as the bhāva's own lord and BPHS 34.2–7 against PD 15.5 as the lord of its 5th or 9th (string
+ * 7's two forms, ruling C54); PD 15.5; lordship alone for a 6th lord that also rules a koṇa; BPHS 34.2–7's 6th and 8th
+ * lords; lordship alone for the 12th. An 8th lord past the exceptions always rules the 3rd, 7th or 11th from the bhāva
+ * as its other sign (§5's table of the twelve signs).
+ */
+function dusthanaCitation(g: PlanetId, k: 6 | 8 | 12, xSign: number, occupies: boolean): Pick<DusthanaReason, 'source' | 'qualifier'> {
+  const rulesKona = KONAS.some((j) => SIGN_LORD[kthSign(xSign, j)] === g)
+  if (k === 8 && (g === 'Su' || g === 'Mo')) return DUSTHANA_CITATIONS[1]
+  if (k === 8 && rulesKona) return DUSTHANA_CITATIONS[2]
+  // k is 6 or 12 here (an 8th lord that rules a koṇa is step 2's); the koṇa is the 1st exactly when g rules the bhāva
+  if (occupies && rulesKona) return lordOf(xSign) === g ? DUSTHANA_CITATIONS[7] : KONA_LORD_IN_BHAVA
+  if (occupies) return DUSTHANA_CITATIONS[3]
+  if (k === 6) return DUSTHANA_CITATIONS[rulesKona ? 6 : 4]
+  return DUSTHANA_CITATIONS[k === 8 ? 5 : 6]
 }
 
 /** §2.5: the varga sign of a point in the chart's own `vargas` (D9 and D10 are always charted). */
@@ -142,9 +201,9 @@ export function bhavaLinksFrom(chart: ChartResult, reference: Reference, setting
       const aspectsLx = g !== L && aspects(g, gSign, lSign, settings)
       const dusthana = rulesDusthanaFrom(g, Xs)
       if (!(rules || occupies || nodeWithLord || aspectsX || conjunctLx || aspectsLx || dusthana !== null)) continue
-      // §2.4, §5: one reason per true flag, then the dusthana, in this order
-      const reasons: BhavaLinkLord['reasons'] = []
-      const add = (kind: ReasonKind, text: string, source: string): void => {
+      // §2.4, §5: one reason per true flag, then the `dusthana` reason, in this order
+      const reasons: Reason[] = []
+      const add = (kind: Exclude<Reason, DusthanaReason>['kind'], text: string, source: string): void => {
         reasons.push({ kind, text, source })
       }
       const G = nameOf(g)
@@ -154,7 +213,7 @@ export function bhavaLinksFrom(chart: ChartResult, reference: Reference, setting
       if (aspectsX) add('aspects', `${G} aspects house ${x} from ${words}`, aspectSource(g, settings))
       if (conjunctLx) add('conjunctLx', `${G} is with ${nameOf(L)}, lord of house ${x} from ${words}`, 'conjunct, same sign (astro-core §5.2)')
       if (aspectsLx) add('aspectsLx', `${G} aspects ${nameOf(L)}, lord of house ${x} from ${words}`, aspectSource(g, settings))
-      if (dusthana !== null) add('dusthana', `${G} rules the ${dusthana}th from house ${x}`, occupies ? DUSTHANA_SOURCE.inTheBhava : DUSTHANA_SOURCE.lordshipAlone)
+      if (dusthana !== null) reasons.push({ kind: 'dusthana', text: `${G} rules the ${dusthana}th from house ${x}`, ...dusthanaCitation(g, dusthana, Xs, occupies) })
       // §2.3: `indirect` stays empty until a source names the star-lord and dispositor links (§10 Q5)
       lords[g] = { rules, occupies, nodeWithLord, aspects: aspectsX, conjunctLx, aspectsLx, rulesDusthanaFromX: dusthana, reasons, indirect: [] }
     }

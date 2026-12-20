@@ -5,18 +5,20 @@
  * Each series is a list of patches of uniform samples, a value and its rate per day at each instant, on the
  * epoch-anchored grid of §2.1, with a declared maximum error. The instrument kit draws between two samples by cubic
  * Hermite (IK §3, IR-SKY §2.4) and never extrapolates. Every sample is the chart's own position function at that
- * instant (`siderealPosition`, astro-core §2–§3), except the true node's rate, a central difference (§3.2). A series is
- * not a motion state and not a boundary source (§3.7): stations, retrograde spans and crossing instants come from the
- * transit ledger.
+ * instant (`siderealPosition`, astro-core §2–§3), except the true node's rate, a central difference (§3.2). Apart from
+ * `ElongationSeries.sense` (§3.5), a series is not a motion state and not a boundary source (§3.7): stations,
+ * retrograde spans and crossing instants come from the transit ledger.
  */
 import type {
   BodySeries,
   CalcSettings,
   ElongationSeries,
   ElongPatch,
+  ElongSense,
   EphemerisRange,
   GeoPosition,
   LonPatch,
+  Place,
   PlanetId,
   SeriesBasis,
   SunMoonPatch,
@@ -30,6 +32,7 @@ import { effectiveCalendarAyanamsa } from '@shared/settings'
 import { ephemerisRange, moonPhase, siderealPosition, type RawEcliptic } from './ephemeris'
 import { norm, placeGeo, signedDiff } from './math'
 import { calendarSettings } from './panchanga'
+import { legSense, SYNODIC_BODIES } from './synodic'
 import { TRANSIT_MAX_WINDOW_DAYS, type CancelSignal } from './transits'
 
 // ---------------------------------------------------------------------------------------------------
@@ -198,6 +201,138 @@ function maxErrorOf(body: PlanetId, settings: CalcSettings): number {
   return (settings.core.positions.topocentric ? MAX_ERROR_TOPOCENTRIC : MAX_ERROR_GEOCENTRIC)[body]
 }
 
+/** One GO4 computation over a checked window (§3): its cancel flag, and its series and elongations by body. */
+interface Go4Run {
+  ctx: Ctx
+  series(body: PlanetId): BodySeries
+  elongation(s: BodySeries): ElongationSeries
+}
+
+/**
+ * §3.2–§3.5 over [S, E] (checked by the caller, §3.1) on `settings`, the observer `place` read only under topocentric
+ * positions (T §1.2). Reads the cancel flag first (§2.3). The series of one run share their samples: Ketu takes
+ * Rāhu's, and the Sun's samples on each step's grid serve its own series and every elongation on that step. An instant
+ * that another step's grid has already sampled is taken from there, not evaluated again. Likewise the geocentric Sun
+ * speed that `sense` evaluates at an instant serves every body's `sense` there (§3.5).
+ */
+function go4Run(S: number, E: number, settings: CalcSettings, place: Place, range: EphemerisRange, signal: CancelSignal | undefined): Go4Run {
+  const ctx: Ctx = { signal, evals: 0 }
+  checkCancel(ctx)
+  const topocentric = settings.core.positions.topocentric
+  const geo = topocentric ? placeGeo(place) : null
+  const P = (t: number, body: PlanetId): RawEcliptic => position(ctx, t, body, settings, geo)
+
+  /** The patches of the grid of step h (§2.1), the sample at each instant `t0 + j·stepDays` being `at(t)`. */
+  const patchesOn = (h: number, at: (t: number) => Sample): LonPatch[] =>
+    grid(S, E, h, range).map((g) => {
+      const lon: number[] = []
+      const speed: number[] = []
+      for (const t of instants(g)) {
+        const x = at(t)
+        lon.push(x.lon)
+        speed.push(x.speed)
+      }
+      return { t0: g.t0, stepDays: g.stepDays, n: g.n, lon, speed }
+    })
+  const chart = (body: Exclude<PlanetId, 'Ke'>) => (t: number): Sample => {
+    const p = P(t, body)
+    return { lon: p.lon, speed: p.speedLon }
+  }
+
+  /**
+   * The upper end of the last central difference. On the topocentric grid (h = 1/4) it is the lower end of the next
+   * sample's, bit for bit, so its longitude is read here, not evaluated again (§3.2, §9.2).
+   */
+  let upper: { t: number; lon: number } | null = null
+  /** §3.2 Rāhu: the chart's values; with the true node the speed is the central difference, one-sided at a range end. */
+  const rahu = (t: number): Sample => {
+    const p = P(t, 'Ra')
+    if (settings.core.nodes.type === 'mean') return { lon: p.lon, speed: p.speedLon }
+    const lo = Math.max(t - NODE_RATE_HALF_DAYS, range.jdUtMin)
+    const hi = Math.min(t + NODE_RATE_HALF_DAYS, range.jdUtMax)
+    const lonLo = upper !== null && upper.t === lo ? upper.lon : P(lo, 'Ra').lon
+    upper = { t: hi, lon: P(hi, 'Ra').lon }
+    return { lon: p.lon, speed: signedDiff(upper.lon, lonLo) / (hi - lo) }
+  }
+  let rahuPatches: LonPatch[] | null = null
+
+  /** §3.5: the Sun's patches by step. */
+  const sunByStep = new Map<number, LonPatch[]>()
+  const sunChart = chart('Su')
+  const sunAt = (t: number): Sample => {
+    for (const patches of sunByStep.values()) {
+      for (const p of patches) {
+        const j = Math.round((t - p.t0) / p.stepDays)
+        if (j >= 0 && j < p.n && p.t0 + j * p.stepDays === t) return { lon: p.lon[j]!, speed: p.speed[j]! }
+      }
+    }
+    return sunChart(t)
+  }
+  const sunOn = (h: number): LonPatch[] => {
+    let patches = sunByStep.get(h)
+    if (patches === undefined) {
+      patches = patchesOn(h, sunAt)
+      sunByStep.set(h, patches)
+    }
+    return patches
+  }
+
+  /** §3.5 `sense`: the geocentric basis of r, and the geocentric Sun's speed by instant, evaluated once per run. */
+  const geocentric: CalcSettings = topocentric
+    ? { ...settings, core: { ...settings.core, positions: { ...settings.core.positions, topocentric: false } } }
+    : settings
+  const geoSunSpeed = new Map<number, number>()
+  const geoSunSpeedAt = (t: number): number => {
+    let v = geoSunSpeed.get(t)
+    if (v === undefined) {
+      v = position(ctx, t, 'Su', geocentric, null).speedLon
+      geoSunSpeed.set(t, v)
+    }
+    return v
+  }
+
+  const patchesOf = (body: PlanetId): LonPatch[] => {
+    const h = stepOf(body, topocentric)
+    if (body === 'Su') return sunOn(h)
+    if (body !== 'Ra' && body !== 'Ke') return patchesOn(h, chart(body))
+    // §3.2 Ketu: Rāhu's samples at the same instants (one grid: the same step), λ + 180° with Rāhu's speed.
+    rahuPatches ??= patchesOn(h, rahu)
+    if (body === 'Ra') return rahuPatches
+    return rahuPatches.map((p) => ({ ...p, lon: p.lon.map((x) => norm(x + 180)), speed: [...p.speed] }))
+  }
+
+  return {
+    ctx,
+    series: (body) => ({ body, patches: patchesOf(body), maxErrorDeg: maxErrorOf(body, settings) }),
+    elongation: (s) => {
+      // B's patches and the Sun's on B's step are one grid: patch k of each has the same instants
+      const suns = sunOn(stepOf(s.body, topocentric))
+      const patches = s.patches.map((p, k): ElongPatch => {
+        const su = suns[k]!
+        return {
+          t0: p.t0,
+          stepDays: p.stepDays,
+          n: p.n,
+          e: p.lon.map((lon, j) => signedDiff(lon, su.lon[j]!)),
+          eRate: p.speed.map((speed, j) => speed - su.speed[j]!),
+        }
+      })
+      // IR-SU §4.1 (SCOPE C3, C29): the leg sense of SU1's six grahas over [S, E] from the geocentric r on the
+      // step-1 grid. Under geocentric settings that grid is B's own (§3.3) and eRate there is r, so only the
+      // bisections evaluate; elsewhere both speeds are evaluated, the Sun's once per instant for the six (§3.5).
+      let sense: ElongSense | null = null
+      const body = SYNODIC_BODIES.find((b) => b === s.body)
+      if (body !== undefined) {
+        const sampled = new Map<number, number>()
+        if (!topocentric) for (const p of patches) p.eRate.forEach((r, j) => sampled.set(p.t0 + j * p.stepDays, r))
+        const r = (t: number): number => sampled.get(t) ?? position(ctx, t, body, geocentric, null).speedLon - geoSunSpeedAt(t)
+        sense = legSense(S, E, grid(S, E, 1, range).flatMap(instants), r)
+      }
+      return { body: s.body, patches, maxErrorDeg: s.maxErrorDeg + maxErrorOf('Su', settings), sense }
+    },
+  }
+}
+
 /**
  * IPC `transitSeries` (GO4 with SU2; IR-SKY §3): the requested grahas' sidereal longitudes and speeds over
  * [startJdUt, endJdUt] on the chart's own settings (ayanāṃśa, node type, topocentric positions with the natal place as
@@ -210,59 +345,13 @@ export function transitSeries(req: TransitSeriesRequest, opts: { signal?: Cancel
   const E = req.endJdUt
   checkWindow(S, E, range)
   const bodies = checkBodies(req.bodies)
-  const ctx: Ctx = { signal: opts.signal, evals: 0 }
-  checkCancel(ctx)
   const settings = req.settings
-  const topocentric = settings.core.positions.topocentric
-  const geo = topocentric ? placeGeo(req.input.place) : null
-  const P = (t: number, body: PlanetId): RawEcliptic => position(ctx, t, body, settings, geo)
-
-  /** §3.2 Rāhu: the chart's values; with the true node the speed is the central difference, one-sided at a range end. */
-  const rahu = (t: number): Sample => {
-    const p = P(t, 'Ra')
-    if (settings.core.nodes.type === 'mean') return { lon: p.lon, speed: p.speedLon }
-    const lo = Math.max(t - NODE_RATE_HALF_DAYS, range.jdUtMin)
-    const hi = Math.min(t + NODE_RATE_HALF_DAYS, range.jdUtMax)
-    return { lon: p.lon, speed: signedDiff(P(hi, 'Ra').lon, P(lo, 'Ra').lon) / (hi - lo) }
-  }
-  /** §3.5: the Sun at any instant of the basis, each instant evaluated once (its own series and every elongation). */
-  const sunAt = new Map<number, Sample>()
-  const sun = (t: number): Sample => {
-    let s = sunAt.get(t)
-    if (s === undefined) {
-      const p = P(t, 'Su')
-      s = { lon: p.lon, speed: p.speedLon }
-      sunAt.set(t, s)
-    }
-    return s
-  }
-  const sampleOf = (body: Exclude<PlanetId, 'Ke'>, t: number): Sample => {
-    if (body === 'Su') return sun(t)
-    if (body === 'Ra') return rahu(t)
-    const p = P(t, body)
-    return { lon: p.lon, speed: p.speedLon }
-  }
-  const lonPatches = (body: Exclude<PlanetId, 'Ke'>): LonPatch[] =>
-    grid(S, E, stepOf(body, topocentric), range).map((g) => {
-      const samples = instants(g).map((t) => sampleOf(body, t))
-      return { t0: g.t0, stepDays: g.stepDays, n: g.n, lon: samples.map((x) => x.lon), speed: samples.map((x) => x.speed) }
-    })
-
-  // §3.2 Ketu: Rāhu's samples at the same instants (one grid: the same step), λ + 180° with Rāhu's speed.
-  let rahuPatches: LonPatch[] | null = null
-  const patchesOf = (body: PlanetId): LonPatch[] => {
-    if (body === 'Ra' || body === 'Ke') {
-      rahuPatches ??= lonPatches('Ra')
-      if (body === 'Ra') return rahuPatches
-      return rahuPatches.map((p) => ({ ...p, lon: p.lon.map((x) => norm(x + 180)), speed: [...p.speed] }))
-    }
-    return lonPatches(body)
-  }
+  const run = go4Run(S, E, settings, req.input.place, range, opts.signal)
 
   const series: BodySeries[] = []
   for (const body of bodies) {
-    checkCancel(ctx)
-    series.push({ body, patches: patchesOf(body), maxErrorDeg: maxErrorOf(body, settings) })
+    checkCancel(run.ctx)
+    series.push(run.series(body))
   }
 
   let elongation: ElongationSeries[] | null = null
@@ -270,27 +359,36 @@ export function transitSeries(req: TransitSeriesRequest, opts: { signal?: Cancel
     elongation = []
     for (const s of series) {
       if (s.body === 'Su') continue
-      checkCancel(ctx)
-      const patches = s.patches.map((p): ElongPatch => {
-        const suns = instants(p).map(sun)
-        return {
-          t0: p.t0,
-          stepDays: p.stepDays,
-          n: p.n,
-          e: p.lon.map((lon, j) => signedDiff(lon, suns[j]!.lon)),
-          eRate: p.speed.map((speed, j) => speed - suns[j]!.speed),
-        }
-      })
-      elongation.push({ body: s.body, patches, maxErrorDeg: s.maxErrorDeg + maxErrorOf('Su', settings) })
+      checkCancel(run.ctx)
+      elongation.push(run.elongation(s))
     }
   }
 
   const basis: SeriesBasis = {
     ayanamsa: settings.core.ayanamsa.mode,
     nodes: settings.core.nodes.type,
-    topocentric,
+    topocentric: settings.core.positions.topocentric,
   }
   return { start: S, end: E, basis, series, elongation }
+}
+
+/**
+ * GO4 for one body (IR-SKY §3.2, for IR-PA3 §2.5): the BodySeries that `transitSeries` returns for `body` over
+ * [startJdUt, endJdUt] under `settings` with `input.place = place`, bit for bit. The same checks (§3.1: the window rows,
+ * one id of CANON) and cancellation (§2.3).
+ */
+export function bodySeries(
+  body: PlanetId,
+  startJdUt: number,
+  endJdUt: number,
+  settings: CalcSettings,
+  place: Place,
+  opts: { signal?: CancelSignal } = {},
+): BodySeries {
+  const range = ephemerisRange()
+  checkWindow(startJdUt, endJdUt, range)
+  checkBodies([body])
+  return go4Run(startJdUt, endJdUt, settings, place, range, opts.signal).series(body)
 }
 
 // ---------------------------------------------------------------------------------------------------

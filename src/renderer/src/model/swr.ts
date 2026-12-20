@@ -60,18 +60,29 @@ export function useDelayed(token: string | null, ms: number): boolean {
 /**
  * Runs `fetch` whenever `key` changes (null = nothing to fetch) and keeps the last answer while the next is in flight.
  * `fetch` is read from a ref, so a new closure with the same key does not refetch. `retry` runs the same key again (an
- * error's "Try again", U5 QA2 #16): a new request in the sequence, so it clears the error and keeps the last value.
+ * error's "Try again", U5 QA2 #16): a new request in the sequence, so it clears the error and keeps the last value. An
+ * effect created again for the key and attempt it last asked asks nothing (U1 Chart tabs stay mounted, SCOPE C148): a
+ * section shown again under `<Activity>` has its effects created again, and asking again showed the held answer as
+ * pending, so `useDelayed`, still holding that key from a first slow answer, drew the slow state at once.
  */
 export function useSwr<T>(key: string | null, fetch: () => Promise<T>): SwrState<T> & { retry: () => void } {
   const [state, dispatch] = useReducer(swrReducer<T>, undefined, swrInitial<T>)
   const [attempt, setAttempt] = useState(0)
   const seq = useRef(0)
+  // the attempt and key last asked; their answer, held or still to come, stands
+  const asked = useRef<string | null>(null)
   const fetchRef = useRef(fetch)
   useEffect(() => {
     fetchRef.current = fetch
   })
   useEffect(() => {
-    if (key === null) return
+    if (key === null) {
+      asked.current = null
+      return
+    }
+    const id = `${attempt}|${key}`
+    if (asked.current === id) return
+    asked.current = id
     const n = ++seq.current
     dispatch({ type: 'request', seq: n, key })
     fetchRef.current().then(

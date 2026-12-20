@@ -169,7 +169,7 @@ Rules:
   (5.98 px) and fails on any difference over 0.05 px. `2027-01-06` now sets at 79.4 px (was 84.3). Digit-free chrome prose (status items, intake hints and asides) also sets
   proportional (`font-variant-numeric: normal`); any figure inside carries `.num` or `<b>` and stays tabular, which
   the I1 node audit checks.
-- **Dates** are ISO `2027-03-16`. Times are `07:35`, and seconds appear only where seconds matter (D9 changes `04:54:33`, LMT `+05:21:06`). The zone abbreviation follows: `IST` (`zabbr`: Asia/Kolkata gives IST).
+- **Dates** are ISO `2027-03-16`. Times are `07:35`, and seconds appear only where seconds matter (D9 changes `04:54:33`, LMT `+05:21:07`). An offset is a clock setting, not an angle: it is written to the nearest second, so an LMT offset and its gap from the zone add up to the zone's offset (`+05:21:07` and `8 min 53 s behind IST` make IST's 5:30:00; Chennai's mean time at 80.27847° E is +5:21:06.83). The zone abbreviation follows: `IST` (`zabbr`: Asia/Kolkata gives IST).
 - **Durations.** Vimśottarī spans use the dasha year. `durYmd(days, Y)` gives y, m and d with Y/12 months and a ½-minute epsilon: `20y 0m 0d`, `4m 16d`.
 - **Calendar remaining and age** use `calDiff` on wall dates: `3m 9d`, `1y 10m 19d left`.
 - **Countdowns.** At one civil day or more, show `in 99 d` (civil days in the chart zone). Under one day, show `in 2h 36m` (truncated). Past values read `… ago`. The exact `d h m s` value and timestamp always go in `title`.
@@ -806,7 +806,30 @@ Focus header: `Focus Graha | Bhāva | Period · Clear esc`. Sections are separat
   - Place: offline gazetteer search with matches underlined and arrow and enter hints
   - Tags; Note (optional · private)
 - The side panel has four parts:
-  - **Resolved:** coordinates, zone, UTC instant ("previous day"), `LMT +05:21:06 8m 53s behind IST · reference only`, and checks
+  - **Resolved:** coordinates, zone, UTC instant ("previous day"), `LMT +05:21:07 8 min 53 s behind IST · reference only` (the offset to the nearest second, so the row adds up to IST), and checks
+    - **An unknown birth time on a day the clocks change (SCOPE C164).** With the time unknown the chart is computed at
+      a working moment (local noon by default), so no offset of the day is the birth's. In zone mode, where the civil
+      day holds more than one UTC offset (its first and last instants differ in offset; where the engine gives no
+      reading of an end, its length is not 24 h, the engine's `TIME_UNKNOWN` `windowSeconds`), the Zone row prints the
+      offset at the day's first instant and at its last, each with its zone name, in time order and joined by the drawn
+      arrow: `America/New_York UTC−04:00 EDT → UTC−05:00 EST` (New York, 2021-11-07), `UTC−05:00 EST → UTC−04:00 EDT`
+      (2021-03-14). The two offsets carry the shared Varies mark (the dotted rule; heard with `, varies with birth
+      time`), titled `The birth time is unknown: the clock’s offset changes over the birth date.` followed by the
+      engine's sentence on the day (unknown-time UT-9: `The civil day 2021-11-07 lasted 25 h 0 min at this place (clock
+      change).`). The LMT row prints the LMT offset, which holds all day, and its gap against each clock in the same
+      order: `−04:56:01 56 min 1 s behind EDT → 3 min 59 s ahead of EST · reference only`. The time echo names the
+      change, as a known time's window does (`the clocks change inside it`): `Birth time unknown · the chart marks every
+      fact the time decides · the clocks change on this date · source …`. The ends come from the engine (D35):
+      `resolveTime` of the date's 00:00:00 and 23:59:59 as clock times, the earlier of two readings at the start and the
+      later at the end, and across a jump the reading after it at the start and the one before it at the end; each end's
+      zone name is read at its instant, and an end the zone gives no name is written as its offset alone; where the
+      engine gives no reading of an end, the Zone row names the zone alone and the LMT row gives no gap. A day on one
+      offset (2021-11-08), a fixed offset and local mean time are plain: `UTC−05:00 · EST` and one gap. So is a date
+      that a jump at midnight leaves shorter than 24 h on one offset (São Paulo 2018-11-04 runs from 01:00 to 24:00 on
+      UTC−02:00), whose ends agree; the chart's `TIME_UNKNOWN` banner still says how long it lasted. Every figure of
+      the two rows and of the mark's title is in the display's numerals, the title's as the banner sets the same
+      engine sentence (display §4.4, `citedNumerals`): under Devanagari numerals `The civil day २०२१-११-०७ lasted २५ h
+      ० min …`. Before, both rows printed the noon resolution's offset, zone name and gap as known (detail-QA r2-2).
   - **Live preview:** XS 204 chart plus kv
   - **Sensitivity:** D1 lagna, D9 lagna and Moon lanes across ±15 min; a window row reading `04:37 04:52 05:07`; a separate D9-changes row with `04:40:14` and `04:54:33` and caution ticks
   - A plain-language sentence, then a caution callout. For this birth (±15 min, from the chart's own record) they read:

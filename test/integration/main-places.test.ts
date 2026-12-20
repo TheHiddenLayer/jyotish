@@ -344,8 +344,8 @@ describe('real GeoNames database', () => {
     expect(p?.countryCode).toBe('CA')
     expect(p?.tz).toBe('America/Toronto')
   })
-  it('no row carries the GeoNames -9999 "no data" elevation', () => {
-    expect(ROWS.every((r) => r.e === null || (Number.isFinite(r.e) && r.e > -1000))).toBe(true)
+  it('no row carries the GeoNames -9999 "no data" elevation, and every row lies within the validators\' heights (SCOPE C49: −500 m to 9000 m)', () => {
+    expect(ROWS.filter((r) => !(r.e === null || (Number.isFinite(r.e) && r.e >= -500 && r.e <= 9000)))).toEqual([])
   })
   it('an elevation GeoNames does not give is null, never 0 (astro-core §4.1 PL-3, 2026-12-09)', () => {
     // GeoNames cities15000 columns 16 (elevation) and 17 (dem, -9999 = no data), read here from the source dump:

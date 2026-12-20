@@ -23,6 +23,7 @@ if __name__ == "__main__":
     raise SystemExit(pytest.main(["-q", "-p", "no:cacheprovider", __file__, *sys.argv[1:]]))
 
 import json
+import math
 import os
 import random
 import re
@@ -40,12 +41,17 @@ import astro
 import bhavesha as bw
 import dump
 import dump_registry
+import dump_settings
 import functional
 import timeinput as ti
 import unknown_time as ut
 import yogas
 
 SPEC = _vec.read_spec(os.path.join("redesign", "IR-OV.md"))
+# OV §1's LORD as the spec prints it, (sign, lord) in its order, and the lords alone (Aries first, the order
+# test_tables_from_the_spec checks): the expected values of the lord checks, never bw.LORD, which is what they check.
+LORD_PAIRS = [x.split() for x in re.search(r"`LORD\[s\]` \(JM §1, Y §1\.2\): ([^.]+)\.", SPEC).group(1).split(", ")]
+SPEC_LORD = [p for _s, p in LORD_PAIRS]
 with open(os.path.join(_vec.ROOT, "test", "fixtures", "external", "E10b.json"), encoding="utf-8") as _f:
     E10B = {v["id"]: v["input"] for v in json.load(_f)["vectors"]}
 with open(os.path.join(_vec.ROOT, "test", "fixtures", "instrument-states.json"), encoding="utf-8") as _f:
@@ -229,6 +235,50 @@ def _check_stated(c, vid, lagna, lons):
     return [p for _i, p, _s, _d in found]
 
 
+# The forms in which OV §8.2 gives the clock readings of an instant, with an example of each from the spec
+_HMS = r"\d\d:\d\d:\d\d"
+_WHOLE = re.compile(r"(%s) IST on the app's clock" % _HMS)  # 05:07:39 IST on the app's clock
+_SUB = re.compile(r"(%s\.\d+)( on a UT1 clock)?" % _HMS)  # 05:07:39.289 (the app's clock); 05:07:39.756 on a UT1 clock
+_UT1_UTC = re.compile(r"UT1 − UTC being ([+−])(\d+\.\d+) s")  # UT1 − UTC being +0.467 s
+
+
+def _hms(secs, printed):
+    """A clock reading (seconds after midnight) truncated to the decimals of `printed` (HH:MM:SS or HH:MM:SS.f…) and
+    written as `printed` is, from the binary value exactly."""
+    d = len(printed.partition(".")[2])
+    h, rem = divmod(Decimal(secs).quantize(Decimal(1).scaleb(-d), rounding=ROUND_DOWN), 3600)
+    m, s = divmod(rem, 60)
+    return "%02d:%02d:%s" % (h, m, str(s).zfill(d + 3 if d else 2))
+
+
+def _check_clocks(c, vid, t):
+    """OV §9 item 1: every clock reading the OV §8.2 text of a vector gives of its one event, read from the text,
+    against t, the oracle's bisection of that event: each whole second on the app's IST clock (the reading truncated);
+    each sub-second reading, on the app's IST clock or, where the text says so, on a UT1 clock at +05:30, the
+    truncation of that clock's reading to the printed decimals; and UT1 − UTC, the difference of the two readings,
+    truncated with its sign. Every time of day in the text must be read by one of
+    these forms. Returns the forms read, in text order."""
+    text = " ".join(_vector_text(vid).split())
+    app, ut1 = _clock(t), _clock(t, ut1=True)
+    read = []
+    for m in _WHOLE.finditer(text):
+        c.eq("%s %s IST, the app's clock (truncated)" % (vid, m.group(1)), _hms(app, m.group(1)), m.group(1))
+        read.append((m.start(), "app"))
+    for m in _SUB.finditer(text):
+        on_ut1 = m.group(2) is not None
+        name = "a UT1 clock" if on_ut1 else "the app's clock"
+        c.eq("%s %s, %s (truncated)" % (vid, m.group(1), name), _hms(ut1 if on_ut1 else app, m.group(1)), m.group(1))
+        read.append((m.start(), "UT1 ms" if on_ut1 else "app ms"))
+    for m in _UT1_UTC.finditer(text):
+        x = (ut1 - app + 43200.0) % 86400.0 - 43200.0
+        c.eq("%s UT1 − UTC (truncated)" % vid, ("+" if x >= 0 else "−") + _truncated(x, m.group(2)),
+             m.group(1) + m.group(2))
+        read.append((m.start(), "UT1 − UTC"))
+    c.eq(vid + " every time of day read", len([k for _i, k in read if k != "UT1 − UTC"]),
+         len(re.findall(r"%s(?:\.\d+)?" % _HMS, text)))
+    return [k for _i, k in sorted(read)]
+
+
 def check(c, tag, rec, exp):
     """Compare a record with the fields an OV §8 vector states (each key only when given): lords (12 codes) /
     lords_some {h: code}; f = lordHouse per h; cf = countFromHouse per h; own = every h with ownHouse; dus = every
@@ -279,10 +329,8 @@ def test_tables_from_the_spec():
     """OV §1 LORD (read from the markdown), the oracle's other lord tables, the inclusive count on all 144 pairs, and
     the two OV §5 source strings (read from the markdown, character for character)."""
     c = Checker("OV §1 §5 tables")
-    m = re.search(r"`LORD\[s\]` \(JM §1, Y §1\.2\): ([^.]+)\.", SPEC)
-    pairs = [x.split() for x in m.group(1).split(", ")]
-    c.eq("LORD sign order", [s for s, _p in pairs], SIGNS)
-    c.eq("LORD = OV §1", list(bw.LORD), [p for _s, p in pairs])
+    c.eq("LORD sign order", [s for s, _p in LORD_PAIRS], SIGNS)
+    c.eq("LORD = OV §1", list(bw.LORD), SPEC_LORD)
     c.eq("every lord in SEVEN", sorted(set(bw.LORD)) == sorted(SEVEN), True)
     c.eq("LORD = yogas.LORD (Y §1.2)", list(bw.LORD), list(yogas.LORD))
     c.eq("LORD = functional.SIGN_LORD (FN §0)", list(bw.LORD), list(functional.SIGN_LORD))
@@ -544,8 +592,9 @@ def test_state_reference_and_second_chart():
 def test_state_unknown_time_every_sign_held():
     """OV-D-02: the reference chart with timeKnown false. No bodies.<P>.sign key and one moonSigns entry, so the record
     counts from the Moon's sign (Cancer); every field equals OV-D-01's but reference, source and the occupants of 2,
-    listed at the working instant, local noon (the Sun's and Venus's degrees and their difference as OV §8.2 prints
-    them, read from its text); Venus passes the Sun at about 11:54:37 IST."""
+    listed at the working instant, local noon (its JD, the Sun's and Venus's degrees and their difference as OV §8.2
+    prints them, read from its text); Venus passes the Sun at 11:54:37 IST on the app's clock, with the sub-second
+    readings and UT1 − UTC §8.2 gives (read from its text)."""
     c = Checker("OV-D-02 unknown time, signs held")
     st = STATES["unknownTime"]
     rec, a, res, lons = _unknown_chart(st)
@@ -556,23 +605,33 @@ def test_state_unknown_time_every_sign_held():
     c.eq("OV-D-02 source", rec["source"], bw.SOURCE["moon"])
     place = _place(st)
 
+    jd = re.search(r"JD UT1 (\d+\.\d+)", _vector_text("OV-D-02")).group(1)
+    c.eq("OV-D-02 working instant, JD UT1 (truncated)", _truncated(res["working"]["jd"], jd), jd)
+
     def ve_minus_su(t):
         _l, x, _r = _chart_at(t, place)
         return (x["Ve"] - x["Su"] + 180.0) % 360.0 - 180.0
-    _in_second(c, "Venus passes the Sun", _bisect(ve_minus_su, _jd_of(STATES["reference"]), res["working"]["jd"]),
-               "11:54:37")
+    t = _bisect(ve_minus_su, _jd_of(STATES["reference"]), res["working"]["jd"])
+    c.eq("OV-D-02 Venus passes the Sun: the clock readings", _check_clocks(c, "OV-D-02", t),
+         ["app", "app ms", "UT1 ms", "UT1 − UTC"])
     c.done()
 
 
 def test_state_unknown_time_sign_changes():
-    """OV-D-03 (Chennai 1987-08-24: the Moon enters Leo at about 03:14:27 IST) and OV-D-04 (Chennai 1980-03-15: the
-    Moon in Aquarius all day, Saturn retrograde from Virgo into Leo at 05:07:39 IST, UT §7.2's vector): a
-    bodies.<P>.sign key is listed, so the chart has no record."""
+    """OV-D-03 (Chennai 1987-08-24: the Moon enters Leo at 03:14:27 IST on the app's clock) and OV-D-04 (Chennai
+    1980-03-15: the Moon in Aquarius all day, Saturn retrograde from Virgo into Leo at 05:07:39 IST on the app's clock,
+    UT §7.2's vector): a bodies.<P>.sign key is listed, so the chart has no record. Each crossing is bisected from the
+    oracle's positions, and every clock reading §8.2 gives of it is checked (read from its text); the second moonSigns
+    entry starts in the second of the Moon's crossing."""
     c = Checker("OV-D-03, OV-D-04 unknown time, a sign changes")
     st = STATES["unknownTime"]
-    rec, a, _res, _l = _unknown_chart(st, (1987, 8, 24))
+    place = _place(st)
+    rec, a, res, _l = _unknown_chart(st, (1987, 8, 24))
     c.eq("OV-D-03 moonSigns", [g["value"] for g in a["moonSigns"]], [3, 4])
-    _in_second(c, "OV-D-03 Moon enters Leo", a["moonSigns"][1]["start"], "03:14:27")
+    t = _bisect(lambda t: _chart_at(t, place)[1]["Mo"] - 120.0, res["U0"], res["U1"])
+    c.eq("OV-D-03 Moon enters Leo: the clock readings", _check_clocks(c, "OV-D-03", t), ["app", "app ms", "UT1 ms"])
+    c.eq("OV-D-03 moonSigns[1] starts in the crossing's second", _hms(_clock(a["moonSigns"][1]["start"]), "00:00:00"),
+         _hms(_clock(t), "00:00:00"))
     c.eq("OV-D-03 sign keys", [k for k in a["indeterminate"] if re.fullmatch(r"bodies\.\w+\.sign", k)],
          ["bodies.Mo.sign"])
     c.eq("OV-D-03 no record", rec, None)
@@ -582,19 +641,19 @@ def test_state_unknown_time_sign_changes():
     c.eq("OV-D-04 sign keys", [k for k in a["indeterminate"] if re.fullmatch(r"bodies\.\w+\.sign", k)],
          ["bodies.Sa.sign"])
     c.eq("OV-D-04 no record", rec, None)
-    place = _place(st)
     t = _bisect(lambda t: _chart_at(t, place)[1]["Sa"] - 150.0, res["U0"], res["U1"])
-    _in_second(c, "OV-D-04 Saturn enters Leo", t, "05:07:39")
-    # OV §8.2 prints "05:07:39.76 on a UT1 clock": the instant's UT1 reading; on the app's IST clock it is 05:07:39.29
-    # (UT1 - UTC = +0.467 s that day, SE's jdut1_to_utc), which §8.2 prints too.
-    c.close("OV-D-04 Saturn enters Leo, UT1 reading (s)", _clock(t, ut1=True), _seconds("05:07:39.76"), 0.005)
+    c.eq("OV-D-04 Saturn enters Leo: the clock readings", _check_clocks(c, "OV-D-04", t),
+         ["app", "app ms", "UT1 ms", "UT1 − UTC"])
     c.done()
 
 
 _REENTRY = re.compile(
-    r"Mercury, retrograde, is in (\w+) at both ends of the window \(%s at 00:00 UT, %s at 24:00 UT\), enters (\w+) at "
-    r"(\d\d:\d\d:\d\d) UT, stations at (\d\d:\d\d:\d\d) UT at %s, and re-enters (\w+) at (\d\d:\d\d:\d\d) UT\. "
+    r"Mercury, retrograde at 00:00 UT and direct after its station, is in (\w+) at both ends of the window "
+    r"\(%s at 00:00 UT, %s at 24:00 UT\), enters (\w+) at (\d\d:\d\d:\d\d) UT, stations at (\d\d:\d\d:\d\d) UT "
+    r"at %s, and re-enters (\w+) at (\d\d:\d\d:\d\d) UT\. "
     r"Venus enters (\w+) at (\d\d:\d\d:\d\d) UT\. The Moon is in (\w+) all day\." % (_DEG, _DEG, _DEG))
+_REENTRY_MS = re.compile(r"\(SWE, truncated to the millisecond: (%s\.\d+), (%s\.\d+); Venus (%s\.\d+)\)"
+                         % ((_HMS,) * 3))
 
 
 def test_state_unknown_time_reentry():
@@ -605,15 +664,23 @@ def test_state_unknown_time_reentry():
     spec's working) with each crossing and the station bisected: Mercury in its sign at both ends, with its degrees
     there (truncated), retrograde at the start and direct at the end; its exit, its station and its re-entry, each in
     its printed second on the UT clock (in 1913 the app's clock path reads civil time as UT1), with its degrees at the
-    station; Venus's ingress; the Moon's sign. Mercury's key comes from the walk: the signs at the two ends agree."""
+    station; Venus's ingress; the Moon's sign. Mercury's key comes from the walk: the signs at the two ends agree.
+    The oracle's positions are SWE's own (pyswisseph, SE's default ΔT), so the millisecond readings §8.2 gives as SWE's
+    (the three crossings; the station is given to the second only) are the oracle's bisections truncated. At the
+    station, the derivative of the longitude exceeds SWE's speed by 6e-8 to 1.2e-7 °/d and puts the longitude's turn
+    30 ms to 55 ms before the station, in the same second (OV §9 item 1). The fixture's quotedLongitudes are SWE's
+    longitudes at their instants, to nine decimals, and each instant is the one its label names (the window's start,
+    its end, the station)."""
     c = Checker("OV-D-08 unknown time, a sign left and re-entered")
     text = " ".join(_vector_text("OV-D-08").split())
-    m = _REENTRY.search(text)
-    c.eq("OV-D-08 figures read from OV §8.2", m is not None, True)
-    if m is None:
+    m, ms = _REENTRY.search(text), _REENTRY_MS.search(text)
+    c.eq("OV-D-08 figures read from OV §8.2", (m is not None, ms is not None), (True, True))
+    if m is None or ms is None:
         c.done()
     me_sign, me_u0, me_u1, me_out, t_out, t_station, me_station, me_back, t_back, ve_sign, t_ve, mo_sign = m.groups()
     c.eq("OV-D-08 every printed degree read", len(re.findall(r"\d+\.\d+°", text)), 3)
+    c.eq("OV-D-08 every time of day read", len(re.findall(r"%s(?:\.\d+)?" % _HMS, text)), 7)
+    ms_out, ms_back, ms_ve = ms.groups()
     c.eq("OV-D-08 Mercury leaves for the sign before its own and comes back",
          (SIGN_NAMES.index(me_out), me_back), ((SIGN_NAMES.index(me_sign) - 1) % 12, me_sign))
 
@@ -653,16 +720,51 @@ def test_state_unknown_time_reentry():
         _in_second(c, "OV-D-08 Mercury enters %s" % me_out, out_back[0], t_out, "UT")
         _in_second(c, "OV-D-08 Mercury stations", station[0], t_station, "UT")
         _in_second(c, "OV-D-08 Mercury re-enters %s" % me_back, out_back[1], t_back, "UT")
+        for label, t, printed in (("enters %s" % me_out, out_back[0], ms_out),
+                                  ("re-enters %s" % me_back, out_back[1], ms_back)):
+            c.eq("OV-D-08 Mercury %s, SWE (truncated)" % label, _hms(_clock(t, "UT"), printed), printed)
         lon = sky(station[0])["Me"]["lon"]
         c.eq("OV-D-08 Mercury's station: between the crossings, its sign, degrees (truncated)",
              (out_back[0] < station[0] < out_back[1], SIGN_NAMES[bw.sign_of(lon)], _truncated(lon, me_station)),
              (True, me_out, me_station))
+        # OV §9 item 1 (§8.2): SWE's speed runs below the derivative of the longitude, so its zero, the station, falls
+        # after the longitude turns, within the same second. The derivative at the station: central differences over
+        # ±600 s and ±1200 s, extrapolated by Richardson's rule (their h² terms cancel); the change of speed per
+        # second: the speed's central difference over ±600 s.
+        stn = station[0]
+
+        def central(h):
+            """The central difference of Mercury's longitude over ±h seconds about the station, in °/d."""
+            return (sky(stn + h / 86400.0)["Me"]["lon"] - sky(stn - h / 86400.0)["Me"]["lon"]) / (2.0 * h / 86400.0)
+        derivative = central(600.0) - (central(1200.0) - central(600.0)) / 3.0
+        excess = derivative - sky(stn)["Me"]["speed"]
+        per_second = (sky(stn + 600.0 / 86400.0)["Me"]["speed"] - sky(stn - 600.0 / 86400.0)["Me"]["speed"]) / 1200.0
+        lag = derivative / per_second
+        c.eq("OV-D-08 at the station, the longitude's derivative exceeds SWE's speed by 6e-8 to 1.2e-7 °/d (%.3g)"
+             % excess, 6e-8 < excess < 1.2e-7, True)
+        c.eq("OV-D-08 the longitude turns 30 ms to 55 ms before the station (%.4f s)" % lag, 0.03 < lag < 0.055, True)
+        c.eq("OV-D-08 the longitude turns in the station's UT second",
+             _hms(_clock(stn - lag / 86400.0, "UT"), "00:00:00"), _hms(_clock(stn, "UT"), "00:00:00"))
     ingress = changes(lambda b: b["Ve"]["lon"] - 30.0 * SIGN_NAMES.index(ve_sign))
     c.eq("OV-D-08 Venus enters %s once, from the sign before" % ve_sign,
          (len(ingress), SIGN_NAMES[bw.sign_of(at[0]["Ve"]["lon"])], SIGN_NAMES[bw.sign_of(at[-1]["Ve"]["lon"])]),
          (1, SIGN_NAMES[SIGN_NAMES.index(ve_sign) - 1], ve_sign))
     if len(ingress) == 1:
         _in_second(c, "OV-D-08 Venus enters %s" % ve_sign, ingress[0], t_ve, "UT")
+        c.eq("OV-D-08 Venus enters %s, SWE (truncated)" % ve_sign, _hms(_clock(ingress[0], "UT"), ms_ve), ms_ve)
+    if len(station) == 1:
+        named = {"the window's start": U0, "the window's end": U1, "the station": station[0]}
+        quoted = next(v for v in VECTORS if v["id"] == "OV-D-08")["quotedLongitudes"]
+        c.eq("OV-D-08 quotedLongitudes: one per named instant", sorted(q["at"].split(" UT, ")[1] for q in quoted),
+             sorted(named))
+        for q in quoted:
+            when, name = q["at"].split(" UT, ")
+            date, hms = when.split()
+            c.eq("OV-D-08 quoted %s: SWE's longitude, to nine decimals" % name,
+                 abs(sky(q["jdUt"])[q["body"]]["lon"] - q["lon"]) <= 5e-10, True)
+            for what, t in (("jdUt", q["jdUt"]), ("the oracle's instant", named[name])):
+                c.eq("OV-D-08 quoted %s: %s read on the UT clock" % (name, what),
+                     ("%04d-%02d-%02d" % swe.revjul(t)[:3], _hms(_clock(t, "UT"), hms)), (date, hms))
     c.done()
 
 
@@ -923,9 +1025,9 @@ def _relabel(rec, delta):
 
 
 def test_properties():
-    """OV §9 items 2-5 (P-1 rows, P-2 cycles, P-3 rotation, P-5 exchanges = the parivartana items) on 300 random
+    """OV §9 items 2-5 (P-1 rows, P-2 cycles, P-3 rotation, P-4 exchanges = the parivartana items) on 300 random
     charts and the §8 charts, under both references."""
-    c = Checker("OV §9 P-1 P-2 P-3 P-5")
+    c = Checker("OV §9 P-1 P-2 P-3 P-4")
     kinds = set()
     for tag, lagna, lons in _charts():
         keys = _keys(lagna, lons)
@@ -976,12 +1078,12 @@ def test_reference_rule():
 
 
 def test_unknown_time_sixty_days():
-    """OV §9 item 6 (P-6): Chennai, 1987-08-01 to 1987-09-29, each date with an unknown time. The record is present
+    """OV §9 item 6 (P-5): Chennai, 1987-08-01 to 1987-09-29, each date with an unknown time. The record is present
     exactly when no bodies.<P>.sign key is listed (bodies.Mo.sign exactly when moonSigns has two entries, UT §7.2);
     where present it counts from the Moon, and the known-time charts at 49 instants of the window [U0, U1) (every 30
     minutes from U0, and U1 - 1e-9 d: the window is half-open) give, counted from their Moon, the same record
     (occupants compared as sets): OV §4.2."""
-    c = Checker("OV §9 P-6 unknown time")
+    c = Checker("OV §9 P-5 unknown time")
     st = STATES["unknownTime"]
     place = _place(st)
     day = datetime(1987, 8, 1)
@@ -1042,9 +1144,40 @@ def _from_dump(entry):
             "moon": bw.bhavesha_from("moon", None, lons, keys)}
 
 
+def _bodies(case, entry):
+    """The `bodies` the dump computes for a case: the entry's own section or, where the dump nulls that section because
+    `bodies` declares no leaf of the case's calc patch (astro.VARIANTS has no yogas or jaimini leaf, and
+    core.ayanamsa.mode is in astro.PENDING_LEAVES), the positions dump.core_dump computes before it is nulled:
+    astro.positions under the case's calc patch and ΔT."""
+    if entry["bodies"] is not None:
+        return entry["bodies"]
+    swe.set_delta_t_userdef(case["delta_t"])
+    try:
+        with dump_settings.case_scope(case):
+            return astro.positions(case)[1]
+    finally:
+        swe.set_delta_t_userdef(swe.DELTAT_AUTOMATIC)
+
+
+def _check_derived_lords(c, tag, entry, bodies):
+    """OV §9 item 8 (ruling C4), on a dump entry whose "bhavesha-ext" is not null: in each record, house h's sign is
+    (R + h - 1) mod 12 and its lord is OV §1's LORD of that sign (SPEC_LORD), R being floor(lon / 30) of the Lagna
+    ('lagna') or the Moon ('moon') in the same case's `bodies`."""
+    sec = entry["bhavesha-ext"]
+    for name, body in (("lagna", "As"), ("moon", "Mo")):
+        r = math.floor(bodies[body]["lon"] / 30)
+        signs = [(r + i) % 12 for i in range(12)]
+        houses = sec[name]["houses"]
+        c.eq("%s %s: signs counted from the dumped %s (OV §9 item 8, C4)" % (tag, name, body),
+             [x["sign"] for x in houses], signs)
+        c.eq("%s %s: lords derived from the dumped signs (OV §9 item 8, C4)" % (tag, name),
+             [x["lord"] for x in houses], [SPEC_LORD[s] for s in signs])
+
+
 def test_dump_section():
     """OV §7: "bhavesha-ext" is computed in its place, with the keys in order; its two records are those of the case's
-    own bodies and yoga items; every value is JSON (integers, booleans, strings, null, lists)."""
+    own bodies and yoga items; every value is JSON (integers, booleans, strings, null, lists). OV §9 item 8: the dumped
+    signs are counted from the dumped Lagna and Moon, and the dumped lords are OV §1's LORD of those signs."""
     c = Checker("OV §7 bhavesha-ext")
     externals = _externals()
     c.eq("registered and landed", externals["bhavesha-ext"][0], bw.bhavesha_ext)
@@ -1064,6 +1197,7 @@ def test_dump_section():
         c.eq(name + " exchange keys", [list(x) for x in rec["exchanges"]], [["a", "b", "yoga_key"]] * len(
             rec["exchanges"]))
     c.eq("= the case's own bodies and yoga items", sec, _from_dump(out))
+    _check_derived_lords(c, "J2000-Ujjain", out, out["bodies"])
     c.eq("JSON round trip", json.loads(json.dumps(sec, allow_nan=False)), sec)
     c.done()
 
@@ -1071,21 +1205,28 @@ def test_dump_section():
 def test_dump_settings():
     """OV §4.3 "Settings": no setting of its own, so a yogas or sunrise patch leaves the section unchanged; a patch
     that moves positions (topocentric) moves it with the case's bodies; an ayanāṃśa mode is implemented; a leaf the
-    oracle does not implement (the true node: astro.positions computes the mean node) nulls it."""
+    oracle does not implement (the true node: astro.positions computes the mean node) nulls it. OV §9 item 8 on every
+    entry but the true node's: the dumped lords are OV §1's LORD of the signs counted from the case's Lagna and Moon."""
     c = Checker("OV §4.3 bhavesha-ext under calc patches")
     externals = _externals()
-    plain = dump.dump_case(_case(), externals, dump.core_variants())["bhavesha-ext"]
+    plain = dump.dump_case(_case(), externals, dump.core_variants())
+    _check_derived_lords(c, "plain", plain, plain["bodies"])
     for patch in ({"yogas": {"gajakesari": "moon-kendra"}},
                   {"jaimini": {"dignity": {"relationshipMode": "naisargika"}}},
                   {"core": {"sunrise": {"definition": "upperLimbRefracted"}}}):
-        got = dump.dump_case(_case(dump_settings={"calc": patch}), externals, dump.core_variants())["bhavesha-ext"]
-        c.eq("unchanged under %s" % json.dumps(patch), got, plain)
+        case = _case(dump_settings={"calc": patch})
+        got = dump.dump_case(case, externals, dump.core_variants())
+        c.eq("unchanged under %s" % json.dumps(patch), got["bhavesha-ext"], plain["bhavesha-ext"])
+        _check_derived_lords(c, json.dumps(patch), got, _bodies(case, got))
     topo = dump.dump_case(_case(dump_settings={"calc": {"core": {"positions": {"topocentric": True}}}}), externals,
                           dump.core_variants())
     c.eq("topocentric: the case's own bodies", topo["bhavesha-ext"], _from_dump(topo))
-    raman = dump.dump_case(_case(dump_settings={"calc": {"core": {"ayanamsa": {"mode": "RAMAN"}}}}), externals,
-                           dump.core_variants())["bhavesha-ext"]
-    c.eq("RAMAN computed", isinstance(raman, dict) and list(raman) == ["lagna", "moon"], True)
+    _check_derived_lords(c, "topocentric", topo, topo["bodies"])
+    case = _case(dump_settings={"calc": {"core": {"ayanamsa": {"mode": "RAMAN"}}}})
+    raman = dump.dump_case(case, externals, dump.core_variants())
+    c.eq("RAMAN computed", isinstance(raman["bhavesha-ext"], dict) and list(raman["bhavesha-ext"]) == ["lagna", "moon"],
+         True)
+    _check_derived_lords(c, "RAMAN", raman, _bodies(case, raman))
     nodes = dump.dump_case(_case(dump_settings={"calc": {"core": {"nodes": {"type": "true"}}}}), externals,
                            dump.core_variants())
     c.eq("true node: null", nodes["bhavesha-ext"], None)
@@ -1093,10 +1234,10 @@ def test_dump_settings():
 
 
 def test_trial_chart():
-    """OV §9 item 7 (P-7), through the BT6 dump option (IC §11) at the D1 Lagna flips of test/fixtures/bt6-flips.json:
+    """OV §9 item 7 (P-6), through the BT6 dump option (IC §11) at the D1 Lagna flips of test/fixtures/bt6-flips.json:
     1 ms before a flip the 'lagna' record counts from `from`, at the flip from `to`, each the record of the trial
     chart (the case shifted by the offset); the 'moon' record does not read the Lagna."""
-    c = Checker("OV §9 P-7 trial chart")
+    c = Checker("OV §9 P-6 trial chart")
     externals = _externals()
     flips = [f for f in FLIPS if f["fact"] == "lagna" and f["varga"] == "D1"]
     c.eq("D1 Lagna flips in the fixture", len(flips) >= 3, True)
@@ -1109,6 +1250,7 @@ def test_trial_chart():
             sec = entry["bhavesha-ext"]
             c.eq("%s %+d: Lagna sign" % (tag, v - f["atMs"]), sec["lagna"]["houses"][0]["sign"], sign)
             c.eq("%s %+d: the trial chart's record" % (tag, v - f["atMs"]), sec, _from_dump(entry))
+            _check_derived_lords(c, "%s %+d" % (tag, v - f["atMs"]), entry, entry["bodies"])
             entries.append(sec)
         c.eq(tag + " moon record unchanged", entries[0]["moon"], entries[1]["moon"])
     c.done()

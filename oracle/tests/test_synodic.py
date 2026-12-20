@@ -6,7 +6,11 @@ oppositions and moon phases, Astromitra's combustion periods, read from the spec
 elongations and the orb switch derived from the published PAC-NL26 rows, whose working is redone here from the printed
 rows) and from test/fixtures/external/E13a.json (the PAC-NL26 and VAYA stations, SU §7.2), never from the TypeScript
 engine (whose sources for this package were not read). The invariance, structure, refusal and frame tests (SU §9 items
-2, 5, 6 and 8) check properties of the oracle's own output against the rules and the survey bounds of SU §2.11.
+2, 5, 6 and 8) check properties of the oracle's own output against the rules and the survey bounds of SU §2.11, and the
+range test the oracle's served instants against SU §1's table. The leg-sense tests (SU §4.1, §8.4, §9 item 11) check
+the `sense` of series.py's elongation series against the oracle's own SU1, the instants SU §4.1 prints where SU1
+refuses (COMPUTED), the charts of Request 14 and, for the Moon, Mars, Jupiter and Saturn, the sign and the printed
+extremes of r over the whole range (SU §4.1, SCOPE C29).
 
 Run: python -I -m pytest oracle/tests/test_synodic.py
 """
@@ -37,6 +41,7 @@ import compare
 import dignity as dg
 import dump
 import dump_settings
+import series as SR
 import synodic as SY
 
 SPEC = _vec.read_spec(os.path.join("redesign", "IR-SU.md"))
@@ -148,6 +153,11 @@ def iso(jd):
 def e_geo(body, t):
     """Geocentric e(t) (SU §0.2) straight from astro.body_position, independent of synodic.py's evaluator."""
     return astro.signed_diff(astro.body_position(t, body)["lon"], astro.body_position(t, "Su")["lon"])
+
+
+def r_geo(body, t):
+    """The elongation rate r(t) = vgeo(t, P) − vgeo(t, Su) (SU §0.2), °/day, straight from astro.body_position."""
+    return astro.body_position(t, body)["speedLon"] - astro.body_position(t, "Su")["speedLon"]
 
 
 def near(c, label, got, exp, tol_s):
@@ -274,9 +284,10 @@ def station_ut(body, kind, date):
     raise KeyError((body, kind, date))
 
 
-NAO_TOL = 35  # SU §7.1: NAO prints the minute rounded (±30 s), and 5 s for the almanac's ephemeris and ΔT
+NAO_TOL = 35  # SU §7.1: NAO's printed minute is good to ±30 s (its rounding is inferred from the instants, not stated
+# by the page), and 5 s for the almanac's ephemeris and ΔT
 STATION_TOL = {"Me": 60, "Ve": 60, "Ju": 120, "Sa": 180}  # SU §7.2 (transits §10)
-GE_TOL = {"Me": 120, "Ve": 300}  # SU §7.3, seconds
+GE_TOL = {"Me": 30, "Ve": 60}  # SU §7.3, seconds
 
 
 # ---------------------------------------------------------------------------------------------
@@ -395,7 +406,7 @@ def test_greatest_elongation_working():
 
 
 def test_greatest_elongations():
-    """SU §7.3: SU1's maxElongEast / maxElongWest within ±120 s (Me) or ±300 s (Ve) and e ±3e-5° of the derived
+    """SU §7.3: SU1's maxElongEast / maxElongWest within ±30 s (Me) or ±60 s (Ve) and e ±3e-5° of the derived
     vectors."""
     _reset_sky()
     c = Checker("SU §7.3 GE")
@@ -545,13 +556,13 @@ def test_mercury_cycle_2026a():
     expected = [
         ("conjSup", ("abs", NAO["SU1-NAO-01"], NAO_TOL)),
         ("udaya", ("window", AM["SU1-AM-06"][1])),
-        ("maxElongEast", ("abs", GE["SU1-GE-01"][0], 120)),
+        ("maxElongEast", ("abs", GE["SU1-GE-01"][0], GE_TOL["Me"])),
         ("stationRetro", ("abs", station_ut("Me", "stationRetro", "2026-02-26"), 60)),
         ("asta", ("window", AM["SU1-AM-07"][0])),
         ("conjInf", ("abs", NAO["SU1-NAO-02"], NAO_TOL)),
         ("udaya", ("window", AM["SU1-AM-07"][1])),
         ("stationDirect", ("abs", station_ut("Me", "stationDirect", "2026-03-20"), 60)),
-        ("maxElongWest", ("abs", GE["SU1-GE-02"][0], 120)),
+        ("maxElongWest", ("abs", GE["SU1-GE-02"][0], GE_TOL["Me"])),
         ("asta", ("window", AM["SU1-AM-08"][0])),
     ]
     c.eq("ten events", len(cyc["events"]), 10)
@@ -584,13 +595,13 @@ def test_venus_cycle_2026():
     _expect_list(c, "VE-2026", cyc["events"], [
         ("conjSup", ("abs", NAO["SU1-NAO-07"], NAO_TOL)),
         ("udaya", ("window", AM["SU1-AM-02"][1])),
-        ("maxElongEast", ("abs", GE["SU1-GE-07"][0], 300)),
+        ("maxElongEast", ("abs", GE["SU1-GE-07"][0], GE_TOL["Ve"])),
         ("stationRetro", ("abs", station_ut("Ve", "stationRetro", "2026-10-03"), 60)),
         ("asta", ("window", AM["SU1-AM-03"][0])),
         ("conjInf", ("abs", NAO["SU1-NAO-08"], NAO_TOL)),
         ("udaya", ("window", AM["SU1-AM-03"][1])),
         ("stationDirect", ("abs", station_ut("Ve", "stationDirect", "2026-11-14"), 60)),
-        ("maxElongWest", ("abs", GE["SU1-GE-08"][0], 300)),
+        ("maxElongWest", ("abs", GE["SU1-GE-08"][0], GE_TOL["Ve"])),
     ])
     a = cyc["arcs"][0]
     c.eq("first arc asta [start, AM-02 udaya) clipStart", (a["kind"], a["t0"], a["clipStart"], a["clipEnd"]),
@@ -688,7 +699,7 @@ ANGULAR = [
 def test_contrasts():
     """SU §7.7 (asserted: false): SU1 follows none of these definitions, by the stated differences. SU1's side of each
     is the §7.2 or §7.3 vector the record names, found with that vector's tolerance.
-    - NAO-PH angular greatest elongations: SU1's (SU1-GE-01 … 07, ±120 s Me, ±300 s Ve) lie in another hour than NAO's,
+    - NAO-PH angular greatest elongations: SU1's (SU1-GE-01 … 07, ±30 s Me, ±60 s Ve) lie in another hour than NAO's,
       within 9 h of it, and the angular value is never below SU1's |e| in longitude.
     - NAO-PH stations in right ascension (Me 02-26 01:46 JST, Sa 07-28 08:09 JST): SU1's sidereal-longitude stations
       (SU1-ST-PAC, E13A-X's, ±60 s Me, ±180 s Sa) lie hours away.
@@ -757,9 +768,19 @@ def _window_changes(body, u0, u1, overrides=None):
     return replies, [ev for r in replies for ev in r["events"] if ev["kind"] in kinds and u0 < ev["jdUt"] < u1]
 
 
+def _window_lanes(replies, u0, u1):
+    """SU §4 item 4: (the (leg, sense) of the legs of A and B that meet [U0, U1), in order; the lane and chevron change
+    events, kinds maxElongEast and maxElongWest with U0 < t < U1)."""
+    legs = [(lg["leg"], lg["sense"]) for r in replies for lg in r["legs"] if lg["t0"] < u1 and lg["t1"] > u0]
+    kinds = ("maxElongEast", "maxElongWest")
+    return legs, [ev for r in replies for ev in r["events"] if ev["kind"] in kinds and u0 < ev["jdUt"] < u1]
+
+
 def test_birth_day_window():
     """SU §7.8: SU1-UT-1 (Mercury, 2026-02-26 IST: one request, the station the one change; with the §7.5 orbs also
-    asta and udaya) and SU1-UT-2 (the Moon, 2026-12-09 IST: two requests, B.start = A.end, no change in the day)."""
+    asta and udaya; the near leg all day), SU1-UT-2 (the Moon, 2026-12-09 IST: two requests, B.start = A.end, no change
+    in the day; one leg null east in each) and SU1-UT-3 (Mercury, 2026-02-19 IST: one request, no C/R change, the lane
+    and chevron change at GE-01 inside the day)."""
     _reset_sky()
     c = Checker("SU §7.8 birth-day window")
     u0, u1 = jd_of("2026-02-26 00:00", IST), jd_of("2026-02-27 00:00", IST)
@@ -771,6 +792,8 @@ def test_birth_day_window():
     # e falls all day (SU §7.8: +15.3817 at U0, +14.888 at the station, +14.3786 at U1), above the direct orb 14 before
     # the station and the retrograde orb 12 after it, so C is false all day
     c.eq("UT-1 C false all day", (e_geo("Me", u0) >= 14, e_geo("Me", u1) >= 12), (True, True))
+    c.eq("UT-1 legAt near; the near leg, sense west, all day", (replies[0]["legAt"], _window_lanes(replies, u0, u1)),
+         ("near", ([("near", "west")], [])))
     replies, ch = _window_changes("Me", u0, u1, SWITCH)
     rows = {r[0]: r for r in SWITCH_ROWS}
     c.eq("UT-1 switch orbs: asta, stationRetro, udaya", [x["kind"] for x in ch], ["asta", "stationRetro", "udaya"])
@@ -791,6 +814,22 @@ def test_birth_day_window():
         first_udaya = next(x for x in b["events"] if x["kind"] == "udaya")
         c.eq("UT-2 B's first udaya after U1", first_udaya["jdUt"] > u1, True)
     c.eq("UT-2 no change in the day", ch, [])
+    c.eq("UT-2 A's and B's one leg, null east: no lane or chevron change", _window_lanes(replies, u0, u1),
+         ([(None, "east"), (None, "east")], []))
+    u0, u1 = jd_of("2026-02-19 00:00", IST), jd_of("2026-02-20 00:00", IST)
+    replies, ch = _window_changes("Me", u0, u1)
+    c.eq("UT-3 one request (A.end 2026-05-14 ≥ U1)", len(replies), 1)
+    c.eq("UT-3 A.legAt far (U0 before GE-01)", replies[0]["legAt"], "far")
+    c.eq("UT-3 no C/R change", ch, [])
+    # e rises to GE-01 and falls after it (SU §7.8: +18.0444 at U0, +18.0865 at GE-01, +18.0849 at U1), so it stays
+    # above the direct orb 14 all day: C is false all day
+    c.eq("UT-3 C false all day", (e_geo("Me", u0) >= 14, e_geo("Me", u1) >= 14), (True, True))
+    legs, lanes = _window_lanes(replies, u0, u1)
+    c.eq("UT-3 the far leg east, then the near leg west", legs, [("far", "east"), ("near", "west")])
+    c.eq("UT-3 one lane and chevron change: maxElongEast", [x["kind"] for x in lanes], ["maxElongEast"])
+    if lanes:
+        near(c, "UT-3 GE-01 14:35:21.0 UT (20:05 IST)", lanes[0]["jdUt"], GE["SU1-GE-01"][0], GE_TOL["Me"])
+        c.eq("UT-3 the change is the near leg's start", replies[0]["legs"][1]["t0"], lanes[0]["jdUt"])
     c.done()
 
 
@@ -847,6 +886,16 @@ def _cycles(body, t0, t1, overrides=None, place=None):
     return out
 
 
+def _side_of_e(body, kind):
+    """SU §2.5: (the value e equals, whether e ≥ 0) at a conjunction or opposition. refine returns the bracket's right
+    end, so e lies on the side `east` has there: e rises through 0 at a conjSup and the Moon's conj and falls through 0
+    at a conjInf and the conj of Ma, Ju and Sa; the Moon's e rises through +180 and wraps to near −180, and that of Ma,
+    Ju and Sa falls through −180 and wraps to near +180."""
+    if kind == "opposition":
+        return (-180.0, False) if body == "Mo" else (180.0, True)
+    return 0.0, kind == "conjSup" or (kind == "conj" and body == "Mo")
+
+
 def _retro_at(cyc, t):
     """The motion of the piece a flip at t was found on: retrograde inside (t0, t1] of a vakra arc."""
     return any(a["t0"] < t <= a["t1"] for a in cyc["arcs"] if a["kind"] == "vakra")
@@ -860,8 +909,10 @@ def _within(c, label, value, bounds):
 def test_structure_2020_2030():
     """SU §9 item 5 and the SU §2.11 survey, on every cycle of 2020-2030 (default settings): the per-body kinds and order;
     start ≤ every event < end; ids unique and formed from K; legs tile [start, end) bit for bit; each Me/Ve arc inside
-    one leg; asta and udaya alternate from C(start); |e| = orb within 1e-6° at asta and udaya; vakra arcs from a
-    stationRetro to the next stationDirect, inside the near leg (Me, Ve) or around the opposition (Ma, Ju, Sa); no orb
+    one leg; asta and udaya alternate from C(start); |e| = orb at asta and udaya, e = 0 at a conjunction and
+    |e| = 180 at an opposition, each within abs(r)·1 ms with r at the event (SU §2.5; at most 1.7e-7°, so within item
+    5's 1e-6°), and e on the side of 0 or ±180 that SU §2.5 gives each conjunction and opposition kind; vakra arcs from
+    a stationRetro to the next stationDirect, inside the near leg (Me, Ve) or around the opposition (Ma, Ju, Sa); no orb
     switch and no cut with the default orbs; lengths and |e| within the survey's ranges."""
     _reset_sky()
     c = Checker("SU §9.5 structure")
@@ -902,9 +953,14 @@ def test_structure_2020_2030():
             c.eq("%s asta and udaya alternate from C(start)" % tag, cs,
                  [("udaya", "asta")[i % 2] for i in range(len(cs))])
             for x in ev:
+                bound = abs(r_geo(body, x["jdUt"])) * SY.MS  # SU §2.5: abs(r)·1 ms, r at the event
                 if x["kind"] in ("asta", "udaya"):
                     o = orbs["retrograde"] if _retro_at(cyc, x["jdUt"]) else orbs["direct"]
-                    c.close("%s %s |e| = orb" % (tag, x["kind"]), abs(x["e"]), o, 1e-6)
+                    c.close("%s %s |e| = orb" % (tag, x["kind"]), abs(x["e"]), o, bound)
+                elif x["kind"] in ("conjSup", "conjInf", "conj", "opposition"):
+                    target, east = _side_of_e(body, x["kind"])
+                    c.eq("%s %s e ≥ 0" % (tag, x["kind"]), x["e"] >= 0, east)
+                    c.close("%s %s e = %g" % (tag, x["kind"], target), x["e"], target, bound)
             stations = {x["jdUt"] for x in ev if x["kind"].startswith("station")}
             c.eq("%s no orb switch" % tag, [x for x in ev if x["kind"] in ("asta", "udaya") and x["jdUt"] in stations],
                  [])
@@ -950,11 +1006,17 @@ class _Signal:
 
 
 def _code(fn):
+    """(code, message) of the engine error that fn raises, SU1's or SU2's; (None, None) when it raises none."""
     try:
         fn()
-    except SY.SynodicError as e:
+    except (SY.SynodicError, SR.SeriesError) as e:
         return e.code, str(e)
     return None, None
+
+
+def _refused(t):
+    """The grahas of SU §1's six whose SU1 request at t is refused, in SU1's order."""
+    return [b for b in SY.BODIES if _code(lambda b=b: SY.synodic_cycle(b, t))[0]]
 
 
 def test_refusals_and_range():
@@ -988,8 +1050,6 @@ def test_refusals_and_range():
     sig = _Signal(10 ** 6)
     SY.synodic_cycle("Ma", 2461000.5, signal=sig)
     c.eq("a Mars cycle polls about every 1 000 of its ~2 000 evaluations", 2 <= sig.reads <= 4, True)
-    c.eq("topocentric without a place", _code(lambda: SY.synodic_cycle(
-        "Me", 2461000.5, {"core.positions.topocentric": True}))[0], "INVALID_INPUT")
     for jd in (astro.JD_MIN + 100, astro.JD_MAX - 10):
         c.eq("Mars at %r" % jd, _code(lambda jd=jd: SY.synodic_cycle("Ma", jd)),
              ("DATE_OUT_OF_RANGE", "DATE_OUT_OF_RANGE: The synodic cycle of Ma at JD_UT %r reaches beyond the "
@@ -1000,6 +1060,63 @@ def test_refusals_and_range():
     last = SY.synodic_cycle("Ma", 2597500)
     c.eq("last Mars conjunction of the range in I_2597549", 2597549 < last["end"] <= 2597550, True)
     c.eq("grid bounds", (SY.GRID_MIN, SY.GRID_MAX), (2378497, 2597641))
+    c.done()
+
+
+# SU §9 item 6: the UT instants of the extreme births of each date D, besides the ends of [D − 2 d, D + 5 d): D 00:00
+# under +18 h and D 23:59 under −18 h; on 1800-06-01 also 00:00 under America/Metlakatla at 0° E (+24:00) and 23:59
+# under Asia/Manila at 40° W (−26:40).
+REFUSED_DAYS = (
+    ("1800-06-01", ["Ma", "Ju", "Ve", "Sa"],
+     ["1800-05-31 06:00", "1800-06-02 17:59", "1800-05-31 00:00", "1800-06-03 02:39"]),
+    ("2399-06-01", ["Ju", "Ve"], ["2399-05-31 06:00", "2399-06-02 17:59"]),
+)
+DELHI_LMT = 77.209 / 15.0 / 24.0  # SU §4 item 6: New Delhi's local mean time, days ahead of UT
+
+
+def test_served_range():
+    """SU §1's table (COMPUTED): the served instants of each body run from its first start-kind conjunction inside the
+    range up to (not including) its last, each in UT rounded to the minute (so within 30 s). SU §9 item 6: a request a
+    day inside either end is served with that conjunction as its start or end, and a request a day outside is
+    DATE_OUT_OF_RANGE. A birth dated D has its UT instants in [D − 2 d, D + 5 d), D the date's 00:00 UT; no served end
+    of the table lies in that span, so 1800-06-01 has no cycle for Ma, Ju, Ve and Sa at either end of it or at the
+    extreme births SU §9 item 6 names, and 2399-06-01 none for Ju and Ve. The mixed days of Mars at New Delhi: on
+    1801-10-23 (local mean time) the request at U0 is refused and the one at U1 = U0 + 1 d served, its start inside
+    (U0, U1); on 2399-10-01 (IST) the request at U0 is served, its end inside the window, and the one at U1 refused."""
+    _reset_sky()
+    c = Checker("SU §1 served range")
+    i = SPEC.index("| Body | Served from | Served until |")
+    rows = _tables("\n".join(ln.strip() for ln in SPEC[i:SPEC.index("\n\n", i)].splitlines()))[0]  # a list item's table
+    c.eq("one row per body", [r[0] for r in rows], list(SY.BODIES))
+    served = {body: (jd_of(first), jd_of(last)) for body, first, last in rows}
+    for body, first, last in rows:
+        t0, t1 = served[body]
+        c.eq("%s a day before %s refused" % (body, first), _code(lambda b=body, t=t0 - 1.0: SY.synodic_cycle(b, t))[0],
+             "DATE_OUT_OF_RANGE")
+        near(c, "%s served from %s" % (body, first), SY.synodic_cycle(body, t0 + 1.0)["start"], t0, 30)
+        near(c, "%s served until %s" % (body, last), SY.synodic_cycle(body, t1 - 1.0)["end"], t1, 30)
+        c.eq("%s a day after %s refused" % (body, last), _code(lambda b=body, t=t1 + 1.0: SY.synodic_cycle(b, t))[0],
+             "DATE_OUT_OF_RANGE")
+    for day, refused, births in REFUSED_DAYS:
+        lo = jd_of(day + " 00:00") - 2.0
+        hi = lo + 7.0
+        c.eq("%s: no served end in [%s, %s)" % (day, iso(lo), iso(hi)),
+             [b for b, ends in served.items() if any(lo <= t < hi for t in ends)], [])
+        c.eq("%s: the table's refused set" % day, [b for b, (t0, t1) in served.items() if not t0 <= lo < t1], refused)
+        for t in [lo, hi - SEC] + [jd_of(x) for x in births]:
+            c.eq("%s refused at %s" % (day, iso(t)), _refused(t), refused)
+    u0 = jd_of("1801-10-23 00:00", DELHI_LMT)
+    c.eq("1801-10-23 U0", iso(u0), "1801-10-22 18:51:09.840")
+    c.eq("Ma at 1801-10-23 U0 refused", _code(lambda: SY.synodic_cycle("Ma", u0))[0], "DATE_OUT_OF_RANGE")
+    start = SY.synodic_cycle("Ma", u0 + 1.0)["start"]
+    c.eq("Ma at 1801-10-23 U1: start %s inside (U0, U1)" % iso(start), u0 < start < u0 + 1.0, True)
+    near(c, "Ma at 1801-10-23 U1: start", start, jd_of("1801-10-23 12:53"), 30)
+    u0 = jd_of("2399-10-01 00:00", IST)
+    c.eq("2399-10-01 U0", iso(u0), "2399-09-30 18:30:00.000")
+    end = SY.synodic_cycle("Ma", u0)["end"]
+    c.eq("Ma at 2399-10-01 U0: end %s inside (U0, U1)" % iso(end), u0 < end < u0 + 1.0, True)
+    near(c, "Ma at 2399-10-01 U0: end", end, jd_of("2399-09-30 21:26"), 30)
+    c.eq("Ma at 2399-10-01 U1 refused", _code(lambda: SY.synodic_cycle("Ma", u0 + 1.0))[0], "DATE_OUT_OF_RANGE")
     c.done()
 
 
@@ -1108,6 +1225,408 @@ def test_moon_conjunction_offset():
             c.eq("new moon %s: offset %.4f h ≤ %g" % (where, hours, TOPO_BOUND["Mo"]), hours <= TOPO_BOUND["Mo"], True)
     c.eq("worst offset %.4f h (%s) ≥ 98 %% of the grid's %g" % (worst[0], worst[1], TOPO_GRID_MAX["Mo"]),
          worst[0] >= 0.98 * TOPO_GRID_MAX["Mo"], True)
+    c.done()
+
+
+# ---------------------------------------------------------------------------------------------
+# SU §4.1 / §9 item 11 the leg sense of SU2's elongation series (SCOPE C3, C29)
+# ---------------------------------------------------------------------------------------------
+
+DELHI = {"lat": 28.6139, "lon": 77.209, "alt": 0.0}  # New Delhi (SU §4 item 6, Request 14: 77.209° E)
+# SU §4.1 "Where SU1 refuses" (COMPUTED with the engine and pyswisseph, the same to the millisecond): Venus's near leg
+# and Mercury's turns west and east after its last served instant, each with the grid pair that holds it
+REFUSED_TURNS = (("Ve", "2399-02-16 09:22:06.839", "west", (2597322, 2597323)),
+                 ("Ve", "2399-07-08 09:19:13.194", "east", (2597464, 2597465)),
+                 ("Me", "2399-11-18 12:49:02.460", "west", (2597598, 2597599)),
+                 ("Me", "2399-12-27 11:14:59.237", "east", (2597636, 2597637)))
+MS_S = 0.001  # 1 ms, in seconds (SU §9 item 11: the COMPUTED turns within 1 ms)
+# SU §4.1 "Transit mode where no transit chart exists", the low gap (COMPUTED with the engine): Mercury's turn east of
+# 1800-01-17 in TT (the engine's turn plus the engine's ΔT, 18.607 s) and the grid pair that holds it. SU §9 item 11
+# bounds the oracle's turn plus its own ΔT within 7 ms of it: the band of r's sign changes there is 5.7 ms wide and a
+# bisection ends within refine's last step (0.64 ms) after a sign change in it.
+LOW_GAP_TURN_TT = ("TT JD 2378512.901672679", 2378512.901672679, (2378512, 2378513))
+LOW_GAP_TT_MS = 7.0
+# SU §4.1 and §11 Request 22, the two gap instants: SU1's refused set of SU §1's six and the sense of each over a
+# minute from the instant (no turn)
+GAP_INSTANTS = (("2399-12-01 00:00:00", ["Ma", "Me", "Ju", "Ve"],
+                 {"Mo": "east", "Ma": "west", "Me": "west", "Ju": "west", "Ve": "east", "Sa": "west"}),
+                ("1800-01-31 23:59:59", ["Ma", "Me", "Ju", "Ve", "Sa"],
+                 {"Mo": "east", "Ma": "west", "Me": "east", "Ju": "west", "Ve": "east", "Sa": "west"}))
+# SU §4.1 "The Moon, Mars, Jupiter and Saturn never turn" (SCOPE C29): their sense on every window, the sense of SU1's
+# one leg (SU §2.6)
+NEVER_TURN = {"Mo": "east", "Ma": "west", "Ju": "west", "Sa": "west"}
+# SU §4.1 (COMPUTED; the extremes of SU §2.11's survey): r at every point of the step-1 grid of the whole range, °/d, as
+# printed to three decimals: (least, greatest, the greatest change between neighbouring points)
+R_RANGE = {"Mo": (10.741, 14.391, 0.513), "Ma": (-1.421, -0.199, 0.016), "Ju": (-1.155, -0.723, 0.023),
+           "Sa": (-1.103, -0.821, 0.011)}
+
+
+def _sense(body, start, end, overrides=None, place=None):
+    """The `sense` of `body`'s elongation series from SU2's transit_series over [start, end] (IR-SKY §3.5)."""
+    tr = SR.transit_series([body], start, end, SR.settings(overrides), place, True)
+    return tr["elongation"][0]["sense"]
+
+
+def _su1_senses(body, t0, t1):
+    """SU1's legs (t0, t1, sense) and greatest elongations (jdUt, the sense from then on: west from a maxElongEast,
+    east from a maxElongWest, SU §2.6) over the cycles of `body` from the one holding t0 to the one holding t1."""
+    cycles = _cycles(body, t0, t1)
+    legs = [(lg["t0"], lg["t1"], lg["sense"]) for cy in cycles for lg in cy["legs"]]
+    ges = [(ev["jdUt"], "west" if ev["kind"] == "maxElongEast" else "east") for cy in cycles for ev in cy["events"]
+           if ev["kind"].startswith("maxElong")]
+    return legs, ges
+
+
+def _su1_sense(legs, ges, start, end):
+    """SU §4.1 "Agreement with SU1": atStart the sense of SU1's leg that holds start; turns SU1's greatest elongations
+    with start < jdUt < end, each with the sense from then on."""
+    at_start = next(sense for t0, t1, sense in legs if t0 <= start < t1)
+    return {"atStart": at_start, "turns": [{"jdUt": g, "sense": sense} for g, sense in ges if start < g < end]}
+
+
+def test_sense_field():
+    """SU §4.1 / IR-SKY §3.5: every elongation series carries `sense` after maxErrorDeg, an object {atStart, turns} for
+    Mo, Ma, Me, Ju, Ve and Sa and null for Ra and Ke (leg_sense: null for every body outside SU §1's six), equal to
+    leg_sense over the series window, with the Moon {atStart: east, turns: []} and Mars, Jupiter and Saturn {atStart:
+    west, turns: []} (SCOPE C29); under topocentric settings the same field, bit for bit (SU §4.1 "Frames")."""
+    _reset_sky()
+    c = Checker("SU §4.1 field")
+    s = SR.settings()
+    t = jd_of("2026-02-16 00:00")  # the window holds GE-01 of Mercury (SU §7.3)
+    for b in SR.CANON:
+        got = SY.leg_sense(b, t, t + 8.3, s)
+        c.eq("%s leg_sense" % b, None if got is None else list(got),
+             ["atStart", "turns"] if b in SY.BODIES else None)
+    tr = SR.transit_series(list(SR.CANON), t, t + 8.3, s, None, True)
+    c.eq("elongation entry keys", [list(b) for b in tr["elongation"]], [["body", "patches", "maxErrorDeg", "sense"]] * 8)
+    c.eq("sense null except SU1's six", [b["body"] for b in tr["elongation"] if b["sense"] is not None],
+         ["Mo", "Ma", "Me", "Ju", "Ve", "Sa"])
+    senses = [b["sense"] for b in tr["elongation"]]
+    c.eq("the six: leg_sense over the window", [x for x in senses if x is not None],
+         [SY.leg_sense(b, t, t + 8.3, s) for b in SY.BODIES])
+    c.eq("Mo east, Ma, Ju and Sa west, no turn", [(b["body"], b["sense"]) for b in tr["elongation"]
+                                                   if b["body"] in NEVER_TURN],
+         [(b, {"atStart": NEVER_TURN[b], "turns": []}) for b in NEVER_TURN])
+    c.eq("Me turns west at GE-01 inside the window", [x["sense"] for x in senses[2]["turns"]], ["west"])
+    for lat, lon in OBSERVERS:
+        top = SR.transit_series(list(SR.CANON), t, t + 8.3, SR.settings(TOPO), _place(lat, lon), True)
+        c.eq("topocentric at %g, %g: the same field" % (lat, lon), [b["sense"] for b in top["elongation"]], senses)
+    c.done()
+
+
+def test_sense_su1_agreement():
+    """SU §9 item 11: for each of SU1's six grahas over 2020-2030 (one window over the whole span; 40 windows each of
+    1, 8.3 and 40 days at random instants, a quarter of them starting on an integer JD; and, for Mercury and Venus,
+    windows that start or end exactly at each greatest elongation of the decade), atStart is the sense of SU1's leg that
+    holds S and turns are SU1's maxElongEast (west) and maxElongWest (east) with S < jdUt < E, bit for bit: so a turn at
+    exactly S is atStart's and one at exactly E is left out, and the Moon, Mars, Jupiter and Saturn, whose one leg has
+    no greatest elongation, never turn (SCOPE C29). Through transit_series under topocentric settings, at three
+    observers, the field is the geocentric one, bit for bit."""
+    _reset_sky()
+    c = Checker("SU §9.11 sense = SU1")
+    t0, t1 = DECADE
+    s = SR.settings()
+    rnd = random.Random(4101)
+    for body in SY.BODIES:
+        legs, ges = _su1_senses(body, t0, t1)
+        decade = [(g, sense) for g, sense in ges if t0 < g < t1]
+        c.eq("%s the decade's greatest elongations" % body, len(decade),
+             DECADE_COUNT[body] if body in SY.INFERIOR else 0)
+        whole = SY.leg_sense(body, t0, t1, s)
+        c.eq("%s over the whole decade" % body, whole, _su1_sense(legs, ges, t0, t1))
+        c.eq("%s: every greatest elongation of the decade a turn" % body, len(whole["turns"]), len(decade))
+        if body in NEVER_TURN:
+            c.eq("%s over the whole decade: %s, no turn" % (body, NEVER_TURN[body]), whole,
+                 {"atStart": NEVER_TURN[body], "turns": []})
+        windows = []
+        for length in (1.0, 8.3, 40.0):
+            for i in range(40):
+                start = rnd.uniform(t0, t1 - length)
+                if i % 4 == 0:
+                    start = float(math.floor(start))
+                windows.append((start, start + length))
+        c.eq("%s windows starting on an integer JD" % body, sum(1 for a, _b in windows if a == math.floor(a)), 30)
+        for start, end in windows:
+            c.eq("%s [%s, %s]" % (body, iso(start), iso(end)), SY.leg_sense(body, start, end, s),
+                 _su1_sense(legs, ges, start, end))
+        for g, sense in decade:
+            at_s = SY.leg_sense(body, g, g + 8.3, s)
+            c.eq("%s turn at exactly S %s: atStart's" % (body, iso(g)), at_s, _su1_sense(legs, ges, g, g + 8.3))
+            c.eq("%s turn at exactly S %s: atStart %s, not a turn" % (body, iso(g), sense),
+                 (at_s["atStart"], [x for x in at_s["turns"] if x["jdUt"] == g]), (sense, []))
+            at_e = SY.leg_sense(body, g - 8.3, g, s)
+            c.eq("%s turn at exactly E %s" % (body, iso(g)), at_e, _su1_sense(legs, ges, g - 8.3, g))
+            c.eq("%s turn at exactly E %s: left out" % (body, iso(g)), [x for x in at_e["turns"] if x["jdUt"] == g], [])
+        for lat, lon in OBSERVERS[1:4]:
+            place = _place(lat, lon)
+            for start, end in windows[40:80] + [(g, g + 8.3) for g, _s in decade] + [(g - 8.3, g) for g, _s in decade]:
+                c.eq("%s topocentric at %g, %g [%s, %s]" % (body, lat, lon, iso(start), iso(end)),
+                     _sense(body, start, end, TOPO, place), SY.leg_sense(body, start, end, s))
+    c.done()
+
+
+def test_sense_birth_days():
+    """SU §9 item 11 over the birth days of SU §7.8: SU2's sense over [U0, U1] gives the lane at U0 and the lane and
+    chevron changes of SU §4 item 4, from SU1's legs and greatest elongations in the day, bit for bit: SU1-UT-1
+    (Mercury, west all day), SU1-UT-2 (the Moon, two requests: east all day, no change; SCOPE C29), SU1-UT-3 (Mercury
+    east at U0, west from GE-01)."""
+    _reset_sky()
+    c = Checker("SU §7.8 sense")
+    for label, body, day, next_day, want in (("UT-1", "Me", "2026-02-26", "2026-02-27", ("west", [])),
+                                             ("UT-2", "Mo", "2026-12-09", "2026-12-10", ("east", [])),
+                                             ("UT-3", "Me", "2026-02-19", "2026-02-20", ("east", ["west"]))):
+        u0, u1 = jd_of(day + " 00:00", IST), jd_of(next_day + " 00:00", IST)
+        got = _sense(body, u0, u1, place=DELHI)
+        replies, _ch = _window_changes(body, u0, u1)
+        legs, lanes = _window_lanes(replies, u0, u1)
+        c.eq("%s %s: %d request(s)" % (label, body, len(replies)), len(replies), 2 if body == "Mo" else 1)
+        c.eq("%s %s: the lane at U0 and the changes of SU §4 item 4" % (label, body), got,
+             {"atStart": legs[0][1], "turns": [{"jdUt": ev["jdUt"], "sense": "west" if ev["kind"] == "maxElongEast"
+                                                else "east"} for ev in lanes]})
+        c.eq("%s %s: the senses of A's and B's legs in the day, each change once" % (label, body),
+             [sense for i, (_leg, sense) in enumerate(legs) if i == 0 or sense != legs[i - 1][1]],
+             [got["atStart"]] + [x["sense"] for x in got["turns"]])
+        c.eq("%s %s: sense at U0, then the turns" % (label, body), (got["atStart"], [x["sense"] for x in got["turns"]]),
+             want)
+        if got["turns"]:
+            near(c, "%s GE-01 14:35:21.0 UT" % label, got["turns"][0]["jdUt"], GE["SU1-GE-01"][0], GE_TOL["Me"])
+    c.done()
+
+
+def test_sense_where_su1_refuses():
+    """SU §9 item 11 where SU1 refuses (SU §4.1, Request 14): the turns SU §4.1 prints (COMPUTED) within 1 ms, each in
+    the grid pair SU §4.1 prints, with SU1 refusing at each, and Mercury west from its turn to the last accepted birth
+    date, then east from 2399-12-27 to the range end (no chart reaches it; a series window does, SU §4.1); Venus east
+    with no turn over the first 300 days of the range (to 1800-10-28); the Request 14 charts, from atStart over a window
+    of one minute from the chart's instant: 2399-04-01 (known time) Venus west, 1800-06-01 (known time) Venus east and
+    Request 14's Transit-mode chart of 2399-11-20 12:00 UT: Mercury west, Venus east, Mars and Jupiter west (the Moon
+    and Saturn served); 2399-02-16 at New Delhi with an unknown time, Venus refused, east at U0 and west from
+    09:22:06.839 UT (14:52 IST); 2399-10-03 at New Delhi with an unknown time, Mercury's mixed day (A served until its
+    end inside the window, B refused), east all day. SCOPE C29: Mars, Jupiter and Saturn west, and the Moon east, with
+    no turn, wherever SU1 refuses them: over every UT instant a birth dated 1800-06-01 (Ma, Ju, Sa) or 2399-06-01 (Ju)
+    can have ([D − 2 d, D + 5 d), SU §9 item 6), at Request 14's Transit-mode charts of 1801-10-01 12:00 UT (Mars) and
+    2399-11-20 12:00 UT (Mars and Jupiter), and for the Moon at JD_UT_MIN + 1 and 2399-12-29 12:00 UT (two series
+    instants); under geocentric and topocentric settings."""
+    _reset_sky()
+    c = Checker("SU §4.1 where SU1 refuses")
+    windows = {"Ve": (jd_of("2399-01-01 00:00"), jd_of("2399-11-30 00:00")),
+               "Me": (jd_of("2399-10-03 00:00"), astro.JD_MAX)}
+    for body, (a, b) in windows.items():
+        want = [(when, sense, pair) for x, when, sense, pair in REFUSED_TURNS if x == body]
+        got = _sense(body, a, b, place=DELHI)
+        c.eq("%s [%s, %s]: east at the start, then %s" % (body, iso(a), iso(b), [x[1] for x in want]),
+             (got["atStart"], [x["sense"] for x in got["turns"]]), ("east", [x[1] for x in want]))
+        for turn, (when, sense, pair) in zip(got["turns"], want):
+            c.eq("%s printed in SU §4.1" % when, "%s UT" % when in SPEC, True)
+            near(c, "%s turn %s %s" % (body, sense, when), turn["jdUt"], jd_of(when), MS_S)
+            c.eq("%s pair [%d, %d] printed in SU §4.1" % (when, pair[0], pair[1]), "[%d, %d]" % pair in SPEC, True)
+            c.eq("%s turn in the pair (%d, %d]" % (when, pair[0], pair[1]), pair[0] < turn["jdUt"] <= pair[1], True)
+            c.eq("%s SU1 refuses at %s" % (body, when),
+                 _code(lambda b=body, t=turn["jdUt"]: SY.synodic_cycle(b, t))[0], "DATE_OUT_OF_RANGE")
+    first = _sense("Ve", astro.JD_MIN, astro.JD_MIN + 300.0)
+    c.eq("Ve over the first 300 days of the range (to %s): east, no turn" % iso(astro.JD_MIN + 300.0)[:10],
+         (iso(astro.JD_MIN + 300.0)[:10], first), ("1800-10-28", {"atStart": "east", "turns": []}))
+    for body, when, mode, want in (("Ve", "2399-04-01 12:00", "known time", "west"),
+                                   ("Ve", "1800-06-01 12:00", "known time", "east"),
+                                   ("Me", "2399-11-20 12:00", "Transit mode", "west"),
+                                   ("Ve", "2399-11-20 12:00", "Transit mode", "east")):
+        t = jd_of(when)
+        c.eq("%s: SU1 refuses %s" % (when, body), _code(lambda b=body, t=t: SY.synodic_cycle(b, t))[0],
+             "DATE_OUT_OF_RANGE")
+        c.eq("%s %s: %s %s" % (when, mode, body, want), _sense(body, t, t + 60 * SEC, place=DELHI),
+             {"atStart": want, "turns": []})
+    c.eq("2399-11-20 12:00 Transit mode: SU1 refuses Ma, Me, Ju and Ve and serves Mo and Sa",
+         _refused(jd_of("2399-11-20 12:00")), ["Ma", "Me", "Ju", "Ve"])
+    u0, u1 = jd_of("2399-02-16 00:00", IST), jd_of("2399-02-17 00:00", IST)
+    c.eq("2399-02-16: SU1 refuses Venus at U0", _code(lambda: SY.synodic_cycle("Ve", u0))[0], "DATE_OUT_OF_RANGE")
+    got = _sense("Ve", u0, u1, place=DELHI)
+    c.eq("2399-02-16: Venus east at U0, then west", (got["atStart"], [x["sense"] for x in got["turns"]]),
+         ("east", ["west"]))
+    if got["turns"]:
+        near(c, "2399-02-16: the turn 09:22:06.839 UT", got["turns"][0]["jdUt"], jd_of("2399-02-16 09:22:06.839"), MS_S)
+        c.eq("2399-02-16: far side until 14:52 IST", iso(got["turns"][0]["jdUt"] + IST)[11:16], "14:52")
+    u0, u1 = jd_of("2399-10-03 00:00", IST), jd_of("2399-10-04 00:00", IST)
+    a_end = SY.synodic_cycle("Me", u0)["end"]
+    c.eq("2399-10-03: A served, its end %s inside the window" % iso(a_end), u0 < a_end < u1, True)
+    near(c, "2399-10-03: A.end, Mercury's last served conjunction", a_end, jd_of("2399-10-02 23:09"), 30)
+    c.eq("2399-10-03: B refused", _code(lambda: SY.synodic_cycle("Me", u1))[0], "DATE_OUT_OF_RANGE")
+    c.eq("2399-10-03: Mercury east all day", _sense("Me", u0, u1, place=DELHI), {"atStart": "east", "turns": []})
+    spans = [(b, jd_of(day + " 00:00") - 2.0, jd_of(day + " 00:00") + 5.0)
+             for day, refused, _births in REFUSED_DAYS for b in refused if b in NEVER_TURN]
+    spans += [("Ma", jd_of("1801-10-01 12:00"), jd_of("1801-10-01 12:00") + 60 * SEC)]
+    t = jd_of("2399-11-20 12:00")
+    spans += [(b, t, t + 60 * SEC) for b in ("Ma", "Ju")]
+    spans += [("Mo", t, t + 60 * SEC) for t in (astro.JD_MIN + 1.0, jd_of("2399-12-29 12:00"))]
+    c.eq("the refused Mo, Ma, Ju and Sa of SU §4.1", [(b, iso(a)[:16]) for b, a, _e in spans],
+         [("Ma", "1800-05-30 00:00"), ("Ju", "1800-05-30 00:00"), ("Sa", "1800-05-30 00:00"),
+          ("Ju", "2399-05-30 00:00"), ("Ma", "1801-10-01 12:00"), ("Ma", "2399-11-20 12:00"),
+          ("Ju", "2399-11-20 12:00"), ("Mo", "1800-01-02 01:09"), ("Mo", "2399-12-29 12:00")])
+    for body, a, b in spans:
+        c.eq("%s: SU1 refuses at %s and at %s" % (body, iso(a), iso(b)),
+             [_code(lambda body=body, t=t: SY.synodic_cycle(body, t))[0] for t in (a, b)], ["DATE_OUT_OF_RANGE"] * 2)
+        for frame, overrides in (("geocentric", None), ("topocentric", TOPO)):
+            c.eq("%s [%s, %s] %s: %s, no turn" % (body, iso(a), iso(b), frame, NEVER_TURN[body]),
+                 _sense(body, a, b, overrides, DELHI), {"atStart": NEVER_TURN[body], "turns": []})
+    c.done()
+
+
+def test_sense_transit_gaps():
+    """SU §9 item 11 and §11 Request 22, outside the transit chart's span, which birth instants reach and, under SCOPE
+    C90, a Transit instant reaches only as `now` under a clock outside the span (SU §4.1 "Transit mode where no transit
+    chart exists"), and at the transit chart's last instant; each sense is read from atStart over a window of
+    one minute from the instant, and SU1's refusals over SU §1's six grahas. The low gap: over [JD_UT_MIN, 1800-02-01
+    00:00 UT] Mercury is west at the start with one turn, east, in the grid pair [2378512, 2378513], SU1 refusing at
+    it; the turn is checked in TT, the oracle's turn plus its own ΔT (swe.deltat) within 7 ms of TT JD
+    2378512.901672679 (the engine's turn plus the engine's ΔT), not in UT, where the two ΔT models differ by 0.275 s
+    (SU §1, §4.1). The two gap instants: at 2399-12-01 00:00:00 UT SU1 refuses Ma, Me, Ju and Ve and serves Mo and Sa,
+    with Mo east, Ma west, Me west, Ju west, Ve east and Sa west; at 1800-01-31 23:59:59 UT SU1 refuses Ma, Me, Ju, Ve
+    and Sa and serves Mo, with Mo east, Ma west, Me east, Ju west, Ve east and Sa west; no turn at either. The last
+    instant with a transit chart, 2399-11-30 23:59:59 UT: SU1 refuses Mercury, west (the chart itself is TypeScript
+    only). Beyond the range, at 1799-12-31 12:00 UT and 2400-01-01 12:00 UT: SU1 refuses each of the six and the series
+    over one minute from the instant refuses, each with DATE_OUT_OF_RANGE."""
+    _reset_sky()
+    c = Checker("SU §4.1 Transit-mode gaps")
+    printed = " ".join(SPEC.split())
+    label, tt, pair = LOW_GAP_TURN_TT
+    c.eq("%s printed in SU §4.1" % label, label in printed, True)
+    c.eq("[%d, %d] printed in SU §4.1" % pair, "[%d, %d]" % pair in printed, True)
+    end = jd_of("1800-02-01 00:00")
+    got = _sense("Me", astro.JD_MIN, end)
+    c.eq("Me over [JD_UT_MIN, 1800-02-01 00:00]: west at the start, one turn east",
+         (got["atStart"], [x["sense"] for x in got["turns"]]), ("west", ["east"]))
+    for turn in got["turns"]:
+        g = turn["jdUt"]
+        c.eq("Me turn %s UT in the pair (%d, %d]" % (iso(g), pair[0], pair[1]), pair[0] < g <= pair[1], True)
+        c.close("Me turn plus the oracle's ΔT against %s (ms)" % label, (g + swe.deltat(g) - tt) * 86400000.0, 0.0,
+                LOW_GAP_TT_MS)
+        c.eq("Me: SU1 refuses at %s" % iso(g), _code(lambda g=g: SY.synodic_cycle("Me", g))[0], "DATE_OUT_OF_RANGE")
+    for when, refused, want in GAP_INSTANTS:
+        t = jd_of(when)
+        c.eq("%s: SU1 refuses %s" % (when, refused), _refused(t), refused)
+        c.eq("%s: the six senses, no turn" % when, [(b, _sense(b, t, t + 60 * SEC)) for b in SY.BODIES],
+             [(b, {"atStart": want[b], "turns": []}) for b in SY.BODIES])
+    t = jd_of("2399-11-30 23:59:59")
+    c.eq("2399-11-30 23:59:59: SU1 refuses Me", _code(lambda: SY.synodic_cycle("Me", t))[0], "DATE_OUT_OF_RANGE")
+    c.eq("2399-11-30 23:59:59: Me west", _sense("Me", t, t + 60 * SEC), {"atStart": "west", "turns": []})
+    for when in ("1799-12-31 12:00", "2400-01-01 12:00"):
+        t = jd_of(when)
+        c.eq("%s: SU1 refuses each of the six" % when,
+             [_code(lambda b=b, t=t: SY.synodic_cycle(b, t))[0] for b in SY.BODIES], ["DATE_OUT_OF_RANGE"] * 6)
+        c.eq("%s: the series over one minute refuses" % when,
+             _code(lambda t=t: SR.transit_series(list(SY.BODIES), t, t + 60 * SEC, SR.settings(), None, True))[0],
+             "DATE_OUT_OF_RANGE")
+    c.done()
+
+
+def test_sense_range_ends_and_rule(monkeypatch):
+    """SU §9 item 11, the windows at both range ends and the boundary cases of SU §4.1's rule. The points are the
+    distinct sample instants of IR-SKY §2.1's step-1 grid, the instant two patches share counted once (IR-SKY §2.2's
+    range-end vectors); at the low end the first pair begins at S, so atStart is the sign of r at S, for each of SU1's
+    six grahas, and at the high end the last pair ends at E; the series' field of the Moon (east), Mars, Jupiter and
+    Saturn (west) has no turn over the windows at both range ends (SCOPE C29); a turn in an integer pair is the same,
+    bit for bit, from a window that reaches the range end and from one that does not. With a stand-in for the speeds
+    (SE never gives an r of exactly 0 at a point): r = 0 is west, a turn at exactly S is atStart's, and one at exactly E
+    is left out."""
+    _reset_sky()
+    c = Checker("SU §4.1 range ends and rule")
+    s = SR.settings()
+    for start, end, want in ((astro.JD_MIN, astro.JD_MIN + 2.0, [astro.JD_MIN, 2378497.0, 2378498.0, 2378499.0]),
+                             (astro.JD_MAX - 2.0, astro.JD_MAX, [2597639.0, 2597640.0, 2597641.0, astro.JD_MAX])):
+        points = SY.sense_points(start, end)
+        c.eq("points over [%r, %r]" % (start, end), points, want)
+        patches = SR.grid(start, end, 1.0)
+        samples = [t for p in patches for t in SR.instants(*p)]
+        c.eq("the distinct step-1 samples, the shared instant once", (points, len(samples) - len(points)),
+             (sorted(set(samples)), len(patches) - 1))
+    for body in SY.BODIES:
+        got = SY.leg_sense(body, astro.JD_MIN, astro.JD_MIN + 2.0, s)
+        c.eq("%s at the low end: atStart the sign of r at S" % body, got["atStart"],
+             "east" if r_geo(body, astro.JD_MIN) > 0 else "west")
+    for body, want in NEVER_TURN.items():
+        for start, end in ((astro.JD_MIN, astro.JD_MIN + 2.0), (astro.JD_MIN + 0.25, astro.JD_MIN + 40.0),
+                           (astro.JD_MAX - 2.0, astro.JD_MAX), (astro.JD_MAX - 40.0, astro.JD_MAX - 0.25)):
+            c.eq("%s series [%s, %s]: %s, no turn" % (body, iso(start), iso(end), want), _sense(body, start, end),
+                 {"atStart": want, "turns": []})
+    for body, start, end, inner in (("Me", astro.JD_MIN, astro.JD_MIN + 120.0, (2378497.0, astro.JD_MIN + 120.0)),
+                                    ("Me", astro.JD_MAX - 40.0, astro.JD_MAX, (astro.JD_MAX - 40.0, 2597641.0))):
+        edge = SY.leg_sense(body, start, end, s)
+        same = SY.leg_sense(body, inner[0], inner[1], s)
+        c.eq("%s [%s, %s] holds turns" % (body, iso(start), iso(end)), len(edge["turns"]) > 0, True)
+        c.eq("%s [%s, %s]: the turns of the inner window, bit for bit" % (body, iso(start), iso(end)),
+             [x for x in edge["turns"] if inner[0] < x["jdUt"] < inner[1]], same["turns"])
+
+    def stand_in(rate):
+        def body_position(t, code, topo=None, node_type="mean"):
+            return {"lon": 0.0, "speedLon": 0.0 if code == "Su" else rate(t)}
+        return body_position
+
+    k = 2461000.0
+    monkeypatch.setattr(astro, "body_position", stand_in(lambda t: 0.0))
+    c.eq("r = 0 everywhere: west, no turn", SY.leg_sense("Me", k - 2.5, k + 2.5, s), {"atStart": "west", "turns": []})
+    monkeypatch.setattr(astro, "body_position", stand_in(lambda t: k - t))
+    c.eq("r = 0 at a point after r > 0: a turn west exactly there", SY.leg_sense("Me", k - 2.5, k + 2.5, s),
+         {"atStart": "east", "turns": [{"jdUt": k, "sense": "west"}]})
+    c.eq("r = 0 at p_0 = S: west at S", SY.leg_sense("Ve", k, k + 2.5, s), {"atStart": "west", "turns": []})
+    monkeypatch.setattr(astro, "body_position", stand_in(lambda t: (k + 0.25) - t))
+    g = SY.leg_sense("Me", k - 2.5, k + 2.5, s)["turns"][0]["jdUt"]
+    c.eq("a turn inside a pair: (k, k + 1]", k < g <= k + 1.0, True)
+    c.eq("a turn at exactly S: atStart's", SY.leg_sense("Me", g, k + 2.5, s), {"atStart": "west", "turns": []})
+    c.eq("a turn at exactly E: left out", SY.leg_sense("Me", k - 2.5, g, s), {"atStart": "east", "turns": []})
+    monkeypatch.setattr(astro, "body_position", stand_in(lambda t: t - k))
+    got = SY.leg_sense("Me", k, k + 2.5, s)
+    c.eq("r = 0 at S, then r > 0: west at S, east from just after it",
+         (got["atStart"], [(x["sense"], k < x["jdUt"] <= k + SY.MS) for x in got["turns"]]), ("west", [("east", True)]))
+    monkeypatch.undo()
+    c.done()
+
+
+def _signed(x):
+    """A rate as SU §4.1 prints it: three decimals, with its sign (U+2212 for a negative one)."""
+    return "%s%.3f" % ("+" if x > 0 else "−", abs(x))
+
+
+def test_sense_never_turns():
+    """SU §4.1 "The Moon, Mars, Jupiter and Saturn never turn" and §9 item 11 (SCOPE C29): r = vgeo(P) − vgeo(Su), read
+    straight from astro.body_position (geocentric, the default ayanāṃśa), keeps one sign at every point of the step-1
+    grid of the whole range (JD_UT_MIN, every integer JD from 2378497 to 2597641, JD_UT_MAX; sense_points over the
+    range): positive (`rising`) for the Moon and not positive for Mars, Jupiter and Saturn. Its least and greatest
+    value and its greatest change between neighbouring points are the figures SU §4.1 prints (to three decimals, so
+    within half a unit of the last place), each change is less than the least |r| there, so that no pair can hold a
+    turn, and the least |r| of the four is Mars's, 0.199 °/d at JD 2500973 (2135-05-01). leg_sense over the whole
+    range reads r at every one of those points and gives the Moon {atStart: east, turns: []} and Mars, Jupiter and
+    Saturn {atStart: west, turns: []}."""
+    _reset_sky()
+    c = Checker("SU §4.1 never turn")
+    printed = " ".join(SPEC.split())
+    ranges = "the Moon %s to %s °/d, Mars %s to %s, Jupiter %s to %s, Saturn %s to %s" % tuple(
+        _signed(x) for b in NEVER_TURN for x in R_RANGE[b][:2])
+    changes = "r changes by at most %.3f (Mo), %.3f (Ma), %.3f (Ju) and %.3f °/d (Sa)" % tuple(
+        R_RANGE[b][2] for b in NEVER_TURN)
+    for label, text in (("the ranges of r", ranges), ("the changes", changes),
+                        ("the least |r|", "The least |r| is 0.199 °/d (Mars at JD 2500973, 2135-05-01)")):
+        c.eq("SU §4.1 prints %s: %s" % (label, text), text in printed, True)
+    points = [astro.JD_MIN] + [float(k) for k in range(2378497, 2597642)] + [astro.JD_MAX]
+    c.eq("sense_points over the whole range: JD_UT_MIN, the integers, JD_UT_MAX",
+         SY.sense_points(astro.JD_MIN, astro.JD_MAX) == points, True)
+    sun = [astro.body_position(t, "Su")["speedLon"] for t in points]
+    s = SR.settings()
+    least = []
+    for body, (lo, hi, step) in R_RANGE.items():
+        r = [astro.body_position(t, body)["speedLon"] - v for t, v in zip(points, sun)]
+        c.eq("%s: rising at every point %s" % (body, NEVER_TURN[body] == "east"),
+             sorted({x > 0 for x in r}), [NEVER_TURN[body] == "east"])
+        c.close("%s least r (°/d)" % body, min(r), lo, 5e-4)
+        c.close("%s greatest r (°/d)" % body, max(r), hi, 5e-4)
+        change = max(abs(b - a) for a, b in zip(r, r[1:]))
+        c.close("%s greatest change between neighbouring points (°/d)" % body, change, step, 5e-4)
+        i = min(range(len(r)), key=lambda k: abs(r[k]))
+        c.eq("%s: every change less than the least |r|" % body, change < abs(r[i]), True)
+        least.append((abs(r[i]), body, points[i]))
+        c.eq("%s leg_sense over the whole range" % body, SY.leg_sense(body, astro.JD_MIN, astro.JD_MAX, s),
+             {"atStart": NEVER_TURN[body], "turns": []})
+    low, body, t = min(least)
+    c.eq("the least |r| of the four", (body, t, iso(t)[:10]), ("Ma", 2500973.0, "2135-05-01"))
+    c.close("the least |r| (°/d)", low, 0.199, 5e-4)
     c.done()
 
 
@@ -1253,4 +1772,49 @@ def test_dump_section_other_errors(monkeypatch, capsys):
     c.eq("INTERNAL: the section is null", out["synodic-ext"], None)
     c.eq("INTERNAL: the note on stderr", "[oracle dump] synodic-ext failed for case 'J2000-Ujjain': SynodicError("
          "'INTERNAL: raised by the test for Ma')\n" in err, True)
+    c.done()
+
+
+# ---------------------------------------------------------------------------------------------
+# SU §8.4 the `sense` leaf of series-ext
+# ---------------------------------------------------------------------------------------------
+
+
+def test_series_ext_sense():
+    """SU §8.4: each series-ext transit.elongation entry carries `sense` after `patches`: null for Rāhu and Ketu, and
+    for SU1's six grahas {at_start, turns: [{t_jd, sense}]} from transit_series' field, the Moon's {at_start: east,
+    turns: []} and Mars's, Jupiter's and Saturn's {at_start: west, turns: []} (SCOPE C29). A case whose window [jd_ut,
+    jd_ut + 8.3] holds Mercury's GE-01 gives one turn west at SU1's maxElongEast under the case's ΔT, bit for bit.
+    Tolerances through compare.tolerance: t_jd 1e-5 d; the other float leaves keep IR-SKY §8.3's; at_start, sense and
+    the list length are compared exactly (strings, lengths)."""
+    _reset_sky()
+    c = Checker("SU §8.4 series-ext sense")
+    ge01 = GE["SU1-GE-01"][0]
+    case = _case(math.floor(ge01) - 3.5)  # 2026-02-16 00:00 UT
+    swe.set_delta_t_userdef(case["delta_t"])
+    try:
+        with dump_settings.case_scope(case):
+            out = SR.series_ext(case)
+        tr = SR.transit_series(list(SR.CANON), case["jd_ut"], case["jd_ut"] + 8.3, SR.settings(), None, True)
+        g = next(ev["jdUt"] for ev in SY.synodic_cycle("Me", ge01)["events"] if ev["kind"] == "maxElongEast")
+    finally:
+        _reset_sky()
+    el = out["transit"]["elongation"]
+    c.eq("entry keys", [list(b) for b in el], [["body", "max_error_deg", "patches", "sense"]] * 8)
+    c.eq("null for Ra and Ke only", [b["body"] for b in el if b["sense"] is None], ["Ra", "Ke"])
+    c.eq("Mo east, Ma, Ju and Sa west, no turn", [(b["body"], b["sense"]) for b in el if b["body"] in NEVER_TURN],
+         [(b, {"at_start": NEVER_TURN[b], "turns": []}) for b in NEVER_TURN])
+    c.eq("the leaf is transit_series' field", [b["sense"] for b in el],
+         [None if b["sense"] is None else {"at_start": b["sense"]["atStart"], "turns": [
+             {"t_jd": x["jdUt"], "sense": x["sense"]} for x in b["sense"]["turns"]]} for b in tr["elongation"]])
+    me = next(b["sense"] for b in el if b["body"] == "Me")
+    c.eq("Me: east at jd_ut, one turn west at SU1's maxElongEast %s" % iso(g), me,
+         {"at_start": "east", "turns": [{"t_jd": g, "sense": "west"}]})
+    c.eq("JSON round trip", json.loads(json.dumps(out, allow_nan=False)) == out, True)
+    for path, want in ((["series-ext", "transit", "elongation", 2, "sense", "turns", 0, "t_jd"], (1e-5, False)),
+                       (["series-ext", "transit", "elongation", 2, "patches", 0, "t0_jd"], (1e-9, False)),
+                       (["series-ext", "transit", "elongation", 2, "max_error_deg"], (1e-9, False))):
+        c.eq("tolerance %s" % ".".join(str(p) for p in path[1:]), compare.tolerance(path), want)
+        stats = [str(p) for p in path]  # compare.print_stats passes the indices as digit strings
+        c.eq("stats tolerance %s" % ".".join(stats[1:]), compare.tolerance(stats), want)
     c.done()

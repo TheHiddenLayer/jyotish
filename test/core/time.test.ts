@@ -197,19 +197,96 @@ describe('astro-core §4.4–4.5', () => {
     expect(resolveOffsets(ianaZone('Asia/Kolkata'), wallMs({ year: 1942, month: 5, day: 14, hour: 23, minute: 30, second: 0 }))).toEqual([390, 330])
   })
   it('India historical warning before 1956 for the listed zones', () => {
-    const r = resolveTime(input('Asia/Kolkata', 1950, 6, 1, 10, 0, 0, { lon: 72.8777 }), S)
+    const r = resolveTime(input('Asia/Kolkata', 1943, 6, 1, 10, 0, 0, { lat: 22.56263, lon: 88.36304 }), S)
     expect(r.warnings.some((w) => w.code === 'TIME_INDIA_HISTORICAL')).toBe(true)
-    expect(r.historicalAlternatives.map((a) => a.label)).toEqual(['Calcutta', 'Bombay', 'Madras', 'IST', 'WarTime', 'LMT'])
+    expect(r.historicalAlternatives.map((a) => a.label)).toEqual(['Calcutta', 'IST', 'WarTime', 'LMT'])
     expect(r.historicalAlternatives[0]?.offsetMinutes).toBeCloseTo(353 + 20 / 60, 12)
-    expect(r.historicalAlternatives[1]?.offsetMinutes).toBe(291)
-    expect(r.historicalAlternatives[2]?.offsetMinutes).toBeCloseTo(321 + 10 / 60, 12)
-    expect(r.historicalAlternatives[5]?.offsetMinutes).toBeCloseTo(72.8777 * 4, 12)
+    expect(r.historicalAlternatives[1]?.offsetMinutes).toBe(330)
+    expect(r.historicalAlternatives[2]?.offsetMinutes).toBe(390)
+    expect(r.historicalAlternatives[3]?.offsetMinutes).toBeCloseTo(88.36304 * 4, 12)
+    expect(resolveTime(input('Asia/Kolkata', 1950, 6, 1, 10, 0, 0, { lat: 19.07283, lon: 72.88261 }), S).historicalAlternatives.find((a) => a.label === 'Bombay')?.offsetMinutes).toBe(291)
     for (const z of ['Asia/Karachi', 'Asia/Dhaka', 'Asia/Colombo']) {
-      expect(resolveTime(input(z, 1950, 6, 1, 10, 0), S).historicalAlternatives.length).toBe(6)
+      expect(resolveTime(input(z, 1950, 6, 1, 10, 0), S).historicalAlternatives.map((a) => a.label)).toEqual(['IST', 'LMT'])
     }
     expect(resolveTime(input('Asia/Kolkata', 1956, 1, 1, 10, 0), S).historicalAlternatives).toEqual([])
     const off = mergeCalcSettings({ core: { time: { indiaHistoricalWarning: false } } })
     expect(resolveTime(input('Asia/Kolkata', 1950, 6, 1, 10, 0), off).historicalAlternatives).toEqual([])
+  })
+  // astro-core §4.5 "Vectors" (Port-C rulings C87 and C123): each clock at its period's ends and its city's radius.
+  // Places are the gazetteer's GeoNames rows (resources/geo/places.json) or the spec's points due north of a city's
+  // point. Under C123 Madras time is offered only for readings from 1870 to 1905, so the rows dated after 1905 drop it
+  it.each([
+    ['C87-01', 'Asia/Kolkata', [1950, 3, 10, 10, 0], [19.07283, 72.88261], ['Bombay', 'IST', 'LMT']],
+    ['C87-02', 'Asia/Kolkata', [1948, 12, 31, 23, 59], [22.56263, 88.36304], ['Calcutta', 'IST', 'LMT']],
+    ['C87-03', 'Asia/Kolkata', [1949, 1, 1, 0, 0], [22.56263, 88.36304], ['IST', 'LMT']],
+    ['C87-04', 'Asia/Kolkata', [1883, 12, 31, 23, 59], [22.56263, 88.36304], ['Madras', 'IST', 'LMT']],
+    ['C87-05', 'Asia/Kolkata', [1884, 1, 1, 0, 0], [22.56263, 88.36304], ['Calcutta', 'Madras', 'IST', 'LMT']],
+    ['C87-06', 'Asia/Kolkata', [1955, 12, 31, 23, 59], [19.07283, 72.88261], ['Bombay', 'IST', 'LMT']],
+    ['C87-07', 'Asia/Kolkata', [1956, 1, 1, 0, 0], [19.07283, 72.88261], []],
+    ['C87-08', 'Asia/Kolkata', [1941, 9, 30, 23, 59], [28.65195, 77.23149], ['IST', 'LMT']],
+    ['C87-09', 'Asia/Kolkata', [1941, 10, 1, 0, 0], [28.65195, 77.23149], ['IST', 'WarTime', 'LMT']],
+    ['C87-10', 'Asia/Kolkata', [1942, 5, 14, 23, 59], [28.65195, 77.23149], ['IST', 'WarTime', 'LMT']],
+    ['C87-11', 'Asia/Kolkata', [1942, 5, 15, 0, 0], [28.65195, 77.23149], ['IST', 'LMT']],
+    ['C87-12', 'Asia/Kolkata', [1942, 8, 31, 23, 59], [28.65195, 77.23149], ['IST', 'LMT']],
+    ['C87-13', 'Asia/Kolkata', [1942, 9, 1, 0, 0], [28.65195, 77.23149], ['IST', 'WarTime', 'LMT']],
+    ['C87-14', 'Asia/Kolkata', [1945, 10, 14, 23, 59], [28.65195, 77.23149], ['IST', 'WarTime', 'LMT']],
+    ['C87-15', 'Asia/Kolkata', [1945, 10, 15, 0, 0], [28.65195, 77.23149], ['IST', 'LMT']],
+    ['C87-16', 'Asia/Kolkata', [1900, 6, 1, 12, 0], [22.74431, 88.78655], ['Calcutta', 'Madras', 'IST', 'LMT']],
+    ['C87-17', 'Asia/Kolkata', [1900, 6, 1, 12, 0], [22.88605, 88.01363], ['Madras', 'IST', 'LMT']],
+    ['C87-18', 'Asia/Kolkata', [1900, 6, 1, 12, 0], [18.9107, 73.32354], ['Bombay', 'Madras', 'IST', 'LMT']],
+    ['C87-19', 'Asia/Kolkata', [1900, 6, 1, 12, 0], [19.40844, 73.26285], ['Madras', 'IST', 'LMT']],
+    ['C87-20', 'Asia/Kolkata', [1900, 6, 1, 12, 0], [23.011391, 88.36304], ['Calcutta', 'Madras', 'IST', 'LMT']],
+    ['C87-21', 'Asia/Kolkata', [1900, 6, 1, 12, 0], [23.01319, 88.36304], ['Madras', 'IST', 'LMT']],
+    ['C87-22', 'Asia/Kolkata', [1900, 6, 1, 12, 0], [19.521591, 72.88261], ['Bombay', 'Madras', 'IST', 'LMT']],
+    ['C87-23', 'Asia/Kolkata', [1900, 6, 1, 12, 0], [19.52339, 72.88261], ['Madras', 'IST', 'LMT']],
+    ['C87-24', 'Asia/Karachi', [1943, 6, 1, 12, 0], [24.8608, 67.0104], ['IST', 'WarTime', 'LMT']],
+    ['C87-25', 'Asia/Dhaka', [1946, 6, 1, 12, 0], [23.7104, 90.40744], ['IST', 'LMT']],
+    ['C87-26', 'Asia/Kolkata', [1943, 6, 1, 12, 0], [22.56263, 88.36304], ['Calcutta', 'IST', 'WarTime', 'LMT']],
+  ] as const)('%s: %s %j at %j offers %j (astro-core §4.5, C87)', (_id, tz, [y, mo, d, h, mi], [lat, lon], labels) => {
+    const r = resolveTime(input(tz, y, mo, d, h, mi, 0, { lat, lon }), S)
+    expect(r.historicalAlternatives.map((a) => a.label)).toEqual(labels)
+    expect(r.warnings.some((w) => w.code === 'TIME_INDIA_HISTORICAL')).toBe(labels.length > 0)
+    expect(r.historicalAlternatives.at(-1)?.offsetMinutes).toBe(labels.length > 0 ? lon * 4 : undefined)
+  })
+  // astro-core §4.5 "Madras time's period" (Port-C ruling C123): readings in [1870-01-01 00:00, 1906-01-01 00:00), at
+  // any place, in all four zones. 1869-12-31 23:59:59 occurs twice in Asia/Kolkata (HMT, then MMT) and 1906-01-01 00:00
+  // does not exist (MMT to IST); both lie outside the period. Delhi is GeoNames 1273294, as in C87-08
+  it.each([
+    ['C123-01', 'Asia/Kolkata', [1869, 12, 31, 23, 59, 59], [28.65195, 77.23149], ['IST', 'LMT']],
+    ['C123-02', 'Asia/Kolkata', [1870, 1, 1, 0, 0, 0], [28.65195, 77.23149], ['Madras', 'IST', 'LMT']],
+    ['C123-03', 'Asia/Kolkata', [1905, 12, 31, 23, 59, 59], [28.65195, 77.23149], ['Madras', 'IST', 'LMT']],
+    ['C123-04', 'Asia/Kolkata', [1906, 1, 1, 0, 0, 0], [28.65195, 77.23149], ['IST', 'LMT']],
+    ['C123-05', 'Asia/Kolkata', [1900, 1, 1, 12, 0, 0], [13.08784, 80.27847], ['Madras', 'IST', 'LMT']],
+    ['C123-06', 'Asia/Karachi', [1900, 6, 1, 12, 0, 0], [24.8608, 67.0104], ['Madras', 'IST', 'LMT']],
+    ['C123-07', 'Asia/Dhaka', [1890, 6, 1, 12, 0, 0], [23.7104, 90.40744], ['Madras', 'IST', 'LMT']],
+    ['C123-08', 'Asia/Colombo', [1890, 6, 1, 12, 0, 0], [6.93548, 79.84868], ['Madras', 'IST', 'LMT']],
+  ] as const)('%s: %s %j at %j offers %j (astro-core §4.5, C123)', (_id, tz, [y, mo, d, h, mi, sec], [lat, lon], labels) => {
+    const r = resolveTime(input(tz, y, mo, d, h, mi, sec, { lat, lon }), S)
+    expect(r.historicalAlternatives.map((a) => a.label)).toEqual(labels)
+    expect(r.warnings.some((w) => w.code === 'TIME_INDIA_HISTORICAL')).toBe(true)
+    expect(r.historicalAlternatives.find((a) => a.label === 'Madras')?.offsetMinutes).toBe(labels[0] === 'Madras' ? 321 + 10 / 60 : undefined)
+    expect(r.historicalAlternatives.at(-1)?.offsetMinutes).toBe(lon * 4)
+  })
+  // astro-core §4.5 "Madras time's period" (C123): a chart entered on another clock carries the same list, since the
+  // test reads the zone, the reading and the place, not the time mode. Kolkata (GeoNames 1275004, as in C87-02)
+  // 1900-06-01 12:00 on the zone's own clock (MMT +5:21:10), on Calcutta time (+5:53:20) and on LMT
+  it('C123: Kolkata 1900 on the zone, Calcutta time or LMT offers the same clocks, Madras time among them (astro-core §4.5)', () => {
+    const [lat, lon] = [22.56263, 88.36304]
+    const modes = [
+      [{ timeMode: 'zone' }, 'iana', 321 + 10 / 60],
+      [{ timeMode: 'fixedOffset', fixedOffsetMinutes: 353 + 20 / 60 }, 'fixedOffset', 353 + 20 / 60],
+      [{ timeMode: 'lmt' }, 'lmt', lon * 4],
+    ] as const
+    for (const [mode, source, offset] of modes) {
+      const r = resolveTime(input('Asia/Kolkata', 1900, 6, 1, 12, 0, 0, { lat, lon, ...mode }), S)
+      expect([r.offsetSource, r.offsetMinutes], mode.timeMode).toEqual([source, offset])
+      expect(r.historicalAlternatives.map((a) => [a.label, a.offsetMinutes]), mode.timeMode).toEqual([
+        ['Calcutta', 353 + 20 / 60],
+        ['Madras', 321 + 10 / 60],
+        ['IST', 330],
+        ['LMT', lon * 4],
+      ])
+    }
   })
   it('fixed offset mode (e.g. Calcutta time +05:53:20)', () => {
     const r = resolveTime(input('Asia/Kolkata', 1950, 6, 1, 10, 0, 0, { timeMode: 'fixedOffset', fixedOffsetMinutes: 353 + 20 / 60 }), S)
@@ -1395,7 +1472,9 @@ describe('astro-core §4.7 ZR-4 pinnedResolution', () => {
     expect(r.utcIso).toBe('1942-05-14T18:00:00.000Z')
     expect(r.unpinned).toEqual({ offsetMinutes: null, offsetSource: null, jdUt: null, drift: true })
     expect(r.warnings.map((w) => w.code)).toEqual(['TIME_INDIA_HISTORICAL'])
-    expect(r.historicalAlternatives.length).toBe(6)
+    // 1942-05-14 23:30 lies in war time's first span, after Madras time's period, and the place near neither city
+    // (astro-core §4.5, C87 and C123)
+    expect(r.historicalAlternatives.map((a) => a.label)).toEqual(['IST', 'WarTime', 'LMT'])
     expect(r.candidates.map((c) => [c.offsetMinutes, c.utcIso])).toEqual([[330, '1942-05-14T18:00:00.000Z']])
   })
   it('R0\'s other errors are thrown; an invalid pin is INVALID_INPUT', () => {
@@ -1666,8 +1745,8 @@ describe('astro-core §4.4 LM-10 "Display of other dates" (orchestrator rulings 
     // twice, at 16:56:02Z (LMT, 12:00:00 + 4:56:02) and at 17:00:00Z (EST); the noon is the first (`iana-zoneLmt`)
     const utZone = resolveChartTime(unknown, zoneLmt)
     expect([utZone.offsetSource, utZone.utcIso, 'birthplaceClock' in utZone]).toEqual(['iana-zoneLmt', '1883-11-18T16:56:02.000Z', false])
-    // iṣṭakāla 20 ghaṭī after the sunrise of 1883-11-18 (mean ghaṭī of 24 min): the sunrise 12:16:24.201Z is in the LMT
-    // era, the birth 8 h later (20:16:24.201Z) on EST. The oracle's independent resolver (oracle/py/timeinput.py
+    // iṣṭakāla 20 ghaṭī after the sunrise of 1883-11-18 (mean ghaṭī of 24 min): the sunrise 12:16:24.196Z is in the LMT
+    // era, the birth 8 h later (20:16:24.196Z) on EST. The oracle's independent resolver (oracle/py/timeinput.py
     // `resolve`, pyswisseph, offset −300 at the birth and 4λ at the sunrise) gives that sunrise, the next one
     // 1883-11-19T12:17:39.864Z, and "after the sunrise of 1883-11-18 at 07:00:53 (UTC−05:15:31)". Every view now shows the
     // sunrise at 07:00:53, as the message does (New York's LMT would read 07:20:22), and the birth at 15:16:24 EST.
@@ -1681,7 +1760,7 @@ describe('astro-core §4.4 LM-10 "Display of other dates" (orchestrator rulings 
     expect(ik.birthplaceClock).toEqual(buffaloClock)
     expect(computeChart(ikInput, S).time.birthplaceClock).toEqual(buffaloClock)
     const sunrise = instantMs(ik.ishtakala?.sunriseJdUt ?? NaN)
-    expect(Math.abs(sunrise - Date.parse('1883-11-18T12:16:24.201Z'))).toBeLessThanOrEqual(1)
+    expect(Math.abs(sunrise - Date.parse('1883-11-18T12:16:24.196Z'))).toBeLessThanOrEqual(1)
     expect(wallOn(buffaloClock, new Date(sunrise).toISOString())).toBe('07:00:53')
     expect(new Date(sunrise + nyLmt * 60_000).toISOString().slice(11, 19)).toBe('07:20:22')
     expect(ik.warnings.find((w) => w.code === 'TIME_ISHTAKALA_RESOLVED')?.message).toContain('after the sunrise of 1883-11-18 at 07:00:53 (UTC−05:15:31)')
@@ -1776,7 +1855,7 @@ describe('astro-core §4.4 LM-10 "Display of other dates" (orchestrator rulings 
 
     // Buffalo 1883-11-18 15:00 EST (20:00:00Z, `iana`): a clock time after New York's LMT end (17:00:00Z), whose own
     // resolution reports only the birth. Its Vedic day's sunrise (oracle panchanga.py `sunrise_before`:
-    // 12:16:24.201Z) reads 07:00:53 on Buffalo mean time (12:16:24.201 − 5:15:30.8088), not 07:20:22 (New York's LMT
+    // 12:16:24.196Z) reads 07:00:53 on Buffalo mean time (12:16:24.196 − 5:15:30.8088), not 07:20:22 (New York's LMT
     // −4:56:02); its tithi (Kṛṣṇa 5) began at the oracle's 1883-11-18T04:08:17.818Z (the engine within 900 ms), on the 17th
     // at 22:52:47 Buffalo mean time (04:08:17.818 − 5:15:30.8088), not 23:12:15 (New York's LMT)
     const buffalo = input('America/New_York', 1883, 11, 18, 15, 0, 0, { lat: 42.88645, lon: -78.87837 })
@@ -1786,10 +1865,10 @@ describe('astro-core §4.4 LM-10 "Display of other dates" (orchestrator rulings 
     const bufChart = computeChart(buffalo, S)
     expect(bufChart.time.birthplaceClock).toEqual(buf.birthplaceClock)
     const rise = instantMs(bufChart.panchanga.sun.sunrise ?? NaN)
-    expect(Math.abs(rise - Date.parse('1883-11-18T12:16:24.201Z'))).toBeLessThanOrEqual(1)
+    expect(Math.abs(rise - Date.parse('1883-11-18T12:16:24.196Z'))).toBeLessThanOrEqual(1)
     expect(rise).toBeLessThan(Date.parse('1883-11-18T17:00:00Z'))
     expect(at(buf, iso(rise))).toBe(onOffset(rise, -315.51348))
-    expect([at(buf, '1883-11-18T12:16:24.201Z'), onZone('America/New_York', '1883-11-18T12:16:24.201Z')]).toEqual(['07:00:53', '07:20:22'])
+    expect([at(buf, '1883-11-18T12:16:24.196Z'), onZone('America/New_York', '1883-11-18T12:16:24.196Z')]).toEqual(['07:00:53', '07:20:22'])
     const tithi = instantMs(bufChart.panchanga.tithi.start)
     expect(Math.abs(tithi - Date.parse('1883-11-18T04:08:17.818Z'))).toBeLessThan(900)
     expect(clockSegmentAt(buf.birthplaceClock ?? [], tithi)).toEqual(fixed(null, -315.51348))
@@ -1877,10 +1956,10 @@ describe('astro-core §4.4 LM-10 "Display of other dates" (orchestrator rulings 
     //   birthplaceLongitude the chart carries a clock whose segment at S is the zone.
     // - Omaha (GN 5074472: 41.25626, −95.94043; 4λ = −383.76172 min), America/Chicago, 1883-11-18 + 20 ghaṭī. zdump -v:
     //   `Sun Nov 18 17:59:59 1883 UT = … LMT isdst=0 gmtoff=-21036`, `Sun Nov 18 18:00:00 1883 UT = … CST isdst=0
-    //   gmtoff=-21600`. S = 13:20:21.278Z: 06:56:35 on Omaha mean time (13:20:21.278 − 6:23:45.703), 07:29:45 on Chicago's
-    //   LMT (zoneLmt); the birth 21:20:21.278Z on CST.
-    // - Mumbai (GN 1275339; 4λ = 291.53044 min), Asia/Kolkata, 1854-06-27 + 59 ghaṭī. S = 00:36:37.968Z: 05:28:09 on Mumbai
-    //   mean time, 06:30:05 on Kolkata's LMT (+5:53:28, zoneLmt); the birth 1854-06-28T00:12:37.968Z on HMT (+5:53:20).
+    //   gmtoff=-21600`. S = 13:20:21.282Z: 06:56:35 on Omaha mean time (13:20:21.282 − 6:23:45.703), 07:29:45 on Chicago's
+    //   LMT (zoneLmt); the birth 21:20:21.282Z on CST.
+    // - Mumbai (GN 1275339; 4λ = 291.53044 min), Asia/Kolkata, 1854-06-27 + 59 ghaṭī. S = 00:36:37.974Z: 05:28:09 on Mumbai
+    //   mean time, 06:30:05 on Kolkata's LMT (+5:53:28, zoneLmt); the birth 1854-06-28T00:12:37.974Z on HMT (+5:53:20).
     // Under zoneLmt the model is the zone at every instant, so none of them carries a descriptor, and the chart's zone is the
     // IANA zone (`chartWallZone`), not the birth's one offset (07:20:21 for Omaha, 06:31:33 for Niort, 06:29:57 for Mumbai
     // before ruling 13). Later dates (zdump -v): Paris WEST (+1:00) 1925-04-04T23:00Z … 10-03T23:00Z; Chicago CDT (−5:00)
@@ -1891,10 +1970,10 @@ describe('astro-core §4.4 LM-10 "Display of other dates" (orchestrator rulings 
     const cases = [
       [niort, [1911, 3, 10], 59, S, '1911-03-10T06:31:33.440Z', '06:40:54 (UTC+00:09:21)', [fixed(null, -1.83508), zoneFrom('1891-03-15T23:50:39Z', 'Europe/Paris')], ['1925-07-01T12:00:00Z', '13:00:00']],
       [niort, [1911, 3, 10], 59, zoneLmt, '1911-03-10T06:31:33.440Z', '06:40:54 (UTC+00:09:21)', null, ['1925-07-01T12:00:00Z', '13:00:00']],
-      [omaha, [1883, 11, 18], 20, S, '1883-11-18T13:20:21.278Z', '06:56:35 (UTC−06:23:46)', [fixed(null, -383.76172), zoneFrom('1883-11-18T18:00:00Z', 'America/Chicago')], ['1918-06-01T12:00:00Z', '07:00:00']],
-      [omaha, [1883, 11, 18], 20, zoneLmt, '1883-11-18T13:20:21.278Z', '07:29:45 (UTC−05:50:36)', null, ['1918-06-01T12:00:00Z', '07:00:00']],
-      [mumbai, [1854, 6, 27], 59, S, '1854-06-27T00:36:37.968Z', '05:28:09 (UTC+04:51:32)', [fixed(null, 291.53044), zoneFrom('1854-06-27T18:06:32Z', 'Asia/Kolkata')], ['1950-06-01T12:00:00Z', '17:30:00']],
-      [mumbai, [1854, 6, 27], 59, zoneLmt, '1854-06-27T00:36:37.968Z', '06:30:05 (UTC+05:53:28)', null, ['1950-06-01T12:00:00Z', '17:30:00']],
+      [omaha, [1883, 11, 18], 20, S, '1883-11-18T13:20:21.282Z', '06:56:35 (UTC−06:23:46)', [fixed(null, -383.76172), zoneFrom('1883-11-18T18:00:00Z', 'America/Chicago')], ['1918-06-01T12:00:00Z', '07:00:00']],
+      [omaha, [1883, 11, 18], 20, zoneLmt, '1883-11-18T13:20:21.282Z', '07:29:45 (UTC−05:50:36)', null, ['1918-06-01T12:00:00Z', '07:00:00']],
+      [mumbai, [1854, 6, 27], 59, S, '1854-06-27T00:36:37.974Z', '05:28:09 (UTC+04:51:32)', [fixed(null, 291.53044), zoneFrom('1854-06-27T18:06:32Z', 'Asia/Kolkata')], ['1950-06-01T12:00:00Z', '17:30:00']],
+      [mumbai, [1854, 6, 27], 59, zoneLmt, '1854-06-27T00:36:37.974Z', '06:30:05 (UTC+05:53:28)', null, ['1950-06-01T12:00:00Z', '17:30:00']],
     ] as const
     for (const [place, [year, month, day], ghati, settings, sunriseIso, note, clock, [laterIso, laterText]] of cases) {
       const vedicDayDate = { year, month, day }

@@ -192,13 +192,13 @@ describe('daśā system names (format.ts dashaSystemName)', () => {
 describe('yoginī names (names.ts yoginiLabel)', () => {
   const IDS = ['Mangala', 'Pingala', 'Dhanya', 'Bhramari', 'Bhadrika', 'Ulka', 'Siddha', 'Sankata'] as const
   it('IAST by default (the app’s default label mode), with every mark (Maṅgalā, Saṅkaṭā)', () => {
-    expect(IDS.map((n) => yoginiLabel(n))).toEqual(['Maṅgalā', 'Piṅgalā', 'Dhānyā', 'Bhrāmarī', 'Bhadrikā', 'Ulkā', 'Siddhā', 'Saṅkaṭā'])
+    expect(IDS.map((n) => yoginiLabel(n))).toEqual(['Maṅgalā', 'Piṅgalā', 'Dhanyā', 'Bhrāmarī', 'Bhadrikā', 'Ulkā', 'Siddhā', 'Saṅkaṭā'])
     expect(IDS.map((n) => yoginiLabel(n, 'iast'))).toEqual(IDS.map((n) => yoginiLabel(n)))
   })
   // Updated (INT-R): English mode writes every Sanskrit proper name in IAST (names.ts header; cohesion ruling: one
   // transliteration per word, never `Mangala` beside `Viṃśottarī`), so English mode reads as IAST mode here.
   it('follows the label mode: Devanagari letter for letter from the IAST, English mode the IAST', () => {
-    expect(IDS.map((n) => yoginiLabel(n, 'hi'))).toEqual(['मङ्गला', 'पिङ्गला', 'धान्या', 'भ्रामरी', 'भद्रिका', 'उल्का', 'सिद्धा', 'सङ्कटा'])
+    expect(IDS.map((n) => yoginiLabel(n, 'hi'))).toEqual(['मङ्गला', 'पिङ्गला', 'धन्या', 'भ्रामरी', 'भद्रिका', 'उल्का', 'सिद्धा', 'सङ्कटा'])
     expect(IDS.map((n) => yoginiLabel(n, 'en'))).toEqual(IDS.map((n) => yoginiLabel(n, 'iast')))
   })
 })

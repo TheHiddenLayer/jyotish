@@ -51,6 +51,7 @@ import type {
   YearInfo,
 } from '@shared/types'
 import { VARA_LORDS, VIMSHOTTARI_ORDER } from '@shared/constants'
+import { houseFrom } from '@shared/astro/houseFrom'
 import { dateLineShift, gregorianToJd, mod, placeGeo } from './math'
 import { canonicalSunrise, moonEventsBetween, sunriseOnCivilDate, sunriseWindowOf } from './ephemeris'
 import { civilDaySunrise, vedicDayAt } from './vedicDay'
@@ -75,7 +76,7 @@ import {
 } from './panchanga'
 import { taraOf } from './jaimini'
 import { effectiveOffsetFn, ianaZone, resolveOffsets, TimeError, utcMsToJd, type OffsetFn } from './time'
-import { civilDateOfJdn, utcMsOfJdUt } from './time/civil'
+import { civilDateOfJdn, formatCivilDate, utcMsOfJdUt } from './time/civil'
 import { gapInfo } from './time/zone'
 
 // ---------------------------------------------------------------------------------------------------
@@ -651,7 +652,7 @@ export function natalDayBala(natal: NatalMoon, w: TimeSpan, settings: CalcSettin
     return { start: Math.max(e.start, w.start), end: Math.min(e.end, w.end), nakshatra: e.index, tara: t, favourable: FAVOURABLE_TARAS.has(t.tara) }
   })
   const chandra = elementsInWindow('moonRashi', w.start, w.end, G).map((m): DayChandraSpan => {
-    const h = mod(m.index - natal.sign, 12) + 1
+    const h = houseFrom(m.index, natal.sign)
     return {
       start: Math.max(m.start, w.start),
       end: Math.min(m.end, w.end),
@@ -1350,11 +1351,6 @@ export function applyDayDivisions(rec: DayPanchanga, dd: DayDivisions, settings:
 // §15.14 the Hindu day containing an instant
 // ---------------------------------------------------------------------------------------------------
 
-function isoDate(n: number): string {
-  const d = civilDateOfJdn(n)
-  return `${String(d.year).padStart(4, '0')}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`
-}
-
 /**
  * §15.14 which day record contains instant t: inside a Hindu day, the civil date of its sunrise window with the
  * date-line shift k of the clock in force at that sunrise (`shiftAt(sunrise)`), and that sunrise; outside every Hindu
@@ -1369,8 +1365,8 @@ export function vedicDayOf(
   shiftAt: (jdUt: JdUt) => number = () => geo.dateLineShift ?? 0,
 ): { date: string; sunrise: JdUt | null } {
   const v = vedicDayAt(t, geo, settings)
-  if (v.sunrise !== null && v.flags.ishta) return { date: isoDate(sunriseWindowOf(v.sunrise, geo.lon) + shiftAt(v.sunrise)), sunrise: v.sunrise }
-  return { date: isoDate(Math.floor(t + 0.5 + geo.lon / 360) + shiftAt(t)), sunrise: null }
+  if (v.sunrise !== null && v.flags.ishta) return { date: formatCivilDate(civilDateOfJdn(sunriseWindowOf(v.sunrise, geo.lon) + shiftAt(v.sunrise))), sunrise: v.sunrise }
+  return { date: formatCivilDate(civilDateOfJdn(Math.floor(t + 0.5 + geo.lon / 360) + shiftAt(t))), sunrise: null }
 }
 
 /** UTC offset (minutes east) of the place's clock at instant t, under `time.lmtPolicy` (astro-core §4.4). */

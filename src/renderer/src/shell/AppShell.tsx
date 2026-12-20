@@ -23,16 +23,19 @@ import { computeSample, openedAfterSave, openSavedChart, readLast, recomputeChar
 import { themeName } from '../model/format'
 import { labelModePatch } from '../model/names'
 import type { Selection } from '../model/interaction'
+import { tabBus, toNow } from '../instruments/kit/bus'
+import { ENGINE_CACHE } from '../instruments/kit/cache'
+import { openSandhiState } from '../instruments/sandhi/open'
 import { dirtyLabel, runVargaSequence, SelectionProvider, useApp, useRegisteredViewCommands, useToasts, toastStore, type Toast } from '../state'
 import { useTheme } from '../theme'
-import { BirthForm, type ComputedChart } from '../views/BirthForm'
-import { ChartHeader } from './ChartHeader'
+import { BirthForm, type ChartJob, type ComputedChart } from '../views/BirthForm'
+import { ChartHeader, OpeningHeader } from './ChartHeader'
 import { ChartStyleDialog, readStyleAsked, writeStyleAsked } from './ChartStyleDialog'
 import { CommandPalette } from './CommandPalette'
 import type { Command } from './commands'
 import { DefaultsNotice } from './DefaultsNotice'
 import { HelpDialog } from './HelpDialog'
-import { chordOf, KEYMAP, resolveKey, type KeyScope } from './keymap'
+import { chordOf, KEYMAP, OPENING_KEYMAP, resolveKey, viewScope, type KeyScope } from './keymap'
 import { Library } from './Library'
 import { trackDevicePixel } from './devicePixel'
 import { NARROW_QUERY, SHORT_QUERY, useMedia } from './media'
@@ -44,10 +47,11 @@ import type { Restated } from './statusOrder'
 import { hasView, TabContent } from './TabContent'
 import { TimeBar } from './TimeBar'
 import { Toolbar } from './Toolbar'
-import { ViewBar } from './ViewBar'
+import { ViewBar, waitWords } from './ViewBar'
 import { digitKeys, panelId, presentSections, sectionByDigit, type SectionId } from './viewRegistry'
 import { INITIAL_WORKSPACE, carriedPeriod, replaceAction, useWorkspace, type ChartTab, type WorkspaceApi } from './workspace'
-import { recentChartPlace } from './workspaceModel'
+import { forgetOpening, openPending, type SavedChart } from './opening'
+import { recentChartPlace, type OpeningTab } from './workspaceModel'
 
 /** The palette's glyph per view, one per view (Icon.tsx has no glyph made for Yogas yet; S2 may add one). */
 const SECTION_ICON: Record<SectionId, Command['icon']> = {
@@ -62,6 +66,9 @@ const SECTION_ICON: Record<SectionId, Command['icon']> = {
 }
 
 const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
+/** The sections an opening tab shows (workspace `OpeningTab`): its Overview alone, until its chart lands. */
+const OPENING_SECTIONS: readonly SectionId[] = ['overview']
+const NO_SUBS: Partial<Record<SectionId, string>> = {}
 const STYLES: readonly DisplaySettings['chartStyle'][] = ['north', 'south', 'east']
 
 function isTyping(el: Element | null): boolean {
@@ -193,7 +200,8 @@ export function AppShell(): React.JSX.Element {
   }, [api, state.libraryVersion, notify, dispatch])
 
   // Boot: the last opened saved chart, else the sample chart (plan-redesign §2.2: say so when the last one failed).
-  // `since`: an intake the user opened while this computes stays open, the chart lands in a tab underneath.
+  // `since`: an intake the user opened while this computes stays open, the chart lands in a tab underneath; `behind`:
+  // a view the user chose meanwhile (Home, a library chart, an Expand's tab) stays shown, the chart's tab behind it.
   const [bootCalc] = useState(calc)
   useEffect(() => {
     let alive = true
@@ -204,7 +212,7 @@ export function AppShell(): React.JSX.Element {
       if (last) {
         try {
           const o = await openSavedChart(api, last, bootCalc)
-          if (alive) openTab(o, { since })
+          if (alive) openTab(o, { since, behind: true })
           return
         } catch (e) {
           failed = errorText(e)
@@ -214,7 +222,7 @@ export function AppShell(): React.JSX.Element {
       try {
         const o = await computeSample(api, bootCalc)
         if (!alive) return
-        openTab(o, { since })
+        openTab(o, { since, behind: true })
         if (failed) notify(`Couldn’t open the last chart: ${failed}. Showing the sample chart.`, 'error')
       } catch (e) {
         if (alive) {
@@ -326,13 +334,18 @@ export function AppShell(): React.JSX.Element {
     else go()
   }, [])
   const intake = state.overlay?.kind === 'intake' ? state.overlay : null
+  // The showing tab while its chart is still computed and saved (workspace `OpeningTab`): no chart yet.
+  const opening = state.openings.find((o) => o.id === state.active) ?? null
   const settingsOpen = state.overlay?.kind === 'settings'
   const compareOpen = state.overlay?.kind === 'compare'
   const activate = useCallback((id: string) => guard(() => startTransition(() => dispatch({ t: 'activate', id }))), [guard, dispatch])
   // Closing a tab takes an edit intake of that tab with it (workspace 'close'), so that close asks first.
   const closeTab = useCallback(
     (id: string) => {
-      const go = (): void => dispatch({ t: 'close', id })
+      const go = (): void => {
+        forgetOpening(id)
+        dispatch({ t: 'close', id })
+      }
       if (intake?.edit && state.active === id) guard(go)
       else go()
     },
@@ -349,21 +362,33 @@ export function AppShell(): React.JSX.Element {
   }, [compareOpen, guard, dispatch])
   // `sub`, when given, is the sub-view the section opens on (the time bar's chain: Viṃśottarī), set in the same guard
   // and transition as the section, so a refused switch (an unsaved intake) leaves the sub-view as it was.
-  const setSection = useCallback(
+  const showSection = useCallback(
     (s: SectionId, fromKey: boolean, sub?: string) => {
       if (!tab) return
-      guard(() => {
-        // One transition: the focus request must commit with the section it asks to focus.
-        startTransition(() => {
-          if (sub !== undefined) dispatch({ t: 'sub', id: tab.id, section: s, sub })
-          dispatch({ t: 'section', id: tab.id, section: s })
-          if (fromKey) setFocusReq((f) => ({ n: (f?.n ?? 0) + 1, key: `${tab.id}:${s}` }))
-        })
-        if (state.overlay) dispatch({ t: 'overlay', overlay: null })
+      // One transition: the focus request must commit with the section it asks to focus.
+      startTransition(() => {
+        if (sub !== undefined) dispatch({ t: 'sub', id: tab.id, section: s, sub })
+        dispatch({ t: 'section', id: tab.id, section: s })
+        if (fromKey) setFocusReq((f) => ({ n: (f?.n ?? 0) + 1, key: `${tab.id}:${s}` }))
       })
+      if (state.overlay) dispatch({ t: 'overlay', overlay: null })
     },
-    [tab, guard, dispatch, state.overlay],
+    [tab, dispatch, state.overlay],
   )
+  const setSection = useCallback((s: SectionId, fromKey: boolean, sub?: string) => guard(() => showSection(s, fromKey, sub)), [guard, showSection])
+  // The Overview's Sandhi state (IN-sandhi §2, §10): from the header's Time chip and ⌘K `Birth-time sensitivity` on any
+  // view. One guard for both steps, so a refused switch (an unsaved intake) opens nothing; the opener notes the focused
+  // element (the chip), which the state's close hands the focus back to. A chart whose engine result has no ladder (a
+  // known time with no sensitivity windows: the polar limit) offers no entry.
+  const sandhiOffered = !!tab && (!!tab.chart.sensitivity || !!tab.chart.unknownTime)
+  const openSandhi = useCallback(() => {
+    if (!tab) return
+    const id = tab.id
+    guard(() => {
+      openSandhiState(id)
+      showSection('overview', false)
+    })
+  }, [tab, guard, showSection])
   // Docked, a show or hide would drop the focus it removes: hidden from inside, focus goes to the view bar's toggle
   // (shown now, the way back); shown from the toggle (which then gives way), to the inspector's heading.
   // (A request `{n, to}` commits with the toggle and is served once, like the section focus request.)
@@ -462,7 +487,17 @@ export function AppShell(): React.JSX.Element {
       (e: unknown) => notify(`Save failed: ${errorText(e)}`, 'error'),
     )
   }, [tab, api, dispatch, notify])
-  const onComputed = (c: ComputedChart): void => {
+  // The sheet's step past a new chart's tab (BirthForm `onDone`'s `then`: the Sensitivity strip's Expand), held until
+  // the workspace has opened the tab, which is found by the chart's file (a reopened file's tab is the one it had).
+  const afterOpen = useRef<{ savedId: string; then: (tabId: string) => void } | null>(null)
+  useEffect(() => {
+    const p = afterOpen.current
+    const t = p ? state.tabs.find((x) => x.savedId === p.savedId) : undefined
+    if (!p || !t) return
+    afterOpen.current = null
+    p.then(t.id)
+  }, [state.tabs])
+  const onComputed = (c: ComputedChart, then?: (tabId: string) => void): void => {
     // A computed chart is the user's own (an edited sample is no longer the sample). An edit saved as a new chart
     // (`asNew`) leaves the edited chart as it was, so it opens in a tab of its own beside it.
     const o = { chart: c.chart, savedId: c.id, calc, saved: null, sample: false }
@@ -470,16 +505,24 @@ export function AppShell(): React.JSX.Element {
       // The edited chart shows at once (the file read back below attaches to it); a PD below the eager levels is
       // expanded in its new tree after (`carriedPeriod`), as on a recompute.
       dispatch(replaceAction(tab.id, o, undefined))
+      then?.(tab.id)
       const was = tab
       void carriedPeriod(api, was, c.chart).then((period) => {
         if (period) dispatch({ t: 'period', id: was.id, period })
       })
-    } else openTab(o)
+    } else {
+      afterOpen.current = then && c.id ? { savedId: c.id, then } : null
+      openTab(o)
+    }
     dispatch({ t: 'overlay', overlay: null })
     writeLast(c.id)
     dispatch({ t: 'libraryStale' })
-    // The tab shows at once; the file just written then gives it its context (`openedAfterSave`), so it is compared
-    // with its file on every recompute, as a reopened chart is. Should the file not read back, the tab stays as shown.
+    // The tab shows at once; the file just written then gives it its context.
+    attachFile(c)
+  }
+  // The file just written gives a computed chart's tab its context (`openedAfterSave`), so it is compared with its file
+  // on every recompute, as a reopened chart is. Should the file not read back, the tab stays as shown.
+  const attachFile = (c: SavedChart): void => {
     const id = c.id
     if (id)
       void api.loadChart(id).then(
@@ -488,6 +531,11 @@ export function AppShell(): React.JSX.Element {
         },
         () => undefined,
       )
+  }
+  // Expand's new chart (BirthForm `onOpen`; SCOPE C106, C129): its tab opens at once and takes the chart when it is
+  // computed and saved (shell/opening.ts); a failure closes the tab and says why, in the sheet's words.
+  const onOpen = (job: ChartJob): void => {
+    void openPending(job, { cache: ENGINE_CACHE, calc, dispatch, writeLast, attach: attachFile, fail: (e) => notify(errorText(e), 'error') })
   }
   const clearFocus = useCallback((): boolean => {
     if (!tab || (!tab.selection && !tab.period)) return false
@@ -516,7 +564,9 @@ export function AppShell(): React.JSX.Element {
         })
       }
     }
-    state.tabs.forEach((t, i) =>
+    // each tab's ⌘ digit is its place in the strip, opening tabs counted (as the strip and ⌘1 … ⌘9 count them)
+    for (const t of state.tabs) {
+      const i = state.order.indexOf(t.id)
       out.push({
         id: `tab.${t.id}`,
         group: 'Charts',
@@ -526,8 +576,8 @@ export function AppShell(): React.JSX.Element {
         icon: 'user',
         preview: { kind: 'tab', tabId: t.id },
         run: () => activate(t.id),
-      }),
-    )
+      })
+    }
     for (const s of state.library) {
       if (state.tabs.some((t) => t.savedId === s.id)) continue
       out.push({ id: `saved.${s.id}`, group: 'Charts', title: s.name, detail: `${s.wallTime} · ${s.placeName}`, icon: 'user', preview: { kind: 'saved', savedId: s.id }, run: () => openSaved(s) })
@@ -547,7 +597,11 @@ export function AppShell(): React.JSX.Element {
       })
       if (!tab.savedId) cmd({ id: 'chart.save', title: 'Save chart to the library', keys: 'mod+s', icon: 'lock', run: saveChart })
       cmd({ id: 'tab.close', title: 'Close chart tab', detail: tab.chart.input.name, icon: 'x', run: () => closeTab(tab.id) })
+      // the Overview lists its own while it shows (its view command, with its `showing` detail): one row, never two
+      if (sandhiOffered && tab.section !== 'overview')
+        cmd({ id: 'chart.sandhi', title: 'Birth-time sensitivity', detail: 'Sandhi Ladder', keywords: ['sandhi', 'ladder', 'birth time', 'trial', 'uncertainty', 'rectification'], icon: 'clock', run: openSandhi })
     }
+    if (opening) cmd({ id: 'tab.close', title: 'Close chart tab', detail: opening.input.name, icon: 'x', run: () => closeTab(opening.id) })
     cmd({ id: 'home', title: 'Home: chart library', icon: 'home', run: () => activate('home') })
     for (const t of ['parchment-light', 'parchment-dark', 'hc-light', 'hc-dark', 'system'] as const) {
       cmd({
@@ -582,7 +636,7 @@ export function AppShell(): React.JSX.Element {
     })
     cmd({ id: 'help', title: 'Help and credits', icon: 'info', run: () => openLayer('help') })
     return [...out, ...viewCmds]
-  }, [tab, sections, singleKeys, state.tabs, state.library, display.theme, display.chartStyle, app.mode, inspectorOpen, viewCmds, setSection, activate, openSaved, newChart, editChart, saveChart, closeTab, setDisplay, toggleInspector, openSettings, openLayer, openCompare])
+  }, [tab, opening, sections, singleKeys, state.tabs, state.order, state.library, display.theme, display.chartStyle, app.mode, inspectorOpen, viewCmds, sandhiOffered, setSection, activate, openSaved, newChart, editChart, saveChart, closeTab, setDisplay, toggleInspector, openSettings, openLayer, openCompare, openSandhi])
 
   // Palette previews. A tab previews its own chart; a saved chart is computed on request (the palette asks from an
   // effect when its selection lands on one) and cached for the current calculation and library version only, so a
@@ -637,9 +691,15 @@ export function AppShell(): React.JSX.Element {
       if (modal && e.key !== 'Escape') return
       const chord = chordOf(e, MAC)
       const scopes: KeyScope[] = []
-      if (tab && !state.overlay && state.active === tab.id && !drawerOpen) scopes.push('chart')
+      const showing = !state.overlay && !drawerOpen
+      if (tab && showing && state.active === tab.id) {
+        // the showing view's own keys first: its `N` stands the shell's down (U1.md Keys)
+        const own = viewScope(tab.section)
+        if (own) scopes.push(own)
+        scopes.push('chart')
+      } else if (opening && showing) scopes.push('chart') // the chart keys an opening tab answers (OPENING_KEYMAP)
       scopes.push('global')
-      const act = resolveKey(KEYMAP, chord, scopes, { typing: isTyping(document.activeElement), singleKeys, seq: seq.current ? seq.current.digits : null })
+      const act = resolveKey(opening ? OPENING_KEYMAP : KEYMAP, chord, scopes, { typing: isTyping(document.activeElement), singleKeys, seq: seq.current ? seq.current.digits : null })
       if (!act) return
       if (act.kind === 'cancel-seq') {
         endSeq(false)
@@ -679,13 +739,15 @@ export function AppShell(): React.JSX.Element {
           openLayer('shortcuts')
           break
         case 'tab.select': {
-          const t = state.tabs[(b.arg ?? 1) - 1]
-          if (t) activate(t.id)
+          const t = state.order[(b.arg ?? 1) - 1]
+          if (t) activate(t)
           break
         }
         case 'view.select': {
           const s = sectionByDigit(sections, b.arg ?? 0)
-          if (s) setSection(s.id, true)
+          // an opening tab shows its Overview alone: another section's digit says why, as a press on it does (ViewBar)
+          if (s && !tab && !OPENING_SECTIONS.includes(s.id)) announce(waitWords(s.label))
+          else if (s) setSection(s.id, true)
           break
         }
         case 'style.cycle': {
@@ -694,6 +756,13 @@ export function AppShell(): React.JSX.Element {
           announce(`${next === 'north' ? 'North' : next === 'south' ? 'South' : 'East'} Indian chart style`)
           break
         }
+        case 'instant.now':
+          // the time bar's instant chip's `Now` (IK §10), said only when it moves the instant
+          if (tab && tabBus(tab.id).instant !== 'now') {
+            toNow(tab.id)
+            announce('The time bar is back to now')
+          }
+          break
         case 'degrees.toggle': {
           const on = display.labels.chartDegrees === 'none'
           setDisplay({ labels: { chartDegrees: on ? 'deg' : 'none' } })
@@ -724,7 +793,7 @@ export function AppShell(): React.JSX.Element {
       window.removeEventListener('keydown', onKey)
       endSeq(false)
     }
-  }, [tab, state.overlay, state.active, state.tabs, singleKeys, sections, display.chartStyle, display.labels.chartDegrees, layer, discard, drawerOpen, intake, settingsOpen, compareOpen, newChart, editChart, saveChart, openSettings, toggleInspector, activate, setSection, setDisplay, announce, closeOverlay, closeLayer, closeDrawer, openLayer, guard, clearFocus])
+  }, [tab, opening, state.overlay, state.active, state.order, singleKeys, sections, display.chartStyle, display.labels.chartDegrees, layer, discard, drawerOpen, intake, settingsOpen, compareOpen, newChart, editChart, saveChart, openSettings, toggleInspector, activate, setSection, setDisplay, announce, closeOverlay, closeLayer, closeDrawer, openLayer, guard, clearFocus])
 
   // ----- layout -----
   const save: SaveState | null = tab ? (tab.savedId ? 'saved' : tab.sample ? 'sample' : 'unsaved') : null
@@ -742,10 +811,11 @@ export function AppShell(): React.JSX.Element {
   // keeps what the header does not say (statusOrder.ts).
   const [restated, setRestated] = useState<Restated>({ profile: true, ayanamsa: true })
   const onRestated = useCallback((r: Restated) => setRestated((p) => (p.profile === r.profile && p.ayanamsa === r.ayanamsa ? p : r)), [])
-  const onHome = state.active === 'home' || !tab
+  const onHome = state.active === 'home' || (!tab && !opening)
   // The intake is a modal sheet over whatever shows (Home or the chart), so it leaves the workspace in place under it.
-  const workspace = !onHome && tab && !settingsOpen && !compareOpen
-  const backLabel = onHome ? 'Back to the library' : `Back to ${tab?.chart.input.name ?? 'the chart'}`
+  // An opening tab is a workspace too: its header, inspector column and time bar row keep the places a chart's take.
+  const workspace = !onHome && !settingsOpen && !compareOpen
+  const backLabel = onHome ? 'Back to the library' : `Back to ${tab?.chart.input.name ?? opening?.input.name ?? 'the chart'}`
   const covered = workspace && drawerOpen
 
   // ----- the content region: one scroller for the routes, Home and every chart tab's sections -----
@@ -785,7 +855,7 @@ export function AppShell(): React.JSX.Element {
     wasShort.current = short
     if (focusInHead.current && focusDropped(null)) restoreFocus(null)
   }, [short])
-  const contentKey = settingsOpen ? 'settings' : compareOpen && tab ? 'compare' : onHome ? 'home' : tab ? `${tab.id}:${tab.section}` : 'none'
+  const contentKey = settingsOpen ? 'settings' : compareOpen && tab ? 'compare' : onHome ? 'home' : tab ? `${tab.id}:${tab.section}` : opening ? `${opening.id}:overview` : 'none'
   const onContentScroll = useCallback(() => {
     const el = mainRef.current
     const key = shownKey.current
@@ -823,30 +893,39 @@ export function AppShell(): React.JSX.Element {
   // The chart header: pinned under the toolbar, or in a short window the first thing in the content region, scrolling
   // with it (media.ts SHORT_QUERY). Moving it between the two remounts it; focus that was in it then goes to the chart
   // name (below), never the page body.
+  // An opening tab's header is its name over `Computing…` (OpeningHeader) and the same view bar on its Overview, the one
+  // section it can show until its chart lands (`only`: the others aria-disabled, a press on one saying why).
+  const headId = tab?.id ?? opening?.id ?? null
   const chead =
-    workspace && tab ? (
+    workspace && headId !== null ? (
       <div className={`chead${short ? ' chead-flow' : ''}`} inert={covered}>
-        <ChartHeader
-          chart={tab.chart}
-          profile={profile}
-          profileShort={profileShort}
-          onRestated={onRestated}
-          onEdit={editChart}
-          onSettings={openSettings}
-          onShortcuts={() => openLayer('shortcuts')}
-          onHelp={() => openLayer('help')}
-        />
+        {tab ? (
+          <ChartHeader
+            chart={tab.chart}
+            profile={profile}
+            profileShort={profileShort}
+            onRestated={onRestated}
+            onEdit={editChart}
+            onSandhi={sandhiOffered ? openSandhi : undefined}
+            onSettings={openSettings}
+            onShortcuts={() => openLayer('shortcuts')}
+            onHelp={() => openLayer('help')}
+          />
+        ) : (
+          <OpeningHeader name={opening?.input.name ?? ''} preview={opening?.preview ?? null} />
+        )}
         <ViewBar
           sections={sections}
-          value={tab.section}
-          mounted={tab.visited}
+          value={tab?.section ?? 'overview'}
+          mounted={tab?.visited ?? OPENING_SECTIONS}
           onChange={(s) => setSection(s, false)}
           idPrefix={idPrefix}
-          panelPrefix={`${idPrefix}-${tab.id}`}
+          panelPrefix={`${idPrefix}-${headId}`}
           inspectorToggle={narrow || !inspectorOpen}
           inspectorOpen={inspectorOpen}
           onToggleInspector={toggleInspector}
           singleKeys={singleKeys}
+          only={tab ? undefined : 'overview'}
         />
       </div>
     ) : null
@@ -856,7 +935,7 @@ export function AppShell(): React.JSX.Element {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <Toolbar tabs={state.tabs} calc={calc} active={state.active} onActivate={activate} onClose={closeTab} onNew={newChart} onPalette={() => openLayer('palette')} />
+      <Toolbar tabs={state.tabs} openings={state.openings} order={state.order} calc={calc} active={state.active} onActivate={activate} onClose={closeTab} onNew={newChart} onPalette={() => openLayer('palette')} />
       {!short && chead}
       <DefaultsNotice onReview={openSettings} inert={covered} />
       <div className="main">
@@ -871,19 +950,20 @@ export function AppShell(): React.JSX.Element {
           ) : null}
           {/* The showing chart tab's content is attached here (TabPane); React renders no children of its own into it. */}
           <div ref={setHosts} className="tab-hosts" hidden={!workspace} />
-          {state.tabs.map((t) => (
-            <TabPane key={t.id} t={t} active={!!workspace && t.id === tab?.id} hosts={hosts} labelPrefix={idPrefix} dispatch={dispatch} setSelection={setSelection} />
+          {[...state.tabs, ...state.openings].map((t) => (
+            <TabPane key={t.id} t={t} active={workspace && t.id === state.active} hosts={hosts} labelPrefix={idPrefix} dispatch={dispatch} setSelection={setSelection} />
           ))}
-          {state.booting && !tab && !intake && <p className="boot-note">Computing…</p>}
+          {state.booting && !tab && !opening && !intake && <p className="boot-note">Computing…</p>}
         </main>
         {covered && <div className="drawer-scrim" aria-hidden="true" onMouseDown={closeDrawer} />}
         {workspace && tab && inspectorOpen && (
           <Inspector chart={tab.chart} selection={tab.selection} period={tab.period} onClear={clearFocus} drawer={narrow} onClose={narrow ? closeDrawer : undefined} autoFocus={narrow && !!drawer?.focusIn} />
         )}
       </div>
-      {workspace && tab && <TimeBar chart={tab.chart} selected={tab.period} onSelect={focusPeriod} onOpenDashas={openDashas} />}
+      {workspace && tab && <TimeBar chart={tab.chart} tabId={tab.id} selected={tab.period} onSelect={focusPeriod} onOpenDashas={openDashas} />}
       <StatusBar
         chart={workspace && tab ? tab.chart : null}
+        opening={workspace && opening !== null}
         save={workspace ? save : null}
         profile={profile}
         restated={{ profile: !!workspace && restated.profile, ayanamsa: !!workspace && restated.ayanamsa }}
@@ -899,6 +979,7 @@ export function AppShell(): React.JSX.Element {
           initial={intake.edit ? (tab?.chart.input ?? null) : null}
           editingId={intake.edit ? (tab?.savedId ?? null) : null}
           onDone={onComputed}
+          onOpen={onOpen}
           onCancel={closeOverlay}
           onClear={intake.edit ? () => dispatch({ t: 'overlay', overlay: { kind: 'intake', edit: false } }) : undefined}
         />
@@ -952,9 +1033,11 @@ export function AppShell(): React.JSX.Element {
  * is in the document only while the tab shows (attached to the content region's `.tab-hosts`); meanwhile the content
  * is hidden in `<Activity>` (no effects run, low-priority updates). Out of the document, a hidden tab's ids (a view's
  * fixed `pv-date`, an SVG pattern) never collide with the showing tab's, and no label, query or screen reader finds it.
- * Its handlers are per tab and stable, so a shell render does not re-render it.
+ * Its handlers are per tab and stable, so a shell render does not re-render it. An opening tab (workspace `OpeningTab`)
+ * has no chart yet: its content is its Overview's panel, busy, the Overview drawn from the intake's preview (TabContent),
+ * and it keeps this pane, and with it its host and everything mounted in it, when its chart lands under the same id.
  */
-const TabPane = memo(function TabPane(props: { t: ChartTab; active: boolean; hosts: HTMLElement | null; labelPrefix: string; dispatch: WorkspaceApi['dispatch']; setSelection: WorkspaceApi['setSelection'] }): React.JSX.Element {
+const TabPane = memo(function TabPane(props: { t: ChartTab | OpeningTab; active: boolean; hosts: HTMLElement | null; labelPrefix: string; dispatch: WorkspaceApi['dispatch']; setSelection: WorkspaceApi['setSelection'] }): React.JSX.Element {
   const { t, active, hosts, labelPrefix, dispatch, setSelection } = props
   const id = t.id
   const [host] = useState(() => {
@@ -962,23 +1045,39 @@ const TabPane = memo(function TabPane(props: { t: ChartTab; active: boolean; hos
     el.className = 'tab-host'
     return el
   })
-  // After the content's own layout effects (children first), before the shell's (which restores the scroll offset).
+  const onSub = useCallback((section: SectionId, sub: string) => dispatch({ t: 'sub', id, section, sub }), [id, dispatch])
+  const onSelection = useCallback((s: Selection) => setSelection(id, s), [id, setSelection])
+  const tab = 'chart' in t ? t : null
+  return (
+    <>
+      <HostAttach host={host} hosts={hosts} active={active} />
+      {createPortal(
+        <Activity mode={active ? 'visible' : 'hidden'}>
+          <SelectionProvider value={tab?.selection ?? null} onChange={onSelection}>
+            <TabContent chart={tab?.chart ?? null} preview={'preview' in t ? t.preview : null} section={tab?.section ?? 'overview'} visited={tab?.visited ?? OPENING_SECTIONS} sub={tab?.sub ?? NO_SUBS} onSub={onSub} idPrefix={`${labelPrefix}-${id}`} labelPrefix={labelPrefix} />
+          </SelectionProvider>
+        </Activity>,
+        host,
+      )}
+    </>
+  )
+})
+
+/**
+ * Puts a showing tab's host in `.tab-hosts` (U1, SCOPE C147). It is the sibling before the portal, and React runs the
+ * layout effects of siblings in order, so the host is in the document before the content's layout effects measure (a
+ * detached host gave them zero sizes, and a re-shown tab painted a wrong layout for a frame or two), and still before
+ * the shell's, which restores the scroll offset.
+ */
+function HostAttach(props: { host: HTMLElement; hosts: HTMLElement | null; active: boolean }): null {
+  const { host, hosts, active } = props
   useLayoutEffect(() => {
     if (!hosts || !active) return
     hosts.appendChild(host)
     return () => host.remove()
   }, [active, hosts, host])
-  const onSub = useCallback((section: SectionId, sub: string) => dispatch({ t: 'sub', id, section, sub }), [id, dispatch])
-  const onSelection = useCallback((s: Selection) => setSelection(id, s), [id, setSelection])
-  return createPortal(
-    <Activity mode={active ? 'visible' : 'hidden'}>
-      <SelectionProvider value={t.selection} onChange={onSelection}>
-        <TabContent chart={t.chart} section={t.section} visited={t.visited} sub={t.sub} onSub={onSub} idPrefix={`${labelPrefix}-${id}`} labelPrefix={labelPrefix} />
-      </SelectionProvider>
-    </Activity>,
-    host,
-  )
-})
+  return null
+}
 
 /** Whether an `aria-modal` dialog (the birth sheet, the palette, Help, a confirm) is open; watched only while `on`. */
 function useModalOpen(on: boolean): boolean {

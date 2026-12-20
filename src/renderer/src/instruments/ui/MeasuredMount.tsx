@@ -12,7 +12,7 @@
  * Each scene is timed from its layout's start to its commit with the frame's style and layout done (`frameMs`); the
  * first is the mount's first paint instead (`firstPaintMs`: a message posted from the animation frame after its commit,
  * delivered once that frame has painted), timed from the mount's first render, or, when an `<Activity>` shows the
- * mount again, from the attach of its effects. The audits (the Scene's, kit/audit.ts, and the page's, ./domAudit.ts, on the
+ * mount again, from the attach of its effects, and registered as the one or the other (`firstPaintFrom`). The audits (the Scene's, kit/audit.ts, and the page's, ./domAudit.ts, on the
  * drawing and the card it is in) never run inside a frame: once a scene has stood for AUDIT_QUIET_MS with no newer one
  * and motion is at rest, they run in an idle callback; until then, and while a motion frame or shift is on screen, the
  * registry entry is `pending`.
@@ -25,6 +25,7 @@
 import {
   createContext,
   createElement,
+  Fragment,
   memo,
   useContext,
   useEffect,
@@ -43,8 +44,8 @@ import {
 import { auditScene, markPending, recordFirstPaint, recordFrame, registerInstrument, unregisterInstrument } from '../kit/audit'
 import type { NoonScan } from '../kit/format'
 import { useKitFonts } from '../kit/measure'
-import { PAGE_CLOCK, type MotionLayer, type MotionText, type ReplacedLayer, type Shift } from '../kit/motion'
-import { num, piecesD, sectorD, type HitTarget, type Mark, type Scene, type SceneText } from '../kit/scene'
+import { PAGE_CLOCK, type MotionLayer, type MotionMark, type MotionText, type ReplacedLayer, type Shift } from '../kit/motion'
+import { hitRows, num, piecesD, sectorD, type HitTarget, type Mark, type Scene, type SceneText } from '../kit/scene'
 import { domAudit } from './domAudit'
 
 export interface Size {
@@ -57,8 +58,18 @@ export const AUDIT_QUIET_MS = 150
 /** The idle callback's deadline: the audits run within this even on a page that is never idle. */
 export const AUDIT_IDLE_TIMEOUT_MS = 500
 
-/** The id of the spoken list of the card a mount is in (InstrumentCard provides it; the drawing is described by it). */
+/** The id of the spoken list of the card a mount is in (InstrumentCard provides it; the drawing's `aria-details`). */
 export const SpokenListId = createContext<string | undefined>(undefined)
+
+/**
+ * The id of the card's spoken list, for a drawing the kit's mount does not draw (a host's own `<svg>`): its
+ * `aria-details`, the drawing's long text alternative, which stays a list a screen reader reaches line by line. Never
+ * its `aria-describedby`: the browser flattens a description and stops it after about a hundred nodes, so a list of
+ * more than a few lines is cut short (IK.md §11); undefined outside a card.
+ */
+export function useSpokenListId(): string | undefined {
+  return useContext(SpokenListId)
+}
 
 /** An element as the scene writes it: its tag and attributes (shared by the React render and the motion layer). */
 interface El {
@@ -105,11 +116,30 @@ function MarkNode({ m }: { m: Mark }): React.JSX.Element {
   return createElement(e.tag, reactProps(e.attrs), e.title === undefined ? null : <title>{e.title}</title>)
 }
 
+/**
+ * The React keys of a layer's marks (IK.md §4): what each mark is, never its place. A mark's kind, class, data and frame
+ * value name it, and a name met again is keyed by its occurrence (`2 rect …`; a first key starts with the kind, a
+ * letter, so no two collide). A mark entering or leaving the layer (a period scrolled into view, a `]` press) leaves
+ * every other mark's node unwritten; keyed by index, each later node took its neighbour's class, data and title.
+ */
+export function markKeys(marks: readonly Mark[]): string[] {
+  const seen = new Map<string, number>()
+  return marks.map((m) => {
+    let k = `${m.t} ${m.cls}`
+    if (m.data) for (const [name, v] of Object.entries(m.data)) k += ` ${name}=${v}`
+    if (m.frame) k += ` @${m.frame.name}${'v' in m.frame ? `=${m.frame.v}` : ''}`
+    const n = (seen.get(k) ?? 0) + 1
+    seen.set(k, n)
+    return n === 1 ? k : `${n} ${k}`
+  })
+}
+
 function Layer({ name, marks }: { name: string; marks: readonly Mark[] }): React.JSX.Element {
+  const keys = markKeys(marks)
   return (
     <g data-layer={name}>
       {marks.map((m, i) => (
-        <MarkNode key={i} m={m} />
+        <MarkNode key={keys[i]} m={m} />
       ))}
     </g>
   )
@@ -143,10 +173,16 @@ const SceneTextNode = memo(TextNode)
 export interface SceneSvgProps {
   scene: Scene
   label: string
-  /** The accessible description's element (the spoken list). */
+  /** What the drawing is, for a screen reader (`aria-roledescription`, e.g. `viṃśopaka strata`). */
+  roleDescription?: string
+  /** The accessible description's element: a short description, never the spoken list (IK.md §11). */
   describedBy?: string
+  /** The element of the drawing's long text alternative (`aria-details`): the card's spoken list. */
+  details?: string
   /** Props of each hit target (the instrument's roving focus, clicks, labels). */
   hitProps?: (h: HitTarget) => SVGProps<SVGRectElement>
+  /** The drawing is a grid (IK.md §4): `role="grid"`, its hit targets grouped into rows by their `row`, each a `gridcell`. */
+  grid?: boolean
   /** Drawn over everything (a focus ring the instrument places). */
   overlay?: ReactNode
   svgRef?: Ref<SVGSVGElement>
@@ -155,11 +191,58 @@ export interface SceneSvgProps {
   onKeyDown?: KeyboardEventHandler<SVGSVGElement>
 }
 
-/** The Scene as SVG: the shift group (static, dynamic, the motion layer, empty at rest, and texts), hit targets, then the overlay. */
-export function SceneSvg({ scene, label, describedBy, hitProps, overlay, svgRef, shiftRef, motionRef, onKeyDown }: SceneSvgProps): React.JSX.Element {
+/**
+ * The Scene as SVG: the shift group (static, dynamic, the motion layer, empty at rest, and texts), hit targets, then the
+ * overlay. The shift group is hidden from assistive technology: the drawing is named, has the spoken list as its
+ * details, and is reached through its hit targets, so its marks and texts are not read a second time, in scene order
+ * (IK.md §11). A
+ * grid drawing's targets are its cells, grouped into its rows (IK.md §4).
+ */
+export function SceneSvg({ scene, label, roleDescription, describedBy, details, hitProps, grid = false, overlay, svgRef, shiftRef, motionRef, onKeyDown }: SceneSvgProps): React.JSX.Element {
+  const target = (h: HitTarget): React.JSX.Element => {
+    // the host's children (a `<title>` it passes itself) are kept where the scene gives the target no title; a target
+    // titled both ways is a host's error, never resolved by dropping one (IK.md §4; review 1 of wave 4: the kit's child
+    // replaced the host's, and every kāraka change mark and strata cell lost its tooltip)
+    const { children: own, ...props } = hitProps?.(h) ?? {}
+    if (h.title !== undefined && own !== undefined && own !== null && own !== false) throw new Error(`SceneSvg: hit target ${h.key} is titled twice (titleHit and its hitProps' children)`)
+    return (
+      <Fragment key={h.key}>
+        <rect
+          className={h.outline === undefined ? 'inst-hit' : 'inst-hit inst-hit-o'}
+          data-hit={h.key}
+          x={num(h.box.x0)}
+          y={num(h.box.y0)}
+          width={num(h.box.x1 - h.box.x0)}
+          height={num(h.box.y1 - h.box.y0)}
+          aria-label={h.label}
+          // a title that repeats the label is not its description a second time (IK.md §4): the host's own description wins
+          {...(h.title === h.label ? { 'aria-description': '' } : {})}
+          {...dataAttrs(h.data)}
+          {...props}
+          {...(grid && h.row !== undefined ? { role: 'gridcell' } : {})}
+        >
+          {h.title !== undefined ? <title>{h.title}</title> : own}
+        </rect>
+        {h.outline !== undefined && <path className="inst-hit-ring" d={h.outline} aria-hidden="true" />}
+      </Fragment>
+    )
+  }
+  const cells = grid ? hitRows(scene.hit) : null
   return (
-    <svg ref={svgRef} className="inst-svg" width={num(scene.w)} height={num(scene.h)} viewBox={`0 0 ${num(scene.w)} ${num(scene.h)}`} role="group" aria-label={label} aria-describedby={describedBy} onKeyDown={onKeyDown}>
-      <g data-layer="shift" ref={shiftRef}>
+    <svg
+      ref={svgRef}
+      className="inst-svg"
+      width={num(scene.w)}
+      height={num(scene.h)}
+      viewBox={`0 0 ${num(scene.w)} ${num(scene.h)}`}
+      role={grid ? 'grid' : 'group'}
+      aria-label={label}
+      aria-roledescription={roleDescription}
+      aria-describedby={describedBy}
+      aria-details={details}
+      onKeyDown={onKeyDown}
+    >
+      <g data-layer="shift" ref={shiftRef} aria-hidden="true">
         <StaticLayer name="static" marks={scene.static} />
         <Layer name="dynamic" marks={scene.dynamic} />
         <g data-layer="motion" ref={motionRef} />
@@ -170,9 +253,16 @@ export function SceneSvg({ scene, label, describedBy, hitProps, overlay, svgRef,
         </g>
       </g>
       <g data-layer="hit">
-        {scene.hit.map((h) => (
-          <rect key={h.key} className="inst-hit" data-hit={h.key} x={num(h.box.x0)} y={num(h.box.y0)} width={num(h.box.x1 - h.box.x0)} height={num(h.box.y1 - h.box.y0)} aria-label={h.label} {...dataAttrs(h.data)} {...hitProps?.(h)} />
-        ))}
+        {cells
+          ? [
+              ...cells.rows.map(([row, hs]) => (
+                <g key={`row ${row}`} role="row" data-row={row}>
+                  {hs.map(target)}
+                </g>
+              )),
+              ...cells.loose.map(target),
+            ]
+          : scene.hit.map(target)}
       </g>
       {overlay}
     </svg>
@@ -181,11 +271,12 @@ export function SceneSvg({ scene, label, describedBy, hitProps, overlay, svgRef,
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
-/** A mark of a motion frame as a node, with its `<title>` as the React render writes it. */
-function markNode(m: Mark): Element {
+/** A mark of a motion frame as a node, with its `<title>` as the React render writes it, and its opacity where a MORPH fades it. */
+function markNode(m: MotionMark): Element {
   const e = markEl(m)
   const node = document.createElementNS(SVG_NS, e.tag)
   for (const [k, v] of Object.entries(e.attrs)) node.setAttribute(k, v)
+  if (m.opacity !== undefined) node.setAttribute('opacity', num(m.opacity))
   if (e.title !== undefined) {
     const title = document.createElementNS(SVG_NS, 'title')
     title.textContent = e.title
@@ -227,7 +318,9 @@ export interface MeasuredMountProps {
   id: string
   /** The drawing's accessible name. */
   label: string
-  /** The accessible description's element; by default the spoken list of the card the mount is in. */
+  /** What the drawing is, for a screen reader (`aria-roledescription`). */
+  roleDescription?: string
+  /** A short accessible description's element (none by default); the card's spoken list is the drawing's details (IK.md §11). */
   describedBy?: string
   /** A fixed size (no observer): a probe at a known width, the kit's own tests. */
   width?: number
@@ -237,6 +330,8 @@ export interface MeasuredMountProps {
   /** The scene at the instrument's state over its base (`SceneBuilder.over`); memoise the function on the state. */
   state?: (base: Scene) => Scene
   hitProps?: (h: HitTarget) => SVGProps<SVGRectElement>
+  /** The drawing is a grid of its hit targets' rows (IK.md §4; `SceneSvg`'s `grid`). */
+  grid?: boolean
   overlay?: (scene: Scene) => ReactNode
   onKeyDown?: KeyboardEventHandler<SVGSVGElement>
   motion?: Ref<MotionLayer>
@@ -279,6 +374,8 @@ interface MountState {
   tornAt: number | null
   /** The first paint since `since` is recorded. */
   recorded: boolean
+  /** What the next first paint is: the mount's, or the drawing's shown again by an `<Activity>` (timed from the attach). */
+  from: 'mount' | 'show'
   /** A motion frame or shift is on screen (the audits wait for rest). */
   moving: boolean
   /** A tween's settle is waiting for its commit. */
@@ -302,7 +399,7 @@ export function MeasuredMount(p: MeasuredMountProps): React.JSX.Element {
   const fixed = p.width !== undefined && p.height !== undefined
   const [ref, observed] = useObservedBox(!fixed)
   const fonts = useKitFonts()
-  const spokenId = useContext(SpokenListId)
+  const spokenId = useSpokenListId()
   // The mount's first render: its first paint is timed from here (until a teardown, below).
   const [t0] = useState(() => PAGE_CLOCK.now())
   const { layout, state, id, onPaint, noon = null } = p
@@ -318,7 +415,7 @@ export function MeasuredMount(p: MeasuredMountProps): React.JSX.Element {
   const live = useRef<Scene | null>(null)
   // The mount's own state between commits: the base last committed, whether the first paint is scheduled and from when
   // it is timed, motion's state, and the timers it holds (one object, so a cleanup reads the one the effect saw).
-  const m = useRef<MountState>({ lastBase: null, painted: false, since: t0, tornAt: null, recorded: false, moving: false, settling: false, hidden: [], quiet: null, idle: null, paint: null, hop: null })
+  const m = useRef<MountState>({ lastBase: null, painted: false, since: t0, tornAt: null, recorded: false, from: 'mount', moving: false, settling: false, hidden: [], quiet: null, idle: null, paint: null, hop: null })
   const [settleTick, resettle] = useReducer((n: number) => n + 1, 0)
 
   useLayoutEffect(() => {
@@ -335,6 +432,7 @@ export function MeasuredMount(p: MeasuredMountProps): React.JSX.Element {
     if (st.tornAt !== null) {
       const now = PAGE_CLOCK.now()
       st.since = st.recorded ? now : st.since + (now - st.tornAt)
+      if (st.recorded) st.from = 'show'
       st.tornAt = null
       st.recorded = false
     }
@@ -382,7 +480,7 @@ export function MeasuredMount(p: MeasuredMountProps): React.JSX.Element {
         ch.port1.onmessage = () => {
           ch.port1.close()
           st.hop = null
-          recordFirstPaint(id, PAGE_CLOCK.now() - st.since)
+          recordFirstPaint(id, PAGE_CLOCK.now() - st.since, st.from)
           st.recorded = true
         }
         ch.port2.postMessage(null)
@@ -480,8 +578,11 @@ export function MeasuredMount(p: MeasuredMountProps): React.JSX.Element {
         <SceneSvg
           scene={scene}
           label={p.label}
-          describedBy={p.describedBy ?? spokenId}
+          roleDescription={p.roleDescription}
+          describedBy={p.describedBy}
+          details={spokenId}
           hitProps={p.hitProps}
+          grid={p.grid}
           overlay={p.overlay?.(scene)}
           svgRef={svg}
           shiftRef={shiftG}

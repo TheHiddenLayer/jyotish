@@ -1,7 +1,9 @@
 /**
- * Shell (U1b; plan-final W0-U1b, PR U1 steps/shell.mjs). Runs after the DST step, so three chart tabs are open (the
- * reloaded Chennai chart, the cleared new person, the DST ambiguity chart) and the DST chart, which carries a
- * `warning`-tier engine warning, is showing. In order:
+ * Shell (U1b; plan-final W0-U1b, PR U1 steps/shell.mjs). Runs after the DST step, so the golden path's Chennai chart and
+ * the DST ambiguity chart are open, the DST chart, which carries a `warning`-tier engine warning, showing; in a full run
+ * the library step's cleared new person is open between them (without the library step, the tab-state step opens a third
+ * chart tab of its own; it and the identity-row step put the tabs, the library and the tab's instant back in a
+ * `finally`, so a failure does not leak into the steps after). In order:
  * - window chrome (D25): the traffic lights sit where window.ts puts them, centred on the 44 px toolbar, over an empty
  *   `.traffic-space`; the toolbar's empty space drags the window and every control in it is no-drag;
  * - I8: no shell text that may be cut short is clipped vertically unless its line box is ≥ 1.35 × its font size;
@@ -26,6 +28,11 @@
  *   focus to the tab that then shows); closing a tab under a new-chart intake keeps the form and what was typed in
  *   it; the tablist keeps one tab stop; Esc in a field stays in the field, Esc elsewhere asks "Discard changes to …?"
  *   when the form holds input (Keep editing keeps it);
+ * - a chart tab shown again from Home paints its settled layout from its first frame (U1, SCOPE C147, C148): the
+ *   sample chart's tab, reopened by a reload, on every section, and Transit also scrolled to its Saturn panel, at
+ *   1440 × 900 and 1280 × 900, every box the content region shows lies within 1 px of where it settles in the first
+ *   two frames, and the status bar draws the items it settles with, which at 1280 give way to `+n` on the chart and
+ *   not on Home;
  * - the inspector is docked (320 px) at 1280 CSS px and up by default; ⌥⌘I hides it and the view bar then offers the
  *   toggle back; the time bar's → / ← focus the next / previous daśā change in it and announce it; Clear (Return)
  *   leaves focus in the inspector, not the body; the chain is a group read with elapsed shares; the focused period
@@ -74,10 +81,12 @@ function ribbonLabels() {
   const marks = [...document.querySelectorAll('.tb-ribbon .seg-more > text')]
   const boxes = [...keys, ...marks].map((t) => t.getBBox()).sort((a, b) => a.x - b.x)
   const gaps = boxes.slice(1).map((b, i) => b.x - (boxes[i].x + boxes[i].width))
-  const named = (t) => (t.querySelector('title')?.textContent ?? '').split('\n').length
+  const lines = (t) => (t.querySelector('title')?.textContent ?? '').split('\n')
+  const named = (t) => lines(t).length
   return {
     keys: keys.map((t) => t.lastChild?.textContent ?? ''),
-    marks: marks.map((t) => ({ text: t.lastChild?.textContent ?? '', named: named(t) })),
+    // each mark's members by the lords its tooltip names (`Moon MD · …`)
+    marks: marks.map((t) => ({ text: t.lastChild?.textContent ?? '', named: named(t), lords: lines(t).map((l) => l.split(' MD')[0]) })),
     segs: document.querySelectorAll('.tb-ribbon rect:is(.seg-a, .seg-b):not(.pin-ko)').length,
     shown: keys.length + marks.reduce((n, t) => n + named(t), 0),
     minGap: gaps.length ? Math.round(Math.min(...gaps) * 10) / 10 : null,
@@ -86,6 +95,78 @@ function ribbonLabels() {
     curBox: !!document.querySelector('.tb-ribbon .cur-o'),
     cur: document.querySelector('.tb-ribbon g:not(.seg-more) > text.seg-t.cur')?.lastChild?.textContent ?? null,
   }
+}
+
+/**
+ * In the page: every Overview r2 caption shown (U2 §1 `caption`), its rung (`data-fit`), the rung its room calls for
+ * (`want`: the whole line where it fits, else with a degree the line without it, else the tight separators), what each
+ * needs (the line set apart in its row, unwrapped and out of sight, from its first letter to its last fact, separators
+ * untightened), whether its drawn line passes its box (`cut`: the ellipsis shows once it passes by any fraction), and its
+ * words as drawn, as spoken and as titled.
+ */
+function overviewCaptions() {
+  const facts = (el) => [...el.children].filter((x) => !x.classList.contains('visually-hidden'))
+  const drawnBox = (el) => {
+    const r = document.createRange()
+    r.setStart(el, 0)
+    r.setEndAfter(facts(el).at(-1))
+    return r.getBoundingClientRect()
+  }
+  const norm = (t) => (t ?? '').replace(/\s+/g, ' ').trim()
+  return [...document.querySelectorAll('.tab-panel .view-overview figure.chart .chart-h .r2 .cap')]
+    .filter((c) => c.getClientRects().length > 0)
+    .map((c) => {
+      const row = c.parentElement
+      const needAt = (rung) => {
+        const k = c.cloneNode(true)
+        k.classList.remove('tight')
+        k.removeAttribute('title')
+        if (rung === 0) for (const x of k.querySelectorAll('.lg .visually-hidden')) x.replaceWith(document.createTextNode(x.textContent ?? ''))
+        Object.assign(k.style, { position: 'absolute', visibility: 'hidden', whiteSpace: 'nowrap', overflow: 'visible', width: 'auto', left: '0', top: '0' })
+        row.append(k)
+        const w = drawnBox(k).width
+        k.remove()
+        return w
+      }
+      const room = row.getBoundingClientRect().right - c.getBoundingClientRect().left
+      const deg = !!c.querySelector('.lg .visually-hidden') || /°/.test(c.querySelector('.lg')?.textContent ?? '')
+      const need0 = needAt(0)
+      const need1 = deg ? needAt(1) : need0
+      const want = need0 <= room + 0.01 ? 0 : deg && need1 <= room + 0.01 ? 1 : 2
+      // the words as drawn (the visually hidden runs, a degree out of sight and the varies words, left out) and as spoken
+      const drawn = c.cloneNode(true)
+      for (const x of drawn.querySelectorAll('.visually-hidden')) x.remove()
+      for (const x of drawn.querySelectorAll('.sep')) x.textContent = ' · '
+      const all = c.cloneNode(true)
+      for (const x of all.querySelectorAll('.sep')) x.textContent = ' · '
+      for (const x of all.querySelectorAll('.visually-hidden')) if (/varies with birth time/.test(x.textContent ?? '')) x.remove()
+      const box = c.getBoundingClientRect()
+      return {
+        id: c.closest('figure.chart')?.getAttribute('data-chart-id') ?? '?',
+        fit: Number(c.getAttribute('data-fit')),
+        want,
+        tight: c.classList.contains('tight'),
+        drawn: norm(drawn.textContent),
+        said: norm(all.textContent),
+        title: c.getAttribute('title'),
+        room,
+        need0,
+        need1,
+        box: box.width,
+        cut: c.scrollWidth > c.clientWidth || drawnBox(c).right > box.right + 0.01,
+      }
+    })
+}
+
+/** What is wrong with one `overviewCaptions` caption: cut, off the lowest rung its room allows, its class, its words. */
+function captionFaults(c) {
+  const out = []
+  if (c.cut) out.push(`cut in ${c.box.toFixed(2)} px`)
+  if (c.fit !== c.want) out.push(`rung ${c.fit} where ${c.want} fits (rung 0 ${c.need0.toFixed(2)}, rung 1 ${c.need1.toFixed(2)} in ${c.room.toFixed(2)})`)
+  if (c.tight !== (c.fit === 2)) out.push(`tight ${c.tight} on rung ${c.fit}`)
+  if (c.fit > 0 && c.title !== c.said) out.push(`title “${c.title}” for “${c.said}”`)
+  if (c.fit === 0 && (c.title !== null || c.drawn !== c.said)) out.push(`whole, yet titled “${c.title}” or drawn “${c.drawn}” for “${c.said}”`)
+  return out
 }
 
 async function setWindow(ctx, w, h, zoom = 1) {
@@ -102,6 +183,70 @@ async function setWindow(ctx, w, h, zoom = 1) {
   await page.waitForFunction(({ w: ww, h: hh }) => Math.abs(innerWidth - ww) < 1.5 && Math.abs(innerHeight - hh) < 1.5, want, { timeout: 5_000 }).catch(() => undefined)
   await page.waitForTimeout(300)
   return page.evaluate(() => ({ w: innerWidth, h: innerHeight }))
+}
+
+/**
+ * U3 §3.1 (one line): the inspector hero's From Sun line reads `from the Sun` exactly where the whole line fits the
+ * hero's text column, and `from Sun` only where it does not. Jupiter is focused (its Grahas row) on the Overview shown,
+ * its line read once landed, and at each window size the rung is checked against the layout's own figures, measured in
+ * the page as the Inspector's `useSunShort` measures them: the whole line (a clone of it with `from the Sun`, unwrapped,
+ * its range's letter-spacing kept) against the room from the column's left edge to the hero's right. Review 1 of the
+ * shell's Port-C lane: the overview step's check accepted either form at any width, so a rung that always shortened, or
+ * never did, passed. Returns the forms read, so a caller can say which branches its cases took.
+ */
+async function sunRung(ctx, where) {
+  const { page } = ctx
+  const forms = []
+  const btn = page.locator('.tab-panel:visible .view-overview button.row-btn[data-graha="Ju"]')
+  // the focus the caller had, put back after (the later checks read the inspector's empty state)
+  const pressed0 = (await btn.getAttribute('aria-pressed')) === 'true'
+  for (const [w, h] of [
+    [1440, 900],
+    [1280, 800],
+  ]) {
+    await setWindow(ctx, w, h)
+    if ((await btn.getAttribute('aria-pressed')) !== 'true') await btn.click()
+    const line = page.locator('aside.inspector .hero .pos-sub[data-sub="sun"]')
+    await line.waitFor()
+    await page.waitForFunction(() => {
+      const l = document.querySelector('aside.inspector .hero .pos-sub[data-sub="sun"]')
+      return !!l && !l.querySelector('[data-day="computing"]') && / from (the )?Sun/.test(l.textContent ?? '')
+    })
+    await page.evaluate(() => document.fonts.ready)
+    const r = await page.evaluate(() => {
+      const hero = document.querySelector('aside.inspector .hero')
+      const l = hero.querySelector('.pos-sub[data-sub="sun"]')
+      const col = l.parentElement
+      const room = hero.getBoundingClientRect().right - col.getBoundingClientRect().left
+      const text = (l.textContent ?? '').replace(/\s+/g, ' ').trim()
+      const shown = / from the Sun/.test(text) ? 'from the Sun' : / from Sun/.test(text) ? 'from Sun' : null
+      // the whole line: a clone in the same column, `from the Sun` in place of the shortened words, unwrapped
+      const c = l.cloneNode(true)
+      const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT)
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.data === 'from Sun') n.data = 'from the Sun'
+      c.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap'
+      col.appendChild(c)
+      const range = document.createRange()
+      range.selectNodeContents(c)
+      const whole = range.getBoundingClientRect().width
+      c.remove()
+      const lines = Math.round(l.getBoundingClientRect().height / parseFloat(getComputedStyle(l).lineHeight))
+      return { text, shown, room, whole, lines, heroW: hero.getBoundingClientRect().width }
+    })
+    const want = r.whole <= r.room ? 'from the Sun' : 'from Sun'
+    forms.push(r.shown)
+    ctx.check(
+      r.shown === want && r.lines === 1,
+      `${where} at ${w}, Ju focused: the From Sun line reads “${want}” as the whole line ${r.whole <= r.room ? 'fits' : 'does not fit'} the hero's text column (whole ${r.whole.toFixed(2)} px, room ${r.room.toFixed(2)} px in a ${r.heroW.toFixed(1)} px hero), on one line: “${r.text}”, ${r.lines} line(s)`,
+    )
+  }
+  await setWindow(ctx, 1440, 900)
+  // a row's button toggles its graha's focus
+  if (!pressed0) {
+    await btn.click()
+    await page.waitForFunction(() => document.querySelector('aside.inspector .ins-h .v')?.textContent !== 'Graha')
+  }
+  return forms
 }
 
 /** In the page: the rows of the shell grid and who scrolls. */
@@ -285,8 +430,196 @@ function hintFaults(hints) {
 /** A hint list as the checks print it. */
 const hintList = (hints) => hints.map((h) => `${h.view}: “${h.t ?? 'no empty state'}” (arrows ${h.arrowsOn}, Daśā keys ${h.keys}${h.chooser ? ', chooser' : ''})`).join('; ')
 
+/**
+ * A chart of the steps' own, from the toolbar's New chart sheet emptied first (an earlier draft does not leak in):
+ * `name`, Chennai on Asia/Kolkata, 23 Aug 1987 4:52 am. Create saves it and its tab shows; the caller closes the tab
+ * and deletes the chart from the library again (`deleteCharts`).
+ */
+async function newChart(page, name) {
+  const SHEET = '.view-birthform .bf-sheet'
+  await page.getByRole('button', { name: 'New chart' }).first().click()
+  await page.locator(SHEET).waitFor()
+  const clear = page.locator(SHEET).getByRole('button', { name: 'Clear', exact: true })
+  if (await clear.count()) await clear.click()
+  await page.locator('#bf-name').fill(name)
+  const place = page.locator('#bf-place-input')
+  await place.click()
+  await place.pressSequentially('Chennai', { delay: 30 })
+  const opt = page.locator('#bf-place-list [role="option"]').filter({ hasText: 'Asia/Kolkata' }).first()
+  await opt.waitFor()
+  await opt.click()
+  await page.locator('#bf-date').fill('23 aug 1987')
+  await page.locator('#bf-time').fill('4:52 am')
+  await page.locator(SHEET).locator('.bf-foot .bf-btn.primary').click()
+  await page.locator('.chart-header .chart-name', { hasText: name }).waitFor({ timeout: 30_000 })
+}
+
+/** Delete the saved charts named `names` from the library; the number deleted. */
+const deleteCharts = (page, names) =>
+  page.evaluate(async (names) => {
+    const r = await window.jyotish.listCharts()
+    if (!r.ok) return -1
+    let k = 0
+    for (const c of r.value.filter((x) => names.includes(x.name))) if ((await window.jyotish.deleteChart(c.id)).ok) k += 1
+    return k
+  }, names)
+
+/** Close every dialog and sheet a step left open, topmost first (an edited intake's "Discard changes to …?" is answered Discard). */
+async function closeModals(page) {
+  for (let i = 0; i < 6; i += 1) {
+    const ask = page.getByRole('dialog', { name: /^Discard changes/ })
+    if (await ask.count()) await ask.getByRole('button', { name: 'Discard', exact: true }).click()
+    else if (await page.locator('[role="dialog"]:visible').count()) {
+      await page.locator('[role="dialog"]:visible').last().focus().catch(() => undefined)
+      await page.keyboard.press('Escape')
+    } else break
+    await page.waitForTimeout(200)
+  }
+}
+
+/**
+ * In the page: each chart tab's parts (name, sign pair, time chip, ×) that it draws, which of them meet, which stand
+ * outside the tab, and whether what the strip shows of the tab runs under the + button or the search box. The strip
+ * paints its tabs up to its own right edge (a scroll box clips at its padding box), so a tab it scrolls past is drawn
+ * up to there and no further: that edge must not reach into the + button (review 2 of Port-C: the strip's -3 px margin
+ * put its edge 1 px into the +'s box).
+ */
+function tabParts() {
+  const box = (el) => el?.getBoundingClientRect()
+  const meet = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5
+  const list = box(document.querySelector('.ctab-list'))
+  const after = ['.tab-new', '.cmdk'].map((s) => box(document.querySelector(s)))
+  return [...document.querySelectorAll('.ctab:not(.home)')].map((t) => {
+    const tr = box(t)
+    const parts = ['.tab-name', '.tab-meta', '.tab-conf', '.tab-x'].map((s) => [s, box(t.querySelector(s))]).filter(([, r]) => r && r.width > 0)
+    const hits = []
+    for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) if (meet(parts[i][1], parts[j][1])) hits.push(`${parts[i][0]}×${parts[j][0]}`)
+    const outside = parts.filter(([, r]) => r.left < tr.left - 0.5 || r.right > tr.right + 0.5).map(([s]) => s)
+    // a tab the strip has scrolled out of view is not drawn over anything: only its visible part is checked
+    const visible = Math.max(0, Math.min(tr.right, list.right) - Math.max(tr.left, list.left))
+    const under = visible > 0 ? after.filter((r) => r && Math.min(tr.right, list.right) > r.left + 0.5).length : 0
+    const name = t.querySelector('.tab-name')
+    return { name: name?.textContent ?? '', nameW: Math.round(box(name).width), hits, outside, under, edge: Math.round((list.right - after[0].left) * 100) / 100, cut: name.scrollWidth > name.clientWidth }
+  })
+}
+
+/** The tab list as the tab checks print it. */
+const tabList = (tabs) => tabs.map((t) => `${t.name.slice(0, 12)} ${t.nameW} px${t.cut ? ' ellipsized' : ''}${t.hits.length ? ` overlap ${t.hits.join(' ')}` : ''}${t.outside.length ? ` outside ${t.outside.join(' ')}` : ''}${t.under ? ` under + / search (the strip's edge ${t.edge} px past the +'s left)` : ''}`).join('; ')
+
+/**
+ * In the page: the time bar's parts as laid out (U1 Time bar, give-way): the bar's content box, each fixed part's box
+ * (chain, view instant, Now pill, ← → buttons) and whether it lies inside, the strips' state (`data-strips`), and for each
+ * strip its box, the width of its drawing (0 when it draws none), its caption and whether it keeps its accessible name.
+ */
+function timebarFit() {
+  const bar = document.querySelector('section.timebar')
+  const cs = getComputedStyle(bar)
+  const br = bar.getBoundingClientRect()
+  const inner = { left: br.left + parseFloat(cs.paddingLeft), right: br.right - parseFloat(cs.paddingRight) }
+  const parts = ['.chain', '.inst-instant', '.cursor-pill', '.tb-nav']
+    .map((s) => [s, bar.querySelector(s)])
+    .filter(([, el]) => el && el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none')
+    .map(([s, el]) => {
+      const r = el.getBoundingClientRect()
+      return { part: s, left: Math.round(r.left * 100) / 100, right: Math.round(r.right * 100) / 100, inside: r.left >= inner.left - 0.5 && r.right <= inner.right + 0.5 }
+    })
+  const strips = ['.tb-ribbon', '.tb-events'].map((s) => {
+    const el = bar.querySelector(s)
+    const svg = el?.querySelector('svg')
+    const r = el?.getBoundingClientRect()
+    return {
+      strip: s,
+      w: Math.round((r?.width ?? 0) * 100) / 100,
+      left: Math.round((r?.left ?? 0) * 100) / 100,
+      right: Math.round((r?.right ?? 0) * 100) / 100,
+      drawn: Number(svg?.getAttribute('width') ?? 0),
+      caption: svg?.querySelector('text.tick-t.cap')?.textContent ?? '',
+      named: el?.getAttribute('role') === 'img' && (el.getAttribute('aria-label') ?? '').length > 0,
+    }
+  })
+  // the room no part in the bar's flow takes (a strip that gave way is out of it)
+  const used = [...bar.children]
+    .map((el) => [el, getComputedStyle(el)])
+    .filter(([, c]) => c.display !== 'none' && c.position !== 'absolute')
+    .reduce((n, [el, c]) => n + el.getBoundingClientRect().width + parseFloat(c.marginLeft) + parseFloat(c.marginRight), 0)
+  const free = Math.round((inner.right - inner.left - used) * 100) / 100
+  return { strips: bar.dataset.strips ?? 'both', inner: { left: Math.round(inner.left * 100) / 100, right: Math.round(inner.right * 100) / 100 }, parts, free, ribbon: strips[0], events: strips[1] }
+}
+
+/**
+ * In the page (U1 Chart tabs stay mounted, SCOPE C147, C148): shows the chart tab `name` again from Home and reads, in
+ * the first two frames that show its section's panel and again 1.5 s later, settled, the box of every panel, figure,
+ * table and drawing in that panel (an SVG's own parts aside), the status bar's drawn items and its `+n` (U1 Zoom: its
+ * items change on the switch and are fitted before the paint), and the content region's box; and Home's status bar
+ * before the switch (`home`). Each frame is read in its requestAnimationFrame callback, before it paints.
+ */
+async function reshownFrames(name) {
+  const raf = () => new Promise((res) => requestAnimationFrame(() => res()))
+  const shown = () => [...document.querySelectorAll('.tab-host .tab-panel')].find((e) => e.getClientRects().length > 0) ?? null
+  const read = () => {
+    const panel = shown()
+    if (!panel) return null
+    return [...panel.querySelectorAll('section, figure, svg, table, .panel')]
+      .filter((e) => !e.closest('svg') || e.tagName.toLowerCase() === 'svg')
+      .map((e) => {
+        const b = e.getBoundingClientRect()
+        const cls = typeof e.className === 'string' ? e.className : e.className.baseVal
+        return { el: `${e.tagName.toLowerCase()}${cls ? `.${cls.trim().split(/\s+/).slice(0, 2).join('.')}` : ''}`, box: [b.left, b.top, b.width, b.height] }
+      })
+  }
+  const bar = () =>
+    [...document.querySelectorAll('.status-bar [data-st]:not(.st-out), .status-bar .st-more')].map((e) => e.dataset.st ?? e.textContent).join(' ')
+  const tab = [...document.querySelectorAll('[role="tablist"][aria-label="Open charts"] [role="tab"]')].find((t) => t.getAttribute('aria-label') === name)
+  if (!tab) return null
+  const home = bar()
+  tab.click()
+  const frames = []
+  const bars = []
+  for (let i = 0; i < 120 && frames.length < 2; i += 1) {
+    await raf()
+    const f = read()
+    if (f || frames.length) {
+      frames.push(f)
+      bars.push(bar())
+    }
+  }
+  // settled: 1.5 s on, and nothing in the panel still busy (at most 6 s)
+  const t0 = performance.now()
+  const busy = () => (shown()?.querySelector('[aria-busy="true"]') ?? null) !== null
+  while (performance.now() - t0 < 1500 || (busy() && performance.now() - t0 < 6000)) await new Promise((res) => setTimeout(res, 100))
+  const m = document.querySelector('main#main').getBoundingClientRect()
+  return { home, frames, bars, settled: read(), settledBar: bar(), region: [m.left, m.top, m.right, m.bottom] }
+}
+
+/**
+ * The faults of a re-shown tab's frames against its settled read (`reshownFrames`): a frame that does not show the
+ * panel, or holds another number of boxes, every box that the content region shows, in the frame or settled, more
+ * than 1 px away from where it settles, and a status bar that draws other items than it settles with.
+ */
+function reshownFaults(r) {
+  if (!r?.settled) return ['no shown panel to read']
+  const [l, t, rr, b] = r.region
+  const shows = ([x, y, w, h]) => w > 0 && h > 0 && x < rr && x + w > l && y < b && y + h > t
+  const out = []
+  r.frames.forEach((f, i) => {
+    if (!f) return void out.push(`frame ${i + 1} shows no panel`)
+    if (f.length !== r.settled.length) return void out.push(`frame ${i + 1} holds ${f.length} boxes, settled ${r.settled.length}`)
+    f.forEach((x, k) => {
+      const s = r.settled[k]
+      if (!shows(x.box) && !shows(s.box)) return
+      const d = Math.max(...x.box.map((v, j) => Math.abs(v - s.box[j])))
+      if (d > 1) out.push(`frame ${i + 1} ${s.el} ${d.toFixed(1)} px off ([${x.box.map(Math.round).join(', ')}] settled [${s.box.map(Math.round).join(', ')}])`)
+    })
+  })
+  r.bars.forEach((x, i) => {
+    if (x !== r.settledBar) out.push(`frame ${i + 1} status bar draws ${x || 'nothing'}, settled ${r.settledBar || 'nothing'}`)
+  })
+  if (r.frames.length < 2) out.push(`${r.frames.length} frames read`)
+  return out
+}
+
 export async function run(ctx) {
-  const { app, page, ROOT, APP_DIR } = ctx
+  const { app, page, ROOT, APP_DIR, LAUNCH_SWITCHES } = ctx
   const sel = async (label) => (await ctx.tab(label).getAttribute('aria-selected')) === 'true'
 
   await ctx.step('shell: window chrome (D25: traffic lights, drag region)', async () => {
@@ -635,7 +968,7 @@ export async function run(ctx) {
         const L = /[A-Za-z]/
         // An SVG text's last child is its words (its <title> comes first); an HTML span's whole text is its words.
         const read = (sel) => [...document.querySelectorAll(sel)].map((e) => ({ t: (e.tagName === 'text' ? (e.lastChild?.textContent ?? '') : e.textContent).trim(), lang: e.getAttribute('lang') }))
-        const all = [...read('.ctabs .tab-meta'), ...read('.timebar .chain .lord'), ...read('.tb-ribbon g:not(.seg-more) > text.seg-t'), ...read('.tb-events .ev-t tspan.b')]
+        const all = [...read('.ctabs .tab-meta'), ...read('.timebar .chain .lvl:not([data-pending]) .lord'), ...read('.tb-ribbon g:not(.seg-more) > text.seg-t'), ...read('.tb-events .ev-t tspan.b')]
         return { n: all.length, latin: all.filter((x) => L.test(x.t) || !D.test(x.t)).map((x) => x.t), untagged: all.filter((x) => x.lang !== 'sa-Deva').map((x) => x.t), sample: all.slice(0, 6).map((x) => x.t) }
       })
     // The header's sub line: `Lagna <sign>` with the Devanagari gloss after the term it glosses (IAST), as the panel titles
@@ -885,7 +1218,9 @@ export async function run(ctx) {
       `every row header of the shortcuts sheet names its keys in words (${named} of ${heads}: ${said.slice(0, 5).join(' | ')} …)`,
     )
     // The caps say what is bound: the view digits 1 to 8 (Updated, INT-R w2a f2, S2 §12 R5: they skipped 6 while Yogas
-    // was absent; S2's view is registered now), and the minus key is one glyph (U+2212).
+    // was absent; S2's view is registered now), and the minus key is one glyph (U+2212): five caps, the chart jump's and
+    // the daśā zoom's, then (Updated, Port-C green item 0) the instruments' rows, the Sandhi window, the River zoom and
+    // the Strands window.
     const capRows = await sheet.locator('th[scope="row"]').evaluateAll((ths) =>
       ths.map((th) => {
         const out = []
@@ -903,7 +1238,7 @@ export async function run(ctx) {
     )
     const viewRow = capRows.find((t) => t.startsWith('1 …') && !t.includes('9'))
     const minus = capRows.join(' ').match(/[-−]/g) ?? []
-    ctx.check(viewRow === '1 … 8' && minus.length === 2 && minus.every((c) => c === '−'), `the view-digit caps list only bound digits and every minus cap is U+2212 (${viewRow}; minus caps ${JSON.stringify(minus)})`)
+    ctx.check(viewRow === '1 … 8' && minus.length === 5 && minus.every((c) => c === '−'), `the view-digit caps list only bound digits and every minus cap is U+2212 (${viewRow}; minus caps ${JSON.stringify(minus)})`)
     await page.keyboard.press('Escape')
     await sheet.waitFor({ state: 'detached' })
     await page.waitForTimeout(150)
@@ -939,24 +1274,27 @@ export async function run(ctx) {
     const order = [2, 3, 4, 5, 6, 7, 8, 1, 3]
     const ids = ['overview', 'vargas', 'dashas', 'transits', 'strength', 'yogas', 'jaimini', 'panchanga']
     const timing = []
+    const missed = []
     for (const d of order) {
-      // The mark comes from a passive effect, which runs after the commit that flips aria-selected: wait for both.
+      // The mark comes from a passive effect, which runs after the commit that flips aria-selected: wait for both. A
+      // press counts as marked only when the count of its tab's marks rose past `seen`: a digit pressed twice (3) would
+      // otherwise be timed from the first press's mark, a negative time, and never be counted as missed (r2-1).
       const seen = await page.evaluate((id) => performance.getEntriesByName(`tab:${id}`).length, ids[d - 1])
       await page.keyboard.press(String(d))
       await page.waitForFunction((label) => document.querySelector('[role="tablist"][aria-label="Workspace"] [aria-selected="true"]')?.textContent?.endsWith(label), labels[d - 1].name, { timeout: 5_000 })
       await page.waitForFunction(([id, n]) => performance.getEntriesByName(`tab:${id}`).length > n, [ids[d - 1], seen], { timeout: 5_000 }).catch(() => undefined)
-      const r = await page.evaluate((id) => {
+      const r = await page.evaluate(([id, n]) => {
         const marks = performance.getEntriesByName(`tab:${id}`)
         const key = window.__keyAt[window.__keyAt.length - 1]
         const panel = document.activeElement?.closest('.tab-panel')
         const wr = document.querySelector('.workspace').getBoundingClientRect()
         const pr = panel?.getBoundingClientRect()
-        return { ms: marks.length ? Math.round(marks[marks.length - 1].startTime - key) : null, focused: !!panel && panel.getClientRects().length > 0 && pr.bottom > wr.top + 1 && pr.top < wr.bottom - 1 }
-      }, ids[d - 1])
+        return { ms: marks.length > n ? Math.round(marks[marks.length - 1].startTime - key) : null, focused: !!panel && panel.getClientRects().length > 0 && pr.bottom > wr.top + 1 && pr.top < wr.bottom - 1 }
+      }, [ids[d - 1], seen])
       timing.push(`${d} ${ids[d - 1]} ${r.ms} ms${r.focused ? '' : ' (focus not in the panel)'}`)
-      if (r.ms === null || !r.focused) ctx.fail(`digit ${d}: tab mark ${r.ms === null ? 'missing' : 'present'}, focus in the panel ${r.focused}`)
+      if (r.ms === null || !r.focused) missed.push(`digit ${d}: tab mark ${r.ms === null ? 'missing' : 'present'}, focus in the panel ${r.focused}`)
     }
-    ctx.check(timing.length === order.length, `digits switch sections, focus the section and mark tab:<id> (key to mark: ${timing.join('; ')})`)
+    ctx.check(missed.length === 0, `digits switch sections, focus the section and mark tab:<id> (key to mark: ${timing.join('; ')})${missed.length ? `; ${missed.join('; ')}` : ''}`)
     await page.keyboard.press('9')
     await page.waitForTimeout(200)
     ctx.check(await sel('Daśā'), 'digit 9 (Notes, omitted) does nothing')
@@ -1050,164 +1388,308 @@ export async function run(ctx) {
     // Updated (INT-R w2a f2, S2 §12 R4): eight sections now carry a digit (Yogas is registered at 6).
     const caps = await page.locator('.viewbar .sec kbd').allTextContents()
     ctx.check(caps.join(' ') === '1 2 3 4 5 6 7 8', `single-key shortcuts back on: digit caps return (${caps.join(' ')})`)
+    // The switch is a display patch, saved once the app has been idle 300 ms (state.tsx DISPLAY_SAVE_IDLE_MS). The step
+    // ends on the saved setting, so the next step begins on it: the harness reads the saved settings as a step begins and
+    // puts them back after a throw (review 1 of the shell's wave-3 fixes: the next step read the unsaved `false`, threw,
+    // and the harness turned single-key shortcuts off, so the zoom step's `.` on Transit moved no instant).
+    let saved = null
+    for (let i = 0; i < 30 && saved !== true; i += 1) {
+      if (i) await page.waitForTimeout(100)
+      saved = await page.evaluate(async () => {
+        const r = await window.jyotish.getSettings()
+        return r.ok ? r.value.display.ui.singleKeyShortcuts : null
+      })
+    }
+    ctx.check(saved === true, `the palette's turn-on is saved: the saved settings read single-key shortcuts on (${saved})`)
   })
 
   await ctx.step('shell: chart tabs keep their own view state', async () => {
     const tabs = page.getByRole('tablist', { name: 'Open charts' })
     const names = async () => tabs.getByRole('tab').evaluateAll((ts) => ts.map((t) => t.getAttribute('aria-label')))
-    ctx.check((await names()).join(' | ') === 'Home | E2E Chennai 1980 | E2E Cleared new person | E2E DST ambiguity', `open chart tabs: ${(await names()).join(' | ')}`)
-    // The Moon porthole: the engine's phase at birth drawn at 16 px before the name, a picture (aria-hidden); the
-    // true lit fraction is in the tab's description.
-    const orbs = await tabs.getByRole('tab').evaluateAll((ts) =>
-      ts
-        .filter((t) => t.getAttribute('aria-label') !== 'Home')
-        .map((t) => {
-          const o = t.querySelector('svg.orb')
-          const r = o?.getBoundingClientRect()
-          const nameR = t.querySelector('.tab-name').getBoundingClientRect()
-          const desc = (t.getAttribute('aria-describedby') ?? '')
-            .split(/\s+/)
-            .map((id) => document.getElementById(id)?.textContent ?? '')
-            .join(' ')
-          return {
-            tab: t.getAttribute('aria-label'),
-            size: r ? `${r.width}×${r.height}` : 'none',
-            hidden: o?.getAttribute('aria-hidden') ?? null,
-            lit: o?.querySelector('path.lit')?.getAttribute('d')?.length ?? 0,
-            before: !!r && r.right <= nameR.left && Math.abs((r.top + r.bottom) / 2 - (nameR.top + nameR.bottom) / 2) <= 1.5,
-            said: /Moon at birth (waxing|waning), \d{1,3}\.\d percent lit\./.exec(desc)?.[0] ?? null,
-          }
-        }),
-    )
-    ctx.check(
-      orbs.length === 3 && orbs.every((o) => o.size === '16×16' && o.hidden === 'true' && o.lit > 10 && o.before && o.said),
-      `every chart tab draws the 16 px Moon porthole before its name, a picture whose lit fraction the description reads (${orbs.map((o) => `${o.tab}: ${o.size}, "${o.said}"${o.before ? '' : ', not before the name'}`).join('; ')})`,
-    )
-    // Each chart tab keeps its section and its view state (a Pañcāṅga date, a Daśā expansion) across ⌘1 / ⌘n, and a
-    // switch from focus in the content leaves focus on the chart name.
-    const focusNow = () => page.evaluate(() => ({ body: document.activeElement === document.body || !document.activeElement, name: !!document.activeElement?.classList.contains('chart-name') }))
-    await ctx.openTab('Vargas')
-    await page.keyboard.press('Meta+1')
-    await page.locator('.chart-header .chart-name', { hasText: 'E2E Chennai 1980' }).waitFor()
-    await ctx.openTab('Pañcāṅga')
-    const pvDate = page.locator('.tab-panel:visible #pv-date')
-    await pvDate.fill('2030-01-15')
-    await pvDate.press('Enter')
-    await page.waitForTimeout(300)
-    await pvDate.focus()
-    await page.keyboard.press('Meta+3')
-    await page.locator('.chart-header .chart-name', { hasText: 'E2E DST ambiguity' }).waitFor()
-    const f1 = await focusNow()
-    ctx.check(await sel('Vargas'), 'the DST tab kept Vargas while another tab showed Pañcāṅga')
-    ctx.check(!f1.body && f1.name, `⌘3 from the Pañcāṅga date field leaves focus on the chart name, not the body (${JSON.stringify(f1)})`)
-    await ctx.openTab('Daśās')
-    const grid = page.locator('.tab-panel:visible [role="treegrid"]').first()
-    // The first collapsed mahādaśā, by its place among the level-1 rows.
-    const mdRows = grid.locator('tr[aria-level="1"]')
-    const rowAt = await mdRows.evaluateAll((trs) => trs.findIndex((tr) => tr.getAttribute('aria-expanded') === 'false'))
-    const opened = mdRows.nth(rowAt)
-    const rowText = ((await opened.locator('td').first().textContent()) ?? '').trim()
-    await opened.locator('button.twisty').click()
-    ctx.check(rowAt >= 0 && (await opened.getAttribute('aria-expanded')) === 'true', `a Daśā mahādaśā row expands on the DST tab (${rowText}, MD row ${rowAt + 1})`)
-    await opened.focus()
-    await page.keyboard.press('Meta+1')
-    await page.locator('.chart-header .chart-name', { hasText: 'E2E Chennai 1980' }).waitFor()
-    const f2 = await focusNow()
-    const pv = await page.evaluate(() => ({ n: document.querySelectorAll('#pv-date').length, v: document.querySelector('.tab-panel #pv-date')?.value ?? null }))
-    ctx.check(await sel('Pañcāṅga'), 'the Chennai tab kept Pañcāṅga')
-    ctx.check(pv.v === '2030-01-15' && pv.n === 1, `and its Pañcāṅga date (${pv.v}; ${pv.n} date field in the page: a hidden tab is kept detached)`)
-    ctx.check(!f2.body && f2.name, `⌘1 from a Daśā row leaves focus on the chart name, not the body (${JSON.stringify(f2)})`)
-    await page.keyboard.press('Meta+3')
-    await page.locator('.chart-header .chart-name', { hasText: 'E2E DST ambiguity' }).waitFor()
-    const kept = await page.locator('.tab-panel:visible [role="treegrid"]').first().locator('tr[aria-level="1"]').nth(rowAt).evaluate((tr) => ({ x: tr.getAttribute('aria-expanded'), text: tr.querySelector('td').textContent.trim() }))
-    ctx.check((await sel('Daśā')) && kept.x === 'true' && kept.text === rowText, `the DST tab kept Daśā and the expanded row (${kept.text}: aria-expanded ${kept.x})`)
-    await page.keyboard.press('Meta+1')
-    await page.locator('.chart-header .chart-name', { hasText: 'E2E Chennai 1980' }).waitFor()
-    const meta = await tabs.getByRole('tab', { name: 'E2E Chennai 1980' }).locator('.tab-meta').textContent()
-    ctx.check(/^[A-Z][a-z]{1,2} · [A-Z][a-z]{1,2}$/.test(meta ?? ''), `the tab shows lagna · Moon sign (${meta})`)
-    // Added (Cohesion #23): the current tab's tooltip writes the term capitalised (`Mīna Lagna, Moon in Kumbha`), as the
-    // intake, the option labels and the header write it (it read `Mīna lagna`).
-    const tabTitle = (await tabs.getByRole('tab', { name: 'E2E Chennai 1980' }).getAttribute('title')) ?? ''
-    ctx.check(/^E2E Chennai 1980: \S+ Lagna, Moon in \S+ \(Command-\d\)\. Delete closes the tab\.$/.test(tabTitle), `the tab's tooltip names the Lagna with its capital (“${tabTitle}”)`)
-    ctx.check((await tabs.locator('.tab-conf').count()) === 0, 'no ±time chip on tabs whose birth time is exact')
-    await ctx.shot('shell-tabs', page.locator('.app-toolbar'))
-    // Close the cleared person's tab with its ×, and the DST tab with Delete on the focused tab.
-    await tabs.getByRole('tab', { name: 'E2E Cleared new person' }).locator('.tab-x').click()
-    ctx.check((await names()).join(' | ') === 'Home | E2E Chennai 1980 | E2E DST ambiguity', `× closes a tab: ${(await names()).join(' | ')}`)
-    ctx.check((await tabs.getByRole('tab', { name: 'E2E Chennai 1980' }).getAttribute('aria-selected')) === 'true', 'closing another tab keeps the shown one')
-    // The new-chart intake is a modal sheet over the chart (DESIGN §5 Intake sheet; I2). Updated (INT-R): the intake
-    // was a route whose chart tabs stayed usable beside it; the sheet's scrim covers them, so a tab is closed between
-    // two openings and what survives is the draft, not an open form. The chart tablist keeps one tab stop under the
-    // sheet; Esc (from a field too) closes a new chart's sheet without asking and keeps the draft, which the next New
-    // chart brings back; Clear ends it.
-    const sheet = page.getByRole('dialog', { name: 'New chart' })
-    await page.getByRole('button', { name: 'New chart' }).first().click()
-    await sheet.waitFor()
-    await page.locator('#bf-name').fill('E2E typed, not saved')
-    const stops = await tabs.getByRole('tab').evaluateAll((ts) => ts.filter((t) => t.tabIndex === 0).length)
-    ctx.check(stops === 1, `with the intake showing, the chart tablist has one tab stop (${stops})`)
-    const under = await page.evaluate(() => ({ chart: document.querySelector('.chart-header .chart-name')?.textContent ?? null, route: document.querySelectorAll('#form-h, .form-wrap').length }))
-    ctx.check(under.chart === 'E2E Chennai 1980' && under.route === 0, `the sheet lies over the chart it was opened from (${under.chart}), with no route heading behind the scrim (${under.route})`)
-    await page.locator('#bf-name').focus()
-    await page.keyboard.press('Escape')
-    await sheet.waitFor({ state: 'detached', timeout: 3_000 })
-    ctx.check((await page.getByRole('dialog').count()) === 0, 'Esc in a field of the new-chart intake closes it without asking (a new chart keeps its draft)')
-    await tabs.getByRole('tab', { name: 'E2E DST ambiguity' }).locator('.tab-x').click()
-    await page.waitForTimeout(150)
-    await page.getByRole('button', { name: 'New chart' }).first().click()
-    await sheet.waitFor()
-    ctx.check(
-      (await page.locator('#bf-name').inputValue()) === 'E2E typed, not saved' && (await names()).join(' | ') === 'Home | E2E Chennai 1980',
-      `the next New chart brings the draft back, also after a tab was closed meanwhile (tabs: ${(await names()).join(' | ')})`,
-    )
-    await ctx.shot('shell-intake-draft')
-    await sheet.getByRole('button', { name: 'Clear', exact: true }).click()
-    ctx.check((await page.locator('#bf-name').inputValue()) === '', 'Clear empties the intake and ends its draft')
-    await sheet.getByRole('button', { name: /^Cancel/ }).click()
-    await sheet.waitFor({ state: 'detached', timeout: 3_000 })
-    await page.locator('.chart-header .chart-name', { hasText: 'E2E Chennai 1980' }).waitFor()
-    ctx.check(true, 'Cancel closes the intake; the chart under it shows')
-    // An edit with changes asks before it is discarded: Esc asks "Discard changes to ‘<chart>’?" with Keep editing
-    // focused; Keep editing keeps the sheet and its text; Discard closes it over the unchanged chart.
-    const editSheet = page.getByRole('dialog', { name: 'Edit birth data' })
-    await page.locator('.chart-header .hchip.edit').click()
-    await editSheet.waitFor()
-    await page.locator('#bf-name').fill('E2E Chennai 1980 edited')
-    await page.locator('#bf-name').focus()
-    await page.keyboard.press('Escape')
-    const ask = page.getByRole('dialog', { name: 'Discard changes to ‘E2E Chennai 1980’?' })
-    await ask.waitFor({ timeout: 3_000 })
-    ctx.check(
-      await ask.evaluate((d) => d.contains(document.activeElement) && document.activeElement.textContent.trim() === 'Keep editing'),
-      'Esc in an edited intake asks "Discard changes to ‘E2E Chennai 1980’?", Keep editing focused',
-    )
-    await ctx.shot('shell-intake-discard')
-    await ask.getByRole('button', { name: 'Keep editing' }).click()
-    await ask.waitFor({ state: 'detached' })
-    await page.waitForTimeout(150)
-    ctx.check((await page.locator('#bf-name').inputValue()) === 'E2E Chennai 1980 edited' && (await editSheet.count()) === 1, 'Keep editing keeps the sheet and its text')
-    await page.locator('#bf-name').focus()
-    await page.keyboard.press('Escape')
-    await ask.waitFor()
-    await ask.getByRole('button', { name: 'Discard', exact: true }).click()
-    await editSheet.waitFor({ state: 'detached', timeout: 3_000 })
-    const after = (await page.locator('.chart-header .chart-name').textContent()) ?? ''
-    ctx.check(after === 'E2E Chennai 1980' && (await page.getByRole('dialog').count()) === 0, `Discard closes the edit; the chart under it is unchanged (${after})`)
-    // The DST chart again, from the library through the palette, for the Delete check.
-    await ctx.palette('DST ambiguity', 'E2E DST ambiguity')
-    await page.locator('.chart-header .chart-name', { hasText: 'E2E DST ambiguity' }).waitFor()
-    // Delete right after the click: the click's activation is a transition, and Delete must still close the focused tab.
-    await tabs.getByRole('tab', { name: 'E2E DST ambiguity' }).click()
-    await tabs.getByRole('tab', { name: 'E2E DST ambiguity' }).focus()
-    await page.keyboard.press('Delete')
-    ctx.check((await names()).join(' | ') === 'Home | E2E Chennai 1980', `Delete on a focused tab closes it: ${(await names()).join(' | ')}`)
-    await page.locator('.chart-header .chart-name', { hasText: 'E2E Chennai 1980' }).waitFor()
-    await page.waitForTimeout(100)
-    ctx.check(
-      await tabs.getByRole('tab', { name: 'E2E Chennai 1980' }).evaluate((el) => el === document.activeElement && el.getAttribute('aria-selected') === 'true'),
-      'focus moves to the tab that now shows',
-    )
-    await ctx.openTab('Overview')
+    const CHENNAI = 'E2E Chennai 1980'
+    const DST = 'E2E DST ambiguity'
+    // Three chart tabs: the golden path's Chennai chart first, the DST chart (the dst step's) and a chart of the step's
+    // own, which × closes and the step deletes again. Whatever the steps before left open is closed first, whichever of
+    // them ran: the boot step's sample (`Delhi 2000 (sample)`, before Chennai, gone only after a reload), the library
+    // step's `E2E Cleared new person` (review 1 of the shell's wave-3 fixes: a run of boot, new-chart, dst and shell
+    // kept the sample, so ⌘1 showed it, not Chennai, and the step threw). The keys below follow the tabs open.
+    const OWN = 'E2E Tab state'
+    try {
+      for (const n of (await names()).slice(1)) if (n !== CHENNAI && n !== DST) await tabs.getByRole('tab', { name: n, exact: true }).locator('.tab-x').click()
+      await newChart(page, OWN)
+      await tabs.getByRole('tab', { name: DST, exact: true }).click()
+      await page.locator('.chart-header .chart-name', { hasText: DST }).waitFor()
+      const open = await names()
+      const charts = open.slice(1)
+      const other = charts.find((n) => n !== CHENNAI && n !== DST) ?? ''
+      // ⌘n shows the n-th chart tab
+      const dstAt = charts.indexOf(DST) + 1
+      ctx.check(open[0] === 'Home' && charts.length === 3 && charts[0] === CHENNAI && dstAt > 1 && other === OWN, `open chart tabs: ${open.join(' | ')}`)
+      // The Moon porthole: the engine's phase at birth drawn at 16 px before the name, a picture (aria-hidden); the
+      // true lit fraction is in the tab's description.
+      const orbs = await tabs.getByRole('tab').evaluateAll((ts) =>
+        ts
+          .filter((t) => t.getAttribute('aria-label') !== 'Home')
+          .map((t) => {
+            const o = t.querySelector('svg.orb')
+            const r = o?.getBoundingClientRect()
+            const nameR = t.querySelector('.tab-name').getBoundingClientRect()
+            const desc = (t.getAttribute('aria-describedby') ?? '')
+              .split(/\s+/)
+              .map((id) => document.getElementById(id)?.textContent ?? '')
+              .join(' ')
+            return {
+              tab: t.getAttribute('aria-label'),
+              size: r ? `${r.width}×${r.height}` : 'none',
+              hidden: o?.getAttribute('aria-hidden') ?? null,
+              lit: o?.querySelector('path.lit')?.getAttribute('d')?.length ?? 0,
+              before: !!r && r.right <= nameR.left && Math.abs((r.top + r.bottom) / 2 - (nameR.top + nameR.bottom) / 2) <= 1.5,
+              said: /Moon at birth (waxing|waning), \d{1,3}\.\d percent lit\./.exec(desc)?.[0] ?? null,
+            }
+          }),
+      )
+      ctx.check(
+        orbs.length === charts.length && orbs.every((o) => o.size === '16×16' && o.hidden === 'true' && o.lit > 10 && o.before && o.said),
+        `every chart tab draws the 16 px Moon porthole before its name, a picture whose lit fraction the description reads (${orbs.map((o) => `${o.tab}: ${o.size}, "${o.said}"${o.before ? '' : ', not before the name'}`).join('; ')})`,
+      )
+      // Each chart tab keeps its section and its view state (a Pañcāṅga date, a Daśā expansion) across ⌘1 / ⌘n, and a
+      // switch from focus in the content leaves focus on the chart name.
+      const focusNow = () => page.evaluate(() => ({ body: document.activeElement === document.body || !document.activeElement, name: !!document.activeElement?.classList.contains('chart-name') }))
+      await ctx.openTab('Vargas')
+      await page.keyboard.press('Meta+1')
+      await page.locator('.chart-header .chart-name', { hasText: 'E2E Chennai 1980' }).waitFor()
+      await ctx.openTab('Pañcāṅga')
+      const pvDate = page.locator('.tab-panel:visible #pv-date')
+      await pvDate.fill('2030-01-15')
+      await pvDate.press('Enter')
+      await page.waitForTimeout(300)
+      await pvDate.focus()
+      await page.keyboard.press(`Meta+${dstAt}`)
+      await page.locator('.chart-header .chart-name', { hasText: DST }).waitFor()
+      const f1 = await focusNow()
+      ctx.check(await sel('Vargas'), 'the DST tab kept Vargas while another tab showed Pañcāṅga')
+      ctx.check(!f1.body && f1.name, `⌘${dstAt} from the Pañcāṅga date field leaves focus on the chart name, not the body (${JSON.stringify(f1)})`)
+      await ctx.openTab('Daśās')
+      const grid = page.locator('.tab-panel:visible [role="treegrid"]').first()
+      // The first collapsed mahādaśā, by its place among the level-1 rows.
+      const mdRows = grid.locator('tr[aria-level="1"]')
+      const rowAt = await mdRows.evaluateAll((trs) => trs.findIndex((tr) => tr.getAttribute('aria-expanded') === 'false'))
+      const opened = mdRows.nth(rowAt)
+      const rowText = ((await opened.locator('td').first().textContent()) ?? '').trim()
+      await opened.locator('button.twisty').click()
+      ctx.check(rowAt >= 0 && (await opened.getAttribute('aria-expanded')) === 'true', `a Daśā mahādaśā row expands on the DST tab (${rowText}, MD row ${rowAt + 1})`)
+      await opened.focus()
+      await page.keyboard.press('Meta+1')
+      await page.locator('.chart-header .chart-name', { hasText: 'E2E Chennai 1980' }).waitFor()
+      const f2 = await focusNow()
+      const pv = await page.evaluate(() => ({ n: document.querySelectorAll('#pv-date').length, v: document.querySelector('.tab-panel #pv-date')?.value ?? null }))
+      ctx.check(await sel('Pañcāṅga'), 'the Chennai tab kept Pañcāṅga')
+      ctx.check(pv.v === '2030-01-15' && pv.n === 1, `and its Pañcāṅga date (${pv.v}; ${pv.n} date field in the page: a hidden tab is kept detached)`)
+      ctx.check(!f2.body && f2.name, `⌘1 from a Daśā row leaves focus on the chart name, not the body (${JSON.stringify(f2)})`)
+      await page.keyboard.press(`Meta+${dstAt}`)
+      await page.locator('.chart-header .chart-name', { hasText: DST }).waitFor()
+      const kept = await page.locator('.tab-panel:visible [role="treegrid"]').first().locator('tr[aria-level="1"]').nth(rowAt).evaluate((tr) => ({ x: tr.getAttribute('aria-expanded'), text: tr.querySelector('td').textContent.trim() }))
+      ctx.check((await sel('Daśā')) && kept.x === 'true' && kept.text === rowText, `the DST tab kept Daśā and the expanded row (${kept.text}: aria-expanded ${kept.x})`)
+      await page.keyboard.press('Meta+1')
+      await page.locator('.chart-header .chart-name', { hasText: 'E2E Chennai 1980' }).waitFor()
+      const meta = await tabs.getByRole('tab', { name: 'E2E Chennai 1980' }).locator('.tab-meta').textContent()
+      ctx.check(/^[A-Z][a-z]{1,2} · [A-Z][a-z]{1,2}$/.test(meta ?? ''), `the tab shows lagna · Moon sign (${meta})`)
+      // Added (Cohesion #23): the current tab's tooltip writes the term capitalised (`Mīna Lagna, Moon in Kumbha`), as the
+      // intake, the option labels and the header write it (it read `Mīna lagna`).
+      const tabTitle = (await tabs.getByRole('tab', { name: 'E2E Chennai 1980' }).getAttribute('title')) ?? ''
+      ctx.check(/^E2E Chennai 1980: \S+ Lagna, Moon in \S+ \(Command-\d\)\. Delete closes the tab\.$/.test(tabTitle), `the tab's tooltip names the Lagna with its capital (“${tabTitle}”)`)
+      ctx.check((await tabs.locator('.tab-conf').count()) === 0, 'no ±time chip on tabs whose birth time is exact')
+      await ctx.shot('shell-tabs', page.locator('.app-toolbar'))
+      // Close the third tab with its ×, and the DST tab with Delete on the focused tab.
+      await tabs.getByRole('tab', { name: other, exact: true }).locator('.tab-x').click()
+      ctx.check((await names()).join(' | ') === `Home | ${CHENNAI} | ${DST}`, `× closes a tab (${other}): ${(await names()).join(' | ')}`)
+      ctx.check((await tabs.getByRole('tab', { name: 'E2E Chennai 1980' }).getAttribute('aria-selected')) === 'true', 'closing another tab keeps the shown one')
+      // The new-chart intake is a modal sheet over the chart (DESIGN §5 Intake sheet; I2). Updated (INT-R): the intake
+      // was a route whose chart tabs stayed usable beside it; the sheet's scrim covers them, so a tab is closed between
+      // two openings and what survives is the draft, not an open form. The chart tablist keeps one tab stop under the
+      // sheet; Esc (from a field too) closes a new chart's sheet without asking and keeps the draft, which the next New
+      // chart brings back; Clear ends it.
+      const sheet = page.getByRole('dialog', { name: 'New chart' })
+      await page.getByRole('button', { name: 'New chart' }).first().click()
+      await sheet.waitFor()
+      await page.locator('#bf-name').fill('E2E typed, not saved')
+      const stops = await tabs.getByRole('tab').evaluateAll((ts) => ts.filter((t) => t.tabIndex === 0).length)
+      ctx.check(stops === 1, `with the intake showing, the chart tablist has one tab stop (${stops})`)
+      const under = await page.evaluate(() => ({ chart: document.querySelector('.chart-header .chart-name')?.textContent ?? null, route: document.querySelectorAll('#form-h, .form-wrap').length }))
+      ctx.check(under.chart === 'E2E Chennai 1980' && under.route === 0, `the sheet lies over the chart it was opened from (${under.chart}), with no route heading behind the scrim (${under.route})`)
+      await page.locator('#bf-name').focus()
+      await page.keyboard.press('Escape')
+      await sheet.waitFor({ state: 'detached', timeout: 3_000 })
+      ctx.check((await page.getByRole('dialog').count()) === 0, 'Esc in a field of the new-chart intake closes it without asking (a new chart keeps its draft)')
+      await tabs.getByRole('tab', { name: 'E2E DST ambiguity' }).locator('.tab-x').click()
+      await page.waitForTimeout(150)
+      await page.getByRole('button', { name: 'New chart' }).first().click()
+      await sheet.waitFor()
+      ctx.check(
+        (await page.locator('#bf-name').inputValue()) === 'E2E typed, not saved' && (await names()).join(' | ') === 'Home | E2E Chennai 1980',
+        `the next New chart brings the draft back, also after a tab was closed meanwhile (tabs: ${(await names()).join(' | ')})`,
+      )
+      await ctx.shot('shell-intake-draft')
+      await sheet.getByRole('button', { name: 'Clear', exact: true }).click()
+      ctx.check((await page.locator('#bf-name').inputValue()) === '', 'Clear empties the intake and ends its draft')
+      await sheet.getByRole('button', { name: /^Cancel/ }).click()
+      const cancelled = await sheet.waitFor({ state: 'detached', timeout: 3_000 }).then(() => true, () => false)
+      const chartShown = await page.locator('.chart-header .chart-name', { hasText: 'E2E Chennai 1980' }).waitFor().then(() => true, () => false)
+      ctx.check(cancelled && chartShown, `Cancel closes the intake; the chart under it shows (sheet closed ${cancelled}, chart shown ${chartShown})`)
+      // An edit with changes asks before it is discarded: Esc asks "Discard changes to ‘<chart>’?" with Keep editing
+      // focused; Keep editing keeps the sheet and its text; Discard closes it over the unchanged chart.
+      const editSheet = page.getByRole('dialog', { name: 'Edit birth data' })
+      await page.locator('.chart-header .hchip.edit').click()
+      await editSheet.waitFor()
+      await page.locator('#bf-name').fill('E2E Chennai 1980 edited')
+      await page.locator('#bf-name').focus()
+      await page.keyboard.press('Escape')
+      const ask = page.getByRole('dialog', { name: 'Discard changes to ‘E2E Chennai 1980’?' })
+      await ask.waitFor({ timeout: 3_000 })
+      ctx.check(
+        await ask.evaluate((d) => d.contains(document.activeElement) && document.activeElement.textContent.trim() === 'Keep editing'),
+        'Esc in an edited intake asks "Discard changes to ‘E2E Chennai 1980’?", Keep editing focused',
+      )
+      await ctx.shot('shell-intake-discard')
+      await ask.getByRole('button', { name: 'Keep editing' }).click()
+      await ask.waitFor({ state: 'detached' })
+      await page.waitForTimeout(150)
+      ctx.check((await page.locator('#bf-name').inputValue()) === 'E2E Chennai 1980 edited' && (await editSheet.count()) === 1, 'Keep editing keeps the sheet and its text')
+      await page.locator('#bf-name').focus()
+      await page.keyboard.press('Escape')
+      await ask.waitFor()
+      await ask.getByRole('button', { name: 'Discard', exact: true }).click()
+      await editSheet.waitFor({ state: 'detached', timeout: 3_000 })
+      const after = (await page.locator('.chart-header .chart-name').textContent()) ?? ''
+      ctx.check(after === 'E2E Chennai 1980' && (await page.getByRole('dialog').count()) === 0, `Discard closes the edit; the chart under it is unchanged (${after})`)
+      // The DST chart again, from the library through the palette, for the Delete check.
+      await ctx.palette('DST ambiguity', 'E2E DST ambiguity')
+      await page.locator('.chart-header .chart-name', { hasText: 'E2E DST ambiguity' }).waitFor()
+      // Delete right after the click: the click's activation is a transition, and Delete must still close the focused tab.
+      await tabs.getByRole('tab', { name: 'E2E DST ambiguity' }).click()
+      await tabs.getByRole('tab', { name: 'E2E DST ambiguity' }).focus()
+      await page.keyboard.press('Delete')
+      ctx.check((await names()).join(' | ') === 'Home | E2E Chennai 1980', `Delete on a focused tab closes it: ${(await names()).join(' | ')}`)
+      await page.locator('.chart-header .chart-name', { hasText: 'E2E Chennai 1980' }).waitFor()
+      await page.waitForTimeout(100)
+      ctx.check(
+        await tabs.getByRole('tab', { name: 'E2E Chennai 1980' }).evaluate((el) => el === document.activeElement && el.getAttribute('aria-selected') === 'true'),
+        'focus moves to the tab that now shows',
+      )
+      // The Pañcāṅga date moved the Chennai tab's view instant (IK §10, I5: one instant per tab), which the time bar names
+      // beside the chain; its Now puts the tab back at now, where the steps after read the time bar. (Review 1 rerun: left
+      // at 2030, the chip took the strips' room, and the inspector step's ribbon and the zoom steps' strips read short.)
+      const chip = page.locator('.timebar .inst-instant')
+      const named = (await chip.count()) ? ((await chip.textContent()) ?? '').replace(/\s+/g, ' ').trim() : ''
+      if (named) await chip.locator('button.linklike').click()
+      await chip.waitFor({ state: 'detached', timeout: 3_000 })
+      ctx.check(/^at 2030-01-1[56] /.test(named), `the Pañcāṅga date moved the tab's instant, which the time bar names (“${named}”); its Now puts the tab back at now, the chip gone`)
+    } finally {
+      // Whatever happened above, the steps after this one find what it leaves when it passes: Home and the Chennai tab,
+      // shown, at now, on the Overview. (Review 2 of Port-C: a throw after the Pañcāṅga date left the Chennai tab at 2030
+      // and the DST and third tabs open, and six checks of later steps failed on what this one left.)
+      await closeModals(page)
+      const chennai = tabs.getByRole('tab', { name: CHENNAI, exact: true })
+      await chennai.click()
+      await page.locator('.chart-header .chart-name', { hasText: CHENNAI }).waitFor()
+      const chip = page.locator('.timebar .inst-instant')
+      if (await chip.count()) {
+        await chip.locator('button.linklike').click()
+        await chip.waitFor({ state: 'detached', timeout: 3_000 })
+      }
+      for (const n of (await names()).slice(1)) if (n !== CHENNAI) await tabs.getByRole('tab', { name: n, exact: true }).locator('.tab-x').click()
+      const removed = await deleteCharts(page, [OWN])
+      ctx.check(removed === 1, `the chart this step opened for its third tab is deleted from the library again (${removed})`)
+      await page.locator('.chart-header .chart-name', { hasText: CHENNAI }).waitFor()
+      await ctx.openTab('Overview')
+    }
+  })
+
+  await ctx.step('shell: a re-shown tab paints its settled layout from its first frame, every section of the sample chart at 1440 and 1280 (U1, SCOPE C147, C148)', async () => {
+    // Each section is shown on the chart's tab until nothing in it is busy, Home is shown, and the tab is shown again:
+    // the first two frames it paints hold every box the content region shows where it settles, within 1 px, and the
+    // status bar's items it settles with. Before C147 the tab's host joined the document after its content had
+    // measured: Daśās painted two frames without its lanes, its panels 162 px higher, Yogas' panels were 360 px tall
+    // instead of 644, and Transit's legend 214 px off. After it (detail-QA round 1, G1): at 1440 × 900 the Overview's
+    // slot charts painted their first frame 4 px small (322 px for 326), Transit's Saturn panel painted two frames
+    // 26 px tall with its drawing and table 26 px low, and at 1280 × 900 the status bar painted a frame with every item
+    // drawn. That panel lies below the fold, so Transit is read again scrolled to it: the content region puts the
+    // offset back on the switch (U1), and a reader who left the ledger on the screen sees it in the first frame. That
+    // read stays, but it passes on code that asks the engine again on the re-show wherever the first answer for the
+    // key came within 150 ms; test/ui/swr.test.ts's re-show cases are its guard that always fails on that code (C148).
+    // The chart is the sample, reopened by a reload with no last chart (SCOPE C148): its status bar gives way to `+1`
+    // at 1280 on the chart and not on Home, so a bar fitted a frame late draws every item in the first frame and the
+    // read fails; the Chennai chart's bar fits at both widths, where that read could not fail. The Chennai tab is
+    // reopened the same way after.
+    const CHENNAI = 'E2E Chennai 1980'
+    const SAMPLE = 'Delhi 2000 (sample)'
+    const LAST_KEY = 'jyotish.ui.lastChartId.v1'
+    const tabs = page.getByRole('tablist', { name: 'Open charts' })
+    const chennaiId = await page.evaluate(async (n) => (await window.jyotish.listCharts()).value.find((c) => c.name === n)?.id ?? null, CHENNAI)
+    if (!chennaiId) throw new Error(`${CHENNAI} is not in the library`)
+    // the app reloaded on the chart it opens at boot: the last opened saved chart (`id`), else the sample
+    const reopen = async (id, name) => {
+      await page.evaluate(({ key, v }) => (v ? localStorage.setItem(key, v) : localStorage.removeItem(key)), { key: LAST_KEY, v: id })
+      await page.reload()
+      await page.locator('.chart-header .chart-name', { hasText: name }).waitFor({ timeout: 60_000 })
+      await page.evaluate(() => document.fonts.ready)
+    }
+    const names = async () => tabs.getByRole('tab').evaluateAll((ts) => ts.map((t) => t.getAttribute('aria-label')).join(' | '))
+    try {
+      await reopen(null, SAMPLE)
+      ctx.check((await names()) === `Home | ${SAMPLE}`, `reloaded with no last chart, the app opens the sample chart's tab (${await names()})`)
+      for (const [w, h] of [
+        [1440, 900],
+        [1280, 900],
+      ]) {
+        await setWindow(ctx, w, h)
+        const vp = await page.evaluate(() => `${innerWidth} × ${innerHeight}`)
+        // each read's status bar on Home and settled on the chart
+        const bars = []
+        for (const [label, at] of [...VIEWS.map((v) => [v, null]), ['Transits', '.tr-saturn']]) {
+          await ctx.openTab(label)
+          await page
+            .waitForFunction(() => [...document.querySelectorAll('.tab-host .tab-panel')].some((e) => e.getClientRects().length > 0 && !e.matches('[aria-busy="true"]') && !e.querySelector('[aria-busy="true"]')), null, { timeout: 10_000 })
+            .catch(() => undefined)
+          // `at`: the content region scrolled so the element's top is 40 px below the region's (null when it is not shown)
+          if (at) await page.waitForFunction((css) => [...document.querySelectorAll(`.tab-host ${css}`)].some((e) => e.getClientRects().length > 0), at, { timeout: 10_000 }).catch(() => undefined)
+          const left = at
+            ? await page.evaluate((css) => {
+                const m = document.querySelector('main#main')
+                const el = [...document.querySelectorAll(`.tab-host ${css}`)].find((e) => e.getClientRects().length > 0)
+                if (!el) return null
+                m.scrollTop += el.getBoundingClientRect().top - m.getBoundingClientRect().top - 40
+                return Math.round(m.scrollTop)
+              }, at)
+            : 0
+          await page.waitForTimeout(500)
+          await ctx.home()
+          const r = await page.evaluate(reshownFrames, SAMPLE)
+          await page.locator('.chart-header .chart-name', { hasText: SAMPLE }).waitFor()
+          const back = await page.evaluate(() => Math.round(document.querySelector('main#main').scrollTop))
+          // the offset is remembered per tab and section: Transit is left at its top for the reads that follow
+          if (at) await page.evaluate(() => void (document.querySelector('main#main').scrollTop = 0))
+          const faults = reshownFaults(r)
+          const where = at ? `${label} scrolled to ${at} (${left === null ? 'not shown' : `left at ${left} px, back at ${back}`})` : label
+          bars.push({ where, home: r?.home ?? '', chart: r?.settledBar ?? '' })
+          ctx.check(
+            faults.length === 0 && (await sel(label)) && (!at || (left > 0 && Math.abs(back - left) <= 1)),
+            `${where} shown again at ${vp}: its first two frames hold its ${r?.settled?.length ?? 0} boxes where they settle, within 1 px, and the status bar's ${r?.settledBar ?? ''}${faults.length ? ` (${faults.slice(0, 4).join('; ')}${faults.length > 4 ? `; ${faults.length - 4} more` : ''})` : ''}`,
+          )
+        }
+        if (w === 1280)
+          ctx.check(
+            bars.every((b) => /\+\d+$/.test(b.chart) && b.home !== '' && !/\+\d/.test(b.home)),
+            `at ${vp} the sample chart's status bar gives way to +n on the chart and not on Home, in every read, so the status-bar read can fail (${bars.map((b) => `${b.where}: Home “${b.home}”, chart “${b.chart}”`).join('; ')})`,
+          )
+      }
+    } finally {
+      await closeModals(page)
+      await setWindow(ctx, 1440, 900)
+      await reopen(chennaiId, CHENNAI)
+      ctx.check((await names()) === `Home | ${CHENNAI}`, `reloaded on the Chennai chart, the steps after find Home and its tab (${await names()})`)
+      await ctx.openTab('Overview')
+    }
   })
 
   await ctx.step('shell: inspector and time bar', async () => {
@@ -1229,7 +1711,8 @@ export async function run(ctx) {
     const w = await page.locator('.inspector').evaluate((el) => el.getBoundingClientRect().width)
     const re = await page.evaluate(() => ({ toggle: document.querySelectorAll('.viewbar .ins-toggle').length, focus: document.activeElement?.className ?? '', body: document.activeElement === document.body }))
     ctx.check(w === 320 && re.toggle === 0 && re.focus === 'ins-h', `the toggle docks the 320 px inspector again and gives way; focus moves to the inspector's heading, not the body (${w} px, ${JSON.stringify(re)})`)
-    const chain = await page.locator('.timebar .chain .lvl').evaluateAll((ls) => ls.map((l) => l.querySelector('.lk')?.textContent + ' ' + l.querySelector('.lord')?.textContent))
+    // the levels drawn (a PD still pending is a slot whose lord is the AD's, laid out unseen: U1 Time bar)
+    const chain = await page.locator('.timebar .chain .lvl:not([data-pending])').evaluateAll((ls) => ls.map((l) => l.querySelector('.lk')?.textContent + ' ' + l.querySelector('.lord')?.textContent))
     // The life ribbon at 1440: every MD carries its own key at 10 px. The few weeks of the Maṅgala MD left after birth
     // have no room for `Ma`, so it stands from the MD's own start, over the pre-birth hatch, on a knock-out chip; it
     // never takes Rāhu's key into a `+n`. Updated (INT-R, q3 U4-0): the birth MD was left to its tooltip (or a `+1`).
@@ -1245,9 +1728,10 @@ export async function run(ctx) {
       return { role: c.getAttribute('role'), name: c.getAttribute('aria-label'), elapsed: [...c.querySelectorAll('.lvl .visually-hidden')].map((e) => e.textContent), ribbon: document.querySelector('.tb-ribbon')?.getAttribute('aria-label') ?? '' }
     })
     ctx.check(
-      // Updated (INT-R cohesion #7): the time bar names its system, so the ribbon reads "Life, Viṃśottarī Mahādaśās …"
-      // and the chain "Running Viṃśottarī periods" (it is Viṃśottarī whichever system the Daśās view shows).
-      sr.role === 'group' && sr.name === 'Running Viṃśottarī periods' && sr.elapsed.length === 3 && sr.elapsed.every((t) => /^, \d{1,3}% elapsed$/.test(t ?? '')) && /^Life, Viṃśottarī Mahādaśās from \d{4} to \d{4}: .+ \(running\)/.test(sr.ribbon),
+      // Updated (INT-R cohesion #7): the time bar names its system, so the ribbon reads "Life, Viṃśottarī mahādaśās …"
+      // (the level's name lower case: ruling C46) and the chain "Running Viṃśottarī periods" (it is Viṃśottarī whichever
+      // system the Daśās view shows).
+      sr.role === 'group' && sr.name === 'Running Viṃśottarī periods' && sr.elapsed.length === 3 && sr.elapsed.every((t) => /^, \d{1,3}% elapsed$/.test(t ?? '')) && /^Life, Viṃśottarī mahādaśās from \d{4} to \d{4}: .+ \(running\)/.test(sr.ribbon),
       `the chain is a named group whose levels read with their elapsed share; the ribbon names the sequence and the running MD (${sr.elapsed.join(' ')}; "${sr.ribbon.slice(0, 90)}…")`,
     )
     const pill = ((await page.locator('.timebar .cursor-pill').textContent()) ?? '').replace(/\s+/g, ' ').trim()
@@ -1345,70 +1829,100 @@ export async function run(ctx) {
     // in both directions of the switch.
     await setWindow(ctx, 1280, 800)
     const LONG = 'E2E Śrīmatī Rājalakṣmī Veṅkaṭasubramaṇyam Ayyaṅgār of Mylapore'
-    await page.getByRole('button', { name: 'New chart' }).click()
-    await page.locator('#bf-name').fill(LONG)
-    const place = page.locator('#bf-place-input')
-    await place.click()
-    await place.pressSequentially('Chennai', { delay: 20 })
-    const opt = page.getByRole('option').filter({ hasText: 'Chennai' }).first()
-    await opt.waitFor()
-    await opt.click()
-    await page.locator('#bf-date').fill('1980-03-15')
-    await page.locator('#bf-time').fill('06:45:00')
-    // Updated (INT-R): Create always saves (I2: the sheet has no "Save to chart library" box and its button is
-    // "Create chart"), so the chart is deleted from the library again at the end of this step.
-    await page.getByRole('dialog', { name: 'New chart' }).getByRole('button', { name: /^Create chart/ }).click()
-    await page.locator('.chart-header .chart-name', { hasText: LONG }).waitFor()
-    const rowNow = () =>
-      page.evaluate(() => {
-        const row = document.querySelector('.idrow')
-        const rr = row.getBoundingClientRect()
-        const edge = rr.right - parseFloat(getComputedStyle(row).paddingRight) + 0.5
-        const cut = [...row.querySelectorAll('*')]
-          .filter((el) => el.getClientRects().length && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1 && !el.closest('.chart-name, .visually-hidden'))
-          .map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}`)
-        const out = [...row.querySelectorAll('.id-name, .id-meta, .hchip')].filter((el) => el.getBoundingClientRect().right > edge).map((el) => el.textContent.replace(/\s+/g, ' ').slice(0, 24))
-        const edit = row.querySelector('.hchip.edit .hchip-t')
-        return { name: row.querySelector('.chart-name').textContent, stacked: row.classList.contains('stacked'), folded: row.classList.contains('folded'), over: row.scrollWidth - row.clientWidth, h: Math.round(rr.height), edit: !!edit?.getClientRects().length, cut, out }
-      })
-    const seen = []
-    for (const [key, want] of [
-      ['Meta+1', 'E2E Chennai 1980'],
-      ['Meta+2', LONG],
-      ['Meta+1', 'E2E Chennai 1980'],
-      ['Meta+2', LONG],
-    ]) {
-      await page.keyboard.press(key)
-      await page.locator('.chart-header .chart-name', { hasText: want }).waitFor()
-      await page.waitForTimeout(250)
-      seen.push(await rowNow())
+    const SHORT = 'E2E Chennai 1980'
+    const tabs = page.getByRole('tablist', { name: 'Open charts' })
+    const names = async () => tabs.getByRole('tab').evaluateAll((ts) => ts.map((t) => t.getAttribute('aria-label')).filter((n) => n !== 'Home'))
+    try {
+      // two buttons bear that name while Home shows (the toolbar's `+` and Home's own); either opens the sheet, and every
+      // step takes the first
+      await page.getByRole('button', { name: 'New chart' }).first().click()
+      await page.locator('#bf-name').fill(LONG)
+      const place = page.locator('#bf-place-input')
+      await place.click()
+      await place.pressSequentially('Chennai', { delay: 20 })
+      const opt = page.getByRole('option').filter({ hasText: 'Chennai' }).first()
+      await opt.waitFor()
+      await opt.click()
+      await page.locator('#bf-date').fill('1980-03-15')
+      await page.locator('#bf-time').fill('06:45:00')
+      // Updated (INT-R): Create always saves (I2: the sheet has no "Save to chart library" box and its button is
+      // "Create chart"), so the chart is deleted from the library again at the end of this step.
+      await page.getByRole('dialog', { name: 'New chart' }).getByRole('button', { name: /^Create chart/ }).click()
+      await page.locator('.chart-header .chart-name', { hasText: LONG }).waitFor()
+      const rowNow = () =>
+        page.evaluate(() => {
+          const row = document.querySelector('.idrow')
+          const rr = row.getBoundingClientRect()
+          const edge = rr.right - parseFloat(getComputedStyle(row).paddingRight) + 0.5
+          const cut = [...row.querySelectorAll('*')]
+            .filter((el) => el.getClientRects().length && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1 && !el.closest('.chart-name, .visually-hidden'))
+            .map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}`)
+          const out = [...row.querySelectorAll('.id-name, .id-meta, .hchip')].filter((el) => el.getBoundingClientRect().right > edge).map((el) => el.textContent.replace(/\s+/g, ' ').slice(0, 24))
+          const edit = row.querySelector('.hchip.edit .hchip-t')
+          return { name: row.querySelector('.chart-name').textContent, stacked: row.classList.contains('stacked'), folded: row.classList.contains('folded'), over: row.scrollWidth - row.clientWidth, h: Math.round(rr.height), edit: !!edit?.getClientRects().length, cut, out }
+        })
+      const seen = []
+      // ⌘n shows the n-th chart tab: the keys follow the tabs open (review 2 of Port-C: a step that left a tab open put
+      // another chart at ⌘2)
+      const open = await names()
+      const keyOf = (name) => `Meta+${open.indexOf(name) + 1}`
+      // The row's form at every frame from the press (U1 Zoom, Port-C wave 4): each chart's row is drawn in one form from
+      // its first frame, the fit settled in layout before the paint (an observer round a frame painted each form it
+      // passed through, S12's R-R report). A frame's callback runs before its paint, after every task before it.
+      const sampleForms = () =>
+        page.evaluate(() => {
+          const log = []
+          window.__rowForms = log
+          const tick = () => {
+            const row = document.querySelector('.idrow')
+            if (row) log.push({ name: row.querySelector('.chart-name')?.textContent ?? '', form: [...row.classList].filter((c) => c !== 'idrow' && c !== 'chart-header').join(' ') || 'full' })
+            if (window.__rowForms === log) requestAnimationFrame(tick)
+          }
+          requestAnimationFrame(tick)
+        })
+      const formsOf = (name) =>
+        page.evaluate((n) => {
+          const log = window.__rowForms ?? []
+          window.__rowForms = null
+          return [...new Set(log.filter((f) => f.name === n).map((f) => f.form))]
+        }, name)
+      for (const want of [SHORT, LONG, SHORT, LONG]) {
+        await sampleForms()
+        await page.keyboard.press(keyOf(want))
+        await page.locator('.chart-header .chart-name', { hasText: want }).waitFor()
+        await page.waitForTimeout(250)
+        seen.push({ ...(await rowNow()), forms: await formsOf(want) })
+      }
+      const fits = (r) => r.over <= 1 && r.cut.length === 0 && r.out.length === 0
+      // The short chart's one line has room for Edit's label at 1280 (the chips give way by fit, not by breakpoint); the
+      // long name's does not, so its row folds Born / Place behind the disclosure (or stacks, were even that too wide).
+      // Updated (INT-R, q3 U6-5): the row now folds before it stacks, so the long name's row is `folded`, not `stacked`.
+      const narrowed = (r) => r.folded || r.stacked
+      ctx.check(
+        seen.every(fits) && !narrowed(seen[0]) && !narrowed(seen[2]) && narrowed(seen[1]) && narrowed(seen[3]) && seen[0].edit && seen[2].edit,
+        `1280: switching short ↔ long re-measures the identity row (${seen.map((r) => `${r.name.length > 20 ? 'long' : 'short'}: ${r.stacked ? `stacked ${r.h} px` : r.folded ? `folded ${r.h} px` : `one line ${r.h} px`}${r.edit ? ', Edit labelled' : ', Edit the pencil alone'}${r.over > 1 ? `, ${r.over} px over` : ''}${r.out.length ? `, past the edge: ${r.out.join(', ')}` : ''}${r.cut.length ? `, cut: ${r.cut.join(', ')}` : ''}`).join(' → ')})`,
+      )
+      const clip = await page.evaluate(clippedLines, '.app-toolbar, .chead')
+      const tabName = await page.getByRole('tablist', { name: 'Open charts' }).getByRole('tab', { name: LONG }).locator('.tab-name').evaluate((el) => ({ cut: el.scrollWidth > el.clientWidth, h: el.getBoundingClientRect().height }))
+      ctx.check(
+        seen.every((r) => r.forms.length === 1),
+        `1280: each chart's row is drawn in one form from its first frame, settled before the paint (${seen.map((r) => `${r.name.length > 20 ? 'long' : 'short'}: ${r.forms.join(' → ') || 'no frame sampled'}`).join('; ')})`,
+      )
+      ctx.check(tabName.cut && clip.bad.length === 0, `the long name is ellipsized in its tab, cut sideways only (I8; tab name ${tabName.h} px high${clip.bad.length ? `; clipped vertically: ${clip.bad.join(', ')}` : ''})`)
+      await ctx.shot('shell-1280-long-name-tab', page.locator('.app-toolbar'))
+      await ctx.shot('shell-1280-long-name-header', page.locator('.chead'))
+    } finally {
+      // The tabs and the library as the earlier steps left them, also when a check above threw: the long-named chart was
+      // saved only for this measurement.
+      await closeModals(page)
+      const tab = tabs.getByRole('tab', { name: LONG, exact: true })
+      if (await tab.count()) await tab.locator('.tab-x').click()
+      await tabs.getByRole('tab', { name: SHORT, exact: true }).click()
+      await page.locator('.chart-header .chart-name', { hasText: SHORT }).waitFor()
+      const removed = await deleteCharts(page, [LONG])
+      ctx.check(removed === 1, `the long-named chart is deleted from the library again (${removed})`)
+      await setWindow(ctx, 1440, 900)
     }
-    const fits = (r) => r.over <= 1 && r.cut.length === 0 && r.out.length === 0
-    // The short chart's one line has room for Edit's label at 1280 (the chips give way by fit, not by breakpoint); the
-    // long name's does not, so its row folds Born / Place behind the disclosure (or stacks, were even that too wide).
-    // Updated (INT-R, q3 U6-5): the row now folds before it stacks, so the long name's row is `folded`, not `stacked`.
-    const narrowed = (r) => r.folded || r.stacked
-    ctx.check(
-      seen.every(fits) && !narrowed(seen[0]) && !narrowed(seen[2]) && narrowed(seen[1]) && narrowed(seen[3]) && seen[0].edit && seen[2].edit,
-      `1280: switching short ↔ long re-measures the identity row (${seen.map((r) => `${r.name.length > 20 ? 'long' : 'short'}: ${r.stacked ? `stacked ${r.h} px` : r.folded ? `folded ${r.h} px` : `one line ${r.h} px`}${r.edit ? ', Edit labelled' : ', Edit the pencil alone'}${r.over > 1 ? `, ${r.over} px over` : ''}${r.out.length ? `, past the edge: ${r.out.join(', ')}` : ''}${r.cut.length ? `, cut: ${r.cut.join(', ')}` : ''}`).join(' → ')})`,
-    )
-    const clip = await page.evaluate(clippedLines, '.app-toolbar, .chead')
-    const tabName = await page.getByRole('tablist', { name: 'Open charts' }).getByRole('tab', { name: LONG }).locator('.tab-name').evaluate((el) => ({ cut: el.scrollWidth > el.clientWidth, h: el.getBoundingClientRect().height }))
-    ctx.check(tabName.cut && clip.bad.length === 0, `the long name is ellipsized in its tab, cut sideways only (I8; tab name ${tabName.h} px high${clip.bad.length ? `; clipped vertically: ${clip.bad.join(', ')}` : ''})`)
-    await ctx.shot('shell-1280-long-name-tab', page.locator('.app-toolbar'))
-    await ctx.shot('shell-1280-long-name-header', page.locator('.chead'))
-    await page.getByRole('tablist', { name: 'Open charts' }).getByRole('tab', { name: LONG }).locator('.tab-x').click()
-    await page.locator('.chart-header .chart-name', { hasText: 'E2E Chennai 1980' }).waitFor()
-    // The library as the earlier steps left it: the long-named chart was saved only for this measurement.
-    const removed = await page.evaluate(async (name) => {
-      const r = await window.jyotish.listCharts()
-      if (!r.ok) return -1
-      let n = 0
-      for (const c of r.value.filter((x) => x.name === name)) if ((await window.jyotish.deleteChart(c.id)).ok) n += 1
-      return n
-    }, LONG)
-    ctx.check(removed === 1, `the long-named chart is deleted from the library again (${removed})`)
-    await setWindow(ctx, 1440, 900)
   })
 
   await ctx.step('shell: the Sūrya Siddhānta ayanāṃśa, in two words, fits the header chip and the status bar (W5)', async () => {
@@ -1517,7 +2031,9 @@ export async function run(ctx) {
     const NAME = 'E2E Save Focus'
     const ins = page.locator('.inspector')
     const tabs = page.getByRole('tablist', { name: 'Open charts' })
-    await page.getByRole('button', { name: 'New chart' }).click()
+    // the first of the two buttons of that name while Home shows (review 1 of the shell's Port-C lane: a strict-mode
+    // violation with 2 matches)
+    await page.getByRole('button', { name: 'New chart' }).first().click()
     await page.locator('#bf-name').fill(NAME)
     const place = page.locator('#bf-place-input')
     await place.click()
@@ -1593,6 +2109,239 @@ export async function run(ctx) {
     await page.getByRole('tablist', { name: 'Open charts' }).getByRole('tab', { name: 'E2E Chennai 1980' }).click()
   })
 
+  await ctx.step('shell: the time bar moves nothing when the running PD lands after a new tab’s first paint, and its 24-month strip paints whole (U1 Time bar)', async () => {
+    // Port-C wave 4 review 1 (R-R "moves nothing", SCOPE C61, C62): a new tab's time bar painted MD and AD, and its PD
+    // came one engine call later (TimeBar `load`, an effect after the first paint), so a third level widened the chain
+    // (`flex: none`) and the life ribbon and the change strip beside it jumped sideways (S12's Expand runs:
+    // `div.tb-ribbon 241,829 448×47 → 352,829 436×47` at 1280 × 900). From the press that makes a chart until its PD and
+    // the 24-month strip have each stood landed for five frames, every frame of the new tab is read in the page: the
+    // chain's width, the strips' boxes, whether the PD level is drawn or pending, and the strip's state, marks and name.
+    // Review 2 (R-R: a partial paint is a wrong paint): the strip's box stood still while it drew and named the MD and
+    // AD changes at the first paint and the PD changes as they came (one change, then ten); each frame must now show the
+    // strip pending (`data-pending`, no mark, `…: computing`) or whole (the last frame's marks and name), never a part.
+    // A chart made here each time (a new tree, so its PDs are asked afresh), at 1440 × 900 and 1280 × 900; each is
+    // closed and deleted again.
+    const before = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }))
+    const runs = []
+    try {
+      for (const [w, h] of [
+        [1440, 900],
+        [1280, 900],
+      ]) {
+        await setWindow(ctx, w, h)
+        const name = `E2E PD landing ${w}`
+        await page.getByRole('button', { name: 'New chart' }).first().click()
+        const sheet = page.getByRole('dialog', { name: 'New chart' })
+        await sheet.waitFor()
+        const clear = sheet.getByRole('button', { name: 'Clear', exact: true })
+        if (await clear.count()) await clear.click()
+        await page.locator('#bf-name').fill(name)
+        const place = page.locator('#bf-place-input')
+        await place.click()
+        await place.pressSequentially('Chennai', { delay: 20 })
+        const opt = page.getByRole('option').filter({ hasText: 'Chennai' }).first()
+        await opt.waitFor()
+        await opt.click()
+        await page.locator('#bf-date').fill('1980-03-15')
+        await page.locator('#bf-time').fill('06:45:00')
+        await page.evaluate((nm) => {
+          const frames = []
+          window.__pdLanding = { frames, done: false }
+          const t0 = performance.now()
+          const tick = () => {
+            const tb = document.querySelector('.timebar')
+            if (tb && (document.querySelector('.chart-header .chart-name')?.textContent ?? '').includes(nm)) {
+              const box = (sel) => {
+                const r = tb.querySelector(sel)?.getBoundingClientRect()
+                return r ? [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 100) / 100) : null
+              }
+              const lv = [...tb.querySelectorAll('.chain > .lvl')]
+              const pd = lv[2] ?? null
+              const strip = tb.querySelector('.tb-events')
+              frames.push({
+                t: Math.round(performance.now() - t0),
+                chain: box('.chain'),
+                ribbon: box('.tb-ribbon'),
+                events: box('.tb-events'),
+                levels: lv.length,
+                state: !pd ? 'absent' : pd.hasAttribute('data-pending') ? 'pending' : 'drawn',
+                pd: pd && !pd.hasAttribute('data-pending') ? `${pd.querySelector('.lk')?.textContent ?? ''} ${pd.querySelector('.lord')?.textContent ?? ''}` : '',
+                strip: strip?.getAttribute('data-pending') ?? null,
+                marks: strip ? strip.querySelectorAll('.mkg').length : -1,
+                said: (strip?.querySelector('.none-t')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+                label: strip?.getAttribute('aria-label') ?? '',
+              })
+            }
+            const drawn = frames.filter((f) => f.state === 'drawn').length
+            const whole = frames.filter((f) => f.strip === null && f.marks > 0).length
+            if ((drawn >= 5 && whole >= 5) || performance.now() - t0 > 8000) window.__pdLanding.done = true
+            else requestAnimationFrame(tick)
+          }
+          requestAnimationFrame(tick)
+        }, name)
+        await sheet.getByRole('button', { name: /^Create chart/ }).click()
+        await page.waitForFunction(() => window.__pdLanding?.done === true, null, { timeout: 15_000 })
+        const frames = await page.evaluate(() => window.__pdLanding.frames)
+        runs.push({ w, frames })
+        await ctx.shot(`shell-timebar-pd-${w}`, page.locator('.timebar'))
+        await page.getByRole('tablist', { name: 'Open charts' }).getByRole('tab', { name, exact: true }).locator('.tab-x').click()
+        await page.evaluate(async (nm) => {
+          const r = await window.jyotish.listCharts()
+          for (const c of (r.ok ? r.value : []).filter((x) => x.name === nm)) await window.jyotish.deleteChart(c.id)
+        }, name)
+      }
+    } finally {
+      await setWindow(ctx, before.w, before.h)
+      await page.getByRole('tablist', { name: 'Open charts' }).getByRole('tab', { name: 'E2E Chennai 1980' }).click()
+    }
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+    for (const { w, frames } of runs) {
+      const first = frames[0]
+      const last = frames[frames.length - 1]
+      const moved = frames.filter((f) => !same(f.chain, first.chain) || !same(f.ribbon, first.ribbon) || !same(f.events, first.events))
+      const before = frames.filter((f) => f.state !== 'drawn').length
+      ctx.check(
+        frames.length > 0 && last.state === 'drawn' && /^PD \S+$/.test(last.pd) && before > 0 && moved.length === 0,
+        `at ${w} × 900 a new tab's time bar keeps the chain ${first ? first.chain?.[2] : '?'} px wide and the strips where they stood from its first frame to its PD's (${before} frames before the PD landed, its level ${frames.find((f) => f.state !== 'drawn')?.state ?? 'never awaited'}; then ${last?.pd || 'no PD'}; ${moved.length ? `moved in ${moved.length} frames: ${[first, moved[0]].map((f) => `t ${f.t} ms ${f.levels} levels ${f.state}: chain ${f.chain}, ribbon ${f.ribbon}, changes ${f.events}`).join(' → ')}` : 'nothing moved'})`,
+      )
+      // the 24-month strip: pending (its series named, no mark, its sentence and name saying it computes) or whole (the
+      // last frame's marks and name, PD changes among them), never a part; pending in some frame, so not vacuous
+      const PENDING = 'Daśā changes in the next 24 months: computing'
+      const pending = (f) => f.strip === 'Daśā changes' && f.marks === 0 && f.label === PENDING && /^(Daśā changes: computing|Changes: computing|Computing)$/.test(f.said)
+      const whole = (f) => f.strip === null && f.marks === last.marks && f.label === last.label
+      const part = frames.filter((f) => !pending(f) && !whole(f))
+      const waited = frames.filter(pending).length
+      const said = (f) => `t ${f.t} ms ${f.strip === null ? 'drawn' : `pending ${f.strip}`}, ${f.marks} marks, “${f.said || f.label}”`
+      ctx.check(
+        frames.length > 0 && last.strip === null && last.marks > 0 && / PD /.test(last.label) && waited > 0 && part.length === 0,
+        `at ${w} × 900 the 24-month strip is pending or whole in every frame (${waited} frames pending, first ${first ? said(first) : 'none'}; then ${last ? `${last.marks} marks, named “${last.label}”` : 'nothing'}; ${part.length ? `a part in ${part.length} frames: ${said(part[0])}, name “${part[0].label}”` : 'never a part'})`,
+      )
+    }
+  })
+
+  await ctx.step('shell: the 24-month strip while its PDs are asked, and where the engine refuses them (U1 Time bar)', async () => {
+    // Port-C wave 4 review 2 (R-R: a partial paint is a wrong paint): the strip drew the MD and AD changes before the
+    // PDs came. Here the PD channel (`jyotish:expandDasha`) answers 8 s late, so the pending strip stands to be read and
+    // shot (with the chart's `Saved` toast in place: waiting it out let the PDs land before the capture, run
+    // shell-w4-b2rev2-r1), read again after the shot, then lands whole; then it refuses (TIMEOUT), so the strip draws the
+    // MD and AD changes and names the ADs whose PDs it lacks, in its caption and its name. A chart made here each time,
+    // closed and deleted again.
+    const CH = 'jyotish:expandDasha'
+    const swap = (mode) =>
+      ctx.app.evaluate(
+        ({ ipcMain }, [c, m]) => {
+          const map = ipcMain._invokeHandlers
+          if (!(map instanceof Map) || !map.has(c)) return false
+          globalThis.__e2eExpandSaved = globalThis.__e2eExpandSaved ?? map.get(c)
+          const real = globalThis.__e2eExpandSaved
+          ipcMain.removeHandler(c)
+          ipcMain.handle(c, async (e, ...a) => {
+            await new Promise((r) => setTimeout(r, m === 'slow' ? 8000 : 50))
+            return m === 'slow' ? real(e, ...a) : { ok: false, error: { code: 'TIMEOUT', message: 'forced by the end-to-end run' } }
+          })
+          return true
+        },
+        [CH, mode],
+      )
+    const restore = () =>
+      ctx.app.evaluate(({ ipcMain }, c) => {
+        const real = globalThis.__e2eExpandSaved
+        if (!real) return false
+        ipcMain.removeHandler(c)
+        ipcMain._invokeHandlers.set(c, real)
+        delete globalThis.__e2eExpandSaved
+        return true
+      }, CH)
+    const make = async (name) => {
+      await page.getByRole('button', { name: 'New chart' }).first().click()
+      const sheet = page.getByRole('dialog', { name: 'New chart' })
+      await sheet.waitFor()
+      const clear = sheet.getByRole('button', { name: 'Clear', exact: true })
+      if (await clear.count()) await clear.click()
+      await page.locator('#bf-name').fill(name)
+      const place = page.locator('#bf-place-input')
+      await place.click()
+      await place.pressSequentially('Chennai', { delay: 20 })
+      const opt = page.getByRole('option').filter({ hasText: 'Chennai' }).first()
+      await opt.waitFor()
+      await opt.click()
+      await page.locator('#bf-date').fill('1980-03-15')
+      await page.locator('#bf-time').fill('06:45:00')
+      await sheet.getByRole('button', { name: /^Create chart/ }).click()
+      await page.locator('.chart-header .chart-name', { hasText: name }).waitFor()
+    }
+    const drop = async (name) => {
+      await page.getByRole('tablist', { name: 'Open charts' }).getByRole('tab', { name, exact: true }).locator('.tab-x').click()
+      await page.evaluate(async (nm) => {
+        const r = await window.jyotish.listCharts()
+        for (const c of (r.ok ? r.value : []).filter((x) => x.name === nm)) await window.jyotish.deleteChart(c.id)
+      }, name)
+    }
+    const strip = () =>
+      page.evaluate(() => {
+        const el = document.querySelector('.timebar .tb-events')
+        const pd = document.querySelectorAll('.timebar .chain > .lvl')[2]
+        const svg = el?.querySelector('svg')
+        const cap = svg?.querySelector('text.tick-t.cap')
+        const w = Number(svg?.getAttribute('width') ?? 0)
+        const inside = (t) => {
+          const b = t?.getBBox()
+          return !!b && b.x >= -0.5 && b.x + b.width <= w + 0.5
+        }
+        return {
+          pending: el?.getAttribute('data-pending') ?? null,
+          label: el?.getAttribute('aria-label') ?? '',
+          caption: cap?.textContent ?? '',
+          said: (el?.querySelector('.none-t')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          inside: inside(cap) && (!el?.querySelector('.none-t') || inside(el.querySelector('.none-t'))),
+          marks: el ? el.querySelectorAll('.mkg').length : -1,
+          pd: pd ? (pd.getAttribute('data-pending') ? pd.querySelector('.visually-hidden')?.textContent ?? '' : 'drawn') : 'absent',
+        }
+      })
+    const before = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }))
+    await setWindow(ctx, 1440, 900)
+    try {
+      ctx.check(await swap('slow'), `the PD channel can be made to answer late (${CH})`)
+      await make('E2E strip pending')
+      const p = await strip()
+      await ctx.shot('shell-timebar-strip-pending', page.locator('.timebar'), { toasts: true })
+      const shotPending = (await strip()).pending
+      await page.waitForFunction(() => !document.querySelector('.timebar .tb-events')?.hasAttribute('data-pending'), null, { timeout: 20_000 }).catch(() => null)
+      const q = await strip()
+      ctx.check(
+        p.pending === 'Daśā changes' && p.label === 'Daśā changes in the next 24 months: computing' && p.said === 'Daśā changes: computing' && p.caption === 'Next 24 months · changes' && p.inside && p.marks === 0 && p.pd === 'PD: computing' && shotPending === 'Daśā changes',
+        `while the PDs are asked the strip is pending at its size, its caption and \`Daśā changes: computing\`, no mark (${p.pending ?? 'not pending'}; “${p.caption}” “${p.said}”; ${p.marks} marks; named “${p.label}”; ${p.inside ? 'inside' : 'PAST ITS EDGE'}; the chain's PD ${p.pd}; ${shotPending ? 'still pending after its shot' : 'LANDED BEFORE ITS SHOT ENDED'})`,
+      )
+      ctx.check(
+        q.pending === null && q.marks > 0 && / PD Sa › Ma › /.test(q.label) && !/not computed/.test(q.label) && q.caption === 'Next 24 months · changes',
+        `once they come the strip draws every change at once (${q.marks} marks; named “${q.label}”)`,
+      )
+      await drop('E2E strip pending')
+      ctx.check(await swap('refuse'), `the PD channel can be made to refuse (${CH})`)
+      await make('E2E strip refused')
+      await page.waitForFunction(() => !document.querySelector('.timebar .tb-events')?.hasAttribute('data-pending'), null, { timeout: 15_000 }).catch(() => null)
+      const r = await strip()
+      await ctx.shot('shell-timebar-strip-refused', page.locator('.timebar'))
+      ctx.check(
+        r.pending === null &&
+          r.caption === 'Next 24 months · changes · PD not computed' &&
+          r.inside &&
+          r.marks === 1 &&
+          /^Daśā changes in the next 24 months: Viṃśottarī AD Sa › Ra · \d{4}-\d\d-\d\d; PD not computed for AD Sa › Ma, AD Sa › Ra$/.test(r.label) &&
+          r.pd === 'PD: not computed',
+        `where the engine refuses the PDs the strip draws the MD and AD changes and names the ADs it lacks them for (“${r.caption}”, ${r.inside ? 'inside' : 'PAST ITS EDGE'}; ${r.marks} marks; named “${r.label}”; the chain's PD ${r.pd})`,
+      )
+      await restore()
+      await drop('E2E strip refused')
+      // the refusal's notice (an error toast, 10 s) is gone before the next step
+      await page.waitForFunction(() => document.querySelectorAll('.toasts .toast-error').length === 0, null, { timeout: 15_000 }).catch(() => null)
+    } finally {
+      await restore()
+      await setWindow(ctx, before.w, before.h)
+      await page.getByRole('tablist', { name: 'Open charts' }).getByRole('tab', { name: 'E2E Chennai 1980' }).click()
+    }
+  })
+
   await ctx.step('shell: the time bar and the identity row of an unknown birth time state no birth-time fact', async () => {
     // INT-R w2a item 1: the bar showed the working moment's MD › AD › PD, life ribbon and changes as the native's. It
     // now says the daśā depends on the birth time, offers the Daśā view's candidates, and its arrows step nowhere.
@@ -1601,6 +2350,9 @@ export async function run(ctx) {
     // which UT1 ran behind UTC at local noon (UT1 − UTC = −0.456 s), so the UT1 JD read as UTC is 11:59:59.544 IST.
     const UT = 'E2E Time bar unknown time'
     const SHEET = '.view-birthform .bf-sheet'
+    // the From Sun line's rung on the known-time chart shown, where Jupiter's line is one distance and fits
+    await ctx.openTab('Overview')
+    const knownForms = await sunRung(ctx, 'known time')
     await page.getByRole('button', { name: 'New chart' }).first().click()
     await page.locator(SHEET).waitFor()
     const clear = page.locator(SHEET).getByRole('button', { name: 'Clear', exact: true })
@@ -1686,7 +2438,7 @@ export async function run(ctx) {
         `the sub line states no lagna and no degree, and names the engine's Moon nakṣatras over the birth date (${want.join(', ')}), each varying word dotted and titled (“${head.sub}”; ${head.vy.map((v) => `${v.text}${v.dotted ? ' dotted' : ''}`).join(', ')})`,
       )
       ctx.check(
-        !!eng && eng.ind.includes('panchanga.vara') && eng.banner === '12:00:00' && eng.linear === '11:59:59' && / 1987-08-23 · time unknown · working 12:00 IST · UTC\+05:30$/.test(head.born) && head.bornTitle === 'The birth time is unknown: the chart is computed for local noon, 12:00:00 IST, as a working assumption.' && !/vāra|वार/.test(head.born),
+        !!eng && eng.ind.includes('panchanga.vara') && eng.banner === '12:00:00' && eng.linear === '11:59:59' && / 1987-08-23 · time unknown · working 12:00 IST \(UTC\+05:30\)$/.test(head.born) && head.bornTitle === 'The birth time is unknown: the chart is computed for local noon, 12:00:00 IST, as a working assumption.' && !/vāra|वार/.test(head.born),
         `Born says the time is unknown and gives the working moment on the banner's clock (banner ${eng?.banner}; the UT1 JD read as UTC ${eng?.linear}), with no vāra the birth time decides (“${head.born}”, titled “${head.bornTitle}”)`,
       )
       ctx.check(
@@ -1696,6 +2448,10 @@ export async function run(ctx) {
         `the chart tab names the Moon's sign alone, never a lagna, says why, and gives the phase's direction without the working moment's lit fraction (“${head.tab}”; “${head.tabSaid}”)`,
       )
       ctx.check(/computed for local noon 12:00$/.test(head.ins), `the inspector's Birth block writes the working moment on the header's and the banner's clock (“${head.ins}”)`)
+      // the From Sun line's rung under the unknown time, where Jupiter's line is the day's range (U3 §3.1); the cases
+      // between them read the whole words at least once (the known time's line always fits)
+      const unknownForms = await sunRung(ctx, 'unknown time')
+      ctx.check(knownForms.includes('from the Sun'), `the From Sun line's cases include one that fits and reads “from the Sun” (known: ${knownForms.join(', ')}; unknown: ${unknownForms.join(', ')})`)
       // The palette's preview of the same chart says what the header says (CommandPalette ChartPreview, identity.ts).
       let pvRange = null
       {
@@ -1757,7 +2513,7 @@ export async function run(ctx) {
         await page.keyboard.press('Escape')
         await dlg.waitFor({ state: 'detached' })
         ctx.check(
-          / 1987-08-23 · time unknown · working 12:00 IST · UTC\+05:30$/.test(pv.rule) && /^Lagna varies · Moon /.test(pv.facts) && !/\d/.test(pv.facts),
+          / 1987-08-23 · time unknown · working 12:00 IST \(UTC\+05:30\)$/.test(pv.rule) && /^Lagna varies · Moon /.test(pv.facts) && !/\d/.test(pv.facts),
           `the palette's preview states no birth time, lagna or pāda (“${pv.rule}”; “${pv.facts}”)`,
         )
         // Updated (INT-R residue, W14): one tag over the grid (`.pgrid.vy`, titled `they change with the birth time`)
@@ -2727,8 +3483,48 @@ export async function run(ctx) {
     )
   })
 
+  // Added (SCOPE C84): verifyCharts holds the South Lagna marker to its exact ends for the setting in force; the other
+  // steps draw only the default corner slash, so this draws the Overview's South charts under each of the three
+  // settings, set through Settings as a user sets it, and puts the setting and the chart style back.
+  await ctx.step('shell: the South Lagna marker under each setting, at its exact ends (SCOPE C84)', async () => {
+    const stored = () => page.evaluate(async () => (await window.jyotish.getSettings()).value.display)
+    const was = await stored()
+    const STYLE = { north: 'North', south: 'South', east: 'East' }
+    const setMarker = async (v) => {
+      await ctx.openSettings()
+      const find = page.getByRole('searchbox', { name: 'Find a setting' })
+      await find.fill('Lagna marker')
+      const row = page.locator('.view-settings .st-results .st-row[data-key="display.south.lagnaMarker"]')
+      await row.waitFor()
+      await row.locator('select').selectOption(v)
+      let got = (await stored()).south.lagnaMarker
+      for (let t = 0; t < 30 && got !== v; t += 1) {
+        await page.waitForTimeout(100)
+        got = (await stored()).south.lagnaMarker
+      }
+      ctx.check(got === v, `the South Lagna marker set to ${v} through Settings is stored (${got} after 3 s)`)
+      await find.fill('')
+      await ctx.toWorkspace()
+    }
+    try {
+      for (const v of ['full-diagonal', 'text-only', 'corner-slash']) {
+        await setMarker(v)
+        await ctx.openTab('Overview')
+        await ctx.setStyle('South')
+        await page.waitForSelector('.tab-panel:not([hidden]) figure.chart-south')
+        await ctx.shot(`shell-south-marker-${v}`, page.locator('.tab-panel:not([hidden]) figure.chart[data-varga="D1"]').first())
+        await ctx.verifyCharts(`South Lagna marker ${v}`)
+      }
+    } finally {
+      if ((await stored()).south.lagnaMarker !== was.south.lagnaMarker) await setMarker(was.south.lagnaMarker)
+      await ctx.openTab('Overview')
+      await ctx.setStyle(STYLE[was.chartStyle])
+    }
+  })
+
   await ctx.step('shell: window fit and no sideways scroll', async () => {
     const rows = []
+    const unfit = []
     for (const [w, h] of [
       [1440, 900],
       [1440, 800],
@@ -2750,10 +3546,10 @@ export async function run(ctx) {
         f.timebar.bottom === f.status.top &&
         f.otherScrollers.length === 0
       rows.push(`${w}×${h}: toolbar ${f.toolbar.top}–${f.toolbar.bottom}, view bar ${f.viewbar.h}, time bar ${f.timebar.top}–${f.timebar.bottom}, status ${f.status.top}–${f.status.bottom}; content ${f.workspace.client} of ${f.workspace.scroll} px`)
-      if (!ok) ctx.fail(`window fit at ${w}×${h} (page ${got.w}×${got.h}): ${JSON.stringify(f)}`)
+      if (!ok) unfit.push(`window fit at ${w}×${h} (page ${got.w}×${got.h}): ${JSON.stringify(f)}`)
       await page.locator('.workspace').evaluate((el) => el.scrollTo(0, el.scrollHeight))
       const after = await page.evaluate(shellFit)
-      if (after.toolbar.top !== 0 || after.status.bottom !== after.vh || after.timebar.top !== f.timebar.top) ctx.fail(`window fit at ${w}×${h}: a fixed row moved when the content scrolled`)
+      if (after.toolbar.top !== 0 || after.status.bottom !== after.vh || after.timebar.top !== f.timebar.top) unfit.push(`window fit at ${w}×${h}: a fixed row moved when the content scrolled`)
       await page.locator('.workspace').evaluate((el) => el.scrollTo(0, 0))
       await ctx.verifyNoOverflow(`${w}×${h}`)
       // The inspector scrolls down only: a row wider than its 320 px column (a nowrap run) gives it a sideways scroll
@@ -2768,7 +3564,7 @@ export async function run(ctx) {
       ctx.check(side.over <= 1, `${w}×${h}: the inspector has no sideways scroll (${side.over} px over${side.rows.length ? `; past its edge: ${side.rows.join(' | ')}` : ''})`)
       if (w === 1280) await ctx.shot('shell-1280x720')
     }
-    ctx.check(rows.length === 3, `only the content scrolls; toolbar, view bar, time bar and status stay put: ${rows.join(' | ')}`)
+    ctx.check(unfit.length === 0, `only the content scrolls; toolbar, view bar, time bar and status stay put: ${rows.join(' | ')}${unfit.length ? `; ${unfit.join('; ')}` : ''}`)
     // 1728 CSS px: the window if the display allows it, else 1440 px at 1440/1728 zoom (the same CSS viewport).
     let wide = await setWindow(ctx, 1728, 1000)
     let how = 'window 1728×1000'
@@ -2781,6 +3577,80 @@ export async function run(ctx) {
     await ctx.verifyNoOverflow('1728')
     await ctx.shot('shell-1728', how.startsWith('window 1728') ? undefined : 'window') // a zoomed page needs the native capture
     await setWindow(ctx, 1440, 900)
+  })
+
+  // Added (IK green, a9ca645): with eight chart tabs at 1440 × 900 the window grew a sideways and a vertical scroll bar,
+  // every view lost 11 px and the status bar was cut at the bottom (IK-green-a3 114). The strip overflows inside itself
+  // and the frame never scrolls at the document level (shell.css `.app`, `.ctab-list`: a tab's hidden words, placed
+  // beyond the window by a strip too narrow for its tabs, had widened the page).
+  await ctx.step('shell: eight chart tabs: the strip scrolls inside itself, the window never scrolls', async () => {
+    const tabs = page.getByRole('tablist', { name: 'Open charts' })
+    const back = await tabs.locator('[role="tab"][aria-selected="true"]').getAttribute('aria-label')
+    await setWindow(ctx, 1440, 900)
+    const made = []
+    const open = async (name) => {
+      await newChart(page, name)
+      made.push(name)
+    }
+    try {
+      const n0 = await tabs.locator('[role="tab"]:not(.home)').count()
+      for (let i = n0; i < 8; i++) await open(`E2E Eight tabs ${i + 1}`)
+      // The page and the frame, and whatever reaches past the window (named, so a regression says what widened it)
+      const fit = () =>
+        page.evaluate(() => {
+          const de = document.documentElement
+          const list = document.querySelector('.ctab-list')
+          const st = document.querySelector('.status-bar').getBoundingClientRect()
+          const past = [...document.querySelectorAll('body *')]
+            .filter((el) => {
+              const r = el.getBoundingClientRect()
+              return (r.width > 0 || r.height > 0) && (r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) && !el.closest('.ctab-list, .workspace, .ins-body')
+            })
+            .map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join('.')} (${Math.round(el.getBoundingClientRect().right)}, ${Math.round(el.getBoundingClientRect().bottom)})`)
+          return {
+            tabs: document.querySelectorAll('.ctab:not(.home)').length,
+            docX: de.scrollWidth - de.clientWidth,
+            docY: de.scrollHeight - de.clientHeight,
+            scrolled: { x: scrollX, y: scrollY },
+            strip: { over: list.scrollWidth - list.clientWidth, client: list.clientWidth },
+            status: { top: Math.round(st.top * 100) / 100, bottom: Math.round(st.bottom * 100) / 100, left: st.left, right: Math.round(st.right * 100) / 100 },
+            vw: innerWidth,
+            vh: innerHeight,
+            past: past.slice(0, 6),
+          }
+        })
+      for (const which of ['the last tab', 'the first chart tab']) {
+        if (which === 'the first chart tab') {
+          await tabs.locator('[role="tab"]:not(.home)').first().click()
+          await page.waitForTimeout(300)
+        }
+        const f = await fit()
+        const fits = f.docX <= 0 && f.docY <= 0 && f.scrolled.x === 0 && f.scrolled.y === 0 && f.status.top >= 0 && f.status.bottom === f.vh && f.status.left >= 0 && f.status.right <= f.vw
+        ctx.check(
+          f.tabs >= 8 && f.strip.over > 0 && fits,
+          `${f.tabs} chart tabs at ${f.vw}×${f.vh}, ${which} selected: the strip scrolls inside itself (${f.strip.over} px over its ${f.strip.client} px), the page does not (${f.docX} px sideways, ${f.docY} px down, scrolled ${f.scrolled.x}, ${f.scrolled.y}), the status bar whole in the window (${f.status.top}–${f.status.bottom} of ${f.vh}, to ${f.status.right} of ${f.vw})${f.past.length ? `; past the window: ${f.past.join(', ')}` : ''}`,
+        )
+        // Added (review 2 of Port-C): with the first chart tab selected the strip scrolls past the last tabs, which it
+        // draws up to its own edge: that edge stays out of the + button, and every tab keeps its parts apart.
+        if (which === 'the first chart tab') {
+          const parts = await page.evaluate(tabParts)
+          ctx.check(
+            parts.length >= 8 && parts.every((t) => t.hits.length === 0 && t.outside.length === 0 && t.under === 0),
+            `${parts.length} chart tabs with the first selected: no tab the strip scrolls past is drawn under the + button or the search box, and each keeps its parts apart (${tabList(parts)})`,
+          )
+        }
+      }
+      await ctx.shot('shell-eight-tabs-1440')
+    } finally {
+      for (const name of made) {
+        const tab = tabs.getByRole('tab', { name: new RegExp(`^${name}(,|$)`) })
+        if (await tab.count()) await tab.locator('.tab-x').click()
+      }
+      const removed = await deleteCharts(page, made)
+      ctx.check(removed === made.length, `the charts opened for the eight tabs are deleted from the library again (${removed} of ${made.length})`)
+      await tabs.getByRole('tab', { name: back ?? '', exact: true }).click()
+      await page.locator('.viewbar').waitFor()
+    }
   })
 
   await ctx.step('shell: zoomed in (below 1280 CSS px, 150 %, 200 %): nothing cut, the inspector is a drawer', async () => {
@@ -2925,28 +3795,11 @@ export async function run(ctx) {
       }
       // The tab strip (final-check, 200 %: the × sat on the sign pair and the name was gone): in every chart tab the name,
       // the sign pair, the time chip and the × keep apart inside the tab, the name keeps some letters (it is what gives
-      // way), and no tab runs under the + button or the search box (the strip scrolls instead).
-      const tabs = await page.evaluate(() => {
-        const box = (el) => el?.getBoundingClientRect()
-        const meet = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5
-        const list = box(document.querySelector('.ctab-list'))
-        const after = ['.tab-new', '.cmdk'].map((s) => box(document.querySelector(s)))
-        return [...document.querySelectorAll('.ctab:not(.home)')].map((t) => {
-          const tr = box(t)
-          const parts = ['.tab-name', '.tab-meta', '.tab-conf', '.tab-x'].map((s) => [s, box(t.querySelector(s))]).filter(([, r]) => r && r.width > 0)
-          const hits = []
-          for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) if (meet(parts[i][1], parts[j][1])) hits.push(`${parts[i][0]}×${parts[j][0]}`)
-          const outside = parts.filter(([, r]) => r.left < tr.left - 0.5 || r.right > tr.right + 0.5).map(([s]) => s)
-          // a tab the strip has scrolled out of view is not drawn over anything: only its visible part is checked
-          const visible = Math.max(0, Math.min(tr.right, list.right) - Math.max(tr.left, list.left))
-          const under = visible > 0 ? after.filter((r) => r && Math.min(tr.right, list.right) > r.left + 0.5).length : 0
-          const name = t.querySelector('.tab-name')
-          return { name: name?.textContent ?? '', nameW: Math.round(box(name).width), hits, outside, under, cut: name.scrollWidth > name.clientWidth }
-        })
-      })
+      // way), and no tab runs under the + button or the search box (the strip scrolls instead; `tabParts`).
+      const tabs = await page.evaluate(tabParts)
       ctx.check(
         tabs.length > 0 && tabs.every((t) => t.hits.length === 0 && t.outside.length === 0 && t.under === 0 && t.nameW >= 20),
-        `${label}: in each chart tab the name, sign pair, time chip and × keep apart, the name keeps ≥ 20 px (${tabs.map((t) => `${t.name.slice(0, 12)} ${t.nameW} px${t.cut ? ' ellipsized' : ''}${t.hits.length ? ` overlap ${t.hits.join(' ')}` : ''}${t.outside.length ? ` outside ${t.outside.join(' ')}` : ''}${t.under ? ' under + / search' : ''}`).join('; ')})`,
+        `${label}: in each chart tab the name, sign pair, time chip and × keep apart, the name keeps ≥ 20 px (${tabList(tabs)})`,
       )
       // The view bar: sections and the right side never overlap (the right side wraps under the sections).
       const vb = await page.evaluate(() => {
@@ -2956,7 +3809,8 @@ export async function run(ctx) {
         return { hit, h: Math.round(document.querySelector('.viewbar').getBoundingClientRect().height) }
       })
       ctx.check(!vb.hit, `${label}: the view bar's sections and controls do not overlap (bar ${vb.h} px high)`)
-      // The 24-month strip's month labels never overprint.
+      // The 24-month strip's month labels never overprint. Updated (Port-C review 2): on a drawn strip; an empty one (0 px,
+      // its padding left) had passed as "0 month labels, none touching" while the → button was pushed off the window.
       const ticks = await page.evaluate(() => {
         const boxes = [...document.querySelectorAll('.tb-events text.tick-t:not(.cap)')].map((t) => t.getBBox())
         const strip = document.querySelector('.tb-events svg')?.getBBox()
@@ -2965,9 +3819,9 @@ export async function run(ctx) {
         const outside = boxes.some((b) => b.x < -0.5 || b.x + b.width > svgW + 0.5)
         return { n: boxes.length, touch, outside, w: strip ? Math.round(svgW) : 0 }
       })
-      ctx.check(!ticks.touch && !ticks.outside, `${label}: the 24-month strip (${ticks.w} px) shows ${ticks.n} month labels, none touching or past its edge`)
+      ctx.check(ticks.w > 0 && ticks.n > 0 && !ticks.touch && !ticks.outside, `${label}: the 24-month strip (${ticks.w} px) shows ${ticks.n} month labels, none touching or past its edge`)
       // Each strip's caption at 10 px (SCOPE I4) stays inside its strip: a narrow strip shows a shorter caption, never a
-      // cut or smaller one (at 200 % the full `Life · Viṃśottarī Mahādaśā` ran over the rule between the strips).
+      // cut or smaller one (at 200 % the full `Life · Viṃśottarī mahādaśā` ran over the rule between the strips).
       const caps = await page.evaluate(() =>
         ['.tb-ribbon', '.tb-events'].map((s) => {
           const svg = document.querySelector(`${s} svg`)
@@ -2985,10 +3839,12 @@ export async function run(ctx) {
       // of MDs too narrow for theirs is a `+n` naming exactly those, or a dot when `+n` has no room (a lone one is a
       // dot), so no MD but a birth MD too narrow even for the dot is a blank segment; texts never touch.
       // Updated (INT-R q1): the running MD, outlined in the accent, keeps its own key at every zoom (at 200 % the saved
-      // chart's ribbon was one `+10` around an empty outlined box).
+      // chart's ribbon was one `+10` around an empty outlined box). Updated (Port-C review 2): on a drawn ribbon (it had
+      // passed at 0 of 0 MDs).
       const rib = await page.evaluate(ribbonLabels)
       ctx.check(
-        (label !== '150 %' || (rib.keys.includes('Ve') && rib.keys.includes('Mo'))) &&
+        rib.segs > 0 &&
+          (label !== '150 %' || (rib.keys.includes('Ve') && rib.keys.includes('Mo'))) &&
           rib.marks.every((m) => m.text === `+${m.named}` || m.text === '•') &&
           rib.shown >= rib.segs - 1 &&
           (!rib.curBox || rib.cur !== null) &&
@@ -3121,10 +3977,143 @@ export async function run(ctx) {
         await page.locator('.chart-header .chart-name').focus()
         await page.keyboard.press('Escape')
       }
+      // Added (Port-C review 2, U1 Time bar give-way): the bar with a view instant beside the chain. Transit's `.` moves
+      // the tab's instant a day, so `at … · Now` stands after the chain. The chain, the instant and the ← → buttons lie
+      // inside the bar's content box (at 200 % the strips had shrunk to their padding and pushed the → button past the
+      // window's edge); no strip is drawn at 0 px: each draws its picture and caption, or has given way whole (out of
+      // flow, no picture, its accessible name kept). At 150 % the 24-month strip gives way and the ribbon takes all the
+      // room the fixed parts leave and keeps its rule: Śukra's key, and Candra's key or the mark of its run naming it (the
+      // instant is a little wider than the strip it replaces: 209 of the 228 px the ribbon has without it); at 200 % both
+      // strips give way. The instant's Now puts the tab back at now, and the view shown before shows again, in a `finally`.
+      if (z >= 1.5) {
+        const list = page.getByRole('tablist', { name: 'Workspace' })
+        const views = list.getByRole('tab')
+        const view0 = await views.evaluateAll((ts) => ts.findIndex((t) => t.getAttribute('aria-selected') === 'true'))
+        const chip = page.locator('section.timebar .inst-instant')
+        try {
+          await list.getByRole('tab', { name: 'Transit', exact: true }).click()
+          await page.locator('.view-transits.tr-root').waitFor()
+          await page.keyboard.press('Period')
+          await chip.waitFor({ timeout: 5_000 })
+          await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+          const tb = await page.evaluate(timebarFit)
+          const want = z === 2 ? 'none' : 'ribbon'
+          const gone = (s) => s.drawn === 0 && s.w <= 1 && s.named
+          const drawn = (s) => s.drawn > 0 && s.caption !== '' && s.named
+          const said = (s) => `${s.strip} ${gone(s) ? 'given way, its name kept' : drawn(s) ? `${s.drawn} px, “${s.caption}”` : `${s.w} px box drawing ${s.drawn} px${s.caption ? '' : ', no caption'}${s.named ? '' : ', NO NAME'}`}`
+          // The ← → buttons keep the bar's end in every state: at 200 %, with both strips gone and nothing growing, they
+          // had followed the instant and ended 19.4 px short of it (review 1 of the shell's wave-3 fixes).
+          const nav = tb.parts.find((x) => x.part === '.tb-nav')
+          ctx.check(
+            ['.chain', '.inst-instant', '.tb-nav'].every((p) => tb.parts.some((x) => x.part === p)) && tb.parts.every((x) => x.inside) && !!nav && Math.abs(nav.right - tb.inner.right) <= 0.5,
+            `${label}, a view instant shown (“${((await chip.textContent()) ?? '').replace(/\s+/g, ' ').trim()}”): the chain, the instant and the ← → buttons lie inside the time bar's content box, the buttons at its end (${tb.inner.left}–${tb.inner.right}: ${tb.parts.map((x) => `${x.part} ${x.left}–${x.right}${x.inside ? '' : ' OUTSIDE'}`).join(', ')}${nav ? `; the → ends ${Math.round((tb.inner.right - nav.right) * 100) / 100} px before the end` : ''})`,
+          )
+          ctx.check(
+            tb.strips === want && (want === 'none' ? gone(tb.ribbon) : drawn(tb.ribbon)) && gone(tb.events),
+            `${label}, a view instant shown: no strip drawn at 0 px; the 24-month strip ${want === 'none' ? 'and the life ribbon give' : 'gives'} way whole (strips “${tb.strips}”, want “${want}”: ${said(tb.ribbon)}; ${said(tb.events)})`,
+          )
+          if (want === 'ribbon') {
+            const rib = await page.evaluate(ribbonLabels)
+            const moon = rib.keys.includes('Mo') ? 'keyed' : rib.marks.find((m) => m.lords.some((l) => /^(Moon|Candra)$/.test(l)))?.text
+            ctx.check(
+              Math.abs(tb.free) <= 0.5 &&
+                rib.segs > 0 &&
+                rib.keys.includes('Ve') &&
+                moon !== undefined &&
+                rib.marks.every((m) => m.text === `+${m.named}` || m.text === '•') &&
+                rib.shown >= rib.segs - 1 &&
+                (!rib.curBox || rib.cur !== null) &&
+                (rib.minGap === null || rib.minGap >= 2.4),
+              `${label}, a view instant shown: the life ribbon (${tb.ribbon.drawn} px) takes all the room the fixed parts leave (${tb.free} px free) and keeps its rule: ${rib.keys.join(' ')}${rib.marks.length ? ` and ${rib.marks.map((m) => `${m.text}(${m.lords.join(', ')})`).join(' ')}` : ''}, Candra ${moon ?? 'NOT NAMED'} (${rib.shown} of ${rib.segs} MDs shown; the running MD ${rib.curBox ? (rib.cur !== null ? `keyed ${rib.cur}` : 'OUTLINED WITH NO KEY') : 'none'}), texts ≥ ${rib.minGap} px apart`,
+            )
+          }
+          await ctx.shot(`shell-zoom-${z === 2 ? '200' : '150'}-instant`, 'window')
+        } finally {
+          if (await chip.count()) {
+            await chip.locator('button.linklike').click()
+            await chip.waitFor({ state: 'detached', timeout: 3_000 })
+          }
+          await views.nth(view0).click()
+          await page.waitForTimeout(150)
+        }
+        ctx.check((await page.evaluate(() => document.querySelector('section.timebar')?.dataset.strips ?? 'both')) === 'both', `${label}: back at now, the time bar draws both strips again`)
+      }
     }
     await setWindow(ctx, 1440, 900)
     const s = await page.evaluate(() => JSON.parse(JSON.stringify({ w: innerWidth })))
     ctx.check(s.w === 1440, `back to 1440×900 at 100 % (${s.w})`)
+  })
+
+  // U2 §1 `caption`: the r2 caption fits its room by rungs that shorten and never cut (the Lagna's degree out of sight,
+  // then tight separators), the whole caption kept in its spoken text and, once shortened, its title. Review 1 of the
+  // shell's Port-C lane: the caption had no rung, and at the Sandhi slots' 216 px floor S12 read `… · Moo…`. Read on the
+  // Overview at 1440 and at 1280 zoomed to 150 % and 200 %, each caption on the lowest rung its room allows; then the D1
+  // caption's row narrowed in the page, as a slot at its floor narrows it, past each rung in turn and given back.
+  // (Review 1 rerun: every caption sat on the last rung at 1440, its fitting line read as cut; a check of cut lines
+  // alone passed it.)
+  await ctx.step('shell: the Overview’s chart captions are whole at every width, shortened by their rungs, never cut', async () => {
+    // the view shown before, put back after (the Workspace tab list's selected tab, by its place)
+    const views = page.getByRole('tablist', { name: 'Workspace' }).getByRole('tab')
+    const view0 = await views.evaluateAll((ts) => ts.findIndex((t) => t.getAttribute('aria-selected') === 'true'))
+    await ctx.openTab('Overview')
+    const seen = []
+    const said = (c) => `${c.id} rung ${c.fit} “${c.drawn}” in ${c.room.toFixed(1)} px, the whole line ${c.need0.toFixed(1)}`
+    try {
+      for (const [w, h, z, label] of [
+        [1440, 900, 1, '1440 × 900'],
+        [1280, 800, 1.5, '150 % of 1280 × 800'],
+        [1280, 800, 2, '200 % of 1280 × 800'],
+      ]) {
+        await setWindow(ctx, w, h, z)
+        await page.evaluate(() => document.fonts.ready)
+        const caps = await page.evaluate(overviewCaptions)
+        const bad = caps.filter((c) => captionFaults(c).length)
+        seen.push(...caps.map((c) => `${label} ${c.id} rung ${c.fit}`))
+        ctx.check(
+          (z !== 1 || caps.length > 0) && bad.length === 0,
+          `${label}: ${caps.length} Overview captions whole, each on the lowest rung its room allows, its whole words spoken and, once shortened, titled (${caps.map(said).join('; ')})${bad.length ? `; wrong: ${bad.map((c) => `${c.id} ${captionFaults(c).join(', ')}`).join('; ')}` : ''}`,
+        )
+      }
+    } finally {
+      await setWindow(ctx, 1440, 900)
+    }
+    // The rungs in turn on the D1 caption: its row 4 px short of the whole line (the degree leaves), then 4 px short of
+    // the line without it (the separators tighten: 8 px back), then its own width again (the whole line).
+    const d1 = '.tab-panel .view-overview figure.chart[data-chart-id="ov-D1"] .chart-h .r2'
+    const steps = []
+    try {
+      for (const [by, want] of [
+        ['need0', 1],
+        ['need1', 2],
+        [null, 0],
+      ]) {
+        const before = (await page.evaluate(overviewCaptions)).find((c) => c.id === 'ov-D1')
+        const width = by === null ? null : before[by] - 4
+        await page.evaluate(
+          ([sel, px]) =>
+            new Promise((done) => {
+              const row = [...document.querySelectorAll(sel)].find((r) => r.getClientRects().length > 0)
+              row.style.width = px === null ? '' : `${px}px`
+              // the row's observer, then each rung's measure before paint: settled a few frames on
+              requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 150)))
+            }),
+          [d1, width],
+        )
+        const c = (await page.evaluate(overviewCaptions)).find((x) => x.id === 'ov-D1')
+        steps.push({ width, want, c })
+      }
+    } finally {
+      await page.evaluate((sel) => {
+        for (const r of document.querySelectorAll(sel)) r.style.width = ''
+      }, d1)
+    }
+    const off = steps.filter((x) => !x.c || x.c.fit !== x.want || captionFaults(x.c).length)
+    ctx.check(
+      steps.length === 3 && off.length === 0,
+      `the D1 caption's row narrowed past each rung and given back: ${steps.map((x) => `${x.width === null ? 'its own width' : `${x.width.toFixed(1)} px`}: ${x.c ? said(x.c) : 'NO CAPTION'}${x.c && captionFaults(x.c).length ? ` (${captionFaults(x.c).join(', ')})` : ''}`).join('; ')}`,
+    )
+    if (view0 >= 0) await views.nth(view0).click()
+    ctx.check(seen.length > 0, `the caption rungs read: ${seen.join(', ')}; back to the view shown before (tab ${view0 + 1})`)
   })
 
   await ctx.step('shell: the reference chart’s identity row is one 44 px line at 1280 × 800', async () => {
@@ -3134,7 +4123,7 @@ export async function run(ctx) {
     const PACKAGED = process.env['JYOTISH_APP']
     const a = await electron.launch({
       ...(PACKAGED ? { executablePath: PACKAGED } : {}),
-      args: PACKAGED ? [`--user-data-dir=${ud}`] : [APP_DIR, `--user-data-dir=${ud}`],
+      args: PACKAGED ? [`--user-data-dir=${ud}`, ...LAUNCH_SWITCHES] : [APP_DIR, `--user-data-dir=${ud}`, ...LAUNCH_SWITCHES],
       cwd: APP_DIR,
       env: { ...process.env, NODE_ENV: 'production', JYOTISH_E2E: '1' },
       timeout: 60_000,
@@ -3145,7 +4134,8 @@ export async function run(ctx) {
       p.on('pageerror', (e) => errors.push(String(e)))
       await p.waitForSelector('.app', { timeout: 60_000 })
       const style = p.getByRole('dialog', { name: 'Choose your chart style' })
-      if (await style.waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
+      const styleAsked = await style.waitFor({ timeout: 10_000 }).then(() => true, () => false)
+      if (styleAsked) {
         await style.getByRole('button', { name: /^North Indian/ }).click()
         await style.waitFor({ state: 'detached' })
       }
@@ -3167,6 +4157,18 @@ export async function run(ctx) {
         const r = await api.saveChart({ input, resolved, settings: r0.value.settings })
         if (!r.ok) throw new Error(JSON.stringify(r.error))
       })
+      // The first boot's display save (the docked inspector, once per profile, and the style answer) is stored before
+      // the reload. Port-C detail-QA frame-2: a reload that came first booted with the inspector closed, and the Birth
+      // time head check below failed under load on something else than it states.
+      const bootSaved = await p.evaluate(async (north) => {
+        for (let i = 0; i < 100; i += 1) {
+          const d = (await window.jyotish.getSettings()).value.display
+          if (d.ui.inspectorOpen === true && (!north || d.chartStyle === 'north')) return true
+          await new Promise((res) => setTimeout(res, 100))
+        }
+        return false
+      }, styleAsked)
+      ctx.check(bootSaved, `the first boot’s display save (the inspector docked${styleAsked ? ', the North Indian style answered' : ''}) is stored before the page reloads`)
       await p.reload()
       await p.waitForSelector('.app', { timeout: 60_000 })
       await p.evaluate(() => document.fonts.ready)
@@ -3234,12 +4236,21 @@ export async function run(ctx) {
       )
       ctx.check(!r1440.stacked && r1440.h === 44 && r1440.edit.text && r1440.edit.caps, `1440 × 900: one ${r1440.h} px line with Edit and its keycaps (content ${r1440.content} of ${r1440.room} px)`)
       // Added (INT-R Wave 2A close, W9): the chart records its window (±15 min), so the inspector's Birth time head
-      // says “recorded”, never the Settings default's “assumed” (the inspector step checks that one).
-      const recorded = await p.evaluate(() => {
+      // says “recorded”, never the Settings default's “assumed” (the inspector step checks that one). The section lands
+      // with its engine answer, late in a fresh instance under load (hub run hubfix-r1-shell1: read once, it was not
+      // there yet), so the head is waited for, up to 10 s; the check below still fails when it never shows.
+      await p
+        .waitForFunction(() => [...document.querySelectorAll('.inspector [data-sec="sensitivity"] .h-note')].some((e) => e.getClientRects().length > 0), null, { timeout: 10000 })
+        .catch(() => undefined)
+      const ins = await p.evaluate(() => {
         const head = [...document.querySelectorAll('.inspector [data-sec="sensitivity"] .h-note')].find((e) => e.getClientRects().length > 0)
-        return head ? head.textContent.replace(/\s+/g, ' ').trim() : null
+        return {
+          recorded: head ? head.textContent.replace(/\s+/g, ' ').trim() : null,
+          focus: document.querySelector('.inspector .ins-h .v')?.textContent ?? 'no inspector',
+          secs: [...document.querySelectorAll('.inspector .ins-sec')].map((s) => s.getAttribute('data-sec')).join(' '),
+        }
       })
-      ctx.check(recorded === 'recorded ±15 min', `the reference chart's Birth time head names its recorded window (“${recorded}”)`)
+      ctx.check(ins.recorded === 'recorded ±15 min', `the reference chart's Birth time head names its recorded window (“${ins.recorded}”; focus ${ins.focus}; sections: ${ins.secs || 'none'})`)
       // Added (INT-R w2a close, W6): every default chart carries the engine's UNVERIFIED_RULE info note “D5, D6, D8, …:
       // rules from secondary sources only”, which the ⓘ popover listed as a plain fact. It ends in the shared
       // Unverified tag (WarningBanner `NoteText`), and no other note does; the tag keeps to its last word's line and the
@@ -3274,7 +4285,14 @@ export async function run(ctx) {
           ['parchment-dark', 'Dark'],
         ]) {
           await palette(`theme ${name}`, `Theme: ${name}`)
-          await p.waitForFunction(async (t) => (await window.jyotish.getSettings()).value.display.theme === t, theme, { timeout: 5_000 }).catch(() => undefined)
+          // Updated (Port-C green, S11's request): the stored theme polled from the test and checked. An async predicate
+          // hands waitForFunction a promise, which it took as true at once, and its .catch hid even the timeout.
+          let saved = null
+          for (const t0 = Date.now(); saved !== theme && Date.now() - t0 < 5_000; ) {
+            saved = await p.evaluate(async () => (await window.jyotish.getSettings()).value.display.theme)
+            if (saved !== theme) await p.waitForTimeout(50)
+          }
+          ctx.check(saved === theme, `⌘K Theme: ${name} stores the ${theme} theme (stored: ${saved})`)
           await a.evaluate(
             ({ BrowserWindow }, [cw, ch]) => {
               const win = BrowserWindow.getAllWindows().find((x) => x.isVisible() && !x.isDestroyed())
@@ -3464,6 +4482,82 @@ export async function run(ctx) {
         accAt.every((x) => x.row.text === `Sun·UTC+05:30·${ACC}` && x.row.hidden === '' && x.row.oneLine && !x.row.cut && x.row.worst.w <= x.row.cell + 0.5 && x.row.worst.rule <= x.row.cell + 0.5),
         `Home's date line reads “Sun · UTC+05:30 · ±15 min” whole on one uncut line, the weekday drawn (DESIGN §896), and the widest such line fits the Born column (${accAt.map((x) => `${x.at}: “${x.row.text}”${x.row.hidden ? ` (read out “${x.row.hidden}”)` : ''}, ${x.row.drawn} px in the ${x.row.cell} px cell, ${x.row.oneLine ? 'one line' : 'wraps'}${x.row.cut ? ', cut' : ''}; widest “${x.row.worst.line}” ${x.row.worst.w} px drawn, ${x.row.worst.rule} px by the row's rule`).join('; ')})`,
       )
+      // Added (Port-C green, IN-sandhi §10, IK §10 and §14): the time bar's instant and the Sandhi state's entries
+      // outside the Overview. Transit's `.` moves the tab's instant a day, so the time bar draws its instant chip; on
+      // the Overview, whose view has no N of its own, N puts the instant back to now and the chip goes. Then, from
+      // Transit, the header's Time chip (a button) and ⌘K `Birth-time sensitivity` each show the Overview in the
+      // Sandhi state with the focus inside the card, and the palette lists the command once.
+      const views = p.getByRole('tablist', { name: 'Workspace' })
+      const chipShown = () => p.evaluate(() => [...document.querySelectorAll('section.timebar .inst-instant')].some((e) => e.getClientRects().length > 0))
+      await views.getByRole('tab', { name: 'Transit', exact: true }).click()
+      await p.locator('.view-transits.tr-root').waitFor()
+      await p.keyboard.press('Period')
+      const moved = await p.waitForFunction(() => [...document.querySelectorAll('section.timebar .inst-instant')].some((e) => e.getClientRects().length > 0), null, { timeout: 5_000 }).then(() => true, () => false)
+      const chipText = moved ? await p.locator('section.timebar .inst-instant').first().textContent() : ''
+      await views.getByRole('tab', { name: 'Overview', exact: true }).click()
+      await p.locator('.view-overview.ov-canvas').waitFor()
+      await p.keyboard.press('n')
+      const back = await p.waitForFunction(() => ![...document.querySelectorAll('section.timebar .inst-instant')].some((e) => e.getClientRects().length > 0), null, { timeout: 5_000 }).then(() => true, () => false)
+      // the live region is debounced (state.tsx announce): its words, once set
+      await p.waitForFunction(() => document.querySelector('.visually-hidden[aria-live="polite"]')?.textContent === 'The time bar is back to now', null, { timeout: 3_000 }).catch(() => undefined)
+      const said = await p.evaluate(() => document.querySelector('.visually-hidden[aria-live="polite"]')?.textContent ?? '')
+      ctx.check(
+        moved && /^at .+·\s*Now/.test((chipText ?? '').replace(/\s+/g, ' ').trim()) && back && !(await chipShown()) && said === 'The time bar is back to now',
+        `Transit's . moves the instant and the time bar draws “${(chipText ?? '').replace(/\s+/g, ' ').trim()}”; on the Overview N puts it back to now (chip ${back ? 'gone' : 'still drawn'}; said “${said.slice(0, 80)}”)`,
+      )
+      const SANDHI = '[data-inst="sandhi"]'
+      const sandhiAt = async () => {
+        await p.locator(SANDHI).waitFor({ timeout: 10_000 })
+        await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+        return p.evaluate((c) => {
+          const a = document.activeElement
+          // the selected view's name, without its digit cap (`<kbd aria-hidden>1</kbd>Overview`)
+          const tab = document.querySelector('[role="tablist"][aria-label="Workspace"] [role="tab"][aria-selected="true"]')?.cloneNode(true)
+          tab?.querySelectorAll('kbd').forEach((k) => k.remove())
+          return {
+            overview: tab?.textContent?.trim() ?? '',
+            focus: a?.closest(c) ? (a.closest('label')?.textContent?.replace(/\s+/g, ' ').trim() ?? a.tagName) : `${a?.tagName} ${a?.getAttribute('aria-label') ?? ''}`,
+            inCard: !!a?.closest(c),
+          }
+        }, SANDHI)
+      }
+      const closeSandhi = async () => {
+        await p.locator(`${SANDHI} button[aria-label="Close Sandhi Ladder"]`).click()
+        await p.locator(SANDHI).waitFor({ state: 'detached' })
+      }
+      await views.getByRole('tab', { name: 'Transit', exact: true }).click()
+      await p.locator('.view-transits.tr-root').waitFor()
+      const timeChip = p.locator('.idrow .hchip.acc')
+      const chipRole = await timeChip.evaluate((el) => ({ tag: el.tagName, name: el.getAttribute('aria-label') }))
+      await timeChip.click()
+      const fromChip = await sandhiAt()
+      await closeSandhi()
+      const chipBack = await timeChip.evaluate((el) => el === document.activeElement)
+      ctx.check(
+        chipRole.tag === 'BUTTON' && chipRole.name === `Time ${ACC}: birth-time sensitivity` && fromChip.overview.startsWith('Overview') && fromChip.inCard && chipBack,
+        `from Transit the header's Time chip (a ${chipRole.tag.toLowerCase()} named “${chipRole.name}”) shows the Overview (“${fromChip.overview}” selected) in the Sandhi state, the focus in the card (${fromChip.focus}); closing it hands the focus back to the chip (${chipBack})`,
+      )
+      await views.getByRole('tab', { name: 'Transit', exact: true }).click()
+      await p.locator('.view-transits.tr-root').waitFor()
+      await p.getByRole('button', { name: 'Command palette' }).click()
+      const dlg = p.getByRole('dialog', { name: 'Command palette' })
+      await dlg.waitFor()
+      await dlg.getByRole('combobox').fill('birth-time sensitivity')
+      const rowsSaid = await dlg.getByRole('option', { name: /^Birth-time sensitivity\s*(,|$)/ }).count()
+      await dlg.getByRole('option', { name: /^Birth-time sensitivity\s*(,|$)/ }).first().click()
+      await dlg.waitFor({ state: 'detached' })
+      const fromPalette = await sandhiAt()
+      await p.getByRole('button', { name: 'Command palette' }).click()
+      await dlg.waitFor()
+      await dlg.getByRole('combobox').fill('birth-time sensitivity')
+      const rowsOnOverview = await dlg.getByRole('option', { name: /^Birth-time sensitivity\s*(,|$)/ }).count()
+      await p.keyboard.press('Escape')
+      await dlg.waitFor({ state: 'detached' })
+      await closeSandhi()
+      ctx.check(
+        rowsSaid === 1 && rowsOnOverview === 1 && fromPalette.overview.startsWith('Overview') && fromPalette.inCard,
+        `⌘K Birth-time sensitivity from Transit (${rowsSaid} row; ${rowsOnOverview} on the Overview) shows the Overview (“${fromPalette.overview}” selected) in the Sandhi state, the focus in the card (${fromPalette.focus})`,
+      )
       ctx.check(errors.length === 0, `the reference instance logged no page errors${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`)
     } finally {
       await a.close().catch(() => undefined)
@@ -3480,7 +4574,7 @@ export async function run(ctx) {
       const PACKAGED = process.env['JYOTISH_APP']
       const a = await electron.launch({
         ...(PACKAGED ? { executablePath: PACKAGED } : {}),
-        args: PACKAGED ? [`--user-data-dir=${ud}`] : [APP_DIR, `--user-data-dir=${ud}`],
+        args: PACKAGED ? [`--user-data-dir=${ud}`, ...LAUNCH_SWITCHES] : [APP_DIR, `--user-data-dir=${ud}`, ...LAUNCH_SWITCHES],
         cwd: APP_DIR,
         env: { ...process.env, NODE_ENV: 'production', JYOTISH_E2E: '1' },
         timeout: 60_000,
@@ -3543,9 +4637,9 @@ export async function run(ctx) {
       await ctx.shot('defaults-notice-technical', first.p.locator('.defaults-notice'))
       await tech.locator('summary').click()
       await notice.getByRole('button', { name: 'Keep current' }).click()
-      await notice.waitFor({ state: 'detached' })
-      await first.p.getByText('Kept your current settings.').waitFor()
-      ctx.check(true, 'Keep current closes the notice and confirms')
+      const closed = await notice.waitFor({ state: 'detached' }).then(() => true, () => false)
+      const confirmed = await first.p.getByText('Kept your current settings.').waitFor().then(() => true, () => false)
+      ctx.check(closed && confirmed, `Keep current closes the notice and confirms (notice closed ${closed}, “Kept your current settings.” shown ${confirmed})`)
       await first.a.close()
       open.delete(first.a)
       const again = await start()

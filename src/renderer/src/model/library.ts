@@ -330,7 +330,7 @@ export function unknownTimeDashaNote(n: number, lagnaSeed: boolean, num: (s: str
     sub: `${num(String(n))} Viṃśottarī ${n === 1 ? 'seed' : 'seeds'}`,
     title:
       n === 1
-        ? 'Birth time unknown: the Moon gives one Viṃśottarī seed all day, but how much of its first Mahādaśā is left at birth depends on the time'
+        ? 'Birth time unknown: the Moon gives one Viṃśottarī seed all day, but how much of its first mahādaśā is left at birth depends on the time'
         : `Birth time unknown: ${num(String(n))} Viṃśottarī seeds over the birth date, one per nakṣatra the Moon passes through`,
   }
 }
@@ -870,6 +870,7 @@ export interface ActLayout {
    */
   ticks: { x: number; label: string | null; ys: Pieces }[]
   rows: ActRow[]
+  /** The now line's x: the half-pixel of today's, ⌊X(now)⌋ + 0.5, where a leader of a marker in that pixel starts too. */
   nowX: number
   /** The now line's drawn pieces: whole, unless an MD or AD label crosses it (`ActLabel.cross`), which it breaks around. */
   now: Pieces
@@ -1057,7 +1058,11 @@ export function layoutActivity(inp: {
   const tail = actTail(inp.keyText, measure)
   const X = (jd: number): number => G + ((jd - a) / (b - a)) * (W - G - tail)
   const yb = y0 + lanes.length * P
-  const nowX = Math.round(X(now)) + 0.5
+  /** A leader's x at the half-pixel of its marker's, so one that does not lean is drawn sharp. */
+  const snap = (x: number): number => Math.floor(x) + 0.5
+  // The now line on the half-pixel of today's x, as a leader is on its marker's (U7, ruling C69): a leader whose marker
+  // stands in this pixel starts on the line and leans away from it.
+  const nowX = snap(X(now))
   // Month ticks and their labels, dropped rather than clipped, clear of `today` and of each other; the year at January,
   // else on the first month of that year with room for it (`tickLabels`).
   const ticks = tickLabels(
@@ -1100,8 +1105,6 @@ export function layoutActivity(inp: {
   const IN_BOX = [4 - 10.5, 4 + 3.5] as const
   const OUT_BOX = [C - 10.5, C + 3.5] as const
   const leadY2 = C - 7.7 - ACT.lead
-  /** A leader's x at the half-pixel nearest its marker, so one that does not lean is drawn sharp. */
-  const snap = (x: number): number => Math.floor(x) + 0.5
   /** Whether a leader keeps 1.5 px from every other diamond and every other label (`inl` beside, `outs` under markers). */
   const leaderClear = (row: Base, own: Item, x1: number, y1: number, x2: number, inl: readonly Placed[], outs: readonly { x: number; w: number }[]): boolean => {
     const len = Math.hypot(x2 - x1, leadY2 - y1)

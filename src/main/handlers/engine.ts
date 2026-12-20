@@ -6,8 +6,7 @@
  * TIMEOUT, ENGINE_UNAVAILABLE.
  *
  * The eighteen instrument channels (docs/spec/redesign/IC.md §3, added by IC) follow the same pattern; each answers
- * NOT_IMPLEMENTED until its IR package fills in the engine entry (IC §7.1). A request with `prefetch: true` runs on
- * host B (`requestRole`, IC §8).
+ * its engine entry's value (IC §7). A request with `prefetch: true` runs on host B (`requestRole`, IC §8).
  *
  * `deps.engine` absent (unit tests that build the handlers alone): the in-process host, on the calling thread (the
  * caller has initialised the Swiss Ephemeris), loaded on first use so that main's bundle never loads the engine.

@@ -217,10 +217,12 @@ interface LaidStretch {
 
 /**
  * The strip, and under it `Expand` where the host passes `onExpand` (IN-sandhi §2): the intake's entry to the Overview's
- * Sandhi state (the host submits the sheet and calls `openSandhiState`, instruments/sandhi/open.ts). The drawing is
- * hidden from assistive technology (the sentence under it says it); the button is not.
+ * Sandhi state (the host submits the sheet and calls `openSandhiState`, instruments/sandhi/open.ts). `expandWait`: why
+ * Expand cannot act now (the strip is not the data as entered; SCOPE C134, U3 §1 The opening tab): it is drawn
+ * `aria-disabled` and stays operable, titled with why, and the host's `onExpand` says why. The drawing is hidden from
+ * assistive technology (the sentence under it says it); the button is not.
  */
-export function SensitivityStrip({ s, names, onExpand }: { s: SensitivityResult; names: SensitivityLanes; onExpand?: () => void }): React.JSX.Element | null {
+export function SensitivityStrip({ s, names, onExpand, expandWait = null }: { s: SensitivityResult; names: SensitivityLanes; onExpand?: () => void; expandWait?: string | null }): React.JSX.Element | null {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(400)
   const fontsGen = useFontsReady()
@@ -475,7 +477,7 @@ export function SensitivityStrip({ s, names, onExpand }: { s: SensitivityResult;
         )}
       </div>
       {onExpand && (
-        <button type="button" className="btn small" aria-label="Expand to the Sandhi Ladder" title="Open the Sandhi Ladder on the Overview" onClick={onExpand}>
+        <button type="button" className="btn small" aria-label="Expand to the Sandhi Ladder" aria-disabled={expandWait !== null || undefined} title={expandWait ?? 'Open the Sandhi Ladder on the Overview'} onClick={onExpand}>
           Expand
         </button>
       )}

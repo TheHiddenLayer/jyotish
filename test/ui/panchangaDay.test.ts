@@ -24,8 +24,8 @@ import {
   dayTenure,
   todayKey,
   windowHolds,
-  KSHAYA_FOLLOWS_WORD,
-  FOLLOWS_WORD,
+  KSHAYA_MONTH_WORD,
+  kshayaMonthTitle,
   LIMB_WORDS,
   MASA_SYSTEM_WORDS,
   PAKSHA_WORD,
@@ -60,6 +60,7 @@ import {
   nearBoundaryWords,
   durationHm,
   hourTicks,
+  dayScrollX,
   karanaParts,
   DS,
   STRIP,
@@ -265,6 +266,11 @@ describe('day scroll at the Today panel width (364 px)', () => {
     ],
     favour: [{ start: 2461381.755327375, end: 2461381.7866121647, text: 'Abhijit', title: '' }],
     measure,
+  })
+  it('dayScrollX is the layout’s own axis (IK §14, S15 item 97): the ticks stand on it, t0 at the gutter, t1 on the last pixel', () => {
+    const X = dayScrollX(out, SR, NSR)
+    expect(out.ticks).toEqual(hourTicks(SR, NSR, IST).map((t) => ({ x: Math.round(X(t.jd)) + 0.5, major: t.hour % 3 === 0 })))
+    expect([X(SR), X(NSR), X(SR - 1), X(NSR + 1)]).toEqual([out.gutter, 363, out.gutter, 363])
   })
   it('six lanes, no layout faults', () => {
     expect(out.errors).toEqual([])
@@ -505,7 +511,7 @@ describe('a karaṇa never carries Kṣaya, whatever the record says (U5 fix rou
   it('Devanagari mode: English connectives beside sa-Deva terms; no Hindi word, no lang="hi" or bare "sa" (w2r #6, #9)', async () => {
     type More = PartsModule & {
       VaraLine: (p: { c: Ctx; place: string; sunriseTitle: string }) => ReturnType<typeof createElement>
-      KshayaFollowsTag: (p: { mode: LabelMode }) => ReturnType<typeof createElement>
+      KshayaMonthTag: (p: { mode: LabelMode; name: number }) => ReturnType<typeof createElement>
       ChoghadiyaNow: (p: { c: Ctx }) => ReturnType<typeof createElement>
     }
     const m = (await import(/* @vite-ignore */ PARTS)) as More
@@ -534,7 +540,7 @@ describe('a karaṇa never carries Kṣaya, whatever the record says (U5 fix rou
       limbs: renderToStaticMarkup(createElement(m.DayLimbs, { c: c(day), withHora: true, withVara: true })),
       vara: renderToStaticMarkup(createElement(m.VaraLine, { c: c(day), place: 'Chennai', sunriseTitle: '' })),
       noSunrise: renderToStaticMarkup(createElement(m.VaraLine, { c: c({ ...day, sun: { sunrise: null, sunset: null, nextSunrise: null } } as unknown as DayPanchanga), place: 'Tromsø', sunriseTitle: '' })),
-      kshaya: renderToStaticMarkup(createElement(m.KshayaFollowsTag, { mode: 'hi' })),
+      kshaya: renderToStaticMarkup(createElement(m.KshayaMonthTag, { mode: 'hi', name: 9 })),
       chog: renderToStaticMarkup(createElement(m.ChoghadiyaNow, { c: c(day) })),
     }
     for (const [k, html] of Object.entries(htmls)) {
@@ -552,7 +558,11 @@ describe('a karaṇa never carries Kṣaya, whatever the record says (U5 fix rou
     // U5 f1 item 1 (W4): the engine's claim, `No sunrise at this place for <date>` (the date has no sunrise of its own),
     // which stays true on a §15.0.5 date where the Sun rises during the date for the next one; "on this date" was false there.
     expect(text(htmls.noSunrise)).toMatch(/no sunrise at this place for this date/)
-    expect(htmls.kshaya).toMatch(/<span lang="sa-Deva">क्षय<\/span> follows/)
+    // ruling C35: the kṣaya-month tag is the one term, never `kṣaya follows`; its title names the month dropped (Pauṣa,
+    // name 9, holds two saṃkrāntis, so Māgha is dropped), in IAST in every label mode
+    expect(htmls.kshaya).toMatch(/<span lang="sa-Deva">क्षय<\/span>/)
+    expect(text(htmls.kshaya)).toBe('क्षय')
+    expect(htmls.kshaya).toContain('title="Two saṃkrāntis fall in this lunar month, so it is the kṣaya māsa; the name Māgha is dropped from the year (almanacs differ in which name they drop)."')
     expect(text(htmls.chog)).toMatch(/^now अमृत until \d\d:\d\d · \u200b?then काल$/)
     // the Wednesday note: the kāla grid's key (IAST in every label mode: cohesion review, the requirement updated from
     // U5 w2r #6's `अभिजित्`, which stood beside the grid's `Abhijit`), then English
@@ -613,7 +623,7 @@ describe('U5 QA fix 1: qualifiers, rungs, durations, the favour lane and the axi
     ...Object.values(MASA_SYSTEM_WORDS),
     PAKSHA_WORD,
     SANKRANTI_WORD,
-    KSHAYA_FOLLOWS_WORD,
+    KSHAYA_MONTH_WORD,
   ]
   // The requirement updated (cohesion review 2): English mode wrote the terms in ASCII (`nakshatra`, `kshaya`) under
   // keys the chrome writes in IAST (`Nakṣatra`), so one screen spelt one word two ways. DESIGN §2.2: Sanskrit terms are
@@ -625,7 +635,7 @@ describe('U5 QA fix 1: qualifiers, rungs, durations, the favour lane and the axi
       const en = qual(q, 'en')
       const iast = qual(q, 'iast')
       expect(en, en.text).toEqual(iast)
-      if (en.lang === undefined && en.text !== 'kṣaya follows') expect(en.text, en.text).toMatch(/^[\x20-\x7e]+$/)
+      if (en.lang === undefined) expect(en.text, en.text).toMatch(/^[\x20-\x7e]+$/)
       // The requirement updated (U5 w2r #6; cohesion #5, U3.md §4): the Devanagari mode changes the script of Sanskrit
       // terms only. A term reads in Devanagari, tagged sa-Deva, with no Latin letter; an English word stays the same
       // English words, untagged, never a Hindi translation.
@@ -645,10 +655,12 @@ describe('U5 QA fix 1: qualifiers, rungs, durations, the favour lane and the axi
     expect(qual(RITU_SYSTEM_TRI.lunar, 'hi')).toEqual({ text: RITU_SYSTEM_WORDS.lunar, lang: undefined })
     for (const q of [...Object.values(LIMB_WORDS), ...Object.values(MASA_SYSTEM_WORDS), PAKSHA_WORD, SANKRANTI_WORD]) expect(qual(q, 'en'), q.iast).toEqual({ text: q.iast, lang: 'sa-Latn' })
     expect(qual(LIMB_WORDS.nakshatra, 'en').text).toBe('nakṣatra')
-    // The month flag: the term in the mode's script, then the English `follows` (KshayaFollowsTag).
-    expect(qual(KSHAYA_FOLLOWS_WORD, 'en')).toEqual({ text: 'kṣaya', lang: 'sa-Latn' })
-    expect(qual(KSHAYA_FOLLOWS_WORD, 'hi')).toEqual({ text: 'क्षय', lang: 'sa-Deva' })
-    expect(FOLLOWS_WORD).toBe('follows')
+    // The kṣaya-month tag (ruling C35): the one term in the mode's script (KshayaMonthTag), no English connective; the
+    // title names the dropped month, the one after the kept one, wrapping Phālguna (11) to Caitra (0)
+    expect(qual(KSHAYA_MONTH_WORD, 'en')).toEqual({ text: 'kṣaya', lang: 'sa-Latn' })
+    expect(qual(KSHAYA_MONTH_WORD, 'hi')).toEqual({ text: 'क्षय', lang: 'sa-Deva' })
+    expect(kshayaMonthTitle(11)).toBe('Two saṃkrāntis fall in this lunar month, so it is the kṣaya māsa; the name Caitra is dropped from the year (almanacs differ in which name they drop).')
+    expect(kshayaMonthTitle(7)).toContain('the name Mārgaśīrṣa is dropped')
     expect(connectivesOf('en').pada).toBe('pāda')
     expect(connectivesOf('iast').pada).toBe('pāda')
   })
@@ -1732,6 +1744,25 @@ describe('U5 f3, f4: the day holds now by its window; Today is the engine’s re
     expect([dayHolds(r, at3), dayHolds(r, sr - 1 / 86_400), dayHolds(r, sr)]).toEqual([true, true, false])
     // the engine's own record at that sunrise is the date's, as `dayTenure` says
     expect(instantRec(TROMSO, sr).window).toEqual(day('2027-01-19', TROMSO).window)
+  })
+
+  it('the Nakṣatra’s line breaks after its separator, and `lord Sa` holds whole (U5 Separators; detail-QA round 1: the separator and its break sat in one nowrap run, so Uttarabhādrapadā’s line ran under the end column at 1280)', async () => {
+    const m = await load<PartsF>('DayParts')
+    const { readFileSync } = await import('node:fs')
+    // Chennai 2026-12-18 03:09 IST: Uttarabhādrapadā holds now, the longest line with its gloss
+    const now = jdOf('2026-12-17T21:39:00Z')
+    const rec = instantRec(CHENNAI, now)
+    const h = html(createElement(m.DayLimbs, { c: m.dayCtx(rec, now, dayPanchangaZone(rec), 'iast', D, 'amanta') }))
+    expect(limbs(h).find((r) => r.k === 'Nakṣatra')?.main).toBe('Uttarabhādrapadā उत्तरभाद्रपदा · lord Sa')
+    // the dot follows the gloss with no space, so no line starts with it; the zero-width space after it is the break;
+    // `lord` and its graha hold together
+    expect(h).toMatch(/उत्तरभाद्रपदा<\/span><span class="dp-lord"><span class="sep" aria-hidden="true">·<\/span>\u200b<span class="nowrap">/)
+    expect(text(/<span class="nowrap">(.*?)<\/div>/.exec(h.slice(h.indexOf('class="dp-lord"')))?.[1] ?? '')).toBe('lord Sa')
+    // no rule keeps the lord's run, which holds that break, on one line
+    const css = readFileSync(resolve('src/renderer/src/styles/views/panchanga.css'), 'utf8')
+    const rules = [...css.matchAll(/[^{}]*\.dp-lord\s*\{([^}]*)\}/g)].map((x) => x[1])
+    expect(rules.length).toBeGreaterThan(0)
+    for (const r of rules) expect(r).not.toMatch(/white-space/)
   })
 
   it('Tromsø 2026-12-20 12:00 CET (no sunrise of its own): the limbs holding now are Bharaṇī, Śiva and Viṣṭi (Bhadrā), each ending after 12:00', async () => {

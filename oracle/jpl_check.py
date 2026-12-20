@@ -21,7 +21,8 @@ Sources (docs/spec/astro-core.md, "AC"):
   0.2"; LAHIRI_ICRC CRC/RP-1961 rows within 0.4"; the 1950 IAE-1989 row informational, 0.7"); the "SE production"
   column is a regression value printed to 0.0001".
 - AC §2.3 / §2.5: LAHIRI puts Spica about 1' short of 180 deg (SE-GEN 2.8.5: 179d58'58" in 2000); the §2.5 table gives
-  the sidereal Spica longitude at four dates; TRUE_CITRA keeps Spica at exactly 180 deg.
+  the sidereal Spica longitude at four dates; TRUE_CITRA keeps Spica at 180 deg plus its own light deflection, which
+  the ayanamsa leaves out (AC §2.2.1, Port-C ruling C1).
 
 What is independent of the app: positions come from JPL DE440 (oracle/de440s.bsp) through skyfield's own
 light-time / aberration / deflection / IAU 2006 precession / IAU 2000A nutation; JDs of the reference dates are
@@ -297,10 +298,13 @@ def main():
         # Spica: app's ayanamsa against the DE440 apparent place of Spica.
         stat("Spica Lahiri", "Spica: app sid. vs DE440 - app ayan", TOL_SPICA).add(
             signed_diff(x["spica_lahiri"], de["true"]["Spica"][i] - x["ayan_true"]) * 3600.0, where)
-        stat("Spica TRUE_CITRA", "TRUE_CITRA: DE440 Spica - app ayan = 180", TOL_SPICA).add(
-            signed_diff(180.0, de["true"]["Spica"][i] - x["ayan_true_citra"]) * 3600.0, where)
-        stat("Spica TRUE_CITRA app", "TRUE_CITRA: app Spica sidereal = 180", TOL_REGRESSION).add(
-            signed_diff(x["spica_true_citra"], 180.0) * 3600.0, where)
+        # AC §2.2.1 (C1): the TRUE_CITRA ayanamsa leaves out Spica's light deflection d (SE's, from the app side), so an
+        # apparent Spica, DE440's and the app's, stands at 180 deg + d.
+        d = x["spica_deflection"]
+        stat("Spica TRUE_CITRA", "TRUE_CITRA: DE440 Spica - app ayan = 180 + d", TOL_SPICA).add(
+            signed_diff(180.0 + d, de["true"]["Spica"][i] - x["ayan_true_citra"]) * 3600.0, where)
+        stat("Spica TRUE_CITRA app", "TRUE_CITRA: app Spica sidereal = 180 + d", TOL_REGRESSION).add(
+            signed_diff(x["spica_true_citra"], 180.0 + d) * 3600.0, where)
         # AC §2.2: true - mean ayanamsa is the nutation in longitude.
         stat("nutation", "app (true - mean ayan) vs IAU2000A dpsi", TOL_NUTATION).add(
             (x["ayan_true"] - x["ayan_mean"]) * 3600.0 - de["dpsi_arcsec"][i], where)

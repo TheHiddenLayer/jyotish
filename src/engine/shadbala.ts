@@ -658,9 +658,13 @@ export interface StrengthInput {
   yuddha: readonly YuddhaPair[]
 }
 
+/**
+ * The reserved Ceṣṭā settings (strength §B4, §B11), named by their Settings catalogue words ("Ceṣṭā mean model",
+ * "Ceṣṭā method") with no spec id (SCOPE C46): the Sūryāntara dial quotes these words in its empty Ceṣṭā cell.
+ */
 function reservedProblem(s: StrengthSettings): string | null {
-  if (s.shadbala.cheshta.meanModel !== 'meeus') return 'cheshta.meanModel = suryaSiddhanta is reserved and not specified (strength §B4)'
-  if (s.shadbala.cheshta.method !== 'kendra') return 'cheshta.method = motionState is reserved and not specified (strength §B4)'
+  if (s.shadbala.cheshta.meanModel !== 'meeus') return 'the Sūrya Siddhānta Ceṣṭā mean model is reserved and not specified'
+  if (s.shadbala.cheshta.method !== 'kendra') return 'the motion-state Ceṣṭā method is reserved and not specified'
   return null
 }
 

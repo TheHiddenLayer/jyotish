@@ -46,7 +46,8 @@ cites its spec section.
 - `requireResolved(r)` narrows the result or throws `TimeError('TIME_UNRESOLVED')`. Out-of-range civil dates
   (outside 1800-02-01 .. 2399-11-30) throw `TimeError('DATE_OUT_OF_RANGE')`.
 - LMT-era IANA times use the birthplace longitude by default (astro-core §4.4). Indian zones before 1956 return
-  `historicalAlternatives` and a warning.
+  `historicalAlternatives` and a warning: each clock within its period and, for Calcutta and Bombay time, within 50 km
+  of the city (§4.5, Port-C ruling C87; the table and the test in `@shared/constants` `indiaClocksOffered`).
   - `isLmtEra` requires `hasLmtLine(zone)`, so `UTC` and `Etc/*` are never treated as LMT (Review log 8).
   - Gaps, overlaps and single solutions are all tested with `effectiveOffsetFn(zone, lon, policy)`, which is the
     birthplace clock during the LMT era (Review log 9). `civilNoonOffset(place, date, s)` is that clock's offset
@@ -79,16 +80,21 @@ cites its spec section.
   - `bhavaOf(lon, sandhis)`, `wholeSignHouse`.
   - `computeHouses(...)` returns `HousesResult` and pushes `HOUSES_POLAR_FALLBACK` warnings.
 - Sun:
-  - `nextSunEvent(jd, geo, s, 'rise'|'set')` returns `null` when circumpolar.
+  - `nextSunEvent(jd, geo, s, 'rise'|'set')` returns `null` for SE's flag −2 (circumpolar) and when a refracted
+    search's march (astro-core §6.2.1 rule 7) finds no accepted event within 2 d.
   - `sunriseOnCivilDate`, `sunriseBefore` (the sunrise that starts the Hindu day containing `jdUt`),
     `sunTimesOnCivilDate`, `hinduDayAt(jdUt)` (includes the vara).
   - The definition comes from `core.sunrise.definition`, default `hinduGeometric`.
-  - Raw SE rise times vary by up to ~0.17 s with the search start, and a Hindu-rising search started < ~10 min
-    after a sunrise can return a wrong next sunrise. So every sunrise comes from the **canonical search**
+  - SE's slow search (astro-core §6.2, C51) halves each crossing on a 2-h grid that starts 2 h before the search
+    start, so raw SE rise times vary by up to 2 × 6.9 ms with the search start (before C51 the fast search varied by
+    ~0.17 s, and a Hindu-rising search started < ~10 min after a sunrise could return a wrong next sunrise). So
+    every sunrise comes from the **canonical search**
     (astro-core §6.2 Review log 7): one `nextSunEvent` per local-mean day from `A(n) = (n − 0.75) − lon/360`
     (18:00 LMT before day n), via `canonicalSunrise(n)`, `sunriseWindowOf(t)`, `nextSunriseAfter(sr)`. The sunset
     is `nextSunEvent(sunrise, 'set')`. The same day's sun times are then bit-identical from any instant, and
-    identical to the Python oracle's. Do not call `nextSunEvent` for a sunrise from any other start.
+    identical to the Python oracle's under one ΔT (astro-core §6.3 "ΔT"), which sets SE's slow search too
+    (oracle/py/astro.py `_se_event`, oracle/py/panchanga.py `_rise_set`). Do not call `nextSunEvent` for a sunrise
+    from any other start.
   - Vara = `varaOfSunrise(sr, lon, k)` = `(floor(sr + 0.75 + lon/360) + 1 + k) mod 7`, where `k = dateLineShift`
     is 0 except where the civil date is a whole day from local mean time, as at Kiritimati and Apia.
     `sunriseOnCivilDate` searches LMT date D − k. `GeoPosition.dateLineShift` carries k, and `computeChart` sets

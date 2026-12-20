@@ -29,7 +29,11 @@
   height: 100vh;
   /* Clipped, not hidden: a hidden box is still a scroll container, and zoomed to a fraction (110 %, 150 %) its rows
      overrun it by a device pixel, so focusing a control on the bottom row (the status bar's "+n") scrolled the whole
-     shell up by that pixel. A clipped box never scrolls: only the content region does (window fit, DESIGN §2.3). */
+     shell up by that pixel. A clipped box never scrolls: only the content region does (window fit, DESIGN §2.3).
+     Positioned, so it is the containing block of every absolutely positioned box in it (a `.visually-hidden` word, a
+     popover): one placed past the window is clipped here, never widening the page (IK green: with eight chart tabs at
+     1440 × 900 a tab's hidden words, beyond the strip, gave the window both scroll bars and cut the status bar). */
+  position: relative;
   overflow: clip;
   background: var(--bg-canvas);
 }
@@ -177,16 +181,22 @@
 /* The tabs shrink by their names only (`.tab-t`); a tab never goes below its porthole, sign pair, time chip and ×. When
    even those do not fit (many tabs, or a 200 % window), the strip scrolls sideways rather than laying a tab over its
    neighbour (q3 final-check: at 200 % the × sat on `Aq` and the name was gone); its scrollbar is hidden, a focused tab
-   scrolls itself into view, and the 3 px inline padding (taken back by the margin) keeps the selected tab's shadow. */
+   scrolls itself into view, and the inline padding (taken back by the margin) keeps the selected tab's shadow: 3 px on
+   the left, and on the right the 2 px of the gap before the + button. The strip clips at its padding box, so a tab it
+   scrolls past is drawn up to the +'s edge and never into its box (review 2 of Port-C: a 3 px right padding put the
+   clip edge 1 px into the +'s box). Every box stands where the 3 px padding put it; only that clip edge moved.
+   Positioned: a tab's hidden words (`.visually-hidden`, absolute) stand in the strip's own overflow and scroll with
+   their tab, never at the place the unscrolled strip would put them, past the window. */
 .ctab-list {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
   min-width: 0;
   flex: 0 1 auto;
   height: 100%;
-  margin: 0 -3px;
-  padding: 0 3px;
+  margin: 0 -2px 0 -3px;
+  padding: 0 2px 0 3px;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
@@ -276,6 +286,12 @@
   height: 16px;
   border: 1px dashed var(--text-4);
   border-radius: 50%;
+}
+
+/* An opening tab's porthole place (Toolbar, workspace `OpeningTab`; SCOPE C129): held empty while the chart is computed,
+   so the name does not move when the Moon lands. No ring: the dashed one says the phase varies. */
+.tab-ph.wait {
+  border-color: transparent;
 }
 
 /* The close glyph's box is the prototype's 12 × 12; `::after` widens the hit area by 4 px on every side (20 × 20). */
@@ -938,6 +954,19 @@ button.hchip:hover {
   box-shadow: inset 0 0 0 1px var(--accent-line);
 }
 
+/* A section an opening tab cannot show yet (U3 §1 The opening tab; ViewBar `only`): the disabled ink, no hover fill. */
+.sec[aria-disabled='true'],
+.sec[aria-disabled='true']:hover {
+  background: transparent;
+  color: var(--text-4);
+  cursor: default;
+}
+
+.sec[aria-disabled='true'] kbd {
+  color: var(--text-4);
+  box-shadow: inset 0 0 0 1px var(--line-faint);
+}
+
 .vdiv {
   flex: none;
   width: 1px;
@@ -1162,6 +1191,16 @@ button.hchip:hover {
   color: var(--text-1);
 }
 
+/* The Pañcāṅga Orrery's inspector section (S15-A1): the cycles' udaya words, one a line. Here, not in views/panchanga.css:
+   the inspector stands outside the .view-panchanga root, and view sheets are scoped under their root (css-scope test). */
+.inspector .orr-ins {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* ------------------------------------------------------------------ time bar (48) */
 
 .timebar {
@@ -1311,6 +1350,31 @@ button.lvl.chain-unk:hover {
   color: var(--text-2);
 }
 
+/* Every level's lord box as wide as the widest of the nine lords in the label script, and its end date as wide as the
+   widest uniform-digit date in the display's numerals (TimeBar `Widest`, `data-widest`: one per line, laid out
+   invisibly under the shown text, no height), so the running PD that lands after the first paint takes exactly its
+   pending slot's room and the strips beside the chain never move (U1 Time bar). Generated content: no text node,
+   accessible name or reading order has it (visibility: hidden). */
+.lvl .lord[data-widest],
+.lvl .until b[data-widest] {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.lvl .lord[data-widest]::after,
+.lvl .until b[data-widest]::after {
+  content: attr(data-widest);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre;
+}
+
+/* The pending PD slot's lord and date (TimeBar `PdSlot`): laid out, never drawn. */
+.lvl .tb-tpl {
+  visibility: hidden;
+}
+
 .el {
   height: 2px;
   margin-top: 5px;
@@ -1340,6 +1404,35 @@ button.lvl.chain-unk:hover {
 .tb-events {
   flex: 1 1 0;
   border-left: 1px solid var(--line-faint);
+}
+
+/* A strip that gives way beside the view instant (U1 Time bar, give-way; TimeBar `useStripsFit` sets `data-strips`):
+   out of flow with its padding and rule, so the chain, the instant and the ← → buttons keep their places; it draws
+   nothing (its width reads 0, so `Strip` draws no picture) and keeps its accessible name, as `.visually-hidden` text
+   does. Its flex grow stays as set above: the measure reads it. */
+.timebar[data-strips='ribbon'] .tb-events,
+.timebar[data-strips='none'] :is(.tb-ribbon, .tb-events) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  border: 0;
+}
+
+/* With both strips given way nothing in the bar grows: this empty spacer takes the free room after the instant, so the
+   Now pill and the ← → buttons, ordered after it, keep the bar's end as in every other state (U1 Time bar, give-way).
+   It is a pseudo-element, never a child of the bar, so `useStripsFit` (which measures the children and their margins)
+   reads the same room whichever strips are drawn; an auto margin on the buttons would be measured as their own. */
+.timebar[data-strips='none']::after {
+  content: '';
+  flex: 1 1 0;
+}
+
+.timebar[data-strips='none'] :is(.cursor-pill, .tb-nav) {
+  order: 1;
 }
 
 .tl {

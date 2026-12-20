@@ -1,13 +1,16 @@
 /**
  * The scene audits and their registry (INSTRUMENTS §1.3, §1.14, A7; INSTRUMENTS-PORT §4.11 "audit" and the closing
- * pass's "frames"): a planted overlap, clip, crossing and small text are each counted; every built-in frame (F1–F6 and
+ * pass's "frames"): a planted overlap, clip, crossing and small text are each counted; a drawn `+N` after a figure on
+ * its line is named (SCOPE C86: `12 · +1` fails, `lead there · +1` passes); every built-in frame (F1–F6 and
  * radial time) is read back from the drawn geometry, counted per frame, F5 on both axes at every vertex of a strand (a
  * strand drawn late, or with one wrong vertex, is read as wrong); a mark its frame cannot read, or that names a frame
  * the scene does not register, fails; the registry keeps frame times and first paint across a replace, makes an entry
- * pending (never passing) from a scene's commit to its audits, keeps the view requests the cache sends, and the e2e's
- * p95 never reads an empty sample. The e2e's own readings (test/e2e/lib/instruments.mjs, written from INSTRUMENTS §1.2)
+ * pending (never passing) from a scene's commit to its audits, keeps the view requests the cache sends and the series
+ * a view read from entries it did not ask (with when each was sent), names each first paint a mount's or a showing's,
+ * keeps the tab's shared selection and hover a card saw, and the e2e's p95 never reads an empty sample. The e2e's own readings (test/e2e/lib/instruments.mjs, written from INSTRUMENTS §1.2)
  * agree with the kit's: a circular frame's error is an angle (F3 included, across its start), a strand is read at every
- * vertex on both axes, and the view switch's "nothing moved" is a multiset of what stood.
+ * vertex on both axes, and the view switch's "nothing moved" is a multiset of what stood, its straight strokes read
+ * by line as the stretches they ink.
  */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -18,12 +21,16 @@ import {
   auditPasses,
   auditScene,
   markPending,
+  plusAfterFigure,
   readFrames,
   recordFirstPaint,
   recordFrame,
+  recordShared,
+  recordViewHit,
   recordViewRequest,
   registerInstrument,
   unregisterInstrument,
+  type DrawnRun,
   type InstrumentVerify,
 } from '../../../../src/renderer/src/instruments/kit/audit'
 import { angleError, circlePoint, circleTheta, lonStrandPath, lonY, polar, radialR, rulerX, timeX, type CircleFrame, type LonFrame, type RadialTimeFrame, type RulerFrame, type TimeFrame } from '../../../../src/renderer/src/instruments/kit/frames'
@@ -110,6 +117,51 @@ describe('planted defects are each counted', () => {
     expect(a.small).toBe(1)
     expect(a.problems).toContain('small: “Su” is 9.5 px (≥ 10)')
     expect(auditPasses(a)).toBe(false)
+  })
+})
+
+describe('a drawn +N after a figure on its line (SCOPE C86)', () => {
+  /** A one-line run at 12 px, 6 px a character from x, its box 12 px tall from y. */
+  const run = (text: string, x: number, y = 0, size = 12): DrawnRun => {
+    const b = { x0: x, y0: y, x1: x + 6 * [...text].length, y1: y + size }
+    return { text, first: b, last: b, size }
+  }
+  const PROBLEM = (plus: string, before: string): string => `plus: “${plus}” follows “${before}” on its line, read as an addend (end the rung in a word, or N not drawn; SCOPE C86)`
+
+  it('a planted `12 · +1` fails; `lead there · +1` passes', () => {
+    expect(plusAfterFigure([run('12 · +1', 0)])).toEqual([PROBLEM('+1', '12')])
+    expect(plusAfterFigure([run('all 12 bhāvas lead there · +1', 0)])).toEqual([])
+    // the river's case, and Devanagari figures on both sides
+    expect(plusAfterFigure([run('9 ⟲ · 3 ⇄ 12 · +1', 0)])).toEqual([PROBLEM('+1', '9 ⟲ · 3 ⇄ 12')])
+    expect(plusAfterFigure([run('३ ⇄ १२ · +१', 0)])).toEqual([PROBLEM('+१', '३ ⇄ १२')])
+    // a trial's last rung ends in a figure too
+    expect(plusAfterFigure([run('Trial +4:12 · +1', 0)])).toEqual([PROBLEM('+1', 'Trial +4:12')])
+  })
+
+  it('only a word of its own is a +N: an offset, a signed clock and a sum are not', () => {
+    expect(plusAfterFigure([run('UTC+05:30', 0), run('12 +1:00', 80), run('3+1', 160), run('Trial +4:12', 240)])).toEqual([])
+  })
+
+  it('a +N in a text of its own reads the nearest text before it on its line, within 2 em', () => {
+    // `3 ⇄ 12 · ` ends at 54 px; `+1` 6 px on (½ em) fails; 24 px on (2 em) fails; 24.5 px on passes
+    expect(plusAfterFigure([run('3 ⇄ 12 · ', 0), run('+1', 60)])).toEqual([PROBLEM('+1', '3 ⇄ 12')])
+    expect(plusAfterFigure([run('3 ⇄ 12', 0), run('+1', 36 + 24)])).toEqual([PROBLEM('+1', '3 ⇄ 12')])
+    expect(plusAfterFigure([run('3 ⇄ 12', 0), run('+1', 36 + 24.5)])).toEqual([])
+    // on another line (its middle outside the text's box) it reads nothing there
+    expect(plusAfterFigure([run('3 ⇄ 12', 0, 0), run('+1', 40, 14)])).toEqual([])
+    // the nearest one counts: a word between the figure and the +N passes
+    expect(plusAfterFigure([run('3 ⇄ 12', 0), run('drawn', 40), run('+1', 74)])).toEqual([])
+    expect(plusAfterFigure([run('drawn', 0), run('12', 34), run('+1', 50)])).toEqual([PROBLEM('+1', '12')])
+    // a text after the +N, or overlapping it by more than 0.5 px, is not before it
+    expect(plusAfterFigure([run('+1', 0), run('12', 16)])).toEqual([])
+    expect(plusAfterFigure([run('12', 0), run('+1', 11)])).toEqual([])
+    expect(plusAfterFigure([run('12', 0), run('+1', 11.5)])).toEqual([PROBLEM('+1', '12')])
+  })
+
+  it('a text on two lines is read where it ends; a +N text where it begins', () => {
+    const wrapped: DrawnRun = { text: 'width = weight · height = 12', first: { x0: 0, y0: 0, x1: 120, y1: 12 }, last: { x0: 0, y0: 14, x1: 60, y1: 26 }, size: 12 }
+    expect(plusAfterFigure([wrapped, run('+12', 70, 14)])).toEqual([PROBLEM('+12', 'width = weight · height = 12')])
+    expect(plusAfterFigure([wrapped, run('+12', 130, 0)])).toEqual([])
   })
 })
 
@@ -349,6 +401,12 @@ interface E2eMark {
   key: string | null
   points: [number, number][] | null
 }
+/** The drawing as `switchRun` reads it (test/e2e/lib/instruments.mjs `standsWhereItStood`). */
+interface Standing {
+  marks: string[]
+  strokes: { id: string; key: string; ux: number; uy: number; c: number; spans: [number, number][] }[]
+  texts: number[][]
+}
 interface E2e {
   p95: (xs: readonly number[]) => number
   valueOf: (def: SceneFrame, p: readonly [number, number]) => number
@@ -356,7 +414,7 @@ interface E2e {
   readingError: (def: SceneFrame, expected: number | { t: number; lon: number }, p: readonly [number, number]) => ReadingErr
   pathVertices: (d: string) => [number, number][][] | null
   frameProblems: (def: SceneFrame, marks: readonly E2eMark[], o: { values?: Record<string, number | { t: number; lon: number }>; lonAt?: Record<string, (t: number) => number>; tol: number; tolSec?: number }) => string[]
-  standsWhereItStood: (before: readonly string[], after: readonly string[]) => string[]
+  standsWhereItStood: (before: Standing, after: Standing) => string[]
 }
 let E: E2e
 let e2eP95: E2e['p95']
@@ -472,10 +530,23 @@ describe("the e2e's readings agree with the kit's (INSTRUMENTS §1.2, written tw
   })
 
   it('the view switch’s "nothing moved": every element that stood before stands after (added ones are free; a moved one is named)', () => {
-    const before = ['text 10 20 start', 'line.inst-tk 1.00 2.00 0.00 9.00', 'line.inst-tk 1.00 2.00 0.00 9.00']
-    expect(E.standsWhereItStood(before, [...before, 'rect.inst-seg-a 0.00 0.00 5.00 5.00'])).toEqual([])
-    expect(E.standsWhereItStood(before, ['text 10 20 start', 'line.inst-tk 1.00 2.00 0.00 9.00', 'line.inst-tk 1.50 2.00 0.00 9.00'])).toEqual(['line.inst-tk 1.00 2.00 0.00 9.00'])
-    expect(E.standsWhereItStood(before, [])).toEqual(before)
+    // marks by their signature, a multiset; straight strokes by their line, as the stretches the strokes of one class on
+    // it ink (SCOPE C61, C76: e2eHelpers.test.ts holds the knock-out)
+    const tick = (lo: number, hi: number, c = 1) => ({ id: 'line.inst-tk', key: `0.0000 1.0000 ${c.toFixed(2)}`, ux: 0, uy: 1, c, spans: [[lo, hi]] as [number, number][] })
+    const before: Standing = { marks: ['text 10 20 start', 'circle 4,4 2×2', 'circle 4,4 2×2'], strokes: [tick(0, 9), tick(0, 9, 3)], texts: [] }
+    const added: Standing = { marks: [...before.marks, 'rect.inst-seg-a 0.00 0.00 5.00 5.00'], strokes: [...before.strokes, tick(0, 9, 2)], texts: [] }
+    expect(E.standsWhereItStood(before, added)).toEqual([])
+    // a circle moved half a pixel, the tick at 3 moved off its line, the tick at 1 grown 3 px
+    expect(E.standsWhereItStood(before, { marks: ['text 10 20 start', 'circle 4,4 2×2', 'circle 4.5,4 2×2'], strokes: [tick(0, 12), tick(0, 9, 3.5)], texts: [] })).toEqual([
+      'circle 4,4 2×2',
+      'line.inst-tk on 0.0000 1.0000 1.00, 9.00–12.00 inked anew',
+      'line.inst-tk on 0.0000 1.0000 3.00, 0.00–9.00 no longer inked',
+    ])
+    expect(E.standsWhereItStood(before, { marks: [], strokes: [], texts: [] })).toEqual([
+      ...before.marks,
+      'line.inst-tk on 0.0000 1.0000 1.00, 0.00–9.00 no longer inked',
+      'line.inst-tk on 0.0000 1.0000 3.00, 0.00–9.00 no longer inked',
+    ])
   })
 })
 
@@ -499,7 +570,7 @@ describe('the registry (A7)', () => {
     expect(reg['demo']).toMatchObject({ pending: true, problems: [NOT_AUDITED], frameMs: [], frameCount: 0, firstPaintMs: null, noon: null })
     expect(auditPasses(reg['demo']!)).toBe(false)
     const s = scene((sb) => sb.frame('F6', { kind: 'ruler', f: { x0: 0, P: 300 } }))
-    const noon = { ends: ['Cn 16°28′'], values: [{ graha: 'Mo' as const, format: 'D°MM′ in sign' as const, text: '22°10′' }] }
+    const noon = { ends: ['Cn 16°28′'], values: [{ graha: 'Mo' as const, format: 'D°MM′ in sign' as const, text: '22°10′' }], instants: [] }
     registerInstrument('demo', auditScene(s), { nodes: 12, problems: [], frames: s.frames, noon })
     expect(reg['demo']).toMatchObject({ pending: false, problems: [], nodes: 12, noon })
     expect(auditPasses(reg['demo']!)).toBe(true)
@@ -512,17 +583,23 @@ describe('the registry (A7)', () => {
 
   it('frame times and first paint recorded before the first audit make the entry; a register keeps them', () => {
     g.window = {}
-    recordFirstPaint('demo', 40)
+    recordFirstPaint('demo', 40, 'mount')
     for (let i = 1; i <= 20; i++) recordFrame('demo', i)
     const reg = g.window.__verify!.instruments
-    expect(reg['demo']).toMatchObject({ pending: true, firstPaintMs: 40 })
+    expect(reg['demo']).toMatchObject({ pending: true, firstPaintMs: 40, firstPaintFrom: 'mount' })
+    const seq = reg['demo']!.firstPaintSeq
+    expect(seq).toBeGreaterThan(0)
     const s = scene((sb) => sb.frame('F6', { kind: 'ruler', f: { x0: 0, P: 300 } }))
     const a = auditScene(s)
     registerInstrument('demo', a, { nodes: 12, problems: ['tnum: “1”'], frames: s.frames, noon: null })
     expect(reg['demo']).toMatchObject({ nodes: 12, problems: ['tnum: “1”'], firstPaintMs: 40, frameDefs: { F6: { kind: 'ruler' } }, pending: false })
-    recordFirstPaint('demo', 90)
+    recordFirstPaint('demo', 90, 'show')
     registerInstrument('demo', a, { nodes: 14, problems: [], frames: s.frames, noon: null })
-    expect(reg['demo']!.firstPaintMs).toBe(40)
+    expect(reg['demo']).toMatchObject({ firstPaintMs: 40, firstPaintFrom: 'mount', firstPaintSeq: seq })
+    // a drawing that does not say which it was: not said (null), a newer paint on the page
+    recordFirstPaint('other', 12)
+    expect(reg['other']).toMatchObject({ firstPaintMs: 12, firstPaintFrom: null, firstPaintSeq: seq + 1 })
+    delete reg['other']
     expect(reg['demo']!.frameMs).toHaveLength(20)
     expect(reg['demo']!.nodes).toBe(14)
     expect(e2eP95(reg['demo']!.frameMs)).toBe(19)
@@ -549,6 +626,26 @@ describe('the registry (A7)', () => {
     for (let i = 0; i < FRAME_WINDOW + 10; i++) recordViewRequest(`r${i}`, i)
     expect(v.__verify.viewRequests).toHaveLength(FRAME_WINDOW)
     expect(v.__verify.viewRequests[0]).toEqual({ at: 10, label: 'r10' })
+  })
+
+  it('keeps the last 600 series a view read from entries it did not ask, each with the instant its entry was sent', () => {
+    expect(() => recordViewHit('vimshottari', 5, 1)).not.toThrow()
+    g.window = {}
+    recordViewHit('vimshottari', 12.5, 3)
+    const v = g.window as unknown as { __verify: { viewHits: { at: number; label: string; sentAt: number }[] } }
+    expect(v.__verify.viewHits).toEqual([{ at: 12.5, label: 'vimshottari', sentAt: 3 }])
+    for (let i = 0; i < FRAME_WINDOW + 10; i++) recordViewHit(`r${i}`, i, 0)
+    expect(v.__verify.viewHits).toHaveLength(FRAME_WINDOW)
+  })
+
+  it('keeps the tab’s shared selection and hover as a card of each instrument last saw them, as JSON', () => {
+    expect(() => recordShared('karaka', null, null)).not.toThrow()
+    g.window = {}
+    recordShared('karaka', { kind: 'planet', id: 'Su' }, null)
+    const v = g.window as unknown as { __verify: { shared: Record<string, { selection: string; hover: string }> } }
+    expect(v.__verify.shared['karaka']).toEqual({ selection: '{"kind":"planet","id":"Su"}', hover: 'null' })
+    recordShared('karaka', null, { kind: 'planet', id: 'Mo' })
+    expect(v.__verify.shared['karaka']).toEqual({ selection: 'null', hover: '{"kind":"planet","id":"Mo"}' })
   })
 
   it('the e2e p95 is the nearest rank, and an empty sample is an error, never 0 ms', () => {

@@ -4,13 +4,15 @@
  *
  * The search is the ledger's reference algorithm (transits §3.2–§3.5) with the kakṣyā classifier of 96 classes, 3°45′
  * each: the body is sampled on a grid anchored at the request instant, a change of the geocentric motion predicate in a
- * grid interval is located by bisection and splits it, and in each piece a change of class is one crossing, refined by
- * the reference bisection to 1 ms. Under topocentric positions a grid interval of Ma–Sa where the parallax can turn the
- * body (a wobble interval, §2.4.1) is also split on a 22.5-min sub-grid, so that a slot entered and left again inside
- * the wobble is found. The first crossing whose new slot's lord gave the body a bindu is the answer. The slot the body
- * stands in at the request instant is its initial state, not an entry (§2.2).
+ * grid interval is located by bisection and splits it, and in each piece a change of class is one crossing. A crossing
+ * whose new slot's lord gave the body a bindu is refined by the reference bisection to 1 ms; one into a slot without a
+ * bindu is never returned, so it is not refined (§2.4, "Refining only the candidates"). Under topocentric positions a
+ * grid interval of Ma–Sa where the parallax can turn the body (a wobble interval, §2.4.1) is also split on a 22.5-min
+ * sub-grid, so that a slot entered and left again inside the wobble is found. The first crossing whose new slot's lord
+ * gave the body a bindu is the answer. The slot the body stands in at the request instant is its initial state, not an
+ * entry (§2.2).
  */
-import type { AvContributor, CalcSettings, ChartResult, GeoPosition, JdUt, NextKakshyaBindu, NextKakshyaBinduRequest, SevenPlanetId } from '@shared/types'
+import type { AvContributor, CalcSettings, ChartResult, GeoPosition, JdUt, NextKakshyaBindu, NextKakshyaBinduRequest, Place, SevenPlanetId } from '@shared/types'
 import { SEVEN_PLANET_IDS } from '@shared/types'
 import { KAKSHYA_ORDER, kakshyaOf } from '@shared/astro/kakshya'
 import { computeChart } from './chart'
@@ -66,6 +68,23 @@ function checkInstant(jdUt: number): void {
   if (jdUt < r.jdUtMin || jdUt > r.jdUtMax) throw new TransitError('DATE_OUT_OF_RANGE', 'nextKakshyaBindu: jdUt is outside the ephemeris range')
 }
 
+/** The part of a place an observer reads (`placeGeo`): φ, λ and the elevation, null being 0 m. */
+type Observer = Pick<Place, 'lat' | 'lon' | 'elevation'>
+
+/**
+ * §2.1 item 4: an observer is an object with a finite latitude in [−90, 90], a finite longitude in [−180, 180] and an
+ * elevation that is null or finite, as astro-core §4.1 PL-1 … PL-3 check a chart's place.
+ */
+function checkObserver(o: unknown): Observer {
+  if (typeof o === 'object' && o !== null) {
+    const { lat, lon, elevation } = o as Record<string, unknown>
+    // |NaN| ≤ 90 and |±∞| ≤ 90 are false, so the bounds also refuse a non-finite angle
+    const angles = typeof lat === 'number' && Math.abs(lat) <= 90 && typeof lon === 'number' && Math.abs(lon) <= 180
+    if (angles && (elevation === null || (typeof elevation === 'number' && Number.isFinite(elevation)))) return { lat, lon, elevation }
+  }
+  throw new TransitError('INVALID_INPUT', 'nextKakshyaBindu: the observer is not a valid place')
+}
+
 /** A point of a piece: the instant and the chart's sidereal longitude there. */
 interface Point {
   t: number
@@ -80,7 +99,7 @@ interface Sample extends Point {
 /**
  * The ephemeris access of one search (§1): positions with the chart's settings and observer; the motion predicate on
  * the geocentric sidereal speed, a separate call under topocentric positions (transits §2). Every evaluation is counted
- * for the cancel flag (§2.1 item 5).
+ * for the cancel flag (§2.1 item 6).
  */
 function makeSky(body: SevenPlanetId, settings: CalcSettings, geo: GeoPosition | null, signal: CancelSignal | undefined) {
   let evals = 0
@@ -188,6 +207,7 @@ export function nextKakshyaBinduFor(
       if (step !== 1 && step !== CLASSES - 1) {
         throw new TransitError('INTERNAL', `nextKakshyaBindu: ${body} kakṣyā ${from} → ${to} between ${x.t} and ${y.t}: the step bounds of IR-AV §2.4 were violated`)
       }
+      // §2.4: a crossing into a slot without a bindu is never returned, so it is not refined.
       if (!gaveBindu(to)) continue
       const e = bisect(x.t, y.t, from, (t) => kakshyaClass(sky.lonAt(t)))
       if (t0 < e && e < searchEnd) {
@@ -201,11 +221,18 @@ export function nextKakshyaBinduFor(
 }
 
 /**
- * §2.1, §9: the search on a computed natal chart, with its prastāra and settings snapshot, observing from its place
- * under topocentric positions. The request entry and the cross-check dump both search through here.
+ * §2.2, §9: the search on a computed natal chart, with its prastāra and settings snapshot, observing under topocentric
+ * positions from `observer`, else from the chart's place. The request entry and the cross-check dump (at the chart's
+ * place) both search through here.
  */
-export function nextKakshyaBinduOfChart(chart: ChartResult, body: SevenPlanetId, jdUt: JdUt, opts: { signal?: CancelSignal } = {}): NextKakshyaBindu {
-  const geo = chart.settings.core.positions.topocentric ? placeGeo(chart.input.place) : null
+export function nextKakshyaBinduOfChart(
+  chart: ChartResult,
+  body: SevenPlanetId,
+  jdUt: JdUt,
+  observer: Observer | null = null,
+  opts: { signal?: CancelSignal } = {},
+): NextKakshyaBindu {
+  const geo = chart.settings.core.positions.topocentric ? placeGeo(observer ?? chart.input.place) : null
   return nextKakshyaBinduFor(body, chart.ashtakavarga.prastara[body], jdUt, chart.settings, geo, opts)
 }
 
@@ -215,14 +242,17 @@ function sevenBody(body: unknown): SevenPlanetId | null {
 }
 
 /**
- * IPC `nextKakshyaBindu` (§2.1, §8): refuses Rāhu and Ketu, an unknown birth time and an instant outside the ephemeris
- * range, in that order; then computes the natal chart without birth-time sensitivity and searches its prastāra with its
- * settings snapshot, observing from the natal place under topocentric positions.
+ * IPC `nextKakshyaBindu` (§2.1, §8): refuses Rāhu and Ketu, an unknown birth time, an instant outside the ephemeris
+ * range and an observer that is not a valid place, in that order; then computes the natal chart without birth-time
+ * sensitivity and searches its prastāra with its settings snapshot, observing under topocentric positions from the
+ * request's observer, else (absent or null) from the natal place (§2.2).
  */
 export function nextKakshyaBindu(req: NextKakshyaBinduRequest, opts: { signal?: CancelSignal } = {}): NextKakshyaBindu {
   const body = sevenBody(req.body)
   if (body === null) throw new TransitError('INVALID_INPUT', `nextKakshyaBindu: ${String(req.body)} has no aṣṭakavarga of its own`)
   if (req.input.timeKnown === false) throw new TransitError('INVALID_INPUT', 'nextKakshyaBindu: the birth time is unknown')
   checkInstant(req.jdUt)
-  return nextKakshyaBinduOfChart(computeChart(req.input, req.settings, { sensitivity: false }), body, req.jdUt, opts)
+  const given: unknown = req.observer ?? null
+  const observer = given === null ? null : checkObserver(given)
+  return nextKakshyaBinduOfChart(computeChart(req.input, req.settings, { sensitivity: false }), body, req.jdUt, observer, opts)
 }

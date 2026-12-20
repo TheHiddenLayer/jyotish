@@ -190,21 +190,29 @@ describe('§4.1 refusals and cancellation', () => {
     expect(run).toThrow(TimeError)
     expect(run).toThrow('wallAt: the birth time is unknown')
   })
-  it('an aborted signal throws CANCELLED before the time is resolved', () => {
-    const run = (): unknown => wallAt({ input: REF, settings: DEFAULTS, ms: [0] }, { signal: { aborted: true } })
-    expect(run).toThrow(TransitError)
-    expect(run).toThrow('The wall-clock reading was cancelled')
+  // a wall time in the spring gap without a choice: its time resolution fails
+  const GAP: ChartInput = { ...REF, place: { name: 'New York', lat: 40.7128, lon: -74.006, elevation: 10, tz: 'America/New_York' }, dateTime: { year: 2024, month: 3, day: 10, hour: 2, minute: 30, second: 0 } }
+  const thrown = (run: () => unknown): unknown => {
+    try {
+      run()
+    } catch (e) {
+      return e
+    }
+    return undefined
+  }
+  it('an aborted signal throws CANCELLED before the time is resolved (§4.1 item 3)', () => {
+    const aborted = { signal: { aborted: true } }
+    for (const input of [REF, GAP]) {
+      const e = thrown(() => wallAt({ input, settings: DEFAULTS, ms: [0] }, aborted))
+      expect(e, input.place.name).toBeInstanceOf(TransitError)
+      expect((e as TransitError).code, input.place.name).toBe('CANCELLED')
+      expect((e as TransitError).message, input.place.name).toBe('The wall-clock reading was cancelled')
+    }
   })
   it('a time resolution error is raised unchanged (a wall time in the spring gap without a choice)', () => {
-    const gap: ChartInput = { ...REF, place: { name: 'New York', lat: 40.7128, lon: -74.006, elevation: 10, tz: 'America/New_York' }, dateTime: { year: 2024, month: 3, day: 10, hour: 2, minute: 30, second: 0 } }
-    let chartError: unknown
-    try {
-      computeChart(gap, DEFAULTS)
-    } catch (e) {
-      chartError = e
-    }
+    const chartError = thrown(() => computeChart(GAP, DEFAULTS))
     expect(chartError).toBeInstanceOf(Error)
-    expect(() => wallAt({ input: gap, settings: DEFAULTS, ms: [0] })).toThrow((chartError as Error).message)
+    expect(() => wallAt({ input: GAP, settings: DEFAULTS, ms: [0] })).toThrow((chartError as Error).message)
   })
 })
 

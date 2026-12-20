@@ -2,7 +2,9 @@
  * Swiss-Ephemeris-backed `DashaEphemeris` (Moon for `dasha.balanceMethod = "time"` and the seed speed, Sun for
  * `yearLength = "trueSolarSidereal"`, Lagna for the Lagna seed's sensitivity; spec dashas preamble, §1.2, §1.3, §1.8).
  * Positions come from `siderealPosition` (astro-core §2: SEFLG_SWIEPH | SEFLG_SIDEREAL | SEFLG_SPEED, flag checked
- * there; Moshier is a hard error) and `lagnaPosition` (astro-core §5).
+ * there; Moshier is a hard error; under TRUE_CITRA, TRUE_REVATI and TRUE_PUSHYA the tropical position less the
+ * ayanāṃśa taken with SEFLG_NOGDEFL, without SEFLG_SIDEREAL: astro-core §2.2.1, Port-C ruling C1) and `lagnaPosition`
+ * (astro-core §5).
  */
 import type { CalcSettings, GeoPosition } from '@shared/types'
 import { lagnaPosition, siderealPosition } from '@engine/ephemeris'

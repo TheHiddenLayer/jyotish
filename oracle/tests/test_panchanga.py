@@ -208,7 +208,9 @@ T17_4 = [
     (DELHI, IST, "2026-07-05", 0, ("05:28:23", "19:22:51", "05:28:49"), ("05:32:33", "19:18:40", "05:32:59"), 20, {}),
     (CHENNAI, IST, "2025-01-14", 2, ("06:34:59", "18:00:59", "06:35:09"), ("06:38:39", "17:57:20", "06:38:48"), 16,
      {}),
-    (TRONDHEIM, 2.0, "2025-06-21", 6, ("03:02:38", "23:37:53", "03:02:55"), ("03:19:47", "23:20:43", "03:20:03"), 25,
+    # U under SE's slow search (astro-core §6.2, Port-C ruling C51; the values of astro-core's review log "C1 wave 3
+    # review 2", COMPUTED): 03:02:36.870 / 23:37:52.844 / 03:02:53.962, from 03:02:38 / 03:02:55 under the fast search
+    (TRONDHEIM, 2.0, "2025-06-21", 6, ("03:02:37", "23:37:53", "03:02:54"), ("03:19:47", "23:20:43", "03:20:03"), 25,
      {}),
 ]
 
@@ -282,13 +284,13 @@ def test_astro_core_6_3_hindu_sunrise():
 def test_astro_core_6_3_upper_limb_and_centre():
     rows = [  # place, date, upper-limb sunrise UT, minutes later for centre+refr, hindu
         ((23.1765, 75.7683), "2025-01-01", "2025-01-01 01:38:17.44", 1.30, 3.98),
-        ((23.1765, 75.7683), "2025-03-21", "2025-03-21 01:00:05.15", 1.16, 3.59),
-        ((23.1765, 75.7683), "2025-06-21", "2025-06-21 00:11:55.72", 1.27, 3.96),
-        ((23.1765, 75.7683), "2025-12-21", "2025-12-21 01:33:41.10", 1.30, 3.99),
+        ((23.1765, 75.7683), "2025-03-21", "2025-03-21 01:00:05.14", 1.16, 3.59),
+        ((23.1765, 75.7683), "2025-06-21", "2025-06-21 00:11:55.71", 1.27, 3.96),
+        ((23.1765, 75.7683), "2025-12-21", "2025-12-21 01:33:41.09", 1.30, 3.99),
         ((28.6139, 77.2090), "2025-01-01", "2025-01-01 01:43:58.22", 1.37, 4.21),
-        ((28.6139, 77.2090), "2025-06-21", "2025-06-20 23:53:59.39", 1.35, 4.20),
+        ((28.6139, 77.2090), "2025-06-21", "2025-06-20 23:53:59.38", 1.35, 4.20),
         ((13.0827, 80.2707), "2025-03-21", "2025-03-21 00:42:29.52", 1.10, 3.39),
-        ((51.5072, -0.1276), "2025-06-21", "2025-06-21 03:43:13.82", 2.23, 6.92),
+        ((51.5072, -0.1276), "2025-06-21", "2025-06-21 03:43:13.78", 2.23, 6.92),
         # Tromso: spec gives only the latitude 69.6492N; longitude 18.95508E (panchanga.md §17.4) is assumed,
         # so this row gets a 0.1 s tolerance (high-latitude sunrise is sensitive to the coordinates).
         ((69.6492, 18.95508), "2025-03-21", "2025-03-21 04:38:21.38", 3.07, 9.46),
@@ -306,6 +308,28 @@ def test_astro_core_6_3_upper_limb_and_centre():
         assert p.sunrise_on_civil_date(y, m, dd, 69.6492, 18.95508) is None
 
 
+def _hindu_altitude(t, lat, lon):
+    """astro-core §6.1 hinduGeometric: the true altitude of the Sun's centre from its geocentric apparent longitude with
+    the ecliptic latitude set to 0 (true obliquity), no refraction."""
+    x = swe.calc_ut(t, swe.SUN, swe.FLG_SWIEPH)[0]
+    eps = swe.calc_ut(t, swe.ECL_NUT, 0)[0][0]
+    ra, dec, dist = swe.cotrans((x[0], 0.0, x[2]), -eps)
+    return swe.azalt(t, swe.EQU2HOR, (lon, lat, 0.0), 0.0, 0.0, (ra, dec, dist))[1]
+
+
+def _hindu_crossing(t, lat, lon):
+    """The rising crossing of _hindu_altitude within 0.01 d of t, 60 halvings (it does not use SE's search)."""
+    lo, hi = t - 0.01, t + 0.01
+    assert _hindu_altitude(lo, lat, lon) < 0 <= _hindu_altitude(hi, lat, lon)
+    for _ in range(60):
+        m = (lo + hi) / 2
+        if _hindu_altitude(m, lat, lon) < 0:
+            lo = m
+        else:
+            hi = m
+    return hi
+
+
 def test_se_rise_quirk_guard():
     # rise_trans(SE_BIT_HINDU_RISING) started a few seconds after a sunrise returns a wrong instant at
     # high latitude (Trondheim: 18 min late).  next_rise() must return the true next sunrise
@@ -314,12 +338,17 @@ def test_se_rise_quirk_guard():
     sr = p.sunrise_on_civil_date(2025, 6, 21, lat, lon)
     for off in (1e-4, 60 * SEC, 300 * SEC, 0.01, 0.3):
         near(p.next_rise(sr + off, lat, lon), "2025-06-22 03:20:03", 2.0)
+    # Searched from just after a sunrise and from the sunset, the next sunrise is the same crossing. Each search is SE's
+    # slow one (astro-core §6.2, Port-C ruling C51), which halves the crossing on its own 2-h grid to within 6.9 ms of
+    # it (20 halvings of 2 h), so the two can differ by up to 13.7 ms (astro-core §6.5 "One value").
     for lat, lon in (DELHI, (51.5, 0.0), (60.0, 10.0)):
         for day in range(0, 365, 30):
             r = p.next_rise(2460676.5 + day, lat, lon)
             a = p.next_rise(r + 1e-4, lat, lon)
             b = p.next_rise(p.next_set(r, lat, lon), lat, lon)
-            assert abs(a - b) < 1e-7, (lat, day, (a - b) * 86400)
+            crossing = _hindu_crossing(a, lat, lon)
+            for e in (a, b):
+                assert abs(e - crossing) * 86400 <= 0.0069, (lat, day, (e - crossing) * 86400)
 
 
 # --------------------------------------------------------------------------- dump object

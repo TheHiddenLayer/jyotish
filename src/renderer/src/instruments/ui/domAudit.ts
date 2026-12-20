@@ -3,7 +3,8 @@
  * duty that needs the DOM library, run on the drawn `<svg>` and the card around it beside the Scene's audits (which
  * need no DOM). MeasuredMount registers both.
  */
-import { ADVANCE_TOLERANCE_PX, MIN_TARGET_PX, MIN_TEXT_PX } from '../kit/audit'
+import { ADVANCE_TOLERANCE_PX, MIN_TARGET_PX, MIN_TEXT_PX, plusAfterFigure, type DrawnRun } from '../kit/audit'
+import type { Box } from '../kit/scene'
 
 /** A pointer target's box as the page lays it out (CSS px). */
 export interface TargetBox {
@@ -52,9 +53,10 @@ function ownText(e: Element): string {
   return s.trim()
 }
 
-const isHidden = (e: Element): boolean => (e.getAttribute('class') ?? '').split(/\s+/).includes('visually-hidden')
+/** Not drawn: visually hidden (`.visually-hidden`, the spoken list) or not rendered (the `hidden` attribute). */
+const isHidden = (e: Element): boolean => e.hasAttribute('hidden') || (e.getAttribute('class') ?? '').split(/\s+/).includes('visually-hidden')
 
-/** The text an element draws: its subtree's text outside `.visually-hidden` and any `<svg>`, trimmed. */
+/** The text an element draws: its subtree's text outside `.visually-hidden`, `[hidden]` and any `<svg>`, trimmed. */
 function drawnText(e: Element): string {
   let s = ''
   const walk = (n: Element): void => {
@@ -69,7 +71,7 @@ function drawnText(e: Element): string {
 /**
  * The card's HTML around the drawing (the title row, the note, the rule line, `Withheld`; not the `<svg>`, which the
  * drawing's checks read): no text with a literal ellipsis anywhere; and where the text is drawn (not inside
- * `.visually-hidden`, the spoken list), none under 10 px as rendered (each text node at its own element's size); and no
+ * `.visually-hidden`, the spoken list, nor `[hidden]`, a description kept for a screen reader), none under 10 px as rendered (each text node at its own element's size); and no
  * box that draws text cut: a box whose content overflows it across (`scrollWidth > clientWidth`) with `text-overflow:
  * ellipsis` shows an ellipsis, and one whose `overflow-x` is not `visible` clips; a box whose content overflows it down
  * (`scrollHeight > clientHeight`) and whose `overflow-y` is not `visible` clips too. The cut is read on the box, whose
@@ -99,11 +101,46 @@ function cardProblems(card: Element): string[] {
   return problems
 }
 
+/** A box of the page (a DOMRect) as the kit's. */
+const boxOf = (r: { x: number; y: number; width: number; height: number }): Box => ({ x0: r.x, y0: r.y, x1: r.x + r.width, y1: r.y + r.height })
+
+/**
+ * The drawn texts the `+N` guard reads (SCOPE C86; IK.md §7): each `<text>` of the drawing at its box (its words
+ * without its `<title>`), and each text node of the card's HTML (not the `<svg>`) at the boxes of its first and last
+ * lines, read by a `Range` over it; none inside `.visually-hidden` or `[hidden]`, and none with no box (not drawn).
+ */
+function drawnRuns(svg: Element, card: Element | null): DrawnRun[] {
+  const runs: DrawnRun[] = []
+  const add = (text: string, rects: readonly { x: number; y: number; width: number; height: number }[], of: Element): void => {
+    const lines = rects.filter((r) => r.width > 0 && r.height > 0)
+    if (!text.trim() || lines.length === 0) return
+    runs.push({ text, first: boxOf(lines[0]!), last: boxOf(lines[lines.length - 1]!), size: parseFloat(getComputedStyle(of).fontSize) || 0 })
+  }
+  const inSvg = (e: Element): void => {
+    for (const c of e.children)
+      if (isHidden(c)) continue
+      else if (c.localName === 'text') add([...c.childNodes].map((n) => (n.nodeType === 1 && (n as Element).localName === 'title' ? '' : (n.textContent ?? ''))).join(''), [c.getBoundingClientRect()], c)
+      else inSvg(c)
+  }
+  const inHtml = (e: Element): void => {
+    for (const n of e.childNodes)
+      if (n.nodeType === 3) {
+        const range = e.ownerDocument.createRange()
+        range.selectNodeContents(n)
+        add(n.textContent ?? '', [...range.getClientRects()], e)
+      } else if (n.nodeType === 1 && (n as Element).namespaceURI !== SVG_NS && !isHidden(n as Element)) inHtml(n as Element)
+  }
+  inSvg(svg)
+  if (card) inHtml(card)
+  return runs
+}
+
 /**
  * Each `<text data-w>`'s rendered advance against the layout's (0.25 px), tabular figures on every text with a digit,
- * no text under 10 px as rendered, no inline `font` shorthand, no text or `<title>` with an ellipsis, and every hit
- * target 24 px or spaced as WCAG 2.5.8 allows; then, given the card the drawing is in, the card's HTML text
- * (`cardProblems`).
+ * no text under 10 px as rendered, no inline `font` shorthand, no text or `<title>` with an ellipsis, every hit
+ * target 24 px or spaced as WCAG 2.5.8 allows, and in a grid drawing every hit target in a row; then, given the card
+ * the drawing is in, the card's HTML text (`cardProblems`); and no drawn `+N` note after a figure on its line, in the
+ * drawing or the card (`plusAfterFigure`, SCOPE C86).
  */
 export function domAudit(svg: SVGSVGElement, card: Element | null = null): string[] {
   const problems: string[] = []
@@ -122,6 +159,9 @@ export function domAudit(svg: SVGSVGElement, card: Element | null = null): strin
     return { key: h.dataset.hit ?? '', x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }
   })
   problems.push(...targetProblems(targets))
+  if (svg.getAttribute('role') === 'grid') for (const h of svg.querySelectorAll('[data-hit]')) if (h.parentElement?.getAttribute('role') !== 'row') problems.push(`grid: ${h.getAttribute('data-hit') ?? ''} is in no row`)
   if (card) problems.push(...cardProblems(card))
+  // the boxes are read only where some text holds a `+` before a figure (most drawings draw none)
+  if (/\+[0-9०-९]/u.test(`${svg.textContent ?? ''} ${card?.textContent ?? ''}`)) problems.push(...plusAfterFigure(drawnRuns(svg, card)))
   return problems
 }

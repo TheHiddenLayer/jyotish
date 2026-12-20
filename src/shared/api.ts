@@ -4,9 +4,9 @@
  *
  * Every response is a `Result<T>` envelope; the main process never lets an exception cross the bridge. Errors carry an
  * `EngineErrorCode` so the UI can react (e.g. TIME_UNRESOLVED → show the ambiguity dialog with `resolveTime`).
- * NOT_IMPLEMENTED remains for a vault action without its host (tests and smoke helpers), in the browser preview's mock,
- * and on each instrument channel until its IR package lands (docs/spec/redesign/IC.md §7); the renderer shows an error's
- * message alone, its code in the details.
+ * NOT_IMPLEMENTED remains for a vault action without its host (tests and smoke helpers) and in the browser preview's
+ * mock; every instrument channel answers its engine entry's value (docs/spec/redesign/IC.md §7). The renderer shows an
+ * error's message alone, its code in the details.
  */
 import type {
   AdvancementRange,
@@ -95,7 +95,7 @@ export const IPC = {
   saveSettings: 'jyotish:saveSettings',
   getDefaultSettings: 'jyotish:getDefaultSettings',
   getAppInfo: 'jyotish:getAppInfo',
-  // plan C2 channels; NOT_IMPLEMENTED until their package lands (owner in brackets)
+  // plan C2 channels (owner in brackets)
   libraryStatus: 'jyotish:libraryStatus', // E1 (D32)
   vaultAction: 'jyotish:vaultAction', // E1
   exportLibrary: 'jyotish:exportLibrary', // E1
@@ -105,7 +105,7 @@ export const IPC = {
   transitLedger: 'jyotish:transitLedger', // E13a
   pendingDefaultChanges: 'jyotish:pendingDefaultChanges', // D21 (implemented: src/main/settingsStore.ts)
   acceptDefaultChanges: 'jyotish:acceptDefaultChanges', // D21 (implemented)
-  // Instrument channels (docs/spec/redesign/IC.md §3); NOT_IMPLEMENTED until their IR package lands (owner in brackets)
+  // Instrument channels (docs/spec/redesign/IC.md §3; owner in brackets)
   transitSeries: 'jyotish:transitSeries', // GO4 + SU2 (IR-SKY)
   sunMoonSeries: 'jyotish:sunMoonSeries', // PA1 (IR-SKY)
   panchangaCycle: 'jyotish:panchangaCycle', // PA2 + PA4 (IR-PA)
@@ -274,7 +274,7 @@ export interface JyotishApi {
   pendingDefaultChanges(): Promise<Result<PendingDefaultChange[]>>
   /** D21: adopt the named pending changes (ids from `pendingDefaultChanges`; [] = keep current); returns the settings. */
   acceptDefaultChanges(req: AcceptDefaultChangesRequest): Promise<Result<AppSettings>>
-  // Instrument channels (docs/spec/redesign/IC.md §3, §4); each answers NOT_IMPLEMENTED until its IR package lands.
+  // Instrument channels (docs/spec/redesign/IC.md §3, §4); each answers its engine entry's value.
   /** GO4 (+SU2): sampled longitudes (and elongations from the Sun) of the chart's grahas over a window. */
   transitSeries(req: TransitSeriesRequest): Promise<Result<TransitSeries>>
   /** PA1: the Sun and the Moon sampled in the calendar basis at a place. */
@@ -303,7 +303,7 @@ export interface JyotishApi {
   sensitivityWindow(req: SensitivityWindowRequest): Promise<Result<SensitivityWindow>>
   /** BT5: the birthplace clock's reading at offsets from the birth. */
   wallAt(req: WallAtRequest): Promise<Result<WallAt>>
-  /** JA1: where the chara kāraka order changes within ±`windowSec`. */
+  /** JA1: where the chara kāraka assignment changes (ties included) within ±`windowSec`. */
   karakaOrderStability(req: KarakaOrderStabilityRequest): Promise<Result<KarakaOrderStability>>
   /** JA2: each graha's advancement range within ±`uncertaintySec`. */
   advancementRange(req: AdvancementRangeRequest): Promise<Result<AdvancementRange>>

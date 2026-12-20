@@ -67,6 +67,18 @@ export const SPEC_SOURCE: Readonly<Record<Reference, string>> = (() => {
   return { lagna, moon }
 })()
 
+/** IR-OV §1: `LORD[s]`, Aries = 0, read from the spec's text, so that no test takes a lord from the engine's tables. */
+export const SPEC_LORD: readonly PlanetId[] = (() => {
+  const m = /`LORD\[s\]` \(JM §1, Y §1\.2\): ([^.]+)\./.exec(SPEC)
+  const pairs = (m?.[1] ?? '').split(', ').map((x) => x.split(' '))
+  const lords = pairs.map(([, p]) => p ?? '')
+  const seven: readonly string[] = PLANET_IDS.slice(0, 7)
+  if (pairs.map(([s]) => s).join(' ') !== 'Ar Ta Ge Cn Le Vi Li Sc Sg Cp Aq Pi' || !lords.every((p) => seven.includes(p))) {
+    throw new Error('IR-OV §1: expected LORD of the twelve signs from Aries, each lord one of the seven')
+  }
+  return lords as PlanetId[]
+})()
+
 export const STATES = JSON.parse(readFileSync(resolve('test/fixtures/instrument-states.json'), 'utf8')) as Record<string, { input: ChartInput } | null>
 
 export function stateInput(key: string): ChartInput {

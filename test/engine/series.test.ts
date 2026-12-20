@@ -7,6 +7,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { constants as SE, get_ayanamsa_ex_ut } from 'sweph'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { IPC } from '@shared/api'
 import { JD_UT_MAX, JD_UT_MIN } from '@shared/constants'
@@ -15,7 +16,7 @@ import { PLANET_IDS } from '@shared/types'
 import { bodyPositions, ephemerisRange, initEphemeris, moonPhase, siderealPosition, trueAyanamsaUt } from '@engine/ephemeris'
 import { norm, placeGeo, signedDiff } from '@engine/math'
 import { calendarSettings } from '@engine/panchanga'
-import { phaseKRate, SeriesError, sunMoonSeries, transitSeries } from '@engine/series'
+import { bodySeries, phaseKRate, SeriesError, sunMoonSeries, transitSeries } from '@engine/series'
 import { TRANSIT_MAX_WINDOW_DAYS } from '@engine/transits'
 import { invokeHandler } from '../../src/main/handlers'
 import { engineHandlers } from '../../src/main/handlers/engine'
@@ -43,6 +44,7 @@ const vec = (id: string): Vector => {
 }
 const vecs = (prefix: string): Vector[] => FIXTURE.vectors.filter((v) => v.id.startsWith(prefix))
 
+/** IR-SKY §7.1 item 3: the New Delhi of the topocentric probes and of §3.10's table, the same point in both twins. */
 const DELHI: Place = { name: 'New Delhi', lat: 28.6139, lon: 77.209, elevation: 216, tz: 'Asia/Kolkata' }
 /** IR-SKY §3.8, §12: observers from the equator to Longyearbyen (78.22° N), and Quito at 2 850 m. */
 const OBSERVERS: Place[] = [
@@ -183,6 +185,8 @@ describe('the epoch-anchored grid (IR-SKY §2.1)', () => {
     const { jdUtMin, jdUtMax } = ephemerisRange()
     const rand = rng(20261210)
     let edges = 0
+    /** By kind of window: those whose two requests compared at least one common instant. */
+    const comparedByKind = [0, 0, 0]
     for (let i = 0; i < 1000; i++) {
       // a third of the windows touch a range end, so the edge patches are exercised
       const len = 0.01 + rand() * 20
@@ -213,20 +217,30 @@ describe('the epoch-anchored grid (IR-SKY §2.1)', () => {
           expect(p.lon[j], `window ${i} patch ${k} sample ${j}`).toBe(P(t, body, s).lon)
         }
       }
-      // window independence: a second request overlapping this one gives identical samples at every common instant
-      const S2 = Math.max(jdUtMin + 2, Math.min(S + len / 2, jdUtMax - 30))
-      const other = bodyOf(series(s, S2, Math.min(S2 + 5, jdUtMax - 2), [body], DELHI, false), body)
+      // window independence: a second request that starts inside this one, at its middle, gives identical samples at
+      // every common instant. When both replies hold a uniform patch they share at least the second one's first instant.
+      const h = s.core.positions.topocentric ? (body === 'Mo' ? 0.0625 : 0.25) : 1
+      const S2 = S + len / 2
+      const other = bodyOf(series(s, S2, Math.min(S2 + 5, jdUtMax), [body], DELHI, false), body)
       const byInstant = new Map<number, number>()
       for (const p of other.patches) for (let j = 0; j < p.n; j++) byInstant.set(p.t0 + j * p.stepDays, p.lon[j]!)
+      let compared = 0
       for (const p of ps) {
-        if (p.stepDays !== (s.core.positions.topocentric ? (body === 'Mo' ? 0.0625 : 0.25) : 1)) continue // edge patches depend on S, E
+        if (p.stepDays !== h) continue // edge patches depend on S, E
         for (let j = 0; j < p.n; j++) {
           const twin = byInstant.get(p.t0 + j * p.stepDays)
-          if (twin !== undefined) expect(twin).toBe(p.lon[j])
+          if (twin === undefined) continue
+          expect(twin, `window ${i}`).toBe(p.lon[j])
+          compared += 1
         }
       }
+      const uniform = (b: BodySeries): boolean => b.patches.some((p) => p.stepDays === h)
+      if (uniform(su) && uniform(other)) expect(compared, `window ${i}: the two requests share an instant`).toBeGreaterThan(0)
+      if (compared > 0) comparedByKind[kind]! += 1
     }
     expect(edges).toBeGreaterThan(150)
+    // every kind compares: all but the few windows that lie inside an edge patch (§12 overlap2.mjs: 331, 330 and 333)
+    expect(comparedByKind.every((c) => c > 320), String(comparedByKind)).toBe(true)
   })
 })
 
@@ -310,12 +324,24 @@ describe('GO4 samples are the chart position function (IR-SKY §3.2, §3.5; §7.
       })
     }
     expect(bad.slice(0, 5)).toEqual([])
-    // Ketu = Rāhu + 180° at every sample (above) and on the interpolant within 1e-9° (INSTRUMENTS-PORT §5.4)
+    // Ketu = Rāhu + 180° at every sample (above) and on the interpolant within 1e-9° (INSTRUMENTS-PORT §5.3)
     const ra = lonSeries(bodyOf(r, 'Ra'))
     const ke = lonSeries(bodyOf(r, 'Ke'))
     let worst = 0
     for (let t = S; t <= E; t += 0.37) worst = Math.max(worst, circ(at(ke, t), norm(at(ra, t) + 180)))
     expect(worst).toBeLessThanOrEqual(1e-9)
+  })
+
+  it('bodySeries (§3.2, IR-PA3 R1): each series of transitSeries, bit for bit, with the same window checks', () => {
+    for (const { s } of BASES) {
+      const r = series(s, 2460676.3, 2460679.9, [...PLANET_IDS], DELHI, true)
+      for (const b of r.series) expect(bodySeries(b.body, 2460676.3, 2460679.9, s, DELHI), b.body).toStrictEqual(b)
+    }
+    const { jdUtMax } = ephemerisRange()
+    expect(codeOf(() => bodySeries('As' as PlanetId, 2460676.5, 2460677.5, GEO_MEAN, DELHI))).toBe('INVALID_INPUT')
+    expect(codeOf(() => bodySeries('Sa', 2460677.5, 2460676.5, GEO_MEAN, DELHI))).toBe('INVALID_INPUT')
+    expect(codeOf(() => bodySeries('Sa', jdUtMax - 1, jdUtMax + 1e-6, GEO_MEAN, DELHI))).toBe('DATE_OUT_OF_RANGE')
+    expect(codeOf(() => bodySeries('Sa', 2460676.5, 2460677.5, GEO_MEAN, DELHI, { signal: { aborted: true } }))).toBe('CANCELLED')
   })
 
   it('the true node at the range ends: the central difference is one-sided and stays inside the range', () => {
@@ -414,6 +440,69 @@ describe('GO4 and SU2 bounds: |H − P| ≤ maxErrorDeg (IR-SKY §3.4, §3.5; §
     expect(worst).toBeLessThanOrEqual(mo.maxErrorDeg)
   })
 
+  /** One §3.10 passage: the ayanāṃśa, the instant, the basis, and the table's figures from 1e-7 up. */
+  interface Passage {
+    mode: string
+    T: number
+    topocentric: boolean
+    figures: Partial<Record<PlanetId, number>>
+  }
+  /**
+   * §3.10 under ruling C1 (R17 option (a)): at the Sun's passage of the reference star of TRUE_PUSHYA (2026-08-01
+   * 07:34:12 UT), TRUE_REVATI (2025-04-09 20:20:22 UT) and TRUE_CITRA (2025-10-17 07:44:43 UT), every 1/1024 d over
+   * ± 1 d about the passage's JD to three decimals (`T`, within 41 s of the passage), each series has §3.4's M_B and
+   * stays within it, and so does each elongation. The probe finds at least 95% of each figure of §3.10's table from 1e-7
+   * up (§7.1 item 3); below that the twins' SE builds part, so the table's smaller figures are not listed here.
+   */
+  it.each<Passage>([
+    { mode: 'TRUE_PUSHYA', T: 2461253.815, topocentric: false, figures: { Mo: 6.816e-6, Ju: 1.503e-7 } },
+    { mode: 'TRUE_PUSHYA', T: 2461253.815, topocentric: true, figures: { Su: 2.631e-5, Mo: 7.814e-5, Ju: 4.791e-6 } },
+    { mode: 'TRUE_REVATI', T: 2460775.347, topocentric: false, figures: { Mo: 1.821e-5 } },
+    { mode: 'TRUE_REVATI', T: 2460775.347, topocentric: true, figures: { Su: 2.726e-5, Mo: 7.12e-5, Ju: 4.633e-6 } },
+    { mode: 'TRUE_CITRA', T: 2460965.823, topocentric: false, figures: { Mo: 1.8e-5 } },
+    { mode: 'TRUE_CITRA', T: 2460965.823, topocentric: true, figures: { Su: 2.669e-5, Mo: 7.182e-5, Ju: 5.945e-6 } },
+  ])('the star-anchored passage, GO4 $mode, topocentric $topocentric (§3.10, ruling C1): every longitude and elongation within its bound', ({ mode, T, topocentric, figures }) => {
+    const s = settingsOf({ 'core.ayanamsa.mode': mode, 'core.positions.topocentric': topocentric })
+    const r = series(s, T - 2, T + 2, ['Su', 'Mo', 'Ju', 'Ra'], DELHI, true)
+    const worst = (h: Series, want: (t: number) => number): number => {
+      let w = 0
+      for (let i = -1024; i <= 1024; i++) w = Math.max(w, circ(at(h, T + i / 1024), want(T + i / 1024)))
+      return w
+    }
+    expect(r.series.map((b) => b.body)).toEqual(['Su', 'Mo', 'Ju', 'Ra'])
+    for (const b of r.series) {
+      const w = worst(lonSeries(b), (t) => P(t, b.body, s).lon)
+      expect(b.maxErrorDeg, `${b.body}: §3.4's M_B`).toBe(specM(b.body, s))
+      expect(w, b.body).toBeLessThanOrEqual(b.maxErrorDeg)
+      const figure = figures[b.body]
+      if (figure !== undefined) expect(w, `${b.body}: the probe finds §3.10's figure`).toBeGreaterThanOrEqual(0.95 * figure)
+    }
+    expect((r.elongation ?? []).map((e) => e.body)).toEqual(['Mo', 'Ju', 'Ra'])
+    for (const e of r.elongation ?? []) {
+      const w = worst(elongSeries(e), (t) => signedDiff(P(t, e.body, s).lon, P(t, 'Su', s).lon))
+      expect(w, `e ${e.body}`).toBeLessThanOrEqual(e.maxErrorDeg)
+    }
+  })
+
+  /**
+   * §3.10, §7.1 item 3: the passages probed are where SE's own ayanāṃśa, with the Sun's deflection of the star, leaves
+   * AC §2.2.1 (1): the largest difference every 1/1440 d over the passage ± 1 d is at least 95% of the swing §3.10
+   * prints. A series sampled on SE's own ayanāṃśa fails the probes above.
+   */
+  it.each([
+    { mode: 'TRUE_PUSHYA', T: 2461253.815, swing: 2.668 },
+    { mode: 'TRUE_REVATI', T: 2460775.347, swing: 1.095 },
+  ])("the $mode passage is there: SE's own ayanāṃśa leaves AC §2.2.1 (1) by §3.10's $swing″", ({ mode, T, swing }) => {
+    const s = settingsOf({ 'core.ayanamsa.mode': mode })
+    let worst = 0
+    for (let k = -1440; k <= 1440; k++) {
+      const t = T + k / 1440
+      const one = trueAyanamsaUt(t, s) // AC §2.2.1 (1); it also sets the sidereal mode for SE's own value below
+      worst = Math.max(worst, Math.abs(get_ayanamsa_ex_ut(t, SE.SEFLG_SWIEPH).data - one) * 3600)
+    }
+    expect(worst).toBeGreaterThanOrEqual(0.95 * swing)
+  })
+
   it('V-GO4-19: the true-node outlier of F1: a sample on it takes the central difference, and the bound holds around it', () => {
     const v = vec('V-GO4-19')
     const T = v['jdUt'] as number
@@ -442,6 +531,41 @@ describe('GO4 and SU2 bounds: |H − P| ≤ maxErrorDeg (IR-SKY §3.4, §3.5; §
       let worst = 0
       for (let k = -2048; k <= 2048; k++) worst = Math.max(worst, circ(at(h, T + k / 1024), P(T + k / 1024, 'Ra', s).lon))
       expect(worst).toBeLessThanOrEqual(ra.maxErrorDeg)
+    }
+  })
+
+  it('the edge patches at both range ends, true nodes: every series and elongation within maxErrorDeg every 1/1024 d; the true node at its figure (§3.4 "The edge patches")', () => {
+    const { jdUtMin, jdUtMax } = ephemerisRange()
+    // [basis, range end, the true node's §3.4 figure there (the one-sided difference of §3.2 at the range end)]
+    const ends: [CalcSettings, 'low' | 'high', number][] = [
+      [GEO_TRUE, 'low', 1.69e-4],
+      [GEO_TRUE, 'high', 5.35e-5],
+      [TOPO_TRUE, 'low', 7.53e-5],
+      [TOPO_TRUE, 'high', 2.63e-5],
+    ]
+    for (const [s, end, figure] of ends) {
+      const r = end === 'low' ? series(s, jdUtMin, jdUtMin + 2) : series(s, jdUtMax - 2, jdUtMax)
+      const label = `${s.core.positions.topocentric ? 'topocentric' : 'geocentric'}, ${end} end`
+      let node = 0
+      for (const b of r.series) {
+        const edge = end === 'low' ? b.patches[0]! : b.patches[b.patches.length - 1]!
+        const step = !s.core.positions.topocentric ? 1 : b.body === 'Mo' ? 1 / 16 : 1 / 4
+        // the patch measured is the edge patch of §2.1: two samples, shorter than the body's step
+        expect([edge.n, edge.stepDays < step], `${label} ${b.body}`).toEqual([2, true])
+        const lon = lonSeries(b)
+        const e = b.body === 'Su' ? null : elongSeries(elongOf(r, b.body))
+        let worst = 0
+        let worstE = 0
+        for (let t = edge.t0; t <= edge.t0 + edge.stepDays; t += 1 / 1024) {
+          const x = P(t, b.body, s)
+          worst = Math.max(worst, circ(at(lon, t), x.lon))
+          if (e !== null) worstE = Math.max(worstE, circ(at(e, t), signedDiff(x.lon, P(t, 'Su', s).lon)))
+        }
+        expect(worst, `${label} ${b.body}`).toBeLessThanOrEqual(b.maxErrorDeg)
+        if (b.body !== 'Su') expect(worstE, `${label} e ${b.body}`).toBeLessThanOrEqual(elongOf(r, b.body).maxErrorDeg)
+        if (b.body === 'Ra') node = worst
+      }
+      expect(node, `${label}: the probe finds the true node's figure`).toBeGreaterThanOrEqual(0.95 * figure)
     }
   })
 })
@@ -774,7 +898,7 @@ describe('GO4 errors and cancellation (IR-SKY §3.1, §2.3)', () => {
   const req = (over: Record<string, unknown>) => () =>
     transitSeries({ input: INPUT, settings: GEO_MEAN, bodies: ['Sa'], startJdUt: S, endJdUt: S + 10, ...over } as never)
 
-  it('each §3.1 row', () => {
+  it('each §3.1 window and body row (the two ephemeris rows: test/engine/series-ephemeris.test.ts)', () => {
     const { jdUtMin, jdUtMax } = ephemerisRange()
     expect(codeOf(req({ startJdUt: Number.NaN }))).toBe('INVALID_INPUT')
     expect(codeOf(req({ endJdUt: Number.POSITIVE_INFINITY }))).toBe('INVALID_INPUT')
@@ -930,6 +1054,33 @@ describe('PA1 bounds: |H − P| ≤ maxErrorDeg and maxErrorPhase (IR-SKY §4.5)
   })
 })
 
+describe('PA1 at the star-anchored passages (IR-SKY §3.10, ruling C1)', () => {
+  /** §3.10's PA1 figures from 1e-7 up (`sunLon` is below it), found to at least 95%; every channel within its bound. */
+  it.each<{ mode: string; T: number; figures: Partial<Record<AngleChannel, number>> }>([
+    { mode: 'TRUE_PUSHYA', T: 2461253.815, figures: { moonLon: 1.188e-6, yogaSum: 1.183e-6, elong: 1.193e-6 } },
+    { mode: 'TRUE_REVATI', T: 2460775.347, figures: { moonLon: 9.206e-7, yogaSum: 9.124e-7, elong: 9.287e-7 } },
+    { mode: 'TRUE_CITRA', T: 2460965.823, figures: { moonLon: 9.645e-7, yogaSum: 9.565e-7, elong: 9.725e-7 } },
+  ])('$mode, calendar ayanāṃśa chart: sunLon, moonLon, elong and yogaSum within maxErrorDeg', ({ mode, T, figures }) => {
+    const s = settingsOf({ 'core.ayanamsa.mode': mode, 'panchanga.calendarAyanamsa': 'chart' })
+    const cs = calendarSettings(s)
+    const r = sunMoon(s, T - 2, T + 2)
+    expect(r.maxErrorDeg, "§4.5's maxErrorDeg").toBe(1e-5)
+    const worst = { sunLon: 0, moonLon: 0, elong: 0, yogaSum: 0 }
+    for (let i = -1024; i <= 1024; i++) {
+      const t = T + i / 1024
+      const su = siderealPosition(t, 'Su', cs, null).lon
+      const mo = siderealPosition(t, 'Mo', cs, null).lon
+      const want = { sunLon: su, moonLon: mo, elong: norm(mo - su), yogaSum: norm(su + mo) }
+      for (const ch of ['sunLon', 'moonLon', 'elong', 'yogaSum'] as const) worst[ch] = Math.max(worst[ch], circ(at(channel(r, ch), t), want[ch]))
+    }
+    for (const ch of ['sunLon', 'moonLon', 'elong', 'yogaSum'] as const) {
+      expect(worst[ch], ch).toBeLessThanOrEqual(r.maxErrorDeg)
+      const figure = figures[ch]
+      if (figure !== undefined) expect(worst[ch], `${ch}: the probe finds §3.10's figure`).toBeGreaterThanOrEqual(0.95 * figure)
+    }
+  })
+})
+
 describe('PA1 external vectors (IR-SKY §6.2)', () => {
   /** The instant where the interpolant of a channel crosses `target`, by bisection in [lo, hi] (§6.2). */
   const crossing = (h: Series, target: number, lo: number, hi: number): number => {
@@ -990,7 +1141,7 @@ describe('PA1 external vectors (IR-SKY §6.2)', () => {
 
   it('V-PA1-10: phaseKRate at the first-quarter instant of 2025-01-06, worked from §4.4', () => {
     const v = vec('V-PA1-10')
-    const t = v['jdUt'] as number
+    const t = jdOfUtc((v['ut'] as string).replace('Z', ':00Z'))
     const cs = calendarSettings(settingsOf({}))
     const rate = phaseKRate(siderealPosition(t, 'Su', cs, null), siderealPosition(t, 'Mo', cs, null))
     expect(Math.abs(rate - (v['expected'] as number))).toBeLessThanOrEqual(v['tolerance'] as number)
@@ -1019,20 +1170,20 @@ describe('IR-SKY.json: provenance classes and COMPUTED values (IR-SKY labels, §
 
   it('a vector that carries COMPUTED values names them, each a field of the vector and never a published expected value', () => {
     const named = FIXTURE.vectors.filter((v) => v['computed'] !== undefined)
-    expect(named.map((v) => v.id)).toEqual(['V-GO4-12', 'V-GO4-13', 'V-GO4-14', 'V-GO4-15', 'V-GO4-16', 'V-GO4-19', 'V-GO4-21a', 'V-GO4-21b', 'V-PA1-03', 'V-PA1-10'])
+    expect(named.map((v) => v.id)).toEqual(['V-GO4-12', 'V-GO4-13', 'V-GO4-14', 'V-GO4-15', 'V-GO4-16', 'V-GO4-18', 'V-GO4-19', 'V-GO4-21a', 'V-GO4-21b', 'V-PA1-03', 'V-PA1-10'])
     for (const v of named) {
       const c = v['computed'] as { fields: string[]; by: string }
       expect(c.fields.length, v.id).toBeGreaterThan(0)
-      // the script of IR-SKY §12, or the spec that records the COMPUTED value
-      expect(c.by, v.id).toMatch(/(IR-SKY §12 \w+\.py|docs\/spec\/\w+\.md §[\d.]+ [\w-]+)$/)
+      // the script or probe of IR-SKY §12, or the spec that records the COMPUTED value
+      expect(c.by, v.id).toMatch(/(IR-SKY §12 \w+\.(py|probe\.ts)|docs\/spec\/\w+\.md §[\d.]+ [\w-]+)$/)
       for (const f of c.fields) {
         expect(valueAt(v, f), `${v.id}: ${f}`).toBeDefined()
         if (v.provenance === 'published') expect(['expectedDeg', 'dms', 'expected', 'printed'], `${v.id}: ${f}`).not.toContain(f.split('.')[0])
       }
     }
-    // a vector whose own text says COMPUTED or pyswisseph names its COMPUTED values
+    // a vector whose own text says COMPUTED, pyswisseph or the engine (a probe of §12) names its COMPUTED values
     for (const v of FIXTURE.vectors) {
-      if (/COMPUTED|pyswisseph/.test(JSON.stringify({ ...v, computed: undefined }))) expect(v['computed'], v.id).toBeDefined()
+      if (/COMPUTED|pyswisseph|[Tt]he engine \(SE|\.probe\.ts/.test(JSON.stringify({ ...v, computed: undefined }))) expect(v['computed'], v.id).toBeDefined()
     }
   })
 })

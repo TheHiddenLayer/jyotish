@@ -47,14 +47,14 @@ describe('calc settings defaults (spec DEFAULT values)', () => {
     expect(validateCalcSettings(DEFAULT_CALC_SETTINGS)).toEqual([])
     expect(validateDisplaySettings(defaultDisplaySettings())).toEqual([])
   })
-  // Groups are compared with toMatchObject: Wave-1 packages add keys to them (plan-final §2 rule 5) without editing this file.
+  // SCOPE C85: each group is compared whole (toEqual), so a key added, renamed or dropped in it fails here.
   it('astro-core §10 defaults', () => {
     const s = DEFAULT_CALC_SETTINGS.core
     expect(s.ayanamsa.mode).toBe('LAHIRI')
     expect(s.ayanamsa.display).toBe('true')
-    expect(s.nodes).toMatchObject({ type: 'mean', alwaysRetrograde: true })
+    expect(s.nodes).toEqual({ type: 'mean', alwaysRetrograde: true })
     expect(s.positions.topocentric).toBe(false)
-    expect(s.time).toMatchObject({
+    expect(s.time).toEqual({
       mode: 'zone',
       lmtPolicy: 'birthplaceLongitude',
       ambiguityResolution: 'ask',
@@ -66,7 +66,7 @@ describe('calc settings defaults (spec DEFAULT values)', () => {
     })
     expect(s.houses.bhavaSystem).toBe('sripati')
     expect(s.kp.enabled).toBe(false)
-    expect(s.sunrise).toMatchObject({
+    expect(s.sunrise).toEqual({
       definition: 'hinduGeometric',
       pressureHPa: 1013.25,
       temperatureC: 15,
@@ -78,7 +78,7 @@ describe('calc settings defaults (spec DEFAULT values)', () => {
     expect(s.combustion.saturnOrb).toBe(15)
     expect(s.combustion.orbs.Me).toEqual({ direct: 14, retrograde: 12 })
     expect(s.combustion.orbs.Ve).toEqual({ direct: 10, retrograde: 8 })
-    expect(s.grahaYuddha).toMatchObject({ maxSeparationDeg: 1.0, victorRule: 'northernLatitude', venusAlwaysWins: false })
+    expect(s.grahaYuddha).toEqual({ maxSeparationDeg: 1.0, victorRule: 'northernLatitude', venusAlwaysWins: false, excludeCombust: false })
     expect(s.birthTimeUncertaintySec).toBe(300)
     expect(s.ayanamsa.userAyanT0Kind).toBe('true')
   })
@@ -260,7 +260,10 @@ describe('merge and validation', () => {
     const tromso = { name: 'Tromsø', lat: 69.6496, lon: 18.957, elevation: null, tz: 'Europe/Oslo' }
     expect(mergeDisplaySettings({ home: { place: tromso } }).home.place).toEqual(tromso)
     expect(bad({ ...place, elevation: '560' })).toEqual(['home.place.elevation: expected a finite number or null'])
-    expect(bad({ ...place, elevation: 9001 })).toEqual(['home.place.elevation: 9001 outside [-1000, 9000]'])
+    expect(bad({ ...place, elevation: 9001 })).toEqual(['home.place.elevation: 9001 outside [-500, 9000]'])
+    // SCOPE C49: one height floor, the engine's −500 m (astro-core §6.2 "Observer range"), at both ends of it
+    expect(bad({ ...place, elevation: -500 })).toEqual([])
+    expect(bad({ ...place, elevation: -500.5 })).toEqual(['home.place.elevation: -500.5 outside [-500, 9000]'])
   })
   it('display settings merge/validate', () => {
     const d = mergeDisplaySettings({ format: { clock: '12h' }, labels: { script: 'hi' } })

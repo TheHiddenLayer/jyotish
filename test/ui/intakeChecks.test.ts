@@ -25,6 +25,10 @@ import {
   checkZone,
   civilDateOf,
   coordinatesPlace,
+  dayClockChange,
+  dayClockTexts,
+  dayClockTitle,
+  dayEnd,
   dayShiftText,
   duplicateText,
   elevationLabel,
@@ -49,10 +53,11 @@ import {
   zoneCheckOf,
   zoneCheckText,
   zoneRulesText,
+  type DayEnd,
   type ResolvedCheck,
   type ZoneCheck,
 } from '../../src/renderer/src/model/intakeChecks'
-import { formatOffset } from '../../src/renderer/src/model/time'
+import { chartZone, formatOffset, msToJd, zoneAbbr } from '../../src/renderer/src/model/time'
 
 /** The fields of an E4b resolveTime vector (test/fixtures/external/E4b.json) these checks read. */
 interface E4bVector {
@@ -767,5 +772,107 @@ describe('the Resolved panel', () => {
       wall: { year: 1961, month: 5, day: 28, hour: 3, minute: 11, second: 48 },
     }
     expect(civilDateOf(input, { ishtakala })).toEqual({ year: 1961, month: 5, day: 28 })
+  })
+})
+
+// SCOPE C164 (detail-QA r2-2): with the birth time unknown, the Resolved panel printed the noon resolution's offset, zone
+// name and LMT gap as known, on a date whose clock changes. US daylight time in 2021 (15 U.S.C. §260a; tzdb
+// northamerica, rule US 2007 onwards): it ended on Sunday 7 November at 02:00 EDT, the clocks going back to 01:00 EST,
+// and began on Sunday 14 March at 02:00 EST, the clocks going on to 03:00 EDT. So New York's 2021-11-07 ran 25 h, from
+// 00:00 EDT (UTC−04:00) to 24:00 EST (UTC−05:00), and 2021-03-14 ran 23 h, from 00:00 EST to 24:00 EDT; 2021-11-08 was
+// 24 h on EST. Local mean time at the gazetteer's New York (74.00597° W) is −74.00597 × 4 min = −4:56:01.43 (derived),
+// 56 min 1.43 s behind EDT and 3 min 58.57 s ahead of EST, written to the nearest second as `offsetLabel` writes both.
+describe('an unknown birth time on a date the clocks change (SCOPE C164)', () => {
+  initEphemeris(resolve('resources/ephe'))
+  const NY: Place = { name: 'New York', lat: 40.71427, lon: -74.00597, elevation: 10, tz: 'America/New_York', countryCode: 'US' }
+  const at = (place: Place, date: readonly [number, number, number], hour: number, minute: number, second: number): ChartInput => ({
+    name: 'C164',
+    timeMode: 'zone',
+    offsetChoice: null,
+    place,
+    dateTime: { year: date[0], month: date[1], day: date[2], hour, minute, second },
+  })
+  /**
+   * The Resolved panel's reading of a date with the time unknown, asked as the sheet's preview asks it (BirthForm
+   * `useLive`): the working record, the date's 00:00:00 and 23:59:59 as clock times, local mean time; each end named by
+   * `zoneAbbr` at its instant, in the chart's zone, as the time echo names its clock.
+   */
+  const read = (place: Place, date: readonly [number, number, number]) => {
+    const noon = resolveChartTime({ ...at(place, date, 12, 0, 0), timeKnown: false }, DEFAULT_CALC_SETTINGS)
+    const first = dayEnd(resolveChartTime(at(place, date, 0, 0, 0), DEFAULT_CALC_SETTINGS), 'first')
+    const last = dayEnd(resolveChartTime(at(place, date, 23, 59, 59), DEFAULT_CALC_SETTINGS), 'last')
+    const lmt = resolveChartTime({ ...at(place, date, 12, 0, 0), timeMode: 'lmt', timeKnown: false }, DEFAULT_CALC_SETTINGS).offsetMinutes
+    const change = dayClockChange(noon, first, last)
+    const zone = chartZone(at(place, date, 12, 0, 0), noon)
+    const name = (e: DayEnd | null): string | null => (e === null ? null : zoneAbbr(e.jdUt, zone, place.countryCode, e.offsetMinutes))
+    return { noon, first, last, lmt, change, texts: change && dayClockTexts(change, [name(change.first), name(change.last)], lmt) }
+  }
+
+  it('New York 2021-11-07 (25 h): EDT then EST, titled with the engine’s sentence; the LMT gap against each', () => {
+    const r = read(NY, [2021, 11, 7])
+    expect(r.noon.offsetMinutes).toBe(-300) // the working moment's offset, the one the rows printed as known
+    expect([r.first?.offsetMinutes, r.last?.offsetMinutes]).toEqual([-240, -300])
+    expect(r.change?.sentence).toBe('The civil day 2021-11-07 lasted 25 h 0 min at this place (clock change).')
+    expect(dayClockTitle(r.change!)).toBe('The birth time is unknown: the clock’s offset changes over the birth date. The civil day 2021-11-07 lasted 25 h 0 min at this place (clock change).')
+    expect(offsetLabel(r.lmt!)).toBe('−04:56:01')
+    expect(r.texts).toEqual({ clocks: ['UTC−04:00 EDT', 'UTC−05:00 EST'], gaps: ['56\u00a0min 1\u00a0s behind EDT', '3\u00a0min 59\u00a0s ahead of EST'] })
+  })
+
+  it('New York 2021-03-14 (23 h): EST then EDT', () => {
+    const r = read(NY, [2021, 3, 14])
+    expect(r.noon.offsetMinutes).toBe(-240)
+    expect([r.first?.offsetMinutes, r.last?.offsetMinutes]).toEqual([-300, -240])
+    expect(r.change?.sentence).toBe('The civil day 2021-03-14 lasted 23 h 0 min at this place (clock change).')
+    expect(r.texts).toEqual({ clocks: ['UTC−05:00 EST', 'UTC−04:00 EDT'], gaps: ['3\u00a0min 59\u00a0s ahead of EST', '56\u00a0min 1\u00a0s behind EDT'] })
+  })
+
+  it('a date on one offset is plain: New York 2021-11-08, and a known time on a changing date', () => {
+    const r = read(NY, [2021, 11, 8])
+    expect([r.first?.offsetMinutes, r.last?.offsetMinutes, r.noon.offsetMinutes]).toEqual([-300, -300, -300])
+    expect(r.change).toBeNull()
+    // a known time has no TIME_UNKNOWN record: its offset is the birth's
+    const known = resolveChartTime(at(NY, [2021, 11, 7], 9, 0, 0), DEFAULT_CALC_SETTINGS)
+    const fall = read(NY, [2021, 11, 7])
+    expect(dayClockChange(known, fall.first, fall.last)).toBeNull()
+  })
+
+  // tzdb southamerica, Brazil 2018 (Decree 9.242/2017): daylight time began on Sunday 4 November at 00:00, the clocks
+  // going on to 01:00. São Paulo's 2018-11-04 ran from 01:00 to 24:00, 23 h, all on UTC−02:00: one offset, plain,
+  // though the engine says the day lasted 23 h.
+  it('a jump at midnight leaves a 23 h date on one offset: São Paulo 2018-11-04 is plain', () => {
+    const SP: Place = { name: 'São Paulo', lat: -23.5475, lon: -46.63611, elevation: 760, tz: 'America/Sao_Paulo', countryCode: 'BR' }
+    const r = read(SP, [2018, 11, 4])
+    const w = r.noon.warnings.find((x) => x.code === 'TIME_UNKNOWN')
+    expect(w?.data?.['windowSeconds']).toBe(23 * 3600)
+    expect([r.first?.offsetMinutes, r.last?.offsetMinutes]).toEqual([-120, -120])
+    expect(r.change).toBeNull()
+  })
+
+  it('the ends: one reading, the earlier or the later of two, the side of a jump; the day’s length without them', () => {
+    const one = { status: 'ok' as const, offsetMinutes: -300, jdUt: 2459525.5, candidates: [], gap: null }
+    expect(dayEnd(one, 'first')).toEqual({ offsetMinutes: -300, jdUt: 2459525.5 })
+    const two = [
+      { offsetMinutes: -240, utcIso: '2021-11-07T05:30:00.000Z', jdUt: 2459525.72917, jdTt: 2459525.72997 },
+      { offsetMinutes: -300, utcIso: '2021-11-07T06:30:00.000Z', jdUt: 2459525.77083, jdTt: 2459525.77163 },
+    ]
+    const fold = { status: 'ambiguous' as const, offsetMinutes: null, jdUt: null, candidates: two, gap: null }
+    expect(dayEnd(fold, 'first')).toEqual({ offsetMinutes: -240, jdUt: 2459525.72917 })
+    expect(dayEnd(fold, 'last')).toEqual({ offsetMinutes: -300, jdUt: 2459525.77083 })
+    const gap = { offsetBefore: -180, offsetAfter: -120, transitionUtcIso: '2018-11-04T03:00:00.000Z', wallBefore: '2018-11-04T00:00:00', wallAfter: '2018-11-04T01:00:00' }
+    const jump = { status: 'nonexistent' as const, offsetMinutes: null, jdUt: null, candidates: [], gap }
+    expect(dayEnd(jump, 'first')).toEqual({ offsetMinutes: -120, jdUt: msToJd(Date.parse('2018-11-04T03:00:00.000Z')) })
+    expect(dayEnd(jump, 'last')).toEqual({ offsetMinutes: -180, jdUt: msToJd(Date.parse('2018-11-04T02:59:59.000Z')) })
+    expect(dayEnd({ ...fold, candidates: [] }, 'first')).toBeNull()
+    // without the ends the day's length decides, and the rows name no offset (`dayClockTexts` null)
+    const rec = { warnings: [{ code: 'TIME_UNKNOWN' as const, severity: 'warning' as const, message: 'The civil day 2021-11-07 lasted 25 h 0 min at this place (clock change).', source: 'unknown-time UT-9', data: { windowSeconds: 90000 } }] }
+    const blind = dayClockChange(rec, null, null)
+    expect(blind).toEqual({ first: null, last: null, sentence: 'The civil day 2021-11-07 lasted 25 h 0 min at this place (clock change).' })
+    expect(dayClockTexts(blind!, [null, null], -296)).toBeNull()
+    expect(dayClockChange({ warnings: [{ ...rec.warnings[0]!, data: { windowSeconds: 86400 } }] }, null, null)).toBeNull()
+    // an end the zone gives no name is its offset alone, in the Zone row and in the LMT gap
+    expect(dayClockTexts({ first: { offsetMinutes: -275.52, jdUt: 0 }, last: { offsetMinutes: -300, jdUt: 0 }, sentence: null }, [null, 'EST'], -300)).toEqual({
+      clocks: ['UTC−04:35:31', 'UTC−05:00 EST'],
+      gaps: ['24\u00a0min 29\u00a0s behind −04:35:31', 'same as EST'],
+    })
   })
 })

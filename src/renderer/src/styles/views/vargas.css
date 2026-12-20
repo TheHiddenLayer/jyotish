@@ -582,9 +582,11 @@
   flex: none;
 }
 
+/* the score column: 34 px, or as wide as the widest score text the card prints (a day's range, `--vb-r`, measured by
+   Vargas.tsx `VimshopakaCard`), so every bar of the card keeps one length */
 .view-vargas .vb {
   display: grid;
-  grid-template-columns: 20px 1fr 34px;
+  grid-template-columns: 20px 1fr var(--vb-r, 34px);
   align-items: center;
   column-gap: 6px;
   height: 22px;
@@ -720,8 +722,36 @@
   color: var(--text-2);
 }
 
+/* the VA1 note (IN-strata §4a): its lines balanced, no word or two left alone on the last (`pretty` avoids one only) */
+.view-vargas .vg-sens {
+  text-wrap: balance;
+}
+
 .view-vargas .vg-ut .badge {
   flex: none;
+}
+
+/* the view's rules note, above every layout (IN-strata §5, SCOPE C118, C142): each UNVERIFIED Viṃśopaka setting's
+   words, then its Badge; the Viṃśopaka bala table's note draws the same items (`.vg-rule`) */
+.view-vargas .vg-rules {
+  margin: 0;
+  text-wrap: pretty;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+/* a setting's words and its Badge never part at a line's end */
+.view-vargas .vg-rule {
+  white-space: nowrap;
+}
+
+/* the Badge a word space and 2 px after its words (the view's badges have no margin of their own), so it never touches
+   them and a copy reads `special horā Unverified` */
+.view-vargas .vg-rule > .badge {
+  margin-left: var(--sp-1);
 }
 
 .view-vargas .vg-varies,
@@ -737,9 +767,23 @@
   text-underline-offset: var(--vy-offset);
 }
 
-.view-vargas .vb.varies .bar i,
-.view-vargas .vg-bar.varies i {
-  background: var(--text-3);
+/* A Viṃśopaka score over the birth day (IN-strata §4, The host surfaces): its range printed whole on one line, and in a
+   bar the span from the day's lowest score to its highest drawn as the strata draw an open column's band, the caution
+   wash in a dotted 1 px caution outline (55 % in the dark themes, full under Increase Contrast, below); shape, not
+   colour alone, tells it from the solid fill. */
+.view-vargas .vg-rng {
+  white-space: nowrap;
+}
+
+.view-vargas :is(.vb .bar, .vg-bar) i.vg-span {
+  border: 1px dotted light-dark(var(--caution), color-mix(in oklab, var(--caution) 55%, transparent));
+  border-radius: 0 3px 3px 0;
+  background: var(--caution-wash);
+}
+
+/* the solid the span follows: square at its right end, so the two meet flush (no track through rounded corners) */
+.view-vargas :is(.vb .bar, .vg-bar) i:has(+ i.vg-span) {
+  border-radius: 3px 0 0 3px;
 }
 
 /* a comparison the birth time decides: a hollow mark (neither the filled "same" nor the plain "different") */
@@ -1117,8 +1161,8 @@
 }
 
 /* the Total has two decimals, the points three: an invisible third digit (the Numerals setting's 0) lines the
-   decimal points up */
-.view-vargas .vg-ctable .vg-total::after {
+   decimal points up; a whole weight (`3`) beside a half one (`3.5`) takes an invisible `.0` so (IN-strata §4) */
+.view-vargas .vg-ctable :is(.vg-total, .vg-w)::after {
   content: attr(data-pad);
   visibility: hidden;
 }
@@ -1418,6 +1462,12 @@
   .view-vargas .vmatrix .vm-n > .vm-sep {
     display: none;
   }
+
+  /* a day's range of the score (`12.57–16.52`, 73 px at 12 px) is wider than the 64 px column: it breaks after its en
+     dash onto two lines, which the stacked cells' 42 px rows hold (IN-strata §4, The host surfaces) */
+  .view-vargas .vmatrix .vm-vim .vg-rng > span:not(.visually-hidden) {
+    display: block;
+  }
 }
 
 /* ------------------------------------------------------------------ enlarged varga (dialog) */
@@ -1592,17 +1642,44 @@
 /* ------------------------------------------------------------------ Varga Strata (S9, T1-04; IN-strata)
 
    The card is 683 px tall, its body 607 (card − 76: instruments.css), as T1-04 sizes it at 1440 × 900; collapsed, it is
-   the kit's rail and gives its height back to the table below. Inside the drawing: the fill (--strata-fill, A5), the
-   step edge in the frame ink, the band's top dashed and its base solid in the line ink, the level line in the text ink;
-   a fact the birth time decides is the varies grey over a dotted rule (the Matrix's mark), a column it leaves open the
-   caution band with a dotted outline (R-K). Text inks: facts --text-1, furniture --text-3; the accent marks only the
-   focus graha. */
+   one 28 px control row at the full width (its title, Copy as text and Expand, set as the open card's title row), as
+   the Sandhi Ladder's in its stacked layout, not the kit's vertical rail, and gives its height back to the table below.
+   Inside the drawing: the fill (--strata-fill, A5), the step edge in the frame ink, the band's top dashed and its base
+   solid in the line ink, the level line in the text ink; a fact the birth time decides is the varies grey over a
+   dotted rule (the Matrix's mark), a column it leaves open the caution band with a dotted outline (R-K). Text inks:
+   facts --text-1, furniture --text-3; the accent marks only the focus graha. */
 .view-vargas .inst-card[data-inst='strata'] {
   height: 683px;
 }
 
 .view-vargas .inst-card[data-inst='strata'].inst-collapsed {
+  width: auto;
   height: auto;
+  padding: 0 16px;
+}
+
+.view-vargas .inst-card[data-inst='strata'].inst-collapsed > .inst-h {
+  flex-direction: row;
+  height: 28px;
+}
+
+.view-vargas .inst-card[data-inst='strata'].inst-collapsed .inst-t {
+  flex: 1 1 auto;
+  writing-mode: horizontal-tb;
+}
+
+.view-vargas .inst-card[data-inst='strata'].inst-collapsed .inst-deva {
+  margin: 0 0 0 7px;
+}
+
+.view-vargas .inst-card[data-inst='strata'].inst-collapsed .inst-btn.inst-col {
+  margin-right: -6px;
+}
+
+/* What the drawing left out for want of room (SCOPE C21), after the caption in the note: 12 px apart from it (Strata.tsx
+   `LEFT_GAP`), in the note's ink. */
+.view-vargas .inst-card[data-inst='strata'] .st-leftout {
+  margin-left: 12px;
 }
 
 .view-vargas .inst-svg .st-f {
@@ -1626,29 +1703,40 @@
   stroke-width: 1;
 }
 
-.view-vargas .inst-svg .st-lvl {
-  stroke: var(--text-1);
+/* the level line: --text-1 in light; in dark --text-2, as the frozen prototype draws it, since a 1 px --text-1 line is
+   2.35 times the 1.5 px step edge's contrast on --bg-surface (15.78 : 6.72) and outranked the data, where --text-2
+   (9.02 : 6.72) keeps it above the edge as in light (17.93 : 9.64), not over it; --text-1 under Increase Contrast
+   (below) */
+.view-vargas .inst-svg :is(.st-lvl, .st-lvj) {
+  stroke: light-dark(var(--text-1), var(--text-2));
   stroke-width: 1;
 }
 
+/* the Matrix's arrow (`.vm-arrow`: components/Icon `arrowu` / `arrowd` at 10 px, its 1.3-unit stroke 0.8125 px, in
+   --text-2), so one fact wears one mark in both layouts */
 .view-vargas .inst-svg .st-ar {
   fill: none;
-  stroke: var(--text-1);
-  stroke-width: 1;
+  stroke: var(--text-2);
+  stroke-width: 0.8125;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-/* an arrow the birth day decides (the Matrix's `.avar`): grey over its own dotted rule (`.st-ul`) */
+/* an arrow the birth day decides (the Matrix's `.avar`, and an open sign's arrow): grey over its own dotted rule (`.st-ul`) */
 .view-vargas .inst-svg .st-ar.st-arv {
   stroke: var(--text-3);
 }
 
-/* The same-sign ring in the Matrix's ink (`.vm-c.same .vm-s`), so one fact wears one mark in both layouts (IN-strata §3) */
+/* The same-sign ring in the Matrix's ink and corners (`.vm-c.same .vm-s`: --line-strong, --r-xs), so one fact wears one
+   mark in both layouts (IN-strata §3) */
 .view-vargas .inst-svg .st-ol {
   fill: none;
   stroke: var(--line-strong);
   stroke-width: 1;
+}
+
+.view-vargas .inst-svg rect.st-ol {
+  rx: 2px;
 }
 
 .view-vargas .inst-svg .st-ol.st-olv {
@@ -1662,9 +1750,25 @@
   stroke-dasharray: 1 1.5;
 }
 
+/* a sign that changes within the birth-time uncertainty (VA1, IN-strata §4a): the varies rule's dots in the caution
+   ink, at its depth; a known time has no varies rule, so the two never meet */
+.view-vargas .inst-svg .st-sens {
+  stroke: var(--caution);
+  stroke-width: 1;
+  stroke-dasharray: 1 1.5;
+}
+
+/* The open column's caution band: its wash, and its dotted outline (two sides and a top, which is left out where it
+   would double a level line and broken under a mark across it, IN-strata §4). In the dark themes the outline is the
+   caution ink at 55 %, so the open bands sit under the known skyline's weight (the bright --caution over the dark wash
+   was the loudest mark in the card); the High contrast themes and the OS setting keep the full ink (below). */
 .view-vargas .inst-svg .st-cau {
   fill: var(--caution-wash);
-  stroke: var(--caution);
+}
+
+.view-vargas .inst-svg .st-cauo {
+  fill: none;
+  stroke: light-dark(var(--caution), color-mix(in oklab, var(--caution) 55%, transparent));
   stroke-width: 1;
   stroke-dasharray: 1 1.5;
 }
@@ -1682,20 +1786,45 @@
   fill: var(--bg-hover);
 }
 
-.view-vargas .inst-svg :is(.st-lab, .st-lord, .st-sc, .st-rk) {
+.view-vargas .inst-svg :is(.st-lab, .st-sc, .st-rk) {
   fill: var(--text-1);
+}
+
+/* a lord (D2, D30) in the annotation ink the arrow beside it wears (`.st-ar`), so the annotation line reads as one tier
+   under the sign labels and not as a second column of row keys; a lord the birth day decides goes grey (below) */
+.view-vargas .inst-svg .st-lord {
+  fill: var(--text-2);
 }
 
 .view-vargas .inst-svg .st-hk {
   fill: var(--text-2);
 }
 
-.view-vargas .inst-svg :is(.st-ax, .st-rn, .st-bd, .st-gr, .st-und, .st-lab.st-vary) {
+.view-vargas .inst-svg :is(.st-ax, .st-rn, .st-bd, .st-gr, .st-lab.st-vary, .st-lord.st-vary) {
   fill: var(--text-3);
 }
 
 .view-vargas .inst-svg .st-rk.st-rk-on {
   fill: var(--accent);
+}
+
+/* The focused cell's ring is its column, 1 px in, over its row's pitch (IN-strata §7): one path in the mount's overlay
+   (`.st-ring`, layout `focusRing`), stroked as the kit's ring while a cell has keyboard focus, its sides stopped 1 px
+   short of a same-sign ring's ink so it never hides one. A narrow column's 24 px target reaches into its neighbours, so
+   the target's own box draws no ring: its edge ran through the neighbours' sign labels. */
+.view-vargas .inst-card[data-inst='strata'] .inst-svg .inst-hit:focus-visible {
+  stroke: none;
+}
+
+.view-vargas .inst-card[data-inst='strata'] .inst-svg .st-ring {
+  fill: none;
+  stroke: none;
+  pointer-events: none;
+}
+
+.view-vargas .inst-card[data-inst='strata'] .inst-svg:has(.inst-hit:focus-visible) .st-ring {
+  stroke: var(--accent);
+  stroke-width: 2;
 }
 
 /* Increase Contrast (I6): tokens.css lifts --chart-line to the frame ink (--text-1), which would give the furniture
@@ -1710,6 +1839,18 @@
   .view-vargas .inst-card[data-inst='strata'] .inst-svg .st-e {
     stroke-width: 2;
   }
+
+  .view-vargas .inst-card[data-inst='strata'] .inst-svg .st-cauo {
+    stroke: var(--caution);
+  }
+
+  .view-vargas :is(.vb .bar, .vg-bar) i.vg-span {
+    border-color: var(--caution);
+  }
+
+  .view-vargas .inst-card[data-inst='strata'] .inst-svg :is(.st-lvl, .st-lvj) {
+    stroke: var(--text-1);
+  }
 }
 
 .view-vargas:where(:root[data-contrast='more'] *) .inst-card[data-inst='strata'] .inst-svg :is(.st-top, .st-base, .inst-leader) {
@@ -1718,6 +1859,18 @@
 
 .view-vargas:where(:root[data-contrast='more'] *) .inst-card[data-inst='strata'] .inst-svg .st-e {
   stroke-width: 2;
+}
+
+.view-vargas:where(:root[data-contrast='more'] *) .inst-card[data-inst='strata'] .inst-svg .st-cauo {
+  stroke: var(--caution);
+}
+
+.view-vargas:where(:root[data-contrast='more'] *) :is(.vb .bar, .vg-bar) i.vg-span {
+  border-color: var(--caution);
+}
+
+.view-vargas:where(:root[data-contrast='more'] *) .inst-card[data-inst='strata'] .inst-svg :is(.st-lvl, .st-lvj) {
+  stroke: var(--text-1);
 }
 
 /* ------------------------------------------------------------------ compact tier (DESIGN: < 1440) */

@@ -2448,7 +2448,9 @@ function laneLabels() {
             y2 <= base - 7.7 &&
             y2 - y1 >= 4 &&
             Math.abs(x2 - x1) <= 12.5 &&
-            (nowX === null || Math.sign(x1 - nowX) === Math.sign(x2 - nowX))
+            // never across the now line: neither end on its far side; a leader whose marker stands in the line's pixel
+            // starts on it and leans away (U7, ruling C69)
+            (nowX === null || (x1 - nowX) * (x2 - nowX) >= 0)
           if (!ok) out.bad.push(`${where}: its leader ${x1},${y1} → ${x2},${y2} (the diamond ${m.cx.toFixed(1)}, foot ${foot.toFixed(1)}; the baseline ${base})`)
         }
       } else out.bad.push(`${where}: side "${side}"`)

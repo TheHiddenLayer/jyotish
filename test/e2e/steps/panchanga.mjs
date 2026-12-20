@@ -13,6 +13,8 @@
  *   on 2026-12-20 (no sunrise) the warning shows inline and the sunrise-bound panels are absent; the reset hands the
  *   focus to the home-place slot;
  * - a karaṇa never carries Kṣaya (panchanga §15.13): not in the limb list, not in the Karaṇa lane's chips or titles;
+ * - the kṣaya month (Chennai 1983-01-29, Pauṣa): the Amānta row's tag with its title, a word space from the name and
+ *   on one line, in IAST and Devanagari at 1440 and 1280 (IN-orrery §13.5);
  * - the vāra line is never cut: at the Today column's 364 px, on a Tuesday and a Thursday at Thiruvananthapuram, it
  *   shows its whole value with the place and the sunrise time (the ladder drops the sunrise definition first);
  * - the Saṃvatsara row shows in every label mode;
@@ -30,6 +32,13 @@
  * - under Devanagari numerals no visible text of the view or of Home's Today panel holds a Latin digit (the date
  *   field's value aside), with screenshots light and dark;
  * - screenshots at 1440 × 900 and 1280 × 800, light and dark;
+ * - a long nakṣatra breaks before its lord (U5 Separators; detail-QA round 1: `· lord Sa` could not wrap and ran under
+ *   the end column): at Chennai at 03:09 IST on 2026-12-17 and 2026-12-18 (Pūrvabhādrapadā, Uttarabhādrapadā), in
+ *   IAST, on the view at 1440 and 1280 and in Home's 404 px column, each limb's main line ends inside its value cell,
+ *   10 px or more before the end column's ink;
+ * - SCOPE C153: Home's Today closes its gaps to the 3 px floor only from 798 px: Uttarabhādrapadā before sunrise on
+ *   2026-12-18 fits at 1280 × 800 and 798 and scrolls with its old 6 px gaps at 797; a day with no line broken (09:09
+ *   IST on 2026-12-18) keeps its old 8 px gaps at 1280 × 760 and fits at 800 with the gaps it had under the old floor;
  * - Home "Today · Pañcāṅga" (U5's TodayPanel in the 404 px column): limbs, kāla grid, calendar lines, the now chip,
  *   clean day-scroll and choghaḍiyā audits, nothing clipped, every one-line text (the vāra line, the calendar lines)
  *   whole; screenshots at both sizes and themes;
@@ -65,7 +74,7 @@ import { _electron as electron } from 'playwright'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { APP_DIR, viewTabStep } from '../lib/harness.mjs'
+import { APP_DIR, LAUNCH_SWITCHES, viewTabStep } from '../lib/harness.mjs'
 import { forceIpcError, fromChartTab, latinDigitTexts, setNumerals } from './transits.mjs'
 
 const W0 = { w: 1440, h: 900 }
@@ -95,6 +104,42 @@ async function setLabelMode(ctx, v) {
   await ctx.page.getByRole('radiogroup', { name: 'Label language' }).getByRole('radio', { name: v, exact: true }).click()
 }
 
+/**
+ * In the page: the Pañcāṅga Orrery's words in the showing view (IN-orrery §3, §13.1): its scope, its readout's texts
+ * (each text's own text) and their `<title>`s, the dial's name, the spoken list, the inspector's three Orrery sections and
+ * the Year's month table's stand-in (`.orr-yt-b > p`, null where the table stands).
+ */
+function orreryWords() {
+  const root = [...document.querySelectorAll('.view-panchanga.pv-root')].find((r) => r.getClientRects().length > 0)
+  const card = root?.querySelector('[data-inst="orrery"]')
+  const own = (t) =>
+    [...t.childNodes]
+      .filter((c) => c.nodeType === 3)
+      .map((c) => c.textContent)
+      .join('')
+  const ro = [...(card?.querySelectorAll('svg text.orr-ro') ?? [])]
+  return {
+    scope: card?.querySelector('[aria-label="Pañcāṅga Orrery scope"] label.on')?.textContent?.trim() ?? null,
+    lines: ro.map(own),
+    titles: ro.map((t) => t.querySelector('title')?.textContent ?? '').filter(Boolean),
+    name: card?.querySelector('[data-hit="dial"]')?.getAttribute('aria-label') ?? '',
+    spoken: [...(card?.querySelectorAll('.inst-spoken li') ?? [])].map((l) => l.textContent ?? ''),
+    inspector: [...document.querySelectorAll('aside.inspector [data-sec^="orrery."] li')].map((li) => li.textContent ?? ''),
+    table: root?.querySelector('.orr-yt-b > p')?.textContent ?? null,
+  }
+}
+
+/**
+ * In the page: the Orrery in the showing view stands in scope `sc` with its words landed: no readout line computing, and
+ * in Day the inspector's `Kṣaya and vṛddhi` section written, in Year the month table's stand-in.
+ */
+function orreryWordsShown(sc) {
+  const root = [...document.querySelectorAll('.view-panchanga.pv-root')].find((r) => r.getClientRects().length > 0)
+  const card = root?.querySelector('[data-inst="orrery"]')
+  if (!card || card.querySelector('[aria-label="Pañcāṅga Orrery scope"] label.on')?.textContent?.trim() !== sc || card.querySelector('svg text.orr-ro[data-pending]')) return false
+  return sc === 'Day' ? [...document.querySelectorAll('aside.inspector [data-sec="orrery.udaya"] li')].some((li) => /^Kṣaya and vṛddhi/.test(li.textContent ?? '')) : !!root.querySelector('.orr-yt-b > p')
+}
+
 /** Add `n` days to a YYYY-MM-DD civil date (proleptic Gregorian, UTC arithmetic). */
 function addDays(date, n) {
   const [y, m, d] = date.split('-').map(Number)
@@ -105,7 +150,10 @@ function addDays(date, n) {
 /** In the page: the showing Pañcāṅga view's facts. */
 function viewFacts() {
   const root = [...document.querySelectorAll('.view-panchanga.pv-root')].find((r) => r.getClientRects().length > 0)
-  const body = root?.querySelector('.pv-body') ?? null
+  // Beside the Orrery the view's body is two parts: the companion's (the day scroll and the panels) and the full-width
+  // row under the dial and the companion (`.pv-wide`: the strips and the foot). The facts read both.
+  const bodies = root ? [...root.querySelectorAll('.pv-body')] : []
+  const body = bodies.length ? { querySelectorAll: (sel) => bodies.flatMap((b) => [...b.querySelectorAll(sel)]) } : null
   const audits = body ? [...body.querySelectorAll('svg.ds[data-audit]')].map((s) => JSON.parse(s.getAttribute('data-audit'))) : []
   const text = root ? root.innerText : ''
   return {
@@ -281,11 +329,16 @@ function rowFacts() {
     return y
   }
   const r3 = (x) => Math.round(x * 1000) / 1000
-  const panels = [...root.querySelectorAll('.pv-body .panel')].map((p) => {
-    const r = p.getBoundingClientRect()
-    const cs = getComputedStyle(p)
-    return [r.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), r.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth)]
-  })
+  const column = (sel) =>
+    [...root.querySelectorAll(sel)].map((p) => {
+      const r = p.getBoundingClientRect()
+      const cs = getComputedStyle(p)
+      return [r.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), r.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth)]
+    })
+  // Beside the Orrery the bar, the head and the companion's panels share one column, and the strips and the foot run
+  // in the full-width row under the dial and the companion (`.pv-wide`): each is held to its own column's panels.
+  const panels = column('.pv-body:not(.pv-wide) .panel')
+  const wide = column('.pv-wide .panel')
   const items = [...root.querySelectorAll('.pv-place > *')].filter((x) => x.getClientRects().length > 0 && x.textContent.trim())
   const foot = root.querySelector('.pv-foot')
   const IAST = /[āīūṛṝḷḹṅñṭḍṇśṣṃḥĀĪŪṚṜḶṄÑṬḌṆŚṢṂḤ]/
@@ -300,8 +353,10 @@ function rowFacts() {
     dateFont: `${dcs.fontWeight} ${dcs.fontSize}/${dcs.lineHeight} ${dcs.fontVariantNumeric}`,
     edges: {
       text: [Math.min(...panels.map((p) => p[0])), Math.max(...panels.map((p) => p[1]))],
-      left: [text(root.querySelector('.pv-bar .lbl')).l, text(root.querySelector('.pv-head .date')).l, text(root.querySelector('.pv-head .vara .vi')).l, ...(foot ? [text(foot).l] : [])],
+      // the Place label too: on its own row in the companion it stood 8 px left of the Day label (S15 review)
+      left: [text(root.querySelector('.pv-bar .lbl')).l, text(root.querySelector('.pv-place label')).l, text(root.querySelector('.pv-head .date')).l, text(root.querySelector('.pv-head .vara .vi')).l],
       right: [text(items[items.length - 1]).r, text(root.querySelector('.pv-head .zone')).r],
+      foot: foot && wide.length ? { l: text(foot).l, at: Math.min(...wide.map((p) => p[0])) } : null,
     },
     limbs: [...root.querySelectorAll('.pv-body .limbs .limb')].map((l) => {
       const top = l.getBoundingClientRect().top
@@ -408,14 +463,17 @@ function nowCrossFacts() {
  * In the page: each showing word chip (`.ltag`) of Home's Today panel and the Pañcāṅga view, with its gap to the ink
  * before it on its line (U5 q1: the Vṛddhi chip, written without a word space, touched the Devanagari gloss at 0 px).
  * The ink before it is the advance box of the last non-space text before the chip in its line (`.main`, `.next`, a
- * calendar line, a `dd`, a flag item), on the chip's line; a chip that leads its line has none (`gap` null).
+ * calendar line, a `dd`, a flag item), on the chip's line; a chip that leads its line has none (`gap` null). Given a
+ * key (`row`), only the chips in the key–value row of that key (its `dd`): in Devanagari the limb's and the flag line's
+ * `क्षय` and the kṣaya month's tag are one word, so a lookup by the chip's text alone can measure another chip.
  */
-function chipGapFacts() {
+function chipGapFacts(row = null) {
   const roots = [...document.querySelectorAll('aside.today, .view-panchanga.pv-root')].filter((r) => r.getClientRects().length > 0)
   const out = []
   for (const root of roots) {
     for (const chip of root.querySelectorAll('.ltag')) {
       if (!chip.getClientRects().length) continue
+      if (row !== null && chip.closest('.kv-r')?.querySelector('dt')?.textContent.trim() !== row) continue
       const line = chip.parentElement.closest('.main, .next, .calline > div, dd, .fl, .pv-flag') ?? chip.parentElement
       const c = chip.getBoundingClientRect()
       const w = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
@@ -479,6 +537,46 @@ function todayGridFacts() {
     vara: [...el.querySelectorAll('.today-h .vara')].map(h),
     ink,
   }
+}
+
+/**
+ * In the page: each limb row of the showing root `sel` (the view's `.pv-root`, Home's `aside.today`), its main line's
+ * ink against its value cell and the end column's ink (U5 Separators; detail-QA round 1: the Nakṣatra's `· lord Sa`
+ * could not wrap, and at 1280 Uttarabhādrapadā's line ran under `16:10 +1d`). Ink is the text nodes' glyph boxes
+ * (ranges), never an element's box: `.main` is a block as wide as its cell, its overflow visible. `endL` is the
+ * leftmost ink of the end column's lines; `lines`, how many line boxes the main line takes.
+ */
+function limbFitFacts(sel) {
+  const root = [...document.querySelectorAll(sel)].find((r) => r.getClientRects().length > 0)
+  if (!root) return null
+  const ink = (el) => {
+    const out = []
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      if (!n.data.replace(/[\s\u200b]/g, '') || !n.parentElement.getClientRects().length) continue
+      const rg = document.createRange()
+      rg.selectNodeContents(n)
+      for (const q of rg.getClientRects()) if (q.width > 0) out.push(q)
+    }
+    return out
+  }
+  const r2 = (x) => Math.round(x * 100) / 100
+  return [...root.querySelectorAll('.limbs .limb')]
+    .filter((l) => l.getClientRects().length > 0)
+    .map((l) => {
+      const main = l.querySelector('.v .main')
+      const end = l.querySelector('.end')
+      const m = main ? ink(main) : []
+      const e = end ? ink(end) : []
+      return {
+        k: l.querySelector('.k')?.textContent.trim() ?? '',
+        main: main?.textContent.replace(/[\s\u200b]+/g, ' ').trim() ?? '',
+        inkR: m.length ? r2(Math.max(...m.map((q) => q.right))) : null,
+        cellR: r2(l.querySelector('.v')?.getBoundingClientRect().right ?? NaN),
+        endL: e.length ? r2(Math.min(...e.map((q) => q.left))) : null,
+        lines: main ? Math.round(main.getBoundingClientRect().height / 18) : 0,
+      }
+    })
 }
 
 export async function run(ctx) {
@@ -593,44 +691,60 @@ export async function run(ctx) {
       await dateIn.press('Enter')
       await settle()
     }
-    await setDate('2026-11-21')
-    const k = await page.evaluate(() => {
-      const root = [...document.querySelectorAll('.view-panchanga.pv-root')].find((r) => r.getClientRects().length > 0)
-      const flag = root.querySelector('.pv-flag')
-      const rel = (el) => el.getBoundingClientRect().left - el.closest('.panel').getBoundingClientRect().left
-      return {
-        flag: flag ? flag.innerText.replace(/\s+/g, ' ').trim() : null,
-        chips: [...root.querySelectorAll('.limbs .ltag')].map((t) => t.textContent.trim()),
-        heads: [...root.querySelectorAll('.panel-h h3')].map((h) => {
-          const cs = getComputedStyle(h)
-          return { t: h.textContent.replace(/\s+/g, ' ').trim(), px: cs.fontSize, lh: cs.lineHeight, w: cs.fontWeight }
-        }),
-        kv: [...root.querySelectorAll('.kv .kv-r')].map((r) => {
-          const dt = r.querySelector('dt')
-          const dd = r.querySelector('dd')
-          return { k: dt.textContent.trim(), gap: dd.getBoundingClientRect().left - dt.getBoundingClientRect().right, over: dt.scrollWidth - dt.clientWidth, x: rel(dd) }
-        }),
-        limbX: [...root.querySelectorAll('.limbs .limb .v')].map(rel),
-        warn: root.querySelector('.pv-warn')?.innerText ?? null,
-        // The Karaṇa row of the limb list and the Karaṇa lane of the day scroll (its chips and its segment titles).
-        karanaRow: (() => {
-          const row = [...root.querySelectorAll('.limbs .limb')].find((l) => l.querySelector('.k')?.textContent.trim() === 'Karaṇa')
-          return row ? { chips: [...row.querySelectorAll('.ltag')].map((t) => t.textContent.trim()), text: row.textContent.replace(/\s+/g, ' ').trim() } : null
-        })(),
-        karanaLane: (() => {
-          const g = [...root.querySelectorAll('.dayscroll svg.ds g')].find((x) => x.querySelector(':scope > text.lane-n')?.textContent.trim() === 'Karaṇa')
-          return g ? { segs: g.querySelectorAll('rect.seg').length, tags: [...g.querySelectorAll('text.tag-t')].map((t) => t.textContent.trim()), titles: [...g.querySelectorAll('title')].map((t) => t.textContent) } : null
-        })(),
+    // the limb list names the elements at the view's instant, the clock's time of day on that date: fixed at 12:00 IST,
+    // inside both kṣaya elements (Dvādaśī 06:32 to 04:57 +1d, Revatī 06:50 to 05:55 +1d); a run at 05:17 IST saw
+    // Trayodaśī, and one chip (S15 Year e2e r6)
+    await page.evaluate((ms) => {
+      window.__e2eDateNow ??= Date.now
+      Date.now = () => ms
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, Date.parse('2026-11-21T06:30:00Z'))
+    let k
+    try {
+      await setDate('2026-11-21')
+      k = await page.evaluate(() => {
+        const root = [...document.querySelectorAll('.view-panchanga.pv-root')].find((r) => r.getClientRects().length > 0)
+        const flag = root.querySelector('.pv-flag')
+        const rel = (el) => el.getBoundingClientRect().left - el.closest('.panel').getBoundingClientRect().left
+        return {
+          flag: flag ? flag.innerText.replace(/\s+/g, ' ').trim() : null,
+          chips: [...root.querySelectorAll('.limbs .ltag')].map((t) => t.textContent.trim()),
+          heads: [...root.querySelectorAll('.panel-h h3')].map((h) => {
+            const cs = getComputedStyle(h)
+            return { t: h.textContent.replace(/\s+/g, ' ').trim(), px: cs.fontSize, lh: cs.lineHeight, w: cs.fontWeight }
+          }),
+          kv: [...root.querySelectorAll('.kv .kv-r')].map((r) => {
+            const dt = r.querySelector('dt')
+            const dd = r.querySelector('dd')
+            return { k: dt.textContent.trim(), gap: dd.getBoundingClientRect().left - dt.getBoundingClientRect().right, over: dt.scrollWidth - dt.clientWidth, x: rel(dd) }
+          }),
+          limbX: [...root.querySelectorAll('.limbs .limb .v')].map(rel),
+          warn: root.querySelector('.pv-warn')?.innerText ?? null,
+          // The Karaṇa row of the limb list and the Karaṇa lane of the day scroll (its chips and its segment titles).
+          karanaRow: (() => {
+            const row = [...root.querySelectorAll('.limbs .limb')].find((l) => l.querySelector('.k')?.textContent.trim() === 'Karaṇa')
+            return row ? { chips: [...row.querySelectorAll('.ltag')].map((t) => t.textContent.trim()), text: row.textContent.replace(/\s+/g, ' ').trim() } : null
+          })(),
+          karanaLane: (() => {
+            const g = [...root.querySelectorAll('.dayscroll svg.ds g')].find((x) => x.querySelector(':scope > text.lane-n')?.textContent.trim() === 'Karaṇa')
+            return g ? { segs: g.querySelectorAll('rect.seg').length, tags: [...g.querySelectorAll('text.tag-t')].map((t) => t.textContent.trim()), titles: [...g.querySelectorAll('title')].map((t) => t.textContent) } : null
+          })(),
+        }
+      })
+      ctx.check(!!k.flag && /K(ṣ|sh)aya/.test(k.flag) && /tithi/.test(k.flag) && /nak(ṣ|sh)atra/.test(k.flag), `2026-11-21 Chennai: the day flag line names the kṣaya tithi and nakṣatra (${k.flag})`)
+      ctx.check(k.chips.filter((c) => /K(ṣ|sh)aya/.test(c)).length >= 2, `the limbs carry their Kṣaya chips (${k.chips.join(', ')})`)
+      // U5 q1: every chip after a word stands ≥ 3 px from its ink (a word space alone is 2.75 px on the 11 px second line,
+      // where the next tithi's and nakṣatra's Kṣaya chips stand); the flag line's chips lead their items.
+      {
+        const c = await page.evaluate(chipGapFacts)
+        const near = c.filter((q) => q.gap !== null && q.gap < 3)
+        ctx.check(c.filter((q) => q.gap !== null).length >= 2 && near.length === 0, `2026-11-21 Chennai: every word chip stands ≥ 3 px from the ink before it (${c.map((q) => `"${q.before}" → ${q.chip} ${q.gap === null ? 'leads' : `${q.gap} px`}`).join('; ')})`)
       }
-    })
-    ctx.check(!!k.flag && /K(ṣ|sh)aya/.test(k.flag) && /tithi/.test(k.flag) && /nak(ṣ|sh)atra/.test(k.flag), `2026-11-21 Chennai: the day flag line names the kṣaya tithi and nakṣatra (${k.flag})`)
-    ctx.check(k.chips.filter((c) => /K(ṣ|sh)aya/.test(c)).length >= 2, `the limbs carry their Kṣaya chips (${k.chips.join(', ')})`)
-    // U5 q1: every chip after a word stands ≥ 3 px from its ink (a word space alone is 2.75 px on the 11 px second line,
-    // where the next tithi's and nakṣatra's Kṣaya chips stand); the flag line's chips lead their items.
-    {
-      const c = await page.evaluate(chipGapFacts)
-      const near = c.filter((q) => q.gap !== null && q.gap < 3)
-      ctx.check(c.filter((q) => q.gap !== null).length >= 2 && near.length === 0, `2026-11-21 Chennai: every word chip stands ≥ 3 px from the ink before it (${c.map((q) => `"${q.before}" → ${q.chip} ${q.gap === null ? 'leads' : `${q.gap} px`}`).join('; ')})`)
+    } finally {
+      await page.evaluate(() => {
+        if (window.__e2eDateNow) Date.now = window.__e2eDateNow
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
     }
     ctx.check(k.heads.length >= 6 && k.heads.every((h) => h.px === '15px' && h.lh === '20px' && h.w === '500'), `panel titles are 500 15/20 (${k.heads.map((h) => `${h.t} ${h.w} ${h.px}/${h.lh}`).join('; ')})`)
     const badGap = k.kv.filter((r) => Math.abs(r.gap) > 0.5 || r.over > 0)
@@ -665,6 +779,74 @@ export async function run(ctx) {
       )
       await quiet()
       await ctx.shot('panchanga-spans-next-date', ctx.panel().locator('.pv-grid .panel').filter({ has: page.locator('.kv.periods') }))
+    }
+
+    // The kṣaya month on the calendar lines (IN-orrery §13.5; review 3 of the Year: no step rendered it): Chennai
+    // 1983-01-29, inside the 1982 amānta year's kṣaya lunation, Pauṣa (Māgha omitted; IR-PA3 §4.3). Its Amānta row
+    // carries the tag with its title, a word space from the name and on one line, in IAST and Devanagari, at 1440 and
+    // 1280. The tag is the one term `kṣaya`, never `kṣaya follows`, its title naming the dropped month (ruling C35;
+    // U5.md, Flags are words). The clock is fixed at 12:00 IST on that date, so the limb list beside the row is one
+    // day's at every run (the view's instant is the clock's time of day on the chosen date; a run at 05:10 IST and one
+    // at 02:18 IST listed other limbs), and the gap is the Amānta row's own tag's: in Devanagari the limbs' and the flag
+    // line's `क्षय` chips are the same word (review 2: the first such chip in the view was measured, one that leads its
+    // flag line, so the gap read null).
+    {
+      const KS_TITLE = 'Two saṃkrāntis fall in this lunar month, so it is the kṣaya māsa; the name Māgha is dropped from the year (almanacs differ in which name they drop).'
+      const modeWas = await labelMode(ctx)
+      await page.evaluate((ms) => {
+        window.__e2eDateNow ??= Date.now
+        Date.now = () => ms
+        document.dispatchEvent(new Event('visibilitychange'))
+      }, Date.parse('1983-01-29T06:30:00Z'))
+      try {
+        for (const [m, name, term, lang] of [
+          ['IAST', 'Pauṣa', 'kṣaya', 'sa-Latn'],
+          ['देवनागरी', 'पौष', 'क्षय', 'sa-Deva'],
+        ]) {
+          await setLabelMode(ctx, m)
+          await ctx.openTab('Pañcāṅga')
+          await setDate('1983-01-29')
+          for (const [w, h] of [
+            [1440, 900],
+            [1280, 800],
+          ]) {
+            await setWindow(ctx, w, h)
+            await top()
+            await quiet()
+            const f = await page.evaluate(() => {
+              const root = [...document.querySelectorAll('.view-panchanga.pv-root')].find((r) => r.getClientRects().length > 0)
+              const dd = [...root.querySelectorAll('.kv .kv-r')].find((r) => r.querySelector('dt')?.textContent.trim() === 'Amānta')?.querySelector('dd') ?? null
+              return {
+                row: dd ? dd.textContent.replace(/\s+/g, ' ').trim() : null,
+                over: dd ? dd.scrollWidth - dd.clientWidth : null,
+                tags: [...(dd?.querySelectorAll('.ltag') ?? [])].map((t) => {
+                  const term = t.querySelector('[lang]')
+                  // the term is the tag's whole text: no word outside its language span
+                  const whole = !!term && term.textContent.trim() === t.textContent.replace(/\s+/g, ' ').trim()
+                  return { text: t.textContent.replace(/\s+/g, ' ').trim(), title: t.getAttribute('title'), lang: term?.getAttribute('lang') ?? null, lines: t.getClientRects().length, whole }
+                }),
+              }
+            })
+            const chips = (await page.evaluate(chipGapFacts, 'Amānta')).filter((q) => q.where === 'view')
+            const gap = chips.length === 1 && chips[0].chip === term ? chips[0].gap : null
+            const t0 = f.tags[0]
+            ctx.check(
+              !!f.row?.startsWith(name) && f.tags.length === 1 && t0.text === term && t0.whole && t0.title === KS_TITLE && t0.lang === lang && t0.lines === 1 && gap !== null && gap >= 3 && f.over !== null && f.over <= 0,
+              `Chennai 1983-01-29 12:00 IST, ${m}, ${w}: the Amānta row “${f.row}” tags its kṣaya month with the one term ${term} (${f.tags.map((t) => `“${t.text}” ${t.lang}, the term ${t.whole ? 'its whole text' : 'not its whole text'}, ${t.lines} line, titled “${t.title}”`).join('; ') || 'no tag'}), ${gap} px from the name (the row's ${chips.length} chip(s): ${chips.map((q) => `“${q.before}” → ${q.chip} ${q.gap === null ? 'leads its line' : `${q.gap} px`}`).join('; ') || 'none'}), ${f.over} px over its cell`,
+            )
+            await ctx.shot(`panchanga-kshaya-month-${lang === 'sa-Latn' ? 'iast' : 'deva'}-${w}`, ctx.panel().locator('.pv-grid .panel').filter({ has: page.locator('.kv .kv-r dt', { hasText: /^Amānta$/ }) }))
+          }
+        }
+      } finally {
+        await page.evaluate(() => {
+          if (window.__e2eDateNow) Date.now = window.__e2eDateNow
+          document.dispatchEvent(new Event('visibilitychange'))
+        })
+      }
+      await setLabelMode(ctx, modeWas)
+      await ctx.openTab('Pañcāṅga')
+      await setWindow(ctx, W0.w, W0.h)
+      await settle()
     }
 
     // A keyboard pick keeps the focus in the field (the field is not remounted by its own pick), admin1 kept.
@@ -909,107 +1091,124 @@ export async function run(ctx) {
 
   await ctx.step('Pañcāṅga: one content line; integer rows and one baseline per row in every label mode; each mode in its own script', async () => {
     // 2026-11-21 at Chennai: a kṣaya tithi and a kṣaya nakṣatra, so the day flag line shows too (U5 QA #2, #3, #4, #5).
+    // The clock is fixed at 09:00 IST, the view's instant on that date: the day scroll's now line stands hours before
+    // Abhijit, so where its name goes is the shipped rule's at every run (the right of its outline; QA2 #11 sets it to
+    // the left only where the now line would graze it, which a run in the hour or two after Abhijit met).
+    await page.evaluate((ms) => {
+      window.__e2eDateNow ??= Date.now
+      Date.now = () => ms
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, Date.parse('2026-11-21T03:30:00Z'))
     const dateIn = ctx.panel().locator('#pv-date')
-    await dateIn.fill('2026-11-21')
-    await dateIn.press('Enter')
-    await settle()
-    const was = await labelMode(ctx)
     const heads = []
     const runs = {}
-    for (const m of ['English', 'IAST', 'देवनागरी']) {
-      await setLabelMode(ctx, m)
-      await ctx.openTab('Pañcāṅga')
+    let was
+    try {
+      // the date first, in the view (the label mode is read on the Overview)
+      await dateIn.fill('2026-11-21')
+      await dateIn.press('Enter')
       await settle()
-      await top()
-      const g = await page.evaluate(rowFacts)
-      heads.push(g.head)
-      const e = g.edges
-      ctx.check(
-        e.left.every((x) => Math.abs(x - e.text[0]) < 0.5) && e.right.every((x) => Math.abs(x - e.text[1]) < 0.5),
-        `${m}: the bar, head and foot sit on the panels' text column (left ${e.left.map((x) => x.toFixed(1)).join('/')} against ${e.text[0].toFixed(1)}; right ${e.right.map((x) => x.toFixed(1)).join('/')} against ${e.text[1].toFixed(1)})`,
-      )
-      const badLimb = g.limbs.filter((l) => Math.abs(l.h - Math.round(l.h)) > 0.01 || Math.max(l.k, l.main, l.end) - Math.min(l.k, l.main, l.end) > 0.5)
-      ctx.check(g.limbs.length === 5 && badLimb.length === 0, `${m}: the five limb rows are whole pixels high, key, value and end on one baseline (${g.limbs.map((l) => `${l.name} ${l.h}`).join(', ')}${badLimb.length ? `; off: ${badLimb.map((l) => `${l.name} ${l.k}/${l.main}/${l.end}`).join(', ')}` : ''})`)
-      const badKv = g.kv.filter((r) => Math.abs(r.h - Math.round(r.h)) > 0.01 || Math.abs(r.dt - r.dd) > 0.5 || Math.abs(r.tops) > 0.5)
-      ctx.check(g.kv.length >= 15 && badKv.length === 0 && new Set(g.kv.map((r) => r.h)).size === 1, `${m}: ${g.kv.length} key–value rows, all ${[...new Set(g.kv.map((r) => r.h))].join('/')} px, key and value on one baseline, their tops within 0.5 px (${badKv.map((r) => `${r.name} ${r.h} px, baselines ${r.dt}/${r.dd}, tops ${r.tops} apart`).join(', ') || `all level; tops at most ${Math.max(...g.kv.map((r) => Math.abs(r.tops)))} px apart`})`)
-      ctx.check(!!g.flag && g.audits.length === 0, `${m}: the day flag line shows ("${g.flag}"); day scroll and strips: layout audit clean (${g.audits.join('; ') || 'clean'})`)
-      // The requirement updated (cohesion review 3: `Abh` inside here, `Abhijit` beside it on Home): one label, beside.
-      // Updated again (U5 cohesion #3: the lanes said अभिजित् in Devanagari mode where the kāla grid's key said
-      // Abhijit): the kāla periods' names are the grid's IAST keys in every label mode.
-      ctx.check(g.fav.length === 1 && g.fav[0].right && g.fav[0].t === 'Abhijit', `${m}: Abhijit labelled by its whole name to the right of its box (${g.fav.map((b) => `"${b.t}" ${b.in ? 'inside' : b.right ? 'right' : 'outside'}`).join(', ') || 'no block'})`)
-      if (m === 'English') ctx.check(g.dateFont === '400 13px/18px tabular-nums', `the date field is 400 13/18 with tabular numerals, as the place field (${g.dateFont})`)
-      runs[m] = g.saRuns
-      if (m === 'English') ctx.check(g.iastInEn.length === 0, `English: no IAST diacritic in a value, the flag line or a qualifier outside a sa-Latn Sanskrit word (${g.iastInEn.join(' | ') || 'none'})`)
-      if (m === 'English') ctx.check(g.headIast.length === 0 && g.headSa.length === 1, `English: the head's vāra line writes its diacritics only in its sa-Latn vāra name (${g.headSa.join(', ') || 'no name'}; untagged: ${g.headIast.join(' | ') || 'none'})`)
-      // The requirement updated (U5 q1: English mode wrote `Saturday` in the Vāra row under the head's `Śanivāra शनिवार`,
-      // the weekday named two ways on one screen, while the other four limbs keep their IAST names): the row names the
-      // vāra as the head's line does, its IAST name tagged sa-Latn, with the English weekday in its sub-line, as IAST mode.
-      if (m === 'English' || m === 'IAST')
-        ctx.check(
-          !!g.varaSa && g.varaSa === g.headVara && g.varaValue?.startsWith(g.varaSa) === true && /^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) ?· ?lord \S+$/.test(g.varaNext ?? ''),
-          `${m}: the Vāra row names the vāra as the head does ("${g.varaSa}" against "${g.headVara}"; row "${g.varaValue}"), the weekday in its sub-line ("${g.varaNext}")`,
-        )
-      if (m === 'IAST') {
-        // One transliteration (model/names): every Sanskrit word English mode writes, the IAST mode writes alike.
-        const iastRuns = new Set(runs.IAST)
-        const odd = (runs.English ?? []).filter((t) => !iastRuns.has(t))
-        ctx.check((runs.English ?? []).length > 10 && odd.length === 0, `English: every sa-Latn word (${(runs.English ?? []).length}) is spelt as in IAST mode (${odd.length ? `not in IAST: ${odd.join(', ')}` : 'all alike'})`)
-      }
-      if (m === 'IAST') {
-        const ns = await page.evaluate(`(${nasalFacts.toString()})([...document.querySelectorAll('.view-panchanga.pv-root')].find((r) => r.getClientRects().length > 0))`)
-        ctx.check(ns.length === 0, `IAST: every anusvāra written ṃ, never ṅ beside a Devanagari ं (${ns.join(' | ') || 'none'})`)
-      }
-      {
-        // The requirement updated (U5 f2 #4: in Devanagari mode शक, विक्रम and कलि were the only Devanagari keys of a
-        // list keyed in IAST, a step of 1.5 px off their values): the keys are IAST, sa-Latn, in every label mode.
-        const want = ['Śaka sa-Latn', 'Vikrama sa-Latn', 'Kali sa-Latn']
-        const got = g.eraKeys.map((x) => `${x.t} ${x.lang}`)
-        ctx.check(got.join('|') === want.join('|'), `${m}: the eras' keys in IAST as every key of the list, each tagged (${got.join(', ')})`)
-      }
-      if (m === 'देवनागरी') {
-        ctx.check(g.latinInHi.length === 0, `देवनागरी: no Latin letter inside a Devanagari span (${g.latinInHi.join(' | ') || 'none'})`)
-        // U5 w2r #6 (the requirement updated: U5 QA #2 had every calendar value wholly Devanagari, qualifiers translated
-        // into Hindi; cohesion #5 makes the Devanagari mode change the script of Sanskrit terms only): each row's
-        // Sanskrit names and terms are sa-Deva runs, and what is left is English words and numerals, never IAST or
-        // Devanagari outside a sa-Deva run.
-        const calOk = (c) => /^[A-Za-z0-9 ·,()–-]*$/.test(c.rest) && (c.deva > 0 || /^(Vikrama|Śaka|Kali|विक्रम|शक|कलि)$/.test(c.k))
-        ctx.check(g.calHi.length === 7 && g.calHi.every(calOk), `देवनागरी: the calendar rows write their Sanskrit words in sa-Deva, the rest English (${g.calHi.map((c) => `${c.k}: ${c.v} [${c.deva} sa-Deva; rest "${c.rest}"]`).join('; ')})`)
-        const dv = await page.evaluate(`(${devaFacts.toString()})([...document.querySelectorAll('.view-panchanga.pv-root')].find((r) => r.getClientRects().length > 0))`)
-        ctx.check(
-          dv.badLang.length === 0 && dv.devaUntagged.length === 0 && dv.hindiWords.length === 0,
-          `देवनागरी Pañcāṅga: no lang="hi" or bare "sa" (${dv.badLang.join(' | ') || 'none'}), no visible Devanagari outside sa-Deva (${dv.devaUntagged.join(' | ') || 'none'}), no Hindi connective in the text or its ${dv.tips} tooltips (${dv.hindiWords.join(' ') || 'none'})`,
-        )
-        // Home's "Today · Pañcāṅga" panel and its choghaḍiyā, the same rule.
-        const chartName = await page.getByRole('tablist', { name: 'Open charts' }).locator('[role="tab"][aria-selected="true"]').getAttribute('aria-label')
-        await ctx.home()
-        await page.waitForFunction(() => !!document.querySelector('aside.today .limbs') && !document.querySelector('aside.today[aria-busy="true"]'), undefined, { timeout: 15_000 })
-        const dh = await page.evaluate(`(${devaFacts.toString()})(document.querySelector('aside.today'))`)
-        ctx.check(
-          dh.badLang.length === 0 && dh.devaUntagged.length === 0 && dh.hindiWords.length === 0,
-          `देवनागरी Home Today: no lang="hi" or bare "sa" (${dh.badLang.join(' | ') || 'none'}), no visible Devanagari outside sa-Deva (${dh.devaUntagged.join(' | ') || 'none'}), no Hindi connective in the text or its ${dh.tips} tooltips (${dh.hindiWords.join(' ') || 'none'})`,
-        )
-        await ctx.shot('panchanga-deva-home', page.locator('aside.today'))
-        await page.getByRole('tablist', { name: 'Open charts' }).getByRole('tab', { name: chartName, exact: true }).click()
-        await page.locator('.viewbar').waitFor()
+      was = await labelMode(ctx)
+      for (const m of ['English', 'IAST', 'देवनागरी']) {
+        await setLabelMode(ctx, m)
         await ctx.openTab('Pañcāṅga')
         await settle()
-        await ctx.shot('panchanga-deva-kshaya')
-        // U5 w2r #6 (the requirement updated: U5 cf1 #21 asked for the Hindi postposition, `रेवती में`): a window's
-        // nakṣatra takes the English `in` before its Devanagari name in every label mode.
-        const win = await page.evaluate(() =>
-          [...document.querySelectorAll('.view-panchanga dl.periods .kv-r')]
-            .filter((r) => /Varjyam|Amṛta/.test(r.querySelector('dt')?.textContent ?? ''))
-            .map((r) => (r.querySelector('dd')?.textContent ?? '').replace(/\s+/g, ' ').trim()),
-        )
-        ctx.check(
-          win.length === 2 && win.every((t) => /^none this day$/.test(t) || (/\bin [\u0900-\u097F]/.test(t) && !/में/.test(t))),
-          `देवनागरी: Varjyam and Amṛta kāla name their nakṣatra with "in", never में (${win.join(' | ')})`,
-        )
-        // U5 QA3 #17, #21: the foot in Devanagari (the strips' names, the calendar's connectives).
-        await bottom()
-        await ctx.shot('panchanga-deva-bottom')
         await top()
+        const g = await page.evaluate(rowFacts)
+        heads.push(g.head)
+        const e = g.edges
+        ctx.check(
+          e.left.every((x) => Math.abs(x - e.text[0]) < 0.5) && e.right.every((x) => Math.abs(x - e.text[1]) < 0.5) && !!e.foot && Math.abs(e.foot.l - e.foot.at) < 0.5,
+          `${m}: the bar and head sit on the companion panels' text column (left ${e.left.map((x) => x.toFixed(1)).join('/')} against ${e.text[0].toFixed(1)}; right ${e.right.map((x) => x.toFixed(1)).join('/')} against ${e.text[1].toFixed(1)}), the foot on the strips' (${e.foot ? `${e.foot.l.toFixed(1)} against ${e.foot.at.toFixed(1)}` : 'no foot or no strip'})`,
+        )
+        const badLimb = g.limbs.filter((l) => Math.abs(l.h - Math.round(l.h)) > 0.01 || Math.max(l.k, l.main, l.end) - Math.min(l.k, l.main, l.end) > 0.5)
+        ctx.check(g.limbs.length === 5 && badLimb.length === 0, `${m}: the five limb rows are whole pixels high, key, value and end on one baseline (${g.limbs.map((l) => `${l.name} ${l.h}`).join(', ')}${badLimb.length ? `; off: ${badLimb.map((l) => `${l.name} ${l.k}/${l.main}/${l.end}`).join(', ')}` : ''})`)
+        const badKv = g.kv.filter((r) => Math.abs(r.h - Math.round(r.h)) > 0.01 || Math.abs(r.dt - r.dd) > 0.5 || Math.abs(r.tops) > 0.5)
+        ctx.check(g.kv.length >= 15 && badKv.length === 0 && new Set(g.kv.map((r) => r.h)).size === 1, `${m}: ${g.kv.length} key–value rows, all ${[...new Set(g.kv.map((r) => r.h))].join('/')} px, key and value on one baseline, their tops within 0.5 px (${badKv.map((r) => `${r.name} ${r.h} px, baselines ${r.dt}/${r.dd}, tops ${r.tops} apart`).join(', ') || `all level; tops at most ${Math.max(...g.kv.map((r) => Math.abs(r.tops)))} px apart`})`)
+        ctx.check(!!g.flag && g.audits.length === 0, `${m}: the day flag line shows ("${g.flag}"); day scroll and strips: layout audit clean (${g.audits.join('; ') || 'clean'})`)
+        // The requirement updated (cohesion review 3: `Abh` inside here, `Abhijit` beside it on Home): one label, beside.
+        // Updated again (U5 cohesion #3: the lanes said अभिजित् in Devanagari mode where the kāla grid's key said
+        // Abhijit): the kāla periods' names are the grid's IAST keys in every label mode.
+        ctx.check(g.fav.length === 1 && g.fav[0].right && g.fav[0].t === 'Abhijit', `${m}: Abhijit labelled by its whole name to the right of its box (${g.fav.map((b) => `"${b.t}" ${b.in ? 'inside' : b.right ? 'right' : 'outside'}`).join(', ') || 'no block'})`)
+        if (m === 'English') ctx.check(g.dateFont === '400 13px/18px tabular-nums', `the date field is 400 13/18 with tabular numerals, as the place field (${g.dateFont})`)
+        runs[m] = g.saRuns
+        if (m === 'English') ctx.check(g.iastInEn.length === 0, `English: no IAST diacritic in a value, the flag line or a qualifier outside a sa-Latn Sanskrit word (${g.iastInEn.join(' | ') || 'none'})`)
+        if (m === 'English') ctx.check(g.headIast.length === 0 && g.headSa.length === 1, `English: the head's vāra line writes its diacritics only in its sa-Latn vāra name (${g.headSa.join(', ') || 'no name'}; untagged: ${g.headIast.join(' | ') || 'none'})`)
+        // The requirement updated (U5 q1: English mode wrote `Saturday` in the Vāra row under the head's `Śanivāra शनिवार`,
+        // the weekday named two ways on one screen, while the other four limbs keep their IAST names): the row names the
+        // vāra as the head's line does, its IAST name tagged sa-Latn, with the English weekday in its sub-line, as IAST mode.
+        if (m === 'English' || m === 'IAST')
+          ctx.check(
+            !!g.varaSa && g.varaSa === g.headVara && g.varaValue?.startsWith(g.varaSa) === true && /^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) ?· ?lord \S+$/.test(g.varaNext ?? ''),
+            `${m}: the Vāra row names the vāra as the head does ("${g.varaSa}" against "${g.headVara}"; row "${g.varaValue}"), the weekday in its sub-line ("${g.varaNext}")`,
+          )
+        if (m === 'IAST') {
+          // One transliteration (model/names): every Sanskrit word English mode writes, the IAST mode writes alike.
+          const iastRuns = new Set(runs.IAST)
+          const odd = (runs.English ?? []).filter((t) => !iastRuns.has(t))
+          ctx.check((runs.English ?? []).length > 10 && odd.length === 0, `English: every sa-Latn word (${(runs.English ?? []).length}) is spelt as in IAST mode (${odd.length ? `not in IAST: ${odd.join(', ')}` : 'all alike'})`)
+        }
+        if (m === 'IAST') {
+          const ns = await page.evaluate(`(${nasalFacts.toString()})([...document.querySelectorAll('.view-panchanga.pv-root')].find((r) => r.getClientRects().length > 0))`)
+          ctx.check(ns.length === 0, `IAST: every anusvāra written ṃ, never ṅ beside a Devanagari ं (${ns.join(' | ') || 'none'})`)
+        }
+        {
+          // The requirement updated (U5 f2 #4: in Devanagari mode शक, विक्रम and कलि were the only Devanagari keys of a
+          // list keyed in IAST, a step of 1.5 px off their values): the keys are IAST, sa-Latn, in every label mode.
+          const want = ['Śaka sa-Latn', 'Vikrama sa-Latn', 'Kali sa-Latn']
+          const got = g.eraKeys.map((x) => `${x.t} ${x.lang}`)
+          ctx.check(got.join('|') === want.join('|'), `${m}: the eras' keys in IAST as every key of the list, each tagged (${got.join(', ')})`)
+        }
+        if (m === 'देवनागरी') {
+          ctx.check(g.latinInHi.length === 0, `देवनागरी: no Latin letter inside a Devanagari span (${g.latinInHi.join(' | ') || 'none'})`)
+          // U5 w2r #6 (the requirement updated: U5 QA #2 had every calendar value wholly Devanagari, qualifiers translated
+          // into Hindi; cohesion #5 makes the Devanagari mode change the script of Sanskrit terms only): each row's
+          // Sanskrit names and terms are sa-Deva runs, and what is left is English words and numerals, never IAST or
+          // Devanagari outside a sa-Deva run.
+          const calOk = (c) => /^[A-Za-z0-9 ·,()–-]*$/.test(c.rest) && (c.deva > 0 || /^(Vikrama|Śaka|Kali|विक्रम|शक|कलि)$/.test(c.k))
+          ctx.check(g.calHi.length === 7 && g.calHi.every(calOk), `देवनागरी: the calendar rows write their Sanskrit words in sa-Deva, the rest English (${g.calHi.map((c) => `${c.k}: ${c.v} [${c.deva} sa-Deva; rest "${c.rest}"]`).join('; ')})`)
+          const dv = await page.evaluate(`(${devaFacts.toString()})([...document.querySelectorAll('.view-panchanga.pv-root')].find((r) => r.getClientRects().length > 0))`)
+          ctx.check(
+            dv.badLang.length === 0 && dv.devaUntagged.length === 0 && dv.hindiWords.length === 0,
+            `देवनागरी Pañcāṅga: no lang="hi" or bare "sa" (${dv.badLang.join(' | ') || 'none'}), no visible Devanagari outside sa-Deva (${dv.devaUntagged.join(' | ') || 'none'}), no Hindi connective in the text or its ${dv.tips} tooltips (${dv.hindiWords.join(' ') || 'none'})`,
+          )
+          // Home's "Today · Pañcāṅga" panel and its choghaḍiyā, the same rule.
+          const chartName = await page.getByRole('tablist', { name: 'Open charts' }).locator('[role="tab"][aria-selected="true"]').getAttribute('aria-label')
+          await ctx.home()
+          await page.waitForFunction(() => !!document.querySelector('aside.today .limbs') && !document.querySelector('aside.today[aria-busy="true"]'), undefined, { timeout: 15_000 })
+          const dh = await page.evaluate(`(${devaFacts.toString()})(document.querySelector('aside.today'))`)
+          ctx.check(
+            dh.badLang.length === 0 && dh.devaUntagged.length === 0 && dh.hindiWords.length === 0,
+            `देवनागरी Home Today: no lang="hi" or bare "sa" (${dh.badLang.join(' | ') || 'none'}), no visible Devanagari outside sa-Deva (${dh.devaUntagged.join(' | ') || 'none'}), no Hindi connective in the text or its ${dh.tips} tooltips (${dh.hindiWords.join(' ') || 'none'})`,
+          )
+          await ctx.shot('panchanga-deva-home', page.locator('aside.today'))
+          await page.getByRole('tablist', { name: 'Open charts' }).getByRole('tab', { name: chartName, exact: true }).click()
+          await page.locator('.viewbar').waitFor()
+          await ctx.openTab('Pañcāṅga')
+          await settle()
+          await ctx.shot('panchanga-deva-kshaya')
+          // U5 w2r #6 (the requirement updated: U5 cf1 #21 asked for the Hindi postposition, `रेवती में`): a window's
+          // nakṣatra takes the English `in` before its Devanagari name in every label mode.
+          const win = await page.evaluate(() =>
+            [...document.querySelectorAll('.view-panchanga dl.periods .kv-r')]
+              .filter((r) => /Varjyam|Amṛta/.test(r.querySelector('dt')?.textContent ?? ''))
+              .map((r) => (r.querySelector('dd')?.textContent ?? '').replace(/\s+/g, ' ').trim()),
+          )
+          ctx.check(
+            win.length === 2 && win.every((t) => /^none this day$/.test(t) || (/\bin [\u0900-\u097F]/.test(t) && !/में/.test(t))),
+            `देवनागरी: Varjyam and Amṛta kāla name their nakṣatra with "in", never में (${win.join(' | ')})`,
+          )
+          // U5 QA3 #17, #21: the foot in Devanagari (the strips' names, the calendar's connectives).
+          await bottom()
+          await ctx.shot('panchanga-deva-bottom')
+          await top()
+        }
       }
+    } finally {
+      await page.evaluate(() => {
+        if (window.__e2eDateNow) Date.now = window.__e2eDateNow
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
     }
     ctx.check(new Set(heads).size === 1, `the head is one height in every label mode (${heads.join(' / ')} px)`)
     // A Wednesday: no Abhijit, and the Favour lane says why (U5 QA #25).
@@ -1173,6 +1372,152 @@ export async function run(ctx) {
     await ctx.openTab('Pañcāṅga')
   })
 
+  // U5 Separators (detail-QA round 1): the Nakṣatra's main line breaks after its separator, `lord Sa` whole on a second
+  // line, so a long name's line never runs under the end column (at 1280 Uttarabhādrapadā's `lord S` lay under `16:10
+  // +1d`; on Home the line ran 6.6 px past its cell). The page's clock is fixed at 03:09 IST on 2026-12-17 and
+  // 2026-12-18, when Pūrvabhādrapadā and Uttarabhādrapadā hold at Chennai (they end 15:30 and 16:10 IST that day), and
+  // at 20:00 IST on 2026-12-17, after sunrise, when Uttarabhādrapadā (from 15:30) ends `16:10 +1d`; in IAST, whose
+  // Devanagari gloss makes the line its longest; the view at 1440 and 1280, and Home's 404 px column at both. The broken
+  // line makes Home's Nakṣatra row 18 px taller and the panel's gaps close up for it (U5 §4): its first verify found the
+  // panel scrolling at 1280 × 800, 12 px at 03:09 on 2026-12-18 and 10 px at 20:00 on 2026-12-17, which the Today
+  // step's check on the run's own clock catches only when the run falls at such an hour.
+  await ctx.step('Pañcāṅga and Home Today: a long nakṣatra breaks before its lord; every limb’s main line inside its cell, 10 px clear of the end column; Home’s column holds the whole panel (IAST; 1440 / 1280)', async () => {
+    const was = await labelMode(ctx)
+    await setLabelMode(ctx, 'IAST')
+    const chartName = await page.getByRole('tablist', { name: 'Open charts' }).locator('[role="tab"][aria-selected="true"]').getAttribute('aria-label')
+    const fit = (where, rows, name) => {
+      const nak = rows?.find((r) => r.k === 'Nakṣatra')
+      const bad = (rows ?? []).filter((r) => r.inkR === null || r.endL === null || !Number.isFinite(r.cellR) || r.inkR > r.cellR + 0.5 || r.endL - r.inkR < 9.5)
+      ctx.check(
+        !!nak && nak.main.startsWith(name) && bad.length === 0,
+        `${where}: ${name} holds now (“${nak?.main}”, ${nak?.lines} line(s)); each limb's main line ends inside its value cell, 10 px or more before the end column's ink (${(rows ?? []).map((r) => `${r.k} ink to ${r.inkR}, cell to ${r.cellR}, end ink from ${r.endL}`).join('; ')}${bad.length ? `; not so: ${bad.map((r) => r.k).join(', ')}` : ''})`,
+      )
+    }
+    try {
+      for (const [at, date, clock, name] of [
+        ['2026-12-16T21:39:00Z', '2026-12-17', '03:09', 'Pūrvabhādrapadā'],
+        ['2026-12-17T21:39:00Z', '2026-12-18', '03:09', 'Uttarabhādrapadā'],
+        ['2026-12-17T14:30:00Z', '2026-12-17', '20:00', 'Uttarabhādrapadā'],
+      ]) {
+        await page.evaluate((ms) => {
+          window.__e2eDateNow ??= Date.now
+          Date.now = () => ms
+          document.dispatchEvent(new Event('visibilitychange'))
+        }, Date.parse(at))
+        await ctx.openTab('Pañcāṅga')
+        await press('KeyN')
+        await settle()
+        for (const [w, h] of [
+          [1440, 900],
+          [1280, 800],
+        ]) {
+          await setWindow(ctx, w, h)
+          await top()
+          fit(`the view at ${w}, ${date} ${clock} IST`, await page.evaluate(limbFitFacts, '.view-panchanga.pv-root'), name)
+          if (w === 1280) await ctx.shot(`panchanga-limbs-lord-${date}-${clock.replace(':', '')}-1280`, ctx.panel().locator('.pv-limbs'))
+        }
+        await ctx.home()
+        const today = page.locator('aside.today')
+        await today.locator('.limbs').waitFor({ timeout: 15_000 })
+        await page.waitForFunction(() => !document.querySelector('aside.today[aria-busy="true"]'), undefined, { timeout: 15_000 })
+        for (const [w, h] of [
+          [1440, 900],
+          [1280, 800],
+        ]) {
+          await setWindow(ctx, w, h)
+          fit(`Home's Today at ${w}, ${date} ${clock} IST`, await page.evaluate(limbFitFacts, 'aside.today'), name)
+          const pane = await today.evaluate((el) => ({
+            clipped: el.scrollHeight - el.clientHeight,
+            beforeSr: el.classList.contains('before-sr'),
+            gaps: [...el.children].slice(1).map((x, i) => Math.round((x.getBoundingClientRect().top - el.children[i].getBoundingClientRect().bottom) * 10) / 10),
+          }))
+          ctx.check(
+            pane.clipped <= 0,
+            `Home's Today at ${w} × ${h}, ${date} ${clock} IST (${pane.beforeSr ? 'before sunrise' : 'after sunrise'}): the 404 px column holds the whole panel, no scroll bar (${pane.clipped} px clipped; the gaps between its sections ${pane.gaps.join(', ')} px)`,
+          )
+          if (w === 1280) await ctx.shot(`panchanga-today-lord-${date}-${clock.replace(':', '')}-1280`, today)
+        }
+        await page.getByRole('tablist', { name: 'Open charts' }).getByRole('tab', { name: chartName, exact: true }).click()
+        await page.locator('.viewbar').waitFor()
+      }
+    } finally {
+      await page.evaluate(() => {
+        if (window.__e2eDateNow) Date.now = window.__e2eDateNow
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await setWindow(ctx, W0.w, W0.h)
+      await page.getByRole('tablist', { name: 'Open charts' }).getByRole('tab', { name: chartName, exact: true }).click()
+      await page.locator('.viewbar').waitFor()
+      await setLabelMode(ctx, was)
+      await ctx.openTab('Pañcāṅga')
+      await press('KeyN')
+      await settle()
+    }
+  })
+
+  await ctx.step('Home Today: SCOPE C153, the 3 px floor only where it lets the day fit (from 798 px): a wrap day fits at 1280 × 800 and 798 and scrolls with its old air at 797; a day with no line broken keeps its old air at 1280 × 760 (IAST)', async () => {
+    // Detail-QA round 1's fix closed Home's gaps to 3 px at every height under 900, so at 1280 × 760 a day that does not
+    // wrap lost its 8 px gaps too (32 px scroll became 7). The floor now holds from 798 px, the least height at which
+    // the longest day measured with a single line broken fits at it (U5 §4, C157: a day with two lines broken scrolls
+    // at 3 px up to 811 px); below it the old air (8 px, 6 px before sunrise) stands.
+    const was = await labelMode(ctx)
+    await setLabelMode(ctx, 'IAST')
+    const chartName = await page.getByRole('tablist', { name: 'Open charts' }).locator('[role="tab"][aria-selected="true"]').getAttribute('aria-label')
+    const today = page.locator('aside.today')
+    const read = () =>
+      today.evaluate((el) => ({
+        clipped: el.scrollHeight - el.clientHeight,
+        beforeSr: el.classList.contains('before-sr'),
+        gap: getComputedStyle(el).rowGap,
+        gaps: [...el.children].slice(1).map((x, i) => Math.round((x.getBoundingClientRect().top - el.children[i].getBoundingClientRect().bottom) * 10) / 10),
+        nakLines: Math.round(([...el.querySelectorAll('.limbs .limb')].find((l) => l.querySelector('.k')?.textContent.trim() === 'Nakṣatra')?.querySelector('.v .main')?.getBoundingClientRect().height ?? 0) / 18),
+      }))
+    try {
+      for (const [at, day, clock, what, lines, rows] of [
+        ['2026-12-17T21:39:00Z', '2026-12-18', '03:09', 'Uttarabhādrapadā before sunrise on 2026-12-18, its line broken before its lord', 2, [[800, 'fits'], [798, 'fits'], [797, 'old']]],
+        ['2026-12-18T03:39:00Z', '2026-12-18', '09:09', '09:09 IST on 2026-12-18, no line broken', 1, [[800, 'fits'], [760, 'old']]],
+      ]) {
+        await page.evaluate((ms) => {
+          window.__e2eDateNow ??= Date.now
+          Date.now = () => ms
+          document.dispatchEvent(new Event('visibilitychange'))
+        }, Date.parse(at))
+        await ctx.home()
+        await today.locator('.limbs').waitFor({ timeout: 15_000 })
+        await page.waitForFunction((c) => !document.querySelector('aside.today[aria-busy="true"]') && (document.querySelector('aside.today .today-h')?.textContent ?? '').includes(`${c} IST`), clock, { timeout: 15_000 })
+        for (const [h, want] of rows) {
+          await setWindow(ctx, 1280, h)
+          const r = await read()
+          const old = r.beforeSr ? 6 : 8
+          const ok =
+            r.nakLines === lines &&
+            (want === 'fits'
+              ? r.clipped <= 0 && r.gap === '3px' && r.gaps.every((g) => g >= 3 && Math.abs(g - r.gaps[0]) <= 0.1) && (lines === 2 || r.gaps[0] >= old)
+              : r.clipped > 0 && r.gap === `${old}px` && r.gaps.every((g) => g === old))
+          ctx.check(
+            ok,
+            `Home's Today at 1280 × ${h}, ${what} (${r.nakLines} Nakṣatra line(s)): ${want === 'fits' ? `the whole day fits at the 3 px floor, its gaps the spare shared out${lines === 1 ? ', as under the old floor' : ''}` : `under 798 px the old air stands (${old} px${r.beforeSr ? ', before sunrise' : ''}) and the panel scrolls`} (floor ${r.gap}; gaps ${r.gaps.join(', ')} px; ${r.clipped} px clipped)`,
+          )
+          await ctx.shot(`panchanga-today-c153-${day}-${clock.replace(':', '')}-ist-1280x${h}`, today)
+        }
+        await page.getByRole('tablist', { name: 'Open charts' }).getByRole('tab', { name: chartName, exact: true }).click()
+        await page.locator('.viewbar').waitFor()
+      }
+    } finally {
+      await page.evaluate(() => {
+        if (window.__e2eDateNow) Date.now = window.__e2eDateNow
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await setWindow(ctx, W0.w, W0.h)
+      await page.getByRole('tablist', { name: 'Open charts' }).getByRole('tab', { name: chartName, exact: true }).click()
+      await page.locator('.viewbar').waitFor()
+      await setLabelMode(ctx, was)
+      await ctx.openTab('Pañcāṅga')
+      await press('KeyN')
+      await settle()
+    }
+  })
+
   // U5 q1 #2: under Devanagari numerals every figure the Pañcāṅga view and Home's Today panel write is in Devanagari
   // digits: the head's date and offset, the notes count, the horā count, pāda, the Śaka, Vikrama and Kali years, the
   // times, the day scroll's hours. The date field keeps its ISO date (an input's value, not text).
@@ -1201,6 +1546,44 @@ export async function run(ctx) {
         await top()
       }
       await ctx.setTheme('parchment-light')
+      // SCOPE C163 (detail-QA round 2, r2-17): on the range's first day the Orrery's out-of-range words stand in the view,
+      // and every figure in them takes the display's digits: in Day PA2's (line 3 and its title, the inspector, the
+      // spoken list), in Year PA3's too (the card's line 1 and its title, the dial's name, the spoken list, the inspector,
+      // the month table's stand-in). The check above reads the clock's date, where none of these words stand; the
+      // review's build kept `70 days` and `1800 to 2398` in Latin digits beside `१ February १८००`. The spoken list is
+      // read whole, as C163 has it follow INSTRUMENTS §1.10: the fix pass's first run found line 2's spoken angles
+      // (`Elongation 88 degrees 52 minutes`, the kit's `angleSpoken`) in Latin digits there too.
+      const dateIn = ctx.panel().locator('#pv-date')
+      const scopeTo = async (sc) => {
+        await ctx.panel().locator('[data-inst="orrery"] [role="radiogroup"][aria-label="Pañcāṅga Orrery scope"] label', { hasText: new RegExp(`^${sc}$`) }).click()
+        await page.waitForFunction(orreryWordsShown, sc, { timeout: 15_000 }).catch(() => undefined)
+        await settle()
+      }
+      try {
+        await dateIn.fill('1800-02-01')
+        await dateIn.press('Enter')
+        await settle()
+        for (const sc of ['Day', 'Year']) {
+          await scopeTo(sc)
+          const o = await page.evaluate(orreryWords)
+          const v = await page.evaluate(latinDigitTexts, '.view-panchanga.pv-root')
+          const said = [...o.lines, ...o.titles, o.name, ...o.spoken, ...o.inspector, ...(o.table === null ? [] : [o.table])]
+          const latin = said.filter((x) => /[0-9]/.test(x))
+          // the view's visible text, a citation set aside (C23: the rule line's source, `panchanga section 12.2`, keeps
+          // its Latin digits)
+          const viewLatin = v.latin.filter((x) => /[0-9]/.test(x.replace(/\bsection \d+(?:\.\d+)*/g, '')))
+          const words = sc === 'Day' ? /^Kṣaya and vṛddhi are computed from [\u0966-\u096F]{4}-/ : /The amānta year is not computed: the instant lies outside the calendar years [\u0966-\u096F]{4} to [\u0966-\u096F]{4}$/
+          ctx.check(
+            o.scope === sc && o.inspector.some((x) => words.test(x)) && o.spoken.some((x) => words.test(x)) && (sc === 'Day' || (words.test(o.table ?? '') && o.name.includes(o.table ?? '?'))) && latin.length === 0 && viewLatin.length === 0,
+            `Pañcāṅga with Devanagari numerals on 1800-02-01, the Orrery's ${sc}: its out-of-range words in the inspector, the spoken list${sc === 'Day' ? '' : ', the dial’s name and the month table'}, no Latin digit in them or in the view (${o.inspector.find((x) => words.test(x)) ?? `no out-of-range words in the inspector: ${JSON.stringify(o.inspector)}`}; Latin: ${[...latin, ...viewLatin].slice(0, 6).join(' | ') || 'none'})`,
+          )
+          await ctx.shot(`panchanga-devanagari-numerals-1800-02-01-${sc.toLowerCase()}`)
+        }
+      } finally {
+        await scopeTo('Day')
+        await press('KeyN')
+        await settle()
+      }
       const chartName = await page.getByRole('tablist', { name: 'Open charts' }).locator('[role="tab"][aria-selected="true"]').getAttribute('aria-label')
       await ctx.home()
       await page.waitForFunction(() => !!document.querySelector('aside.today .limbs') && !document.querySelector('aside.today[aria-busy="true"]'), undefined, { timeout: 15_000 })
@@ -1249,6 +1632,14 @@ export async function run(ctx) {
     const was = await setCal('RAMAN')
     try {
       await bottom()
+      // The setting reaches the view after the workspace is back: the foot is given 5 s to recompute, as on the way back.
+      await page
+        .waitForFunction(() => {
+          const root = [...document.querySelectorAll('.view-panchanga.pv-root')].find((r) => r.getClientRects().length > 0)
+          const f = root?.querySelector('.pv-foot')
+          return !!f && /\(calendar: Raman\)/.test(f.textContent) && !root.querySelector('[aria-busy="true"]')
+        }, undefined, { timeout: 5_000 })
+        .catch(() => {})
       const f = await foot()
       ctx.check(
         // A raw value: an enum identifier (`RAMAN`, `KP_SENTHIL`, `LAHIRI_1940`), never a coordinate's `E13`.
@@ -1259,6 +1650,14 @@ export async function run(ctx) {
     } finally {
       await setCal(was)
     }
+    // The setting reaches the view after the workspace is back: the foot is given 5 s to recompute.
+    await page
+      .waitForFunction(() => {
+        const root = [...document.querySelectorAll('.view-panchanga.pv-root')].find((r) => r.getClientRects().length > 0)
+        const f = root?.querySelector('.pv-foot')
+        return !!f && !/calendar:/.test(f.textContent) && !root.querySelector('[aria-busy="true"]')
+      }, undefined, { timeout: 5_000 })
+      .catch(() => {})
     const g = await foot()
     ctx.check(!!g && !/calendar:/.test(g.t), `the setting back (${was}): the foot names one ayanāṃśa ("${g?.chart}")`)
     await top()
@@ -1280,7 +1679,48 @@ export async function run(ctx) {
           const w = root.querySelector('.err-well')
           return { text: w?.textContent.replace(/\s+/g, ' ').trim() ?? '', retry: !!w?.querySelector('button'), alert: w?.getAttribute('role') ?? null, body: !!root.querySelector('.pv-body') }
         })
-        await ctx.shot('panchanga-error')
+        // the Orrery beside the well says the day record failed once, on line 1 after the instant, once its own
+        // requests have answered, never `computing` (IK.md §11; IN-orrery §3; review 1 of S15 wave 4: it read `Day
+        // record: computing` beside the well; review 2: lines 1, 2 and 5 each said it, and no line named the instant)
+        const card = '.view-panchanga.pv-root [data-inst="orrery"]'
+        await page
+          .waitForFunction((c) => {
+            const el = [...document.querySelectorAll(c)].find((x) => x.getClientRects().length > 0)
+            return !!el && ![...el.querySelectorAll('svg.inst-svg text.orr-ro')].some((t) => /computing/.test(t.textContent ?? ''))
+          }, card, { timeout: 15_000 })
+          .catch(() => null)
+        seen.orr = await page.evaluate((c) => {
+          const el = [...document.querySelectorAll(c)].find((x) => x.getClientRects().length > 0)
+          if (!el) return null
+          const own = (t) => [...t.childNodes].filter((x) => x.nodeType === 3).map((x) => x.textContent).join('')
+          const lines = {}
+          for (const t of el.querySelectorAll('svg.inst-svg text.orr-ro')) {
+            const l = t.getAttribute('data-line')
+            lines[l] = `${lines[l] ? `${lines[l]} ` : ''}${own(t)}`
+          }
+          return {
+            lines,
+            pending: [...el.querySelectorAll('[data-pending]')].map((x) => x.getAttribute('data-pending')),
+            label: el.querySelector('[data-hit="dial"]')?.getAttribute('aria-label') ?? null,
+            spoken: [...el.querySelectorAll('.inst-spoken li')].map((li) => li.textContent ?? ''),
+            cells: [...document.querySelectorAll('aside.inspector [data-sec="orrery.cells"] li')].map((li) => li.textContent ?? ''),
+          }
+        }, card)
+        // the well and the Orrery's failed record at both widths, in either theme (detail-QA round 1: one shot, 1440
+        // light; the channel fails until the restore below, so the well stands through each)
+        for (const [w, h] of [
+          [1440, 900],
+          [1280, 800],
+        ]) {
+          await setWindow(ctx, w, h)
+          for (const theme of ['parchment-light', 'parchment-dark']) {
+            await ctx.setTheme(theme)
+            await page.waitForTimeout(400)
+            await ctx.shot(`panchanga-error-${w}-${theme.replace('parchment-', '')}`)
+          }
+        }
+        await ctx.setTheme('parchment-light')
+        await setWindow(ctx, W0.w, W0.h)
       }
     } finally {
       if (f.ok) await f.restore()
@@ -1288,6 +1728,15 @@ export async function run(ctx) {
     if (seen) {
       ctx.check(/could not be computed/.test(seen.text) && seen.retry && seen.alert === 'alert', `the error well names the day and offers Try again ("${seen.text}")`)
       ctx.check(!seen.body, 'the failed day shows its error alone: the previous day\'s values never stand under the new date')
+      const o = seen.orr
+      const FAILED = 'Day record: could not be computed'
+      // line 1: the instant (`2026-12-16 19:42 IST · instant`), then the failure; lines 2 and 5 drawn empty
+      const head = /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+) · (now|instant) · (.+)$/.exec(o?.lines['1'] ?? '')
+      const once = (xs) => xs.filter((x) => x.includes(FAILED)).length
+      ctx.check(
+        !!o && !!head && head[3] === FAILED && o.lines['2'] === undefined && o.lines['5'] === undefined && once(Object.values(o.lines)) === 1 && o.pending.length === 0 && !!o.label?.endsWith(`: ${FAILED}`) && o.label.includes(head[1]) && once(o.spoken) === 1 && !o.spoken.some((x) => /computing/.test(x)) && JSON.stringify(o.cells) === JSON.stringify([FAILED]),
+        `the Orrery beside it says the day record failed once: line 1 its instant and the words (“${o?.lines['1']}”), lines 2 and 5 empty (${o ? ['2', '5'].map((l) => (o.lines[l] === undefined ? 'empty' : `“${o.lines[l]}”`)).join(', ') : 'no card'}), nothing marked pending (${o?.pending.join(', ') || 'none'}), the dial's name at the same instant (“${o?.label}”), the spoken list saying it ${o ? once(o.spoken) : 0} times and never \`computing\`, the inspector's cells (${JSON.stringify(o?.cells)})`,
+      )
       await page.locator('.view-panchanga.pv-root .err-well button').filter({ visible: true }).click()
       await settle()
       ctx.check((await page.locator('.view-panchanga.pv-root .err-well').filter({ visible: true }).count()) === 0, 'Try again computes the day and clears the well')
@@ -1305,7 +1754,7 @@ export async function run(ctx) {
     try {
       a = await electron.launch({
         ...(PACKAGED ? { executablePath: PACKAGED } : {}),
-        args: PACKAGED ? [`--user-data-dir=${ud}`] : [APP_DIR, `--user-data-dir=${ud}`],
+        args: PACKAGED ? [`--user-data-dir=${ud}`, ...LAUNCH_SWITCHES] : [APP_DIR, `--user-data-dir=${ud}`, ...LAUNCH_SWITCHES],
         cwd: APP_DIR,
         env: { ...process.env, NODE_ENV: 'production', JYOTISH_E2E: '1' },
         timeout: 60_000,
@@ -1396,6 +1845,12 @@ export async function run(ctx) {
         try {
           await p.reload()
           await p.waitForSelector('.app', { timeout: 60_000 })
+          // the boot opens a chart (the last one, else the sample) in a tab it shows once computed: Home is pressed once
+          // that tab is open, so the boot never takes the view back from Home after the press (run S15-w4-fix1-r1: Home
+          // showed at the reload, the sample's tab opened over it, and the well was never seen; the shell's request, §11)
+          await p
+            .waitForFunction(() => document.querySelectorAll('[role="tablist"][aria-label="Open charts"] [role="tab"]').length >= 2, null, { timeout: 30_000 })
+            .catch(() => null)
           if (!(await p.locator('.view-library').count())) await p.getByRole('tablist', { name: 'Open charts' }).getByRole('tab', { name: 'Home', exact: true }).click()
           const well = p.locator('aside.today .err-well')
           const shown = await well.waitFor({ timeout: 20_000 }).then(
@@ -1404,6 +1859,23 @@ export async function run(ctx) {
           )
           const t = shown ? ((await well.textContent()) ?? '').replace(/\s+/g, ' ').trim() : ''
           ctx.check(shown && /could not be computed/.test(t) && (await well.locator('button').count()) === 1 && (await p.locator('aside.today .limbs').count()) === 0, `Home: a failed day shows the error well alone, with Try again ("${t}")`)
+          // review 1 of S15 wave 3 (the capture failed with no trace): where the well never showed, the fresh instance's
+          // page as it stands, so the cause is read from the run and not guessed
+          if (!shown) {
+            const d = await p.evaluate(() => ({
+              url: location.href,
+              today: !!document.querySelector('aside.today'),
+              library: !!document.querySelector('.view-library'),
+              tab: document.querySelector('[role="tablist"][aria-label="Open charts"] [role="tab"][aria-selected="true"]')?.textContent?.trim() ?? null,
+              dialogs: [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].map((x) => x.getAttribute('aria-label') ?? x.textContent?.trim().slice(0, 60)),
+              view: [...(document.querySelector('.app')?.querySelectorAll('[class*="view-"]') ?? [])].map((x) => [...x.classList].find((c) => c.startsWith('view-'))).slice(0, 4),
+              panel: document.querySelector('aside.today')?.textContent?.replace(/\s+/g, ' ').trim().slice(0, 240) ?? null,
+              busy: document.querySelector('aside.today')?.getAttribute('aria-busy') ?? null,
+              body: document.body.textContent?.replace(/\s+/g, ' ').trim().slice(0, 240) ?? '',
+            }))
+            console.log(`  note Home failed-day capture: ${JSON.stringify(d)}; page errors: ${errors.slice(0, 3).join(' | ') || 'none'}`)
+            await ctx.shot('panchanga-today-error-diag', undefined, { page: p, toasts: true })
+          }
           // U5 cf2 #16: the well stands right under the panel's head (the panel's own gap), as in the Pañcāṅga view,
           // never at the foot of the stretched column.
           if (shown) {
@@ -1434,7 +1906,7 @@ export async function run(ctx) {
     try {
       a = await electron.launch({
         ...(PACKAGED ? { executablePath: PACKAGED } : {}),
-        args: PACKAGED ? [`--user-data-dir=${ud}`] : [APP_DIR, `--user-data-dir=${ud}`],
+        args: PACKAGED ? [`--user-data-dir=${ud}`, ...LAUNCH_SWITCHES] : [APP_DIR, `--user-data-dir=${ud}`, ...LAUNCH_SWITCHES],
         cwd: APP_DIR,
         env: { ...process.env, NODE_ENV: 'production', JYOTISH_E2E: '1' },
         timeout: 60_000,

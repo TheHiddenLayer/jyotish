@@ -1,8 +1,8 @@
 /**
  * Daśā explorer model (U4; DESIGN §5 Daśā explorer, §4.7; docs/spec/redesign/U4.md): the expansion reducer (the
  * re-expand fix), the durations the tree prints, the axis tick steps, the lanes layout and its audit, navigation
- * (siblings across parents, ancestors), the n/m sign count, and a source scan that the renderer computes no daśā
- * date, balance or sensitivity (D24).
+ * (siblings across parents, ancestors), and a source scan that the renderer computes no daśā date, balance or
+ * sensitivity (D24).
  */
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -77,7 +77,6 @@ import {
   VIEW_FIT,
   TREE_FIT,
   TREE_MIN,
-  signCount,
   relationName,
   sourceLevels,
   sourceNote,
@@ -818,14 +817,6 @@ describe('navigation', () => {
     expect(siblingOf(vim.periods, mds[0]!, -1, childrenOf)).toEqual({ hit: null, need: null })
     expect(siblingOf(vim.periods, mds[mds.length - 1]!, 1, childrenOf)).toEqual({ hit: null, need: null })
   })
-  it('n/m sign count: same sign 1, the next 2 … the one before 12', () => {
-    expect(signCount(0, 0)).toBe(1)
-    expect(signCount(0, 1)).toBe(2)
-    expect(signCount(0, 4)).toBe(5)
-    expect(signCount(4, 0)).toBe(9)
-    expect(signCount(11, 0)).toBe(2)
-    expect(signCount(0, 11)).toBe(12)
-  })
   it('Between the lords names a relation as the Dignity column does, in the label mode (QA cohesion)', () => {
     // display §2.5's dignity table (the source both screens read), typed here from the spec, not from the code: the
     // inspector wrote `great enemy` in IAST and Devanagari beside the Dignity column's `Adhiśatru` / `अधिशत्रु`.
@@ -856,8 +847,8 @@ describe('whose period it is, in words', () => {
     // Her name as the label mode writes every Sanskrit proper name (names.ts yoginiLabel, sanskritMode): IAST in English
     // and IAST modes, Devanagari; her graha's primary name in the mode. Updated (cohfix-U4): English wrote the simple
     // spelling (`Dhanya`) until names.ts made every Sanskrit proper name IAST in English mode (one transliteration).
-    expect(periodName({ system: 'yogini', key: 'Dhanya', planet: 'Ju' }, 'en')).toBe('Dhānyā (Jupiter)')
-    expect(periodName({ system: 'yogini', key: 'Dhanya', planet: 'Ju' }, 'iast')).toBe('Dhānyā (Guru)')
+    expect(periodName({ system: 'yogini', key: 'Dhanya', planet: 'Ju' }, 'en')).toBe('Dhanyā (Jupiter)')
+    expect(periodName({ system: 'yogini', key: 'Dhanya', planet: 'Ju' }, 'iast')).toBe('Dhanyā (Guru)')
     expect(periodName({ system: 'yogini', key: 'Sankata', planet: 'Ra' }, 'iast')).toBe('Saṅkaṭā (Rāhu)')
     expect(periodName({ system: 'yogini', key: 'Mangala', planet: 'Mo' }, 'hi')).toMatch(/^मङ्गला \(.+\)$/)
     expect(periodName({ system: 'vimshottari', key: 'Ju' }, 'iast')).toBe('Guru (Bṛhaspati)')
@@ -870,8 +861,8 @@ describe('whose period it is, in words', () => {
   it('the inspector’s subtitle (`Pratyantardaśā of Guru in Budha / Śukra`): primary names; a yoginī keeps her graha', () => {
     expect(periodTitleName({ system: 'vimshottari', key: 'Ju' }, 'iast')).toBe('Guru')
     expect(periodTitleName({ system: 'chara', key: 3 }, 'iast')).toBe('Karka')
-    expect(periodTitleName({ system: 'yogini', key: 'Dhanya', planet: 'Ju' }, 'iast')).toBe('Dhānyā (Guru)')
-    expect(periodTitleName({ system: 'yogini', key: 'Dhanya', planet: 'Ju' }, 'en')).toBe('Dhānyā (Jupiter)')
+    expect(periodTitleName({ system: 'yogini', key: 'Dhanya', planet: 'Ju' }, 'iast')).toBe('Dhanyā (Guru)')
+    expect(periodTitleName({ system: 'yogini', key: 'Dhanya', planet: 'Ju' }, 'en')).toBe('Dhanyā (Jupiter)')
   })
 })
 

@@ -4,14 +4,18 @@
  * `oracle/py/bhava_links.py` `bhava_links_ext`, written from the same text.
  *
  * The table of the case chart from its Lagna (`lagna`) and from its Moon (`moon`), with the case's settings. Every value
- * is an integer, a boolean, a string or null, compared exactly; the reason texts are not dumped (IR-DA §7.1).
+ * is an integer, a boolean, a string or null, compared exactly. The reasons' texts and sources are not dumped; the
+ * number of the `dusthana` reason's source string is, and with it the rail's qualifier (IR-DA §7.1).
  */
 import type { BhavaLinks, PlanetId, VargaKey } from '@shared/types'
-import { bhavaLinksFrom } from '../bhavaLinks'
+import { bhavaLinksFrom, dusthanaSourceNumber, type DusthanaString } from '../bhavaLinks'
 import type { DumpExtContext } from './context'
 
-/** IR-DA §7.1: a graha's flags in this order: rules, occupies, node_with_lord, aspects, conjunct_lx, aspects_lx, dusthana. */
-export type DumpBhavaLinkFlags = [boolean, boolean, boolean, boolean, boolean, boolean, 6 | 8 | 12 | null]
+/**
+ * IR-DA §7.1: a graha's entry in this order: rules, occupies, node_with_lord, aspects, conjunct_lx, aspects_lx, dusthana,
+ * dusthana_source (the number of IR-DA §5's string the `dusthana` reason cites; null exactly when dusthana is null).
+ */
+export type DumpBhavaLinkFlags = [boolean, boolean, boolean, boolean, boolean, boolean, 6 | 8 | 12 | null, DusthanaString | null]
 
 export interface DumpBhavaLinkHouse {
   x: number
@@ -51,7 +55,8 @@ function dumpRecord(r: BhavaLinks): DumpBhavaLinksRecord {
       // `lords` keys stay in CANON order: bhavaLinksFrom inserts them in that order (IR-DA §2.3)
       const lords: DumpBhavaLinkHouse['lords'] = {}
       for (const [g, f] of Object.entries(h.lords) as [PlanetId, NonNullable<(typeof h.lords)[PlanetId]>][]) {
-        lords[g] = [f.rules, f.occupies, f.nodeWithLord, f.aspects, f.conjunctLx, f.aspectsLx, f.rulesDusthanaFromX]
+        const d = f.reasons.find((r) => r.kind === 'dusthana')
+        lords[g] = [f.rules, f.occupies, f.nodeWithLord, f.aspects, f.conjunctLx, f.aspectsLx, f.rulesDusthanaFromX, d === undefined ? null : dusthanaSourceNumber(d.source)]
       }
       const mv = h.matterVarga
       return {

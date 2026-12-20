@@ -619,7 +619,11 @@ export function chaitraStarts(gregorianYear: number, settings: CalcSettings): nu
     else if (found.length > 0) break
     nm = nextNewMoon(nm, s)
   }
-  if (found.length === 0) throw new Error(`no Chaitra new moon found in ${gregorianYear}`)
+  // IR-PA3 §1 (a): a valid USER calendar ayanāṃśa can drop Caitra (IR-PA3 §4.7), so this is a refusal, not a fault
+  if (found.length === 0) {
+    throw new TimeError('INVALID_INPUT',
+      `no amānta month of ${gregorianYear} is named Caitra under the calendar ayanāṃśa ${effectiveCalendarAyanamsa(settings)} (Caitra is the dropped name of a kṣaya month)`)
+  }
   return found
 }
 

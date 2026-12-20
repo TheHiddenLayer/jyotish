@@ -79,6 +79,7 @@
 import { verifySavVaries } from '../lib/charts.mjs'
 import { viewTabStep } from '../lib/harness.mjs'
 import { decodePng, readRule, ruleFaults, ruleSaid, varyMarks } from '../lib/varies.mjs'
+import { FROZEN, freezeAt, unfreeze } from './instruments/kakshya.mjs'
 import { CARD_INSET, GRAHA_HI, SHORT_ONLY_HI, SIGN_HI, cardFrames, frameOffences, leadTitle, sameLead, shortFormsIn, textOffences, viewWords } from './jaimini.mjs'
 
 /**
@@ -457,6 +458,22 @@ function avMarksRead() {
     if (v) mark(v, tr.querySelector('th'), `prastāra ${tr.querySelector('th').textContent.replace(/, .*$/, '').trim()} head`)
     return Boolean(v)
   })
+  // the prastāra's undetermined cells (`td.ud`, ruling C9), per contributor row the columns (signs, in sign order) that
+  // carry one, and each one's look: the shared Varies mark (a dotted 1 px rule under a figure space), its title and
+  // spoken words, and no point drawn
+  const cellsUd = [...(pr?.querySelectorAll('tbody tr:not(.sum)') ?? [])].map((tr) =>
+    [...tr.querySelectorAll('td:not(.tot)')].slice(0, 12).flatMap((td, i) => (td.classList.contains('ud') ? [i] : [])),
+  )
+  const udLook = [...(pr?.querySelectorAll('tbody td.ud') ?? [])].map((td) => {
+    const v = td.querySelector(':scope > .vy')
+    const cs = v ? getComputedStyle(v) : null
+    return {
+      dotted: !!cs && cs.textDecorationLine.includes('underline') && cs.textDecorationStyle === 'dotted' && cs.textDecorationThickness === '1px',
+      title: td.getAttribute('title') ?? '',
+      sr: [...(v?.querySelectorAll(':scope > .sr-text') ?? [])].map((x) => x.textContent).join(''),
+      point: !!td.querySelector('svg') || /\S/.test([...(v?.childNodes ?? [])].filter((x) => x.nodeType === 3).map((x) => x.textContent).join('')),
+    }
+  })
   const sum = pr?.querySelector('tr.sum')
   const sumHead = sum?.querySelector('th > .vy')
   if (sumHead) mark(sumHead, sum.querySelector('th'), 'prastāra BAV head')
@@ -482,6 +499,8 @@ function avMarksRead() {
     rows,
     totalHead: Boolean(totalHead),
     contributors,
+    cellsUd,
+    udLook,
     sumHead: Boolean(sumHead),
     sumCells,
     prTotals,
@@ -530,6 +549,14 @@ function avMarkOffences(m, keys, prGraha) {
   // a contributor's row by its one key (INSTRUMENTS-PORT AV6): the row reads only its own sign, in every prastāra alike
   const wantRows = KAKSHYA.map((c) => whole || keys.has(`ashtakavarga.prastara.${c}`))
   if (JSON.stringify(m.contributors) !== JSON.stringify(wantRows)) out.push(`prastāra of ${prGraha}: heads marked ${KAKSHYA.filter((_, i) => m.contributors[i]).join(' ') || 'none'} for ${KAKSHYA.filter((_, i) => wantRows[i]).join(' ') || 'none'}`)
+  // each cell by its own key (ruling C9, `ashtakavarga.prastara.<P>.<C>.<s>`: listed exactly where that point differs
+  // over the day): undetermined there and nowhere else; a record judged whole marks the heads, no value (W14)
+  KAKSHYA.forEach((c, i) => {
+    const want = whole ? [] : Array.from({ length: 12 }, (_, s) => s).filter((s) => keys.has(`ashtakavarga.prastara.${prGraha}.${c}.${s}`))
+    if (JSON.stringify(m.cellsUd[i] ?? []) !== JSON.stringify(want)) out.push(`prastāra of ${prGraha}, ${c}: cells undetermined at [${(m.cellsUd[i] ?? []).join(' ')}] for the engine's [${want.join(' ')}]`)
+  })
+  const UNDETERMINED = 'The birth time is unknown: this holds at some times of that day and not at others.'
+  for (const [k, x] of m.udLook.entries()) if (!x.dotted || x.title !== UNDETERMINED || x.sr !== 'undetermined, varies with birth time' || x.point) out.push(`prastāra undetermined cell ${k}: dotted ${x.dotted}, title "${x.title}", spoken "${x.sr}", a point drawn ${x.point}`)
   if (m.sumHead !== whole) out.push(`prastāra BAV head ${m.sumHead ? 'marked' : 'plain'}`)
   const wantSums = whole ? 0 : Array.from({ length: 12 }, (_, s) => s).filter((s) => keys.has(`ashtakavarga.bav.${prGraha}.${s}`)).length
   if (m.sumCells !== wantSums) out.push(`prastāra: ${m.sumCells} column sums marked for ${wantSums}`)
@@ -555,7 +582,7 @@ function avMarkOffences(m, keys, prGraha) {
   const marked = {
     grid: m.rows.some((r) => r.head || r.at.length || r.total),
     form: m.note || m.form.open.length > 0,
-    pr: m.contributors.some(Boolean) || m.sumHead || m.sumCells > 0,
+    pr: m.contributors.some(Boolean) || m.cellsUd.some((r) => r.length > 0) || m.sumHead || m.sumCells > 0,
     pinda: m.pindaHeads.length > 0 || m.pindaCells > 0,
   }
   // over values marked one by one, the one sentence of the Jaimini, Strength and Aṣṭakavarga card heads (jaiminiView
@@ -585,7 +612,7 @@ async function checkAvMarks(ctx, label, keys) {
   const off = avMarkOffences(m, keys, GRAHA_ID[prGraha] ?? prGraha)
   ctx.check(
     off.length === 0,
-    `${label}, unknown birth time: the Aṣṭakavarga's marks follow the engine's keys (${[...keys].filter((k) => k.startsWith('ashtakavarga')).join(' ')}): grid heads ${m?.rows.filter((r) => r.head).length}/8, cells ${m?.rows.reduce((a, r) => a + r.at.length, 0)}, totals ${m?.rows.filter((r) => r.total).length}; prastāra heads ${m?.contributors.filter(Boolean).length}/8 + BAV ${m?.sumHead}; piṇḍa heads ${m?.pindaHeads.length}/3; chart form ${m?.form.title}: ${m?.form.open.length}/${m?.form.n} figures open (the grid's row: ${m?.rows.find((r) => (r.id === 'SAV' ? 'SAV' : `BAV ${GRAHA_ID[r.id] ?? r.id}`) === m?.form.title)?.at.length} cells marked), note ${m?.note ? 'marked' : 'plain'}; tags ${Object.values(m?.tags ?? {}).filter((t) => t !== null).length}/4${off.length ? `; ${off.slice(0, 5).join('; ')}` : ''}`,
+    `${label}, unknown birth time: the Aṣṭakavarga's marks follow the engine's keys (${[...keys].filter((k) => k.startsWith('ashtakavarga')).join(' ')}): grid heads ${m?.rows.filter((r) => r.head).length}/8, cells ${m?.rows.reduce((a, r) => a + r.at.length, 0)}, totals ${m?.rows.filter((r) => r.total).length}; prastāra heads ${m?.contributors.filter(Boolean).length}/8 + BAV ${m?.sumHead}, cells undetermined ${m?.cellsUd.map((r) => r.length).join('/')} (per contributor, C9); piṇḍa heads ${m?.pindaHeads.length}/3; chart form ${m?.form.title}: ${m?.form.open.length}/${m?.form.n} figures open (the grid's row: ${m?.rows.find((r) => (r.id === 'SAV' ? 'SAV' : `BAV ${GRAHA_ID[r.id] ?? r.id}`) === m?.form.title)?.at.length} cells marked), note ${m?.note ? 'marked' : 'plain'}; tags ${Object.values(m?.tags ?? {}).filter((t) => t !== null).length}/4${off.length ? `; ${off.slice(0, 5).join('; ')}` : ''}`,
   )
   // the rules as drawn: each marked head in view
   const n = await page.evaluate(() => {
@@ -999,8 +1026,9 @@ async function setNumerals(ctx, value) {
 
 /**
  * In the page: the view's texts that still hold Latin digits under Devanagari numerals (the charts' own text is
- * ChartView's), leaving out source citations ("BPHS 69"), which keep Latin digits across the app; and how many texts
- * carry Devanagari digits.
+ * ChartView's), leaving out source citations, which keep Latin digits across the app (SCOPE C23): "BPHS 69", and the
+ * kakṣyā order's "Phaladīpikā 23.16–19; Sūrya Siddhānta 12.31" in the field's rule line, whose text's name is its own
+ * tagged run, so a text is read with the one before it; and how many texts carry Devanagari digits.
  */
 function latinDigits(cls) {
   const panel = [...document.querySelectorAll('.tab-panel')].find((p) => p.getClientRects().length > 0)
@@ -1014,7 +1042,13 @@ function latinDigits(cls) {
     const t = (n.textContent ?? '').trim()
     if (!t || !el || el.closest('figure.chart, [hidden]')) continue
     if (/[\u0966-\u096F]/.test(t)) deva += 1
-    const rest = t.replace(/\bBPHS \d+(?:\.\d+)?(?:[–-]\d+)?/g, '').replace(/\bD\d{1,2}\b/g, '')
+    // a citation's digits, with the text before this one (the cited work's name, its own run), left out
+    const before = n.previousSibling?.textContent ?? ''
+    const both = before + (n.textContent ?? '')
+    const cited = new Array(both.length).fill(false)
+    for (const m of both.matchAll(/\b(?:BPHS|Phaladīpikā|Sūrya Siddhānta) \d+(?:\.\d+)?(?:[–-]\d+)?/g)) for (let i = m.index; i < m.index + m[0].length; i++) cited[i] = true
+    const own = Array.from({ length: both.length }, (_, i) => (i >= before.length && !cited[i] ? both[i] : '')).join('')
+    const rest = own.replace(/\bD\d{1,2}\b/g, '')
     if (/[0-9]/.test(rest)) latin.add(t.slice(0, 48))
   }
   return { deva, latin: [...latin] }
@@ -1113,6 +1147,43 @@ async function engineAv(page) {
   })
 }
 
+/** In the page: each grid row's cells as drawn, in column order (the total column and a cell's hidden words left out). */
+function gridCells() {
+  const panel = [...document.querySelectorAll('.tab-panel')].find((p) => p.getClientRects().length > 0)
+  const grid = panel?.querySelector('.view-ashtakavarga table.avg')
+  if (!grid) return null
+  return [...grid.querySelectorAll('tbody tr:not(.slot)')].map((tr) =>
+    [...tr.querySelectorAll('td:not(.avg-total)')].map((td) =>
+      [...td.childNodes]
+        .filter((n) => !(n.nodeType === 1 && n.classList.contains('sr-text')))
+        .map((n) => n.textContent)
+        .join('')
+        .trim(),
+    ),
+  )
+}
+
+/**
+ * The grid's cells (`gridCells`) against the engine's, the seven BAV rows (Su to Sa) and the SAV row, each column the
+ * sign it stands for: by sign from Aries, or by house from the Lagna's sign (`lagna`, 0-based). Detail-QA round 1: only
+ * the row totals and the count of non-zero cells were compared, so two cells transposed within a row passed.
+ */
+function gridCellOffences(cells, av, lagna, byHouse) {
+  const ids = ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa']
+  const want = [...ids.map((p) => av.bav[p]), av.sav]
+  if (!cells || cells.length !== want.length) return [`${cells?.length ?? 'no'} rows for ${want.length}`]
+  const out = []
+  cells.forEach((row, i) => {
+    const what = ids[i] ?? 'SAV'
+    if (row.length !== 12) return void out.push(`${what}: ${row.length} cells`)
+    row.forEach((t, j) => {
+      const s = byHouse ? (lagna + j) % 12 : j
+      if (t !== String(want[i][s])) out.push(`${what}, column ${j + 1} (sign ${s + 1}): ${t} for the engine's ${want[i][s]}`)
+    })
+  })
+  return out
+}
+
 /** In the page: the grid's rows, totals and check symbols, and the contrast of every ramp cell. */
 function gridFacts() {
   const panel = [...document.querySelectorAll('.tab-panel')].find((p) => p.getClientRects().length > 0)
@@ -1156,7 +1227,20 @@ function gridFacts() {
   }
 }
 
+/**
+ * The view's steps under the clock frozen at the Kakṣyā steps' instant (I5): its shots hold the Kakṣyā Field beside the
+ * grid, whose transit pins and next point are those of the view instant, so every run draws the same card.
+ */
 export async function run(ctx) {
+  await freezeAt(ctx, FROZEN)
+  try {
+    await viewSteps(ctx)
+  } finally {
+    await unfreeze(ctx)
+  }
+}
+
+async function viewSteps(ctx) {
   const { page } = ctx
   await viewTabStep(ctx, 'Aṣṭakavarga', 'ashtakavarga', async () => {
     const { av, lagna } = await engineAv(page)
@@ -1166,6 +1250,8 @@ export async function run(ctx) {
       f && f.rows.length === 8 && f.rows.every((r) => r.ok && !r.bad) && f.rows.map((r) => r.total).join(' ') === want.join(' '),
       `Aṣṭakavarga: the total column shows the check symbol on all 7 BAV rows and SAV (${f?.rows.map((r) => `${r.head} ${r.total}${r.ok ? '✓' : '✗'}`).join(', ')}; expected ${want.join(' ')})`,
     )
+    const bySign = gridCellOffences(await page.evaluate(gridCells), av, lagna, false)
+    ctx.check(bySign.length === 0, `Aṣṭakavarga by sign: every BAV and SAV cell is the engine's, in sign order from Aries (Su ${av.bav.Su.join(' ')}; SAV ${av.sav.join(' ')})${bySign.length ? ` (${bySign.slice(0, 6).join('; ')})` : ''}`)
     // The ramp shades the BAV rows only (a 0 is a blank cell, k0); the SAV row is plain figures unless the bands are on.
     const rampWant = Object.values(av.bav).reduce((a, row) => a + row.filter((v) => v > 0).length, 0)
     ctx.check(f && f.cells === rampWant && f.worst.r >= 4.5, `Aṣṭakavarga light: ${f?.cells} ramp cells (the engine's non-zero BAV points: ${rampWant}), lowest text contrast ${f?.worst.r}:1 (${f?.worst.at})`)
@@ -1188,6 +1274,8 @@ export async function run(ctx) {
     await ctx.panel().getByRole('radio', { name: 'Houses' }).check()
     f = await page.evaluate(gridFacts)
     ctx.check(f?.lagnaCol === 1, `Aṣṭakavarga by house: the first column is the Lagna (column ${f?.lagnaCol})`)
+    const byHouse = gridCellOffences(await page.evaluate(gridCells), av, lagna, true)
+    ctx.check(byHouse.length === 0, `Aṣṭakavarga by house: every BAV and SAV cell is the engine's, its column the house from the Lagna's sign (${lagna + 1})${byHouse.length ? ` (${byHouse.slice(0, 6).join('; ')})` : ''}`)
     await ctx.panel().getByRole('radio', { name: 'Signs' }).check()
 
     // Prastāra of Mars: kakṣyā order, and the column sums are the BAV row.
@@ -1635,7 +1723,11 @@ export async function run(ctx) {
         // W14: Maṅgala's figures open where the grid marks his raw row (`ashtakavarga.bav.Ma.<s>`), and as drawn
         await checkAvMarks(ctx, `Aṣṭakavarga ${w}, Devanagari, Maṅgala's chart form`, utKeys)
         if (!utWhole) await verifySavVaries(ctx, `Aṣṭakavarga ${w}, Devanagari, unknown birth time, Maṅgala's chart form`, utKeys)
+        // the shot shows what it names: the Chart form, below the fold at the workspace's top (green-up review 2 found the
+        // shot of the grid and the Sun's prastāra), scrolled into view, then the workspace back to its top
+        await ctx.panel().locator('section.av-form').evaluate((el) => el.scrollIntoView({ block: 'nearest' }))
         await shotSettled(ctx, `ashtakavarga-${w}-light-unknown-devanagari-ma`)
+        await page.locator('.workspace').evaluate((el) => el.scrollTo(0, 0))
         await formSel.nth(0).check()
         await ctx.setMode('English')
       }

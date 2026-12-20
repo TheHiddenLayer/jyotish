@@ -60,20 +60,25 @@
  *   with clear space between neighbours (`axisFit`); the Ṣaḍbala and Bhāva bala cards are shot whole;
  * - at 150 % and 200 % zoom (1280 × 800) the view neither overflows nor cuts a text to an ellipsis, and the Iṣṭa / Kaṣṭa
  *   and Kāla context pair is one column wherever the view is 760 px or narrower (200 %), two beside each other above;
+ * - SCOPE C151: under the UNVERIFIED Viṃśopaka settings (the dignity mode alone, then all three; saved through the app's
+ *   channel, restored after) the Viṃśopaka bala panel names the rules in force under its head, each its words and the
+ *   Unverified Badge, titled with why; none under the defaults (shots at 1440 and 1280, light and dark);
  * - S6 (U6 QA): under the Phaladīpikā Dīptādi scheme (saved through the app's channel, restored after) every state,
  *   clause and verse is the engine's, and the scheme chip's region lists only the disputes of the scheme in force: no
  *   BPHS Khala or Kopa reading under Phaladīpikā, no Phaladīpikā-only reading under BPHS (shots at 1440 and 1280, light
  *   and dark, the chip closed and open);
  * - W8 / I7, an unknown birth time (a chart made through the birth form, deleted again): at 1440 and 1280, in English and
  *   Devanagari, light and dark, the Ṣaḍbala, Components, Avasthā and Viṃśopaka cards are shot, and every varies mark is
- *   the engine's own key (`variesOffences`, W14): each Ṣaḍbala total, ratio and rank, each Components value (every row,
+ *   the engine's own key (`variesOffences`, W14): each Ṣaḍbala total, ratio and rank (a marked ratio says no verdict
+ *   and each bar's title, the working chart's parts, ends in the unknown-time title, SCOPE C143), each Components value (every row,
  *   in the "All" profile: Naisargika and Required plain), each Iṣṭa / Kaṣṭa figure and each Kāla context fact by its own
  *   key, in the varies look (--text-3, dotted underline), a card's tag only over marked values (QA: one tag from the
  *   whole `strength` key stood over constants and marked nothing); Bhāva bala by the record's key, the only one it has;
- *   a Viṃśopaka score, and each Avasthā state (Bālādi,
- *   Dīptādi with the clause that decides it, Jāgradādi), is marked exactly when the engine lists that graha's key (QA:
- *   the coarse `vargas.vimshopaka` had greyed the Saptavarga Su and Ve and the Ṣaḍvarga Su, Me and Ve scores, which the
- *   day cannot move, and they stay unmarked; the final check of Wave 2A: the Dīptādi, Decided by and Jāgradādi column
+ *   a Viṃśopaka score the engine lists prints VA2's day range plain with its dotted span, or `undetermined` in the mark
+ *   where VA2 gives none, never the working moment's score (ruling C7); one it does not list prints its score unmarked
+ *   (QA: the coarse `vargas.vimshopaka` had greyed the Saptavarga Su and Ve and the Ṣaḍvarga Su, Me and Ve scores, which
+ *   the day cannot move); each Avasthā state (Bālādi, Dīptādi with the clause that decides it, Jāgradādi) is marked
+ *   exactly when the engine lists that graha's key (the final check of Wave 2A: the Dīptādi, Decided by and Jāgradādi column
  *   heads were marked for every graha when the engine leaves only Saturn's states open); a column head only for a
  *   record key without any graha's own; under every marked Avasthā value, read in pixels in both themes, the dotted
  *   rule runs whole across the text, and in Devanagari stands clear of the matras (U6 QA: it ran through the ु / ू
@@ -889,6 +894,9 @@ const VARIES_SR = ', varies with birth time'
 /** The title every mark ends with (planetFacts `VARIES_TITLE`, W16: the dotted rule plus the unknown-time title). */
 const VARIES_TITLE = 'The birth time is unknown: this is the working chart’s value, and it changes with the birth time.'
 
+/** The title of a value an unknown time leaves with none to show (vargaView `UNDETERMINED_TITLE`, R-U). */
+const UNDETERMINED_TITLE = 'The birth time is unknown: this changes within the birth day, so no value is shown.'
+
 /**
  * A card head's tag over values marked one by one: the one sentence of the Jaimini, Strength and Aṣṭakavarga views
  * (jaiminiView `VARIES_MARKED`, W17; Strength's own said "Values in grey … change within the birth day").
@@ -936,15 +944,19 @@ function variesMarks() {
     return t ? (t.getAttribute('title') ?? '') : null
   }
   const rows = (sel) => [...v.querySelectorAll(`${sel} tbody tr`)]
+  // what a pointer over a row shows (SCOPE C143): the bar's title, the rank cell's own, and (Bhāva bala) the row head's
+  const titles = (tr, td, rank) => ({ bar: td[0]?.querySelector('.sbar')?.getAttribute('title') ?? null, rankTip: td[rank]?.getAttribute('title') ?? null })
   return {
     tags: Object.fromEntries(['st-sb', 'st-comp', 'st-ik', 'st-ctx', 'st-av', 'st-bb', 'st-vs'].map((c) => [c, tag(c)])),
     sb: rows('table.st-bars.sb').map((tr) => {
       const td = tr.querySelectorAll('td')
-      return { total: markOf(td[1]), required: markOf(td[2]), ratio: markOf(td[3]), rank: markOf(td[4]), check: Boolean(td[3]?.querySelector('.ck svg')) }
+      // the ratio's verdict as a screen reader hears it: its hidden words and its check's name
+      const verdict = [...(td[3]?.querySelectorAll('.visually-hidden, [aria-label]') ?? [])].map((e) => e.getAttribute('aria-label') ?? e.textContent).join(' ')
+      return { total: markOf(td[1]), required: markOf(td[2]), ratio: markOf(td[3]), rank: markOf(td[4]), check: Boolean(td[3]?.querySelector('.ck svg')), verdict, ...titles(tr, td, 4) }
     }),
     bb: rows('table.st-bars.bb').map((tr) => {
       const td = tr.querySelectorAll('td')
-      return { sign: markOf(tr.querySelector('th')), total: markOf(td[1]), rank: markOf(td[2]) }
+      return { sign: markOf(tr.querySelector('th')), total: markOf(td[1]), rank: markOf(td[2]), head: tr.querySelector('th')?.getAttribute('title') ?? null, ...titles(tr, td, 2) }
     }),
     comp: rows('table.st-ct').map((tr) => ({ label: tr.querySelector('th')?.textContent.trim() ?? '', cells: [...tr.querySelectorAll('td')].map(markOf) })),
     ik: rows('table.st-ikt').map((tr) => {
@@ -967,7 +979,10 @@ function variesMarks() {
     vs: rows('table.st-vst').map((tr) =>
       [...tr.querySelectorAll('td')].map((td) => {
         const m = mark(td)
-        const bar = td.querySelector('.mb > i')
+        const fig = td.querySelector('.vb .v')
+        const span = td.querySelector('.mb > i.mb-span')
+        const rng = td.querySelector('.vb .v .st-rng')
+        const und = td.querySelector('.vb .v .st-undet')
         return {
           has: Boolean(td.querySelector('.vb')),
           marked: Boolean(m),
@@ -975,7 +990,15 @@ function variesMarks() {
           looks: looks(m),
           sr: m?.querySelector('.visually-hidden')?.textContent ?? '',
           title: m?.getAttribute('title') ?? '',
-          bar: Boolean(bar) && getComputedStyle(bar).backgroundColor === greyBg,
+          // the printed figure without its hidden words, the range's title and hidden words, the bar's solid and span
+          fig: fig ? [...fig.querySelectorAll('*')].filter((e) => e.classList.contains('visually-hidden')).reduce((t, e) => t.replace(e.textContent, ''), fig.textContent).trim() : null,
+          rngTitle: rng?.getAttribute('title') ?? null,
+          undet: Boolean(und) && looks(und) && und.classList.contains('vy') ? und.getAttribute('title') : null,
+          rngSr: rng?.querySelector('.visually-hidden')?.textContent ?? null,
+          fill: Boolean(td.querySelector('.mb > i:not(.mb-span)')),
+          span: Boolean(span),
+          spanLooks: Boolean(span) && getComputedStyle(span).borderTopStyle === 'dotted',
+          fits: !fig || fig.scrollWidth <= fig.clientWidth + 0.5,
           tip: td.querySelector('.vb')?.getAttribute('title') ?? '',
         }
       }),
@@ -1042,14 +1065,54 @@ const CTX_KEY = { Birth: 'strength.shadbala.tribhaga', 'Abda lord': 'strength.sh
  * Required are plain while the record holds all day. Iṣṭa / Kaṣṭa: both figures, and their bars in the varies ink, by
  * `strength.ishtaKashta.<P>`. Kāla context: each row by its key (`CTX_KEY`), the Natures row's grahas by `natures.<P>`,
  * the varies words said once per row. Bhāva bala (the record's key `strength`, the only one it has): each total, rank
- * and the row head's sign. A Viṃśopaka score is marked exactly when the engine lists that graha's key for that scheme
- * (`vargas.vimshopaka.<scheme>.<P>`; grey bar, the look, the spoken words, the tooltip), and the card's tag only when
- * some score is; an Avasthā state exactly when its graha's own key is listed (`avasthas.baladi.<P>`;
+ * and the row head's sign. A Viṃśopaka score is read against the engine (ruling C7): a score the engine does not list
+ * (`vargas.vimshopaka.<scheme>.<P>`) prints the record's score, truncated, unmarked; a listed score prints VA2's day range
+ * (`unknownTime.vimshopakaDayRange`) where that range holds the record's score and spans more than a point, plain,
+ * `lo–hi`, titled `Over the birth day: lo to hi (the birth time is unknown).`, its bar solid to lo with the dotted span to
+ * hi; a listed score with no such range prints `undetermined` in the mark (titled so, no fill, the cell's class), and
+ * the card's tag only when some score is undetermined; every figure fits its cell. An Avasthā state exactly when its graha's own key is listed (`avasthas.baladi.<P>`;
  * `avasthas.deeptadi.<P>` for the Dīptādi state and the clause deciding it, the key covering the state and its rule;
  * `avasthas.jagradadi.<P>`), in the look, with the varies words in a state's tooltip; a column head only where the
  * engine lists the record's key (`avasthas.deeptadi`, `avasthas.jagradadi`) and no graha's own of that kind; the card's
  * tag when anything on it is marked.
  */
+/**
+ * SCOPE C143, read from the marks (`variesMarks`) against the engine's keys: a Ṣaḍbala bar's title (the working chart's
+ * parts, total and requirement) ends in the unknown-time title exactly when the engine lists a value it states (the
+ * total, the requirement or one of the six parts), a rank cell's title when the rank is marked; a marked ratio says no
+ * verdict (neither `meets` nor `below the required minimum`) and an unmarked one says one; every Bhāva bala bar, row
+ * head and rank title ends in it exactly when the record's key `strength` is listed. The bars keep their ink.
+ */
+const SB_BAR_PARTS = ['sthana', 'dig', 'kala', 'cheshta', 'naisargika', 'drik']
+const VERDICT = /meets the required minimum|below the required minimum/g
+function rowTitleOffences(m, eng) {
+  const keys = new Set(eng.indeterminate ?? [])
+  const out = []
+  if (!m) return ['no Strength view']
+  const SEVEN = AV_IDS.slice(0, 7)
+  const sbKey = (c, p) => keys.has(p ? `strength.shadbala.${c}.${p}` : `strength.shadbala.${c}`)
+  const ends = (t) => t.endsWith(` ${VARIES_TITLE}`) || t === VARIES_TITLE
+  const title = (t, want, what, need = true) => {
+    if (t === null) return void (need && out.push(`${what}: no title`))
+    if (ends(t) !== want) out.push(`${what}: title "${t}" for the engine's ${want}`)
+    else if (!want && t.includes(VARIES_TITLE)) out.push(`${what}: title "${t}" holds the unknown-time title`)
+  }
+  m.sb.forEach((r, i) => {
+    const p = SEVEN[i]
+    title(r.bar, sbKey('total', p) || sbKey('required', p) || SB_BAR_PARTS.some((c) => sbKey(c, p)), `Ṣaḍbala ${p} bar`)
+    title(r.rankTip, sbKey('total'), `Ṣaḍbala ${p} rank cell`, false)
+    const said = r.verdict.match(VERDICT)?.length ?? 0
+    if (said !== (sbKey('total', p) ? 0 : 1)) out.push(`Ṣaḍbala ${p} ratio: says "${r.verdict}" for the engine's ${sbKey('total', p)}`)
+  })
+  const bbAll = keys.has('strength')
+  m.bb.forEach((r, i) => {
+    title(r.bar, bbAll, `Bhāva bala ${i + 1} bar`)
+    title(r.head, bbAll, `Bhāva bala ${i + 1} row head`)
+    title(r.rankTip, bbAll, `Bhāva bala ${i + 1} rank cell`, false)
+  })
+  return out
+}
+
 function variesOffences(m, eng) {
   const keys = new Set(eng.indeterminate ?? [])
   const out = []
@@ -1130,6 +1193,7 @@ function variesOffences(m, eng) {
     cell(r.rank, bbAll, `Bhāva bala ${i + 1} rank`)
   })
   tag('st-bb', bbAll && m.bb.length > 0, 'Bhāva bala')
+  out.push(...rowTitleOffences(m, eng))
   const grahas = AV_IDS.filter((p) => VS_SCHEMES.some((s) => eng.vimshopaka[s][p]))
   if (m.vs.length !== grahas.length) out.push(`Viṃśopaka: ${m.vs.length} rows for ${grahas.length} grahas`)
   any = false
@@ -1137,15 +1201,27 @@ function variesOffences(m, eng) {
     row.forEach((c, j) => {
       const p = grahas[i]
       const s = VS_SCHEMES[j]
-      const has = Boolean(eng.vimshopaka[s]?.[p])
-      const want = has && keys.has(`vargas.vimshopaka.${s}.${p}`)
-      any ||= want
-      if (c.has !== has) out.push(`Viṃśopaka ${s} ${p}: ${c.has ? 'drawn' : 'no score'} for ${has ? 'a score' : 'none'}`)
-      else if (c.marked !== want || c.cls !== want || c.bar !== want || (want && !(c.looks && c.sr === VARIES_SR && c.tip.includes(VARIES_SR) && /^\S+: \S+ of \S+/.test(c.title) && c.title.endsWith(`. ${VARIES_TITLE}`))) || (!want && c.tip.includes('varies')))
-        out.push(`Viṃśopaka ${s} ${p}: marked ${c.marked}, cell ${c.cls}, grey bar ${c.bar}, look ${c.looks}, spoken "${c.sr}", tip "${c.tip}", title "${c.title}" for the engine's ${want}`)
+      const rec = eng.vimshopaka[s]?.[p]
+      if (c.has !== Boolean(rec)) return out.push(`Viṃśopaka ${s} ${p}: ${c.has ? 'drawn' : 'no score'} for ${rec ? 'a score' : 'none'}`)
+      if (!rec) return
+      const listed = keys.has(`vargas.vimshopaka.${s}.${p}`)
+      const r = eng.dayRange?.[s]?.[p]?.score
+      const ranged = listed && r && r.lo <= rec.score + 1e-9 && rec.score <= r.hi + 1e-9 && r.lo < r.hi
+      const undetermined = listed && !ranged
+      any ||= undetermined
+      const at = `Viṃśopaka ${s} ${p} (engine ${rec.score}${listed ? `, listed, VA2 ${r ? `${r.lo} to ${r.hi}` : 'none'}` : ''})`
+      const drawn = `"${c.fig}", marked ${c.marked}, cell ${c.cls}, fill ${c.fill}, span ${c.span}, title "${c.title || c.rngTitle}", fits ${c.fits}`
+      if (!c.fits) out.push(`${at}: the figure overflows its cell (${drawn})`)
+      if (undetermined) {
+        if (!(c.fig === 'undetermined' && !c.marked && c.undet === UNDETERMINED_TITLE && c.cls && !c.fill && !c.span)) out.push(`${at}: drawn ${drawn}, undetermined mark ${c.undet} for undetermined`)
+      } else if (ranged) {
+        const want = `${t2(r.lo)}–${t2(r.hi)}`
+        if (!(c.fig === want && !c.marked && !c.cls && c.fill && c.span && c.spanLooks && c.rngTitle === `Over the birth day: ${t2(r.lo)} to ${t2(r.hi)} (the birth time is unknown).` && c.rngSr === ' over the birth day' && c.tip.includes(`${t2(r.lo)} to ${t2(r.hi)} of 20 over the birth day`)))
+          out.push(`${at}: drawn ${drawn} for the day's ${want}`)
+      } else if (!(c.fig === t2(rec.score) && !c.marked && !c.cls && c.fill && !c.span && !c.tip.includes('varies'))) out.push(`${at}: drawn ${drawn} for ${t2(rec.score)}`)
     }),
   )
-  if ((m.tags['st-vs'] !== null) !== any) out.push(`Viṃśopaka tag ${m.tags['st-vs'] !== null ? 'shown' : 'absent'} with ${any ? 'some' : 'no'} score marked`)
+  if ((m.tags['st-vs'] !== null) !== any) out.push(`Viṃśopaka tag ${m.tags['st-vs'] !== null ? 'shown' : 'absent'} with ${any ? 'some' : 'no'} score undetermined`)
   if (any && m.tags['st-vs'] !== VARIES_MARKED) out.push(`Viṃśopaka tag tip "${m.tags['st-vs']}"`)
   const own = (kind) => AV_IDS.filter((p) => keys.has(`avasthas.${kind}.${p}`))
   const whole = (kind) => own(kind).length === 0 && keys.has(`avasthas.${kind}`)
@@ -1269,6 +1345,12 @@ async function checkVariesRule(ctx, label, deva) {
 export async function run(ctx) {
   const { page } = ctx
   await viewTabStep(ctx, 'Strength', 'strength', async () => {
+    // T-TRAD (S16): the view's segments are Ṣaḍbala · Aṣṭakavarga · Gati, Ṣaḍbala the one shown (the Sūryāntara Dial's
+    // own step, instruments/suryantara.mjs, opens a new chart's Strength without picking one)
+    const segs = page.getByRole('radiogroup', { name: 'Strength view' })
+    const segNames = await segs.getByRole('radio').evaluateAll((rs) => rs.map((r) => r.closest('label')?.textContent?.trim() ?? ''))
+    const onSb = await segs.getByRole('radio', { name: 'Ṣaḍbala', exact: true }).isChecked()
+    ctx.check(segNames.join(' · ') === 'Ṣaḍbala · Aṣṭakavarga · Gati' && onSb, `Strength: the segments ${segNames.join(' · ')}, on Ṣaḍbala (${onSb})`)
     const eng = await engineStrength(page)
     const sb = eng.shadbala
     const f = await page.evaluate(barFacts)
@@ -1798,7 +1880,7 @@ export async function run(ctx) {
         const f = await api.loadChart(id)
         const st = await api.getSettings()
         const r = await api.computeChart({ input: f.value.input, settings: st.value.calc })
-        return r.ok ? { indeterminate: r.value.indeterminate ?? null, vimshopaka: r.value.vargas.vimshopaka, avasthas: r.value.avasthas, context: r.value.strength.context } : null
+        return r.ok ? { indeterminate: r.value.indeterminate ?? null, vimshopaka: r.value.vargas.vimshopaka, dayRange: r.value.unknownTime?.vimshopakaDayRange ?? null, avasthas: r.value.avasthas, context: r.value.strength.context } : null
       }, UT)
       const keys = new Set(eng?.indeterminate ?? [])
       ctx.check(
@@ -1818,12 +1900,52 @@ export async function run(ctx) {
       const grahas = AV_IDS.filter((p) => VS_SCHEMES.some((s) => eng?.vimshopaka[s][p]))
       const heldOff = held.flatMap(([s, p]) => {
         const c = m0?.vs[grahas.indexOf(p)]?.[VS_SCHEMES.indexOf(s)]
-        return keys.has(`vargas.vimshopaka.${s}.${p}`) || !c?.has || c.marked || c.bar ? [`${s} ${p}: engine ${keys.has(`vargas.vimshopaka.${s}.${p}`)}, drawn ${c?.has}, marked ${c?.marked}, grey bar ${c?.bar}`] : []
+        return keys.has(`vargas.vimshopaka.${s}.${p}`) || !c?.has || c.marked || c.span ? [`${s} ${p}: engine ${keys.has(`vargas.vimshopaka.${s}.${p}`)}, drawn ${c?.has} "${c?.fig}", marked ${c?.marked}, span ${c?.span}`] : []
       })
-      const markedN = (m0?.vs ?? []).flat().filter((c) => c.marked).length
+      // the scores the engine lists print the day's range (VA2) or `undetermined`, never the working moment's score (C7)
+      const dayN = (m0?.vs ?? []).flat().filter((c) => c.span || c.fig === 'undetermined').length
       ctx.check(
-        heldOff.length === 0 && markedN > 0,
-        `Strength, unknown birth time: the Saptavarga Su and Ve and the Ṣaḍvarga Su, Me and Ve scores hold all day and are drawn unmarked, while ${markedN} scores the engine lists are marked (${heldOff.join('; ') || 'as the engine says'})`,
+        heldOff.length === 0 && dayN > 0,
+        `Strength, unknown birth time: the Saptavarga Su and Ve and the Ṣaḍvarga Su, Me and Ve scores hold all day and print their score unmarked, while ${dayN} scores the engine lists print the day's range or undetermined (${heldOff.join('; ') || 'as the engine says'})`,
+      )
+      // ruling C7: what the panel prints, read against the birth day's known-time charts too, as the Vargas step reads its
+      // own (vargas.mjs vimDaySamples), never against the renderer's rule: the same input with the time known at nine
+      // hours of the day; a range holds every hour's score, and a score printed alone is every hour's
+      const hours = await page.evaluate(
+        async ([name, schemes]) => {
+          const api = window.jyotish
+          const id = (await api.listCharts()).value.find((c) => c.name === name)?.id
+          const input = (await api.loadChart(id)).value.input
+          const settings = (await api.getSettings()).value.calc
+          const out = Object.fromEntries(schemes.map((s) => [s, {}]))
+          for (const [hour, minute] of [[0, 0], [3, 0], [6, 0], [9, 0], [12, 0], [15, 0], [18, 0], [21, 0], [23, 59]]) {
+            const r = await api.computeChart({ input: { ...input, timeKnown: true, dateTime: { ...input.dateTime, hour, minute, second: 0 } }, settings })
+            if (!r.ok) return `${hour}:${minute}: ${r.error.message}`
+            for (const s of schemes) for (const [p, v] of Object.entries(r.value.vargas.vimshopaka[s] ?? {})) (out[s][p] ??= []).push(v.score)
+          }
+          return out
+        },
+        [UT, VS_SCHEMES],
+      )
+      const known = typeof hours === 'object' && hours !== null ? hours : null
+      let ranges = 0
+      const dayOff = grahas.flatMap((p, i) =>
+        VS_SCHEMES.flatMap((s, j) => {
+          const c = m0?.vs[i]?.[j]
+          const sc = known?.[s]?.[p] ?? []
+          if (!c?.has || c.fig === 'undetermined') return []
+          if (sc.length !== 9) return [`${s} ${p}: ${sc.length} known-time scores of the day`]
+          const r = /^(\d+\.\d\d)–(\d+\.\d\d)$/.exec(c.fig ?? '')
+          if (r) {
+            ranges++
+            return sc.every((x) => Number(t2(x)) >= Number(r[1]) && Number(t2(x)) <= Number(r[2])) ? [] : [`${s} ${p}: ${c.fig} leaves out the day's ${sc.map(t2).join(', ')}`]
+          }
+          return sc.every((x) => t2(x) === c.fig) ? [] : [`${s} ${p}: ${c.fig} printed alone, the day's ${[...new Set(sc.map(t2))].join(', ')}`]
+        }),
+      )
+      ctx.check(
+        known !== null && ranges > 0 && dayOff.length === 0,
+        `Strength, unknown birth time (C7): each Viṃśopaka score printed is read against the birth day's known-time charts at nine hours: ${ranges} ranges hold every hour's score and every score printed alone is every hour's (${known === null ? `no charts: ${hours}` : dayOff.join('; ') || 'all agree'})`,
       )
       // The final check of Wave 2A (W8): the Dīptādi, Decided by and Jāgradādi heads were marked for every graha. The
       // engine leaves open the Moon's Bālādi state and Saturn's Dīptādi and Jāgradādi states on this chart, no other.
@@ -1862,6 +1984,15 @@ export async function run(ctx) {
           ['Birth', 'Vāra lord', 'Horā lord', 'Ahargaṇa'].every((x) => ctxWant.includes(x)) &&
           mAll?.tags['st-comp'] !== null,
         `Strength, unknown birth time: every Components value (All, ${mAll?.comp.length} rows), Iṣṭa / Kaṣṭa figure and Kāla context fact is marked by its own engine key, the tags only over marks; plain rows ${plainRows.join(', ') || 'none'}; context marked ${ctxMarked.join(', ') || 'none'} (the engine's keys: ${ctxWant.join(', ') || 'none'}; strength.ahargana listed ${keys.has('strength.ahargana')})${compOff.length ? ` (${compOff.slice(0, 5).join('; ')})` : ''}`,
+      )
+      // SCOPE C143: the bars keep their ink, and their words take the mark (detail-QA round 1: each bar's title gave the
+      // working chart's parts and total as plain fact, `Guru: … total 6.53 of 6.50 required`; each Bhāva bala row head's
+      // named the noon sign plainly; a marked ratio said `below the required minimum` to a screen reader)
+      const titleOff = rowTitleOffences(mAll, eng)
+      const tipped = [...(mAll?.sb ?? []), ...(mAll?.bb ?? [])].filter((r) => r.bar?.endsWith(VARIES_TITLE)).length
+      ctx.check(
+        titleOff.length === 0 && mAll?.sb.length === 7 && mAll?.bb.length === 12 && tipped === 19,
+        `Strength, unknown birth time (C143): every Ṣaḍbala and Bhāva bala bar title in a marked row ends in the unknown-time title (${tipped} of ${(mAll?.sb.length ?? 0) + (mAll?.bb.length ?? 0)}; Sūrya's “${mAll?.sb[0]?.bar}”), so do the Bhāva bala row heads' and every marked rank cell's, and no marked ratio says a verdict (Candra's “${mAll?.sb[1]?.verdict}”)${titleOff.length ? ` (${titleOff.slice(0, 5).join('; ')})` : ''}`,
       )
       for (const [w, h] of [
         [1440, 900],
@@ -2046,5 +2177,106 @@ export async function run(ctx) {
     const after = await page.evaluate(async () => (await window.jyotish.getSettings()).value.calc.jaimini.avastha.deeptadiScheme)
     const back = await page.evaluate(avasthaRows)
     ctx.check(after === before && (before !== 'bphs45' || back?.chip === 'Dīptādi BPHS ch. 45'), `Strength: the Dīptādi scheme is restored (${after}; chip "${back?.chip}")`)
+  })
+
+  await ctx.step('Strength: SCOPE C151, the Viṃśopaka bala panel names the UNVERIFIED rules in force with their Badges, under the dignity mode alone and under all three; none under the defaults', async () => {
+    // detail-QA round 1: the panel prints the Vargas view's four scores; under these settings it printed the moved
+    // scores (the Moon's Ṣoḍaśavarga 7.75 → 6.12 under the dignity mode alone) with no rule and no Badge (U6 §2.3)
+    const was = await page.evaluate(async () => (await window.jyotish.getSettings()).value.calc.vargas.vimshopaka)
+    const id = await page.evaluate(async (name) => (await window.jyotish.listCharts()).value.find((c) => c.name === name)?.id, INPUT.name)
+    const reopen = async (vim) => {
+      await page.evaluate(
+        async ({ id, vim, key }) => {
+          const r = await window.jyotish.saveSettings({ calc: { vargas: { vimshopaka: vim } } })
+          if (!r.ok) throw new Error(r.error.message)
+          localStorage.setItem(key, id)
+        },
+        { id, vim, key: LAST_KEY },
+      )
+      await page.reload()
+      await page.locator('.chart-header .chart-name', { hasText: INPUT.name }).waitFor()
+      await ctx.openTab('Strength')
+      await ctx.panel().locator('.view-strength section.st-vs table.st-vst').waitFor()
+    }
+    const read = () =>
+      page.evaluate(() => {
+        const sec = [...document.querySelectorAll('.tab-panel')].find((p) => p.getClientRects().length > 0)?.querySelector('.view-strength section.st-vs')
+        const flat = (s) => (s ?? '').replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim()
+        const line = sec?.querySelector(':scope > p.st-vs-rules') ?? null
+        const head = sec?.querySelector(':scope > header.st-head')?.getBoundingClientRect()
+        const table = sec?.querySelector(':scope > table')?.getBoundingClientRect()
+        const lr = line?.getBoundingClientRect() ?? null
+        const sr = sec?.getBoundingClientRect()
+        // the Moon's Ṣoḍaśavarga score, the last cell of its row
+        const moon = flat([...(sec?.querySelectorAll('table.st-vst tbody tr') ?? [])][1]?.querySelector('td:last-child .v')?.textContent)
+        return {
+          line: line ? flat(line.textContent) : null,
+          // under the head, above the table, inside the panel's width
+          placed: !!line && !!head && !!table && !!sr && lr.top >= head.bottom - 0.5 && lr.bottom <= table.top + 0.5 && lr.left >= sr.left && lr.right <= sr.right,
+          gaps: lr && head && table ? [Math.round((lr.top - head.bottom) * 100) / 100, Math.round((table.top - lr.bottom) * 100) / 100] : null,
+          moon,
+          items: [...(line?.querySelectorAll('.vg-rule') ?? [])].map((i) => {
+            const b = i.querySelector('.badge')
+            const words = document.createRange()
+            words.selectNodeContents(i)
+            if (b) words.setEndBefore(b)
+            // the words' ink ends at their last letter, the space before the Badge left out
+            const texts = []
+            const walk = document.createTreeWalker(i, NodeFilter.SHOW_TEXT)
+            while (walk.nextNode()) if (!b?.contains(walk.currentNode) && walk.currentNode.textContent.trim()) texts.push(walk.currentNode)
+            const last = texts[texts.length - 1]
+            const ink = document.createRange()
+            ink.selectNodeContents(i)
+            if (last) ink.setEnd(last, last.textContent.trimEnd().length)
+            const wr = ink.getBoundingClientRect()
+            const br = b?.getBoundingClientRect() ?? null
+            return {
+              words: flat(words.toString()),
+              badge: !!b && b.matches('.badge-unverified') && b.textContent === 'Unverified' && b === i.lastElementChild,
+              title: i.getAttribute('title') ?? '',
+              gap: br ? Math.round((br.left - wr.right) * 100) / 100 : null,
+              apart: br ? Math.round(Math.abs((br.top + br.bottom) / 2 - (wr.top + wr.bottom) / 2) * 100) / 100 : null,
+            }
+          }),
+        }
+      })
+    const DIGNITY = 'exalted, mūlatrikoṇa or own: full'
+    const cases = [
+      ['the dignity mode alone', 'dignity', { dignityMode: 'exaltMtOwnFull' }, [DIGNITY]],
+      ['all three', 'all', { dignityMode: 'exaltMtOwnFull', saptavargaWeights: 'chapter6Order', horaSpecial: true }, ['Saptavarga weights BPHS ch. 6 order', DIGNITY, 'special horā']],
+    ]
+    try {
+      for (const [name, tag, vim, words] of cases) {
+        await reopen({ ...was, ...vim })
+        const bad = []
+        const seen = []
+        for (const [w, h] of [
+          [1440, 900],
+          [1280, 800],
+        ])
+          for (const theme of ['parchment-light', 'parchment-dark']) {
+            await setWindow(ctx, w, h)
+            await ctx.setTheme(theme)
+            const at = `${w} ${theme.replace('parchment-', '')}`
+            const r = await read()
+            if (r.line !== `Rules in force: ${words.map((x) => `${x} Unverified`).join(' · ')}.`) bad.push(`${at}: the line reads “${r.line}”`)
+            if (!r.placed) bad.push(`${at}: the line is not under the head and above the table, inside the panel (${JSON.stringify(r.gaps)})`)
+            if (r.items.map((i) => i.words).join(' · ') !== words.join(' · ')) bad.push(`${at}: the items ${JSON.stringify(r.items.map((i) => i.words))}`)
+            for (const i of r.items) if (!(i.badge && i.title.startsWith('Unverified') && i.gap !== null && i.gap >= 4 && i.gap <= 8 && i.apart <= 2)) bad.push(`${at}: “${i.words}” ${JSON.stringify(i)}`)
+            seen.push(`${at}: “${r.line}”, ${r.gaps?.join(' and ')} px from the head and the table, ${r.items.map((i) => `its Badge ${i.gap} px after “${i.words}”, ${i.apart} px off level`).join('; ')}; the Moon's Ṣoḍaśavarga score ${r.moon}`)
+            await ctx.panel().locator('.view-strength section.st-vs').evaluate((el) => el.scrollIntoView({ block: 'start' }))
+            await shotSettled(ctx, `strength-c151-${tag}-${w}-${theme.replace('parchment-', '')}`, ctx.panel().locator('.view-strength section.st-vs'))
+          }
+        await ctx.verifyNoOverflow(`Strength, C151, ${name}`)
+        await ctx.verifyNoClipping(`Strength, C151, ${name}`)
+        ctx.check(bad.length === 0, `Strength, C151, ${name}: the Viṃśopaka bala panel names the rules in force under its head, each its words and the Unverified Badge 4 to 8 px after them, level within 2 px, titled with why: ${seen.join('; ')}${bad.length ? ` (${bad.slice(0, 6).join('; ')})` : ''}`)
+      }
+    } finally {
+      await ctx.setTheme('parchment-light')
+      await setWindow(ctx, 1440, 900)
+      await reopen(was)
+    }
+    const plain = await read()
+    ctx.check(plain.line === null && plain.items.length === 0, `Strength, C151, the defaults restored: no rules line in the Viṃśopaka bala panel (${plain.line === null ? 'none' : `“${plain.line}”`}; the Moon's Ṣoḍaśavarga score ${plain.moon})`)
   })
 }

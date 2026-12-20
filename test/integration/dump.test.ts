@@ -15,13 +15,17 @@ import { DUMP_EXT_KEYS } from '@engine/dumpExt'
 import { nextSunEvent, siderealPosition, withEphemerisMemo, withUserDeltaT } from '@engine/ephemeris'
 import { caseCalcSettings, dumpCases, dumpEntryText, EPHE_DIR, parseCases, type DumpEntry } from './dump-runner'
 
-/** The shipped extension keys: computed for every case. */
+/** The extension keys shipped before the instruments. */
 const SHIPPED_EXT_KEYS = [
   'time-ext', 'sky-ext', 'panchanga2-ext', 'graha-ext', 'avastha-ext', 'jaimini2-ext', 'points-ext', 'functional-ext',
   'yogas-ext', 'matching-ext', 'sensitivity-ext', 'transits-ext', 'unknown-ext', 'panchanga-birth-ext',
 ]
 
-/** The instrument keys (docs/spec/redesign/IC.md §13): each is absent from every case's dump until its unit lands. */
+/**
+ * The instrument keys (docs/spec/redesign/IC.md §13): each was absent from every case's dump until its unit landed. All
+ * eleven have landed on both sides, so each is now computed for every case like a shipped key (IR-PA review: an
+ * all-or-nothing check alone passes when a key is absent from every case).
+ */
 const INSTRUMENT_EXT_KEYS = [
   'series-ext', 'panchanga-cycle-ext', 'calendar-year-ext', 'transit-spans-ext', 'synodic-ext', 'bhavesha-ext',
   'bhava-links-ext', 'dasha-window-ext', 'sensitivity-window-ext', 'karaka-stability-ext', 'av-trace-ext',
@@ -65,7 +69,10 @@ const ORACLE_EXT_SECTION_KEYS: Record<string, string[]> = {
     'date', 'window_start_jd', 'window_end_jd', 'anchor', 'anchor_used', 'fallback', 'working_jd', 'moon_signs',
     // lat_range: UT-12 since the Wave 2A residue (each graha's UT-8 latitude range; oracle unknown_ext the same);
     // varga_deg_arcs: UT-12 since the Wave 2A residue close-out (UT-8 vargaDegArcs per core dump varga; oracle the same)
+    // moon_padas, varas: UT-12 since 2026-12-13 (UT-5 moonPadas, UT-5.1 varas; oracle unknown_ext the same)
+    // ayanamsa_range: UT-12 since 2026-12-17 (UT-8.1 ayanamsaRange, C149; oracle unknown_ext the same)
     'moon_nakshatras', 'dasha_candidates', 'unavailable', 'indeterminate_conditional', 'lat_range', 'varga_deg_arcs',
+    'moon_padas', 'varas', 'ayanamsa_range',
   ],
   'panchanga-birth-ext': [
     'calendar_ayanamsa', 'basis', 'ayana_system', 'ritu_system', 'nakshatra', 'yoga', 'moon_sign', 'sun_sign', 'paksha',
@@ -82,7 +89,7 @@ const ORACLE_EXT_SECTION_KEYS: Record<string, string[]> = {
   'dasha-window-ext': ['envelope_300', 'envelope_21600', 'window'],
   'sensitivity-window-ext': ['window', 'varga_cells', 'vimshopaka_day_range'],
   'karaka-stability-ext': ['alternates', 'order_stability', 'advancement_range', 'karaka_day'],
-  'av-trace-ext': ['next_bindu', 'trace', 'bav_offsets', 'kakshya_source'],
+  'av-trace-ext': ['next_bindu', 'trace', 'bav_offsets', 'bav_offsets_hold', 'kakshya_source'], // IR-AV §9 (Port-C close-out)
 }
 
 interface Span {
@@ -112,33 +119,22 @@ describe('canonical dump contract', () => {
     for (const d of first) expect('error' in d ? d.error : null, d.id).toBeNull()
   })
 
-  it('keys and key order equal oracle/dump.py (an instrument key not landed is absent, IC §13)', () => {
-    for (const d of first) expect(Object.keys(d)).toEqual(ORACLE_KEY_ORDER.filter((k) => !INSTRUMENT_EXT_KEYS.includes(k) || k in d))
+  it('keys and key order equal oracle/dump.py, every instrument key included (each has landed, IC §13)', () => {
+    for (const d of first) expect(Object.keys(d)).toEqual(ORACLE_KEY_ORDER)
   })
 
   it('the extension registry lists exactly the registered keys, in order', () => {
     expect(DUMP_EXT_KEYS).toEqual(EXT_KEYS)
   })
 
-  it('every shipped extension section is computed for every built-in case, with the oracle\'s top-level keys in order', () => {
+  it('every extension section is computed for every built-in case, with the oracle\'s top-level keys in order', () => {
     expect(Object.keys(ORACLE_EXT_SECTION_KEYS)).toEqual(EXT_KEYS)
     for (const e of first) {
       if ('error' in e) throw new Error(e.error)
-      for (const k of SHIPPED_EXT_KEYS) {
+      for (const k of EXT_KEYS) {
         const x: unknown = e[k as keyof typeof e]
         if (typeof x !== 'object' || x === null || Array.isArray(x)) throw new Error(`${e.id} ${k}: not an object (${String(x)})`)
         expect(Object.keys(x), `${e.id} ${k}`).toEqual(ORACLE_EXT_SECTION_KEYS[k])
-      }
-    }
-  })
-
-  it('each instrument key is all-or-nothing: present in every case or in none, with its recorded keys (IC §13)', () => {
-    for (const k of INSTRUMENT_EXT_KEYS) {
-      const present = first.filter((e) => k in e)
-      expect([0, first.length], k).toContain(present.length)
-      for (const e of present) {
-        const x: unknown = e[k as keyof typeof e]
-        if (typeof x === 'object' && x !== null && !Array.isArray(x)) expect(Object.keys(x), `${e.id} ${k}`).toEqual(ORACLE_EXT_SECTION_KEYS[k])
       }
     }
   })

@@ -50,6 +50,21 @@ describe('chart input', () => {
     expect(V.chartInput({ ...INPUT, offsetChoice: null }).offsetChoice).toBeNull()
     expect(V.chartInput({ ...INPUT, offsetChoice: { offsetMinutes: -240 } }).offsetChoice).toEqual({ offsetMinutes: -240 })
   })
+  // SCOPE C49: one height floor, the engine's −500 m (astro-core §6.2 "Observer range"), so an elevation the validators
+  // pass never makes a rise or set search throw; the ceiling stays 9000 m.
+  it('C49: a place, a chart input and an observer take an elevation from −500 m to 9000 m, both included', () => {
+    for (const e of [-500, 0, 9000]) {
+      expect(V.place({ ...INPUT.place, elevation: e }).elevation).toBe(e)
+      expect(V.chartInput({ ...INPUT, place: { ...INPUT.place, elevation: e } }).place.elevation).toBe(e)
+      expect(V.geoPosition({ lat: 0, lon: 0, elevation: e }).elevation).toBe(e)
+    }
+    for (const e of [-500.5, -1000, 9000.5]) {
+      expect(() => V.place({ ...INPUT.place, elevation: e })).toThrow(`place.elevation: ${e} outside [-500, 9000]`)
+      expect(() => V.chartInput({ ...INPUT, place: { ...INPUT.place, elevation: e } })).toThrow(`input.place.elevation: ${e} outside [-500, 9000]`)
+      expect(() => V.geoPosition({ lat: 0, lon: 0, elevation: e })).toThrow(`geo.elevation: ${e} outside [-500, 9000]`)
+      expect(code(() => V.place({ ...INPUT.place, elevation: e }))).toBe('INVALID_INPUT')
+    }
+  })
 })
 
 describe('requests', () => {

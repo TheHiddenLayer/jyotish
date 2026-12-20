@@ -23,6 +23,7 @@
  * - screenshots at 1440 × 900 and 1280 × 800, light and dark.
  */
 import { viewTabStep } from '../lib/harness.mjs'
+import { FROZEN, freezeAt, unfreeze } from './instruments/kakshya.mjs'
 
 const W0 = { w: 1440, h: 900 }
 
@@ -650,6 +651,22 @@ export function latinDigitTexts(sel) {
 }
 
 /**
+ * In the page: the titles (title attributes and SVG `<title>` elements) under every visible `sel` that hold a Latin digit
+ * outside a citation's verse (`Phaladīpikā 26.2`, SCOPE C99), how many there are and how many hold a Devanagari digit
+ * (detail-QA round 3, r2-29: a title writes its figures in the display's digits, display §4.4).
+ */
+export function latinDigitTitles(sel) {
+  const roots = [...document.querySelectorAll(sel)].filter((r) => r.getClientRects().length > 0)
+  if (!roots.length) return { n: 0, deva: 0, latin: [`no ${sel}`] }
+  const texts = roots.flatMap((r) => [...[...r.querySelectorAll('[title]')].map((e) => e.getAttribute('title') ?? ''), ...[...r.querySelectorAll('title')].map((t) => t.textContent ?? '')])
+  return {
+    n: texts.length,
+    deva: texts.filter((t) => /[\u0966-\u096F]/.test(t)).length,
+    latin: [...new Set(texts.filter((t) => /[0-9]/.test(t.replace(/Phaladīpikā \d+(?:\.\d+)*/g, ''))))],
+  }
+}
+
+/**
  * Shots of a Śani panel taller than the window (U5 f2 #12: one element shot of it, taller than the 900 px window, came
  * out broken): its head with the timeline, then its list in slices of as many rows as the workspace shows, each slice's
  * first row scrolled to the workspace's top (the header row with the first slice).
@@ -1137,7 +1154,7 @@ export async function run(ctx) {
         // breaks; the keys of a line stand 16 px apart with no separator glyph; each line keeps inside the caption; the
         // wheel's legend is one line and the D1's at most three (updated, U5 w2r: "at most two" held five keys; the chart
         // legend, chartSymbols.tsx, added the lagna lord's rule and the Moon's-sign ring, seven keys about 915 px long
-        // at the 402 px caption, which no two lines hold).
+        // at a 402 px caption, which no two lines hold; the close-out wave widened the caption to the card's width).
         // U5 converge-2: the D1's ChartLegend sets its marker key's words 10 px after the sample (chart.css `.lk-markers`,
         // issue U2-qa2-17: `MaR R` read as one run at 6); every other key 6 px.
         const keyOk = (k) => k.s !== null && Math.abs(k.h - 14) < 0.5 && Math.abs(k.gap - (k.key === 'markers' ? 10 : 6)) < 0.5 && k.lines === 1 && !/^[^:]+: /.test(k.t)
@@ -1223,6 +1240,211 @@ export async function run(ctx) {
     await ctx.tab('Transits').focus()
   })
 
+  // IN-strands §6 (S15's request of wave 5, as IN-orrery §5 has the Pañcāṅga's date field): a typed instant the view
+  // refuses is marked (the 2 px --negative border whole under the focus ring, which stands 1 px outside it;
+  // aria-invalid) and its problem stands in words beside the field, its description, never a title alone, laid over the
+  // rest of the field's row so nothing moves and no text is cut; Enter says it once and keeps the draft, Escape puts the
+  // view's instant back. Wave 5: the ring, drawn 1 px inside, covered all but 1 px of the border, and the problem stood
+  // only in the title. Review 1 of the freeze pass: laid under the field over a one-row bar, the box cut the head's
+  // date heading through its lower half at 1440 and 1280, and the state was never opened in the dark theme or in the
+  // Strands view.
+  await ctx.step('Transits: a typed instant the view refuses is marked, its problem in words beside the field over the rest of its row, no text cut, its border whole under the ring; 1440 and 1280, light and dark, Traditional and Strands', async () => {
+    const field = () => page.locator('.view-transits .tr-at input').filter({ visible: true }).first()
+    const RANGE = /^Dates from 1 February 1800 to 30 November 2399 are supported\.$/
+    const FORMAT = 'Write the date and time as YYYY-MM-DD HH:MM.'
+    const viewGroup = () => page.getByRole('radiogroup', { name: 'Transit view' })
+    // the app's polite live region: each text set while listening (a text set again counts again)
+    const listen = () =>
+      page.evaluate(() => {
+        window.__trAtMo?.disconnect()
+        window.__trAtHeard = []
+        const regions = [...document.querySelectorAll('.visually-hidden[aria-live="polite"]')]
+        const was = new Map(regions.map((r) => [r, (r.textContent ?? '').trim()]))
+        window.__trAtMo = new MutationObserver(() => {
+          for (const r of regions) {
+            const t = (r.textContent ?? '').trim()
+            if (t === was.get(r)) continue
+            was.set(r, t)
+            if (t) window.__trAtHeard.push(t)
+          }
+        })
+        for (const r of regions) window.__trAtMo.observe(r, { childList: true, subtree: true, characterData: true })
+      })
+    const heard = () => page.evaluate(() => window.__trAtHeard ?? [])
+    const read = () =>
+      page.evaluate(() => {
+        const root = [...document.querySelectorAll('.view-transits.tr-root')].find((r) => r.getClientRects().length > 0)
+        const el = root?.querySelector('.tr-at input')
+        const msg = root?.querySelector('.tr-at-msg')
+        const shown = !!msg && msg.getClientRects().length > 0
+        const cs = el ? getComputedStyle(el) : null
+        const probe = document.createElement('div')
+        probe.style.color = 'var(--negative)'
+        root?.appendChild(probe)
+        const negative = getComputedStyle(probe).color
+        probe.remove()
+        const rect = (e) => {
+          const r = e?.getBoundingClientRect()
+          return r ? { l: r.left, r: r.right, t: r.top, b: r.bottom } : null
+        }
+        const bar = root?.querySelector('.tr-bar')
+        const box = shown ? rect(msg) : null
+        const meets = (q) => q.left < box.r && q.right > box.l && q.top < box.b && q.bottom > box.t
+        const holds = (q) => q.left >= box.l - 0.5 && q.right <= box.r + 0.5 && q.top >= box.t - 0.5 && q.bottom <= box.b + 0.5
+        const name = (q, what) => `${what.replace(/\s+/g, ' ').trim().slice(0, 40)} ${Math.round(q.left)}–${Math.round(q.right)} × ${Math.round(q.top * 10) / 10}–${Math.round(q.bottom * 10) / 10}`
+        // every visible text run (each of its line boxes) and every control of the page the box meets without holding
+        // it whole: none may be cut (the box's own words aside; a visually hidden text has no ink)
+        const cut = []
+        const held = []
+        if (box) {
+          const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+          for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+            const p = n.parentElement
+            if (!n.nodeValue?.trim() || !p || msg.contains(n) || p.closest('.visually-hidden, [hidden]')) continue
+            const r = document.createRange()
+            r.selectNodeContents(n)
+            for (const q of r.getClientRects()) {
+              if (q.width < 0.5 || q.height < 0.5 || !meets(q)) continue
+              if (holds(q)) held.push(name(q, n.nodeValue))
+              else cut.push(name(q, n.nodeValue))
+            }
+          }
+          for (const e of document.querySelectorAll('input, button, select, textarea, a[href], kbd, [role="radio"], .vdiv, .badge')) {
+            if (msg.contains(e)) continue
+            for (const q of e.getClientRects()) {
+              if (q.width < 0.5 || q.height < 0.5 || !meets(q)) continue
+              const what = e.textContent?.trim() || e.getAttribute('aria-label') || e.className || e.tagName
+              if (holds(q)) held.push(`${e.tagName.toLowerCase()} ${name(q, String(what))}`)
+              else cut.push(`${e.tagName.toLowerCase()} ${name(q, String(what))}`)
+            }
+          }
+        }
+        // the words' lines: their line boxes' distinct tops, and their middle against the field's
+        const words = shown ? document.createRange() : null
+        words?.selectNodeContents(msg)
+        const lineRects = words ? [...words.getClientRects()].filter((q) => q.width > 0.5) : []
+        const tops = [...new Set(lineRects.map((q) => Math.round(q.top)))]
+        const wm = lineRects.length ? (Math.min(...lineRects.map((q) => q.top)) + Math.max(...lineRects.map((q) => q.bottom))) / 2 : NaN
+        const date = rect(el)
+        // the field's row: the bar's items level with the field, past its group (the divider, Now, the Place controls
+        // where the bar is one row)
+        const group = rect(root?.querySelector('.tr-at'))
+        const row = [...(bar?.querySelectorAll('.vdiv, .tr-now, .tr-place :is(label, input, button, a)') ?? [])]
+          .filter((e) => e.getClientRects().length > 0)
+          .map((e) => ({ what: (e.textContent || e.getAttribute('aria-label') || e.className).trim(), ...rect(e) }))
+          .filter((q) => date && q.t < date.b && q.b > date.t && group && q.l >= group.r)
+        return {
+          value: el?.value ?? null,
+          bad: el?.classList.contains('bad') ?? null,
+          invalid: el?.getAttribute('aria-invalid') ?? null,
+          title: el?.getAttribute('title') ?? null,
+          msg: shown ? (msg.textContent ?? '').trim() : null,
+          described: !!msg && el?.getAttribute('aria-describedby') === msg.id,
+          // the mark under the focus ring: the border's width and ink, the ring's offset outside it
+          ring: cs && document.activeElement === el ? { border: cs.borderTopWidth, ink: cs.borderTopColor === negative, offset: cs.outlineOffset, outline: cs.outlineWidth } : null,
+          // the box: its frame's ink and its fill, the theme's tokens
+          frame: shown ? getComputedStyle(msg).borderTopColor === negative && getComputedStyle(msg).borderTopWidth === '1px' : null,
+          box,
+          fits: shown && msg.scrollHeight <= msg.clientHeight && msg.scrollWidth <= msg.clientWidth,
+          lines: tops.length,
+          level: Number.isFinite(wm) && date ? Math.abs(wm - (date.t + date.b) / 2) : NaN,
+          size: shown ? parseFloat(getComputedStyle(msg).fontSize) : null,
+          date,
+          group,
+          bar: rect(bar),
+          row,
+          out: box ? row.filter((q) => q.l < box.l || q.r > box.r || q.t < box.t || q.b > box.b).map((q) => `${q.what} ${q.l}–${q.r}`) : [],
+          cut,
+          held,
+          // what follows the bar, which never moves
+          next: rect(bar?.nextElementSibling)?.t ?? null,
+        }
+      })
+    const f = (r) => (r ? `${Math.round(r.l * 10) / 10}–${Math.round(r.r * 10) / 10} × ${Math.round(r.t * 10) / 10}–${Math.round(r.b * 10) / 10}` : 'none')
+    // The view follows now, and Escape must put back the instant it showed before the draft: under the live clock a
+    // minute turning between the two reads failed the check (detail-QA round 1: “08:26” before, “08:27” put back). The
+    // clock is held for the step (I5, as the Aṣṭakavarga steps hold it), so the field's instant is one minute throughout.
+    await freezeAt(ctx, FROZEN)
+    try {
+      for (const [w, h] of [
+        [1440, 900],
+        [1280, 800],
+      ])
+        for (const theme of ['parchment-light', 'parchment-dark'])
+          for (const view of ['Traditional', 'Strands']) {
+            const at = `at ${w} ${theme.replace('parchment-', '')}, ${view}:`
+            await setWindow(ctx, w, h)
+            await ctx.setTheme(theme)
+            await ctx.openTab('Transits')
+            const radio = viewGroup().getByRole('radio', { name: view, exact: true })
+            if (!(await radio.isChecked())) await radio.click()
+            await settle()
+            await top()
+            const before = await read()
+            ctx.check(!before.bad && before.msg === null && before.title === null, `${at} the field stands unmarked on “${before.value}”, no words beside it, no title`)
+            // past the transit chart's span on any clock (2399-12-02 12:00 is past 2399-12-01 00:00 UT at UTC+14)
+            const past = '2399-12-02 12:00'
+            await listen()
+            await field().click()
+            await field().fill(past)
+            await field().press('Enter')
+            await page.waitForTimeout(500)
+            const m = await read()
+            const said = await heard()
+            ctx.check(
+              m.value === past && m.bad === true && m.invalid === 'true' && RANGE.test(m.msg ?? '') && m.described && m.title === null && said.filter((x) => RANGE.test(x)).length === 1,
+              `${at} Enter on ${past}: the draft kept and marked (class bad ${m.bad}, aria-invalid ${m.invalid}), its problem in words beside the field (“${m.msg}”, ${m.size} px; its description ${m.described}; title ${m.title === null ? 'none' : `“${m.title}”`}), said once (${JSON.stringify(said)})`,
+            )
+            ctx.check(
+              !!m.ring && m.ring.border === '2px' && m.ring.ink && parseFloat(m.ring.offset) >= 1 && m.ring.outline === '2px' && m.frame === true,
+              `${at} under the focus the marked field's 2 px --negative border stands whole, the ring outside it (${JSON.stringify(m.ring)}); the words' box framed 1 px in --negative (${m.frame})`,
+            )
+            // beside the field, over the rest of its row: from 8 px past the field's group to the bar's end, 6 px in, and
+            // from 4 px over the field's top to 4 px under its foot, one line of words level with the field; every item
+            // of the row inside it whole, nothing moved
+            ctx.check(
+              !!m.box &&
+                !!m.bar &&
+                !!m.group &&
+                Math.abs(m.box.l - (m.group.r + 8)) <= 0.5 &&
+                Math.abs(m.box.r - (m.bar.r - 6)) <= 0.5 &&
+                Math.abs(m.box.t - (m.date.t - 4)) <= 0.5 &&
+                Math.abs(m.box.b - (m.date.b + 4)) <= 0.5 &&
+                m.fits &&
+                m.lines === 1 &&
+                m.level <= 1 &&
+                m.row.length >= 2 &&
+                m.out.length === 0 &&
+                m.next === before.next,
+              `${at} the words' box (${f(m.box)}) stands beside the field (${f(m.date)}; its group ends at ${m.group?.r}) to the bar's end (${f(m.bar)}), ${m.lines} line of words inside it (${m.fits}), their middle ${m.level?.toFixed(1)} px from the field's; it holds the row's ${m.row.length} other items whole (${m.row.map((q) => q.what).join(' | ')})${m.out.length ? `, not: ${m.out.join('; ')}` : ''}; what follows the bar unmoved (top ${m.next}, ${before.next} before)`,
+            )
+            // no text and no control of the page cut by the box (review 1 of the freeze pass: the head's date heading
+            // showed its lower half under the box's foot)
+            ctx.check(m.cut.length === 0 && m.held.length >= 2, `${at} the box cuts no text and no control: ${m.held.length} held whole (${m.held.slice(0, 6).join('; ')}${m.held.length > 6 ? '; …' : ''})${m.cut.length ? `; cut: ${m.cut.join('; ')}` : ''}`)
+            const next = view === 'Traditional' ? page.locator('.view-transits.tr-root .tr-head').filter({ visible: true }).first() : page.locator('.view-transits.tr-root [data-inst="strands"] .st-note').filter({ visible: true }).first()
+            await ctx.shot(`transits-at-refused-${w}-${theme.replace('parchment-', '')}-${view.toLowerCase()}`, [page.locator('.view-transits.tr-root .tr-bar').filter({ visible: true }).first(), page.locator('.view-transits.tr-root .tr-at-msg').filter({ visible: true }).first(), next])
+            // a draft the view cannot read says how to write it, and Escape puts the view's instant back
+            await field().fill('2026-13-40')
+            await page.waitForTimeout(200)
+            const bad = await read()
+            await field().press('Escape')
+            await page.waitForTimeout(300)
+            const back = await read()
+            ctx.check(
+              bad.bad === true && bad.msg === FORMAT && bad.described && bad.lines === 1 && bad.cut.length === 0 && back.bad === false && back.msg === null && back.value === before.value && back.invalid === null,
+              `${at} “2026-13-40” is marked with “${bad.msg}” (${bad.lines} line, ${bad.cut.length ? `cut: ${bad.cut.join('; ')}` : 'no text cut'}); Escape puts “${back.value}” back, unmarked, no words beside it (${back.msg})`,
+            )
+          }
+    } finally {
+      await unfreeze(ctx)
+      await page.evaluate(() => window.__trAtMo?.disconnect())
+      await ctx.setTheme('parchment-light')
+      const trad = viewGroup().getByRole('radio', { name: 'Traditional', exact: true })
+      if ((await trad.count()) && !(await trad.isChecked())) await trad.click()
+      await setWindow(ctx, W0.w, W0.h)
+    }
+  })
+
   await ctx.step('Transits: an observer picked from the keyboard keeps the focus', async () => {
     await top()
     const input = ctx.panel().locator('.tr-place input[role="combobox"]')
@@ -1265,7 +1487,11 @@ export async function run(ctx) {
     const after = await facts()
     ctx.check(after.transitLbl === 9, `after the answer: nine transit labels (${after.transitLbl})`)
     ctx.check(after.when !== before.when, `the header moved a day (${before.when} → ${after.when})`)
-    ctx.check(after.savSum === 337, `SAV sum unchanged by the transit date (${after.savSum})`)
+    // each sign's SAV, not their sum alone: a change that kept the 337 (one sign's point moved to another) is caught
+    ctx.check(
+      after.savCells.length === 12 && after.savCells.every(Number.isFinite) && after.savCells.join() === before.savCells.join(),
+      `the SAV of each sign unchanged by the transit date (before ${before.savCells.join(' ')}; after ${after.savCells.join(' ')})`,
+    )
     await page.locator('.view-transits .tr-now').filter({ visible: true }).click()
     await settle()
   })
@@ -1472,7 +1698,7 @@ export async function run(ctx) {
         const nb = nowT ? box(nowT) : null
         const lanes = [...svg.querySelectorAll('rect.lane')].map(box)
         const pb = pin ? box(pin) : null
-        // The passages' rows (a Sāḍe Sātī passage's raw intervals, `tr.raw`, follow it: U5 converge-2, plan-final S5).
+        // The passages' rows (a Sāṛhe Sātī passage's raw intervals, `tr.raw`, follow it: U5 converge-2, plan-final S5).
         const rows = [...sec.querySelectorAll('table.sat-t tbody tr:not(.raw)')]
         const allRows = [...sec.querySelectorAll('table.sat-t tbody tr')]
         const pastFrame = svg.querySelector('path.frame.past')
@@ -1480,6 +1706,8 @@ export async function run(ctx) {
         const pastRow = sec.querySelector('table.sat-t tr.past td.num')
         return {
           audit: JSON.parse(svg.getAttribute('data-audit') ?? '["no audit"]'),
+          // the wall clock as a UT Julian day, the list's spans' unit (`data-span`)
+          nowJd: Date.now() / 86_400_000 + 2_440_587.5,
           accent: color('--accent'),
           text2: color('--text-2'),
           text3: color('--text-3'),
@@ -1564,20 +1792,23 @@ export async function run(ctx) {
             /^now \d{4}-\d{2}$/.test(s.nowText ?? '') && s.nowFill === s.accent && s.nowOverPin < 0.6 && s.nowAbove >= 3 && s.tickClash.length === 0,
             `${tag}: "${s.nowText}" in the accent over the pin's head (${s.nowOverPin?.toFixed(2)} px off its centre, its baseline ${s.nowAbove?.toFixed(1)} px above it), no year label within 4 px (${s.tickClash.join(', ') || 'none'}; years ${s.ticks.join(' ')})`,
           )
+          // the passages the wall clock stands in, by the list's own spans: one on most days, none between zones (review
+          // 2 of wave 3: on 2026-12-14 none ran and the check failed), so the outline and `running` follow the clock
+          const runningNow = s.spans.flat().filter((r) => !r.raw && r.se.length === 2 && r.se[0] <= s.nowJd && s.nowJd < r.se[1]).length
           ctx.check(
-            s.curO.length === 1 && s.curO[0] === s.accent && s.pastRaws > 0 && s.pastRaws < s.raws && s.pastFrame === s.text4 && s.liveFrame === s.text2,
-            `${tag}: the running interval outlined in the accent (${s.curO.length}), what has run faded (${s.pastRaws} of ${s.raws} bars; past frames ${s.pastFrame}, text-4 ${s.text4}; others ${s.liveFrame})`,
+            s.curO.length === runningNow && s.curO.every((c) => c === s.accent) && s.pastRaws > 0 && s.pastRaws < s.raws && s.pastFrame === s.text4 && s.liveFrame === s.text2,
+            `${tag}: the running interval outlined in the accent (${s.curO.length}; ${runningNow} passage${runningNow === 1 ? '' : 's'} running at the clock), what has run faded (${s.pastRaws} of ${s.raws} bars; past frames ${s.pastFrame}, text-4 ${s.text4}; others ${s.liveFrame})`,
           )
           const order = s.zones.every((z) => z.map((t) => (t === 'past' ? 0 : t === 'running' ? 1 : 2)).every((v, k, a) => k === 0 || a[k - 1] <= v))
           ctx.check(
-            s.head.join('|') === 'Period|From|Until|Status|Detail' && s.status.every((t) => t === null || STATUS.test(t)) && s.status.filter((t) => t === 'running').length === 1 && order && s.pastRowDate === s.text3,
-            `${tag}: the list's Status reads past, running or a countdown, in that order within each zone, one running (${s.zones.map((z) => z.join(', ')).join(' | ')}); past dates text-3 (${s.pastRowDate})`,
+            s.head.join('|') === 'Period|From|Until|Status|Detail' && s.status.every((t) => t === null || STATUS.test(t)) && s.status.filter((t) => t === 'running').length === runningNow && order && s.pastRowDate === s.text3,
+            `${tag}: the list's Status reads past, running or a countdown, in that order within each zone, ${runningNow} running as the clock stands (${s.zones.map((z) => z.join(', ')).join(' | ')}); past dates text-3 (${s.pastRowDate})`,
           )
           ctx.check(
             s.heights.length > 0 && s.heights.every((x) => Math.abs(x - 24) < 0.5),
             `${tag}: the list's rows are 24 px with the rule inside (${[...new Set(s.heights)].join(', ')})`,
           )
-          // plan-final S5 (U5 converge-2): the Sāḍe Sātī list gives each passage's raw intervals under its merged span:
+          // plan-final S5 (U5 converge-2): the Sāṛhe Sātī list gives each passage's raw intervals under its merged span:
           // at least one each, in order, inside the span, the first starting and the last ending with it, each one's
           // Detail "interval: " with Saturn's sign; the other zones list merged spans only. U5 f2 #7: each raw interval's
           // Status is its own (past, running or a countdown, never the word "interval"): in time order, at most one
@@ -1613,7 +1844,7 @@ export async function run(ctx) {
             })
             ctx.check(
               groups.length > 0 && bad.length === 0 && others.every((z) => z.every((r) => !r.raw)),
-              `${tag}: Sāḍe Sātī lists each merged span with its raw intervals under it, each with its own status (${groups.map((g) => `${g.st}: ${g.raws.map((r) => r.st).join(', ')}`).join(' | ')}; ${bad.length} wrong; ${ss?.filter((r) => r.raw)[0]?.detail ?? 'none'}), the other zones merged spans only`,
+              `${tag}: Sāṛhe Sātī lists each merged span with its raw intervals under it, each with its own status (${groups.map((g) => `${g.st}: ${g.raws.map((r) => r.st).join(', ')}`).join(' | ')}; ${bad.length} wrong; ${ss?.filter((r) => r.raw)[0]?.detail ?? 'none'}), the other zones merged spans only`,
             )
           }
           {
@@ -1805,6 +2036,15 @@ export async function run(ctx) {
       ctx.check(
         bad.length === 0,
         `Devanagari numerals: no Latin digit in ${Object.entries(parts).map(([k, g]) => `${k} (${g.deva} Devanagari texts)`).join(', ')}${bad.length ? `; Latin: ${bad.map(([k, g]) => `${k}: ${g.latin.slice(0, 8).join(' | ') || 'no Devanagari figure'}`).join('; ')}` : ''}`,
+      )
+      // r2-29: what the gocara table's and Śani timeline's titles say, too (the headers, each verdict's source, the
+      // Disputed tag, each bar's phase or house): the display's digits, a verse as written
+      const tips = {}
+      for (const sel of ['.view-transits.tr-root table.gt', '.view-transits.tr-root .tr-saturn .sat-tl']) tips[sel.split(' ').slice(1).join(' ')] = await page.evaluate(latinDigitTitles, sel)
+      const badTips = Object.entries(tips).filter(([, g]) => g.latin.length > 0 || g.deva === 0)
+      ctx.check(
+        badTips.length === 0,
+        `Devanagari numerals: no Latin figure in a title but a verse, in ${Object.entries(tips).map(([k, g]) => `${k} (${g.n} titles, ${g.deva} with Devanagari figures)`).join(', ')}${badTips.length ? `; Latin: ${badTips.map(([k, g]) => `${k}: ${g.latin.slice(0, 8).join(' | ') || 'no Devanagari figure'}`).join('; ')}` : ''}`,
       )
       for (const theme of ['parchment-light', 'parchment-dark']) {
         await ctx.setTheme(theme)

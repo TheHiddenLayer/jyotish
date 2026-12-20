@@ -88,6 +88,39 @@ function tiedCitations(root) {
   return { n: runs.length, split, loose }
 }
 
+/**
+ * Each ISO date (1942-09-01) in a row's help, and those drawn over more than one line. Chromium breaks a line after an
+ * ISO date's hyphen-minus (UAX #14 class HY), and "1942-09-" over "01" reads as no date; settingsSearch `rangeRuns` keeps
+ * each date one unbroken run (land pass). Measured with a Range over the date's characters, as `tiedCitations` does.
+ */
+function isoDatesWhole(root) {
+  const split = []
+  let n = 0
+  for (const help of root.querySelectorAll('.st-help')) {
+    const nodes = []
+    let text = ''
+    const walk = document.createTreeWalker(help, NodeFilter.SHOW_TEXT)
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+      nodes.push({ t, at: text.length })
+      text += t.data
+    }
+    const pos = (i) => {
+      let k = nodes.length - 1
+      while (k > 0 && nodes[k].at > i) k -= 1
+      return [nodes[k].t, i - nodes[k].at]
+    }
+    for (const m of text.matchAll(/\d{4}-\d{2}-\d{2}/g)) {
+      n += 1
+      const r = document.createRange()
+      r.setStart(...pos(m.index))
+      r.setEnd(...pos(m.index + m[0].length))
+      const tops = [...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))
+      if (new Set(tops).size > 1) split.push(m[0])
+    }
+  }
+  return { n, split }
+}
+
 /** Each select of the shown section: its longest option, whether an option holds a note, and its chosen option's note. */
 function selectFacts() {
   return [...document.querySelectorAll('.view-settings [role="tabpanel"] .st-row[data-key] select')].map((s) => {
@@ -377,10 +410,15 @@ export async function run(ctx) {
     await ctx.shot('settings-find-focus', page.locator('.view-settings .st-main'))
     await find.fill('degrees')
     await page.locator('.view-settings .st-results').waitFor()
-    const found = await page.locator('.view-settings .st-results .st-row').count()
-    const marks = await page.locator('.view-settings .st-results mark').count()
+    // each row found holds the match it was found by (Port-C detail-QA intake-11: a count of marks against a count of rows
+    // passed a row with none beside a row with two)
+    const rows = await page.locator('.view-settings .st-results .st-row').evaluateAll((rs) => rs.map((r) => [...r.querySelectorAll('mark')].map((m) => m.textContent)))
+    const found = rows.length
     const status = (await page.locator('.view-settings .st-count').textContent())?.trim()
-    ctx.check(found >= 1 && found <= 5 && marks >= found, `"degrees" finds ${found} settings (1 to 5), highlighted (${marks} marks; status "${status}")`)
+    ctx.check(
+      found >= 1 && found <= 5 && rows.every((ms) => ms.some((m) => /degrees/i.test(m ?? ''))),
+      `"degrees" finds ${found} settings (1 to 5), each highlighted where it matches (marks per row: ${rows.map((ms) => `[${ms.join(', ')}]`).join(' ')}; status "${status}")`,
+    )
     await ctx.shot('settings-find-degrees')
     await ctx.verifyNoDevStrings('settings find')
     await ctx.verifyHitTargets('settings find')
@@ -833,14 +871,21 @@ export async function run(ctx) {
       ctx.check(say(back) === say(on), `each chart aid reset: the Overview draws them all again (${say(back)})`)
 
       // Overview varga: every varga but D1 (the sixteen and the eight others, D150 among them: 23), D9 first and the
-      // default, named as the Vargas view names them; no Candra Lagna
+      // default, named as the Vargas view names them; no Candra Lagna. Updated (IN-bhavesha §10, U8): then, last, the
+      // Bhāveśa Web
       await ctx.openSettings()
       await tabs().getByRole('tab', { name: 'Display' }).click()
       const sel = row('ui.overviewSlot2').locator('select')
       const opts = await sel.evaluate((s) => [...s.options].map((o) => [o.value, o.text]))
+      const vargaOpts = opts.slice(0, -1)
       ctx.check(
-        opts.length === 23 && opts[0]?.[0] === 'D9' && opts[0]?.[1] === 'D9 Navāṃśa · default' && !opts.some(([v]) => v === 'moon' || v === 'D1') && opts.every(([v, t]) => t.startsWith(`${v} `)),
-        `"Overview varga" offers ${opts.length} vargas, D9 first and the default, none of them the Rāśi or the Candra Lagna (${opts.slice(0, 4).map(([, t]) => t).join(', ')} …)`,
+        vargaOpts.length === 23 &&
+          vargaOpts[0]?.[0] === 'D9' &&
+          vargaOpts[0]?.[1] === 'D9 Navāṃśa · default' &&
+          !opts.some(([v]) => v === 'moon' || v === 'D1') &&
+          vargaOpts.every(([v, t]) => t.startsWith(`${v} `)) &&
+          opts.at(-1)?.join(' ') === 'bhavesha Bhāveśa Web',
+        `"Overview varga" offers ${vargaOpts.length} vargas, D9 first and the default, none of them the Rāśi or the Candra Lagna (${opts.slice(0, 4).map(([, t]) => t).join(', ')} …), then “${opts.at(-1)?.[1]}”`,
       )
       await sel.selectOption('D10')
       await waitSaved('ui.overviewSlot2', 'D10')
@@ -913,6 +958,8 @@ export async function run(ctx) {
           ['Daśā', 'dasha-year', 'calc.dasha.dasha.yearLength'],
           ['Daśā', 'dasha-chara-year', 'calc.dasha.chara.yearLength'],
           ['Matching', 'matching-gana', 'calc.matching.ashtakoota.ganaTable'],
+          // land pass: its help's ISO dates, each kept on one line (settingsSearch `rangeRuns`)
+          ['Calculation', 'india-historical', 'calc.core.time.indiaHistoricalWarning'],
         ]) {
           // (not exact: a tab's name ends ", has changed settings" while one differs, as Appearance's theme does here)
           await tabs().getByRole('tab', { name: tab }).click()
@@ -926,6 +973,13 @@ export async function run(ctx) {
               tie.split.length === 0 && tie.loose.length === 0,
               `Settings ${tab} at ${w}, ${key.split('.').pop()}: each cited number stays on the line of the word before it (${tie.n} tied${tie.split.length ? `; split: ${tie.split.join(', ')}` : ''}${tie.loose.length ? `; untied: ${tie.loose.join(', ')}` : ''})`,
             )
+            const iso = await r.evaluate(isoDatesWhole)
+            if (iso.n > 0 || key === 'calc.core.time.indiaHistoricalWarning') {
+              ctx.check(
+                iso.split.length === 0 && (key !== 'calc.core.time.indiaHistoricalWarning' || iso.n === 4),
+                `Settings ${tab} at ${w}, ${key.split('.').pop()}: each ISO date in the help is drawn on one line (${iso.n} dates${iso.split.length ? `; split: ${iso.split.join(', ')}` : ''})`,
+              )
+            }
           }
           if (r && key.startsWith('calc.') && w === 1440 && theme === 'parchment-light') {
             const row = await r.evaluate((el) => ({
@@ -953,15 +1007,14 @@ export async function run(ctx) {
             }
             if (key === 'calc.dasha.chara.yearLength') {
               // Wave 2A close (QA): the same rule as the Daśā year length's list in the same section, default first; the
-              // default "Same as the daśā year" stood last. The AIFAS line names its option "Birth anniversaries"
-              // (test/dasha/settings-meta pins that lead), so each line is mapped to its option by its lead here.
+              // default "Same as the daśā year" stood last. Each line leads with its option's name, as the Daśā year
+              // length's do (intake-13: the AIFAS line led with "Birth anniversaries", its option "Calendar years").
               const opts = await r.locator('select option').evaluateAll((os) => os.map((o) => o.textContent.trim().replace(/ · default$/, '').replace(/ \(.*$/, '')))
-              const OPTION_OF = { 'Same as the daśā year': 'Same as the daśā year', Tropical: 'Tropical', 'Birth anniversaries': 'Calendar years' }
-              const lead = row.disp.map((d) => OPTION_OF[d.split(/[,:(]/)[0].trim()] ?? `? ${d.slice(0, 30)}`)
+              const lead = row.disp.map((d) => d.split(/[,:(]/)[0].trim())
               const at = lead.map((l) => opts.indexOf(l))
               ctx.check(
                 at.length === 3 && at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1])) && at[0] === 0,
-                `Cara daśā year length: its Disputed lines in the options' order, the default first, as the Daśā year length's (${lead.join(' | ')} at ${at.join(', ')})`,
+                `Cara daśā year length: its Disputed lines in the options' order, the default first, each leading with its option's name, as the Daśā year length's (${lead.join(' | ')} at ${at.join(', ')})`,
               )
             }
             if (key === 'calc.strength.shadbala.required') {

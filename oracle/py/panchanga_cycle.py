@@ -16,8 +16,8 @@ Entry points
 - `panchanga_cycle_ext(case)`: the cross-check section (IR-PA §8), with `VARIANTS` and `TOLERANCE`.
 
 Readings of the spec where it leaves a choice:
-- The index of a limb at a sunrise uses PS §2.2's exact expressions (floor(E/12), floor(λM·3/40), floor(Y·3/40)):
-  IR-PA §2.4 writes it as idx(a, S, N) and defers to PS §2.2, whose expressions win (IR-PA, head of file).
+- The index of a limb at a sunrise is IR-PA §2.4's (PS §2.2's exact expressions: min(floor(E/12), 29),
+  min(floor(λM·3/40), 26), min(floor(Y·3/40), 26)).
 - The near-boundary check takes IR-PA §2.4's allowed shortcut, which gives the same list as the two root searches;
   oracle/tests/test_panchanga_cycle.py checks that equality with the shortcut turned off.
 - The day's sunrise for PA5 is sunriseOnCivilDate of the case's civil date on its fixed offset (shift k), and its next

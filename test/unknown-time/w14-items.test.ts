@@ -333,6 +333,7 @@ describe('ashtakavarga.*: per value, by the state walk (UT-7.1(d), UT-7.2)', () 
     }
     for (let s = 0; s < 12; s++) out[`ashtakavarga.sav.${s}`] = av.sav[s]
     for (const C of [...SEVEN_PLANET_IDS, 'As'] as const) out[`ashtakavarga.prastara.${C}`] = SEVEN_PLANET_IDS.map((T) => av.prastara[T][C])
+    for (const T of SEVEN_PLANET_IDS) for (const C of [...SEVEN_PLANET_IDS, 'As'] as const) for (let s = 0; s < 12; s++) out[`ashtakavarga.prastara.${T}.${C}.${s}`] = av.prastara[T][C][s]
     return out
   }
 
@@ -342,7 +343,7 @@ describe('ashtakavarga.*: per value, by the state walk (UT-7.1(d), UT-7.2)', () 
       [16, ['As', 'Mo']],
     ] as const) {
       const c = chartOf(unknown(1980, 3, d))
-      expect(listedWith(c, /^ashtakavarga\.prastara\./), String(d)).toEqual(rows.map((C) => `ashtakavarga.prastara.${C}`))
+      expect(listedWith(c, /^ashtakavarga\.prastara\.\w\w$/), String(d)).toEqual(rows.map((C) => `ashtakavarga.prastara.${C}`))
       const day = overDay(unknown(1980, 3, d), 288)
       expect(listedWith(c, /^ashtakavarga\./), String(d)).toEqual(movedKeys(day, avFacts))
       expect(values(day, (x) => SEVEN_PLANET_IDS.map((T) => x.ashtakavarga.bav[T].reduce((a, b) => a + b, 0)).join()).size, String(d)).toBe(1)
@@ -450,6 +451,7 @@ describe('the Lagna walk beyond the polar circle: Λ is the signs the Lagna take
       }
       for (let s = 0; s < 12; s++) out[`ashtakavarga.sav.${s}`] = av.sav[s]
       for (const C of [...SEVEN_PLANET_IDS, 'As'] as const) out[`ashtakavarga.prastara.${C}`] = SEVEN_PLANET_IDS.map((T) => av.prastara[T][C])
+      for (const T of SEVEN_PLANET_IDS) for (const C of [...SEVEN_PLANET_IDS, 'As'] as const) for (let s = 0; s < 12; s++) out[`ashtakavarga.prastara.${T}.${C}.${s}`] = av.prastara[T][C][s]
       const set = x.arudhas.byVarga?.D1 ?? x.arudhas
       out['arudhas.D1.UL'] = [set.ul, set.ulHouse]
       out['arudhas.D1.colord.scorpio'] = [set.coLords.scorpio.lord, set.coLords.scorpio.rule]

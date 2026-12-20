@@ -10,22 +10,25 @@
  * The section's styles live in views/dashas.css, so its root carries `view-dashas` (css-scope.test.ts).
  */
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { elapsedFraction, formatCountdown, formatLeft, formatPercent, toNumerals } from '@shared/format'
+import { citedNumerals, elapsedFraction, formatCountdown, formatLeft, formatPercent, toNumerals } from '@shared/format'
 import { dashaYearModel } from '@shared/settings/dasha'
 import type { ChartResult, CompoundRelation, DashaPeriod, DashaSystem, DashaTree, DisplaySettings, PointId, SevenPlanetId } from '@shared/types'
 import type { BirthAnchor } from '../model/dasha'
 import { degMin, yearDaysText, yearLengthName } from '../model/format'
-import { COUNT_NAMES, SYSTEM_LABEL, ancestorsOf, derivationSpan, fineUnit, instantsToSecond, isCurrentPeriod, nextChanges, ownDuration, periodId, periodLord, periodSource, periodTitleName, relationName, shareOf, shareOperand, signCount, sourceNote, stepInstants, stepLength, stepUnit, UNVERIFIED_RULE_TITLE, yearRuleNote, type FineUnit } from '../model/dasha'
+import { COUNT_NAMES, SYSTEM_LABEL, ancestorsOf, derivationSpan, fineUnit, instantsToSecond, isCurrentPeriod, nextChanges, ownDuration, periodId, phaseAt, periodLord, periodSource, periodTitleName, relationName, shareOf, shareOperand, sourceNote, stepInstants, stepLength, stepUnit, UNVERIFIED_RULE_TITLE, yearRuleNote, type FineUnit } from '../model/dasha'
 import { LEVEL_NAMES, nakshatraName, nakshatraNameMode, pointAbbr, pointName, signAbbr, signName } from '../model/names'
 import { atWorkingMoment, degMinOpen, seedLordName, seedMoon, seedSpan, treeSeed, type DashaCandidateRow, type SeedMoon, type SeedSpan } from '../model/dashaCandidates'
 import { useApp, useNow } from '../state'
-import { birthAnchor, codeMode, dashaClock, dashaDate, dashaDateTime, dashaWall, dashaZone, keyMode, periodChart, rulerKey, seedFixedTitle, seedMoonText, seedVariesTitle, UnverifiedTail, useDashaChildren } from './Dasha'
+import { birthAnchor, BoundaryDate, boundaryVary, codeMode, ShiftedValue, type BoundaryVary, dashaClock, dashaDate, dashaDateTime, dashaWall, dashaZone, keyMode, periodChart, rulerKey, seedFixedTitle, seedMoonText, seedVariesTitle, UnverifiedTail, useDashaChildren } from './Dasha'
 import { useWidth } from './DayScroll'
 import { useFontsReady } from '../measure'
 import { Icon } from './Icon'
 import { VARIES_SR, VARIES_TITLE, cellVaries, ownedHouses, stateTagMayCome, stateTags, stateTagVaries } from './planetFacts'
 import { StateTags } from './PlanetTable'
 import { Nm, None, SrText, Txt } from './ui'
+import { useRiverLinks, useRiverTab, type RiverLinkView } from '../instruments/river/data'
+import { periodLink } from '../instruments/river/model'
+import { lordRelation } from '@shared/astro/houseFrom'
 
 const SEVEN = new Set<string>(['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa'])
 
@@ -98,9 +101,15 @@ function usePathFit(ref: React.RefObject<HTMLElement | null>, id: string, over: 
  * then its Ketu and Śukra in the working moment's houses beside the seed's Moon).
  */
 export function PeriodInspector({ chart: natal, p }: { chart: ChartResult; p: DashaPeriod }): React.JSX.Element {
-  const { display, mode } = useApp()
+  const { api, display, mode } = useApp()
   const now = useNow()
   const chart = useMemo(() => periodChart(p, natal), [p, natal])
+  // The tab's Bhāva River (its Daśā lanes on Bhāva; the tab found through its chart, river/data `useRiverTab`): the
+  // Link rows say what the river draws for each level (T-EQ): a Viṃśottarī period's, and an opt-in system's whose rows
+  // the river shows (ruling C45); with no river drawn in the tab, or another system's period, none
+  const riverTab = useRiverTab(natal)
+  const riverAll = useRiverLinks(api, chart, natal, riverTab, display)
+  const riverLinks = riverAll && (p.system === 'vimshottari' || (riverAll.opt.shown as readonly string[]).includes(p.system)) ? riverAll : null
   const tree = chart.dashas[p.system]
   // An unknown birth time: the seed whose tree this is, said under the subtitle in every section (`SeedLine`).
   const seed = useMemo(() => treeSeed(natal, p.system, tree), [natal, p.system, tree])
@@ -112,6 +121,8 @@ export function PeriodInspector({ chart: natal, p }: { chart: ChartResult; p: Da
   // which Between the lords and Lords in the natal chart mark their facts (a fact the span fixes is plain, the seed named).
   const span = useMemo(() => (seedRow ? seedSpan(natal, seedRow) : null), [natal, seedRow])
   const zone = dashaZone(chart)
+  // Every boundary of that seed's tree moves with the birth over its span: its dates are marked Varies (`boundaryVary`).
+  const vary = useMemo(() => boundaryVary(seedRow, tree, zone, display, mode), [seedRow, tree, zone, display, mode])
   const { childrenOf, load } = useDashaChildren(chart)
   const chain = useMemo(() => ancestorsOf(tree.periods, p, childrenOf), [tree, p, childrenOf])
   const birth = useMemo(() => birthAnchor(chart, tree, dashaZone(chart)), [chart, tree])
@@ -130,6 +141,14 @@ export function PeriodInspector({ chart: natal, p }: { chart: ChartResult; p: Da
   const ends = p.endJdUt > now ? formatCountdown(now, p.endJdUt, zone, { yearsMonths: true, numerals }) : null
   const starts = p.startJdUt > now ? formatCountdown(now, p.startJdUt, zone, { yearsMonths: true, numerals }) : null
   const left = running ? formatLeft(now, p.endJdUt, zone, numerals) : null
+  // Under a picked seed every boundary moves by the seed's shift (`vary`): what is worked out from them (the countdowns,
+  // the share elapsed and its bar, Remaining, whether it runs now) is marked where the shift's two ends change it (R-K, W8)
+  const countdownAt = (jd: number) => (d: number): string => formatCountdown(now, jd + d, zone, { yearsMonths: true, numerals }).text
+  const shareAt = (d: number): string => `${formatPercent(elapsedFraction(now, p.startJdUt + d, p.endJdUt + d) ?? 0, 0, numerals)} elapsed`
+  const leftAt = (d: number): string => formatLeft(now, p.endJdUt + d, zone, numerals) ?? 'none'
+  const phases = vary ? ([phaseAt(p, now, vary.shift[0]), phaseAt(p, now, vary.shift[1])] as const) : null
+  const phaseVaries = !!phases && phases[0] !== phases[1]
+  const shareVaries = !!vary && shareAt(vary.shift[0]) !== shareAt(vary.shift[1])
   // A period under an hour writes its Duration to the second (`42m 37s`), so its Starts and Ends carry their seconds
   // too (`10:10:54`, `10:53:32`); from an hour on all three read to the minute (instantsToSecond; QA cohesion: `Starts
   // 10:10 Ends 10:53 Duration 42m 37s` mixed the two). Each is the engine's value truncated on its own, so the printed
@@ -167,7 +186,21 @@ export function PeriodInspector({ chart: natal, p }: { chart: ChartResult; p: Da
                   <span className="acc" data-k={k}>
                     <Nm mode={keyMode(sys, p.path[i]!, display, mode)}>{k}</Nm>
                   </span>
-                  {running && <span className="nowtag">NOW</span>}
+                  {running &&
+                    (phaseVaries ? (
+                      // whether it runs now changes over the seed's span: the tag's word in the Varies mark, an inline
+                      // mark inside the tag's flex item, so its rule is the shared one
+                      <span className="nowtag">
+                        <span>
+                          <span className="vy" title={vary!.derived(phases![0], phases![1], 'this period')}>
+                            NOW
+                            <SrText>{VARIES_SR}</SrText>
+                          </span>
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="nowtag">NOW</span>
+                    ))}
                 </span>
               ),
             )}
@@ -200,48 +233,114 @@ export function PeriodInspector({ chart: natal, p }: { chart: ChartResult; p: Da
         <dl className="ins-kv">
           <dt>Starts</dt>
           <dd>
-            <span className="num">{dashaDateTime(p.startJdUt, zone, display, toSecond, birth)}</span>
-            {starts && (
-              <span className="t3 num" title={starts.exact}>
-                {starts.text}
-              </span>
-            )}
+            <span className="num">
+              <BoundaryDate jd={p.startJdUt} text={dashaDateTime(p.startJdUt, zone, display, toSecond, birth)} vary={vary} />
+            </span>
+            {starts && <ShiftedValue text={starts.text} at={countdownAt(p.startJdUt)} vary={vary} className="t3 num" title={starts.exact} />}
           </dd>
           <dt>Ends</dt>
           <dd>
-            <span className="num">{dashaDateTime(p.endJdUt, zone, display, toSecond, birth)}</span>
-            {ends && running && (
-              <span className="t3 num cd" title={ends.exact}>
-                {ends.text}
-              </span>
-            )}
+            <span className="num">
+              <BoundaryDate jd={p.endJdUt} text={dashaDateTime(p.endJdUt, zone, display, toSecond, birth)} vary={vary} />
+            </span>
+            {ends && running && <ShiftedValue text={ends.text} at={countdownAt(p.endJdUt)} vary={vary} className="t3 num cd" title={ends.exact} />}
           </dd>
           <dt>Duration</dt>
           <dd>
             <span className="num">{ownDuration(p, tree.yearDays, unit, numerals)}</span>
-            {running && f !== null && <span className="t3 num">{formatPercent(f, 0, numerals)} elapsed</span>}
+            {running && f !== null && <ShiftedValue text={`${formatPercent(f, 0, numerals)} elapsed`} at={shareAt} vary={vary} className="t3 num" />}
           </dd>
           {left && (
             <>
               <dt>Remaining</dt>
               <dd>
-                <span className="num">{left}</span>
+                <ShiftedValue text={left} at={leftAt} vary={vary} className="num" />
                 <span className="t3">on the calendar</span>
               </dd>
             </>
           )}
         </dl>
         {running && f !== null && (
-          <div className="mbar" role="img" aria-label={`${formatPercent(f, 0, numerals)} elapsed`}>
+          // the share's bar dotted and greyed where the share varies over the seed's span (its pattern, never its colour alone)
+          <div
+            className={shareVaries ? 'mbar vy-bar' : 'mbar'}
+            role="img"
+            aria-label={`${formatPercent(f, 0, numerals)} elapsed${shareVaries ? VARIES_SR : ''}`}
+            title={shareVaries ? vary!.derived(shareAt(vary!.shift[0]), shareAt(vary!.shift[1])) : undefined}
+          >
             <i style={{ width: `${Math.round(f * 1000) / 10}%` }} />
           </div>
         )}
       </section>
-      {chain.length === p.level && <Derivation chart={chart} tree={tree} chain={chain} units={units} birth={birth} />}
+      {riverLinks && chain.length === p.level && <RiverLinkRows link={riverLinks} chain={chain} />}
+      {chain.length === p.level && <Derivation chart={chart} tree={tree} chain={chain} units={units} birth={birth} vary={vary} />}
       {chain.length === p.level && <BetweenLords chart={natal} birth={chart} moon={moon} span={span} system={sys} chain={chain} />}
-      <NextChanges chart={chart} tree={tree} birth={birth} />
+      <NextChanges chart={chart} tree={tree} birth={birth} vary={vary} />
       {chain.length === p.level && <NatalLords chart={natal} birth={chart} moon={moon} span={span} tree={tree} chain={chain} />}
     </div>
+  )
+}
+
+/**
+ * Link to X (the Bhāva River's companion rows, T1-02): each level of the chain to the pratyantardaśā, its lord and the
+ * river's words for its link (`rules`, `with L10`, `L8 from 10`), the sentence in the title and for a screen reader.
+ */
+function RiverLinkRows({ link, chain }: { link: RiverLinkView; chain: readonly DashaPeriod[] }): React.JSX.Element {
+  const { display } = useApp()
+  const numerals = display.format.numerals
+  // a citation in the river's sentence keeps Latin digits (C23)
+  const n = (s: string): string => citedNumerals(s, numerals)
+  return (
+    <section className="ins-sec" data-sec="river-link">
+      <h3 className="ins-h3">
+        {n(`Link to ${link.x}`)}
+        <span className="grow" />
+        <span className="h-note">{`from ${link.ref === 'lagna' ? 'Lagna' : 'Candra'} · Bhāva River`}</span>
+      </h3>
+      <dl className="ins-kv">
+        {/* the levels the river draws: Viṃśottarī's three, an opt-in system's MD and AD (IN-river §11.3) */}
+        {chain.slice(0, chain[0]?.system === 'vimshottari' ? 3 : 2).map((c) => {
+          const k = rulerKey(c.system, c.key, display)
+          const l = link.house ? periodLink(link.house, link.x, c, link.jdBirth, link.open, link.opt.facts, link.at) : null
+          // the title adds a disputed rail's reading in words (C31)
+          const title = l ? n(`${k} ${l.say}${l.reading ? `. ${l.reading}` : ''}`) : undefined
+          return (
+            <Fragment key={periodId(c)}>
+              <dt>{`${LEVEL_NAMES[c.level - 1]?.short ?? ''} ${k}`}</dt>
+              <dd data-link={l?.text}>
+                {!link.house ? (
+                  // DA1 on its way, or refused (C165: never said as running)
+                  <span className="t3">{link.failed ? 'could not be computed' : 'computing'}</span>
+                ) : l && l.open && link.unsure ? (
+                  // a link the birth time can change (the river draws it dotted, `linkOpen`): the shared Varies mark (W16, R-K)
+                  <span className="vy" title={`${title}; drawn dotted: ${n(link.unsure)}`}>
+                    {/* an empty value is `—`, `none` spoken only (W15) */}
+                    {l.text === '—' ? (
+                      <>
+                        <span aria-hidden="true">—</span>
+                        <SrText>none</SrText>
+                      </>
+                    ) : (
+                      n(l.text)
+                    )}
+                    {l.qual && <span className="lk-q" data-qual={l.qual} aria-hidden="true" />}
+                    <SrText>{VARIES_SR}</SrText>
+                  </span>
+                ) : !l || l.text === '—' ? (
+                  <None title={l ? n(`${k} ${l.say}`) : undefined} />
+                ) : (
+                  <span className={l.text === 'before birth' ? 't3' : undefined} title={title}>
+                    {n(l.text)}
+                    {l.qual && <span className="lk-q" data-qual={l.qual} aria-hidden="true" />}
+                  </span>
+                )}
+                {l && l.text !== '—' && <SrText>{n(`, ${k} ${l.say}`)}</SrText>}
+              </dd>
+            </Fragment>
+          )
+        })}
+      </dl>
+    </section>
   )
 }
 
@@ -257,7 +356,7 @@ function SystemTail({ sys }: { sys: DashaSystem }): React.JSX.Element {
   )
 }
 
-function Derivation({ chart, tree, chain, units, birth }: { chart: ChartResult; tree: DashaTree; chain: readonly DashaPeriod[]; units: readonly (FineUnit | null)[]; birth: BirthAnchor }): React.JSX.Element {
+function Derivation({ chart, tree, chain, units, birth, vary }: { chart: ChartResult; tree: DashaTree; chain: readonly DashaPeriod[]; units: readonly (FineUnit | null)[]; birth: BirthAnchor; vary: BoundaryVary | null }): React.JSX.Element {
   const { display, mode } = useApp()
   const zone = dashaZone(chart)
   const sys = tree.system
@@ -306,8 +405,10 @@ function Derivation({ chart, tree, chain, units, birth }: { chart: ChartResult; 
           const shareDays = isParentOfShare ? focusedDays : null
           // A step that starts at the birth (Cara's MD 1, AD 1, PD 1) reads the entered wall time (`birth`), as its row does.
           const forms = stepInstants(stepUnit(c, tree.yearDays, units[i] ?? null, shareDays), dashaWall(c.startJdUt, zone, birth), dashaWall(c.endJdUt, zone, birth))
-          const when = (jd: number, form: 'date' | 'dateTime' | 'time'): string =>
-            form === 'date' ? dashaDate(jd, zone, display, birth) : form === 'time' ? dashaClock(jd, zone, display, forms.seconds, birth) : dashaDateTime(jd, zone, display, forms.seconds, birth)
+          // each instant a boundary of the tree, in the Varies mark under a picked seed (`boundaryVary`)
+          const when = (jd: number, form: 'date' | 'dateTime' | 'time'): React.JSX.Element => (
+            <BoundaryDate jd={jd} text={form === 'date' ? dashaDate(jd, zone, display, birth) : form === 'time' ? dashaClock(jd, zone, display, forms.seconds, birth) : dashaDateTime(jd, zone, display, forms.seconds, birth)} vary={vary} />
+          )
           return (
             <li key={i} className="why-step">
               <span className="n num">{n(i + 1)}</span>
@@ -348,8 +449,8 @@ function Derivation({ chart, tree, chain, units, birth }: { chart: ChartResult; 
                 ) : (
                   <div className="eq num">
                     <InstantsEq
-                      date={forms.end === 'time' ? dashaDate(c.startJdUt, zone, display, birth) : null}
-                      start={forms.end === 'time' ? dashaClock(c.startJdUt, zone, display, forms.seconds, birth) : when(c.startJdUt, forms.start)}
+                      date={forms.end === 'time' ? when(c.startJdUt, 'date') : null}
+                      start={forms.end === 'time' ? when(c.startJdUt, 'time') : when(c.startJdUt, forms.start)}
                       end={when(c.endJdUt, forms.end)}
                       length={stepLength(c, tree.yearDays, units[i] ?? null, shareDays, numerals)}
                     />
@@ -391,7 +492,7 @@ function EqTerms({ terms }: { terms: readonly React.ReactNode[] }): React.JSX.El
  * inspector never leaves its `= length` alone on a line (QA cohesion: `= 12h 10m 49s` wrapped by itself). The shared
  * date and the start time are one word apart, as they read in one instant (`1973-04-22 10:10`).
  */
-function InstantsEq({ date, start, end, length }: { date: string | null; start: string; end: string; length: string }): React.JSX.Element {
+function InstantsEq({ date, start, end, length }: { date: React.ReactNode; start: React.ReactNode; end: React.ReactNode; length: string }): React.JSX.Element {
   const rest = (
     <>
       <Icon name="arrowr" size={11} className="op-ico" />
@@ -497,8 +598,8 @@ function BetweenLords({ chart, birth, moon, span, system, chain }: { chart: Char
       </h3>
       {pairs.map(([a, b], i) => {
         const [sa, sb] = [signOf(at, a), signOf(at, b)]
-        const n = signCount(sa, sb)
-        const m = signCount(sb, sa)
+        // DA4 (IR-SKY §5.1): b counted from a, a counted from b, the one implementation the river's strip reads
+        const { bFromA: n, aFromB: m } = lordRelation(sa, sb)
         const both = SEVEN.has(a) && SEVEN.has(b)
         const nrel = chart.dignity.relationships.natural
         const crel = at.dignity.relationships.compound
@@ -649,7 +750,7 @@ function factMark(day: boolean, span: boolean | null, title: string | undefined,
  * needs), so a PD change inside an AD nobody has opened is never skipped for a later AD start; until the list is
  * whole (or when a load fails) the section is not shown.
  */
-function NextChanges({ chart, tree, birth }: { chart: ChartResult; tree: DashaTree; birth: BirthAnchor }): React.JSX.Element | null {
+function NextChanges({ chart, tree, birth, vary }: { chart: ChartResult; tree: DashaTree; birth: BirthAnchor; vary: BoundaryVary | null }): React.JSX.Element | null {
   const { display, mode } = useApp()
   const now = useNow()
   const zone = dashaZone(chart)
@@ -677,6 +778,8 @@ function NextChanges({ chart, tree, birth }: { chart: ChartResult; tree: DashaTr
       <div className={`nx-list${fit === 'wrap' ? ' wrap' : ''}`} ref={listRef}>
         {list.map((c, j) => {
           const cd = formatCountdown(now, c.jd, zone, { yearsMonths: true, numerals: display.format.numerals })
+          // a picked seed's boundary moves with the birth: its countdown is marked where the seed's shift changes it (R-K)
+          const cdAt = (d: number): string => formatCountdown(now, c.jd + d, zone, { yearsMonths: true, numerals: display.format.numerals }).text
           const ks = paths[j]!
           return (
             <div key={c.jd} className="nx-r">
@@ -699,10 +802,10 @@ function NextChanges({ chart, tree, birth }: { chart: ChartResult; tree: DashaTr
                   ),
                 )}
               </span>
-              <span className="num">{dashaDate(c.jd, zone, display, birth)}</span>
-              <span className="t3 num" title={cd.exact}>
-                {cd.text}
+              <span className="num">
+                <BoundaryDate jd={c.jd} text={dashaDate(c.jd, zone, display, birth)} vary={vary} />
               </span>
+              <ShiftedValue text={cd.text} at={cdAt} vary={vary} className="t3 num" title={cd.exact} />
             </div>
           )
         })}

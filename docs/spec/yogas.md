@@ -35,7 +35,7 @@ label for each and names the part each covers. A DISPUTED row's decision has thr
 | BPHS-G | *BPHS* English e-text (G.C. Sharma rendering; attribution UNVERIFIED as in strength §0), archive.org `ParasharaHoraSastra` | ch. 34 vv. 11–13, ch. 36 vv. 3–6, ch. 39 vv. 33–37, ch. 41 v. 28, ch. 75 vv. 1–2 |
 | BPHS-Skt | BPHS 37.11, Devanagari with glosses, enjoylearningsanskrit.com `/scriptures/parashara/chapter-37/verse-11` | 37.11 |
 | BJ | Varāhamihira, *Bṛhat Jātaka* ch. 13, tr. M.D. Neely (2007), wisdomlib `doc1501763` (13.3) and `doc1501764` (13.4) | 13.3, 13.4 |
-| PD | Mantreśvara, *Phaladeepika*, tr. V. Subrahmanya Sastri (1950), archive.org djvu text | ch. 6 vv. 1–5, 12, 14, 19, 32, 42, 57, 63–69; ch. 7 vv. 26–29 |
+| PD | Mantreśvara, *Phaladeepika*, tr. V. Subrahmanya Sastri (1950), archive.org djvu text | ch. 6 vv. 1–5, 12, 14, 19, 32, 42, 57, 63–69; ch. 7 vv. 26–29. Ch. 6 v. 32 and Sastri's list of its 66 pairs read again on 2026-12-13 (§11 Q24) in the same edition's text at wisdomlib, `phaladeepika-by-mantreswara-text-and-translation`, chapter 6 (`doc1621578`; OCR, not proofread) |
 | JP | Vaidyanātha, *Jātaka Pārijāta* vol. I, tr. V. Subrahmanya Sastri (1932), archive.org `JatakaParijata1932` djvu text | ch. 6 v. 35 (p. 337–338); ch. 7 v. 13 (p. 386–387) |
 | RAMAN-300 | B.V. Raman, *Three Hundred Important Combinations*: Motilal Banarsidass edition, archive.org `300-important-combinations-b.v.-raman`; 1947 edition, archive.org `in.ernet.dli.2015.83552` (both djvu text; chart diagrams are mostly lost in the OCR) | yogas 1–7, 12, 13, 16–24, 105–107, 118–122, 248–253; Charts 2–24, 66–68, 119–122 |
 | PVR | P.V.R. Narasimha Rao, *Vedic Astrology: An Integrated Approach*, ch. 11 "Yogas" (text extraction of the author's PDF, as in strength §0) | §11.2–11.9 in-text examples; §11.6 "Other Popular Yogas" (Gaja-Kesari, Harsha, Vimala); §11.7.1 "Basic Raaja Yoga" (p. 133–134); §11.7.2 "Magnitude of a Raaja Yoga" (p. 134–135); §11.9 "Dhana Yogas" basic principle; Charts of Akbar and Rajiv Gandhi; §3.4.3 |
@@ -478,7 +478,7 @@ occupies the 6th, 8th or 12th; or (2) the bhāva is "associated with or aspected
 yoga; for the 6th, 8th and 12th bhāvas they are (6) Harsha, (8) Sarala and (12) Vimala. `core@1` implements clause (1)
 only, hence the ref `6.57 (first clause)` (§3.2). Clause (2) is not adopted (§11 Q18, DISPUTED): [VERIFIED RAMAN-300 yogas
 105–107 (1947 edition 109–111)] defines the three yogas by the lords alone, PF E10 item 3 and NS §2.22 list Viparīta
-by lordship, and clause (2) is a different rule about malefics in or aspecting the dusthāna itself. For h = 6, 8, 12
+by lordship, and clause (2) is a different rule about malefics in or aspecting the duḥsthāna itself. For h = 6, 8, 12
 and `L = lordOf(h)`:
 
 | id | group | fact | pass |
@@ -529,8 +529,11 @@ Instances: one item per P ∈ SEVEN with `dignity(P) = debilitated` (equivalentl
 
 ### 3.16 Parivartana (`parivartana.maha`, `.khala`, `.dainya`, rule `pd-6.32`)
 
-[VERIFIED PD 6.32] 66 exchanges: 30 Dainya (an exchange involving the 6th, 8th or 12th lord), 8 Khala (the 3rd lord with
-the lord of 1, 2, 4, 5, 7, 9, 10 or 11), 28 Mahā (among the lords of 1, 2, 4, 5, 7, 9, 10, 11). 30 + 8 + 28 = 66 = C(12,2).
+[VERIFIED PD 6.32] 66 exchanges, one for each pair of bhāvas whose lords occupy each other's bhāva (Sastri lists them
+pair by pair): 30 Dainya (one of the two bhāvas is the 6th, 8th or 12th), 8 Khala (the 3rd with one of 1, 2, 4, 5, 7,
+9, 10, 11), 28 Mahā (two of 1, 2, 4, 5, 7, 9, 10, 11). 30 + 8 + 28 = 66 = C(12,2). An exchange is the pair of the two
+signs its grahas occupy, so its class is read from those two bhāvas only; a graha's other lordship does not count
+(§11 Q24).
 
 Instances: one item per unordered pair {A, B} ⊂ SEVEN, A before B in CANON, with `exchange(A,B)`, `key =
 parivartana:A-B`. Let `hA = houseFrom(A,La)` (the house A occupies, owned by B) and `hB = houseFrom(B,La)`. Class:
@@ -624,25 +627,96 @@ An item with `applicable = 'undetermined'` carries two more fields, decided over
   `t_0 … t_24` of unknown-time UT-7.1(a) it advances by less than 360°, so each sign start it reaches is found by
   bisection, 40 halvings); each crossing by a graha of a boundary of its signs, of its D1 partition (jaimini-misc §2.2,
   the dignity breaks; for the seven grahas) or of its D9 parts (for the seven) (UT-7.1(a) pieces between stations,
-  bisection); the Moon's pakṣa turn (the elongation reaching 180° or 360°, functional §1.2); and, under
-  `core.combustion.measure = 'longitude'`, each change of a combust flag (between consecutive points of the samples
-  and the combust grahas' stations one orb holds and the flag changes at most once, unknown-time UT-7.2 test (c):
-  bisection where it differs at the two points) and those stations (the orb turns there). Mercury's nature then
-  changes only at these cuts (its co-tenants and the Moon's nature), except under the `nearest` tie rule. Between two
-  consecutive cuts every fact of §2 is constant: the facts at the segment's midpoint are the facts of each of its
-  instants. The outcome and participants are evaluated on each segment's facts, by the same catalog (§3).
+  bisection); the Moon's pakṣa turn (the elongation reaching 180° or 360°, functional §1.2); and each change of a
+  combust flag that the catalog reads (`core@1` reads Jupiter's alone, Gajakesari's `notCombust`, §3.4; it is cut
+  under either Gajakesari variant; `COMBUST_READ` beside the catalog, which a TS test checks against the catalog's
+  rules): under `core.combustion.measure = 'longitude'`, for each such graha P, between two consecutive instants of
+  P's combustion points (unknown-time UT-7.2 test (c): the samples and, inside a sample step, P's conjunction with the
+  Sun and P's greatest elongation) and P's stations, one orb holds and P's flag changes at most once under geocentric
+  settings (test (c), with its two open topocentric cases): bisection where it differs at the two instants; with
+  those stations (the orb turns there); and under `measure = 'kalamsha'` by the next bullet. Mercury's nature then
+  changes only at these cuts (its co-tenants and the Moon's nature), except under the
+  `nearest` tie rule. Between two consecutive cuts every fact the catalog reads is constant: those facts at the
+  segment's midpoint are the facts of each of its instants. The combust flags of the other grahas are not cut: they
+  are read at the midpoint and can change inside the segment, but no rule reads them. The outcome and participants
+  are evaluated on each segment's facts, by the same catalog (§3). Changed 2026-12-13 (IR-SU Request 16): the
+  longitude measure's instants were the samples and the stations alone, which miss a flag that changes and returns
+  inside one sample step under an orb the settings accept (Jupiter's around its conjunction, where its elongation
+  moves by about 0.03° in an hour, under an orb below half of that). Known limit (SCOPE C68): a station enters these instants with one
+  reading, P's flag with the orb the engine picks at the bisected instant, where test (c) reads it twice (with the
+  direct and with the retrograde orb). Where `|e|` at a station lies between P's two orbs, a change of the flag on the
+  station's far side then goes uncut. It cannot arise in `core@1`: `COMBUST_READ` is Jupiter alone, which stations
+  more than 30° from the Sun, where both orbs (at most 30°) give the same flag. A catalog that reads Mercury's or
+  Venus's flag takes the station's two readings in side order, as test (c) does.
+- **The kālāṃśa combust flags** (`measure = 'kalamsha'`). The steps are stated for a list of grahas P: for the
+  window, the grahas whose flag the catalog reads (Decision, above); for the vectors below, all six (Mo, Ma, Me, Ju,
+  Ve, Sa). The combust flag of P is `d < orb`, with d P's kālāṃśa distance from the Sun (astro-core §7.2). Every flag
+  is read from astro-core §7.2's combustion at the instant; the steps below only choose the instants where it is
+  read. Each bisection takes 40 halvings.
+  1. **Regime changes.** d changes its formula only where P or the Sun changes side (its hour angle H = ARMC − α
+     reaches 0° or 180°, which switches between oblique ascension and descension under astro-core §7.2's horizon
+     rule; see The horizon, below), where the |tan φ · tan δ| of P or of the Sun reaches 1 (the fallback to
+     longitude), and at a station of P (UT-7.1(a); the orb). These instants are found for the Sun and for each P of
+     the list on each step [t_j, t_j+1] of the samples. H increases at ARMC's rate, 360.99° a day, less the rate of
+     the body's right ascension: by 343°–363° a day, about 344°–351° for the Moon and about 360° for the Sun
+     (pyswisseph 2.10.03, the seven bodies at 20 000 random instants of 1800–2400). So it increases by less than 180°
+     in a step, and each instant where `H(t_j) + norm(H(t) − H(t_j))` reaches a multiple of 180° is found by
+     bisection, as the Lagna's sign starts above. δ turns at most once in a step (found as in step 4). On each side of
+     the turn where δ has opposite signs at the two ends, its zero is found by bisection. On each piece so made |δ|,
+     and with it |tan φ · tan δ|, is monotone, so the test |tan φ · tan δ| ≤ 1 changes at most once there: bisection
+     where it differs at the two ends. Without the zero the test could change twice on one piece and agree at its two
+     ends, wherever |δ| ≤ 90° − |φ| lasts less than a step around δ = 0 (for the Moon, at |φ| above about 89.86°).
+  2. **Across a regime change** r: a flag of the list that differs between r − 10⁻⁸ d and r + 10⁻⁸ d is cut at r.
+  3. **Between two consecutive regime changes**, or U0 or U1, the d of each P of the list is continuous. Its points
+     there are the two ends and the samples strictly between them; an end that is a regime change is moved 10⁻⁸ d
+     inward. Between two consecutive points, d turns at most once (found as in step 4), as a longitude stations at most
+     once between two samples (UT-7.1(a)). On each side of the turn the flag changes at most once: bisection where it
+     differs at the two ends.
+  4. **The turn** of a function q on a step [a, b]. Let h = min(10⁻⁴ d, (b − a)/2). Where `q(a + h) > q(a)` and
+     `q(b) > q(b − h)` differ, the turn is found by bisection on `q(t + h/2) > q(t − h/2)` over
+     [a + h/2, b − h/2]. Otherwise q does not turn on the step. Known limit (C6): a turn within h of a or b is not
+     seen. There q stays within |q''|·h²/2 of its extreme, which is below 10⁻⁶° while |q''| is below 200° per day².
+  - **The horizon: the hour-angle rule, a stated deviation from SS 9.2–9.5 (Port-C ruling C33; astro-core §7.2;
+    IR-YO §11 R9).** The sides of step 1 are astro-core §7.2's hour-angle rule: descension when P and the Sun both have
+    H in (0°, 180°), ascension otherwise. This is not SS's rule, and astro-core §7.2 says so and why the app keeps it
+    (the variant measures the distance at the chart's instant, reading "both on the western side" from where the two
+    bodies stand then). Under it a flag can change where P or the Sun passes the meridian. SS 9.2–9.5 choose the
+    horizon by the order of the longitudes instead: a graha whose longitude is less than the Sun's is taken on the
+    eastern horizon at sunrise (ascension), one whose longitude is greater on the western horizon at sunset
+    (descension; SS 9.5 adds six signs to both). Under that rule the horizon does not change with the clock. The
+    meridian changes in the vectors below are therefore consequences of the hour-angle rule, not of SS. C33 keeps the
+    rule as built; adopting SS's rule is an open choice for the user, listed in the final report and not made here.
+    If it is adopted, step 1's hour-angle instants are replaced by the instants where
+    signedDiff(λ_P, λ_Sun) changes sign (conjunction and opposition, where d is far below or far above every orb), and
+    the vectors that name a meridian are reworked. The instants of the Chennai 1979-11-20, Tromsø and polar vectors hold
+    under both rules.
+  - **Known limit at a station** (C6). Near a station of Mercury or Venus SE's speed changes sign many times (pyswisseph
+    2.10.03, the 378 stations of the two from 1990 to 2039, ±250 ms scanned every 0.5 ms: up to 59 sign changes, the
+    farthest 74 ms from the bisected station, |speed| at most 4.5·10⁻⁸ °/d there). The retrograde flag, and with it the
+    orb, follows that noise. Within about 0.1 s of such a station the flags read at r ± 10⁻⁸ d (step 2) can be those of
+    the other side, step 3 can cut again a few milliseconds from r (making pieces a few milliseconds long), and a flag
+    change that the engine shows only inside that span can be missed. Steps 2 and 3 hold outside it. Every piece's
+    flags are still the engine's at an instant inside the piece, and the flags on each side of the station are read
+    outside the span, so every flag value that holds for longer than the span is found. The orb turns at a station only
+    where it differs for retrograde motion, by default for Mercury (14/12) and Venus (10/8). No `core@1` yoga reads
+    their flags (only `combust(Ju)`, Gajakesari's `notCombust`, whose two orbs are 11° by default), so the window does
+    not cut at them (Decision). The limit applies where the steps run on their flags, as for the vectors below, and on
+    Jupiter's where a user sets its two orbs apart (Jupiter's stations were not scanned). Example: Venus's direct
+    station of 1993-04-22 at φ 66.5°, λ 180° W (UTC) at 14:14:29.735, with d between its two orbs. Venus is not combust
+    before (retrograde, orb 8°) and combust after (orb 10°), but the steps run on the six flags also give a piece of
+    3.78 ms where it is combust and one of 0.89 ms where it is not, between 14:14:29.731 and 14:14:29.736.
 - **Conservative** (an alternative that may not occur is taken too, so `true` may be stated where the outcome holds):
   where Mercury's nature comes from the nearest-tie rule (functional §1.3 step 4) at a segment's midpoint, both
-  natures are taken in that segment; under `measure = 'kalamsha'` a combust flag the item reads takes both values in
-  every segment (the kālāṃśa distance moves with the hour angle); when the Lagna is not stable (astro-core §1.4.4)
-  every Lagna sign is taken in every segment.
+  natures are taken in that segment; when the Lagna is not stable (astro-core §1.4.4) every Lagna sign is taken in
+  every segment.
 - A chart with no window (no `indeterminate` list): both `true`.
 - Vectors (positions pyswisseph, worked by hand; checked against known-time charts at 289 instants of the window, TS
   test/yogas/unknown-time.test.ts and oracle test_yogas.py): E2E Ananya, Chennai 1987-08-23 with an unknown time. All
   day the Sun, Mars, Mercury and Venus are in Leo, the Moon in Cancer (waning: malefic), Jupiter in Aries, Saturn in
   Scorpio, Rahu in Pisces, Ketu in Virgo; Mercury is malefic (co-tenants Su, Ma, Ve: two malefics to one benefic).
   - No Lagna puts Mars, Mercury, Jupiter, Venus or Saturn in a kendra in its own or exaltation sign (Leo is none of
-    theirs; Jupiter in Aries and Saturn in Scorpio are in friends' signs): `mahapurusha.ruchaka`, `.bhadra`, `.hamsa`,
+    theirs; Jupiter in Aries and Saturn in Scorpio are in neutral signs under panchadha, neither own nor exaltation):
+    `mahapurusha.ruchaka`, `.bhadra`, `.hamsa`,
     `.malavya`, `.sasa` are absent at every instant: `presenceVaries: false, participantsVary: false`.
   - Gajakesarī (`bphs-36.3`): Jupiter in Aries is the 10th from the Moon, but no benefic joins it or aspects Aries
     fully (Mercury and Venus in Leo aspect Aquarius; the Moon is malefic), so the `benefic` group fails at every
@@ -657,8 +731,56 @@ An item with `applicable = 'undetermined'` carries two more fields, decided over
     the other pairs emitted at the working moment and absent there are absent from every Lagna (the two grahas are
     not associated: the Sun in Leo and the Moon in Cancer are not joined, in mutual full aspect or exchanged):
     false/false.
-  - `viparita.harsha`, `.sarala`, `.vimala` (absent at the working moment): present from some Lagnas (the dusthāna lords
+  - `viparita.harsha`, `.sarala`, `.vimala` (absent at the working moment): present from some Lagnas (the duḥsthāna lords
     and their houses move with the Lagna): `presenceVaries: true, participantsVary: true`.
+- Kālāṃśa vectors (`measure = 'kalamsha'`; pyswisseph 2.10.03, Lahiri, geocentric, true declination; worked by hand
+  with astro-core §7.2's distance, scanned every 10 s (2 s for the polar day) and each change bisected; provenance
+  derived). Every change of the six flags that day is listed, to the millisecond, with the grahas whose flags change
+  there. Clock times are civil: the local day's midnight and each instant converted between UTC and UT1 with SE's
+  `utc_to_jd` and `jdut1_to_utc` (leap seconds and ΔT, astro-core §4.1), so they differ from UT read as UTC by up to
+  0.9 s (12:11:40.696 IST, not 12:11:40.241). TS test/yogas/unknown-time.test.ts asserts each list against steps 1–4
+  run for the six grahas (`combustFlagCuts` with all six) to 0.01 s, and checks that the six flags read every minute
+  never change between two consecutive of those cuts. The window cuts at Jupiter's flag alone (Decision): its cuts
+  are the listed instants that name Jupiter (New York and Tromsø; none on the other days), and the test checks that
+  Jupiter's flag read every minute never changes between two consecutive ends of the window's segments.
+  - E2E Ananya: Jupiter stays 122.67°–124.09° from the Sun, never combust: its flag is false in every segment. The
+    Moon enters combustion at 12:11:40.696 IST, where the Sun passes the meridian: under §7.2's hour-angle horizon the
+    distance jumps from 13.88° in ascension to 9.87° in descension (orb 12°). Under SS 9.2–9.5's horizon (the Moon
+    is behind the Sun: ascension all day) it would enter at 15:59:28.960 IST, where d reaches 12°.
+  - New York 2021-02-15 (EST): Jupiter (Cp 19.27°, δ −17.32°) is combust in ascension (8.43° at 00:00, orb 11°) and
+    not in descension. Under §7.2's hour-angle horizon it leaves at 12:10:06.714, where the Sun passes the meridian with
+    Jupiter already west (8.67° → 17.88°), and enters again at 23:15:37.263, where Jupiter passes the lower meridian
+    (18.34° → 8.90°). The same horizon changes Venus's and Saturn's flags: both leave at 12:10:06.714 (Venus 5.06° →
+    12.86°, orb 10°; Saturn 13.68° → 26.19°, orb 15°); Saturn enters again at 22:48:49.519 (26.70° → 13.93°) and
+    Venus at 23:34:47.036 (12.71° → 4.94°), each where it passes the lower meridian. Under SS 9.2–9.5's horizon
+    (all three are behind the Sun: ascension all day) the three are combust all day and no flag changes. In
+    longitude Jupiter stays 13.31°–14.09° away: never combust.
+  - Tromsø 2012-05-21 (CEST, φ 69.65°): the Sun's δ reaches 90° − φ = 20.35° at 17:28:46.822, and every distance
+    falls back to longitude. Jupiter goes from 33.00° in descension (21.23° in ascension under SS's horizon) to 5.88°
+    in longitude (orb 11°), and Mercury from 34.26° (20.03°) to 7.01° (orb 14°): both are combust from then on,
+    under either horizon.
+  - Chennai 1979-11-20 (IST; step 3): the Moon is new at 23:33:38 IST on the 19th (Sc 3.47° at 00:00, the Sun Sc
+    3.25°; Sc 16.60° at 24:00). It leaves combustion at 19:12:37.463, where its distance in descension reaches 12°.
+    The regime changes of the Moon and the Sun nearest that instant are the Moon passing the meridian at
+    12:25:13.329 (6.79° in ascension → 8.63° in descension) and the Sun passing the lower meridian at 23:54:29.022
+    (14.36° → 13.00°); the Moon's flag changes at neither. With the six grahas, step 1 also has the regime changes of
+    Venus (meridian, 13:28:52.813), Mars (18:25:28.665), Jupiter (18:54:00.093), Saturn (19:57:52.831) and Mercury
+    (23:49:35.543; these four the lower meridian) between them, and step 3's piece around the instant is
+    [18:54:00.093, 19:57:52.831]. No flag differs across either end, so only step 3's bisection finds it. Under SS's
+    horizon the Moon, ahead of the Sun, is in descension from conjunction on, and the instant is the same.
+  - Polar 2340-09-22 (UTC, φ 89.95°, λ 7.5° E; step 1's δ zero): the Moon (Vi 3.8°–4.0°, about 2.5° ahead of the Sun)
+    crosses the equator at 22:35:53, and |δ| ≤ 0.05° holds for it from 22:24:47.856 to 22:46:57.983. The Sun's δ
+    (+0.020° to +0.014° then) has held |δ| ≤ 0.05° since 20:34:40. Within the hour-long sample step 22:00–23:00 the
+    Moon's test is false at both ends, so only the zero at 22:35:53 reveals it. The Moon's flag: combust in
+    longitude (2.48°) until 22:24:47.856, then 68.39° in descension; combust again from 22:30:05.439 to 22:34:44.304,
+    where d passes 12° (step 3); and from 22:46:57.983 in longitude again (2.67°), combust. These are the same under
+    either horizon.
+- Changed 2026-12-12 (IR-YO §11 R8, IR3 review 2): the window was cut at the changes of all six combust flags, under
+  both measures, although `core@1` reads Jupiter's alone; the other five cost more than half of the kālāṃśa cuts
+  and changed no outcome. It is now cut at the flags the catalog reads (Decision). No item's fields change.
+- Changed 2026-12-12 (IR-YO §11 R8): under the kālāṃśa measure each combust flag took both values in every segment
+  (conservative), so a flag that holds all day was marked (IR-YO §4.4 Known over-marks: Jupiter on E2E Ananya). The
+  window is now cut where each kālāṃśa flag changes (the kālāṃśa bullet above).
 - Changed 2026-12-09 (Wave 2A close, ruling W8; S2 §12 R14): an undetermined item was read as varying although its
   outcome is the same at every instant (Rucaka on Ananya: Mars in Leo, absent from every Lagna). `presentCount` stays
   `null` (§5.3).
@@ -772,7 +894,7 @@ condition a.lagna, a.moon, b.lagna, b.moon, c.lagna, c.moon, d, e, f passing at 
 §3.15; one item of each parivartana class; Budhāditya across a sign boundary (negative); a node in the 10th defeating
 Amala; the Sun alone in the 2nd from the Moon (Sunaphā absent, Kemadruma present). Rāja (§3.12): a kendra lord and
 a trikona lord joined in each of the twelve houses, present, with `cancellations = []` and counted in `presentCount`;
-a mutual aspect by special aspects (not the 7th); an association by exchange in a dusthāna; no association (absent).
+a mutual aspect by special aspects (not the 7th); an association by exchange in a duḥsthāna; no association (absent).
 The flags of §5.4: on every `dhana` item; on a `neechabhanga` item exactly when `f` passes (alone and
 with another condition); on no other item. `presentCount` is `null` for an unknown birth time and an integer otherwise.
 
@@ -862,14 +984,14 @@ recorded longitudes (`input.lagna`, `input.lon`), not the birth data, so a vecto
 
 ## 11. Source disagreements and decisions
 
-Labels as defined at the top of this spec. Rows Q20–Q22 were added in fix round 4 (§17) and Q23 in fix round 5
-(§18); the numbers of the earlier rows are unchanged.
+Labels as defined at the top of this spec. Rows Q20–Q22 were added in fix round 4 (§17), Q23 in fix round 5 (§18) and
+Q24 in the instrument port (§19); the numbers of the earlier rows are unchanged.
 
 | Q | Question | Sources | Label | Decision and reason |
 |---|---|---|---|---|
 | Q1 | Rāja: must the kendra–trikona association be in a particular house, and which mutual aspects count? | House-free: BPHS 41.28 with Santhanam's notes (exchange, mutual aspect or conjunction, the stronger three; no house; mutual aspect not limited to the 7th); BPHS 39.37 with Santhanam's note (the 4th or 10th lord joining the 5th or 9th lord; no house); BPHS 39.33–34 (the 5th and 9th lords conjunct "in any house": two trinal lords, not a `core@1` candidate, but the same house-free joining); PVR §11.7.1 (conjunction, mutual graha drishti or exchange; no restriction); RAMAN-300 yogas 121–122, Charts 67, 68 (the 11th); NS §2.22 ★ and PF (association = conjunction, mutual full aspect, parivartana). Narrower on these two points: BPHS 34.11–12 with Santhanam's notes (the joining "in an angle or in a trine"; note (6) reads the full aspect as mutual opposition, "as full aspect is required"). The same verse is broader in its form (iii), a lord's placement without association (Q23). Placement-specific combinations that are not denials: BPHS 39.36 (the lords of 5, 10, 4 and 1 joined in the 9th), 39.38 (the 5th lord in the 1st, 4th or 10th with the 9th or Lagna lord), and 40.15 (the Lagna lord or ātmakāraka joined with the 5th lord in an angle or a trine makes a king's minister, a yoga of royal association). No verse of BPHS ch. 39 or ch. 41 vv. 17–34 denies the joining in any house. | **DISPUTED** | **Decision:** association in any house, by any full mutual graha drishti, with no cancellation and no setting (§3.12). **Reason:** BPHS 41.28 and 39.37, PVR, Raman and NS ★ agree, and BPHS's own Rāja yoga verses grant the joining without a house; 34.11–12 is read as naming the strongest forms of the relationship, not the only ones. **Other reading:** BPHS 34.11–12 as Santhanam reads it (the joining only in an angle or a trine; full aspect only as mutual opposition), not applied. Two `disagrees-by-design` vectors record what it would not grant: E10b-T-RJ-PL1, a joining in the 8th (the placement clause), and E10b-T-RJ-AS1, Mars and Saturn in mutual aspect by Mars's 4th-sign and Saturn's 10th-sign aspects, a square, with neither lord in an angle or a trine (the opposition-only reading of note (6)). E10b-T-RJ-3937 and E10b-T-RJ-4128 are the house-free clauses. Fix round 1 had shipped the 34.11–12 placement clause as the cancellation `raja.cancel.conjunctionPlacement`, on a survey that had not read BPHS ch. 39 or 41.28; it was withdrawn in fix round 2 (§15). BPHS's denials of particular pairs are Q22; the relationships beyond the three associations (34.11–12 form (iii), Santhanam's weaker relationships to 41.28) are Q23. |
 | Q2 | Dhana pair table | no single verse; BPHS 41.16 principle (5th/9th lords and grahas joined to them); PVR §11.9 (same principle; 2nd and 11th houses important); RAMAN-300 Chart 66 | UNVERIFIED | PF table kept, UNVERIFIED as a classical verse: `source` names it as the catalog's table (`core@1 pair table`, `cf. BPHS 41.16`), and every item carries `unverified:yogas.dhana.pairTable` (§5.4). |
-| Q3 | Harsha/Sarala/Vimala: lord in its own dusthāna, or in any of 6/8/12 | Any: PD 6.57 (the lord of a bhāva in the 6th, 8th or 12th) and RAMAN-300 yogas 105–107 (the lords of the 6th, 8th and 12th occupying the 6th, 8th and 12th; his remarks speak of dusthāna lords occupying dusthānas). Own only: PVR §11.6 (Harsha the 6th lord in the 6th, Sarala the 8th in the 8th, Vimala the 12th in the 12th) | **DISPUTED** | **Decision:** any of 6/8/12 (§3.14). **Reason:** PD is the oldest text read, and Raman's remarks read the three yogas as dusthāna lords in dusthānas. **Other reading:** PVR's own house only, not applied; under it E10b-T-VP1 (the 6th lord in the 12th, the 12th lord in the 6th) would have no Harsha and no Vimala. |
+| Q3 | Harsha/Sarala/Vimala: lord in its own duḥsthāna, or in any of 6/8/12 | Any: PD 6.57 (the lord of a bhāva in the 6th, 8th or 12th) and RAMAN-300 yogas 105–107 (the lords of the 6th, 8th and 12th occupying the 6th, 8th and 12th; his remarks speak of duḥsthāna lords occupying duḥsthānas). Own only: PVR §11.6 (Harsha the 6th lord in the 6th, Sarala the 8th in the 8th, Vimala the 12th in the 12th) | **DISPUTED** | **Decision:** any of 6/8/12 (§3.14). **Reason:** PD is the oldest text read, and Raman's remarks read the three yogas as duḥsthāna lords in duḥsthānas. **Other reading:** PVR's own house only, not applied; under it E10b-T-VP1 (the 6th lord in the 12th, the 12th lord in the 6th) would have no Harsha and no Vimala. |
 | Q4 | Gajakesari "drishti": full only, or partial grades too | BPHS 36.3 silent | [IMPL] | Full whole-sign aspect only (consistent with every other aspect test here). |
 | Q5 | Gajakesari "inimical sign": natural or compound relation | BPHS 36.3 (the term, undefined); PVR §3.4.3 (friendly and inimical houses mean the compound relationship); RAMAN-300 Charts 2, 3 use labels that fit neither scheme consistently (the Moon in Sagittarius "friendly" in Chart 2, the Moon in Capricorn in an enemy's house in Chart 3) | **DISPUTED** | **Decision:** the D1 dignity label, so `jaimini.dignity.relationshipMode` decides (default compound, `panchadha`; §3.4). **Reason:** PVR states the rule, and the dignity label is the chart's one fact for a graha's sign (jaimini-misc §2.4). **Other reading:** Raman's labels, not applied (no single scheme reproduces them); the natural relation is the non-default value `naisargika` of that upstream setting. E10b-T-GK2 shows the compound label (a great enemy). |
 | Q6 | Kemadruma: does the Sun count in the Lagna-kendra clause? | Yes: BPHS-Skt 37.11 (the Sun is excepted from the Moon's clause, the Moon from the kendra clause) and PVR §11.3.4 (no planet other than the Moon in the quadrants from the Lagna). No: Santhanam's English 37.11–13 excepts the Sun from both clauses | **DISPUTED** | **Decision:** the Sun counts in the Lagna clause (PF, D7; §3.6). **Reason:** the Sanskrit names its exception clause by clause, and PVR reads it so. **Other reading:** Santhanam's English, not applied; under it E10b-T-KD1 (the Sun alone in a kendra from the Lagna) would have Kemadruma present under `bphs-37.11`. |
@@ -884,12 +1006,13 @@ Labels as defined at the top of this spec. Rows Q20–Q22 were added in fix roun
 | Q15 | Amala: "only benefics" or "a benefic" | BPHS 36.5 and Santhanam's note (only); PD 6.19, RAMAN-300 yoga 13 (a benefic; Raman's remarks do not rule out a malefic) | **DISPUTED** | **Decision:** only benefics (§3.9). **Reason:** BPHS's verse and Santhanam's note say exclusively, and NS agrees. **Other reading:** PD 6.19 and Raman, not applied; R16 is `disagrees-by-design`. |
 | Q16 | Neecha-bhanga (f) exchange with the dispositor | AAPS (modern list); no classical verse found in BPHS, PD, JP (PD 7.26–29 read: kendra lords, mutual kendras, aspect by the dispositor; no exchange) | UNVERIFIED | Kept (PF/NS), UNVERIFIED: an item whose `f` passes carries `unverified:yogas.neechabhanga.f` (§5.4), and the item's source does not cite f. |
 | Q17 | Kemadruma nodes | BPHS "grahaḥ" (silent); PF, NS | [IMPL] | Excluded in both variants (PF). |
-| Q18 | Viparīta: PD 6.57's second clause (the dusthāna bhāva "associated with or aspected by malefics") | PD 6.57 (both clauses); RAMAN-300 yogas 105–107 (lords only); PF, NS (lordship) | **DISPUTED** | **Decision:** the lord clause only, and `source.ref` says `6.57 (first clause)` (§3.14). **Reason:** Raman, PF and NS define the three yogas by lordship; the second clause is a different rule (occupation or aspect of the bhāva by malefics), not the Viparīta of Raman, PF or NS, and adding it would be a catalog change. **Other reading:** PD 6.57's second clause, not applied; E10b-T-VP-PD2 (`disagrees-by-design`) records a chart it would decide. |
+| Q18 | Viparīta: PD 6.57's second clause (the duḥsthāna bhāva "associated with or aspected by malefics") | PD 6.57 (both clauses); RAMAN-300 yogas 105–107 (lords only); PF, NS (lordship) | **DISPUTED** | **Decision:** the lord clause only, and `source.ref` says `6.57 (first clause)` (§3.14). **Reason:** Raman, PF and NS define the three yogas by lordship; the second clause is a different rule (occupation or aspect of the bhāva by malefics), not the Viparīta of Raman, PF or NS, and adding it would be a catalog change. **Other reading:** PD 6.57's second clause, not applied; E10b-T-VP-PD2 (`disagrees-by-design`) records a chart it would decide. |
 | Q19 | Neecha-bhanga: PD 7.27 (D and E in mutual kendras) | PD 7.27 (Sastri: "in Kendra positions mutually"); JP 7.13 and RAMAN-300 yogas 250, 252 list other conditions and not this one; NS §2.22 and PF E10 item 3 (a–f only) | **DISPUTED** | **Decision:** not implemented in `core@1`; `source.ref` is narrowed to `7.26, 7.28-29` (§3.15). **Reason:** the NS/PF list is exact and "additions need a spec PR" (plan-final §5 E10b). **Other reading:** PD 7.27, not applied; vector E10b-T-NB-727 (`disagrees-by-design`) records a chart that PD 7.27 alone makes a neecha-bhanga. Adding it as condition `g` (`houseFrom(E,D)` ∈ KENDRA; D ≠ E for every graha, so no self-reference) is requested from the orchestrator. |
 | Q20 | Gajakesari: which rule is the default of `yogas.gajakesari`? | BPHS 36.3–4 (Jupiter in a kendra from the Lagna or the Moon, joined or aspected by a benefic, free of debilitation, combustion and an inimical sign); RAMAN-300 yoga 1 (Jupiter in a kendra from the Moon); PD 6.14 (Kesari: the Moon in a kendra from Jupiter, the same relation); PVR §11.6 (from the Moon only, with BPHS's benefic and dignity clauses); Santhanam's note to 36.3–4 (the Moon–Jupiter mutual angle is the yoga commonly known by this name; he also reports two forms in Jātaka Pārijāta and a waxing-Moon form in Kumāra Swāmīyam, which were not read) | **DISPUTED** | **Decision:** default `bphs-36.3`, with `moon-kendra` a named variant (D7; §3.4, §6). **Reason:** the project's BPHS-first canon (plan-fixes D7). **Other reading:** RAMAN-300 yoga 1 and PD 6.14, kept as the non-default value `moon-kendra`: R03, R18 and R67 are `variant` vectors, Raman's Gajakesari holding only there. PVR's form (from the Moon only, with the BPHS clauses) is neither value, not applied. |
 | Q21 | Kemadruma: which rule is the default of `yogas.kemadruma`? | BPHS 37.11 (BPHS-Skt; PVR §11.3.4; Santhanam 37.11–13): the Moon's sign, the 2nd and 12th from it and the kendras from the Lagna empty; BJ 13.3 and RAMAN-300 yoga 5: the 2nd and 12th from the Moon empty, cancelled by a graha with the Moon or in a kendra from the Lagna or the Moon (BJ 13.3, PD 6.5, Raman's remarks) | **DISPUTED** | **Decision:** default `bphs-37.11`, with `bj-13.3` a named variant (D7; §3.6, §6); the three cancellations are listed under both. **Reason:** the project's BPHS-first canon (plan-fixes D7). **Other reading:** BJ 13.3 and RAMAN-300 yoga 5, kept as the non-default value `bj-13.3`; R09 is a `variant` vector (Raman's "present but cancelled"). Which grahas count in the Lagna clause of `bphs-37.11` is Q6. |
 | Q22 | Rāja: does BPHS deny the yoga to some kendra–trikona lord pairs? | Denials: BPHS-S 34.15 (a lord of an angle or a trine that also owns an evil house does not cause a Rājayoga by mere relation, as per 34.11–12; Santhanam's note: the evil lordship prevails when the evil house is the lord's moolatrikona sign, and gives way when the angle or trine is); BPHS 34.20 (Aries Lagna: the mere conjunction of Saturn and Jupiter gives no auspicious effects, although they own a trine and an angle; Santhanam's note: because Saturn's 11th lordship, Aquarius, prevails), 34.25 (Gemini: the Jupiter–Saturn conjunction as for Aries; Santhanam's note: it does not yield a yoga) and 34.29 (Leo: the conjunction of Jupiter and Venus gives no auspicious results, though they are kendra and kona lords) [VERIFIED BPHS-S 34.15, 34.19–30; the Devanagari of 34.20, 34.25 and 34.29 as functional §2.4.3 records it]. No exception: BPHS 41.28 with notes and 39.37 (its four pairs include the 9th and 10th lords); PVR §11.7.1 (any quadrant lord with any trine lord; the 9th and 10th lords are Dharma-Karmadhipati) and §11.7.2 (afflictions and weak amśas reduce the magnitude only); NS §2.22 ★ and PF | **DISPUTED** | **Decision:** no exception: `present` is the association alone, and no `raja` item lists a cancellation (§3.12). **Reason:** PF E10 item 3 and NS ★ define `raja` as the association, and the verses it implements (41.28, 39.37) and PVR state no exception; the per-Lagna verdicts of BPHS 34.19–44 are the subject of the functional natures (E10a: functional §2.4.3 names no rājayoga-kāraka for Aries, Gemini or Leo, citing these verses). A cancellation for these denials would be a catalog change ("additions need a spec PR", plan-final §5 E10b); it is requested from the orchestrator. **Other reading:** BPHS 34.15, 34.20, 34.25 and 34.29, not applied. E10b-T-RJ-3420 (`disagrees-by-design`): Aries Lagna, Jupiter (lord of the 9th and 12th) and Saturn (lord of the 10th and 11th) joined in Sagittarius, the 9th, a placement 34.11–12 also grants; `raja:Ju-Sa` is present and counted. |
 | Q23 | Rāja: which relationships between a kendra lord and a trikona lord form the yoga? | The three associations only: PVR §11.7.1 (conjunction, mutual graha drishti or parivartana); NS §2.22 ★ and PF E10 item 3 (association = conjunction, mutual full aspect, parivartana). Broader: BPHS-S 41.28 with Santhanam's notes (pp. 410–411: after an exchange, mutual aspects and conjunction, "the first three kinds of relationships are more powerful", come "4. Mutual angular placement existing between these two. 5. Mutual trinal placement between these two.", which "cannot be equally powerful but in a lesser degree"; and a sixth, by navāṃśa exchange, which he extends "though I have no specific classic sanction for this"); BPHS 34.11–12 [VERIFIED BPHS-S/BPHS-G] form (iii), "if a trinal lord is in angle or vice versa" (Santhanam's notes (4) and (5): a trinal lord in an angle, an angular lord in a trine, "whether he owns or not"), which names one lord's placement and no relation between the two lords | **DISPUTED** | **Decision:** the three associations only: `present` is `conjunct`, `mutualAspect` or `exchange`, and `source.ref` `41.28` covers those three relationships (§3.12, §12). **Reason:** PF E10 item 3 and NS ★ define `raja` by the association, and PVR §11.7.1 counts exactly these three; Santhanam ranks them above the others, gives relationships 4 and 5 only "in a lesser degree" (a grade, which `core@1` does not output, Q14) and the navāṃśa form without classical sanction; 34.11–12's form (iii) needs no relation between the two lords, so it has no pair item to attach to. Adding any of them would be a catalog change ("additions need a spec PR", plan-final §5 E10b). **Other reading:** Santhanam's relationships 4 and 5 and his navāṃśa extension to 41.28, and BPHS 34.11–12 form (iii), not applied. E10b-T-RJ-MA4 (`disagrees-by-design`): Aries Lagna, the Sun (lord of the 5th) in Leo and the Moon (lord of the 4th) in Scorpio, the 4th sign from the Sun, with no conjunction, mutual aspect or exchange; `raja:Su-Mo` is not present (relationship 4 would grant it; form (iii) does not apply, the Sun being in a trine and the Moon in the 8th). |
+| Q24 | Parivartana: is the class read from the two exchanged bhāvas, or from every bhāva the two grahas lord? | PD 6.32. The verse (Sastri): an interchange of places by "two planets each owning a Bhava" is Parivartana, "66 such interchanges caused by the several pairs of Bhava-lords beginning from the Lagna and ending with the 12th"; 30 "are caused by the lords of the 6th, 8th and 12th" (Dainya), 8 "are caused by the lord of the 3rd" (Khala), and the remaining 28 are Mahā. The counts are the verse's own: its Sanskrit, in the page's OCR, reads `trimsadainyamudiritam` (thirty are declared Dainya) and `sesa mahakhyah smrtah` (the rest are called Mahā). Sastri's explanation lists the 66 pair by pair, by the bhāva each lord occupies: the Lagna lord with the lords of 2, 4, 5, 7, 9, 10 and 11, and so on to the 10th lord with the 11th (the 28 Mahā); "The lord of the 12th occupying any one of the other 11 houses", the 6th lord any one of the remaining ten and the 8th lord any one of the remaining nine (the 30 Dainya); the 3rd lord any one of the remaining eight (the 8 Khala), so that no pair is counted twice. Each of the 66 is a pair of bhāvas, and its class is the pair's. The reading the count rules out (raised by the instrument port's reviews; no source read states it): a graha lords each of its signs, so read word by word the verse could make an exchange Dainya when either graha also lords the 6th, 8th or 12th, and otherwise Khala when either also lords the 3rd. Under it E10b-T-PV1 (Aries Lagna: Mercury, lord of the 3rd and the 6th, in Aquarius, the 11th; Saturn, lord of the 10th and the 11th, in Gemini, the 3rd), Khala here, and E10b-T-RJ1 (Aries Lagna: Jupiter, lord of the 9th and the 12th, in Capricorn, the 10th; Saturn, lord of the 10th and the 11th, in Sagittarius, the 9th), Mahā here, would be Dainya, as would the exchange of the app's sample chart (New Delhi 2000-01-01 17:30 IST, display §13.3 Chart A; Gemini Lagna: Saturn in Aries, the 11th, and Mars in Aquarius, the 9th), Mahā here; and the Sun–Venus exchange from a Leo Lagna (the Sun, lord of the 1st, in Taurus, the 10th; Venus, lord of the 3rd and the 10th, in Leo, the 1st), Mahā here, would be Khala. No other vector of E10b.json asserts a class that reading changes. | [VERIFIED PD 6.32] | The class of the two exchanged bhāvas, `hA` and `hB` (§3.16); a graha's other lordship does not count. PD 6.32's counts decide, as BJ 13.4's decide Q8: of the 66 pairs of bhāvas, 30 hold the 6th, 8th or 12th (66 − C(9,2) = 66 − 36), 8 hold the 3rd and none of those (the 3rd with each of 1, 2, 4, 5, 7, 9, 10 and 11), and the other 28 (C(8,2)) are Mahā. An exchange of two grahas is exactly one of Sastri's pairs (the two bhāvas whose signs they occupy, each graha the lord of the other's), and the verse's 30 + 8 + 28 class the 66 pairs with no Lagna named (E10b-E-PD6.32 counts them), which the class of the pair does and a class read by every lordship cannot: by every lordship a pair's class can change with the Lagna, the 9th and 11th lords exchanged being Dainya from a Gemini Lagna (Saturn also lords the 8th, Mars the 6th) and Mahā from a Leo Lagna (Mars also lords the 4th, Mercury the 2nd). Counted from one Lagna, of the 61 exchanges possible there (the 66 pairs less the 5 whose two signs have one lord), 27 or 28 are Dainya by the two bhāvas (the verse's 30 less those of the 5 that hold the 6th, 8th or 12th) and 43 or 48 by every lordship, more than the verse's 30 Dainya among all 66. No source read disagrees with PD 6.32's count. |
 
 ## 12. UNVERIFIED and residual risk
 
@@ -1041,5 +1164,48 @@ No rule and no computed value changes.
    is in the 1st kendra from the Moon by §1.1's definition (`KENDRA = {1,4,7,10}`, `houseFrom` = 1 for the same
    sign), not by an implementation choice, so the basis is `text`. `decisions.test.ts` now fails on any `IMPL` basis
    that is not `text+IMPL:Qn`.
+
+No rule and no computed value changes.
+
+## 19. Changes made in the instrument port (IR-YO, Port-C; the parivartana class)
+
+1. New row Q24 (DISPUTED): the parivartana class. Since E10b the engine has classed an exchange by its two bhāvas
+   (§3.16 `hA`, `hB`), and §3.16 paraphrased PD 6.32 as "an exchange involving the 6th, 8th or 12th lord", which does
+   not say what happens when a graha lords a second bhāva. The instrument port's reviews (S13 Yoga Figures, S17
+   Bhāveśa Web) found the case on the app's sample chart (New Delhi 2000-01-01 17:30 IST, display §13.3 Chart A): Mars,
+   lord of the 6th and 11th, and Saturn, lord of the 8th and 9th, exchange in the 9th and the 11th, Mahā by the two
+   bhāvas and Dainya by the verse read word by word. PD 6.32 and Sastri's list of its 66 pairs were read again (§0);
+   the row gives the Decision (the two bhāvas, as before), the Reason (the 66 are pairs of bhāvas and 30 + 8 + 28
+   partition them) and the Other reading (not applied; E10b-T-PV1 is Khala here and would be Dainya under it). §3.16
+   now states the 66 as Sastri counts them and points to the row as `(§11 Q24, DISPUTED)`; §0 records where 6.32 was
+   read again.
+2. Spelling (SCOPE C75): the prose writes `duḥsthāna`; the identifiers `DUSTHANA` and `dusthana` are unchanged.
+3. Review 1 of Q24: the row's Sources record that the counts are the verse's own (its Sanskrit names the thirty Dainya
+   and calls the rest Mahā); its Reason added a count from one Lagna (corrected in item 4); its Other reading names
+   E10b-T-RJ1 beside E10b-T-PV1 (the two vectors whose asserted class that reading changes) and calls New Delhi 2000
+   the app's sample chart, as `model/sample.ts` does. E10b-T-PV1's and E10b-T-PV2's sources state the class by the
+   pair of exchanged bhāvas, no longer by "the 6th, 8th or 12th lord". The review held that the row's own Sources
+   describe no disagreement between sources (the label definitions above §0), so that its label would be [VERIFIED PD
+   6.32], as BJ 13.4's counts decide Q8; S13 and S17 had asked for DISPUTED, and the label waits on the lead's ruling.
+4. Review 2 of Q24. (a) The verse read word by word has two clauses, as its words name the lord of the 3rd for Khala
+   just as they name the lords of the 6th, 8th and 12th for Dainya: an exchange is Dainya when either graha also lords
+   the 6th, 8th or 12th, and otherwise Khala when either also lords the 3rd. The row's Sources and Other reading had
+   given the first clause only; they now give both, and the Other reading adds an exchange that the second clause
+   changes (the Sun–Venus exchange from a Leo Lagna, Mahā here, Khala under it; 19 of the 732 exchanges possible from
+   the twelve Lagnas change from Mahā to Khala so). The vectors whose class that reading changes are the same two.
+   (b) Item 3's count compared unlike totals: the verse's 30 + 8 + 28 count all 66 pairs, while the 61 exchanges
+   possible from one Lagna are not 30 + 8 + 28 by the two bhāvas either (27 or 28 Dainya), so "the counts would hold
+   for no Lagna" did not tell the two readings apart. The Reason now rests on what does: the verse classes the 66
+   pairs with no Lagna named, which only the class of the pair can do, and it gives both counts from one Lagna (27 or
+   28 Dainya by the two bhāvas, 43 or 48 by every lordship, more than the verse's 30 among all 66).
+5. The lead's ruling on Q24's label (SCOPE C91): `[VERIFIED PD 6.32]`, as BJ 13.4's counts decide Q8. The verse's
+   counts fit only the pair reading: of the 66 pairs of bhāvas, 30 hold the 6th, 8th or 12th (66 − C(9,2)), 8 hold
+   the 3rd and none of those, and the other 28 are Mahā. No source read states the lordship reading, so no two
+   sources disagree (the label definitions above §0). The row's decision is now one part, with no Decision, Reason or
+   Other reading; the lordship reading, with the vectors and the sample-chart exchange it would change, moves into the
+   Sources as the reading the count rules out. The pointers in §0 and §3.16 read `(§11 Q24)`, and items 1, 3 and 4
+   above are history. `decisions.test.ts` expects the label its sources call for, with no exception. The app stops marking
+   the class as disputed or as a convention: this wave the Yoga Figures (S13) drop the `disputed` tag and reading of
+   `parivartana.*`, and the Bhāveśa Web (S17) drops `(by bhāvas)` and `(convention)`; S2.md follows at the 2B fold.
 
 No rule and no computed value changes.

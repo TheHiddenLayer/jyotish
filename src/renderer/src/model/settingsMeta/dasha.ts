@@ -101,7 +101,7 @@ export const ITEMS: readonly SettingMeta[] = [
       sources: [
         'Same as the daśā year (sidereal by default), the nakṣatra daśās’ year: no Cara source; Phaladīpikā 19.4 defines the year for the nakṣatra daśās only',
         'Tropical: P. V. R. Narasimha Rao, Unlocking the Power of Parasara’s Chara Dasa (2014): “True tropical solar years are recommended in dasa calculations”',
-        'Birth anniversaries (calendar years): the AIFAS Jaimini course book (K. N. Rao’s school) starts every printed Cara mahādaśā on an anniversary of the birth date (Examples 1 and 3, Lata Mangeshkar); sidereal years miss 19 of its 34 printed dates, Julian years 4',
+        'Calendar years (birth anniversaries): the AIFAS Jaimini course book (K. N. Rao’s school) starts every printed Cara mahādaśā on an anniversary of the birth date (Examples 1 and 3, Lata Mangeshkar); sidereal years miss 19 of its 34 printed dates, Julian years 4',
       ],
       options: [['inherit'], ['tropical'], ['calendarYear']],
     },

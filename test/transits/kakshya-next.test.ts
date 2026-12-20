@@ -1,21 +1,22 @@
 /**
  * AV1 `nextKakshyaBindu` (docs/spec/redesign/IR-AV.md §2, §10.1, §11): the external vectors of
  * test/fixtures/external/IR-AV.json (PAC-NL26 crossings with PVR Chart 6's prastāra, the bench request worked with
- * pyswisseph; none produced by this repository's code), the refusals and the cancellation of §2.1, the clipped search of
- * §2.3, the properties of §2.6 on 50 random (chart, body, instant) triples, geocentric and topocentric, the topocentric
- * no-skip property at the stations where the parallax wobble can cross a boundary (§2.4.1, §2.6 item 5; Mars and Saturn
- * under a USER ayanāṃśa that moves a boundary into the wobble), and the answer through the IPC handlers.
+ * pyswisseph; none produced by this repository's code), the refusals and the cancellation of §2.1, the request's
+ * observer of §2.2, the clipped search of §2.3, the properties of §2.6 on 50 random (chart, body, instant) triples,
+ * geocentric and topocentric, the topocentric no-skip property at the stations where the parallax wobble can cross a
+ * boundary (§2.4.1, §2.6 item 5; Mars and Saturn under a USER ayanāṃśa that moves a boundary into the wobble), and the
+ * answer through the IPC handlers.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { AvContributor, CalcSettings, ChartInput, GeoPosition, NextKakshyaBindu, SevenPlanetId } from '@shared/types'
+import type { AvContributor, CalcSettings, ChartInput, GeoPosition, NextKakshyaBindu, Place, SevenPlanetId } from '@shared/types'
 import { SEVEN_PLANET_IDS } from '@shared/types'
 import { IPC, type Result } from '@shared/api'
 import { KAKSHYA_ORDER, kakshyaOf } from '@shared/astro/kakshya'
 import { AV_CONTRIBUTORS, prastara, type AvSigns } from '@engine/ashtakavarga'
 import { computeChart } from '@engine/chart'
-import { ephemerisRange, siderealPosition } from '@engine/ephemeris'
+import { ephemerisRange, siderealPosition, withUserDeltaT } from '@engine/ephemeris'
 import { KAKSHYA_GRID_DAYS, NEXT_BINDU_HORIZON_DAYS, nextKakshyaBindu, nextKakshyaBinduFor, PARALLAX_RATE_BOUND, WOBBLE_SUBGRID_DAYS } from '@engine/kakshyaNext'
 import { placeGeo } from '@engine/math'
 import { DEFAULT_CALC_SETTINGS } from '@engine/settings'
@@ -82,7 +83,10 @@ function oneHot(c: number): Record<AvContributor, number[]> {
 describe('AV1 vectors (IR-AV §10.1)', () => {
   it('AV1-C6-COLUMNS: the prastāra columns the vectors read; Sun and Mercury as printed by PVR', () => {
     const p = chart6()
-    const e = rec(vec('AV1-C6-COLUMNS')['expected'])
+    const v = vec('AV1-C6-COLUMNS')
+    // §10.1: a vector with derived parts is labelled 'derived', its printed parts marked [P] (here `expected.published`)
+    expect(v['provenance']).toBe('derived')
+    const e = rec(v['expected'])
     for (const kind of ['published', 'derived']) {
       for (const [T, cols] of Object.entries(rec(e[kind]))) {
         for (const [sign, col] of Object.entries(rec(cols))) expect(column(p[T as SevenPlanetId], Number(sign)), `${kind} ${T} ${sign}`).toEqual(col)
@@ -271,7 +275,38 @@ describe('AV1 refusals and cancellation (IR-AV §2.1)', () => {
     expect(() => nextKakshyaBindu({ input: bad, settings: S, body: 'Sa', jdUt: T0 })).toThrow((fromChart as Error).message)
   })
 
-  it('an aborted signal: CANCELLED before the search, and within 1 000 evaluations once it aborts; no partial result', () => {
+  it('an observer that is not a valid place: INVALID_INPUT, after the instant and before the chart, under geocentric positions too (item 4)', () => {
+    const req = { input: CHENNAI, settings: S, body: 'Sa' as const, jdUt: T0 }
+    const refused = { code: 'INVALID_INPUT', message: 'nextKakshyaBindu: the observer is not a valid place' }
+    const P = CHENNAI.place
+    // not places: the cast stands for an in-process caller that does not go through IC §6's validator
+    const bad = [
+      { ...P, lat: 90.001 },
+      { ...P, lat: Number.NaN },
+      { ...P, lon: -180.001 },
+      { ...P, lon: Number.POSITIVE_INFINITY },
+      { ...P, elevation: Number.NaN },
+      { name: P.name, lat: P.lat, lon: P.lon, tz: P.tz },
+      'Chennai',
+      7,
+    ] as unknown as Place[]
+    for (const observer of bad) for (const settings of [S, TOPO]) expect(refusal(() => nextKakshyaBindu({ ...req, settings, observer }))).toEqual(refused)
+    const wrong = { ...P, lat: 91 }
+    expect(refusal(() => nextKakshyaBindu({ ...req, body: 'Ra', observer: wrong })).message).toMatch(/has no aṣṭakavarga/)
+    expect(refusal(() => nextKakshyaBindu({ ...req, input: { ...CHENNAI, timeKnown: false }, observer: wrong })).message).toBe('nextKakshyaBindu: the birth time is unknown')
+    expect(refusal(() => nextKakshyaBindu({ ...req, jdUt: Number.NaN, observer: wrong })).message).toBe('nextKakshyaBindu: jdUt must be a finite number')
+    expect(refusal(() => nextKakshyaBindu({ ...req, input: { ...CHENNAI, place: { ...P, tz: 'Nowhere/Nothing' } }, observer: wrong }))).toEqual(refused)
+    // the poles, the date line and an unknown elevation (read as 0 m) are places
+    for (const observer of [
+      { ...P, lat: 90, lon: 180, elevation: null },
+      { ...P, lat: -90, lon: -180, elevation: -400 },
+    ]) {
+      expect(nextKakshyaBindu({ ...req, settings: TOPO, body: 'Mo', observer }).next).not.toBeNull()
+    }
+  })
+
+  // The evaluation cadence (a read at least once every CANCEL_CHECK_EVALS evaluations) is counted in kakshya-next-cancel.test.ts.
+  it('an aborted signal: CANCELLED before the search through both entries; during it, the read that sees the abort ends it with no result', () => {
     const p = chart6()
     const aborted: CancelSignal = { aborted: true }
     expect(refusal(() => nextKakshyaBinduFor('Sa', p.Sa, T0, S, null, { signal: aborted }))).toEqual({ code: 'CANCELLED', message: 'The next-bindu search was cancelled' })
@@ -298,6 +333,86 @@ describe('AV1 refusals and cancellation (IR-AV §2.1)', () => {
     expect(KAKSHYA_GRID_DAYS).toEqual({ Su: 1, Mo: 0.125, Ma: 1, Me: 1, Ju: 1, Ve: 1, Sa: 1 })
     expect(PARALLAX_RATE_BOUND).toEqual({ Ma: 0.05, Me: 0.035, Ve: 0.075, Ju: 0.005, Sa: 0.0025 })
     expect(WOBBLE_SUBGRID_DAYS).toBe(1 / 64)
+  })
+})
+
+describe('AV1 observer (IR-AV §2.2, Port-C wave 3)', () => {
+  const NEW_YORK: Place = { name: 'New York', lat: 40.7128, lon: -74.006, elevation: 10, tz: 'America/New_York' }
+  it('topocentric: the search observes from the observer, else (absent or null) from the birthplace', () => {
+    const chart = computeChart(CHENNAI, TOPO, { sensitivity: false })
+    const at = (body: SevenPlanetId, place: ChartInput['place']): NextKakshyaBindu =>
+      nextKakshyaBinduFor(body, chart.ashtakavarga.prastara[body], T0, chart.settings, placeGeo(place))
+    for (const body of ['Mo', 'Su', 'Ve'] as const) {
+      const req = { input: CHENNAI, settings: TOPO, body, jdUt: T0 }
+      expect(nextKakshyaBindu({ ...req, observer: NEW_YORK })).toEqual(at(body, NEW_YORK))
+      expect(nextKakshyaBindu(req)).toEqual(at(body, CHENNAI.place))
+      expect(nextKakshyaBindu({ ...req, observer: null })).toEqual(at(body, CHENNAI.place))
+    }
+    // the observer is read: New York's topocentric Moon enters another slot, or the same one at another instant
+    const moon = (place: ChartInput['place']): unknown => at('Mo', place).next
+    expect(moon(NEW_YORK)).not.toEqual(moon(CHENNAI.place))
+  })
+
+  it('geocentric: no position depends on a place, so the observer is not read', () => {
+    for (const body of SEVEN_PLANET_IDS) {
+      const req = { input: CHENNAI, settings: S, body, jdUt: T0 }
+      expect(nextKakshyaBindu({ ...req, observer: NEW_YORK })).toEqual(nextKakshyaBindu(req))
+    }
+  })
+
+  // §2.2's figures, derived (pyswisseph 2.10, Lahiri, FLG_TOPOCTR, swe.set_topo at each observer; the Moon's crossing
+  // bisected to 1e-9 d): the bench Moon's entry into Kumbha slot 4 (Ve, 315°), and the largest spread found at the
+  // slowest Moons of 1850–2350, Tula slot 2 (Ma, 187.5°) on JD 2412446.96, sea level.
+  it('§2.2: the entries move with the observer by up to about 3.7 h for the Moon (the bench and the slowest-Moon spread)', () => {
+    const where = (lat: number, lon: number, elevation: number): Place => ({ name: `${lat}, ${lon}`, lat, lon, elevation, tz: 'UTC' })
+    const bench = (observer: Place): NextKakshyaBindu['next'] => nextKakshyaBindu({ input: CHENNAI, settings: TOPO, body: 'Mo', jdUt: T0, observer }).next
+    const kumbha4 = { sign: 10, slot: 4, lord: 'Ve', motion: 'direct' }
+    const home = bench(CHENNAI.place)
+    const dateLine = bench(where(0, 180, 0))
+    expect(home).toMatchObject(kumbha4)
+    expect(dateLine).toMatchObject(kumbha4)
+    expect(seconds(num(home?.jdUt, 'birthplace entry'), 2444314.1539142588)).toBeLessThan(0.001)
+    expect(seconds(num(dateLine?.jdUt, '0° N 180° E entry'), 2444314.0762919555)).toBeLessThan(0.001)
+    // only Mars's cell in Tula gives the Moon a point, so the answer is the entry into 187.5°
+    const tula2 = Object.fromEntries(AV_CONTRIBUTORS.map((c) => [c, Array.from({ length: 12 }, (_, s) => (c === 'Ma' && s === 6 ? 1 : 0))])) as Record<AvContributor, number[]>
+    const slow = (lat: number, lon: number): number => {
+      const next = nextKakshyaBinduFor('Mo', tula2, 2412446.5, TOPO, placeGeo(where(lat, lon, 0))).next
+      expect(next).toMatchObject({ sign: 6, slot: 2, lord: 'Ma', motion: 'direct' })
+      return num(next?.jdUt, `the entry from ${lat}, ${lon}`)
+    }
+    // the spread, under the engine's own ΔT: 3.675472 h from pyswisseph's entries
+    const spread = (slow(-20, 25) - slow(20, -100)) * 24
+    expect(spread).toBeGreaterThan(3.675)
+    expect(spread).toBeLessThan(3.676)
+    // each entry within 1 ms of pyswisseph's, under pyswisseph 2.10.03's ΔT there (−4.645 s; the engine's SE 2.10.04
+    // table gives −4.634 s in 1892, which moves both entries by 11 ms and the spread by under 1 ms; withUserDeltaT)
+    expect(seconds(withUserDeltaT(-5.375936992992e-5, () => slow(20, -100)), 2412446.8846650911)).toBeLessThan(0.001)
+    expect(seconds(withUserDeltaT(-5.376082610845e-5, () => slow(-20, 25)), 2412447.0378097617)).toBeLessThan(0.001)
+  })
+
+  // §12 Q12 rejects casting the chart at the observer, which moves the Lagna and so the `As` row of every prastāra. At
+  // T0 every answer above is a graha's slot, where the two prastāras agree; from these instants one of them answers an
+  // `As` slot. New York is cast in Chennai's zone (the same instant), Madrid in its own (06:45 there).
+  it('the prastāra is the natal chart’s, not that of a chart cast at the observer (§12 Q12), topocentric and geocentric', () => {
+    const MADRID: Place = { name: 'Madrid', lat: 40.4168, lon: -3.7038, elevation: 657, tz: 'Europe/Madrid' }
+    const cases = [
+      { observer: NEW_YORK, castAt: { ...NEW_YORK, tz: CHENNAI.place.tz }, t: 2444314.75, castLagna: 5, natalNext: { sign: 11, slot: 1, lord: 'Ju' }, castNext: { sign: 10, slot: 7, lord: 'As' } },
+      { observer: MADRID, castAt: MADRID, t: T0 + 7, castLagna: 10, natalNext: { sign: 1, slot: 7, lord: 'As' }, castNext: { sign: 2, slot: 0, lord: 'Sa' } },
+    ]
+    for (const settings of [TOPO, S]) {
+      const natal = computeChart(CHENNAI, settings, { sensitivity: false })
+      expect(natal.lagna.sign).toBe(11)
+      for (const c of cases) {
+        const label = `${c.observer.name}, ${settings.core.positions.topocentric ? 'topocentric' : 'geocentric'}`
+        const cast = computeChart({ ...CHENNAI, place: c.castAt }, settings, { sensitivity: false })
+        expect(cast.lagna.sign, label).toBe(c.castLagna)
+        const geo = settings.core.positions.topocentric ? placeGeo(c.observer) : null
+        const r = nextKakshyaBindu({ input: CHENNAI, settings, body: 'Mo', jdUt: c.t, observer: c.observer })
+        expect(r, label).toEqual(nextKakshyaBinduFor('Mo', natal.ashtakavarga.prastara.Mo, c.t, natal.settings, geo))
+        expect(r.next, label).toMatchObject({ ...c.natalNext, motion: 'direct' })
+        expect(nextKakshyaBinduFor('Mo', cast.ashtakavarga.prastara.Mo, c.t, cast.settings, geo).next, label).toMatchObject({ ...c.castNext, motion: 'direct' })
+      }
+    }
   })
 })
 
@@ -578,6 +693,22 @@ describe('AV1 through createHandlers and the in-process host', () => {
       expect(r.error.code, String(jdUt)).toBe('INVALID_INPUT')
       expect(r.error.message, String(jdUt)).toMatch(/^request\.jdUt: /)
     }
+  })
+
+  // §2.1, §14 item 17 (landed): IC §6's validator passes the observer on, so an IPC request searches from it
+  it('the observer reaches the engine over IPC: a place is searched from, null and absent from the birthplace; a bad one is refused at request.observer', async () => {
+    const NEW_YORK: Place = { name: 'New York', lat: 40.7128, lon: -74.006, elevation: 10, tz: 'America/New_York' }
+    const req = { input: CHENNAI, settings: TOPO, body: 'Mo' as const, jdUt: T0 }
+    const there = nextKakshyaBindu({ ...req, observer: NEW_YORK })
+    const home = nextKakshyaBindu(req)
+    expect(there).not.toEqual(home)
+    expect(await call({ ...req, observer: NEW_YORK })).toEqual({ ok: true, value: there })
+    expect(await call({ ...req, observer: null })).toEqual({ ok: true, value: home })
+    expect(await call(req)).toEqual({ ok: true, value: home })
+    const r = await call({ ...req, observer: { ...NEW_YORK, lat: 91 } })
+    if (r.ok) throw new Error('an observer at lat 91 was accepted')
+    expect(r.error.code).toBe('INVALID_INPUT')
+    expect(r.error.message).toMatch(/^request\.observer\.lat: /)
   })
 })
 

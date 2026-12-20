@@ -10,20 +10,23 @@
  * - Each validation rule of §6, broken once, is INVALID_INPUT naming its path (INVALID_SETTINGS naming the settings
  *   key, no request path, for a bad `settings`, on every channel that takes one); unknown keys are dropped; a list
  *   with a hole fails at the hole, after V8's structured clone as over IPC; `prefetch` is kept when true and dropped
- *   when false, on the shipped requests too.
+ *   when false, on the shipped requests too; `LADDER_WINDOW_SEC_MAX` bounds BT1's and JA1's `windowSec` and `wallAt`,
+ *   and `UNCERTAINTY_SEC_MAX` DA2's and JA2's `uncertaintySec`.
  * - `IPC`, the preload, the bridge, the mock, `ENGINE_CHANNELS`, `CHANNEL_ROLE`, `CHANNEL_HANDLERS` and `EngineHost`
  *   each cover the eighteen names; `requestRole` sends a prefetch to host B, and so do the real host links of
  *   `startUtilityEngineHost` (§8).
  * - BT6 through IPC, with either host: the trial chart's meta echoes Δ at the trial instant (§10.4).
  * - `ChartResult.bhavesha` is present from IR-OV (IR-OV §4.1); `UnknownTimeResult.vimshopakaDayRange` has VA2's §5.4
- *   type and is present on an unknown-time chart from IR-BT (IR-BT §6.1); the mock refuses a trial chart (§7.3).
+ *   type and is present for every scheme on an unknown-time chart from IR-BT (IR-BT §6.1), and a known-time chart has
+ *   no `unknownTime`; the mock refuses a trial chart (§7.3), and its chart carries `bhavesha` by the engine's rule
+ *   (`bhaveshaFrom` on the mock's own signs, IR-OV §4.1's reference and withholding included).
  */
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { deserialize, serialize } from 'node:v8'
 import { afterAll, beforeAll, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { IPC, type Result } from '@shared/api'
-import type { ChartInput, ChartResult, PlanetId, UnknownTimeResult, VimshopakaDayRange, VimshopakaScheme } from '@shared/types'
+import { LADDER_WINDOW_SEC_MAX, PLANET_IDS, TRIAL_OFFSET_MAX_MS, UNCERTAINTY_SEC_MAX, type ChartInput, type ChartResult, type PlanetId, type UnknownTimeResult, type VimshopakaDayRange, type VimshopakaScheme } from '@shared/types'
 import { JD_UT_MAX, JD_UT_MIN } from '@shared/constants'
 import {
   advancementRange,
@@ -51,6 +54,7 @@ import {
   wallAt,
 } from '@engine/index'
 import { jdAtMs } from '@engine/sensitivity'
+import { bhaveshaFrom } from '@engine/bhavesha'
 import { CHANNEL_HANDLERS, NEVER_ABORTED } from '../../src/engine-host/channels'
 import { engineHostOf } from '../../src/engine-host/hostApi'
 import { CHANNEL_ROLE, ENGINE_CHANNELS, requestRole, type EngineChannel, type HostRole } from '../../src/engine-host/protocol'
@@ -263,6 +267,39 @@ describe('validation (IC §6)', () => {
     expect(V.INSTRUMENT_WINDOW_MAX_DAYS).toBe(120 * 365.25)
   })
 
+  it('LADDER_WINDOW_SEC_MAX (7200 s) bounds BT1 and JA1 windowSec and the wallAt offsets: the bound passes, one more fails', () => {
+    expect(LADDER_WINDOW_SEC_MAX).toBe(7200)
+    for (const n of ['sensitivityWindow', 'karakaOrderStability'] as const) {
+      expect(validator(n)({ ...REQUESTS[n], windowSec: LADDER_WINDOW_SEC_MAX }), n).toEqual({ ...REQUESTS[n], windowSec: LADDER_WINDOW_SEC_MAX })
+      expect(() => validator(n)({ ...REQUESTS[n], windowSec: LADDER_WINDOW_SEC_MAX + 1 }), n).toThrow(/request\.windowSec/)
+    }
+    const edge = 1000 * LADDER_WINDOW_SEC_MAX
+    expect(validator('wallAt')({ ...REQUESTS.wallAt, ms: [-edge, edge] })).toEqual({ ...REQUESTS.wallAt, ms: [-edge, edge] })
+    expect(() => validator('wallAt')({ ...REQUESTS.wallAt, ms: [-edge - 1] })).toThrow(/request\.ms\[0\]/)
+  })
+
+  it('nextKakshyaBindu observer (IC §6, IR-AV §14 item 17): a valid place is passed on unchanged; null and absent pass none; a broken one names request.observer', () => {
+    const base = REQUESTS.nextKakshyaBindu
+    const chennai = { name: 'Chennai', lat: 13.08784, lon: 80.27847, elevation: 6, tz: 'Asia/Kolkata', countryCode: 'IN', admin1: 'Tamil Nadu', geonameId: 1264527 }
+    expect(V.nextKakshyaBinduRequest({ ...base, observer: chennai })).toEqual({ ...base, observer: chennai })
+    // a search hit's annotations are dropped as in every stored place (validate/places.ts `place`)
+    expect(V.nextKakshyaBinduRequest({ ...base, observer: { ...chennai, country: 'India', population: 4_646_732 } })).toEqual({ ...base, observer: chennai })
+    for (const observer of [null, undefined]) {
+      const out = V.nextKakshyaBinduRequest({ ...base, observer })
+      expect(out, String(observer)).toEqual(base)
+      expect('observer' in out, String(observer)).toBe(false)
+    }
+  })
+
+  it('UNCERTAINTY_SEC_MAX (21600 s) bounds DA2 and JA2 uncertaintySec: the bound passes, one more fails; the trial offset bound is 1000 times it', () => {
+    expect(UNCERTAINTY_SEC_MAX).toBe(21_600)
+    expect(TRIAL_OFFSET_MAX_MS).toBe(1000 * UNCERTAINTY_SEC_MAX)
+    for (const n of ['dashaBoundaryEnvelope', 'advancementRange'] as const) {
+      expect(validator(n)({ ...REQUESTS[n], uncertaintySec: UNCERTAINTY_SEC_MAX }), n).toEqual({ ...REQUESTS[n], uncertaintySec: UNCERTAINTY_SEC_MAX })
+      expect(() => validator(n)({ ...REQUESTS[n], uncertaintySec: UNCERTAINTY_SEC_MAX + 1 }), n).toThrow(/request\.uncertaintySec/)
+    }
+  })
+
   /** [channel, broken field values, the path the error names]. */
   const BROKEN: [Name, Record<string, unknown>, RegExp][] = [
     // instants and windows
@@ -281,6 +318,8 @@ describe('validation (IC §6)', () => {
     ['transitSeries', { bodies: ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'Ra', 'Ke', 'Su'] }, /request\.bodies/],
     ['synodicCycle', { body: 'As' }, /request\.body/],
     ['nextKakshyaBindu', { body: undefined }, /request\.body/],
+    ['nextKakshyaBindu', { observer: { ...PLACE, lat: 91 } }, /request\.observer\.lat/],
+    ['nextKakshyaBindu', { observer: 'Chennai' }, /request\.observer/],
     ['transitSeries', { elongation: 'yes' }, /request\.elongation/],
     // places and chart inputs
     ['sunMoonSeries', { place: undefined }, /request\.place/],
@@ -406,11 +445,41 @@ describe('the chart seams of IC', () => {
     expect(computeChart(INPUT, settings).bhavesha?.reference).toBe('lagna')
   })
 
-  it('UnknownTimeResult.vimshopakaDayRange has its §5.4 type and is present on an unknown-time chart from IR-BT (IC §5; IR-BT §6.1)', () => {
+  it('UnknownTimeResult.vimshopakaDayRange has its §5.4 type, is present for every scheme on an unknown-time chart from IR-BT, and a known time has no unknownTime (IC §5; IR-BT §6.1)', () => {
     expectTypeOf<UnknownTimeResult['vimshopakaDayRange']>().toEqualTypeOf<Record<VimshopakaScheme, Partial<Record<PlanetId, VimshopakaDayRange>>> | undefined>()
     const unknown = computeChart({ ...INPUT, timeKnown: false }, settings).unknownTime
     expect(unknown).toBeDefined()
-    expect(unknown?.vimshopakaDayRange).toBeDefined()
+    expect(Object.keys(unknown?.vimshopakaDayRange ?? {}).sort()).toEqual(['dasavarga', 'saptavarga', 'shadvarga', 'shodasavarga'])
+    expect('unknownTime' in computeChart(INPUT, settings)).toBe(false)
+  })
+
+  it('the mock chart carries bhavesha by the engine rule: from the Lagna, from the Candra lagna under an unknown time whose signs hold, withheld where one moves (IC §7.3; IR-OV §4.1)', async () => {
+    const api = createMockApi()
+    const kinds = new Set<string>()
+    const unknown = { moon: 0, withheld: 0 }
+    for (let k = 0; k < 60; k++) {
+      // a day every 37 days from 1990-01-01 at 05:17 + k·41 min, so the Lagna and the slow grahas' signs vary
+      const d = new Date(Date.UTC(1990, 0, 1 + 37 * k))
+      const minutes = (317 + 41 * k) % 1440
+      const input: ChartInput = { ...INPUT, dateTime: { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: Math.floor(minutes / 60), minute: minutes % 60, second: 0 } }
+      const known = await api.computeChart({ input, settings })
+      if (!known.ok) throw new Error(known.error.message)
+      expect(known.value.bhavesha, `known ${k}`).toStrictEqual(bhaveshaFrom('lagna', known.value.lagna.sign, known.value.bodies, new Set()))
+      for (const t of known.value.bhavesha!.cycles.terminals) kinds.add(t.kind)
+      const day = await api.computeChart({ input: { ...input, timeKnown: false }, settings })
+      if (!day.ok) throw new Error(day.error.message)
+      if (PLANET_IDS.some((p) => day.value.indeterminate?.includes(`bodies.${p}.sign`))) {
+        expect('bhavesha' in day.value, `unknown ${k}`).toBe(false)
+        unknown.withheld++
+      } else {
+        expect(day.value.bhavesha, `unknown ${k}`).toStrictEqual(bhaveshaFrom('moon', day.value.bodies.Mo.sign, day.value.bodies, new Set()))
+        unknown.moon++
+      }
+    }
+    // the sample reaches each kind of terminal and both unknown-time branches, so the equality has something to hold
+    expect([...kinds].sort()).toEqual(['cycle', 'exchange', 'own'])
+    expect(unknown.moon).toBeGreaterThan(0)
+    expect(unknown.withheld).toBeGreaterThan(0)
   })
 
   it('the mock refuses a trial chart and never returns the recorded one (IC §7.3)', async () => {

@@ -49,6 +49,30 @@ export function gocharaRows(natal: ChartResult, transit: ChartResult, d: Pick<Di
   })
 }
 
+/** One Moon sign an unknown-time birth date holds (`unknownTime.moonSigns`), its span, and the gocara rows under it. */
+export interface GocharaAlt {
+  sign: SignIndex
+  start: number
+  end: number
+  rows: GocharaRow[]
+}
+
+/**
+ * The gocara classification under each Moon sign the birth date holds, where the unknown birth time leaves the Moon's
+ * sign open (W14, R-K): the shared `gochara` again, the engine's single implementation, with that sign as the natal
+ * Moon's and the transit's signs unchanged. Null where the Moon keeps one sign all day (the rows are then certain).
+ */
+export function gocharaAlts(natal: ChartResult, transit: ChartResult): GocharaAlt[] | null {
+  const ms = natal.unknownTime?.moonSigns
+  if (!ms || new Set(ms.map((m) => m.value)).size < 2) return null
+  const signs = {} as Record<PlanetId, SignIndex>
+  for (const p of PLANET_IDS) signs[p] = transit.bodies[p].sign
+  return ms.map((m) => ({ sign: m.value, start: m.start, end: m.end, rows: gochara({ moonSign: m.value, lagnaSign: natal.lagna.sign }, signs, natal.settings) }))
+}
+
+/** A gocara verdict as the table shows it: favourable, obstructed by named grahas (vedha), or not favourable. */
+export const verdictKey = (r: Pick<GocharaRow, 'favourable' | 'obstructed' | 'vedhaBy'>): string => (!r.favourable ? 'not' : r.obstructed ? `vedha ${r.vedhaBy.join(' ')}` : 'favourable')
+
 export interface SavCell {
   sign: SignIndex
   sav: number

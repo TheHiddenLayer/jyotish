@@ -22,6 +22,14 @@
 import { decodePng, readRule, ruleFaults, ruleSaid, varyMarks } from '../lib/varies.mjs'
 
 const SIGN_EN = ['Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn', 'Aquarius', 'Pisces']
+/** The grahas' English names, as a combustion dial speaks them (the convention, written out here). */
+const GRAHA_EN = { Su: 'Sun', Mo: 'Moon', Ma: 'Mars', Me: 'Mercury', Ju: 'Jupiter', Ve: 'Venus', Sa: 'Saturn', Ra: 'Rahu', Ke: 'Ketu' }
+
+/**
+ * The title of an inspector value R-U leaves `undetermined` (model/vargaView `UNDETERMINED_TITLE`: no value is shown, so
+ * the varies mark's `this is the working chart's value` would be false).
+ */
+const UNDETERMINED_VALUE_TITLE = 'The birth time is unknown: this changes within the birth day, so no value is shown.'
 
 /** The title of every `undetermined` (model/compare `UNDETERMINED_TITLE`; Compare's step reads the same words, W16). */
 const UNDETERMINED_TITLE = 'The birth time is unknown: this holds at some times of that day and not at others.'
@@ -1242,6 +1250,8 @@ const utOverviewEngine = (page, name) =>
     return {
       timeKnown: !c.unknownTime,
       keys: c.indeterminate ?? [],
+      // the node type: a mean node's daily motion is the same all day (IN-bhavesha §9)
+      nodes: c.settings.core.nodes.type,
       sensitivity: c.sensitivity ?? null,
       moonSigns: c.unknownTime?.moonSigns.length ?? 0,
       moonNakshatras: c.unknownTime?.moonNakshatras.length ?? 0,
@@ -1615,7 +1625,8 @@ const tagKeys = (p, t) =>
 /**
  * A graha-focus kv row as drawn (W8: each part greyed by its own key): whether the whole value is greyed, its words as
  * seen (the screen reader's words left out), the runs of them inside a greyed part (`.vy`) in order, whether every such
- * part draws the dotted rule and says "varies" to a screen reader, and the Avasthā row's states (`[title*="avasthā"]`:
+ * part draws the dotted rule and says "varies" to a screen reader (`unsaid`: the greyed parts that do not, as seen;
+ * R-U's `undetermined` says it in its word, so it adds no "varies"), and the Avasthā row's states (`[title*="avasthā"]`:
  * the scheme from the title, the name, greyed or not). Null when the row is absent.
  */
 const kvRuns = (ins, key) =>
@@ -1645,6 +1656,7 @@ const kvRuns = (ins, key) =>
       marked: segs.filter((x) => x.vy).map((x) => norm(x.text)),
       ruled: parts.every((x) => getComputedStyle(x).textDecorationLine.includes('underline') && getComputedStyle(x).textDecorationStyle === 'dotted'),
       said: parts.every((x) => [...x.children].some((c) => c.classList.contains('visually-hidden') && c.textContent === ', varies with birth time')),
+      unsaid: parts.filter((x) => ![...x.children].some((c) => c.classList.contains('visually-hidden') && c.textContent === ', varies with birth time')).map(seen),
       states: [...dd.querySelectorAll('[title*="avasthā"]')].map((x) => ({ scheme: /^(\S+) avasthā/.exec(x.title)?.[1] ?? '', name: seen(x), vy: x.classList.contains('vy') })),
     }
   }, key)
@@ -1690,6 +1702,47 @@ const arcEnd = (lon) => {
   const am = Math.floor((x - sg * 30) * 60 + 1e-9)
   return `${SIGN_AB[sg]} ${Math.floor(am / 60)}°${String(am % 60).padStart(2, '0')}′`
 }
+
+/**
+ * Each graha's distance from the Sun (`dignity.combustion.<P>.distanceDeg`) on a saved chart of unknown time, computed
+ * as a known time at 00:00, 00:30 … 23:30 and 23:59 of its civil day (the API): the instants a From Sun day range must
+ * hold (R-K: under an unknown time the row gives the day's range of the distance, never the working moment's figure).
+ */
+const sunDistancesOverDay = (page, name, codes) =>
+  page.evaluate(
+    async ([nm, cs]) => {
+      const api = window.jyotish
+      const f = await api.loadChart((await api.listCharts()).value.find((c) => c.name === nm)?.id)
+      const s = (await api.getSettings()).value.calc
+      const { timeKnown: _unknown, ...input } = f.value.input
+      const out = Object.fromEntries(cs.map((p) => [p, []]))
+      for (let i = 0; i <= 48; i++) {
+        const [hour, minute] = i === 48 ? [23, 59] : [Math.floor(i / 2), (i % 2) * 30]
+        const r = await api.computeChart({ input: { ...input, dateTime: { ...input.dateTime, hour, minute, second: 0 } }, settings: s })
+        if (!r.ok) throw new Error(r.error.message)
+        for (const p of cs) out[p].push(r.value.dignity.combustion[p].distanceDeg)
+      }
+      return out
+    },
+    [name, codes],
+  )
+
+/**
+ * Whether a From Sun day range as written (`4°50′–6°41′`, each end truncated) holds the day's samples: every sampled
+ * distance in [lo, hi + 1′), and neither end more than 30′ beyond them (half-hourly samples miss at most a quarter
+ * degree of the Moon's run; a range of another graha or another day misses them by far more).
+ */
+const holdsDay = (words, samples) => {
+  const m = /^(\d+)°(\d\d)′–(\d+)°(\d\d)′$/.exec(words ?? '')
+  if (!m || !samples?.length) return false
+  const lo = Number(m[1]) * 60 + Number(m[2])
+  const hi = Number(m[3]) * 60 + Number(m[4])
+  const am = samples.map((d) => d * 60)
+  return lo <= hi && am.every((d) => d >= lo && d < hi + 1) && Math.min(...am) - lo <= 30 && hi - Math.max(...am) <= 30
+}
+
+/** A day's sampled distances as `0.250° to 14.480°`, for a check's words. */
+const sampledSpan = (samples) => (samples?.length ? `${Math.min(...samples).toFixed(3)}° to ${Math.max(...samples).toFixed(3)}°` : 'none sampled')
 
 /**
  * The saved chart's yogas as the Yogas list names its rows (views/Yogas: the family and model/yogas `instanceOf` of the
@@ -3382,8 +3435,29 @@ export async function run(ctx) {
       const savBh = await savRow(page)
       const savMean = (Math.floor((engine.sav.reduce((a, x) => a + x, 0) / 12) * 10) / 10).toFixed(1)
       ctx.check(savBh.unit === `${engine.sav[engine.lagna.sign]} points` && savBh.aside === `mean ${savMean}` && savBh.title === 'Sarvāṣṭakavarga points (rekhā) in this sign' && savBh.oneLine && !savBh.bindu, `Bhāva focus 1: Sarvāṣṭaka ${savSaid(savBh)}, the engine's ${engine.sav[engine.lagna.sign]} for the lagna's sign`)
-      const none = await ins.locator('.none').evaluateAll((els) => els.map((e) => ({ shown: e.querySelector('[aria-hidden="true"]')?.textContent, said: e.querySelector('.visually-hidden')?.textContent, colour: getComputedStyle(e).color })))
-      if (none.length) ctx.check(none.every((x) => x.shown === '—' && x.said === 'none'), `the empty token: "—" shown, "none" said (${none.length} in the Bhāva focus)`)
+      // The empty token (W15) on a bhāva the engine leaves empty (no body in its sign): its Occupants row shows `—`, says
+      // "none", and so does every empty value of the focus. Port-C detail-QA overview-16: this read house 1, which has
+      // no empty value in this chart, and checked only where it found one, so it never ran.
+      const emptyH = [...Array(12).keys()].map((i) => i + 1).find((h) => !Object.values(engine.bodies).some((b) => b.sign === (engine.lagna.sign + h - 1) % 12))
+      await ins.getByRole('button', { name: /^Clear/ }).click()
+      await ins.locator('.ins-h .v', { hasText: 'None' }).waitFor()
+      await canvas(page).locator(`figure.chart[data-chart-id="ov-D1"] polygon.cell-hit[aria-label^="House ${emptyH},"]`).focus()
+      await page.keyboard.press('Enter')
+      await ins.locator('.hero .nm .en', { hasText: `house ${emptyH}` }).waitFor({ timeout: 3_000 })
+      await page.waitForTimeout(80)
+      const none = await ins.evaluate((el) => {
+        const occ = [...el.querySelectorAll('dl.kv > dt')].find((dt) => dt.textContent.trim() === 'Occupants')?.nextElementSibling ?? null
+        return {
+          kind: el.querySelector('.ins-h .v')?.textContent.trim() ?? null,
+          house: el.querySelector('.hero .nm .en')?.textContent ?? null,
+          occ: occ?.querySelector('.none') ? occ.textContent : null,
+          all: [...el.querySelectorAll('.none')].map((e) => ({ shown: e.querySelector('[aria-hidden="true"]')?.textContent ?? null, said: e.querySelector('.visually-hidden')?.textContent ?? null })),
+        }
+      })
+      ctx.check(
+        emptyH !== undefined && none.kind === 'Bhāva' && none.house === `house ${emptyH}` && none.occ !== null && none.all.length >= 1 && none.all.every((x) => x.shown === '—' && x.said === 'none'),
+        `the empty token: Bhāva ${emptyH ?? '(no empty house)'}, empty in the engine's chart, shows "—" and says "none" in its Occupants row (${none.occ === null ? 'no empty token there' : `“${none.occ}”`}; ${none.all.length} in the focus: ${none.all.map((x) => `“${x.shown}” said “${x.said}”`).join(', ')}; focus ${none.kind}, ${none.house})`,
+      )
       await ins.getByRole('button', { name: /^Clear/ }).click()
       await ins.locator('.ins-h .v', { hasText: 'None' }).waitFor()
       await audit('no focus (birth facts, pañcāṅga), IAST')
@@ -3905,11 +3979,12 @@ export async function run(ctx) {
       // (`vargas.D1.<P>.dignity`), the D9 cell the D9 sign (`vargas.D9.<P>`); a lone `—` (a node's Owns or Dignity, a
       // kāraka outside the scheme) states nothing at any birth time; the State cell the keys by which a tag can come or
       // go, each the graha's own (R / St the motion, Vg the vargottama, C the combust flag, Yd the yuddha entries; W8:
-      // this read the whole dignity record for C and Yd, for any graha with a combustion orb).
+      // this read the whole dignity record for C and Yd, for any graha with a combustion orb). A mean node's daily
+      // motion is the same all day (IN-bhavesha §9.1), so its Motion / day is not greyed.
       const COLS = ['rasi', 'lon', 'nak', 'lord', 'bhava', 'dig', 'state', 'karaka', 'owns', 'd9', 'mot']
       const want = (p, col, cell) => {
         if (col === 'lon') return true
-        if (col === 'mot') return p !== 'As'
+        if (col === 'mot') return p !== 'As' && !(eng.nodes === 'mean' && (p === 'Ra' || p === 'Ke'))
         if (cell && cell.text === '—' && (col === 'dig' || col === 'owns' || col === 'karaka')) return false
         const keys =
           p === 'As'
@@ -4294,11 +4369,14 @@ export async function run(ctx) {
         `unknown time, Mo focused: the hero's range over the day with the drawn arrow (“${heroArc.text}”${heroArc.svg ? '' : ', no SVG arrow'}${heroArc.arrow ? ', a text arrow' : ''})`,
       )
       // The hero's subline never states a birth-time fact as certain (cohesion U3-q1 item 1: `Waning · 0.4% lit at birth`
-      // under a dotted position line, its `.vy` class drawing nothing): each figure the birth time decides is dotted
-      // (the subline's ink is already the grey), titled and said; the Moon's phase is the working moment's (`lit at local
-      // noon`), its porthole "Moon at the working moment"; the waxing word by its key (`bodies.Mo.phase`); a combustion
-      // dial's distance likewise, its orb by the combustion record's key (`dignity`); one line, at 1440 and 1280.
+      // under a dotted position line, its `.vy` class drawing nothing) and gives no noon figure (R-K, R-U): the Moon's
+      // illumination, which the engine gives no day range of, reads `undetermined` in the Varies mark (dotted, titled,
+      // the word its own screen-reader words) and no porthole is drawn (a disc lit at one moment is the noon figure); the
+      // waxing word by its key (`bodies.Mo.phase`), dotted and said where open. A combustion dial's distance is the day's
+      // range of |e| (the From Sun row's own, U3 §3.1), plain, holding the engine's distance at each half hour of the
+      // day; its orb by the per-graha orb key; the dial says the range. One line, at 1440 and 1280.
       const dial = ['Ju', 'Sa', 'Ma', 'Ve', 'Me'].find((p) => eng.orbs[p] !== null && eng.orbs[p] !== undefined)
+      const sunDay = await sunDistancesOverDay(page, UT_NAME, [...new Set(['Mo', 'Ju', ...(dial ? [dial] : [])])])
       const heroSubFacts = () =>
         ins.evaluate((el) => {
           const sub = el.querySelector('.hero .pos-sub[data-sub]')
@@ -4330,18 +4408,20 @@ export async function run(ctx) {
           await ins.locator(`.hero .pos-sub[data-sub="${code === 'Mo' ? 'phase' : 'sun'}"]`).waitFor()
           await page.evaluate(() => document.fonts.ready)
           const hs = await heroSubFacts()
-          const allMarked = hs.figs.length > 0 && hs.figs.every((x) => x.dotted && x.titled) && hs.said.length > 0 && hs.said.every((x) => x === ', varies with birth time') && !/underline/.test(hs.lineRule ?? '')
+          // every greyed figure dotted and titled; the "varies" words after each but R-U's `undetermined`; no rule on the line
+          const marksOk = (n) => hs.figs.every((x) => x.dotted && x.titled) && hs.said.length === n && hs.said.every((x) => x === ', varies with birth time') && !/underline/.test(hs.lineRule ?? '')
           if (code === 'Mo') {
             const waxMarked = hs.figs.some((x) => /^Wa(x|n)ing$/.test(x.t))
             ctx.check(
               hs.kind === 'phase' &&
-                /^Wa(x|n)ing · \d+\.\d% lit at (local noon|sunrise)$/.test(hs.text ?? '') &&
-                allMarked &&
-                hs.figs.some((x) => /^\d+\.\d%$/.test(x.t)) &&
+                /^Wa(x|n)ing · illumination undetermined$/.test(hs.text ?? '') &&
+                hs.figs.filter((x) => x.t === 'undetermined').length === 1 &&
+                hs.figs.length === 1 + (waxMarked ? 1 : 0) &&
+                marksOk(waxMarked ? 1 : 0) &&
                 waxMarked === k.has('bodies.Mo.phase') &&
                 hs.lines === 1 &&
-                /^Moon at the working moment \((local noon|sunrise)\): wa(x|n)ing, \d+\.\d percent lit$/.test(hs.label ?? ''),
-              `unknown time at ${w}, Mo focused: the phase line is the working moment's (“${hs.text}”, ${hs.lines} line), its figures dotted and titled (${hs.figs.map((x) => `${x.t}${x.dotted ? ' dotted' : ''}${x.titled ? ' titled' : ''}`).join(', ')}; the waxing word ${waxMarked ? 'marked' : 'plain'}, bodies.Mo.phase ${k.has('bodies.Mo.phase') ? 'open' : 'certain'}), said ${hs.said.length}×; the porthole “${hs.label}”`,
+                hs.label === null,
+              `unknown time at ${w}, Mo focused: the phase line gives no noon figure (R-K, R-U): “${hs.text}”, ${hs.lines} line, the illumination undetermined in the Varies mark (${hs.figs.map((x) => `${x.t}${x.dotted ? ' dotted' : ''}${x.titled ? ' titled' : ''}`).join(', ')}; the waxing word ${waxMarked ? 'marked' : 'plain'}, bodies.Mo.phase ${k.has('bodies.Mo.phase') ? 'open' : 'certain'}), said ${hs.said.length}×; ${hs.label === null ? 'no porthole' : `a porthole “${hs.label}”`}`,
             )
           } else {
             // The orb by the engine's per-graha orb key (W8; the stale requirement read the whole combustion record,
@@ -4349,15 +4429,22 @@ export async function run(ctx) {
             // constant except through a Mercury or Venus station under the retrograde orbs).
             const orbKey = `dignity.combustion.${code}.orb`
             const orbMarked = hs.figs.some((x) => /^\d+(\.\d+)?°$/.test(x.t))
+            // one line (U3 §3.1), `orb` and its figure joined by a no-break space. This check reads the line's format
+            // only and takes either form, `from the Sun` or `from Sun`: which form a width must show (the whole line
+            // fits the hero's text column, `from the Sun`, else `from Sun`) is shell.mjs `sunRung`'s check
+            const line = /^(\S+) from (?:the )?Sun · orb\s(\d+(?:\.\d+)?)°$/.exec(hs.text ?? '')
+            const ends = /^(\d+)°(\d\d)′–(\d+)°(\d\d)′$/.exec(line?.[1] ?? '')
+            const said = ends ? `${GRAHA_EN[code]} ${+ends[1]} degrees ${+ends[2]} minutes to ${+ends[3]} degrees ${+ends[4]} minutes from the Sun over the birth day; combustion orb ${line[2]} degrees` : null
             ctx.check(
               hs.kind === 'sun' &&
-                /^\d+°\d\d′ from the Sun · orb \d+(\.\d+)?°$/.test(hs.text ?? '') &&
-                allMarked &&
-                /^\d+°\d\d′$/.test(hs.figs[0]?.t ?? '') &&
+                !!line &&
+                holdsDay(line[1], sunDay[code]) &&
+                hs.figs.length === (orbMarked ? 1 : 0) &&
+                marksOk(orbMarked ? 1 : 0) &&
                 orbMarked === k.has(orbKey) &&
                 hs.lines === 1 &&
-                / from the Sun at the working moment \((local noon|sunrise)\); combustion orb /.test(hs.label ?? ''),
-              `unknown time at ${w}, ${code} focused: the combustion line's distance dotted and titled, its orb ${orbMarked ? 'marked' : 'plain'} by its own key (${orbKey} ${k.has(orbKey) ? 'open' : 'certain'}; the dignity record ${k.has('dignity') ? 'open' : 'certain'}) (“${hs.text}”, ${hs.lines} line; ${hs.figs.map((x) => `${x.t}${x.dotted ? ' dotted' : ''}${x.titled ? ' titled' : ''}`).join(', ')}); the dial “${hs.label}”`,
+                hs.label === said,
+              `unknown time at ${w}, ${code} focused: the combustion line's distance is the day's range, plain, holding the engine's ${sampledSpan(sunDay[code])} at each half hour; its orb ${orbMarked ? 'marked' : 'plain'} by its own key (${orbKey} ${k.has(orbKey) ? 'open' : 'certain'}; the dignity record ${k.has('dignity') ? 'open' : 'certain'}) (“${hs.text}”, ${hs.lines} line; ${hs.figs.map((x) => `${x.t}${x.dotted ? ' dotted' : ''}${x.titled ? ' titled' : ''}`).join(', ') || 'nothing greyed'}; the subline \`${hs.kind}\`, ${hs.said.length} varies words said, its rule ${hs.lineRule ?? 'none'}); the dial “${hs.label}”`,
             )
           }
           const hst = await stubAudit(page)
@@ -4398,11 +4485,12 @@ export async function run(ctx) {
         eng.retro.Ju && eng.retro.Ra && !eng.retro.Mo && arcWrong.length === 0,
         `unknown time: the hero's range runs in the order of the day, a retrograde graha and the node backwards (${arcRead.join('; ')})${arcWrong.length ? `; wrong: ${arcWrong.join('; ')}` : ''}`,
       )
-      // W8 (U3-f2 QA item 1): the hero's position greys its two parts by their own facts, never whole by `unknown`: the
-      // degrees always (the working moment's, continuous), the sign by the point's sign key (`bodies.<P>.sign`), so
-      // Jupiter's Le (Le 9°12′–9°05′) and the Sun's Pi (1°45′–2°45′), certain all day, keep their ink beside dotted
-      // degrees, as the Bhāva row and the table's Rāśi cell state them; the Moon's sign (Aq, Pi from 20:04) is dotted.
-      // Each greyed part is dotted, titled and said on its own; the plain sign keeps the position's second ink.
+      // W8 and R-K (U3-f2 QA item 1; SCOPE R-K): the hero's position is its sign alone under an unknown time, greyed by
+      // the point's sign key (`bodies.<P>.sign`), never whole by `unknown`: Jupiter's Le (Le 9°12′–9°05′) and the Sun's
+      // Pi (1°45′–2°45′), certain all day, keep their ink, as the Bhāva row and the table's Rāśi cell state them; the
+      // Moon's sign (Aq, Pi from 20:04) is dotted, titled and said. No degree stands in the position: the working
+      // moment's degrees would be a noon value printed as known, so the longitude is the day's range under it
+      // (`pos-sub`, checked above).
       const heroPos = []
       const heroWrong = []
       for (const code of ['Ju', 'Su', 'Mo']) {
@@ -4424,15 +4512,19 @@ export async function run(ctx) {
             }
           }
           const kids = [...pos.children].filter((x) => !x.classList.contains('visually-hidden'))
-          return { line: getComputedStyle(pos).textDecorationLine, whole: pos.classList.contains('vy'), sign: part(kids[0]), deg: part(kids[1]) }
+          const c = pos.cloneNode(true)
+          c.querySelectorAll('.visually-hidden').forEach((e) => e.remove())
+          // the subline's ink, the grey a greyed sign shares (a plain sign keeps the position's second ink)
+          const sub = el.querySelector('.hero .pos-sub')
+          return { line: getComputedStyle(pos).textDecorationLine, whole: pos.classList.contains('vy'), parts: kids.length, text: c.textContent.replace(/\s+/g, ' ').trim(), sign: part(kids[0]), subInk: sub ? getComputedStyle(sub).color : null }
         })
         const signKey = `bodies.${code}.sign`
-        heroPos.push(`${code} “${r.sign.t}”${r.sign.marked ? ' dotted' : ' plain'} “${r.deg.t}”${r.deg.marked ? ' dotted' : ' plain'}`)
-        if (r.whole || /underline/.test(r.line) || r.sign.marked !== k.has(signKey) || !r.sign.ok || !r.deg.marked || !r.deg.ok || !/^\d+°\d\d′\d\d″$/.test(r.deg.t) || r.sign.marked !== (r.sign.ink === r.deg.ink)) heroWrong.push(`${code} (${signKey} ${k.has(signKey) ? 'open' : 'certain'}): ${JSON.stringify(r)}`)
+        heroPos.push(`${code} “${r.text}”${r.sign.marked ? ' dotted' : ' plain'}`)
+        if (r.whole || /underline/.test(r.line) || r.parts !== 1 || /\d/.test(r.text) || r.sign.marked !== k.has(signKey) || !r.sign.ok || r.subInk === null || r.sign.marked !== (r.sign.ink === r.subInk)) heroWrong.push(`${code} (${signKey} ${k.has(signKey) ? 'open' : 'certain'}): ${JSON.stringify(r)}`)
       }
       ctx.check(
         !k.has('bodies.Ju.sign') && !k.has('bodies.Su.sign') && k.has('bodies.Mo.sign') && heroWrong.length === 0,
-        `unknown time: the hero's sign marked by its own key and its degrees always, each dotted, titled and said (${heroPos.join('; ')})${heroWrong.length ? `; wrong: ${heroWrong.join(' | ')}` : ''}`,
+        `unknown time: the hero's position is its sign alone, no degree (R-K), the sign marked by its own key, dotted, titled and said where open (${heroPos.join('; ')})${heroWrong.length ? `; wrong: ${heroWrong.join(' | ')}` : ''}`,
       )
       // W8: puṣkara-navāṃśa membership is marked point by point, never by the whole special-points record's `points`: by
       // each point's own key (`points.pushkara.<P>`) where the engine keys it per point, else a graha's by its D9 key
@@ -4510,15 +4602,17 @@ export async function run(ctx) {
       // W8 (U3-f2 QA items 1–4): the From Sun, Bhāva, Avasthā, Motion and Latitude rows grey each part by the key of the
       // fact it states (planetFacts `cellVaryKeys`, `stateTagVaryKeys`, `orbVaryKey`, `avasthaVaryKey`), never the row
       // whole: on this day the Moon enters combustion (its `combust` dotted, its `orb 12°`, the rule's constant, plain),
-      // Jupiter's `clear of 11° orb` and `retrograde` are plain (certain all day), the Sun's `Mīna · lord Ju`, Bālādi
+      // Jupiter's `clear of 11° orb` and `retrograde` are plain (certain all day); under R-K a distance from the Sun is the
+      // day's range (plain, holding the engine's distance at each half hour) and Jupiter's daily motion, which the engine
+      // gives no day range of, reads `undetermined` in the Varies mark (R-U: the word is its own screen-reader words); the Sun's `Mīna · lord Ju`, Bālādi
       // Mṛta and Jāgradādi Svapna are plain beside its dotted bhāva, Dīptādi (`bphs45`: Dīna, Vikala once the Moon joins
-      // it) and Tārā, and a node's latitude (the literal 0) is plain. The Latitude's figure is greyed exactly where the
-      // engine's latitude range over the day (unknown-time §8 `latLo`, `latHi`) reads otherwise at the shown second, its
-      // side where the range crosses the ecliptic (residue item 1, W14: the Sun's −0.19″ … −0.05″ reads `0°00′00″ on the
-      // ecliptic` all day, plain; the row was dotted whole because the arcs had no latitude; Jupiter's +1°19′01″ …
-      // +1°19′03″ is dotted in its figure, `north of ecliptic` all day). Every greyed
-      // part is dotted and says "varies"; the expected marks come from the engine's keys, the day's facts asserted too.
-      const fig = /^\d+°\d\d′\d\d″$/
+      // it) and Tārā, and a node's latitude (`a node: on the ecliptic`) is plain. The Latitude is the engine's range over
+      // the day (unknown-time §8 `latLo` to `latHi`, each at the angle rule; IN-bhavesha §6.9 T-STATE, S17-A5: never the
+      // noon `bodies.<P>.lat`), one value where both ends print alike, its side where the range crosses the ecliptic
+      // (residue item 1, W14: the Sun's −0.19″ … −0.05″ reads `0°00′00″ on the ecliptic` all day, plain; Jupiter's
+      // `+1°19′01″ to +1°19′03″` is dotted as one figure, `north of ecliptic` all day plain). Every greyed
+      // part is dotted and says "varies" (`undetermined` says it in its word); the expected marks come from the engine's
+      // keys, the day's facts asserted too.
       const w8 = []
       const w8Wrong = []
       // the latitude's whole seconds at both ends of the day (the angle rule truncates toward zero, so 0 for both of the
@@ -4533,15 +4627,15 @@ export async function run(ctx) {
         await focusGraha(code)
         const r = await kvRuns(ins, key)
         w8.push(`${code} ${key} “${r?.words}”${r?.whole ? ' greyed whole' : ''} [${r?.marked.join(' | ')}]`)
-        if (!r || r.whole || !r.ruled || !r.said) w8Wrong.push(`${code} ${key}: ${JSON.stringify(r)}`)
+        if (!r || r.whole || !r.ruled || r.unsaid.some((t) => t !== 'undetermined')) w8Wrong.push(`${code} ${key}: ${JSON.stringify(r)}`)
         return r ?? { whole: true, words: '', marked: [], states: [] }
       }
       const moSun = await w8Row('Mo', 'From Sun')
       const moWant = ['combust', ...(k.has('dignity.combustion.Mo.orb') ? ['12°'] : [])]
-      if (!/^\d+°\d\d′\d\d″ combust · orb 12°$/.test(moSun.words) || !fig.test(moSun.marked[0] ?? '') || moSun.marked.slice(1).join() !== moWant.join()) w8Wrong.push(`Mo From Sun: marked ${moSun.marked.join(' | ')}, want the distance, ${moWant.join(', ')}`)
+      if (!holdsDay(/^(\S+) · combust · orb 12°$/.exec(moSun.words)?.[1], sunDay.Mo) || moSun.marked.join() !== moWant.join()) w8Wrong.push(`Mo From Sun: “${moSun.words}” marked ${moSun.marked.join(' | ')}, want the day's range plain, holding the engine's ${sampledSpan(sunDay.Mo)}, and ${moWant.join(', ')} marked`)
       const juSun = await w8Row('Ju', 'From Sun')
       const juWant = [...(k.has('dignity.combustion.Ju') ? ['clear of'] : []), ...(k.has('dignity.combustion.Ju.orb') ? ['11°'] : [])]
-      if (!/^\d+°\d\d′\d\d″ clear of 11° orb$/.test(juSun.words) || !fig.test(juSun.marked[0] ?? '') || juSun.marked.slice(1).join() !== juWant.join()) w8Wrong.push(`Ju From Sun: marked ${juSun.marked.join(' | ')}, want the distance${juWant.length ? `, ${juWant.join(', ')}` : ' alone'}`)
+      if (!holdsDay(/^(\S+) · clear of 11° orb$/.exec(juSun.words)?.[1], sunDay.Ju) || juSun.marked.join() !== juWant.join()) w8Wrong.push(`Ju From Sun: “${juSun.words}” marked ${juSun.marked.join(' | ')}, want the day's range plain, holding the engine's ${sampledSpan(sunDay.Ju)}${juWant.length ? `, and ${juWant.join(', ')} marked` : ', nothing marked'}`)
       const suBh = await w8Row('Su', 'Bhāva')
       const suBhWant = k.has('bodies.Su.sign') ? ['Mīna', 'lord Ju'] : []
       const suBhNum = /^(\d+) Mīna · lord Ju\b/.exec(suBh.words)?.[1]
@@ -4568,24 +4662,32 @@ export async function run(ctx) {
       const taraVy = suAv.marked.includes('Tārā Janma')
       if (suAv.states.length < 2 || avWrong.length || taraVy !== k.has('tara.Su') || !suAv.states.some((s) => s.scheme === 'Bālādi' && s.name === 'Mṛta' && !s.vy)) w8Wrong.push(`Su Avasthā: ${suAv.states.map((s) => `${s.scheme} ${s.name}${s.vy ? ' greyed' : ''}`).join(', ')}; Tārā ${taraVy ? 'greyed' : 'plain'}`)
       const juMo = await w8Row('Ju', 'Motion')
-      const juMoWant = k.has('bodies.Ju.motion') ? ['retrograde'] : []
-      if (!/^[−+-]?\d+°\d\d′\d\d″ per day · retrograde$/.test(juMo.words) || !/^[−+-]?\d+°\d\d′\d\d″$/.test(juMo.marked[0] ?? '') || juMo.marked.slice(1).join() !== juMoWant.join()) w8Wrong.push(`Ju Motion: marked ${juMo.marked.join(' | ')}`)
+      const juMoWant = ['undetermined', ...(k.has('bodies.Ju.motion') ? ['retrograde'] : [])]
+      if (juMo.words !== 'undetermined · retrograde' || juMo.marked.join() !== juMoWant.join()) w8Wrong.push(`Ju Motion: “${juMo.words}” marked ${juMo.marked.join(' | ')}, want ${juMoWant.join(', ')}`)
       const raLat = await w8Row('Ra', 'Latitude')
-      if (raLat.words !== '0°00′00″ on the ecliptic' || raLat.marked.length) w8Wrong.push(`Ra Latitude: “${raLat.words}” [${raLat.marked.join(' | ')}]`)
+      if (raLat.words !== 'a node: on the ecliptic' || raLat.marked.length) w8Wrong.push(`Ra Latitude: “${raLat.words}” [${raLat.marked.join(' | ')}]`)
       const suLat = await w8Row('Su', 'Latitude')
       if (suLat.words !== '0°00′00″ on the ecliptic' || suLat.whole || suLat.marked.length) w8Wrong.push(`Su Latitude: “${suLat.words}”${suLat.whole ? ' greyed whole' : ''} [${suLat.marked.join(' | ')}]`)
-      const juLat = await w8Row('Ju', 'Latitude')
-      const juFig = /^(\+\d+°\d\d′\d\d″) north of ecliptic$/.exec(juLat.words)?.[1]
-      if (!juFig || juLat.marked.join(' | ') !== juFig) w8Wrong.push(`Ju Latitude: “${juLat.words}” [${juLat.marked.join(' | ')}], want its figure alone`)
-      // the Moon's −2°22′35″ … −1°03′55″ (truncated) moves at the second: its figure dotted, `south of ecliptic` all day plain
-      const moLat = await w8Row('Mo', 'Latitude')
-      const moFig = /^(−\d+°\d\d′\d\d″) south of ecliptic$/.exec(moLat.words)?.[1]
-      if (!moFig || moLat.marked.join(' | ') !== moFig) w8Wrong.push(`Mo Latitude: “${moLat.words}” [${moLat.marked.join(' | ')}], want its figure alone`)
+      // an end of the day's latitude at the angle rule (truncated toward zero to the second, its sign written)
+      const latAt = (x) => {
+        const t = Math.trunc(Math.abs(x) * 3600)
+        return `${t === 0 ? '' : x < 0 ? '−' : '+'}${Math.floor(t / 3600)}°${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}′${String(t % 60).padStart(2, '0')}″`
+      }
+      // Jupiter's and the Moon's ends print apart: the day's range from the engine's ends, dotted as one figure, the side
+      // plain (the Moon's −2°22′35″ to −1°03′55″, truncated, south all day)
+      for (const [code, side] of [
+        ['Ju', 'north'],
+        ['Mo', 'south'],
+      ]) {
+        const r = await w8Row(code, 'Latitude')
+        const fig = `${latAt(eng.arcs[code]?.latLo)} to ${latAt(eng.arcs[code]?.latHi)}`
+        if (r.words !== `${fig} ${side} of ecliptic` || r.marked.join(' | ') !== fig) w8Wrong.push(`${code} Latitude: “${r.words}” [${r.marked.join(' | ')}], want the day's range “${fig}” dotted, “${side} of ecliptic” plain`)
+      }
       const latRange = (code) => `${code} ${(eng.arcs[code]?.latLo * 3600).toFixed(4)}″ … ${(eng.arcs[code]?.latHi * 3600).toFixed(4)}″`
       w8.push(`latitude ranges ${['Su', 'Mo', 'Ju'].map(latRange).join(', ')}`)
       ctx.check(
         k.has('dignity.combustion.Mo') && !k.has('dignity.combustion.Mo.orb') && !k.has('dignity.combustion.Ju') && !k.has('bodies.Su.sign') && !k.has('avasthas.baladi.Su') && k.has('tara.Su') && !k.has('bodies.Ju.motion') && eng.retro.Ju && !latVaries('Su') && latVaries('Mo') && latVaries('Ju') && w8Wrong.length === 0,
-        `unknown time: the From Sun, Bhāva, Avasthā, Motion and Latitude rows grey each part by its own key, dotted and said (${w8.join('; ')})${w8Wrong.length ? `; wrong: ${w8Wrong.join(' | ')}` : ''}`,
+        `unknown time: the From Sun, Bhāva, Avasthā, Motion and Latitude rows grey each part by its own key, dotted and said, no noon distance or motion (R-K, R-U) (${w8.join('; ')})${w8Wrong.length ? `; wrong: ${w8Wrong.join(' | ')}` : ''}`,
       )
       // W14: the birth pañcāṅga's Sunrise row marks the time alone. The time is the birth's Vedic day's sunrise, which the
       // birth time decides (`panchanga.sun`: before 06:19 the 15th's 06:19:54, after it the 16th's 06:19:15); the
@@ -4870,6 +4972,8 @@ export async function run(ctx) {
           lord,
           lordHouse: c.houses.houseOf[lord],
           lordCombust: c.dignity.combustion[lord]?.combust === true,
+          // the lord's longitude over the day (UT-8), which its row gives as a range (R-K)
+          lordArc: c.unknownTime?.arcs?.[lord] ?? null,
           occupants: G.filter((p) => c.bodies[p].sign === sign),
           full: aspects.filter((a) => a.grade === 1).length,
           partial: aspects.filter((a) => a.grade < 1).length,
@@ -4893,7 +4997,7 @@ export async function run(ctx) {
       }, UT_NAME)
       const bk = new Set(bhEng.keys)
       const bhMarks = () =>
-        ins.locator('.ins-view').evaluate((root) => {
+        ins.locator('.ins-view').evaluate((root, undetTitle) => {
           const seen = (x) => {
             const c = x.cloneNode(true)
             c.querySelectorAll('.visually-hidden').forEach((e) => e.remove())
@@ -4912,7 +5016,8 @@ export async function run(ctx) {
                 whole: v.tagName === 'DD',
                 t: seen(v),
                 dotted: cs.textDecorationLine.includes('underline') && cs.textDecorationStyle === 'dotted',
-                titled: v.getAttribute('title') === 'The birth time is unknown: this is the working chart’s value, and it changes with the birth time.',
+                // a value shown, the varies mark's title; R-U's `undetermined` (no value shown), its own
+                titled: v.getAttribute('title') === (seen(v) === 'undetermined' ? undetTitle : 'The birth time is unknown: this is the working chart’s value, and it changes with the birth time.'),
               }
             }),
             said: [...root.querySelectorAll('.visually-hidden')].filter((h) => h.textContent === ', varies with birth time').length,
@@ -4935,7 +5040,7 @@ export async function run(ctx) {
               return { t: m.textContent.trim(), ruled }
             })(),
           }
-        })
+        }, UNDETERMINED_VALUE_TITLE)
       // under an unknown time house 1's name reads `House 1 (varies with birth time), Mīna …` (labels.ts houseLabel)
       const house1 = 'figure.chart[data-chart-id="ov-D1"] polygon.cell-hit:is([aria-label^="House 1,"], [aria-label^="House 1 ("])'
       await canvas(page).locator(house1).focus()
@@ -4948,16 +5053,21 @@ export async function run(ctx) {
         const by = (at) => bm.marks.filter((m) => m.at === at).map((m) => m.t)
         const wholeRows = bm.marks.filter((m) => m.whole).map((m) => m.at.replace(/^dd /, ''))
         const lordParts = by('dd Lord')
+        // the lord's longitude over the day as its row writes it (R-K: never the working moment's), from the engine's ends
+        const lordRange = bhEng.lordArc && bhEng.lordArc.stations.length === 0 ? `${arcEnd(bhEng.lordArc.startLon)} ${arcEnd(bhEng.lordArc.endLon)}` : null
         const want = {
           // the sign (`lagna`): the hero's three flex items, the Bhāva chip, the lord in its row and its chip
           pos: 3,
+          // the cusp: `undetermined` (R-U: the engine gives no day range of the Lagna, so none of its degree)
           sub: 1,
-          // the lord, its bhāva, its position (sign and degrees, one mark) and its combust flag: the lord's position and
-          // flag follow the Lagna as its name does (residue item 3, W14: another hour gives another lord standing
-          // elsewhere; this asked for the lord's own sign key, which left `Aq` plain beside the Birth block's dotted one)
+          // the lord, its bhāva, its position (its range over the day, one mark: R-K) and its combust flag: the lord's
+          // position and flag follow the Lagna as its name does (residue item 3, W14: another hour gives another lord
+          // standing elsewhere; this asked for the lord's own sign key, which left `Aq` plain beside the Birth block's
+          // dotted one)
           lord: 3 + (bhEng.lordCombust ? 1 : 0),
-          // the Partial row is no longer greyed whole: its grades are one mark and its note keeps its ink (residue item 5)
-          whole: ['Occupants', 'Full dṛṣṭi', 'Span', 'Calita'],
+          // the Partial row is no longer greyed whole: its grades are one mark and its note keeps its ink (residue item 5);
+          // the Span is `undetermined` (R-U), one mark inside its row, not the row greyed whole
+          whole: ['Occupants', 'Full dṛṣṭi', 'Calita'],
           partial: bhEng.partialText || '—',
           chips: 1 + 2 + bhEng.occupants.length,
           // the note's `No full dṛṣṭi falls on <sign>.` (W17, the Graha focus's sentence): the sentence where a full dṛṣṭi
@@ -4968,9 +5078,10 @@ export async function run(ctx) {
         const wrongBh = []
         if (!['lagna', 'houses', 'ashtakavarga'].every((k) => bk.has(k))) wrongBh.push(`keys ${['lagna', 'houses', 'ashtakavarga'].filter((k) => !bk.has(k)).join(', ')} not listed`)
         if (by('pos').length !== want.pos) wrongBh.push(`hero ${by('pos').join(' | ')}`)
-        if (by('pos-sub').length !== want.sub || !/^[A-Z][a-z] \d+°\d\d′$/.test(by('pos-sub')[0] ?? '')) wrongBh.push(`cusp ${by('pos-sub').join(' | ')}`)
-        if (lordParts.length !== want.lord || lordParts[0] !== bhEng.lord || lordParts[1] !== String(bhEng.lordHouse) || !/^[A-Z][a-z] \d+°\d\d′$/.test(lordParts[2] ?? '') || (bhEng.lordCombust && lordParts[3] !== 'combust')) wrongBh.push(`Lord ${lordParts.join(' | ')}`)
+        if (by('pos-sub').join() !== 'undetermined') wrongBh.push(`cusp ${by('pos-sub').join(' | ')}, want undetermined`)
+        if (lordParts.length !== want.lord || lordParts[0] !== bhEng.lord || lordParts[1] !== String(bhEng.lordHouse) || lordRange === null || lordParts[2] !== lordRange || (bhEng.lordCombust && lordParts[3] !== 'combust')) wrongBh.push(`Lord ${lordParts.join(' | ')}, want ${bhEng.lord} | ${bhEng.lordHouse} | ${lordRange ?? 'a range (the engine gives no arc without stations)'}${bhEng.lordCombust ? ' | combust' : ''}`)
         if (wholeRows.join() !== want.whole.join()) wrongBh.push(`whole rows ${wholeRows.join(', ')}`)
+        if (by('dd Span').join() !== 'undetermined') wrongBh.push(`Span ${by('dd Span').join(' | ')}, want undetermined`)
         if (by('dd Partial').join(' | ') !== want.partial || (bhEng.partial > 0 && bm.partialNote?.ruled !== false)) wrongBh.push(`Partial ${by('dd Partial').join(' | ')}, want ${want.partial}; note ${JSON.stringify(bm.partialNote)}`)
         // the Calita row is marked whole (`houses`), so its one mark's words are the row's (residue item 4)
         if (by('dd Calita').join(' | ') !== bhEng.calita) wrongBh.push(`Calita “${by('dd Calita').join(' | ')}”, want “${bhEng.calita}”`)
@@ -4992,7 +5103,7 @@ export async function run(ctx) {
       await ctx.setTheme('parchment-light')
 
       // W18 (w2r #16): in Devanagari the dotted rules of the inspector run whole under the matras, clear of them, and
-      // inside their rows (the Birth block's Lagna under मृगशिरा, its lords बु and कुं, the Roles chips; the Bhāva focus's
+      // inside their rows (the Birth block's Lagna मि, its lord बु and the lord's कुं, the Roles chips; the Bhāva focus's
       // lord): the shared depth (base.css `.vy`, 0.42em), read from device pixels (lib/varies.mjs), at 1440 in both
       // themes. A mark that wraps is left out (its rule is read on one line), and so is one above its value's last line
       // (the band read under it would reach the next line's rule).
@@ -5134,7 +5245,8 @@ export async function run(ctx) {
             chipSeen.some((x) => /^bhava “Lord /.test(x)) && chipSeen.some((x) => /^graha “Aspects /.test(x)) && chipOff.length === 0,
             `W18, unknown time in Devanagari (1440 ${theme.replace('parchment-', '')}): in every Related chip holding a Devanagari mark the rules lie on one device row, whole, clear of the matras and inside the chip (${chipSeen.join('; ')})${chipOff.length ? `; wrong: ${chipOff.join(' | ')}` : ''}`,
           )
-          const names = ['मृगशिरा', 'बु', 'कुं']
+          // the Birth block's Lagna मि (its sign alone under R-K: no degree, no nakṣatra), its lord बु and the lord's कुं
+          const names = ['मि', 'बु', 'कुं']
           const missing = names.filter((w) => !seenHi.some((x) => x.includes(w)))
           ctx.check(
             seenHi.length > 0 && offHi.length === 0 && missing.length === 0,
@@ -5201,6 +5313,114 @@ export async function run(ctx) {
     }
     const left = await page.evaluate(async (name) => (await window.jyotish.listCharts()).value.filter((c) => c.name === name).length, UT_NAME)
     ctx.check(left === 0, `the temporary chart is deleted again (${left} left)`)
+  })
+
+  // C149 (unknown-time UT-8.1, U1 §10): under an unknown birth time the chart's ayanāṃśa is the working moment's value,
+  // and the engine's `unknownTime.ayanamsaRange` holds its least and greatest over the birth date. On Chennai 1974-08-23
+  // the range prints 23°30′27″ and 23°30′28″ (the value passes 23°30′28″ at about 11:14:32 IST): the header chip, the
+  // status bar's item and the inspector's birth Pañcāṅga each draw their value in the Varies mark, dotted, titled with
+  // the two values and heard as varying. On 1980-03-16 (the e2e chart's date) it prints 23°34′41″ all day, and each is
+  // plain. The printed ends are read from the engine through the API, and the spec's vector checked against them. Both
+  // charts are saved through the API, opened as a reload opens the last chart, and deleted again after.
+  await ctx.step('Overview: the chart ayanāṃśa under an unknown birth time is marked where the birth date prints two values (C149)', async () => {
+    const LAST_KEY = 'jyotish.ui.lastChartId.v1'
+    const AY = [
+      { name: 'E2E Overview ayanamsa varies', date: [1974, 8, 23], vector: ['23°30′27″', '23°30′28″'] },
+      { name: 'E2E Overview ayanamsa plain', date: [1980, 3, 16], vector: ['23°34′41″', '23°34′41″'] },
+    ]
+    const open = async (name) => {
+      const id = await page.evaluate(async (nm) => (await window.jyotish.listCharts()).value.find((c) => c.name === nm)?.id, name)
+      await page.evaluate(({ id, key }) => localStorage.setItem(key, id), { id, key: LAST_KEY })
+      await page.reload()
+      await page.locator('.chart-header .chart-name', { hasText: name }).waitFor()
+      await ctx.openTab('Overview')
+      await canvas(page).locator('table.planets tbody tr').first().waitFor()
+    }
+    // `degMinSec`: truncated to the whole arcsecond
+    const dms = (deg) => {
+      const t = Math.floor(deg * 3600)
+      return `${Math.floor(t / 3600)}°${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}′${String(t % 60).padStart(2, '0')}″`
+    }
+    const TITLE = (lo, hi) => `The birth time is unknown: this is the working chart’s value, and it changes with the birth time; over the birth date it is between ${lo} and ${hi}.`
+    try {
+      for (const c of AY) {
+        const eng = await page.evaluate(
+          async ({ name, date }) => {
+            const api = window.jyotish
+            const s = (await api.getSettings()).value
+            const input = { name, dateTime: { year: date[0], month: date[1], day: date[2], hour: 12, minute: 0, second: 0 }, place: { name: 'Chennai', lat: 13.08784, lon: 80.27847, elevation: 6, tz: 'Asia/Kolkata', countryCode: 'IN' }, timeMode: 'zone', offsetChoice: null, timeKnown: false }
+            const r = await api.computeChart({ input, settings: s.calc })
+            if (!r.ok) return { error: r.error.message }
+            const t = r.value.time
+            const resolved = { zone: t.zone, offsetMinutes: t.offsetMinutes ?? 0, offsetSource: t.offsetSource ?? 'iana', tzdataVersion: t.tzdataVersion, jdUt: t.jdUt, jdTt: t.jdTt, deltaTSeconds: t.deltaTSeconds ?? 0, jdConversion: t.jdConversion }
+            const sv = await api.saveChart({ input, resolved, settings: s.calc })
+            return { error: sv.ok ? null : sv.error.message, range: r.value.unknownTime?.ayanamsaRange ?? null, value: r.value.ayanamsa.displayDeg, display: s.calc.core.ayanamsa.display }
+          },
+          { name: c.name, date: c.date },
+        )
+        const ends = eng.range ? [dms(eng.range.lo), dms(eng.range.hi)] : null
+        const marked = !!ends && ends[0] !== ends[1]
+        ctx.check(
+          eng.error === null && eng.display === 'true' && !!ends && ends.join(' ') === c.vector.join(' ') && eng.range.lo <= eng.value && eng.value <= eng.range.hi,
+          `${c.date.join('-')}, time unknown: the chart is saved (${eng.error ?? 'ok'}) and the engine's ayanāṃśa range prints ${ends ? ends.join(' to ') : 'nothing'} (UT-8.1's vector ${c.vector.join(' to ')}), the working value ${dms(eng.value)} inside it`,
+        )
+        await open(c.name)
+        await setInspector(page, true)
+        const insClear = page.locator('aside.inspector .ins-clear')
+        if (await insClear.count()) await insClear.click()
+        await page.locator('aside.inspector [data-sec="panchanga"]').waitFor()
+        await page.evaluate(() => document.fonts.ready)
+        const read = await page.evaluate(() => {
+          // the text as seen (a degree's spoken words, `.visually-hidden`, left out) and as heard (`aria-hidden` left out)
+          const text = (el, drop) => {
+            const k = el.cloneNode(true)
+            for (const x of k.querySelectorAll(drop)) x.remove()
+            return k.textContent.replace(/\s+/g, ' ').trim()
+          }
+          const mark = (el) =>
+            [...(el?.querySelectorAll('.vy') ?? [])].map((m) => {
+              const cs = getComputedStyle(m)
+              return { seen: text(m, '.visually-hidden'), title: m.getAttribute('title') ?? '', dotted: cs.backgroundImage.includes('linear-gradient'), hidden: m.classList.contains('visually-hidden') }
+            })
+          const at = (label, el) => (el ? { label, seen: text(el, '.visually-hidden'), heard: text(el, '[aria-hidden="true"]'), title: el.getAttribute('title') ?? '', marks: mark(el) } : { label, missing: true })
+          const head = [...document.querySelectorAll('.chart-header')].find((x) => x.getClientRects().length > 0)
+          const st = document.querySelector('.status-bar [data-st="ayanamsa"]')
+          const dt = [...document.querySelectorAll('aside.inspector [data-sec="panchanga"] dt')].find((e) => e.textContent.trim() === 'Ayanāṃśa')
+          return {
+            fit: [...(head?.classList ?? [])].filter((x) => x !== 'idrow' && x !== 'chart-header').join(' ') || 'full',
+            stOut: !!st?.classList.contains('st-out'),
+            surfaces: [at('header chip', head?.querySelector('.hchip.ayan')), at('status bar item', st), at('birth Pañcāṅga', dt?.nextElementSibling)],
+          }
+        })
+        const want = marked ? TITLE(...ends) : null
+        // One heard order (U1 C149): the words once and last, after the kind where the surface prints it (the status
+        // bar's item and the birth Pañcāṅga: `… 28 seconds true, varies with birth time`), after the value on the chip,
+        // which prints no kind. The Pañcāṅga said `… 28 seconds, varies with birth time true` (r2-23).
+        const tail = (s) => `seconds${s.label === 'header chip' ? '' : ` ${eng.display}`}, varies with birth time`
+        const wrong = read.surfaces.filter((s) => {
+          if (s.missing) return true
+          if (!marked) return s.marks.length > 0 || s.heard.includes('varies')
+          const m = s.marks
+          // the chip's value is in its tooltip and its accessible name alone in a bare or stacked row, and its mark too
+          const hiddenOk = s.label === 'header chip' && (read.fit === 'bare' || read.fit === 'stacked')
+          return m.length !== 1 || m[0].title !== want || (!hiddenOk && (!m[0].dotted || m[0].hidden || m[0].seen !== dms(eng.value))) || !s.heard.endsWith(tail(s)) || s.heard.split('varies with birth time').length !== 2
+        })
+        ctx.check(
+          wrong.length === 0,
+          `${c.date.join('-')}, time unknown (header ${read.fit}${read.stOut ? '; the status item in the "+n" list' : ''}): the header chip, the status bar's item and the birth Pañcāṅga ${marked ? `draw ${dms(eng.value)} in the Varies mark, dotted, titled “…between ${ends[0]} and ${ends[1]}.” and heard as varying, the words last` : 'draw their value plain'} (${read.surfaces.map((s) => (s.missing ? `${s.label} MISSING` : `${s.label} “${s.seen}”${s.marks.length ? ` [${s.marks.map((m) => `${m.seen}${m.dotted ? ' dotted' : ''}${m.title === want ? ', titled' : ` “${m.title}”`}`).join('; ')}], heard “…${s.heard.slice(-48)}”` : ' plain'}`)).join('; ')})${wrong.length ? `; wrong: ${wrong.map((s) => s.label).join(', ')}` : ''}`,
+        )
+        await ctx.shot(`overview-ayanamsa-${marked ? 'varies' : 'plain'}-${c.date.join('-')}`, [page.locator('.idrow'), page.locator('.status-bar')])
+        await ctx.shot(`overview-ayanamsa-${marked ? 'varies' : 'plain'}-${c.date.join('-')}-panchanga`, page.locator('aside.inspector [data-sec="panchanga"]'))
+      }
+    } finally {
+      await page.evaluate(async (names) => {
+        const api = window.jyotish
+        for (const c of (await api.listCharts()).value.filter((x) => names.includes(x.name))) await api.deleteChart(c.id)
+      }, AY.map((c) => c.name))
+      await open(UT_E2E_CHART)
+    }
+    const left = await page.evaluate(async (names) => (await window.jyotish.listCharts()).value.filter((c) => names.includes(c.name)).length, AY.map((c) => c.name))
+    ctx.check(left === 0, `the temporary charts are deleted again (${left} left)`)
   })
 
   // W8 (U2 requests): a time-unknown chart whose Mercury is combust and retrograde on a fixed sign all day (Chennai,
@@ -5276,9 +5496,12 @@ export async function run(ctx) {
           const r = await api.computeChart({ input: { ...input, dateTime: { ...input.dateTime, hour, minute, second: 0 } }, settings: s })
           if (!r.ok) throw new Error(r.error.message)
           for (const [p, cb] of Object.entries(r.value.dignity.combustion)) (out[p] ??= new Set()).add(cb.combust)
+          ;(out.MeDistance ??= new Set()).add(r.value.dignity.combustion.Me.distanceDeg)
         }
         return Object.fromEntries(Object.entries(out).map(([p, v]) => [p, [...v]]))
       }, C3_NAME)
+      const meDistance = flags.MeDistance
+      delete flags.MeDistance
       const keyWrong = Object.entries(flags).filter(([p, v]) => k.has(`dignity.combustion.${p}`) !== v.length > 1)
       ctx.check(
         flags.Me?.length === 1 && flags.Me[0] === true && !k.has('dignity.combustion.Me') && keyWrong.length === 0,
@@ -5304,9 +5527,23 @@ export async function run(ctx) {
       const b = canvas(page).locator('button.row-btn[data-graha="Me"]')
       if ((await b.getAttribute('aria-pressed')) !== 'true') await b.click()
       await ins.locator('.ins-h .v', { hasText: 'Graha' }).waitFor({ timeout: 3_000 })
-      // W8 (U3-f2 QA item 1): the inspector's From Sun row states Me's `combust · orb 12°` plain (combust all day, the
-      // orb the rule's constant), only the distance from the Sun, continuous, greyed and dotted; at 1440 and 1280, both
-      // themes, a shot of the row
+      // W8 and R-U (U3-f2 QA item 1; U3 §3.1 "One distance from the Sun"): the inspector's From Sun row states Me's
+      // `combust · orb 12°` plain (combust all day, the orb the rule's constant); its distance from the Sun is no noon
+      // value (R-K) but the day's range of |e| from the engine's SU2 series over the birth day, plain (the same at every
+      // birth time), and `undetermined` in the Varies mark only where the engine gives no range. The series is asked
+      // here as the inspector asks it (instruments/suryantara/requests `seriesRequest`); the range must hold Me's
+      // distance at each half-hour of the day sampled above. At 1440 and 1280, both themes, a shot of the row
+      const su2 = await page.evaluate(async (nm) => {
+        const api = window.jyotish
+        const f = await api.loadChart((await api.listCharts()).value.find((c) => c.name === nm)?.id)
+        const r = await api.computeChart({ input: f.value.input, settings: (await api.getSettings()).value.calc })
+        if (!r.ok) return { ok: false, error: r.error.message }
+        const w = r.value.unknownTime.window
+        const t = await api.transitSeries({ input: r.value.input, settings: r.value.settings, bodies: ['Sa', 'Ju', 'Ma', 'Ve', 'Me', 'Mo'], startJdUt: w.start, endJdUt: w.end, elongation: true })
+        if (!t.ok) return { ok: false, error: `${t.error.code ?? ''} ${t.error.message}`.trim() }
+        const me = t.value.elongation?.find((x) => x.body === 'Me')
+        return me ? { ok: me.maxErrorDeg <= 0.01, error: me.maxErrorDeg <= 0.01 ? null : `its declared error ${me.maxErrorDeg}° is over the kit's 0.01°` } : { ok: false, error: 'no elongation series for Me' }
+      }, C3_NAME)
       const meRows = []
       for (const [w, h] of [
         [1440, 900],
@@ -5324,11 +5561,16 @@ export async function run(ctx) {
       }
       await ctx.setTheme('parchment-light')
       await setWindow(ctx, 1440, 900)
+      // the range (`4°50′–6°41′`, each end truncated) holds every sampled distance; `undetermined` says its own words
       const meOk = (r) =>
-        !!r && !r.whole && r.ruled && r.said && /^\d+°\d\d′\d\d″ combust · orb 12°$/.test(r.words) && r.marked.length === 1 + (k.has('dignity.combustion.Me') ? 1 : 0) + (k.has('dignity.combustion.Me.orb') ? 1 : 0) && /^\d+°\d\d′\d\d″$/.test(r.marked[0])
+        !!r &&
+        !r.whole &&
+        r.ruled &&
+        r.unsaid.every((t) => t === 'undetermined') &&
+        (su2.ok ? r.marked.length === 0 && holdsDay(/^(\S+) · combust · orb 12°$/.exec(r.words)?.[1], meDistance) : r.words === 'undetermined · combust · orb 12°' && r.marked.length === 1 && r.marked[0] === 'undetermined')
       ctx.check(
-        !k.has('dignity.combustion.Me') && !k.has('dignity.combustion.Me.orb') && meRows.every((x) => meOk(x.r)),
-        `unknown time, Me focused: the From Sun row greys only the distance, its combust verdict and orb plain (${meRows.map((x) => `${x.at} “${x.r?.words}” [${x.r?.marked.join(' | ')}]${x.r?.whole ? ' greyed whole' : ''}`).join('; ')})`,
+        !k.has('dignity.combustion.Me') && !k.has('dignity.combustion.Me.orb') && meDistance.length > 40 && meRows.every((x) => meOk(x.r)),
+        `unknown time, Me focused: the From Sun row's distance is ${su2.ok ? `the day's range from the engine's SU2 series, plain, holding Me's distance at each of ${meDistance.length} instants of the day (${sampledSpan(meDistance)})` : `“undetermined” in the Varies mark: the engine gives no range (${su2.error})`}, its combust verdict and orb plain (${meRows.map((x) => `${x.at} “${x.r?.words}” [${x.r?.marked.join(' | ')}]${x.r?.whole ? ' greyed whole' : ''}`).join('; ')})`,
       )
       await ctx.verifyCharts('overview combust unknown time, Me focused')
       await chartVariesPass(ctx, 'overview combust unknown time', eng.keys, 'Me')

@@ -14,6 +14,7 @@ Where this file restates one of their rules, theirs wins. The oracle twin is wri
 |---|---|
 | The entry `panchangaCycle` (replaces IC's stub) | `src/engine/panchangaCycle.ts` |
 | PA5 on an ordinary day | `src/engine/panchanga.ts` (`dayPanchanga`) |
+| `chaitraStarts`'s refusal of a dropped Caitra (IR-PA3's request R2; the rule and its message are IR-PA3 §1 (a)) | `src/engine/panchanga.ts` |
 | The dump section | `src/engine/dumpExt/panchangaCycle.ts` |
 | Oracle | `oracle/py/panchanga_cycle.py` (new: `panchanga_cycle`, `panchanga_cycle_ext`, `TOLERANCE`); `oracle/py/panchanga.py` (`day_panchanga` gains `yoga_vriddhi`) |
 | Variant sweep | `oracle/variants/panchangaCycle.json` (new) |
@@ -44,9 +45,10 @@ Every file above is IR-PA's (INSTRUMENTS-PORT §3.3). Every other change is a re
   - **DRIK-DP3**: Drik Panchang day pages, with DRIK-DP's URL pattern
     (`https://www.drikpanchang.com/panchang/day-panchang.html?geoname-id=<id>&date=DD/MM/YYYY`).
     - Places and GeoNames ids: Chennai 1264527, New Delhi 1261481, London 2643743.
-    - §6's pages are the dates named there, read on 2026-12-10. §7's pages were read on 2026-12-10 and 2026-12-11,
-      and the fixture records each page's access date. Three pages were read on both dates: X6's 2025-08-02 and X7's
-      2025-11-15 and 11-16. Both readings print the same sunrise and Yoga row.
+    - §6's pages are the dates named there, read on 2026-12-10. §7's pages were read on 2026-12-10, 2026-12-11 and
+      2026-12-12, and the fixture records each page's access date. Three pages were read on both 2026-12-10 (for §6)
+      and 2026-12-11 (for §7): X6's 2025-08-02 and X7's 2025-11-15 and 11-16. Both readings print the same sunrise and
+      Yoga row.
     - The site's default sunrise is "Edge", which is `upperLimbRefracted` (panchanga §15.16, DRIK-DP2), and its
       ayanāṃśa is Lahiri.
     - Times are shown to the minute in the place's civil time. London keeps BST from 2026-03-29 to 2026-10-25.
@@ -58,7 +60,9 @@ Every file above is IR-PA's (INSTRUMENTS-PORT §3.3). Every other change is a re
   - `oracle/py/panchanga.py`: `transition_after`, `transition_before`, `_raw_rise`;
   - `oracle/py/sunwin.py`: `canonical_sunrise`, `SunDays.vedic_day_index`.
 
-  Each derived vector shows its working.
+  Each derived vector shows its working. The scans of §2.4 and §2.5 that name the engine were run with this
+  repository's TypeScript functions (`canonicalSunrise`, `angleCrossingAfter`), and say so; none of them is a test
+  expectation.
 
 ## 1. The entry
 
@@ -71,7 +75,7 @@ Every file above is IR-PA's (INSTRUMENTS-PORT §3.3). Every other change is a re
   - `core.ayanamsa.*`, when `calA` resolves to the chart's mode.
   - `panchanga.nearBoundarySeconds` (`thr`).
   - `panchanga.karana.fixedOrder`.
-  - `core.time.lmtPolicy`, for the date labels only (§2.4).
+  - `core.time.lmtPolicy` and `core.time.jdConversion`, for the date labels only (§2.4).
 - **Refusal (more than IC §6 refuses).** The entry stops with INVALID_INPUT (`TimeError('INVALID_INPUT', …)`, as
   `dayPanchanga`'s date check does) when `req.jdUt − 70 < JD_UT_MIN` or `req.jdUt + 70 > JD_UT_MAX`. The message is
   `request.jdUt: the pañcāṅga cycle needs 70 days of ephemeris on each side of the instant`. The figure is the reach of
@@ -81,9 +85,12 @@ Every file above is IR-PA's (INSTRUMENTS-PORT §3.3). Every other change is a re
   - A Sun-sign near-boundary search from the first or last sunrise reaches a further 33.5 d. That is one solar month
     of up to 31.5 d, plus one 2-day STEP.
   - In all, at most 29.9 + 2 + 33.5 = 65.4 d. 70 is that, rounded up.
-- **Cancellation.** The entry polls `opts.signal` before each cycle's root chain and before each window's sunrise
-  search. On `aborted` it throws `TransitError('CANCELLED', 'The pañcāṅga cycle was cancelled')`, as `transitLedger`
-  does (transits §1.4).
+- **Cancellation.** The entry polls `opts.signal` before each cycle's root chain and before each sunrise search it
+  makes for a window `n` (§2.3; each window is searched once). On `aborted` it throws
+  `TransitError('CANCELLED', 'The pañcāṅga cycle was cancelled')`, as `transitLedger` does (transits §1.4).
+  - Not polled: the searches inside §2.6's `vedicDayIndex(record.start)`. That function keeps its own windows, so it
+    searches `R(w(start))`, and `R(w(start) − 1)` when `R(w(start))` is NONE or later than `start`, a second time: 3
+    to 6 searches per call, of about 50. Request R15 lets the entry pass its own windows to it.
 - The result depends only on (place, settings, jdUt).
 
 ## 2. PA2: the cycle record
@@ -132,24 +139,28 @@ For each listed `R = R(n)`:
 
 - `jdUt = R`.
 - `elong = E(R)`, `moonLon = λM(R)` and `yogaSum = Y(R)`, all on `C`.
-- `udaya = { tithi: idx(elong, 12, 30), nakshatra: idx(moonLon, 40/3, 27), yoga: idx(yogaSum, 40/3, 27) }`.
-  - Here `idx(a, S, N) = min(floor(a / S), N − 1)`, computed on the returned value itself (panchanga §2.2: index from
-    `norm` first, then clamp).
+- `udaya = { tithi: min(floor(elong/12), 29), nakshatra: min(floor(moonLon·3/40), 26), yoga: min(floor(yogaSum·3/40), 26) }`.
+  - Each index is computed on the returned value itself, in panchanga §2.2's form: `norm` first, then the floor of
+    the angle divided by 12, or multiplied by 3 and divided by 40, then the clamp. Dividing by the float `40/3`
+    instead is not the same expression: it can give a different floor on a boundary.
   - This equals `udayaTithi`, `udayaNakshatra` and `udayaYoga` of the day record whose sunrise is `R`, bit for bit.
     Both read the same angle at the same instant.
 - **`date`**: `YYYY-MM-DD`, the Gregorian date of JDN `n + k_n`. This is the date for which the Vedic day starting at
   `R` is named (astro-core §6.4.1 G1).
-  - `k_n = dateLineShift(F(R), λ)`, with `F = effectiveOffsetFn(zone(place.tz), λ, core.time.lmtPolicy, φ)`. This is
-    the clock in force at `R`, by the same rule as the sensitivity vāra (astro-core §1.4, `k_n`).
+  - `k_n = dateLineShift(F(R), λ)`, with `F = effectiveOffsetFn(zone(place.tz), λ, core.time.lmtPolicy, φ)`, read at
+    the UTC instant of `R`, `utcMsOfJdUt(R, core.time.jdConversion)` (astro-core §4.1 step 3). This is the clock in
+    force at `R`, by the same rule as the sensitivity vāra (astro-core §1.4, `k_n`).
   - The dump passes the case's fixed offset instead (§8).
   - For one place and clock, the label of window `n` is one day after the label of window `n − 1`. So consecutive
     listed sunrises are labelled one day apart, with two exceptions:
     - windows with no sunrise between them (a polar gap): the labels skip those windows' dates, as in D2, where the
       sunrise labelled 2026-11-22 is followed by the one labelled 2027-01-19;
     - a date-line jump of the zone between two sunrises (`k_n` changes).
-  - The label is not always the civil date on which the sunrise falls. Where the zone runs well ahead of local mean
-    time near the polar circles, a sunrise can come before civil midnight and start the next civil date's Vedic day.
+  - The label is not always the civil date on which the sunrise falls. Where the zone's clock runs well behind local
+    mean time (δ < 0, astro-core §6.4.1) near the polar circles, a sunrise can come before civil midnight and start
+    the next civil date's Vedic day.
   - Example (derived): Vorkuta, 67.4974 N 64.0611 E, on Moscow time (UTC+3), `hinduGeometric`, `useElevation` off.
+    Local mean time there is UTC+4:16, so the clock runs 1 h 16 min behind it: δ = 180 − 4·64.0611 = −76.2 min.
     - `k = round((180 − 4·64.0611)/1440) = 0`, so the label of window `n` is the date of JDN `n`.
     - Windows 2020-07-05 to 07-07 are NONE (polar day). For `n` = JDN 2459039 (2020-07-08), `A(n) = n − 0.75 −
       64.0611/360`, and the first sunrise after it is JD 2459038.335817144, 23:03:34.60 MSK on 07-07, less than a day
@@ -167,16 +178,23 @@ For each listed `R = R(n)`:
     §15.0.2, row `kshayaVriddhi`).
   - It never holds `:nextSunrise` entries or `masa`. The next sunrise's own entries cover the first; the masa's flag
     belongs to the day record.
-  - It equals the `:sunrise` entries of `flags.nearBoundary` in the day record whose sunrise is `R`. The day check also
-    reads the list entries after the first, but each of those lies at least one karaṇa (10.04 h, §9.1 table) from
-    `R`, and `thr ≤ 3600 s`.
+  - It equals the `:sunrise` entries of `flags.nearBoundary` in the day record whose sunrise is `R`. The day check
+    reads every start and end of the record's list, not only the first entry's. Every later list entry starts where
+    the one before it ends, so the only instant of a later entry that can lie within `thr` of `R` is the first entry's
+    end `e`, which this check reads. Every other instant is at least one whole karaṇa after `e`, and `thr ≤ 3600 s`.
+    - The argument needs a karaṇa to last more than 1 h. The shortest lasts 10.02 h in 2000–2010 and 10.03 h in
+      2025–2027 (derived: every karaṇa of each range, from the engine's root chain and from a pyswisseph bisection,
+      which agree within 0.3 s, the difference of their ΔT. The shortest are karaṇa 30 from 2005-07-21 11:00:14.66 to
+      21:01:39.16 UT, 10.0235 h, and karaṇa 59 from 2026-06-14 16:52:30 to 06-15 02:54:10 UT, 10.028 h). panchanga
+      §9.1's 10.04 h is not the 2000–2010 minimum: ten karaṇas of that range are shorter (R11).
   - **Allowed shortcut** (it gives the same result):
     - Skip both searches for `X` when the angular distance from the angle at `R` to the nearer boundary of element `i`
       is at least `ρ_X·(thr + 1)/86400`. Take `ρ = 17°/d` for E, λM and Y (tithi, karaṇa, nakṣatra, Moon sign,
       yoga), and `ρ = 1.1°/d` for λS (Sun sign).
     - These rates bound the angles' daily motion: λM moves at most 15.41°/d, and Y under 16.5°/d. In 1800–2400 the
       Moon is fastest near 2257-01-01 13:17 UT, at 15.401°/d sidereal (derived: pyswisseph `FLG_SPEED`, sampled
-      every 0.25 d, then refined to the minute).
+      every 0.25 d, then refined to the minute). The engine's speed peaks at that instant too: it is lower 1 min and
+      0.25 d either side.
     - The extra 1 s covers the 10 ms root tolerance.
     - With `thr = 0` no entry is ever present.
 
@@ -192,9 +210,58 @@ For element `i` of limb X with span `[s_i, e_i)`:
     `s_i` or `e_i`.
 - `kshaya = classified ∧ |sunrises| = 0`.
 - `vriddhi = classified ∧ |sunrises| ≥ 2`.
-  - Three cannot occur. A sunrise is before 12:17 local mean time (astro-core §6.4.1), and `R(n + 2) ≥ A(n + 2)`, so
-    `R(n + 2) − R(n) > 29.7 h`.
-  - No tithi (at most 26.8 h, §9.1), nakṣatra (at most 27.2 h) or yoga lasts that long.
+  - Three cannot occur where each `R(n)` is a rising: the Sun's altitude increases through the definition's horizon
+    at `R(n)`. Three would be the sunrises of windows `n < n' < n''`, so the element would hold `R(n)` and `R(n'')`
+    with `n'' ≥ n + 2`. The gap below shows that no element holds both.
+  - **The premise.** SE's `rise_trans` does not check it, and the engine takes its answer as it is (astro-core §6.2).
+    Near the poles, in a cold and dense atmosphere, SE returns instants at which the Sun is setting (derived:
+    pyswisseph with the engine's call; true altitudes of the Sun's centre, without refraction):
+    - 89.14 N 0 E, `discCentreRefracted`, 1100 hPa, −100 °C, `useElevation` off: R(2579448) = 2350-03-10
+      17:55:50.14 UT, 17:55 local mean time, at −4.051°, falling (−4.016° 10 min before, −4.086° 10 min after). The
+      engine's `canonicalSunrise` gives the same instant to 0.01 s. R(2579448) to R(2579450), three consecutive
+      sunrises, lie within 24.72 h, which is shorter than the longest tithi and nakṣatra (below).
+    - 89.07 N 100 E, `upperLimbRefracted`, 1100 hPa, −100 °C: R(2461107) = 2026-03-06 13:18:26.79 UT, at −5.952°,
+      falling.
+    - Over |φ| 89.00° to 89.80° in 0.05° steps, both poles, longitude 0, the 51 windows around each equinox of 2026,
+      `upperLimbRefracted` and `discCentreRefracted`: at 1013.25 hPa and −50 °C, 53 of 316 and 44 of 298 returned
+      instants are not risings; at −30 °C and at 15 °C none is, nor at 680 hPa and −50 °C, nor at 1100 hPa and
+      15 °C.
+    - At the default P and T (1013.25 hPa, 15 °C) none was found, from 0 to 9000 m. The scan: |φ| 89.00° to 90.00° in
+      0.02° steps, both poles, longitude 0 and 100, the 51 windows around each equinox of 1850, 2026 and 2350, the
+      three definitions, `useElevation` off and on at 3000 and 9000 m (`rise_trans_true_hor` with SE's dip, as the
+      engine calls it). Of its 28 836 returned instants, none is a setting.
+    - So "three cannot occur" is shown where `R(n)` is a rising, which the scans find at the default P and T from 0 to
+      9000 m. It is not shown at P and T where SE returns settings: there the cycle lists instants that are not
+      sunrises, and three of them can fall within the length of one element. R14 asks the astro-core owner to reject
+      them.
+  - **The gap.** `R(n'') ≥ A(n + 2)` and `R(n) < A(n + 1)`, so the two are more than 1 d apart. Let `a = 90° − |φ|`.
+    - `a ≥ 0.18°`. At a rising the Sun's altitude increases. Between true noon and true midnight (hour angle
+      `0 < H < 180°`) that needs `sin H < (|dδ/dt| ÷ cos δ) / (360°/d · cos |φ|)`. As `|dδ/dt| ÷ cos δ ≤ 0.4°/d`,
+      `sin H < 0.4 / (360 · sin 0.18°) = 0.354`, so such a rising comes within 20.8° of hour angle (83 min) after true
+      noon or before true midnight. True noon is at most 14.3 min after local mean noon, and true midnight at most
+      16.5 min before local mean midnight (the equation of time). A rising before true midnight is therefore after
+      18:00 local mean time, in window `n + 1`, and every sunrise of window `n` is before 13:38 local mean time on its
+      date. So `R(n) − A(n) < 19.7 h` and `R(n'') − R(n) > 48 − 19.7 = 28.3 h`, longer than any element (below).
+    - `a < 0.18°`. The altitude is the same at both risings, so
+      `|sin δ(R(n'')) − sin δ(R(n))| ≤ 2 cot |φ| < 0.0063`: the declinations differ by less than 0.37°. The Sun rises
+      there only while `|δ| < 5°`: at the default P and T the true altitude of the Sun's centre at a rising is above
+      −4.5° up to 9000 m (the scan above finds −4.35° at the lowest, `upperLimbRefracted` at 9000 m, |φ| 89.80°). In
+      that band the declination moves more than 0.37°/d, so over more than 1 d and less than 27.21 h (no element
+      lasts longer, below) it changes by more than 0.37°: `R(n)` and `R(n'')` cannot both lie in one element.
+    - This replaces the bound "a sunrise is before 12:17 local mean time" (astro-core §6.4.1), which fails near the
+      poles: §5's North Pole sunrise is at 14:45:57.75 local mean time (R12).
+    - A derived scan with the engine agrees. It covered |φ| from 89° to 90° in 0.01° steps, both hemispheres, the 41
+      windows around each equinox of 2026, under the three definitions and under `upperLimbRefracted` with
+      `useElevation` at 3000 m. Where `a ≥ 0.18°`, the latest sunrise is at 12:50 local mean time
+      (`discCentreRefracted`, 89.73 N) and the shortest span of three consecutive sunrises is 36.5 h. No latitude with
+      `a < 0.18°` has more than two sunrises. At 60° to 89° in 1° steps, over every window of 2026, the latest sunrise
+      is at 12:02. The pyswisseph scan of "The premise" agrees too: where `a ≥ 0.18°` its latest sunrise is at 12:50
+      local mean time (`upperLimbRefracted`, 89.68 N 100 E, 2350) and its shortest span of three consecutive sunrises
+      36.24 h.
+  - **The elements** (derived: every element of 1800–2400 from the engine's root chain): the longest tithi lasts
+    26.81 h (tithi 26 from 1929-01-06 14:21:26 UT), the longest nakṣatra 27.20 h (nakṣatra 15 from 1910-12-26
+    22:12:53 UT) and the longest yoga 25.15 h (yoga 15 from 2138-07-10 11:05:30 UT). panchanga §9.1's 26.76 h is the
+    2000–2010 maximum only.
 - Source: the udaya rule, panchanga §9.3. The element at sunrise governs the civil day; one that holds no sunrise is
   kṣaya, one that holds two is vṛddhi (SD; DRIK-DP's `upto Full Night`).
 - A list sunrise may be counted by no element of some limb. That happens when it lies within 10 ms of that limb's
@@ -297,7 +364,7 @@ Sixty entries, `k = 0 … 59`, independent of place and time:
 | A sunrise on a boundary | `udaya` reads the angle at the sunrise. At or past the boundary it is the later element; within 10 ms of a computed boundary, see §2.5 |
 | Polar day or night inside a cycle | The record is unclassified (§2.6), `polarUndefined` is true, and its flags are false. Its sunrises are still listed, and a sunrise with no next sunrise has `nearBoundary = []` (§2.4). Vector D2 |
 | The poles, or a cycle with no sunrise at all | At a pole every `R(n)` is NONE except in one window a year: near the pole's spring equinox the Sun rises once, for the half-year of polar day. With no sunrise, all three records are unclassified and `sunrises = []` (vector D3, a December instant). A cycle holding the equinox window lists its one sunrise (derived, `hinduGeometric`, longitude 0: North Pole 2026-03-20 14:45:57.75 UT, South Pole 2026-09-23 00:05:13.53 UT, each the only sunrise of the 400 windows around it), and all three records are still unclassified. The records themselves do not depend on the place |
-| A sunrise before local mean midnight (astro-core §6.4.1 kind (b)) | Listed, with `date` = the day it starts (G1). `dayPanchanga(date)` has no sunrise for that date, so I2–I4 skip it |
+| A sunrise before local mean midnight (astro-core §6.4.1 kind (b)) | Listed, with `date` = the day it starts (G1). `dayPanchanga(date)` has no sunrise for that date, so I2–I4 skip it. The day before has it as its next sunrise. Vector D5 (§6.6) |
 | DST and clock changes | Instants are UT and do not depend on the clock. Only `date` reads the clock, at each sunrise (`k_n`). London vector X11 (BST) |
 | Date line | `k_n` may change between sunrises (§2.4). The labels then repeat or skip one day, exactly as the zone's civil dates do |
 | Unknown birth time | Does not apply: the request carries no chart input. The consumer passes the natal place and its own instant |
@@ -314,14 +381,15 @@ panchanga §17's tolerances: tithi and karaṇa ±2 min, nakṣatra ±2 min, yog
 compared exactly.
 
 Drik prints whole minutes, and whether it truncates or rounds is not known (panchanga §1.4). So this file states the
-offsets as engine − printed minute, measured on its own data (2026-12-11), and not as an offset of Drik's instant:
+offsets as engine − printed minute, measured on its own data, and not as an offset of Drik's instant. The first two
+rows were measured on 2026-12-11, and the two day-page rows on 2026-12-12, over every day page of §7's record:
 
 | Values | Count | engine − printed | Median |
 |---|---|---|---|
 | Tithi ends of X1, X3 and X8 | 7 | +51 to +101 s | +62 s |
 | Nakṣatra ends (§7, month cells and one day page) | 2101 | −14 to +84 s | +37 s |
-| Yoga ends (§7, day pages) | 159 | −43 to +64 s | +13 s |
-| Sunrises (§7, day pages) | 108 | −29 to +36 s | +1 s |
+| Yoga ends (§7, day pages) | 402 | −43 to +70 s | +16 s |
+| Sunrises (§7, day pages) | 266 | −29 to +36 s | +0.5 s |
 
 Every value is inside its tolerance. X3's Pañcamī end (+101 s: printed 03:56, engine 03:57:41) lies outside
 panchanga §1.4's tithi-end intervals under either reading of the minute, so that section's figures are not restated here
@@ -403,15 +471,21 @@ How the Amāvāsyā row and the near flag follow:
 | X7 | New Delhi 2025-11-15, 2025-11-16 | 11-15: Sunrise `06:44`; `Vishkambha upto Full Night`. 11-16: Sunrise `06:45`; `Vishkambha upto 06:47 AM`, then `Priti` | Viṣkambha (0) [11-15 06:25:42.10, 11-16 06:46:21.39); sunrises 06:43:43.68, 06:44:31.13: `yogaVriddhi` true on 11-15 (margin 1.8 min). `hinduGeometric`: sunrises 11-15 06:47:45.94, 11-16 06:48:33.88, 11-17 06:49:21.99; Viṣkambha one sunrise (false on 11-15); Prīti [11-16 06:46:21.39, 11-17 07:22:48.87) true on 11-16 (margin 2.2 min) | PA5, convention divergence (R-J) |
 | X8 | New Delhi 2026-04-20 | Sunrise `05:51`; `Tritiya upto 07:27 AM`; `Chaturthi upto 04:14 AM, Apr 21` | Caturthī (3) [04-20 07:28:00.83, 04-21 04:15:21.46) IST; sunrises 05:50:50.11, 04-21 05:49:50.41 (05:54:41.19, 05:53:41.84): kṣaya under both | PA2 tithi kṣaya |
 | X9 | New Delhi 2025-12-06, 2025-12-07 | 12-06: Sunrise `07:00`; `Mrigashira upto 08:48 AM`; `Ardra upto 06:13 AM, Dec 07`. 12-07: Sunrise `07:01` | Ārdrā (5) [12-06 08:48:47.67, 12-07 06:13:35.04) IST; sunrises 07:00:08.13, 07:00:51.52 (07:04:19.32, 07:05:03.00): kṣaya under both | PA2 nakṣatra kṣaya |
-| X10 | London 2025-12-16, 2025-12-17 | 12-16: Sunrise `08:01`; `Sukarma upto Full Night`. 12-17: Sunrise `08:01`; `Sukarma upto 08:47 AM` | Sukarman (6) [12-16 07:53:05.02, 12-17 08:46:42.28) GMT; sunrises 08:00:40.18, 08:01:25.10 (08:07:30.44, 08:08:15.77): `yogaVriddhi` true on 12-16 under both | PA5 |
-| X11 | London 2026-06-04, 2026-06-05 (BST) | 06-04: Sunrise `04:47`; `Brahma upto Full Night`. 06-05: Sunrise `04:46`; `Brahma upto 05:13 AM` | Brahma (24) [06-04 04:33:00.86, 06-05 05:12:39.89) BST; sunrises 04:46:58.58, 04:46:20.85 (04:53:42.30, 04:53:05.79) BST: `yogaVriddhi` true on 06-04 under both; `date` `2026-06-04` (k = round((60 + 0.503)/1440) = 0) | PA5; DST |
+| X10 | London 2025-12-16, 2025-12-17 | 12-16: Sunrise `08:01`; `Sukarma upto Full Night`. 12-17: Sunrise `08:01`; `Sukarma upto 08:47 AM` | Sukarmā (6) [12-16 07:53:05.02, 12-17 08:46:42.28) GMT; sunrises 08:00:40.18, 08:01:25.10 (08:07:30.44, 08:08:15.77): `yogaVriddhi` true on 12-16 under both | PA5 |
+| X11 | London 2026-06-04, 2026-06-05 (BST) | 06-04: Sunrise `04:47`; `Brahma upto Full Night`. 06-05: Sunrise `04:46`; `Brahma upto 05:13 AM` | Brahmā (24) [06-04 04:33:00.86, 06-05 05:12:39.89) BST; sunrises 04:46:58.58, 04:46:20.85 (04:53:42.30, 04:53:05.79) BST: `yogaVriddhi` true on 06-04 under both; `date` `2026-06-04` (k = round((60 + 0.503)/1440) = 0) | PA5; DST |
 | X12 | DRIK-DP 2024-10-31, 2024-11-01 (panchanga §6) | `Shakuni` → 15:52, `Chatushpada` → 05:06, `Nagava` → 18:16 | `names[57..59]` = Shakuni, Chatushpada, Naga under the default order | PA4 |
 
 The day pages of X1 and X3–X11 were read on 2026-12-10 (§0). Five of them fall in a §7 yoga set and are also
 transcribed in §7's fixture: X6's 2025-08-02, X7's 2025-11-15 and 11-16, X10's 2025-12-16 and X11's 2026-06-04.
 
 panchanga §17.2 already holds two more: New Delhi 2026-06-15, yoga Gaṇḍa kṣaya, and 2026-06-05, Śravaṇa
-`upto Full Night`. The PA2 tests read them again through the cycle record.
+`upto Full Night`. The PA2 tests read them again through the cycle record, under both conventions (§9):
+
+- 2026-06-15: Gaṇḍa (9) [06-15 08:55:46, 06-16 04:39:12) IST (Drik: Śūla `08:56`, Gaṇḍa `04:39`) and Pratipadā (0)
+  [06-15 08:24:10, 06-16 04:31:22) IST (Drik: Amāvāsyā `08:23`, Pratipadā `04:30`) hold no sunrise: both kṣaya. The
+  udaya yoga is Śūla (8) on 06-15 and Vṛddhi (10) on 06-16. Drik's sunrise is `05:23`.
+- 2026-06-05: Śravaṇa (21) ends 06-06 06:03:34 IST. It holds the listed sunrises dated 06-05 and 06-06, so it is
+  vṛddhi. Drik's sunrise is `05:23`.
 
 ### 6.3 D2 (derived): Tromsø, polar night
 
@@ -463,6 +537,20 @@ All three are unclassified, `sunrises` is `[]`, and `polarUndefined` is true.
 - **Refusal:** `jdUt = JD_UT_MIN + 69.9` gives INVALID_INPUT, and `JD_UT_MIN + 70` is accepted; the same holds at the
   upper end.
 
+### 6.6 D5 (external, E5-VD-15): Norilsk, a sunrise before local mean midnight
+
+Inputs: Norilsk, 69.3558 N 88.1893 E, `Asia/Krasnoyarsk` (UTC+7 in 2031, 67 min ahead of local mean time);
+`hinduGeometric`, with `useElevation` off; `jdUt` = 2031-05-24 12:00 KRAT. `k = round((420 − 4·88.1893)/1440) = 0`.
+
+- **The sunrise.** E5-VD-15 (`test/fixtures/external/E5.json`, from JPL Horizons, geocentric, tolerance 10 s) gives
+  the sunrise of window 2031-05-24 at 2031-05-23 18:07:09.9 UT, JD 2463010.2549757: 01:07 KRAT on Saturday 05-24,
+  4.7 s before the local mean midnight that starts 05-24. It is astro-core §6.4.1 kind (b).
+- **The cycle.** The list holds it, labelled `2031-05-24`, the day it starts. It is the last listed sunrise: the
+  midnight sun follows, so `R(n + 1)` is NONE and its `nearBoundary` is `[]` (§2.4). `polarUndefined` is true.
+- **The day records.** `dayPanchanga('2031-05-24')` has no sunrise (`sun.sunrise` null, `flags.polarUndefined`
+  true): by the PF bound the sunrise is not that date's. `dayPanchanga('2031-05-23')` has the previous listed
+  sunrise, labelled `2031-05-23`, as its sunrise, and this one as its next sunrise.
+
 ## 7. The almanac comparison (PA2 and PA5 acceptance, R-J)
 
 This is run once when IR-PA lands. Its record is `test/fixtures/panchanga-cycle/drik-2025-2027.json`, a transcription
@@ -475,7 +563,8 @@ of web pages that were read, not downloaded. Each page entry holds the URL, the 
 - **Settings.**
   - Drik is compared only under `upperLimbRefracted` (P and T default, `useElevation` off), with the calendar
     ayanāṃśa Lahiri (`calendarAyanamsa 'chart'` with LAHIRI).
-  - The oracle twin is compared under the default `hinduGeometric` (§8, §9), never against Drik.
+  - The oracle twin takes no part in this comparison. Its own Drik vectors are §6.2's, under the conventions given
+    there (§9); its cross-check with the engine runs under the case's settings (§8).
 - **Tithi and nakṣatra.** Source: DRIK-MP, 36 month pages per place, giving each day's sunrise tithi and sunrise
   nakṣatra.
   - The engine's `udayaTithi` and `udayaNakshatra` are compared day by day.
@@ -524,14 +613,25 @@ disagreements. Only elements cut off by the scan's end were left out.
   next sunrise. The first entry is the yoga at sunrise, and `FN` stands for `upto Full Night` (vṛddhi). Every later
   entry with an end holds no sunrise (kṣaya).
 - `notRead.dayPages`: the day pages of the three yoga sets, and of the tithi and nakṣatra boundary cases, that were
-  not read.
+  not read. Empty since 2026-12-12.
 - `notRead.boundaryEnds`: the boundary cases whose printed end was not transcribed, each with the page that prints it.
+  Empty since 2026-12-12.
 - `boundaryCases`: the landing's boundary cases. Each holds:
   - the place, the date and the limb;
   - `element`: the element whose end is in dispute, in Drik's spelling (a tithi with its pakṣa);
-  - Drik's value and the engine's, and the engine's margin in minutes;
-  - `printed`: Drik's sunrise of the date and its end of the element, where a page read gives them. Each is
-    `{ on, time, source }`: the time on the 24-hour clock of the date `on`, and the page (DRIK-MP or DRIK-DP3).
+  - Drik's value and the engine's;
+  - `margin`: the minutes from the element's end to the nearer of the date's sunrise and next sunrise (derived: the
+    oracle's `day_panchanga` under `upperLimbRefracted` and Lahiri, to 0.0001 min). The six tithi and nakṣatra
+    margins are 0.2653, 0.2787, 0.7503, 0.6022, 0.0488 and 0.4323 min, in the order of the landing result below, and
+    the yoga case's 0.3339 min on both its dates.
+    - Working, as (end, sunrise) on the place's clock: New Delhi Pūrṇimā (2026-06-30 05:26:41.54, 05:26:25.62 IST),
+      Śravaṇa (2027-09-13 06:05:08.87, 06:04:52.15), Puṣya (2027-12-17 07:07:52.95, 07:07:07.93); London Ekādaśī
+      (2025-07-21 05:09:26.38, 05:08:50.25 BST), Punarvasu (2026-08-11 05:39:41.50, 05:39:38.57 BST), Ārdrā
+      (2027-01-21 07:54:16.83, 07:53:50.89 GMT); New Delhi Vyāghāta (2026-09-29 06:13:16.35, 06:12:56.32 IST).
+  - `printed`: Drik's sunrise nearest the end, whenever the page of its date is read, and Drik's end of the element,
+    where a page read prints it. The nearest sunrise is the date's own, except in the yoga case of 2026-09-28, where
+    it is the next one (2026-09-29). Each is `{ on, time, source }`: the time on the 24-hour clock of the date `on`,
+    and the page (DRIK-MP or DRIK-DP3).
 
 **The test** (§9) checks more than the flags:
 
@@ -552,20 +652,29 @@ disagreements. Only elements cut off by the scan's end were left out.
 - **Mismatches.** A disagreement is a mismatch unless it is within the tolerance above and named in `boundaryCases`.
   A flag disagreement is allowed only on the day of a tithi or nakṣatra boundary case, or the day before it.
 - **Boundary cases.**
-  - Each case's margin is recomputed from `dayPanchanga`: the element's end against the date's sr0 or sr1. It must
-    equal the recorded margin within 0.005 min and be under the limb's limit.
+  - Each case's margin is recomputed from `dayPanchanga`: the element's end against the nearer of the date's sr0 and
+    sr1. It must equal the recorded (derived) margin within 1 s, as a derived instant is compared (§6), and be under
+    the limb's limit. Why 1 s and not less (lead's audit of test strength, SCOPE C85; measured 2026-12-14 over the 8
+    cases): the recorded margins are in minutes to 4 decimals (a step of 0.006 s), and the oracle's `day_panchanga`
+    reproduces them within 0.025 s, so the fixture itself would support a far tighter bound. The engine's margins
+    differ from them by 0.11 s to 0.54 s, all one sign, because the derived values carry pyswisseph's built-in ΔT and
+    the engine carries the app's (§6). The bound is set by that ΔT difference, not by the fixture's precision, so it
+    stays the 1 s of every derived instant.
+  - A case whose nearest sunrise falls on a date with a page in `dayPages` must have that page's sunrise as its
+    printed sunrise.
   - For a tithi or nakṣatra case, the engine's udaya must be the element, and Drik's month cell the next one.
   - Each printed sunrise must be within 1 min of the engine's, and each printed end within the limb's §17 tolerance.
-  - A case without its printed end must be listed under `notRead.boundaryEnds`, with the page of the day before.
+  - Every case has its printed end. A case without one, or a page or an end listed as not read, fails the test: the
+    acceptance needs them all.
 - **Printed times**, at panchanga §17's tolerances:
   - every printed nakṣatra end, against the engine's end of the sunrise nakṣatra: 2 min;
-  - every printed day-page sunrise: 1 min;
+  - every printed day-page sunrise, with or without a Yoga row: 1 min;
   - every printed yoga end: 3 min.
 
   A printed time is converted with the zone offset in force at that instant. London's BST ends inside some `24h+`
   times.
 
-**Landing result (compared 2026-12-11; the pages' access dates are in the fixture).**
+**Landing result (compared 2026-12-11, completed 2026-12-12; the pages' access dates are in the fixture).**
 
 - **Tithi and nakṣatra:** 2 × 1095 days, 0 mismatches. There are 6 boundary cases, each with a margin under 1 min:
   - New Delhi: 2026-06-30 tithi, 2027-09-13 nakṣatra, 2027-12-17 nakṣatra;
@@ -574,34 +683,47 @@ disagreements. Only elements cut off by the scan's end were left out.
   The 12 flag disagreements are those 6 boundaries, seen on the day and on the day before.
 - **Printed times:**
   - all 2101 printed nakṣatra ends are within 1.4 min;
-  - the 108 printed sunrises are within 0.6 min;
-  - the 159 printed yoga ends are within 1.1 min.
-- **Yoga:** 108 pages were compared, with 0 mismatches.
-  - New Delhi: 106 pages, from 2025-01-05 to 2027-04-16. There is one boundary: Vyāghāta's end, 20 s after the
-    2026-09-29 sunrise (Drik: 06:13, sunrise 06:13). It is seen on the pages of 09-28 and 09-29.
-  - London: 2 pages, 2025-12-16 and 2026-06-04. They are X10's and X11's first days, read on 2026-12-10 for §6.2. Both
-    are on the vṛddhi list: `Sukarma upto Full Night` (sunrise 08:01) and `Brahma upto Full Night` (sunrise 04:47
-    BST), and the engine has Sukarman and Brahman vṛddhi on those days.
+  - the 266 printed day-page sunrises are within 0.6 min. One page, New Delhi 2027-01-31, has no Yoga row: it fills
+    the month grid's missing cell (§7, "The record");
+  - the 402 printed yoga ends are within 1.2 min.
+- **Yoga:** 265 pages were compared, with 0 mismatches.
+  - New Delhi: 136 pages, 2025-01-05 to 2027-12-17: 106 read on 2026-12-11 and the 30 from 2027-05-08 on read on
+    2026-12-12. There is one boundary: Vyāghāta's end, 20 s after the 2026-09-29 sunrise (Drik: 06:13, sunrise
+    06:13). It is seen on the pages of 09-28 and 09-29.
+  - London: 129 pages, 2025-01-02 to 2027-12-21. Two are X10's and X11's first days, read on 2026-12-10 for §6.2:
+    `Sukarma upto Full Night` (sunrise 08:01) and `Brahma upto Full Night` (sunrise 04:47 BST), where the engine has
+    Sukarmā and Brahmā vṛddhi. The other 127 were read on 2026-12-12. No London yoga disagrees.
 - **Coverage.** The yoga sets hold 131 days at New Delhi (77 kṣaya days, 9 vṛddhi days, 16 near days, 36 controls,
   with overlaps) and 123 at London (76, 7, 10, 36). With the boundary-case pages, 136 New Delhi pages and 129 London
-  pages are needed.
-- **Printed ends of the boundary cases.** Four of the eight entries have one:
+  pages are needed, and all are read.
+- **Printed ends of the boundary cases.** All eight entries have one:
   - New Delhi 2026-06-30: Pūrṇimā's end, from the Karana row of the 06-29 page, `Bava upto 05:26 AM, Jun 30` (read
     2026-12-11 with that page's Yoga row). Bava, karaṇa 29, is the second half of Pūrṇimā and ends with it (§3). Drik's
     sunrise of 06-30 is also 05:26, and its 06-30 Tithi row reads `Pratipada upto Full Night`. Engine − printed +41 s.
   - New Delhi 2027-09-13: Śravaṇa's end, `30:04+` in the 09-12 cell (DRIK-MP); engine − printed +68 s.
+  - New Delhi 2027-12-17: Puṣya's end, `Pushya upto 07:07 AM, Dec 17` on the 12-16 page; Drik's sunrise of 12-17 is
+    07:07, and its 12-17 Nakshatra row begins `Ashlesha upto 05:11 AM, Dec 18`. Engine − printed +52 s.
+  - London 2025-07-21: Ekādaśī's end, `Ekadashi upto 05:08 AM, Jul 21` on the 07-20 page; Drik's sunrise of 07-21 is
+    05:09, and its 07-21 Tithi row begins `Dwadashi upto 02:35 AM, Jul 22`. Engine − printed +86 s.
+  - London 2026-08-11: Punarvasu's end, `Punarvasu upto 05:39 AM, Aug 11` on the 08-10 page; Drik's sunrise of 08-11
+    is 05:40, and its 08-11 Nakshatra row begins `Pushya upto 03:29 AM, Aug 12`. Engine − printed +41 s.
+  - London 2027-01-21: Ārdrā's end, `Ardra upto 07:53 AM, Jan 21` on the 01-20 page; Drik's sunrise of 01-21 is
+    07:54, and its 01-21 Nakshatra row begins `Punarvasu upto 04:54 AM, Jan 22`. Engine − printed +77 s.
   - New Delhi 2026-09-28 and 09-29: Vyāghāta's end, `30:13+` on the 09-28 page; engine − printed +16 s.
 
-  The other four ends were not transcribed: New Delhi 2027-12-17 (Puṣya, 12-16 page); London 2025-07-21 (Ekādaśī,
-  07-20), 2026-08-11 (Punarvasu, 08-10) and 2027-01-21 (Ārdrā, 01-20). Their pages are not read. For these four, only
-  the engine's margin is known. Drik's end is known only to lie before its sunrise.
-- **Not read:** 30 New Delhi pages from 2027-05-08 on, and 127 London pages. Drik answered those requests with a
-  reCAPTCHA page, and still did on 2026-12-11; it was not attempted.
-- **Status: open.** The acceptance of PA2's yoga flags and of PA5 (INSTRUMENTS-PORT §5.3) is not met: at London (2 of
-  129 pages compared), at New Delhi from 2027-05-08 on (106 of 136 compared), and for the four boundary ends not
-  transcribed. It stays open until the pages are read or the owner rules on a second almanac (R8). IR-PA is not
-  accepted before then. The tests register one `todo` per place with pages not read and one for the ends not
-  transcribed (§9), so a green run of the gate still shows what is open.
+  Each end is within its limb's §17 tolerance (2 min), and each printed sunrise of the four new pages within 22 s of
+  the engine's.
+- **Not read:** none. On 2026-12-11 Drik answered requests from the New Delhi page of 2027-05-08 on with a reCAPTCHA
+  page, which was not attempted. On 2026-12-12 it served the 157 pages left, which were read then.
+  - The page interleaves the Yoga row with the Karana row, so a reading can drop an entry. Eight first readings of
+    2026-12-12 lacked the row's last entry, the yoga at the next sunrise; a second reading of each, quoting the page
+    text, completed it. Two of them had also dropped a kṣaya entry, which the comparison showed as a kṣaya mismatch:
+    London 2025-05-31 `Dhruva upto 04:41 AM, Jun 01` and 2026-12-23 `Shukla upto 07:21 AM, Dec 24`. Every row in the
+    record now ends with the yoga at the next sunrise, or with `FN`.
+- **Status: accepted (2026-12-12).** The acceptance of PA2's yoga flags and of PA5 (INSTRUMENTS-PORT §5.3) is met at
+  both places: every page of the three yoga sets and of the boundary cases is compared with 0 mismatches, and every
+  boundary case has Drik's printed end. R8 is closed. The tests assert that `notRead` is empty, so a page dropped
+  from the record fails them (§9).
 
 ## 8. Extension: `panchanga-cycle-ext`
 
@@ -650,7 +772,8 @@ place = {
   `oracle/tests/test_panchanga_cycle.py`.
 - **Acceptance.** The 500-case cross-check (`gen_cases.py 500 --seed 4242`) gives 0 mismatches.
   `oracle/variants/panchangaCycle.json` sweeps these patches, with 0 mismatches:
-  - `discCentreRefracted` and `upperLimbRefracted`, each with and without `useElevation`;
+  - `discCentreRefracted` and `upperLimbRefracted`, each with and without `useElevation` (`upperLimbRefracted` with
+    `useElevation` also at P 900 hPa and T 30 °C, which §1 lists among the settings read);
   - `hinduGeometric` with `useElevation`;
   - `karana.fixedOrder` `suryaSiddhanta`;
   - calendar ayanāṃśa RAMAN and USER;
@@ -666,6 +789,9 @@ place = {
   - The 12-09 sunrise against the new moon: R-J's gaps at the app's ΔT to 0.05 s (R-J prints 0.1 s), and §6.1's
     derived gaps to 1 s.
   - X1–X5 and X8–X9 at the Drik tolerances (§6).
+  - panchanga §17.2's New Delhi 2026-06-15 and 2026-06-05 through the cycle record, under both conventions (§6.2):
+    Gaṇḍa and Pratipadā kṣaya with their instants to 1 s and Drik's minutes at the §17 tolerances, and Śravaṇa's end
+    to 1 s, its vṛddhi, and its two sunrises equal to the listed sunrises dated 06-05 and 06-06.
   - I1–I7 at Chennai, New Delhi, London, Tromsø and both poles, at every 7th day of 2025–2027 under `hinduGeometric`
     and `upperLimbRefracted`.
   - D2, D3, D4 and the refusal.
@@ -674,15 +800,18 @@ place = {
   - §2.6's divergence at Tromsø: Pratipadā of the unclassified tithi record is not vṛddhi, while the day record of
     2026-11-09 has `tithiVriddhi` true.
   - The shortcut's rate bound (§2.4): the Moon's sidereal speed at 2257-01-01 13:17 UT is above 15.4°/d and at most
-    15.41°/d.
+    15.41°/d, and lower 1 min and 0.25 d either side.
   - A boundary `jdUt`.
   - The date label of a sunrise before civil midnight (§2.4, Vorkuta).
+  - D5, a sunrise before local mean midnight (§5, §6.6, Norilsk): its instant at 10 s, its label, and the two day
+    records.
   - Cancellation: a signal already aborted throws CANCELLED, and so does one aborted after the first polls.
   - The §7 transcription: 0 mismatches; the coverage of the three yoga sets, exact per place; the pages compared and
-    not read, per place; the boundary cases' margins and printed minutes (§7, "The test").
-  - While the acceptance is open (§7): one `todo` per place whose `notRead.dayPages` list is not empty, naming the
-    pages compared and not read, and one `todo` while `notRead.boundaryEnds` is not empty. Each is removed by the
-    transcription that empties its list.
+    not read, per place; the boundary cases' margins (within 1 s of the derived ones), their printed sunrises (the
+    read page's) and their printed minutes (§7, "The test").
+  - The acceptance (§7 Status): per place, `notRead.dayPages` is empty; every boundary case has its printed end, and
+    `notRead.boundaryEnds` is empty. These replaced the `todo` entries that marked the acceptance open until
+    2026-12-12.
 - **`test/panchanga/yoga-vriddhi.test.ts`:**
   - X6, X7, X10 and X11 under both conventions.
   - The §6.2 PA5 pages that fall in a §7 yoga set are transcribed in the fixture with the same printed sunrise and
@@ -696,7 +825,7 @@ place = {
     three definitions, `useElevation` off and on (1000 m), φ = ±58° to ±72° in 0.25° steps, and λ = 0°, 100° and
     −120°. The 500 cross-check cases at P1 gave none either. The polar day above still runs the divisions path.
   - `yogaVriddhi` ⇔ the yoga at `sr0` is the yoga at `sr1`, every day of 2025–2027 at New Delhi.
-- **`oracle/tests/test_panchanga_cycle.py`:** D1–D4, X6, X7, X10 and X11 on the oracle, and the section's key order.
+- **`oracle/tests/test_panchanga_cycle.py`:** D1–D5, X6, X7, X10 and X11 on the oracle, and the section's key order.
 - **The `panchanga-cycle-ext` row** of `ORACLE_EXT_SECTION_KEYS` (§8).
 
 ## 10. Bench budget
@@ -719,7 +848,7 @@ place = {
 
 ## 11. Requests
 
-- **R1, to INT (IC §18.10: a type change after IC).** File: `src/shared/types/instruments.ts`, line 72.
+- **R1, to INT (IC §18.10: a type change after IC). Applied.** File: `src/shared/types/instruments.ts`, line 72.
   - Change
     `export interface CycleRecord { start: JdUt; end: JdUt; elements: CycleElement[] }`
     to
@@ -734,7 +863,7 @@ place = {
     date after the sunrise's own (IR-PA §2.4)`. Why: a consumer that follows the present comment would label such a
     sunrise with the wrong day. S15 should show `jdUt` on the place's clock and say "on the previous civil date" where
     the two differ (astro-core §6.4.1).
-- **R2, to the owner of `src/engine/panchangaPeriods.ts` (INT).** In `dayRecordFromDivisions`, insert
+- **R2, to the owner of `src/engine/panchangaPeriods.ts` (INT). Applied.** In `dayRecordFromDivisions`, insert
   `yogaVriddhi: dd.status.vriddhi.yoga,` after `udayaYoga: dd.status.udaya?.yoga ?? null,`.
   - Why: PA5 on every day that is not ordinary. `dayPanchanga`, `dayPanchangaFull` and `vedicDayPanchanga` all build
     those days there; `applyDayDivisions` keeps an ordinary record's field through `...base`.
@@ -748,16 +877,16 @@ place = {
     - the 500-case cross-check (`gen_cases.py 500 --seed 4242`) has 0 `panchanga-cycle-ext` mismatches, against
       109 without R2;
     - the `oracle/variants/panchangaCycle.json` sweep passes all 11 patches with 0 mismatches.
-- **R3, to INT (IC §18.11, already recorded).** Make `yogaVriddhi: boolean` required in
+- **R3, to INT (IC §18.11, already recorded). Applied.** Make `yogaVriddhi: boolean` required in
   `src/shared/types/panchanga.ts`, and drop "absent until it lands" from its comment. Its producers:
   - `src/engine/panchanga.ts`: IR-PA, §4;
   - `src/engine/panchangaPeriods.ts`: R2;
   - `src/renderer/src/mock/engineLite.ts`: on the line `yoga, udayaYoga: sr0 === null ? null : (yoga[0]?.index ?? null), karana,`
     insert `yogaVriddhi: false,` after the `udayaYoga` value, as its `tithiVriddhi: false` and
     `nakshatraVriddhi: false` do.
-- **R4, IR-PA's own row at landing (SCOPE ruling 16).** `test/integration/dump.test.ts`: change
+- **R4, IR-PA's own row at landing (SCOPE ruling 16). Applied.** `test/integration/dump.test.ts`: change
   `'panchanga-cycle-ext': [],` to `'panchanga-cycle-ext': ['jd_ut', 'places', 'karana'],`.
-- **R5, to the owner of `src/renderer/src/model/panchangaDay.ts` (S15 at its handoff, INT before).** The traditional
+- **R5, to the owner of `src/renderer/src/model/panchangaDay.ts` (S15 at its handoff, INT before). Applied.** The traditional
   day panel reads its kṣaya and vṛddhi words from `dayFlags`, which hard-codes the yoga's vṛddhi to false. On a day
   such as X6 (New Delhi 2025-08-02), the panel then stays silent where Drik prints `Shukla upto Full Night`, while the
   instrument's readout (INSTRUMENTS-PORT §6.7, line 3) names the vṛddhi. An instrument and its linked traditional
@@ -768,7 +897,7 @@ place = {
   - `test/ui/panchangaDay.test.ts`: add `yogaVriddhi` to the three existing `dayFlags` calls, and add a case with
     `yogaVriddhi: true` that gives `{ kind: 'vriddhi', limb: 'yoga', at: 0 }`.
   - It lands with R2 and R3 (the field is then required).
-- **R6, to INT (owner of `test/integration/instrument-contracts.test.ts`).** `panchangaCycle` answers from the engine
+- **R6, to INT (owner of `test/integration/instrument-contracts.test.ts`). Applied.** `panchangaCycle` answers from the engine
   once IR-PA lands. Three cases fail until this is applied:
   - the NOT_IMPLEMENTED case through `createHandlers` and the in-process host (line 127);
   - the `CHANNEL_HANDLERS` loop that expects `NotImplementedError` (lines 145–147);
@@ -782,34 +911,12 @@ place = {
   page at Chennai, and the engine's end is 03:57:41, so Drik's instant is 41 to 101 s early if it truncates and 71 to
   131 s early if it rounds. Restate §1.4 from the wider data (§6's table), or mark its intervals as those of the 17
   values only.
-- **R8, to the user (reading) or the owner (a ruling).** The pages that §7 needs and that were not read are listed in
-  the fixture: `notRead.dayPages` (30 New Delhi pages, 127 London pages) and `notRead.boundaryEnds` (4 ends, on the
-  pages of the day before each case). Drik answers automated requests with a reCAPTCHA page, which this package does
-  not attempt. Either:
-  - the user reads these DRIK-DP3 pages in a browser and gives the printed sunrise, Yoga row and the boundary rows, to
-    be transcribed into `dayPages` and `boundaryCases`; or
-  - the owner rules that a second published almanac, whose sunrise convention is identified, may serve for these days
-    under R-J. The almanac would then be compared under that convention, and §7 would name it.
-    - A candidate: prokerala.com's day pages for London
-      (`https://www.prokerala.com/astrology/panchang/<yyyy>-<month>-<d>.html?loc=2643743`). Each states "Lahiri
-      ayanamsa" and does not state its sunrise definition. Two were read on 2026-12-11:
-      - 2025-12-16 prints `Sunrise 8:07 AM` and `Sukarman - Dec 16 07:52 AM – Dec 17 08:46 AM`. The engine's sunrise
-        is 08:07:30 under `hinduGeometric` and 08:00:40 under `upperLimbRefracted` (X10). Sukarman is [07:53:05,
-        12-17 08:46:42).
-      - 2025-08-15 prints `Sunrise 5:52 AM` and `Vridhi - Aug 15 05:46 AM – Aug 16 02:51 AM`. The engine's sunrise is
-        05:52:05.59 BST under `hinduGeometric` and 05:46:20.41 BST under `upperLimbRefracted`, and its Gaṇḍa → Vṛddhi
-        boundary is 05:46:38.89 BST. Under `upperLimbRefracted` that boundary is 18 s after the sunrise, so the day
-        is on London's near list; under `hinduGeometric` it is 5 min 27 s before the sunrise.
-      - On both days the page's sunrise matches `hinduGeometric` to the minute. The engine's four yoga instants on
-        these pages are 14 to 65 s after the printed minutes.
-    - R-J admits a Drik-style almanac under `upperLimbRefracted` only. A ruling for this candidate would have to admit
-      an almanac compared under `hinduGeometric` explicitly, and name the days on which its convention was identified.
+- **R8, to the user (reading) or the owner (a ruling). Closed 2026-12-12.** The 157 DRIK-DP3 pages and the four
+  boundary ends that §7 lacked were read on 2026-12-12, when Drik served them (§7, "Not read"), so no ruling on a
+  second almanac is needed. The prokerala.com pages read on 2026-12-11 as a candidate are not part of the record.
 
-  Until one of the two is done, PA2's yoga acceptance and PA5's are open at London, at New Delhi from 2027-05-08 on,
-  and for the four boundary ends (§7, Status).
-- **R9, to IR-PA's oracle owner.** `oracle/tests/test_panchanga_cycle.py` lines 152–154 say that the spec prints
-  127.9 s and that the error is reported for correction. §6.1 now prints 128.0 s. Drop that sentence and keep
-  `D1_GAPS`.
+- **R9, to IR-PA's oracle owner. Applied:** the sentence on 127.9 s is gone from `oracle/tests/test_panchanga_cycle.py`,
+  which keeps `D1_GAPS` with §6.1's 128.0 s.
 - **R10, to the INSTRUMENTS owner (a ruling on T1-01 States).** §2.6 classifies a whole record. One day without a
   sunrise anywhere in a cycle therefore withholds every kṣaya and vṛddhi of that limb, including flags that the linked
   traditional day record makes on ordinary days. In §2.6's Tromsø example, the day panel of 2026-11-09 names
@@ -824,3 +931,55 @@ place = {
 
   Until the ruling, IR-PA ships the per-record rule, with R1 in the same merge so that S15 can name the unclassified
   limbs.
+- **R11, to the owner of `docs/spec/panchanga.md`.** §9.1's step table (line 986, "karana 10.04 h") and change-log
+  item 1 (line 2692) give 10.04 h as the 2000–2010 minimum karaṇa. It is not: ten karaṇas of that range are shorter,
+  the shortest 10.0235 h (karaṇa 30, 2005-07-21 11:00:14.66 to 21:01:39.16 UT), from both the engine's root chain and
+  a pyswisseph bisection (§2.4). Correct both lines, and re-check that scan's tithi, nakṣatra and yoga minima the same
+  way. Its tithi maximum, 26.76 h, holds for 2000–2010 only: over 1800–2400 the longest tithi is 26.81 h (§2.5).
+- **R12, to the owner of `docs/spec/astro-core.md` (and of the comment above `sunriseWindowOf` in
+  `src/engine/ephemeris.ts`).** §6.4.1's "A sunrise is before 12:17 local mean time" (line 4610), and the statements
+  that rest on it (lines 4622 and 4728–4729), fail near the poles. §5's North Pole sunrise of 2026-03-20 is at
+  14:45:57.75 local mean time (longitude 0), and a derived scan with the engine finds 16:24 at the South Pole under
+  `upperLimbRefracted` with `useElevation` at 3000 m. A polar qualifier is needed. §2.5 gives a bound that holds where
+  `90° − |φ| ≥ 0.18°`: every sunrise of window `n` is before 13:38 local mean time on its date (at 60°–89.82° the scan's
+  latest is 12:50). The comment in `ephemeris.ts` ("A sunrise is at local apparent time 0h..12h … so A(n) is ≥ 5.7 h
+  from every sunrise") needs the same qualifier.
+- **R13, to IR-PA's oracle owner.**
+  - `oracle/py/panchanga_cycle.py`, module docstring (lines 19–20): it says that IR-PA §2.4 writes the udaya index as
+    `idx(a, S, N)`. §2.4 now gives the exact expressions instead. Change the reading to: "The index of a limb at a
+    sunrise is IR-PA §2.4's (PS §2.2's exact expressions: min(floor(E/12), 29), min(floor(λM·3/40), 26),
+    min(floor(Y·3/40), 26))."
+  - `oracle/variants/panchangaCycle.json`, `$comment`: the fourth patch also sets `pressureHPa` 900 and
+    `temperatureC` 30, which the comment does not say. After "each with and without useElevation", add "(the
+    upperLimbRefracted patch with useElevation also at 900 hPa and 30 °C)", as §8 now says.
+- **R14, to the owner of `docs/spec/astro-core.md` §6.2 and of `riseSetEvent` in `src/engine/ephemeris.ts`.** SE's
+  `rise_trans` can return an instant at which the Sun is setting. It does so near the poles in a cold, dense
+  atmosphere that the settings accept (`pressureHPa` 0 to 1100, `temperatureC` −100 to 100,
+  `src/shared/settings/sky.ts`), and `canonicalSunrise` then lists it as R(n). Evidence (§2.5, "The premise"):
+  - 89.14 N 0 E, `discCentreRefracted`, 1100 hPa, −100 °C, `useElevation` off: the engine's R(2579448) is
+    2350-03-10 17:55:50.14 UT, with the Sun's centre at a true altitude of −4.051° and falling. Its R(2579448) to
+    R(2579450) fall within 24.72 h.
+  - 89.07 N 100 E, `upperLimbRefracted`, 1100 hPa, −100 °C: the engine's R(2461107) is 2026-03-06 13:18:26.80 UT, at
+    −5.952° and falling.
+  - At 1013.25 hPa and −50 °C, 53 of 316 `upperLimbRefracted` instants at |φ| 89.00° to 89.80° around the 2026
+    equinoxes are settings. At the default P and T none was found from 0 to 9000 m.
+
+  Either reject a result at which the Sun's altitude is not increasing (search on from it, or return NONE), or bound
+  the accepted P and T to a range where none occurs. Until then IR-PA §2.5's "three cannot occur" is shown only where
+  R(n) is a rising.
+  Ruled (Port-C ruling C27) and applied in the engine: astro-core §6.2.1 accepts a refracted result only when it is a
+  rising or a setting, and `riseSetEvent` (`src/engine/ephemeris.ts`) applies it. The oracle twin (`oracle/py/astro.py`
+  `_rise_trans` and its callers) is astro-core §6.2.1's request to C1-oracle and is open (2026-12-13).
+- **R15, to the owner of `src/engine/ephemeris.ts` (astro-core).** Export `vedicDayIndexWith` (line 1025) and its
+  `WindowSunrise` type (line 985), unchanged.
+  - IR-PA then computes §2.6's `p` as `vedicDayIndexWith(start, lon, R)` with the entry's own windows `R`
+    (`src/engine/panchangaCycle.ts`, `classifiedRecord`), and drops §1's "Not polled" sub-bullet.
+  - Why: `vedicDayIndex` keeps its own windows, so each record's classification searches `R(w(start))`, and often
+    `R(w(start) − 1)`, a second time, outside the entry's windows and its cancellation polls: 3 to 6 of about 50
+    sunrise searches per call.
+  - Applied on the astro-core side (Port-C): both are exported unchanged (`src/engine/ephemeris.ts`
+    `vedicDayIndexWith`, `WindowSunrise`). IR-PA's own half, the call in `src/engine/panchangaCycle.ts`, is open.
+- **R16, to the owner of `src/engine/panchangaPeriods.ts`.** `isoDate` (line 1353) re-implements
+  `formatCivilDate(civilDateOfJdn(n))` (`src/engine/time/civil.ts`). Call that instead, as IR-PA's entry now does.
+  Applied (Port-C round 3): `src/engine/panchangaPeriods.ts` no longer has `isoDate`; `vedicDayOf` calls
+  `formatCivilDate(civilDateOfJdn(...))` from `src/engine/time/civil.ts`.

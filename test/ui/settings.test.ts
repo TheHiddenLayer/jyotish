@@ -33,6 +33,7 @@ import {
 import * as avastha from '../../src/renderer/src/model/settingsMeta/avastha'
 import * as dasha from '../../src/renderer/src/model/settingsMeta/dasha'
 import * as display from '../../src/renderer/src/model/settingsMeta/display'
+import { GRAHA_ORDER_TITLE } from '../../src/renderer/src/model/labels'
 import * as jaimini from '../../src/renderer/src/model/settingsMeta/jaimini'
 import * as matching from '../../src/renderer/src/model/settingsMeta/matching'
 import { SPEC_PENDING } from '../../src/renderer/src/model/settingsMeta/meta'
@@ -303,6 +304,17 @@ describe('Settings sections (views/Settings)', () => {
     for (const m of shown) expect(m.help, m.technical.key).toMatch(/^[A-Z“(0-9].*[.)]$/s)
   })
 
+  // Port-C wave 4 review 1: since SCOPE C80 and C100 every chart of an unknown birth time lists its own grahas in graha
+  // order whatever this setting says; its help promised the degree order with no exception, so `By degree` seemed to do
+  // nothing there. It now names the exception in the words the chart's titles use (labels `GRAHA_ORDER_TITLE`).
+  it('Order inside a house names the unknown-time exception in the chart titles’ words (SCOPE C80, C100)', () => {
+    const m = DISPLAY_ITEMS.find((x) => x.technical.key === 'labels.order')
+    expect(m?.help).toBe(
+      'The Lagna first, then the grahas by their degree in the sign, or in the fixed order Sun to Ketu. An unknown-time chart always lists its own grahas Sun to Ketu: the birth day can reverse their degree order (graha order: birth time unknown).',
+    )
+    expect(m?.help).toContain(`(${GRAHA_ORDER_TITLE})`)
+  })
+
   it('single-key shortcuts are a shown setting', () => {
     const m = DISPLAY_ITEMS.find((x) => x.technical.key === 'ui.singleKeyShortcuts')
     expect(m?.inactive).toBeFalsy()
@@ -449,13 +461,19 @@ describe('Settings sections (views/Settings)', () => {
     for (const k of ['ui.density', 'labels.planetStyle', 'north.signNumberPosition']) expect(shown.has(k), k).toBe(false)
   })
 
-  it('S8: the Overview varga offers every varga but D1, D9 first, named as the Vargas view names them; never the Candra lagna, which has its own slot', () => {
+  it('S8: the Overview varga offers every varga but D1, D9 first, named as the Vargas view names them, then the Bhāveśa Web; never the Candra lagna, which has its own slot', () => {
     const m = DISPLAY_ITEMS.find((x) => x.technical.key === 'ui.overviewSlot2')
     const values = (m?.options ?? []).map((o) => o.value)
-    // redesign U3 §1: slot 1 is the Rāśi and slot 2 the Candra lagna, so a stored 'moon' or 'D1' shows D9 there
-    expect(values).toEqual(['D9', ...[...SHODASHAVARGA_KEYS, ...EXTRA_VARGA_KEYS].filter((v) => v !== 'D1' && v !== 'D9')])
+    // redesign U3 §1: slot 1 is the Rāśi and slot 2 the Candra lagna, so a stored 'moon' or 'D1' shows D9 there;
+    // updated (IN-bhavesha §10, U8): the Bhāveśa Web last, labelled by its name only (U8: a select shows option names only)
+    const vargas = ['D9', ...[...SHODASHAVARGA_KEYS, ...EXTRA_VARGA_KEYS].filter((v) => v !== 'D1' && v !== 'D9')]
+    expect(values).toEqual([...vargas, 'bhavesha'])
     expect(values[0]).toBe(DEFAULT_DISPLAY_SETTINGS.ui.overviewSlot2)
-    expect((m?.options ?? []).map((o) => o.label)).toEqual(values.map((v) => vargaTitle(v as VargaKey)))
+    expect((m?.options ?? []).map((o) => o.label)).toEqual([...vargas.map((v) => vargaTitle(v as VargaKey)), 'Bhāveśa Web'])
+    // the description names the instrument as its option does (I9 title case; review 1 of the shell's Port-C lane: it
+    // wrote `the Bhāveśa web` over the option `Bhāveśa Web`)
+    expect(m?.help).toContain('the Bhāveśa Web of the bhāvas’ lords')
+    expect(m?.help).not.toMatch(/Bhāveśa web/)
     // D150 is charted only under `vargas.experimental`; the Overview shows D9 for a varga the chart lacks
     expect((m?.options ?? []).filter((o) => o.note !== undefined).map((o) => [o.value, o.note])).toEqual([['D150', 'Shown only while experimental vargas are on']])
   })
@@ -477,6 +495,17 @@ describe('Settings sections (views/Settings)', () => {
     // only one order is a date: read that way whatever the setting
     expect(read('15/03/1980', 'dmy')).toBe('15 3')
     expect(read('15/03/1980', 'mdy')).toBe('15 3')
+  })
+
+  it('S8: Reduced motion says what it does, the Bhāveśa Web’s Follow included, before it names Follow system', () => {
+    // Review 1 of the shell's wave-3 fixes: the web's sentence followed `Follow system uses the system’s own setting.`
+    // and began `The Bhāveśa Web’s Follow then steps`, so `then` read as under Follow system, two Follows side by side;
+    // the behaviour is reduced motion's, whatever the option.
+    const m = DISPLAY_ITEMS.find((x) => x.technical.key === 'a11y.reducedMotion')
+    expect(m?.help).toBe(
+      'Turns off animated transitions: with it, the Bhāveśa Web’s Follow steps from bhāva to bhāva at once, with no dot running the thread, and its focus and hover marks appear without fading. Follow system uses the system’s own setting.',
+    )
+    expect((m?.options ?? []).map((o) => o.label)).toEqual(['Follow system', 'On', 'Off'])
   })
 
   it('S8: Functional natures is read by the engine: the chart reports the basis set, and where the table and the derivation conflict the verdict follows it', () => {
@@ -692,11 +721,45 @@ describe('Settings sections (views/Settings)', () => {
       for (const t of shownTexts(m)) {
         const rr = rangeRuns(t)
         expect(rr.map((r) => r.text).join('')).toBe(t)
-        for (const r of rr) if (r.keep) expect(r.text).toMatch(/^\d+(?:\.\d+)*–\d+(?:\.\d+)*$/)
+        for (const r of rr) if (r.keep) expect(r.text).toMatch(/^(?:\d{4}-\d{2}-\d{2}|\d+(?:\.\d+)*–\d+(?:\.\d+)*)$/)
         ranges += rr.filter((r) => r.keep).length
       }
     }
     expect(ranges).toBeGreaterThan(20)
+  })
+
+  it('an ISO date in a shown text is one unbroken run, the text unchanged (land pass: “1942-09-” over “01” at 1280 and 1440)', () => {
+    expect(rangeRuns('from 1941-10-01 to 1942-05-14 and from 1942-09-01 to 1945-10-14.')).toEqual([
+      { text: 'from ', keep: false },
+      { text: '1941-10-01', keep: true },
+      { text: ' to ', keep: false },
+      { text: '1942-05-14', keep: true },
+      { text: ' and from ', keep: false },
+      { text: '1942-09-01', keep: true },
+      { text: ' to ', keep: false },
+      { text: '1945-10-14', keep: true },
+      { text: '.', keep: false },
+    ])
+    // the year range in the same help is still kept, and a clause dash is still left to break
+    expect(rangeRuns('Madras time (1870–1905) at any place')).toEqual([
+      { text: 'Madras time (', keep: false },
+      { text: '1870–1905', keep: true },
+      { text: ') at any place', keep: false },
+    ])
+    expect(rangeRuns('Sun – Moon')).toEqual([{ text: 'Sun – Moon', keep: false }])
+    // every ISO date in a shown text is kept whole (the Indian historical time warning's, the LMT policy's, the
+    // historical zone warning's)
+    let dates = 0
+    for (const m of SHOWN_ITEMS) {
+      for (const t of shownTexts(m)) {
+        const kept = rangeRuns(t).filter((r) => r.keep).map((r) => r.text)
+        for (const d of t.match(/\d{4}-\d{2}-\d{2}/g) ?? []) {
+          expect(kept, t).toContain(d)
+          dates += 1
+        }
+      }
+    }
+    expect(dates).toBeGreaterThanOrEqual(9)
   })
 
   it('IAST spellings in every shown item (quotations and published titles keep their own spelling)', () => {

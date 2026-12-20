@@ -505,43 +505,43 @@
    "tolerance": {
     "istDate": "the civil date of jdUt + 5 h 30 min equals the printed date"
    },
-   "obtained": "TEMPORA Table A (read as a web page, 2026-12-11): each crossing's date, which the page makes the last date of the earlier row. The page prints each crossing to the minute (IST); the page's minus SE's (computed below), rounded to the minute: a1 +84, a2 +22, a3 −35, a4 +81, a5 +24, a6 −71, b1 +10, b2 +41, b3 −149 min, so only the date is asserted (IR-GO §6.1)",
+   "obtained": "TEMPORA Table A (read as a web page, 2026-12-11): each crossing's date, which the page makes the last date of the earlier row. The page prints each crossing to the minute (IST); the page's minus the C1 instant's (computed below), rounded to the minute: a1 +84, a2 +22, a3 −35, a4 +81, a5 +24, a6 −71, b1 +10, b2 +41, b3 −149 min, so only the date is asserted (IR-GO §6.1)",
    "computed": {
-    "by": "pyswisseph 2.10.03, SIDM 29 (True Puṣya), bisection to 1 ms (IR-GO §12 ingress.py); asserted to 60 s as SE agreement, not as the page's",
-    "seconds": 60,
+    "by": "pyswisseph 2.10.03, SIDM 29 (True Puṣya) under Port-C ruling C1 (astro-core §2.2.1 (2)–(4): the ayanāṃśa without the Sun's light deflection of δ Cnc), bisection to 1 ms (IR-GO §12 irgo-c3/ingress_c1.py; fix round 6, C1: SE's SEFLG_SIDEREAL instants before); asserted to 2 s as agreement with C1, not as the page's: the ΔT difference, the rounding to the second and Saturn's station noise (IR-GO §6.1; fix round 7, 60 s before, which told C1 from SE only at Saturn's station of 2027-08-09)",
+    "seconds": 2,
     "Ju": {
      "ends": [
       "2027-02-02T21:28:18Z",
-      "2027-06-19T05:17:10Z",
-      "2027-11-18T10:03:38Z",
-      "2028-03-08T12:22:16Z",
-      "2028-07-17T09:24:19Z",
+      "2027-06-19T05:17:09Z",
+      "2027-11-18T10:03:39Z",
+      "2028-03-08T12:22:17Z",
+      "2028-07-17T09:24:14Z",
       "2028-12-18T02:43:18Z"
      ],
      "vakra": [
       [
        "t0",
-       "2027-04-13T02:00:05Z"
+       "2027-04-13T02:00:04Z"
       ],
       [
        "2028-01-12T08:03:51Z",
-       "2028-05-13T19:42:59Z"
+       "2028-05-13T19:42:58Z"
       ]
      ]
     },
     "Sa": {
      "ends": [
-      "2027-05-22T23:49:01Z",
-      "2027-11-03T17:21:23Z",
+      "2027-05-22T23:48:59Z",
+      "2027-11-03T17:21:22Z",
       "2028-02-10T22:59:15Z"
      ],
      "vakra": [
       [
-       "2027-08-09T17:11:27Z",
-       "2027-12-24T04:21:59Z"
+       "2027-08-09T17:13:08Z",
+       "2027-12-24T04:21:58Z"
       ],
       [
-       "2028-08-22T21:46:10Z",
+       "2028-08-22T21:46:23Z",
        "t1"
       ]
      ]
@@ -560,7 +560,7 @@
      "b2": "2027-11-03T23:32",
      "b3": "2028-02-11T02:00"
     },
-    "pageMinusSeMinutes": {
+    "pageMinusComputedMinutes": {
      "a1": 84,
      "a2": 22,
      "a3": -35,
@@ -979,11 +979,11 @@
    "tolerance": {
     "istDate": "the civil date of jdUt + 5 h 30 min equals the printed date"
    },
-   "obtained": "TEMPORA Table A: ten rows from 1 Jan 2027 with the jointly held signs, counted from a Cancer ascendant (the reference chart's Lagna is Cancer under True Puṣya, 110.54°, COMPUTED). The spans of a sign are the union of its rows (IR-GO §6.3, with each row's working)"
+   "obtained": "TEMPORA Table A: ten rows from 1 Jan 2027 with the jointly held signs, read here as bhāvas from the reference chart's Lagna, Cancer under True Puṣya (110.54°, COMPUTED). The spans of a sign are the union of its rows (IR-GO §6.3, with each row's working)"
   },
   {
    "id": "V-GO3-02",
-   "rule": "IR-GO §4.3: LOVA's five dated periods from a Cancer Lagna (Pisces 2002–2003 and, within it, Cancer and Scorpio while Saturn is back in Taurus; Leo and Sagittarius 2003–2004; Virgo and Capricorn 2004–2005 and, within it, Pisces while Saturn is back in Gemini), each date within one civil day, and the two gaps the splits make",
+   "rule": "IR-GO §4.3: LOVA's five dated periods of jointly held signs, valid for any ascendant and read here as bhāvas from the reference chart's Cancer Lagna (Pisces 2002–2003 and, within it, Cancer and Scorpio while Saturn is back in Taurus; Leo and Sagittarius 2003–2004; Virgo and Capricorn 2004–2005 and, within it, Pisces while Saturn is back in Gemini), each date within one civil day, and the two gaps the splits make",
    "provenance": "published",
    "source": [
     "LOVA"
@@ -1139,7 +1139,7 @@
     "days": 1,
     "civil": "the UT date and the IST date (jdUt + 5 h 30 min) of the span end are each within one day of the printed date; a gap runs from LOVA's first printed date to the day before its last one, and no span may meet it"
    },
-   "obtained": "LOVA, read as a web page 2026-12-11 and again in fix round 1, counted from a Cancer Lagna: Pisces 'between July 24th, 2002 and July 30th, 2003'; within it Saturn back in Taurus 'between January 9th and April 8th, 2003', the double transit then in Cancer and Scorpio; Leo and Sagittarius 'between July 30th 2003 and August 28th 2004'; Virgo and Capricorn 'between September 6th, 2004 and September 27th, 2005'; within it Saturn back in Gemini from 'January 14th, 2005' to 'May 27th', the double transit then in Pisces. The article prints both splits, as the rule gives them (IR-GO §6.3, §10 F1). Not printed, so not asserted: Aquarius before 2002-07-05, Cancer and Scorpio 2002-07-05 to 2002-07-23, Pisces 2004-08-27 to 2004-09-05, Aries from 2005-09-28",
+   "obtained": "LOVA, read as a web page 2026-12-11 and again in fix rounds 1 and 3, as signs held jointly, valid for any ascendant (it illustrates Pisces as the 10th house from a Gemini ascendant): Pisces 'between July 24th, 2002 and July 30th, 2003'; within it Saturn back in Taurus 'between January 9th and April 8th, 2003', the double transit then in Cancer and Scorpio; Leo and Sagittarius 'between July 30th 2003 and August 28th 2004'; Virgo and Capricorn 'between September 6th, 2004 and September 27th, 2005'; within it Saturn back in Gemini from 'January 14th, 2005' to 'May 27th', the double transit then in Pisces. The article prints both splits, as the rule gives them (IR-GO §6.3, §10 F1). Not printed, so not asserted: Aquarius before 2002-07-05, Cancer and Scorpio 2002-07-05 to 2002-07-23, Pisces 2004-08-27 to 2004-09-05, Aries from 2005-09-28",
    "computed": {
     "by": "pyswisseph 2.10.03 Lahiri, sign ingresses by bisection to 1 ms (IR-GO §12 ingress.py); the spans of x 1, 5, 2 and 6 are made of the same ingresses (IR-GO §6.3 working; the engine agrees within 1 s, §12 lova.mjs); asserted to 60 s as SE agreement",
     "seconds": 60,
@@ -1459,7 +1459,7 @@
      "timeKnown": false
     }
    },
-   "working": "instrument-states unknownTime (the reference input with timeKnown false): the Moon runs Cn 106.47° → 118.39° over the birth date and Venus stays in Le (COMPUTED), so neither sign is listed in indeterminate and the Moon's sign Cn equals the reference chart's Lagna sign: x and the targets are the reference chart's. Chennai 1980-03-16: the Moon moves Aq → Pi at 20:04:48 IST (docs/spec/unknown-time.md UT-7.2's vector)"
+   "working": "instrument-states unknownTime (the reference input with timeKnown false): the Moon runs Cn 106.46° → 118.38° over the birth date and Venus stays in Le (COMPUTED), so neither sign is listed in indeterminate and the Moon's sign Cn equals the reference chart's Lagna sign: x and the targets are the reference chart's. Chennai 1980-03-16: the Moon moves Aq → Pi at 20:04:48 IST (docs/spec/unknown-time.md UT-7.2's vector)"
   },
   {
    "id": "V-GO5-01",
@@ -1523,7 +1523,7 @@
    "tolerance": {
     "rule": "the time Saturn needs to move 1″ there (speeds 0.1174, −0.0325, 0.0331 °/d, COMPUTED), rounded up"
    },
-   "working": "PAC-NL26 through E13a's interpolant (IR-GO §12 pac_contacts.py): stations R 2026-07-26T18:59:11.2 TT at 350.519223° and D 2026-12-11T00:32:31.8 TT at 343.695008° (as E13a PAC-SA-2026); 343.695008 < 344 < 350.519223 gives three crossings. In the lookback (from 2024-11-27) Saturn stays below 344° (its 2025 loop turns at 337.72°, COMPUTED), so the run starts at 1"
+   "working": "PAC-NL26 through E13a's interpolant (IR-GO §12 pac_contacts.py): stations R 2026-07-26T18:59:11.2 TT at 350.519223° and D 2026-12-11T00:32:31.8 TT at 343.695008° (as E13a PAC-SA-2026); 343.695008 < 344 < 350.519223 gives three crossings. In the lookback (from 2024-11-27) Saturn stays below 344° (its 2025 loop turns at 337.71°, COMPUTED), so the run starts at 1"
   },
   {
    "id": "V-GO5-02",
@@ -1734,8 +1734,8 @@
    },
    "expected": {
     "points": [
-     106.46991,
-     118.385384
+     106.469847,
+     118.385321
     ],
     "contacts": [
      [
@@ -1745,7 +1745,7 @@
       "direct",
       1,
       {
-       "utc": "1990-10-13T21:18:54Z",
+       "utc": "1990-10-13T21:18:13.7Z",
        "seconds": 60
       }
      ],
@@ -1756,7 +1756,7 @@
       "retrograde",
       2,
       {
-       "utc": "1991-01-16T16:10:37Z",
+       "utc": "1991-01-16T16:11:19.6Z",
        "seconds": 60
       }
      ],
@@ -1767,7 +1767,7 @@
       "direct",
       3,
       {
-       "utc": "1991-06-08T10:12:27Z",
+       "utc": "1991-06-08T10:11:54.6Z",
        "seconds": 60
       }
      ],
@@ -1778,7 +1778,7 @@
       "direct",
       1,
       {
-       "utc": "1991-08-07T00:43:22Z",
+       "utc": "1991-08-07T00:42:56.7Z",
        "seconds": 60
       }
      ]
@@ -1796,13 +1796,13 @@
     "points": "the test reads the chart's own edges, norm(arcs.Mo.lo) and norm(arcs.Mo.hi); a contact's third field is the index of its point among the two"
    },
    "computed": {
-    "by": "pyswisseph 2.10.03 Lahiri: the Moon at U0 = 1987-08-22T18:30Z and U1 = 1987-08-23T18:30Z, and Jupiter's crossings of those longitudes with its stations split, bisection to 1 ms (IR-GO §12 contacts_se.py)",
+    "by": "the chart's own day range: U0 = JD 2447030.2708280645 (1987-08-22T18:29:59.544, UT1, since UT1 − UTC = −0.456 s) and U1 = JD 2447031.2708280482 (1987-08-23T18:29:59.543). The edges and contacts are the oracle twin's (pyswisseph 2.10.03 Lahiri, bisection) and the engine's (IR-GO §12 v5.mjs), which agree to the 0.1 s printed. Fix round 3: the earlier values read the Moon at 18:30:00 UTC (106.469910°, 118.385384°), 6.3e-5° away, and their contacts lay 25–43 s from these",
     "stations": {
      "retrograde": "1990-11-30T04:40:40Z at 109.862°",
      "direct": "1991-03-30T13:15:42Z at 99.810°"
     }
    },
-   "working": "The lower edge (106.47°) lies inside Jupiter's 1990–1991 loop [99.810°, 109.862°], so it is crossed direct, retrograde, direct (passes 1, 2, 3); the upper edge (118.39°) lies above it and is crossed once (pass 1)"
+   "working": "The lower edge (106.46°) lies inside Jupiter's 1990–1991 loop [99.810°, 109.862°], so it is crossed direct, retrograde, direct (passes 1, 2, 3); the upper edge (118.38°) lies above it and is crossed once (pass 1). Jupiter's next loop opens with its retrograde station of 1991-12-30T21:10:15Z at 140.879°, inside the window and far above both edges"
   },
   {
    "id": "V-GO5-06",

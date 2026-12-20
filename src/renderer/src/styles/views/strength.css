@@ -664,7 +664,8 @@
   color: var(--text-2);
 }
 
-.view-strength .st-varies {
+.view-strength .st-varies,
+.view-strength .st-undet {
   color: var(--text-3);
   font-weight: 400;
   text-decoration-line: underline;
@@ -821,9 +822,26 @@
   padding-right: 4px;
 }
 
+/* The Viṃśopaka bala panel's rules line (SCOPE C151, U6 §2.3): under the head, 8 px above the table, each rule's words
+   and its Badge held together (the Vargas view's `.vg-rule` items), the Badge a word space and 2 px after its words as
+   in the Vargas notes, so a copy reads `special horā Unverified`. */
+.view-strength .st-vs-rules {
+  margin: 0 0 8px;
+  text-wrap: pretty;
+}
+
+.view-strength .st-vs-rules .vg-rule {
+  white-space: nowrap;
+}
+
+.view-strength .st-vs-rules .vg-rule > .badge {
+  margin-left: var(--sp-1);
+}
+
 .view-strength .st-vst .vb {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 40px;
+  /* the figures' width is the table's widest figure (Strength.tsx `--vs-fig`: 40 px, wider for a day's range) */
+  grid-template-columns: minmax(0, 1fr) var(--vs-fig, 40px);
   align-items: center;
   column-gap: 8px;
 }
@@ -844,6 +862,35 @@
 .view-strength .st-vst td.is-varies .mb > i,
 .view-strength .st-ikt td.is-varies .mb > i {
   background: var(--text-3);
+}
+
+/* A Viṃśopaka score over the birth day (ruling C7; IN-strata §4, The host surfaces): the range printed whole on one
+   line, and in the bar the span from the day's lowest score to its highest, drawn as the Vargas view draws it (ruling
+   C65: one quantity, one drawing): the caution wash in a dotted caution outline after the solid, the one exception to
+   Strength's ink-only bars (D27). Under Increase Contrast the outline takes the full caution colour, as there. */
+.view-strength .st-vst .st-rng {
+  white-space: nowrap;
+}
+
+.view-strength .st-vst .mb > i.mb-span {
+  border: 1px dotted light-dark(var(--caution), color-mix(in oklab, var(--caution) 55%, transparent));
+  border-radius: 0 3px 3px 0;
+  background: var(--caution-wash);
+}
+
+@media (prefers-contrast: more) {
+  .view-strength .st-vst .mb > i.mb-span {
+    border-color: var(--caution);
+  }
+}
+
+.view-strength:where(:root[data-contrast='more'] *) .st-vst .mb > i.mb-span {
+  border-color: var(--caution);
+}
+
+/* the solid the span follows: square at its right end, so the two meet flush */
+.view-strength .st-vst .mb > i:has(+ i.mb-span) {
+  border-radius: 3px 0 0 3px;
 }
 
 /* One inset for every scheme column, the last included (it beats .ptable's last-child 8 px), so the four bar tracks
@@ -1033,4 +1080,509 @@
   .view-strength .st-pair {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ------------------------------------------------------------------ Gati: the Sūryāntara Dial (S16, T1-10; IN-suryantara)
+
+   The dial's card beside the motion table and the cycle almanac, the card 634 px from 1440 and 554 below (DESIGN §4's
+   compact tier; B 600 and 520), 683 px tall. The right column is at most the width it has beside the workspace's
+   scroll bar (11 px), 445 px at 1440 and 365 at 1280, so it keeps its width whether the view scrolls or not
+   (IN-suryantara §9 deltas 8 and 78). Inside the drawing ink only: tracks and the bezel in the line ink, the asta arc
+   3 px --text-2, the vakra arc dashed --text-1, end ticks and dots --text-1; the focus graha's track, connectors, dot,
+   chevron and label --accent (the one accent); the birth day's capsule and the stubs where two cycles differ in
+   --caution (R-K). No hue for combustion. Labels stand on knock-out chips in the card's ground. The side panel takes
+   the card's height (`--sy-card-h`), so the two bottom edges meet (IN-suryantara §9 delta 92). */
+.view-strength .sy-grid {
+  --sy-card-h: 683px;
+  display: grid;
+  grid-template-columns: 634px minmax(0, 445px);
+  gap: 10px;
+  align-items: start;
+}
+
+.view-strength .sy-host {
+  min-width: 0;
+}
+
+/* the host's focus ring is the global one, its corners the card's (IN-suryantara §9 delta 65) */
+.view-strength .sy-host:focus-visible {
+  border-radius: var(--r-md);
+}
+
+/* collapsed too (the kit's 48 px rail): a shorter rail stopped the view's scroll and gave its gutter back to the side
+   column, which then moved (IN-suryantara §9 delta 54) */
+.view-strength .inst-card[data-inst='suryantara'] {
+  height: var(--sy-card-h);
+}
+
+.view-strength .sy-note {
+  color: var(--text-3);
+}
+
+.view-strength .inst-svg .sy-bezel,
+.view-strength .inst-svg .sy-trk,
+.view-strength .inst-svg .sy-conn {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+.view-strength .inst-svg .sy-trk.sy-focus-trk,
+.view-strength .inst-svg .sy-conn.sy-focus-conn {
+  stroke: var(--accent);
+}
+
+/* under Increase Contrast --chart-line is --text-1, the vakra arc's ink: the tracks, lanes and their connectors take
+   --line, so a dash stands on a lighter track; the focus track and its connectors keep the accent (IN-suryantara §9
+   deltas 61 and 77) */
+@media (prefers-contrast: more) {
+  .view-strength .inst-svg .sy-trk:not(.sy-focus-trk),
+  .view-strength .inst-svg .sy-conn:not(.sy-focus-conn) {
+    stroke: var(--line);
+  }
+}
+
+.view-strength:where(:root[data-contrast='more'] *) .inst-svg .sy-trk:not(.sy-focus-trk),
+.view-strength:where(:root[data-contrast='more'] *) .inst-svg .sy-conn:not(.sy-focus-conn) {
+  stroke: var(--line);
+}
+
+.view-strength .inst-svg .sy-orb {
+  fill: none;
+  stroke: var(--chart-num);
+  stroke-width: 1;
+}
+
+.view-strength .inst-svg .sy-num,
+.view-strength .inst-svg .sy-cap-t {
+  fill: var(--text-3);
+}
+
+.view-strength .inst-svg .sy-asta {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 3;
+}
+
+.view-strength .inst-svg .sy-vak {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+/* a stub where the birth day's two cycles differ: round dots in the caution colour, its arc at its kind's width (the
+   app's dotted Varies rule; IN-suryantara §9 delta 62) */
+.view-strength .inst-svg .sy-stub {
+  stroke: var(--caution);
+  stroke-linecap: round;
+}
+
+.view-strength .inst-svg .sy-asta.sy-stub {
+  stroke-dasharray: 0 5;
+}
+
+.view-strength .inst-svg .sy-vak.sy-stub {
+  stroke-dasharray: 0 3;
+}
+
+.view-strength .inst-svg .sy-end {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1;
+}
+
+/* a stub shorter than 3 px: its one end tick, at the outer end, dotted alike (IN-suryantara §9 deltas 52, 62) */
+.view-strength .inst-svg .sy-end.sy-stub {
+  stroke: var(--caution);
+  stroke-width: 1.75;
+  stroke-dasharray: 0 3.5;
+}
+
+.view-strength .inst-svg .sy-dot,
+.view-strength .inst-svg .sy-sun-c {
+  fill: var(--text-1);
+}
+
+.view-strength .inst-svg .sy-sun {
+  fill: var(--bg-surface);
+  stroke: var(--text-1);
+  stroke-width: 1.25;
+}
+
+.view-strength .inst-svg .sy-cap {
+  fill: none;
+  stroke: var(--caution);
+  stroke-width: 1.5;
+}
+
+.view-strength .inst-svg .sy-cap-edge {
+  fill: none;
+  stroke: var(--caution);
+  stroke-width: 1;
+}
+
+.view-strength .inst-svg .sy-chev {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.view-strength .inst-svg .sy-dot.sy-focus {
+  fill: var(--accent);
+}
+
+.view-strength .inst-svg .sy-chev.sy-focus {
+  stroke: var(--accent);
+}
+
+.view-strength .inst-svg .sy-ko {
+  fill: var(--bg-surface);
+}
+
+.view-strength .inst-svg .sy-sup {
+  fill: var(--text-1);
+}
+
+.view-strength .inst-svg .sy-words,
+.view-strength .inst-svg .sy-hub {
+  fill: var(--text-2);
+}
+
+.view-strength .inst-svg .sy-hub-name {
+  fill: var(--text-1);
+}
+
+.view-strength .inst-svg .sy-focus-lbl {
+  fill: var(--accent);
+}
+
+.view-strength .inst-svg .sy-hover {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1;
+}
+
+/* The motion table and the almanac beside the card: the Strength tables' grammar; Motion / day leaves at 1280 (the
+   inspector states it, T1-10 Placement). */
+/* as tall as the card, never its content's height: the heading and the table keep their places, and the almanac takes
+   the rest (§9 delta 92) */
+.view-strength .sy-side {
+  container: sy-side / inline-size;
+  display: flex;
+  flex-direction: column;
+  height: var(--sy-card-h);
+  min-width: 0;
+  margin: 0;
+  padding: 12px 10px 12px;
+}
+
+/* every Strength panel heading's rule (`.st-head h2`: the UI face, 500 15/20; an h2 falls through to the display serif:
+   §9 delta 20). Its line stands as the card title's (SCOPE C58; instruments.css `.inst-t`): it starts
+   `--inst-title-top` from the panel's top (the panel's 12 px top padding less 2 px) and takes, through an empty inline
+   box, the host title's strut, so the two baselines meet by construction (§9 delta 71). The line's 24 px, the 6 px
+   under it and the 8 px margin end where the 28 px row did (§9 deltas 40, 48). */
+.view-strength .sy-h {
+  margin: calc(var(--inst-title-top, 10px) - 12px) 0 8px;
+  padding: 0 0 6px;
+  font-weight: 500;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  font-family: var(--font-ui);
+  color: var(--text-1);
+}
+
+.view-strength .sy-h::before {
+  content: '';
+  font-weight: 400;
+  font-size: var(--inst-title-strut, 19px);
+  line-height: var(--inst-title-line, 24px);
+  font-family: var(--font-ui);
+}
+
+/* the gloss as the Strength titles' (`.st-head h2 .deva-gloss`): 13 px on a line-height of 1, so it neither stretches the
+   heading's line nor moves its baseline off the card title's beside it; the mode line after it in text-3 (§9 delta 48) */
+.view-strength .sy-h > * {
+  line-height: 1;
+}
+
+.view-strength .sy-h [lang='sa-Deva'] {
+  margin-left: 6px;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.view-strength .sy-h .sy-h-mode {
+  margin-left: 6px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Graha 48 · From Sun 88 · Motion / day 92 · State 88 · Orb 48 · Ceṣṭā 72 (436 px: the 1440 column's table is 441, its
+   445 px less the panel's 10 px sides, plus the table's 8 px bleed each side; IN-suryantara §9 deltas 8, 78) */
+.view-strength .sy-table thead th:nth-child(1),
+.view-strength .sy-table thead th:nth-child(5) {
+  width: 48px;
+}
+
+.view-strength .sy-table thead th:nth-child(2),
+.view-strength .sy-table thead th:nth-child(4) {
+  width: 88px;
+}
+
+.view-strength .sy-table thead th:nth-child(3) {
+  width: 92px;
+}
+
+.view-strength .sy-table thead th:nth-child(6) {
+  width: 72px;
+}
+
+/* under an unknown time a day range (131 px at its widest, with the cell's padding) takes From Sun's width from Graha,
+   Motion / day, Orb and Ceṣṭā, so it stands on one line (§9 delta 28); State takes 8 px from Orb, so a flag and its time
+   (`C from 15:18`, about 95 px with the padding) stand on one line at 1440 and 1280 (§9 deltas 49, 59): Graha 44 ·
+   From Sun 132 · Motion / day 88 · State 96 · Orb 32 · Ceṣṭā 48 (440 px) */
+.view-strength .sy-table[data-kind='day'] thead th:nth-child(1) {
+  width: 44px;
+}
+
+.view-strength .sy-table[data-kind='day'] thead th:nth-child(2) {
+  width: 132px;
+}
+
+.view-strength .sy-table[data-kind='day'] thead th:nth-child(3) {
+  width: 88px;
+}
+
+.view-strength .sy-table[data-kind='day'] thead th:nth-child(4) {
+  width: 96px;
+}
+
+.view-strength .sy-table[data-kind='day'] thead th:nth-child(5) {
+  width: 32px;
+}
+
+.view-strength .sy-table[data-kind='day'] thead th:nth-child(6) {
+  width: 48px;
+}
+
+/* The State cell breaks between its flags, and inside a flag's words only where a line cannot hold them: a tag is joined
+   to its first word by a no-break space, so it never ends a line alone (§9 delta 49) */
+.view-strength .sy-table td[data-col='state'] {
+  white-space: normal;
+}
+
+.view-strength .sy-table td[data-col='state'] .tag:first-child {
+  margin-left: 0;
+}
+
+/* the Graha cell's button: the planet table's row button, in ink (no link colour, no underline); the focus row's wash
+   and rule are the accent (§9 delta 20) */
+.view-strength .sy-table .sy-g {
+  min-height: 24px;
+  color: var(--text-1);
+  font-family: var(--font-ui);
+}
+
+.view-strength .sy-table tr.linked > * {
+  background: var(--accent-wash-2);
+}
+
+/* a day range is one value on one line: its column's least width is the whole range (§9 delta 28) */
+.view-strength .sy-rng {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.view-strength .sy-rng .ico {
+  color: var(--text-3);
+}
+
+.view-strength .sy-pending {
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+@media (max-width: 1439px) {
+  .view-strength .sy-grid {
+    grid-template-columns: 554px minmax(0, 365px);
+  }
+}
+
+@container sy-side (max-width: 399.98px) {
+  .view-strength .sy-mot {
+    display: none;
+  }
+}
+
+/* the almanac fills what the panel leaves; its rows scroll under the head row where they are taller (§9 delta 92) */
+.view-strength .sy-alm {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 14px;
+}
+
+.view-strength .sy-alm-head {
+  margin: 0 0 6px;
+}
+
+/* the rows scroll in a box of their own under the head row (§9 delta 92), on the app's thin bar (the planet table's and
+   the Daśā tree's: a 6 px gutter, a 3 px line-strong thumb; ::-webkit-scrollbar applies only while scrollbar-width and
+   scrollbar-color are auto), never sideways (§9 delta 103). The box bleeds 8 px each side, as the motion table's rules
+   do (§9 delta 40). */
+.view-strength .sy-alm-scroll {
+  min-height: 0;
+  margin: 0 -8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.view-strength .sy-alm-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.view-strength .sy-alm-scroll::-webkit-scrollbar-track,
+.view-strength .sy-alm-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.view-strength .sy-alm-scroll::-webkit-scrollbar-thumb {
+  border: 1.5px solid transparent;
+  border-radius: 3px;
+  background: var(--line-strong) padding-box;
+}
+
+/* the head row and the rows on one grid (§9 delta 48): the date and the e take their content's width, the event's name
+   the rest (§9 delta 20); the head row and each row a subgrid, so each head stands over its column. The grid is the
+   panel's width with its two bleeds whether the scroll bar shows or not (`cqw` of the side panel, the `sy-side`
+   container), so the bar covers only the last 6 px of the right bleed and `From Sun` keeps the motion table's right
+   edge (§9 delta 103). */
+.view-strength .sy-alm-grid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  align-content: start;
+  column-gap: 8px;
+  width: calc(100cqw + 16px);
+}
+
+.view-strength .sy-alm-cols,
+.view-strength .sy-alm-list,
+.view-strength .sy-alm-list li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+/* the head row stays at the top of a scrolled almanac (§9 delta 92), its cells on its last baseline, so where the zone
+   head wraps `Event` and `From Sun` stand beside its last line, over their columns (§9 delta 97) */
+.view-strength .sy-alm-cols {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  align-items: last baseline;
+  padding: 0 8px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  white-space: nowrap;
+  background: var(--bg-surface);
+}
+
+/* the dates alone size their column: the zone head adds no width and wraps at its spaces where it is wider
+   (`Times UTC+05:21:07`; IN-suryantara §9 delta 66) */
+.view-strength .sy-alm-cols .sy-alm-zone {
+  contain: inline-size;
+  white-space: normal;
+}
+
+.view-strength .sy-alm-none {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 20px;
+}
+
+.view-strength .sy-h3 {
+  margin: 0;
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+/* the graha's name on a line-height of 1, as the Gati heading's gloss (.sy-h > *): under Devanagari labels base.css's
+   1.1em on 1.5 (I8) would make a 19.8 px box and stand the almanac 4 px lower than under English or IAST
+   (IN-suryantara §9 delta 86) */
+.view-strength .sy-h3 > * {
+  line-height: 1;
+}
+
+.view-strength .sy-alm-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-xs);
+  line-height: 20px;
+  color: var(--text-2);
+}
+
+.view-strength .sy-alm-list li {
+  padding: 0 8px;
+  border-top: 1px solid var(--line-faint);
+}
+
+/* the next event's rule in ink, 2 px as before, every row one height: a 1 px border and a 1 px inset shadow under it
+   (§9 delta 40); the word `next` marks the row */
+.view-strength .sy-alm-list li.next {
+  border-top-color: var(--text-1);
+  box-shadow: inset 0 1px 0 var(--text-1);
+}
+
+.view-strength .sy-alm-list li.in-day {
+  color: var(--text-1);
+}
+
+/* the next event and the events inside the birth day named in words: the rule and the colour are never the only mark.
+   They follow the event's name where they fit and wrap to the next line where they do not, so no name wraps (§9 delta
+   28). */
+.view-strength .sy-alm-list .what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+}
+
+.view-strength .sy-alm-tags {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.view-strength .sy-alm-tag {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+/* under kālāṃśa: the Orb column's measure, under the motion table */
+.view-strength .sy-tnote {
+  margin: 4px 0 8px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+}
+
+.view-strength .sy-alm-list .e,
+.view-strength .sy-alm-cols .e {
+  text-align: right;
 }

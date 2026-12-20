@@ -3,7 +3,7 @@
  * without the Electron preload (plain browser during UI development). Never used when `window.jyotish` exists.
  */
 import { DateTime } from 'luxon'
-import { DEFAULT_DISPLAY_SETTINGS, INDIA_HISTORICAL_OFFSETS, INDIA_HISTORICAL_ZONES } from '@shared/constants'
+import { DEFAULT_DISPLAY_SETTINGS, INDIA_HISTORICAL_ZONES, indiaClocksOffered } from '@shared/constants'
 import type { JyotishApi, Result } from '@shared/api'
 import type {
   AppSettings,
@@ -20,7 +20,7 @@ import type {
   TimeResolution,
 } from '@shared/types'
 import { MOCK_DEFAULT_CALC_SETTINGS } from './defaults'
-import { buildMockChart, mockDayPanchanga, mockExpandDasha, mockMatch, mockSunTimes, mockTransitLedger, mockUnknownTime } from './engineLite'
+import { buildMockChart, mockDayPanchanga, mockExpandDasha, mockMatch, mockSunTimes, mockTransitLedger, mockUnknownBhavesha, mockUnknownTime } from './engineLite'
 import { nearestMockPlaces, searchMockPlaces } from './places'
 
 const STORE_CHARTS = 'jyotish.mock.charts.v1'
@@ -172,7 +172,7 @@ export function mockResolveTime(input: ChartInput, settings: CalcSettings): Time
   }
   const histAlt: HistoricalOffsetAlternative[] =
     settings.core.time.indiaHistoricalWarning && INDIA_HISTORICAL_ZONES.includes(zone) && w.year < 1956
-      ? [...INDIA_HISTORICAL_OFFSETS.map((o) => ({ label: o.label, offsetMinutes: o.offsetMinutes })), { label: 'LMT' as const, offsetMinutes: input.place.lon * 4 }]
+      ? indiaClocksOffered(w, input.place)
       : []
   if (histAlt.length) {
     warnings.push({ code: 'TIME_INDIA_HISTORICAL', severity: 'warning', message: 'Indian civil time before 1956 varied by region (Calcutta, Bombay, Madras, war time). Check the birth record.', source: 'astro-core §4.5' })
@@ -217,7 +217,8 @@ export function mockResolveTime(input: ChartInput, settings: CalcSettings): Time
           }
         : null,
     historicalAlternatives: histAlt,
-    warnings: [{ code: status === 'ambiguous' ? 'TIME_AMBIGUOUS' : 'TIME_NONEXISTENT', severity: 'warning', message: 'Choose one of the candidate offsets.', source: 'astro-core §4.3' }],
+    // the India note before the choice, as the engine orders them (astro-core §4.7 ZR-5)
+    warnings: [...warnings, { code: status === 'ambiguous' ? 'TIME_AMBIGUOUS' : 'TIME_NONEXISTENT', severity: 'warning', message: 'Choose one of the candidate offsets.', source: 'astro-core §4.3' }],
   }
 }
 
@@ -281,7 +282,8 @@ function mockChart(input: ChartInput, settings: CalcSettings): Result<ChartResul
     if (u === null) return { ok: false, error: { code: 'TIME_UNRESOLVED', message: 'Local noon of the birth date does not resolve; choose an offset.' } }
     const chart = buildMockChart(input, settings, { jdUt: u.resolution.jdUt, offsetMinutes: u.resolution.offsetMinutes, resolution: u.resolution })
     const unknown = mockUnknownTime(input, settings, chart, u.day)
-    return ok({ ...chart, warnings: [unknown.warning, ...chart.warnings], indeterminate: unknown.indeterminate, unknownTime: unknown.unknownTime })
+    const bhavesha = mockUnknownBhavesha(chart, unknown.indeterminate)
+    return ok({ ...chart, ...(bhavesha === null ? {} : { bhavesha }), warnings: [unknown.warning, ...chart.warnings], indeterminate: unknown.indeterminate, unknownTime: unknown.unknownTime })
   }
   const r = mockResolveTime(input, settings)
   if (r.status !== 'ok' || r.jdUt === null || r.jdTt === null || r.offsetMinutes === null) {
@@ -413,13 +415,11 @@ export function createMockApi(): JyotishApi {
     async transitLedger(req) {
       const pending = unresolvableInput(req.input)
       if (pending !== null) return notImplemented(pending)
-      // The natal chart as computeChart gives it: an unknown birth time's at its working moment.
-      const r = req.input.timeKnown === false ? (mockUnknownDay(req.input, req.settings)?.resolution ?? mockResolveTime(req.input, req.settings)) : mockResolveTime(req.input, req.settings)
-      if (r.status !== 'ok' || r.jdUt === null || r.jdTt === null || r.offsetMinutes === null) {
-        return { ok: false, error: { code: 'TIME_UNRESOLVED', message: `The local time is ${r.status}; choose an offset.` } }
-      }
-      const natal = buildMockChart(req.input, req.settings, { jdUt: r.jdUt, offsetMinutes: r.offsetMinutes, resolution: { ...r, status: 'ok', jdUt: r.jdUt, jdTt: r.jdTt } })
-      return delay(ok(mockTransitLedger(natal, req.settings, req.startJdUt, req.endJdUt, req.bodies)))
+      // The natal chart as computeChart gives it (the engine's transitLedger computes it so): an unknown birth time's at
+      // its working moment, with its `unknownTime` record, whose Moon signs give `saturnByMoonSign` (transits §4.6).
+      const natal = mockChart(req.input, req.settings)
+      if (!natal.ok) return natal
+      return delay(ok(mockTransitLedger(natal.value, req.settings, req.startJdUt, req.endJdUt, req.bodies)))
     },
     async pendingDefaultChanges() {
       // The mock keeps no defaults epoch: nothing is ever pending.

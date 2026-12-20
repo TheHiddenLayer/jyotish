@@ -1,7 +1,7 @@
 # Jyotish: final merged plan (engine fixes + renderer redesign)
 
 Inputs: `plan-fixes.md` (H, E0–E18, E-INT) and `plan-redesign.md` (U1–U9). This document supersedes both where they disagree.
-Repo: `<repo>`.
+Repo: this repository.
 
 Structure: §1 lists the review findings that changed the plans, with evidence. §2 gives the global rules. §3 records new and amended decisions. §4–§7 give the waves. §8 is the ownership matrix. §9 is the gating table. §10 is the Later list.
 

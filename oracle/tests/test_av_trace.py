@@ -1,7 +1,7 @@
 """Oracle tests for the IR-AV part of strength.py: the next bindu entry AV1 (`next_kakshya_bindu`), the śodhana trace
-AV2 (`shodhana_trace`), the BAV offsets AV3 (`bav_offsets`, the `bphsLiteralText` table), the kakṣyā citation AV4
-(`KAKSHYA_SOURCE`) and the `av-trace-ext` cross-check section, package IR-AV (+O) (docs/spec/redesign/IR-AV.md, cited
-"AV §x").
+AV2 (`shodhana_trace`), the BAV offsets AV3 (`bav_offsets`, the `bphsLiteralText` table) and their flag
+(`bav_offsets_hold`, AV §4.1, ruling C92), the kakṣyā citation AV4 (`KAKSHYA_SOURCE`) and the `av-trace-ext`
+cross-check section, package IR-AV (+O) (docs/spec/redesign/IR-AV.md, cited "AV §x").
 
 Expected values come from the spec delta's vectors (AV §10), never from the TypeScript engine, whose sources for this
 package were not read. Each vector keeps the provenance class AV §10 gives it:
@@ -74,7 +74,7 @@ with open(os.path.join(_vec.ORACLE, "variants", "avTrace.json"), encoding="utf-8
 SEVEN = list(S.PLANETS)
 CONTRIB_AS = ["Su", "Mo", "Ma", "Me", "Ju", "Ve", "Sa", "As"]  # AV §1 CONTRIB (the oracle's La is As)
 ORDER = transits.KAKSHYA_ORDER  # Sa Ju Ma Su Ve Me Mo As (T §6.1)
-SECTION_KEYS = ["next_bindu", "trace", "bav_offsets", "kakshya_source"]  # AV §9
+SECTION_KEYS = ["next_bindu", "trace", "bav_offsets", "bav_offsets_hold", "kakshya_source"]  # AV §9
 NEXT_KEYS = ["t_jd", "sign", "slot", "lord", "motion"]
 SEC = 1.0 / 86400.0
 MS = 1.0 / 86400000.0
@@ -213,7 +213,9 @@ AV1_PAC = [
 
 def test_av1_fixture_transcription():
     """test/fixtures/external/IR-AV.json (the TypeScript side's transcription of AV §10) holds the same AV1 vectors as
-    this file's, transcribed independently from the spec: t0, the class and bindu at t0, and the expected entry."""
+    this file's, transcribed independently from the spec: t0, the class and bindu at t0, and the expected entry; for
+    AV1-VE-TOPO-GRAZE also the observer, the station, the path, the geocentric entry and the second entry (`direct`
+    while Venus is geocentrically retrograde, AV §2.2)."""
     c = Checker("AV §10.1 IR-AV.json")
     with open(os.path.join(_vec.ROOT, "test", "fixtures", "external", "IR-AV.json"), encoding="utf-8") as f:
         fix = {v["id"]: v for v in json.load(f)["vectors"]}
@@ -226,6 +228,22 @@ def test_av1_fixture_transcription():
              (sg, sl, lord, motion, float(jdtt), tts))
     bench = fix["AV1-BENCH-SA"]
     c.eq("AV1-BENCH-SA", (bench["derived"]["jdUt"], bench["expected"]["jdUt"]), (BENCH["jd_ut"], 2444544.335979))
+    g = fix["AV1-VE-TOPO-GRAZE"]
+    rq, st, se = g["request"], g["station"], g["secondEntry"]
+    c.eq("AV1-VE-TOPO-GRAZE request", (rq["body"], rq["t0JdUt"], rq["t0Utc"], rq["settings"], rq["observer"]),
+         ("Ve", GRAZE_STATION - 10.0, "1993-03-01T09:27:20.3Z", {"core.positions.topocentric": True},
+          {"lat": GRAZE_PLACE["lat"], "lon": GRAZE_PLACE["lon"], "elevation": GRAZE_PLACE["alt"]}))
+    c.eq("AV1-VE-TOPO-GRAZE station", (st["jdUt"], st["motion"], st["arcsecBeyond356_25"],
+                                       st["arcsecTopocentricAtStation"]), (GRAZE_STATION, "retrograde", 22.515, -1.616))
+    c.eq("AV1-VE-TOPO-GRAZE initial", g["initial"], {"sign": 11, "slot": 6, "lord": "Mo", "bindu": 0})
+    c.eq("AV1-VE-TOPO-GRAZE expected", (entry(g["expected"]), g["expected"]["jdUt"], g["tolerance"]["seconds"]),
+         ((11, 7, "As", "direct"), GRAZE_ENTRY, 5))
+    c.eq("AV1-VE-TOPO-GRAZE path", [(p.startswith("into Pi slot 7"), p.rsplit(" at ", 1)[1]) for p in g["path"]],
+         [(to == 95, stamp) for _f, to, stamp in GRAZE_PATH])
+    c.eq("AV1-VE-TOPO-GRAZE geocentric", g["geocentric"]["jdUt"], GRAZE_GEO)
+    c.eq("AV1-VE-TOPO-GRAZE secondEntry", (se["t0JdUt"], se["jdUt"], se["utc"], se["from"], se["to"], se["motion"],
+                                           se["geocentricMotion"]),
+         (GRAZE_STATION, GRAZE_SECOND, GRAZE_PATH[2][2], 94, 95, "direct", "retrograde"))
     c.done()
 
 
@@ -602,6 +620,8 @@ SE_FLAGS = swe.FLG_SWIEPH | swe.FLG_SIDEREAL | swe.FLG_SPEED
 GRAZE_STATION = 2449057.8939846614
 GRAZE_PLACE = {"lat": 0.0, "lon": 160.0, "alt": 0.0}
 GRAZE_ENTRY = 2449057.221648348  # the first entry into Pi slot 7 (UT)
+GRAZE_GEO = 2449057.3381036483  # the geocentric entry, for information
+GRAZE_SECOND = 2449057.9630724955  # the second entry: the answer from the station instant (AV §2.2 `motion`)
 GRAZE_PATH = [(94, 95, "1993-03-10T17:19:10.4Z"), (95, 94, "1993-03-11T08:03:02.6Z"),
               (94, 95, "1993-03-11T11:06:49.5Z"), (95, 94, "1993-03-12T01:42:31.3Z")]  # Pi slot 6 is 94, slot 7 is 95
 # AV §2.6 item 5's observers (lat, lon), all at elevation 0
@@ -751,7 +771,7 @@ def test_av1_topo_graze():
     c.close("the three answers agree (ms)", (max(answers) - min(answers)) / MS, 0.0, 1.0)
     g = S.next_kakshya_bindu("Ve", rows, t0, GEO)["next"]
     c.eq("geocentric entry", entry(g), (11, 7, "As", "direct"))
-    c.close("geocentric instant (s)", (g["jdUt"] - 2449057.3381036483) * 86400.0, 0.0, 5.0)
+    c.close("geocentric instant (s)", (g["jdUt"] - GRAZE_GEO) * 86400.0, 0.0, 5.0)
     # AV §2.2 `motion` and the second entry: from the station instant, Pi slot 7 entered from below (direct) while Venus
     # is geocentrically retrograde (retro_B true)
     in_spec(c, "From t₀ = the station instant (topocentric Venus in Pi slot 6, class 94), the next entry is the second "
@@ -760,7 +780,7 @@ def test_av1_topo_graze():
     c.eq("class at the station (topocentric)", kc(lon_at("Ve", st, TOPO, GRAZE_PLACE)["lon"]), 94)
     second = S.next_kakshya_bindu("Ve", rows, st, TOPO, GRAZE_PLACE)["next"]
     c.eq("from the station: the entry", entry(second), (11, 7, "As", "direct"))
-    c.close("from the station: the instant (s)", (second["jdUt"] - 2449057.9630724955) * 86400.0, 0.0, 5.0)
+    c.close("from the station: the instant (s)", (second["jdUt"] - GRAZE_SECOND) * 86400.0, 0.0, 5.0)
     c.close("from the station: the path's third change (s)", (second["jdUt"] - path[2][0]) * 86400.0, 0.0, 0.06)
     c.eq("retro_B at the second entry (geocentric speed < 0)", lon_at("Ve", second["jdUt"])["speedLon"] < 0, True)
     # AV §2.4: the wobble test reads the geocentric speed. On the 1-d grid from station − 10 d + 6 h, a test on the
@@ -1139,7 +1159,8 @@ def test_av2_chart7():
     """AV2-C7 (after-values published, branches derived; PVR Chart 7): every trine subtractSmallest; the stated pair
     branches, every pair of Mo and Ju with the printed BAV and after-trikoṇa rows of the working; the after rows equal
     the printed SoAV (strength §A8.2); under equalOneOccupied = noChange Pi is emptyEqualKept and Jupiter's rasi pinda
-    92, not PVR's printed 68; no `nodes` member."""
+    92, not PVR's printed 68; no `nodes` member; IR-AV.json's AV2-C7 (its pairs, after-trikoṇa rows and noChange case)
+    equal to the oracle's trace."""
     c = Checker("AV §10.2 AV2-C7")
     in_spec(c, "Occupants: Ar Sa Mo Ra, Li Ke Ju, Sc Lagna, Sg Me Ma, Cp Su, Aq Ve.")
     trace = S.shodhana_trace(TS.CHART7)
@@ -1191,6 +1212,33 @@ def test_av2_chart7():
     c.eq("Ju Pi under noChange", (keep["branch"], keep["after"]), ("emptyEqualKept", 2))
     c.eq("Ju rasi pinda 92 / 68", [S.ashtakavarga_full(TS.CHART7, settings_with(equalOneOccupied=v))["pindas"]["Ju"][0]
                                    for v in ("noChange", "emptyToZero")], [92, 68])
+    # test/fixtures/external/IR-AV.json, the TypeScript side's transcription of AV2-C7: its pairs ('[a,b]' and 'other')
+    # and after-trikoṇa rows are the oracle's trace
+    with open(os.path.join(_vec.ROOT, "test", "fixtures", "external", "IR-AV.json"), encoding="utf-8") as f:
+        fx = next(v for v in json.load(f)["vectors"] if v["id"] == "AV2-C7")["expected"]
+    for t in SEVEN:
+        recs, stated = trace[t], fx["ekadhipatya"][t]
+        stated = stated if isinstance(stated, dict) else {"other": stated}
+        named = set()
+        for key, v in stated.items():
+            if key == "other":
+                continue
+            pair = json.loads(key)
+            named.update(pair)
+            got = [recs[x]["ekadhipatya"] for x in pair]
+            exp = {"branch": v} if isinstance(v, str) else v
+            c.eq("IR-AV.json %s %s branches" % (t, key), [g["branch"] for g in got],
+                 exp.get("branches") or [exp["branch"]] * 2)
+            if "before" in exp:
+                c.eq("IR-AV.json %s %s before, after" % (t, key),
+                     ([g["before"] for g in got], [g["after"] for g in got]), (exp["before"], exp["after"]))
+        c.eq("IR-AV.json %s other pairs" % t,
+             {recs[x]["ekadhipatya"]["branch"] for x in range(12) if x not in named and x not in (3, 4)},
+             {stated["other"]})
+    c.eq("IR-AV.json after trikoṇa", {t: [r["trikona"]["after"] for r in trace[t]] for t in fx["afterTrikona"]},
+         fx["afterTrikona"])
+    c.eq("IR-AV.json noChange", fx["noChange"], {"Pi": {"branch": keep["branch"], "after": keep["after"]},
+                                                 "JuRasiPinda": 92, "printedJuRasiPinda": 68})
     c.done()
 
 
@@ -1459,6 +1507,119 @@ def test_av3_identity():
     c.done()
 
 
+VARIANTS3 = ("bphs", "varahamihira", "bphsLiteralText")
+
+
+def _hold_inputs(signs, variant):
+    """AV §4.1's three fields for a placement: the prastāra rows of the seven targets, the offsets table, the signs."""
+    return {t: S.prastara(t, signs, variant) for t in SEVEN}, S.bav_offsets(variant)["table"], dict(signs)
+
+
+def _rows_with(rows, t, i, row):
+    """A copy of rows with target t's row i replaced by `row` (None removes the row: the list then holds 7)."""
+    out = dict(rows)
+    out[t] = [list(r) for r in rows[t]]
+    if row is None:
+        del out[t][i]
+    else:
+        out[t][i] = row
+    return out
+
+
+def _table_with(table, t, cn, houses):
+    """A copy of table with the list of t ← cn replaced by `houses` (None removes the list)."""
+    out = dict(table)
+    out[t] = dict(table[t])
+    if houses is None:
+        del out[t][cn]
+    else:
+        out[t][cn] = houses
+    return out
+
+
+def _hold_faults(rows, table, signs):
+    """AV §11's faults of AV §4.1's flag, each planted alone in a copy: (class, label, rows, table, signs)."""
+    out = []
+    for t in SEVEN:
+        for i, cn in enumerate(CONTRIB_AS):
+            row, houses = rows[t][i], table[t][cn]
+            for x in range(12):
+                flipped = list(row)
+                flipped[x] = 1 - row[x]
+                out.append(("a cell flipped", "%s.%s.%d" % (t, cn, x), _rows_with(rows, t, i, flipped), table, signs))
+                if row[x] == 0:
+                    two = list(row)
+                    two[x] = 2
+                    out.append(("a cell of 2 where no house is listed", "%s.%s.%d" % (t, cn, x),
+                                _rows_with(rows, t, i, two), table, signs))
+            for h in range(1, 13):
+                if h in houses:
+                    out.append(("a house dropped", "%s.%s −%d" % (t, cn, h),
+                                rows, _table_with(table, t, cn, [k for k in houses if k != h]), signs))
+                else:
+                    out.append(("a house added", "%s.%s +%d" % (t, cn, h),
+                                rows, _table_with(table, t, cn, sorted(houses + [h])), signs))
+            label = "%s.%s" % (t, cn)
+            out += [("a list out of order", label, rows, _table_with(table, t, cn, [houses[1], houses[0]] + houses[2:]),
+                     signs),
+                    ("a repeated house", label, rows, _table_with(table, t, cn, houses[:1] + houses), signs),
+                    ("a house 0, 13 or 1.5", label + " 0", rows, _table_with(table, t, cn, [0] + houses), signs),
+                    ("a house 0, 13 or 1.5", label + " 13", rows, _table_with(table, t, cn, houses + [13]), signs),
+                    ("a house 0, 13 or 1.5", label + " 1.5", rows, _table_with(table, t, cn, sorted(houses + [1.5])),
+                     signs),
+                    ("a missing list", label, rows, _table_with(table, t, cn, None), signs),
+                    ("a missing row", label, _rows_with(rows, t, i, None), table, signs),
+                    ("a missing row", label + " (None)", rows | {t: rows[t][:i] + [None] + rows[t][i + 1:]}, table,
+                     signs),
+                    ("a missing row", label + " (a cell short)", _rows_with(rows, t, i, row[:11]), table, signs)]
+        out += [("a missing list", t + " (no target)", rows, {k: v for k, v in table.items() if k != t}, signs),
+                ("a missing row", t + " (no target)", {k: v for k, v in rows.items() if k != t}, table, signs)]
+    for cn in S.CONTRIB:
+        for d in (1, -1):
+            moved = dict(signs, **{cn: (signs[cn] + d) % 12})
+            out.append(("a sign moved by one", "%s %+d" % (cn, d), rows, table, moved))
+    return out
+
+
+def test_av3_offsets_hold():
+    """AV §4.1 (ruling C92, AV §14 item 18): the flag is true on every chart of strength §A8 (Charts 6, 7, 12, AV-V1,
+    AV-V2) and on 200 generated placements, under all three variants; on Chart 6 under each variant it is false for
+    each fault AV §11 lists, planted alone in a copy of the three fields: each of the 672 cells flipped, each cell of 0
+    set to 2, each listed house dropped, each unlisted house added in ascending place, a list out of order, a repeated
+    house, a house 0, 13 or 1.5 in ascending place, a missing list, a missing row (removed, None, a cell short), each
+    contributor's sign moved by one either way; and a sign outside 0..11 raises (GO6 houseFrom's domain)."""
+    c = Checker("AV §4.1 bav_offsets_hold")
+    rnd = random.Random(2026)
+    charts = [("Chart 6", CHART6), ("Chart 7", TS.CHART7), ("Chart 12", TS.CHART12),
+              ("AV-V1", TS._av_vector("AV-V1")[0]), ("AV-V2", TS._av_vector("AV-V2")[0])]
+    charts += [("random %d" % i, random_signs(rnd)) for i in range(200)]
+    for variant in VARIANTS3:
+        c.eq("%s: true on every chart" % variant,
+             [name for name, signs in charts if S.bav_offsets_hold(*_hold_inputs(signs, variant)) is not True], [])
+        fields = _hold_inputs(CHART6, variant)
+        faults = _hold_faults(*fields)
+        c.eq("%s: the fields unchanged by planting" % variant, fields, _hold_inputs(CHART6, variant))
+        listed = sum(len(h) for row in fields[1].values() for h in row.values())
+        counts = {}
+        for cls, _label, *_f in faults:
+            counts[cls] = counts.get(cls, 0) + 1
+        c.eq("%s: faults planted per class" % variant, counts,
+             {"a cell flipped": 672, "a cell of 2 where no house is listed": 672 - listed, "a house dropped": listed,
+              "a house added": 672 - listed, "a list out of order": 56, "a repeated house": 56,
+              "a house 0, 13 or 1.5": 168, "a missing list": 63, "a missing row": 175, "a sign moved by one": 16})
+        c.eq("%s: false for each fault" % variant,
+             [(cls, label) for cls, label, *f in faults if S.bav_offsets_hold(*f) is not False], [])
+    rows, table, signs = _hold_inputs(CHART6, "bphs")
+    for cn in ("Su", "La"):
+        for bad in (12, -1, 1.5, float("nan"), True):
+            try:
+                S.bav_offsets_hold(rows, table, dict(signs, **{cn: bad}))
+                c.eq("%s = %r raises" % (cn, bad), False, True)
+            except ValueError as e:
+                c.eq("%s = %r raises" % (cn, bad), str(e), "refSign must be a sign index 0..11 (%s: %r)" % (cn, bad))
+    c.done()
+
+
 def test_av4_citation():
     """AV §5, §10.4 AV4-SRC: the string, letter for letter, with U+2013 in 16–19."""
     c = Checker("AV §5 AV4")
@@ -1517,14 +1678,19 @@ def _check_shape(c, label, sec, variant="bphs"):
             if r[7] is not None:
                 c.eq("%s %s nodes column" % (label, t), [type(x).__name__ for x in r[7]], ["list", "str", "int"])
     c.eq("%s bav_offsets" % label, sec["bav_offsets"], S.bav_offsets(variant))
+    c.eq("%s bav_offsets_hold: a bool, true" % label, (type(sec["bav_offsets_hold"]), sec["bav_offsets_hold"]),
+         (bool, True))
     c.eq("%s kakshya_source" % label, sec["kakshya_source"], S.KAKSHYA_SOURCE)
 
 
 def test_av_trace_ext_section():
-    """AV §9: the section's key order and types; its next_bindu entries are next_kakshya_bindu's on the chart's own
-    prastāra from the chart's jd_ut; its trace rows are shodhana_trace's; dump.py computes it (present, the key after
+    """AV §9: the section's key order (the code block's, AV §9 "Order") and types; its next_bindu entries are
+    next_kakshya_bindu's on the chart's own prastāra from the chart's jd_ut; its trace rows are shodhana_trace's; its
+    flag is AV §4.1's rule on the chart's own rows, offsets and signs; dump.py computes it (present, the key after
     karaka-stability-ext) and the entry is JSON; two runs are equal."""
     c = Checker("AV §9 av-trace-ext")
+    block = re.search(r'^```\n"av-trace-ext": \{\n(.*?)^\}\n```', SPEC, re.S | re.M)
+    c.eq("AV §9's keys, in order", re.findall(r'^  "([a-z_]+)":', block.group(1), re.M), SECTION_KEYS)
     case = _case()
     sec = _section(case)
     _check_shape(c, "J2000", sec)
@@ -1542,6 +1708,8 @@ def test_av_trace_ext_section():
     finally:
         swe.set_delta_t_userdef(swe.DELTAT_AUTOMATIC)
     c.eq("trace rows", sec["trace"], {t: [S._trace_row(r) for r in recs] for t, recs in tr.items()})
+    c.eq("bav_offsets_hold: AV §4.1's rule on the chart's rows, offsets and signs", sec["bav_offsets_hold"],
+         S.bav_offsets_hold({t: S.prastara(t, signs) for t in SEVEN}, S.bav_offsets("bphs")["table"], signs))
     out = dump.dump_case(case, _externals(), dump.core_variants())
     c.eq("dump.py computes it", out.get("av-trace-ext"), sec)
     keys = list(out)
@@ -1554,6 +1722,37 @@ def test_av_trace_ext_section():
     c.eq("AV-V2 signs", signs, TS._av_vector("AV-V2")[0])
     c.eq("AV-V2 nodes column", [(t, r[0], r[7]) for t in SEVEN for r in sec["trace"][t] if r[7] is not None],
          [("Ve", 9, [["Ke"], "emptyGreaterMadeEqual", 2]), ("Ve", 10, [["Ke"], "occupiedKept", 2])])
+    c.done()
+
+
+def test_av_trace_ext_flag_reads_its_fields(monkeypatch):
+    """AV §4.1, §9: the section's flag is computed from the fields av_trace_ext itself builds, never a constant. With
+    Su ← Su's first house dropped from the offsets bav_offsets returns, or with the first bindu of the Sun's own row
+    in the Sun's prastāra moved to its first empty cell (the BAV totals that bav_from_signs asserts are kept), the
+    section's flag is false; the keys are still AV §9's, in order."""
+    c = Checker("AV §4.1 the section's flag reads its fields")
+    case = _case()
+    offsets, prastara = S.bav_offsets, S.prastara
+
+    def dropped(variant="bphs"):
+        off = offsets(variant)
+        off["table"]["Su"]["Su"] = off["table"]["Su"]["Su"][1:]
+        return off
+
+    def moved(target, signs, variant="bphs"):
+        rows = prastara(target, signs, variant)
+        if target == "Su":
+            one, zero = rows[0].index(1), rows[0].index(0)
+            rows[0][one], rows[0][zero] = 0, 1
+        return rows
+
+    for name, attr, fake in (("a house dropped", "bav_offsets", dropped), ("a bindu moved", "prastara", moved)):
+        with monkeypatch.context() as m:
+            m.setattr(S, attr, fake)
+            sec = _section(case)
+        c.eq("%s: keys" % name, list(sec), SECTION_KEYS)
+        c.eq("%s: bav_offsets_hold" % name, sec["bav_offsets_hold"], False)
+    c.eq("restored: bav_offsets_hold", _section(case)["bav_offsets_hold"], True)
     c.done()
 
 

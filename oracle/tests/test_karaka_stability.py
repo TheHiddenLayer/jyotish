@@ -1,8 +1,9 @@
 """Oracle tests of package IR-JA: JA1 kāraka order stability, JA2 the advancement range, JA3 the alternate schemes and
 JA4 the kāraka day (docs/spec/redesign/IR-JA.md, cited IR-JA §x), with every vector of its §9 as the spec prints them
-(IR-JA §10 item 4): JA1-D-04, D-05 and D-06 under their stated ΔT with M recomputed at every ms, JA1-P-01's 14 page
-rows with both fits, the station-bracket values of JA2-D-03, JA2-D-04, JA4-D-04 and JA4-D-05 and JA2-D-05's lower ends
-(the chart's own advancement, k = 0) compared with ==, and JA2-D-06's true-node reversal.
+(IR-JA §10 item 4): JA1-D-04, D-05 and D-06 under their stated ΔT with M recomputed at every ms (and D-06's key steps),
+JA1-P-01's 14 page rows with both fits and the page's model (the 14 Moon and 4 Saturn rows), the station-bracket values
+of JA2-D-03, JA2-D-04, JA4-D-04 and JA4-D-05 and JA2-D-05's lower ends (the chart's own advancement, k = 0) compared
+with ==, and JA2-D-06's true-node reversal.
 
 Written from the spec delta only (the TypeScript of the package was not read). Beyond the printed vectors, every
 reported change is re-derived through the chart's own kāraka rule (jaimini.karaka_groups, the JM §6.1 group loop that
@@ -53,7 +54,10 @@ CHENNAI = (13.0878, 80.2785, 0.0)  # IR-JA §9.0 (geocentric vectors: the place 
 TROMSO = (69.6496, 18.956, 0.0)  # IR-JA §2.4 polar birthplace
 DT_1902 = 2.2296212859065617e-05  # IR-JA §9.0: the app's ΔT (days) for JD 2416075.28631
 TOL = 1e-9  # IR-JA §9: advancements printed to 9 decimals (rounding <= 5e-10)
-NEAR = 2.0 / 3600  # 1″, plus the most a pair's h moves in 1 s (about 0.94″ at 22.5°/d topocentric, IR-JA §2.4)
+# 1″, plus the most a pair's h moves in 1 s: about 0.97″, at 23.2°/d. That is the Moon's topocentric rate, at most
+# about 21.8°/d (IR-JA §2.4), plus Mercury's fastest retrograde rate, 1.387°/d (SWE, 1800-2400 at 0.25-d steps; the
+# true node's fastest direct rate, which lowers Rāhu's advancement, is 0.281°/d).
+NEAR = 2.0 / 3600
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -236,8 +240,8 @@ def arcsecond_changes(rc, sig, k0, k1):
     - while |h| >= 1″ the keys keep their order (floor(x) > floor(y) when x >= y + 1);
     - the relation is a function of the two keys, so it changes only at a step of key_P or key_Q with |h| < 1″ on one
       side of it;
-    - h moves at most 0.94″ in 1 s, so such a step lies in a 1-s step whose end on the same side of any wrap has
-      |h| < 1.94″.
+    - h moves at most about 0.97″ in 1 s (NEAR), so such a step lies in a 1-s step whose end on the same side of any
+      wrap has |h| < 1.97″.
     The other changes of sig (a wrap; the navāṃśa boundary of the AK in the day state) are single steps that the scan
     finds."""
     pts = list(range(k0, k1, 1000)) + [k1]
@@ -516,14 +520,13 @@ AM_MOON_ROWS = [
 def test_ja1_p01_page_against_swe():
     """JA1-P-01's table (IR-JA §9.1): AM-MOON's 14 Moon ingresses [P] against SWE. On the grid of each printed minute
     (base = the minute, W = 600 s), order_stability's Moon wrap is the table's first ms in the new sign, and the Moon's
-    speed there matches at 5e-4°/d. Every row is truncate_to_minute(SWE + δ) for δ from 11.434 s to 21.753 s (δ > 0:
-    the page's Moon is late), and round_to_minute(SWE + δ′) for δ′ from -18.566 s to -8.247 s. An ayanāṃśa larger than
-    SWE's Lahiri by Δa from 7.23″ to 10.79″ fits every row (δ = Δa / the Moon's rate; at 8.85″ the Pisces ingress falls
-    at about 20:05:02.5 IST). Rounding SWE's instant to the nearest minute gives the page's minute in 11 rows and one
-    minute more in three (29 Feb Le, 27 Mar Le, 30 Mar Vi)."""
+    speed there matches at 5e-4°/d. Every row is truncate_to_minute(SWE + δ) for δ from 11.434 s to 21.753 s, and
+    round_to_minute(SWE + δ′) for δ′ from -18.566 s to -8.247 s. Rounding SWE's instant to the nearest minute gives the
+    page's minute in 11 rows and one minute more in three (29 Feb Le, 27 Mar Le, 30 Mar Vi). The page's own model is
+    test_ja1_p01_page_model's."""
     c = Checker("IR-JA JA1-P-01 the page against SWE")
     s = s_with()
-    deltas, rates, rounded = [], [], []
+    deltas, rounded = [], []
     for sign, minute, label, diff, rate in AM_MOON_ROWS:
         row = "%s %02d-%02d %02d:%02d" % ((sign,) + minute[1:])
         base = ist_jd(*minute)
@@ -535,22 +538,117 @@ def test_ja1_p01_page_against_swe():
         c.eq("%s: the sign entered" % row, (astro.sign_index(rc.lon("Mo", k - 1)), astro.sign_index(rc.lon("Mo", k))),
              ((SIGN[sign] - 1) % 12, SIGN[sign]))
         c.close("%s: SWE's IST label" % row, ist_label_ms(rc.jd(k)), label_ms(label), 1.0)
-        speed = rc.speed("Mo", k)
-        c.close("%s: the Moon's speed (°/d)" % row, speed, rate, 5e-4)
+        c.close("%s: the Moon's speed (°/d)" % row, rc.speed("Mo", k), rate, 5e-4)
         deltas.append(diff)
-        rates.append(speed / 24.0)  # ″/s
         rounded.append((row, (k >= 30000) - (k < -30000)))  # SWE's instant to the nearest minute, less the page's
     c.close("δ from (s)", max(deltas), 11.434, 5e-4)
     c.close("δ below (s)", min(d + 60.0 for d in deltas), 21.753, 5e-4)
-    c.eq("the truncation fit's δ > 0", max(deltas) > 0, True)
     c.close("rounding fit: δ′ from (s)", max(d - 30.0 for d in deltas), -18.566, 5e-4)
     c.close("rounding fit: δ′ below (s)", min(d + 30.0 for d in deltas), -8.247, 5e-4)
-    c.close("Δa from (″)", max(d * r for d, r in zip(deltas, rates)), 7.23, 5e-3)
-    c.close("Δa to (″)", min((d + 60.0) * r for d, r in zip(deltas, rates)), 10.79, 5e-3)
-    pi = [i for i, row in enumerate(AM_MOON_ROWS) if row[0] == "Pi"][0]
-    c.close("Pisces at Δa 8.85″: about 20:05:02.5 IST (s past 20:05)", -deltas[pi] + 8.85 / rates[pi], 2.5, 0.05)
     c.eq("rounding: one minute more in three rows, the page's minute in the other 11", [x for x in rounded if x[1]],
          [("Le 02-29 14:28", 1), ("Le 03-27 20:23", 1), ("Vi 03-30 09:15", 1)])
+    c.done()
+
+
+# IR-JA §9.1 JA1-P-01, "The page's model": the model's first ms in the new sign after the printed minute, for each of
+# AM_MOON_ROWS in table order
+AM_MOON_MODEL_MS = [46198, 20049, 12656, 18180, 35124, 42305, 8897, 2699, 11514, 4354, 45448, 20362, 57268, 54549]
+
+# IR-JA §9.1 JA1-P-01, AM-SAT's Saturn rows [P]: the sign entered, the IST minute, SWE's first ms in the sign and the
+# model's (both after the printed minute), λ_SWE − the boundary at k = 0 and k = 60 000 (″), −Δψ at the minute (″)
+# and Saturn's speed (°/d)
+AM_SAT_ROWS = [
+    ("Vi", (1979, 11, 4, 1, 52), -2158766, 53936, (8.833, 9.078), 9.053, 0.0982),
+    ("Le", (1980, 3, 15, 4, 23), 2679290, 28069, (8.846, 8.648), 8.753, -0.0792),
+    ("Vi", (1980, 7, 27, 10, 10), -2437736, 44775, (9.629, 9.866), 9.806, 0.0948),
+    ("Li", (1982, 10, 6, 7, 30), -3582462, 30921, (17.926, 18.227), 18.081, 0.1201),
+]
+
+
+def nutation_in_longitude(jd):
+    """IR-JA §9.1 the page's model: Δψ, the true less the mean ayanāṃśa under the sidereal mode already applied
+    (degrees)."""
+    return (swe.get_ayanamsa_ex_ut(jd, swe.FLG_SWIEPH)[1]
+            - swe.get_ayanamsa_ex_ut(jd, swe.FLG_SWIEPH | swe.FLG_NONUT)[1])
+
+
+def first_ms_in_sign(sign_at, new, lo, hi):
+    """IR-JA §9.1: the first grid instant in sign `new` by integer bisection, from lo (not in it) and hi (in it)."""
+    assert sign_at(lo) != new and sign_at(hi) == new, (lo, hi, new)
+    while hi - lo > 1:
+        m = (lo + hi) // 2
+        if sign_at(m) == new:
+            hi = m
+        else:
+            lo = m
+    return hi
+
+
+def test_ja1_p01_page_model():
+    """JA1-P-01's page model (IR-JA §9.1, §11 Q17): the longitude of AM-MOON and AM-SAT [P] is λ_SWE + Δψ, with
+    Δψ = get_ayanamsa_ex_ut(t, FLG_SWIEPH) − get_ayanamsa_ex_ut(t, FLG_SWIEPH | FLG_NONUT), its sign
+    floor(norm(·) / 30), and each printed time the model's first ms in the new sign, truncated to the minute.
+
+    On the grid of each printed minute, integer bisection over ±600 000 ms gives the model's first ms in the new sign:
+    - the 14 Moon rows: AM_MOON_MODEL_MS, all in [0, 60 000), so truncation gives every printed minute and rounding 8
+      (those below 30 000). Δψ runs from −7.91″ (29 Feb) to −9.74″ (30 Mar); the Pisces ingress falls at
+      20:05:02.699 IST.
+    - AM-SAT's 4 Saturn rows: SWE's own first ms (bisection over ±4 h) is 36 to 60 min away, and in each printed minute
+      λ_SWE − the boundary passes −Δψ (to 5e-4″, the table's three decimals). The model's ms are all in [0, 60 000);
+      rounding gives the printed minute in 1 row. The Le (R) row's SWE instant is JA1-D-01's wrap at −5 840 710 on the
+      bench grid. The rows need offsets 8.648″ to 8.846″ (Le R) and 9.629″ to 9.866″ (27 Jul), so no constant offset
+      fits. Saturn's speed is read at SWE's first ms."""
+    c = Checker("IR-JA JA1-P-01 the page's model")
+    s = s_with()
+
+    def model_first_ms(rc, p, new):
+        return first_ms_in_sign(lambda k: astro.sign_index(rc.lon(p, k) + nutation_in_longitude(rc.jd(k))), new,
+                                -600000, 600000)
+
+    moon, dpsi = [], []
+    for sign, minute, _, _, _ in AM_MOON_ROWS:
+        rc = Recompute(ist_jd(*minute), CHENNAI, s)
+        moon.append(model_first_ms(rc, "Mo", SIGN[sign]))
+        dpsi.append(nutation_in_longitude(rc.jd(0)) * 3600.0)
+        if sign == "Pi":
+            c.close("Pi: the model's ingress at 20:05:02.699 IST", ist_label_ms(rc.jd(moon[-1])), label_ms("20:05:02.699"),
+                    1.0)
+    c.eq("the Moon rows: the model's first ms in the new sign", moon, AM_MOON_MODEL_MS)
+    c.eq("the Moon rows: all in [0, 60 000), truncation gives every printed minute", all(0 <= k < 60000 for k in moon),
+         True)
+    c.eq("the Moon rows: rounding gives the printed minute in 8", sum(k < 30000 for k in moon), 8)
+    c.close("Δψ on 29 Feb (″)", dpsi[0], -7.91, 5e-3)
+    c.close("Δψ on 30 Mar (″)", dpsi[-1], -9.74, 5e-3)
+
+    model, offsets = [], []
+    for sign, minute, swe_exp, model_exp, (at0, at60), minus_dpsi, rate in AM_SAT_ROWS:
+        row = "Sa %s %04d-%02d-%02d %02d:%02d" % ((sign,) + minute)
+        rc = Recompute(ist_jd(*minute), CHENNAI, s)
+        new = SIGN[sign]
+        k = first_ms_in_sign(lambda k: astro.sign_index(rc.lon("Sa", k)), new, -14400000, 14400000)
+        c.eq("%s: SWE's first ms in the sign" % row, k, swe_exp)
+        c.close("%s: Saturn's speed (°/d)" % row, rc.speed("Sa", k), rate, 5e-5)
+        model.append(model_first_ms(rc, "Sa", new))
+        c.eq("%s: the model's first ms in the sign" % row, model[-1], model_exp)
+        old = astro.sign_index(rc.lon("Sa", k - 1))
+        c.eq("%s: the sign left is the next one, either way" % row, (new - old) % 12 in (1, 11), True)
+        boundary = 30.0 * (new if (new - old) % 12 == 1 else old)  # the new sign's start, or its end (R)
+        ends = [(rc.lon("Sa", x) - boundary) * 3600.0 for x in (0, 60000)]
+        c.close("%s: λ_SWE − the boundary at the minute's start (″)" % row, ends[0], at0, 5e-4)
+        c.close("%s: λ_SWE − the boundary at the minute's end (″)" % row, ends[1], at60, 5e-4)
+        x = -nutation_in_longitude(rc.jd(0)) * 3600.0
+        c.close("%s: −Δψ at the minute (″)" % row, x, minus_dpsi, 5e-4)
+        c.eq("%s: −Δψ between the minute's two ends" % row, min(ends) < x < max(ends), True)
+        offsets.append(sorted(ends))
+        if sign == "Le":
+            c.eq("%s: SWE's instant is JA1-D-01's wrap on the bench grid" % row,
+                 round((rc.jd(0) - BENCH_T0) * 86400000.0) + k, -5840710)
+    c.eq("the Saturn rows: all in [0, 60 000), truncation gives every printed minute", all(0 <= k < 60000 for k in model),
+         True)
+    c.eq("the Saturn rows: rounding gives the printed minute in 1", sum(k < 30000 for k in model), 1)
+    c.eq("no constant offset fits the Saturn rows", max(lo for lo, _ in offsets) > min(hi for _, hi in offsets), True)
+    gaps = [abs(m - r[2]) // 60000 for m, r in zip(model, AM_SAT_ROWS)]
+    c.eq("the model is 36 to 60 min from SWE (whole minutes)", (min(gaps), max(gaps)), (36, 60))
     c.done()
 
 
@@ -654,8 +752,11 @@ def test_ja1_d06_a_tie_of_76_ms():
     """JA1-D-06 (derived): cross-check case R0033 of `python -I oracle/gen_cases.py 500 cases.json --seed 4242`, t0
     2081-07-08 05:22:03.609 UTC, with its pinned ΔT; 'eight', 'arcsecond', mean node, topocentric. At -4 150 000 the
     order is Su, Ve, Mo, Me, Ra, Ma, Ju, Sa (slots 0 to 7). The Moon (14.94°/d) closes on Venus (1.14°/d) at 12°08′46″
-    of their signs (43726″), and the Moon's key steps every 1.6 s. M at every ms of [-4 150 000, -4 130 000] changes
-    four times (the keys in arcseconds):
+    of their signs (43726″). Venus's key steps (bisected to the ms) to 43725″ at -4 185 990, then at -4 164 902,
+    -4 143 813, -4 122 724, -4 101 635 and -4 080 546 (to 43730″), 21 088 or 21 089 ms apart: 1″ at 1.1380°/d takes
+    21.09 s. The Moon's key steps twelve times between -4 150 000 and -4 130 000, from -4 148 708 (to 43723″) to
+    -4 131 034 (to 43734″), 1 606 or 1 607 ms apart. M at every ms of [-4 150 000, -4 130 000] changes four times (the
+    keys in arcseconds):
 
       -4143889  04:12:59.720 UTC  Mo 43725 -> 43726, Ve 43726: a tie (Mo 2 -> 1; AmK shared, BK vacant)
       -4143813  04:12:59.796 UTC  Ve 43726 -> 43727, 76 ms later: the tie ends (Mo 1 -> 2)
@@ -663,8 +764,7 @@ def test_ja1_d06_a_tie_of_76_ms():
       -4140675  04:13:02.934 UTC  Mo 43727 -> 43728: the Moon passes, the tie ends (Ve 1 -> 2)
 
     The first tie starts and ends between two samples of a 0.5-s or 1-s scan, whose maps are equal there, so such a
-    scan finds only the last two changes. These four are the window's only events. (§9.1 also gives Venus's key a step
-    every 3.2 s; at 1.14°/d one arcsecond takes 21.1 s, so that figure is not tested.)"""
+    scan finds only the last two changes. These four are the window's only events."""
     c = Checker("IR-JA JA1-D-06")
     working = [(-4143889, (43725, 43726), (43726, 43726), [("Mo", 2, 1)], [["Mo", "Ve"]], []),
                (-4143813, (43726, 43726), (43726, 43727), [("Mo", 1, 2)], [], [["Mo", "Ve"]]),
@@ -684,8 +784,18 @@ def test_ja1_d06_a_tie_of_76_ms():
              (["Su", "Ve", "Mo", "Me", "Ra", "Ma", "Ju", "Sa"], list(range(8))))
         c.close("the Moon's speed (°/d)", rc.speed("Mo", working[0][0]), 14.94, 5e-3)
         c.close("Venus's speed (°/d)", rc.speed("Ve", working[0][0]), 1.14, 5e-3)
+        venus = scan(lambda k: rc.key("Ve", k), -4200000, -4070000, 1000)
+        c.eq("Venus's key steps", venus, [-4185990, -4164902, -4143813, -4122724, -4101635, -4080546])
+        c.eq("Venus's keys either side of each step", [(rc.key("Ve", k - 1), rc.key("Ve", k)) for k in venus],
+             [(43724 + i, 43725 + i) for i in range(6)])
+        c.eq("Venus's steps 21 088 or 21 089 ms apart", {b - a for a, b in zip(venus, venus[1:])}, {21088, 21089})
+        c.close("Venus's speed (°/d)", rc.speed("Ve", venus[2]), 1.1380, 5e-5)
+        c.close("1″ at Venus's speed (s)", 24.0 / rc.speed("Ve", venus[2]), 21.09, 5e-3)
         moon = scan(lambda k: rc.key("Mo", k), -4150000, -4130000, 1000)
-        c.eq("the Moon's key steps every 1.6 s", {round((b - a) / 1000.0, 1) for a, b in zip(moon, moon[1:])}, {1.6})
+        c.eq("the Moon's twelve key steps, first and last", (len(moon), moon[0], moon[-1]), (12, -4148708, -4131034))
+        c.eq("the Moon's keys either side of each step", [(rc.key("Mo", k - 1), rc.key("Mo", k)) for k in moon],
+             [(43722 + i, 43723 + i) for i in range(12)])
+        c.eq("the Moon's steps 1 606 or 1 607 ms apart", {b - a for a, b in zip(moon, moon[1:])}, {1606, 1607})
         labels = [(0, "05:22:03.609"), (-4143889, "04:12:59.720"), (-4143813, "04:12:59.796"),
                   (-4142282, "04:13:01.327"), (-4140675, "04:13:02.934")]
         for k, text in labels:
@@ -1603,6 +1713,7 @@ def test_dump_variants():
         {"jaimini": {"karaka": {"scheme": "sevenNoPitri"}}},
         {"jaimini": {"karaka": {"scheme": "sevenMatruPutraSame", "tiePrecision": "arcsecond"}}},
         {"jaimini": {"karaka": {"tiePrecision": "arcsecond"}}},
+        {"jaimini": {"karaka": {"tiePrecision": "arcsecond"}}, "core": {"positions": {"topocentric": True}}},
         {"core": {"nodes": {"type": "true"}}},
         {"core": {"positions": {"topocentric": True}}},
         {"core": {"nodes": {"type": "true"}, "positions": {"topocentric": True}}},

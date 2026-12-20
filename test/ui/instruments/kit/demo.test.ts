@@ -18,7 +18,7 @@
  * - In its card: the title row stands in INSTRUMENTS §1.3's order (title, note, controls, Copy as text, Collapse at
  *   the far end; collapsed: name, Copy as text, Expand), its Devanagari name in the bundled Devanagari face (every
  *   text rule of instruments.css spells its four font longhands); the rule line names its checks with icons; the card renders
- *   the spoken list Copy as text copies and the drawing is described by it; a failing check withholds the drawing (T-FAIL), naming the check and its numbers; a
+ *   the spoken list Copy as text copies, the drawing's details (never its description); a failing check withholds the drawing (T-FAIL), naming the check and its numbers; a
  *   pending series holds its area at its final size, empty, and is spoken as computing (R-R).
  */
 import { readFileSync } from 'node:fs'
@@ -239,7 +239,7 @@ interface MountProps {
 }
 let MeasuredMount: (p: MountProps) => El
 let InstrumentCard: (p: Record<string, unknown>) => El
-let Withheld: (p: { check: CheckResult; companionWhere: string }) => El
+let Withheld: (p: { check: CheckResult; companionWhere: 'below' }) => El
 let PendingSeries: (p: { label: string; box: Box }) => El
 let pendingText: (label: string) => string
 let AppProvider: (p: { api: JyotishApi; mock: boolean; initialSettings: unknown; children: ReactNode }) => El
@@ -362,7 +362,7 @@ describe('the demo mounted in MeasuredMount at the 1440 and 1280 card widths (T-
 
 // ---------------------------------------------------------------------------------------------- in its card
 
-const RULE = { what: 'Kit primitives on the reference frames', whatShort: 'Kit primitives', source: 'INSTRUMENTS §1.3', tags: [{ text: '[convention]', kind: 'convention' as const }] }
+const RULE = { what: 'Kit primitives on the reference frames', whatShort: 'Kit primitives', source: 'INSTRUMENTS §1.3', tags: [{ text: 'frames by sign', kind: 'convention' as const }] }
 const SPOKEN = ['Wheel: 9 grahas, the Moon over the day from Cn 5°30′ to Cn 18°54′', `Mahādaśā lane: ${MD.length} periods`, `Antardaśā lane: ${AD.length} periods`]
 
 /** The demo instrument as a host view would write it: checks first, then the drawing or Withheld. */
@@ -399,19 +399,37 @@ describe('the demo in its card', () => {
     expect(m).toContain('aria-label="Collapse Kit demo"')
     expect(m).toContain('aria-label="Copy Kit demo as text"')
     expect(m).toContain('<svg class="inst-svg"')
-    // the spoken list the card renders (Copy as text copies these lines), describing the drawing
+    // the spoken list the card renders (Copy as text copies these lines), the drawing's details
     const list = /<ul id="([^"]+)" class="visually-hidden inst-spoken">(.*?)<\/ul>/.exec(m)
     expect(list).not.toBeNull()
-    expect([...list![2]!.matchAll(/<li>(.*?)<\/li>/g)].map((x) => x[1])).toEqual(SPOKEN)
-    expect(m).toContain(`aria-describedby="${list![1]}"`)
+    const items = [...list![2]!.matchAll(/<li>(.*?)<\/li>/g)].map((x) => x[1]!)
+    expect(items.map((x) => x.replace(/<[^>]+>/g, ''))).toEqual(SPOKEN)
+    // each line's IAST words tagged, as chrome text is (Txt; WCAG 3.1.2)
+    expect(items[1]).toBe('<span lang="sa-Latn">Mahādaśā</span> lane: 9 periods')
+    // the drawing's details, never its description (a description is cut after a few lines: IK.md §11)
+    expect(m).toContain(`aria-details="${list![1]}"`)
+    expect(m).not.toContain('aria-describedby')
     expect(m).toContain('<b class="inst-rl-k">Rule</b>')
     expect(m).toContain('Rule · Kit primitives on the reference frames · INSTRUMENTS §1.3')
-    expect(m).toContain('<span class="inst-tag inst-tag-convention">[convention]</span>')
-    // each check: its label, the check icon's path, and `holds` for a screen reader
-    const chk = [...m.matchAll(/<span class="inst-rl-chk">(.*?)<span class="visually-hidden">(\w+)<\/span><\/span>/g)]
-    expect(chk.map((c) => [c[1]!.replace(/<svg[\s\S]*?<\/svg>/, '').replace(/<[^>]+>/g, ''), c[2]])).toEqual(HOLDING.map((c) => [c.label, 'holds']))
+    // a tag's words one inline element inside its chip (a flex box keeps the spaces of an element, not of its runs),
+    // no bracket in them (the chip is the bracket), its kind said in words just before it after a `;` (IK.md §11),
+    // out of a mouse selection (`sr-text`)
+    expect(m).toContain('<span class="visually-hidden sr-text">; convention:</span><span class="inst-tag inst-tag-convention"><span>frames by sign</span></span>')
+    // each check: its label, the check icon's path, and `: holds` for a screen reader, a `;` after all but the last;
+    // its words in its title
+    for (const c of HOLDING) expect(m).toContain(`title="${c.text}"`)
+    const chk = [...m.matchAll(/<span class="inst-rl-chk" title="[^"]*">(.*?)<span class="visually-hidden sr-text">(: \w+;?)<\/span><\/span>/g)]
+    expect(chk.map((c) => [c[1]!.replace(/<svg[\s\S]*?<\/svg>/, '').replace(/<[^>]+>/g, ''), c[2]])).toEqual([
+      [HOLDING[0]!.label, ': holds;'],
+      [`${HOLDING[1]!.label}Ketu = Rāhu + 180 degrees`, ': holds'],
+    ])
+    // a label a screen reader hears in other words: its glyphs hidden from it, its words beside them (DESIGN §6)
+    expect(m).toContain('<span aria-hidden="true">Ke = Ra + 180°</span><span class="visually-hidden sr-text">Ketu = <span lang="sa-Latn">Rāhu</span> + 180 degrees</span>')
     for (const c of chk) expect(c[1]).toContain('<path d="M3.5 8.5l3 3 6-6.75"')
-    expect((m.match(/<span class="visually-hidden">holds<\/span>/g) ?? []).length).toBe(2)
+    expect((m.match(/<span class="visually-hidden sr-text">: holds;?<\/span>/g) ?? []).length).toBe(2)
+    // every word of the rule line a screen reader alone hears is out of a mouse selection
+    const rule = m.slice(m.indexOf('<div class="inst-rule">'), m.indexOf('</section>'))
+    expect(rule.match(/class="visually-hidden[^"]*"/g)?.filter((c) => c !== 'class="visually-hidden sr-text"')).toEqual([])
     expect(m).not.toMatch(/[✓✗Σ→≤…]/)
   })
 
@@ -466,6 +484,17 @@ describe('the demo in its card', () => {
     expect(rules.find((r) => r.sel === '.inst-deva')!.body).toMatch(/font-family:\s*var\(--font-deva\)/)
   })
 
+  it('instruments.css: a select in the head is 24 high, 1 + 22 + 1, never the app field’s 28 (IK.md §11; review 1 of wave 3: the River’s bhāva X stood 2 px proud)', () => {
+    const css = readFileSync(resolve('src/renderer/src/styles/instruments.css'), 'utf8')
+    const rule = /\n\.inst-h select \{([^}]*)\}/.exec(css)?.[1] ?? ''
+    for (const d of ['min-height: 24px;', 'padding-block: 0;', 'line-height: 22px;']) expect(rule).toContain(d)
+    // the app's field it overrides: a 1 px border, a 28 px floor, border-box sizing (base.css `*`)
+    const controls = readFileSync(resolve('src/renderer/src/styles/controls.css'), 'utf8')
+    const field = /\ninput,\nselect,\ntextarea \{([^}]*)\}/.exec(controls)?.[1] ?? ''
+    for (const d of ['border: 1px solid var(--line-control);', 'min-height: 28px;']) expect(field).toContain(d)
+    expect(readFileSync(resolve('src/renderer/src/styles/base.css'), 'utf8')).toMatch(/\n\* \{\n {2}box-sizing: border-box;/)
+  })
+
   it('T-FAIL: a failing check withholds the drawing, naming the check and its numbers; the rule line marks it failed', () => {
     const failing = [checkNakshatra(27, 107), checkNodes(151.1, 331.1)]
     const m = html(createElement(DemoInstrument, { checks: failing, data: DATA, w: CARD_W[1280] }))
@@ -474,7 +503,7 @@ describe('the demo in its card', () => {
     const sentence = m.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'")
     expect(sentence).toContain("Instrument withheld: 27 nakṣatra sectors and 107 pādas, expected 27 and 108. The table below is the engine's output.")
     expect(m).toContain('class="inst-rl-chk fail" title="27 nakṣatra sectors and 107 pādas, expected 27 and 108"')
-    expect(m).toContain('<span class="visually-hidden">fails</span>')
+    expect(m).toContain('<span class="visually-hidden sr-text">: fails;</span>')
   })
 
   it('R-R: a pending series holds its area at its final size, draws nothing inside it and no spinner, and is spoken as computing', () => {

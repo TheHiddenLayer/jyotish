@@ -11,14 +11,16 @@
  * (`Swiss Ephemeris 2.10.04`, `tzdata 2026e`), written as their makers write them, so they stay in Latin digits, like
  * keycaps and the IANA zone id.
  */
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { toNumerals } from '@shared/format'
 import type { AppInfo } from '@shared/api'
 import type { ChartResult, LibraryStatus as Status } from '@shared/types'
-import { Badge, Deg, Spoken, Txt } from '../components/ui'
+import { Badge, Deg, Spoken, SrText, Txt } from '../components/ui'
+import { VARIES_SR } from '../components/planetFacts'
 import { LibraryStatusIcon, libraryStatusText } from '../components/LibraryStatus'
 import { saveStateText, type SaveState } from '../components/SavedChartChip'
 import { unwrap } from '../api'
+import { ayanamsaVariesTitle } from '../model/ayanamsaVaries'
 import { ayanamsaName, degMinSec, houseSystemsText, nodesName, spokenDeg, yearDaysText, yearLengthName } from '../model/format'
 import { useSwr } from '../model/swr'
 import { useApp, useNow } from '../state'
@@ -118,6 +120,8 @@ interface Item {
   text: string
   /** `text` as a screen reader should hear it, when its glyphs would be misread (°′″). */
   spoken?: string
+  /** The "+n" list's entry, where a part of it is marked (the Varies mark); else `text`, read as `spoken`. */
+  list?: ReactNode
   title?: string
 }
 
@@ -129,10 +133,13 @@ interface Item {
  * (what the header says again on the screen first; the ayanāṃśa and the profile, when only this bar says them, last),
  * and a "+n" button lists them. A dropped item stays
  * laid out out of flow and invisible (so its width is known without a second render), hidden from assistive
- * technology.
+ * technology. While the showing tab's chart is still computed and saved (`opening`; SCOPE C129) the bar states nothing,
+ * and asks nothing of the engine: each item then comes in with the chart, so none already drawn moves.
  */
 export function StatusBar(props: {
   chart: ChartResult | null
+  /** The showing tab is an opening tab (workspace `OpeningTab`): no item until its chart lands. */
+  opening: boolean
   save: SaveState | null
   profile: string
   restated: Restated
@@ -146,7 +153,7 @@ export function StatusBar(props: {
   const num = (x: string): string => toNumerals(x, display.format.numerals)
   // Away from a chart (Home, Settings) the bar states the profile's own values: today's ayanāṃśa from the engine and
   // the profile's daśā year (statusFacts.ts), so its items are the same set on every screen.
-  const today = useTodayAyanamsa(chart === null, props.todayAt)
+  const today = useTodayAyanamsa(chart === null && !props.opening, props.todayAt)
   const core = chart?.settings.core ?? calc.core
   // The ayanāṃśa's name, kind and value come from one engine result (the chart's, or today's), so a settings change
   // never pairs a new name with the last value while today's is recomputed.
@@ -181,20 +188,34 @@ export function StatusBar(props: {
   })
   // The ayanāṃśa with its value, or not at all: a bare name read as cut short (QA cohesion). On a chart the value is
   // the chart's; away from one, today's (its tooltip says so); while today's has not come, or could not be computed,
-  // the item is left out.
+  // the item is left out. Under an unknown birth time the chart's value is the working moment's: where the range over
+  // the birth date prints two values (UT-8.1, C149) the value takes the Varies mark, its title naming the two, and the
+  // item is heard with the mark's words after its kind (`… 28 seconds true, varies with birth time`).
   if (ay) {
     const ayKind = ayCore.ayanamsa.display === 'true' ? 'true' : 'mean'
     const ayName = ayanamsaName(ay.mode)
+    const varies = chart ? ayanamsaVariesTitle(chart, (d) => num(degMinSec(d))) : null
+    const said = (bold: boolean): ReactNode => (
+      <>
+        <span lang="sa-Latn">Ayanāṃśa</span> {ayName}{' '}
+        {varies ? (
+          <span className="vy" title={varies}>
+            <Deg value={ay.displayDeg} unit="dms" bold={bold} />
+          </span>
+        ) : (
+          <Deg value={ay.displayDeg} unit="dms" bold={bold} />
+        )}{' '}
+        {ayKind}
+        {varies && <SrText>{VARIES_SR}</SrText>}
+      </>
+    )
     items.push({
       key: 'ayanamsa',
       text: `Ayanāṃśa ${ayName} ${num(degMinSec(ay.displayDeg))} ${ayKind}`,
       spoken: `Ayanāṃśa ${ayName} ${spokenDeg(ay.displayDeg, 'dms')} ${ayKind}`,
+      list: varies ? said(false) : undefined,
       title: chart || !today ? undefined : todayAyanamsaTitle(today.req, ayKind, display.format),
-      node: (
-        <span>
-          <span lang="sa-Latn">Ayanāṃśa</span> {ayName} <Deg value={ay.displayDeg} unit="dms" bold /> {ayKind}
-        </span>
-      ),
+      node: <span>{said(true)}</span>,
     })
   }
   items.push({ key: 'nodes', text: nodesName(core.nodes.type), node: <span>{nodesName(core.nodes.type)}</span> })
@@ -236,20 +257,21 @@ export function StatusBar(props: {
         </span>
       ),
     })
-  const content = items.map((it) => it.text).join('|')
+  const drawn = props.opening ? [] : items
+  const content = drawn.map((it) => it.text).join('|')
   // The instrument kit's bus-driven item (INSTRUMENTS-PORT §3.3: `Trial +4:12 · not the recorded time`), drawn first
   // and never given way (it is not in `dropOrder`: the other items give way to it); '' and nothing drawn while the tab's
   // bus holds no trial offset, when the bar's content is exactly the items'. While drawn, its text is part of the
   // content, so the bar is measured again when it changes.
   const instrumentText = useInstrumentStatusText()
   const { ref, out, moreRef } = useFit(instrumentText ? `${content}|${instrumentText}` : content, dropOrder(props.restated))
-  const dropped = items.filter((it) => out.includes(it.key))
+  const dropped = drawn.filter((it) => out.includes(it.key))
   // The drawn items first, then those that gave way (out of flow, invisible): shell.css draws a rule before an item
   // that follows another (`.st + .st`), so a dropped item ahead of the first drawn one had left a rule at the bar's
   // start (200 % of 1280, the saved chart's bare row: the vault state gone, `| Profile …`; INT-R q1).
   const drawnFirst = (a: Item[]): Item[] => [...a.filter((it) => !out.includes(it.key)), ...a.filter((it) => out.includes(it.key))]
-  const left = drawnFirst(items.filter((it) => it.key !== 'versions'))
-  const right = drawnFirst(items.filter((it) => it.key === 'versions'))
+  const left = drawnFirst(drawn.filter((it) => it.key !== 'versions'))
+  const right = drawnFirst(drawn.filter((it) => it.key === 'versions'))
   const render = (it: Item): React.JSX.Element => {
     const gone = out.includes(it.key)
     return (
@@ -271,14 +293,17 @@ export function StatusBar(props: {
 
 /**
  * Which items give way, in `order`. The bar is measured on resize and whenever its text or the order changes; a
- * dropped item still has its width (it stays laid out, out of flow), so the decision is one pass.
+ * dropped item still has its width (it stays laid out, out of flow), so the decision is one pass. A change of text or
+ * order is measured in layout, so its commit is painted with the items already given way: the observer's update came a
+ * frame later, and each switch from Home to a chart tab at 1280 px painted one frame with every item drawn and the
+ * versions cut off at the window's edge (detail-QA round 1).
  */
 function useFit(content: string, order: readonly StatusItem[]): { ref: RefObject<HTMLElement | null>; moreRef: RefObject<HTMLButtonElement | null>; out: readonly string[] } {
   const orderKey = order.join('|')
   const ref = useRef<HTMLElement>(null)
   const moreRef = useRef<HTMLButtonElement>(null)
   const [out, setOut] = useState<readonly string[]>([])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const bar = ref.current
     if (!bar) return
     const measure = (): void => {
@@ -301,7 +326,8 @@ function useFit(content: string, order: readonly StatusItem[]): { ref: RefObject
       }
       setOut((prev) => (prev.length === next.length && prev.every((k, i) => k === next[i]) ? prev : next))
     }
-    // The observer's first callback, on observe, is the initial measurement.
+    measure()
+    // a resize of the bar (the window, the zoom)
     const ro = new ResizeObserver(measure)
     ro.observe(bar)
     return () => ro.disconnect()
@@ -350,7 +376,7 @@ function More({ items, ref }: { items: readonly Item[]; ref: RefObject<HTMLButto
         <div id={id} ref={pop} className="popover st-pop">
           <ul className="pop-list" aria-label="More status">
             {items.map((it) => (
-              <li key={it.key}>{it.spoken ? <Spoken text={it.text} spoken={it.spoken} /> : <Txt>{it.text}</Txt>}</li>
+              <li key={it.key}>{it.list ?? (it.spoken ? <Spoken text={it.text} spoken={it.spoken} /> : <Txt>{it.text}</Txt>)}</li>
             ))}
           </ul>
         </div>

@@ -1,6 +1,6 @@
 {
  "package": "IR-AV",
- "spec": "docs/spec/redesign/IR-AV.md §10 (AV1 nextKakshyaBindu, AV2 shodhanaTrace, AV3 bavOffsets, AV4 kakshyaSource, AV6 ashtakavarga.prastara.<C>)",
+ "spec": "docs/spec/redesign/IR-AV.md §10 (AV1 nextKakshyaBindu, AV2 shodhanaTrace, AV3 bavOffsets, AV4 kakshyaSource, AV6 ashtakavarga.prastara.<C> and, under ruling C9, ashtakavarga.prastara.<P>.<C>.<s>)",
  "collected": "2026-12-11",
  "policy": [
   "A transcription of IR-AV §10. No expected value was produced by this repository's code. PAC-NL26 is read through the retrieval E13a made (test/fixtures/external/E13a.json); nothing was downloaded again.",
@@ -582,7 +582,7 @@
   {
    "id": "AV1-C6-COLUMNS",
    "rule": "IR-AV §10.1: the prastāra columns the AV1 vectors read (kakṣyā order Sa Ju Ma Su Ve Me Mo As)",
-   "provenance": "published",
+   "provenance": "derived",
    "source": [
     "PVR-C6"
    ],
@@ -2570,9 +2570,111 @@
     "listed": [
      "As"
     ],
-    "graha": "none (Su Le, Mo Cn, Ma Le, Me Le, Ju Ar, Ve Le, Sa Sc all day); Λ = all 12 signs"
+    "graha": "none (Su Le, Mo Cn, Ma Le, Me Le, Ju Ar, Ve Le, Sa Sc all day); Λ = all 12 signs",
+    "cells": {
+     "As": {
+      "Su": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Mo": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ma": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Me": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ju": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ve": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Sa": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ]
+     }
+    }
    },
-   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 1987-08-23 00:00 … 1987-08-24 00:00 IST at Chennai (JD UT 2447030.270828 … 2447031.270828, 86400 s; swe.utc_to_jd); 2881 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Le Mo Cn Ma Le Me Le Ju Ar Ve Le Sa Sc; sign changes, each bisected 40 times (IST): none. The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Ar Ta Ge Cn Le Vi Li Sc Sg Cp Aq Pi (all 12). A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2)."
+   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 1987-08-23 00:00 … 1987-08-24 00:00 IST at Chennai (JD UT 2447030.270828 … 2447031.270828, 86400 s; swe.utc_to_jd); 2881 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Le Mo Cn Ma Le Me Le Ju Ar Ve Le Sa Sc; sign changes, each bisected 40 times (IST): none. The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Ar Ta Ge Cn Le Vi Li Sc Sg Cp Aq Pi (all 12). A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2). Cells (IR-AV §6.5, ruling C9; added in Port-C): from the signs above and strength §A1's bphs table alone (the working is IR-AV §10.5's, §6.5's rule in a few lines of Python; it reads nothing but that table): the cell (T, C, s) is listed iff the houses ((s − σ) mod 12) + 1 for σ in the signs C takes include both a house of H[T][C] and one outside it; expected.cells gives, per contributor with a listed cell and per target, the listed sign indices; for two adjacent signs each row's count is 2 × the number of cyclic runs of H[T][C] (§6.5 item 1)."
   },
   {
    "id": "AV6-CHN15",
@@ -2596,9 +2698,167 @@
      "As",
      "Sa"
     ],
-    "graha": "Saturn Vi → Le at 05:07:39.8 IST"
+    "graha": "Saturn Vi → Le at 05:07:39.3 IST",
+    "cells": {
+     "Sa": {
+      "Su": [
+       3,
+       4,
+       6,
+       7,
+       8,
+       10
+      ],
+      "Mo": [
+       2,
+       3,
+       6,
+       7,
+       8,
+       10
+      ],
+      "Ma": [
+       3,
+       4,
+       5,
+       7,
+       8,
+       10
+      ],
+      "Me": [
+       3,
+       4,
+       6,
+       7,
+       8,
+       10
+      ],
+      "Ju": [
+       3,
+       4,
+       6,
+       7,
+       8,
+       10
+      ],
+      "Ve": [
+       3,
+       6,
+       9,
+       11
+      ],
+      "Sa": [
+       2,
+       3,
+       6,
+       7,
+       8,
+       10
+      ]
+     },
+     "As": {
+      "Su": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Mo": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ma": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Me": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ju": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ve": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Sa": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ]
+     }
+    }
    },
-   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 1980-03-15 00:00 … 1980-03-16 00:00 IST at Chennai (JD UT 2444313.270839 … 2444314.270839, 86400 s; swe.utc_to_jd); 2881 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Pi Mo Aq Ma Le Me Aq Ju Le Ve Ar Sa Vi; sign changes, each bisected 40 times (IST): Sa Vi → Le at 1980-03-15 05:07:39.8. The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Ar Ta Ge Cn Le Vi Li Sc Sg Cp Aq Pi (all 12). A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2)."
+   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 1980-03-15 00:00 … 1980-03-16 00:00 IST at Chennai (JD UT 2444313.270839 … 2444314.270839, 86400 s; swe.utc_to_jd); 2881 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Pi Mo Aq Ma Le Me Aq Ju Le Ve Ar Sa Vi; sign changes, each bisected 40 times, the crossing (a Julian date in UT1) converted to UTC with swe.jdut1_to_utc (SE's UT1 − UTC, +0.467 s; the inverse of swe.utc_to_jd) and shown on the zone clock (IST, rounded to 0.1 s): Sa Vi → Le at 1980-03-15 05:07:39.3 (05:07:39.289 truncated to the ms). The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Ar Ta Ge Cn Le Vi Li Sc Sg Cp Aq Pi (all 12). A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2). Cells (IR-AV §6.5, ruling C9; added in Port-C): from the signs above and strength §A1's bphs table alone (the working is IR-AV §10.5's, §6.5's rule in a few lines of Python; it reads nothing but that table): the cell (T, C, s) is listed iff the houses ((s − σ) mod 12) + 1 for σ in the signs C takes include both a house of H[T][C] and one outside it; expected.cells gives, per contributor with a listed cell and per target, the listed sign indices; for two adjacent signs each row's count is 2 × the number of cyclic runs of H[T][C] (§6.5 item 1)."
   },
   {
    "id": "AV6-CHN16",
@@ -2622,9 +2882,177 @@
      "As",
      "Mo"
     ],
-    "graha": "Moon Aq → Pi at 20:04:49.1 IST"
+    "graha": "Moon Aq → Pi at 20:04:48.6 IST",
+    "cells": {
+     "Mo": {
+      "Su": [
+       0,
+       1,
+       3,
+       4,
+       7,
+       9
+      ],
+      "Mo": [
+       0,
+       1,
+       3,
+       5,
+       6,
+       9,
+       10,
+       11
+      ],
+      "Ma": [
+       0,
+       1,
+       3,
+       4,
+       8,
+       9
+      ],
+      "Me": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       9,
+       11
+      ],
+      "Ju": [
+       0,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       11
+      ],
+      "Ve": [
+       3,
+       5,
+       7,
+       8
+      ],
+      "Sa": [
+       0,
+       1,
+       3,
+       4,
+       8,
+       9
+      ]
+     },
+     "As": {
+      "Su": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Mo": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ma": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Me": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ju": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ve": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Sa": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ]
+     }
+    }
    },
-   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 1980-03-16 00:00 … 1980-03-17 00:00 IST at Chennai (JD UT 2444314.270839 … 2444315.270839, 86400 s; swe.utc_to_jd); 2881 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Pi Mo Aq Ma Le Me Aq Ju Le Ve Ar Sa Le; sign changes, each bisected 40 times (IST): Mo Aq → Pi at 1980-03-16 20:04:49.1. The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Ar Ta Ge Cn Le Vi Li Sc Sg Cp Aq Pi (all 12). A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2)."
+   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 1980-03-16 00:00 … 1980-03-17 00:00 IST at Chennai (JD UT 2444314.270839 … 2444315.270839, 86400 s; swe.utc_to_jd); 2881 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Pi Mo Aq Ma Le Me Aq Ju Le Ve Ar Sa Le; sign changes, each bisected 40 times, the crossing (a Julian date in UT1) converted to UTC with swe.jdut1_to_utc (SE's UT1 − UTC, +0.463 s; the inverse of swe.utc_to_jd) and shown on the zone clock (IST, rounded to 0.1 s): Mo Aq → Pi at 1980-03-16 20:04:48.6 (20:04:48.616 truncated to the ms). The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Ar Ta Ge Cn Le Vi Li Sc Sg Cp Aq Pi (all 12). A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2). Cells (IR-AV §6.5, ruling C9; added in Port-C): from the signs above and strength §A1's bphs table alone (the working is IR-AV §10.5's, §6.5's rule in a few lines of Python; it reads nothing but that table): the cell (T, C, s) is listed iff the houses ((s − σ) mod 12) + 1 for σ in the signs C takes include both a house of H[T][C] and one outside it; expected.cells gives, per contributor with a listed cell and per target, the listed sign indices; for two adjacent signs each row's count is 2 × the number of cyclic runs of H[T][C] (§6.5 item 1)."
   },
   {
    "id": "AV6-DEL",
@@ -2648,9 +3076,177 @@
      "As",
      "Mo"
     ],
-    "graha": "Moon Ar → Ta at 04:13:54.2 IST (Drik Panchang: Meṣa until 04:14 on 5 June); no other change"
+    "graha": "Moon Ar → Ta at 04:13:54.1 IST (Drik Panchang: Meṣa until 04:14 on 5 June); no other change",
+    "cells": {
+     "Mo": {
+      "Su": [
+       2,
+       3,
+       5,
+       6,
+       9,
+       11
+      ],
+      "Mo": [
+       0,
+       1,
+       2,
+       3,
+       5,
+       7,
+       8,
+       11
+      ],
+      "Ma": [
+       2,
+       3,
+       5,
+       6,
+       10,
+       11
+      ],
+      "Me": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       11
+      ],
+      "Ju": [
+       1,
+       2,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ve": [
+       5,
+       7,
+       9,
+       10
+      ],
+      "Sa": [
+       2,
+       3,
+       5,
+       6,
+       10,
+       11
+      ]
+     },
+     "As": {
+      "Su": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Mo": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ma": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Me": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ju": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ve": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Sa": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ]
+     }
+    }
    },
-   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 2024-06-05 00:00 … 2024-06-06 00:00 IST at New Delhi (JD UT 2460466.270835 … 2460467.270835, 86400 s; swe.utc_to_jd); 2882 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Ta Mo Ar Ma Ar Me Ta Ju Ta Ve Ta Sa Aq; sign changes, each bisected 40 times (IST): Mo Ar → Ta at 2024-06-05 04:13:54.2. The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Ar Ta Ge Cn Le Vi Li Sc Sg Cp Aq Pi (all 12). A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2)."
+   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 2024-06-05 00:00 … 2024-06-06 00:00 IST at New Delhi (JD UT 2460466.270835 … 2460467.270835, 86400 s; swe.utc_to_jd); 2882 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Ta Mo Ar Ma Ar Me Ta Ju Ta Ve Ta Sa Aq; sign changes, each bisected 40 times, the crossing (a Julian date in UT1) converted to UTC with swe.jdut1_to_utc (SE's UT1 − UTC, +0.125 s; the inverse of swe.utc_to_jd) and shown on the zone clock (IST, rounded to 0.1 s): Mo Ar → Ta at 2024-06-05 04:13:54.1 (04:13:54.088 truncated to the ms). The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Ar Ta Ge Cn Le Vi Li Sc Sg Cp Aq Pi (all 12). A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2). Cells (IR-AV §6.5, ruling C9; added in Port-C): from the signs above and strength §A1's bphs table alone (the working is IR-AV §10.5's, §6.5's rule in a few lines of Python; it reads nothing but that table): the cell (T, C, s) is listed iff the houses ((s − σ) mod 12) + 1 for σ in the signs C takes include both a house of H[T][C] and one outside it; expected.cells gives, per contributor with a listed cell and per target, the listed sign indices; for two adjacent signs each row's count is 2 × the number of cyclic runs of H[T][C] (§6.5 item 1)."
   },
   {
    "id": "AV6-TRO",
@@ -2673,7 +3269,7 @@
      "As",
      "Mo"
     ],
-    "graha": "Moon Vi → Li at 04:24:43.3 CEST",
+    "graha": "Moon Vi → Li at 04:24:43.0 CEST",
     "lagnaSigns": [
      0,
      1,
@@ -2685,9 +3281,177 @@
      9,
      10,
      11
-    ]
+    ],
+    "cells": {
+     "Mo": {
+      "Su": [
+       2,
+       4,
+       7,
+       8,
+       10,
+       11
+      ],
+      "Mo": [
+       0,
+       1,
+       4,
+       5,
+       6,
+       7,
+       8,
+       10
+      ],
+      "Ma": [
+       3,
+       4,
+       7,
+       8,
+       10,
+       11
+      ],
+      "Me": [
+       0,
+       1,
+       2,
+       4,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ju": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       6,
+       7,
+       9,
+       10,
+       11
+      ],
+      "Ve": [
+       0,
+       2,
+       3,
+       10
+      ],
+      "Sa": [
+       3,
+       4,
+       7,
+       8,
+       10,
+       11
+      ]
+     },
+     "As": {
+      "Su": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Mo": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ma": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Me": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ju": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Ve": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "Sa": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ]
+     }
+    }
    },
-   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 2026-07-21 00:00 … 2026-07-22 00:00 CEST at Tromsø (JD UT 2461242.416671 … 2461243.416671, 86400 s; swe.utc_to_jd); 2882 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Cn Mo Vi Ma Ta Me Ge Ju Cn Ve Le Sa Pi; sign changes, each bisected 40 times (CEST): Mo Vi → Li at 2026-07-21 04:24:43.3. The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Ar Ta Cn Le Vi Li Sc Cp Aq Pi. A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2)."
+   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 2026-07-21 00:00 … 2026-07-22 00:00 CEST at Tromsø (JD UT 2461242.416671 … 2461243.416671, 86400 s; swe.utc_to_jd); 2882 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Cn Mo Vi Ma Ta Me Ge Ju Cn Ve Le Sa Pi; sign changes, each bisected 40 times, the crossing (a Julian date in UT1) converted to UTC with swe.jdut1_to_utc (SE's UT1 − UTC, +0.347 s; the inverse of swe.utc_to_jd) and shown on the zone clock (CEST, rounded to 0.1 s): Mo Vi → Li at 2026-07-21 04:24:43.0 (04:24:42.967 truncated to the ms). The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Ar Ta Cn Le Vi Li Sc Cp Aq Pi. A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2). Cells (IR-AV §6.5, ruling C9; added in Port-C): from the signs above and strength §A1's bphs table alone (the working is IR-AV §10.5's, §6.5's rule in a few lines of Python; it reads nothing but that table): the cell (T, C, s) is listed iff the houses ((s − σ) mod 12) + 1 for σ in the signs C takes include both a house of H[T][C] and one outside it; expected.cells gives, per contributor with a listed cell and per target, the listed sign indices; for two adjacent signs each row's count is 2 × the number of cyclic runs of H[T][C] (§6.5 item 1)."
   },
   {
    "id": "AV6-GUAM",
@@ -2712,9 +3476,10 @@
      5
     ],
     "windowSeconds": 2,
-    "graha": "none (Su Sg, Mo Vi, Ma Li, Me Cp, Ju Pi, Ve Sc, Sa Cp over the window); Λ = Vi only"
+    "graha": "none (Su Sg, Mo Vi, Ma Li, Me Cp, Ju Pi, Ve Sc, Sa Cp over the window); Λ = Vi only",
+    "cells": {}
    },
-   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 1844-12-31 23:59:58 … 1845-01-01 00:00:00 by the birthplace clock (UTC+9:38:57.6; E15-V28) (JD UT 2394932.097921 … 2394932.097944, 2 s; swe.utc_to_jd); 2 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Sg Mo Vi Ma Li Me Cp Ju Pi Ve Sc Sa Cp; sign changes, each bisected 40 times (the same clock): none. The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Vi. A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2)."
+   "obtained": "pyswisseph 2.10.03 with resources/ephe, Lahiri, geocentric (IR-AV §10.0): the window [U0, U1) of UT-3, 1844-12-31 23:59:58 … 1845-01-01 00:00:00 by the birthplace clock (UTC+9:38:57.6; E15-V28) (JD UT 2394932.097921 … 2394932.097944, 2 s; swe.utc_to_jd); 2 samples at 30-s steps from U0 and U1 − 1e-9 d. The seven grahas' sidereal signs (swe.calc_ut, FLG_SIDEREAL) at U0: Su Sg Mo Vi Ma Li Me Cp Ju Pi Ve Sc Sa Cp; sign changes, each bisected 40 times (the same clock): none. The Lagna's sidereal sign at every sample (swe.houses_ex(jd, lat, lon, 'W', FLG_SIDEREAL), ascmc[0]): Vi. A graha is listed iff its sign changes (§6.3 item 1); As iff the Lagna takes two signs or more (item 2). Cells (IR-AV §6.5, ruling C9; added in Port-C): from the signs above and strength §A1's bphs table alone (the working is IR-AV §10.5's, §6.5's rule in a few lines of Python; it reads nothing but that table): the cell (T, C, s) is listed iff the houses ((s − σ) mod 12) + 1 for σ in the signs C takes include both a house of H[T][C] and one outside it; expected.cells gives, per contributor with a listed cell and per target, the listed sign indices; for two adjacent signs each row's count is 2 × the number of cyclic runs of H[T][C] (§6.5 item 1)."
   }
  ]
 }

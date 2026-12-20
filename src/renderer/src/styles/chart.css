@@ -118,6 +118,12 @@
   stroke-width: 1;
 }
 
+/* The Yoga Figures' broken hatch (IN-yoga §13.1): a cancellation that does not apply (or hold), its lines dashed, one
+   dash and one gap to each 5 px of line, so its result has a shape of its own beside the whole hatch */
+.chart-svg .hatch-l.open {
+  stroke-dasharray: 2.5 2.5;
+}
+
 /* the hover hatch: one per house that some graha's dṛṣṭi reaches, shown by the generated rules below */
 .chart-svg .hh {
   display: none;
@@ -175,6 +181,15 @@
 .chart-svg .bnum {
   fill: var(--chart-num);
   font-weight: 400;
+}
+
+/* A number counted from an open lagna (unknown time, ruling C17; U2 §5 deviation 8): North's sign numerals, South's and
+   East's bhāva numbers carry the shared varies mark's dotted rule in the number's own ink. --chart-num is already near
+   --text-3, so the dots are the signal, and they stay under Increase Contrast. */
+.chart-svg .num-vu {
+  stroke: var(--chart-num);
+  stroke-width: 1;
+  stroke-dasharray: 1 1.5;
 }
 
 .chart-svg .ctr-key {
@@ -279,29 +294,174 @@
 
 /* The Yoga Figures overlay's rings (docs/spec/redesign/IN-yoga.md §2, §11): every ring-able graha carries its ring, a
    1.5 px accent stroke (chartScene RING_W, T1-09 Figure), shown where it takes part (`.lbl.sel`) and at no opacity
-   elsewhere, so a change of yoga cross-fades the rings over --dur-fast (T1-09 Motion REVEAL) and the dimming with them,
-   the tokens standing still. Under reduced motion every duration is 0 (tokens.css) and base.css removes the
-   transitions: the change lands in one frame. */
+   elsewhere, so a change of yoga REVEALs the rings (INSTRUMENTS §1.6: opacity only, a ring arriving over --dur-fast on
+   --ease-enter, a ring leaving over --dur-quick on --ease-exit; R12), the tokens standing still. The dimming is a fill,
+   which REVEAL does not interpolate: it switches at the change. Under reduced motion every duration is 0 (tokens.css)
+   and base.css removes the transitions: the change lands in one frame. */
 .chart-svg .pill-sel.ring {
   stroke-width: 1.5;
 }
 
 .chart-svg .pill-sel.ring,
 .chart-svg .halo.ring {
-  transition: opacity var(--dur-fast) linear;
+  transition: opacity var(--dur-fast) var(--ease-enter);
 }
 
 .chart-svg .lbl:not(.sel) > .pill-sel.ring,
 .chart-svg .halo.ring:not(.on) {
   opacity: 0;
+  transition: opacity var(--dur-quick) var(--ease-exit);
 }
 
-figure.chart[data-figure] .chart-svg :is(.tk, .mk, .dg) {
-  transition: fill var(--dur-fast) linear;
+/* Where the birth time decides the grahas (IN-yoga §6), each ring keeps its ink and is dotted (W19: the dots mark it). */
+figure.chart[data-figure-varies] .chart-svg .pill-sel.ring,
+.yf-key-svg .pill-sel.ring.vy {
+  stroke-dasharray: 1.5 2.5;
+  stroke-linecap: round;
 }
 
-figure.chart[data-figure] .chart-svg .arw {
-  transition: stroke var(--dur-fast) linear;
+/* The Yoga Figures' marks (IN-yoga §13.1, §13.2), neutral: the accent is the participants' alone (T1-09 Colour). A lit
+   bhāva (a passing clause's) is washed --bg-active (R10); a failing clause's bhāva has its outline drawn again 2 px
+   dashed (6 on, 2 off: a dash no open mark of the chart draws, so East's open Lagna edge, 4 / 3, never reads as a failing
+   clause's), a clause the birth time decides dotted --caution, each clipped inside the cell over its own line. A badge is
+   500 10 px on the chart's ground: a passing clause's in --text-1 within a --text-1 outline, a failing one's --text-3
+   within a --chart-line outline after its ×, one the birth time decides with its outline dotted --caution. Show how
+   (§13.4) reveals a step's marks over --dur-explain on --ease-enter (opacity only) and takes them out over --dur-quick
+   on --ease-exit; reduced motion sets both to 0 (tokens.css). */
+.chart-svg .fig-lit {
+  fill: var(--bg-active);
+}
+
+.chart-svg .fig-edge {
+  fill: none;
+  stroke-width: 2;
+}
+
+.chart-svg .fig-edge.dash {
+  stroke: var(--text-2);
+  stroke-dasharray: 6 2;
+}
+
+.chart-svg .fig-edge.dot {
+  stroke: var(--caution);
+  stroke-dasharray: 0.01 3.5;
+  stroke-linecap: round;
+}
+
+/* East's Lagna cell (IN-yoga §13.1): drawn on its Lagna edge's band (`.lagna-edge`: 3 px on the line, clipped to the
+   cell), over a 3 px ground underlay on the same band (`.gnd`), so the gaps between the dashes or dots show the chart's
+   ground as in every other cell (over the Lagna's ink, dash against gap was 1.48:1 in light, 1.01:1 in dark); a lit
+   cell's underlay carries the lit wash over that ground (`.gnd.lit`, shown with the lit fill), so its gaps read as the
+   lit cell's ground. The dots
+   keep the key's proportion at the wider stroke (3 px dots at a 5.25 px pitch, as 2 px at 3.5): at the 3.5 px pitch the
+   3 px round caps left 0.5 px between them and the edge read as a near-solid run */
+.chart-svg .fig-edges.lg .fig-edge {
+  stroke-width: 3;
+}
+
+.chart-svg .fig-edges.lg .fig-edge.gnd {
+  stroke: var(--chart-fill);
+}
+
+.chart-svg .fig-edges.lg .fig-edge.gnd.lit {
+  stroke: var(--bg-active);
+}
+
+.chart-svg .fig-edges.lg .fig-edge.dot {
+  stroke-dasharray: 0.01 5.25;
+}
+
+.chart-svg .fbdg rect {
+  fill: var(--chart-fill);
+  stroke-width: 1;
+}
+
+/* A badge whose words hold a term S2 titles (`no tārāgraha`, S2 §6) shows its title on hover over its box, as the
+   conditions card's word does; a hidden step's badge (`.off`) does not. The chart's own hover and clicks are read from
+   the pointer's coordinates on the svg, which an event from the box still reaches. */
+.chart-svg .fbdg.ttl:not(.off) rect {
+  pointer-events: visiblePainted;
+}
+
+.chart-svg .fbdg text {
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A badge's leader (IN-yoga §13.2): 1 px in its outline's ink, from the outline to 2 px short of its graha's mark. */
+.chart-svg .fbdg-ld {
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chart-svg .fbdg.pass rect,
+.chart-svg .fbdg.pass .fbdg-ld {
+  stroke: var(--text-1);
+}
+
+.chart-svg .fbdg.pass text {
+  fill: var(--text-1);
+}
+
+.chart-svg .fbdg.fail rect,
+.chart-svg .fbdg.fail .fbdg-ld {
+  stroke: var(--chart-line);
+}
+
+.chart-svg .fbdg.fail text {
+  fill: var(--text-3);
+}
+
+.chart-svg .fbdg.vy rect {
+  stroke: var(--caution);
+  stroke-dasharray: 1 2;
+  stroke-linecap: round;
+}
+
+.chart-svg .fbdg.vy .fbdg-ld {
+  stroke: var(--caution);
+}
+
+.chart-svg .fig-m {
+  transition: opacity var(--dur-explain) var(--ease-enter);
+}
+
+.chart-svg .fig-m.off {
+  opacity: 0;
+  transition: opacity var(--dur-quick) var(--ease-exit);
+}
+
+/* Every mark of the focus in a figure is neutral (IN-yoga §2): the accent is the yoga's participants'. The keyboard's
+   token ring a 1 px dashed --text-2 outline (the plain chart's 1.5 px accent ring there read as a participant's ring);
+   the keyboard's house ring --text-1, its 2 px inside the cell kept (the accent's outline round a bhāva read as a
+   bhāva the yoga counts). */
+figure.chart[data-figure] .chart-svg .tring {
+  stroke: var(--text-2);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+}
+
+figure.chart[data-figure] .chart-svg .kring {
+  stroke: var(--text-1);
+}
+
+/* The graha selected app-wide, in a figure (IN-yoga §2): drawn in reverse, its ring's place filled with --text-1 inside
+   the ring's stroke (`rect.fsel`, ChartView `TokenG`) and its marks in the chart's ground colour, so the selection is
+   told by shape and lightness at any DPR, never by the accent (the yoga's rings') and never by a rule in the ring's
+   2 px of ground (the rev1 rule there merged with the Lagna lord's rule and the ring's stroke at DPR 1). */
+figure.chart[data-figure] .chart-svg .fsel {
+  fill: var(--text-1);
+  stroke: none;
+}
+
+figure.chart[data-figure] .chart-svg .lbl.fsel :is(.tk, .mk, .mk .vy) {
+  fill: var(--chart-fill);
+}
+
+figure.chart[data-figure] .chart-svg .lbl.fsel :is(.ll, .vu, .mu, .arw) {
+  stroke: var(--chart-fill);
 }
 
 /* Unknown birth time (unknown-time UT-7; the Vargas view's own marks, U8): a fact the engine leaves open is grey. A token
@@ -454,6 +614,10 @@ figure.chart[data-figure] .chart-svg .arw {
   fill: var(--text-2);
 }
 
+.chart-svg.chart-av .num-vu {
+  stroke: var(--text-2);
+}
+
 .fill-band-B {
   fill: var(--ink-1);
 }
@@ -570,6 +734,8 @@ figure.chart[data-figure] .chart-svg .arw {
   white-space: nowrap;
 }
 
+/* The caption fits its room by ChartView's rungs (`CaptionLine`: the Lagna's degree out of sight, then `.tight`); the
+   clip and its ellipsis are the backstop only where even the last rung is wider than the room. */
 .chart-h .r2 .cap {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -588,6 +754,12 @@ figure.chart[data-figure] .chart-svg .arw {
 .chart-h .r2 .sep {
   margin: 0 5px;
   color: var(--text-4);
+}
+
+/* The caption's last fit rung (ChartView `CaptionLine`): the separators tighten to 3 px a side, still wider than the
+   word space beside them, so the three facts stay parted where the line would otherwise be cut. */
+.chart-h .r2 .cap.tight .sep {
+  margin: 0 3px;
 }
 
 /* Unknown birth time: the lagna, its lord and the house counts the caption names follow the working chart, each the
@@ -1185,6 +1357,21 @@ figure.chart[data-figure] .chart-svg .arw {
 .chart-svg[data-hover-point='Ra'] .lbl[data-kind='natal'][data-point='Ra'] .tk,
 .chart-svg[data-hover-point='Ke'] .lbl[data-kind='natal'][data-point='Ke'] .tk {
   fill: var(--accent-hi);
+}
+
+/* In a figure the hovered token's ink is neutral (IN-yoga §2): a dimmed graha brightens to --text-1, never the accent,
+   which there marks the yoga's participants; the selected graha keeps its reversed ink (`.lbl.fsel`). */
+figure.chart[data-figure] .chart-svg[data-hover-point='As'] .lbl[data-kind='natal'][data-point='As']:not(.fsel) .tk,
+figure.chart[data-figure] .chart-svg[data-hover-point='Su'] .lbl[data-kind='natal'][data-point='Su']:not(.fsel) .tk,
+figure.chart[data-figure] .chart-svg[data-hover-point='Mo'] .lbl[data-kind='natal'][data-point='Mo']:not(.fsel) .tk,
+figure.chart[data-figure] .chart-svg[data-hover-point='Ma'] .lbl[data-kind='natal'][data-point='Ma']:not(.fsel) .tk,
+figure.chart[data-figure] .chart-svg[data-hover-point='Me'] .lbl[data-kind='natal'][data-point='Me']:not(.fsel) .tk,
+figure.chart[data-figure] .chart-svg[data-hover-point='Ju'] .lbl[data-kind='natal'][data-point='Ju']:not(.fsel) .tk,
+figure.chart[data-figure] .chart-svg[data-hover-point='Ve'] .lbl[data-kind='natal'][data-point='Ve']:not(.fsel) .tk,
+figure.chart[data-figure] .chart-svg[data-hover-point='Sa'] .lbl[data-kind='natal'][data-point='Sa']:not(.fsel) .tk,
+figure.chart[data-figure] .chart-svg[data-hover-point='Ra'] .lbl[data-kind='natal'][data-point='Ra']:not(.fsel) .tk,
+figure.chart[data-figure] .chart-svg[data-hover-point='Ke'] .lbl[data-kind='natal'][data-point='Ke']:not(.fsel) .tk {
+  fill: var(--text-1);
 }
 
 .chart-svg[data-hover-point='Su'] .hh[data-from~='Su'],

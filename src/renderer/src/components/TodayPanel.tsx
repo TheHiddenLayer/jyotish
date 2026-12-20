@@ -17,8 +17,10 @@
  * showing while the next is in flight (stale-while-revalidate, P8).
  */
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
-import type { DayPanchanga, HomePlace, Place } from '@shared/types'
-import { unwrap } from '../api'
+import type { JyotishApi } from '@shared/api'
+import type { CalcSettings, DayPanchanga, HomePlace, Place } from '@shared/types'
+import { ENGINE_CACHE, type EngineRequest } from '../instruments/kit/cache'
+import { dayRequest, ORRERY_ID } from '../instruments/orrery/data'
 import { Icon } from './Icon'
 import { PlaceSearch, placeLabel } from './PlaceSearch'
 import { ChoghadiyaStrip } from './Choghadiya'
@@ -26,7 +28,7 @@ import { DayScroll } from './DayScroll'
 import { ChoghadiyaHead, DayCalendar, DayKalas, DayLimbs, DayShiftNote, DayWarnings, ErrorWell, NoteText, VaraLine, dayCtx, dayNotes, fig, longCivilDate, wallClock, type DayNote } from './DayParts'
 import { SUNRISE_FULL, dayNoteText, todayKey } from '../model/panchangaDay'
 import { useDelayed, useSwr } from '../model/swr'
-import { civilDate, dayPanchangaZone } from '../model/time'
+import { dayPanchangaZone } from '../model/time'
 import { useApp, useNow } from '../state'
 
 /** The five stored fields of a home place (the settings schema rejects any other key). */
@@ -80,14 +82,29 @@ export function todaySource(scope: string | null, mine: DayPanchanga | null, now
 }
 
 /**
+ * The day request `useTodaySource` sends, through the kit's cache on the view route: the Orrery's own (`dayRequest`,
+ * keyed by the tab, the place, the settings and the instant, its series `Day record`), so the host and the Orrery read
+ * one entry for an instant both ask, and the e2e's cold start clears it (IK.md §13). A hold keeps the entry pending for
+ * the Orrery's card, which reads it; `useTodaySource` awaits the request's own answer, which no hold delays (U5 §3).
+ * `tabId` null (Home, or a caller that names no tab) keys it as the Orrery keys a request of no tab. With `coalesceKey`
+ * its call carries that key, so a newer day the same surface asks supersedes it in the engine (Port-C wave 4 review 1:
+ * the follow mode's day went to the engine past the cache, so nothing could share it).
+ */
+export function todayRequest(api: JyotishApi, tabId: string | null, place: Place, settings: CalcSettings, instant: number, coalesceKey?: string): EngineRequest<DayPanchanga> {
+  const keyed: JyotishApi = coalesceKey ? { ...api, dayPanchanga: (req) => api.dayPanchanga({ ...req, coalesceKey }) } : api
+  return dayRequest(keyed, tabId ?? ORRERY_ID, place, settings, instant)
+}
+
+/**
  * The day holding now at `place` (panchanga §15.14: the day request with the instant returns the record whose window
  * holds it, whatever date it is named for): the engine decides the day, the renderer never re-derives it (U5 f4: the
  * renderer read the day from the sun times by date and, between local mean midnight and the first sunrise after a polar
  * night, showed a record whose window did not hold now). Asked for once and kept while it holds now (`todayKey`); asked
  * again, with the new instant, the moment now leaves it; a record already in hand is never asked for again, so a cold
- * mount makes one request (`todaySource`). One rule for Home's Today panel and the Pañcāṅga view following the clock.
+ * mount makes one request (`todaySource`), through the kit's cache (`todayRequest`; `tabId` the chart tab the caller
+ * shows in, null on Home). One rule for Home's Today panel and the Pañcāṅga view following the clock.
  */
-export function useTodaySource(place: Place | null, now: number, coalesceKey?: string): TodaySource {
+export function useTodaySource(place: Place | null, now: number, coalesceKey?: string, tabId: string | null = null): TodaySource {
   const { api, calc } = useApp()
   const calcKey = useMemo(() => JSON.stringify(calc), [calc])
   const scope = place ? `${placeKey(place)}|${calcKey}` : null
@@ -98,10 +115,7 @@ export function useTodaySource(place: Place | null, now: number, coalesceKey?: s
     scope,
     scope === null ? null : (last[scope] ?? null),
     now,
-    async (instant) => {
-      const at = place as Place
-      return unwrap(await api.dayPanchanga({ date: civilDate(instant, { kind: 'iana', zone: at.tz, label: at.tz }), instant, place: at, settings: calc, ...(coalesceKey ? { coalesceKey } : {}) }))
-    },
+    (instant) => ENGINE_CACHE.request(todayRequest(api, tabId, place as Place, calc, instant, coalesceKey)),
     (r) => {
       if (scope !== null) setLast((m) => Object.fromEntries([...Object.entries(m).filter(([x]) => x !== scope).slice(-3), [scope, r]]))
     },

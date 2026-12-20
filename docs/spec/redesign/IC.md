@@ -9,8 +9,8 @@ author writes the oracle twin of BT6 (§11) from this file only. INT folds this 
 (channels, routing, "Cross-check canonical dump", "Extension registry"), `docs/spec/astro-core.md` (§10, beside the
 sensitivity grid of §1.4) and `docs/spec/display.md` (§15) in 2B. Where a rule needs a file outside IC's hub list
 (INSTRUMENTS-PORT §3.3), the text says **Request** and §18 gives the file and the exact change. IC's TypeScript side
-has landed (2026-12-10). Each §18 item says whether IC applied it (the owner then ratifies the lines; §18.15 lists
-what awaits ratification) or left it open.
+has landed (2026-12-10), and so has every IR package (2026-12-11). Each §18 item says whether IC or INT applied it
+(§18.15 lists what SCOPE ruling 16 ratified) or left it open.
 
 | What | File |
 |---|---|
@@ -51,10 +51,10 @@ what awaits ratification) or left it open.
   (§15.2, ruling I2). This changes no computed value. A fresh install draws the nakṣatra wheel in the direction its
   chart style reads, and an existing user whose wheel runs anticlockwise is asked once, through the
   changed-defaults notice (D21).
-- Every new channel validates its request and then answers NOT_IMPLEMENTED (§7) until its IR package lands. An IR
-  package lands by filling in its own engine file (§7.2), its own dump unit (§13) and its own oracle function. It
-  edits no file IC owns (INSTRUMENTS-PORT §3.3: the hubs freeze again when IC merges; later changes go to INT as
-  requests).
+- Every new channel validates its request. Until its IR package landed, it then answered NOT_IMPLEMENTED (§7); every
+  IR package has landed (2026-12-11). An IR package landed by filling in its own engine file (§7.2), its own dump unit
+  (§13) and its own oracle function. It edits no file IC owns (INSTRUMENTS-PORT §3.3: the hubs freeze again when IC
+  merges; later changes go to INT as requests).
 - BT6 is complete in IC: engine, validation, meta echo, dump option, tests and its oracle twin (§10–§12).
 
 ## 2. Shared conventions (INSTRUMENTS-PORT §5.2)
@@ -74,7 +74,12 @@ export interface LonPatch { t0: JdUt; stepDays: number; n: number; lon: number[]
 export interface ElongPatch { t0: JdUt; stepDays: number; n: number; e: number[]; eRate: number[] } // e in [−180, 180)
 
 export interface BodySeries { body: PlanetId; patches: LonPatch[]; maxErrorDeg: number }
-export interface ElongationSeries { body: PlanetId; patches: ElongPatch[]; maxErrorDeg: number }
+/** SU2: the sense of a graha's leg over the series window (IR-SU §4.1, SCOPE C3, C29): `'east'` where the
+ *  geocentric elongation rate is positive, `'west'` where it is not; `atStart` at `start`, and at each greatest
+ *  elongation in longitude inside (start, end) a turn with the sense from then on (only Mercury and Venus turn). */
+export interface ElongSense { atStart: 'east' | 'west'; turns: { jdUt: JdUt; sense: 'east' | 'west' }[] }
+/** `sense`: the Moon, Mars, Mercury, Jupiter, Venus and Saturn; null for Rāhu and Ketu. */
+export interface ElongationSeries { body: PlanetId; patches: ElongPatch[]; maxErrorDeg: number; sense: ElongSense | null }
 
 export interface SeriesBasis { ayanamsa: AyanamsaMode; nodes: 'mean' | 'true'; topocentric: boolean }
 ```
@@ -119,8 +124,10 @@ column is `<what>` in the NOT_IMPLEMENTED message (§7).
 | 18 | `nextKakshyaBindu` | `NextKakshyaBinduRequest` → `NextKakshyaBindu` | AV1 | IR-AV | `src/engine/kakshyaNext.ts`: `nextKakshyaBindu` | The next-bindu search |
 
 `JyotishApi` gains one method per row, `<name>(req: <Request>): Promise<Result<<value>>>`, and the preload maps each
-to `ipcRenderer.invoke(IPC.<name>, req)`. The `api.ts` header comment adds the instrument channels to the places
-where NOT_IMPLEMENTED remains.
+to `ipcRenderer.invoke(IPC.<name>, req)`. While an IR package was still to land, the `api.ts` header comment named the
+instrument channels among the places where NOT_IMPLEMENTED remained. Every IR package has landed, so the comment names
+a vault action without its host and the browser-preview mock (§7.3), and says that each instrument channel answers its
+engine entry's value.
 
 The §5.3 requests that are not channels:
 
@@ -135,25 +142,33 @@ The §5.3 requests that are not channels:
 | BT2, VA1 | IR-BT | `SensitivityChange.part`, `SensitivityResult.vargaCells` | fields (§5) |
 | VA2 | IR-BT | `UnknownTimeResult.vimshopakaDayRange` | field (§5; **Request** §18.4) |
 | JA3 | IR-JA | `KarakasResult.alternates` | field (§5) |
-| AV2–AV4 | IR-AV | `AshtakavargaResult.shodhanaTrace`, `bavOffsets`, `kakshyaSource` | fields (§5) |
-| AV6 | IR-AV | keys `ashtakavarga.prastara.<C>` in `ChartResult.indeterminate` | no type change |
+| AV2–AV4 | IR-AV | `AshtakavargaResult.shodhanaTrace`, `bavOffsets`, `bavOffsetsHold` (ruling C92), `kakshyaSource` | fields (§5) |
+| AV6 | IR-AV | keys `ashtakavarga.prastara.<C>` and `ashtakavarga.prastara.<P>.<C>.<s>` in `ChartResult.indeterminate` | no type change |
 
 ## 4. Exact contracts (INSTRUMENTS-PORT §5.4)
 
 Every request and result interface below is declared verbatim in `src/shared/types/instruments.ts`, together with
-`BhaveshaHouse`, `BhaveshaResult` and `VimshopakaDayRange`. Each `interface <ExistingType> { … }` line declares a field
-that §5 adds to the named existing type in its unit file, always as an optional field (§5). `houseFrom` and
+`BhaveshaHouse`, `BhaveshaResult` and `VimshopakaDayRange`, comments included. Each `interface <ExistingType> { … }`
+line declares a field that §5 adds to the named existing type in its unit file, as an optional field except
+`yogaVriddhi` and `orbs`, which became required when they landed (§18.11). `houseFrom` and
 `lordRelation` are IR-SKY's functions; IC declares nothing for them. `SynodicEvent.kind` is declared as written here. IR-SU's spec delta fixes the final enum,
 and any change to it after IC merges is a `types/instruments.ts` edit by INT (§18.10). IR-SU kept the enum as declared
 (IR-SU §2.9); INT's edit made `SynodicLeg.leg` and `SynodicCycle.legAt` null for the Moon, Mars, Jupiter and Saturn,
-which have one kind of conjunction (IR-SU §2.6, Request 1).
+which have one kind of conjunction (IR-SU §2.6, Request 1). INT added `pieces` to the boundary row of
+`DashaBoundaryEnvelope` (IR-DA §12 item 7), so that S18 can draw one caution band per piece (IR-DA §12 item 4), and
+widened `TransitContact.pass` to a number (IR-GO R2). IR-SU added `ElongSense` and the required
+`ElongationSeries.sense` (§2) under SCOPE C3: SU2 carries the sense of Mercury's and Venus's leg, the sign of the
+geocentric elongation rate, over the series window, so that T1-10 can draw them where SU1 refuses (IR-SU §4.1,
+IR-SKY §3.5); under SCOPE C29 it carries the sense of the Moon, Mars, Jupiter and Saturn too, by the same rule (they
+never turn), and stays null for Rāhu and Ketu. The comments that state an IR package's rule are that package's words (§18.17).
 
 ```ts
 // GO4 (+SU2) — IPC 'jyotish:transitSeries'
 export interface TransitSeriesRequest extends CoalescedRequest {
   input: ChartInput; settings: CalcSettings; bodies: PlanetId[]; startJdUt: JdUt; endJdUt: JdUt
   /** SU2: also return elongation-from-Sun samples for these bodies. Under an unknown birth time T1-10 asks over
-   *  [unknownTime.window.start, unknownTime.window.end]; its capsule spans the least to the greatest e (R-U). */
+   *  [unknownTime.window.start, unknownTime.window.end]; its capsule spans the day range of e, IR-SKY §3.9: the range
+   *  of the interpolant over the window, widened by maxErrorDeg (R-U). */
   elongation?: boolean
 }
 export interface TransitSeries {
@@ -255,7 +270,9 @@ export interface TransitContactsRequest extends CoalescedRequest {
 }
 export interface TransitContact {
   body: PlanetId; point: PlanetId | 'As'; pointLon: number; jdUt: JdUt
-  motion: 'direct' | 'retrograde'; pass: 1 | 2 | 3
+  motion: 'direct' | 'retrograde'
+  /** Position in the run of alternating contacts (IR-GO §5.2): 1, 2, 3 for Ma–Sa under geocentric positions; the true node up to 9 (IR-GO §5.3). */
+  pass: number
 }
 export interface TransitContacts { contacts: TransitContact[] }
 
@@ -290,10 +307,14 @@ export interface BhaveshaResult {
   reference: 'lagna' | 'moon'   // 'moon': time unknown and every sign holds over the day (R-N)
   houses: BhaveshaHouse[]                                     // 12
   cycles: {
+    // members from the smallest house in the map's direction; sorted by first member (IR-OV §3.3)
     terminals: { members: number[]; kind: 'own' | 'exchange' | 'cycle'; basin: number[] }[]
     terminalOf: number[]                                      // index h − 1 → terminal index
-    paths: number[][]                                         // per house, the hops to its terminal
+    // per house h (index h − 1): h, f(h), … up to and including the first repeated house (IR-OV §3.2)
+    paths: number[][]
   }
+  // one per terminal of kind 'exchange', a < b; yogaKey the chart's `parivartana:X-Y` item key, null only without
+  // `yogas` (IR-OV §3.4)
   exchanges: { a: number; b: number; yogaKey: string | null }[]
   source: string
 }
@@ -305,16 +326,27 @@ export interface BhavaLinkLord {
   rules: boolean; occupies: boolean; nodeWithLord: boolean
   aspects: boolean; conjunctLx: boolean; aspectsLx: boolean
   rulesDusthanaFromX: 6 | 8 | 12 | null
-  reasons: { kind: 'rules' | 'occupies' | 'nodeWithLord' | 'aspects' | 'conjunctLx' | 'aspectsLx' | 'dusthana'; text: string; source: string }[]
-  indirect: { via: PlanetId; kind: string; source: string }[]
+  reasons: (
+    | { kind: 'rules' | 'occupies' | 'nodeWithLord' | 'aspects' | 'conjunctLx' | 'aspectsLx'; text: string; source: string }
+    // the rail's mark (IR-DA §5, ruling C5): 'excepted' (BPHS 34.2–7's 8th-lord exceptions), 'disputed' (IR-DA §10
+    // Q3: lordship alone, or a 6th or 12th lord in the bhāva that also rules a koṇa from it), null otherwise; the
+    // renderer reads it and never parses `source`
+    | { kind: 'dusthana'; text: string; source: string; qualifier: 'excepted' | 'disputed' | null }
+  )[]
+  indirect: { via: PlanetId; kind: string; source: string }[]   // [] until a sourced rule (IR-DA §10 Q5)
 }
 export interface BhavaLinkX {
   x: number; sign: number; lord: PlanetId; lordSign: number; lordHouse: number; houseFromLagna: number
   occupants: PlanetId[]; fullDrishti: PlanetId[]; partialDrishti: PlanetId[]; sav: number
   matterVarga: { varga: VargaKey; refSign: number; xSign: number; lord: PlanetId; lordSign: number; house: number; source: string } | null
+  // only the grahas with a link, CANON order; undefined = no link (IR-DA §2.3)
   lords: Partial<Record<PlanetId, BhavaLinkLord>>
 }
-export interface BhavaLinks { reference: 'lagna' | 'moon'; houses: BhavaLinkX[]; coLordVariant: string; source: string }
+export interface BhavaLinks {
+  reference: 'lagna' | 'moon'; houses: BhavaLinkX[]
+  coLordVariant: string                             // always 'parashariSingle' (IR-DA §2.1)
+  source: string
+}
 // The bhāva kāraka (BPHS 32.31–34) is added only with a sourced table and external vector (§9 R11).
 
 // DA2 — 'jyotish:dashaBoundaryEnvelope'
@@ -324,7 +356,16 @@ export interface DashaBoundaryEnvelopeRequest extends CoalescedRequest {
 }
 export interface DashaBoundaryEnvelope {
   system: DashaSystem; uncertaintySec: number
-  boundaries: { path: number[]; level: number; jdUt: JdUt; shiftMinusDays: number; shiftPlusDays: number }[]
+  boundaries: {
+    path: number[]                                  // 0-based: the MD's index in `periods`, then child indices (IR-DA §3.2)
+    level: number; jdUt: JdUt
+    // the least and greatest shift over every integer ms of [−U, U]; ≤ 0 and ≥ 0; the hull of `pieces`, not itself a
+    // band when there are several (IR-DA §3.4)
+    shiftMinusDays: number; shiftPlusDays: number
+    // the shift's [min, max] over each stretch of trial instants on which the counterpart does not jump: ascending,
+    // disjoint, pieces[0][0] = shiftMinusDays, the last max shiftPlusDays, one piece holds 0; zero is +0 (IR-DA §3.4)
+    pieces: [number, number][]
+  }[]
   maxDevDays: number
 }
 
@@ -335,25 +376,37 @@ export interface ExpandDashaWindowRequest extends CoalescedRequest {
 
 // YO1–YO3 — fields on YogaCondition (and on every cancellation and modifier record)
 interface YogaCondition {
+  // signs: rāśi (D1) signs for role 'dignity', navāṃśa (D9) signs for role 'navamsha' (IR-YO §2.2, §11 item 6)
   refs?: { grahas: PlanetId[]; houses: number[]; signs: number[]; from: PlanetId | 'As' | null; count: number | null; role: string | null; veto: boolean }
   label?: string      // YO3: the condition in words (yogas §2 grammar)
   fact?: string       // YO3: the evaluated fact in words, e.g. 'Jupiter in house 10 from the Moon'
 }
 interface YogaResultItem { figure?: { template: string } }   // YO2: family template id per catalog id
+// S2 R16 (IR-YO §4.4) — fields present exactly when the item's `applicable` is 'undetermined'. valueVaries: true when
+// the condition's `fact`, built from the working moment's fact key, differs between two alternatives of the
+// unknown-time window (IR-YO §4.4), which includes every change of `value` and is conservative where yogas §4.1's
+// alternatives are; with no window, true for every field except the two fields of a null-valued condition and the
+// `passVaries` of a test `always`. passVaries and appliesVaries: as valueVaries, for `pass` and for the check's
+// `applies`. Decided over the alternatives, never by sampling.
+interface YogaCondition { valueVaries?: boolean; passVaries?: boolean }
+interface YogaRuleCheck { appliesVaries?: boolean }
 
 // BT1 — 'jyotish:sensitivityWindow'
 export interface SensitivityWindowRequest extends CoalescedRequest { input: ChartInput; settings: CalcSettings; windowSec: number } // ≤ 7200
-export interface SensitivityWindow { windowSec: number; facts: SensitivityFact[] }  // same fact set; changes capped at 64, null beyond
-// BT2 — field
+// facts: the chart's facts; `changes` over (−W, W], null beyond 64; `status` the chart's, relative to U (IR-BT §2.2)
+export interface SensitivityWindow { windowSec: number; facts: SensitivityFact[] }
+// BT2 — field: on `lagna` and VA1 changes under the varga's default method; absent elsewhere (IR-BT §3.1)
 interface SensitivityChange { part?: { fromName: string; toName: string } }
 // BT5 — 'jyotish:wallAt'
 export interface WallAtRequest extends CoalescedRequest { input: ChartInput; settings: CalcSettings; ms: number[] } // offsets from t₀
 export interface WallAt { wallMs: number[] }   // same function as SensitivityChange.wallMs
-// VA1 — field
-interface SensitivityResult { vargaCells?: { varga: VargaKey; body: PlanetId | 'As'; changes: SensitivityChange[] }[] }
+// VA1 — field: per charted varga (chart order) and graha (PLANET_IDS), only cells with a change inside (−U, U]; no cap;
+// [] at U = 0 (IR-BT §5.1). Never 'As': the Lagna's varga changes are the `lagna` facts.
+interface SensitivityResult { vargaCells?: { varga: VargaKey; body: PlanetId; changes: SensitivityChange[] }[] }
 // VA2 — field on UnknownTimeResult (unknown birth time only; from the unknown-time Viṃśopaka walk, so no request)
 export interface VimshopakaDayRange {
-  score: { lo: number; hi: number }   // over unknownTime.window; lo = hi where `vargas.vimshopaka.<S>.<P>` is not listed
+  // n/40, exact (IR-BT §6.1), over unknownTime.window; lo = hi where `vargas.vimshopaka.<S>.<P>` is not listed
+  score: { lo: number; hi: number }
   grades: string[]                    // every grade the score takes over the window, in band order
   contributions: { varga: VargaKey; weight: number; vishwa: { lo: number; hi: number } }[]  // the record's order
 }
@@ -362,12 +415,19 @@ interface UnknownTimeResult { vimshopakaDayRange?: Record<VimshopakaScheme, Part
 // JA1 — 'jyotish:karakaOrderStability'
 export interface KarakaOrderStabilityRequest extends CoalescedRequest { input: ChartInput; settings: CalcSettings; windowSec: number }
 export interface KarakaSwapEvent {
-  atMs: number; jdUt: JdUt; kind: 'cross' | 'wrap'; grahas: PlanetId[]
+  atMs: number; jdUt: JdUt
+  kind: 'cross' | 'wrap'                                    // 'wrap' iff a participant changes D1 sign at atMs
+  grahas: PlanetId[]                                        // the sign-changers and the pairs whose relation changed, CANON order
+  // fromRank, toRank: 0-based slot, the index into karakaNames(scheme); tied grahas share it (IR-JA §2.2)
   moves: { graha: PlanetId; fromRank: number; toRank: number }[]
-  tiesStarted: PlanetId[][]; tiesEnded: PlanetId[][]
+  tiesStarted: PlanetId[][]; tiesEnded: PlanetId[][]        // CANON-ordered groups, in slot order
   before: PlanetId[]; after: PlanetId[]                     // rank order, 7 or 8
 }
-export interface KarakaOrderStability { windowSec: number; scheme: KarakasResult['scheme']; events: KarakaSwapEvent[]; epsMs: number }
+export interface KarakaOrderStability {
+  windowSec: number; scheme: KarakasResult['scheme']
+  events: KarakaSwapEvent[]                                 // every change of the kāraka map in (−W, W] that IR-JA §2.3's search finds, no cap
+  epsMs: number
+}
 // JA2 — 'jyotish:advancementRange'
 export interface AdvancementRangeRequest extends CoalescedRequest { input: ChartInput; settings: CalcSettings; uncertaintySec: number }
 export interface AdvancementRange { uncertaintySec: number; byPlanet: Partial<Record<PlanetId, { intervals: [number, number][]; ends: [number, number]; wraps: boolean }>> }
@@ -375,49 +435,76 @@ export interface AdvancementRange { uncertaintySec: number; byPlanet: Partial<Re
 interface KarakasResult { alternates?: { scheme: KarakasResult['scheme']; assignments: KarakaAssignment[] }[] }
 // JA4 — 'jyotish:karakaDay' (called only when the chart has `unknownTime`; a known-time input is INVALID_INPUT)
 export interface KarakaDayRequest extends CoalescedRequest { input: ChartInput; settings: CalcSettings }
+// one per tied holder over the same interval; null on a vacant rank
 export interface KarakaDayStretch { planet: PlanetId | null; start: JdUt; end: JdUt; advancement: { lo: number; hi: number } | null }
 export interface KarakaDay {
   scheme: KarakasResult['scheme']; window: { start: JdUt; end: JdUt }   // = unknownTime.window
   ranks: { karaka: KarakaCode; stretches: KarakaDayStretch[] }[]       // scheme order; each rank's stretches tile the window
-  karakamsha: { start: JdUt; end: JdUt; atmakaraka: PlanetId; d9Sign: number | null }[]  // null where `ambiguous`
+  karakamsha: { start: JdUt; end: JdUt; atmakaraka: PlanetId; d9Sign: number | null }[]  // one entry per AK-group member; d9Sign null on an AK tie
   epsMs: number; source: string                                         // advancement as KarakaAssignment (Rāhu 30 − d)
 }
 
 // AV1 — 'jyotish:nextKakshyaBindu'
-export interface NextKakshyaBinduRequest extends CoalescedRequest { input: ChartInput; settings: CalcSettings; body: PlanetId; jdUt: JdUt }
+export interface NextKakshyaBinduRequest extends CoalescedRequest {
+  input: ChartInput; settings: CalcSettings; body: PlanetId; jdUt: JdUt
+  /** AV1 (IR-AV §2.2): the place the search observes from under topocentric positions; absent or null, the birthplace. Not read under geocentric positions. */
+  observer?: Place | null
+}
 export interface NextKakshyaBindu {
   body: PlanetId; jdUt: JdUt; searchEnd: JdUt
   next: { jdUt: JdUt; sign: number; slot: number; lord: string; motion: 'direct' | 'retrograde' } | null
 }
 // AV2–AV4 — fields on AshtakavargaResult
 interface AshtakavargaResult {
-  shodhanaTrace?: Record<string, { sign: number; trikona: { branch: string; before: number; after: number }; ekadhipatya: { branch: string; before: number; after: number } }[]>
-  bavOffsets?: { variant: 'bphs' | 'varahamihira' | 'bphsLiteralText'; table: Record<string, Record<string, number[]>> } // target → contributor → houses
-  kakshyaSource?: string
+  // AV2 (IR-AV §3): per target in SEVEN order, 12 records in sign order; branch ids of §3.2–§3.3; absent when the birth
+  // time is unknown (§3.5). `nodes`: the pair's branch and value without the nodes as occupants, where that differs
+  // (S §A5 UNVERIFIED; IR-AV §3.4)
+  shodhanaTrace?: Record<string, {
+    sign: number
+    trikona: { branch: string; before: number; after: number }
+    ekadhipatya: { branch: string; before: number; after: number; nodes?: { counted: ('Ra' | 'Ke')[]; branch: string; after: number } }
+  }[]>
+  // AV3 (IR-AV §4): target → contributor → houses: the table in force, houses ascending; rotated by each contributor's
+  // sign it is `prastara`
+  bavOffsets?: { variant: 'bphs' | 'varahamihira' | 'bphsLiteralText'; table: Record<string, Record<string, number[]>> }
+  // AV3 (IR-AV §4.1, ruling C92): true iff every `bavOffsets.table[T][C]` is strictly ascending houses in 1…12 and,
+  // turned by C's sign, is exactly `prastara[T][C]`, for every target and contributor. Set wherever `bavOffsets` is;
+  // the Kakṣyā Field offers its Stamp only where it is true
+  bavOffsetsHold?: boolean
+  kakshyaSource?: string   // AV4: the classical sources of the kakṣyā order (IR-AV §5)
 }
 // AV6 — keys in ChartResult.indeterminate (unknown birth time only): 'ashtakavarga.prastara.<C>' for each contributor
-//   C (Su Mo Ma Me Ju Ve Sa As) whose prastāra column can change over unknownTime.window: As always; a graha C exactly
-//   when `bodies.<C>.sign` is listed. The record key 'ashtakavarga' stays listed (the BAV and SAV take the Lagna's points).
+//   C (Su Mo Ma Me Ju Ve Sa As) whose prastāra column can change over unknownTime.window: As when the Lagna takes two
+//   signs over the window; a graha C when `bodies.<C>.sign` is listed, up to the known limits of IR-AV §6.3 item 1 (a
+//   station within the interpolant's error of a sign boundary; a Moon ingress less than 10 ms before U1). The record
+//   key 'ashtakavarga' is listed iff some 'ashtakavarga.*' key is. Per cell (ruling C9, IR-AV §6.5):
+//   'ashtakavarga.prastara.<P>.<C>.<s>' (target P of Su–Sa, contributor C, sign s of 0–11, as prastara[P][C][s]) is
+//   listed exactly where that cell's bindu differs over the window; 'ashtakavarga.prastara.<C>' is listed iff one of
+//   C's cells is.
 ```
 
 ## 5. Fields on existing types
 
-Every field is optional. It is absent until its IR package fills it, so no existing result changes. INSTRUMENTS-PORT
-§5.4 declares `yogaVriddhi` and `orbs` as plain fields, so each becomes required when it lands (**Request** §18.11).
+IC declared every field optional, absent until its IR package filled it, so that no existing result changed.
+INSTRUMENTS-PORT §5.4 declares `yogaVriddhi` and `orbs` as plain fields, so each became required when it landed
+(§18.11). Every IR package has landed; its spec delta and the field's type comment state when an optional field is
+set.
 
 | Type (file) | Field | Id |
 |---|---|---|
-| `DayPanchanga` (`types/panchanga.ts`) | `yogaVriddhi?: boolean`, like `tithiVriddhi` and `nakshatraVriddhi` | PA5 |
-| `CombustionInfo` (`types/dignity.ts`) | `orbs?: { direct: number; retrograde: number }`, in the unit of `measure`; equal when `useRetrogradeOrbs` is off | SU3 |
+| `DayPanchanga` (`types/panchanga.ts`) | `yogaVriddhi: boolean`, like `tithiVriddhi` and `nakshatraVriddhi` (required since PA5 landed, §18.11) | PA5 |
+| `CombustionInfo` (`types/dignity.ts`) | `orbs: { direct: number; retrograde: number } \| null`, in the unit of `measure`; equal when `useRetrogradeOrbs` is off; null for the Sun and the nodes (required since SU3 landed, §18.11) | SU3 |
 | `ChartMeta` (`types/chart.ts`) | `trialOffsetMs?: number` (§10) | BT6 |
 | `ChartResult` (`types/chart.ts`) | `bhavesha?: BhaveshaResult` | OV1 + OV2 |
 | `YogaCondition` (`types/yogas.ts`) | `refs?`, `label?`, `fact?` as in §4. Every cancellation and modifier record is a `YogaRuleCheck` whose `conditions` are `YogaCondition`s, so it gets the fields as well | YO1, YO3 |
+| `YogaCondition`, `YogaRuleCheck` (`types/yogas.ts`) | `valueVaries?`, `passVaries?`; `appliesVaries?` as in §4: present exactly when the item is `undetermined`. `valueVaries` is true when the condition's `fact`, built from the working moment's fact key, differs between two alternatives of the unknown-time window, which includes every change of `value` and is conservative where yogas §4.1's alternatives are; `passVaries` and `appliesVaries` likewise for `pass` and `applies`; with no window, true for every field except the two fields of a null-valued condition and the `passVaries` of a test `always` (IR-YO §4.4; §18.17) | S2 R16 |
 | `YogaResultItem` (`types/yogas.ts`) | `figure?: { template: string }` | YO2 |
 | `SensitivityChange` (`types/sensitivity.ts`) | `part?: { fromName: string; toName: string }` | BT2 |
-| `SensitivityResult` (`types/sensitivity.ts`) | `vargaCells?: { varga: VargaKey; body: PlanetId \| 'As'; changes: SensitivityChange[] }[]` | VA1 |
+| `SensitivityResult` (`types/sensitivity.ts`) | `vargaCells?: { varga: VargaKey; body: PlanetId; changes: SensitivityChange[] }[]` (never `'As'`, IR-BT §5.1) | VA1 |
 | `UnknownTimeResult` (`types/unknownTime.ts`, **Request** §18.4) | `vimshopakaDayRange?: Record<VimshopakaScheme, Partial<Record<PlanetId, VimshopakaDayRange>>>` | VA2 |
+| `UnknownTimeResult` (`types/unknownTime.ts`) | `moonPadas: UnknownTimeAlternative<number>[]` (unknown-time UT-5) and `varas: UnknownTimeAlternative<WeekdayIndex \| null>[]` (UT-5.1, the vāra's day ranges: each Vedic day's from its sunrise, and a span in no Vedic day null from where the previous Vedic day ends, 1 d after its sunrise), required: the engine and the renderer mock fill both; the cross-check dumps them (`moon_padas`, `varas`). Added by INT in Port-C (2026-12-13) for the S12 request (IN-sandhi §10: the day ladder's pāda row and DAY group) | INT |
 | `KarakasResult` (`types/jaimini.ts`) | `alternates?: { scheme: KarakasResult['scheme']; assignments: KarakaAssignment[] }[]` | JA3 |
-| `AshtakavargaResult` (`types/strength.ts`) | `shodhanaTrace?`, `bavOffsets?`, `kakshyaSource?` as in §4 | AV2–AV4 |
+| `AshtakavargaResult` (`types/strength.ts`) | `shodhanaTrace?` (with the ekādhipatya member's `nodes?`, IR-AV §3.4), `bavOffsets?`, `bavOffsetsHold?` (added by IR-AV, ruling C92; IR-AV §4.1), `kakshyaSource?` as in §4 | AV2–AV4 |
 | `ChartRequestOpts` (`types/ipc.ts`) | `trialOffsetMs?: number` (§10) | BT6 |
 | `CoalescedRequest` (`types/ipc.ts`) | `prefetch?: boolean` (§8) | R-R |
 | `DisplaySettings['ui']` (`types/display.ts`) | `overviewSlot2: VargaKey \| 'moon' \| 'bhavesha'` (§15.1) | A8 |
@@ -465,14 +552,14 @@ Rules shared by every new request:
 | `transitContactsRequest` | `bodies`; `natalPoints`: 1…10 distinct values of `'As'` and `PLANET_IDS`; the window |
 | `synodicCycleRequest` | `body`; `jdUt` |
 | `bhavaLinksRequest` | `reference`: `'lagna'` or `'moon'` |
-| `dashaBoundaryEnvelopeRequest` | `system`: `'vimshottari'`, `'yogini'`, `'ashtottari'` or `'chara'`; `uncertaintySec`: integer 0…21600 (the range of U, astro-core §1.4.2); `depth`: 1, 2 or 3; the window |
+| `dashaBoundaryEnvelopeRequest` | `system`: `'vimshottari'`, `'yogini'`, `'ashtottari'` or `'chara'`; `uncertaintySec`: integer 0…`UNCERTAINTY_SEC_MAX` = 21600 (the range of U, astro-core §1.4.2), exported by `src/shared/types/ipc.ts` (IR-JA §13 item 10); `depth`: 1, 2 or 3; the window |
 | `expandDashaWindowRequest` | `system` as above; the window; `depth`: integer 1…5 (as `expandDasha`) |
-| `sensitivityWindowRequest` | `windowSec`: integer 1…7200 |
+| `sensitivityWindowRequest` | `windowSec`: integer 1…`LADDER_WINDOW_SEC_MAX` = 7200, exported by `src/shared/types/ipc.ts` so that BT1's engine entry reads the same bound (IR-BT §14 item 11) |
 | `wallAtRequest` | `ms`: 1…512 integers, each in [−7 200 000, 7 200 000] (±2 h, the widest ladder window W) |
-| `karakaOrderStabilityRequest` | `windowSec`: integer 1…7200 |
-| `advancementRangeRequest` | `uncertaintySec`: integer 0…21600 |
+| `karakaOrderStabilityRequest` | `windowSec`: integer 1…`LADDER_WINDOW_SEC_MAX` = 7200 |
+| `advancementRangeRequest` | `uncertaintySec`: integer 0…`UNCERTAINTY_SEC_MAX` = 21600, the bound JA2's engine entry checks again and reads from `types/ipc.ts` (IR-JA §13 item 10) |
 | `karakaDayRequest` | `input.timeKnown` must be `false`; otherwise INVALID_INPUT at `request.input`: "karakaDay needs an unknown birth time" (INSTRUMENTS-PORT §5.4 JA4) |
-| `nextKakshyaBinduRequest` | `body`; `jdUt` |
+| `nextKakshyaBinduRequest` | `body`; `jdUt`; `observer` when present and not null, as a place at `request.observer` (null is dropped: like an absent one, the birthplace; IR-AV §14 item 17) |
 | `computeChartRequest` (shipped) | `opts.trialOffsetMs` (§10.1) |
 
 The validator does not test `timeKnown` for any other new request. An entry that cannot serve an unknown birth time
@@ -480,23 +567,32 @@ refuses it in the engine with INVALID_INPUT, as stated in the IR's spec delta.
 
 ## 7. NOT_IMPLEMENTED
 
+Every IR package has landed (2026-12-11), so no channel answers NOT_IMPLEMENTED through IPC: each answers its engine
+entry's value (§17). §7.1 and §7.2 record the stub path IC shipped. Nothing constructed `NotImplementedError` once
+the last stub was filled in, so INT retired it in Port-C (2026-12-13): `src/engine/notImplemented.ts` and its export
+from `src/engine/index.ts` are deleted, with the one test row that built it (`test/integration/main-handlers.test.ts`;
+`toErrorInfo`'s mapping of the code `NOT_IMPLEMENTED` stays covered by that test's `ENGINE_ERROR_CODES` loop). The
+code itself stays: a vault action without its host answers it (`src/main/storage.ts`), and so does the
+browser-preview mock (§7.3).
+
 ### 7.1 Through IPC
 
 1. The preload passes the request to main. Main's handler validates it (§6) and stops with INVALID_INPUT on any error.
 2. Main sends the request to the host chosen by §8, which runs `CHANNEL_HANDLERS[name](req, ctx)`
    (`src/engine-host/channels.ts`), the same table as the in-process host. The handler calls the engine entry.
-3. The stub throws `new NotImplementedError('<what>')` (`src/engine/notImplemented.ts`, unchanged): code
+3. The stub threw `new NotImplementedError('<what>')` (`src/engine/notImplemented.ts`, since retired): code
    `NOT_IMPLEMENTED`, message `<what> is not available yet`, `<what>` from §3. For example, "The transit series is
    not available yet".
-4. The error crosses the host boundary as a `WireError` with its code. Main answers
-   `{ok: false, error: {code: 'NOT_IMPLEMENTED', message}}` and does not log it (`QUIET`, `src/main/ipc.ts`).
+4. The error crossed the host boundary as a `WireError` with its code. Main answered
+   `{ok: false, error: {code: 'NOT_IMPLEMENTED', message}}` and did not log it (`QUIET`, `src/main/ipc.ts`).
 
-The in-process host gives the same answer, because it calls the same `CHANNEL_HANDLERS`. Both paths are tested
-through `createHandlers` (§17).
+The in-process host gave the same answer, because it calls the same `CHANNEL_HANDLERS`. Both paths are tested
+through `createHandlers` (§17), now with each landed entry's value.
 
 ### 7.2 Engine stubs
 
-IC creates each engine file named in §3 with its final signature and a body that throws:
+IC created each engine file named in §3 with its final signature and a body that threw (every body is now filled
+in, §7):
 
 ```ts
 export function transitSeries(_req: TransitSeriesRequest, _opts: { signal?: CancelSignal } = {}): TransitSeries {
@@ -524,6 +620,28 @@ The mock's `computeChart` with `opts.trialOffsetMs` answers NOT_IMPLEMENTED with
 browser preview". Its light engine cannot shift a chart by milliseconds, and it never returns the recorded chart in
 place of a trial chart.
 
+The mock's chart carries AV3 and AV4 as the engine's does (IR-AV §14 item 13): `kakshyaSource` is the engine's text
+letter for letter, and `bavOffsets` is the mock's own house table (target in SEVEN order, contributor in Su … Sa, As
+order, houses ascending) under the settings' `bavVariant`, so that it rotated by the mock's signs gives the mock's
+`prastara`; and `bavOffsetsHold` is IR-AV §4.1's rule over those two and the mock's signs, never a constant (IR-AV §14
+item 18), counting each house with GO6's `houseFrom` as the engine's rule does (IR-AV §14 item 19).
+`test/ui/mock-api.test.ts` holds the flag true under all three variants, under a known and an unknown birth time, and
+the mock's rule (`mockBavOffsetsHold`) false, with the engine's `bavOffsetsHoldOf`, for each fault IR-AV §11 lists in
+the prastāra, the table or the signs; on a sign of 12, −1, 1.5 or NaN both throw `houseFrom`'s RangeError (IR-AV §11).
+Its `shodhanaTrace` is present under a known birth time and absent under an unknown one: the mock reduces its own BAV
+rows by the engine's rules (strength §A4 and §A5, with IR-AV §3's branch ids and §3.4's `nodes` member), and
+`test/ui/mock-api.test.ts` holds its trikoṇa and ekādhipatya rows equal to the engine's `trikonaShodhana` and
+`ekadhipatyaShodhana`, and the trace equal to the engine's `shodhanaTraceOf`, on the mock's rows, signs and settings
+(S10's request, IN-kakshya §12; IR-AV §14 item 13). So the preview's Śodhana stepper steps the mock's trace under a
+known time, and its Stamp is offered where the app offers it.
+
+The mock's chart carries `bhavesha` (S17's request; INT, Port-C): `mockBhavesha` (`mock/engineLite.ts`) is IR-OV
+§2–§5's rule over the mock's own signs, from the Lagna under a known time; under an unknown time it is counted from
+the Candra lagna when the mock lists no `bodies.<P>.sign` key, and absent otherwise (IR-OV §4.1). The mock chart has
+no `yogas`, so each exchange's `yogaKey` is null, as the engine's is for a chart without them. §17's test holds it
+equal to the engine's `bhaveshaFrom` on the same signs, over sixty charts that reach every kind of terminal and both
+unknown-time branches.
+
 ## 8. Host routing and the prefetch route (R-R)
 
 - **Roles.** All eighteen channels are `interactive` (host A) in `CHANNEL_ROLE`. Each default-window request is one
@@ -548,8 +666,9 @@ place of a trial chart.
 
 `src/engine/bhavesha.ts` exports
 `chartBhavesha(ctx: ChartContext, chart: BaseChart, varying: ReadonlySet<string> | undefined): BhaveshaResult | undefined`.
-IC's stub returns `undefined`, so `ChartResult.bhavesha` is absent. `applySeams` (`src/engine/chart.ts`) calls it
-straight after the yogas seam:
+IC's stub returned `undefined`, so `ChartResult.bhavesha` was absent until IR-OV landed. Now the record is present
+from the Lagna for a known birth time, from the Moon for an unknown one when no `bodies.<P>.sign` key is indeterminate,
+and absent otherwise (IR-OV §4.1). `applySeams` (`src/engine/chart.ts`) calls it straight after the yogas seam:
 
 ```ts
 const bhavesha = chartBhavesha(ctx, chart, unknown?.varying(chart))
@@ -570,7 +689,7 @@ trial chart is a computation, never persisted (INSTRUMENTS T1-06): every other v
 ### 10.1 Request and errors
 
 `ChartRequestOpts.trialOffsetMs?: number` (`src/shared/types/ipc.ts`) is Δ, an integer number of milliseconds with
-|Δ| ≤ `TRIAL_OFFSET_MAX_MS` = 21 600 000 (exported by `types/ipc.ts` for the validator and the engine; 6 h, the largest birth-time uncertainty U of astro-core §1.4.2). With this
+|Δ| ≤ `TRIAL_OFFSET_MAX_MS` = 1000 × `UNCERTAINTY_SEC_MAX` = 21 600 000 (exported by `types/ipc.ts` for the validator and the engine; 6 h, the largest birth-time uncertainty U of astro-core §1.4.2). With this
 bound every probe position S12 names is valid: ±W ≤ 2 h and ±U. `−0` is read as `0`. The option is valid only with
 `opts.sensitivity === false` given explicitly and a known birth time (`input.timeKnown !== false`); an unknown time
 has no probe and no trial (unknown-time UT-10.2, INSTRUMENTS-PORT §6.4). Anything else is INVALID_INPUT:
@@ -693,6 +812,13 @@ Lagna D9 4, Moon sign 3, Moon nakṣatra 3, Moon pāda 3 and vāra 3, 20 flips i
 `fact` and `varga` are those of `SensitivityFact`, with `varga` null for every Moon fact and for the vāra. `atMs`,
 `from` and `to` are those of the `SensitivityChange`: c(atMs − 1) = `from` and c(atMs) = `to`.
 
+**Regenerated 2026-12-14 (Port-C ruling C51).** SE's slow rise and set search at every latitude (astro-core §6.2)
+moves each sunrise by up to a few ms, and with it each vāra flip: R0023 2271590 → 2271589, R0026 2415809 → 2415812 and
+R0043 1475328 → 1475322 ms. The selection run again by the rule above takes the same 20 cases, facts, `from` and `to`.
+The oracle's selection (`test_fixture_is_the_oracle_selection`) and its ±1 ms dumps read the new instants once its
+rise and set searches take the same bit (`astro._se_event`, `panchanga._rise_set`); with the bit added, all seven
+tests of `test_trial_offset.py` pass on this fixture.
+
 **Trial cases.** Each flip gives three cases, one for each d ∈ {−1, 0, +1}:
 `{...case, "id": "<case.id>@<atMs + d>", "dump_settings": {"trial_offset_ms": atMs + d}}`. That makes 60 cases.
 
@@ -777,9 +903,9 @@ Eleven keys are registered on both sides, appended after `panchanga-birth-ext` i
 | `bhavesha-ext` | OV1 + OV2 | IR-OV | `bhavesha.ts`: `bhaveshaExtDump` | `("bhavesha", "bhavesha_ext")` |
 | `bhava-links-ext` | DA1 | IR-DA | `bhavaLinks.ts`: `bhavaLinksExtDump` | `("bhava_links", "bhava_links_ext")` |
 | `dasha-window-ext` | DA2, DA3 | IR-DA | `dashaWindow.ts`: `dashaWindowExtDump` | `("dasha_window", "dasha_window_ext")` |
-| `sensitivity-window-ext` | BT1, BT2, BT5, VA1, VA2 | IR-BT | `sensitivityWindow.ts`: `sensitivityWindowExtDump` | `("sensitivity", "sensitivity_window_ext")` |
+| `sensitivity-window-ext` | BT1, BT2, VA1, VA2 | IR-BT | `sensitivityWindow.ts`: `sensitivityWindowExtDump` | `("sensitivity", "sensitivity_window_ext")` |
 | `karaka-stability-ext` | JA1, JA2, JA3, JA4 | IR-JA | `karakaStability.ts`: `karakaStabilityExtDump` | `("karaka_stability", "karaka_stability_ext")` |
-| `av-trace-ext` | AV1–AV4, AV6 | IR-AV | `avTrace.ts`: `avTraceExtDump` | `("strength", "av_trace_ext")` |
+| `av-trace-ext` | AV1–AV4 | IR-AV | `avTrace.ts`: `avTraceExtDump` | `("strength", "av_trace_ext")` |
 
 Two shipped sections gain fields, and they need no registration: `yogas-ext` (YO1–YO3, by IR-YO in
 `dumpExt/yogas.ts` and `yogas.py` `yogas_ext`) and `graha-ext` (SU3 orbs, by IR-SU in `dumpExt/graha.ts` and
@@ -787,8 +913,16 @@ Two shipped sections gain fields, and they need no registration: `yogas-ext` (YO
 
 The table also covers ruling I3: every golden of S9–S18 comes from one of these keys or from a shipped section.
 
-- VA2, AV6 and JA4 are unknown-time records. Their owners compute them for the case's civil day treated as an
-  unknown-time birth, as `unknown-ext` does.
+- VA2 and JA4 are unknown-time records. Their owners compute them for the case's civil day treated as an unknown-time
+  birth, as `unknown-ext` does.
+- BT5 is not dumped: a dump case's clock is one fixed offset, so its reading is `birthWallMs + k`. BT5 is unit-tested on
+  both sides (IR-BT §12 Q7), as AC §1.4.10 does for the wall labels.
+- AV6 is compared by `unknown-ext` (UT-12): its `ashtakavarga.prastara.<C>` keys and its cell keys
+  `ashtakavarga.prastara.<P>.<C>.<s>` (IR-AV §9, §12 Q10), which both twins list and the dump's state-walk family
+  admits since the C9 barrier (Port-C ruling C53).
+- Every key has landed on both sides (2026-12-11). BT1 and BT5 are in `src/engine/sensitivityWindow.ts`, BT2 and VA1
+  in `src/engine/sensitivity.ts`, and VA2 in `src/engine/unknownTime.ts`; the dump key of all four dumped ids is
+  `sensitivity-window-ext` (IR-BT §14 item 3).
 - The fields of each section are the IR's: its spec delta carries the ARCHITECTURE "Extension: <key>" text.
 
 **Omitted until landed.** This keeps the gate unchanged while a key has no implementation, without a null that the
@@ -870,8 +1004,8 @@ latency as main sees it (request accepted → value decoded), the D36 measure. A
 
 - **Type and schema.** `DisplaySettings['ui']['overviewSlot2']` becomes `VargaKey | 'moon' | 'bhavesha'`, and the schema
   becomes `e(...ALL_VARGA_KEYS, 'moon', 'bhavesha')`. The default stays `'D9'`.
-- **Who uses it.** S17 draws the Bhāveśa web in that slot. S8 labels the option (`Bhāveśa: lords' web`,
-  INSTRUMENTS-PORT §8). Until S17 lands, the Overview reads a stored `'bhavesha'` as D9, as it reads `'moon'`
+- **Who uses it.** S17 draws the Bhāveśa web in that slot. S8 labels the option (`Bhāveśa Web`,
+  INSTRUMENTS-PORT §8; Port-C ruling C69: a settings select shows option names only, and a colon reads as a note). Until S17 lands, the Overview reads a stored `'bhavesha'` as D9, as it reads `'moon'`
   (**Request** §18.2: the guards that keep the renderer compiling).
 - **D21.** The change adds an enum value and leaves the default as it is. So it needs no `UPGRADES` entry, no
   `DEFAULT_CHANGES` entry, no `REMOVED` entry and no epoch change.
@@ -1000,9 +1134,12 @@ latency as main sees it (request accepted → value decoded), the D36 measure. A
 ## 17. Tests IC adds
 
 - **`test/integration/instrument-contracts.test.ts`:**
-  - Each channel, given a valid request, answers NOT_IMPLEMENTED with the exact §3 message through `createHandlers`,
-    with the in-process host and with the utility hosts (`startUtilityEngineHost` on `memoryFork` processes running
-    the real supervisor and engine).
+  - Each channel, given a valid request, answers `ok: true` with its engine entry's value for that request through
+    `createHandlers`, with the in-process host and with the utility hosts (`startUtilityEngineHost` on `memoryFork`
+    processes running the real supervisor and engine), and `CHANNEL_HANDLERS[name]` returns that value. Every IR
+    package has landed, so no channel is left on the NOT_IMPLEMENTED path; while one was, its cases asserted §7.1's
+    answer instead (IR-SKY R11, IR-PA R6, IR-PA3 R6, IR-GO R3, IR-SU Request 10, IR-DA §12 item 1, IR-BT §14 item 1,
+    IR-JA §13 item 4, IR-AV §14 item 4).
   - The prefetch route through the real host links (§8): with `prefetch: true`, `computeChart` and each instrument
     channel are posted to host B. Without it, they are posted to host A.
   - BT6 through IPC (§10.4): `computeChart` with `opts {sensitivity: false, trialOffsetMs: Δ}` for Δ ∈ {−1, 0,
@@ -1013,10 +1150,15 @@ latency as main sees it (request accepted → value decoded), the D36 measure. A
     channel, chart-scoped and place-scoped alike, through the validator and through `createHandlers`. A sparse
     `bodies`, `natalPoints` or `ms` that has crossed V8's structured clone fails at its hole.
   - Each mock method answers NOT_IMPLEMENTED with the preview message.
+  - `LADDER_WINDOW_SEC_MAX` bounds BT1's and JA1's `windowSec` and `wallAt`'s offsets: the bound passes, one more
+    fails. `UNCERTAINTY_SEC_MAX` bounds DA2's and JA2's `uncertaintySec` the same way, and `TRIAL_OFFSET_MAX_MS` is
+    1000 times it.
   - `IPC` holds the eighteen keys with these channel strings. Preload, bridge, mock, `ENGINE_CHANNELS`,
     `CHANNEL_ROLE`, `CHANNEL_HANDLERS` and `EngineHost` each cover them.
   - `requestRole` gives `'background'` for `prefetch: true` on every channel, and `CHANNEL_ROLE` otherwise.
-  - `ChartResult.bhavesha` and `UnknownTimeResult.vimshopakaDayRange` are absent; the latter's type is VA2's.
+  - `ChartResult.bhavesha` is present from the Lagna on the known-time chart (IR-OV §4.1).
+    `UnknownTimeResult.vimshopakaDayRange` has VA2's type and is present, for every scheme, on the unknown-time chart
+    (IR-BT §6.1); the known-time chart has no `unknownTime`.
 - **`test/integration/instrument-states.test.ts`:** §16 (I7).
 - **`test/core/trial-offset.test.ts`:** BT6 (§12).
 - **`test/fixtures/bt6-flips.json`:** the fixture of §12.
@@ -1024,6 +1166,7 @@ latency as main sees it (request accepted → value decoded), the D36 measure. A
 - **`test/core/settings-overview-slot.test.ts`:** §15.1.
 - **`test/core/settings-wheel-direction.test.ts`:** §15.2.
 - **`oracle/tests/test_trial_offset.py` (+O):** §12.
+- **`test/ui/mock-api.test.ts`:** the mock's AV2, AV3 (with `bavOffsetsHold`) and AV4 (§7.3; IR-AV §14 items 13 and 18).
 - **Changed by request:** `test/integration/dump.test.ts` (§18.6, applied by IC), `oracle/tests/test_dump_registry.py`
   and `oracle/tests/test_dashas_ext.py` (§18.6, applied by IC-O), and `test/integration/engine-host.test.ts` (§18.7,
   applied by IC).
@@ -1082,7 +1225,12 @@ Line numbers drift, so each item names the symbol it changes.
    both files (INSTRUMENTS-PORT §5.3, the Engine and Oracle columns), but §3.4's list of shared engine files names
    neither. INT should serialise the two packages or name one owner, and the same order or owner holds for both
    files, so that each oracle function lands with its TypeScript twin. IR-OV's `bhavesha` under an unknown time may
-   also need an `indeterminate` entry in both. Open: INT.
+   also need an `indeterminate` entry in both. **Closed:** IR-BT edited both files for VA2 (IR-BT §14 item 4),
+   and AV6's per-contributor keys are the shipped W14 code. Ruling C9 (Port-C) adds one targeted IR-AV edit in each,
+   the cell keys of the D1 state walk (IR-AV §6.5, §14 item 6). Both packages now edit the two files, each only its
+   own lines: IR-BT the Viṃśopaka walk, IR-AV the D1 walk's prastāra lines. `bhavesha` takes no `indeterminate`
+   key: it exists under an unknown time only when no `bodies.<P>.sign` key is listed, and then every fact of it holds
+   over the window (IR-OV §4.2). Saying so in unknown-time §7.2 is IR-OV §12 item 2, an INT fold (§18.13).
 10. **`SynodicEvent.kind`:** IR-SU's spec delta fixes the final enum. A change after IC merges is a
     `types/instruments.ts` edit through INT. Applied: the enum stands; `SynodicLeg.leg` and `SynodicCycle.legAt` gained
     `null` (IR-SU Request 1, §4).
@@ -1101,19 +1249,18 @@ Line numbers drift, so each item names the symbol it changes.
     Applied by INT for both fields: `computeDignity` sets `orbs` on all nine records, `combustion` in `ephemeris.ts`
     and the unknown-time `combustAt` samples return `Omit<CombustionInfo, 'orbs'>`, and the mock fills both fields.
 12. **I7 (§16):** the plan names no file for the state fixtures. IC chose `test/fixtures/instrument-states.json`,
-    beside `bt6-flips.json`, and its inputs are the prototypes' states. The ruling proposed in §18.15 ratifies the
-    name. Open: the orchestrator (§18.15).
+    beside `bt6-flips.json`, and its inputs are the prototypes' states. Ratified (SCOPE ruling 16).
 13. **INT (2B):** fold this file into ARCHITECTURE, astro-core and display.md (Status).
 14. **`src/main/validate/core.ts` `list` (INT):** visit every index, so a hole is checked as an `undefined` entry:
     `return Array.from({ length: v.length }, (_, i) => item(v[i], `${path}[${i}]`))` after the length check. That
     closes the hole for every list, the shipped ones included (`transitLedgerRequest.bodies`, `input.tags`,
     `calendarZone.segments`). IC's `denseList` (`src/main/validate/engine.ts`) is then redundant and goes in the
     same change, while IC's sparse-array tests stay. Open: INT.
-15. **Ratification (blocks IC's merge).** IC applied §18.1–18.8 in files outside its hub list, chose the file name of
-    §18.12, and makes the visible change of §15.2. None of these is ratified yet. IC does not merge until the
-    orchestrator records a ruling in `docs/plan/SCOPE.md`, as ruling 15 did for the third engine follow-up. IC
-    proposes the text below. It names each edit by file and symbol, so that each line can be checked against the
-    diff:
+15. **Ratification.** IC applied §18.1–18.8 in files outside its hub list, chose the file name of §18.12, and made
+    the visible change of §15.2. These awaited ratification, and IC was not to merge until the orchestrator recorded
+    a ruling in `docs/plan/SCOPE.md`, as ruling 15 did for the third engine follow-up. IC proposed the text below,
+    which SCOPE ruling 16 records. It names each edit by file and symbol, so that each line can be checked against
+    the diff:
 
     > **IC's out-of-hub edits (2A-0), ratified** (`docs/spec/redesign/IC.md` §18):
     > - `src/main/engineHost.ts`, `startUtilityEngineHost`'s `call`: routes by `requestRole(channel, req)`, the
@@ -1146,10 +1293,28 @@ Line numbers drift, so each item names the symbol it changes.
     The orchestrator also records the request of §18.11, which IC does not apply: IR-PA and IR-SU each land their
     field with the request to make it required, and INT applies it.
 
-    Open: the orchestrator (the ruling above, in `docs/plan/SCOPE.md`).
+    Ratified: SCOPE ruling 16 records the ruling above and the request of §18.11.
 16. **`test/e2e/steps/transits.mjs` (S5, then S14):** the `finally` blocks of the steps "the Lagna at the left, both
     directions" and "crowded skies" call `setWheel(ctx, 'direction', 'anticlockwise')`, which restored the old
     default. With §15.2 the default is `'auto'`, so both calls become `setWheel(ctx, 'direction', 'auto')`. Until
     then every later step runs on an explicit `'anticlockwise'`, off the default: the Settings Display section shows
     its modified mark with `Reset this section` enabled, the reset dialog asks `Reset 5 changed display settings?`
-    where it asked 4, and no step after Transit sees the `'auto'` default. Open: S14.
+    where it asked 4, and no step after Transit sees the `'auto'` default. Applied by the lead (SCOPE ruling 16).
+17. **INT's contract edits after the IR landings (Port-C), each the requesting package's text:** in
+    `types/instruments.ts` and §4, `DashaBoundaryEnvelope`'s `pieces` and the DA1/DA2 comments (IR-DA §12 items 2
+    and 7), the `BhaveshaResult` comments (IR-OV §12 item 3), the JA1/JA4 comments (IR-JA §13 item 2), the
+    `SensitivityWindow.facts` and `VimshopakaDayRange.score` comments (IR-BT §14 item 2), `TransitContact.pass` (IR-GO
+    R2) and the T1-10 capsule comment (IR-SKY R13); `KarakasResult.alternates` and `api.ts`'s JA1 comment (IR-JA §13
+    item 2); `SensitivityResult.vargaCells[].body` narrowed to `PlanetId`, with the VA1 and BT2 comments (IR-BT §14
+    item 2); the `UnknownTimeResult.vimshopakaDayRange` comment (IR-BT §14 item 2); the ekādhipatya member's `nodes?`
+    and the AV2–AV4 comments (IR-AV §14 item 1); `YogaCondition.valueVaries?` and `passVaries?` and
+    `YogaRuleCheck.appliesVaries?` (S2 R16; IR-YO §11 item 5), which IR-YO then specifies in its delta and builds,
+    with their comments then reworded to IR-YO §4.4 (IR-YO §11 item 5); `LADDER_WINDOW_SEC_MAX` exported by
+    `types/ipc.ts` and read by the validator (IR-BT §14 item 11); BT1's engine entry reads it in place of its own
+    `MAX_WINDOW_SEC` (IR-BT's half of item 11, landed); `UNCERTAINTY_SEC_MAX` exported by `types/ipc.ts` and read by
+    the validator, with `TRIAL_OFFSET_MAX_MS` derived from it (IR-JA §13 item 10); JA2's engine entry reads it: its
+    `MAX_UNCERTAINTY_SEC` is set from it (IR-JA's half of item 10, landed by INT in Port-C); the `MasaInfo.kshayaFollows` comment
+    (IR-PA3 R4, with panchanga §12.2); the `reasons` union of `BhavaLinkLord` with the `dusthana` reason's `qualifier`
+    (ruling C5; IR-DA §12 item 8, applied by IR-DA). In this file,
+    §13's coverage notes (IR-BT §14 item 3; IR-AV §14 item 3) and AV6's Lagna (IR-AV §14 item 10). No computed value
+    changes.

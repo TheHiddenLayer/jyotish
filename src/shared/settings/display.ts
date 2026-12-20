@@ -115,8 +115,9 @@ export const SCHEMA = g({
       name: str(1, 300, NOT_BLANK),
       lat: num(-90, 90),
       lon: num(-180, 180),
-      // null: not known (a gazetteer place with none; the engine reads it as 0 m, astro-core §4.1 PL-3).
-      elevation: numOrNull(-1000, 9000),
+      // null: not known (a gazetteer place with none; the engine reads it as 0 m, astro-core §4.1 PL-3); the floor is
+      // the engine's, −500 m (SCOPE C49).
+      elevation: numOrNull(-500, 9000),
       tz: str(1, 64, TZ_ID),
     }),
   }),

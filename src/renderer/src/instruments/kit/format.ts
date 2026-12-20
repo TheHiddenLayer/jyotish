@@ -6,12 +6,14 @@
  * - **a check's figures** (§7): `decimalText` and `sigText`, never a float's tail and never in exponent notation;
  * - **grid boundaries** (R-D): a boundary of a fixed grid is written from integer arc-seconds, never by splitting a
  *   float (`checks.ts` `gridCheck` holds every engine boundary on its grid, printed or not);
- * - **unknown birth time** (R-K): a graha's longitude and motion are its day path or range from `unknownTime.arcs`
- *   (the Grahas table's `arcShown` form), never one value, and `noonFindings` scans a text for the one value that must
- *   not appear (the working moment's), in every format.
+ * - **unknown birth time** (R-K): a graha's longitude is its day path or range from `unknownTime.arcs` wherever its
+ *   ends print differently (the Grahas table's `DayRange` rule), its motion is the Grahas table's cell (SCOPE C15), and
+ *   `noonFindings` scans a text for the one value that must not appear (the working moment's), in every format;
+ *   `scanInstants` likewise for a date a host prints that the birth time moves (`noonInstants`).
  */
-import type { ChartResult, PlanetId } from '@shared/types'
-import { angleSpoken, angleText, arcShown, motionText, shownSign, TRUNCATED, type AngleFmt, type ArcShown } from '../../components/planetFacts'
+import { PLANET_IDS, type ChartResult, type PlanetId } from '@shared/types'
+import type { Numerals } from '@shared/format'
+import { angleSpoken, angleText, arcShown, cellVaries, motionText, shownSign, TRUNCATED, VARIES_SR, type AngleFmt, type ArcShown } from '../../components/planetFacts'
 import { signAbbr, signName, type LabelMode } from '../../model/names'
 import { RANGE_MIN_DEG } from './ring'
 
@@ -97,45 +99,74 @@ export function gridSpan(kind: GridKind, k: number, o: { inSign?: boolean; secon
   return `${boundDms(k * st, o)}–${boundDms((k + 1) * st, { ...o, end: true })}`
 }
 
+// ---------------------------------------------------------------------------------------------- spoken angles
+
+/** A printed angle in a text: an optional U+2212, then degrees, minutes and seconds (one to three of them, in that order), in either numeral system. */
+const PRINTED_ANGLE = /(−)?((?:[0-9०-९]+(?:\.[0-9०-९]+)?[°′″]){1,3})/gu
+const ANGLE_PART = /([0-9०-९]+(?:\.[0-9०-९]+)?)([°′″])/gu
+const UNIT_WORD: Readonly<Record<string, string>> = { '°': 'degree', '′': 'minute', '″': 'second' }
+
+/**
+ * A text with each printed angle said in words (DESIGN §6: spoken degrees never use °′″): `Kakṣyā 8 × 3°45′` →
+ * `Kakṣyā 8 × 3 degrees 45 minutes`, `within 0.01°` → `within 0.01 degrees`, `−0°00′05″` → `minus 0 degrees 0 minutes
+ * 5 seconds`. A whole part loses its leading zeros (`05` → `5`), a unit is singular for 1, the digits stay in the
+ * numeral system they are written in, and nothing else in the text changes. For words an instrument writes itself
+ * (a check's label, a rule's `what`) where a screen reader hears them; a value the kit formats is said by `angleSpoken`.
+ */
+export function spokenAngles(text: string): string {
+  return text.replace(PRINTED_ANGLE, (_, minus: string | undefined, parts: string) => {
+    const words = [...parts.matchAll(ANGLE_PART)].map(([, v, u]) => {
+      const n = v!.includes('.') ? v! : v!.replace(/^[0०]+(?=[0-9०-९])/u, '')
+      return `${n} ${UNIT_WORD[u!]}${n === '1' || n === '१' ? '' : 's'}`
+    })
+    return `${minus ? 'minus ' : ''}${words.join(' ')}`
+  })
+}
+
 // ---------------------------------------------------------------------------------------------- unknown birth time (R-K)
 
-/** A graha's longitude as an instrument writes it: one value at a known time, the day path or range under an unknown one. */
+/** A graha's longitude as an instrument writes it: one value, or under an unknown time its day path or range. */
 export type LonShown = { kind: 'point'; text: string } | ArcShown
 
-/** The day's arc of a graha when the birth time is unknown and it moves 1′ or more over the day, else null. */
+/**
+ * The day's arc of a graha when the birth time is unknown and it moves 1′ or more over the day, else null: where a
+ * drawing lays the graha out as a range (IK.md §6), never what its text writes (`lonShown`).
+ */
 export function dayArc(chart: Pick<ChartResult, 'unknownTime'>, p: PlanetId): NonNullable<ChartResult['unknownTime']>['arcs'][PlanetId] | null {
   const arc = chart.unknownTime?.arcs[p]
   return arc && arc.hi - arc.lo >= RANGE_MIN_DEG ? arc : null
 }
 
-/** A graha's longitude: `Cn 16°28′`, or under an unknown time its day path (`Cn 16°28′` to `Cn 28°23′`) or range. */
+/** The day's two extremes of a graha's longitude in the order the kit writes them: a path's start and end, a range's low and high. */
+function arcEnds(arc: NonNullable<ChartResult['unknownTime']>['arcs'][PlanetId]): [number, number] {
+  return arc.stations.length === 0 ? [arc.startLon, arc.endLon] : [arc.lo, arc.hi]
+}
+
+/**
+ * A graha's longitude, the Grahas table's rule (PlanetTable `DayRange`): `Cn 16°28′` at a known time; under an unknown
+ * one its day path (`Cn 16°28′` to `Cn 28°23′`) or, where it stations, its range, wherever the two ends print
+ * differently in `f`, and the one value they both print where they print alike (IK.md §9).
+ */
 export function lonShown(chart: Pick<ChartResult, 'unknownTime' | 'bodies'>, p: PlanetId, f: AngleFmt, script: 'en' | 'hi'): LonShown {
-  const arc = dayArc(chart, p)
-  if (arc) return arcShown(arc, f, script)
+  const arc = chart.unknownTime?.arcs[p]
+  if (arc) {
+    const a = arcShown(arc, f, script)
+    const [x, y] = a.kind === 'path' ? [a.from, a.to] : [a.lo, a.hi]
+    return x === y ? { kind: 'point', text: x } : a
+  }
   // the sign as shown (a rounding format can carry 29°59′59.7″ into the next sign's 0°00′), as arcShown writes its ends
   const lon = ((chart.bodies[p].lon % 360) + 360) % 360
   return { kind: 'point', text: `${signAbbr(shownSign(lon, f), script)} ${angleText(lon, f, { unit: 'dm', kind: 'inSign' })}` }
 }
 
 /**
- * A graha's daily motion: `+0°57′49″` at a known time; under an unknown time its day path (or range) with the words
- * `over the day`, never the working moment's speed (R-K: the motion is one more value the day decides).
+ * The plain-text form of a shown longitude (Copy as text, the spoken list's figures): a path with `to` (the drawing
+ * joins it with the shared SVG arrow; U+2192 is not in the bundled faces and goes only in a `title`), a range with an
+ * en dash.
  */
-export function motionShown(chart: Pick<ChartResult, 'unknownTime' | 'bodies'>, p: PlanetId, f: AngleFmt, script: 'en' | 'hi'): { kind: 'point'; text: string } | (ArcShown & { words: 'over the day' }) {
-  const arc = dayArc(chart, p)
-  if (arc) return { ...arcShown(arc, f, script), words: 'over the day' }
-  return { kind: 'point', text: motionText(chart.bodies[p].speedLon, f) }
-}
-
-/**
- * The plain-text form of a shown longitude or motion (Copy as text, the spoken list's figures): a path with `to` (the
- * drawing joins it with the shared SVG arrow; U+2192 is not in the bundled faces and goes only in a `title`), a range
- * with an en dash.
- */
-export function shownText(s: LonShown | (ArcShown & { words?: string })): string {
+export function shownText(s: LonShown): string {
   if (s.kind === 'point') return s.text
-  const core = s.kind === 'path' ? `${s.from} to ${s.to}` : `${s.lo}–${s.hi}`
-  return 'words' in s && s.words ? `${core} ${s.words}` : core
+  return s.kind === 'path' ? `${s.from} to ${s.to}` : `${s.lo}–${s.hi}`
 }
 
 /** A longitude end spoken: `Karka 16 degrees 28 minutes`. */
@@ -144,15 +175,28 @@ function endSpoken(lon: number, f: AngleFmt, mode: LabelMode): string {
   return `${signName(shownSign(x, f), mode)} ${angleSpoken(x, f, { unit: 'dm', kind: 'inSign' })}`
 }
 
-/** The spoken form of a graha's longitude (never °′″): a point, `from … to …`, or `between … and …`. */
+/**
+ * The spoken form of a graha's longitude (never °′″): a point, `from … to … over the birth day`, or `between … and …
+ * over the birth day` (U2 §2's words, as the chart's spoken day path), by `lonShown`'s rule: a path or range wherever
+ * the two ends are said differently, one value where they are said alike (IK.md §9).
+ */
 export function lonSpoken(chart: Pick<ChartResult, 'unknownTime' | 'bodies'>, p: PlanetId, f: AngleFmt, mode: LabelMode): string {
-  const arc = dayArc(chart, p)
+  const arc = chart.unknownTime?.arcs[p]
   if (!arc) return endSpoken(chart.bodies[p].lon, f, mode)
-  return arc.stations.length === 0 ? `from ${endSpoken(arc.startLon, f, mode)} to ${endSpoken(arc.endLon, f, mode)} over the day` : `between ${endSpoken(arc.lo, f, mode)} and ${endSpoken(arc.hi, f, mode)} over the day`
+  const [a, b] = arcEnds(arc).map((x) => endSpoken(x, f, mode)) as [string, string]
+  if (a === b) return a
+  return arc.stations.length === 0 ? `from ${a} to ${b} over the birth day` : `between ${a} and ${b} over the birth day`
 }
 
+/**
+ * What a noon value belongs to: a graha, or under an unknown birth time the Lagna (`As`) and the lagnas computed from the
+ * time of birth (`HL` Horā, `GL` Ghaṭī, `BL` Bhāva, `SL` Śrī, `PP` Prāṇapada), which turn through the zodiac in a day.
+ */
+export type NoonPoint = PlanetId | 'As' | 'HL' | 'GL' | 'BL' | 'SL' | 'PP'
+
 export interface NoonFinding {
-  graha: PlanetId
+  /** The graha or lagna (`NoonPoint`). */
+  graha: NoonPoint
   /** The format the single value was found in. */
   format: string
   found: string
@@ -173,14 +217,106 @@ export const NOON_FORMS = [
 ] as const
 
 /**
+ * The forms of a working-moment figure that is no longitude (IK.md §9): the distance from the Sun
+ * (`dignity.combustion.<P>.distanceDeg`) and a war's separation (`dignity.yuddha`), each as `angleText` and
+ * `angleSpoken` write it with no unit given. The minute forms are not held: the chart gives no day range of either, so
+ * a minute that prints alike all day, or an end of a range a host prints, cannot be told from a noon value.
+ */
+export const FIGURE_FORMS = ['distance from the Sun D°MM′SS″', 'distance from the Sun words', 'war separation D°MM′SS″', 'war separation words'] as const
+
+/** A form the noon scan holds a value in. */
+export type NoonForm = (typeof NOON_FORMS)[number] | (typeof FIGURE_FORMS)[number]
+
+/**
  * The data of the noon scan (IK.md §9), plain so it can be registered for the e2e: the texts the kit writes for the
  * day paths and ranges (each end in figures and in words, longest first), removed from a text before it is scanned, and
- * the single values of the grahas that move 1′ or more over the day, each with its graha and form.
+ * the single values that must not stand alone in it, each with its point and form: a graha's position forms that print
+ * differently over the day, its motion forms where the day changes its motion (`cellVaries`, SCOPE C15), the
+ * position forms of the Lagna and the lagnas computed from the time, and its distance from the Sun and a war's
+ * separation (`FIGURE_FORMS`).
  */
 export interface NoonScan {
   ends: string[]
-  values: { graha: PlanetId; format: (typeof NOON_FORMS)[number]; text: string }[]
+  values: { graha: NoonPoint; format: NoonForm; text: string }[]
+  /** The dates a host prints that the birth time moves (`noonInstants`); `noonScan` gives none. */
+  instants: NoonInstantScan[]
 }
+
+/**
+ * A date a host prints that an unknown birth time moves (a period's start), from the engine: what it is (`Ve mahādaśā
+ * start`), the working instant, and the earliest and latest it can be over the span the host names (ms).
+ */
+export interface NoonInstant {
+  what: string
+  at: number
+  earliest: number
+  latest: number
+}
+
+/** A date of the scan: its working form, which must not stand alone unmarked, and the two forms of its range. */
+export interface NoonInstantScan {
+  what: string
+  text: string
+  range: string
+  rangeSaid: string
+}
+
+/** A working date found standing alone: the instant's name and its printed form. */
+export interface InstantFinding {
+  what: string
+  found: string
+}
+
+/** The forms of a position (a lagna has no motion the kit writes). */
+const POSITION_FORMS = ['D°MM′ in sign', 'D°MM′SS″ in sign', 'D°MM′', 'D°MM′SS″', 'words in sign', 'words'] as const
+
+/** The position forms of a longitude. */
+function positionTexts(lon: number, f: AngleFmt): Record<(typeof POSITION_FORMS)[number], string> {
+  return {
+    'D°MM′ in sign': angleText(lon, f, { unit: 'dm', kind: 'inSign' }),
+    'D°MM′SS″ in sign': angleText(lon, f, { kind: 'inSign' }),
+    'D°MM′': angleText(lon, f, { unit: 'dm', kind: 'lon' }),
+    'D°MM′SS″': angleText(lon, f, { kind: 'lon' }),
+    'words in sign': angleSpoken(lon, f, { unit: 'dm', kind: 'inSign' }),
+    words: angleSpoken(lon, f, { unit: 'dm', kind: 'lon' }),
+  }
+}
+
+/** The motion forms of a daily speed. */
+function motionTexts(sp: number, f: AngleFmt): Record<Exclude<(typeof NOON_FORMS)[number], (typeof POSITION_FORMS)[number]>, string> {
+  return {
+    'motion D°MM′SS″': motionText(sp, f),
+    'motion D°MM′': angleText(sp, f, { unit: 'dm', signed: true }),
+    'motion words': angleSpoken(sp, f, { signed: true }),
+    'motion words D°MM′': angleSpoken(sp, f, { unit: 'dm', signed: true }),
+  }
+}
+
+/** Every angle rule the display can set (`angleFmt`): truncated to 0, 1 or 2 decimals of the second, or rounded, in each numeral system. */
+const EVERY_FMT: readonly AngleFmt[] = (['latin', 'devanagari'] as const satisfies readonly Numerals[]).flatMap((numerals) => [
+  { rounding: 'truncate', decimals: 0, numerals },
+  { rounding: 'truncate', decimals: 1, numerals },
+  { rounding: 'truncate', decimals: 2, numerals },
+  { rounding: 'round-sec-keep-sign', decimals: 0, numerals },
+])
+const EVERY_SCRIPT = ['en', 'hi'] as const
+const EVERY_MODE: readonly LabelMode[] = ['en', 'iast', 'hi']
+
+/** The Lagna and the lagnas computed from the time, at the working moment (a lagna the engine gives none of is left out). */
+function timeLagnas(chart: Partial<Pick<ChartResult, 'lagna' | 'specialLagnas'>>): [NoonPoint, number][] {
+  const sl = chart.specialLagnas
+  const all: [NoonPoint, number | null | undefined][] = [
+    ['As', chart.lagna?.lon],
+    ['HL', sl?.hora],
+    ['GL', sl?.ghati],
+    ['BL', sl?.bhava],
+    ['SL', sl?.sree],
+    ['PP', sl?.pranapada],
+  ]
+  return all.flatMap(([k, lon]) => (typeof lon === 'number' && Number.isFinite(lon) ? [[k, lon] as [NoonPoint, number]] : []))
+}
+
+const DIGIT = /[0-9०-९]/
 
 /** `x` in `text` not preceded or followed by a digit (so `6°28′` is not found inside `16°28′`). */
 function standsAlone(text: string, x: string): boolean {
@@ -188,57 +324,153 @@ function standsAlone(text: string, x: string): boolean {
   while (i >= 0) {
     const before = text[i - 1] ?? ''
     const after = text[i + x.length] ?? ''
-    if (!/[0-9०-९]/.test(before) && !(/^\d/.test(x.slice(-1)) && /[0-9०-९]/.test(after))) return true
+    if (!DIGIT.test(before) && !(/^\d/.test(x.slice(-1)) && DIGIT.test(after))) return true
     i = text.indexOf(x, i + 1)
   }
   return false
 }
 
-/** The noon scan of a chart, or null on a known-time chart (no graha has a day path). */
-export function noonScan(chart: Pick<ChartResult, 'unknownTime' | 'bodies'>, f: AngleFmt = TRUNCATED, script: 'en' | 'hi' = 'en', mode: LabelMode = 'iast'): NoonScan | null {
-  const ut = chart.unknownTime
-  if (!ut) return null
-  const ends = new Set<string>()
-  const values: NoonScan['values'] = []
-  for (const p of Object.keys(ut.arcs) as PlanetId[]) {
-    const arc = dayArc(chart, p)
-    if (!arc) continue
-    const s = arcShown(arc, f, script)
-    for (const end of s.kind === 'path' ? [s.from, s.to] : [s.lo, s.hi]) ends.add(end)
-    for (const lon of [arc.startLon, arc.endLon, arc.lo, arc.hi]) ends.add(endSpoken(lon, f, mode))
-    const lon = chart.bodies[p].lon
-    const sp = chart.bodies[p].speedLon
-    const texts: Record<(typeof NOON_FORMS)[number], string> = {
-      'D°MM′ in sign': angleText(lon, f, { unit: 'dm', kind: 'inSign' }),
-      'D°MM′SS″ in sign': angleText(lon, f, { kind: 'inSign' }),
-      'D°MM′': angleText(lon, f, { unit: 'dm', kind: 'lon' }),
-      'D°MM′SS″': angleText(lon, f, { kind: 'lon' }),
-      'words in sign': angleSpoken(lon, f, { unit: 'dm', kind: 'inSign' }),
-      words: angleSpoken(lon, f, { unit: 'dm', kind: 'lon' }),
-      'motion D°MM′SS″': motionText(sp, f),
-      'motion D°MM′': angleText(sp, f, { unit: 'dm', signed: true }),
-      'motion words': angleSpoken(sp, f, { signed: true }),
-      'motion words D°MM′': angleSpoken(sp, f, { unit: 'dm', signed: true }),
+/** `text` with each of `ends` removed where no digit follows it (an end is written to the minute: `Vi 3°26′` inside `Vi 3°26′07″` stays). */
+function withoutEnds(text: string, ends: readonly string[]): string {
+  let rest = text
+  for (const end of ends) {
+    let out = ''
+    let from = 0
+    for (let i = rest.indexOf(end); i >= 0; i = rest.indexOf(end, i + 1)) {
+      if (i < from || DIGIT.test(rest[i + end.length] ?? '')) continue
+      out += `${rest.slice(from, i)} `
+      from = i + end.length
     }
-    for (const format of NOON_FORMS) values.push({ graha: p, format, text: texts[format] })
+    rest = out + rest.slice(from)
   }
-  return { ends: [...ends].sort((a, b) => b.length - a.length), values }
+  return rest
 }
 
-/** The single values of a scan that stand alone in a text once the scan's ends are removed from it. */
+/** The chart a noon scan reads: the day's arcs and the bodies, the lagnas, and what `cellVaries` reads of the motion. */
+type NoonChart = Pick<ChartResult, 'unknownTime' | 'bodies' | 'indeterminate' | 'karakas'> & Partial<Pick<ChartResult, 'lagna' | 'specialLagnas' | 'settings' | 'dignity'>>
+
+/**
+ * The noon scan of a chart, or null on a known-time chart, in the display's angle rule `f` (`angleFmt(display)`), the
+ * script of the sign abbreviations and the label mode; each one not given is scanned in every value it can take
+ * (`EVERY_FMT`, both scripts, every label mode), so the scan never misses a value the page writes in another numeral
+ * system or rounding. For each graha: the ends of its day path or range where `lonShown` and `lonSpoken` write one (the
+ * two ends print differently), each position form whose value prints differently at the day's extremes (a form that
+ * prints alike all day is a known value), and the four motion forms where `cellVaries(chart, p, 'mot')` holds (SCOPE
+ * C15: every graha but the mean nodes, whose motion prints as known). The Lagna and the lagnas computed from the time
+ * are scanned for in their position forms wherever the chart gives them; each graha's distance from the Sun (the Sun's
+ * own, 0 all day, left out) and each war's separation, under both its grahas, in `FIGURE_FORMS`.
+ */
+export function noonScan(chart: NoonChart, f?: AngleFmt, script?: 'en' | 'hi', mode?: LabelMode): NoonScan | null {
+  const ut = chart.unknownTime
+  if (!ut) return null
+  const fmts = f ? [f] : EVERY_FMT
+  const scripts = script ? [script] : EVERY_SCRIPT
+  const modes = mode ? [mode] : EVERY_MODE
+  const ends = new Set<string>()
+  const seen = new Set<string>()
+  const values: NoonScan['values'] = []
+  const add = (graha: NoonPoint, format: NoonForm, text: string): void => {
+    const k = `${graha}\u0000${format}\u0000${text}`
+    if (seen.has(k)) return
+    seen.add(k)
+    values.push({ graha, format, text })
+  }
+  for (const p of Object.keys(ut.arcs) as PlanetId[]) {
+    const arc = ut.arcs[p]
+    const lon = chart.bodies[p].lon
+    const moves = cellVaries(chart, p, 'mot')
+    for (const g of fmts) {
+      for (const s of scripts) {
+        const shown = lonShown(chart, p, g, s)
+        if (shown.kind === 'path') ends.add(shown.from).add(shown.to)
+        else if (shown.kind === 'range') ends.add(shown.lo).add(shown.hi)
+      }
+      for (const m of modes) {
+        const [a, b] = arcEnds(arc).map((x) => endSpoken(x, g, m))
+        if (a !== b) for (const x of [arc.startLon, arc.endLon, arc.lo, arc.hi]) ends.add(endSpoken(x, g, m))
+      }
+      const lo = positionTexts(arc.lo, g)
+      const hi = positionTexts(arc.hi, g)
+      const at = positionTexts(lon, g)
+      const signs = shownSign(arc.lo, g) !== shownSign(arc.hi, g)
+      for (const format of POSITION_FORMS) if (signs || lo[format] !== hi[format]) add(p, format, at[format])
+      if (moves) for (const [format, text] of Object.entries(motionTexts(chart.bodies[p].speedLon, g)) as [(typeof NOON_FORMS)[number], string][]) add(p, format, text)
+    }
+  }
+  for (const [k, lon] of timeLagnas(chart))
+    for (const g of fmts) {
+      const texts = positionTexts(lon, g)
+      for (const format of POSITION_FORMS) add(k, format, texts[format])
+    }
+  // figures of the working moment that are no longitude, with no day range in the chart (IK.md §9)
+  const figure = (p: PlanetId, x: number, what: 'distance from the Sun' | 'war separation'): void => {
+    for (const g of fmts) {
+      add(p, `${what} D°MM′SS″`, angleText(x, g))
+      add(p, `${what} words`, angleSpoken(x, g))
+    }
+  }
+  for (const p of PLANET_IDS) {
+    const c = chart.dignity?.combustion[p]
+    if (p !== 'Su' && c) figure(p, c.distanceDeg, 'distance from the Sun')
+  }
+  for (const y of chart.dignity?.yuddha ?? []) for (const p of [y.a, y.b]) figure(p, y.separationDeg, 'war separation')
+  return { ends: [...ends].sort((a, b) => b.length - a.length), values, instants: [] }
+}
+
+/** The single values of a scan that stand alone in a text once the scan's ends are removed from it (`withoutEnds`). */
 export function scanNoon(text: string, scan: NoonScan): NoonFinding[] {
-  let rest = text
-  for (const end of scan.ends) rest = rest.split(end).join(' ')
+  const rest = withoutEnds(text, scan.ends)
   return scan.values.filter((v) => standsAlone(rest, v.text)).map((v) => ({ graha: v.graha, format: v.format, found: v.text }))
 }
 
 /**
- * T-STATE (R-K): the single working-moment values of the grahas that move 1′ or more over the day, found in a text
- * (a spoken list, Copy as text, inspector rows), in each of NOON_FORMS: in-sign and absolute `D°MM′` and `D°MM′SS″`,
- * the same in words, and the signed daily motion in figures and words. The day paths and ranges the kit writes are
- * removed first (each end, in figures and in words), so only a stray single value is found. Empty on a known-time chart.
+ * A date's range as an instrument prints it, in the host's date format: `2011-08 – 2011-12` (IK.md §9), the en dash
+ * spaced as the Daśās table spaces a seed's range, since an unspaced one reads into the dates' own hyphens.
  */
-export function noonFindings(text: string, chart: Pick<ChartResult, 'unknownTime' | 'bodies'>, f: AngleFmt = TRUNCATED, script: 'en' | 'hi' = 'en', mode: LabelMode = 'iast'): NoonFinding[] {
+export function instantRange(x: NoonInstant, print: (ms: number) => string): string {
+  return `${print(x.earliest)} – ${print(x.latest)}`
+}
+
+/** A date's range as an instrument speaks it: `between 2011-08 and 2011-12` (IK.md §9). */
+export function instantRangeSaid(x: NoonInstant, print: (ms: number) => string): string {
+  return `between ${print(x.earliest)} and ${print(x.latest)}`
+}
+
+/**
+ * The scan's dates (IK.md §9): of each date a host prints that the birth time moves, the ones whose earliest and latest
+ * print differently in the host's format `print` (a date that prints alike at both ends is known to the precision
+ * shown), each with its working form and the two forms of its range.
+ */
+export function noonInstants(xs: readonly NoonInstant[], print: (ms: number) => string): NoonInstantScan[] {
+  return xs.filter((x) => print(x.earliest) !== print(x.latest)).map((x) => ({ what: x.what, text: print(x.at), range: instantRange(x, print), rangeSaid: instantRangeSaid(x, print) }))
+}
+
+/**
+ * The scan with the texts an instrument writes for the instant on screen, not for the birth chart (`viewTexts`: a
+ * readout of that instant, whole), set aside as its ends are (IK.md §9): a value of the view instant that happens to
+ * print as a noon value (S15: the Orrery's Hora Lagna at the view instant, `5°19′`) is not found. Never a birth value.
+ */
+export function noonScanAt(scan: NoonScan, viewTexts: readonly string[]): NoonScan {
+  return { ...scan, ends: [...new Set([...scan.ends, ...viewTexts.filter((t) => t !== '')])].sort((a, b) => b.length - a.length) }
+}
+
+/**
+ * The scan's working dates that stand alone in a text, once the scan's ends and each date's range forms are removed
+ * (`withoutEnds`); a date followed by the spoken varies mark (`VARIES_SR`) is marked, not stated as known.
+ */
+export function scanInstants(text: string, scan: NoonScan): InstantFinding[] {
+  const rest = withoutEnds(text, [...scan.ends, ...scan.instants.flatMap((x) => [x.range, x.rangeSaid])].sort((a, b) => b.length - a.length))
+  return scan.instants.filter((x) => standsAlone(rest.split(`${x.text}${VARIES_SR}`).join(' '), x.text)).map((x) => ({ what: x.what, found: x.text }))
+}
+
+/**
+ * T-STATE (R-K): the single working-moment values `noonScan` holds (a graha's position forms that change over the day
+ * and its motion where the day changes it; the Lagna's and the time lagnas' positions), found in a text (a spoken
+ * list, Copy as text, inspector rows) in each of NOON_FORMS, after the day paths and ranges the kit writes are removed
+ * (each end, in figures and in words), so only a stray single value is found. Empty on a known-time chart. `f`,
+ * `script` and `mode` as `noonScan`'s.
+ */
+export function noonFindings(text: string, chart: NoonChart, f?: AngleFmt, script?: 'en' | 'hi', mode?: LabelMode): NoonFinding[] {
   const scan = noonScan(chart, f, script, mode)
   return scan ? scanNoon(text, scan) : []
 }

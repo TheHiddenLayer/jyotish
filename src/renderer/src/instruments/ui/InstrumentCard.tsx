@@ -8,18 +8,27 @@
  * Collapse (I1) turns the card into a 48 px rail with its name, Copy as text and Expand set vertically in that order
  * (the title row's own order); it is kept per surface and instrument in
  * localStorage (`jyotish.ui.instrumentCollapsed.v1`, a map `<surface>/<id> → true`), so it survives a restart, and the
- * companion is never touched. The card carries `data-min-w`, the drawing's least width (T-TRAD holds it).
+ * companion is never touched. Every mounted card of one surface and instrument shows the one stored state (a card in
+ * another chart tab follows a collapse at once), and a host whose layout follows it reads it with `useCollapsed` or
+ * hears it through `onCollapsedChange`. The card carries `data-min-w`, the drawing's least width (T-TRAD holds it).
  *
- * The card renders the spoken list itself, from `spoken` (a visually hidden `<ul class="inst-spoken">`, one `<li>` a
- * line, while expanded), and gives its id to the MeasuredMount inside (`SpokenListId`), which the drawing is described
- * by; Copy as text copies the same array (IK.md §11).
+ * The title's runs are one inline element, so the space between an IAST run and the next word is kept (the title row
+ * is a flex box). The card renders the spoken list itself, from `spoken` (a visually hidden `<ul class="inst-spoken">`,
+ * one `<li>` a line, its Devanagari runs and IAST words tagged (`ScriptTxt`), while expanded), always in the
+ * accessibility tree after the body, so a screen reader reaches every line; it gives the list's id to the
+ * MeasuredMount inside (`SpokenListId`), whose drawing has it as its details (`aria-details`), never as a description
+ * (the browser cuts a description of more than a few lines). Copy as text copies the same array (IK.md §11). The card
+ * registers the tab's shared selection and hover for the e2e's motion captures (`recordShared`, IK.md §16).
  */
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { Icon } from '../../components/Icon'
 import { Txt } from '../../components/ui'
+import { useSelection } from '../../state'
+import { recordShared } from '../kit/audit'
 import { CopyAsText } from './CopyAsText'
 import { SpokenListId } from './MeasuredMount'
 import { RuleLine, type RuleLineProps } from './RuleLine'
+import { ScriptTxt } from './ScriptTxt'
 
 export const COLLAPSED_KEY = 'jyotish.ui.instrumentCollapsed.v1'
 
@@ -36,16 +45,48 @@ export function readCollapsed(): Record<string, true> {
   }
 }
 
-/** Stores one card's collapse state (an expanded card's key is removed). */
+/** The states storage refused to keep: they last for this session. */
+const unstored = new Map<string, boolean>()
+const listeners = new Set<() => void>()
+
+/** Stores one card's collapse state (an expanded card's key is removed) and tells every mounted card. */
 export function writeCollapsed(key: string, collapsed: boolean): void {
   const all = readCollapsed()
   if (collapsed) all[key] = true
   else delete all[key]
   try {
     localStorage.setItem(COLLAPSED_KEY, JSON.stringify(all))
+    unstored.delete(key)
   } catch {
     // storage full or unavailable: the state lasts for this session
+    unstored.set(key, collapsed)
   }
+  for (const l of [...listeners]) l()
+}
+
+function subscribe(cb: () => void): () => void {
+  listeners.add(cb)
+  return () => listeners.delete(cb)
+}
+
+/** Whether the card of `id` on `surface` is collapsed: one state for every mounted card of it, kept across restarts. */
+export function useCollapsed(surface: string, id: string): boolean {
+  const key = `${surface}/${id}`
+  return useSyncExternalStore(
+    subscribe,
+    () => unstored.get(key) ?? readCollapsed()[key] === true,
+    () => readCollapsed()[key] === true,
+  )
+}
+
+/**
+ * Registers the tab's shared selection and hover as this card sees them, for the e2e's motion captures
+ * (`window.__verify.shared[id]`, IK.md §16); a leaf of its own, so a hover re-renders nothing else of the card.
+ */
+function SharedFocusRecord({ id }: { id: string }): null {
+  const { selection, hover } = useSelection()
+  useLayoutEffect(() => recordShared(id, selection, hover), [id, selection, hover])
+  return null
 }
 
 export interface InstrumentCardProps {
@@ -66,25 +107,29 @@ export interface InstrumentCardProps {
   minW: number
   children: ReactNode
   className?: string
+  /** Called after Collapse or Expand is pressed on this card, with the new state. */
+  onCollapsedChange?: (collapsed: boolean) => void
 }
 
 export function InstrumentCard(p: InstrumentCardProps): React.JSX.Element {
   const key = `${p.surface}/${p.id}`
-  const [collapsed, setCollapsed] = useState(() => readCollapsed()[key] === true)
+  const collapsed = useCollapsed(p.surface, p.id)
   const titleId = useId()
   const bodyId = useId()
   const spokenId = useId()
   const toggle = (): void => {
     const next = !collapsed
-    setCollapsed(next)
     writeCollapsed(key, next)
+    p.onCollapsedChange?.(next)
   }
   const verb = collapsed ? 'Expand' : 'Collapse'
   return (
     <section className={`inst-card${collapsed ? ' inst-collapsed' : ''}${p.className ? ` ${p.className}` : ''}`} data-inst={p.id} data-min-w={p.minW} aria-labelledby={titleId}>
       <div className="inst-h">
         <h2 id={titleId} className="inst-t">
-          <Txt>{p.title}</Txt>
+          <span>
+            <Txt>{p.title}</Txt>
+          </span>
           {p.deva && (
             <span className="inst-deva" lang="sa-Deva">
               {p.deva}
@@ -105,11 +150,14 @@ export function InstrumentCard(p: InstrumentCardProps): React.JSX.Element {
       {!collapsed && (
         <ul id={spokenId} className="visually-hidden inst-spoken">
           {p.spoken.map((line, i) => (
-            <li key={i}>{line}</li>
+            <li key={i}>
+              <ScriptTxt>{line}</ScriptTxt>
+            </li>
           ))}
         </ul>
       )}
       {!collapsed && <RuleLine {...p.rule} />}
+      <SharedFocusRecord id={p.id} />
     </section>
   )
 }

@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ArgalaAtReference, ArudhaSet, CalcSettings, ChartInput, ChartResult, DeepPartial } from '@shared/types'
 import { PLANET_IDS, SEVEN_PLANET_IDS, STAR_PLANET_IDS } from '@shared/types'
+import { SIGN_LORD } from '@shared/constants'
 import { computeChart } from '@engine/index'
 import { bhaveshaFrom, chartYogaKeys } from '@engine/bhavesha'
 import { TimeError, utcMsToJd, wallMs } from '@engine/time/civil'
@@ -59,7 +60,13 @@ const edgeInput = (name: string, tz: string, lat: number, lon: number, [year, mo
  * true node jumps at a Moon ephemeris segment boundary and its speed reads −0.013 °/d; the known-time chart at
  * 23:09:50 IST has Rahu and Ketu retrograde. And the combustion orb key (UT-7.2 test (c), Wave 2A close): New Delhi
  * 2024-04-02, a Mercury station at 03:43:42 IST, where `dignity.combustion.Me.orb` is flagged and the orb really turns
- * from 14° to 12°.
+ * from 14° to 12°. And test (c)'s combustion points (IR-SU Request 16, 2026-12-13): three New Delhi days under orbs
+ * the settings accept, where a combust flag changes and returns inside one hourly sample step (the Moon around a new
+ * moon, Venus around an inferior conjunction, Mercury around a greatest elongation), each with an extra known-time
+ * chart in the middle of that span; and Chennai 1987-08-23 under `excludeCombust` with Venus's orbs {0.0005, 0.0005},
+ * where the Mars–Venus exclusion's `combustB` turns inside one step (test (d)). And a station as a combustion point
+ * (Port-C hub review 2): Chennai 2024-04-25, where Mercury's orb turns at its station and its flag holds all day, and
+ * New Delhi 2024-04-02 under Mercury's orbs {14.57, 12}, combust only from 03:17:55 IST to its station at 03:43:42.
  */
 /** A wall time of the civil date: hour, minute and optional second. */
 type Wall = readonly [hour: number, minute: number, second?: number]
@@ -128,6 +135,46 @@ const EDGE_CASES: EdgeCase[] = [
   // UT-7.2 test (d) per pair: Mars and Venus inside the 1° orb all day, Venus winning by northernLatitude at every
   // instant: no dignity.yuddha.<P> is flagged, so every sample must keep the working chart's war
   { input: edgeInput('Chennai', 'Asia/Kolkata', 13.0878, 80.2785, [1987, 8, 23]), variant: {} },
+  // UT-7.2 test (c), rule A (IR-SU Request 16): the Moon combust only from 06:08:43 to 06:35:00 IST (new moon 06:21:51)
+  {
+    input: edgeInput('New Delhi', 'Asia/Kolkata', 28.63576, 77.22445, [2026, 12, 9]),
+    variant: { core: { combustion: { orbs: { Mo: { direct: 0.1, retrograde: 0.1 } } } } },
+    extraWall: [[6, 20]],
+    mustChange: ['dignity.combustion.Mo'],
+  },
+  // rule A: Venus combust only from 11:02:11 to 11:55:59 IST (inferior conjunction 11:29:05)
+  {
+    input: edgeInput('New Delhi', 'Asia/Kolkata', 28.63576, 77.22445, [2399, 4, 29]),
+    variant: { core: { combustion: { orbs: { Ve: { direct: 0.03, retrograde: 0.03 } } } } },
+    extraWall: [[11, 29]],
+    mustChange: ['dignity.combustion.Ve'],
+  },
+  // rule B: Mercury combust at every hourly sample, not from 18:04:49 to 18:33:17 IST (greatest elongation 18:19:02)
+  {
+    input: edgeInput('New Delhi', 'Asia/Kolkata', 28.63576, 77.22445, [2399, 11, 18]),
+    variant: { core: { combustion: { orbs: { Me: { direct: 22.738147, retrograde: 22.738147 } } } } },
+    extraWall: [[18, 19]],
+    mustChange: ['dignity.combustion.Me'],
+  },
+  // test (d) under excludeCombust: Venus combust only from 11:52:00 to 11:57:14 IST (superior conjunction 11:54:37),
+  // Mars all day, so the Mars–Venus exclusion's combustB turns between the samples
+  {
+    input: edgeInput('Chennai', 'Asia/Kolkata', 13.0878, 80.2785, [1987, 8, 23]),
+    variant: { core: { combustion: { orbs: { Ve: { direct: 0.0005, retrograde: 0.0005 } } }, grahaYuddha: { excludeCombust: true } } },
+    extraWall: [[11, 54, 37]],
+    mustChange: ['dignity.combustion.Ve', 'dignity.yuddha.Ma', 'dignity.yuddha.Ve'],
+  },
+  // test (c), a station (Port-C hub review 2): Mercury's direct station at 18:24:53 IST turns its orb from 12° to 14°,
+  // and |e| stays 19.05°–20.05°, so dignity.combustion.Me is not listed and must hold at every known-time chart
+  { input: edgeInput('Chennai', 'Asia/Kolkata', 13.0878, 80.2785, [2024, 4, 25]), variant: {}, mustChange: ['dignity.combustion.Me.orb'] },
+  // test (c), a station: under Mercury's orbs {14.57, 12} it is combust at no hourly sample, but from 03:17:55 IST
+  // (|e| 14.57°) to its retrograde station at 03:43:42 (|e| 14.552°), where the orb falls to 12°
+  {
+    input: edgeInput('New Delhi', 'Asia/Kolkata', 28.63576, 77.22445, [2024, 4, 2]),
+    variant: { core: { combustion: { orbs: { Me: { direct: 14.57, retrograde: 12 } } } } },
+    extraWall: [[3, 30]],
+    mustChange: ['dignity.combustion.Me'],
+  },
 ]
 
 /** The instant of a wall time on the input's civil date (the zone offset at that instant; no clock change nearby). */
@@ -312,6 +359,8 @@ const FAMILIES: readonly [RegExp, Extractor][] = [
   ],
   // UT-7.2 `vargas.<K>.<P>.sign` (K ≠ D1, Wave 2A close): the varga sign alone
   [/^vargas\.(D\d+)\.(\w+)\.sign$/, (c, m) => rec(rec(rec(rec(c.vargas.charts)[g(m, 1)])['positions'])[g(m, 2)])['sign']],
+  // UT-7.2 `vargas.<K>.<P>.signLord` (2026-12-13): the lord of the varga sign
+  [/^vargas\.(D\d+)\.(\w+)\.signLord$/, (c, m) => SIGN_LORD[rec(rec(rec(rec(c.vargas.charts)[g(m, 1)])['positions'])[g(m, 2)])['sign'] as number]],
   // ruling W14: the label shown (vargas §1.5.2); the rest of the record is covered by `vargas.<K>.<P>` and `dignity`
   [
     /^vargas\.(D\d+)\.(\w+)\.dignity$/,
@@ -431,6 +480,7 @@ const FAMILIES: readonly [RegExp, Extractor][] = [
   [/^ashtakavarga\.(trikona|ekadhipatya)\.(\w\w)\.total$/, (c, m) => c.ashtakavarga[g(m, 1) as 'trikona'][g(m, 2) as 'Su'].reduce((x, y) => x + y, 0)],
   [/^ashtakavarga\.sav\.(\d+)$/, (c, m) => c.ashtakavarga.sav[Number(g(m, 1))]],
   [/^ashtakavarga\.prastara\.(\w\w)$/, (c, m) => SEVEN_PLANET_IDS.map((T) => c.ashtakavarga.prastara[T][g(m, 1) as 'Su'])],
+  [/^ashtakavarga\.prastara\.(\w\w)\.(\w\w)\.(\d+)$/, (c, m) => c.ashtakavarga.prastara[g(m, 1) as 'Su'][g(m, 2) as 'Su'][Number(g(m, 3))]],
   [/^ashtakavarga\.pinda\.(\w\w)\.(rasi|graha|shodhya)$/, (c, m) => c.ashtakavarga.pinda[g(m, 1) as 'Su'][g(m, 2) as 'rasi']],
   // the grahas casting a full (partial, with its grade) dṛṣṭi on X's D1 sign; X never aspects its own sign
   [
@@ -463,6 +513,8 @@ const FAMILIES: readonly [RegExp, Extractor][] = [
       ]
     },
   ],
+  // IR-BT §6.3 (ruling C98; landed by C53, IR-BT §14 item 13): whether P's D1 label is `exalted`
+  [/^dignity\.(\w\w)\.exalted$/, (c, m) => c.dignity.dignity[g(m, 1) as 'Su'] === 'exalted'],
   // points §6, Wave 2A close: one point's puṣkara navāṃśa flag
   [/^points\.pushkara\.(\w\w)$/, (c, m) => rec(rec(c.points)['pushkara'])[g(m, 1)]],
   [/^natures\.(\w\w)$/, (c, m) => rec(rec(c.natures)['byPlanet'])[g(m, 1)]],
@@ -523,6 +575,7 @@ function universe(c: ChartResult): string[] {
       // the sign-only key of every point (Wave 2A close: the Lagna- and time-of-day points' are always flagged)
       if (K !== 'D1') k.push(`vargas.${K}.${X}.sign`)
       if (K !== 'D1' && c.vargas.charts.D1?.positions[X as 'Su'] !== undefined) k.push(`vargas.${K}.${X}.sameAsD1`)
+      if ((PLANET_IDS as readonly string[]).includes(X)) k.push(`vargas.${K}.${X}.signLord`)
       if (!BODY_POINTS.has(X)) continue
       if (p !== undefined && (p.deity !== undefined || p.lord !== undefined)) k.push(`vargas.${K}.${X}.amsa`)
       if (p?.dignity !== undefined && p.dignity !== null) k.push(`vargas.${K}.${X}.dignity`, `vargas.${K}.${X}.dignityRest`)
@@ -560,9 +613,11 @@ function universe(c: ChartResult): string[] {
   }
   for (let s = 0; s < 12; s++) k.push(`ashtakavarga.sav.${s}`)
   for (const C of [...SEVEN_PLANET_IDS, 'As']) k.push(`ashtakavarga.prastara.${C}`)
+  for (const T of SEVEN_PLANET_IDS) for (const C of [...SEVEN_PLANET_IDS, 'As']) for (let s = 0; s < 12; s++) k.push(`ashtakavarga.prastara.${T}.${C}.${s}`)
   for (const X of [...PLANET_IDS, 'As']) k.push(`dignity.aspects.${X}.full`, `dignity.aspects.${X}.partial`)
   for (const p of Object.keys(c.dignity.combustion)) k.push(`dignity.combustion.${p}.orb`, `dignity.combustion.${p}`)
   for (const p of STAR_PLANET_IDS) k.push(`dignity.yuddha.${p}`)
+  for (const p of PLANET_IDS) k.push(`dignity.${p}.exalted`)
   if (c.points !== undefined) for (const p of Object.keys(c.points.pushkara)) k.push(`points.pushkara.${p}`)
   if (c.natures !== undefined) for (const p of Object.keys(c.natures.byPlanet)) k.push(`natures.${p}`)
   for (const f of Object.keys(c.panchanga)) k.push(`panchanga.${f}`)

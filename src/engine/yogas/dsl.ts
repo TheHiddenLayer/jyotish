@@ -245,20 +245,32 @@ export function validateRule(rule: Rule, what: string): void {
   }
 }
 
-/** Evaluates every condition of a rule (no short-circuit) and whether the rule holds. */
-export function evaluateRule(rule: Rule, facts: YogaFacts): { conditions: YogaCondition[]; holds: boolean } {
-  const conditions: YogaCondition[] = []
+/**
+ * yogas §3.0's evaluation of a rule, the one walk every evaluator of a rule uses: each condition's fact read and its
+ * test applied, in order and with no short-circuit, OR within a group and AND across groups. `visit` sees each
+ * condition with its value, its pass and its group. Returns whether the rule holds.
+ */
+export function walkRule(rule: Rule, facts: YogaFacts, visit: (c: Condition, value: YogaFactValue, pass: boolean, group: Group) => void): boolean {
   let holds = true
   for (const g of rule) {
     let groupPasses = false
     for (const c of g.any) {
       const value = readFact(c.check.fact, facts)
       const pass = passes(c.check.test, value, facts)
-      conditions.push({ id: c.id, group: g.group, factKey: factKey(c.check.fact), value, pass })
+      visit(c, value, pass, g)
       if (pass) groupPasses = true
     }
     if (!groupPasses) holds = false
   }
+  return holds
+}
+
+/** Evaluates every condition of a rule (no short-circuit) and whether the rule holds. */
+export function evaluateRule(rule: Rule, facts: YogaFacts): { conditions: YogaCondition[]; holds: boolean } {
+  const conditions: YogaCondition[] = []
+  const holds = walkRule(rule, facts, (c, value, pass, g) => {
+    conditions.push({ id: c.id, group: g.group, factKey: factKey(c.check.fact), value, pass })
+  })
   return { conditions, holds }
 }
 

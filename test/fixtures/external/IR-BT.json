@@ -1,6 +1,6 @@
 {
  "package": "IR-BT",
- "spec": "docs/spec/redesign/IR-BT.md §10 (BT1, BT2, BT5, VA1, VA2); rules §2-§6",
+ "spec": "docs/spec/redesign/IR-BT.md §10 (BT1, BT2, BT5, VA1, VA2, the exaltation key); rules §2-§6",
  "collected": "2026-12-11",
  "policy": [
   "No expected value was produced by this repository's code. Every expected value is the one docs/spec/redesign/IR-BT.md §10 states, transcribed field by field, or (VA2's viśva lists) worked by the method of IR-BT §10.0 with SWE from IR-BT §6.1, V §7 and UT-7.2 only; the spec shows the working.",
@@ -6176,6 +6176,125 @@
      }
     }
    ]
+  },
+  {
+   "id": "EX-D-01",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-BT §6.3 (the UT-7.2 key dignity.<P>.exalted); JM §2.3-§2.4 (BPHS 3.49-54)",
+   "working": "IR-BT §10.5's method: each graha's longitude (SWE: Lahiri, mean node, geocentric, UT1 from swe.utc_to_jd) at 15-min steps over the IST civil day and at its end; exalted(P, x) of IR-BT §6.3 at each (JM §2.4: the exaltation sign, BPHS 3.49-50; under bphsSplit the Moon only on Ta [0, 3) deg and Mercury only on Vi [0, 15) deg; the nodes by nodeScheme bphs47, Ra Ta and Ke Sc); every change of its value bisected to 60 halvings and read through swe.jdut1_to_utc as an IST clock reading (UTC + 5:30). The Moon moves Ta 1.7526 -> Ta 13.9492 deg: exalted until Ta 3 deg at 02:25:58.865 IST, then in moolatrikona (Ta [3, 30) deg), which is also her label at the working moment (local noon, Ta 7.87 deg). The other eight stay outside their exaltation signs all day: Su Aq 20.97 -> 21.97 (exaltation Ar), Ma Ar 15.36 -> 16.05 (Cp), Me Aq 9.02 -> 8.30 R (Vi), Ju Pi 7.03 -> 7.27 (Cn), Ve Cp 9.18 -> 10.35 (Pi), Sa Sc 26.94 -> 26.99 (Li), Ra Pi 19.44 -> 19.38 (Ta), Ke Vi 19.44 -> 19.38 (Sc). Under wholeSign the Moon is exalted on the whole of Taurus, so all day, and no graha has the key.",
+   "input": {
+    "name": "EX Chennai",
+    "place": {
+     "name": "Chennai",
+     "lat": 13.0878,
+     "lon": 80.2785,
+     "elevation": 6,
+     "tz": "Asia/Kolkata"
+    },
+    "timeMode": "zone",
+    "timeKnown": false,
+    "dateTime": {
+     "year": 1987,
+     "month": 3,
+     "day": 6,
+     "hour": 12,
+     "minute": 0,
+     "second": 0
+    }
+   },
+   "settings": {},
+   "window": "[1987-03-05 18:30Z, 1987-03-06 18:30Z), the IST civil day",
+   "variants": [
+    {
+     "settings": {},
+     "exaltedKeys": [
+      "dignity.Mo.exalted"
+     ]
+    },
+    {
+     "settings": {
+      "jaimini.dignity.exaltationScope": "wholeSign"
+     },
+     "exaltedKeys": []
+    }
+   ],
+   "indeterminate": {
+    "notListed": [
+     "bodies.Mo.sign"
+    ]
+   },
+   "workingLabels": {
+    "Mo": "moolatrikona"
+   },
+   "change": {
+    "body": "Mo",
+    "lonDeg": 33,
+    "from": "exalted",
+    "to": "moolatrikona",
+    "istClock": "1987-03-06T02:25:58",
+    "note": "the IST clock reading (UTC + 5:30) of the Moon's Ta 3 deg, truncated to the second; 02:25:58.865 to the ms (swe.jdut1_to_utc of the SWE crossing), IR-BT §10.5"
+   }
+  },
+  {
+   "id": "EX-D-02",
+   "provenance": "derived",
+   "source": "SWE",
+   "rule": "IR-BT §6.3 (the UT-7.2 key dignity.<P>.exalted); JM §2.4 (BPHS 3.49-54); UT-7.2 vargas.<K>.<P>.dignity",
+   "working": "IR-BT §10.5's method: each graha's longitude (SWE: Lahiri, mean node, geocentric, UT1 from swe.utc_to_jd) at 15-min steps over the IST civil day and at its end; exalted(P, x) of IR-BT §6.3 at each (JM §2.4: the exaltation sign, BPHS 3.49-50; under bphsSplit the Moon only on Ta [0, 3) deg and Mercury only on Vi [0, 15) deg; the nodes by nodeScheme bphs47, Ra Ta and Ke Sc); every change of its value bisected to 60 halvings and read through swe.jdut1_to_utc as an IST clock reading (UTC + 5:30). Mercury moves Vi 18.9994 -> Vi 20.4609 deg, in Virgo, its exaltation sign, all day but past 15 deg: never exalted under bphsSplit. Its label is moolatrikona (Vi [15, 20) deg) until Vi 20 deg at 16:23:48.576 IST, own sign after; so its D1 label changes (vargas.D1.Me.dignity) while exalted never holds. At the working moment (local noon, Vi 19.73 deg) it is moolatrikona. The other eight stay outside their exaltation signs: Su Le 28.69 -> 29.66, Mo Ge 7.38 -> 19.34, Ma Le 21.56 -> 22.20, Ju Ar 4.86 -> 4.77 R, Ve Vi 5.08 -> 6.33 (its debilitation sign), Sa Sc 21.45 -> 21.49, Ra Pi 9.16 -> 9.10, Ke Vi 9.16 -> 9.10. Under wholeSign Mercury is exalted all day: no graha has the key either way.",
+   "input": {
+    "name": "EX Chennai",
+    "place": {
+     "name": "Chennai",
+     "lat": 13.0878,
+     "lon": 80.2785,
+     "elevation": 6,
+     "tz": "Asia/Kolkata"
+    },
+    "timeMode": "zone",
+    "timeKnown": false,
+    "dateTime": {
+     "year": 1987,
+     "month": 9,
+     "day": 16,
+     "hour": 12,
+     "minute": 0,
+     "second": 0
+    }
+   },
+   "settings": {},
+   "window": "[1987-09-15 18:30Z, 1987-09-16 18:30Z), the IST civil day",
+   "variants": [
+    {
+     "settings": {},
+     "exaltedKeys": []
+    },
+    {
+     "settings": {
+      "jaimini.dignity.exaltationScope": "wholeSign"
+     },
+     "exaltedKeys": []
+    }
+   ],
+   "indeterminate": {
+    "listed": [
+     "vargas.D1.Me.dignity"
+    ],
+    "notListed": [
+     "bodies.Me.sign"
+    ]
+   },
+   "workingLabels": {
+    "Me": "moolatrikona"
+   },
+   "change": {
+    "body": "Me",
+    "lonDeg": 170,
+    "from": "moolatrikona",
+    "to": "own",
+    "istClock": "1987-09-16T16:23:48",
+    "note": "the IST clock reading (UTC + 5:30) of Mercury's Vi 20 deg, truncated to the second; 16:23:48.576 to the ms (swe.jdut1_to_utc of the SWE crossing), IR-BT §10.5"
+   }
   }
  ]
 }

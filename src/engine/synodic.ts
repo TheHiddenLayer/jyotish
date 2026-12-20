@@ -12,6 +12,7 @@
  */
 import type {
   CalcSettings,
+  ElongSense,
   GeoPosition,
   JdUt,
   PlanetId,
@@ -33,7 +34,7 @@ export type SynodicBody = (typeof SYNODIC_BODIES)[number]
 
 /** §2.8. */
 export const SYNODIC_SOURCE =
-  'IR-SU §2: elongation from the Sun in the chart frame · combustion astro-core §7.2 (Sūrya Siddhānta 9.2–9.9) · stations transits §2–§3'
+  'IR-SU §2: elongation from the Sun in the chart frame · combustion astro-core §7.2 (Sūrya Siddhānta 9.2–9.9, 10.1) · stations transits §2–§3'
 
 type Kind = SynodicEvent['kind']
 
@@ -105,6 +106,32 @@ function bisect(a: number, b: number, pa: boolean, pred: (t: number) => boolean)
     else hi = m
   }
   return hi
+}
+
+/**
+ * §4.1 (SCOPE C3, C29): the sense of a graha's leg over the series window [S, E], for SU2's `ElongationSeries.sense` of
+ * each of SU1's six grahas. `points` are the sample instants of the step-1 grid of IR-SKY §2.1 over [S, E] in order (a
+ * patch end shared by two patches may repeat); `rate(t)` is the geocentric r at t (§0.2). Each pair of points whose
+ * `rising` differs holds one turn, found by §0.2's `refine` as SU1 finds a greatest elongation (§2.2 item 3), so on
+ * integer pairs the turns are SU1's, bit for bit. Only Mercury and Venus turn: the Moon's r stays positive and that
+ * of Mars, Jupiter and Saturn negative over the whole range (§4.1).
+ */
+export function legSense(S: number, E: number, points: readonly number[], rate: (t: number) => number): ElongSense {
+  const rising = (t: number): boolean => rate(t) > 0
+  const senseOf = (up: boolean): ElongSense['atStart'] => (up ? 'east' : 'west')
+  const ts = points.filter((t, i) => i === 0 || t !== points[i - 1])
+  const up = ts.map(rising)
+  let atStart = senseOf(up[0] === true)
+  const turns: ElongSense['turns'] = []
+  for (let i = 0; i + 1 < ts.length; i += 1) {
+    const a = up[i] === true
+    const b = up[i + 1] === true
+    if (a === b) continue
+    const g = bisect(ts[i] as number, ts[i + 1] as number, a, rising)
+    if (g <= S) atStart = senseOf(b)
+    else if (g < E) turns.push({ jdUt: g, sense: senseOf(b) })
+  }
+  return { atStart, turns }
 }
 
 /**
@@ -218,14 +245,14 @@ export function synodicCycle(req: SynodicCycleRequest, opts: { signal?: CancelSi
 
   // §2.3: the cycle [start, end) around jdUt; K and E are the grid intervals holding start and end
   const startKind: Kind = inner ? 'conjSup' : 'conj'
-  const findStart = (accept: (t: number) => boolean, step: 1 | -1): Found => {
+  const findConjunction = (accept: (t: number) => boolean, step: 1 | -1): Found => {
     for (let k = Math.floor(jdUt); ; k += step) {
       const c = analyse(k).conjunction
       if (c !== null && c.kind === startKind && accept(c.t)) return c
     }
   }
-  const first = findStart((t) => t <= jdUt, -1)
-  const next = findStart((t) => t > jdUt, 1)
+  const first = findConjunction((t) => t <= jdUt, -1)
+  const next = findConjunction((t) => t > jdUt, 1)
   const start = first.t
   const end = next.t
   const K = first.k

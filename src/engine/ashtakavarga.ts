@@ -8,8 +8,8 @@
  * Every invariant of §A3 is checked; a violation is reported as an INVARIANT_VIOLATION warning (never ignored).
  *
  * The instrument fields (docs/spec/redesign/IR-AV.md §3–§5; owner IR-AV): the śodhana trace (AV2), the branch each
- * trine and each pair took, from the same per-group functions that give the rows; the BAV offsets in force (AV3); and
- * the classical source of the kakṣyā order (AV4).
+ * trine and each pair took, from the same per-group functions that give the rows; the BAV offsets in force and the flag
+ * that they turn into the prastāra (AV3); and the classical source of the kakṣyā order (AV4).
  */
 import type {
   AshtakavargaResult,
@@ -22,19 +22,13 @@ import type {
   Twelve,
 } from '@shared/types'
 import { SEVEN_PLANET_IDS } from '@shared/types'
+import { houseFrom } from '@shared/astro/houseFrom'
 import { kthSign, mod } from './math'
 
 type AvSettings = StrengthSettings['ashtakavarga']
 
 /** Contributor order of the prastara rows (strength §A1: Su, Mo, Ma, Me, Ju, Ve, Sa, La; `La` = `As`). */
 export const AV_CONTRIBUTORS: readonly AvContributor[] = ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa', 'As']
-
-/**
- * The kakṣyā order is the one constant of src/shared/astro/kakshya.ts (transits §6.1: Phaladīpikā 23.16–19, Sūrya
- * Siddhānta 12.31). Re-exported for test/transits/kakshya.test.ts, its last importer here, until INT moves that import
- * to the shared module (IR-AV §8, §14 item 9).
- */
-export { KAKSHYA_ORDER } from '@shared/astro/kakshya'
 
 /** AV4 (IR-AV §5): the classical sources of the kakṣyā division and its order; equal to the Kakṣyā Field's rule line. */
 export const KAKSHYA_SOURCE = 'Phaladīpikā 23.16–19; Sūrya Siddhānta 12.31'
@@ -450,19 +444,6 @@ export function shodhanaTraceOf(
   return out
 }
 
-/** The trace without §3.4's `nodes` member, which `AshtakavargaResult` carries once INT adds it (IR-AV §14 item 1). */
-function withoutNodes(trace: Record<SevenPlanetId, ShodhanaTraceRecord[]>): NonNullable<AshtakavargaResult['shodhanaTrace']> {
-  const out: NonNullable<AshtakavargaResult['shodhanaTrace']> = {}
-  for (const T of SEVEN_PLANET_IDS) {
-    out[T] = trace[T].map((r) => ({
-      sign: r.sign,
-      trikona: { ...r.trikona },
-      ekadhipatya: { branch: r.ekadhipatya.branch, before: r.ekadhipatya.before, after: r.ekadhipatya.after },
-    }))
-  }
-  return out
-}
-
 // ---------------------------------------------------------------------------------------------------
 // AV3 the BAV offsets (IR-AV §4)
 // ---------------------------------------------------------------------------------------------------
@@ -480,6 +461,36 @@ export function bavOffsets(variant: AvSettings['bavVariant']): NonNullable<Ashta
     table[T] = row
   }
   return { variant, table }
+}
+
+/**
+ * IR-AV §4.1 (ruling C92): §4's identity on a prastāra, a house table and the contributors' signs. True iff, for every
+ * target T and contributor C, `table[T][C]` is a list of integers in 1…12, strictly ascending, and `prastara[T][C][s]`
+ * is 1 where the house `houseFrom(s, sign_C)` = ((s − sign_C) mod 12) + 1 is listed and 0 elsewhere, for every sign s.
+ * The count is GO6's `houseFrom` (IR-SKY R34), so a sign outside 0…11 throws its RangeError.
+ */
+export function bavOffsetsHoldOf(
+  prastara: AshtakavargaResult['prastara'],
+  table: Readonly<Record<string, Readonly<Record<string, readonly number[]>>>>,
+  signs: AvSigns,
+): boolean {
+  for (const T of SEVEN_PLANET_IDS) {
+    for (const C of AV_CONTRIBUTORS) {
+      const houses = table[T]?.[C]
+      if (houses === undefined) return false
+      let listed = 0 // bit h set iff house h is listed
+      let prev = 0
+      for (const h of houses) {
+        if (!Number.isInteger(h) || h <= prev || h > 12) return false
+        listed |= 1 << h
+        prev = h
+      }
+      // §4.1 read from the sign: the house over sign s, counted from C's sign, not `prastara`'s own kthSign
+      const row = prastara[T][C]
+      for (let s = 0; s < 12; s++) if (row[s] !== (listed >> houseFrom(s, signs[C])) % 2) return false
+    }
+  }
+  return true
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -524,8 +535,8 @@ export type AshtakavargaSigns = Record<PlanetId | 'As', number>
 
 /**
  * Full Ashtakavarga of a chart (strength Part A). Appends INVARIANT_VIOLATION / UNVERIFIED_RULE warnings. Always sets
- * `bavOffsets` and `kakshyaSource` (IR-AV §4, §5); sets `shodhanaTrace` iff `opts.trace` (IR-AV §3, §8: the chart asks
- * for it when the birth time is known; the unknown-time state walk does not).
+ * `bavOffsets`, `bavOffsetsHold` and `kakshyaSource` (IR-AV §4, §4.1, §5); sets `shodhanaTrace` iff `opts.trace` (IR-AV
+ * §3, §8: the chart asks for it when the birth time is known; the unknown-time state walk does not).
  */
 export function computeAshtakavarga(
   signs: AshtakavargaSigns,
@@ -574,6 +585,7 @@ export function computeAshtakavarga(
     pinda[T] = shodhyaPinda(ekad[T], planetSigns, av)
   }
   const sav = savFromBav(bav)
+  const offsets = bavOffsets(av.bavVariant)
 
   // spec strength §A3 invariants: Σ bav(T) = expected totals; Σ sav = Σ totals (337 by default); 0 ≤ bav ≤ 8.
   const expected = expectedBavTotals(av.bavVariant)
@@ -605,8 +617,9 @@ export function computeAshtakavarga(
     pinda,
     invariantsOk: problems.length === 0,
     expectedTotals: { bav: expected, sav: expectedSav },
-    ...(opts.trace === true ? { shodhanaTrace: withoutNodes(shodhanaTraceOf(bav, signs, av)) } : {}),
-    bavOffsets: bavOffsets(av.bavVariant),
+    ...(opts.trace === true ? { shodhanaTrace: shodhanaTraceOf(bav, signs, av) } : {}),
+    bavOffsets: offsets,
+    bavOffsetsHold: bavOffsetsHoldOf(prast, offsets.table, avSigns),
     kakshyaSource: KAKSHYA_SOURCE,
   }
 }

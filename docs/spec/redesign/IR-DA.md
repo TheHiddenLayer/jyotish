@@ -12,6 +12,192 @@ reads them and changes none of them. So the rules live here. This file is the si
 (the bench). INT folds this file into `docs/ARCHITECTURE.md` ("Extension: bhava-links-ext" and "Extension:
 dasha-window-ext", §7 here) and into the unit specs in 2B.
 
+Changed 2026-12-15 (Port-C close-out; wording only, no rule and no engine value changes):
+- §12 item 8: (f) and (h) are marked applied by the lead, with the files read, and (e) follows. Nothing of item 8 is
+  pending.
+
+Changed 2026-12-14 (Port-C green-up, wave 4; wording only, no rule and no engine value changes):
+- §9 item 1 (ruling C75): the spellings the check takes are stated as its guard takes them. An optional h stands
+  between s or ṣ and t or ṭ, so that sh stands for ṣ; the guard's own cases `dushthana` and `dushtana` need it. Before,
+  §9 and the guard's comment left that h out. The guard and its cases are unchanged.
+- §12 item 8: (g) is marked applied by the oracle twin, with the files read, its test run and the 100-case
+  cross-check, and (e) follows. (b) gives S18's files as read again and its later e2e runs; (f) and (h) give the reads
+  that find the lead's texts unchanged.
+
+Changed 2026-12-14 (Port-C green-up, wave 3, the fixes after its reviews 1 and 2; wording and tests only, no rule and no
+engine value changes):
+- §9 item 1 (ruling C75), the fix after review 1: the check that no string spells duḥsthāna another way covers both of
+  DA1-D-01's tables, reads in NFC and has its own cases. The fix after review 2: it walks every string value of each
+  table but a `kind` (the contract's identifier), `coLordVariant` and the matter-varga sources among them (before, the
+  table's `source` and the reasons' texts and sources alone), and §9 states the spellings it takes: in Latin, besides
+  each diacritic, the split forms (a hyphen or a space after ḥ, h, s, ṣ or sh), the doubled vowel and `sh`; in
+  Devanagari, an ASCII colon for the visarga and the split forms; in both scripts only at the start of a word, so that
+  हिन्दुस्थान and हिंदुस्थान (Hindustan) are not such spellings. Its cases assert each.
+- §12 item 8, the fix after review 1: (d) is marked applied, and (g) records that the oracle twin's test module fails
+  at collection. The fix after review 2: (b) is marked applied by S18, with the files read and the e2e runs, and the
+  item's head and (e) follow; (f) gives each plan file's date. (b), (f) and (g) are rewrapped.
+
+Changed 2026-12-13 (Port-C green-up, wave 3; rulings C54 and C75 of `docs/plan/SCOPE.md`; the rule before its code):
+- §5, §7.1, §10 Q3, §12 item 8 (ruling C54, which amends C31 by this file's option (2)): a `'disputed'` reason in the
+  bhāva (step 3) cites the book that names the graha in its own words, by the entry's `rules`. String 7 has two forms:
+  with `rules`, the bhāva's own lord, `PD 15.1 against PD 15.5: the bhāva's own lord in the bhāva (IR-DA §10 Q3); …`;
+  without it, the lord of the bhāva's 5th or 9th, `BPHS 34.2–7 against PD 15.5: a lord of the 5th or 9th from the
+  bhāva in the bhāva (IR-DA §10 Q3); …`. Before, both cited `PD 15.1 against PD 15.5: a lord of the 1st, 5th or 9th
+  from the bhāva in the bhāva (IR-DA §10 Q3); …`, which put this spec's reading of PD 15.1's "planets owning benefic
+  Bhavas" under PD 15.1's citation for seven of step 3's ten lords (Jupiter at the reference chart's x = 10 among
+  them). The visible words follow: `disputed (PD 15.1 against PD 15.5)` with `occupies` and `rules`, `disputed (BPHS
+  34.2–7 against PD 15.5)` with `occupies` and without `rules`, `disputed (lordship alone)` without `occupies`. The
+  step-3 title sentence splits in two, one per book, so the title has four sentences. The step, the qualifier,
+  `dusthana_source` (7 for both forms; §7.1: the entry's `rules`, its first element, names the form) and the dump are
+  unchanged. The reason's `source` changes for the lord of the 5th or 9th; the oracle twin's §9 text check and its
+  reasons follow (§12 item 8 (g)), and S18 (item 8 (b)).
+- §0, §5, §8.1, §8.2, §9 item 1, §10 Q3: the lord of the 5th or 9th in the bhāva stands against PD 15.5 by BPHS
+  34.2–7's "The Lord of a Kon will give auspicious results", applied from the bhāva [IMPL] as the 8th lord's koṇa
+  exception is. The reading of PD 15.1's "planets owning benefic Bhavas" as the koṇa's owner is no longer used; §10 Q3
+  lists it among the other readings, set aside by C54. The header comment of `src/engine/bhavaLinks.ts` follows. §12
+  item 8 (e) is closed; the lead is asked to restate C32's ground (item 8 (h)), and (f)'s plan texts take C54's words.
+- C75: the one spelling is `duḥsthāna`. This file uses no other; the engine's one string that named it (the error of
+  `dusthanaSourceNumber`) and the tests' prose follow. `dusthana` stays only as the contract's identifier (the reason
+  `kind`, `rulesDusthanaFromX`, the dump's `dusthana` and `dusthana_source`).
+
+Changed 2026-12-13 (Port-C green-up, fix after review 2; wording only, no rule and no engine value changes):
+- §5, §12 item 8 (b): the step-3 title sentence of the fix after review 1 left out PD 15.1's second sentence ("The
+  same will be the result in the case of malefics if they happen to be the owners of the Bhavas concerned") and PD
+  15.5's next sentence (a benefic's aspect makes such a bhāva flourish). So it made PD 15.1 conditional and PD 15.5
+  absolute, and for a malefic of step 3 (Mars in Sc or Sg, Saturn in Aq or Vi) PD 15.1's condition seemed to fail on
+  the graha itself. The sentence now reports both, with PD 15.1's conditions in the book's order. The k = 6 sentence
+  says `and this graha is both, counted from the bhāva`: BPHS 34.2–7 counts from the Lagna, and on the reference
+  chart's x = 5 Mars is the Lagna's 5th and 10th lord. §12 item 8 (b) is rewrapped. S18 sets both sentences.
+- §0, §8.1, §10 Q3: PD 15.1 is cited [VERIFIED] for the bhāva's own lord in it ("their own lords") and for its words
+  "planets owning benefic Bhavas", which do not say which bhāvas are benefic. That a lord of the 5th or 9th from the
+  bhāva is such a planet is this spec's reading [IMPL]: the koṇa is the bhāva whose lordship BPHS 34.2–7 calls
+  auspicious, and ruling C32 keeps step 3's widening, which rests on that reading. Before, §0 and §8.1 put the reading
+  under PD 15.1's citation. The header comment of `src/engine/bhavaLinks.ts` follows. Whether C31's words `disputed (PD
+  15.1 against PD 15.5)` stand for the lord of the 5th or 9th is asked of the lead (§12 item 8 (e), new). §12 item 8
+  (f) records the lead's two plan texts that still give C5's words.
+
+Changed 2026-12-13 (Port-C green-up, fix after review 1; wording and tests only, no rule and no engine value changes):
+- §5, §12 item 8 (b): the title sentence of a `'disputed'` rail with `occupies` (step 3) no longer puts this spec's
+  reading inside PD 15.1. It gives PD 15.1's words as the book has them, with its conditions (no malefic joins or
+  aspects the bhāva; the planet not in depression, eclipsed or in an inimical sign), puts the koṇa (the 1st, 5th or
+  9th) under BPHS 34.2–7's citation, and ends with the graha's place and lordships (`This graha is in the bhāva and
+  rules both a koṇa and the 6th or 12th counted from it.`) instead of `this graha is both`, which for Saturn in Vi and
+  Mars in Sg rested on the reading. §5 states the rule (never a reading under a book's citation). The x = 10 example and
+  §5's paragraph on PD 15.5 mark the koṇa as this spec's reading of PD 15.1's benefic bhāva. S18 sets the new sentence.
+- §10 Q3: a further reading, not taken: PD 15.1's "planets owning benefic Bhavas" as natural benefics only, a malefic
+  named by 15.1 only as the bhāva's owner; Saturn in Vi and Mars in Sg would then cite PD 15.5 with `null`.
+- §12 item 8: S18 has applied C31 (the words by `occupies`, the three sentences, the legend key; the river e2e's
+  developer-string check passes at X = 10); the record says so, and (b) lists the one change pending, the new step-3
+  sentence, with the x = 5 Mars and x = 1 Jupiter vectors of the k = 6 sentence.
+- §9 item 1: the check that a `'disputed'` reason's k is never 8 and that its source follows `occupies` runs on the
+  engine over all 12 bhāva signs × the seven grahas × in the bhāva or not. Before, it restated the 50-chart step check
+  (whose qualifier already fixed both), so it could not fail on its own.
+
+Changed 2026-12-13 (Port-C green-up; rulings C31 and C32 of `docs/plan/SCOPE.md`; the rule before its code):
+- §5, §10 Q3, §12 item 8 (a), (b): the words of a `'disputed'` rail are ruled (C31). By the entry's `occupies`:
+  `disputed (PD 15.1 against PD 15.5)` with it (step 3), `disputed (lordship alone)` without it (steps 5 and 8); book
+  citations only, so no `IR-DA §10 Q3` and no `§` in visible text. The title spells out the two readings in three fixed
+  sentences, chosen by `occupies` and the rail's k (a `'disputed'` reason never has k = 8). §12 item 8 (a) is closed
+  and (b) lists S18's changes with their vectors. C32 keeps step 3's widening to the lord of the 5th or 9th; §10 Q3
+  marks the set-aside reading so. The `qualifier` and every engine value are unchanged; the dump is unchanged.
+- §5: the examples' qualifier sentence comes before the words, in its own paragraph. §9 item 1: the test also checks
+  that a `'disputed'` reason's k is never 8. §12 item 8: its list of the disputed lordships names step 3, and (c) is
+  marked applied (INSTRUMENTS-PORT §5.4 carries the union).
+
+Changed 2026-12-12 (Port-C, fix after IR3 review 2; each rule change before its code):
+- §0, §5, §8.1, §8.2, §10 Q3 (DISPUTED), §9 item 1: §5's step 3 is widened from the bhāva's own lord to every 6th or
+  12th lord in the bhāva that also rules the 1st, 5th or 9th from it (the lord of its 5th or 9th: Jupiter for Ar and
+  Cn, Venus for Ge, Saturn for Vi, Mercury for Li and Cp, Mars for Sg). PD 15.1, now quoted whole, names "planets
+  owning benefic Bhavas" beside "their own lords"; BPHS 34.2–7 says "The Lord of a Kon will give auspicious results",
+  and six of its seven per-Lagna lines call that lord auspicious. Before, such a lord in the bhāva cited PD 15.5 with
+  `null` on the ground that PD 15.1 does not name it, which was false. String 7's words become "a lord of the 1st,
+  5th or 9th from the bhāva in the bhāva"; no step or string number changes. The x = 10 example (Jupiter in Aries)
+  becomes step 3, `'disputed'`; DA1-D-03's x = 9 (Saturn in Pisces, PD 15.5) is the new example of step 4, with its
+  row in §8.2; §8.1 names the step-3 reasons of DA1-P-R11 x = 7 and DA1-P-SAN x = 12. A lord in the bhāva that rules
+  the 7th from it stays PD 15.5 (§10 Q3's other readings).
+- §5: a `'disputed'` reason is step 3's exactly when the entry's `occupies` holds, stated for S18 (§12 item 8).
+- §7.1: each `lords` entry of the dump gains an eighth element, `dusthana_source`, the number of §5's string that the
+  `dusthana` reason cites, so the cross-check compares the reason's source and the rail's mark. The dump changes.
+- §8.2: DA1-D-03's longitudes are truncated, as the section's others are (Ma 139.204°, Ju 224.328°, Ve 48.846°).
+- §12 item 8 (a), (b): the open words and S18's vectors follow step 3; the proposed words carry book citations only,
+  since C5's "IR-DA §10 Q3" fails the e2e's developer-string check. The comment on the `reasons` line of IC §4 and
+  `src/shared/types/instruments.ts` (C5's grant to IR-DA) names the widened case.
+- §5, §9 item 1: lines rewrapped at 120 characters.
+
+Changed 2026-12-12 (Port-C, fix after IR3 review 1; each rule change before its code):
+- §0, §5, §10 Q3 (DISPUTED), §8.1, §8.2, §9 item 1: the bhāva's own lord in the bhāva, also its 6th or 12th lord
+  (Venus in Ta, Mars in Sc, Saturn in Aq). PD 15.1, read now, names that lord in that place for the bhāva's good
+  results (its own lord, a malefic owner included), against PD 15.5's annihilation; BPHS 34.2–7 makes the Lagna's lord
+  "specially auspicious", and BPHS 34's per-Lagna lines disagree (34.23–24 Venus a malefic, 34.35–36 Mars neutral,
+  34.41–42 Saturn auspicious). Its `dusthana` reason cites a seventh string, PD 15.1 against PD 15.5, with the
+  qualifier `'disputed'`; before, it cited PD 15.5 with `null`, so the rail lost the mark it has with the lord outside
+  the bhāva. §5's order has eight steps over the cell's seven strings. §8.1's DA1-P-R10 x = 9 states Mars's reason (Ar,
+  the 6th from Sc, Mars in his own Sc) as step 3, `'disputed'`, a new vector. §8.2 gains DA1-D-03's x = 11 row
+  (`'lagna'`) and x = 3 row (`'moon'`). No dumped value changes (§7.1 does not dump the reasons; the record's `source`
+  is unchanged).
+- §0, §5, §10 Q3, wording only: PD 15.5's next sentence (a benefic's aspect makes such a bhāva flourish) and PD 15.1's
+  conditions are quoted, and the qualifier is stated not to read them (an Other reading of §10 Q3).
+- §12 item 8: the contract texts that follow C5 outside this file (INSTRUMENTS-PORT §5.4, IC §18 item 17, IN-river)
+  are listed as requests. The comment on the `reasons` line of IC §4 and `src/shared/types/instruments.ts` (C5's grant
+  to IR-DA) names the new case. The words C5 gives for `'disputed'` do not fit it; they wait on the lead's ruling.
+
+Changed 2026-12-12 (Port-C, ruling C5 of `docs/plan/SCOPE.md`; the rule before its code):
+- §2.4, §5, §10 Q3, §12 item 8 (ruled): the `dusthana` reason gains a field `qualifier`, set by the string its source
+  is: `'excepted'` for BPHS 34.2–7's two 8th-lord exceptions, `'disputed'` for lordship alone (a 6th lord that also
+  rules a koṇa, and the 12th lord, outside the bhāva), `null` for PD 15.5 and BPHS 34.2–7's 6th and 8th lords. T1-02
+  draws the rail for every lordship and marks it by this field; the renderer never parses `source`. No other value
+  changes; the dump is unchanged (§7.1: the reasons are not dumped). Under C5, IC §4's reason type is edited by IR-DA
+  (`docs/spec/redesign/IC.md` §4 and `src/shared/types/instruments.ts`, the `reasons` line only).
+- §0, §7.1, §9 item 1: the qualifier is named where the source is, and tested with it.
+
+Changed 2026-12-12 (Port-C, fix after review 2; each rule change before its code):
+- §0, §5, §10 Q3 (DISPUTED): a 6th lord that also rules the 1st, 5th or 9th from the bhāva. BPHS 34.2–7 gives no
+  rule for it, and BPHS 34's per-Lagna lines disagree (34.27–28 and 34.39–40 auspicious, 34.35–36 neutral, 34.23–24
+  a malefic, 34.31–32 silent). Its `dusthana` reason cites lordship alone, no longer BPHS 34.2–7's 6th lord, unless it
+  occupies the bhāva (PD 15.5). The claim "BPHS 34 states no such exception for the 6th lord" is withdrawn. §5's
+  order has seven steps over the cell's six strings; the x = 5 example changes and x = 1 gains Jupiter. The record's
+  `source` is unchanged.
+- §0, §5, §10 Q3: for the 12th, BPHS 34.2–7 makes the lord's effects "depend on their association"; the rail's
+  lordship alone is a design choice against that reading (DISPUTED), not a choice where the sources are silent.
+  34.27–28 is no longer cited for the 8th lord's harm: its "killers" are Saturn and the Sun, Karka's 7th and 2nd
+  lords, the māraka role (BPHS 44.2–5); 34.23–24 is the per-Lagna line that agrees with the 8th lord's harm.
+- §3.5 and the header of `src/engine/dasha/window.ts`, wording only: the stated limit is two changes between the same
+  two samples (so less than `CHUNK_MS` apart), not every pair closer than `CHUNK_MS`; the class `speed < 0` is
+  astro-core's `retrograde` for Ma–Sa only, and for Rāhu the sign of its speed, not its reported `retrograde` (also
+  corrected in the entry below).
+- §3.4, §3.5, §9 item 1, §11: lines rewrapped at 120 characters.
+
+Changed 2026-12-12 (Port-C, fix after review 1; each rule change before its code):
+- §0, §5, §10 Q3: BPHS-G 34.2–7 states the harm of the 6th lord and of the 8th lord by lordship alone, and the
+  `dusthana` reason now cites it. Where the graha does not occupy the bhāva and no exception applies, a 6th lord cites
+  "the lord of the 6th", and an 8th lord cites "an 8th lord that also rules the 3rd, 7th or 11th from the bhāva" (every
+  such 8th lord does, §5). "lordship alone" [IMPL] is left for the 12th only. PD 15.5 keeps its place before them. The
+  record's `source` names the 6th and 8th lords under BPHS 34.2–7, so the dumped `source` string changes. §10 Q3's
+  labels follow. The 34.19–22 quote is whole, and 34.29–30 is cited.
+- §3.5: the class whose change is a station is stated (speed < 0, astro-core's retrograde flag for Ma–Sa; for a knrao
+  pair the difference of the two speeds), and so is the ms the edge is placed at; no value changes. The step sentence
+  names the five grahas sampled hourly.
+- §9 item 1: the reason texts and sources are checked on every row of the §8.1 and §8.2 vectors and of the 50 seeded
+  charts, both references, so every kind is compared with §5.
+- §12 items 1 and 2: marked applied.
+
+Changed 2026-12-11 (Port-C; each rule change before its code):
+- §0, §5, §10 Q3 (DISPUTED): the `dusthana` reason of an 8th lord under BPHS 34's exceptions (the Sun or the Moon; a
+  graha that also rules the 1st, 5th or 9th from the bhāva) cites the exception, never PD 15.5, and the record's
+  `source` names BPHS 34.2–7. `rulesDusthanaFromX`, and with it T1-02's rail, is unchanged: whether the rail is drawn
+  for those lords is the lead's ruling (§12 item 8).
+- §2.2, §7.1: the SAV follows the chart's `strength.ashtakavarga.bavVariant` (stated; the engine always did), so the
+  oracle reads the same leaf and the variant sweep patches it.
+- §3.4: the sign convention holds where the counterpart does not jump; §3.6: Yoginī's jump moves a boundary by 15
+  years, or by 21 the other way where s_b changes with it.
+- §3.5: the algorithm is exact except for its stated limit, which the opening now says; the stations are those of Ma,
+  Me, Ju, Ve, Sa and Rāhu (the Sun and the Moon never station; Ketu's are Rāhu's); the Lagna's least speed outside the
+  polar rule is 167°/day (SWE), and the bound on its Θ′ is restated.
+- §9 item 2: the split is tested through `charaSplits` and `charaEdges` on synthetic skies; a real chart where Mars
+  passes Ketu in degree within ±U gives the comparison edge; the Saturn chart claims only its sign edges.
+- §11: DA2 over 120 years is compared with the 150 ms request budget, not with S18's 1,100 ms deadline; the bench
+  figures name their run (§12 item 9).
+
 Changed 2026-12-11 (fix round 2; each rule change before its code):
 - §3.3, §10 Q9: a nakṣatra system's counterpart is the period of the trial tree with P_b's **MD cycle number and key
   path**, the same rule as Chara's: the same lord chain in the same cycle, counted from the trial tree's own first MD.
@@ -61,11 +247,11 @@ Labels, as in `docs/spec/yogas.md` and IR-OV:
 
 | Key | Source | Exact location read (2026-12-11) |
 |---|---|---|
-| BPHS-G | *Brihat Parasara Hora Sastra*, English e-text (G.C. Sharma rendering; attribution as in strength §0), archive.org `ParasharaHoraSastra`, djvu text (`BrihatParasharaHoraSastraVedicAstrologyEbook_djvu.txt`) | ch. 6 vv. 13–14 (the Daśāṃśa); ch. 7 vv. 1–8 (the use of the sixteen vargas); the chapter list ch. 30–43 and ch. 34 v. 16 (Rāhu and Ketu) |
-| PD | Mantreśvara, *Phaladīpikā*, tr. V. Subrahmanya Sastri (2nd ed., 1950), wisdomlib `phaladeepika-by-mantreswara-text-and-translation`, doc1621587 (ch. 15, OCR not proofread) | ch. 15 ślokas 4, 5, 7, 20 |
+| BPHS-G | *Brihat Parasara Hora Sastra*, English e-text (G.C. Sharma rendering; attribution as in strength §0), archive.org `ParasharaHoraSastra`, djvu text (`BrihatParasharaHoraSastraVedicAstrologyEbook_djvu.txt`) | ch. 6 vv. 13–14 (the Daśāṃśa); ch. 7 vv. 1–8 (the use of the sixteen vargas); the chapter list ch. 30–43 and ch. 34 v. 16 (Rāhu and Ketu); ch. 34 vv. 2–7 (the lords by the houses they own) and vv. 19–42 (the lines per Lagna), read again in Port-C; vv. 2–7 and 19–30 read again 2026-12-12, vv. 2–7 and 23–40 again in the fix after review 2, vv. 2–7, 23–24, 35–36 and 41–42 again in the fix after IR3 review 1, vv. 2–7 and 19–42 again in the fix after IR3 review 2; ch. 44 vv. 2–5 (the māraka bhāvas) |
+| PD | Mantreśvara, *Phaladīpikā*, tr. V. Subrahmanya Sastri (2nd ed., 1950), wisdomlib `phaladeepika-by-mantreswara-text-and-translation`, doc1621587 (ch. 15, OCR not proofread) | ch. 15 ślokas 1, 4, 5, 7, 20; ślokas 1–5 read again 2026-12-12 in the fix after IR3 review 1, ślokas 1 and 5 in the fix after IR3 review 2 |
 | JM | `docs/spec/jaimini-misc.md` §1 (the single Parāśarī sign lords, [VERIFIED BPHS 4.6–4.24]; co-lords), §4.1 (whole-sign graha dṛṣṭi, [VERIFIED BPHS 26.2–5]; `drishti.nodes`) | |
 | DS | `docs/spec/dashas.md` §0.3–§0.5 (settings, levels, the period record), §1.1 (subdivision), §1.2 (year lengths, incl. §1.2.1 `trueSolarSidereal` and §1.2.2 `calendarYear`), §1.3 (balance), §1.4 (first period), §1.5 (stop), §1.8 (seed sensitivity), §2–§5 (the four systems), §2.4 (`expandDasha`), §2.5 (`dashaAt`), §6 (vectors V-12, V-13, V-14, V-17, C-01, C-03, E14-SENS-01) | |
-| AC | `docs/spec/astro-core.md` §1.4.2 (U), §1.4.3 (the 1-ms grid and the edge definition), §1.4.4 (monotonic motion; the polar rule), §5.1 (SE's Lagna beyond the polar circles), §5.2 (whole-sign houses) | |
+| AC | `docs/spec/astro-core.md` §1.4.2 (U), §1.4.3 (the 1-ms grid and the edge definition), §1.4.4 (monotonic motion; the polar rule), §3.2 (`nodes.alwaysRetrograde`), §5.1 (SE's Lagna beyond the polar circles), §5.2 (whole-sign houses), §7.1 (`retrograde = speed < 0` for Ma–Sa) | |
 | UT | `docs/spec/unknown-time.md` §6 (daśā seed candidates), §7.2 (`dashas.*`: "No tree is chosen until the user picks a candidate") | |
 | IC | `docs/spec/redesign/IC.md` §4, §6, §7.2, §10, §13, §14 | |
 | SKY | `docs/spec/redesign/IR-SKY.md` §5 (GO6 `houseFrom(sign, refSign)`, `src/shared/astro/houseFrom.ts`) | |
@@ -89,9 +275,70 @@ What the sources say, in short:
   the Lagna or other Bhava under consideration"; [VERIFIED PD 15.7] "the lord of the 8 th house reckoned from the
   Bhava"; [VERIFIED PD 15.20] "that Bhava should be considered as the Lagna and the effects of the 12 houses reckoned
   therefrom". 15.4, 15.7 and 15.20 count from the bhāva. The second clause of 15.5 names the lords of the 6th, 8th and
-  12th from the bhāva but makes the harm depend on such a lord **occupying** the bhāva. T1-02's negation rail draws
-  "the lord rules the 6th, 8th or 12th from X" for lordship alone: that is T1-02's design rule ([IMPL], §10 Q3), not
-  PD 15.5's, and the reason cites 15.5 only when the graha also occupies X (§5).
+  12th from the bhāva but makes the harm depend on such a lord **occupying** the bhāva. 15.5 goes on: such a bhāva,
+  if "aspected by a benefic planet", "will be in a flourishing condition". The rail does not read that sentence: it
+  draws a lordship, and the row's `fullDrishti` and `partialDrishti` show the aspect (§5, §10 Q3).
+- **The 6th and 8th lords by lordship alone**: [VERIFIED BPHS-G 34.2–7] "Any Grah, owning Sahaj, Ari, or Labh Bhava,
+  will give evil effects" (Ari is the 6th; Sahaj and Labh, the 3rd and the 11th). The 8th lord "is not auspicious, as
+  he owns the 12th from Dharm Bhava"; if he "simultaneously owns Sahaj, Yuvati, or Labh Bhava, he will prove
+  specifically harmful" (the 3rd, 7th or 11th). The per-Lagna line that agrees for the 8th lord: [VERIFIED BPHS-G
+  34.23–24] for Vṛṣabha Lagna Jupiter (the 8th and 11th lord) is among the malefics. [VERIFIED BPHS-G 34.27–28] for
+  Karka Lagna "Sani and Surya are killers": Saturn rules the 7th and the 8th and the Sun the 2nd, and [VERIFIED BPHS-G
+  44.2–5] "Dhan and Yuvati Bhava are Marak" (the 2nd and the 7th), so that line names the māraka role, not the 8th
+  lordship, and is not cited for it. So T1-02's negation rail, "the lord rules the 6th, 8th or 12th from X" for
+  lordship alone, is BPHS 34.2–7's rule for the 6th and the 8th, stated from the Lagna and applied from the bhāva (§10
+  Q3), except for a 6th lord that also rules a koṇa (below).
+- **The 12th lord**: [VERIFIED BPHS-G 34.2–7] "The effects, due to the Lords of Vyaya and Randhr Bhava, will depend on
+  their association." For the 8th the verse goes on to state the effects of the lordship itself (above); for the 12th
+  it states none. So the rail's link by lordship alone for the 12th is T1-02's design, made against that reading
+  (DISPUTED, §10 Q3).
+- **The 8th lord's exceptions**: [VERIFIED BPHS-G 34.2–7] "Randhr's lordship of Surya and Candr is not evil", and the
+  8th lord's "simultaneous ownership of a Kon will bestow auspicious effects" (a koṇa is the 1st, 5th or 9th; "Lagn is
+  a Kendr, as well as a Kon"). [VERIFIED BPHS-G 34.29–30] for Siṃha Lagna Jupiter (the 5th and 8th lord) is among the
+  auspicious; [VERIFIED BPHS-G 34.19–22] for Meṣa Lagna, "Even though Mangal is the Lord of Randhr Bhava, he will be
+  helpful to auspicious Grahas" (the same line names Jupiter and the Sun as the auspicious). BPHS 34 states these from
+  the Lagna; the rail counts from each bhāva as PD 15.20 makes the bhāva the Lagna, so they are applied from the bhāva
+  (§10 Q3).
+- **A 6th lord that also rules a koṇa** (from the bhāva's sign: Ta, Venus, the 1st; Cn, Jupiter, the 9th; Vi, Saturn,
+  the 5th; Sc, Mars, the 1st; Cp, Mercury, the 9th): [VERIFIED BPHS-G 34.2–7] gives both "The Lord of a Kon will give
+  auspicious results" and the 6th lord's evil effects, and does not say which prevails. The per-Lagna lines disagree.
+  [VERIFIED BPHS-G 34.27–28] Karka Lagna: "Mangal, Guru and Candr are auspicious" (Jupiter); [VERIFIED BPHS-G 34.39–40]
+  Makara Lagna: "Sukr and Budh are auspicious" (Mercury); [VERIFIED BPHS-G 34.35–36] Vṛścika Lagna: "Mangal is neutral"
+  (Mars); [VERIFIED BPHS-G 34.23–24] Vṛṣabha Lagna: "Guru, Sukr and Candr are malefics" (Venus); [VERIFIED BPHS-G
+  34.31–32] the Kanyā line does not name Saturn. So the reason of such a lord outside the bhāva cites neither the 6th
+  lord's harm nor an exception, but lordship alone (DISPUTED, §10 Q3); in the bhāva it cites PD 15.1 against PD 15.5
+  as the bhāva's own lord (Ta, Sc) and BPHS 34.2–7 against PD 15.5 as the lord of its 5th or 9th (Cn, Vi, Cp) (below).
+- **A 6th or 12th lord in the bhāva that also rules the 1st, 5th or 9th from it** (from the bhāva's sign, one graha
+  each: the bhāva's own lord, Venus for Ta, Mars for Sc, Saturn for Aq; the lord of its 5th or 9th, Jupiter for Ar and
+  Cn, Venus for Ge, Saturn for Vi, Mercury for Li and Cp, Mars for Sg; none for Le and Pi). PD 15.5 names this graha in
+  this place for the bhāva's annihilation ("occupied by the lord of any of these three"). [VERIFIED PD 15.1] names the
+  bhāva's own lord in it for the opposite, and beside it "planets owning benefic Bhavas", without saying which bhāvas
+  are benefic: "All Bhavas will produce completely their good results if they are occupied or aspected by benefics or
+  their own lords, or planets owning benefic Bhavas and are free from association or aspect of malefics"; "the same" for
+  malefics that "happen to be the owners of the Bhavas concerned"; and the good effect holds for all the planets when
+  they are not in depression, not "eclipsed" and not in inimical signs. [VERIFIED BPHS-G 34.2–7] names the koṇa as the
+  bhāva whose lordship is auspicious by itself: "The Lord of a Kon will give auspicious results", and "The Lord of Lagn
+  is specially auspicious, as Lagn is a Kendr, as well as a Kon"; it judges a kendra's lordship by the graha's nature
+  ("Benefics, owning Kendras, will not give benefic effects"). So the book that names the graha in its own words is PD
+  15.1 for the bhāva's own lord ("their own lords") and BPHS 34.2–7 for the lord of its 5th or 9th, the lord of a koṇa,
+  a rule BPHS states from the Lagna and this spec applies from the bhāva as it applies the 8th lord's koṇa exception
+  [IMPL] (ruling C32 keeps step 3's widening to this lord; ruling C54 cites BPHS 34.2–7 for it). PD 15.1's "planets
+  owning benefic Bhavas" is not read as the koṇa's owner (§10 Q3's other readings). The per-Lagna lines disagree. For
+  the own lord: [VERIFIED BPHS-G 34.23–24] Vṛṣabha: "Guru, Sukr and Candr are malefics" (Venus); [VERIFIED BPHS-G
+  34.35–36] Vṛścika: "Mangal is neutral"; [VERIFIED BPHS-G 34.41–42] Kumbha: "Sukr and Sani are auspicious" (Saturn, the
+  1st and 12th lord). For the lord of the 5th or 9th, six lines call it auspicious and one is silent: [VERIFIED BPHS-G
+  34.19–22] Meṣa names Jupiter among the auspicious; [VERIFIED BPHS-G 34.25–26] Mithuna: "Sukr is the only auspicious
+  Grah"; [VERIFIED BPHS-G 34.27–28] Karka: "Mangal, Guru and Candr are auspicious"; [VERIFIED BPHS-G 34.31–32] Kanyā:
+  "Budh and Sukr are auspicious", Saturn not named; [VERIFIED BPHS-G 34.33–34] Tulā names Mercury among the auspicious;
+  [VERIFIED BPHS-G 34.37–38] Dhanu: "Mangal and Surya are auspicious"; [VERIFIED BPHS-G 34.39–40] Makara: "Sukr and Budh
+  are auspicious". So the reason of such a lord cites PD 15.1 against PD 15.5 for the bhāva's own lord and BPHS 34.2–7
+  against PD 15.5 for the lord of its 5th or 9th (DISPUTED, §10 Q3; ruling C54). An 8th lord that rules the 1st, 5th or
+  9th from the bhāva (Ar, Ge, Le, Li, Aq) is BPHS 34.2–7's koṇa exception, in the bhāva or not.
+- **The reason's source**: BPHS 34.2–7's exception for an 8th lord it excepts; else, for a 6th or 12th lord in the bhāva
+  that also rules the 1st, 5th or 9th from it, PD 15.1 against PD 15.5 as its own lord and BPHS 34.2–7 against PD 15.5
+  as the lord of its 5th or 9th; else PD 15.5 when the graha also occupies X; else BPHS 34.2–7 for the 6th lord that
+  rules no koṇa from X and for the 8th lord; else lordship alone (§5). Its `qualifier` (ruling C5) is `'excepted'` with
+  an 8th-lord exception, `'disputed'` with a book against PD 15.5 or with lordship alone, and `null` otherwise (§5).
 - **The matter varga**: [VERIFIED BPHS-G 7.1–8] "spouse from Navahs, power (and position) from Dashahs" (the Navāṃśa
   and the Daśāṃśa); [VERIFIED BPHS-G 6.13–14] the Daśāṃśa counts "from the same Rasi for an odd Rasi and from the 9th
   with reference to an even Rasi". T1-02 asks for "D9 for 7, D10 for 10; BPHS 7".
@@ -156,7 +403,7 @@ What the sources say, in short:
 | `occupants` | the nine grahas with `sign(g) = Xs`, by ascending longitude, ties in CANON order (OV §2.4; the Lagna is not a graha) |
 | `fullDrishti` | the grahas g with `(Xs − sign(g)) mod 12 ∈ fullAspectOffsets(g)`, in CANON order (the `grade: 1` entries of `grahaAspects` whose `toSign` is Xs) |
 | `partialDrishti` | the grahas with an entry of `grahaAspects` on Xs with `grade < 1`, in CANON order (the seven grahas only) |
-| `sav` | `chart.ashtakavarga.sav[Xs]` (the chart's own settings) |
+| `sav` | `chart.ashtakavarga.sav[Xs]` (the chart's own settings: its `strength.ashtakavarga.bavVariant` table) |
 | `matterVarga` | §2.5 |
 | `lords` | §2.3 |
 
@@ -189,7 +436,7 @@ For each g in CANON:
 
 `reasons` holds one item per true flag, then one for a non-null `rulesDusthanaFromX`, in this order: `rules`,
 `occupies`, `nodeWithLord`, `aspects`, `conjunctLx`, `aspectsLx`, `dusthana`. `text` and `source` are §5's exact
-strings.
+strings. The `dusthana` reason also carries §5's `qualifier` (ruling C5); no other kind has that field.
 
 ### 2.5 The matter varga (x = 7 and x = 10 only)
 
@@ -327,7 +574,10 @@ maxDevDays        = max over the boundaries of max(−shiftMinusDays, shiftPlusD
   the boundaries of one MD, and of every MD whose s_b equals theirs on all of [−U, U], have the same pair (DA2-D-01:
   every boundary; DA2-D-14: the Mercury MD's against the Ketu MD's) and the same pieces.
 - Sign convention: a later trial birth moves a nakṣatra daśā's boundaries earlier (PVR §32.2.2: "subtract"), so
-  `shift_b(+U_ms) < 0` there; Chara boundaries move with the birth.
+  `shift_b(+U_ms) < 0` for a boundary whose counterpart does not jump within (0, U_ms] (no member of J_b there; under
+  `calendarYear` apart from `E_cal`'s steps of at most a day). Where it jumps, the shift at +U can be positive
+  (DA2-D-03: +5472.55 d after Yoginī's jump; DA2-D-14's Mercury–Saturn: +43816.3 d one cycle on). Chara boundaries
+  move with the birth.
 - U = 0 gives `{0, 0}` and the one piece `[0, 0]` for every boundary, and `maxDevDays = 0`.
 
 **Pieces.** The hull `[shiftMinusDays, shiftPlusDays]` is not where the period can start when its counterpart jumps
@@ -347,16 +597,20 @@ pieces(b) = the pieces of all stretches in ascending order of min, each merged w
   (DA2-D-01, D-05, D-06, D-07, D-10, T-01; DA2-D-14's Ketu boundaries) there is one piece, equal to the hull.
 - Inside a stretch the counterpart is one period whose start moves continuously and monotonically with k, except at the
   `E_cal` edges of `calendarYear`, where it steps by a day or by a zone transition (at most a day); a piece spans those
-  steps (DA2-D-05: one piece). At a member of J_b the counterpart jumps by Yoginī's 15 years (and C more when s_b
-  changes there), by C years (a change of s_b: the trial tree's first MD passes P_b's MD, or falls back to its lord a
-  cycle earlier), or by a Chara step (at least 1/144 year at depth ≤ 3, the least step of the subdivided integer
-  years); pieces that stay apart after merging are separated by spans in which the period cannot start.
-- `pieces` is not in IC's contract yet (§12 item 7); `dashaEnvelopeFrom` returns it beside the envelope, and the dump
-  writes it (§7.2).
+  steps (DA2-D-05: one piece). At a member of J_b the counterpart jumps by Yoginī's 15 years (or 21 years the other way
+  where s_b changes there too, 15 − 36), by C years (a change of s_b: the trial tree's first MD passes P_b's MD, or
+  falls back to its lord a cycle earlier), or by a Chara step (at least 1/144 year at depth ≤ 3, the least step of the
+  subdivided integer years); pieces that stay apart after merging are separated by spans in which the period cannot
+  start.
+- `pieces` is a field of each boundary row of `DashaBoundaryEnvelope` (§12 item 7, applied by INT); the dump writes it
+  (§7.2).
 
-### 3.5 The reference algorithm (exact)
+### 3.5 The reference algorithm (exact but for its stated limit)
 
-Any algorithm that returns §3.4's values conforms. This one is exact:
+Any algorithm that returns §3.4's values conforms. This one is exact except for its stated limit (below, "Finding the
+edges"): under `core.nodes.type = 'true'`, two of a node's stations, or two sign changes of a knrao speed difference
+with a node, that fall between the same two samples (so less than `CHUNK_MS`, 10 minutes, apart) are not split, and a
+cusp or a degree comparison crossed twice between them is missed (Chara only):
 
 1. **Edges.** An edge of a classification c is an integer k with −U_ms < k ≤ U_ms and `c(k) ≠ c(k − 1)` (AC §1.4.3,
    "a change at k"). For boundary b, `E_b = E_struct ∪ E_cal(b)`:
@@ -387,10 +641,12 @@ with it s_b, is constant there), so its extremes on the run are at p and q, and 
 - Nakṣatra systems: `d shift / dk × MS = a − Θ′ × ydEff < 0`, with `Θ′ = years(L0) × d(elapsed)/dt` in years per
   day. The least `Θ′` is Yoginī's Maṅgalā (1 year) at the Moon's slowest, 11.76°/day over 13.33°: 0.88 years per day
   (the time method's `1 / bhabhog` is the same bound; Aṣṭottarī's least, Sūrya's 6 years over a 4-nakṣatra group, is
-  about 1.32; the Lagna seed, at least 174°/day outside the polar rule, is ≥ 13). `ydEff ≥ 300` days (the least
-  `custom` year; `savana` 360; `trueSolarSidereal` at least 360 / 1.019 = 353; `calendarYear` 365 or 366), and `a`
-  (the slope of the year origin) is 1, or at most 1.07 for `trueSolarSidereal` (the ratio of two Sun speeds). So the
-  slope is below −250.
+  about 1.32; the Lagna seed, Viṃśottarī only, whose least lord is the Sun's 6 years, moves at least 167°/day outside
+  the polar rule, so its Θ′ is at least 6 × 167 / 13.33 ≈ 75; SWE, the least Ascendant speed at |lat| + ε_true =
+  89.99° on a 5-second grid over a day: 167.62°/day in 1900, 167.64 in 2000, 167.65 in 2100, and 220.2 at 60°).
+  `ydEff ≥ 300` days (the least `custom` year; `savana` 360; `trueSolarSidereal` at least 360 / 1.019 = 353;
+  `calendarYear` 365 or 366), and `a` (the slope of the year origin) is 1, or at most 1.07 for `trueSolarSidereal`
+  (the ratio of two Sun speeds). So the slope is below −250.
 - Chara: inside a run the signs are fixed, so `y_b(k) = y_b` and the shift is `k / 86400000` (linear), `k / 86400000`
   plus a constant between calendar edges (`calendarYear`), or the Sun-speed ratio times k (`trueSolarSidereal`, about
   0.93..1.07): strictly increasing.
@@ -400,23 +656,31 @@ with it s_b, is constant there), so its extremes on the run are at p and q, and 
   boundary β crossed between −U_ms and U_ms (counted from the index at the two ends), the edge is the least k with the
   longitude past β, by bisection on integers.
 - The other grahas and the nodes (Chara): split [−U_ms, U_ms] at the stations, the instants where the SE speed changes
-  sign, found between samples a step apart and the ends, bisected to the ms; on each monotonic piece bisect each sign
-  crossing as above. A graha stationary on a cusp may cross it twice (a retrograde re-entry), and then gives two
-  edges. The step is 1 hour for the seven grahas (their stations are days apart) and for the mean node (its speed
-  never changes sign). Under `core.nodes.type = 'true'` the true node's speed changes sign in pairs that can lie
-  minutes apart (SWE at a 1-minute step, 2000–2019: 1120 stations, 31 pairs under an hour apart, 24 under 10 minutes,
-  23 of them at the scan's own 1-minute resolution; every century 1800–2200 has pairs 1 minute apart), so the nodes'
-  step is 10 minutes (`CHUNK_MS`). A closer pair is not split, and no finite step splits them all: this is the
-  algorithm's stated limit. Between the two stations of each of those 31 pairs the node moves at most 0.00017°
-  (0.6″), so a cusp or a degree comparison crossed twice there, and missed, needs the node within 0.00017° of it.
-- The `knrao` degree comparisons: `degInSign(A) − degInSign(B)` (A, B = Ma, Ke and Sa, Ra) is the longitude
-  difference plus a constant while both signs are fixed, so it is monotonic only where the two speeds do not cross:
-  split [−U_ms, U_ms] also where `speed(A) − speed(B)` changes sign (Ketu's speed is Rāhu's; sampled and bisected as
-  the stations, the step 10 minutes when B is a true node, else 1 hour). Saturn's speed crosses the mean node's
-  −0.053°/day near each of its stations. On each piece the difference crosses 0 at most once, apart from the 30° steps
-  at a sign change of A or B, which are themselves edges; bisection on the classification then finds every flip. With
-  the true node the speed difference can change sign twice within minutes, as its own speed does, and the limit above
-  is the same: a pair of such changes closer than 10 minutes is not split.
+  sign, found between samples a step apart and the ends, bisected to the ms. A sign change is a change of the class
+  `speed < 0` (for Ma, Me, Ju, Ve and Sa astro-core's `retrograde`, AC §7.1; for Rāhu the sign of its speed, not its
+  reported `retrograde`, which `nodes.alwaysRetrograde`, true by default, holds true whatever the speed, AC §3.2; a
+  speed of exactly 0 is not in the class), and the station is the least ms with the later class: a speed that falls
+  through 0 at exactly k gives k + 1, one that rises through 0 at exactly k gives k (§9 item 2's synthetic node: 900000
+  and 2700001). The grahas scanned are Ma, Me, Ju, Ve, Sa and Rāhu: the Sun's and the Moon's speeds never change sign,
+  and Ketu's speed is Rāhu's (astro-core §3.1), so its stations are Rāhu's. On each monotonic piece bisect each sign
+  crossing as above. A graha stationary on a cusp may cross it twice (a retrograde re-entry), and then gives two edges.
+  The step is 1 hour for Ma, Me, Ju, Ve and Sa (their stations are days apart) and for the mean node (its speed never
+  changes sign). Under `core.nodes.type = 'true'` the true node's speed changes sign in pairs that can lie minutes apart
+  (SWE at a 1-minute step, 2000–2019: 1120 stations, 31 pairs under an hour apart, 24 under 10 minutes, 23 of them at
+  the scan's own 1-minute resolution; every century 1800–2200 has pairs 1 minute apart), so the nodes' step is 10
+  minutes (`CHUNK_MS`). Two stations between the same two samples (so less than 10 minutes apart) are not split, while a
+  pair with a sample between them is split however close they are; no finite step splits them all: this is the
+  algorithm's stated limit. Between the two stations of each of those 31 pairs the node moves at most 0.00017° (0.6″),
+  so a cusp or a degree comparison crossed twice there, and missed, needs the node within 0.00017° of it.
+- The `knrao` degree comparisons: `degInSign(A) − degInSign(B)` (A, B = Ma, Ke and Sa, Ra) is the longitude difference
+  plus a constant while both signs are fixed, so it is monotonic only where the two speeds do not cross: split [−U_ms,
+  U_ms] also where `speed(A) − speed(B)` changes sign (Ketu's speed is Rāhu's; sampled and bisected as the stations, the
+  class `speed(A) − speed(B) < 0`, the step 10 minutes when B is a true node, else 1 hour). Saturn's speed crosses the
+  mean node's −0.053°/day near each of its stations. On each piece the difference crosses 0 at most once, apart from the
+  30° steps at a sign change of A or B, which are themselves edges; bisection on the classification then finds every
+  flip. With the true node the speed difference can change sign twice within minutes, as its own speed does, and the
+  limit above is the same: a pair of such changes between the same two samples (so less than 10 minutes apart) is not
+  split.
 - Under `balanceMethod = 'time'` the Moon's nakṣatra edges are the same; `elapsed(k)` uses the trial instant and the
   nakṣatra's own ingress and egress (DS §1.3). One run of `E_struct` is one nakṣatra (or Abhijit part), so its
   ingress and egress are found once, at the run's instant nearest 0 (0 itself, else e for k > 0 and e − 1 for k < 0),
@@ -450,7 +714,7 @@ and `A(0) = jd(k)`; under the premise they are bit-identical to the tree model D
 | Polar, Moon seed | Computed (the Moon is monotonic at any latitude, AC §1.4.4): DA2-D-07 |
 | Polar, Lagna seed or Chara | INVALID_INPUT (§3.1 item 2) |
 | Unknown time | INVALID_INPUT (§3.1 item 1); DA2-D-09 |
-| A nakṣatra edge within ±U | Θ continuous for Viṃśottarī and Aṣṭottarī; Yoginī's jump at Revatī/Aśvinī moves every boundary by about 15 years on one side: two pieces (DA2-D-03) |
+| A nakṣatra edge within ±U | Θ continuous for Viṃśottarī and Aṣṭottarī; Yoginī's jump at Revatī/Aśvinī moves every boundary on one side by 15 years (later after the forward jump, earlier after the backward one), or by 21 years the other way where s_b changes with it (r_b 6 and 7, Bhrāmarī and Bhadrikā, after the forward jump; r_b 0 and 1 after the backward one; §3.3): two pieces (DA2-D-03) |
 | The trial tree's first MD passes P_b's MD within ±U (a nakṣatra edge; the Moon seed near the end of its nakṣatra, or the Lagna seed with U of hours) | the counterpart is the trial tree's period of P_b's cycle, about C years later (`s_b`, §3.3): two pieces (DA2-D-14; DA2-D-13 at U = 4 h, where they merge into one at 6 h) |
 | Time method, an egress root that rounds onto `jd(e − 1)` | `elapsed` 1 at that anchor, a value, never a refusal (§3.5; DA2-D-10) |
 | A sign edge of the Lagna within ±U (Chara) | the MD sequence restarts from the new Lagna sign; each MD's counterpart is found by cycle and key, and most boundaries have two pieces (DA2-D-04) |
@@ -503,15 +767,15 @@ validator IC §6: `depth` an integer 1..5; the window as above).
 ## 5. Output (exact strings)
 
 ```ts
-// IC §4, unchanged
+// IC §4; each reason is { kind, text, source }, and a `dusthana` reason also has `qualifier` (below; ruling C5)
 interface BhavaLinks { reference: 'lagna' | 'moon'; houses: BhavaLinkX[]; coLordVariant: string; source: string }
 ```
 
 `coLordVariant`: `parashariSingle`.
 
 `source` (UTF-8; `ā` U+0101, `ṛ` U+1E5B, `ṣ` U+1E63, `ṭ` U+1E6D, `–` U+2013, no other non-ASCII character):
-- `reference = 'lagna'`: `lords BPHS 4.6–4.24; dṛṣṭi BPHS 26.2–5; nodes BPHS 34.16; 6/8/12 counted from the bhāva PD 15.4, 15.7, 15.20, with the graha in it PD 15.5; matter varga BPHS 7.1–8`
-- `reference = 'moon'`: `BPHS 74.5–9 (from the Candra lagna); lords BPHS 4.6–4.24; dṛṣṭi BPHS 26.2–5; nodes BPHS 34.16; 6/8/12 counted from the bhāva PD 15.4, 15.7, 15.20, with the graha in it PD 15.5; matter varga BPHS 7.1–8`
+- `reference = 'lagna'`: `lords BPHS 4.6–4.24; dṛṣṭi BPHS 26.2–5; nodes BPHS 34.16; 6/8/12 counted from the bhāva PD 15.4, 15.7, 15.20, with the graha in it PD 15.5, the 6th and 8th lords and the 8th lord's exceptions BPHS 34.2–7; matter varga BPHS 7.1–8`
+- `reference = 'moon'`: `BPHS 74.5–9 (from the Candra lagna); lords BPHS 4.6–4.24; dṛṣṭi BPHS 26.2–5; nodes BPHS 34.16; 6/8/12 counted from the bhāva PD 15.4, 15.7, 15.20, with the graha in it PD 15.5, the 6th and 8th lords and the 8th lord's exceptions BPHS 34.2–7; matter varga BPHS 7.1–8`
 
 `matterVarga.source`: §2.5's two strings (`ṃ` U+1E43, `ś` U+015B).
 
@@ -526,15 +790,114 @@ which `Rāhu` carries `ā` U+0101; `{x}` the decimal x; `{R}` `the Lagna` or `th
 | `aspects` | `{G} aspects house {x} from {R}` | `BPHS 26.2–5` for the seven; `drishti.nodes: <value> (jaimini-misc §4.1)` for Ra and Ke, `<value>` the setting (`seventhOnly`, `jupiterLike`) |
 | `conjunctLx` | `{G} is with {L}, lord of house {x} from {R}` | `conjunct, same sign (astro-core §5.2)` |
 | `aspectsLx` | `{G} aspects {L}, lord of house {x} from {R}` | as `aspects` |
-| `dusthana` | `{G} rules the {k} from house {x}` | `lordship alone (IR-DA §10 Q3); counted from the bhāva PD 15.4, 15.7, 15.20`; when `occupies` also holds, `PD 15.5: with the graha in the bhāva; counted from the bhāva PD 15.4, 15.7, 15.20` |
+| `dusthana` | `{G} rules the {k} from house {x}` | one of seven, by the order below the table: 1. `BPHS 34.2–7: the exception for the Sun or the Moon as 8th lord; counted from the bhāva PD 15.4, 15.7, 15.20`; 2. `BPHS 34.2–7: the exception for an 8th lord that also rules the 1st, 5th or 9th from the bhāva; counted from the bhāva PD 15.4, 15.7, 15.20`; 3. `PD 15.5: with the graha in the bhāva; counted from the bhāva PD 15.4, 15.7, 15.20`; 4. `BPHS 34.2–7: the lord of the 6th; counted from the bhāva PD 15.4, 15.7, 15.20`; 5. `BPHS 34.2–7: an 8th lord that also rules the 3rd, 7th or 11th from the bhāva; counted from the bhāva PD 15.4, 15.7, 15.20`; 6. `lordship alone (IR-DA §10 Q3); counted from the bhāva PD 15.4, 15.7, 15.20`; 7. `PD 15.1 against PD 15.5: the bhāva's own lord in the bhāva (IR-DA §10 Q3); counted from the bhāva PD 15.4, 15.7, 15.20` with `rules`, `BPHS 34.2–7 against PD 15.5: a lord of the 5th or 9th from the bhāva in the bhāva (IR-DA §10 Q3); counted from the bhāva PD 15.4, 15.7, 15.20` without it |
 
-Example (DA1-D-01, x = 10, Jupiter): `Jupiter occupies house 10 from the Lagna`, `Jupiter aspects Mars, lord of house
-10 from the Lagna`, `Jupiter rules the 12th from house 10` (source `PD 15.5: with the graha in the bhāva; counted from
-the bhāva PD 15.4, 15.7, 15.20`: the 12th lord from the 10th sits in the 10th, PD 15.5's second clause). Mars's
-`Mars rules the 8th from house 10` has the first source: Mars is in Leo, not in the 10th.
+Example (DA1-D-01, x = 10, Aries, Jupiter): `Jupiter occupies house 10 from the Lagna`, `Jupiter aspects Mars, lord of
+house 10 from the Lagna`, `Jupiter rules the 12th from house 10` (source `BPHS 34.2–7 against PD 15.5: a lord of the 5th
+or 9th from the bhāva in the bhāva (IR-DA §10 Q3); …`, string 7's form for a lord that does not rule the bhāva: the 12th
+lord from the 10th sits in the 10th, PD 15.5's second clause, and also rules Sagittarius, the 9th, a koṇa, whose lord
+BPHS 34.2–7 calls auspicious; BPHS 34.19–22's Meṣa line names Jupiter among the auspicious). Mars's `Mars rules the 8th
+from house 10` has the exception's source `BPHS 34.2–7: the exception for an 8th lord that also rules the 1st, 5th or
+9th from the bhāva; …`: Mars rules Aries itself (BPHS 34.19–22's Meṣa line). Mercury's `Mercury rules the 6th from house
+10` (Virgo; Mercury is in Leo and also rules Gemini, the 3rd) cites `BPHS 34.2–7: the lord of the 6th; …`. On the same
+chart x = 7, Capricorn: `Sun rules the 8th from house 7`, the Sun's exception, and `Jupiter rules the 12th from house
+7`, lordship alone (Jupiter is in Aries); x = 2, Leo: `Jupiter rules the 8th from house 2`, Jupiter also ruling
+Sagittarius, the 5th from Leo; x = 5, Scorpio: `Mars rules the 6th from house 5`, Mars also ruling Scorpio, the 1st, and
+in Leo: lordship alone (step 5; BPHS 34.35–36's Vṛścika line calls Mars neutral); x = 1, Cancer: `Saturn rules the 8th
+from house 1`, an 8th lord that also rules the 7th, Capricorn (BPHS 34.2–7: "specifically harmful"), and `Jupiter rules
+the 6th from house 1`, Jupiter also ruling Pisces, the 9th, and in Aries: lordship alone (step 5; BPHS 34.27–28's Karka
+line names Jupiter among the auspicious). On DA1-D-03 (the polar state): x = 11, Taurus: `Venus rules the 6th from house
+11`, Venus being Taurus's own lord and in Taurus: PD 15.1 against PD 15.5 (step 3, string 7's form for the bhāva's own
+lord; under `'moon'` the same bhāva is x = 3); x = 9, Pisces: `Saturn rules the 12th from house 9`, Saturn also ruling
+Capricorn, the 11th, and in Pisces: `PD 15.5: with the graha in the bhāva; …` (step 4).
 
-PD 15.5 says "or is occupied by the lord of any of these three": the harm it states needs the lord of the 6th, 8th or
-12th from the bhāva **in** the bhāva. The reason cites it only then; lordship alone is the rail's own design (§10 Q3).
+The source is the first step that applies, in this order (the number after the colon is the string's in the table's
+cell):
+1. k = 8 and g is the Sun or the Moon: 1, the Sun's or the Moon's exception;
+2. k = 8 and `LORD[(Xs + j − 1) mod 12] = g` for some j ∈ {1, 5, 9}: 2, the koṇa exception (j = 1 is `rules`);
+3. k ∈ {6, 12}, `occupies` and `LORD[(Xs + j − 1) mod 12] = g` for some j ∈ {1, 5, 9}: 7, in its form by `rules`;
+4. `occupies`: 3, PD 15.5;
+5. k = 6 and `LORD[(Xs + j − 1) mod 12] = g` for some j ∈ {1, 5, 9}: 6, lordship alone (DISPUTED, §10 Q3);
+6. k = 6: 4, BPHS 34.2–7's 6th lord;
+7. k = 8: 5, BPHS 34.2–7's 8th lord that also rules the 3rd, 7th or 11th from the bhāva;
+8. k = 12: 6, lordship alone.
+The two exceptions never meet (the Sun and the Moon rule one sign each). Step 3's string 7 takes its form from the
+entry's `rules` (ruling C54): with it (j = 1), the graha is the bhāva's own lord, which PD 15.1 names in its own words
+("their own lords"), and the source is PD 15.1 against PD 15.5; without it (j = 5 or 9), the graha is the lord of a
+koṇa, which BPHS 34.2–7 names ("The Lord of a Kon will give auspicious results"), and the source is BPHS 34.2–7 against
+PD 15.5. Step 3 (DISPUTED, §10 Q3) holds for ten signs Xs, for one graha each, a 6th or 12th lord from Xs that also
+rules the 1st, 5th or 9th from it: the bhāva's own lord, Venus (Ta, and Li the 6th) for Ta, Mars (Sc, and Ar the 6th)
+for Sc, Saturn (Aq, and Cp the 12th) for Aq; the lord of its 5th or 9th, Jupiter (Pi the 12th, Sg the 9th) for Ar, Venus
+(Ta the 12th, Li the 5th) for Ge, Jupiter (Sg the 6th, Pi the 9th) for Cn, Saturn (Aq the 6th, Cp the 5th) for Vi,
+Mercury (Vi the 12th, Ge the 9th) for Li, Mars (Sc the 12th, Ar the 5th) for Sg, Mercury (Ge the 6th, Vi the 9th) for
+Cp. For Le and Pi neither lord rules a koṇa from Xs. The own lord also rules the 8th only for Ar (Mars) and Li (Venus):
+step 2's exception. Step 5 holds for five signs Xs, the 6th lord and the koṇa it also rules being Venus and the 1st for
+Ta, Jupiter and the 9th for Cn, Saturn and the 5th for Vi, Mars and the 1st for Sc, Mercury and the 9th for Cp; in the
+bhāva the same lord is step 3's, so a 6th lord that also rules a koṇa is `'disputed'` wherever it sits. Every 8th lord
+that reaches step 7 rules the 3rd, 7th or 11th from the bhāva as its other sign, so step 7 asks only k = 8. By the lord
+table the 8th sign from Xs and the other sign of its lord are: Sc and Ar (the 1st) for Xs = Ar, Cp and Aq (the 9th) for
+Ge, Pi and Sg (the 5th) for Le, Ta and Li (the 1st) for Li, Vi and Ge (the 5th) for Aq; Sg and Pi (the 11th) for Ta, Aq
+and Cp (the 7th) for Cn, Ar and Sc (the 3rd) for Vi, Ge and Vi (the 11th) for Sc, Li and Ta (the 3rd) for Pi; Cn (the
+Moon) for Sg and Le (the Sun) for Cp. PD 15.5 says "or is occupied by the lord of any of these three": the harm it
+states needs the lord of the 6th, 8th or 12th from the bhāva **in** the bhāva. The reason cites it only then, and not
+where BPHS 34 makes that 8th lord an exception, nor where PD 15.1 names the same graha in the same place for the bhāva's
+good results as its own lord, or BPHS 34.2–7 calls its lordship auspicious as the lord of the bhāva's 5th or 9th, a koṇa
+(step 3). Outside 15.5, BPHS 34.2–7 states the harm of the 6th lord and of the 8th lord by lordship alone (§0), from the
+Lagna, and the reason applies it from the bhāva, except to a 6th lord that also rules a koṇa. For that lord, and for the
+12th lord, whose effects BPHS 34.2–7 makes depend on association, lordship alone is the rail's own design (DISPUTED, §10
+Q3).
+
+The `dusthana` reason has a fourth field, `qualifier` (ruling C5), set by its string: 1 `'excepted'`, 2 `'excepted'`, 3
+`null`, 4 `null`, 5 `null`, 6 `'disputed'`, 7 `'disputed'`. No other kind has the field. `'excepted'` marks an 8th lord
+that BPHS 34.2–7 excepts (steps 1 and 2); `'disputed'` marks a placement or a lordship on which the sources disagree
+(steps 3, 5 and 8: in the bhāva, a 6th or 12th lord that also rules the 1st, 5th or 9th from it, which PD 15.5 names for
+the bhāva's annihilation and PD 15.1, as its own lord, or BPHS 34.2–7, as the lord of its 5th or 9th, for good results;
+by lordship alone, a 6th lord that also rules a koṇa and the 12th lord, neither in the bhāva; §10 Q3); `null` marks a
+harm a source states for that lord (PD 15.5, BPHS 34.2–7's 6th and 8th lords: steps 4, 6 and 7). A `'disputed'` reason
+is step 3's exactly when the entry's `occupies` holds, and lordship alone (step 5 or 8) exactly when it does not. Step
+3's source names PD 15.1 exactly when the entry's `rules` also holds, and BPHS 34.2–7 exactly when it does not (string
+7's two forms). A 6th or 12th lord in the bhāva that rules no koṇa from it cites PD 15.5 and takes `null`: it is neither
+the bhāva's own lord, which PD 15.1 names, nor the lord of a koṇa, which BPHS 34.2–7 names; PD 15.1's "planets owning
+benefic Bhavas" does not say which bhāvas are benefic, and BPHS 34.2–7 judges a kendra's lord by the graha's nature
+("Benefics, owning Kendras, will not give benefic effects"), which the qualifier does not read (§10 Q3's other
+readings). The qualifier reads lordships and signs only: neither PD 15.5's next sentence (a benefic's aspect on the
+bhāva) nor PD 15.1's conditions (no malefic's association or aspect; not eclipsed) change it, and the row's
+`fullDrishti` and `partialDrishti` show the aspects (§10 Q3's other readings). In the examples above: on x = 10 Jupiter
+disputed, Mars excepted, Mercury null; on x = 7 the Sun excepted, Jupiter disputed; on x = 2 Jupiter excepted; on x = 5
+Mars disputed; on x = 1 Saturn null, Jupiter disputed; on DA1-D-03's x = 11 Venus disputed; on DA1-D-03's x = 9 Saturn
+null.
+
+T1-02 draws the rail for every `rulesDusthanaFromX` and marks it by `qualifier`; the renderer never parses `source`
+(C5). The words after the rail's sentence in its title, its spoken list and Copy as text name the book that names the
+graha, never a developer id (rulings C31 and C54; citations in Latin digits, C23): `excepted (BPHS 34.2–7)` for
+`'excepted'`; for `'disputed'`, by the entry's `occupies` and `rules`, `disputed (PD 15.1 against PD 15.5)` with both
+(step 3, the bhāva's own lord), `disputed (BPHS 34.2–7 against PD 15.5)` with `occupies` and without `rules` (step 3,
+the lord of the bhāva's 5th or 9th), and `disputed (lordship alone)` without `occupies` (steps 5 and 8, the graha
+outside the bhāva). A `'disputed'` reason never has k = 8 (steps 3, 5 and 8 ask k ∈ {6, 12}, k = 6 and k = 12), so the
+title spells out the readings in words by `occupies`, `rules` and k alone, in four fixed sentences (C31, C54). Each
+sentence reports what a book says under its citation, with the book's own conditions and the sentences of the same verse
+that bear on this graha (PD 15.1's malefic owner, PD 15.5's benefic aspect, BPHS 34.2–7's 6th and 12th lords), says the
+graha's lordships are counted from the bhāva where the book counts from the Lagna, never puts this spec's reading under
+a book's citation (PD 15.1 does not say which bhāvas are benefic; the koṇa is BPHS 34.2–7's word), and adds no verdict
+of its own.
+- with `occupies` and `rules` (step 3, the bhāva's own lord): `PD 15.1 names a bhāva's own lord in that bhāva for its
+  good results if the bhāva is free from malefics' association and aspect, says the same of a malefic that owns the
+  bhāva, and asks that the planet be neither in depression, eclipsed nor in an inimical sign; PD 15.5 names the lord of
+  a bhāva's 6th, 8th or 12th, in that bhāva, for its annihilation, and a benefic's aspect on such a bhāva for its
+  flourishing. This graha is the bhāva's own lord, in it, and rules the 6th or 12th counted from it.`
+- with `occupies`, without `rules` (step 3, the lord of the bhāva's 5th or 9th): `BPHS 34.2–7 says the lord of a koṇa
+  (the 1st, 5th or 9th) gives auspicious results and the 6th lord evil ones, and makes the 12th lord's effects depend on
+  its association; PD 15.5 names the lord of a bhāva's 6th, 8th or 12th, in that bhāva, for its annihilation, and a
+  benefic's aspect on such a bhāva for its flourishing. This graha is in the bhāva and, counted from it, rules both its
+  5th or 9th and its 6th or 12th.`
+- without `occupies`, k = 6 (step 5): `BPHS 34.2–7 says the lord of a koṇa (the 1st, 5th or 9th) gives auspicious
+  results and the 6th lord evil ones, and this graha is both, counted from the bhāva; BPHS 34's lines for each Lagna
+  differ, so the rail shows the lordship alone.`
+- without `occupies`, k = 12 (step 8): `BPHS 34.2–7 makes the 12th lord's effects depend on its association; the rail
+  shows the lordship alone.`
+In the examples: x = 10 Jupiter `disputed (BPHS 34.2–7 against PD 15.5)` with the second sentence; x = 7 Jupiter
+`disputed (lordship alone)`, k = 12; x = 5 Mars and x = 1 Jupiter `disputed (lordship alone)`, k = 6; DA1-D-03's x = 11
+Venus `disputed (PD 15.1 against PD 15.5)` with the first.
 
 No text carries a degree, a strength or a verdict ("harmed", "strong"); T1-02 draws the tiers, and the words stay
 counts and lordships.
@@ -554,7 +917,10 @@ DA2 and DA3 return numbers and the existing `DashaPeriod` shape; they have no st
     `expandDasha({parent, depth: 1, jdBirthUt, settings, geo, calendarZone}, eph)`;
   - `dashaBoundaryEnvelope(req, opts)` computes the chart, lists the boundaries (§3.2) and evaluates §3.5. Per trial
     offset it needs only the seed (one Moon or Lagna position, and for the time method the nakṣatra's ingress and
-    egress) or, for Chara, the ten signs and the two degree comparisons; it never builds a whole trial chart.
+    egress) or, for Chara, the ten signs and the two degree comparisons; it never builds a whole trial chart. Chara's
+    `E_struct` is the pure `charaEdges(sky: SkyAt, settings, uMs, signal?)`, `SkyAt` being a longitude and a speed per
+    body and k, on the split points `charaSplits(speed, uMs, trueNodes, knrao, signal?)` (§3.5); both are exported
+    for §9's synthetic skies.
 - `src/engine/dumpExt/{bhavaLinks,dashaWindow}.ts` (IC §13) call the same pure functions on the dump case's chart.
 - Nothing in the renderer: T1-02 receives these records through IPC (D24).
 
@@ -567,7 +933,8 @@ DA2 and DA3 return numbers and the existing `DashaPeriod` shape; they have no st
 Optional top-level key `"bhava-links-ext"` of each case object in the canonical dump (IC §13; the case's input, ΔT
 fixing and settings). TypeScript: `src/engine/dumpExt/bhavaLinks.ts` `bhavaLinksExtDump`. Python:
 `oracle/py/bhava_links.py` `bhava_links_ext(case)`, from the oracle's own positions and Lagna (`astro.positions`),
-varga signs (`vargas.varga_sign`) and SAV (`strength.ashtakavarga`); it reads nothing from the TypeScript side.
+varga signs (`vargas.varga_sign`) and SAV (`strength.ashtakavarga`, under the case's
+`strength.ashtakavarga.bavVariant`, §2.2); it reads nothing from the TypeScript side.
 
 ```
 "bhava-links-ext": { "lagna": Record, "moon": Record }
@@ -577,13 +944,17 @@ Record = {
     "x", "sign", "lord", "lord_sign", "lord_house", "house_from_lagna", "occupants", "full_drishti", "partial_drishti",
     "sav",
     "matter_varga": null | { "varga", "ref_sign", "x_sign", "lord", "lord_sign", "house", "source" },
-    "lords": { "<g>": [ rules, occupies, node_with_lord, aspects, conjunct_lx, aspects_lx, dusthana ] }
+    "lords": { "<g>": [ rules, occupies, node_with_lord, aspects, conjunct_lx, aspects_lx, dusthana, dusthana_source ] }
   } ]
 }
 ```
-- Keys in exactly this order; `lords` keys in CANON order, only the grahas with an entry (§2.3); the seven flags are
-  booleans and `dusthana` is 6, 8, 12 or `null`. Every value is an integer, a boolean, a string or `null`, compared
-  exactly. The reason texts are not dumped; §9 checks them against §5.
+- Keys in exactly this order; `lords` keys in CANON order, only the grahas with an entry (§2.3); the six flags are
+  booleans, `dusthana` is 6, 8, 12 or `null`, and `dusthana_source` is the number (1 to 7) of §5's string that the
+  `dusthana` reason cites as its `source`, `null` exactly when `dusthana` is `null`; string 7's form is the entry's
+  `rules`, its first element (ruling C54). Every value is an integer, a boolean, a string or `null`, compared exactly.
+  The reasons' `text` and `source` are not dumped (§9 checks them against §5 in both twins); `dusthana_source` names the
+  `dusthana` reason's source, and with it its `qualifier` (§5: a function of the string), so the cross-check compares
+  the rail's mark (ruling C5) between the twins.
 - An occupant order that differs because two grahas of one sign are within the two sides' longitude difference is a
   mismatch, not tolerated (as OV §7).
 - A case with an unknown time is not a dump case (IC §13), so no section is refused.
@@ -614,7 +985,8 @@ Win = [ { "path": [key], "start_jd", "end_jd", "before_birth", "zero_length" } ]
   circular). The 1e-5 d matches compare.py's `_jd` default and DS §1.2.1's `trueSolarSidereal` gate; two sides that
   agree on `edges_ms` agree on the extremes to well under 1e-5 d (a 1e-9° seed difference moves Θ by about 5e-7 d).
 - Variant sweeps (IR-DA's own new files): `oracle/variants/bhavaLinks.json` (sections `["bhava-links-ext"]`; patches
-  `jaimini.drishti.nodes` `none` and `jupiterLike`, `core.ayanamsa.mode` `RAMAN`) and `oracle/variants/dashaWindow.json`
+  `jaimini.drishti.nodes` `none` and `jupiterLike`, `core.ayanamsa.mode` `RAMAN`, `strength.ashtakavarga.bavVariant`
+  `bphsLiteralText` and `varahamihira`) and `oracle/variants/dashaWindow.json`
   (sections `["dasha-window-ext"]`; patches `dasha.yearLength` `savana`, `calendarYear`, `trueSolarSidereal`;
   `dasha.balanceMethod` `time`; `dasha.vimshottari.seed` `lagna`; `dasha.vimshottari.startStar` 4;
   `dasha.ashtottari.nakshatraScheme` `bphs28Abhijit`; `dasha.chara.variant` `bphs`; `dasha.chara.secondCycle`
@@ -651,16 +1023,21 @@ Lagna Cn; Su Ta, Mo Le, Ma Ge, Me Ar, Ju Sc, Ve Ge, Sa Sg, Ra Vi, Ke Pi. `'lagna
   Me {occupies **[P]**, d 6}; Ju {d 12}; Ve {conjunctLx}; Sa {aspectsLx} (Sg to Ge, the 7th). `matterVarga` D10
   {Ar, Cp, Sa, Ar, 1} (derived).
 - x = 12: `sign` Ge; `lord` Me, `lordSign` Ar, `lordHouse` 10 **[P]**; `occupants` [Ve, Ma]; `fullDrishti` [Sa];
-  `partialDrishti` [Me, Ju] (Ar to Ge the 3rd, ¼; Sc to Ge the 8th, ¾). `lords`: Ma {occupies, d 6}; Me {rules};
-  Ve {occupies, d 12}; Sa {aspects, d 8}. Mars in Gemini is the other half of the stated exchange.
+  `partialDrishti` [Me, Ju] (Ar to Ge the 3rd, ¼; Sc to Ge the 8th, ¾). `lords`: Ma {occupies, d 6}; Me {rules}; Ve
+  {occupies, d 12}; Sa {aspects, d 8}. Mars in Gemini is the other half of the stated exchange. Venus's `dusthana`
+  reason (Ta, the 12th from Ge; Venus also rules Li, the 5th) is §5's step 3, BPHS 34.2–7 against PD 15.5 (string 7
+  without `rules`), `'disputed'`; Mars's (Sc, the 6th; Mars also rules Ar, the 11th) is step 4, PD 15.5, `null`
+  (derived).
 
 **DA1-P-R10** (published; Raman Chart 10; E10b-P-R10, its own ayanāṃśa; claims as quoted in OV §8.1: "In the above
 chart Chandra Mangala Yoga has taken place in Scorpio the 9th from Lagna."; "Mars is in his own house and the Moon is
 in debilitation"). Lagna Pi; Su Le, Mo Sc, Ma Sc, Me Vi, Ju Cp, Ve Vi, Sa Le, Ra Ta, Ke Sc. `'lagna'`:
-- x = 9: `sign` Sc; `lord` Ma, `lordSign` Sc **[P]**, `lordHouse` 9 **[P]**; `occupants` [Ma, Mo, Ke];
-  `fullDrishti` [Ra]; `partialDrishti` [Su, Me, Ve, Sa]. `lords`: Mo {occupies **[P]**, conjunctLx **[P]**}; Ma
-  {rules **[P]**, occupies **[P]**, d 6}; Me {d 8}; Ve {d 12}; Ra {aspects, aspectsLx}; Ke {occupies, nodeWithLord}
-  (text: BPHS 34.16 applied).
+- x = 9: `sign` Sc; `lord` Ma, `lordSign` Sc **[P]**, `lordHouse` 9 **[P]**; `occupants` [Ma, Mo, Ke]; `fullDrishti`
+  [Ra]; `partialDrishti` [Su, Me, Ve, Sa]. `lords`: Mo {occupies **[P]**, conjunctLx **[P]**}; Ma {rules **[P]**,
+  occupies **[P]**, d 6}; Me {d 8}; Ve {d 12}; Ra {aspects, aspectsLx}; Ke {occupies, nodeWithLord} (text: BPHS 34.16
+  applied). Mars's `dusthana` reason (Ar, the 6th from Sc) is §5's step 3, PD 15.1 against PD 15.5 (string 7 with
+  `rules`), `'disputed'`: "Mars is in his own house" **[P]** is the placement PD 15.1 names, the bhāva's own lord in it
+  (derived from the [P] entries).
 - x = 2: `sign` Ar; `lord` Ma (Sc, `lordHouse` 9); `occupants` []; `fullDrishti` []; `partialDrishti` [Su, Me, Ju, Ve,
   Sa]. `lords`: Mo {conjunctLx}; Ma {rules, d 8}; Me {d 6}; Ju {d 12}; Ra {aspectsLx}; Ke {nodeWithLord}. Ketu links
   to the 2nd only through BPHS 34.16 (Ketu with Mars, lord of Aries): the vector for `nodeWithLord` without
@@ -671,7 +1048,10 @@ Mercury is in the 8th from the Moon"). Lagna Li; Su Vi, Mo Cp, Ma Sc, Me Le, Ju 
 `'moon'` (R = Cp):
 - x = 7: `sign` Cn; `lord` Mo (Cp, `lordHouse` 1); `houseFromLagna` 10; `occupants` [Ju] **[P]**; `fullDrishti` [Mo];
   `partialDrishti` [Ma, Sa]. `lords`: Mo {rules, aspects}; Me {d 12}; Ju {occupies **[P]**, aspectsLx, d 6}; Sa {d 8}.
-  `matterVarga` D9 {refSign Ar, xSign Li, lord Ve, lordSign Ta, house 2} (derived).
+  `matterVarga` D9 {refSign Ar, xSign Li, lord Ve, lordSign Ta, house 2} (derived). Jupiter's `dusthana` reason (Sg, the
+  6th from Cn; Jupiter also rules Pi, the 9th) is §5's step 3, BPHS 34.2–7 against PD 15.5 (string 7 without `rules`),
+  `'disputed'`: "Jupiter is exalted in the 7th" **[P]** puts the lord of the 9th from the bhāva in it, BPHS 34.2–7's
+  lord of a koṇa, counted from the bhāva (§0, [IMPL]; derived from the [P] entries).
 - x = 8: `sign` Le; `lord` Su (Vi, `lordHouse` 9); `houseFromLagna` 11; `occupants` [Me] **[P]**; `fullDrishti` [];
   `partialDrishti` [Mo, Ma, Sa]. `lords`: Su {rules}; Mo {d 12}; Me {occupies **[P]**}; Ju {d 8}; Ve {conjunctLx};
   Sa {aspectsLx (Sg to Vi, the 10th), d 6}.
@@ -682,11 +1062,13 @@ Mercury is in the 8th from the Moon"). Lagna Li; Su Vi, Mo Cp, Ma Sc, Me Le, Ju 
 Lagna Cn 109.40°; Su Le 125.64°, Mo Cn 108.88°, Ma Le 126.40°, Me Le 128.42°, Ju Ar 6.03°, Ve Le 125.56°, Sa Sc
 230.85°, Ra Pi 340.42°, Ke Vi 160.42° (truncated, as OV §8.2). D9: Lagna Sg (floor(109.40 × 9 / 30) = 32, 32 mod 12 =
 8), Moon Sg; D10: Lagna Vi (Cn is even: from its 9th, Pi, plus floor(19.40 / 3) = 6), Moon Vi. `'lagna'`:
-- x = 10: Ar; `lord` Ma (Le, `lordHouse` 2); `occupants` [Ju]; `fullDrishti` []; `partialDrishti` [Su, Mo, Ma, Me,
-  Ve]. `lords`: Su {conjunctLx}; Ma {rules, d 8}; Me {conjunctLx, d 6}; Ju {occupies, aspectsLx (Ar to Le, the 5th),
-  d 12}; Ve {conjunctLx}; Sa {aspectsLx (Sc to Le, the 10th)}. `matterVarga` D10 {refSign Vi, xSign Ge, lord Me,
-  lordSign Li (Le is odd: from itself, plus floor(8.42 / 3) = 2), house 2}. T1-02's own example reads off this row:
-  the 10th lord Mars in the 2nd, Jupiter in the 10th, Venus and Mercury with its lord.
+- x = 10: Ar; `lord` Ma (Le, `lordHouse` 2); `occupants` [Ju]; `fullDrishti` []; `partialDrishti` [Su, Mo, Ma, Me, Ve].
+  `lords`: Su {conjunctLx}; Ma {rules, d 8}; Me {conjunctLx, d 6}; Ju {occupies, aspectsLx (Ar to Le, the 5th), d 12};
+  Ve {conjunctLx}; Sa {aspectsLx (Sc to Le, the 10th)}. `matterVarga` D10 {refSign Vi, xSign Ge, lord Me, lordSign Li
+  (Le is odd: from itself, plus floor(8.42 / 3) = 2), house 2}. T1-02's own example reads off this row: the 10th lord
+  Mars in the 2nd, Jupiter in the 10th, Venus and Mercury with its lord. The `dusthana` reasons (§5): Jupiter, the 12th
+  lord (Pi) that also rules Sg, the 9th, in Aries, step 3, BPHS 34.2–7 against PD 15.5 (string 7 without `rules`),
+  `'disputed'`; Mars, step 2, `'excepted'`; Mercury, step 6, BPHS 34.2–7's 6th lord, `null`.
 - x = 7: Cp; `lord` Sa (Sc, `lordHouse` 5); `occupants` []; `fullDrishti` [Mo, Sa]; `partialDrishti` [Ju]. `lords`:
   Su {d 8}; Mo {aspects}; Ma {aspectsLx (Le to Sc, the 4th)}; Me {d 6}; Ju {d 12}; Sa {rules, aspects}.
   `matterVarga` D9 {refSign Sg, xSign Ge, lord Me, lordSign Ge (floor(128.42 × 9 / 30) = 38, 38 mod 12 = 2), house 7}.
@@ -709,6 +1091,24 @@ Ma Aq, Me Sg 248.03°, Ju Ar 1.39°, Ve Sc, Sa Ar 16.54°, Ra Cn, Ke Cp.
 Me Ta, Ju Sc, Ve Ta, Sa Pi, Ra Li, Ke Ar. `'lagna'`, x = 10: Ar; `lord` Ma (Le, 2); `occupants` [Ke]; `fullDrishti`
 [Ra]; `partialDrishti` [Ma]. `lords`: Ma {rules, d 8}; Me {d 6}; Ju {d 12}; Ra {aspects}; Ke {occupies}.
 `matterVarga` D10 {Ta, Aq, Sa, Sc, 7}.
+- `'lagna'`, x = 11 (SWE, Lahiri, mean node, JD 2449889.5625, truncated: Su 65.445°, Ma 139.204°, Me 46.561°, Ju
+  224.328°, Ve 48.846°, Sa 330.760°, Mo 348.813°, Ra 188.912°): Ta; `lord` Ve (Ta, `lordHouse` 11); `houseFromLagna` 11;
+  `occupants` [Me, Ve]; `fullDrishti` [Ju, Sa] (Sc to Ta the 7th; Pi to Ta the 3rd, Saturn's full dṛṣṭi);
+  `partialDrishti` [Mo, Ma] (Pi to Ta the 3rd, ¼; Le to Ta the 10th, ¼). `lords`: Ma {d 12} (Ar, the 12th from Ta); Me
+  {occupies, conjunctLx}; Ju {aspects, aspectsLx, d 8} (Sg, the 8th; Jupiter also rules Pi, the 11th); Ve {rules,
+  occupies, d 6} (Li, the 6th); Sa {aspects, aspectsLx}. `matterVarga` null. The `dusthana` reasons (§5): Venus,
+  Taurus's own lord in Taurus, step 3, PD 15.1 against PD 15.5 (string 7 with `rules`), `'disputed'`; Mars, step 8,
+  lordship alone, `'disputed'`; Jupiter, step 7, BPHS 34.2–7's 8th lord, `null`.
+- `'lagna'`, x = 9 (the same positions): Pi; `lord` Ju (Sc, `lordHouse` 5); `houseFromLagna` 9; `occupants` [Sa, Mo];
+  `fullDrishti` [Ma, Ju] (Le to Pi the 8th, Mars's full dṛṣṭi; Sc to Pi the 5th, Jupiter's); `partialDrishti` [Su] (Ge
+  to Pi the 10th, ¼). `lords`: Su {d 6} (Le, the 6th from Pi); Mo {occupies}; Ma {aspects, aspectsLx (Le to Sc, the
+  4th)}; Me {aspectsLx (Ta to Sc, the 7th)}; Ju {rules, aspects}; Ve {aspectsLx, d 8} (Li, the 8th; Venus also rules
+  Ta, the 3rd); Sa {occupies, d 12} (Aq, the 12th; Saturn also rules Cp, the 11th). `matterVarga` null. The `dusthana`
+  reasons (§5): Saturn, in Pisces and ruling no koṇa from it, step 4, PD 15.5, `null`; Venus, step 7, BPHS 34.2–7's 8th
+  lord, `null`; the Sun, step 6, BPHS 34.2–7's 6th lord, `null`.
+- `'moon'` (R = Pi): x = 3 is the same bhāva as x = 11 under `'lagna'`, Ta, with `lordHouse` 3 and `houseFromLagna` 11,
+  and x = 1 the same as x = 9, Pi, with `lordHouse` 9 and `houseFromLagna` 9; their occupants, dṛṣṭi lists, `lords` and
+  `dusthana` sources are those rows' (§2.3 reads signs only), and `matterVarga` is null.
 
 **DA1-D-04** (the fixture's `unknownTime`). INVALID_INPUT, both references.
 
@@ -961,13 +1361,45 @@ Li [132, 133) (years from birth). Cn ends at 131, before the window.
 
 1. `test/engine/bhavaLinks.test.ts`: every §8.1 and §8.2 vector, field by field, through `bhavaLinksFrom` on E10b's
    positions (a chart built from them) and through `bhavaLinks` on the fixture states; `fullDrishti` and
-   `partialDrishti` equal a filter of `dignity.grahaAspects` on 50 seeded charts; the reason texts and sources of
-   DA1-D-01 x = 10 equal §5's strings byte for byte (both `dusthana` sources); on the 50 charts the `dusthana` source
-   cites PD 15.5 exactly when `occupies` also holds, and both cases occur; `rulesDusthanaFromX` is single-valued for
-   all 12 × 12 (sign, x) pairs and equals the lord table's count on every row of the 50 charts; under `drishti.nodes`
-   `seventhOnly` and `jupiterLike` each node has an `aspects` reason on exactly the bhāvas at its offsets (the 7th; the
-   5th, 7th and 9th), with the setting as the source; `lords` holds no graha without a link; both references on the
-   polar state; INVALID_INPUT on unknown time.
+   `partialDrishti` equal a filter of `dignity.grahaAspects` on 50 seeded charts; the reason texts and sources of every
+   row of the §8.1 and §8.2 vectors and of the 50 charts, both references, equal §5's templates and sources byte for
+   byte, in §2.4's order, and every one of the seven kinds occurs (a node's `aspects` and `nodeWithLord` among them);
+   §5's example sources of DA1-D-01's x = 10, 7, 2, 5 and 1 and DA1-D-03's x = 11 and 9 (all eight `dusthana` steps),
+   and the step-3 reasons of DA1-P-R10's x = 9 Mars, DA1-P-R11's x = 7 Jupiter (`'moon'`) and DA1-P-SAN's x = 12 Venus;
+   on the 50 charts the `dusthana` source is §5's first step that applies, PD 15.5 is cited exactly when `occupies`
+   holds, no exception applies and the graha rules no koṇa from the bhāva, string 7 exactly when a 6th or 12th lord that
+   also rules the 1st, 5th or 9th from the bhāva occupies it, in its form with `rules` (PD 15.1 against PD 15.5) exactly
+   when the graha is the bhāva's own lord and in its form without (BPHS 34.2–7 against PD 15.5) exactly when it is not,
+   and all eight steps occur, an 8th lord's exception with `occupies` too, the own lord's 8th-lord exception with
+   `occupies` (Ar, Li), step 3 as the bhāva's own lord and as the lord of its 5th or 9th (both a 6th and a 12th lord),
+   and step 4 with a 6th, an 8th and a 12th lord; the `dusthana` reason's `qualifier` is §5's for its string on the
+   examples and on every row of the vectors and the 50 charts, both references, all three values occur, and no other
+   kind has the field; through `bhavaLinksFrom` on all 12 bhāva signs × the seven grahas × in the bhāva or not (one
+   seeded chart, the graha moved to each sign), a `'disputed'` reason's k is never 8, it cites string 7 exactly with
+   `occupies` and lordship alone exactly without, string 7's form names PD 15.1 exactly for the bhāva's own lord (Venus
+   in Ta, Mars in Sc, Saturn in Aq) and BPHS 34.2–7 for the other seven, and the disputed lords are step 3's ten, step
+   5's five and every sign's 12th lord outside the bhāva (§5, C31, C54: the words and the title follow `occupies`,
+   `rules` and k alone); on all 12 signs every 8th lord that is neither the Sun nor the Moon rules the 1st, 5th or 9th
+   or the 3rd, 7th or 11th from the bhāva (§5's step 7), a 6th or 12th lord also rules the 1st, 5th or 9th from the
+   bhāva for every sign but Le and Pi, one graha each, the bhāva's own lord exactly for Ta, Sc and Aq (step 3), and the
+   6th lord rules the 1st, 5th or 9th exactly for Ta, Cn, Vi, Sc and Cp (step 5); `rulesDusthanaFromX` is single-valued
+   for all 12 × 12 (sign, x) pairs and equals the lord table's count on every row of the 50 charts; under
+   `drishti.nodes` `seventhOnly` and `jupiterLike` each node has an `aspects` reason on exactly the bhāvas at its
+   offsets (the 7th; the 5th, 7th and 9th), with the setting as the source; `lords` holds no graha without a link; no
+   string value of DA1-D-01's two tables (`'lagna'` and `'moon'`; the table's `source`, `coLordVariant`, each
+   matter-varga source and each reason's text and source among them; a `kind` is not walked, since C75 keeps `dusthana`
+   as the reason's kind, a contract identifier), read in NFC, spells duḥsthāna another way (ruling C75). The check takes
+   as such a spelling a word that starts, in any case, with d, then u or ū, then optionally ḥ, h, s, ṣ or sh followed by
+   a hyphen, a space or neither, then s or ṣ once or twice, an optional h (so that sh stands for ṣ), t or ṭ, an optional
+   h, a or ā once or twice and n or ṇ; or with द, then ु or ू, then optionally the visarga or an ASCII colon for it
+   followed by a hyphen, a space or neither, then स् or ष् once or twice and थ or ठ; a word that starts with the ruled
+   `duḥsthāna` or दुःस्थ is not one. Its own cases read the ruled form, decomposed or not, and Hindustan in both scripts
+   (हिन्दुस्थान, हिंदुस्थान) as no such spelling, and the split, doubled-vowel, `sh`, ṣ, ṭ and ASCII-colon forms, two of
+   them decomposed, as such spellings; both references on the polar state; INVALID_INPUT on unknown time.
+   `test/engine/bhavaLinks.dump.test.ts`: §7.1's keys, order and types in every case, the eighth element of each `lords`
+   entry the number of §5's string the `dusthana` reason cites (null exactly without one; string 7's form by the entry's
+   first element), and DA1-D-01's x = 10 entries; `dusthanaSourceNumber` maps each of §5's strings to its number, both
+   forms of string 7 to 7, and refuses another source with ruling C75's spelling.
 2. `test/dasha/window.test.ts`:
    - DA2: DA2-D-01, T-01, D-03 … D-14 and the TypeScript twin of DA2-O-DST (tolerance 1e-9 d, DA2-D-03 1e-4 d,
      DA2-D-05, O-DST, D-11 and D-12 1e-6 d, DA2-D-10 1e-5 d; DA2-T-01 and DA2-D-10 with ΔT held). Every vector
@@ -994,13 +1426,24 @@ Li [132, 133) (years from birth). Cn ends at 131, before the window.
      reads New York's 2016 and 2020 changes to the ms; and `test/dasha/window.cost.test.ts` counts the zone look-ups
      of the 120-year New York requests (§11), which a wall-clock budget under the gate's load could not judge.
    - §3.5's splits: the sign-change finder, on a synthetic speed with two sign changes 30 minutes apart, finds both at
-     the 10-minute step and neither at an hourly one; on a Chara `knrao` chart born when Saturn's speed equals the
-     mean node's (1997-09-04 04:30:47 IST, Chennai; SWE: JD 2450695.4588737497), with U = 6 h, every edge is a change
-     of a 1-minute scan of the classification and every changed minute holds exactly one edge. No chart has a
-     comparison flipping twice within 6 h of such a crossing: SWE finds none for Saturn and the true node in
-     1800–2200 (6899 crossings on an hourly scan; each whose two degrees lie within 0.05° checked on a 1-minute grid
-     over ±6 h) or Mars and the true node
-     in 1950–2050 (166), so the split is shown on the synthetic speed.
+     the 10-minute step and neither at an hourly one. The split points and the edges, through the seams `charaSplits`
+     (the stations and the knrao speed-difference changes) and `charaEdges` (on a `SkyAt`, a sky of longitudes and
+     speeds), on two synthetic skies: (a) Saturn's degree dips below Rāhu's for 400000 ms inside one 10-minute cell,
+     the two speeds equal at its middle and no station: the split is that instant, the two flips are edges, and the
+     cell's ends agree (without the split neither flip is seen); (b) a true node with stations 900000 and 2700001 ms
+     (one clock hour's cell) and Mars's speed equal to it twice between them: the four splits at the 10-minute step,
+     none at the hourly one, and the node's two crossings of the Le/Vi cusp inside one 10-minute cell are edges only
+     under `core.nodes.type = 'true'`. Each assertion is against a scan of every ms. Two real Chara `knrao` charts,
+     U = 6 h, every edge a change of a 1-minute scan of the classification and every changed minute holding exactly
+     one edge: born when Saturn's speed equals the mean node's (1997-09-04 04:30:47 IST, Chennai; SWE: JD
+     2450695.4588737497), where no comparison flips and every edge is a sign change; and born 28.9 minutes after Mars
+     passes Ketu in degree (2000-01-10 07:00 IST, Chennai; derived, SWE with Lahiri and the mean node: degInSign(Ma) =
+     degInSign(Ke) = 10.734745° at JD 2451553.5424004770, Mars 310.734745° and Ketu 280.734745°, Mars gaining
+     0.828°/day, no sign of either changing within ±6 h), where exactly one edge flips `degInSign(Ma) > degInSign(Ke)`
+     from false to true with every sign unchanged, within 1 s of SWE's instant. No real chart has a comparison
+     flipping twice within 6 h of a speed crossing: SWE finds none for Saturn and the true node in 1800–2200 (6899
+     crossings on an hourly scan; each whose two degrees lie within 0.05° checked on a 1-minute grid over ±6 h) or Mars
+     and the true node in 1950–2050 (166), so the split is shown on the synthetic skies.
    - The order and `path`s of DA2-D-01 at depth 3; on the reference chart, U = 6 h, every system at depths 1..3: the
      boundaries in pre-order (each `jdUt` after the one before, or equal with a greater `level`), `level =
      path.length`, inside the window, the deepest level present; a request equal to IC §14 line 17 answers.
@@ -1022,7 +1465,7 @@ Li [132, 133) (years from birth). Cn ends at 131, before the window.
 |---|---|---|---|---|
 | Q1 | Co-lords (Rāhu Aq, Ketu Sc)? | JM §1 (used only where a section says so); Y §1.2; T1-02 ("node co-lordship only under its variant") | [VERIFIED JM §1]; [IMPL] | Single Parāśarī lords, `coLordVariant: 'parashariSingle'` always. The `arudha.coLord` setting is Jaimini āruḍha-scoped and is not borrowed. A node co-lordship variant needs a setting of its own (§12 item 5). |
 | Q2 | A node in L_X's sign: SOLID or TINT? | [VERIFIED BPHS-G 34.16]; T1-02 ("counts as occupying") | [VERIFIED] | Its own flag `nodeWithLord` (SOLID); `conjunctLx` is for the seven only (TINT), so no graha is counted twice. |
-| Q3 | 6/8/12 counted from X or from the Lagna? Does lordship alone link? | [VERIFIED PD 15.4, 15.5, 15.7, 15.20]; OV §10 Q1 (DISPUTED for a lord's placement); T1-02 (the rail) | [VERIFIED PD 15.4, 15.7, 15.20] for the count; [IMPL] for lordship alone | `rulesDusthanaFromX` names the graha that rules the 6th, 8th or 12th from X, counted from the bhāva as 15.4, 15.7 and 15.20 count, wherever the graha sits: T1-02's rail, a design rule of the instrument. PD 15.5's second clause names the same lords but states harm only when such a lord **occupies** the bhāva; the reason cites 15.5 exactly then (`occupies` and `rulesDusthanaFromX` both hold, §5) and never for lordship alone. OV's other reading (from the Lagna) is about the lord's place, which is `lordHouse` here. |
+| Q3 | 6/8/12 counted from X or from the Lagna? Does lordship alone link? Which source does the reason cite? | [VERIFIED PD 15.1, 15.4, 15.5, 15.7, 15.20]; [VERIFIED BPHS-G 34.2–7, 34.19–42, 44.2–5]; OV §10 Q1 (DISPUTED for a lord's placement); T1-02 (the rail) | [VERIFIED PD 15.4, 15.7, 15.20] for the count; [VERIFIED BPHS-G 34.2–7] for lordship alone of the 8th and of a 6th lord that rules no koṇa from X (applied from the bhāva, [IMPL], the extension the exceptions make); **DISPUTED** for lordship alone of the 12th and of a 6th lord that also rules a koṇa, for a 6th or 12th lord in the bhāva that also rules a koṇa from it, and for the reason's source; [IMPL] for applying BPHS 34.2–7's lord of a koṇa from X to the lord of X's 5th or 9th (ruling C32 keeps the widening that rests on it; ruling C54 cites BPHS 34.2–7 for it) | `rulesDusthanaFromX` names the graha that rules the 6th, 8th or 12th from X, counted from the bhāva as 15.4, 15.7 and 15.20 count, wherever the graha sits: T1-02's rail (a lordship, not a verdict). For the 6th and the 8th the link by lordship alone is BPHS 34.2–7's: "Any Grah, owning Sahaj, Ari, or Labh Bhava, will give evil effects", and the 8th lord "is not auspicious", "specifically harmful" if he also owns the 3rd, 7th or 11th (§0; the per-Lagna line that agrees is 34.23–24, Jupiter, Vṛṣabha's 8th and 11th lord, among the malefics). Three cases are disputed. (1) The 12th: 34.2–7 makes the effects of the lords of the 12th and the 8th "depend on their association", then states the 8th lord's own effects and none for the 12th; lordship alone is the rail's design against that reading. (2) A 6th lord that also rules the 1st, 5th or 9th from X: 34.2–7 says both "The Lord of a Kon will give auspicious results" and the 6th lord's evil, and its "The Grah, owning a predominant Bhava, will stall the effects, due to another" does not say which bhāva prevails; the per-Lagna lines disagree: 34.27–28 (Karka, Jupiter the 6th and 9th lord) and 34.39–40 (Makara, Mercury the 6th and 9th) auspicious, 34.35–36 (Vṛścika, Mars the 1st and 6th) neutral, 34.23–24 (Vṛṣabha, Venus the 1st and 6th) a malefic, 34.31–32 (Kanyā, Saturn the 5th and 6th) silent. (3) A 6th or 12th lord in the bhāva that also rules the 1st, 5th or 9th from it (the bhāva's own lord: Venus in Ta, Mars in Sc, Saturn in Aq; the lord of its 5th or 9th: Jupiter in Ar or Cn, Venus in Ge, Saturn in Vi, Mercury in Li or Cp, Mars in Sg): PD 15.5 names that graha in that place for the bhāva's annihilation; PD 15.1 names the bhāva's own lord there for the bhāva's good results ("their own lords", and "the same" for a malefic owner) and, beside it, "planets owning benefic Bhavas", without saying which bhāvas are benefic; BPHS 34.2–7 says "The Lord of a Kon will give auspicious results", which names the lord of the 5th or 9th (applied from X [IMPL]), and makes the Lagna's lord "specially auspicious"; and the per-Lagna lines disagree: for the own lord 34.23–24 (Vṛṣabha, Venus) a malefic, 34.35–36 (Vṛścika, Mars) neutral, 34.41–42 (Kumbha, Saturn the 1st and 12th lord) auspicious; for the lord of the 5th or 9th six lines call it auspicious (34.19–22 Meṣa, 34.25–26 Mithuna, 34.27–28 Karka, 34.33–34 Tulā, 34.37–38 Dhanu, 34.39–40 Makara) and 34.31–32 (Kanyā, Saturn) is silent. **Decision** (the source): an 8th lord that BPHS 34.2–7 excepts, the Sun or the Moon, or a graha that also rules the 1st, 5th or 9th from X, cites that exception; otherwise, for a 6th or 12th lord from X in X that also rules the 1st, 5th or 9th from X, PD 15.1 against PD 15.5 if it is X's own lord and BPHS 34.2–7 against PD 15.5 if it is the lord of X's 5th or 9th (ruling C54); otherwise PD 15.5 when the graha also occupies X; otherwise, for a 6th lord that also rules the 1st, 5th or 9th from X, lordship alone; otherwise BPHS 34.2–7's 6th lord, or its 8th lord that also rules the 3rd, 7th or 11th from X (every 8th lord left there does, §5); else, for the 12th, lordship alone (§5's eight steps). **Reason:** PD 15.5's second clause states harm when such a lord occupies the bhāva, but BPHS 34 says the Sun's and the Moon's 8th lordship "is not evil" and an 8th lord that owns a koṇa gives auspicious effects (34.29–30: Jupiter, the 5th and 8th lord of Siṃha Lagna, is among the auspicious; 34.19–22: Mars, the 8th lord of Meṣa Lagna, "will be helpful to auspicious Grahas"); citing 15.5 there would show a harm the tradition negates. PD 15.5 comes before BPHS 34's harm clauses because it states the harm of exactly the case it names, the lord in the bhāva. A 6th lord that rules a koṇa, on which BPHS 34 does not agree with itself, cites outside the bhāva neither BPHS 34.2–7's harm, which 34.27–28, 34.35–36 and 34.39–40 contradict, nor an exception, which 34.23–24 contradicts; lordship alone says only what the rail draws. PD 15.5 does not settle a 6th or 12th lord in the bhāva that also rules a koṇa from it: as the bhāva's own lord, 15.1, in the same chapter, names the same graha in the same place for the opposite result; as the lord of the 5th or 9th, BPHS 34.2–7 calls its lordship auspicious by itself ("The Lord of a Kon will give auspicious results"); and BPHS 34's lines on these ten Lagnas run from malefic to auspicious. The reason cites the book that names the graha in its own words against PD 15.5 (ruling C54), and the mark says that the sources disagree, which is all a lordship rail can say. So a 6th lord that rules a koṇa is `'disputed'` wherever it sits. Its 8th-lord twins (an 8th lord that rules a koṇa) are BPHS 34.2–7's koṇa exception, which comes first. BPHS states its clauses from the Lagna; applying them from the bhāva is the same extension the count makes (PD 15.20: the bhāva as the Lagna) [IMPL]. 34.27–28's "Sani and Surya are killers" is not cited for the 8th lord: Saturn rules Karka's 7th and 8th and the Sun its 2nd, and 44.2–5 makes the 2nd and 7th the māraka bhāvas. **Other reading:** PD 15.5 as written, with no exception (the reason before Port-C); lordship alone [IMPL] for the 6th and the 8th too (Port-C before the fix after review 1); BPHS 34.2–7's 6th lord for every 6th lord, as 34.23–24 reads (the fix after review 1); an exception for a 6th lord that also rules a koṇa, as 34.27–28, 34.35–36 and 34.39–40 read; for the 12th, no link by lordship alone (34.2–7: by association); no rail at all for an excepted lord, or the rail with no mark (both set aside by ruling C5); PD 15.5 as written, with `null`, for the bhāva's own lord in it as its 6th or 12th lord (the reason before the fix after IR3 review 1; 34.23–24 reads so for Venus and Vṛṣabha), set aside: PD 15.1 names the same graha in the same place for the opposite; PD 15.5 with `null` for a 6th or 12th lord in X that rules the 5th or 9th from X (Ar, Ge, Cn, Vi, Li, Sg, Cp; the reason before the fix after IR3 review 2, on the ground that 15.1 does not name that lord), set aside (ruling C32): BPHS 34.2–7's "The Lord of a Kon will give auspicious results" and six of its seven per-Lagna lines stand against 15.5 (the reference chart's x = 10, Jupiter in Aries, is one); PD 15.1 against PD 15.5 for the lord of the 5th or 9th too, with 15.1's "planets owning benefic Bhavas" read as the koṇa's owner [IMPL] (string 7 and C31's words before the green-up's wave 3), set aside (ruling C54): 15.1 does not say which bhāvas are benefic, so its citation carried this spec's reading into the reason, the title, the spoken list and Copy as text; PD 15.1's "planets owning benefic Bhavas" read as natural benefics only, a malefic named by 15.1 only as the bhāva's owner ("the same" for malefics that "happen to be the owners of the Bhavas concerned"), so that the two malefics of step 3 that do not own the bhāva, Saturn in Vi (the 5th and 6th lord) and Mars in Sg (the 5th and 12th lord), cite PD 15.5 with `null` (not taken: their reason rests on BPHS 34.2–7's "The Lord of a Kon will give auspicious results", which does not ask the graha's nature, not on 15.1 (ruling C54), and the qualifier reads lordships and signs only; 34.37–38's Dhanu line names Mars among the auspicious, and 34.31–32's Kanyā line does not name Saturn); `'disputed'` also for a 6th or 12th lord in X that rules the 7th from X (Le, Saturn; Ta, Mars; Sc, Venus), as the owner of a kendra (not taken: BPHS 34.2–7 judges a kendra's lordship by the graha's nature, "Benefics, owning Kendras, will not give benefic effects", and the qualifier reads lordships and signs only; 34.29–30, Siṃha, names Saturn among the malefics); likewise for a natural benefic that is the 6th, 8th or 12th lord and occupies X, under 15.1's "occupied … by benefics" (not taken: a graha's nature is neither a lordship nor a sign, which is all the qualifier reads; for the bhāva's own lord and the koṇa's lord in X, 15.1 and BPHS 34.2–7 name the lordship itself); the qualifier read with PD 15.5's next sentence, a benefic's aspect on such a bhāva making it "flourishing", or with PD 15.1's conditions (no malefic's association or aspect, not eclipsed) (not taken: the rail draws a lordship, a fact of the signs; the row's `fullDrishti` and `partialDrishti` show the aspects, and weighing them is a verdict the table does not give, §5). **The rail (ruling C5, §12 item 8):** the flag stays a lordship and the rail is drawn for all these lords, with a mark: the `dusthana` reason's `qualifier` is `'excepted'` for the two exceptions, `'disputed'` where the reason cites lordship alone (the 12th lord, and a 6th lord that also rules a koṇa, outside the bhāva) or PD 15.1 or BPHS 34.2–7 against PD 15.5 (a 6th or 12th lord in the bhāva that also rules a koṇa from it), and `null` otherwise (§5); the words of a `'disputed'` rail follow the entry's `occupies` and `rules` and name the book that names the graha (rulings C31 and C54, §5). OV's other reading (from the Lagna) is about the lord's place, which is `lordHouse` here. |
 | Q4 | Matter varga for which houses? | [VERIFIED BPHS-G 7.1–8] (also names other vargas: wealth, co-born, children, parents …); T1-02 ("D9 for 7, D10 for 10") | [VERIFIED]; scope | 7 and 10 only, as T1-02 asks; the other BPHS 7 pairings name matters, not houses, and are not mapped. |
 | Q5 | `indirect` (star lord, dispositor) | none read | [IMPL] | `[]` until a source and an external vector exist (§12 item 4). |
 | Q6 | The bhāva kāraka | IC §4 (R11) | ruling | Absent. |
@@ -1047,17 +1490,22 @@ IC §14, host A (`scripts/bench-host.mjs`), p95, judged on landing:
 | 18 | DA3 `expandDashaWindow`, Viṃśottarī, the same window, depth 3 | ≤ 150 ms |
 | 19 | DA3, [t₀, t₀ + 120 × 365.25 d), depth 3 | ≤ 500 ms |
 
-- Measured 2026-12-11 through `npm run bench:host` (a build snapshot, `--no-control`; 11 cores under a load average of
-  about 46 from other packages' tests): host p95 line 16 11.0 ms, line 17 10.8 ms, line 18 10.7 ms, line 19 11.2 ms
-  (the engine 9.7 to 10.0 ms of each, the chart most of it): all four within budget.
+- Measured 2026-12-11 through `npm run bench:host` (a build snapshot, `--no-control`; 11 cores under the load of the
+  other packages' tests), host p95, lines 16 / 17 / 18 / 19: 10.3 / 10.4 / 10.4 / 11.1 ms
+  (`$S/irda/bench.log`, 08:11) and 10.5 / 10.7 / 9.94 / 11.3 ms (`$S/irbt-rev/bench.log`, 11:47; `$S` the session
+  scratchpad), the engine about 10 ms of each, the chart most of it: all four within budget. Both runs predate the last
+  edits of `src/engine/dasha/window.ts` (fix round 2's, and Port-C's, which touch line 17's path only in the trial
+  sky's memo and lines 16, 18 and 19 not at all), so they stand for the landed code only after the lead's re-run on a
+  quiet machine (§12 item 9).
 - Each request computes one chart (line 5, ≤ 15 ms); the rest is table work (DA1), the edge search and arithmetic per
   boundary (DA2), and copying (DA3).
 - DA2's cost, as coded (`src/engine/dasha/window.ts`):
   - `E_struct`: the seed's class (for Chara §3.5's tuple) at every point of a 10-minute grid over [−U, U]
     (`CHUNK_MS`; 2U / 600 s + 1 points: 2 at U = 300 s, 13 at 3600 s, 73 at 21600 s), then about 20 more
     evaluations per edge (bisection on integers inside one 600000-ms cell, log₂ 600000 ≈ 19.2). Chara also samples
-    each graha's speed over [−U, U] (hourly; every 10 minutes for the true node) and, under `knrao`, the two speed
-    differences, and bisects each sign change (about 22 evaluations).
+    the speeds of Ma, Me, Ju, Ve, Sa and Rāhu over [−U, U] (hourly; every 10 minutes for the true node) and, under
+    `knrao`, the two speed differences, and bisects each sign change (about 22 evaluations); one SE position per graha
+    and trial instant serves both its longitude and its speed.
   - Θ and g (or, for Chara, the trial tree's offsets) at each member of `{−U, 0, U} ∪ {e − 1, e : e ∈ E_struct}`,
     memoised and shared by every boundary; then arithmetic per boundary and member (s_b and J_b per r_b, at most m
     values).
@@ -1097,10 +1545,20 @@ IC §14, host A (`scripts/bench-host.mjs`), p95, judged on landing:
   | `trueSolarSidereal`, reference | Viṃśottarī | 120 years (818) | 48.9 / 50.4 | | 93.4 / 91.4 |
   | `trueSolarSidereal`, reference | Chara | 120 years (234) | 9.9 / 9.9 | | 68.3 / 63.6 |
 
-  Under a load this high a median can exceed the first call. The review of fix round 1 measured the New York 120-year requests at
-  1152 to 1590 ms (U = 21600 s) and the Chara MD at about 175 ms; before fix round 1, `calendarYear` rebuilt the
-  `E_cal` candidates and a calendar model per boundary and trial instant: 155 to 1327 ms on the MD containing t₀, and
-  0.8 s to 31 s on 120 years. The slowest row above, cold, is within S18's 1,100 ms for the caution bands.
+  Under a load this high a median can exceed the first call. The review of fix round 1 measured the New York 120-year
+  requests at 1152 to 1590 ms (U = 21600 s) and the Chara MD at about 175 ms; before fix round 1, `calendarYear` rebuilt
+  the `E_cal` candidates and a calendar model per boundary and trial instant: 155 to 1327 ms on the MD containing t₀,
+  and 0.8 s to 31 s on 120 years.
+- S18 asks DA2 for the window in view, so at its 120-year zoom for 120 years. IC §14 names no budget for that request
+  (line 17 is the MD containing t₀; IC §8 names GO1 and DA3 as the 120-year calls, ≤ 500 ms), so the figure to compare
+  is INSTRUMENTS-PORT §5.4's request budget, 150 ms, not S18's 1,100 ms, which is the caution bands' deadline after
+  the gocara chain. Against 150 ms, the `calendarYear` New York rows above are at or over it under this load
+  (Viṃśottarī 143.1 / 172.9 ms at U 21600 s, Chara 153.5 / 152.1), and so is a scratch run of the review of fix round 2
+  at a load of 30 to 39 (Viṃśottarī 154.7 / 168.1 ms); every other row is under it. The cost is the zone's: an hourly
+  scan of ±(U + 74 h) around every anniversary read (161 look-ups each at U = 6 h), in a zone without transitions too
+  (Asia/Kolkata, U 300 s: 78.6 / 82.1 ms in the same scratch run). A coarser scan needs a stronger premise than §3.5
+  states (no offset change and change back within the coarser step), a rule change. The 120-year budget, its bench
+  line and the premise are the lead's (§12 item 9).
 - Not judged here, recorded on landing for S18 (INSTRUMENTS-PORT §6 S18, cold): the River's tints and rail from DA1
   ≤ 200 ms; the PD row through one DA3 call ≤ 350 ms; the DA2 caution bands ≤ 1,100 ms.
 
@@ -1110,16 +1568,15 @@ IC §14, host A (`scripts/bench-host.mjs`), p95, judged on landing:
 
 1. **IC's contracts test, with IR-DA's landing** (`test/integration/instrument-contracts.test.ts`; IC / INT):
    `bhavaLinks`, `dashaBoundaryEnvelope` and `expandDashaWindow` answer from the engine once IR-DA lands, so their
-   NOT_IMPLEMENTED cases fail at `:127` (the in-process host), `:139` (`CHANNEL_HANDLERS` throws
-   `NotImplementedError`) and `:393` (host A). Those cases should iterate only the channels not yet landed; for these
-   three assert `ok: true` with the engine function's value for `REQUESTS[n]`, through both hosts, and that
-   `CHANNEL_HANDLERS[n]` returns that value. The browser-preview case (`:134`) is unchanged.
+   NOT_IMPLEMENTED cases iterate only the channels not yet landed, and the browser-preview case is unchanged. Applied
+   by IC / INT: the test names this item; every channel, these three among them, answers `ok: true` with its engine
+   value through both hosts and `CHANNEL_HANDLERS`, and only the browser-preview mock answers NOT_IMPLEMENTED.
 2. **Type comments** (`src/shared/types/instruments.ts`; INT; comments only): `coLordVariant` "always
    'parashariSingle' (IR-DA §2.1)"; `lords` "only the grahas with a link, CANON order; undefined = no link (IR-DA
    §2.3)"; `indirect` "[] until a sourced rule (IR-DA §10 Q5)"; `boundaries[].path` "0-based: the MD's index in
    `periods`, then child indices (IR-DA §3.2)"; `shiftMinusDays` / `shiftPlusDays` "the least and greatest shift over
    every integer ms of [−U, U]; ≤ 0 and ≥ 0; the hull of `pieces`, not itself a band when there are several (IR-DA
-   §3.4)".
+   §3.4)". Applied by IC / INT (`src/shared/types/instruments.ts`, IC §18 item 17).
 3. **Plan text** (the lead): INSTRUMENTS-PORT §5.3's DA1 row "per-lord booleans vs a hand-worked BPHS example per
    reference" becomes "per-lord booleans vs the published claims of four printed charts (Raman Charts 10, 11, 20;
    Santhanam's note to BPHS 36.5–6), marked per entry, and derived vectors with their working, both references (IR-DA
@@ -1141,6 +1598,120 @@ IC §14, host A (`scripts/bench-host.mjs`), p95, judged on landing:
    call replaces the per-AD `expandDasha` calls of the PD row.
 7. **The `pieces` field** (`src/shared/types/instruments.ts` and IC.md §4; IC / INT): the boundary row of
    `DashaBoundaryEnvelope` gains `pieces: [number, number][]` (§3.4: ascending, disjoint, `pieces[0][0] =
-   shiftMinusDays`, the last max `shiftPlusDays`), so that S18 can draw item 4's bands. Until it lands,
-   `dashaEnvelopeFrom` (the engine's own seam) returns the pieces index-aligned beside the envelope and the dump writes
-   them (§7.2); `dashaBoundaryEnvelope` adds them to each row in the same change that adds the field.
+   shiftMinusDays`, the last max `shiftPlusDays`), so that S18 can draw item 4's bands. Applied by INT: each row of
+   `dashaEnvelopeFrom`, and so of `dashaBoundaryEnvelope`, carries its pieces, and the dump writes them (§7.2).
+8. **The rail for an excepted 8th lord and for the disputed lordships** (T1-02 text, S18; ruled by the lead, rulings C5,
+   C31, C32 and C54 of `docs/plan/SCOPE.md`). `rulesDusthanaFromX` stays the lordship (§10 Q3), and T1-02's rail is
+   drawn for every such lord, with a mark that names the exception or the dispute: for the Sun or the Moon as the 8th
+   lord from X and for an 8th lord that also rules the 1st, 5th or 9th from X (BPHS 34.2–7's exceptions), and for the
+   disputed lordships: a 6th lord that also rules the 1st, 5th or 9th from X and the 12th lord, outside X, whose reason
+   cites lordship alone, and a 6th or 12th lord in X that also rules the 1st, 5th or 9th from X, whose reason cites PD
+   15.1 (X's own lord) or BPHS 34.2–7 (the lord of X's 5th or 9th) against PD 15.5 (§5 step 3, §10 Q3). The engine
+   supplies the mark as the `dusthana` reason's `qualifier` (`'excepted'`, `'disputed'` or `null`, §5); IC §4 spells it.
+   Applied by IR-DA under C5: the engine, the `reasons` line of IC.md §4 and of `src/shared/types/instruments.ts`.
+   Applied by S18 under C5 and C31 (read 2026-12-13: `docs/spec/redesign/IN-river.md` §3, the qualified rail;
+   `src/renderer/src/instruments/river/model.ts` `linkOf`, whose `Link` carries the entry's `occupies` beside `qual`,
+   and `qualWords`, `qualReading` and `qualKeyTitle`; `test/ui/instruments/river.test.ts`; the river e2e's
+   developer-string check passes at X = 10, run `port/c/runs/S18-fix-r3a` in the session scratchpad): the rail of a lord
+   whose `dusthana` reason has a non-null `qualifier` takes the instrument's qualified stroke and a ring, its title,
+   spoken list and Copy as text say §5's words, and its titles add §5's sentence; the renderer reads `qualifier` and the
+   entry's `occupies` and never parses `source`. §5's words and sentences changed after S18 set them: the step-3
+   sentence in the fixes after the green-up reviews 1 and 2, the k = 6 sentence in the second, and the step-3 words and
+   sentence, now chosen by the entry's `rules` too, under C54 (the green-up's wave 3). S18 has applied them, item (b).
+   - (a) **Ruled by the lead (C31 and C32 of `docs/plan/SCOPE.md`).** `'disputed'` also marks §5's step 3, a 6th or 12th
+     lord in the bhāva that also rules the 1st, 5th or 9th from it (PD 15.1 against PD 15.5): the bhāva's own lord
+     (Venus in Ta, Mars in Sc, Saturn in Aq) since the fix after IR3 review 1, and the lord of its 5th or 9th (Ar, Ge,
+     Cn, Vi, Li, Sg, Cp) since the fix after IR3 review 2, among them Jupiter at x = 10 of the reference chart. That is
+     not lordship alone, so C5's words "disputed (lordship alone, IR-DA §10 Q3)" misnamed it, and their developer id
+     failed the e2e's developer-string check at the reference chart's default X = 10 ("§ in … Ju occupies 10 and also
+     rul…", 32 titles; run 2026-12-12 under `port/c/runs/irda-ir3r2-river` in the session scratchpad). C31 rules the
+     words by the entry's `occupies`, book citations only: `disputed (PD 15.1 against PD 15.5)` with it, `disputed
+     (lordship alone)` without it, and a title that spells out the two readings in words; §5 states them and the title's
+     three sentences. C32 keeps the widening of step 3 to the lord of the 5th or 9th in the bhāva. No contract change:
+     `occupies` is already a field of the entry. C54 amends C31's words for step 3 (item (e)).
+   - (b) **S18, applied** (`docs/spec/redesign/IN-river.md` §3, `river/model.ts` `linkOf`, `qualWords`, `railSay`,
+     `qualReading` and `qualKeyTitle`, `test/ui/instruments/river.test.ts` and `test/e2e/steps/instruments/river.mjs`;
+     read 2026-12-14 at 13:50: IN-river §3, written at 12:50, quotes C54's three words, the four sentences and the
+     vectors below; in `model.ts`, written at 12:49, `linkOf`'s `Link` carries `rules`, `qualWords` reads `occupies` and
+     `rules`, `qualKeyTitle` names the three words, and `qualReading`'s four strings equal §5's sentences with
+     typographic apostrophes; `river.test.ts`, written at 12:50, asserts the three words and the four sentences on the
+     vectors below in its test "C54 (engine-derived, IR-DA §5 and §12 item 8(b))…", which passes; `river.mjs`, written
+     at 12:50, sets `ju` to `disputed (BPHS 34.2–7 against PD 15.5)` and `both` to the second sentence's ending, and the
+     river e2e passes its check "C54 at X = 10: Jupiter's rings and tree cells read …" in the session scratchpad's runs
+     `port/c/runs/S18-w3-r2`, `S18-w3-r4`, `S18-w3-b3fix-r1` and `S18-w3-b3fix-r2`). (1) The words (C54): `qualWords`
+     reads the entry's `rules` beside `occupies` (the `Link` carries it, or `linkOf`'s `why`, which is `'rules'` exactly
+     when `rules` holds): `disputed (PD 15.1 against PD 15.5)` with `occupies` and `rules`, `disputed (BPHS 34.2–7
+     against PD 15.5)` with `occupies` and without `rules`, `disputed (lordship alone)` without `occupies`; `railSay`,
+     the spoken list and Copy as text follow, and the legend's `disputed` key names all three in its title. (2) The
+     sentences: `qualReading` returns §5's four sentences by `occupies`, `rules` and the rail's k, with typographic
+     apostrophes; IN-river §3 quotes them, and its definition of `disputed` names Jupiter at the reference chart's X =
+     10 under BPHS 34.2–7 against PD 15.5. (3) The checks: river.test.ts asserts the words and each whole sentence on
+     the vectors below (the k = 6 sentence with its Devanagari numerals too), and the river e2e at X = 10 reads
+     `disputed (BPHS 34.2–7 against PD 15.5)` and the second sentence's ending. The vectors (engine-derived, §5 and
+     §8.2): the reference chart, `'lagna'`, x = 10 Jupiter `occupies 10 and also rules the 12th from 10, disputed (BPHS
+     34.2–7 against PD 15.5)` with the second sentence (`… This graha is in the bhāva and, counted from it, rules both
+     its 5th or 9th and its 6th or 12th.`); x = 7 Jupiter `has no link to 7 and also rules the 12th from 7, disputed
+     (lordship alone)` with the k = 12 sentence; x = 5 Mars `rules 5 and also rules the 6th from 5, disputed (lordship
+     alone)` and x = 1 Jupiter `has no link to 1 and also rules the 6th from 1, disputed (lordship alone)` with the k =
+     6 sentence (`… and this graha is both, counted from the bhāva; …`); the polar state, `'lagna'` x = 11 Venus `rules
+     11 and also rules the 6th from 11, disputed (PD 15.1 against PD 15.5)` with the first sentence (`… This graha is
+     the bhāva's own lord, in it, and rules the 6th or 12th counted from it.`), and `'moon'` x = 3 the same with 3. No
+     engine field changes for S18: `rules` and `occupies` are fields of the entry. What S18 applied under C5 and C31:
+     IN-river's definition of `disputed` gains step 3; the `Link` carries the entry's `occupies` beside `qual`; the
+     words after the rail's sentence carry no `IR-DA` and no `§`; the rail's title, the ring's and the tree cell's and
+     inspector row's titles add §5's sentence; the legend's `disputed` key has the words in its title; the e2e's
+     developer-string check passes at X = 10.
+   - (c) **The lead, applied** (`docs/plan/INSTRUMENTS-PORT.md` §5.4, the `reasons` line of `BhavaLinkLord`, read
+     2026-12-13): replace the single-object type with IC §4's union, `({ kind: 'rules' | 'occupies' | 'nodeWithLord' |
+     'aspects' | 'conjunctLx' | 'aspectsLx'; text: string; source: string } | { kind: 'dusthana'; text: string; source:
+     string; qualifier: 'excepted' | 'disputed' | null })[]`, so that the two contract texts agree (IC §4 is "Exact
+     contracts (INSTRUMENTS-PORT §5.4)").
+   - (d) **IC / INT, applied** (`docs/spec/redesign/IC.md` §18 item 17, the list of contract edits after the IR
+     landings; read 2026-12-14): the list names "the `reasons` union of `BhavaLinkLord` with the `dusthana` reason's
+     `qualifier` (ruling C5; IR-DA §12 item 8, applied by IR-DA)". No computed value changes.
+   - (e) **Ruled by the lead (C54): option (2).** The words follow the book that names the graha in its own words, by
+     the entry's `rules` and `occupies`. Applied by IR-DA in the green-up's wave 3: §5's string 7 in two forms by
+     `rules`, §5's words and the title's four sentences, §0 and §10 Q3 (the lord of the 5th or 9th stands against PD
+     15.5 by BPHS 34.2–7's "The Lord of a Kon will give auspicious results", applied from X [IMPL]; PD 15.1's "planets
+     owning benefic Bhavas" is no longer read as the koṇa's owner), `src/engine/bhavaLinks.ts` and its tests
+     (`test/engine/bhavaLinks.test.ts`, `test/engine/bhavaLinks.dump.test.ts`). The qualifier, `dusthana_source` and the
+     dump are unchanged. Applied by S18 (b), by the oracle twin (g) and by the lead (f, h).
+   - (f) **The lead, applied** (`docs/plan/INSTRUMENTS.md` T1-02 Link body, `docs/plan/INSTRUMENTS-PORT.md` S18's
+     unit-test line; read 2026-12-15 at 15:11, both files last written 2026-12-15 at 12:07). Before, T1-02 gave C5's
+     words `disputed (lordship alone, IR-DA §10 Q3)`, called them open and put every step-3 lord under PD 15.1 against
+     PD 15.5, and INSTRUMENTS-PORT said the words waited on the lead, though C31, C46 and C54 replace C5's words. Now
+     T1-02 (INSTRUMENTS.md:788–790) reads "or for a dispute, by the entry's `occupies` and `rules` (rulings C31 and
+     C54), `disputed (PD 15.1 against PD 15.5)` for X's own lord in X, `disputed (BPHS 34.2–7 against PD 15.5)` for the
+     lord of X's 5th or 9th in X, and `disputed (lordship alone)` for a lord outside X; the title spells out the
+     readings in words (IR-DA §5).", and S18's unit-test line (INSTRUMENTS-PORT.md:1803) reads "(rulings C5, C31 and
+     C54, INSTRUMENTS T1-02 Link body; the words by `occupies` and `rules`, IR-DA §5)". Neither file gives C5's words
+     any more.
+   - (g) **IR-DA-oracle, applied** (`oracle/py/bhava_links.py`, `oracle/tests/test_bhava_links.py`; C54, §5, §7.1; read
+     2026-12-14 at 13:50: `bhava_links.py`, written at 12:12, keys `DUSTHANA_SOURCE[7]` by `rules` and `reasons()` takes
+     the source from `source_text(entry[7], entry[0])`; the test, written at 12:15, parses the cell's two forms and
+     makes the checks below; `pytest oracle/tests/test_bhava_links.py`: 15 passed; the 100-case cross-check (seed 4242)
+     at 13:52: 0 mismatches on the 30,400 leaves of `bhava-links-ext` and the 121,609 of `dasha-window-ext`, run
+     `check-66450` in the session scratchpad. Before, from C54's delta to 12:12, the module failed at collection, since
+     its module-level `REASONS = _reason_table()` fullmatched the `dusthana` cell against seven strings ending at string
+     7's closing backtick, so none of its checks ran): string 7 has two forms. `DUSTHANA_SOURCE[7]` holds, with `rules`,
+     `PD 15.1 against PD 15.5: the bhāva's own lord in the bhāva (IR-DA §10 Q3)` and, without it, `BPHS 34.2–7 against
+     PD 15.5: a lord of the 5th or 9th from the bhāva in the bhāva (IR-DA §10 Q3)`, each followed by `; counted from the
+     bhāva PD 15.4, 15.7, 15.20`; `reasons()` picks the form by the entry's first element (`rules`), and
+     `dusthana_source` stays 7 for both. The test reads §5's cell, whose string 7 is now ``7. `…` with `rules`, `…`
+     without it``, checks DA1-D-01's x = 10 Jupiter against the form without `rules` and DA1-D-03's x = 11 Venus against
+     the form with it (the example paragraph keeps its 18 backticked items in their order), and checks on the 50 charts
+     that string 7's form follows `rules` (PD 15.1 exactly for the bhāva's own lord, Venus in Ta, Mars in Sc, Saturn in
+     Aq). The comments that cited PD 15.1 against PD 15.5 for every step-3 lord follow C54. No dumped value changes.
+   - (h) **The lead, applied** (`docs/plan/SCOPE.md`, C32's ground; read 2026-12-15 at 15:11, the file last written
+     2026-12-15 at 14:50). Before, C32 said "PD 15.1, quoted whole in IR-DA §5 and marked verified, names that lord in
+     that place", which holds for the lord of the 5th or 9th only under the reading C54 set aside (§0: PD 15.1's
+     "planets owning benefic Bhavas" is not read as the koṇa's owner; §10 Q3), and the quote stands in §0, not §5. Now
+     C32 (SCOPE.md:417–420) reads "BPHS 34.2–7's 'The Lord of a Kon will give auspicious results', applied from the
+     bhāva (IR-DA §0, [IMPL]), names that lord's lordship as auspicious, against PD 15.5 (C54); PD 15.1, quoted whole
+     in IR-DA §0 and marked verified, names the bhāva's own lord." C5's own text (SCOPE.md:315) keeps its first words
+     as the record of that ruling; C46 states that C31 replaces them. No value changes.
+9. **DA2's 120-year budget and the bench** (IC.md §14, INSTRUMENTS-PORT §5.4; IC / the lead): name the budget of
+   `dashaBoundaryEnvelope` over 120 years (S18's caution bands at the 120-year zoom) and add a bench line for it, for
+   example New York, `calendarYear`, Viṃśottarī, depth 3, U 21600 s (§11); re-run `npm run bench:host` on a quiet
+   machine for lines 16–19 and record the log in §11. If the budget is 150 ms, §3.5's zone scan needs a coarser step
+   and a stronger premise (a rule change of this file, spec first).

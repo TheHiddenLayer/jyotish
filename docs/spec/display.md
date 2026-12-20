@@ -423,6 +423,32 @@ throughout (JS `number`). Do not reorder the operations: the order above is what
 `Sa` is the sign abbreviation (§2.2) in the active script. With `labels.script = hi` the sign abbreviation is Devanagari, and
 the numerals follow `display.format.numerals` (Devanagari digits U+0966..U+096F map one-to-one to 0..9).
 
+**Citations and identifiers keep their Latin digits** (SCOPE C23). A citation names an edition's verse or a spec's
+section and is copied and searched as printed, so under Devanagari numerals it stays as written (`BPHS 34.2–7`, not
+`BPHS ३४.२–७`); every other figure of the same text takes the setting. One helper does this for every view, title,
+spoken text and Copy as text: `citedNumerals(text, numerals)` in `src/shared/format.ts`. It keeps:
+- a citation: a text's name (BPHS, BPHS-S, PD, Bṛhat Parāśara Horā Śāstra, Phaladīpikā, Sūrya Siddhānta, SS, Siddhānta
+  Śiromaṇi, Sārāvalī, Bṛhat Jātaka, Bṛhat Saṃhitā, Jātaka Pārijāta, Praśna Mārga, Uttara Kālāmṛta, Laghu Parāśarī,
+  Jaimini Upadeśa Sūtras, Muhūrta Cintāmaṇi, Muhurta Chintamani, Muhurtha), optionally its named parts after commas
+  (`Siddhānta Śiromaṇi, Gaṇitādhyāya, Madhyamādhikāra, Adhikamāsādinirṇaya 6`) and an edition's year (`Muhurtha (1948)
+  p. 100`), then optionally a place word (ch., chapter, verse, sūtra, śloka, section, note, exercise, p., pp.), then
+  its numbers; or a place word or `§` alone, then its numbers (`verse 46.23`, `vargas section 7.3`, `§15.12`,
+  `note 7 to Bṛhat Saṃhitā 17`, `his Exercise 16 answer`). `note` and `exercise` may start with a capital, as a book
+  prints its exercises (SCOPE C99). B. V. Raman's numbered yogas cite with `yoga` after his name, with or without his
+  initials and the book's title (`Raman, yoga 252`, `B. V. Raman, yoga 1`, `B. V. Raman, Three Hundred Important
+  Combinations, yoga 1`); `yoga` alone is no place word, since a pañcāṅga yoga is counted with it (`yoga 14 of 27`).
+  The numbers are dotted to any depth, ranged with an en dash or a hyphen, listed with `, ` (`BPHS 26.2–5, 52–60`),
+  and may be read against a verse (`PD 15.1 against 15.5`, `PD 15.1 against PD 15.5`). The words are joined by a
+  space or a no-break space;
+- a bare verse after a citation in the same sentence (SCOPE C99): a chapter and a verse, dotted, without a leading
+  zero, ranged or not (`Muhūrta Cintāmaṇi 6.25–26: the enemy pairs of 6.26`). A sentence ends at a full stop, a
+  question mark or an exclamation mark followed by a space or the end of the text, and at a ` · ` between two fields
+  (`BPHS 7.18–19 · weight 2.5`: the weight takes the setting's digits). Known limit: a decimal written
+  the same way after a citation in the same sentence (`BPHS 3.5 gives 1.5`) reads as a verse and keeps its Latin
+  digits; a text that states a quantity after a citation puts it in its own sentence;
+- an identifier: a varga's key (`D9`, `D108`) and any figure joined to a letter before it, a dotted version
+  (`2.10.04`) and a tzdata release (`2025b`).
+
 ### 4.5 Reference vectors: formatting (computed by `fmt2.py`. Each row was also checked against `pyswisseph.split_deg` with the matching flags)
 
 | input lon | norm360 | `sign-dms` (truncate) | `sign-dms` 2 dec | `sign-dm` | `round-sec-keep-sign` |
@@ -680,6 +706,11 @@ is the D1 longitude. Ties go to canonical order. Vectors [derived; vargaDeg = d�
 Chart A §13.3]: D9 cell Ar holds Ju (d 1.399865 → vargaDeg 12.598785) and Ke (d 11.187424 → p 3 → 10.686816), so the order is
 **[Ke, Ju]**. The D1-longitude fallback would give [Ju, Ke], which is why the key matters. D9 cell Le holds Su (vargaDeg
 28.641264) and Sa (28.881969), so the order is [Su, Sa].
+
+Unknown birth time (SCOPE C80, C100; redesign U2 §2): every chart card lists its natal grahas in canonical order
+whatever `labels.order` says, the Vargas grid's horā figure included, each titled `graha order: birth time unknown`, as
+the birth day can reverse their degree order. A transit band keeps `labels.order`: its places are the transit instant's.
+The setting's description in Settings says so.
 
 ---
 

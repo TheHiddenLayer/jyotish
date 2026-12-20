@@ -309,7 +309,16 @@ Test properties (each bit-exact):
 - **P3.** Every chart-basis field is independent of `panchanga.calendarAyanamsa`.
 - **P4.** `calendarAyanamsa = 'chart'` reproduces the stored values of `test/fixtures/settings-epoch0-golden.json`,
   including the cases `themeRaman` (RAMAN) and `themeKp` (KRISHNAMURTI + Placidus). That fixture's birth-panchanga
-  projection was computed by the release before C1, and it is never regenerated.
+  projection was computed by the release before C1, and it is never regenerated, with one exception (Port-C ruling
+  C121). Three leaves, `panchanga.sun.sunrise`, `sunset` and `nextSunrise`, were re-pinned once in all 10 cases,
+  because SE's slow search at every latitude (astro-core §6.2, Port-C ruling C51) moves them.
+  - Their values come from the raw-SE script `oracle/tools/golden_sun.py`, not from the app's code. It calls
+    `rise_trans` for the Sun with `SE_BIT_HINDU_RISING | SE_BIT_FORCE_SLOW_METHOD`, `SEFLG_SWIEPH`, geopos altitude 0
+    (`useElevation` is off), 1013.25 hPa and 15 °C. The sunrise is searched from A(n) (astro-core §6.4) of the
+    birth's Vedic day, the sunset from that sunrise, and the next sunrise from A(n + 1).
+  - pyswisseph 2.10.03 and sweph 2.10.04 give these values bit for bit. The release's own values, from SE's fast
+    search, lay 2.45 to 5.43 ms from them.
+  - Every other leaf is the release's, and the comparison is unchanged.
 
 #### 2.5.4 Echo fields (D5′; plan E6 item 3)
 
@@ -1094,7 +1103,8 @@ amantaMonth(t):
   sankrantis = (r2 − r1) mod 12            // number of sankrantis inside (nm1, nm2]
   name = (r1 + 1) mod 12                   // Sun in Meena (11) at the starting new moon -> Chaitra (0)
   adhika = (sankrantis == 0)               // no sankranti in the lunar month -> intercalary
-  kshayaFollows = (sankrantis == 2)        // month name (r1 + 2) mod 12 is skipped (kshaya masa)
+  kshayaFollows = (sankrantis == 2)        // this lunation holds two saṃkrāntis: it is the kṣaya month, and the
+                                           // name (name + 1) mod 12 = (r1 + 2) mod 12 is dropped
   return {name, adhika, kshayaFollows, start: nm1, end: nm2}
 ```
 
@@ -1117,8 +1127,9 @@ amantaMonth(t):
     month name/adhika status may differ between ephemerides." (Strings pass, 2026-12-08: the text is now stated
     here; the engine wrote "saṅkrānti", SCOPE ruling 14 sets ṃ.)
 - Kshaya masa naming (which name is dropped and how the remaining month is labelled) differs among almanacs; the
-  engine labels the two-sankranti month with `name` and marks `name+1` as kshaya. Traditional double-name labels
-  (e.g. "Margashirsha–Pausha") are UNVERIFIED.
+  engine labels the two-saṃkrānti month with `name` and sets `kshayaFollows`: this lunation holds two saṃkrāntis: it
+  is the kṣaya month, and the name `name+1` (mod 12) is dropped (docs/spec/redesign/IR-PA3.md §2.2 "Terms").
+  Traditional double-name labels (e.g. "Margashirsha–Pausha") are UNVERIFIED.
 
 ### 12.3 Purnimanta month (full moon to full moon) — DEFAULT shown alongside amanta
 
@@ -1853,14 +1864,17 @@ pages, e.g. Trondheim 2025-06-21 03:02–03:48). Bhadra-vasa (the loka of Bhadra
 
 Definition (fixed; independent of `core.sunrise.definition`): the topocentric apparent **centre** of the Moon at
 true altitude 0, **without refraction**. In SE terms this is
-`rise_trans(t, SE_MOON, SE_CALC_RISE|SE_BIT_DISC_CENTER|SE_BIT_NO_REFRACTION, SEFLG_SWIEPH, [λ, φ, 0], 1013.25, 15)`
+`rise_trans(t, SE_MOON, SE_CALC_RISE|SE_BIT_DISC_CENTER|SE_BIT_NO_REFRACTION|SE_BIT_FORCE_SLOW_METHOD, SEFLG_SWIEPH, [λ, φ, 0], 1013.25, 15)`
 (set: `SE_CALC_SET`). Pressure and temperature have no effect. The geopos altitude is 0 whatever
 `sunrise.useElevation` says. SE's Moon rise/set includes parallax and ecliptic latitude unless
-`SE_BIT_GEOCTR_NO_ECL_LAT` is given, and it is not given here.
+`SE_BIT_GEOCTR_NO_ECL_LAT` is given, and it is not given here. SE's slow search runs at every latitude (astro-core
+§6.2 and §6.5, Port-C ruling C51): SE's fast search, which `rise_trans` otherwise runs within 60° of the equator,
+put a moonrise or moonset up to 7.0 s from the crossing at 60° (astro-core §6.2's table).
 
 The search is E5's (astro-core §6.5), not a loop of its own: the canonical windows with chained 10-minute restarts,
 so every event is query-independent and bit-identical for every caller. In astro-core §6.5 terms the fixed
-definition is the `hinduGeometric` family (rsmi bits 768 = `SE_BIT_DISC_CENTER | SE_BIT_NO_REFRACTION`) with
+definition is the `hinduGeometric` family (rsmi bits 768 = `SE_BIT_DISC_CENTER | SE_BIT_NO_REFRACTION`, with
+`SE_BIT_FORCE_SLOW_METHOD` (32768) set as in every §6.5 search, Port-C ruling C51) with
 `useElevation = false` (geopos altitude 0); P, T and the other settings do not matter.
 
 ```
@@ -2454,8 +2468,13 @@ identical under U and H for every row except where noted.
 | Delhi 2026-06-20 Sat | 05:23:38 / 19:21:41 / 05:23:50 | 05:27:50 / 19:17:29 / 05:28:02 | 05:24 / 19:22 | 6 S.Shashthi | Jyeshtha / Jyeshtha |
 | Delhi 2026-07-05 Sun | 05:28:23 / 19:22:51 / 05:28:49 | 05:32:33 / 19:18:40 / 05:32:59 | 05:28 / 19:23 | 20 K.Panchami | Jyeshtha / **Ashadha** |
 | Chennai 13.08778N 80.27833E 2025-01-14 Tue | 06:34:59 / 18:00:59 / 06:35:09 | 06:38:39 / 17:57:20 / 06:38:48 | 06:35 / 18:01 | 16 K.Pratipada | Pausha / Magha |
-| Trondheim 63.43049N 10.39506E, CEST, 2025-06-21 Sat | 03:02:38 / 23:37:53 / 03:02:55 | 03:19:47 / 23:20:43 / 03:20:03 | 03:02 / 23:38 | 25 K.Dashami (ends 03:49:17, 46 min after U, 29 min after H sunrise) | Jyeshtha / Ashadha |
+| Trondheim 63.43049N 10.39506E, CEST, 2025-06-21 Sat | 03:02:37 / 23:37:53 / 03:02:54 | 03:19:47 / 23:20:43 / 03:20:03 | 03:02 / 23:38 | 25 K.Dashami (ends 03:49:17, 46 min after U, 29 min after H sunrise) | Jyeshtha / Ashadha |
 | Tromsø 69.6489N 18.95508E 2025-06-21 | NONE (`rise_trans` flag −2) | NONE | DRIK: "High Latitudes are not entertained" | UNDEFINED | (masa still defined at an instant) |
+
+Trondheim's U column re-pinned 2026-12-15 (Port-C ruling C111): with SE's slow search at every latitude (ruling C51,
+astro-core §6.2) both twins give 03:02:36.870 / 23:37:52.844 / 03:02:53.962 CEST, written here to the nearest second;
+the row as first pinned, 03:02:38 / 23:37:53 / 03:02:55, predates C51 and missed the slow search's sunrise by 1.13 s.
+The H column is unchanged (03:19:46.780 / 23:20:43.394 / 03:20:03.424 under both twins). The tests' ±1 s stands.
 
 ### 17.5 Sankranti instants (COMPUTED, `solcross_ut` = bisection within 0.001 s) with DRIK-SK
 
@@ -2580,7 +2599,11 @@ U = upperLimbRefracted (compare with DRIK), H = hinduGeometric (app default).
 | Delhi 2026-06-20 Sat | 08:53:09–10:37:54 | 14:07:25–15:52:10 | 05:23:38–07:08:23 | 11:54:43–12:50:36 | — / — / — / 11:55–12:51 | 08:55:15–10:38:57 | 14:06:22–15:50:04 | 05:27:50–07:11:33 | 11:55:00–12:50:19 |
 | Delhi 2026-07-05 Sun | 17:38:32–19:22:51 | 12:25:37–14:09:55 | 15:54:14–17:38:32 | 11:57:48–12:53:26 | 17:39–19:23 / 12:26–14:10 / 15:54–17:39 / 11:58–12:53 | 17:35:24–19:18:40 | 12:25:37–14:08:53 | 15:52:09–17:35:24 | 11:58:05–12:53:09 |
 | Chennai 2025-01-14 Tue | 15:09:29–16:35:14 | 09:26:29–10:52:14 | 12:17:59–13:43:44 | 11:55:07–12:40:51 | 15:10–16:35 / 09:27–10:52 / 12:18–13:44 / 11:55–12:41 | 15:07:39–16:32:29 | 09:28:19–10:53:09 | 12:17:59–13:42:49 | 11:55:22–12:40:36 |
-| Trondheim 2025-06-21 Sat (CEST) | 08:11:27–10:45:51 | 15:54:40–18:29:04 | 03:02:38–05:37:02 | 12:39:05–14:01:26 | 08:11–10:46 / 15:55–18:29 / 03:02–05:37 / 12:39–14:01 | 08:20:01–10:50:08 | 15:50:22–18:20:29 | 03:19:47–05:49:54 | 12:40:13–14:00:17 |
+| Trondheim 2025-06-21 Sat (CEST) | 08:11:26–10:45:50 | 15:54:39–18:29:04 | 03:02:37–05:37:01 | 12:39:04–14:01:25 | 08:11–10:46 / 15:55–18:29 / 03:02–05:37 / 12:39–14:01 | 08:20:01–10:50:08 | 15:50:22–18:20:29 | 03:19:47–05:49:54 | 12:40:13–14:00:17 |
+
+Trondheim's U spans re-pinned 2026-12-15 (Port-C ruling C111), from §17.4's re-pinned sunrise and sunset: both twins
+give 08:11:25.864–10:45:50.360, 15:54:39.354–18:29:03.851, 03:02:36.870–05:37:01.367 and 12:39:04.325–14:01:25.390
+CEST (the oracle's last digit one lower in two ends), written here to the nearest second. Its H spans are unchanged.
 
 ### 17.9 Hora and Choghadiya — New Delhi 2025-01-14 (Tuesday), U convention (COMPUTED) vs DRIK-HO / DRIK-CH
 

@@ -66,6 +66,7 @@ import {
   computeUpagrahas,
   computeVargaArudhas,
   jaiminiSettingWarnings,
+  karakaAlternates,
   taras,
 } from './jaimini'
 import { dateLineShift, placeGeo } from './math'
@@ -90,7 +91,7 @@ import { assertTimeKnownField, chartUnknownTime, resolveUnknownTime } from './un
 import { chartYogas } from './yogas'
 
 /** Engine version reported in `ChartMeta.appVersion` when the caller does not supply the app version. */
-export const ENGINE_VERSION = '0.1.0'
+export const ENGINE_VERSION = '0.2.0'
 
 /** Request options (`ChartRequest.opts`, D36) plus the app version. */
 export interface ComputeChartOptions extends ChartRequestOpts {
@@ -325,6 +326,9 @@ export function computeChartAt(input: ChartInput, recorded: ResolvedTime, settin
 
   // --- jaimini-misc §6, §7: chara karakas (KARAKA_TIE warnings on a tie), arudha padas (D1)
   const karakas = computeKarakas(lons, settings, warnings)
+  // IR-JA §4.2 (JA3): the other schemes' assignments, for a known birth time only (under an unknown time the ranking
+  // is the working instant's, and no unknown-time key would mark an alternate that varies)
+  if (input.timeKnown !== false) karakas.alternates = karakaAlternates(lons, settings)
   const arudhas = computeArudhas(lagna.lon, lons, settings)
   warnings.push(...jaiminiSettingWarnings(settings))
 
@@ -394,7 +398,8 @@ export function computeChartAt(input: ChartInput, recorded: ResolvedTime, settin
   // --- strength Part A: ashtakavarga from D1 signs of Su..Sa, nodes and the Lagna
   const avSigns = { As: lagna.sign } as AshtakavargaSigns
   for (const p of PLANET_IDS) avSigns[p] = bodies[p].sign
-  const ashtakavarga = computeAshtakavarga(avSigns, settings, warnings)
+  // IR-AV §3.5 (AV2): the śodhana trace for a known birth time only; the unknown-time state walk keeps no trace
+  const ashtakavarga = computeAshtakavarga(avSigns, settings, warnings, { trace: input.timeKnown !== false })
 
   // --- strength Part B: shadbala, ishta/kashta, bhava bala (reuses the chart's bodies, Vedic day and yuddha; strength §D)
   const strength = computeStrength(jdUt, geo, settings, warnings, { jdTt, bodies, day, yuddha: dignity.yuddha })

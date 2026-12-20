@@ -64,12 +64,14 @@
 /* The bar and the head share the panels' text column (the panels' 14 px padding): the bar's first control carries
    8 px of its own padding, so the bar starts 6 px in; its last item ends on the column's edge (U5 QA #3). */
 .view-transits .tr-bar {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 16px;
   padding: 0 14px 0 6px;
+  anchor-scope: --tr-at, --tr-at-group;
 }
 
 .view-transits .tr-keys {
@@ -86,58 +88,20 @@
   background: transparent;
 }
 
-.view-transits .kcap-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-xs);
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  flex: none;
-}
-
-/* Each 17 px cap is centred in its 24 px hit area (3.5 px of air each side): the first cap starts 7.5 px after the
-   label, the two caps sit 2 px apart (their hit areas overlap by 5 px), the last ends 7.5 px inside the control. */
-.view-transits .kcap-btn.l {
-  margin-left: -2px;
-}
-
-.view-transits .kcap-btn.r {
-  margin-left: -11px;
-  margin-right: -4px;
-}
-
+/* The key caps (the Day stepper, the Strands' Window − + and Event [ ]) are the kit's one idiom (instruments.css
+   `.kcap-btn`, ui/CapButton: the 24 px hit area, the pair 2 px apart, the hover, the cap that cannot act, the ring);
+   the view keeps only the icon cap's padding. */
 .view-transits .kcap-btn kbd.kc-ico {
   padding: 0 3px;
 }
 
-.view-transits .kcap-btn:hover kbd {
-  color: var(--text-1);
-  background: var(--bg-hover);
-}
-
-/* The ring is the cap's own (the U4 Daśā grammar): on the kbd, inside the 2 px between the caps. */
-.view-transits .kcap-btn:focus-visible {
-  outline: none;
-}
-
-.view-transits .kcap-btn:focus-visible kbd {
-  position: relative;
-  z-index: 1;
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-}
-
+/* The field's group (the field and its G cap): the marked field's words start 8 px past it (.tr-at-msg). */
 .view-transits .tr-at {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   margin: 0 8px 0 10px;
+  anchor-name: --tr-at-group;
 }
 
 .view-transits .tr-at input {
@@ -154,6 +118,7 @@
   background: var(--bg-surface);
   border: 1px solid var(--line-control);
   border-radius: var(--r-sm);
+  anchor-name: --tr-at;
 }
 
 .view-transits .tr-at input:focus-visible {
@@ -164,6 +129,43 @@
 .view-transits .tr-at input.bad {
   border: 2px solid var(--negative);
   padding: 0 6px;
+}
+
+/* A marked field keeps its whole 2 px border under the focus ring, which stands 1 px outside it (IN-strands §6, as
+   IN-orrery §5 has the Pañcāṅga's date field; S15's request of wave 5: drawn 1 px inside, the ring covered all but 1 px
+   of the border). */
+.view-transits .tr-at input.bad:focus-visible {
+  outline-offset: 1px;
+}
+
+/* The marked field's problem in words beside it, so the mark is never colour alone nor a title alone: laid over the
+   rest of the field's own row, so nothing moves and no text is cut, and gone with the draft (IN-strands §6). The box
+   runs from 8 px past the field's group to the bar's end, 6 px in, and from 4 px over the field's top to 4 px under
+   its foot, one line of words on its middle, so it covers whole the row's other items (the divider, Now and, where
+   the bar is one row, the Place controls), none taller than the field. Where the bar has wrapped (a large zoom) and
+   the words need a second line, the box grows 4 px lower, to the top of the Place row under the field. Review 1 of
+   the freeze pass: laid under the field over a one-row bar's head, the box cut the date heading through its lower
+   half. */
+.view-transits .tr-at-msg {
+  position: absolute;
+  position-anchor: --tr-at;
+  top: calc(anchor(top) - 4px);
+  right: 6px;
+  left: calc(anchor(--tr-at-group right) + 8px);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  min-height: calc(anchor-size(height) + 8px);
+  padding: 3px 7px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-1);
+  background: var(--bg-overlay);
+  border: 1px solid var(--negative);
+  border-radius: var(--r-sm);
+  box-shadow: var(--e2);
 }
 
 /* ------------------------------------------------------------------ layout */
@@ -402,12 +404,12 @@
   margin-top: 19px;
 }
 
-/* The D1's legend is U2's ChartLegend (chart.css `.chart-legend`; U5 converge-2): its box the chart's own width, as the
-   wheel's caption, so the room it measures for its lines is the chart's; its lines centred under the chart, as the
-   wheel's are, and its top 8 px under the chart, level with the wheel's caption. */
+/* The D1's legend is U2's ChartLegend (chart.css `.chart-legend`; U5 converge-2): its box the card's width, so the room
+   it measures for its lines is the card's, some 540 px at 1440 and 460 at 1280 (the close-out wave: held to the
+   chart's 400 px, a chart whose first four keys need 412 px took three lines); its lines centred under the chart, as
+   the wheel's are, and its top 8 px under the chart, level with the wheel's caption. */
 .view-transits .tr-d1-cap {
   width: 100%;
-  max-width: 400px;
   margin: 8px 0 0;
 }
 
@@ -1110,6 +1112,21 @@
   fill: var(--seg-b);
 }
 
+/* A zone the unknown birth time leaves open: `undetermined` in the Varies mark (W16), its dotted rule 3 px under the
+   baseline (IN-strands §9). */
+.view-transits .sat-tl .un-t {
+  fill: var(--text-3);
+  font-weight: 400;
+  font-size: var(--fs-2xs);
+  font-family: var(--font-ui);
+}
+
+.view-transits .sat-tl .un-vy {
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 1 1.5;
+}
+
 .view-transits .sat-tl .grid {
   stroke: var(--line);
   shape-rendering: crispEdges;
@@ -1123,7 +1140,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Where Saturn is: a filled bar (Sāḍe Sātī's peak hatched, its rising and setting plain), the phase or house inside;
+/* Where Saturn is: a filled bar (Sāṛhe Sātī's peak hatched, its rising and setting plain), the phase or house inside;
    each passage framed round its bars in text-2. Tone is never the only signal: the numbers, the titles and the list.
    The peak's fill is its hatch pattern (the `fill` attribute): a CSS fill on it would win over the attribute and paint
    the peak plain, so the plain fill names the other bars only. */
@@ -1312,7 +1329,7 @@
   white-space: nowrap;
 }
 
-/* A Sāḍe Sātī passage's raw intervals (plan-final S5; U5 converge-2), under its merged span: set 12 px in, their Detail
+/* A Sāṛhe Sātī passage's raw intervals (plan-final S5; U5 converge-2), under its merged span: set 12 px in, their Detail
    opening with the word "interval", so they read as parts of the row above by place and word, not by ink alone; each
    Status is its own (U5 f2 #7). */
 .view-transits .sat-t tr.raw > td:first-of-type {
@@ -1331,7 +1348,7 @@
   white-space: nowrap;
 }
 
-/* The Sāḍe Sātī Detail breaks between its phases, after each separator (Transits.tsx), so at 200 % zoom (1280 × 800, a
+/* The Sāṛhe Sātī Detail breaks between its phases, after each separator (Transits.tsx), so at 200 % zoom (1280 × 800, a
    587 px text column) the table fits with the Status column U5 cohesion #6 added (it was 649 px: the three phases had
    no break between them). A still narrower panel: a zone's name, a phase and its date, and a countdown may break at
    their spaces, and the cells keep 8 px apart, so the table's least width is about 320 px. Wider, every cell keeps its
@@ -1475,4 +1492,569 @@
 
 .view-transits .ev-t tr > :last-child {
   padding-right: 0;
+}
+
+/* ------------------------------------------------------------------ Strands view (IN-strands §2; INSTRUMENTS T1-03) */
+
+/* The view bar's segment `Transit view` and, in Strands, `Window − +` before it: the segment keeps its place at the
+   bar's right end in both views (IN-strands §2). */
+.view-transits.tr-vb {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.view-transits .st-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.view-transits .st-zoom-l {
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-transits .st-zoom-v {
+  min-width: 44px;
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+  text-align: right;
+}
+
+/* One grid row under the control row: the card, then a 450 px column as tall as its content. The card's cell is the
+   workspace's visible height below the row's top (`--fill`, Strands.tsx), never under 449 px. */
+.view-transits .tr-st-row {
+  display: grid;
+  grid-template-columns: minmax(469px, 1fr) 450px;
+  align-items: start;
+  gap: 10px;
+}
+
+.view-transits .tr-st-cell {
+  height: var(--fill, 449px);
+  min-height: 449px;
+  min-width: 0;
+}
+
+/* The card's host (Strands.tsx: the card's keys wherever its focus is) fills the cell, and the card its host. */
+.view-transits .tr-st-cell > .st-host {
+  height: 100%;
+}
+
+.view-transits .st-host > .inst-card {
+  height: 100%;
+  box-sizing: border-box;
+}
+
+/* The body's note line (IN-strands §7, §9; C21 as C42 rules it): always there, 18 px, the drawing under it. Under an
+   unknown time the Moon's caption and range first, never cut; then what the drawing left out for want of room, by its
+   fit ladder; at a known time the Unverified keys at its end (a second row only where even `+<n>` does not fit beside
+   the caption or the keys). */
+.view-transits .st-note {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6px;
+  margin: 0;
+  min-height: 18px;
+  white-space: nowrap;
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+}
+
+.view-transits .st-mnote {
+  flex: none;
+}
+
+.view-transits .st-mnote + .st-left::before {
+  content: '·';
+  margin-right: 6px;
+}
+
+/* The Unverified keys at the line's end (IN-strands §8; SCOPE C118): each shared Badge 4 px after its own words, never
+   on the rule line; the keys 12 px apart (Strands.tsx `UKEY` measures them so). The Badge's 17 px box stands inside
+   the line's 18 px. */
+.view-transits .st-ukeys {
+  display: inline-flex;
+  align-items: center;
+  column-gap: 12px;
+  margin-left: auto;
+}
+
+.view-transits .st-ukey {
+  display: inline-flex;
+  align-items: center;
+}
+
+.view-transits .st-ukey .badge {
+  margin: 0 0 0 4px;
+}
+
+.view-transits .st-body {
+  position: absolute;
+  inset: 18px 0 0;
+  touch-action: none;
+}
+
+.view-transits .tr-st-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.view-transits .tr-st-col .panel {
+  margin: 0;
+}
+
+.view-transits .tr-st-col .tr-wheel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.view-transits .tr-st-col .tr-wheel .panel-h {
+  align-self: stretch;
+}
+
+.view-transits .tr-comp-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+/* The companion's gocara table: the graha as its abbreviation, its sign and degree, the house from the Moon, the
+   gocara, the BAV and R/C in the column's 418 px; the gocara takes what the others leave. Under an unknown time whose
+   Moon changes sign the Moon column is as wide as its widest `12 or 11` (`--moon-w`, measured), and R/C keeps the 34 px
+   its two tags need (15 + 3 + 15) after its 6 px of padding. */
+.view-transits .gt.compact {
+  min-width: 0;
+}
+
+.view-transits .gt.compact col.c-graha {
+  width: 40px;
+}
+
+.view-transits .gt.compact col.c-transit {
+  width: 88px;
+}
+
+.view-transits .gt.compact col.c-moon {
+  width: var(--moon-w, 44px);
+}
+
+.view-transits .gt.compact col.c-gocara {
+  width: auto;
+}
+
+.view-transits .gt.compact col.c-bav {
+  width: 36px;
+}
+
+.view-transits .gt.compact col.c-rc {
+  width: 40px;
+}
+
+/* The title row's own controls: the Layers disclosure and the Event stepper. */
+.view-transits .st-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.view-transits .st-step-l {
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-transits .st-layers {
+  position: relative;
+  display: inline-flex;
+}
+
+.view-transits .st-layers-p {
+  left: 0;
+  right: auto;
+  width: 260px;
+  padding: 8px 10px;
+  background: var(--bg-raised);
+  border-radius: var(--r-md);
+  box-shadow: var(--e2), 0 0 0 1px var(--line);
+}
+
+.view-transits .st-layers-p fieldset {
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 8px;
+}
+
+/* The Background fieldset: one segmented control, its track as wide as its two options (as every Segmented). The last
+   fieldset, not the last child: the off boxes' reasons (hidden spans) follow it. */
+.view-transits .st-layers-p fieldset:last-of-type {
+  margin: 0;
+  grid-template-columns: max-content;
+}
+
+.view-transits .st-layers-p legend {
+  padding: 0 0 4px;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-family: var(--font-ui);
+  color: var(--text-3);
+}
+
+.view-transits .st-layers-p label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-family: var(--font-ui);
+  color: var(--text-1);
+}
+
+.view-transits .st-layers-p label.off {
+  color: var(--text-3);
+}
+
+/* The companion's Ledger: one row per station or sign crossing of a shown strand in the window; a row moves the
+   instant to its event, the row nearest the instant marked. */
+.view-transits .st-ledger {
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.view-transits .st-lrow {
+  /* the containing block of the row's hidden graha name (absolute, out of the grid's flow) */
+  position: relative;
+  display: grid;
+  width: 100%;
+  grid-template-columns: 96px 32px 1fr;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 26px;
+  padding: 4px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--line-faint);
+  background: none;
+  text-align: left;
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  line-height: 16px;
+  font-family: var(--font-ui);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.view-transits .st-li:last-child .st-lrow {
+  border-bottom: 0;
+}
+
+.view-transits .st-lrow:hover {
+  background: var(--bg-hover);
+}
+
+/* The focus ring inside the row: the list scrolls (overflow), and a ring outside the row was clipped at its sides and
+   at the list's top. */
+.view-transits .st-lrow:focus-visible {
+  outline-offset: -2px;
+}
+
+.view-transits .st-lrow.cur {
+  box-shadow: inset 2px 0 0 var(--accent);
+  color: var(--text-1);
+}
+
+.view-transits .st-lrow b {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.view-transits .st-lrow .d {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------------ Strands drawing (IN-strands §4) */
+
+/* Furniture: sign boundaries, kakṣyā hairlines, year rules and the staff, under the knock-out chips. */
+.view-transits .inst-svg .st-sb {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+.view-transits .inst-svg .st-kx {
+  fill: none;
+  stroke: var(--line-faint);
+  stroke-width: 1;
+}
+
+.view-transits .inst-svg .st-yr {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.view-transits .inst-svg .st-sf {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+}
+
+.view-transits .inst-svg .st-sf-lagna {
+  stroke: var(--lagna);
+  stroke-width: 1;
+}
+
+.view-transits .inst-svg .st-sf-pin {
+  stroke: var(--chart-line);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+/* The unknown-time Moon: its two day edges in the caution ink over the caution wash between them (R-K). */
+.view-transits .inst-svg .st-sf-mr {
+  stroke: var(--caution);
+  stroke-width: 1;
+}
+
+/* Ghost margins: the 15° repeated past each end of the turn at 35 %. */
+.view-transits .inst-svg .st-gh {
+  opacity: 0.35;
+}
+
+/* Strands: the BAV width classes, vakra dashed 4/3, the nodes' two hairlines about an unstroked centre. */
+.view-transits .inst-svg .st-sd {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+}
+
+.view-transits .inst-svg .st-w0 {
+  stroke-width: 1.75;
+}
+
+.view-transits .inst-svg .st-w1 {
+  stroke-width: 1.25;
+}
+
+.view-transits .inst-svg .st-w2 {
+  stroke-width: 2.25;
+}
+
+.view-transits .inst-svg .st-w3 {
+  stroke-width: 3.5;
+}
+
+.view-transits .inst-svg .st-vk {
+  stroke-dasharray: 4 3;
+}
+
+/* A vakra run after a vakra run carries the pattern on from the last one's end (layout.ts VK_DASH, to the px). */
+.view-transits .inst-svg .st-vk.st-dp1 {
+  stroke-dashoffset: 1;
+}
+
+.view-transits .inst-svg .st-vk.st-dp2 {
+  stroke-dashoffset: 2;
+}
+
+.view-transits .inst-svg .st-vk.st-dp3 {
+  stroke-dashoffset: 3;
+}
+
+.view-transits .inst-svg .st-vk.st-dp4 {
+  stroke-dashoffset: 4;
+}
+
+.view-transits .inst-svg .st-vk.st-dp5 {
+  stroke-dashoffset: 5;
+}
+
+.view-transits .inst-svg .st-vk.st-dp6 {
+  stroke-dashoffset: 6;
+}
+
+.view-transits .inst-svg .st-nd {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 0.75;
+}
+
+.view-transits .inst-svg .st-nc {
+  fill: none;
+  stroke: none;
+}
+
+.view-transits .inst-svg .st-sel {
+  stroke: var(--accent);
+}
+
+/* The selected strand's labels underlined: the pressed state drawn, so the accent is not the only sign (IN-strands §6). */
+.view-transits .inst-svg .st-sel-u {
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.view-transits .inst-svg .st-stn {
+  fill: var(--bg-surface);
+  stroke: var(--text-1);
+  stroke-width: 1;
+}
+
+.view-transits .inst-svg .st-ct {
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1;
+}
+
+.view-transits .inst-svg .st-chip {
+  fill: var(--bg-surface);
+  stroke: var(--chart-line);
+  stroke-width: 1;
+}
+
+/* Kakṣyā dots at the plot's left edge; under an unknown time an undetermined contributor's dot is open and dotted (S14-A2). */
+.view-transits .inst-svg .st-kd {
+  fill: var(--text-2);
+}
+
+.view-transits .inst-svg .st-kd-open {
+  fill: none;
+  stroke: var(--caution);
+  stroke-width: 1;
+  stroke-dasharray: 1 1;
+}
+
+/* The Śani lane: the zones' spans, Sāṛhe Sātī's phase ticks. Each zone its own fill, so where Aṣṭama and Kaṇṭaka meet
+   the two halves read apart (IN-strands §4); the names say it too. */
+.view-transits .inst-svg .st-zn {
+  fill: var(--chart-fill);
+  stroke: var(--chart-frame);
+  stroke-width: 1;
+}
+
+.view-transits .inst-svg .st-zn-sadeSati {
+  fill: var(--seg-b);
+}
+
+.view-transits .inst-svg .st-zn-ashtama {
+  fill: var(--seg-a);
+}
+
+.view-transits .inst-svg .st-ph,
+.view-transits .inst-svg .st-ze {
+  fill: none;
+  stroke: var(--chart-frame);
+  stroke-width: 1;
+}
+
+/* A zone the window's edge cuts, or one that meets another (its stretches in halves over the overlap): its fill alone,
+   its outline drawn as lines (st-ze) but on a cut side, which is open (IN-strands §4). */
+.view-transits .inst-svg .st-zn-cut,
+.view-transits .inst-svg .st-zn-part {
+  stroke: none;
+}
+
+/* Where Śani is out of the zone inside its passage (between the ledger's raw intervals): no fill, the top and foot
+   dashed, so the lane never claims the zone there (IN-strands §4). */
+.view-transits .inst-svg .st-ze-away {
+  stroke-dasharray: 2 2;
+}
+
+/* The view instant and now in the accent (INSTRUMENTS §1 Time states), the hover preview in text-3. */
+.view-transits .inst-svg .st-inst {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.view-transits .inst-svg .st-now {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.view-transits .inst-svg .st-pv {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+
+.view-transits .inst-svg .st-ko {
+  fill: var(--bg-surface);
+}
+
+/* Text: graha and chip numerals in text-1, the staff and furniture names in text-2, axis and keys in text-3. */
+.view-transits .inst-svg .st-sl,
+.view-transits .inst-svg .st-chipt,
+.view-transits .inst-svg .st-inst-t {
+  fill: var(--text-1);
+}
+
+.view-transits .inst-svg .st-sft,
+.view-transits .inst-svg .st-stt,
+.view-transits .inst-svg .st-ctt,
+.view-transits .inst-svg .st-znt,
+.view-transits .inst-svg .st-axy,
+.view-transits .inst-svg .st-gs,
+.view-transits .inst-svg .st-gh-n,
+.view-transits .inst-svg .st-now-t {
+  fill: var(--text-2);
+}
+
+.view-transits .inst-svg .st-sft-lagna {
+  fill: var(--lagna);
+}
+
+.view-transits .inst-svg .st-ax,
+.view-transits .inst-svg .st-gk,
+.view-transits .inst-svg .st-gv,
+.view-transits .inst-svg .st-slx,
+.view-transits .inst-svg .st-pv-t {
+  fill: var(--text-3);
+}
+
+/* The Varies mark (W16) of Śani's zones the birth time leaves open: their words in text-3 and the dotted rule 3 px
+   under their baseline (IN-strands §9). */
+.view-transits .inst-svg .st-znt.st-vyt {
+  fill: var(--text-3);
+}
+
+.view-transits .inst-svg .st-vy {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 1 1.5;
+}
+
+/* The nakṣatra wheel under an unknown birth time: a natal graha's day range on the natal ring (R-K). */
+.view-transits .wheel-range {
+  fill: none;
+  stroke: var(--caution);
+  stroke-width: 2;
+  stroke-linecap: butt;
 }

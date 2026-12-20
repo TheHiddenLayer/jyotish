@@ -17,8 +17,7 @@
  * - `transitLedger` reads `ctx.signal` (transits §1.4): the host flips it when the request is superseded or main stops
  *   waiting, and the ledger stops with CANCELLED.
  * - Each instrument channel (docs/spec/redesign/IC.md §3) calls the engine entry of the same name with the request and
- *   `{ signal: ctx.signal }`; an entry that runs long polls the signal as the ledger does (IC §7.2). Until its IR
- *   package lands, the entry throws NOT_IMPLEMENTED.
+ *   `{ signal: ctx.signal }`; an entry that runs long polls the signal as the ledger does (IC §7.2).
  */
 import {
   advancementRange,

@@ -4,7 +4,8 @@
  * namespaces, text nodes, attributes, inline style, children, `querySelector(All)` for simple selectors (a tag, `*`,
  * `[attr]`, `[attr="v"]`, `.class`, compounds of them and comma lists), and a mutation log, so a test can say which
  * nodes a render wrote. Layout is not modelled: `getBoundingClientRect` reads an element's `width` and `height`
- * attributes, and a `<text>`'s advance is the test measure the kit lays out with.
+ * attributes, `getClientRects` has a box only for an element in the document that a test gave one (`box`; else none,
+ * as for an element not rendered), and a `<text>`'s advance is the test measure the kit lays out with.
  *
  * `installDom()` puts `window`, `document`, `requestAnimationFrame` (queued: `frame()` runs one), `requestIdleCallback`
  * (queued: `idle()` runs them), `performance` (a clock the test moves), `getComputedStyle` and `ResizeObserver` (none
@@ -278,6 +279,10 @@ export class FakeElement extends FakeNode {
   hasAttribute(k: string): boolean {
     return this.attrs.has(k)
   }
+  /** The attributes' names in the order written (the DOM's: an update's new attribute after the mount's). */
+  getAttributeNames(): string[] {
+    return [...this.attrs.keys()]
+  }
   removeAttribute(k: string): void {
     if (this.attrs.delete(k)) record(this, 'attr')
   }
@@ -293,6 +298,11 @@ export class FakeElement extends FakeNode {
   set className(v: string) {
     this.setAttribute('class', v)
   }
+  /** The class list, read only (`contains`). */
+  get classList(): { contains: (c: string) => boolean } {
+    const names = this.className.split(/\s+/)
+    return { contains: (c) => names.includes(c) }
+  }
   get dataset(): Record<string, string> {
     const out: Record<string, string> = {}
     for (const [k, v] of this.attrs) if (k.startsWith('data-')) out[k.slice(5).replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())] = v
@@ -301,6 +311,10 @@ export class FakeElement extends FakeNode {
   getBoundingClientRect(): { x: number; y: number; width: number; height: number; left: number; top: number; right: number; bottom: number } {
     const b = this.box ?? { x: Number(this.getAttribute('x') ?? 0), y: Number(this.getAttribute('y') ?? 0), width: Number(this.getAttribute('width') ?? 0), height: Number(this.getAttribute('height') ?? 0) }
     return { ...b, left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height }
+  }
+  /** The element's boxes: its `box` while it is in the document, else none (an element with no box is not rendered). */
+  getClientRects(): { x: number; y: number; width: number; height: number }[] {
+    return this.box !== null && this.isConnected ? [this.box] : []
   }
   /** A `<text>`'s advance: the test measure of its drawn characters (a `<title>` child is not drawn) at its inline font size. */
   getComputedTextLength(): number {
@@ -348,6 +362,16 @@ export class FakeDocument extends FakeNode {
   }
   createComment(v: string): FakeText {
     return new FakeText(v, this)
+  }
+  /** A range over a node's contents; a text node's boxes are its element's (layout is not modelled: a test boxes the element). */
+  createRange(): { selectNodeContents: (n: FakeNode) => void; getClientRects: () => { x: number; y: number; width: number; height: number }[] } {
+    let node: FakeNode | null = null
+    return {
+      selectNodeContents: (n) => {
+        node = n
+      },
+      getClientRects: () => (node instanceof FakeElement ? node : (node?.parentElement ?? null))?.getClientRects() ?? [],
+    }
   }
 }
 
@@ -432,6 +456,7 @@ export function installDom(): Dom {
     'ResizeObserver',
     class {
       observe(): void {}
+      unobserve(): void {}
       disconnect(): void {}
     },
   )

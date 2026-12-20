@@ -6,7 +6,7 @@
  * digits by physical key.
  */
 import { describe, expect, it } from 'vitest'
-import { ariaKeys, bindingFor, chordOf, findDuplicates, isSingleKey, KEYMAP, keyCaps, resolveKey, spokenChord, spokenKeys, type KeyBinding, type KeyEventLike, type KeyState } from '../../src/renderer/src/shell/keymap'
+import { ariaKeys, bindingFor, chordOf, findDuplicates, isSingleKey, KEYMAP, keyCaps, OPENING_KEYMAP, resolveKey, SHEET_GROUPS, spokenChord, spokenKeys, viewScope, type KeyBinding, type KeyEventLike, type KeyState } from '../../src/renderer/src/shell/keymap'
 import { SECTION_DEFS } from '../../src/renderer/src/shell/viewRegistry'
 
 const ev = (key: string, code: string, mods: Partial<Pick<KeyEventLike, 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>> = {}): KeyEventLike => ({
@@ -69,6 +69,99 @@ describe('keymap table', () => {
     expect(spokenKeys('comma period')).toBe('Comma, Period')
   })
 
+  it('lists every instrument card’s keys in a group of its own, gated exactly where the card gates them (U1.md Keys)', () => {
+    const inGroup = (g: KeyBinding['group']): KeyBinding[] => KEYMAP.filter((b) => b.group === g)
+    const chords = (g: KeyBinding['group']): string[] => inGroup(g).flatMap((b) => b.keys.split(' '))
+    // IN-sandhi §6: the card's keys, the row list's, the varga bar's and the probe's
+    expect(chords('Sandhi Ladder')).toEqual(['arrowleft', 'arrowright', 'shift+arrowleft', 'shift+arrowright', 'bracketleft', 'bracketright', 'home', 'p', '+', '=', '-', 'e', 'escape', 'arrowup', 'arrowdown', 'pageup', 'pagedown', 'home', 'end', 'enter'])
+    // IN-strata §7 (instruments/strata/keys.ts `strataKeys`): the moves, Enter and Space
+    expect(chords('Varga Strata')).toEqual(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'home', 'end', 'enter', 'space'])
+    // IN-kakshya §8: sign, ring, select, G, D and ⇧D, Esc
+    expect(chords('Kakṣyā Field')).toEqual(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'enter', 'space', 'g', 'd', 'shift+d', 'escape'])
+    // IN-karaka §5: rows, ends, select, D and ⇧D, esc
+    expect(chords('Kāraka Ladder')).toEqual(['arrowup', 'arrowdown', 'home', 'end', 'enter', 'space', 'd', 'shift+d', 'escape'])
+    // IN-yoga §5, §13.4, §13.10: Show how's D and ⇧D, esc; the legend's rows (↑/↓ and ←/→), ends, Enter and Space
+    expect(chords('Yoga Figures')).toEqual(['d', 'shift+d', 'escape', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'home', 'end', 'enter', 'space'])
+    // IN-bhavesha §10: the moves, the ends, Enter and Space, F (follow), esc
+    expect(chords('Bhāveśa Web')).toEqual(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'home', 'end', 'enter', 'space', 'f', 'escape'])
+    // IN-river §6: Boundary [ ], Zoom + = −, All three A ⇧A, select Enter Space, the opt-in rows' arrows, the scrolled
+    // drawing's Page Up, Page Down, Space, Home and End
+    expect(chords('Bhāva River')).toEqual(['bracketleft', 'bracketright', '+', '=', '-', 'a', 'shift+a', 'enter', 'space', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'pageup', 'pagedown', 'space', 'home', 'end'])
+    // IN-strands §6: a day, a month, the previous or next event, zoom, the strand, N, the reference, select; the Ledger's rows
+    expect(chords('Gocara Strands')).toEqual(['arrowleft', 'arrowright', 'shift+arrowleft', 'shift+arrowright', 'bracketleft', 'bracketright', '+', '=', '-', 'arrowup', 'arrowdown', 'n', 'r', 'shift+r', 'enter', 'space', 'arrowup', 'arrowdown', 'home', 'end'])
+    // IN-suryantara §5: the graha outward or inward, the ends, select, Transit's day and N
+    expect(chords('Sūryāntara Dial')).toEqual(['arrowup', 'arrowdown', 'home', 'end', 'enter', 'space', 'arrowleft', 'arrowright', 'n'])
+    // IN-orrery §6: an hour, a civil day, the new moon, the ring, Play, N, the frame, the scope, select (Enter, ruling
+    // C70), Escape (ten rows)
+    expect(chords('Pañcāṅga Orrery')).toEqual(['arrowleft', 'arrowright', 'shift+arrowleft', 'shift+arrowright', 'bracketleft', 'bracketright', 'arrowup', 'arrowdown', 'space', 'n', 's', 'y', 'enter', 'escape'])
+    // every instrument row is in a card's own group, never pooled with the shell's or a view's, and every card group
+    // holds instrument rows only: the ten cards above, one group each
+    const cards = KEYMAP.filter((b) => b.scope === 'instrument')
+    const cardGroups = new Set(cards.map((b) => b.group))
+    const TEN = ['Sandhi Ladder', 'Bhāveśa Web', 'Varga Strata', 'Kakṣyā Field', 'Yoga Figures', 'Kāraka Ladder', 'Bhāva River', 'Gocara Strands', 'Sūryāntara Dial', 'Pañcāṅga Orrery'] as const
+    expect([...cardGroups].sort()).toEqual([...TEN].sort())
+    for (const g of ['General', 'Charts and tabs', 'Views', 'Inside a chart', 'Daśā', 'Vargas', 'Yogas', 'Pañcāṅga and Transit', 'Command palette'] as const) expect(cardGroups.has(g), g).toBe(false)
+    for (const g of cardGroups) expect(inGroup(g).every((b) => b.scope === 'instrument'), g).toBe(true)
+    for (const b of cards) {
+      expect(b.handler, b.id).toBe('element')
+      // kit/keys.ts gates a printable key unless the card marks it ungated: Space on a strata cell, Enter or Space on a
+      // Kakṣyā cell or a Kāraka row (handled before the gate); every letter, bracket, plus and minus is gated
+      const printable = b.keys.split(' ').some((k) => /^(shift\+)?[a-z]$|^[[\]+-]$|^bracket/.test(k))
+      expect(b.gated === true, b.id).toBe(printable)
+    }
+    // the Vargas view's own layout key for the strata (R2), dimmed with the view's other plain keys
+    expect(bindingFor('vargas.strata')).toMatchObject({ keys: 'shift+s', scope: 'vargas', group: 'Vargas', handler: 'element', gated: true })
+    expect(keyCaps('pageup').map((c) => ('text' in c ? c.text : c.icon))).toEqual(['page up'])
+    expect(spokenKeys('pageup pagedown')).toBe('Page Up, Page Down')
+    expect(spokenKeys('shift+arrowleft shift+arrowright')).toBe('Shift-Left arrow, Shift-Right arrow')
+  })
+
+  it('the shortcuts sheet heads a group for every group a binding names, and no other (a card added to the table is listed)', () => {
+    // review 3 (IN-bhavesha §10): the table held the Bhāveśa Web's five rows and the sheet, whose groups were its own list,
+    // showed none of them
+    const named = [...new Set(KEYMAP.map((b) => b.group))]
+    expect([...SHEET_GROUPS].sort()).toEqual(named.sort())
+    expect(new Set(SHEET_GROUPS).size).toBe(SHEET_GROUPS.length)
+    // the two Overview cards first among the cards, in the view bar's order of their hosts; the palette last
+    expect(SHEET_GROUPS.slice(8, 10)).toEqual(['Sandhi Ladder', 'Bhāveśa Web'])
+    expect(SHEET_GROUPS[SHEET_GROUPS.length - 1]).toBe('Command palette')
+  })
+
+  it('N puts the time bar’s instant back to now, except in a view that binds N itself (IK §10, §14)', () => {
+    // the shell's N in the chart scope, a gated plain key, listed under Views
+    expect(bindingFor('instant.now')).toMatchObject({ keys: 'n', scope: 'chart', group: 'Views', handler: 'shell' })
+    expect(ran(resolveKey(KEYMAP, 'n', CHART, ON))?.id).toBe('instant.now')
+    // the views whose N is their own (Daśā's Now, Pañcāṅga's Today, Transit's now) pass their scope first, and their
+    // element row of N stands the shell's down, whichever window listener runs first
+    for (const section of ['dashas', 'panchanga', 'transits'] as const) {
+      const own = viewScope(section)
+      expect(own, section).not.toBeNull()
+      expect(resolveKey(KEYMAP, 'n', [own!, ...CHART], ON), section).toBeNull()
+    }
+    // a view with keys of its own but no N keeps the shell's (the Yogas list, Vargas), as the Overview, with none, does
+    for (const section of ['yogas', 'vargas'] as const) expect(ran(resolveKey(KEYMAP, 'n', [viewScope(section)!, ...CHART], ON))?.id, section).toBe('instant.now')
+    expect(viewScope('overview')).toBeNull()
+    // a view's scope shadows only the chords it binds: its other keys still reach the chart scope
+    expect(ran(resolveKey(KEYMAP, 's', [viewScope('dashas')!, ...CHART], ON))?.id).toBe('style.cycle')
+    expect(ran(resolveKey(KEYMAP, '2', [viewScope('panchanga')!, ...CHART], ON))).toMatchObject({ id: 'view.select', arg: 2 })
+    // gated with the shell's other plain keys (D29) and inert while typing
+    expect(resolveKey(KEYMAP, 'n', CHART, { ...ON, singleKeys: false })).toBeNull()
+    expect(resolveKey(KEYMAP, 'n', CHART, { ...ON, typing: true })).toBeNull()
+  })
+
+  it('an opening tab answers its view digits and s, and the chart’s other keys wait for the chart (U3 §1 The opening tab)', () => {
+    // every digit reaches the shell, which shows the Overview or says why another section waits (AppShell view.select)
+    for (let n = 1; n <= 8; n++) expect(ran(resolveKey(OPENING_KEYMAP, String(n), CHART, ON))).toMatchObject({ id: 'view.select', arg: n })
+    // s, the chart style the view bar draws on the Overview, acts; d, v and n do nothing
+    expect(ran(resolveKey(OPENING_KEYMAP, 's', CHART, ON))?.id).toBe('style.cycle')
+    for (const k of ['d', 'v', 'n']) expect(resolveKey(OPENING_KEYMAP, k, CHART, ON), k).toBeNull()
+    // the global keys and every other scope are the full table's
+    expect(OPENING_KEYMAP.filter((b) => b.scope !== 'chart')).toEqual(KEYMAP.filter((b) => b.scope !== 'chart'))
+    expect(ran(resolveKey(OPENING_KEYMAP, 'mod+k', CHART, ON))?.id).toBe('palette.open')
+    // gated with the other plain keys (D29)
+    expect(resolveKey(OPENING_KEYMAP, '2', CHART, { ...ON, singleKeys: false })).toBeNull()
+  })
+
   it('bindingFor finds a binding by id and argument', () => {
     expect(bindingFor('palette.open')?.keys).toBe('mod+k')
     expect(bindingFor('view.select', 3)?.keys).toBe('3')
@@ -82,7 +175,8 @@ describe('D29: single-key shortcuts', () => {
   const chords = shellBindings.filter((b) => !isSingleKey(b.keys))
 
   it('classifies plain keys as single and ⌘ / ⌥ / Ctrl chords and Esc as not', () => {
-    expect(singles.map((b) => b.keys).sort()).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '?', 'd', 's', 'v'].sort())
+    // Updated (Port-C green): the time bar's N (instant.now) joins the shell's plain keys
+    expect(singles.map((b) => b.keys).sort()).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '?', 'd', 'n', 's', 'v'].sort())
     expect(isSingleKey('escape')).toBe(false)
     expect(isSingleKey('alt+mod+i')).toBe(false)
     expect(isSingleKey('ctrl+k')).toBe(false)
@@ -167,11 +261,14 @@ describe('key caps and aria-keyshortcuts', () => {
     // `+` is also the separator: the plus key alone, or last in a chord, is one cap (the sheet's daśā zoom row).
     expect(keyCaps('+')).toEqual([{ text: '+', name: 'Plus' }])
     expect(keyCaps('mod++').map((c) => ('icon' in c ? c.icon : c.text))).toEqual(['cmd', '+'])
-    // The minus key is `-` in the table and one glyph on every cap, U+2212 (the zoom row and the chart's jump row).
+    // The minus key is `-` in the table and one glyph on every cap, U+2212 (the chart's jump row, the daśā zoom row, the
+    // Sandhi Ladder's window row and every other row that binds it).
     expect(keyCaps('-')).toEqual([{ text: '−', name: 'Minus' }])
     expect(KEYMAP.filter((b) => b.keys.includes('−')).map((b) => b.id)).toEqual([])
-    const minusCaps = KEYMAP.flatMap((b) => b.keys.split(/[\s,]+/).filter((k) => k === '-').flatMap((k) => keyCaps(k).map((c) => ('text' in c ? c.text : ''))))
-    expect(minusCaps).toEqual(['−', '−'])
+    const minusRows = KEYMAP.filter((b) => b.keys.split(/[\s,]+/).includes('-'))
+    expect(minusRows.map((b) => b.id)).toEqual(expect.arrayContaining(['chart.jump', 'timeline.zoom', 'sandhi.window']))
+    const minusCaps = minusRows.flatMap((b) => b.keys.split(/[\s,]+/).filter((k) => k === '-').flatMap((k) => keyCaps(k).map((c) => ('text' in c ? c.text : ''))))
+    expect(minusCaps).toEqual(minusRows.map(() => '−'))
     for (const b of KEYMAP) for (const k of b.keys.split(' ')) for (const c of keyCaps(k)) expect('icon' in c || c.text !== '', `${b.id}: ${k}`).toBe(true)
   })
 

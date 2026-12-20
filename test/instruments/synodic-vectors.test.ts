@@ -3,8 +3,9 @@
  * Station conjunctions and oppositions, the E13A-X stations (PAC-NL26, VAYA), the greatest elongations and orb-switch
  * instants derived from the PAC-NL26 rows the vectors carry (re-derived here from those rows by the working each states),
  * AstroMitra's combustion entries and exits, the whole cycles assembled from them, the contrasts of §7.7 (their stated
- * differences) and the birth-day window of §7.8 (its C / R changes and its lane changes, §4). No expected value was
- * produced by this repository's code. The last tests check the file's provenance rule and that every vector was used.
+ * differences) and the birth-day window of §7.8 (its C / R changes and its lane changes, §4, and SU2's sense over it,
+ * §4.1). No expected value was produced by this repository's code. The last tests check the file's provenance rule and
+ * that every vector was used.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -15,7 +16,9 @@ import { combustionOrbs } from '@engine/dignity'
 import { siderealPosition } from '@engine/ephemeris'
 import { signedDiff } from '@engine/math'
 import { DEFAULT_CALC_SETTINGS, mergeCalcSettings } from '@engine/settings'
+import { transitSeries } from '@engine/series'
 import { synodicCycle, type SynodicBody } from '@engine/synodic'
+import { ONE_MS_DAYS } from '@engine/transits'
 import { ANY_CHART, initEphe, iso, jdOfUtc, utOfTt } from '../transits/helpers'
 
 beforeAll(initEphe)
@@ -504,8 +507,11 @@ describe('IR-SU §7.1 conjunctions and oppositions (NAO-PH, NAO-MP)', () => {
     const v = vec<NaoVector>(id)
     it(`${id} ${v.body} ${v.kind} ${v.jst} JST ±${v.tolerance.seconds} s`, () => {
       const { event, cycle } = find(expectedOf(id))
-      // §2.5: e is 0 (or ±180) within |r|·1 ms
-      expect(Math.min(Math.abs(event.e), Math.abs(Math.abs(event.e) - 180)), `e at ${event.kind}`).toBeLessThan(1e-6)
+      // §2.5: e is 0 (abs(e) 180 at an opposition) within |r|·1 ms, r the geocentric rate at the event, plus 1e-12°
+      const G = DEFAULT_CALC_SETTINGS
+      const r = siderealPosition(event.jdUt, v.body, G, null).speedLon - siderealPosition(event.jdUt, 'Su', G, null).speedLon
+      const off = v.kind === 'opposition' ? 180 - Math.abs(event.e) : Math.abs(event.e)
+      expect(off, `e at ${event.kind}`).toBeLessThanOrEqual(Math.abs(r) * ONE_MS_DAYS + 1e-12)
       const startKind = v.body === 'Me' || v.body === 'Ve' ? 'conjSup' : 'conj'
       if (v.kind === startKind) expect(cycle.start, 'a start-kind conjunction begins its cycle').toBe(event.jdUt)
     })
@@ -525,7 +531,7 @@ describe('IR-SU §7.1 conjunctions and oppositions (NAO-PH, NAO-MP)', () => {
     }
   })
 
-  it("the tolerance is the printed minute rounded (±30 s) plus 5 s for the almanac's ephemeris and ΔT", () => {
+  it("the tolerance is the rounded minute (±30 s, inferred from the instants) plus 5 s for the almanac's ephemeris and ΔT", () => {
     const ids = idsMatching(/^SU1-NAO-\d\d$/)
     expect(ids.length).toBe(14)
     for (const id of ids) expect(vec<NaoVector | NaoMoonVector>(id).tolerance.seconds, id).toBe(30 + 5)
@@ -583,6 +589,16 @@ describe('IR-SU §7.3 greatest elongations in longitude (derived from PAC-NL26)'
       find(expectedOf(id))
     })
   }
+
+  it('the time tolerance is ±30 s (Me) and ±60 s (Ve): about three and four times the largest |derived − check|', () => {
+    const ids = idsMatching(/^SU1-GE-0\d$/)
+    expect(ids.length).toBe(8)
+    for (const id of ids) {
+      const v = vec<GeVector>(id)
+      expect(v.tolerance.seconds, id).toBe(v.body === 'Me' ? 30 : 60)
+      expect(v.tolerance.e, id).toBe(3e-5)
+    }
+  })
 })
 
 describe('IR-SU §7.4 combustion entry and exit (AM-COMB) and SU3 orbs', () => {
@@ -895,6 +911,14 @@ describe('IR-SU §7.8 the birth-day window (§4)', () => {
       expect(matchIn(elongations, expectedOf(x.from)), `${x.kind} from ${x.from}`).toBe(elongations[i])
       expect(d.laneChanges[i]?.to, `the lane from ${x.from}`).toEqual(x.to)
     })
+    // §4.1: SU2's sense over [U0, U1] gives the same sense at U0 and the same changes, bit for bit, for each of SU1's
+    // six grahas (SCOPE C3, C29; the Moon, Mars, Jupiter and Saturn never change)
+    const body = d.replies[0]?.body
+    if (body === undefined) throw new Error('no reply')
+    const series = transitSeries({ input: ANY_CHART, settings: DEFAULT_CALC_SETTINGS, bodies: [body], startJdUt: U0, endJdUt: U1, elongation: true })
+    const sense = series.elongation?.[0]?.sense
+    expect(sense?.atStart, 'SU2: the sense at U0').toBe(expected.atU0.sense)
+    expect(sense?.turns, 'SU2: the turns are the lane changes').toEqual(d.laneChanges.map((x) => ({ jdUt: x.t, sense: x.to.sense })))
   }
 
   const ut1 = vec<UnknownTimeVector>('SU1-UT-1')

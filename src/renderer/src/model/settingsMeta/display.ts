@@ -15,17 +15,18 @@ import { vargaTitle } from '../vargaNames'
 import { bo, en, pending, SPEC_PENDING, type SettingGroup } from './meta'
 
 /**
- * The Overview's third chart (`ui.overviewSlot2`, redesign U3 §1): any varga but D1, D9 first (the default). The Rāśi
- * and the Candra lagna have slots of their own, so neither is offered; the schema keeps `'moon'` and `'D1'` as valid
- * stored values, which the Overview reads as D9 (Overview.tsx `slotVarga`). It also keeps `'bhavesha'`, reserved for
- * the Bhāveśa web (docs/spec/redesign/IC.md §15.1): not offered, and read as D9 until S17 draws the web there. D150 is
- * charted only while experimental vargas are on; chosen while they are off, the Overview shows D9.
+ * The Overview's third chart (`ui.overviewSlot2`, redesign U3 §1): any varga but D1, D9 first (the default), then the
+ * Bhāveśa Web (`'bhavesha'`, docs/spec/redesign/IC.md §15.1; the Overview draws it there, T1-08). The Rāśi and the
+ * Candra lagna have slots of their own, so neither is offered; the schema keeps `'moon'` and `'D1'` as valid stored
+ * values, which the Overview reads as D9 (Overview.tsx `slotVarga`). D150 is charted only while experimental vargas are
+ * on; chosen while they are off, the Overview shows D9.
  */
 const OVERVIEW_SLOT_OPTIONS: readonly ([string, string] | [string, string, string])[] = [
   ['D9', vargaTitle('D9')],
   ...ALL_VARGA_KEYS.filter((v) => v !== 'D1' && v !== 'D9').map((v): [string, string] | [string, string, string] =>
     v === 'D150' ? [v, vargaTitle(v), 'Shown only while experimental vargas are on'] : [v, vargaTitle(v)],
   ),
+  ['bhavesha', 'Bhāveśa Web'],
 ]
 
 /** display §3: every `display.*` key shown in Settings. Display settings never change computed values. */
@@ -62,7 +63,7 @@ export const GROUPS: readonly SettingGroup[] = [
         ['en', 'Latin'],
         ['hi', 'Devanagari'],
       ]),
-      en('a11y.reducedMotion', 'Reduced motion', 'display §12', 'Turns off animated transitions. Follow system uses the system’s own setting.', [
+      en('a11y.reducedMotion', 'Reduced motion', 'display §12', 'Turns off animated transitions: with it, the Bhāveśa Web’s Follow steps from bhāva to bhāva at once, with no dot running the thread, and its focus and hover marks appear without fading. Follow system uses the system’s own setting.', [
         ['system', 'Follow system'],
         ['on', 'On'],
         ['off', 'Off'],
@@ -85,7 +86,7 @@ export const GROUPS: readonly SettingGroup[] = [
         ['dm', 'Degrees and minutes'],
         ['dms', 'Degrees, minutes and seconds'],
       ]),
-      en('labels.order', 'Order inside a house', 'display §6.3', 'The Lagna first, then the grahas by their degree in the sign, or in the fixed order Sun to Ketu.', [
+      en('labels.order', 'Order inside a house', 'display §6.3', 'The Lagna first, then the grahas by their degree in the sign, or in the fixed order Sun to Ketu. An unknown-time chart always lists its own grahas Sun to Ketu: the birth day can reverse their degree order (graha order: birth time unknown).', [
         ['longitude', 'By degree'],
         ['canonical', 'Sun to Ketu'],
       ]),
@@ -173,7 +174,7 @@ export const GROUPS: readonly SettingGroup[] = [
         'ui.overviewSlot2',
         'Overview varga',
         'redesign U3 §1',
-        'The varga the Overview draws third, after the Rāśi and the Candra Lagna. The Overview’s own varga chips and menu change it too.',
+        'The varga the Overview draws third, after the Rāśi and the Candra Lagna, or the Bhāveśa Web of the bhāvas’ lords. The Overview’s own varga chips and menu change it too.',
         OVERVIEW_SLOT_OPTIONS,
       ),
     ],

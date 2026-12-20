@@ -24,7 +24,7 @@ import {
   type SavedChartFile,
   type TimeResolution,
 } from '@shared/types'
-import { initEphemeris, NotImplementedError, TimeError, type ChartContext } from '@engine/index'
+import { initEphemeris, TimeError, type ChartContext } from '@engine/index'
 import { DEFAULT_CALC_SETTINGS } from '@engine/settings'
 import { chartSensitivity } from '@engine/sensitivity'
 import { createInProcessEngineHost } from '../../src/engine-host/inProcess'
@@ -89,7 +89,14 @@ describe('IPC handlers', () => {
       resolved: { zone: t.zone, offsetMinutes: t.offsetMinutes, offsetSource: t.offsetSource, tzdataVersion: t.tzdataVersion, jdUt: t.jdUt, jdTt: t.jdTt, deltaTSeconds: t.deltaTSeconds, jdConversion: t.jdConversion },
     }))
     expect(value(await call<ChartSummary[]>('listCharts')).map((s) => s.id)).toEqual([saved.id])
-    expect(value(await call<SavedChartFile>('loadChart', saved.id)).input).toEqual(saved.input) // as validated and stored
+    // The stored input is what was sent, after the documented normalization (types/place.ts, validate/places.ts): a
+    // stored place keeps name, lat, lon, elevation, tz, countryCode, admin1 and geonameId, and drops the search hit's
+    // annotations. This hit carries two of them, so the normalization is seen to drop something.
+    const { country, population, ...storedPlace } = place
+    expect([country, population]).toEqual(['India', 515215])
+    expect(saved.input).toStrictEqual({ ...input, place: storedPlace })
+    expect(Object.keys(saved.input.place).sort()).toEqual(['admin1', 'countryCode', 'elevation', 'geonameId', 'lat', 'lon', 'name', 'tz'])
+    expect(value(await call<SavedChartFile>('loadChart', saved.id)).input).toStrictEqual(saved.input)
     // dashas §2.4: lazy expansion of an MD equals the eager level-2 children
     const md = chart.dashas.vimshottari.periods[1] as DashaPeriod
     const kids = value(await call<DashaPeriod[]>('expandDasha', { parent: md, depth: 1, jdBirthUt: t.jdUt, settings }))
@@ -126,7 +133,6 @@ describe('IPC handlers', () => {
     expect(toErrorInfo(new TimeError('TIME_UNRESOLVED', 'm'))).toEqual({ code: 'TIME_UNRESOLVED', message: 'm' })
     expect(toErrorInfo(new TypeError('boom'))).toEqual({ code: 'INTERNAL', message: 'boom' })
     expect(toErrorInfo(Object.assign(new Error('e'), { code: 'ENOENT' })).code).toBe('INTERNAL')
-    expect(toErrorInfo(new NotImplementedError('X'))).toEqual({ code: 'NOT_IMPLEMENTED', message: 'X is not available yet' })
     for (const code of ENGINE_ERROR_CODES) expect(toErrorInfo(Object.assign(new Error('e'), { code })).code).toBe(code)
   })
 

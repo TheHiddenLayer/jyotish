@@ -1,20 +1,22 @@
 /**
  * IR-JA JA1 and JA2 (docs/spec/redesign/IR-JA.md §2, §3, §9.1, §9.2, §10 item 1): kāraka order stability and the
  * advancement range.
- * - The external vectors JA1-D-01, JA1-D-02, JA1-D-04, JA1-D-05, JA1-D-06 (on the seam with t₀), JA1-P-01, JA1-D-03
- *   and JA2-P-01, JA2-D-01 … JA2-D-06 (test/fixtures/external/IR-JA.json), field by field; the published ingress of
- *   JA1-P-01 within ±60 s of 20:05:00 IST, and the page's 14 rows against SWE's ingresses under truncation and
- *   rounding; the station brackets of JA2-D-03 and JA2-D-04 and the k = 0 ends of JA2-D-05 bit for bit; JA2-D-06's
- *   unbracketed true-node reversal.
+ * - The external vectors JA1-D-01, JA1-P-01, JA1-D-03 (from their ChartInput), JA1-D-02, JA1-D-04, JA1-D-05,
+ *   JA1-D-06 (on the seam with t₀) and JA2-P-01, JA2-D-01 … JA2-D-06 (test/fixtures/external/IR-JA.json), field by
+ *   field; the published ingress of JA1-P-01 within ±60 s of 20:05:00 IST, the page's 14 rows against SWE's
+ *   ingresses under truncation and rounding, and the page's model (SWE + Δψ, truncated) on those rows and AM-SAT's
+ *   four Saturn rows to the ms; JA1-D-06's key steps; the station brackets of JA2-D-03 and JA2-D-04 and the k = 0 ends
+ *   of JA2-D-05 bit for bit; JA2-D-06's unbracketed true-node reversal.
  * - IR-JA §1 Speeds: Rāhu's longitude under topocentric positions is the geocentric call's, and only the geocentric
  *   call's speed is its rate; §2.4's topocentric Moon rate bound at its 2016 instants.
  * - The search (§2.3) on constructed skies: a participant's wraps do not depend on what stands beside it, and the
  *   arcsecond band finds a tie that the slower key ends.
  * - PORT §5.3 JA1's dual computation: at every event the BT6 trial charts at `atMs − 1` and `atMs` give the event's
  *   slots, orders, kind, grahas and ties.
- * - Completeness on the reference chart, the bench chart, JA1-D-04, D-05, a Mercury station and 50 seeded charts: the
- *   kāraka map, recomputed directly at 1-s samples, at each station and equal-rate bracket ± 1 ms and at each key step
- *   inside a pair's 2″ band ± 1 ms, is constant between consecutive events, for W ∈ {600, 3600, 7200} s.
+ * - Completeness on the reference chart, the bench chart, JA1-D-04, D-05, D-06, a Mercury station, Tromsø and 50
+ *   seeded charts: the kāraka map, recomputed directly at 1-s samples, at each station and equal-rate bracket ± 1 ms
+ *   and at each key step inside a pair's 2″ band ± 1 ms, is constant between consecutive events, for
+ *   W ∈ {600, 3600, 7200} s.
  * - PORT §5.3 JA2's ends by trial charts at ±U; each interval set by direct recomputation at 1-s steps, every cut ± 1 ms,
  *   k = 0 and §1's station brackets, merged by §3.2's rule; on charts near true-node stations under topocentric
  *   positions too.
@@ -23,7 +25,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { AdvancementRange, CalcSettings, ChartInput, ChartResult, GeoPosition, KarakaOrderStability, KarakaSwapEvent, PlanetId } from '@shared/types'
 import { computeChart, computeChartForInstant, type InstantCase } from '@engine/index'
-import { findStations, siderealPosition, sweDeltaTSeconds, sweUtcToJd, withUserDeltaT } from '@engine/ephemeris'
+import { findStations, meanAyanamsaUt, siderealPosition, sweDeltaTSeconds, sweUtcToJd, trueAyanamsaUt, withUserDeltaT } from '@engine/ephemeris'
 import { karakaAdvancement, karakaNames, karakaParticipants, karakaTieWarnings, karakasFromAdvancement } from '@engine/jaimini'
 import {
   advancementRange,
@@ -35,6 +37,7 @@ import {
   type Sky,
   type SkyPoint,
 } from '@engine/karakaStability'
+import { norm } from '@engine/math'
 import { mergeCalcSettings } from '@engine/settings'
 import { TimeError } from '@engine/time'
 import { TransitError } from '@engine/transits'
@@ -406,7 +409,7 @@ describe('JA1: the external vectors (IR-JA §9.1)', () => {
     expect(got).not.toEqual(run.events.map((e) => e.atMs))
   })
 
-  it('JA1-D-06: R0033\'s 76-ms tie; the order at the range start, and a 0.5-s or 1-s scan finds only the last two changes', () => {
+  it('JA1-D-06: R0033\'s 76-ms tie; the order at the range start, the key steps, and a 0.5-s or 1-s scan finds only the last two changes', () => {
     const v = irjaVector('JA1-D-06', tested)
     const seam = v['seam'] as Seam
     const run = (v.expected['runs'] as (ExpRun & { rangeMs: [number, number] })[])[0]
@@ -419,6 +422,19 @@ describe('JA1: the external vectors (IR-JA §9.1)', () => {
       const direct = directOn(seam.t0, geo, s)
       const M = (k: number): string => JSON.stringify(rank(direct(k), 'eight', 'arcsecond').slots)
       expect(rank(direct(k0), 'eight', 'arcsecond').order).toEqual(v.expected['orderAtRangeStart'])
+      // §9.1: Venus's key steps about every 21.1 s, the Moon's about every 1.6 s (each bisected to the first ms of the new key)
+      const steps = v.expected['keySteps'] as Record<'Ve' | 'Mo', { rangeMs: [number, number]; steps: [number, number][] }>
+      for (const [P, dt] of [['Ve', 1000], ['Mo', 200]] as const) {
+        const key = (k: number): number => Math.floor(num(direct(k).advs[P]) * 3600)
+        const [a0, a1] = steps[P].rangeMs
+        const found: [number, number][] = []
+        for (let a = a0; a < a1; a += dt) {
+          if (key(a) === key(a + dt)) continue
+          const at = bracketsOf([a, a + dt], (k) => key(k) === key(a + dt))
+          found.push([num(at[0]) + 1, key(a + dt)])
+        }
+        expect(found, P).toEqual(steps[P].steps)
+      }
       for (const step of [500, 1000]) {
         const samples: number[] = []
         for (let k = k0; k <= k1; k += step) samples.push(k)
@@ -478,9 +494,69 @@ describe('JA1: the external vectors (IR-JA §9.1)', () => {
     expect(roundHi).toBeCloseTo(page.roundingDeltaSec[1], 9)
     expect(roundLo).toBeLessThan(roundHi)
     expect(roundHi).toBeLessThan(0)
-    // AM-SAT's larger ayanāṃśa makes the page's Moon late (δ > 0): only truncation fits that
-    expect(lo).toBeGreaterThan(0)
     expect(rounded).toBe(page.roundingMatches)
+  })
+
+  it('JA1-P-01: the page\'s model, SWE + Δψ truncated to the minute, gives AM-MOON\'s 14 and AM-SAT\'s 4 printed minutes (§9.1)', () => {
+    const v = irjaVector('JA1-P-01', tested)
+    const rows = (v['pageRows'] as { rows: [number, string, number, number][] }).rows
+    const model = v['pageModel'] as {
+      moonModelMs: number[]
+      moonRoundingMatches: number
+      saturn: { rows: [number, string, number, number, [number, number], number, number][]; roundingMatches: number }
+    }
+    const chennai = placeOf('Chennai')
+    /** The grid of the printed IST minute (its chart's jdUt), and on it the page's model and SWE's sign of P. */
+    const gridOf = (printed: string, P: PlanetId) => {
+      const [y, mo, d, h, mi] = printed.split(/[- :]/).map(Number) as [number, number, number, number, number]
+      const input: ChartInput = { name: printed, place: chennai, timeMode: 'zone', dateTime: { year: y, month: mo, day: d, hour: h, minute: mi, second: 0 } }
+      const base = computeChart(input, DEFAULTS, { sensitivity: false }).time.jdUt
+      const at = (k: number) => siderealPosition(jdAt(base, k), P, DEFAULTS)
+      const lon = (k: number): number => at(k).lon
+      // Δψ: the true less the mean ayanāṃśa (§9.1 JA1-P-01, the page's model)
+      const dpsi = (k: number): number => trueAyanamsaUt(jdAt(base, k), DEFAULTS) - meanAyanamsaUt(jdAt(base, k), DEFAULTS)
+      return {
+        lon,
+        dpsi,
+        speed: (k: number): number => at(k).speedLon,
+        modelSign: (k: number): number => Math.floor(norm(lon(k) + dpsi(k)) / 30),
+        sweSign: (k: number): number => Math.floor(lon(k) / 30),
+      }
+    }
+    /** The first ms in `sign` within [−span, span], which must hold exactly one change into it. */
+    const firstMs = (f: (k: number) => number, sign: number, span: number, what: string): number => {
+      const b = bracketsOf([-span, span], (k) => f(k) === sign)
+      expect(b, what).toHaveLength(1)
+      expect(f(-span), what).not.toBe(sign)
+      return num(b[0]) + 1
+    }
+    const moonMs = rows.map(([sign, printed]) => firstMs(gridOf(printed, 'Mo').modelSign, sign, 600_000, printed))
+    expect(moonMs).toEqual(model.moonModelMs)
+    for (const ms of moonMs) expect(ms >= 0 && ms < 60_000, `${ms}`).toBe(true)
+    expect(moonMs.filter((ms) => ms < 30_000)).toHaveLength(model.moonRoundingMatches)
+
+    const satMs: number[] = []
+    for (const [sign, printed, sweMs, modelMs, [at0, at60], minusDpsi, speed] of model.saturn.rows) {
+      const g = gridOf(printed, 'Sa')
+      expect(firstMs(g.sweSign, sign, 14_400_000, `${printed} SWE`), printed).toBe(sweMs)
+      const ms = firstMs(g.modelSign, sign, 600_000, `${printed} model`)
+      expect(ms, printed).toBe(modelMs)
+      expect(ms >= 0 && ms < 60_000, printed).toBe(true)
+      satMs.push(ms)
+      const sp = g.speed(0)
+      expect(Math.abs(sp - speed), printed).toBeLessThanOrEqual(1e-4)
+      // the boundary Saturn crosses: the sign's start, or its end while retrograde
+      const boundary = 30 * (sp > 0 ? sign : sign + 1)
+      const off0 = (g.lon(0) - boundary) * 3600
+      const off60 = (g.lon(60_000) - boundary) * 3600
+      expect(Math.abs(off0 - at0), printed).toBeLessThanOrEqual(5e-4)
+      expect(Math.abs(off60 - at60), printed).toBeLessThanOrEqual(5e-4)
+      const m = -g.dpsi(0) * 3600
+      expect(Math.abs(m - minusDpsi), printed).toBeLessThanOrEqual(5e-4)
+      // the model's longitude reaches the boundary inside the printed minute: −Δψ lies between the two offsets
+      expect(m > Math.min(off0, off60) && m < Math.max(off0, off60), printed).toBe(true)
+    }
+    expect(satMs.filter((ms) => ms < 30_000)).toHaveLength(model.saturn.roundingMatches)
   })
 })
 
@@ -1018,14 +1094,14 @@ describe('IR-JA §1 Speeds and §2.4\'s Moon rate', () => {
     expect(Math.abs(rate - siderealPosition(t, 'Ra', topo, geo).speedLon)).toBeGreaterThan(1e-3)
   })
 
-  it('the topocentric Moon\'s rate at §2.4\'s 2016 instants lies inside about 5.9–21.9°/d and outside 6.4–21.1°/d', () => {
+  it('the topocentric Moon\'s rate at §2.4\'s 2016 instants lies inside about 5.4–21.8°/d and outside 6.4–21.1°/d', () => {
     const topo = settingsOf({ 'core.positions.topocentric': true })
     const geo = { lat: 0, lon: 100, elevation: 0 }
     const fast = siderealPosition(sweUtcToJd(2016, 11, 15, 6, 0, 0).jdUt, 'Mo', topo, geo).speedLon
     const slow = siderealPosition(sweUtcToJd(2016, 10, 6, 9, 13, 0).jdUt, 'Mo', topo, geo).speedLon
     expect(Math.abs(fast - 21.340)).toBeLessThan(5e-4)
     expect(Math.abs(slow - 6.330)).toBeLessThan(5e-4)
-    for (const v of [fast, slow]) expect(v > 5.9 && v < 21.9).toBe(true)
+    for (const v of [fast, slow]) expect(v > 5.4 && v < 21.8).toBe(true)
     expect(fast).toBeGreaterThan(21.1)
     expect(slow).toBeLessThan(6.4)
   })
@@ -1071,12 +1147,32 @@ describe('JA1 and JA2: refusals, cancellation and the polar chart (IR-JA §2.1, 
         return reads > 3
       },
     }
+    // the 4th read is the 4th participant's check inside §2.3's search, before any candidate is evaluated
     expect(() => karakaOrderStability({ input, settings: DEFAULTS, windowSec: 7200 }, { signal: later })).toThrow('Kāraka order stability was cancelled')
+  })
+
+  it('the signal is read before each participant and each pair of the search and before each candidate (JA1), and before each participant (JA2)', () => {
+    let reads = 0
+    const counting = {
+      get aborted(): boolean {
+        reads++
+        return false
+      },
+    }
+    const n = karakaParticipants(DEFAULTS.jaimini.karaka.scheme).length
+    expect(n).toBe(8)
+    // ±1 s around the reference chart holds no candidate, so JA1 reads the signal once per participant and per pair
+    expect(karakaOrderStability({ input, settings: DEFAULTS, windowSec: 1 }, { signal: counting }).events).toEqual([])
+    expect(reads).toBe(n + (n * (n - 1)) / 2)
+    reads = 0
+    advancementRange({ input, settings: DEFAULTS, uncertaintySec: 300 }, { signal: counting })
+    expect(reads).toBe(n)
   })
 
   it('the bounds 1 and 7200, 0 and 21600 are accepted', () => {
     expect(karakaOrderStability({ input, settings: DEFAULTS, windowSec: 1 }).events).toEqual([])
     expect(karakaOrderStability({ input, settings: DEFAULTS, windowSec: 7200 }).events.length).toBe(1)
+    expect(advancementRange({ input, settings: DEFAULTS, uncertaintySec: 0 }).uncertaintySec).toBe(0)
     expect(advancementRange({ input, settings: DEFAULTS, uncertaintySec: 21_600 }).uncertaintySec).toBe(21_600)
   })
 

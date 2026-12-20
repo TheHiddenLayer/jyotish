@@ -22,19 +22,21 @@
  *   the dimming only: no pill, halo or hatch.
  * - Formatting and lookups only (D24): every sign, degree, dignity and dṛṣṭi comes from the engine's ChartResult.
  */
-import { memo, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { Fragment, memo, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import type { ChartResult, PlanetId, PointId, VargaKey } from '@shared/types'
 import { PLANET_IDS } from '@shared/types'
 import { toNumerals } from '@shared/format'
 import { savBand } from '../model/ashtakavarga'
-import { buildScene, DOT_PITCH, DOT_R, drawsWhole, fallbackInk, markParts, PILL_RX, isFitSquare, ringDash, snapStroke, stageEdges, TILE_EDGE, verifyScene, type CentreCaption, type FaceWidth, type Ink, type InkOf, type KoShape, type Scene, type SceneOptions, type SceneText, type SceneToken } from '../model/chartScene'
-import { hasIastMark } from '../model/format'
+import { BADGE_RX, buildScene, DOT_PITCH, DOT_R, drawsWhole, edged, fallbackInk, figShown, figureDrawn, figureEdgeSides, markParts, PILL_RX, isFitSquare, RING_HALF, RING_OUT, ringDash, sidesPath, snapStroke, stageEdges, stepShown, TILE_EDGE, verifyScene, type CentreCaption, type FaceWidth, type FigureDrawn, type FigureMarks, type Ink, type InkOf, type KoShape, type Scene, type SceneOptions, type SceneText, type SceneToken } from '../model/chartScene'
+import { hasIastMark, iastRuns } from '../model/format'
 import { houseOfSign, pointInPolygon, signOfHouse } from '../model/geometry'
 import { aspectAnnouncement, mappedSign, navigate, selectionVisibleIn, stepToken, type Selection } from '../model/interaction'
 import {
+  arrowWords,
   aspectTargets,
   CANDRA_LAGNA_PRE,
   CANDRA_NAME,
+  cellOrder,
   cellTokens,
   centreLagna,
   chartCaption,
@@ -44,8 +46,12 @@ import {
   chartTokenSet,
   degreeText,
   devaLang,
+  EXALT_OPEN_WORDS,
   focusFlags,
+  grahaOrderSpoken,
+  GRAHA_ORDER_TITLE,
   houseLabel,
+  inGrahaOrder,
   NO_OPTIONAL_GROUPS,
   VARGA_IAST,
   VARIES,
@@ -154,8 +160,30 @@ export interface ChartViewProps {
 export interface FigureOverlay {
   /** The grahas to ring (a yoga's participants, the engine's list). */
   ring: readonly PlanetId[]
+  /** The birth time decides the grahas (an unknown time): the rings are dotted (IN-yoga §2, §6). */
+  varies?: boolean
   /** The figure in words, Latin letters only (A11Y-008): the last item of the chart's spoken list. */
   spoken: string
+  /**
+   * The figure's marks (IN-yoga §13): lit, dashed and dotted bhāvas, the veto hatch and the badges. They never move a
+   * token (the packing does not read them).
+   */
+  marks?: FigureMarks
+  /**
+   * Show how's step (IN-yoga §13.4): the marks of later steps are drawn at no opacity, and a cancellation's hatch at its
+   * own step only; null or absent: every mark but the hatch.
+   */
+  upTo?: number | null
+  /**
+   * A clause isolated from the card's legend (IN-yoga §13.10): with `upTo` its step, the marks of that step's clause
+   * alone are shown (every other held off as a later step's are).
+   */
+  only?: boolean
+  /**
+   * The id of the card's spoken list, the figure drawing's details (`aria-details`, never `aria-describedby`: a list as
+   * a description is cut short by the browser; IN-yoga §5, IK.md §11).
+   */
+  details?: string
   /** Called after each draw with verify()'s problems and the natal tokens the scene ringed and dimmed. */
   onVerify?: (r: FigureVerify) => void
 }
@@ -166,7 +194,23 @@ export interface FigureVerify {
   ringed: string[]
   /** The natal tokens drawn dimmed. */
   dimmed: string[]
+  /** The figure's marks as drawn: the badges placed and not, each marked bhāva (IN-yoga §13.2, §13.3, §13.7). */
+  marks: FigureDrawn
   s: number
+}
+
+/** A run of a badge's words and its language tag (`badgeRuns`). */
+type BadgeRun = { text: string; lang: 'sa-Deva' | 'sa-Latn' | null }
+
+/**
+ * A badge's words in runs (IN-yoga §13.2): a Devanagari abbreviation (the label script's, `2 from चं`) tagged
+ * `sa-Deva`, a word with an IAST mark `sa-Latn`, the rest plain. Devanagari digits (the numerals setting, `१० from चं`)
+ * are numbers, not Sanskrit: they stay in the plain run, drawn by the digits' own face as the chart's numerals are.
+ */
+function badgeRuns(text: string): BadgeRun[] {
+  return text
+    .split(/([\u0900-\u0965\u0970-\u097F]+)/u)
+    .flatMap((t, i): BadgeRun[] => (t === '' ? [] : i % 2 === 1 ? [{ text: t, lang: 'sa-Deva' }] : iastRuns(t).map((r) => ({ text: r.text, lang: r.sa ? 'sa-Latn' : null }))))
 }
 
 /** The drawing's pad around the chart edge (DESIGN §4.2 `pad`, default 1). */
@@ -389,7 +433,16 @@ function SText({ t, extra }: { t: SceneText; extra?: string }): React.JSX.Elemen
   )
 }
 
-function TokenG({ t }: { t: SceneToken }): React.JSX.Element {
+/** A natal graha's token (not the As, a secondary point, a transit or a chip): what the order basis titles (SCOPE C80). */
+const isNatalGraha = (t: Pick<SceneToken, 'kind' | 'as' | 'point'>): boolean => t.kind === 'natal' && !t.as && t.point !== null
+
+/**
+ * A token's group. `fsel`: the graha selected app-wide in a figure (IN-yoga §2), drawn in reverse: its ring's place
+ * filled with the ink (`rect.fsel`, inset by the ring's half stroke, so a shown ring keeps its whole stroke round it)
+ * and its marks in the chart's ground colour (chart.css `.lbl.fsel`), the accent left to the yoga's rings. `basis`: the
+ * order basis a natal graha states in its title where its cell lists the grahas in graha order (SCOPE C80).
+ */
+function TokenG({ t, fsel = false, basis = null }: { t: SceneToken; fsel?: boolean; basis?: string | null }): React.JSX.Element {
   const r2 = (v: number): number => Math.round(v * 100) / 100
   if (t.chip) {
     return (
@@ -407,8 +460,10 @@ function TokenG({ t }: { t: SceneToken }): React.JSX.Element {
   // that mark alone over a dotted rule of its own (`mu`)
   const vy = t.varies ? ' vy' : ''
   return (
-    <g className={`lbl${t.sel ? ' sel' : ''}${t.varies ? ' varies' : ''}`} data-kind={t.kind} data-point={t.point ?? t.id} data-id={t.id} data-sign={t.sign}>
+    <g className={`lbl${t.sel ? ' sel' : ''}${t.varies ? ' varies' : ''}${fsel ? ' fsel' : ''}`} data-kind={t.kind} data-point={t.point ?? t.id} data-id={t.id} data-sign={t.sign}>
+      {basis !== null && isNatalGraha(t) && <title>{basis}</title>}
       {t.pill && <rect className={t.ring ? 'pill-sel ring' : 'pill-sel'} x={r2(t.pill.x)} y={r2(t.pill.y)} width={r2(t.pill.w)} height={r2(t.pill.h)} rx={PILL_RX} />}
+      {fsel && t.pill && <rect className="fsel" aria-hidden="true" x={r2(t.pill.x + RING_HALF)} y={r2(t.pill.y + RING_HALF)} width={r2(t.pill.w - 2 * RING_HALF)} height={r2(t.pill.h - 2 * RING_HALF)} rx={r2(PILL_RX - RING_HALF)} />}
       <rect className="hit" x={r2(t.box.x0 - 2)} y={r2(t.box.y0)} width={r2(t.box.x1 - t.box.x0 + 4)} height={r2(t.box.y1 - t.box.y0)} />
       <text
         className={`lbl-text tk${t.as ? ' as' : ''}${k}${st}${vy}`}
@@ -449,6 +504,20 @@ function TokenG({ t }: { t: SceneToken }): React.JSX.Element {
 }
 
 /** One window of a knock-out mask (black on the mask's white: the hatch or the dots are cut there, on a straight edge). */
+/** A Lagna line's stroke half (chart.css `.lagna-mark`, 1 px) and the ground a knock-out window keeps round a line. */
+const LAGNA_LINE_HALF = 0.5
+const KO_LINE_CLEAR = 2
+
+/** A knock-out window round a line: the rectangle `half` either side of it and past each end. */
+function lineWindow(l: { x1: number; y1: number; x2: number; y2: number }, half: number): string {
+  const len = Math.hypot(l.x2 - l.x1, l.y2 - l.y1) || 1
+  const ux = (l.x2 - l.x1) / len
+  const uy = (l.y2 - l.y1) / len
+  const r2 = (v: number): number => Math.round(v * 100) / 100
+  const pt = (x: number, y: number, a: number, n: number): string => `${r2(x + a * ux - n * uy)},${r2(y + a * uy + n * ux)}`
+  return [pt(l.x1, l.y1, -half, -half), pt(l.x2, l.y2, half, -half), pt(l.x2, l.y2, half, half), pt(l.x1, l.y1, -half, half)].join(' ')
+}
+
 function KoEl({ k }: { k: KoShape }): React.JSX.Element {
   const r2 = (v: number): number => Math.round(v * 100) / 100
   if (k.k === 'disc') return <circle cx={r2(k.cx)} cy={r2(k.cy)} r={r2(k.r)} style={{ fill: '#000' }} />
@@ -476,18 +545,27 @@ function tokenDegOpen(t: ChartToken): boolean {
 const variesTitle = (fact: string): string => `${fact}. ${VARIES_TITLE}`
 
 /**
+ * The title of the open exaltation arrow drawn where the working moment has none (`ChartToken.exaltOpen`; SCOPE C127):
+ * the working chart's value is "not exalted", so the shared title, which calls the drawn value the working chart's,
+ * would misstate it.
+ */
+const EXALT_OPEN_TITLE = `Exalted for part of the birth day, not at the working moment: ${EXALT_OPEN_WORDS}.`
+
+/**
  * A token in text (`Ju R ↑ 6°01′`): abbreviation, markers, dignity arrow (the R / C letters and the arrow as the chart
  * draws them) and, unless `noDeg` (the chip's list sets them in their own column), degrees. Under an unknown birth time a
  * token whose sign is open greys whole, its abbreviation over the dotted rule and titled, as the drawing greys it; on a
- * fixed sign an open R, C, arrow or degree carries the mark alone, each titled and said.
+ * fixed sign an open R, C, arrow or degree carries the mark alone, each titled and said. `basis`: the order basis a
+ * natal graha states in its title where the chart lists its grahas in graha order (SCOPE C80); an open mark's own title
+ * is the nearer one over that mark.
  */
-function TokenCell({ t, numerals, letters, noDeg }: { t: ChartToken; numerals: 'latin' | 'devanagari'; letters: { R: string; C: string }; noDeg?: boolean }): React.JSX.Element {
+function TokenCell({ t, numerals, letters, noDeg, basis = null }: { t: ChartToken; numerals: 'latin' | 'devanagari'; letters: { R: string; C: string }; noDeg?: boolean; basis?: string | null }): React.JSX.Element {
   const marks = markParts(`${t.retro ? letters.R : ''}${t.combust ? letters.C : ''}`, t, letters)
   const run = marks.map((q) => q.text).join('')
   const deg = noDeg ? '' : tokenDeg(t, numerals)
   const degOpen = tokenDegOpen(t)
   return (
-    <span className={`ct-tok${t.as ? ' as' : ''}${t.kind === 'transit' ? ' transit' : ''}${t.varies ? ' vy' : ''}`}>
+    <span className={`ct-tok${t.as ? ' as' : ''}${t.kind === 'transit' ? ' transit' : ''}${t.varies ? ' vy' : ''}`} title={basis !== null && isNatalGraha(t) ? basis : undefined}>
       <b lang={devaLang(t.abbr)} title={t.varies ? variesTitle('Sign') : undefined}>
         {t.abbr}
       </b>
@@ -512,10 +590,12 @@ function TokenCell({ t, numerals, letters, noDeg }: { t: ChartToken; numerals: '
         // an open arrow on a fixed sign greys over a dotted rule, as an open letter does (chart.css `.ct-arw.vy`); an
         // inline <svg> takes its tooltip from its <title>
         <svg className={`ct-arw${t.arrowVaries && !t.varies ? ' vy' : ''}`} width="8" height="10" viewBox="0 0 8 10" aria-hidden="true">
-          {t.arrowVaries && !t.varies && <title>{variesTitle(t.arrow === 'up' ? 'Exalted' : 'Debilitated')}</title>}
+          {t.arrowVaries && !t.varies && <title>{t.exaltOpen ? EXALT_OPEN_TITLE : variesTitle(t.arrow === 'up' ? 'Exalted' : 'Debilitated')}</title>}
           <path d={t.arrow === 'up' ? 'M4 9V1.5M1.5 4 4 1.5 6.5 4' : 'M4 1v7.5M1.5 6 4 8.5 6.5 6'} />
         </svg>
       )}
+      {/* the drawn arrow's words, as the token's spoken line says them, after the arrow (SCOPE C140; the svg is hidden) */}
+      {t.arrow && <span className="visually-hidden"> {arrowWords(t.arrow, { exaltOpen: t.exaltOpen, arrow: t.arrowVaries, sign: t.varies })}</span>}
       {deg && (
         <>
           {' '}
@@ -526,12 +606,6 @@ function TokenCell({ t, numerals, letters, noDeg }: { t: ChartToken; numerals: '
       )}
       {t.retroVaries && <span className="visually-hidden"> (retrograde {VARIES})</span>}
       {t.combustVaries && <span className="visually-hidden"> (combust {VARIES})</span>}
-      {t.arrow && t.arrowVaries && !t.varies && (
-        <span className="visually-hidden">
-          {' '}
-          ({t.arrow === 'up' ? 'exalted' : 'debilitated'} {VARIES})
-        </span>
-      )}
       {deg && degOpen && <span className="visually-hidden"> (degree {VARIES})</span>}
       {t.varies && <span className="visually-hidden"> (sign {VARIES})</span>}
     </span>
@@ -589,7 +663,10 @@ export function ChipPopover(props: {
   signIast: string
   /** Unknown birth time with house 1 open (`ChartTokenSet.lagnaVaries`): the heading's sign is that house's for the working moment only. */
   lagnaVaries: boolean
+  /** The house's bodies in its cell's order (`cellTokens` under ChartView's `cellOrder`). */
   bodies: readonly ChartToken[]
+  /** The order basis each graha states in its title where the chart lists them in graha order (SCOPE C80), else none. */
+  basis?: string | null
   numerals: 'latin' | 'devanagari'
   letters: { R: string; C: string }
   onClose: (refocus: boolean) => void
@@ -686,7 +763,7 @@ export function ChipPopover(props: {
           const open = deg !== '' && tokenDegOpen(t)
           return (
             <li key={t.id} aria-label={t.spoken}>
-              <TokenCell t={t} numerals={props.numerals} letters={props.letters} noDeg />
+              <TokenCell t={t} numerals={props.numerals} letters={props.letters} noDeg basis={props.basis ?? null} />
               <span className={`pop-deg num${t.kind === 'transit' ? ' transit' : ''}${t.varies ? ' sv' : ''}`}>
                 {deg && (
                   <span className={open ? 'vy' : undefined} lang={devaLang(deg)} title={open ? variesTitle('Degree') : undefined}>
@@ -738,6 +815,12 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
   useLayoutEffect(() => {
     const el = stageRef.current
     if (!el || picture) return
+    // the stage's width before the first paint (a layout effect's update renders again before the browser paints), so a
+    // slot narrower than `ref` paints its first frame at its own edge; only the observer's first callback set it, a
+    // frame after a paint at `ref`, which moved the cards beside it and raised a ResizeObserver loop on every narrow
+    // mount (S17: about 620 of the 680 loop lines of an Overview run at 1280 × 900)
+    const w0 = el.getBoundingClientRect().width
+    if (w0 > 0) setWidth(w0)
     const ro = new ResizeObserver((entries) => {
       const w = entries[0]?.target.getBoundingClientRect().width ?? 0
       setWidth(w > 0 ? w : null)
@@ -771,6 +854,11 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
     () => chartTokenSet(chart, varga, from, display, numbers || picture ? NO_OPTIONAL_GROUPS : groups, overlayOn ? (transit ?? null) : null),
     [chart, varga, from, display, numbers, picture, groups, overlayOn, transit],
   )
+  // the cells' natal order (SCOPE C80, C100, labels `cellOrder`): the setting's, or graha order in every chart of an
+  // unknown birth time, each graha then titled with that basis; the drawing, the keyboard's steps, the spoken houses,
+  // "Show as table" and the chip's list all read it. A transit band keeps the setting's (`set.transitOrder`, U2 §2).
+  const order = cellOrder(chart, display.labels.order)
+  const basis = inGrahaOrder(chart) ? GRAHA_ORDER_TITLE : null
   const aspectKind = props.aspects ?? display.aspects.kind
   const grades = display.aspects.grades
   const aspectsOn = display.aspects.mode !== 'off'
@@ -786,6 +874,7 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
   }, [picture, numbers, set, selection, chartId, sync, houseMapping])
   // the figure's ring set and its dimming (IN-yoga §2): every other natal graha while one is ringed; As never
   const figureRing = figure?.ring
+  const figureMarks = figure?.marks
   const ringSet = useMemo(() => (figureRing ? new Set<string>(figureRing) : undefined), [figureRing])
   const ringDim = useMemo(
     () =>
@@ -824,6 +913,8 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
     const nm = from === 'moon' ? CANDRA_NAME : VARGA_IAST[varga]
     // the name pair and `Lagna Cn 19°24′` (`Lagna = Moon Aq` for Candra lagna, issue U2-qa2-18) in both styles; the
     // scene fits the pair and the line to East's narrower centre square (review item 4: East drew `Rāśi` alone and `ल मी`)
+    // under an unknown birth time the Lagna's degree has no engine day range: the centre names its sign alone (R-U; IN-yoga
+    // §6; labels `lagnaDegShown`, as the r2 caption), in the varies mark where the sign itself is open (`lagnaVaries`)
     return { key: chartKey(varga, from, display), iast: nm.iast, deva: nm.deva, ...centreLagna(set, style, from, script, numerals) }
   }, [set, style, numbers, title, from, varga, display, script, numerals])
 
@@ -857,7 +948,7 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
       moonRing: display.chartAids.moonRing,
       centre,
       detailCap: compact || figured ? 'none' : display.labels.chartDegrees,
-      order: display.labels.order,
+      order,
       markerLetters: letters,
       degText: (deg, d) => degreeText(deg, d, numerals),
       signAbbr: (sign) => signAbbr(sign - 1, script),
@@ -871,10 +962,10 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
       // a varga tile under its floor is reported by name (U2.md §6), not left to surface as a "+n" chip
       ...(compact ? { floor: REF_TILE } : {}),
     }
-  }, [set, style, dpr, display, numbers, avOpen, centre, compact, figured, letters, numerals, script, bands, tw, ink, faceW])
+  }, [set, style, dpr, display, order, numbers, avOpen, centre, compact, figured, letters, numerals, script, bands, tw, ink, faceW])
   const scene = useMemo(
-    () => (sceneBase && flags ? buildScene({ ...sceneBase, s, ...(sh !== undefined ? { sh } : {}), focus: flags, extraHatch: extraHighlight ?? [], lit: highlightSigns ?? [], hoverHatch, ...(ringSet ? { ring: ringSet } : {}) }) : null),
-    [sceneBase, s, sh, flags, extraHighlight, highlightSigns, hoverHatch, ringSet],
+    () => (sceneBase && flags ? buildScene({ ...sceneBase, s, ...(sh !== undefined ? { sh } : {}), focus: flags, extraHatch: extraHighlight ?? [], lit: highlightSigns ?? [], hoverHatch, ...(ringSet ? { ring: ringSet } : {}), ...(ringSet && figureMarks ? { marks: figureMarks } : {}) }) : null),
+    [sceneBase, s, sh, flags, extraHighlight, highlightSigns, hoverHatch, ringSet, figureMarks],
   )
   // a compact chart's fit at `fitEdge` (`onFit`): the drawn scene where it is drawn at that edge, else (for a caller
   // that asks) one built there without a focus or highlights, so the answer is the same whatever edge it is drawn at
@@ -902,7 +993,13 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
     const problems = verifyScene(scene.audit)
     reg[verifyKey] = { chartId, varga: from === 'moon' ? 'Candra' : varga, style, s: scene.s, sc: scene.z.k, dpr: scene.dpr, problems, renders: prev?.renders ?? 0, fit, whole: drawsWhole(scene.audit) }
     const natal = scene.tokens.filter((t) => t.kind === 'natal')
-    reportFigure({ problems, ringed: natal.filter((t) => t.sel && t.pill).map((t) => t.id), dimmed: natal.filter((t) => t.dim).map((t) => t.id), s: scene.s })
+    reportFigure({
+      problems,
+      ringed: natal.filter((t) => t.sel && t.pill).map((t) => t.id),
+      dimmed: natal.filter((t) => t.dim).map((t) => t.id),
+      marks: figureDrawn(scene),
+      s: scene.s,
+    })
   }, [scene, verifyKey, chartId, varga, from, style, fit])
   useLayoutEffect(() => {
     const reg = registry()
@@ -973,8 +1070,12 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
   // South `spatial` arrows move on the grid in all four directions: there ↑ / ↓ cannot step through the grahas
   const tokenSteps = !numbers && !(display.a11y.chartArrowMode === 'spatial' && style === 'south')
   const tokensIn = (sign: number): SceneToken[] => (scene ? scene.tokens.filter((t) => t.sign === sign) : [])
+  // in a figure, a graha's ring state after its facts (IN-yoga §5): ringed, or dimmed while another is; where the birth
+  // time decides the ringed grahas (dotted rings), with the varies words, as the figure's caption and spoken lines say
+  const ringVaries = figure?.varies ? ` (${VARIES})` : ''
+  const ringWord = (t: SceneToken): string => (!ringSet || t.kind !== 'natal' ? '' : ringSet.has(t.id) ? `, ringed${ringVaries}` : ringDim.has(t.id) ? `, dimmed${ringVaries}` : '')
   const tokenSpoken = (t: SceneToken): string =>
-    t.chip ? `${t.chip.hidden.length} more in this house; Enter lists every body` : `${t.spoken}${selTok && t.kind === 'natal' && t.point === selTok.point ? ', selected' : ''}`
+    t.chip ? `${t.chip.hidden.length} more in this house; Enter lists every body` : `${t.spoken}${selTok && t.kind === 'natal' && t.point === selTok.point ? ', selected' : ''}${ringWord(t)}`
   const onKeyDown = (e: KeyboardEvent<SVGSVGElement>): void => {
     if (!set || !scene) return
     const sign = Number((e.target as Element).getAttribute('data-hit'))
@@ -1108,25 +1209,71 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
   // the drawing's height: W but for a double varga tile drawn to its span (`height`)
   const H = scene.H
   const hatchId = `${uid}-hatch`
+  const hasOpenVeto = scene.cells.some((c) => (c.fig?.vetoOpen.length ?? 0) > 0)
   const dotsId = `${uid}-dots`
   const haloId = `${uid}-halo`
   const clipId = `${uid}-clip`
   const koId = `${uid}-ko`
   const koDotsId = `${uid}-kod`
+  // South's full diagonal runs through its cell's centre, across the text there: it takes the knock-out windows as its
+  // mask (U2 §5 deviation 24). The corner slash keeps to its corner and is drawn whole.
+  const lagnaCutId = scene.style === 'south' && display.south.lagnaMarker === 'full-diagonal' && scene.lagnaLines.length > 0 ? `${uid}-lgk` : null
   const offset = picture && scene.frame ? scene.frame.x - 0.5 : 0
   const styleName = style === 'north' ? 'North' : style === 'south' ? 'South' : 'East'
-  // the Candra chart's house 1 is the Moon's sign, not the lagna; under an unknown birth time each says when it is open
+  // the Candra chart's house 1 is the Moon's sign, not the lagna; under an unknown birth time each says when it is open,
+  // and the Candra chart, which then has no As token (labels `chartTokenSet`), names no Lagna (U2 §4)
   const open = (v: boolean): string => (v ? ` (${VARIES})` : '')
-  const ascOpen = set.tokens.some((t) => t.as && t.varies)
+  const asTok = set.tokens.find((t) => t.as)
   const where =
     from === 'moon'
-      ? `house 1 the Moon’s sign ${signEnglish(set.lagnaSign - 1)}${open(set.lagnaVaries)}, Lagna ${signEnglish(set.ascSign - 1)}${open(ascOpen)}`
+      ? `house 1 the Moon’s sign ${signEnglish(set.lagnaSign - 1)}${open(set.lagnaVaries)}${asTok ? `, Lagna ${signEnglish(set.ascSign - 1)}${open(asTok.varies)}` : ''}`
       : `Lagna ${signEnglish(set.lagnaSign - 1)}${open(set.lagnaVaries)}`
   const label = `${title}${subtitle ? `, ${subtitle}` : ''}, ${styleName} Indian chart, ${where}`
   const cellOf = (sign: number): Scene['cells'][number] | undefined => scene.cells.find((c) => c.sign === sign)
   const kringCell = ring && kbd !== null ? cellOf(kbd) : undefined
   const tringTok = ring && kbd !== null && kTok !== null ? scene.tokens.find((t) => t.id === kTok && t.sign === kbd) : undefined
-  const lines = chartText(set, display.labels.order)
+  const figSel = ringSet && selTok ? scene.tokens.find((t) => t.kind === 'natal' && t.id === selTok.id) : undefined
+  // Show how (IN-yoga §13.4): a mark shows from its step on (`stepShown`); at rest every mark but the veto hatch shows;
+  // a clause isolated from the legend (`only`, §13.10) shows its own marks alone
+  const upTo = figure?.upTo ?? null
+  const only = upTo !== null && figure?.only === true
+  // East's Lagna cell: its 1.5 px Lagna edge covers the 1 px the edge reaches into the cell, so its figure edge is drawn
+  // on that edge's band, over the cell's ground (IN-yoga §13.1)
+  const lagnaCell = scene.lagnaEdge === null ? undefined : scene.cells.find((c) => c.vis === scene.lagnaEdge)
+  // a bhāva's figure edge (IN-yoga §13.1): its dotted outline where a clause the birth time decides falls there (a shown
+  // clause's, or at its step a cancellation's), else its dashed one (`figShown`). Every side at one weight: a side
+  // another cell edges at this step (or East's Lagna cell, whose edge stands on its band) drawn by each clipped inside
+  // itself (`clip`), the two halves making the stroke, every other side drawn whole by its one cell (`figureEdgeSides`);
+  // East's Lagna cell's edge on its band, clipped to it
+  const edgeSidesOf = figureEdgeSides(scene.cells, lagnaCell?.sign ?? null, upTo, only)
+  // the figure's knock-outs, drawn only where they have work: round the rings where a bhāva is edged, round the Lagna's
+  // lines where a cancellation hatches (IN-yoga §13.1)
+  const edgedAny = scene.cells.some((c) => edged(c.fig))
+  const vetoed = scene.cells.some((c) => (c.fig?.veto.length ?? 0) > 0)
+  const figEdge = (c: Scene['cells'][number], clip: string, ground = false): ReactNode => {
+    const f = c.fig
+    if (!edged(f)) return null
+    const on = figShown(f, upTo, only)
+    // East's Lagna cell (`ground`): the edge's band laid with the cell's own ground first (the chart's fill, and the lit
+    // wash where it is lit), shown while the edge is, so the gaps between its dashes or dots show ground, not the
+    // Lagna's ink (IN-yoga §13.1)
+    const edgeOn = on.dot || on.dash
+    const sides = ground ? { whole: '', halves: sidesPath(c.hover) } : (edgeSidesOf.get(c.sign) ?? { whole: '', halves: '' })
+    const kinds = [...(f.dot.length > 0 || f.vetoDot.length > 0 ? [{ k: 'dot', on: on.dot }] : []), ...(f.dash.length > 0 ? [{ k: 'dash', on: on.dash }] : [])]
+    return (
+      <>
+        {ground && <polygon points={c.hover} className={`fig-edge gnd fig-m${edgeOn ? '' : ' off'}`} clipPath={`url(#${clip})`} />}
+        {ground && f.lit.length > 0 && <polygon points={c.hover} className={`fig-edge gnd lit fig-m${edgeOn && on.lit ? '' : ' off'}`} clipPath={`url(#${clip})`} />}
+        {kinds.map(({ k, on: shown }) => (
+          <Fragment key={k}>
+            {sides.whole && <path d={sides.whole} className={`fig-edge ${k} fig-m${shown ? '' : ' off'}`} />}
+            {sides.halves && <path d={sides.halves} className={`fig-edge ${k} fig-m${shown ? '' : ' off'}`} clipPath={`url(#${clip})`} />}
+          </Fragment>
+        ))}
+      </>
+    )
+  }
+  const lines = chartText(set, order)
   const nf = (v: number): string => toNumerals(String(v), numerals)
   // the aṣṭakavarga form's house as spoken (the hit's name, the house list): the house in `houseLabel`'s words (W17),
   // its number said open when house 1 is (W8: the sign in each house is the working chart's), then its points and
@@ -1146,6 +1293,7 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
       role={picture ? 'img' : 'group'}
       aria-roledescription={picture ? undefined : 'chart'}
       aria-label={label}
+      aria-details={figure?.details}
       onClick={picture ? undefined : onClick}
       onKeyDown={picture ? undefined : onKeyDown}
       onBlur={(e) => {
@@ -1157,6 +1305,12 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
         <pattern id={hatchId} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="5" className="hatch-l" />
         </pattern>
+        {/* the figure's broken hatch: a cancellation that does not apply or hold (IN-yoga §13.1) */}
+        {hasOpenVeto && (
+          <pattern id={`${hatchId}-o`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="5" className="hatch-l open" />
+          </pattern>
+        )}
         {numbers && bands && (
           <pattern id={dotsId} width={DOT_PITCH} height={DOT_PITCH} patternUnits="userSpaceOnUse">
             <circle cx={DOT_PITCH / 2} cy={DOT_PITCH / 2} r={DOT_R} className="pat-dot" />
@@ -1175,7 +1329,36 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
           {scene.ko.map((k, i) => (
             <KoEl key={i} k={k} />
           ))}
+          {/* in the figure, a window round each Lagna line too: South's corner lines run at the veto hatch's 45°, and
+              would read as two more of its lines (IN-yoga §13.1) */}
+          {vetoed &&
+            scene.lagnaLines.map((l, i) => (
+              <polygon key={`lg${i}`} points={lineWindow(l, LAGNA_LINE_HALF + KO_LINE_CLEAR)} style={{ fill: '#000' }} />
+            ))}
         </mask>
+        {/* the full diagonal's mask: the same windows round the text, none round the Lagna lines themselves */}
+        {lagnaCutId !== null && (
+          <mask id={lagnaCutId} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
+            <rect x="0" y="0" width={W} height={H} style={{ fill: '#fff' }} />
+            {scene.ko.map((k, i) => (
+              <KoEl key={i} k={k} />
+            ))}
+          </mask>
+        )}
+        {/* the figure's edges keep RING_OUT from every ring shown: a window round each, so the dashes or dots, which reach
+            1 px into the cell, never run beside a ring's stroke 0.5 px off (IN-yoga §13.1) */}
+        {edgedAny && (
+          <mask id={`${uid}-fek`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
+            <rect x="0" y="0" width={W} height={H} style={{ fill: '#fff' }} />
+            {scene.tokens
+              .filter((t) => t.kind === 'natal' && t.sel && t.pill)
+              .map((t) => {
+                const g = RING_HALF + RING_OUT
+                const p = t.pill!
+                return <rect key={t.id} x={r2(p.x - g)} y={r2(p.y - g)} width={r2(p.w + 2 * g)} height={r2(p.h + 2 * g)} rx={r2(PILL_RX + g)} style={{ fill: '#000' }} />
+              })}
+          </mask>
+        )}
         {/* one mask per band C cell: a clearing that reaches past its cell's line takes only that cell's dots */}
         {scene.cells
           .filter((c) => c.band === 'C')
@@ -1200,6 +1383,7 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
             {c.band && <polygon points={c.points} className={`fill-band fill-band-${c.band}`} data-sign={c.sign} />}
             {c.focus && <polygon points={c.points} className="h-rel" />}
             {c.lit && !c.focus && <polygon points={c.points} className="h-lit" />}
+            {c.fig && c.fig.lit.length > 0 && <polygon points={c.points} className={`fig-lit fig-m${figShown(c.fig, upTo, only).lit ? '' : ' off'}`} data-house={c.house} />}
             {!picture && <polygon points={c.hover} className="hv" data-sign={c.sign} />}
           </g>
         ))}
@@ -1230,6 +1414,12 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
         {scene.cells.map((c) => (
           <g key={c.sign}>
             {c.hatch && <polygon points={c.points} fill={`url(#${hatchId})`} className="hatch" />}
+            {/* a cancellation's veto (IN-yoga §13.1): drawn at every step, shown at its own, so it comes in as a mark does;
+                broken where the cancellation does not apply or hold */}
+            {c.fig?.veto.map((step) => {
+              const open = c.fig?.vetoOpen.includes(step) === true
+              return <polygon key={`v${step}`} points={c.points} fill={`url(#${hatchId}${open ? '-o' : ''})`} className={`hatch${open ? ' open' : ''} fig-m${upTo === step ? '' : ' off'}`} data-house={c.house} data-step={step} />
+            })}
             {!c.hatch && c.from && <polygon points={c.points} fill={`url(#${hatchId})`} className="hh" data-from={c.from} />}
             {c.band === 'B' && <polygon points={c.points} fill={`url(#${hatchId})`} className="band-pat" />}
           </g>
@@ -1253,6 +1443,25 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
         {scene.frame && <rect className="frame" x={scene.frame.x} y={scene.frame.y} width={r2(scene.frame.w)} height={r2(scene.frame.h)} />}
       </g>
 
+      {/* the figure's edges (IN-yoga §13.1): a failing clause's bhāva dashed, a clause the birth time decides dotted, each
+          the cell's own outline 2 px wide centred on its line (1 px into each cell, inside every token's LINE_CLEAR): a
+          side another cell edges at the step as two halves, each clipped inside its cell, every other side whole; the
+          dotted edge stands for the dashed one where both fall on a bhāva; East's Lagna cell's after its Lagna edge */}
+      {scene.cells.some((c) => c !== lagnaCell && edged(c.fig)) && (
+        <g className="fig-edges" aria-hidden="true" mask={`url(#${uid}-fek)`}>
+          {scene.cells.map((c) =>
+            c === lagnaCell || !edged(c.fig) ? null : (
+              <g key={c.sign} data-house={c.house}>
+                <clipPath id={`${uid}-fe${c.sign}`}>
+                  <polygon points={c.vis} />
+                </clipPath>
+                {figEdge(c, `${uid}-fe${c.sign}`)}
+              </g>
+            ),
+          )}
+        </g>
+      )}
+
       {/* hover (painted by chart.css from data-hover-sign): the house's own lines, HOVER_W (2 px) of --chart-frame over
           them, inside the frame's clip; every token box and numeral keeps 1 px of ground from it (verify(): LINE_CLEAR,
           NUM_CLEAR), so no mask. Under the marks: East's 1.5 px lagna edge stays whole, the hover showing outside it */}
@@ -1266,7 +1475,15 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
 
       <g className="marks" aria-hidden="true">
         {scene.lagnaLines.map((l, i) => (
-          <line key={i} className={`lagna-mark${scene.lagnaVaries ? ' vy' : ''}`} x1={r2(l.x1)} y1={r2(l.y1)} x2={r2(l.x2)} y2={r2(l.y2)} />
+          <line
+            key={i}
+            className={`lagna-mark${scene.lagnaVaries ? ' vy' : ''}`}
+            x1={r2(l.x1)}
+            y1={r2(l.y1)}
+            x2={r2(l.x2)}
+            y2={r2(l.y2)}
+            mask={lagnaCutId === null ? undefined : `url(#${lagnaCutId})`}
+          />
         ))}
         {scene.lagnaEdge && (
           <>
@@ -1274,6 +1491,11 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
               <polygon points={scene.lagnaEdge} />
             </clipPath>
             <polygon className={`lagna-edge${scene.lagnaVaries ? ' vy' : ''}`} points={scene.lagnaEdge} clipPath={`url(#${uid}-lc)`} />
+            {lagnaCell && edged(lagnaCell.fig) && (
+              <g className="fig-edges lg" data-house={lagnaCell.house} mask={`url(#${uid}-fek)`}>
+                {figEdge(lagnaCell, `${uid}-lc`, true)}
+              </g>
+            )}
           </>
         )}
         {/* the Moon's sign: dashed and grey where the engine leaves it open, its dash closing the circle in whole periods */}
@@ -1300,6 +1522,8 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
           .map((t, i) => (
             <SText key={`c${i}`} t={t} />
           ))}
+        {/* a number counted from an open lagna (C17, U2 §5 deviation 8): the shared varies mark's dotted rule under it */}
+        {[...scene.numerals, ...scene.furniture].map((t, i) => (t.vu ? <line key={`nv${i}`} className="num-vu" x1={r2(t.vu.x1)} x2={r2(t.vu.x2)} y1={t.vu.y} y2={t.vu.y} /> : null))}
         {/* the centre's open Lagna (unknown time): the shared varies mark's dotted rule under its value (W14) */}
         {scene.centre.map((t, i) => (t.vu ? <line key={`cv${i}`} className="ctr-vu" x1={r2(t.vu.x1)} x2={r2(t.vu.x2)} y1={t.vu.y} y2={t.vu.y} /> : null))}
         {scene.separators.map((l, i) => (
@@ -1318,7 +1542,31 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
       ) : (
         <g className={`labels${script === 'hi' ? ' deva' : ''}`} aria-hidden="true">
           {scene.tokens.map((t) => (
-            <TokenG key={t.id} t={t} />
+            <TokenG key={t.id} t={t} fsel={figSel !== undefined && figSel.id === t.id} basis={basis} />
+          ))}
+        </g>
+      )}
+
+      {/* the figure's badges (IN-yoga §13.2): one per shown clause with a count or a role, in the room its cell leaves */}
+      {scene.badges.length > 0 && (
+        <g className="fig-badges" aria-hidden="true">
+          {scene.badges.map((b) => (
+            <g key={b.key} className={`fbdg fig-m ${b.pass ? 'pass' : 'fail'}${b.varies ? ' vy' : ''}${b.title !== undefined ? ' ttl' : ''}${stepShown(b.step, upTo, only) ? '' : ' off'}`} data-key={b.key} data-house={b.house} data-subject={b.subject ?? undefined}>
+              {b.title !== undefined && <title>{b.title}</title>}
+              {b.leader && <line className="fbdg-ld" x1={r2(b.leader.x1)} y1={r2(b.leader.y1)} x2={r2(b.leader.x2)} y2={r2(b.leader.y2)} />}
+              <rect x={r2(b.box.x0 + 0.5)} y={r2(b.box.y0 + 0.5)} width={r2(b.box.x1 - b.box.x0 - 1)} height={r2(b.box.y1 - b.box.y0 - 1)} rx={BADGE_RX} />
+              <text x={r2(b.tx)} y={r2(b.ty)}>
+                {badgeRuns(b.text).map((r, i) =>
+                  r.lang ? (
+                    <tspan key={i} lang={r.lang}>
+                      {r.text}
+                    </tspan>
+                  ) : (
+                    r.text
+                  ),
+                )}
+              </text>
+            </g>
           ))}
         </g>
       )}
@@ -1331,7 +1579,13 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
           <polygon className="kring" points={kringCell.vis} clipPath={`url(#${uid}-kc)`} />
         </g>
       )}
-      {tringTok && <rect className="tring" aria-hidden="true" x={r2(tringTok.box.x0 - 2.5)} y={r2(tringTok.box.y0 - 2)} width={r2(tringTok.box.x1 - tringTok.box.x0 + 5)} height={r2(tringTok.box.y1 - tringTok.box.y0 + 4)} rx={3} data-id={tringTok.id} />}
+      {/* the keyboard's token ring; in the figure on the token's own ring (its row's shared top and bottom, IN-yoga §2) */}
+      {tringTok &&
+        (figure && tringTok.pill ? (
+          <rect className="tring" aria-hidden="true" x={r2(tringTok.pill.x)} y={r2(tringTok.pill.y)} width={r2(tringTok.pill.w)} height={r2(tringTok.pill.h)} rx={PILL_RX} data-id={tringTok.id} />
+        ) : (
+          <rect className="tring" aria-hidden="true" x={r2(tringTok.box.x0 - 2.5)} y={r2(tringTok.box.y0 - 2)} width={r2(tringTok.box.x1 - tringTok.box.x0 + 5)} height={r2(tringTok.box.y1 - tringTok.box.y0 + 4)} rx={3} data-id={tringTok.id} />
+        ))}
 
       {!picture && (
         <g className="hits">
@@ -1344,7 +1598,7 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
               : []
             const aria = numbers
               ? avHouseText(h, c.sign)
-              : `${houseLabel(set, h, display.labels.order)}${selTok && selTok.sign === c.sign ? `; ${pointEnglish(selTok.point as PointId)} selected` : ''}${ringedHere.length ? `; ringed: ${ringedHere.join(', ')}` : ''}`
+              : `${houseLabel(set, h, order)}${selTok && selTok.sign === c.sign ? `; ${pointEnglish(selTok.point as PointId)} selected` : ''}${ringedHere.length ? `; ringed: ${ringedHere.join(', ')}${ringVaries}` : ''}`
             return (
               <polygon
                 key={c.sign}
@@ -1363,6 +1617,8 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
               >
                 {/* the open number's unknown-time title (W16), on its house: the hit lies over the drawing */}
                 {numbers && avOpenAt(c.sign) && <title>{variesTitle('Points')}</title>}
+                {/* the order basis of a house that holds a graha, as its tokens' titles state it (SCOPE C80) */}
+                {!numbers && basis !== null && set.tokens.some((t) => t.sign === c.sign && isNatalGraha(t)) && <title>{basis}</title>}
               </polygon>
             )
           })}
@@ -1411,7 +1667,7 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
   const deg = scene.drewDegrees
   const popH = popOn ? houseOfSign(popOn.sign, set.lagnaSign) : 0
   // the house's bodies in its cell's order (natal, then transit), as the table and the spoken house list them
-  const popBodies = popOn ? cellTokens(set, popOn.sign, display.labels.order) : []
+  const popBodies = popOn ? cellTokens(set, popOn.sign, order) : []
 
   return (
     <figure
@@ -1427,11 +1683,12 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
       data-dpr={scene.dpr}
       data-verify={verifyKey}
       data-figure={figure ? figure.ring.join(' ') : undefined}
+      data-figure-varies={figure?.varies ? '' : undefined}
       style={{ '--chart-w': `${W}px` } as CSSProperties}
     >
       {heading}
       <div className={picture ? 'chart-stage is-picture' : 'chart-stage'} ref={stageRef}>
-        {tableOn ? <ChartTable set={set} order={display.labels.order} numbers={avNums} numbersVaries={avOpen} notComputed={!!numbers && !avNums} W={W} numerals={numerals} letters={letters} title={title} /> : svg}
+        {tableOn ? <ChartTable set={set} order={order} basis={basis} numbers={avNums} numbersVaries={avOpen} notComputed={!!numbers && !avNums} W={W} numerals={numerals} letters={letters} title={title} /> : svg}
         {popOn && !tableOn && (
           <ChipPopover
             popRef={popRef}
@@ -1442,6 +1699,7 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
             signIast={signName(popOn.sign - 1, 'iast')}
             lagnaVaries={set.lagnaVaries}
             bodies={popBodies}
+            basis={basis}
             numerals={numerals}
             letters={letters}
             onClose={closePop}
@@ -1463,6 +1721,7 @@ function ChartViewImpl(props: ChartViewProps): React.JSX.Element {
                 // the figure's house lines carry their IAST runs' lang and the numerals in force (IN-yoga §5)
                 <li key={i}>{figure ? <Txt>{toNumerals(t, numerals)}</Txt> : t}</li>
               ))}
+          {!numbers && basis !== null && <li>{grahaOrderSpoken(set)}</li>}
           {figure && <li>{figure.spoken}</li>}
         </ol>
       )}
@@ -1506,9 +1765,24 @@ function HeadRow(props: { children: ReactNode; note: { pre: string; text: string
       setLevel(fits(full) ? 0 : pre && fits(text) ? 1 : 2)
     }
     fit()
+    // The room changes with the row and with any item beside the note (a face that arrives after the bundled ones, a
+    // gloss or key drawn in a later commit), which may not resize the row: each is observed, and an item added later
+    // too. The note and the spacer are not: their widths follow the fit.
     const ro = new ResizeObserver(fit)
+    const observeItems = (): void => {
+      for (const c of Array.from(row.children)) if (c !== el && !c.classList.contains('grow')) ro.observe(c)
+    }
     ro.observe(row)
-    return () => ro.disconnect()
+    observeItems()
+    const mo = new MutationObserver(() => {
+      observeItems()
+      fit()
+    })
+    mo.observe(row, { childList: true })
+    return () => {
+      ro.disconnect()
+      mo.disconnect()
+    }
   }, [full, text, pre, fontsGen])
   return (
     <div className="r1" ref={rowRef}>
@@ -1524,12 +1798,58 @@ function HeadRow(props: { children: ReactNode; note: { pre: string; text: string
   )
 }
 
-/** r2 caption (DESIGN §5 Chart card): `Lagna Cn 19°24′ · lord Mo in 1 · Moon in 1`, one non-flex span. */
+/** The r2 caption's fit rungs (U2 §1 `caption`): the whole line, then the Lagna's degree out of sight, then tight separators. */
+type CaptionFit = 0 | 1 | 2
+
+/**
+ * r2 caption (DESIGN §5 Chart card): `Lagna Cn 19°24′ · lord Mo in 1 · Moon in 1`, one non-flex span. It is fitted to
+ * its measured room by rungs that shorten and never cut (U2 §1 `caption`; S12's Sandhi slots at their 216 px floor
+ * cut `… · Moo…`): first the Lagna's degree leaves the line (`Lagna Cn · …`, as East's centre has `lagnaShort`; it stays
+ * in the spoken text, visually hidden in place, and in the line's title), then the separators tighten (`.cap.tight`).
+ * Each rung is measured in the page before paint; a new caption, room or font starts again from the whole line.
+ */
 function CaptionLine({ chart, set }: { chart: ChartResult; set: ChartTokenSet }): React.JSX.Element {
   const { display } = useApp()
   const c = chartCaption(chart, set, display)
   const n = (v: number): string => toNumerals(String(v), display.format.numerals)
   const moon = set.from === 'moon'
+  const capRef = useRef<HTMLSpanElement>(null)
+  const lastRef = useRef<HTMLSpanElement>(null)
+  const fontsGen = useFontsReady()
+  const [room, setRoom] = useState(0)
+  // the rung reached for one caption, room and font load; anything else starts from the whole line
+  const full = `Lagna ${c.lagna} · lord ${c.lord} in ${n(c.lordHouse)} · ${c.other} in ${n(c.otherHouse)}`
+  const fitKey = `${full}|${room}|${fontsGen}`
+  const [reached, setReached] = useState<{ key: string; fit: CaptionFit }>({ key: fitKey, fit: 0 })
+  const fit: CaptionFit = reached.key === fitKey ? reached.fit : 0
+  useLayoutEffect(() => {
+    const row = capRef.current?.parentElement
+    if (!row) return
+    const measure = (): void => setRoom(row.getBoundingClientRect().width)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(row)
+    return () => ro.disconnect()
+  }, [])
+  useLayoutEffect(() => {
+    const el = capRef.current
+    const last = lastRef.current
+    // nothing to fit before the room is measured, or on the last rung
+    if (!el || !last || room === 0 || fit === 2) return
+    // The drawn line, from its first letter to its last fact (the visually hidden words after it left out), against its
+    // box: an overflow-hidden flex item, the line's own width where the line fits and the room where it does not, so
+    // the line passes the box only when cut, and an ellipsis shows once it passes by any fraction, which scrollWidth
+    // (whole pixels) can miss. (Review 1 rerun: the advance measured against the box less 0.5 px read every fitting
+    // line, its box its own width, as cut, and put every caption on the last rung at 1440.)
+    const r = document.createRange()
+    r.setStart(el, 0)
+    r.setEndAfter(last)
+    const over = r.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.01
+    if (!over) return
+    // a rung that changes nothing on this line (no degree drawn) is passed over
+    const next: CaptionFit = fit === 0 && c.deg !== null ? 1 : 2
+    setReached({ key: fitKey, fit: next })
+  }, [fit, fitKey, room, c.deg])
   // unknown birth time: the lagna, its lord and every house count the caption names follow the working chart; a graha
   // whose own sign is open moves its count too
   const lagnaOpen = set.lagnaVaries
@@ -1542,12 +1862,13 @@ function CaptionLine({ chart, set }: { chart: ChartResult; set: ChartTokenSet })
   // is the line (base.css `.vy-line`, W18): its 0.42em (4.62 px) is every mark's depth. Per mark, `मि 4°11′` and `बु`
   // took 5.08 px at 12.1 px and the `9`s 4.62 at 11, one device pixel apart at 2x (w2r U2-q2 157, 4.57 against 4.07).
   return (
-    <span className="cap vy-line">
+    <span className={`cap vy-line${fit === 2 ? ' tight' : ''}`} ref={capRef} title={fit > 0 ? full : undefined} data-fit={fit}>
       Lagna{' '}
       {/* `Lagna = Moon Aq`: one fact, the item separator only between facts (issue U2-qa2-5) */}
       {moon && <>{CANDRA_LAGNA_PRE} </>}
       <span className={vy(lagnaOpen, 'lg num')} title={tip(lagnaOpen, 'Lagna')} lang={devaLang(moon ? c.sign : c.lagna)}>
-        {moon ? c.sign : c.lagna}
+        {c.sign}
+        {c.deg !== null && (fit === 0 ? ` ${c.deg}` : <span className="visually-hidden"> {c.deg}</span>)}
       </span>
       <span className="sep">·</span>lord{' '}
       <b className={vy(lagnaOpen)} title={tip(lagnaOpen, 'Lagna lord')} lang={devaLang(c.lord)}>
@@ -1559,7 +1880,7 @@ function CaptionLine({ chart, set }: { chart: ChartResult; set: ChartTokenSet })
       </span>
       <span className="sep">·</span>
       {c.other} in{' '}
-      <span className={vy(otherOpen, 'num')} title={tip(otherOpen, `The ${c.other}’s house`)} lang={devaLang(n(c.otherHouse))}>
+      <span className={vy(otherOpen, 'num')} title={tip(otherOpen, `The ${c.other}’s house`)} lang={devaLang(n(c.otherHouse))} ref={lastRef}>
         {n(c.otherHouse)}
       </span>
       {(lagnaOpen || lordOpen || otherOpen) && <span className="visually-hidden">; each underlined value {VARIES}</span>}
@@ -1587,8 +1908,10 @@ function NoBodies(): React.JSX.Element {
  */
 export function ChartTable(props: {
   set: ChartTokenSet
-  /** The cells' order (`display.labels.order`): each row lists its house's bodies as the cell draws them (`cellTokens`). */
+  /** The cells' natal order (ChartView's `cellOrder`): each row lists its house's bodies as the cell draws them (`cellTokens`). */
   order: 'longitude' | 'canonical'
+  /** The order basis each graha states in its title, and the caption once (`grahaOrderSpoken`), where that order is graha order (SCOPE C80). */
+  basis?: string | null
   numbers: readonly number[] | null
   /** Unknown birth time (W14): per sign index 0..11, the engine leaves that number open; its cell carries the varies mark. */
   numbersVaries?: readonly boolean[] | null
@@ -1604,7 +1927,7 @@ export function ChartTable(props: {
   return (
     <div className="chart-table" style={{ width: W, minHeight: W }}>
       <table className="data-table compact">
-        <caption className="visually-hidden">{props.title}</caption>
+        <caption className="visually-hidden">{props.basis ? `${props.title}. ${grahaOrderSpoken(props.set)}` : props.title}</caption>
         <thead>
           <tr>
             {/* the house and sign columns in the drawing's own words, Sanskrit in IAST (issue U2-w2r-8) */}
@@ -1669,7 +1992,7 @@ export function ChartTable(props: {
                       ? toks.map((t, j) => (
                           <span key={t.id}>
                             {j > 0 && ' '}
-                            <TokenCell t={t} numerals={props.numerals} letters={props.letters} />
+                            <TokenCell t={t} numerals={props.numerals} letters={props.letters} basis={props.basis ?? null} />
                           </span>
                         ))
                       : <NoBodies />}

@@ -169,9 +169,19 @@ window = [U0, U1)
 - **Length.** `L = U1 − U0`.
   - 1 d in `fixedOffset` and `lmt` modes, and for zones without a change that day.
   - 23 h or 25 h on ordinary DST days (E15-V06, V07, V08, V09).
-  - 22 h and 26 h on the St John's double-daylight days of 1988, the most extreme found for a clock change that
-    keeps the date sequence (E15-V11).
-  - LMT-to-standard days differ by minutes or seconds (E15-V13).
+  - 22 h and 26 h on the St John's double-daylight days of 1988 (E15-V11). A larger jump that keeps the date
+    sequence gives a shorter day, for example, under `lmtPolicy: 'zoneLmt'` (tzdata's offsets, the same in ICU and in
+    Python's zoneinfo): Antarctica/Macquarie 14 h (1899-11-01, 1948-03-25), Antarctica/Casey 16 h (1969-01-01),
+    Antarctica/Mawson 18 h (1954-02-13), America/Danmarkshavn 21 h (1996-01-01) and Asia/Ust-Nera 21 h (1981-04-01).
+    Under the default `birthplaceLongitude` the clock reads the birthplace mean time 4λ until a zone's first `-00`
+    line ends (astro-core §4.4 LM-3 step 4, LM-5), so the length of the day it ends depends on the birthplace. At the
+    zone.tab coordinates Macquarie 1899-11-01 is 24.60 h, Casey 1969-01-01 23.37 h and Mawson 1954-02-13 22.19 h.
+    The other days named are the same under both policies (IR-AV §6.3 item 2, measured with `computeChart`). The
+    date-line slivers of UT-4.1 are shorter still: 712 s (E15-V25), 139 s (E15-V26) and 2 s (E15-V28).
+  - LMT-to-standard days differ from 24 h by the jump from the LMT to the zone's next offset. That is minutes or
+    seconds where the LMT is near the next offset (E15-V13). Under the default `birthplaceLongitude` the LMT is the
+    birthplace mean time 4λ, so far from the zone's meridian the jump is hours: Antarctica/South_Pole
+    (Pacific/Auckland) on 1868-11-01 is 12.50 h at lon 0, and 24.15 h under `zoneLmt` (IR-AV §6.3 item 2).
   - **The days at a per-birthplace `From`** (astro-core §4.4 LM-10, ruling R8): the territory's legal time begins at
     00:00 of the birthplace's mean time, so the eve runs from 00:00 to 00:00 of that mean time, exactly 24 h, and the
     jump skips `D+1 00:00:00` to a fractional reading (Strasbourg 1893-04-01 00:29:01.07, Derry 1880-08-02
@@ -248,7 +258,9 @@ else:  // 'sunrise'
   - Changed 2026-12-07 (E15 fix round 4): in `zone` mode `c` was `civilNoonOffset(D)`. On Apia 1892-07-04 that is the
     second clock, so the TypeScript engine took the second occurrence's sunrise, under both LMT policies, while the
     oracle took the first (§15 item 12).
-- **A window without noon** is a date that a date-line change skipped, all but a few seconds or minutes. tzdata's
+- **A window without noon** is a date that a date-line change skipped, all but a few seconds or minutes near the
+  zone's mean-time meridian. Under the default `lmtPolicy`, at a birthplace far west of that meridian, the part kept
+  is hours long, up to 12 h (Asia/Manila 1844-12-31 at lon 0: 8.06 h; IR-AV §6.3 item 2). tzdata's
   date-line changes jump at midnight and skip the whole date (UT-3), but the default `lmtPolicy:
   'birthplaceLongitude'` replaces the LMT offsets by the birthplace mean time and keeps the TZDB transition instant
   (astro-core §4.4 LM-4), which can leave a sliver of the date around the jump. Asia/Manila 1844-12-31 (TZDB:
@@ -263,9 +275,13 @@ else:  // 'sunrise'
     1844-12-31T15:47:32.933Z), because the clock did read it.
   - West of it the sliver is at the end of the date, after the jump, and the noon resolves there (`afterGap`): at
     118° E the clock reads 1844-12-30 23:48:08 at the transition, then 1844-12-31 23:48:08, and the window is those
-    11 min 52 s (Vigan: 139 s, E4c-P25). That date gives a chart, because the birthplace clock did read it: a known
-    time in it resolves (astro-core §4.3), and E4c-P25 enters such a birth by iṣṭakāla from the Vedic day of
-    1844-12-30. The working moment is the first reading after the jump, 23:48:08 at 118° E, and the UT-9 message
+    11 min 52 s (Vigan: 139 s, E4c-P25); the farther west, the longer: 8:03:52 − 4λ, so 8.06 h at lon 0 and 11.93 h
+    at lon −58°. West of −59.03° the clock leaves the date before its noon, and the date is refused as above; the next
+    date, 1845-01-01, then starts at the jump and keeps its noon, and lasts 8:03:52 − 4λ: 12.06 h at lon −60°,
+    13.73 h at lon −85° and 20.06 h at lon −179.9° (IR-AV §6.3 item 2, measured with `computeChart`; the first two
+    asserted in `test/unknown-time/av6.test.ts`). East of −59.03° 1844-12-31 gives a chart, because the birthplace
+    clock did read it: a known time in it resolves (astro-core §4.3), and E4c-P25 enters such a birth by iṣṭakāla
+    from the Vedic day of 1844-12-30. The working moment is the first reading after the jump, 23:48:08 at 118° E, and the UT-9 message
     does not call it noon (E15-V25; Vigan, with the UT-2 one-second step, E15-V26).
   - Under `zoneLmt` the date has no instant at all (UT-3); 1844-12-30 and 1845-01-01 are 24 h days. Under
     `birthplaceLongitude` 1845-01-01 at Manila starts at the first whole-second reading after the jump, 00:00:04,
@@ -370,6 +386,16 @@ The window and the zone's clock are a fact of the day, so `N`'s clock notes (for
 in `time` and `unknownTime.workingJdUt`. The `resolveTime` IPC channel returns this same record (D35), through
 `resolveChartTime`.
 
+The record's `offsetMinutes` is the working moment's offset, not the date's: a date the clocks change on holds two
+(New York 2021-11-07 begins on UTC−04:00 and ends on UTC−05:00, 25 h; its noon is on UTC−05:00). So a view prints it
+only as the working moment's (SCOPE C170, 2026-12-18): the chart header's Born line sets it inside the working span,
+under its title, `time unknown · working 12:00 EST (UTC−05:00)`, as UT-9's lead sentence does
+(`local noon, 12:00:00 (UTC−05:00)`), on every date (U1 Chart header), and the command palette's chart preview, in
+the header's Born grammar, writes it the same way (U1 Palette); the library row, which has no clock for it, states
+none (U7); the intake's Resolved panel prints the date's offsets at its two ends where they differ (DESIGN §5, C164,
+C171). Before, the header printed it as a field of its own (`working 12:00 EST · UTC−05:00`), which read as the
+chart's one offset on such a date.
+
 ---
 
 ## 5. Moon alternatives (UT-5)
@@ -377,7 +403,8 @@ in `time` and `unknownTime.workingJdUt`. The `resolveTime` IPC channel returns t
 `f = λ_Mo` is the chart Moon (§0.2).
 
 ```
-segments(f, span, count):                          // span 30 (signs, count 12) or 40/3 (nakshatras, count 27)
+segments(f, span, count):                          // span 30 (signs, count 12), 40/3 (nakshatras, count 27) or
+                                                   // 10/3 (pādas, count 108)
   i = index(f(U0))                                 // §0.2 expressions, exact-first
   start = U0; out = []
   loop:
@@ -386,6 +413,8 @@ segments(f, span, count):                          // span 30 (signs, count 12) 
     out.push({value: i, start, end: e}); start = e; i = (i+1) mod count
 moonSigns       = segments(λ_Mo, 30, 12)
 moonNakshatras  = segments(λ_Mo, 40/3, 27)
+moonPadas       = segments(λ_Mo, 10/3, 108)        // value q = floor(λ·108/360), the chart's `bodies.Mo.nakshatra.padaIndex`:
+                                                   // nakṣatra floor(q/4), pāda (q mod 4) + 1
 ```
 
 Properties:
@@ -408,6 +437,43 @@ Properties:
     most 4 nakṣatras (< 3 × 13°20′ = 40°) and at most 3 signs. Aṣṭottarī candidates: a group spans at least 3
     nakṣatras, so 4 consecutive nakṣatras touch at most 2 groups. INV-057 states the ordinary-day bound; this
     exception is documented, not capped (NS gives no cap in the type, §15 item 2; CAN-060 does not cap the list).
+  - `moonPadas`: the same arcs (16.7°, 32.1°) cross at most 6 and 10 pāda boundaries (10/3° apart), so the list holds
+    at most 7 entries on an ordinary day and 11 on a repeated date.
+- `moonPadas` was added on 2026-12-13 (Port-C, INT; the S12 request of IN-sandhi §10): the day ladder's pāda row
+  (IN-sandhi §11) reads it. Its entries refine `moonNakshatras`: every nakṣatra boundary is a pāda boundary, so each
+  `moonNakshatras` entry is the union of consecutive `moonPadas` entries with `floor(value/4)` equal to its value.
+
+### 5.1 The vāra's day ranges (`varas`)
+
+The vāra a birth at each instant of the window would carry (`panchanga.vara.index`, 0 = Sunday; panchanga §7), in
+time order. It changes only at a sunrise (astro-core §6.4.3), and under an unknown time the sunrise of the civil day
+falls inside the window, so the day ladder draws a day row turning there (IN-sandhi §11, its DAY group).
+
+```
+varas:
+  p_0 = U0 < p_1 < … < p_m             // the points P of the day walk (UT-7.1(c)), sorted
+  sr_j = panchangaSunriseBefore(p_j)    // null at an instant in no Vedic day (astro-core §6.4.1)
+  one entry per maximal run of consecutive points with the same sr (null equal to null):
+    {value, start = the run's first point, end = the next run's first point, or U1 for the last run}
+  value = varaOfSunrise(sr, λ, k(sr))   // panchanga §7; null when sr is null
+  k(sr) = the date-line shift of the chart's clock at sr (UT-10.7): timeMode 'zone', the birthplace clock read at
+          sr; 'fixedOffset' and 'lmt', the one shift of the offset
+```
+
+Properties:
+- The entries tile the window exactly: the first `start = U0`, each `end` is the next `start`, and the last
+  `end = U1`.
+- Each entry's value is the working chart's `panchanga.vara.index` (`null` where that is `null`) for a birth at any
+  instant of its span: P holds every sunrise of `panchangaSunriseBefore` in the window (the closure of UT-7.1(c)), and
+  the vāra reads `sr` and the shift at `sr` alone (UT-10.7).
+- `panchanga.vara` is listed (UT-7.2) iff the list has more than one entry: the row is flagged when `sr` takes more
+  than one value over P. Two consecutive entries share a value only where the clock's date-line shift changes between
+  their sunrises (UT-10.7: the vāra repeats); they are still two Vedic days, and the key is listed.
+- Vectors: Chennai 1980-03-16 with an unknown time (the `upagrahas.<u>` row's day): `[{6 (Saturday), U0, 06:19:15
+  IST}, {0 (Sunday), 06:19:15 IST, U1}]`. E15-V22, Tromsø 2026-11-28 under `upperLimbRefracted`: `[{5 (Friday), U0,
+  the Friday sunrise + 1 d}, {null, that instant, U1}]` (Friday's Vedic day has no next sunrise and ends 1 d after its
+  sunrise; after it the instant is in no Vedic day).
+- Added 2026-12-13 (Port-C, INT; the S12 request of IN-sandhi §10).
 
 ---
 
@@ -553,6 +619,105 @@ candidate she is vargottama in Mīna all along: neither
 `vargas.vargottama.D9.Mo` nor `bodies.Mo.sign` is in its `indeterminate` (both are in the chart's). Ketu (mean node)
 is at Le 22°27′ at both ends of that span (142.4654° → 142.4621°): its arc reads 22°27′ at `lo` and `hi`.
 
+### 6.5 The seed sensitivity over a candidate's span (Port-C ruling C145, 2026-12-17)
+
+A picked seed's tree is built for one birth of its span (the working moment, or the middle of the span), and its
+`seedSensitivity.daysPerMinute` (dashas §1.8) is that birth's. Over the span it changes with the birth: with the
+Moon's speed, and where the balance span of dashas §1.8 changes inside the candidate. Every candidate carries
+`sensitivityRange: {lo, hi}`, the least and the greatest `daysPerMinute` over its span, or `null`.
+
+- `sens(t)` is the `seedSensitivity.daysPerMinute` of the tree that UT-6.3's `firstMdEnd(t)` builds: the system's
+  builder at `eagerLevels = 1`, `jdBirthUt = t`, `moonLon = λ_Mo(t)`, the chart's daśā settings, calendar zone and SE
+  daśā ephemeris. A read is *valid* when that tree's first mahādaśā is the candidate's `seedLord` and its sensitivity
+  is not `null`. An invalid read is left out: it occurs only at `U0` within the float error of an ingress (UT-6.3's
+  float guard) and at `U1` behind a boundary within the root tolerance.
+- `key(t)` is that sensitivity's pair `(spanDeg, spanDays)`. Inside a candidate it changes only at a nakṣatra boundary
+  of an Aṣṭottarī group under `balanceMethod = time` (each nakṣatra has its own bhabhog) and at a part boundary of the
+  Saturn group under `bphs28Abhijit`. Where it holds, a linear year makes `sens` a function of the Moon's speed λdot
+  alone: `(1 − λdot / spanDeg × n × yd) / 1440` under the longitude method, a constant under the time method.
+- The read span is `[a, b]`: `a = utWindow.start`, and `b = utWindow.end − 10 ms` when `utWindow.end < U1`, else `U1`
+  (as UT-6.4 reads a span).
+
+```
+t_j = a + j·(b − a)/48,  j = 0..47;  t_48 = b
+reads R = the valid reads at t_0 … t_48
+for each j with t_j and t_{j+1} valid and key(t_j) ≠ key(t_{j+1}):
+    bisect on [t_j, t_{j+1}], 40 halvings, keeping the bracket end whose key is t_j's;
+    add the reads at both ends of the final bracket
+pieces: R in time order, split between two reads whose keys differ
+in each piece r_0 … r_m, for each r_i whose sens is ≥ the sens of each neighbour in the piece and > that of one of
+them (a maximum), or ≤ each and < one (a minimum):
+    golden-section search for that extreme over [r_{i−1}, r_{i+1}] (r_i itself where it ends the piece):
+        g = (√5 − 1)/2; [l, r] the bracket; c = r − g(r − l), d = l + g(r − l), both read;
+        20 times, a maximum: if sens(c) > sens(d) then r = d, d = c, c = r − g(r − l), read c
+                             else l = c, c = d, d = l + g(r − l), read d
+                  (a minimum: sens(c) < sens(d)); the point kept keeps its read (g² = 1 − g)
+    add the read at (l + r)/2
+the reads: R, both ends of each final bracket and each search's (l + r)/2; a golden step's own reads (c, d) are not
+among them
+lo = the least sens of the reads; hi = the greatest
+```
+
+- **Why these reads find the least and the greatest.** In a piece, `sens` is a smooth function of the Moon's speed.
+  The Moon's geocentric speed turns at least 10.9 d apart (pyswisseph, 1900–2100, a 30-minute scan); the topocentric
+  Moon's parallax adds a turn about every 12 h (New Delhi, 1900–1950). A step is at most `(b − a)/48`, under 35 min
+  for one nakṣatra (at most about 27.4 h) and under 63 min for the longest span (50 h, a repeated date, UT-3), so
+  the two steps around a read hold at most one turn. Of the two reads around a turn, the one nearer the turn's value
+  is then an extreme of the reads (at a piece's end, the end's read), and the golden-section search over its two
+  steps holds the turn and no other. The search's last bracket is below `126 min × g^20`, about 0.5 s; `sens`'s
+  second derivative is at most 0.42 × 6.5 °/d × (2π/d)², about 108 d per minute per day² (the topocentric swing
+  below; the geocentric one is far smaller), so the read at its middle is within 1e-9 d per minute of the turn's
+  value. A key change is found to `(b − a)/48 / 2^40`, under 4e-9 s. So `lo` and `hi` are the least and the
+  greatest over `[a, b]`, to the precision of the reads themselves. Two topocentric turns within two steps of each
+  other come only where the parallax's daily swing of the Moon's speed is under about 0.17 °/d (it must be no more
+  than the geocentric change of the speed, under 1 °/d per day, over the swing's 2π/d); the bump between them is
+  then under 2.3e-3 °/d, under 1e-3 d per minute, inside the topocentric precision below. Cost: 95 reads a candidate
+  without a key change or an inner turn (49 on the grid and 23 for each of its two extremes: `c`, `d`, the 20 steps
+  and the middle), 118 with one inner turn (three extremes), each about 11 µs (two SE calls and a one-level tree); New
+  Delhi 2025-10-08 (seven candidates, three of which hold the Moon's one turn: Ketu, Bhrāmarī and Aṣṭottarī Rāhu,
+  whose one candidate spans the day) takes about 734 reads (4 × 95 + 3 × 118), about 15 ms of a 220 ms chart (this
+  engine, a loaded host). Changed 2026-12-17 (detail-QA): the sentence said "two inner turns" and "about 710 reads";
+  the turn at about 20:46 IST lies inside three candidates' spans.
+- **Precision.** Under the longitude method `sens` moves by `n·ydEff/(spanDeg·1440)` d per minute per °/d of error in
+  the Moon's speed (0.38 for Viṃśottarī Venus under the sidereal year; at most 0.42, the 400-day custom year). SE's
+  geocentric speed is smooth to about 2e-8 °/d: second differences of at most 1.95e-8 °/d on 1-second steps over
+  40 000 s at 12 random places and dates, 1800–2400 (this engine). SE's topocentric speed is not smooth below a few
+  seconds: the same scan gives second differences of up to 3.6e-3 °/d, so jumps of up to about 7.2e-3 °/d (near
+  London 1900-05-26 at 1763 m it reads 10.7615, 10.7552 and 10.7567 °/d within 2e-5 d). So `lo` and `hi` are the
+  least and the greatest within `4e-8 °/d` geocentric, `8e-3 °/d` topocentric, times that factor (under 1.7e-8 and
+  3.4e-3 d per minute), and a birth's `sens` lies outside `[lo, hi]` by no more. Under the time method `sens` does not
+  read the speed, and each piece is one value.
+- **`null`** where the year is not linear (`calendarYear`, `trueSolarSidereal`, dashas §1.2.1 and §1.2.2). There `sens`
+  also follows the civil year (its `ydEff`) or the Sun's speed at the first mahādaśā's end, which sweeps `n` years
+  over the span: the jumps and turns come up to about `2n` times per span, and a `calendarYear` read on an IANA zone
+  costs about 4.7 ms (73 zone lookups per anniversary; New Delhi 2025-10-08, Ketu), so these reads would cost seconds
+  per chart. Ruled C150 (option (a)): under these two years there is no range. A reader marks the printed rate on
+  any seed whose span has a length, and the mark's title names no range and says in words that the range is not
+  worked out under that year, naming the setting and its option as Settings labels them (`…; its range over that span
+  is not worked out under the Daśā year length “Calendar years (birth anniversaries)”.`; C158; U4 §2, IN-river §8). An exact range there needs a pure first-mahādaśā evaluation (§16)
+  and goes to 2B. Also `null` where any read's sensitivity is `null` (dashas R1 leaves the first mahādaśā undefined)
+  and where no read is valid. A reader then marks the printed rate whenever the span has a length (U4 §2, IN-river
+  §8).
+- A reader compares the text it prints for `lo` with the text it prints for `hi` (C145): the Daśā view's chip at two
+  places, the River's rate at one, each truncated.
+
+Vector (pyswisseph 2.10.03, Lahiri, SWIEPH, geocentric Moon, UT1 through `utc_to_jd`; derived: the formula of
+dashas §1.8 with `a = 1`, `yd = 365.256363004`, `spanDeg = 40/3` read on a 1-minute scan of the Moon's speed, the turn
+by golden-section) for New Delhi 2025-10-08 (the place of E15-V02; a geocentric Moon makes the place matter only
+through the window), an unknown time. Clock times are civil IST (UTC+05:30) through `utc_to_jd`, as in UT-6.4
+(UT1 − UTC is +0.260 s that day). The Moon enters Aśvinī at 01:28:12.94 IST and Bharaṇī at 22:45:00.58 IST.
+Viṃśottarī Ketu (n = 7) reads −1.997154 at the span's start and −2.003773 at its end; the Moon's speed turns inside,
+at about 20:46:15 IST (15.052884 °/d; SE's speed is within 4e-10 °/d of that peak from about 20:46:09 to 20:46:21,
+so the turn is not fixed to the second), where it reads −2.003844. So `{lo: −2.003844, hi: −1.997154}`: at two places
+−2.00 and −1.99, at one place −2.0 and −1.9. Yoginī Bhrāmarī (n = 4) on the same span: the same turn,
+`{lo: −1.144756, hi: −1.140933}`, −1.14 at both ends at two places. Viṃśottarī Śukra (n = 20, Bharaṇī to 24:00):
+`{lo: −5.726357, hi: −5.726023}`, no turn, −5.72 at both ends. Budha (n = 17, Revatī to 01:28):
+`{lo: −4.851223, hi: −4.848668}`, −4.85 and −4.84. Changed 2026-12-17 (detail-QA): the times were the IST clock read
+as UT1, 01:28:13.20, 22:45:00.84 and 20:46:16.74, the first two about 0.26 s off the civil times UT-6.4 gives (the
+turn is not fixed that finely); `lo` and `hi` are unchanged. Changed 2026-12-18 (detail-QA): the turn was given to
+hundredths of a second (20:46:15.47 from SE's speed, 20:46:15.28 from a central difference), finer than SE's speed
+fixes it.
+
 ---
 
 ## 7. Indeterminate facts (UT-7)
@@ -603,7 +768,7 @@ ST not empty:             A = [lo, hi], lo = min(u0, u1, u(ts) for ts in ST), hi
   bound: the scan sees a 17-s pair only when a grid point falls inside it. They are of two kinds:
   - Near-stations: the speed crosses zero and back within 10–50 min, staying within about 1e-6 °/d of it; the node
     moves about 1e-8° between the two (2001-09-24, 2024-12-23).
-  - 17-second artifacts. SE's true node jumps by about 1e-5° or less (−3e-6° and +1.1e-5° in the cases below) where
+  - 17-second artifacts. SE's true node jumps by about 1.4e-5° or less (−3.1e-6° and +1.4e-5° in the cases below) where
     two segments of the Moon's ephemeris meet. Its speed, a numerical difference across the jump, has the other sign
     for about 17 s (2024-04-06 17:39:41 UT: +0.0024 °/d, then −0.0130 °/d, then +0.0024 °/d; 1950-05-02 06:37:22
     UT).
@@ -753,11 +918,12 @@ gives no key.
 | `bodies.<P>.motion` (`retrograde`, `stationary`) | Ra and Ke: never under `core.nodes.alwaysRetrograde` (the pair is constant); otherwise always for the true node (its speed can change sign and back within seconds, UT-7.1(a)), and as below for the mean node. Every other P: `ST` is not empty; or the pair (astro-core §7.1) differs between two of the samples `t_0 … t_24` (`U1` included); or P is Ma, Me or Ve, `core.motion.stationaryFraction ≥ 0.49`, and some sample has `abs(abs(v(t_j)) − θ_P) ≤ a_P·(U1 − U0)/24`, with `θ_P = stationaryFraction × meanSpeed[P]` and `a_P` = 0.04 (Ma), 0.4 (Me), 0.1 (Ve) °/d². See the note after the table. |
 | `bodies.Mo.phase` (the discrete fields `waxing` and `frame`; the fraction, elongation and phase angle are continuous) | The `natures.Mo` test below (the elongation crosses 180° or 360° in the window). |
 | `vargas.<K>.<P>` for `K ≠ D1` (the varga sign **and part**; `vargaDeg` is continuous) | Cell walk over K's parts, `val = (sign, part)` of `vargaPosition(x, K, settings)` (vargas §2–§4, configured method). For the nine grahas and the Sun-based upagrahas (Dh, Vy, Pv, IC, UK), on their arcs. The part matters on its own: a graha moving from the last part of one sign to the first part of the next can keep its varga sign (D2: Pisces part 2 and Aries part 1 are both Leo) while `part` changes. |
-| `vargas.<K>.<P>.sign` for `K ≠ D1` (the varga sign alone, without the part; nine grahas and Sun-based upagrahas) | Exact: a cell walk over K's parts (the partition of the `vargas.<K>.<P>` row), `val = vargaSign(x, K, settings)` (vargas §2–§4, configured method), on P's arc. Flagged only when the walk gives more than one sign, so a graha whose part changes while its varga sign holds has `vargas.<K>.<P>` flagged and this key not. Vector (pyswisseph, Lahiri; worked by hand): Chennai 1980-03-15 with an unknown time. Saturn moves retrograde from Vi 0°01′ into Le (05:07:40 IST; Le 29.995° R at 06:45 IST). D2: Virgo is even, its first half is the Moon's (Cancer); Leo is odd, its second half is the Moon's (Cancer). D24: Virgo is even and counts from Cancer, part 0 → Cancer; Leo is odd and counts from Leo, part 23 → Cancer. So `vargas.D2.Sa` and `vargas.D24.Sa` are flagged (the sign and the part move) and `vargas.D2.Sa.sign` and `vargas.D24.Sa.sign` are not. Changed 2026-12-09 (Wave 2A close, ruling W8; U8a f2 request): a surface that states a varga sign alone (the Vargas grid and matrix) read `vargas.<K>.<P>`, which a change of part raises, and marked as varying a sign that holds all day. |
+| `vargas.<K>.<P>.sign` for `K ≠ D1` (the varga sign alone, without the part; nine grahas and Sun-based upagrahas) | Exact: a cell walk over K's parts (the partition of the `vargas.<K>.<P>` row), `val = vargaSign(x, K, settings)` (vargas §2–§4, configured method), on P's arc. Flagged only when the walk gives more than one sign, so a graha whose part changes while its varga sign holds has `vargas.<K>.<P>` flagged and this key not. Vector (pyswisseph, Lahiri; worked by hand): Chennai 1980-03-15 with an unknown time. Saturn moves retrograde from Vi 0°01′ into Le (05:07:39 IST; Le 29.995° R at 06:45 IST). D2: Virgo is even, its first half is the Moon's (Cancer); Leo is odd, its second half is the Moon's (Cancer). D24: Virgo is even and counts from Cancer, part 0 → Cancer; Leo is odd and counts from Leo, part 23 → Cancer. So `vargas.D2.Sa` and `vargas.D24.Sa` are flagged (the sign and the part move) and `vargas.D2.Sa.sign` and `vargas.D24.Sa.sign` are not. Changed 2026-12-09 (Wave 2A close, ruling W8; U8a f2 request): a surface that states a varga sign alone (the Vargas grid and matrix) read `vargas.<K>.<P>`, which a change of part raises, and marked as varying a sign that holds all day. |
+| `vargas.<K>.<P>.signLord` (the lord of P's K sign, `SIGN_LORD[sign]`; the nine grahas, every K of `vargas.charts`, D1 included) | Exact: the walk of the `vargas.<K>.<P>.sign` row (K's parts on P's arc; for D1 the signs on P's arc, and for the Moon the values of `moonSigns`, as the `vargas.D1.<P>` row reads them), `val = SIGN_LORD[vargaSign(x, K, settings)]` (`floor(x/30)` for D1). Flagged only when the walk gives more than one lord, so a graha whose sign moves between two signs of one lord (Capricorn and Aquarius, Saturn's; in a varga, any two signs of one lord) has its sign key listed and not this one. It is the key of the Viṃśopaka contributions' Lord column (VA2, IR-BT §6.1), which marks a lord apart from its sign. Other points (the Lagna, the special lagnas, the upagrahas) have no such key: a surface that shows the lord of their sign reads their sign's key. Vectors (pyswisseph 2.10.03, Lahiri; worked by hand from vargas §2): Chennai 1980-03-14 with an unknown time, the Moon moves Cp 287.60° → Aq 302.28° (Aquarius from 20:18:55 IST): `vargas.D1.Mo` is listed, `vargas.D1.Mo.signLord` is not (Saturn both). Chennai 1980-05-17: the Sun moves Ta 2.44° → 3.40° and its navāṃśa from Capricorn to Aquarius at Ta 3°20′ (22:14:52 IST; Taurus is earthy, its navāṃśas count from Capricorn): `vargas.D9.Su.sign` is listed, `vargas.D9.Su.signLord` is not. Chennai 1980-03-16: the Moon moves Aq → Pi (20:04:48 IST), Saturn's sign to Jupiter's: `vargas.D1.Mo.signLord` is listed. Added 2026-12-13 (Port-C, INT; the S9-VA-fix3 request, W8): the Lord column was marked with the sign, so a day whose signs share a lord was over-marked. |
 | `vargas.<K>.<P>.amsa` (`deity` and the part `lord`, where `vargaPosition` gives either; nine grahas and Sun-based upagrahas) | Cell walk over K's parts, `val = (deity, lord)` of `vargaPosition(x, K, settings)`. Emitted only when the walk gives more than one value, so never for a varga without deities or lords. |
 | `vargas.<K>.<P>.dignity` (the position's dignity `display`, vargas §1.5.2, the one label a surface shows; nine grahas, every K including D1, where the position carries a dignity) | Exact, in time order. On each piece of the viṃśopaka walk (below: `[U0, U1)` cut at every instant at which one of the seven grahas changes D1 sign; on a piece the seven D1 signs `d1` are constant, read at its midpoint), the `display` of `vargaDignity(P, vargaSign(x, K, settings), d1', settings, x if K = D1)` (vargas §1.5) at the midpoint x of every cell that P's arc over the piece touches (the walk's arc: UT-7.1(a) from λ_P at the piece's two ends and the window's stations inside it) in the walk over K's parts (the `vargas.<K>.<P>` row's partition), cut for the seven grahas also at P's D1 partition (UT-7.1(b); D1 reads it as `partition`), with `d1'` = the piece's `d1` and `d1'[P]` = the sign of x. Flagged iff two evaluations differ. The label reads P's K sign and D1 cell and the D1 sign of the K sign's lord L (tatkālika); on a cell of a piece all three are constant, and every instant of the window lies in a piece where P is in a touched cell, so each label that holds at some instant is evaluated and only those. A sign change of P or of L that leaves the label alone does not raise the key. The rest of the record changes only where another key says so: `lord`, the four booleans and `naisargika` with the K sign (`vargas.<K>.<P>`); `tatkalika` and `compound` with the K sign's lord (`vargas.<K>.<P>`) or a D1 sign (`dignity`, test (a)); `partition` with the D1 partition (`dignity`, test (b)). Vectors (pyswisseph, Lahiri; worked by hand with the BPHS 3.55–3.57 pañcadhā relations, jaimini-misc §3): Chennai 1980-03-16 with an unknown time. The Moon is in Kumbha until 20:04:48 IST and in Mīna after; Saturn (Le 29.94° → 29.86° R) and Jupiter (Le 9.20° → 9.09° R) stay in Leo all day. In Kumbha her lord Saturn stands 7th from her (tatkālika enemy) and is her natural neutral: compound enemy (Śatru). In Mīna her lord Jupiter stands 6th (enemy) and is her natural neutral: Śatru. So `vargas.D1.Mo.dignity` is not listed (`vargas.D1.Mo` and `bodies.Mo.sign` are). Chennai 1980-03-25: the Moon moves Ge 25.35° → Cn 7.71° (Cancer from 08:58:02 IST); in Gemini her lord Mercury (Aq, the 9th: enemy; a natural friend) gives compound neutral (Sama), in Cancer she is in her own sign: `vargas.D1.Mo.dignity` is listed. Sydney 1966-08-16 (33.8688° S 151.2093° E, 58 m, AEST): Venus moves Cn 6.67° → 7.89° and the Moon Cn 16.04° → Le 1.17° (Leo from 22:09:17). Venus's D16 sign is Cancer until 16:15:49 and Leo after (Cancer is movable and counts from Aries: its 4th part, Cancer, then the 5th, Leo, from 7°30′), her D27 sign Cancer until 21:43:55 and Leo after (Cancer is watery and counts from Capricorn: its 7th part, Cancer, then the 8th, Leo, from 7°46′40″). Cancer's lord, the Moon, is in Cancer with her whenever her D16 or D27 sign is Cancer (the 1st from her: tatkālika enemy; a natural enemy: Adhiśatru), and Leo's lord, the Sun, is in Cancer all day (likewise Adhiśatru): `greatEnemy` at every instant, so `vargas.D16.Ve.dignity` and `vargas.D27.Ve.dignity` are not listed. New York 2033-12-11 (40.7128° N 74.0060° W, 10 m, EST): Venus moves Sc 19.38° → 20.64°, the Moon Cn 27.60° → Le 10.14° (Leo from 04:31:52), Mercury in Scorpio all day. Venus's D12 and D27 signs are Gemini until 11:45:32 and Cancer after (at Scorpio 20°: its 8th and 9th twelfths, counted from Scorpio itself; its 18th and 19th twenty-sevenths, counted from Capricorn, Scorpio being watery), her D16 sign Gemini until 23:40:48 and Cancer after (Scorpio is fixed and counts from Leo: its 11th part, then the 12th from 20°37′30″). Gemini's lord Mercury stands with her (tatkālika enemy; a natural friend: Sama), and from 04:31:52 on, before any of the three becomes Cancer, Cancer's lord the Moon stands in Leo, the 10th from her (friend; a natural enemy: Sama): `neutral` at every instant, so none of the three keys is listed. Changed 2026-12-09 (Wave 2A residue, ruling W14): the key was raised whenever P's sign or part or its lord's D1 sign changed, so on Chennai 1980-03-16 the Grahas table and the inspector marked the Moon's Śatru, which holds all day. Changed again (Wave 2A residue, the same ruling): the rule combined every sign the lord could hold in the window with every cell of P (conservative), so on the two days above the enlarged varga's Dignity column marked Venus's Adhiśatru and Sama, which hold all day (the Moon in Leo was combined with Venus's Cancer cells, which she leaves before the Moon arrives, Sydney, or reaches only after the Moon has left Cancer, New York). |
 | `vargas.vargottama.<K>.<P>` | Cell walk over K's parts, `val = (floor(x/30) == vargaSign(x, K, settings))`. K's parts refine the signs for every method in vargas §1.3, so the walk is exact. |
-| `vargas.<K>.<P>.sameAsD1` (K ≠ D1 of `vargas.charts`; the nine grahas and the Sun-based upagrahas: whether P's K sign is its D1 sign, which the Vargas matrix outlines) | Exact: the walk of the `vargas.vargottama.<K>.<P>` row (K's parts on P's arc, `val = (floor(x/30) == vargaSign(x, K, settings))`) gives both values. It exists for every K of `vargas.charts`, whatever `vargas.vargottama.charts` holds; `vargas.vargottama.<K>.<P>` is unchanged. The Lagna and the special lagnas: always (first table); the time-based upagrahas: their `upagrahas.<u>` row. Vectors (pyswisseph, Lahiri; worked by hand from vargas §2): Chennai 1980-03-15 with an unknown time, Saturn moves retrograde from Vi 0°01′ into Le (05:07:40 IST). Its D2 sign is Cancer all day (Virgo even, its first half the Moon's; Leo odd, its second half the Moon's), its D10 sign Taurus (Virgo even counts from its 9th, Taurus, part 0; Leo odd counts from itself, part 9), its D24 sign Cancer (Virgo even from Cancer, part 0; Leo odd from Leo, part 23): none is Leo or Virgo, so `vargas.D2.Sa.sameAsD1`, `vargas.D10.Sa.sameAsD1` and `vargas.D24.Sa.sameAsD1` are not listed. Chennai 1980-03-25: the Moon moves Ge 25.35° → Cn 7.71°; her D2 sign is Cancer all day (Gemini odd, its second half the Moon's; Cancer even, its first half the Moon's), her D1 sign from 08:58:02 IST: `vargas.D2.Mo.sameAsD1` is listed and `vargas.D2.Mo.sign` is not. Changed 2026-12-09 (Wave 2A residue, ruling W14; U8a): "same sign as D1" was decided only for the vargas of `vargas.vargottama.charts` (D9 by default), so the Matrix outline of the other vargas had no key and was marked from the D1 sign alone (Saturn's D2, D10 and D24 on 1980-03-15). |
+| `vargas.<K>.<P>.sameAsD1` (K ≠ D1 of `vargas.charts`; the nine grahas and the Sun-based upagrahas: whether P's K sign is its D1 sign, which the Vargas matrix outlines) | Exact: the walk of the `vargas.vargottama.<K>.<P>` row (K's parts on P's arc, `val = (floor(x/30) == vargaSign(x, K, settings))`) gives both values. It exists for every K of `vargas.charts`, whatever `vargas.vargottama.charts` holds; `vargas.vargottama.<K>.<P>` is unchanged. The Lagna and the special lagnas: always (first table); the time-based upagrahas: their `upagrahas.<u>` row. Vectors (pyswisseph, Lahiri; worked by hand from vargas §2): Chennai 1980-03-15 with an unknown time, Saturn moves retrograde from Vi 0°01′ into Le (05:07:39 IST). Its D2 sign is Cancer all day (Virgo even, its first half the Moon's; Leo odd, its second half the Moon's), its D10 sign Taurus (Virgo even counts from its 9th, Taurus, part 0; Leo odd counts from itself, part 9), its D24 sign Cancer (Virgo even from Cancer, part 0; Leo odd from Leo, part 23): none is Leo or Virgo, so `vargas.D2.Sa.sameAsD1`, `vargas.D10.Sa.sameAsD1` and `vargas.D24.Sa.sameAsD1` are not listed. Chennai 1980-03-25: the Moon moves Ge 25.35° → Cn 7.71°; her D2 sign is Cancer all day (Gemini odd, its second half the Moon's; Cancer even, its first half the Moon's), her D1 sign from 08:58:02 IST: `vargas.D2.Mo.sameAsD1` is listed and `vargas.D2.Mo.sign` is not. Changed 2026-12-09 (Wave 2A residue, ruling W14; U8a): "same sign as D1" was decided only for the vargas of `vargas.vargottama.charts` (D9 by default), so the Matrix outline of the other vargas had no key and was marked from the D1 sign alone (Saturn's D2, D10 and D24 on 1980-03-15). |
 | `vargas.shashtiamsa.<P>` | Cell walk over D60 parts, `val =` the vargas §5.1 number |
 | `vargas.shashtiamsa.<P>.nature` (the vargas §5.1 nature alone, benefic or malefic under `vargas.shashtiamsa.natureSource`; nine grahas and Sun-based upagrahas) | Exact: cell walk over D60 parts, `val =` the nature. Listed only when the walk gives both natures: a graha whose number changes between parts of one nature keeps `vargas.shashtiamsa.<P>` and not this key, so a surface that shows the nature alone marks it only when the nature can change. Vector (pyswisseph, Lahiri, Santhanam natures, §5.1 table), Chennai 1980-03-15: Mars #12 Purishaka → #11 Maya, Mercury #31 Mrityu → #30 Gulika, Venus #31 → #32 Kaala → #33 Davagni, all malefic: the number keys, not the nature keys. The Sun #59 Bhramana (M) → #58 Payodhi (B) → #57 Amrita (B), the Moon #5 … #35 (benefic and malefic parts): both keys. Jupiter, Saturn, Rahu and Ketu keep one number: neither key. Changed 2026-12-10 (Wave 2A residue, ruling W14): the nature was read from the number key, so a surface that shows the nature marked it on every graha whose number moved. |
 | `upagrahas.gulika`, `upagrahas.mandi`, `upagrahas.kaala`, `upagrahas.mrityu`, `upagrahas.ardhaprahara`, `upagrahas.yamaghantaka` (the whole record: `lon`, `instantJdUt`, `portion`, `night`, or `null`; jaimini-misc §9.2–§9.4), and for their points X (Gk, Md, Kl, Mr, Ap, Yg) and `K ≠ D1`: `vargas.<K>.<X>.sign` and `vargas.<K>.<X>.sameAsD1` | Exact. A record reads only the Vedic day of the birth and whether the birth is before that day's sunset, so it takes one value per day or night portion the window touches. The values: at every point of the day walk (UT-7.1(c)), closed under each point's own sunset and next sunrise, the record computed as the chart computes it (jaimini-misc §9.2–§9.4: `upagrahasFromDay` of that point, its Vedic day read as the strength keys read it, with the shift of the clock at the sunrise that began it, UT-10.7); a record that is `null` there (a day without day parts or a night without a next sunrise, §9.4) is the value `null`. The record key is flagged iff two values differ; `vargas.<K>.<X>.sign` iff two values of `vargaSign(lon, K, settings)` differ, and `vargas.<K>.<X>.sameAsD1` iff two values of `floor(lon/30) == vargaSign(lon, K, settings)` differ (`null` for a `null` record, a value of its own). Each key only when the working chart has its field. `vargas.<K>.<X>` (the whole position, with its continuous `vargaDeg`) stays always flagged (first table). Vector (pyswisseph, Lahiri; worked by hand from jaimini-misc §9.2–§9.3 with the default points, Gulika at the start of Saturn's part, Kāla at the middle of the Sun's): Chennai 1980-03-16 with an unknown time touches three portions: Saturday night (sunset 1980-03-15 18:15:57 IST; night parts from the 5th weekday lord counted from Saturn, Mercury: Me Ju Ve Sa Su Mo Ma), Sunday day (sunrise 06:19:15 IST, sunset 18:16:02: Su Mo Ma Me Ju Ve Sa) and Sunday night (Ju Ve Sa Su Mo Ma Me). Gulika rises at Sc 6.72° (22:47:12, Saturn's 4th night part), Cn 19.16° (15:16:51, the 7th day part), Li 16.63° (21:16:41, the 3rd night part): D2 Cancer, Leo, Cancer (Scorpio even, first half the Moon's; Cancer even, second half the Sun's; Libra odd, second half the Moon's), never its D1 sign, so `vargas.D2.Gk.sameAsD1` is not listed and `vargas.D2.Gk.sign` is. Kāla rises at Sg 7.57° (01:02:49, the Sun's 5th night part), Pi 15.61° (07:04:03, the 1st day part), Sc 17.83° (23:32:10, the 4th night part): D2 Leo every time, the Sun's half (Sagittarius odd, first half; Pisces even, second half; Scorpio even, second half), so `vargas.D2.Kl.sign` is not listed. Changed 2026-12-09 (Wave 2A residue, ruling W14): the six records and these points' `.sign` and `.sameAsD1` keys were always flagged with the Lagna's, so a time-based upagraha's D2 sign or "same as D1" outline that holds all day was marked as varying. |
@@ -774,8 +940,9 @@ gives no key.
 | `avasthas.deeptadi.<P>` (P's state of the active scheme: `key`, `ruleId`, `restsOnVargaTest`; P of Su … Sa; the nodes' state is always null and has no key) | The state at the midpoint x of every cell P's arc touches, under every combination of the values the other jaimini-misc §11.3.2 inputs can take in the window; flagged iff two evaluations differ. Cells: under `bphs45` the signs; under `phaladeepika3` every sign cut at P's §11.3.5 portion bounds and at every part start of the PD ṣaḍvarga D2, D3, D9, D12, D30 under the pinned default rules (§11.3.5; D1 is the sign). The alternatives: `combust` both values if `dignity.combustion.<P>` is flagged; `retro` both if P's arc holds a station (UT-7.1(a) `ST`: the speed's sign, astro-core §7.1, turns only there); `defeated` both if `dignity.yuddha.<P>` is flagged; the natures of the Moon and of Mercury (read by `malCo` and by B) both if `natures.Mo` resp. `natures.Me` is flagged; each other graha's D1 sign (read by `rel` for the lord of the cell's sign and by `malCo` for the co-tenants) every sign it can hold if `bodies.<G>.sign` is flagged (as in the `avasthas.jagradadi.<P>` row); every other input the working chart's. *Conservative*: an alternative is combined with every other one, though they may hold at different instants. Vector (pyswisseph, Lahiri; worked by hand): Chennai 1980-03-03 with an unknown time. The Moon moves Le 28.46° → Vi 10.28°, waning all day (malefic); all day the Sun, Mercury (retrograde, combust) and Ketu are in Aq, Mars and Jupiter (both retrograde) and Rahu in Le, Venus in Ar, Saturn (retrograde) in Vi. Under `bphs45` Saturn, in Mercury's sign, is Dīna (Mercury a natural friend, 6th from Virgo: tatkālika enemy, compound neutral) until the Moon joins it: Vikala. The Moon is Vikala on both sides (Mars and Rahu in Le, Saturn in Vi), Mars and Jupiter stay Vikala with Rahu after she leaves, the Sun stays Khala (Saturn its great enemy), Mercury Kopa, Venus Duḥkhita: `avasthas.deeptadi.Sa` (and `avasthas.deeptadi`) is the only Dīptādi key. Under `phaladeepika3` none is listed (the Moon Khala in both signs, compound neutral to the Sun and to Mercury, B below 1.75 in every cell). No `avasthas.jagradadi.<P>` either: the Moon is Svapna in Le and in Vi. Jāgradādi vector: Chennai 1980-03-25, the Moon moves Ge 25.35° → Cn 7.71°: Svapna in Mercury's sign (natural friend, Mercury in Aq 9th from Gemini: tatkālika enemy, compound neutral), Jāgrat in her own Cancer; `avasthas.jagradadi.Mo` is listed, and under `bphs45` `avasthas.deeptadi.Mo` (Dīna, then Svastha). A sweep of 240 unknown-time Chennai charts (1980, every 3 days, both schemes and both relationship modes) × 97 known-time charts missed no change; flagged per-graha keys that really change: Jāgradādi 72 of 72, Dīptādi `bphs45` 83 of 94, `phaladeepika3` 87 of 132 (the conservative inputs: a yuddha pair entering the orb, Mercury's or the Moon's nature). Changed 2026-12-09 (Wave 2A close, ruling W8; E7c): `avasthas.deeptadi` was always flagged, so every unknown-time chart marked every Dīptādi state as varying. |
 | `avasthas.deeptadi` (the whole record) | Some `avasthas.deeptadi.<P>` is flagged (the scheme is a setting). |
 | `dignity` (the whole `DignityResult`) | Any of the four tests below. |
+| `dignity.<P>.exalted` (whether P's D1 dignity label `dignity.dignity[P]`, jaimini-misc §2.4 `dignityOf`, is `exalted`: the fact the D1 exaltation arrow draws; the nine grahas) | Exact: a cell walk (UT-7.1(b)) over P's arc (UT-7.1(a)), `val = exalted(P, x)`. `exalted` heads `dignityOf`'s precedence and reads P's longitude alone, never another graha's sign. For P of the seven, `exalted(P, x) = inExaltation(P, floor(x/30), x − 30·floor(x/30), jaimini.dignity.exaltationScope)` (jaimini-misc §2.4: P's exaltation sign, BPHS 3.49–50; under `bphsSplit` the Moon only in Ta [0°, 3°) and Mercury only in Vi [0°, 15°)), on the cells of P's D1 partition (UT-7.1(b), the partition of the `vargas.<K>.<P>.dignity` row). For Ra and Ke, `exalted(P, x) = (floor(x/30)` is the node's exaltation sign under `jaimini.dignity.nodeScheme`) (jaimini-misc §2.3: Ra Ta and Ke Sc under `bphs47` and `bphs47AltOwn`, Ra Ge and Ke Sg under `pvr`), on the signs; never listed under `nodeScheme: 'none'`. Listed iff the walk gives both values: P is exalted for part of the window and not for the rest. `dignity` is listed whenever this key is (test (a) or (b)). Vectors (pyswisseph 2.10.03, Lahiri, mean node, geocentric; worked by hand from jaimini-misc §2.3–§2.4; IR-BT §10.5 EX-D-01 and EX-D-02): Chennai 1987-03-06 with an unknown time: the Moon moves Ta 1.75° → Ta 13.94°, exalted until Ta 3° at 02:25:58 IST and in mūlatrikoṇa after; no other graha stands in its exaltation sign (Su Aq, Ma Ar, Me Aq, Ju Pi, Ve Cp, Sa Sc, Ra Pi, Ke Vi). So `dignity.Mo.exalted` is the one key of the family listed, and `bodies.Mo.sign` is not; under `exaltationScope: 'wholeSign'` the Moon is exalted all day and none is listed. Chennai 1987-09-16: Mercury moves Vi 18.99° → Vi 20.46°, in its exaltation sign all day but past 15°: in mūlatrikoṇa until Vi 20° at 16:23:48 IST and in its own sign after, never exalted. `vargas.D1.Me.dignity` is listed and `dignity.Me.exalted` is not; under `wholeSign` Mercury is exalted all day and is not listed either. No graha of that day has the key (Su Le, Mo Ge, Ma Le, Ju Ar, Ve Vi, Sa Sc, Ra Pi, Ke Vi). Added 2026-12-15 (SCOPE C98): the D1 arrow had no key of its own, and the Vargas surfaces read `vargas.D1.<P>.dignity` for it. That key also moves between two labels neither of which is `exalted`, so on 1987-09-16 the surfaces said that whether Mercury is exalted varies with the birth time, although it is never exalted that day. |
 | `dignity.combustion.<P>.orb` (P's combustion orb `orbDeg`; P of Mo, Ma, Me, Ju, Ve) | Exact: `core.combustion.useRetrogradeOrbs` is on, P's direct and retrograde orbs differ, and P's arc holds a station (test (c) below). |
-| `dignity.combustion.<P>` (P's combustion record without its orb: `combust`, `measure`, `fellBackToLongitude`; P of Mo, Ma, Me, Ju, Ve, Sa) | `core.combustion.measure = 'kalamsha'`; or P's `combust` differs between two of the samples `t_0 … t_24` of UT-7.1(a) (`U1` included); or `dignity.combustion.<P>.orb` is flagged. Exact under the longitude measure (test (c) below). Never for Su, Ra, Ke, whose records are constant (never combust, no orb). |
+| `dignity.combustion.<P>` (P's combustion record without its orb: `combust`, `measure`, `fellBackToLongitude`; P of Mo, Ma, Me, Ju, Ve, Sa) | `core.combustion.measure = 'kalamsha'`; or P's `combust` differs between two of P's combustion points (test (c) below: the samples `t_0 … t_24` of UT-7.1(a), `U1` included; inside a sample step, P's conjunction with the Sun and P's greatest elongation; and P's stations, each read with P's direct and with its retrograde orb). Exact under the longitude measure with geocentric settings; under topocentric settings two cases stay open (test (c) below: rule B's sub-step form, SCOPE C68, and a station the topocentric speed hides). Under `measure: 'kalamsha'` all six keys are listed without sampling, a known limit (SCOPE C105, which extends C68 by name to these keys): a graha no kālāṃśa orb reaches on the day still says varies (Śani, about 49° of longitude from the Sun all day on Chennai 2024-04-25, is listed). Sampling each graha's flag, as `kalamshaCombustCuts` cuts it, is 2B work, with C33. Never for Su, Ra, Ke, whose records are constant (never combust, no orb). Changed 2026-12-13 (IR-SU Request 16): the samples alone were compared, so under an orb the settings accept a change of `combust` and its return inside one sample step left the key unlisted. Changed 2026-12-13 (Port-C hub review 2, ruling W8): P's orb key flagged it too, so under the default orbs every Mercury or Venus station marked C as varying where `combust` holds all day (Chennai 2024-04-25, test (c)). |
 | `dignity.yuddha.<P>` (P's entries in `dignity.yuddha` and `dignity.yuddhaExcluded`: pair, winner, loser, deciding rule, exclusion reason and combust flags; separations, latitudes and magnitudes are continuous; P of Ma, Me, Ju, Ve, Sa) | The per-pair decision of test (d) below flags some pair that holds P: a pair inside the orb all window by its outcome at the samples and the closeness guard; a pair that enters or leaves the orb, or meets under a longitude rule, always (*conservative*). |
 | `points.pushkara.<P>` (P of the nine grahas, when `points` exists) | Cell walk over the equal 9-part partition of every sign (UT-7.1(b) "equal varga", N = 9: `partIndex(d, 9)` whatever the D9 method), `val =` points §6 `pushkara`. Exact. |
 | `karakas.<role>` (the grahas assigned to `role`, one of `karakaNames(scheme)`: AK, AmK, BK, MK, PiK, PK, GK, DK, or `MK/PK`), `karakas.karakamsha` (the kārakāṃśa candidates: graha and D9 sign) | Exact, in time order (state walk, UT-7.1(d), D1): `[U0, U1)` cut where a participant (jaimini-misc §6.1: Su–Sa, Ra under `eight`) changes sign or D9 part, and where two participants' advancements cross: `h = adv_p − adv_q` (Rahu `30 − d`) changes sign between two grid points of a piece on which both signs hold (bisected, 50 halvings; under `tiePrecision: arcsecond` also where `h = ±1/3600`). At each piece's midpoint `charaKarakas` gives the roles and `karakamshaOf` the candidates. Under `arcsecond`, a piece whose midpoint holds a pair within 1″ also gives the assignments with that pair tied and in both orders (conservative). Vectors (pyswisseph, Lahiri, `eight`): Chennai 1980-03-15, Saturn (Vi 0.02°, retrograde) enters Le at 05:07:39 IST and its advancement goes from 0.02 to 29.99, above Rāhu's 25.59 (Le 4.41°): AK Rāhu, then Saturn, and the kārakāṃśa Ta (Rāhu's D9: Leo fixed, from Ar, part 2) then Sg (Saturn's: part 9): `karakas.AK` and `karakas.karakamsha` listed. Chennai 2010-04-05, 1990-06-10 and 1995-01-20: the Moon passes other kārakas, so `karakas` and some roles are listed, while the AK and the kārakāṃśa hold all day (`karakas.AK`, `karakas.karakamsha` not listed). |
@@ -785,7 +952,7 @@ gives no key.
 | `arudhas` | Some `arudhas.*` key is flagged. |
 | `argala.<R>` (the whole `ArgalaAtReference` at reference R, 1–12 or `AL`) and `argala.<R>.<a>/<b>` (its entry for the pair of houses a/b, as `houses.join('/')`), when the chart has `argala` | State walk of D1 (UT-7.1(d)), cut also where `e = u_Mo − u_Su` reaches a multiple of 180° (the Moon's nature, functional §1.2). On each state: the D1 signs; the natures at the midpoint (`computeNatures`; the nodes malefic, points §7.3), with Mercury's both ways when its nature came from the `nearest` tie-break (`mercury-tie-nearest`, `-equidistant`: that distance moves on the piece; conservative); for each L of Λ the ĀL is pada 1 of `arudhaSetFromPlaces(L, places)` with the place variants of the `arudhas` row; `computeArgala`. On a full day below the polar circle (|φ| < 90° − ε) every key is listed: the Lagna passes every sign, and with it every house's second, fourth and eleventh. Beyond it the Lagna misses the signs that never rise (the Lagna walk, UT-7.1(d)). |
 | `argala` | Some `argala.*` key is flagged. |
-| `ashtakavarga.bav.<P>.<s>`, `ashtakavarga.trikona.<P>.<s>`, `ashtakavarga.ekadhipatya.<P>.<s>` (P of Su–Sa, s = 0–11), `ashtakavarga.sav.<s>`, `ashtakavarga.trikona.<P>.total`, `ashtakavarga.ekadhipatya.<P>.total`, `ashtakavarga.prastara.<C>` (C a contributor, Su–Sa or As: its rows in all seven prastāras), `ashtakavarga.pinda.<P>.rasi`, `.graha`, `.shodhya` | State walk of D1 (UT-7.1(d)): `computeAshtakavarga` with each state's D1 signs and each L of Λ as the Lagna's. A raw BAV total has no key: each contributor gives its fixed count of bindus wherever it stands (strength §A3), so the totals never move. Vectors (pyswisseph, Lahiri): Chennai 1980-03-15 (Saturn Vi → Le at 05:07:39 IST, no other graha changes sign): of the `prastara` keys only `prastara.As` and `prastara.Sa`; 1980-03-16 (the Moon Aq → Pi at 20:04:48 IST): only `prastara.Mo` and `prastara.As`. |
+| `ashtakavarga.bav.<P>.<s>`, `ashtakavarga.trikona.<P>.<s>`, `ashtakavarga.ekadhipatya.<P>.<s>` (P of Su–Sa, s = 0–11), `ashtakavarga.sav.<s>`, `ashtakavarga.trikona.<P>.total`, `ashtakavarga.ekadhipatya.<P>.total`, `ashtakavarga.prastara.<C>` (C a contributor, Su–Sa or As: its rows in all seven prastāras), `ashtakavarga.prastara.<P>.<C>.<s>` (one cell of those rows: P's prastāra, C's bindu in sign s; IR-AV §6.5, ruling C9), `ashtakavarga.pinda.<P>.rasi`, `.graha`, `.shodhya` | State walk of D1 (UT-7.1(d)): `computeAshtakavarga` with each state's D1 signs and each L of Λ as the Lagna's. A raw BAV total has no key: each contributor gives its fixed count of bindus wherever it stands (strength §A3), so the totals never move. Vectors (pyswisseph, Lahiri): Chennai 1980-03-15 (Saturn Vi → Le at 05:07:39 IST, no other graha changes sign): of the per-contributor keys `prastara.<C>` only `prastara.As` and `prastara.Sa`; 1980-03-16 (the Moon Aq → Pi at 20:04:48 IST): of the per-contributor keys only `prastara.Mo` and `prastara.As`. Per cell: 1980-03-15 lists 40 of Saturn's 84 cells and all 84 of the Lagna's; 1980-03-16 lists 50 of the Moon's and all 84 of the Lagna's (IR-AV §10.5). |
 | `ashtakavarga` | Some `ashtakavarga.*` key is flagged. Changed 2026-12-10 (Wave 2A residue, ruling W14): always flagged as a whole; no value had a key. |
 | `dignity.aspects.<X>.full` (the grahas casting a full dṛṣṭi on X's sign) and `dignity.aspects.<X>.partial` (the grahas casting a partial one, with its grade), X of the nine grahas and As | State walk of D1 (UT-7.1(d)): `grahaAspects` of the state's D1 signs (jaimini-misc §4, BPHS 26.2–5), read on X's sign (As: each L of Λ); X never aspects its own sign. Vector (pyswisseph, Lahiri): Chennai 1980-03-16, the Moon Aq → Pi at 20:04:48 IST: Jupiter's Le loses her full dṛṣṭi (the 7th from Aq; from Pi the 6th casts none), so `dignity.aspects.Ju.full` is listed; Venus's Ar loses her ¼ (the 3rd from Aq), `dignity.aspects.Ve.partial`; the Sun's Pi receives none from her either way and nothing else changes sign: neither Sun key. Changed 2026-12-10 (Wave 2A residue, ruling W14): the renderer paired the day's signs of each graha against the clock. |
 | `vargas.<K>.occupants.<s>` (the nine grahas whose K sign is s, s = 0–11), for every K of `vargas.charts` | State walk of K (UT-7.1(d)). Vector: Chennai 1980-03-16, D1: `occupants.10` (Aq) and `occupants.11` (Pi), the Moon's two signs, and no other D1 sign. |
@@ -987,12 +1154,106 @@ Tests for `dignity`. It is flagged iff any of these holds:
 - (b) For some graha of the seven, the D1 partition walk gives more than one jaimini-misc §2.4 class.
 - (c) The combustion record of some graha (astro-core §7.2, strict `<`; its discrete fields `combust`, `orbDeg`,
   `measure`, `fellBackToLongitude`) differs between two of the samples `t_0 … t_24` of UT-7.1(a); or Me or Ve has a
-  station in the window while `core.combustion.useRetrogradeOrbs` is on. (Under `measure: 'kalamsha'`, `dignity` is
-  always flagged, above.)
-  - Between two samples a graha cannot enter and leave combustion. The fastest case, the Moon, would need 24° of
-    elongation in one sample step, at most 50/24 h on a repeated date, and makes about 1.4° in it. (Comparing `U0`
-    and `U1` alone would suffice on an ordinary day, where the Moon makes at most about 15.6° of elongation in
-    26 h, but not on a repeated date, where it makes up to about 32°.)
+  station in the window while `core.combustion.useRetrogradeOrbs` is on; or some `dignity.combustion.<P>` is flagged
+  (below: this adds a change of `combust` and its return inside one sample step). (Under `measure: 'kalamsha'`,
+  `dignity` is always flagged, above.)
+  - *The combustion points of P* (P of Mo, Ma, Me, Ju, Ve, Sa; the longitude measure). Let `e = wrap180(λP − λSu)` be
+    P's signed elongation and `r = vP − vSu` its rate (the chart's longitudes and speeds; astro-core §7.2: P is
+    combust iff `|e| < o`, with o P's orb). P's combustion points, in time order, are the samples `t_0 … t_24` and,
+    inside a sample step `[t_j, t_j+1]`:
+    - *Rule A, a conjunction*: where e has opposite nonzero signs at `t_j` and `t_j+1` with `|e| < 90°` at both, the
+      zero of e. There `|e| = 0`, so P is combust there iff its orb there is above 0. (Near ±180° a sign change of e
+      is the jump of `wrap180` at an opposition, where P is never combust: no orb exceeds 30°.)
+    - *Rule B, a greatest elongation*: where r has opposite nonzero signs at `t_j` and `t_j+1`, the zero of r, with
+      P's `combust` read there (astro-core §7.2). Only Mercury and Venus have one: the Moon is always faster than the
+      Sun, and Mars, Jupiter and Saturn are always slower. Under topocentric settings (`core.positions.topocentric`;
+      SCOPE C68) Mercury's and Venus's step is cut into the state walk's six equal sub-steps (UT-7.1(d) *Grid*: the
+      ends `t_j + (t_j+1 − t_j)·k/6`, k = 1 … 5, and the two samples) and the rule is applied to each sub-step: where
+      r has opposite nonzero signs at a sub-step's two ends, the zero of r in it; and an inner end where r = 0 is such
+      a zero itself. P's `combust` is read at each zero. Under geocentric settings the step's two ends decide, as above.
+      The others' r keeps its sign under topocentric settings too: the parallax changes a body's speed by at most about
+      2π times its horizontal parallax a day, about 6.5°/d for the Moon (never slower than 11.76°/d) and under
+      0.06°/d for Mars and the Sun together (Mars never faster than 0.79°/d, the Sun never slower than 0.95°/d;
+      pyswisseph 2.10.03, Lahiri, 1800–2400 every 12 h). Vector (COMPUTED with the engine, and with pyswisseph 2.10.03
+      on a 0.5-s scan): New Delhi 2023-10-26, three days after Venus's greatest western elongation, topocentric
+      settings. In the step 05:00–06:00 IST Venus's r is positive at both samples (+2.561·10⁻⁴ and +1.588·10⁻⁵ °/d)
+      and at the sub-step ends 05:10, 05:20 and 05:30, negative at 05:40 and 05:50: its zeros lie at 05:36:08.5 to
+      05:36:21.2 IST and at 05:54:47.6 to 05:54:56.2 IST (bands of sign changes from the speed's numerical noise, as
+      IR-SU §4 names), and rule B gives one combustion point in each; the samples alone gave none.
+    - *A station of P* (UT-7.1(a) `ST`; the Moon never stations): two readings at the station `ts`, P's `combust`
+      with its direct orb and with its retrograde orb (`|e(ts)| < o_direct` and `|e(ts)| < o_retro`: the
+      astro-core §7.2 flag with P's retrograde flag set false, then true). The two orbs are those the record applies
+      (astro-core §7.2): they differ only under `useRetrogradeOrbs` with P's two columns different, and never for
+      Saturn (`saturnOrb` serves both), where the two readings agree.
+    Each zero is bisected as a station is (40 halvings; the bracket end with `t_j`'s sign is kept; the midpoint of the
+    final bracket).
+  - Exact under geocentric settings. Between two consecutive points e keeps its sign (a conjunction is a point, and
+    the jump at an opposition lies where P is not combust) and so does r (a greatest elongation is a point; Mercury's
+    and Venus's are weeks apart, so a step holds at most one), so `|e|` is monotonic there. P's orb is one value there
+    as well: it follows P's retrograde flag, which turns only at a station (astro-core §7.1), and a station is a
+    point. So `combust` changes at most once between two consecutive points, and its values next to each point are
+    the point's readings: at a station, `|e|` is continuous and the orb is the direct one on the side where P is
+    direct and the retrograde one on the other, so the two readings are the flag's values on the two sides. Comparing
+    the readings at all the points therefore finds every change in the window, and lists none that does not happen
+    (each reading is a strict inequality, which holds near the point too, unless `|e|` there equals the orb exactly).
+  - Why the samples alone do not suffice. The orbs `core.combustion.orbs` are any number in [0, 30] (Saturn's
+    `saturnOrb` is 15 or 16). With an orb o, P can enter and leave combustion inside one step around a conjunction
+    only when e moves by more than 2o in the step (the Moon's moves by about 0.5° in an hour, and by up to about
+    1.25° in a step of 50/24 h on a repeated date, at most about 14.4°/d). Around a greatest elongation, where `|e|`
+    peaks, P leaves and re-enters combustion inside one step when o lies between the samples' `|e|` and the peak's.
+    Under the default orbs neither happens: the Moon would need 24° of elongation in one step, and Mercury's and
+    Venus's greatest elongations (about 18° to 28° and 45° to 47°) lie far outside their orbs. Across a station of P
+    whose two orbs differ, the flag can change and return inside one step: `|e|` passes the orb of one side before
+    the station, and the other side's orb turns the flag back at the station (New Delhi 2024-04-02 below).
+  - *Topocentric settings.* Two cases stay open, so the comparison is exact under geocentric settings only. The
+    second closes when IR-SU Request 7 and transits §12 item 7 land (the chart's R flag and UT-7.1(a)'s `ST` then read
+    the geocentric speed); the first stays a known limit (SCOPE C68). (1) Near a greatest elongation the parallax can
+    turn the chart's r more than once inside one step (IR-SU §2.11), so `|e|` can have a local minimum there as well
+    as its maximum. Rule B's topocentric form reads r's sign at the six sub-steps' ends: it finds every zero of r that
+    is alone in its sub-step, and with it the extreme of `|e|` there, but two zeros inside one sub-step (ten minutes on
+    a 24-hour window) leave its ends with one sign and are not seen, so it is not provably exact. (2) Near a station of
+    P the chart's R flag, which picks P's orb under `useRetrogradeOrbs`, reads the topocentric speed. That speed can
+    turn and turn back inside one step while both samples read one sign, so the orb switches and returns where
+    neither `ST` nor these points see it (IR-SU Request 16: 2399-04-06 at 40° S 140° E, Venus's orbs {29.5, 30}).
+  - Vectors (pyswisseph 2.10.03, Lahiri, geocentric; worked by hand, IR-SU Request 16's three days). New Delhi
+    28.6139° N 77.2090° E, 216 m, Asia/Kolkata, an unknown time: the window is 00:00 to 24:00 IST and the samples
+    fall on the hour. Each day lists the key named, which the samples alone missed; under the default orbs none of
+    the three keys is listed on these days.
+    - 2026-12-09, the Moon's orbs {0.1, 0.1} (rule A): e −0.16632° at 06:00 IST and +0.29016° at 07:00 IST, so the
+      Moon is not combust at either sample, nor at any other; the new moon at 06:21:51.49 IST; combust from
+      06:08:42.9 to 06:35:00.1 IST: `dignity.combustion.Mo`. The engine (Swiss Ephemeris 2.10.04, whose ΔT
+      for 2026 differs from 2.10.03's) puts each instant about 0.4 s earlier; on the two 2399 days below it agrees
+      with these figures within 1 ms.
+    - 2399-04-29, Venus's orbs {0.03, 0.03} (rule A): e +0.03243° at 11:00 IST and −0.03447° at 12:00 IST, not
+      combust at any sample; the inferior conjunction at 11:29:05.014 IST; combust from 11:02:10.786 to
+      11:55:59.265 IST: `dignity.combustion.Ve`.
+    - 2399-11-18, Mercury's orbs {22.738147, 22.738147} (rule B): e 22.73814491° at 18:00 IST and 22.73812776° at
+      19:00 IST, combust at every sample; r +7.142·10⁻⁴ °/d and −1.540·10⁻³ °/d there; the greatest elongation at
+      18:19:02.436 IST, e 22.73814964°, not combust; not combust from 18:04:48.937 to 18:33:17.002 IST:
+      `dignity.combustion.Me`.
+  - Vectors of a station (pyswisseph 2.10.03, Lahiri, geocentric; worked by hand: the station is the zero of
+    Mercury's sidereal speed, bisected; Mercury's orb is the direct one while its speed is ≥ 0 and the retrograde one
+    while it is < 0; a 1-s scan of the station's step and a 10-s scan of the day check the flag). Each is an unknown
+    time with the window 00:00 to 24:00 IST.
+    - Chennai 13.0878° N 80.2785° E, 2024-04-25, the default orbs (Mercury 14/12, `useRetrogradeOrbs` on). Mercury's
+      direct station is at 18:24:52.824 IST, with `|e|` 19.8233° there (19.0520° at 00:00 IST, 20.0475° at 24:00).
+      Both readings are false, and Mercury is not combust all day, while its orb turns from 12° to 14°:
+      `dignity.combustion.Me.orb` is listed, `dignity.combustion.Me` is not.
+    - New Delhi 2024-04-02, Mercury's orbs {14.57, 12} (direct, retrograde). Mercury's retrograde station is at
+      03:43:42.162 IST (astro-core §7.1), and `|e|` falls all day: 14.70417° at 00:00 IST, 14.582237° at 03:00,
+      14.552354° at the station, 14.541182° at 04:00. Mercury is combust at no sample (`|e|` above 14.57 while it is
+      direct, above 12 while it is retrograde). The station's readings are combust (direct orb) and not combust
+      (retrograde orb): Mercury is combust from 03:17:54.907 IST to the station, and `dignity.combustion.Me` is
+      listed. Under the default orbs both readings are false (14.552354 ≥ 14) and the key is not listed.
+  - Changed 2026-12-13 (IR-SU Request 16): this test compared the samples alone, on the claim that between two
+    samples a graha cannot enter and leave combustion. That holds for the default orbs only (the Moon would need 24°
+    of elongation in one step), not for every orb the settings accept.
+  - Changed 2026-12-13 (SCOPE C68): under topocentric settings rule B read the sign of r at the samples only, and
+    so missed both zeros where the parallax turns r twice inside one sample step.
+  - Changed 2026-12-13 (Port-C hub review 2, ruling W8): a station of P was not a combustion point; instead P's orb
+    key flagged `dignity.combustion.<P>`. That listed the key wherever the orb turns, so under the default orbs every
+    Mercury or Venus station marked C as varying, and with it the Dīptādi state (its `combust` input), where `combust`
+    holds all day (Chennai 2024-04-25 above).
   - The orb alone has its own key, `dignity.combustion.<P>.orb` (the `orbDeg` of P's combustion record), for P of
     Mo, Ma, Me, Ju, Ve. It is flagged iff `core.combustion.useRetrogradeOrbs` is on, P's two orbs differ
     (`core.combustion.orbs.<P>.direct ≠ .retrograde`: Mercury 14/12 and Venus 10/8 by default), and P's arc holds a
@@ -1004,11 +1265,18 @@ Tests for `dignity`. It is flagged iff any of these holds:
     `measure`.
   - The flag alone has its own key, `dignity.combustion.<P>`, for P of Mo, Ma, Me, Ju, Ve, Sa: P's `combust`,
     `measure` and `fellBackToLongitude`. Under the longitude measure it is flagged iff P's `combust` differs between
-    two of the samples `t_0 … t_24`, or P's orb key is flagged; under `measure: 'kalamsha'` always. Exact under the
-    longitude measure: with one orb a graha cannot enter and leave combustion between two samples (above), and where
-    the orb turns at a station the orb key flags it. Chennai 1980-03-16 flags only the Moon (14.47° from the Sun at
-    00:00 IST, 0.27° at 23:59, orb 12°; Ma, Me, Ju, Ve and Sa stay 152–158°, 17–18.5°, 156–158°, 44.7° and 177–178°
-    away); Chennai 1980-03-03 flags none, Mercury being combust all day (6.69° → 4.84°, orb 14°).
+    two of P's combustion points (above, a station's two readings included); under `measure: 'kalamsha'` always.
+    That is a known limit, not an exact rule (SCOPE C105, extending C68 by name to `dignity.combustion.<P>` under
+    kālāṃśa): the key does not say whether P's flag can change on the day, so a graha the kālāṃśa orb cannot reach is
+    listed too (Chennai 2024-04-25: Śani, about 49° of longitude from the Sun all day, is listed with the other five;
+    under the longitude measure the list is empty). Sampling P's flag at the samples and at the instants where
+    astro-core §7.2's hour-angle rule switches (as `kalamshaCombustCuts` does) is 2B work, with C33.
+    Exact under the longitude measure with geocentric settings (above: `combust` changes at most once between two
+    consecutive points). P's orb key does not flag it: where `|e|` at a station lies above both orbs, or below both,
+    `combust` holds across the station although the orb turns (Chennai 2024-04-25 above). Chennai 1980-03-16 flags
+    only the Moon (14.47° from the Sun at 00:00 IST, 0.27° at 23:59, orb 12°; Ma, Me, Ju, Ve and Sa stay 152–158°,
+    17–18.5°, 156–158°, 44.7° and 177–178° away); Chennai 1980-03-03 flags none, Mercury being combust all day
+    (6.69° → 4.84°, orb 14°).
   - Changed 2026-12-09 (Wave 2A close, ruling W8; U2 and U3 requests): combustion was covered only by `dignity`, which
     any graha's sign change, any yuddha proximity or any combustion change raises, so the chart and the Grahas table
     marked C as varying for grahas that cannot change (the five on Chennai 1980-03-16). `dignity` keeps covering the
@@ -1058,10 +1326,23 @@ Tests for `dignity`. It is flagged iff any of these holds:
       deciding one) has `|latA − latB| ≤ (Ḃa + Ḃb)·h` (`northernLatitude`) or `|magA − magB| ≤ (Ṁa + Ṁb)·h`
       (`brightness`), with `h = (U1 − U0)/24` and the bounds below; or the chain reaches `brightness` while
       `victorRule` is not `brightness` (the magnitudes are not read then; it needs a latitude tie, which is close
-      anyway); or the pair is a samāgama at some sample; or `dignity.combustion.<a>.orb` or `.<b>.orb` is flagged.
+      anyway); or the pair is a samāgama at some sample; or `core.grahaYuddha.excludeCombust` is on and
+      `dignity.combustion.<a>` or `.<b>` is flagged.
       The longitude steps cannot turn inside: a pair inside under `lesserLongitude` or `higherLongitude` does not meet,
-      so the sign of `δ` holds all window. A combust flag changes
-      at most once between two samples with one orb (test (c)), and a changed flag changes the record at the samples.
+      so the sign of `δ` holds all window. The record reads the members' combust flags only under `excludeCombust`
+      (astro-core §7.4.3, step 1: an exclusion with `combustA` and `combustB`; a war carries no flag, and a samāgama
+      is flagged above), and then every change of one changes the record. A flag that differs between two samples
+      changes it at the samples; the last condition adds a flag that changes and returns inside one sample step (test
+      (c)), exactly under the longitude measure with geocentric settings and conservatively under `measure: 'kalamsha'`,
+      where every `dignity.combustion.<P>` is flagged (a conservatism SCOPE C68 accepts for test (d): there, under
+      `excludeCombust`, every pair inside the orb all window is flagged; C105 extends it by name to the
+      `dignity.combustion.<P>` keys themselves). Changed 2026-12-13 (IR-SU Request 16):
+      that condition was missing, on test (c)'s former claim that a combust flag changes at most once between two
+      samples. The record holds no orb, so a member's orb key does not flag the pair: the orb reaches the record only
+      through the combust flag, which that condition covers (test (c) reads a station's two orbs). Changed 2026-12-13
+      (Port-C hub review 2, ruling W8): a member's orb key flagged the pair too, so under the default orbs a Mercury or
+      Venus station marked the yuddha of a pair whose record holds all day, under `excludeCombust` off as well, where
+      the record reads no combust flag.
       A flip of the latitude (or magnitude) order and its return between two samples would bring both end samples
       within the bound of a tie, so it is close.
     - **Any other pair the test flags** (it enters or leaves the orb, or it meets under a longitude rule): flagged
@@ -1076,6 +1357,20 @@ Tests for `dignity`. It is flagged iff any of these holds:
       0.220°, and at every sample Venus is the northern one by far more than (0.17 + 0.53)/24 = 0.029°: Venus wins by
       `northernLatitude` all day, so neither `dignity.yuddha.Ma` nor `dignity.yuddha.Ve` is listed (`dignity` still is:
       Moon combustion).
+    - Vector (pyswisseph 2.10.03, Lahiri, geocentric; worked by hand; 2026-12-13): the same day with
+      `excludeCombust` on and Venus's orbs {0.0005, 0.0005}. Mars is combust all day (e +0.83417° at 00:00 IST,
+      +0.50647° at 24:00, orb 17°). Venus is combust at no sample (e −0.01041° at 11:00 IST, +0.00103° at 12:00) but
+      from 11:51:59.517 to 11:57:14.302 IST, around its superior conjunction at 11:54:36.910 IST. So the pair is an
+      exclusion with `combustA` true and `combustB` false at every sample and with both true inside that span:
+      `dignity.combustion.Ve`, `dignity.yuddha.Ma` and `dignity.yuddha.Ve` are listed. With `excludeCombust` off the
+      record reads no combust flag (Venus wins by `northernLatitude` all day): `dignity.combustion.Ve` is listed and
+      neither yuddha key.
+    - Vector (pyswisseph 2.10.03, Lahiri, geocentric; worked by hand; 2026-12-13, Port-C hub review 2): New Delhi
+      2024-04-02 with an unknown time and `maxSeparationDeg` 21. Four pairs are inside the orb all day, none meeting:
+      Ma–Ve 18.19°–18.65°, Ma–Sa 5.41°–6.08°, Me–Ju 20.30°–20.56° and Ve–Sa 12.12°–13.24° at the 25 hourly samples.
+      At every sample the first-named graha is the northern one, by at least 0.19° (Ve–Sa; Me–Ju by 4.09°), far more
+      than any guard ((0.7 + 0.015)/24 = 0.030° at most), so each war has one outcome all day. Mercury stations at
+      03:43:42 IST and its orb key is listed, but no `dignity.yuddha.<P>` is.
     - Vectors of the separation range (pyswisseph, Lahiri, geocentric; worked by hand), each an unknown time (New York
       40.7128° N 74.0060° W, 10 m, America/New_York; New Delhi 28.6139° N 77.2090° E, 216 m, Asia/Kolkata):
       - New York 1998-08-28 (window 04:00 UT to 04:00 UT). Mars and Mercury are 12.41° apart at `U0` and 12.39° at
@@ -1155,6 +1450,80 @@ instead of one degree (for example "Moon Ge 18°52′ → Cn 4°04′"). It carr
   240`): 28.73 … 29.44; Jupiter Le 9.203° → 9.091°, D30 Saturn's 5°–10° of an odd sign (`(d − 5)/5·30`): 24.54 …
   25.22; Mars Le 5.267° → 4.999°, D30 across 5°: 29.99 … 31.60 (`[29.99, 30) ∪ [0, 1.60]`); the Sun (direct)
   Pi 1.752° → 2.748°, D9 part 0: 15.76 … 24.73; the Moon (Aq 17.28° → Pi 2.49°) crosses many navāṃśas: D9 `{0, 30}`.
+
+### 8.1 The ayanāṃśa over the window (`ayanamsaRange`; Port-C ruling C149, 2026-12-17)
+
+The chart states its ayanāṃśa at the working moment (`ChartResult.ayanamsa.displayDeg`: the true value, or the mean
+under `core.ayanamsa.display = 'mean'`, astro-core §2.2), and the status bar and the chart header print it to the
+arcsecond. It moves with the birth time: by precession about 0.138″ a day, and the true value also by nutation, whose
+rate can exceed precession's and turn the sum (astro-core §2.2: over the year centred on J2000 the true Lahiri value
+changed by 46.97″, the mean by 50.29″). So on about one birth date in seven its printed arcsecond changes within the
+day. `unknownTime.ayanamsaRange: {lo, hi}` is the least and the greatest of that value over `[U0, U1]`, in degrees.
+
+- `A(t)` is `ayanamsa.displayDeg` of the chart computed at `t` with the chart's settings: `get_ayanamsa_ex_ut(t,
+  SEFLG_SWIEPH)`, with `SEFLG_NOGDEFL` added under the three star-anchored modes and `SEFLG_NONUT` for the mean
+  (astro-core §2.2, §2.2.1). It does not read the place.
+- `s(t)`, the sign of its rate, is the sign of `A(b) − A(a)`, `a = max(t − h, jdUtMin)`, `b = min(t + h, jdUtMax)`,
+  `h = 2^-10 d`: the central difference of astro-core §2.2.1 (3).
+
+```
+t_j = U0 + j·(U1 − U0)/24,  j = 0..23;  t_24 = U1 exactly          // the UT-7.1(a) samples
+reads = A(t_0) … A(t_24)
+for j in 0..23:
+    if s(t_j) ≠ 0 and s(t_{j+1}) ≠ 0 and s(t_j) ≠ s(t_{j+1}):
+        bisect on [t_j, t_{j+1}], 40 halvings, keeping the bracket end whose s is s(t_j);
+        add A at the midpoint of the final bracket
+lo = the least of the reads; hi = the greatest
+```
+
+- A sample at which `s` is 0 is itself a turn, and already read (the UT-7.1(a) station rule).
+- In the bisection a midpoint whose `s` is not `s(t_j)`, 0 included, becomes the bracket's other end (UT-7.1(a)'s
+  rule; SCOPE C160).
+- **Why these reads find the least and the greatest.** Between two turns of its rate `A` is monotone, so on a step
+  that holds no turn its extremes are the step's ends. A step whose ends' signs differ holds an odd number of turns;
+  the bisection finds one. SE's values are smooth at this half-step: their fourth differences over 2^-10 d are at most
+  7.0e-13° at 3000 random instants per mode and kind, 1800–2399 (`LAHIRI`, `RAMAN`, `KRISHNAMURTI` and the three
+  star-anchored modes; pyswisseph 2.10.03), so their irregularity is of the order of 1e-13°; the true `TRUE_CITRA`
+  value alone has rare steps of the order of 1e-10° (one fourth difference of 5.2e-10° in its 3000). So `s` can be
+  wrong only where the rate is under about 1e-10 °/d (1e-7 °/d for the true `TRUE_CITRA`), and over such a stretch,
+  at most one step long, `A` moves by under 1e-11° (under 1e-8°, 3.6e-5″). Turns the end signs do not see come in
+  pairs inside one step. The rate is 0 at both turns of a pair, so `A` between them moves by at most `|Ä|·Δ²/4`,
+  with Δ their distance; with `|Ä|` at most 2.54e-5 °/d² (astro-core §2.2.1 "Smoothness": the true value's largest
+  over 1800–2399, `TRUE_PUSHYA`; 2.36e-5 for `LAHIRI`) and Δ under one step, `(U1 − U0)/24`, that is under 1.1e-8°
+  (4.0e-5″) on a 24-h window and under 4.8e-8° (1.7e-4″) on the 50-h window of a repeated date (UT-3). So `lo` and
+  `hi` are the least and the greatest over `[U0, U1]` within those figures (1e-8° more under the true `TRUE_CITRA`),
+  and a birth's value lies outside `[lo, hi]` by no more. The mean value of every
+  mode but the three star-anchored ones moves about 3.8e-5 °/d with a second derivative under 1e-11 °/d²
+  (astro-core §2.2.1), so its rate never turns and `{lo, hi}` is `{A(U0), A(U1)}`. Under the star-anchored modes the
+  mean value carries the star's annual aberration, whose rate (up to 9.8e-5 °/d) exceeds precession's, so it turns
+  twice a year, and the rule finds those turns as it finds the true value's.
+- **Cost.** 25 reads, 50 more for the samples' signs and 81 for each turn bisected, each `ayanamsaValue` (two SE
+  calls): well under a millisecond.
+- The chart's window only: a candidate (UT-6.4) carries no range, because no surface that prints the ayanāṃśa reads
+  a picked seed.
+- A reader compares the text it prints for `lo` with the text it prints for `hi` (C149): the status bar's item and
+  the header chip at the arcsecond, truncated (`degMinSec`), the inspector's birth Pañcāṅga in the display's angle
+  format (truncated to the display's `secondsDecimals` places, or rounded to the whole second under
+  `round-sec-keep-sign`). Either form keeps the order, so where the two texts are equal every value over the window
+  prints the same, the working moment's included (within the bound above); where they differ, the printed value takes
+  the shared Varies mark, and its title names the two (U1 §10, Status bar). Each surface compares its own text, so
+  with one or two places of the second the Pañcāṅga's value can be marked while the status bar's and the chip's
+  whole-second value is plain (1980-03-16 below, at two places: 23°34′41.20″ and 23°34′41.21″).
+
+Vectors (pyswisseph 2.10.03, SWIEPH, `LAHIRI`, true; derived: a 1-second scan of `A` over the window, each turn
+refined by golden-section; Chennai 13.08784° N 80.27847° E, Asia/Kolkata, default settings, an unknown time; clock
+times civil IST through `utc_to_jd`):
+- 1974-08-23: `A(U0)` 84627.9472″ (23°30′27″), `A(U1)` 84628.0708″ (23°30′28″), no turn: `{lo, hi}` = {84627.9472″,
+  84628.0708″}, printed 23°30′27″ and 23°30′28″, marked. The value reaches 23°30′28″ at about 11:14:32 IST.
+- 1980-03-16 (the e2e chart's date): `A(U0)` 84881.2072″, `A(U1)` 84881.2087″, and a turn at about 12:19 IST, a
+  maximum of 84881.2117″ above both ends: {84881.2072″, 84881.2117″}, 23°34′41″ at both, plain.
+- 1990-10-04: `A(U0)` 85434.0043″ and `A(U1)` 85434.0005″, both 23°43′54″, and a turn at about 16:24 IST, a minimum of
+  85433.9987″: {85433.9987″, 85434.0043″}, marked by the turn alone (23°43′53″ from about 09:10 to 22:56 IST). A range
+  read at the window's ends alone would leave it plain.
+
+Changed 2026-12-17 (C149): there was no range, and the status bar and the header chip printed and spoke the working
+moment's value as known. On Chennai 1974-08-23 they read 23°30′28″, the noon value, though a birth before about
+11:15 IST that day has 23°30′27″.
 
 ---
 
@@ -1536,6 +1905,8 @@ export interface DashaSeedCandidate {
   /** UT-6.3; null only where dashas R1 leaves a trueSolarSidereal boundary undefined. */
   md1EndEarliest: JdUt | null
   md1EndLatest: JdUt | null
+  /** UT-6.5: the least and the greatest seedSensitivity.daysPerMinute over the span; null under a non-linear year. */
+  sensitivityRange: { lo: number; hi: number } | null
   /** UT-6.4: the UT-7.2 keys over utWindow; on the chart's candidates only. */
   indeterminate?: string[]
   /** UT-6.4: UT-8 arcs over utWindow; on the chart's candidates only. */
@@ -1565,12 +1936,17 @@ export interface UnknownTimeResult {
   window: { start: JdUt; end: JdUt }
   moonSigns: UnknownTimeAlternative<SignIndex>[]
   moonNakshatras: UnknownTimeAlternative<number>[]
+  moonPadas: UnknownTimeAlternative<number>[]                  // UT-5: 0..107, the pāda index (since 2026-12-13)
+  varas: UnknownTimeAlternative<WeekdayIndex | null>[]         // UT-5.1 (since 2026-12-13)
   dashaCandidates: DashaSeedCandidate[]
   unavailable: DashaUnavailable[]
   arcs: Record<PlanetId, GrahaArc>
   // UT-8; always set by the engine, optional in the type only for the renderer mock
   vargaDegArcs?: Partial<Record<VargaKey, Record<PlanetId, VargaDegArc>>>
+  ayanamsaRange: AyanamsaRange                                 // UT-8.1 (since 2026-12-17, C149)
 }
+
+export interface AyanamsaRange { lo: number; hi: number }   // degrees, lo ≤ hi: the displayed ayanāṃśa over [U0, U1]
 
 export interface VargaDegArc { lo: number; hi: number }   // lo in [0, 30), lo ≤ hi ≤ lo + 30; {0, 30}: every value
 ```
@@ -1603,24 +1979,30 @@ sunrise anchor: k = dateLineShift(o·60, lon); S = sunriseOnCivilDate(D, {lat, l
 { date: 'YYYY-MM-DD', window_start_jd, window_end_jd, anchor, anchor_used, fallback, working_jd,
   moon_signs: [{value, start_jd, end_jd}], moon_nakshatras: [{value, start_jd, end_jd}],
   dasha_candidates: [{system, seed_lord, years, nakshatras, start_jd, end_jd,
-                      md1_end_earliest_jd, md1_end_latest_jd}],
+                      md1_end_earliest_jd, md1_end_latest_jd, sensitivity_range: {lo, hi} | null}],
   unavailable: [{system, reason}],
   indeterminate_conditional: [ sorted keys ],
   lat_range: { Su: {lat_lo, lat_hi}, …, Ke: {lat_lo, lat_hi} },
-  varga_deg_arcs: { <K>: { Su: {lo, hi}, …, Ke: {lo, hi} }, … } }
+  varga_deg_arcs: { <K>: { Su: {lo, hi}, …, Ke: {lo, hi} }, … },
+  moon_padas: [{value, start_jd, end_jd}],
+  varas: [{value, start_jd, end_jd}],
+  ayanamsa_range: {lo, hi} }
 ```
 
 - `indeterminate_conditional` holds the UT-7.2 conditional keys of these families only:
   - `bodies.<P>.{sign, nakshatra, pada, motion}`;
   - `vargas.<K>.<P>` for the K of the core dump's `vargas` section and the nine grahas (the UT-7.2 rule: the walk's
     value is the varga sign **and part**), and `vargas.<K>.<P>.sign` for the same K other than D1 (the varga sign
-    alone; since the Wave 2A close, 2026-12-09);
+    alone; since the Wave 2A close, 2026-12-09); `vargas.<K>.<P>.signLord` for the same K, D1 included (the sign's
+    lord; since 2026-12-13);
   - `tara.<P>`, `avasthas.baladi.<P>`, `natures.Mo`, and `natures.Me` (since the Wave 2A close, 2026-12-09);
   - `panchanga.{tithi, karana, yoga, nakshatra, moonSign, sunSign, paksha, vara, sun, dayNight}`;
   - `dignity.combustion.<P>.orb` (since the Wave 2A close, 2026-12-09);
   - `dignity.combustion.<P>`, `dignity.yuddha.<P>` and `points.pushkara.<P>` for the nine grahas (since the Wave 2A
-    close, ruling W8, 2026-12-09; the oracle reads the combust flag with the settings' per-graha orbs at the arcs' own
-    samples, and the kālāṃśa measure is not one of its variants);
+    close, ruling W8, 2026-12-09; the oracle reads the combust flag with the settings' per-graha orbs at P's
+    combustion points of UT-7.2 test (c), the arcs' own samples and, since 2026-12-13, rules A and B, and the kālāṃśa
+    measure is not one of its variants);
+  - `dignity.<P>.exalted` for the nine grahas (since 2026-12-15, SCOPE C98; IR-BT §6.3);
   - `avasthas.jagradadi.<P>` (nine grahas) and `avasthas.deeptadi.<P>` (Su … Sa) (since the Wave 2A close, ruling W8,
     2026-12-09; the oracle evaluates the constant inputs at `U0`, where they equal the working chart's);
   - `vargas.<K>.<P>.dignity` (every K of the core dump's `vargas` section, the nine grahas), `vargas.<K>.<P>.sameAsD1`
@@ -1651,6 +2033,14 @@ sunrise anchor: k = dateLineShift(o·60, lon); S = sunriseOnCivilDate(D, {lat, l
   (since the Wave 2A residue, 2026-12-09).
 - `varga_deg_arcs`: UT-8 `vargaDegArcs` for the K of the core dump's `vargas` section and every graha (since the
   Wave 2A residue, 2026-12-10), compared within 1e-6 (N ≤ 60 times a longitude of the longitudes' class).
+- `moon_padas` (UT-5 `moonPadas`) and `varas` (UT-5.1, the case's clock: the fixed offset o, one date-line shift
+  `k = dateLineShift(o·60, lon)` all window; `value` the weekday index or `null`) (since 2026-12-13).
+- `sensitivity_range`: UT-6.5 `sensitivityRange` of each candidate, compared within 1e-6 d per minute (since
+  2026-12-17, C145): both sides take the same reads of one SE call; a refinement's last bracket (UT-6.5) holds a
+  turn's value within 1e-9 d per minute.
+- `ayanamsa_range`: UT-8.1 `ayanamsaRange` over the case window, `lo` and `hi` in degrees, compared within 1e-6° (the
+  class of the core dump's `ayanamsa`; since 2026-12-17, C149). Both sides read `A` with the same SE function at the
+  same instants; the case's settings choose the mode and the true or mean value.
 - Tolerances are the existing contract of `oracle/compare.py`: `_jd` keys 1e-5 d; `lat_lo` and `lat_hi` 1e-6° (the
   latitudes come from the same SE call; a turn is bisected to 40 halvings on both sides, and a latitude moves at
   most about 1.2 °/d (the Moon's), so the bisection's last interval, below 1e-12 d, moves it less than 1e-11°; 1e-6°
@@ -1750,7 +2140,7 @@ sunrise anchor: k = dateLineShift(o·60, lon); S = sunriseOnCivilDate(D, {lat, l
 | T1 | ORC-DS8 (E15-V01): 3 contiguous Vimśottarī candidates [Ra, Ju, Sa] covering the day; boundaries against DRIK-DP. 2026-12-08: the calendar zone of UT-6.3 (E15-V36, Buffalo 1883-11-18 under `calendarYear`): the latest first-MD ends of Jupiter and Piṅgalā against the vector, and against `A(n) + f (A(n+1) − A(n))` on the birthplace clock's 05:00:00Z anniversaries with each implementation's own Moon (TS and oracle); `unknownTimeAlternatives` carries `resolveChartTime`'s record and gives the chart's candidates (TS; a probe that dropped the birthplace clock from the alternatives failed all four TS tests by 1 168 809 ms) | external |
 | T2 | INV-057 property, 2000 random (date, zone, place) cases by default (`E15_T2_CASES`), seed 57: 26 zones with DST, half- and quarter-hour offsets, date-line moves and LMT eras; about a third of the dates are clock-change days; 85% `zone`, 10% `fixedOffset`, 5% `lmt`; every fifth case topocentric. Vimśottarī and Yoginī 1–3, Aṣṭottarī 1–2, `moonSigns` 1–2; on a repeated date (window over 26 h, checked to be a `firstOfTwo` noon with the two noons over 23 h apart and the window at most 50 h) Vimśottarī and Yoginī 1–4, Aṣṭottarī 1–2, `moonSigns` 1–3. Each list tiles `[U0, U1)` bit for bit, values advance, counts equal the number of distinct values, and for geocentric charts the lists equal panchanga `elementsInWindow` bit for bit. Evidence run: 30 000 cases, all pass (6110 clock-change days, 13 299 with two Moon signs, 902 with three nakṣatras, one repeated date). | property |
 | T3 | For every candidate, `t = s + q(e − s)` for `q ∈ {0, 0.25, 0.5, 0.75, 0.999}`: a known-time chart at `t` has the first MD lord `seedLord` and the first MD end in `[md1EndEarliest − 1e-6, md1EndLatest + 1e-6]`. One case per settings variant by default (`E15_T3_CASES`): every year length (custom at 300 d), time balance, `bphs28Abhijit`, start stars 4, 5, 8, topocentric. Evidence run: 150 cases, all pass. | property |
-| T4 | Soundness: random unknown-time charts, one per settings variant by default (12; `E15_T4_CHARTS`), 200 in the evidence run, plus 18 edge cases always (the repeated date Apia 1892-07-04 under both LMT policies, with the `localNoon` anchor and, from fix round 4, with the `sunrise` anchor (E15-V27), Santiago 1916-07-01, St John's 1988-10-29, New York 1883-11-18; the day walk's polar edges, fix round 1: Norilsk 2031-05-24 and 05-25, Tromsø 2026-11-28 under `upperLimbRefracted`; and the `bodies.<P>.motion` rule, fix round 2: Sydney 2024-04-01 (Me) and New Delhi 2026-12-11 (Ju) with extra known-time charts at 23:30 and 23:59, Kathmandu 2020-10-12 (Ma) under `stationaryFraction` 0.611276632 with an extra one at 07:20 NPT, New Delhi 2024-04-06 (Ra, Ke) under the true node with `alwaysRetrograde` off with an extra one at 23:09:50 IST, inside a 17-s artifact; and, from the Wave 2A close, New Delhi 2024-04-02, a Mercury station, for `dignity.combustion.Me.orb`; Chennai 1980-03-16 for `dignity.combustion.Mo` and `points.pushkara.Mo`; Chennai 1980-03-03, where Mercury is combust all day and no combustion key may be flagged, and where the Moon's sign change does not reach Mercury's sign, so `natures.Me` is not flagged; and Chennai 1987-08-23, where Mars and Venus are inside the yuddha orb all day with one outcome, so no `dignity.yuddha.<P>` is flagged; each asserts that its keys are flagged and really change). The key-to-extractor map has the families `dignity.combustion.<P>` (`combust`, `measure`, `fellBackToLongitude`), `dignity.yuddha.<P>` (P's wars and exclusions without the continuous fields) `points.pushkara.<P>` (As and the nine grahas) and `vargas.<K>.<P>.sign` (the varga sign alone, K ≠ D1). The oracle checks the same four cases (`test_motion_rule_last_step_and_guard`), and that the true node under `alwaysRetrograde` is never flagged on a day with a station (New Delhi 2024-12-08). The oracle runs the day-walk part of T4 on the fixed polar batch (§12): 200 cases, the known-time `vara`, `sun` and `dayNight` every minute, flagged exactly when they change. Known-time charts at `U0 + j(U1 − U0)/48`, `j = 0..47`: every key **not** in `indeterminate` has the working chart's value. A key-to-extractor map covers every key family of UT-7.2, and the test asserts that every top-level, body and varga field of the chart is either covered by a family or listed as continuous. Evidence run (re-run at fix round 2, 2026-12-07): 212 charts × 48 plus the edge cases' extra charts, 11.9 M comparisons, all pass; per family, how often a flagged key really changed at a sample is printed (for example `vargas.<K>.<P>` 86 112 of 86 417, `dignity` 132 of 143, `bodies.<P>.motion` 19 of 51). | property |
+| T4 | Soundness: random unknown-time charts, one per settings variant by default (12; `E15_T4_CHARTS`), 200 in the evidence run, plus 24 edge cases always (the repeated date Apia 1892-07-04 under both LMT policies, with the `localNoon` anchor and, from fix round 4, with the `sunrise` anchor (E15-V27), Santiago 1916-07-01, St John's 1988-10-29, New York 1883-11-18; the day walk's polar edges, fix round 1: Norilsk 2031-05-24 and 05-25, Tromsø 2026-11-28 under `upperLimbRefracted`; and the `bodies.<P>.motion` rule, fix round 2: Sydney 2024-04-01 (Me) and New Delhi 2026-12-11 (Ju) with extra known-time charts at 23:30 and 23:59, Kathmandu 2020-10-12 (Ma) under `stationaryFraction` 0.611276632 with an extra one at 07:20 NPT, New Delhi 2024-04-06 (Ra, Ke) under the true node with `alwaysRetrograde` off with an extra one at 23:09:50 IST, inside a 17-s artifact; and, from the Wave 2A close, New Delhi 2024-04-02, a Mercury station, for `dignity.combustion.Me.orb`; Chennai 1980-03-16 for `dignity.combustion.Mo` and `points.pushkara.Mo`; Chennai 1980-03-03, where Mercury is combust all day and no combustion key may be flagged, and where the Moon's sign change does not reach Mercury's sign, so `natures.Me` is not flagged; and Chennai 1987-08-23, where Mars and Venus are inside the yuddha orb all day with one outcome, so no `dignity.yuddha.<P>` is flagged; and, from 2026-12-13 (IR-SU Request 16), test (c)'s three New Delhi days under their orbs, for `dignity.combustion.<P>` changing and returning inside one sample step: 2026-12-09 (Mo, orbs {0.1, 0.1}), 2399-04-29 (Ve, {0.03, 0.03}) and 2399-11-18 (Me, {22.738147, 22.738147}), each with an extra known-time chart in the middle of the span the hourly samples miss (06:20, 11:29 and 18:19 IST), and test (d)'s Chennai 1987-08-23 under `excludeCombust` with Venus's orbs {0.0005, 0.0005}, for `dignity.yuddha.Ma` and `.Ve`, with an extra one at 11:54:37 IST; and, from Port-C hub review 2 (2026-12-13), test (c)'s two station days: Chennai 2024-04-25 under the default orbs, where Mercury's orb turns and its flag holds, and New Delhi 2024-04-02 under Mercury's orbs {14.57, 12}, combust only from 03:17:55 IST to its station at 03:43:42, with an extra known-time chart at 03:30 IST; each asserts that its keys are flagged and really change). The key-to-extractor map has the families `dignity.combustion.<P>` (`combust`, `measure`, `fellBackToLongitude`), `dignity.yuddha.<P>` (P's wars and exclusions without the continuous fields), `points.pushkara.<P>` (As and the nine grahas), `vargas.<K>.<P>.sign` (the varga sign alone, K ≠ D1) and `vargas.<K>.<P>.signLord` (the lord of the varga sign, every K; since 2026-12-13). The oracle checks the same four cases (`test_motion_rule_last_step_and_guard`), and that the true node under `alwaysRetrograde` is never flagged on a day with a station (New Delhi 2024-12-08). The oracle runs the day-walk part of T4 on the fixed polar batch (§12): 200 cases, the known-time `vara`, `sun` and `dayNight` every minute, flagged exactly when they change. Known-time charts at `U0 + j(U1 − U0)/48`, `j = 0..47`: every key **not** in `indeterminate` has the working chart's value. A key-to-extractor map covers every key family of UT-7.2, and the test asserts that every top-level, body and varga field of the chart is either covered by a family or listed as continuous. Evidence run (re-run at fix round 2, 2026-12-07): 212 charts × 48 plus the edge cases' extra charts, 11.9 M comparisons, all pass; per family, how often a flagged key really changed at a sample is printed (for example `vargas.<K>.<P>` 86 112 of 86 417, `dignity` 132 of 143, `bodies.<P>.motion` 19 of 51). | property |
 | T5 | Completeness on the external vectors (each flagged key listed in E15.json is present; each "not flagged" key is absent). | external |
 | T6 | Known-time charts: in the suite, a known-time chart has neither field, keeps its sensitivity result, `timeKnown: true` equals an absent `timeKnown`, and no chart has an exact duplicate warning. The pre-E15 byte-identity of §10.4 was checked once as evidence (the reverted-item variants over the 220-chart corpus, §10.4), because the pre-E15 output cannot be regenerated inside the suite. | regression |
 | T7 | De-duplication: a synthetic list with exact and near duplicates (same code, other message); a Tromsø chart keeps one of each distinct `SUNRISE_POLAR`. | unit |
@@ -1758,7 +2148,10 @@ sunrise anchor: k = dateLineShift(o·60, lon); S = sunriseOnCivilDate(D, {lat, l
 | T9 | Errors: E15-V12 (skipped day); E15-V24 (Manila 1844-12-31, skipped under both LMT policies, also at Davao; not refused in `lmt` and `fixedOffset` mode; at 118° E the 11 min 52 s after the jump give a chart with an `afterGap` noon); `timeKnown: 'no'`; `timeKnown: false` with `timeMode: 'ishtakala'` (IK-7.6 message). Also the clock edge cases: the repeated date (Apia 1892-07-04), the one-second step (Santiago 1916-07-01; Manila 1845-01-01 under `birthplaceLongitude`, 24 h − 4 s), the 118° E neighbour 1844-12-30 (23 h 48 min 08 s), and in the oracle a synthetic gap over 12:00 of D and 00:00 of D+1 (UT-4.1); fix round 4: Hagåtña 1844-12-31 (E15-V28), where the birthplace clock reads the date for 0.27 s and no whole second, refused with UT-3's message. | unit |
 | T10 | Gating: unknown time gives `sensitivity` null, no astro-core §1.4 or §1.4.8 warning, and `ChartResult.time` equals the `resolveTime` IPC result. | unit |
 | T11 | `unknown-ext` 0 diffs (UT-12). | cross-check |
-
+| T12 | The lists and keys added on 2026-12-13 (TS `test/integration/unknown-time-day-ranges.test.ts`; oracle `test_moon_padas_and_varas`, `test_sign_lord_key`, `test_combustion_points`). UT-5 `moonPadas` and UT-5.1 `varas`: 10 random unknown-time charts (properties: each list tiles `[U0, U1)` bit for bit; `moonPadas` advances by one pāda, has at most 7 entries (11 on a repeated date) and, merged by nakṣatra, equals `moonNakshatras` bit for bit; `panchanga.vara` is listed iff `varas` has more than one entry) and the vectors Chennai 1980-03-16 (Saturday until the 06:19:15 IST sunrise, then Sunday) and E15-V22 Tromsø 2026-11-28 (Friday until its Vedic day ends 1 d after its sunrise, then no vāra); each entry's value is the known-time chart's at its span's start and middle. UT-7.2 `vargas.<K>.<P>.signLord`: the row's three Chennai vectors (1980-03-14, 05-17, 03-16), each with a sweep of known-time charts over the day (TS 97 points, oracle 289): a `signLord` key is listed iff the sweep sees the lord move. UT-7.2 test (c), the combustion points: its three New Delhi vectors (rules A and B, `dignity.combustion.<P>` listed under the vectors' orbs and not under the defaults), the listed flag really changing at the span's middle, and yogas §4.1's combust cuts at the span's two ends (TS, 0.01 s against the engine's own flag); its two station vectors (Chennai 2024-04-25 under the default orbs: `dignity.combustion.Me.orb` listed, `dignity.combustion.Me` and `avasthas.deeptadi.Me` not; New Delhi 2024-04-02 under Mercury's orbs {14.57, 12}: `dignity.combustion.Me` listed, the station's two readings different and the flag combust inside the span; under the default orbs not listed); and test (d)'s New Delhi 2024-04-02 under `maxSeparationDeg` 21 (four wars with one outcome all day: Mercury's orb key listed, no `dignity.yuddha.<P>`); oracle `test_combustion_station_points`. Rule B's topocentric form (SCOPE C68): New Delhi 2023-10-26 under topocentric settings, Venus's two inner points in 05:00–06:00 IST each inside its band of r's sign changes (an independent pyswisseph scan), none under geocentric settings (TS `combustPoints`; oracle `test_combustion_points_topocentric`).
+| T13 | The D1 exaltation key `dignity.<P>.exalted` (UT-7.2; added 2026-12-15, SCOPE C98; IR-BT §11 item 9): IR-BT §10.5's EX-D-01 and EX-D-02 under both `exaltationScope` values (TS `test/unknown-time/exaltedKey.test.ts`; the oracle's test of the same vectors); on days chosen for each branch (the Moon entering Taurus and passing Ta 3°, Mercury passing Vi 15° and Vi 20°, the Sun entering and leaving Aries, the mean Rāhu entering Taurus under every `nodeScheme`) and on seeded random unknown-time charts, the key is listed iff P's label read directly at 5-min steps and at `U1 − 1 ms` is `exalted` at some instants and not at others. | unit |
+| T14 | UT-6.5 `sensitivityRange` (TS `test/unknown-time/sensitivityRange.test.ts`; C145): the §6.5 vector (New Delhi 2025-10-08: Ketu's interior turn, Bhrāmarī, Śukra, Budha) within 1e-5 d per minute, and a known-time chart's sensitivity at three instants of each span equal to the test's own read there; on every candidate of that day, of New Delhi 2025-10-02 under `bphs28Abhijit` (three pieces in the Saturn candidate) and of seeded random unknown-time charts under each linear year, both balance methods, `bphs28Abhijit` and topocentric settings, `lo ≤ sens(t) ≤ hi` at 1441 instants of the read span (its ends included), and `lo` and `hi` equal to the least and the greatest of those reads, each key change bisected and each extreme refined; each within the §6.5 "Precision" bound of the candidate (4e-8 °/d geocentric, 8e-3 °/d topocentric, times the largest `n·ydEff/(spanDeg·1440)` of the reads); `null` under `calendarYear` and `trueSolarSidereal`. | unit |
+| T15 | UT-8.1 `ayanamsaRange` (TS `test/unknown-time/ayanamsaRange.test.ts`; C149): the §8.1 vectors (Chennai 1974-08-23; 1980-03-16, whose interior maximum is the greatest; 1990-10-04, marked by its interior minimum alone) within 2e-4″, with their printed arcseconds; on seeded random unknown-time charts under `LAHIRI`, `RAMAN`, `TRUE_CITRA` and `TRUE_PUSHYA`, true and mean, `lo ≤ A(t) ≤ hi` within the §8.1 bound at 1441 instants of the window (its ends included), and `lo` and `hi` equal to the least and the greatest of those reads within that bound; the mean value of `LAHIRI` gives `{A(U0), A(U1)}` exactly. The renderer (TS `test/ui/ayanamsaVaries.test.ts`): the status bar's item, its `+n` list entry, the header chip in its full and bare forms and the inspector's birth Pañcāṅga carry the shared Varies mark, with the range in its title, on 1974-08-23 and 1990-10-04, and no mark on 1980-03-16 or a known time. | unit |
 ---
 
 ## 14. External vectors (`test/fixtures/external/E15.json`)
@@ -2059,3 +2452,18 @@ Open:
   `indeterminate` keys.
 - **`src/main/validate/engine.ts`** (done): it accepts a boolean `timeKnown` and refuses other types at the IPC
   boundary ("expected a boolean"); the engine's UT-1 message covers direct callers.
+- **Lead (C145, the non-linear years). Ruled C150, option (a), 2026-12-17.** UT-6.5 gives `sensitivityRange: null`
+  under `calendarYear` and `trueSolarSidereal`, where the readers mark the printed rate on every seed with a span and
+  its title says in words that the range is not worked out under that year. The exact least and greatest there need
+  the year model at every read (about 4.7 ms a read under `calendarYear` on an IANA zone) and up to about `2n`
+  refinements per span. A pure first-mahādaśā evaluation in the dashas module (E14's welcome `firstMahadashaEnd`,
+  above) with its `ydEff` would let UT-6.5 cover them; it goes to 2B.
+- **+O (oracle, `oracle/py/unknown_time.py`; C145).** `unknown_ext` adds each candidate's `sensitivity_range`
+  (UT-6.5, UT-12) from its own trees' seed sensitivity, and the `TOLERANCE` hook compares its `lo` and `hi` within
+  1e-6 d per minute.
+- **+O (oracle, `oracle/py/unknown_time.py`; C149).** `unknown_ext` adds `ayanamsa_range` (UT-8.1, UT-12) from §8.1
+  alone: `A` the case settings' displayed ayanāṃśa (`get_ayanamsa_ex_ut` with the flags of astro-core §2.2.1 and
+  §2.2), read at the 25 samples of the case window and at each turn its rate's sign brackets, bisected 40 times; the
+  `TOLERANCE` hook compares `lo` and `hi` within 1e-6°; a test checks the three §8.1 vectors. It declares
+  `core.ayanamsa.display` in `VARIANTS['unknown-ext']`, so the sweep's mean-display patch (`oracle/variants/unknown.json`,
+  C160) is compared, not nulled.

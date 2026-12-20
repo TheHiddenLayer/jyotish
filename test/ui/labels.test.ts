@@ -8,10 +8,11 @@
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { ChartInput, ChartResult, PlanetId, PointId, VargaKey } from '@shared/types'
-import { PLANET_IDS } from '@shared/types'
+import { PLANET_IDS, SHODASHAVARGA_KEYS } from '@shared/types'
 import { DEFAULT_DISPLAY_SETTINGS, SPECIAL_POINT_LABELS } from '@shared/constants'
 import { computeChart, initEphemeris, mergeCalcSettings } from '@engine/index'
 import { stateTagVaries } from '../../src/renderer/src/components/planetFacts'
+import { dayArc, lonSpoken, noonFindings, TRUNCATED } from '../../src/renderer/src/instruments/kit/format'
 import {
   arudhaCode,
   arudhaRowLabel,
@@ -28,6 +29,7 @@ import {
   chartTokenSet,
   degreeText,
   devaLang,
+  EXALT_OPEN_WORDS,
   focusFlags,
   houseLabel,
   indeterminateOf,
@@ -44,7 +46,9 @@ import {
   type ChartToken,
 } from '../../src/renderer/src/model/labels'
 import { signAbbr } from '../../src/renderer/src/model/names'
+import { EXALT_OPEN_WORDS as MATRIX_EXALT_OPEN_WORDS } from '../../src/renderer/src/model/vargaView'
 import { methodInfo, methodName as vargaMethodName } from '../../src/renderer/src/model/vargaNames'
+import { randomCases } from '../unknown-time/helpers'
 
 initEphemeris(resolve('resources/ephe'))
 
@@ -183,6 +187,37 @@ describe('varga names (DESIGN §5; IAST anusvāra is always ṃ)', () => {
       expect(n.deva.length, k).toBeGreaterThan(0)
     }
     expect([VARGA_IAST.D9.iast, VARGA_IAST.D10.iast, VARGA_IAST.D60.iast, CANDRA_NAME.iast]).toEqual(['Navāṃśa', 'Daśāṃśa', 'Ṣaṣṭyaṃśa', 'Candra Lagna'])
+  })
+
+  it('each name is one word in two scripts (SCOPE C116): its Devanagari reads back letter by letter to its IAST, `Drekkāṇa` with `द्रेक्काण`', () => {
+    // the standard IAST ↔ Devanagari letters (as test/ui/vargaPartName.test.ts reads them, C37; provenance: derived)
+    const VOWEL: Readonly<Record<string, string>> = { अ: 'a', आ: 'ā', इ: 'i', ई: 'ī', उ: 'u', ऊ: 'ū', ऋ: 'ṛ', ए: 'e', ऐ: 'ai', ओ: 'o', औ: 'au' }
+    const SIGN: Readonly<Record<string, string>> = { 'ा': 'ā', 'ि': 'i', 'ी': 'ī', 'ु': 'u', 'ू': 'ū', 'ृ': 'ṛ', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au' }
+    const CONSONANT: Readonly<Record<string, string>> = {
+      क: 'k', ख: 'kh', ग: 'g', घ: 'gh', ङ: 'ṅ', च: 'c', छ: 'ch', ज: 'j', झ: 'jh', ञ: 'ñ', ट: 'ṭ', ठ: 'ṭh', ड: 'ḍ', ढ: 'ḍh', ण: 'ṇ',
+      त: 't', थ: 'th', द: 'd', ध: 'dh', न: 'n', प: 'p', फ: 'ph', ब: 'b', भ: 'bh', म: 'm', य: 'y', र: 'r', ल: 'l', व: 'v',
+      श: 'ś', ष: 'ṣ', स: 's', ह: 'h',
+    }
+    const toIast = (deva: string): string => {
+      const cs = [...deva]
+      let out = ''
+      for (let i = 0; i < cs.length; i++) {
+        const ch = cs[i]!
+        const next = cs[i + 1]
+        if (CONSONANT[ch] !== undefined) {
+          out += CONSONANT[ch]
+          if (next === '्') i++
+          else if (next !== undefined && SIGN[next] !== undefined) {
+            out += SIGN[next]
+            i++
+          } else out += 'a'
+        } else out += VOWEL[ch] ?? (ch === 'ं' ? 'ṃ' : ch)
+      }
+      return out
+    }
+    // the IAST's hyphen (`Nava-navāṃśa`) joins a compound that Devanagari writes as one word
+    for (const [k, n] of [...Object.entries(VARGA_IAST), ['Candra', CANDRA_NAME] as const]) expect(toIast(n.deva), `${k} ${n.deva}`).toBe(n.iast.replace(/-/g, '').normalize('NFC').toLowerCase())
+    expect(VARGA_IAST.D3).toMatchObject({ iast: 'Drekkāṇa', deva: 'द्रेक्काण' })
   })
 
   it('chartNote: the Parāśara prefix a narrow heading drops, the method for other schemes, "from Moon" for Candra', () => {
@@ -651,6 +686,116 @@ describe('unknown birth time (unknown-time UT-7): the tokens mark exactly what t
     expect(indeterminateOf(computeChart({ name: 'k', dateTime: { year: 1980, month: 3, day: 3, hour: 12, minute: 0, second: 0 }, place: CHENNAI, timeMode: 'zone' }, mergeCalcSettings({}))).combust('Me')).toBe(false)
   })
 
+  it('the D1 up arrow reads its exaltation key: a held sign exalted for part of the day draws ↑ open, never plain (SCOPE C98, C127; EX-D-01)', () => {
+    // EX-D-01 (IR-BT §10.5, unknown-time UT-7.2 `dignity.<P>.exalted`; test/fixtures/external/IR-BT.json): Chennai
+    // 1987-03-06, time unknown. The Moon moves Ta 1.75° → Ta 13.94°: exalted until Ta 3° at 02:25:58 IST, in
+    // mūlatrikoṇa after, and at the working noon (Ta 7.87°). Her sign is held, so the chart drew her plain with no
+    // arrow: "not exalted", a noon value shown as known (SCOPE C127)
+    const exD01 = (exaltationScope: 'bphsSplit' | 'wholeSign'): ChartResult =>
+      computeChart({ name: 'EX-D-01', dateTime: { year: 1987, month: 3, day: 6, hour: 12, minute: 0, second: 0 }, timeKnown: false, place: CHENNAI, timeMode: 'zone' }, mergeCalcSettings({ jaimini: { dignity: { exaltationScope } } }))
+    const ut = exD01('bphsSplit')
+    const keys = new Set(ut.indeterminate)
+    expect([keys.has('dignity.Mo.exalted'), keys.has('bodies.Mo.sign'), ut.dignity.dignity.Mo]).toEqual([true, false, 'moolatrikona'])
+    expect(PLANET_IDS.filter((p) => keys.has(`dignity.${p}.exalted`))).toEqual(['Mo'])
+    for (const from of ['lagna', 'moon'] as const) {
+      const set = chartTokenSet(ut, 'D1', from, D)!
+      const mo = set.tokens.find((t) => t.point === 'Mo' && t.kind === 'natal')!
+      expect([mo.varies, mo.arrow, mo.arrowVaries, mo.exaltOpen], from).toEqual([false, 'up', true, true])
+      expect(mo.spoken, from).toContain(EXALT_OPEN_WORDS)
+      // one wording with the Matrix and the strata (vargaView), which say the same case
+      expect(EXALT_OPEN_WORDS).toBe(MATRIX_EXALT_OPEN_WORDS)
+      // never said as exalted, nor as open with the sign
+      expect(mo.spoken.replace(EXALT_OPEN_WORDS, ''), from).not.toMatch(/exalted|sign varies/)
+      expect(chartText(set, 'longitude').join('\n'), from).toContain(`Moon ${EXALT_OPEN_WORDS}`)
+      // every other graha keeps its working moment's arrow, plain: no other key of the family is listed
+      for (const t of set.tokens.filter((x) => x.kind === 'natal' && x.point !== 'Mo' && x.point !== 'As')) {
+        expect([t.arrowVaries, t.exaltOpen], `${from} ${t.id}`).toEqual([false, false])
+        const dg = ut.dignity.dignity[t.point as PlanetId]
+        expect(t.arrow, `${from} ${t.id}`).toBe(dg === 'exalted' ? 'up' : dg === 'debilitated' ? 'down' : null)
+      }
+    }
+    // a varga's arrow is its sign's (vargas §1.5 `inExaltSign`): the D1 key never opens it, nor draws a third case
+    for (const vk of ['D9', 'D30'] as VargaKey[]) {
+      const mo = chartTokenSet(ut, vk, 'lagna', D)!.tokens.find((t) => t.point === 'Mo' && t.kind === 'natal')!
+      expect(mo.exaltOpen, vk).toBe(false)
+      if (!mo.varies) expect(mo.arrowVaries, vk).toBe(false)
+    }
+    // with the arrows off, nothing is drawn or said
+    const off = chartTokenSet(ut, 'D1', 'lagna', { ...D, markers: { ...D.markers, exaltDebil: false } })!.tokens.find((t) => t.point === 'Mo' && t.kind === 'natal')!
+    expect([off.arrow, off.arrowVaries, off.exaltOpen]).toEqual([null, false, false])
+    expect(off.spoken).not.toMatch(/exalted/)
+    // under exaltationScope 'wholeSign' the Moon is exalted on the whole of Taurus, so all day: no key, a plain ↑
+    const whole = exD01('wholeSign')
+    expect(PLANET_IDS.filter((p) => new Set(whole.indeterminate).has(`dignity.${p}.exalted`))).toEqual([])
+    const wm = chartTokenSet(whole, 'D1', 'lagna', D)!.tokens.find((t) => t.point === 'Mo' && t.kind === 'natal')!
+    expect([wm.arrow, wm.arrowVaries, wm.exaltOpen]).toEqual(['up', false, false])
+    expect(wm.spoken).toMatch(/exalted(?! \()/)
+    expect(wm.spoken).not.toContain(EXALT_OPEN_WORDS)
+  })
+
+  it('the D1 dignity key alone opens no arrow: Mercury on 16 Sep 1987 moves from mūlatrikoṇa to its own sign, never exalted (SCOPE C98, C127)', () => {
+    // EX-D-02's negative half (unknown-time UT-7.2): Chennai 1987-09-16, time unknown. Mercury moves Vi 18.99° → Vi
+    // 20.46°, in mūlatrikoṇa until Vi 20° at 16:23:48 IST and in its own sign after: `vargas.D1.Me.dignity` is listed,
+    // `dignity.Me.exalted` is not. The token draws no arrow and says nothing of exaltation
+    const ut = computeChart({ name: 'EX-D-02', dateTime: { year: 1987, month: 9, day: 16, hour: 12, minute: 0, second: 0 }, timeKnown: false, place: CHENNAI, timeMode: 'zone' }, mergeCalcSettings({}))
+    const keys = new Set(ut.indeterminate)
+    expect([keys.has('vargas.D1.Me.dignity'), keys.has('dignity.Me.exalted'), ut.dignity.dignity.Me]).toEqual([true, false, 'moolatrikona'])
+    expect(PLANET_IDS.filter((p) => keys.has(`dignity.${p}.exalted`))).toEqual([])
+    for (const from of ['lagna', 'moon'] as const) {
+      const set = chartTokenSet(ut, 'D1', from, D)!
+      const me = set.tokens.find((t) => t.point === 'Me' && t.kind === 'natal')!
+      expect([me.varies, me.arrow, me.arrowVaries, me.exaltOpen], from).toEqual([false, null, false, false])
+      expect(me.spoken, from).not.toMatch(/exalted/)
+      expect(set.tokens.filter((t) => t.exaltOpen || (t.arrowVaries && !t.varies)).map((t) => t.id), from).toEqual([])
+    }
+  })
+
+  it('an arrow open with its sign says its word with the varies words, on D1, the Candra chart and the vargas (SCOPE C133, C107; soundness chart 10)', () => {
+    // IR-BT §6.3's example and §14 item 17 (derived, SWE, SIDM_KRISHNAMURTI): soundness chart 10, a birth of 1949-08-23
+    // at 23.21° S 45.81° W (zone America/Sao_Paulo), time unknown. Mercury enters Virgo, its exaltation sign, at 11:58:03
+    // local time, so under the default `localNoon` it is at Vi 0.0019° at the working moment, exalted, its sign open. Its
+    // token said a plain `exalted`, the working moment's dignity stated as known (R-K), qualified only by the trailing
+    // `(sign varies …)`
+    const input = randomCases(12, 4)[10]!.input
+    expect([input.place.tz, input.dateTime.year, input.dateTime.month, input.dateTime.day, input.timeKnown]).toEqual(['America/Sao_Paulo', 1949, 8, 23, false])
+    const chart10 = (unknownAnchor: 'localNoon' | 'sunrise'): ChartResult => computeChart(input, mergeCalcSettings({ core: { ayanamsa: { mode: 'KRISHNAMURTI' }, time: { unknownAnchor } } }))
+    const noon = chart10('localNoon')
+    expect([new Set(noon.indeterminate).has('bodies.Me.sign'), noon.bodies.Me.sign, noon.dignity.dignity.Me]).toEqual([true, 5, 'exalted'])
+    const said = `Mercury exalted (${VARIES}) from Siṃha 29 degrees 16 minutes to Kanyā 0 degrees 43 minutes over the birth day (sign ${VARIES})`
+    for (const from of ['lagna', 'moon'] as const) {
+      const set = chartTokenSet(noon, 'D1', from, D)!
+      const me = set.tokens.find((t) => t.point === 'Me' && t.kind === 'natal')!
+      expect([me.varies, me.arrow, me.arrowVaries, me.exaltOpen], from).toEqual([true, 'up', true, false])
+      // the trailing open sign stays, as the Matrix keeps both
+      expect(me.spoken, from).toBe(said)
+      // "Copy chart as text" and the house's words say the token so
+      expect(chartText(set, 'longitude').join('\n'), from).toContain(said)
+    }
+    // a varga's arrow is its sign's, drawn open with it: the D3 too
+    expect(chartTokenSet(noon, 'D3', 'lagna', D)!.tokens.find((t) => t.point === 'Me' && t.kind === 'natal')!.spoken).toBe(`Mercury exalted (${VARIES}) 0 degrees 0 minutes (sign ${VARIES})`)
+    // every graha token of every chart whose arrow is drawn open, by its own key or by its sign, says its word so, and
+    // never the word plain; a drawn arrow on a fixed sign without its key keeps its plain word
+    let open = 0
+    for (const [vk, from] of [['D1', 'moon'] as const, ...SHODASHAVARGA_KEYS.map((k) => [k, 'lagna'] as const)]) {
+      for (const t of chartTokenSet(noon, vk, from, D)!.tokens.filter((x) => x.kind === 'natal' && x.arrow !== null && !x.exaltOpen)) {
+        const word = t.arrow === 'up' ? 'exalted' : 'debilitated'
+        const isOpen = t.varies || t.arrowVaries
+        if (isOpen) open += 1
+        expect(t.spoken.includes(`${word} (${VARIES})`), `${vk} ${from} ${t.id}: ${t.spoken}`).toBe(isOpen)
+        expect(new RegExp(`${word}(?! \\()`).test(t.spoken), `${vk} ${from} ${t.id}: ${t.spoken}`).toBe(!isOpen)
+      }
+    }
+    // seventeen: Mercury's on D1, the Candra chart, D3, D4, D7, D12 and D60, and ten other grahas' in the vargas
+    expect(open).toBe(17)
+    // under `unknownAnchor: 'sunrise'` Mercury is in Leo at the working moment: no arrow and no exaltation word (§6.3)
+    const dawn = chart10('sunrise')
+    for (const from of ['lagna', 'moon'] as const) {
+      const me = chartTokenSet(dawn, 'D1', from, D)!.tokens.find((t) => t.point === 'Me' && t.kind === 'natal')!
+      expect([me.varies, me.arrow, me.arrowVaries, me.exaltOpen], from).toEqual([true, null, false, false])
+      expect(me.spoken, from).not.toMatch(/exalted|debilitated/)
+    }
+  })
+
   it('a known-time chart marks nothing, and says nothing', () => {
     const known = computeChart({ name: 'k', dateTime: { year: 1980, month: 3, day: 15, hour: 6, minute: 45, second: 0 }, place: CHENNAI, timeMode: 'zone' }, mergeCalcSettings({}))
     expect(known.indeterminate).toBeUndefined()
@@ -686,15 +831,18 @@ describe('unknown birth time (unknown-time UT-7): the tokens mark exactly what t
         if (tok(p).varies) continue
         for (const unit of ['deg', 'dm'] as const) expect(tok(p).degVaries[unit], `${from} ${p} ${unit}`).toBe(text(u0, p, unit) !== text(u1, p, unit))
       }
-      // an open sign (the Moon, the Lagna) leaves its degree open with it, and says the sign, never the degree twice
-      for (const p of ['Mo', 'As'] as const) {
+      // an open sign (the Moon, the Lagna) leaves its degree open with it, and says the sign, never the degree twice;
+      // the Candra chart has no As under an unknown time (U2 §2)
+      for (const p of from === 'lagna' ? (['Mo', 'As'] as const) : (['Mo'] as const)) {
         expect(tok(p).varies, `${from} ${p}`).toBe(true)
         expect(tok(p).degVaries, `${from} ${p}`).toEqual({ deg: true, dm: true, dms: true })
         expect(tok(p).spoken, `${from} ${p}`).not.toContain('degree varies')
       }
-      // the spoken degree (dm) says so after it, on a fixed sign
-      expect(tok('Sa').spoken).toMatch(/^Saturn retrograde 29 degrees 5\d minutes \(degree varies with birth time\)$/)
-      expect(tok('Su').spoken).toMatch(/^Sun 2 degrees 14 minutes \(degree varies with birth time\)$/)
+      // updated (R-K, U2 §2: the spoken degree was the working moment's, `Sun 2 degrees 14 minutes (degree varies with
+      // birth time)`): a graha that moves over the day says its day path in place of a degree, the ends as the day's two
+      // charts above write them (no graha stations that day)
+      expect(tok('Sa').spoken).toBe('Saturn retrograde from Siṃha 29 degrees 56 minutes to Siṃha 29 degrees 51 minutes over the birth day')
+      expect(tok('Su').spoken).toBe('Sun from Mīna 1 degree 45 minutes to Mīna 2 degrees 44 minutes over the birth day')
     }
     // a varga's degree has no range from the engine: open at every unit until it gives one (U2.md §5 deviation 23); its
     // sign keeps its own key (Saturn's D9 sign is fixed on 16 Mar, its degree moves nine times as fast as the D1 one)
@@ -703,6 +851,77 @@ describe('unknown birth time (unknown-time UT-7): the tokens mark exactly what t
     // the secondary points have no degree, so nothing of theirs is open
     const sec = chartTokenSet(ut16, 'D1', 'lagna', D, { specialLagnas: true, arudhas: true, upagrahas: true })!
     for (const t of sec.tokens.filter((x) => x.kind === 'secondary')) expect(t.degVaries, t.id).toEqual({ deg: false, dm: false, dms: false })
+  })
+
+  it('no spoken token states a noon value (R-K): a moving graha says its day path, the As no degree, and the Candra chart has no As (IN-sandhi §10, request of S12)', () => {
+    // the Overview and Sandhi steps' unknown-time charts (Chennai, 3, 15 and 16 Mar 1980). Before: `Moon 22 degrees 25
+    // minutes … As 2 degrees 44 minutes` in the Candra chart's house names and spoken list (S12-lane-rev3-r2). A graha
+    // that stations on the birth day moves less than 1′ there on these dates (Jupiter on 20 Aug 1987 keeps its degree),
+    // so the range form is read from 16 Mar's Mars given a station inside its day: `between` its least and greatest
+    const day = (year: number, month: number, d: number): ChartResult =>
+      computeChart({ name: 'ut', dateTime: { year, month, day: d, hour: 12, minute: 0, second: 0 }, timeKnown: false, place: CHENNAI, timeMode: 'zone' }, mergeCalcSettings({}))
+    const ut16 = day(1980, 3, 16)
+    const ut = ut16.unknownTime!
+    const station: ChartResult = { ...ut16, unknownTime: { ...ut, arcs: { ...ut.arcs, Ma: { ...ut.arcs.Ma, stations: [ut16.time.jdUt] } } } }
+    const charts = [day(1980, 3, 3), day(1980, 3, 15), ut16, station]
+    let paths = 0
+    let ranges = 0
+    for (const chart of charts) {
+      const tag = `${chart.input.dateTime.year}-${chart.input.dateTime.month}-${chart.input.dateTime.day}`
+      for (const from of ['lagna', 'moon'] as const) {
+        const set = chartTokenSet(chart, 'D1', from, D)!
+        // the instruments' own noon scan over the chart's every house name (the cell names, the spoken list, Copy chart
+        // as text): no single working-moment value of a moving graha or of the Lagna, in any form
+        expect(noonFindings(chartText(set, 'longitude').join('\n'), chart), `${tag} ${from}`).toEqual([])
+        for (const p of PLANET_IDS) {
+          const t = set.tokens.find((x) => x.point === p && x.kind === 'natal')!
+          if (!dayArc(chart, p)) continue
+          // the path as the instruments say it (kit/format `lonSpoken`), over the birth day
+          const said = lonSpoken(chart, p, TRUNCATED, 'iast')
+          expect(t.spoken, `${tag} ${from} ${p}`).toContain(said)
+          expect(t.spoken, `${tag} ${from} ${p}`).not.toContain('degree varies')
+          if (said.startsWith('between ')) ranges++
+          else paths++
+        }
+        const as = set.tokens.find((t) => t.as)
+        if (from === 'moon') expect(as, `${tag} Candra As`).toBeUndefined()
+        else expect(as!.spoken, tag).toBe(`Ascendant (sign ${VARIES})`)
+      }
+    }
+    expect([paths > 0, ranges > 0]).toEqual([true, true])
+    // a known-time chart keeps its degrees, and its Candra chart its As
+    const known = computeChart({ name: 'k', dateTime: { year: 1980, month: 3, day: 16, hour: 6, minute: 45, second: 0 }, place: CHENNAI, timeMode: 'zone' }, mergeCalcSettings({}))
+    const moon = chartTokenSet(known, 'D1', 'moon', D)!
+    expect(moon.tokens.find((t) => t.as)!.spoken).toMatch(/^Ascendant \d+ degrees? \d+ minutes?$/)
+    expect(chartTokenSet(known, 'D1', 'lagna', D)!.tokens.find((t) => t.point === 'Su')!.spoken).toMatch(/^Sun \d+ degrees? \d+ minutes?$/)
+  })
+
+  it('the r2 caption and the South / East centre name the Lagna’s sign alone, in D1 and every varga: no working degree (U2 §2, U3 §3)', () => {
+    // review 1 of the shell's Port-C lane: on Chennai 16 Mar 1980, time unknown, the caption printed and spoke the
+    // working moment's `Lagna Ge 4°11′` (D1) and `Lagna Sc 7°39′` (D9) in the varies mark, while the centre beside it, the
+    // Grahas table's As row (`undetermined`) and the Inspector's Birth block (`Lagna Ge`) gave the sign alone
+    const ut16 = computeChart({ name: 'ut16', dateTime: { year: 1980, month: 3, day: 16, hour: 12, minute: 0, second: 0 }, timeKnown: false, place: CHENNAI, timeMode: 'zone' }, mergeCalcSettings({}))
+    const vargas = Object.keys(ut16.vargas.charts) as VargaKey[]
+    expect(vargas).toEqual(expect.arrayContaining(['D1', 'D9']))
+    for (const varga of vargas) {
+      const set = chartTokenSet(ut16, varga, 'lagna', D)
+      if (!set) continue
+      const c = chartCaption(ut16, set, D)
+      expect(c.deg, varga).toBeNull()
+      expect(c.lagna, varga).toBe(c.sign)
+      for (const style of ['south', 'east'] as const) expect(centreLagna(set, style, 'lagna', 'en', 'latin').lagna, `${varga} ${style}`).toBe(`Lagna ${c.sign}`)
+    }
+    expect(chartCaption(ut16, chartTokenSet(ut16, 'D1', 'lagna', D)!, D).lagna).toBe('Ge')
+    expect(chartCaption(ut16, chartTokenSet(ut16, 'D9', 'lagna', D)!, D).lagna).toBe('Sc')
+    // the time known: the caption keeps the Lagna's degree, as the centre does
+    const known = computeChart({ name: 'k', dateTime: { year: 1980, month: 3, day: 16, hour: 12, minute: 0, second: 0 }, place: CHENNAI, timeMode: 'zone' }, mergeCalcSettings({}))
+    for (const varga of ['D1', 'D9'] as const) {
+      const set = chartTokenSet(known, varga, 'lagna', D)!
+      const c = chartCaption(known, set, D)
+      expect(c.deg, varga).toMatch(/^\d+°\d+′$/)
+      expect(c.lagna, varga).toBe(`${c.sign} ${c.deg}`)
+      expect(centreLagna(set, 'south', 'lagna', 'en', 'latin').lagna, varga).toBe(`Lagna ${c.lagna}`)
+    }
   })
 })
 

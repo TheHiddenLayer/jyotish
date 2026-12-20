@@ -1,5 +1,5 @@
 /**
- * IR-OV §9 items 2–5 and 7 (docs/spec/redesign/IR-OV.md) on 317 charts: 300 known-time charts at seeded random
+ * IR-OV §9 items 2–5, 7 and 9 (docs/spec/redesign/IR-OV.md) on 317 charts: 300 known-time charts at seeded random
  * instants over the app's date range (1800-02-01 to 2399-11-30) and places (latitudes −60° to 66°), the reference,
  * second and polar states (§8.2), and the fourteen charts of §8.1 and §8.3 on their own longitudes (OV-P-*, OV-D-06,
  * OV-T-*), as the oracle's tests take them.
@@ -8,11 +8,14 @@
  *   computed chart the chart's own whole-sign houses.
  * - P-2 cycles (§3.2–§3.4): paths, terminals, basins and exchanges as the map f defines them.
  * - P-3 rotation: the record counted from the Moon is the Lagna record with its houses renumbered.
- * - P-5 exchanges = yoga items: the exchanges name exactly the chart's `parivartana.*` items (the chart's `yogas`, or
+ * - P-4 exchanges = yoga items: the exchanges name exactly the chart's `parivartana.*` items (the chart's `yogas`, or
  *   the shipped yoga evaluator on a placed chart).
- * - P-7 trial chart (IC §10): the record of the trial chart's own signs.
+ * - P-6 trial chart (IC §10): the record of the trial chart's own signs.
+ * - Settings (§4.3, §9 item 9): the true node, which the oracle does not compute, moves the record with the chart's
+ *   own node signs.
  *
- * The lords are the table of IR-OV §1, written here from the spec; nothing is read from the engine's tables.
+ * The lords are IR-OV §1's table, read from the spec's text (helpers.ts `SPEC_LORD`); nothing is read from the
+ * engine's tables.
  */
 import { describe, expect, it } from 'vitest'
 import type { BhaveshaResult, ChartResult, PlanetId, SignIndex } from '@shared/types'
@@ -20,10 +23,8 @@ import { PLANET_IDS } from '@shared/types'
 import { computeChart, DEFAULT_CALC_SETTINGS } from '@engine/index'
 import { bhaveshaFrom, chartYogaKeys } from '@engine/bhavesha'
 import { yogasOf } from '../yogas/helpers'
-import { bhaveshaOf, FIXTURE, placedBodies, RANDOM_JD_SPAN, randomCharts, stateInput } from './helpers'
+import { bhaveshaOf, FIXTURE, placedBodies, RANDOM_JD_SPAN, randomCharts, SPEC_LORD, stateInput } from './helpers'
 
-/** IR-OV §1: LORD[s], Aries = 0. */
-const LORD: readonly PlanetId[] = ['Ma', 'Ve', 'Me', 'Mo', 'Su', 'Me', 'Ve', 'Ma', 'Ju', 'Sa', 'Sa', 'Ju']
 const SEVEN: readonly PlanetId[] = ['Su', 'Mo', 'Ma', 'Me', 'Ju', 'Ve', 'Sa']
 const mod12 = (x: number): number => ((x % 12) + 12) % 12
 
@@ -89,7 +90,7 @@ function expectRows(s: Subject, r: BhaveshaResult, label: string): void {
   for (const x of r.houses) {
     const at = `${label} h${x.h}`
     expect(x.sign, at).toBe(mod12(s.lagnaSign + x.h - 1))
-    expect(x.lord, at).toBe(LORD[x.sign])
+    expect(x.lord, at).toBe(SPEC_LORD[x.sign])
     expect(SEVEN, at).toContain(x.lord)
     expect(x.lordHouse, at).toBe(houseOf(x.lord))
     expect(x.countFromHouse, at).toBe(mod12(x.lordHouse - x.h) + 1)
@@ -174,7 +175,7 @@ function expectRotation(s: Subject, lagna: BhaveshaResult, moon: BhaveshaResult,
   expect(moon.exchanges, label).toEqual(exchanges)
 }
 
-/** P-5: the exchanges' yoga keys equal, as a set, the keys of the chart's parivartana items; never null. */
+/** P-4: the exchanges' yoga keys equal, as a set, the keys of the chart's parivartana items; never null. */
 function expectExchangeItems(s: Subject, r: BhaveshaResult, label: string): void {
   for (const e of r.exchanges) expect(e.yogaKey, label).not.toBeNull()
   expect(r.exchanges.map((e) => e.yogaKey).sort(), label).toEqual([...s.parivartana].sort())
@@ -199,7 +200,7 @@ describe('ChartResult.bhavesha on 317 charts: 300 random, the instrument states,
     expect(years.filter((y) => y >= span - 100).length).toBeGreaterThan(20)
   })
 
-  it('the charts reach every kind of terminal and every dusthāna count (the properties are not vacuous)', () => {
+  it('the charts reach every kind of terminal and every duḥsthāna count (the properties are not vacuous)', () => {
     const records = SUBJECTS.flatMap((s) => [s.lagna, s.moon])
     const kinds = new Set(records.flatMap((r) => r.cycles.terminals.map((t) => t.kind)))
     expect([...kinds].sort()).toEqual(['cycle', 'exchange', 'own'])
@@ -223,7 +224,7 @@ describe('ChartResult.bhavesha on 317 charts: 300 random, the instrument states,
     for (const s of SUBJECTS) expectRotation(s, s.lagna, s.moon, s.label)
   })
 
-  it('P-5 exchanges = yoga items: the parivartana items, under both references; yogaKey never null', () => {
+  it('P-4 exchanges = yoga items: the parivartana items, under both references; yogaKey never null', () => {
     for (const s of SUBJECTS) {
       expectExchangeItems(s, s.lagna, `${s.label} lagna`)
       expectExchangeItems(s, s.moon, `${s.label} moon`)
@@ -245,7 +246,7 @@ describe('§2.4: the order of the occupants', () => {
   })
 })
 
-describe('P-7: the trial chart (IC §10) carries the record of its own signs', () => {
+describe('P-6: the trial chart (IC §10) carries the record of its own signs', () => {
   it.each([-3_600_000, -1, 1, 3_600_000])('trialOffsetMs %d on the reference chart', (ms) => {
     const recorded = STATE_CHARTS[0] as ChartResult
     const trial = computeChart(stateInput('reference'), DEFAULT_CALC_SETTINGS, { sensitivity: false, trialOffsetMs: ms })
@@ -259,5 +260,28 @@ describe('P-7: the trial chart (IC §10) carries the record of its own signs', (
       expect(trial.lagna.sign).not.toBe(recorded.lagna.sign)
       expect(r.houses[0]?.sign).toBe(trial.lagna.sign)
     }
+  })
+})
+
+describe('§4.3, §9 item 9: the node type moves the record with the chart (checked on this side only)', () => {
+  // Chennai 1988-02-09 12:00 IST: the mean Rāhu is in Pisces (331.39°), the true Rāhu in Aquarius (329.79°) (SWE)
+  const input = { ...stateInput('reference'), dateTime: { year: 1988, month: 2, day: 9, hour: 12, minute: 0, second: 0 } }
+  const trueNode = { ...DEFAULT_CALC_SETTINGS, core: { ...DEFAULT_CALC_SETTINGS.core, nodes: { ...DEFAULT_CALC_SETTINGS.core.nodes, type: 'true' as const } } }
+  const mean = computeChart(input, DEFAULT_CALC_SETTINGS, { sensitivity: false })
+  const truth = computeChart(input, trueNode, { sensitivity: false })
+
+  it("each record has P-1's identities against its own chart, and the nodes stand in different houses", () => {
+    expect(DEFAULT_CALC_SETTINGS.core.nodes.type).toBe('mean')
+    expect([mean.bodies.Ra.sign, truth.bodies.Ra.sign]).toEqual([11, 10])
+    expect([mean.bodies.Ke.sign, truth.bodies.Ke.sign]).toEqual([5, 4])
+    expect(truth.lagna.sign).toBe(mean.lagna.sign)
+    for (const [label, c] of [['mean node', mean], ['true node', truth]] as const) {
+      expectRows(computedSubject(c), bhaveshaOf(c, label), label)
+      expectCycles(bhaveshaOf(c, label), label)
+    }
+    const houseOf = (r: BhaveshaResult, p: PlanetId): number | undefined => r.houses.find((x) => x.occupants.includes(p))?.h
+    const [m, t] = [bhaveshaOf(mean, 'mean node'), bhaveshaOf(truth, 'true node')]
+    expect(houseOf(t, 'Ra')).toBe(mod12((houseOf(m, 'Ra') ?? 0) - 2) + 1)
+    expect(houseOf(t, 'Ke')).toBe(mod12((houseOf(m, 'Ke') ?? 0) - 2) + 1)
   })
 })

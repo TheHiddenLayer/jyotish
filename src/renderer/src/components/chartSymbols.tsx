@@ -456,7 +456,7 @@ export function chartLegendKeys(o: LegendInput): LegendKey[] {
         <>
           <rect className="lg-cell" x=".5" y="1.5" width="15" height="11" />
           {m === 'corner-slash' && <path className={`lg-slash${vy}`} d="M4.5 1.5 .5 5.5M9 1.5 .5 10" />}
-          {m === 'full-diagonal' && <path className={`lg-slash${vy}`} d="M.5 1.5 15.5 12.5" />}
+          {m === 'full-diagonal' && <path className={`lg-slash${vy}`} d="M.5 12.5 15.5 1.5" />}
           {m === 'edge' && <rect className={`lg-edge${vy}`} x="1.25" y="2.25" width="13.5" height="9.5" />}
         </>,
       ),

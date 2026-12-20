@@ -154,6 +154,20 @@ describe('East Indian (DESIGN §4.2): signs fixed, anticlockwise from Aries top-
     expect(c(3)[0]).toBeLessThan(c(3)[1])
   })
 
+  // SCOPE C84: main's check restored, each East centroid inside its own region and no other (a cell drawn over its
+  // neighbour's area would pass "inside its own"); the content anchors are held to the same
+  it('each cell’s centroid and content anchor lie inside its own region and no other', () => {
+    for (const s of SIGNS) {
+      for (const [what, p] of [
+        ['centroid', centroid(eastCell(s).poly)],
+        ['anchor', eastCell(s).a],
+      ] as const) {
+        const inside = SIGNS.filter((o) => pointInPolygon(p, eastCell(o).poly))
+        expect(inside, `sign ${s} ${what}`).toEqual([s])
+      }
+    }
+  })
+
   it('every anchor lies inside its own cell; every triangle furniture corner is one of its vertices', () => {
     for (const s of SIGNS) {
       const E = eastCell(s)
